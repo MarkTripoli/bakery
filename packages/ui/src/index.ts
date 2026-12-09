@@ -179,6 +179,16 @@ export * from "./organisms/StatusPage.tsx";
 export * from "./organisms/PageSkeleton.tsx";
 export * from "./organisms/LoadingScreen.tsx";
 export * from "./code-language.ts";
+export { type DiffReviewLine, isolatePath } from "./code-diff.ts";
+export { type DiffPosition } from "./code-diff-review.tsx";
+export {
+  parsePatch,
+  parsePatchHead,
+  type PatchFile,
+  type PatchLine,
+  type PatchSummary,
+  summarizePatch,
+} from "./code-patch.ts";
 export * from "./molecules/Menu.tsx";
 export * from "./molecules/RevisionRow.tsx";
 export * from "./molecules/NotificationBell.tsx";

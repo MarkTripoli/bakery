@@ -1,5 +1,5 @@
 {
-  "revision": "d0b621fe161ef4e13722a5bfe02d1703c2a170fde2e4562d0f32d0c14d8755af",
+  "revision": "040f6af9007b76fc43faaaa3bfda9f8e907981200315b298a358df7c61c4bf88",
   "schemaVersion": 1,
   "owner": "Mark Tripoli",
   "rules": [
@@ -20615,6 +20615,7 @@
         "markdown",
         "text",
         "patch",
+        "diff",
         "log",
         "image",
         "unsupported"
@@ -20652,6 +20653,7 @@
             "markdown",
             "text",
             "patch",
+            "diff",
             "log",
             "image",
             "unsupported"

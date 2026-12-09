@@ -417,6 +417,156 @@
   inline-size: 100%;
   border: var(--border-none);
 }
+.ui-diff-review {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 3fr);
+  grid-template-rows: minmax(0, 1fr);
+  gap: var(--space-3);
+  min-inline-size: var(--space-0);
+  min-block-size: var(--space-0);
+}
+.ui-artifact-viewer__body > .ui-diff-review {
+  flex: 1 1 var(--space-0);
+}
+.ui-diff-review__select {
+  display: none;
+}
+.ui-diff-review__select .ui-version-picker__control,
+.ui-diff-review__select .ui-version-picker select {
+  inline-size: 100%;
+}
+.ui-diff-review__select .ui-version-picker select {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ui-diff-review__select .ui-version-picker select:focus-visible {
+  outline-offset: var(--focus-offset-inset);
+}
+.ui-diff-review__files,
+.ui-diff-review__file {
+  min-inline-size: var(--space-0);
+  min-block-size: var(--space-0);
+  overflow: auto;
+}
+.ui-diff-review__files ul {
+  margin: var(--space-0);
+  padding: var(--space-0);
+  list-style: none;
+}
+.ui-diff-review__files button {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-1);
+  inline-size: 100%;
+  min-block-size: var(--target-min);
+  padding: var(--space-2);
+  border: var(--border-none);
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--ink-primary);
+  font: var(--text-list);
+  text-align: start;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+.ui-diff-review__files button[aria-current="true"] {
+  background: var(--bg-selected);
+}
+.ui-diff-review__files button:focus-visible,
+.ui-diff-review__file:focus-visible {
+  outline: var(--focus-width) solid var(--accent);
+  outline-offset: var(--focus-offset-inset);
+}
+.ui-diff-review__heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-2);
+  padding: var(--space-2);
+  font: var(--text-list);
+}
+.ui-diff-review__status {
+  color: var(--ink-secondary);
+  font: var(--text-small);
+}
+.ui-diff-review__file > .ui-button,
+.ui-diff-review__files > .ui-button {
+  margin-block-start: var(--space-2);
+}
+p.ui-diff-review__status {
+  padding-inline: var(--space-2);
+}
+.ui-diff-review__counts {
+  display: inline-flex;
+  gap: var(--space-2);
+  font: var(--text-small);
+}
+.ui-diff-review__counts [data-change="added"],
+.ui-diff-review__lines [data-change="added"] .ui-diff-review__sign {
+  color: var(--status-green);
+}
+.ui-diff-review__counts [data-change="removed"],
+.ui-diff-review__lines [data-change="removed"] .ui-diff-review__sign {
+  color: var(--status-red);
+}
+.ui-diff-review__lines {
+  inline-size: 100%;
+  border-collapse: collapse;
+  font: var(--text-small);
+  font-family: var(--font-code);
+  font-variant-ligatures: none;
+}
+.ui-diff-review__lines td {
+  padding: var(--space-0) var(--space-2);
+  text-align: start;
+  vertical-align: top;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  tab-size: var(--space-8);
+}
+.ui-diff-review__lines .ui-diff-review__number {
+  inline-size: var(--space-0);
+  color: var(--ink-secondary);
+  text-align: end;
+  white-space: nowrap;
+  user-select: none;
+}
+.ui-diff-review__line {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: var(--space-2);
+}
+.ui-diff-review__sign,
+.ui-diff-review__line .bakery-visually-hidden {
+  user-select: none;
+}
+.ui-diff-review__lines tr[data-change="added"] {
+  background: var(--bg-success-soft);
+}
+.ui-diff-review__lines tr[data-change="removed"] {
+  background: var(--bg-danger-soft);
+}
+.ui-diff-review__lines tr[data-change="hunk"],
+.ui-diff-review__lines tr[data-change="note"] {
+  color: var(--ink-muted);
+}
+.ui-diff-review__lines tr[data-change="hunk"] {
+  background: var(--bg-subtle);
+}
+@media (max-width: 743px) {
+  .ui-diff-review {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+  .ui-diff-review__select {
+    display: grid;
+    gap: var(--space-2);
+  }
+  .ui-diff-review__files {
+    display: none;
+  }
+}
 .ui-artifact-viewer__zoom {
   display: grid;
   grid-template-columns: minmax(0, 1fr);

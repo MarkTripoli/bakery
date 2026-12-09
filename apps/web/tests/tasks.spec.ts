@@ -2409,7 +2409,12 @@ async function mockBytes(
 
 async function mockFiles(
   page: Page,
-  files: { name: string; mediaType: string; body: string | Buffer }[],
+  files: {
+    name: string;
+    mediaType: string;
+    body: string | Buffer;
+    artifactType?: string;
+  }[],
 ) {
   const entries = files.map((file, index) => {
     const body = typeof file.body === "string"
@@ -2417,7 +2422,7 @@ async function mockFiles(
       : file.body;
     const entry = storedEntry(
       index + 1,
-      "other",
+      file.artifactType ?? "other",
       file.name,
       body.length,
       1,
@@ -2691,6 +2696,342 @@ test("the viewer reads only the first 1 MB of a longer text file", async ({ page
   await expect(dialog.locator(".cm-content")).toContainText("x".repeat(63));
   await windowStill(page, "viewer-first-megabyte");
   expect(ranges).toContain("bytes=0-1048575");
+});
+
+const reviewPatch = [
+  "diff --git a/src/retention/window.ts b/src/retention/window.ts",
+  "index 1111111..2222222 100644",
+  "--- a/src/retention/window.ts",
+  "+++ b/src/retention/window.ts",
+  "@@ -12,4 +12,5 @@ export function retentionWindow(days: number) {",
+  "   const start = new Date();",
+  "-  start.setDate(start.getDate() - days);",
+  "+  const span = Math.max(days, 1);",
+  "+  start.setUTCDate(start.getUTCDate() - span);",
+  "   return start;",
+  " }",
+  "diff --git a/docs/old-name.md b/docs/retention.md",
+  "similarity index 100%",
+  "rename from docs/old-name.md",
+  "rename to docs/retention.md",
+  "diff --git a/public/diagram.png b/public/diagram.png",
+  "index 3333333..4444444 100644",
+  "Binary files a/public/diagram.png and b/public/diagram.png differ",
+  "",
+].join("\n");
+
+async function openPatch(
+  page: Page,
+  body: string,
+  name = "retention.patch",
+) {
+  await mockFiles(page, [{
+    name,
+    mediaType: "text/x-diff",
+    body,
+    artifactType: "patch",
+  }]);
+  return openFirstFile(page);
+}
+
+function patchFiles(dialog: Locator) {
+  const phone = test.info().project.name === "mobile";
+  const list = dialog.getByRole("navigation", { name: "Changed files" });
+  const select = dialog.getByRole("combobox", { name: "Changed files" });
+  const choose = async (path: string) => {
+    if (phone) {
+      await expect(list).toBeHidden();
+      const option = select.getByRole("option").filter({
+        hasText: path.slice(path.lastIndexOf("/") + 1),
+      });
+      await select.selectOption(await option.getAttribute("value"));
+    } else {
+      await expect(select).toBeHidden();
+      await list.getByRole("button").filter({ hasText: path }).click();
+    }
+  };
+  return { phone, list, select, choose };
+}
+
+test("the viewer reviews a patch file by file", async ({ page }) => {
+  const dialog = await openPatch(page, reviewPatch);
+  const file = dialog.getByRole("group", {
+    name: "src/retention/window.ts",
+  });
+  await expect(file.getByRole("row").filter({ hasText: "const span" }))
+    .toHaveText(/^13\+\s*Added\s*const span = Math\.max\(days, 1\);$/);
+  await expect(file.getByRole("row").filter({ hasText: "setDate(" }))
+    .toHaveText(
+      /^13\u2212\s*Removed\s*start\.setDate\(start\.getDate\(\) - days\);$/,
+    );
+  await expect(file).toContainText("+2");
+  await expect(file).toContainText("\u22121");
+  const { phone, select, choose } = patchFiles(dialog);
+  if (phone) {
+    await expect(select.getByRole("option").first()).toHaveText(
+      /window\.ts.*src\/retention.*\+2 \u22121/,
+    );
+  }
+  await windowStill(page, "viewer-diff");
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+  await choose("docs/retention.md");
+  const status = dialog.getByRole("status").filter({ hasText: "Showing" });
+  await expect(status).toContainText("docs/retention.md");
+  const renamed = dialog.getByRole("group", { name: "docs/retention.md" });
+  await expect(renamed).toContainText("Renamed from");
+  await expect(renamed).toContainText("docs/old-name.md");
+  await expect(renamed).toContainText("No lines changed.");
+  await choose("public/diagram.png");
+  const binary = dialog.getByRole("group", { name: "public/diagram.png" });
+  await expect(binary).toContainText("Binary file");
+  await expect(binary).toContainText("There are no lines to show.");
+  await expect(binary.getByRole("table")).toHaveCount(0);
+  await expect(binary).not.toContainText("+0");
+  await windowStill(page, "viewer-diff-binary");
+});
+
+test("the viewer says what a mode change or an empty new file did", async ({ page }) => {
+  const dialog = await openPatch(
+    page,
+    [
+      "diff --git a/run.sh b/run.sh",
+      "old mode 100644",
+      "new mode 100755",
+      "diff --git a/empty.txt b/empty.txt",
+      "new file mode 100644",
+      "index 0000000..e69de29",
+      "",
+    ].join("\n"),
+  );
+  const { choose } = patchFiles(dialog);
+  await expect(dialog.getByRole("group", { name: "run.sh" })).toContainText(
+    "Mode changed from 100644 to 100755.",
+  );
+  await choose("empty.txt");
+  const empty = dialog.getByRole("group", { name: "empty.txt" });
+  await expect(empty).toContainText("New file");
+  await expect(empty).toContainText("File mode 100644.");
+  await expect(empty).not.toContainText("No lines changed.");
+});
+
+test("the viewer reads a patch written without path prefixes", async ({ page }) => {
+  const dialog = await openPatch(
+    page,
+    [
+      "diff --git src/a.ts src/a.ts",
+      "--- src/a.ts",
+      "+++ src/a.ts",
+      "@@ -1 +1 @@",
+      "-before",
+      "+after",
+      "",
+    ].join("\n"),
+  );
+  const file = dialog.getByRole("group", { name: "src/a.ts" });
+  await expect(file).toContainText("after");
+});
+
+test("the viewer shows invisible direction characters as marks", async ({ page }) => {
+  const dialog = await openPatch(
+    page,
+    [
+      "diff --git a/src/\u202egpj.ts b/src/\u202egpj.ts",
+      "--- a/src/\u202egpj.ts",
+      "+++ b/src/\u202egpj.ts",
+      "@@ -1 +1 @@",
+      "-const a = 1;",
+      "+const a = '\u202e1';",
+      "",
+    ].join("\n"),
+  );
+  const file = dialog.getByRole("group", { name: "src/<U+202E>gpj.ts" });
+  await expect(file).toContainText("const a = 'U+202E1';");
+  await expect(file.locator("[data-mark]")).toHaveText(["U+202E", "U+202E"]);
+  await expect(file).not.toContainText("\u202e");
+  await windowStill(page, "diff-marks");
+});
+
+test("the viewer shows hidden characters in the raw view too", async ({ page }) => {
+  const dialog = await openPatch(
+    page,
+    [
+      "diff --git a/src/a.ts b/src/a.ts",
+      "--- a/src/a.ts",
+      "+++ b/src/a.ts",
+      "@@ -1 +1 @@",
+      "-const a = 1;",
+      "+const a = '\u202e1\u200b<U+202E>';",
+      "",
+    ].join("\n"),
+  );
+  await dialog.getByText("Raw", { exact: true }).click();
+  const marks = dialog.locator(".cm-content [data-mark]");
+  await expect(marks).toHaveText(["U+202E", "U+200B"]);
+  await expect(dialog.locator(".cm-content")).toContainText("<U+202E>");
+  await expect(dialog.locator(".cm-content")).not.toContainText("\u202e");
+  await windowStill(page, "diff-raw-mark");
+});
+
+test("the viewer keeps the chosen file and place when it goes to the raw view and back", async ({ page }) => {
+  const long = Array.from({ length: 150 }, (_, line) => `+line ${line}`);
+  const dialog = await openPatch(
+    page,
+    [
+      "diff --git a/src/small.ts b/src/small.ts",
+      "--- a/src/small.ts",
+      "+++ b/src/small.ts",
+      "@@ -1 +1 @@",
+      "-a",
+      "+b",
+      "diff --git a/src/long.ts b/src/long.ts",
+      "--- /dev/null",
+      "+++ b/src/long.ts",
+      "@@ -0,0 +1,150 @@",
+      ...long,
+      "",
+    ].join("\n"),
+  );
+  await patchFiles(dialog).choose("src/long.ts");
+  const group = dialog.getByRole("group", { name: "src/long.ts" });
+  await expect(group).toBeVisible();
+  await group.evaluate((node) => {
+    node.scrollTop = 300;
+  });
+  await expect.poll(() => group.evaluate((node) => node.scrollTop)).toBe(300);
+  await dialog.getByText("Raw", { exact: true }).click();
+  await expect(dialog.locator(".cm-content")).toContainText("diff --git");
+  await dialog.getByText("Diff", { exact: true }).click();
+  await expect(group).toBeVisible();
+  await expect.poll(() => group.evaluate((node) => node.scrollTop)).toBe(300);
+});
+
+test("the viewer gives a patch back as raw text and copies all of it", async ({ page }) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, "clipboard", {
+      configurable: true,
+      value: {
+        writeText: (text: string) => {
+          document.documentElement.dataset.copied = text;
+          return Promise.resolve();
+        },
+      },
+    });
+  });
+  const dialog = await openPatch(page, reviewPatch);
+  await expect(dialog.getByRole("group", { name: "src/retention/window.ts" }))
+    .toBeVisible();
+  await dialog.getByRole("button", { name: "Copy" }).click();
+  await expect.poll(() =>
+    page.evaluate(() => document.documentElement.dataset.copied)
+  ).toBe(reviewPatch);
+  await dialog.getByText("Raw", { exact: true }).click();
+  await expect(dialog.locator(".cm-content")).toContainText("diff --git");
+  await expect(dialog.getByRole("switch", { name: "Wrap" })).toBeVisible();
+  await dialog.getByText("Diff", { exact: true }).click();
+  await expect(dialog.getByRole("group", { name: "src/retention/window.ts" }))
+    .toBeVisible();
+});
+
+test("the viewer pages a long list of changed files", async ({ page }) => {
+  const names = Array.from(
+    { length: 230 },
+    (_, index) => `src/file-${String(index).padStart(3, "0")}.ts`,
+  );
+  const dialog = await openPatch(
+    page,
+    names.map((name) =>
+      [
+        `diff --git a/${name} b/${name}`,
+        `--- a/${name}`,
+        `+++ b/${name}`,
+        "@@ -1 +1 @@",
+        "-a",
+        "+b",
+      ].join("\n")
+    ).join("\n") + "\n",
+  );
+  const { phone, list, select } = patchFiles(dialog);
+  const more = dialog.getByRole("button", { name: "Show more files" });
+  const entries = phone
+    ? select.getByRole("option")
+    : list.getByRole("button", { name: /file-\d+\.ts/ });
+  await expect(entries).toHaveCount(100);
+  await more.click();
+  await expect(entries).toHaveCount(200);
+  if (phone) await expect(select).toBeFocused();
+  else await expect(entries.nth(100)).toBeFocused();
+  await more.click();
+  await expect(entries).toHaveCount(230);
+  await expect(more).toHaveCount(0);
+  if (phone) await expect(select).toBeFocused();
+  else await expect(entries.nth(200)).toBeFocused();
+});
+
+test("the viewer shows the first 1 MB of a longer patch as a diff", async ({ page }) => {
+  const added = `+${"x".repeat(62)}\n`.repeat(18 * 1024);
+  const dialog = await openPatch(
+    page,
+    `--- a/big.txt\n+++ b/big.txt\n@@ -0,0 +1,${18 * 1024} @@\n${added}`,
+    "large.diff",
+  );
+  await expect(dialog).toContainText(
+    "Showing the first 1 MB. Download the file to see all of it.",
+  );
+  const file = dialog.getByRole("group", { name: "big.txt" });
+  const rows = file.locator("tbody tr");
+  await expect(rows).toHaveCount(2000);
+  await expect(file).toContainText("Too large to count");
+  await expect(file).not.toContainText("+0");
+  await file.getByRole("button", { name: "Show more lines" }).click();
+  await expect(rows).toHaveCount(4000);
+});
+
+test("showing the last lines of a long file keeps keyboard focus on it", async ({ page }) => {
+  const added = `+${"y".repeat(20)}\n`.repeat(2500);
+  const dialog = await openPatch(
+    page,
+    `--- a/long.txt\n+++ b/long.txt\n@@ -0,0 +1,2500 @@\n${added}`,
+  );
+  const file = dialog.getByRole("group", { name: "long.txt" });
+  await expect(file.locator("tbody tr")).toHaveCount(2000);
+  await file.getByRole("button", { name: "Show more lines" }).click();
+  await expect(file.locator("tbody tr")).toHaveCount(2501);
+  await expect(file.getByRole("button", { name: "Show more lines" }))
+    .toHaveCount(0);
+  await expect(file).toBeFocused();
+});
+
+test("the viewer reviews a patch right to left in the ar-XB locale", async ({ page }) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, "languages", {
+      configurable: true,
+      value: ["ar-XB"],
+    });
+  });
+  await mockUserPreferences(page, {
+    effectiveLocale: "ar-XB",
+    direction: "rtl",
+  });
+  await mockFiles(page, [{
+    name: "retention.patch",
+    mediaType: "text/x-diff",
+    body: reviewPatch,
+    artifactType: "patch",
+  }]);
+  await page.goto(`/tasks/${id}`);
+  await page.getByRole("link", { name: /Open artifact/ }).first().click();
+  const dialog = page.getByRole("dialog");
+  await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
+  const { choose } = patchFiles(dialog);
+  await choose("docs/retention.md");
+  const renamed = dialog.getByRole("group", { name: "docs/retention.md" });
+  await expect(renamed).toContainText("\u2066docs/old-name.md\u2069");
+  await expect(renamed.locator(".ui-diff-review__path")).toHaveAttribute(
+    "dir",
+    "ltr",
+  );
+  await windowStill(page, "viewer-diff-rtl");
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
 });
 
 test("a file that did not load can be tried again", async ({ page }) => {
