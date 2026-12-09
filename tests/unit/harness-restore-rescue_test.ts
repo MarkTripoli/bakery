@@ -333,3 +333,49 @@ test("a thrown run names where its work was saved", async () => {
     await rm(repo.dir, { recursive: true });
   }
 });
+
+test("a published patch names its files with a/ and b/ whatever the repository config says", async () => {
+  const repo = await prepareScratchRepository("harness-patch-prefix-");
+  try {
+    await gitText(repo.dir, ["config", "diff.noprefix", "true"]);
+    await writeFile(repo.notesPath, "changed with no prefix configured\n");
+    const patches: string[] = [];
+    const publication = await publishHarnessPatch({
+      assignment: localAssignment(),
+      repository: repo.dir,
+      baseSha: repo.baseSha,
+      signal: new AbortController().signal,
+      publish: async (artifact) => {
+        if (artifact.artifactType === "patch") {
+          patches.push(new TextDecoder().decode(artifact.bytes));
+        }
+        const digest = await crypto.subtle.digest(
+          "SHA-256",
+          new Uint8Array(artifact.bytes),
+        );
+        const sha256 = Array.from(
+          new Uint8Array(digest),
+          (byte) => byte.toString(16).padStart(2, "0"),
+        ).join("");
+        return { artifactId: crypto.randomUUID(), sha256 } as never;
+      },
+      commitMessage: "prefix change",
+      commitUserEmail: "writer@bakery.local",
+      commitUserName: "Writer",
+      artifactName: "writer.patch",
+      source: "test",
+      commitFailureCode: "TEST_COMMIT_FAILED",
+      digestMismatchCode: "TEST_DIGEST_MISMATCH",
+    });
+    assertEquals("headSha" in publication, true);
+    assertEquals(patches.length > 0, true);
+    for (const patch of patches) {
+      assertEquals(
+        patch.startsWith("diff --git a/notes.txt b/notes.txt\n"),
+        true,
+      );
+    }
+  } finally {
+    await rm(repo.dir, { recursive: true, force: true });
+  }
+});

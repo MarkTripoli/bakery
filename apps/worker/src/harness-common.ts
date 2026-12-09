@@ -820,6 +820,8 @@ async function rescueHarnessWorktree(
     const patch = await runHarnessGit(target.worktree, [
       "diff",
       "--binary",
+      "--src-prefix=a/",
+      "--dst-prefix=b/",
       `${target.baseSha}..${commitSha}`,
     ]);
     if (patch.code !== 0) return null;
@@ -1420,6 +1422,8 @@ export async function publishHarnessPatch(
     [
       "diff",
       "--binary",
+      "--src-prefix=a/",
+      "--dst-prefix=b/",
       `${options.baseSha}..${headSha}`,
     ],
     options.gitFailurePrefix,
