@@ -207,6 +207,7 @@ export type TaskComposerFormProps = {
   planFirst?: TaskComposerPlanFirst;
   repositories: readonly { id: string; label: string }[];
   branch?: string;
+  branchChoice?: TaskComposerChoice;
   agent?: TaskComposerChoice;
   machine?: TaskComposerChoice;
   repositoryNeeded?: ReactNode;
@@ -436,6 +437,7 @@ export function TaskComposerForm(
     alerts,
     approval,
     branch,
+    branchChoice,
     budgeted = false,
     context,
     descriptionError,
@@ -698,17 +700,32 @@ export function TaskComposerForm(
                 value={values.repositoryId}
               />
             )}
-            {repositoryFree || branch === undefined ? null : (
-              <span
-                className="ui-task-composer__fact"
-                data-ui-region="branch"
-                title={labels.branch}
-              >
-                <IconGlyph name="branch" size="small" />
-                <VisuallyHidden>{labels.branch}</VisuallyHidden>
-                <span>{branch}</span>
-              </span>
+            {repositoryFree || branchChoice === undefined ? null : (
+              <Combobox
+                appearance="filter"
+                disabled={inert}
+                id={`${id}-branch`}
+                label={branchChoice.label}
+                leading={<IconGlyph name="branch" size="small" />}
+                onChange={(event) => branchChoice.onChange(event.target.value)}
+                options={[...branchChoice.options]}
+                value={branchChoice.value}
+              />
             )}
+            {repositoryFree || branchChoice !== undefined ||
+                branch === undefined
+              ? null
+              : (
+                <span
+                  className="ui-task-composer__fact"
+                  data-ui-region="branch"
+                  title={labels.branch}
+                >
+                  <IconGlyph name="branch" size="small" />
+                  <VisuallyHidden>{labels.branch}</VisuallyHidden>
+                  <span>{branch}</span>
+                </span>
+              )}
             {agent === undefined ? null : (
               <Combobox
                 appearance="filter"

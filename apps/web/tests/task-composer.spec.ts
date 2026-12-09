@@ -3076,3 +3076,161 @@ test("after a media refusal a changed workflow starts a new task (#442)", async 
     seen.runs.map((started) => (started.body as { presetId: string }).presetId),
   ).toEqual(["video-factory", "content-factory"]);
 });
+
+const startBranch = "feature/start-here";
+const branchProfileId = "00000000-0000-4000-8000-000000000066";
+const onboardingId = "00000000-0000-4000-8000-000000000067";
+
+const onboarding = (status: string, profile: string | null) => ({
+  id: onboardingId,
+  repositoryId,
+  jobId: "00000000-0000-4000-8000-000000000068",
+  status,
+  profileId: profile,
+  observationId: null,
+  createdAt: "2026-01-01T00:00:00.000Z",
+  updatedAt: "2026-01-01T00:00:00.000Z",
+});
+
+async function mockBranches(page: Page) {
+  await page.route("**/v1/agent-defaults/options*", (route) =>
+    route.fulfill({
+      json: {
+        items: [{
+          agentId: "00000000-0000-4000-8000-000000000411",
+          name: "Codex",
+          state: "ready",
+        }],
+        nextCursor: null,
+      },
+    }));
+  await page.route(
+    "**/v1/workers?*",
+    (route) => route.fulfill({ json: { items: [worker()], nextCursor: null } }),
+  );
+  await page.route(
+    `**/v1/repositories/${repositoryId}/branches*`,
+    (route) =>
+      route.fulfill({
+        json: {
+          items: [
+            { name: "main", isDefault: true, committedAt: null },
+            {
+              name: startBranch,
+              isDefault: false,
+              committedAt: "2026-01-02T00:00:00.000Z",
+            },
+          ],
+          nextCursor: null,
+        },
+      }),
+  );
+}
+
+test("a start branch is checked, then the task and run use its profile", async ({ page }) => {
+  const seen = await mockComposer(page);
+  await mockBranches(page);
+  const started: unknown[] = [];
+  let reads = 0;
+  await page.route(
+    `**/v1/repositories/${repositoryId}/onboarding-runs`,
+    (route) => {
+      started.push(route.request().postDataJSON());
+      return route.fulfill({
+        status: 202,
+        json: onboarding("queued", null),
+      });
+    },
+  );
+  await page.route(`**/v1/repository-onboardings/${onboardingId}`, (route) => {
+    reads += 1;
+    return route.fulfill({
+      json: reads < 2
+        ? onboarding("running", null)
+        : onboarding("completed", branchProfileId),
+    });
+  });
+  await page.goto("/tasks/new");
+  await fill(page);
+  const branch = page.getByRole("combobox", { name: "Branch" });
+  await expect(branch).toHaveValue("");
+  await expect(branch.getByRole("option", { name: "main (default)" }))
+    .toBeAttached();
+  await page.mouse.move(5, 5);
+  await still(page, "task-composer-branch-default");
+  await branch.selectOption(startBranch);
+  await page.mouse.move(5, 5);
+  await still(page, "task-composer-branch-chosen");
+  await field.start(page).click();
+  await expect(
+    page.getByText(`Checking ${startBranch} before the task starts...`),
+  )
+    .toBeVisible();
+  await still(page, "task-composer-branch-checking");
+  await expect.poll(() => seen.runs.length).toBe(1);
+  expect(started).toEqual([{ branch: startBranch }]);
+  expect(seen.tasks[0].body).toMatchObject({
+    repositoryId,
+    repositoryProfileId: branchProfileId,
+  });
+  expect(seen.runs[0].body).toMatchObject({
+    repositoryProfileId: branchProfileId,
+  });
+});
+
+test("a branch that was deleted is refused in plain words and nothing is created", async ({ page }) => {
+  const seen = await mockComposer(page);
+  await mockBranches(page);
+  await page.route(
+    `**/v1/repositories/${repositoryId}/onboarding-runs`,
+    (route) =>
+      route.fulfill({
+        status: 409,
+        contentType: "application/problem+json",
+        json: { ...problem(409, "STATE_CONFLICT"), reason: "branch_not_found" },
+      }),
+  );
+  await page.goto("/tasks/new");
+  await fill(page);
+  await page.getByRole("combobox", { name: "Branch" }).selectOption(
+    startBranch,
+  );
+  await field.start(page).click();
+  await expect(
+    page.getByRole("alert").filter({
+      hasText:
+        `${startBranch} no longer exists on GitHub. Pick another branch.`,
+    }),
+  ).toBeVisible();
+  await page.mouse.move(5, 5);
+  await still(page, "task-composer-branch-refused");
+  expect(seen.tasks).toHaveLength(0);
+  expect(seen.runs).toHaveLength(0);
+  await expect(field.start(page)).toBeEnabled();
+});
+
+test("a member who cannot inspect branches is told which branch was refused", async ({ page }) => {
+  const seen = await mockComposer(page);
+  await mockBranches(page);
+  await page.route(
+    `**/v1/repositories/${repositoryId}/onboarding-runs`,
+    (route) =>
+      route.fulfill({
+        status: 403,
+        contentType: "application/problem+json",
+        json: problem(403, "AUTH_FORBIDDEN"),
+      }),
+  );
+  await page.goto("/tasks/new");
+  await fill(page);
+  await page.getByRole("combobox", { name: "Branch" }).selectOption(
+    startBranch,
+  );
+  await field.start(page).click();
+  await expect(
+    page.getByRole("alert").filter({
+      hasText: `Only an admin can start a task from ${startBranch}.`,
+    }),
+  ).toBeVisible();
+  expect(seen.tasks).toHaveLength(0);
+});

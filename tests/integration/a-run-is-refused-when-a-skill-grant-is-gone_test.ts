@@ -89,19 +89,27 @@ Deno.test("a run is refused when a step's skill grant is gone", async () => {
         ${applicationId}, ${organizationId}, ${`grant-${applicationId}`},
         'Grant App', ''
       )`;
+    const sourceId = crypto.randomUUID();
     await sql`
-      insert into bakery.skills (
-        id, organization_id, slug, name, scope, owner_principal_id
+      insert into bakery.skill_sources (
+        id, organization_id, source_type, locator, display_name
       ) values (
-        ${personalSkillId}, ${organizationId}, 'my-notes', 'My notes',
-        'personal', ${principalId}
+        ${sourceId}, ${organizationId}, 'local_bundle',
+        ${`local://${sourceId}`}, 'Local source'
       )`;
     await sql`
       insert into bakery.skills (
-        id, organization_id, slug, name, scope
+        id, organization_id, source_id, slug, name, scope, owner_principal_id
       ) values (
-        ${sharedSkillId}, ${organizationId}, 'team-notes', 'Team notes',
-        'organization'
+        ${personalSkillId}, ${organizationId}, ${sourceId}, 'my-notes',
+        'My notes', 'personal', ${principalId}
+      )`;
+    await sql`
+      insert into bakery.skills (
+        id, organization_id, source_id, slug, name, scope
+      ) values (
+        ${sharedSkillId}, ${organizationId}, ${sourceId}, 'team-notes',
+        'Team notes', 'organization'
       )`;
     for (
       const [skillId, id] of [
@@ -242,7 +250,36 @@ Deno.test("a run is refused when a step's skill grant is gone", async () => {
     const admitted = await startRun("grant-confirmed") as { status: string };
     assertEquals(admitted.status, "queued");
     assertEquals(await runCount(), 1);
+    const frozen = await owner.query<{ pins: unknown }>(
+      `select snapshot->'stepSkills' as pins from bakery.workflow_runs
+        where organization_id = $1`,
+      [organizationId],
+    );
+    assertEquals(frozen.rows[0].pins, {
+      "flow.write": [
+        { versionId: personalVersionId, digest: versionDigest },
+        { versionId: sharedVersionId, digest: versionDigest },
+      ],
+    });
     await setTaskStatus("draft");
+
+    await sql`
+      update bakery.skills set enabled = false
+       where organization_id = ${organizationId} and id = ${sharedSkillId}`;
+    const disabled = await startRun("skill-disabled").then(
+      () => null,
+      (error: unknown) => error,
+    );
+    assert(
+      disabled instanceof StandardError,
+      `a run started with a disabled skill: ${disabled}`,
+    );
+    assertEquals(disabled.params?.reason, "step_skill_unavailable");
+    assertEquals(disabled.params?.step, "flow.write");
+    assertEquals(await runCount(), 1, "a refused run left a row behind");
+    await sql`
+      update bakery.skills set enabled = true
+       where organization_id = ${organizationId} and id = ${sharedSkillId}`;
 
     await sql`
       delete from bakery.skill_use_grants
