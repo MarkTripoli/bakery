@@ -78,9 +78,15 @@ test("a worker run from a source checkout may read, and the compose worker may m
     BAKERY_SERVER_URL: "https://bakery.example.test",
     BAKERY_WORKER_STATE_DIR: "/var/lib/bakery-worker/state",
   }, "/workspace");
-  const compose = await readFile(
+  const composeFile = await readFile(
     new URL("../../infra/compose.yaml", import.meta.url),
     "utf8",
+  );
+  const compose = /^ {2}worker:\n[\s\S]*?(?=^ {2}\S)/m.exec(composeFile)?.[0] ??
+    "";
+  assert(
+    compose.includes("worker-state:"),
+    "the worker service block was not found",
   );
   assertEquals(
     [...imported].filter((name) =>
