@@ -1,6 +1,10 @@
 export const TUNNEL_BODY = 0;
 export const TUNNEL_SOCKET_BINARY = 1;
 export const TUNNEL_SOCKET_TEXT = 2;
+export const TUNNEL_MORE = 0x80;
+export const TUNNEL_MAX_MESSAGE_BYTES = 8 * 1024 * 1024;
+const MAX_QUEUED_BODY_BYTES = 8 * 1024 * 1024;
+const REMEMBERED_ATTEMPTS = 10_000;
 export const TUNNEL_CHUNK_BYTES = 64 * 1024;
 export const TUNNEL_MAX_FRAME_BYTES = TUNNEL_CHUNK_BYTES + 5;
 export const TUNNEL_MAX_CONTROL_BYTES = 64 * 1024;
@@ -33,6 +37,10 @@ type HttpStream = {
   reject(error: Error): void;
   body?: ReadableStreamDefaultController<Uint8Array>;
 };
+
+function overQueued(controller: ReadableStreamDefaultController<Uint8Array>) {
+  return (controller.desiredSize ?? 0) < -MAX_QUEUED_BODY_BYTES;
+}
 
 type SocketStream = { readonly kind: "socket"; readonly socket: TunnelSocket };
 
@@ -115,6 +123,8 @@ export class TunnelSocket {
   onerror: Listener<Event> = null;
   readonly #tunnel: PreviewTunnel;
   readonly #id: number;
+  #partial: Uint8Array[] = [];
+  #partialBytes = 0;
 
   constructor(tunnel: PreviewTunnel, id: number) {
     this.#tunnel = tunnel;
@@ -122,7 +132,7 @@ export class TunnelSocket {
   }
 
   get bufferedAmount(): number {
-    return this.#tunnel.bufferedAmount;
+    return 0;
   }
 
   send(data: string | ArrayBuffer | Uint8Array): void {
@@ -133,15 +143,24 @@ export class TunnelSocket {
       : data instanceof Uint8Array
       ? data
       : new Uint8Array(data);
-    if (bytes.byteLength > TUNNEL_CHUNK_BYTES) {
+    if (
+      bytes.byteLength > TUNNEL_MAX_MESSAGE_BYTES ||
+      this.#tunnel.bufferedAmount > MAX_BUFFERED_BYTES
+    ) {
       this.close(1009, "message too big");
       return;
     }
-    this.#tunnel.sendData(
-      text ? TUNNEL_SOCKET_TEXT : TUNNEL_SOCKET_BINARY,
-      this.#id,
-      bytes,
-    );
+    const kind = text ? TUNNEL_SOCKET_TEXT : TUNNEL_SOCKET_BINARY;
+    for (let offset = 0;; offset += TUNNEL_CHUNK_BYTES) {
+      const end = offset + TUNNEL_CHUNK_BYTES;
+      const more = end < bytes.byteLength;
+      this.#tunnel.sendData(
+        more ? kind | TUNNEL_MORE : kind,
+        this.#id,
+        bytes.subarray(offset, end),
+      );
+      if (!more) return;
+    }
   }
 
   close(code = 1000, reason = ""): void {
@@ -158,12 +177,25 @@ export class TunnelSocket {
     this.onopen?.(new Event("open"));
   }
 
-  received(kind: number, payload: Uint8Array): void {
-    if (this.readyState !== OPEN) return;
-    const data = kind === TUNNEL_SOCKET_TEXT
-      ? new TextDecoder().decode(payload)
-      : payload.slice().buffer;
+  received(kind: number, payload: Uint8Array): boolean {
+    if (this.readyState !== OPEN) return true;
+    this.#partialBytes += payload.byteLength;
+    if (this.#partialBytes > TUNNEL_MAX_MESSAGE_BYTES) return false;
+    this.#partial.push(payload.slice());
+    if ((kind & TUNNEL_MORE) !== 0) return true;
+    const whole = new Uint8Array(this.#partialBytes);
+    let offset = 0;
+    for (const part of this.#partial) {
+      whole.set(part, offset);
+      offset += part.byteLength;
+    }
+    this.#partial = [];
+    this.#partialBytes = 0;
+    const data = (kind & ~TUNNEL_MORE) === TUNNEL_SOCKET_TEXT
+      ? new TextDecoder().decode(whole)
+      : whole.buffer;
     this.onmessage?.(new MessageEvent("message", { data }));
+    return true;
   }
 
   ended(code: number, reason: string): void {
@@ -218,8 +250,9 @@ export class PreviewTunnel {
 
   #open(): number | null {
     if (this.#closed || this.#streams.size >= MAX_STREAMS) return null;
-    const id = this.#next;
-    this.#next = this.#next >= 0xffffffff ? 1 : this.#next + 1;
+    let id = this.#next;
+    while (this.#streams.has(id)) id = id >= 0xffffffff ? 1 : id + 1;
+    this.#next = id >= 0xffffffff ? 1 : id + 1;
     return id;
   }
 
@@ -386,7 +419,7 @@ export class PreviewTunnel {
         this.#streams.delete(id);
         this.sendControl({ t: "abort", id });
       },
-    });
+    }, new ByteLengthQueuingStrategy({ highWaterMark: TUNNEL_CHUNK_BYTES }));
     stream.resolve(new Response(empty ? null : body, { status, headers }));
     return true;
   }
@@ -399,14 +432,18 @@ export class PreviewTunnel {
     if (decoded.kind === TUNNEL_BODY) {
       if (stream.kind !== "http" || stream.body === undefined) return false;
       stream.body.enqueue(decoded.payload.slice());
+      if (overQueued(stream.body)) {
+        this.sendControl({ t: "abort", id: decoded.id });
+        this.#fail(decoded.id, new Error("response too far ahead"));
+      }
       return true;
     }
-    if (
-      decoded.kind === TUNNEL_SOCKET_BINARY ||
-      decoded.kind === TUNNEL_SOCKET_TEXT
-    ) {
+    const base = decoded.kind & ~TUNNEL_MORE;
+    if (base === TUNNEL_SOCKET_BINARY || base === TUNNEL_SOCKET_TEXT) {
       if (stream.kind !== "socket") return false;
-      stream.socket.received(decoded.kind, decoded.payload);
+      if (!stream.socket.received(decoded.kind, decoded.payload)) {
+        stream.socket.close(1009, "message too big");
+      }
       return true;
     }
     return false;
@@ -428,8 +465,15 @@ export class PreviewTunnel {
 
 export class PreviewTunnels {
   readonly #byAttempt = new Map<string, PreviewTunnel>();
+  readonly #tunneled = new Set<string>();
 
   attach(tunnel: PreviewTunnel): void {
+    this.#tunneled.delete(tunnel.attemptId);
+    this.#tunneled.add(tunnel.attemptId);
+    if (this.#tunneled.size > REMEMBERED_ATTEMPTS) {
+      const oldest = this.#tunneled.values().next().value;
+      if (oldest !== undefined) this.#tunneled.delete(oldest);
+    }
     const previous = this.#byAttempt.get(tunnel.attemptId);
     this.#byAttempt.set(tunnel.attemptId, tunnel);
     if (previous !== undefined && previous !== tunnel) {
@@ -441,6 +485,10 @@ export class PreviewTunnels {
     if (this.#byAttempt.get(tunnel.attemptId) === tunnel) {
       this.#byAttempt.delete(tunnel.attemptId);
     }
+  }
+
+  everTunneled(attemptId: string): boolean {
+    return this.#tunneled.has(attemptId);
   }
 
   get(attemptId: string): PreviewTunnel | undefined {

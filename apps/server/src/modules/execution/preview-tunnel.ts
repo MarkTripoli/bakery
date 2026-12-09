@@ -23,7 +23,7 @@ import {
   TUNNEL_MAX_FRAME_BYTES,
 } from "../knowledge/previews/tunnel.ts";
 
-const HELLO_TIMEOUT_MS = 10_000;
+const HELLO_TIMEOUT_MS = 3_000;
 const LEASE_RECHECK_MS = 15_000;
 const POLICY = 1008;
 
@@ -49,7 +49,7 @@ const TunnelHello = z.object({
   "First frame a worker sends on its preview tunnel to prove it holds the attempt.",
 );
 
-type TunnelHello = z.infer<typeof TunnelHello>;
+export type TunnelHello = z.infer<typeof TunnelHello>;
 
 export type PreviewTunnelRouteOptions = ExecutionRouteOptions & {
   readonly tunnels?: PreviewTunnels;
@@ -58,6 +58,11 @@ export type PreviewTunnelRouteOptions = ExecutionRouteOptions & {
     options: UpgradeOptions,
   ) => SocketUpgrade;
   readonly leaseRecheckMs?: number;
+  readonly helloTimeoutMs?: number;
+  readonly holdsAttempt?: (
+    attemptId: string,
+    hello: TunnelHello,
+  ) => Promise<boolean>;
 };
 
 async function holdsAttempt(
@@ -146,7 +151,12 @@ export function workerPreviewTunnelRoute(
       return;
     }
   };
-  const helloTimer = setTimeout(refuse, HELLO_TIMEOUT_MS);
+  const helloTimer = setTimeout(
+    refuse,
+    options.helloTimeoutMs ?? HELLO_TIMEOUT_MS,
+  );
+  const holds = options.holdsAttempt ??
+    ((id: string, hello: TunnelHello) => holdsAttempt(options, id, hello));
 
   socket.onmessage = async (event) => {
     if (tunnel !== null) {
@@ -163,7 +173,7 @@ export function workerPreviewTunnelRoute(
     if (hello === null) return refuse();
     let allowed: boolean;
     try {
-      allowed = await holdsAttempt(options, attemptId, hello);
+      allowed = await holds(attemptId, hello);
     } catch (_error) {
       allowed = false;
     }
@@ -183,7 +193,7 @@ export function workerPreviewTunnelRoute(
       if (rechecking) return;
       rechecking = true;
       try {
-        if (!await holdsAttempt(options, attemptId, hello)) {
+        if (!await holds(attemptId, hello)) {
           opened.close(POLICY, "lease ended");
         }
       } catch (_error) {

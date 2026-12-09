@@ -6,6 +6,8 @@ import {
   PreviewTunnel,
   PreviewTunnels,
   TUNNEL_BODY,
+  TUNNEL_CHUNK_BYTES,
+  TUNNEL_MORE,
   TUNNEL_SOCKET_TEXT,
 } from "../../apps/server/src/modules/knowledge/previews/tunnel.ts";
 
@@ -163,4 +165,48 @@ test("a newer tunnel for the attempt replaces the older one", () => {
   assertEquals(tunnels.get("attempt-1"), second.tunnel);
   second.tunnel.close();
   assertEquals(tunnels.get("attempt-1"), undefined);
+});
+
+test("a socket message larger than one frame is split and joined again", () => {
+  const worker = fakeWorker();
+  const socket = worker.tunnel.openSocket("/", new Headers(), []);
+  if (socket === null) throw new Error("no socket");
+  const received: string[] = [];
+  socket.onmessage = (event) => received.push(event.data as string);
+  const id = worker.controls()[0]!.id as number;
+  worker.tunnel.receive(JSON.stringify({ t: "open", id, protocol: "" }));
+  const big = "x".repeat(TUNNEL_CHUNK_BYTES * 2 + 10);
+  socket.send(big);
+  const frames = worker.sent.filter((frame) => typeof frame !== "string")
+    .map((frame) => decodeTunnelData(frame as Uint8Array)!);
+  assertEquals(frames.map((frame) => (frame.kind & TUNNEL_MORE) !== 0), [
+    true,
+    true,
+    false,
+  ]);
+  for (const frame of frames) {
+    worker.tunnel.receive(encodeTunnelData(frame.kind, id, frame.payload));
+  }
+  assertEquals(received, [big]);
+});
+
+test("a response the browser does not read is cut off instead of piling up", async () => {
+  const worker = fakeWorker();
+  const answer = worker.tunnel.fetch({
+    method: "GET",
+    path: "/big",
+    headers: new Headers(),
+    body: null,
+    signal: new AbortController().signal,
+  });
+  const id = worker.controls()[0]!.id as number;
+  worker.tunnel.receive(
+    JSON.stringify({ t: "head", id, status: 200, headers: [] }),
+  );
+  await answer;
+  const chunk = new Uint8Array(TUNNEL_CHUNK_BYTES);
+  for (let sent = 0; sent < 140; sent++) {
+    worker.tunnel.receive(encodeTunnelData(TUNNEL_BODY, id, chunk));
+  }
+  assertEquals(worker.controls().at(-1), { t: "abort", id });
 });

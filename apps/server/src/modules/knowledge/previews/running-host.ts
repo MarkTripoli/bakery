@@ -34,11 +34,7 @@ export type RunningPreviewHostDependencies = {
   readonly previewOrigin: string;
   /** Application origin: the only origin that may post a grant. */
   readonly publicBaseUrl: string;
-  /**
-   * Host the registered ports are reached on. Used only for an attempt with no
-   * open preview tunnel. Never taken from a request.
-   */
-  readonly upstreamHost?: string;
+  readonly sameMachineUpstreamHost?: string;
   /**
    * Asks the live organization authority whether the grantor may still open
    * previews. Asked before a grant is spent and on every proxied request, so
@@ -253,7 +249,8 @@ export function createRunningPreviewHandler(
   dependencies: RunningPreviewHostDependencies,
 ): (request: Request, routeKey: string) => Promise<Response> {
   const appOrigin = new URL(dependencies.publicBaseUrl).origin;
-  const upstreamHost = dependencies.upstreamHost ?? DEFAULT_UPSTREAM_HOST;
+  const upstreamHost = dependencies.sameMachineUpstreamHost ??
+    DEFAULT_UPSTREAM_HOST;
   const timeoutMs = dependencies.upstreamTimeoutMs ??
     DEFAULT_UPSTREAM_TIMEOUT_MS;
   const recheckMs = dependencies.socketRecheckMs ?? DEFAULT_SOCKET_RECHECK_MS;
@@ -362,6 +359,10 @@ export function createRunningPreviewHandler(
     target.pathname = url.pathname;
     target.search = url.search;
     const tunnel = tunnels.get(session.attemptId);
+    if (tunnel === undefined && tunnels.everTunneled(session.attemptId)) {
+      release();
+      return silent();
+    }
     try {
       return await proxyPreviewSocket({
         request,
@@ -450,6 +451,9 @@ export function createRunningPreviewHandler(
         duplex: "half",
       };
       const tunnel = tunnels.get(session.attemptId);
+      if (tunnel === undefined && tunnels.everTunneled(session.attemptId)) {
+        return silent();
+      }
       upstream = tunnel === undefined
         ? await fetch(target, init)
         : await tunnel.fetch({
