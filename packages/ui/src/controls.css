@@ -625,6 +625,9 @@ input.ui-one-time-code-input {
   min-block-size: max(var(--size-field), var(--target-min));
   padding: var(--space-1-5) var(--space-2-5);
 }
+input.ui-text-input--mono {
+  font-family: var(--font-mono);
+}
 input.ui-text-input::placeholder,
 textarea.ui-text-input::placeholder,
 input.ui-password-input__field::placeholder,
