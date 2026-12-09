@@ -2244,14 +2244,12 @@ export type BakeryApiClient = {
       readonly cursor?: string;
       readonly signal?: AbortSignal;
     }) => Promise<ApiResult<IntegrationConnectionPage>>;
-    /** `POST /v1/integration-connections`: connects a provider that takes a token, after a read-only check. */
     readonly create: (options: {
       readonly organizationId: string;
       readonly input: IntegrationConnectionCreate;
       readonly idempotencyKey: string;
       readonly signal?: AbortSignal;
     }) => Promise<ApiResult<IntegrationConnection>>;
-    /** `PATCH /v1/integration-connections/:id`: enable, disable, rename or replace the token. */
     readonly update: (options: {
       readonly organizationId: string;
       readonly id: string;
