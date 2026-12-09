@@ -58,7 +58,7 @@ test(
   },
 );
 
-test("a worker run from a source checkout may read every package its own code imports", async () => {
+test("a worker run from a source checkout may read, and the compose worker may mount, every package its own code imports", async () => {
   const sources = new URL("../../apps/worker/src/", import.meta.url);
   const imported = new Set<string>();
   for (const name of await readdir(sources)) {
@@ -78,6 +78,16 @@ test("a worker run from a source checkout may read every package its own code im
     BAKERY_SERVER_URL: "https://bakery.example.test",
     BAKERY_WORKER_STATE_DIR: "/var/lib/bakery-worker/state",
   }, "/workspace");
+  const compose = await readFile(
+    new URL("../../infra/compose.yaml", import.meta.url),
+    "utf8",
+  );
+  assertEquals(
+    [...imported].filter((name) =>
+      !compose.includes(`../packages/${name}:/workspace/packages/${name}:ro`)
+    ).sort(),
+    [],
+  );
   assertEquals(
     [...imported].filter((name) =>
       !grants.read.includes(`/workspace/packages/${name}`)
