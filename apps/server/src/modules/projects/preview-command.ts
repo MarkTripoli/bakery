@@ -211,6 +211,10 @@ export async function putRepositoryPreviewCommand(
   const repositoryId = requireRepositoryId(context);
   const verdict = validatePreviewCommand(input.command);
   if (!verdict.ok) throw unprocessable(["command"], verdict.reason);
+  const expectedVersion = requireCommandMetadata(context).expectedVersion;
+  if (expectedVersion === undefined) {
+    throw new StandardError({ code: "PRECONDITION_REQUIRED" });
+  }
   const archived = await readRepositoryArchived(
     transaction,
     organizationId,
@@ -223,16 +227,12 @@ export async function putRepositoryPreviewCommand(
       params: { reason: "repository_archived" },
     });
   }
-  const expectedVersion = requireCommandMetadata(context).expectedVersion;
   const stored = await readPreviewCommandState(
     transaction,
     organizationId,
     repositoryId,
     { lock: true },
   );
-  if (expectedVersion === undefined) {
-    throw new StandardError({ code: "PRECONDITION_REQUIRED" });
-  }
   if (expectedVersion !== stored.version) {
     throw new StandardError({ code: "PRECONDITION_FAILED" });
   }

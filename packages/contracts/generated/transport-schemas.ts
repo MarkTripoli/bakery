@@ -3807,7 +3807,7 @@ const transportSchemas = {
       ],
       "rules": [
         "Organization admin. Idempotency-Key is required. A strong If-Match with the current version is required on every save, \"1\" before the first save (428 when missing, 412 when stale).",
-        "A command is trimmed, must not be empty, must be one line and at most 500 characters. A port must be a whole number from 1 to 65535. A failure answers 422 UNPROCESSABLE with reason preview_command_empty, preview_command_multiline, preview_command_too_long or preview_port_invalid at command or port. An archived repository answers 409 STATE_CONFLICT repository_archived; one in another organization answers 404."
+        "A command is trimmed, must not be empty and must be one line; an empty or multi-line command answers 422 UNPROCESSABLE with reason preview_command_empty or preview_command_multiline at command. A command over 500 characters or a port that is not a whole number from 1 to 65535 answers 400. An archived repository answers 409 STATE_CONFLICT repository_archived; one in another organization answers 404."
       ],
       "description": "Replaces the command and port that start the preview dev server of a repository. The setting is not part of the repository profile and is not versioned with the working settings, so it applies from the next preview start."
     },
