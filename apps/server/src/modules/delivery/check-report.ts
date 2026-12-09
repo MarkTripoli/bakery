@@ -1,6 +1,8 @@
 import { z } from "zod";
 import {
   CHECK_KINDS,
+  CHECK_BLOCKED_HOST_MAX_LENGTH,
+  CHECK_BLOCKED_HOSTS_MAX_ITEMS,
   CHECK_OBSERVATION_MAX_ITEMS,
   CHECK_REASONS,
   CHECK_RESULTS,
@@ -104,8 +106,10 @@ const ReportObservationSchema = z.object({
     "no evidence artifact was published.",
   ),
   blockedHosts: z.array(
-    z.string().min(1).max(253).describe("One exact lowercase host name."),
-  ).min(1).max(CHECK_OBSERVATION_MAX_ITEMS).optional().describe(
+    z.string().min(1).max(CHECK_BLOCKED_HOST_MAX_LENGTH).describe(
+      "One exact lowercase host name.",
+    ),
+  ).min(1).max(CHECK_BLOCKED_HOSTS_MAX_ITEMS).optional().describe(
     "Hosts the command tried to reach that are not on the repository list; present only with the blocked_host reason.",
   ),
 }).strict().describe("One worker-reported observation of a fixed command.");

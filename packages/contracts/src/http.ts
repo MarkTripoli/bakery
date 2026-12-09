@@ -870,6 +870,7 @@ export function createNormalizedCommandMetadata(
       "integrationAppRegistrations.put",
       "integrationClientCredentials.put",
       "mcpToolClassifications.put",
+      "repositoryCheckHosts.put",
       "scopeProfiles.put",
       "skillStorageSettings.put",
       "storageFiles.put",

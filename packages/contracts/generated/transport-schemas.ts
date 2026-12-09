@@ -3776,7 +3776,7 @@ const transportSchemas = {
         }
       ],
       "rules": [
-        "Organization admin. Idempotency-Key is required. Once a list is stored a strong If-Match with its version is required (428 when missing, 412 when stale); before the first save If-Match must be absent or name version 0.",
+        "Organization admin. Idempotency-Key is required. Once a list is stored a strong If-Match with its version is required (428 when missing, 412 when stale); before the first save If-Match must be absent.",
         "Each entry must be a DNS host name of at least two labels: no scheme, port, path, wildcard, IP address, trailing dot or localhost; upper case is lowered. An invalid entry, a duplicate or more than 32 entries answers 422 UNPROCESSABLE with reason check_host_invalid, check_host_duplicate or check_hosts_too_many at hosts.N. An archived repository answers 409 STATE_CONFLICT repository_archived; one in another organization answers 404."
       ],
       "description": "Replaces the list of hosts a repository's checks may reach. The list is not part of the repository profile, so saving it changes no profile digest; the next check job of the repository receives it."
@@ -24815,6 +24815,10 @@ const transportSchemas = {
         "durationMs": {
           "min": 0,
           "max": 86400000
+        },
+        "blockedHosts": {
+          "minItems": 1,
+          "maxItems": 3
         }
       },
       "description": "One worker-reported observation of a fixed policy command, carried inside CheckOutput. The worker describes what it observed; the server recomputes every identity from its own admission pins, verifies the report against them and writes the check_runs row itself, so a forged or inconsistent observation is rejected and writes nothing.",
@@ -24829,7 +24833,7 @@ const transportSchemas = {
         "durationMs": "Wall-clock milliseconds the check ran, zero when it never started.",
         "outputDigest": "SHA-256 of the captured redacted output bytes, or null when none was captured.",
         "evidence": "Artifact version holding the captured output; its sha256 must equal outputDigest and it must belong to the reporting job's step.",
-        "blockedHosts": "Hosts the command tried to reach that are not on the repository list, for a blocked_host result; absent otherwise."
+        "blockedHosts": "Up to three hosts, each at most 80 characters, that the command tried to reach and that are not on the repository list; present only with the blocked_host reason."
       },
       "optionalFields": [
         "blockedHosts"
