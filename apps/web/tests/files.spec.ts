@@ -148,9 +148,7 @@ for (
       await expect(page.getByRole("heading", { name: "Files", level: 1 }))
         .toBeVisible();
       const files = page.getByTestId("files-page");
-      await expect(
-        files.getByRole("link", { name: "Repositories", exact: true }),
-      )
+      await expect(files.getByRole("link", { name: "Projects", exact: true }))
         .toBeVisible();
       await expect(files.getByRole("link", { name: "Shared", exact: true }))
         .toBeVisible();
@@ -250,7 +248,7 @@ for (
       );
       if (viewport.name === "phone") {
         // A phone has a link back to the parent, not the whole trail.
-        await expect(page.getByRole("link", { name: "Back to Repositories" }))
+        await expect(page.getByRole("link", { name: "Back to Projects" }))
           .toBeVisible();
       } else {
         await expect(

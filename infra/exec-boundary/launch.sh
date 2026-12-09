@@ -9,7 +9,7 @@ RESTRICTION=/proc/sys/kernel/apparmor_restrict_unprivileged_userns
 
 usage() {
   printf '%s\n' \
-    'usage: launch.sh (--exec PATH)... | --ro-root [--hide PATH]... [--ro PATH]... [--rw PATH]... [--env NAME]... [--no-net] [--hosts FILE] [--uid N] [--gid N] [--hostname NAME] [--proc] [--cwd DIR] -- COMMAND [ARG]...' \
+    'usage: launch.sh [--bwrap PATH] (--exec PATH)... | --ro-root [--hide PATH]... [--ro PATH]... [--rw PATH]... [--symlink TARGET PATH]... [--env NAME]... [--no-net] [--hosts FILE] [--uid N] [--gid N] [--hostname NAME] [--proc] [--cwd DIR] -- COMMAND [ARG]...' \
     '--proc gives the command its own pid namespace and a fresh /proc; the launcher then stays as its parent, forwards TERM, INT and HUP to it and returns its exit status' \
     '--exec binds a binary and its libraries read-only; nothing else of the host tree is visible, so a listed shell script also needs its interpreter listed' \
     '--ro-root binds / read-only; --hide empties a path, then --ro and --rw rebind what must stay readable or writable' \
@@ -37,6 +37,7 @@ execs=()
 hides=()
 ros=()
 rws=()
+links=()
 names=()
 rooted=0
 no_net=0
@@ -48,10 +49,12 @@ uid=
 gid=
 while [ "$#" -gt 0 ]; do
   case "$1" in
+    --bwrap) [ "$#" -ge 2 ] || usage; absolute "$2"; BWRAP=$2; shift 2 ;;
     --exec) [ "$#" -ge 2 ] || usage; absolute "$2"; execs+=("$2"); shift 2 ;;
     --hide) [ "$#" -ge 2 ] || usage; absolute "$2"; hides+=("$2"); shift 2 ;;
     --ro) [ "$#" -ge 2 ] || usage; absolute "$2"; ros+=("$2"); shift 2 ;;
     --rw) [ "$#" -ge 2 ] || usage; absolute "$2"; rws+=("$2"); shift 2 ;;
+    --symlink) [ "$#" -ge 3 ] || usage; absolute "$3"; links+=("$2" "$3"); shift 3 ;;
     --env)
       [ "$#" -ge 2 ] || usage
       case "$2" in
@@ -96,6 +99,7 @@ if [ "$rooted" -eq 1 ]; then
 else
   [ "${#execs[@]}" -ge 1 ] || usage
   [ "${#hides[@]}" -eq 0 ] || usage
+  [ "${#links[@]}" -eq 0 ] || usage
 fi
 
 [ -x "$BWRAP" ] || refuse "no bwrap"
@@ -184,6 +188,9 @@ for path in "${rws[@]}"; do
   [ -e "$path" ] || refuse "missing $path"
   args+=(--bind "$path" "$path")
 done
+for ((index = 0; index < ${#links[@]}; index += 2)); do
+  args+=(--symlink "${links[index]}" "${links[index + 1]}")
+done
 
 if [ -n "$hosts" ]; then
   [ -f "$hosts" ] || refuse "missing $hosts"
@@ -215,7 +222,7 @@ fi
 if ! trial_error=$("$BWRAP" "${args[@]}" "${trial_binds[@]}" -- "${trial[@]}" 2>&1 > /dev/null); then
   if [ -r "$RESTRICTION" ] && [ "$(< "$RESTRICTION")" = 1 ] &&
     ! "$BWRAP" --unshare-user --ro-bind / / -- "$TRUE" > /dev/null 2>&1; then
-    refuse "trial run failed; this host restricts user namespaces (kernel.apparmor_restrict_unprivileged_userns is 1). A native worker needs an AppArmor profile that allows userns for /usr/bin/bwrap and /usr/bin/unshare. A Docker Compose install: install and load the AppArmor profile bakery-server persistently (sudo install -m 0644 infra/exec-boundary/apparmor/bakery-server /etc/apparmor.d/bakery-server && sudo apparmor_parser -r -W /etc/apparmor.d/bakery-server), then start with infra/compose.apparmor.yaml (scripts/deploy/compose.sh adds it)"
+    refuse "trial run failed; this host restricts user namespaces (kernel.apparmor_restrict_unprivileged_userns is 1). A native worker: run the Add machine command again, which sets up the worker's copy of Bubblewrap. A Docker Compose install: install and load the AppArmor profile bakery-server persistently (sudo install -m 0644 infra/exec-boundary/apparmor/bakery-server /etc/apparmor.d/bakery-server && sudo apparmor_parser -r -W /etc/apparmor.d/bakery-server), then start with infra/compose.apparmor.yaml (scripts/deploy/compose.sh adds it)"
   fi
   refuse "trial run failed${trial_error:+: ${trial_error%%$'\n'*}}"
 fi

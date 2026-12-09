@@ -470,7 +470,7 @@ test.describe("who may change it, and what the page cannot know", () => {
 
   test("a forbidden read is its own state", async ({ page }) => {
     await open(page, { repositoryStatus: 403 });
-    await expect(page.getByText("You don’t have access to Projects"))
+    await expect(page.getByText("You don’t have access to Repositories"))
       .toBeVisible();
   });
 

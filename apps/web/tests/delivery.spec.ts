@@ -707,32 +707,33 @@ for (
     });
 
     if (viewport.name === "desktop") {
-      test("the rail lists Delivery for a reader with metric:read", async ({ page }) => {
+      test("Settings lists Results for a reader with metric:read", async ({ page }) => {
         await deliveryFixture(page);
         await page.route(
           "**/v1/organizations/*/effective-access",
           (route) => access(route, ["metric:read"]),
         );
-        await page.goto("/delivery");
-        await expect(page.getByRole("link", { name: "Results", exact: true }))
-          .toBeVisible();
+        await page.goto("/settings");
+        await expect(
+          page.getByRole("main").getByRole("link", { name: /^Results/ }),
+        ).toBeVisible();
         await page.mouse.move(700, 700);
-        await still(page, "delivery-rail");
+        await still(page, "delivery-settings");
       });
 
-      test("the rail does not list Delivery without metric:read", async ({ page }) => {
+      test("Settings does not list Results without metric:read", async ({ page }) => {
         await deliveryFixture(page);
         await page.route(
           "**/v1/organizations/*/effective-access",
           (route) => access(route, []),
         );
-        await page.goto("/delivery");
+        await page.goto("/settings");
         await expect(
-          page.getByRole("link", { name: "Repositories", exact: true }),
-        )
-          .toBeVisible();
-        await expect(page.getByRole("link", { name: "Results", exact: true }))
-          .toHaveCount(0);
+          page.getByRole("main").getByRole("link", { name: /^Repositories/ }),
+        ).toBeVisible();
+        await expect(
+          page.getByRole("main").getByRole("link", { name: /^Results/ }),
+        ).toHaveCount(0);
       });
     }
   });

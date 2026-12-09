@@ -2272,7 +2272,7 @@ workerSupervisor
 
 Claim is a short transaction: lock the host to enforce capacity, recheck authorization/capabilities, select an eligible queued job with `FOR UPDATE SKIP LOCKED`, then create the attempt/lease/fence. Network and filesystem work start after commit. No lock is held while a harness runs. An indexed eligibility query and jitter are enough initially. [Postgres queue locking](https://www.postgresql.org/docs/current/sql-select.html)
 
-Heartbeat defaults to 15 seconds; lease TTL to 45 seconds. Lease renewal is a separate request; output and heartbeat do not renew it implicitly. A wakeup is a hint: durable completion reads before/after waits and timeout reconciliation cover completion-before-subscription. Inngest checkpoints retain IDs and bounded results, never a token stream or downloaded skill directory.
+Heartbeat defaults to 15 seconds; lease TTL to 300 seconds, renewed at least every heartbeat interval, so an attempt survives a few minutes without a reachable server and a silent machine is reclaimed after five. Lease renewal is a separate request; output and heartbeat do not renew it implicitly. A wakeup is a hint: durable completion reads before/after waits and timeout reconciliation cover completion-before-subscription. Inngest checkpoints retain IDs and bounded results, never a token stream or downloaded skill directory.
 
 ### 2 · Fetch a skill revision once; reuse verified local files
 

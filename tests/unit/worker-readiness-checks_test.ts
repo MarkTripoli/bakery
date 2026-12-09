@@ -23,7 +23,11 @@ import { createScriptedHarnessExecutor } from "../../apps/worker/src/scripted-ha
 import { createCodexHarnessExecutor } from "../../apps/worker/src/codex-harness.ts";
 import { HARNESS_WORKTREE_DIRTY_REASON } from "../../apps/worker/src/harness-common.ts";
 import { prepareScratchRepository } from "../helpers/harness.ts";
-import { createReviewerExecutor } from "../../apps/worker/src/reviewer.ts";
+import {
+  createReviewerExecutor,
+  REVIEWER_LIMITS,
+} from "../../apps/worker/src/reviewer.ts";
+import { WORKER_STALE_AFTER_SECONDS } from "../../packages/persistence/src/constants.ts";
 import {
   disposeRig,
   fakeClaude,
@@ -571,6 +575,13 @@ test("a reviewer host whose CLI keeps failing stops requesting the reviewer capa
   assertEquals(reviewer.status, "fail");
   assertFalse((reviewer.reason ?? "").includes("/"));
   assertEquals(claimed, ["model"]);
+});
+
+test("a hung reviewer probe plus one heartbeat interval stays under the stale limit", () => {
+  assert(
+    REVIEWER_LIMITS.probeWaitMs + MAX_HEARTBEAT_INTERVAL_MS <
+      WORKER_STALE_AFTER_SECONDS * 1000,
+  );
 });
 
 test("a reviewer host that is not signed in leaves the failure to the model access check", async () => {

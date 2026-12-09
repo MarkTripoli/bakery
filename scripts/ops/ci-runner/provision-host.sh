@@ -105,6 +105,14 @@ done
 sudo -l -U "$CI_USER" 2>&1 | grep -q 'is not allowed to run sudo' ||
   { echo "$CI_USER has sudo rights; remove them first" >&2; exit 1; }
 loginctl enable-linger "$CI_USER"
+
+log "apparmor: the worker's own copy of bubblewrap"
+install -m 0644 "$files/bakery-worker-bwrap" /etc/apparmor.d/bakery-worker-bwrap
+apparmor_parser -r -W /etc/apparmor.d/bakery-worker-bwrap
+install -m 0644 "$files/bakery-worker-bwrap.service" "$files/bakery-worker-bwrap.path" /etc/systemd/system/
+systemctl daemon-reload
+systemctl enable bakery-worker-bwrap.service bakery-worker-bwrap.path
+systemctl restart bakery-worker-bwrap.service bakery-worker-bwrap.path
 for _ in $(seq 1 30); do [ -S /run/user/$CI_UID/bus ] && break; sleep 1; done
 [ -S /run/user/$CI_UID/bus ] || { echo "user bus for $CI_USER did not appear" >&2; exit 1; }
 # A manager started before the profile was loaded runs unconfined-by-name; re-exec picks it up.

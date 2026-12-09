@@ -337,8 +337,7 @@ test.describe("auth journey", () => {
       },
     );
 
-    await expect(page).toHaveURL("/");
-    await expect(page.getByTestId("health-ready")).toBeVisible();
+    await expect(page).toHaveURL("/tasks/new");
 
     const cookies = await page.context().cookies();
     const sessionCookie = cookies.find((cookie) =>
@@ -394,8 +393,7 @@ test.describe("auth journey", () => {
         },
       );
 
-      await expect(mobilePage).toHaveURL("/");
-      await expect(mobilePage.getByTestId("health-ready")).toBeVisible();
+      await expect(mobilePage).toHaveURL("/tasks/new");
     } finally {
       await mobileContext.close();
     }
@@ -422,7 +420,7 @@ test.describe("auth journey", () => {
 
     await page.goto("/sign-in");
     await signIn(page, ADMIN_EMAIL, ADMIN_PASSWORD);
-    await expect(page).toHaveURL("/");
+    await expect(page).toHaveURL("/tasks/new");
 
     const cookies = await page.context().cookies();
     const sessionCookie = cookies.find((cookie) =>
@@ -458,7 +456,7 @@ test.describe("auth journey", () => {
 
     await page.goto("/sign-in");
     await signIn(page, ADMIN_EMAIL, ADMIN_PASSWORD);
-    await expect(page).toHaveURL("/");
+    await expect(page).toHaveURL("/tasks/new");
 
     // Earlier assertions each sign the admin in without signing out, so the
     // account can already hold other live sessions by the time this runs;
@@ -476,7 +474,7 @@ test.describe("auth journey", () => {
     const otherPage = await otherContext.newPage();
     await otherPage.goto("/sign-in");
     await signIn(otherPage, ADMIN_EMAIL, ADMIN_PASSWORD);
-    await expect(otherPage).toHaveURL("/");
+    await expect(otherPage).toHaveURL("/tasks/new");
 
     await page.goto("/settings/sessions");
     await expect(page.getByTestId("sessions-settings")).toBeVisible();
@@ -563,8 +561,9 @@ test.describe("auth journey", () => {
 
       await page.goto("/sign-in");
       await signIn(page, ADMIN_EMAIL, ADMIN_PASSWORD);
-      await expect(page).toHaveURL("/");
+      await expect(page).toHaveURL("/tasks/new");
 
+      await page.goto("/status");
       await expect(page.getByTestId("health-ready")).toBeVisible();
       const observedReadiness = await readiness;
       expect(observedReadiness?.status).toBe(200);
@@ -695,7 +694,7 @@ test.describe("auth journey", () => {
 
       await page.goto("/sign-in");
       await signIn(page, ADMIN_EMAIL, ADMIN_PASSWORD);
-      await expect(page).toHaveURL("/");
+      await expect(page).toHaveURL("/tasks/new");
 
       const invitedEmail = `browser-invited-${tag}@example.test`.toLowerCase();
       const invitedPassword = `Browser-Invited-${tag}-1`;
@@ -793,7 +792,7 @@ test.describe("auth journey", () => {
         }),
       ).toBeVisible();
       await inviteePage.getByTestId("invitation-open-organization").click();
-      await expect(inviteePage).toHaveURL("/");
+      await expect(inviteePage).toHaveURL("/tasks/new");
 
       const scoped = await requestUntilAccepted(() =>
         inviteePage.request.get("/v1/tasks", {
@@ -853,7 +852,7 @@ test.describe("auth journey", () => {
 
     await page.goto("/sign-in");
     await signIn(page, ADMIN_EMAIL, ADMIN_PASSWORD);
-    await expect(page).toHaveURL("/");
+    await expect(page).toHaveURL("/tasks/new");
 
     // `GET /v1/me` never returns `AUTH_FORBIDDEN` for a merely
     // zero-organization-membership principal — `identityGet`
@@ -925,7 +924,7 @@ test.describe("auth journey", () => {
     expect(forbiddenResponse.status()).toBe(403);
     const forbiddenBody = await forbiddenResponse.json() as { code?: string };
     expect(forbiddenBody.code).toBe("AUTH_FORBIDDEN");
-    await expect(forbiddenPage).toHaveURL("/");
+    await expect(forbiddenPage).toHaveURL("/tasks/new");
     await expect(forbiddenPage.getByTestId("startup-error")).toBeVisible();
     await expect(
       forbiddenPage.getByRole("heading", {
@@ -953,7 +952,7 @@ test.describe("auth journey", () => {
 
     await page.goto("/sign-in");
     await signIn(page, ADMIN_EMAIL, ADMIN_PASSWORD);
-    await expect(page).toHaveURL("/");
+    await expect(page).toHaveURL("/tasks/new");
 
     const hostileHeaders = {
       origin: "https://hostile.example.test",
@@ -1021,7 +1020,7 @@ test.describe("auth journey", () => {
 
     await page.goto("/sign-in");
     await signIn(page, ADMIN_EMAIL, ADMIN_PASSWORD);
-    await expect(page).toHaveURL("/");
+    await expect(page).toHaveURL("/tasks/new");
 
     // Paper `security` → `two-factor` → `totp-setup`: every step of
     // enrolment is its own page under /settings/security (no dialogs).
@@ -1173,7 +1172,7 @@ test.describe("auth journey", () => {
         }).click();
       },
     );
-    await expect(page).toHaveURL("/");
+    await expect(page).toHaveURL("/tasks/new");
 
     // Sign out, sign in -> /sign-in/two-factor -> /sign-in/recovery-code.
     await signOutThroughPage(page);
@@ -1195,7 +1194,7 @@ test.describe("auth journey", () => {
         }).click();
       },
     );
-    await expect(page).toHaveURL("/");
+    await expect(page).toHaveURL("/tasks/new");
 
     // The same backup code in a new context is a single-use code: invalid.
     const replayContext = await browser.newContext();
@@ -1343,6 +1342,6 @@ test.describe("auth journey", () => {
     // Sign out, sign in -> straight to / without a challenge.
     await signOutThroughPage(page);
     await signIn(page, ADMIN_EMAIL, ADMIN_PASSWORD);
-    await expect(page).toHaveURL("/");
+    await expect(page).toHaveURL("/tasks/new");
   });
 });

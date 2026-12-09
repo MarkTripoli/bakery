@@ -1,8 +1,18 @@
 import { test } from "node:test";
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdtempSync, rmSync } from "node:fs";
+import {
+  copyFileSync,
+  cpSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
 import { hostname, tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
+import process from "node:process";
 import { assert, assertEquals, assertNotEquals } from "../helpers/assert.ts";
 import { nodeDirectory } from "../helpers/node-directory.ts";
 
@@ -36,18 +46,22 @@ const classes: Record<string, string[]> = {
   ],
 };
 
-function plan(stateDir: string): string[] {
+function plan(
+  stateDir: string,
+  path = `${nodeDirectory}:/usr/bin:/bin`,
+): string[] {
   const output = spawnSync("/usr/bin/bash", [
     "scripts/run-worker.sh",
     "--print-plan",
   ], {
     cwd: workerRoot,
     env: {
-      PATH: `${nodeDirectory}:/usr/bin:/bin`,
+      PATH: path,
       HOME: stateDir,
       BAKERY_SERVER_URL: "http://127.0.0.1:8000",
       BAKERY_WORKER_STATE_DIR: join(stateDir, "state"),
       BAKERY_WORKER_CAPABILITIES: "git",
+      BAKERY_WORKER_AGENT_WORKSPACE: join(stateDir, "workspace"),
     },
     encoding: "utf8",
   });
@@ -114,6 +128,59 @@ test("the worker boundary shows the worker a fixed host name, not the host's", (
     assertEquals(run.status, 0, run.stderr);
     assertEquals(run.stdout.trim(), "bakery-worker");
     assertNotEquals(run.stdout.trim(), hostname());
+  } finally {
+    rmSync(scratch, { recursive: true, force: true });
+  }
+});
+
+test("a node under a hidden folder still brings its package tools along", () => {
+  const scratch = mkdtempSync(join(tmpdir(), "bakery-node-tools-"));
+  try {
+    const bin = join(scratch, "node-24", "bin");
+    const modules = join(scratch, "node-24", "lib", "node_modules");
+    mkdirSync(bin, { recursive: true });
+    copyFileSync(process.execPath, join(bin, "node"));
+    cpSync(
+      join(
+        dirname(dirname(process.execPath)),
+        "lib",
+        "node_modules",
+        "corepack",
+      ),
+      join(modules, "corepack"),
+      { recursive: true },
+    );
+    symlinkSync(
+      "../lib/node_modules/corepack/dist/corepack.js",
+      join(bin, "corepack"),
+    );
+    mkdirSync(join(modules, "agent"), { recursive: true });
+    writeFileSync(join(modules, "agent", "cli.js"), "#!/usr/bin/env node\n", {
+      mode: 0o755,
+    });
+    symlinkSync("../lib/node_modules/agent/cli.js", join(bin, "claude"));
+    writeFileSync(join(bin, "private-notes"), "not a package tool\n");
+    mkdirSync(join(scratch, "workspace"));
+    symlinkSync(join(scratch, "node-24"), join(scratch, "current"));
+    const searched = `${join(scratch, "current", "bin")}:/usr/bin:/bin`;
+    const argv = plan(scratch, searched);
+    const separator = argv.indexOf("--");
+    assertEquals(argv[separator + 1], join(bin, "node"));
+    const [launcher, ...flags] = argv.slice(0, separator);
+    const run = spawnSync(
+      launcher!,
+      [
+        ...flags,
+        "--",
+        "/bin/sh",
+        "-c",
+        `corepack --version && ${join(bin, "claude")} && test ! -e ${
+          join(bin, "private-notes")
+        }`,
+      ],
+      { env: { PATH: `${bin}:/usr/bin:/bin` }, encoding: "utf8" },
+    );
+    assertEquals(run.status, 0, run.stderr);
   } finally {
     rmSync(scratch, { recursive: true, force: true });
   }

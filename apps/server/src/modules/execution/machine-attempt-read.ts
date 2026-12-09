@@ -1,6 +1,7 @@
 import type { Context } from "hono";
 import { contractSchemas } from "@bakery/contracts/contracts";
 import { StandardError } from "@bakery/contracts/http";
+import { machineHeardSql } from "@bakery/persistence/machine-readiness";
 import type { AuthVariables } from "../auth/middleware.ts";
 import {
   type CursorBinding,
@@ -16,11 +17,14 @@ import type { ExecutionRouteOptions } from "./shared.ts";
 
 type AttemptState = "now" | "needs_attention" | "finished";
 
+const MACHINE_HEARD = machineHeardSql("host");
+
 const ATTEMPT_STATE_SQL = `case
   when a.status = 'lost' then 'needs_attention'
   when a.status in ('completed', 'failed', 'canceled') then 'finished'
   when a.status = 'quarantined' or a.fence <> job.current_fence
-    or a.lease_expires_at <= clock_timestamp() then 'needs_attention'
+    or a.lease_expires_at <= clock_timestamp() or not ${MACHINE_HEARD}
+    then 'needs_attention'
   else 'now' end`;
 
 const LEASE_STATE_SQL = `case
@@ -28,6 +32,7 @@ const LEASE_STATE_SQL = `case
   when a.status in ('completed', 'failed', 'canceled') then 'closed'
   when a.status = 'quarantined' or a.fence <> job.current_fence then 'unknown'
   when a.lease_expires_at <= clock_timestamp() then 'expired'
+  when not ${MACHINE_HEARD} then 'unknown'
   else 'active' end`;
 
 function parseQuery(context: Context<{ Variables: AuthVariables }>) {
@@ -84,6 +89,8 @@ async function readMachineAttempts(
      from bakery.job_attempts a
      join bakery.jobs job
        on job.organization_id = a.organization_id and job.id = a.job_id
+     join bakery.worker_hosts host
+       on host.organization_id = a.organization_id and host.id = a.worker_host_id
      left join bakery.run_steps step
        on step.organization_id = job.organization_id and step.id = job.run_step_id
      left join bakery.workflow_runs run

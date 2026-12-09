@@ -144,9 +144,7 @@ export const REVIEWER_LIMITS = Object.freeze({
   readinessOkMs: 300_000,
   /** How long a negative probe is trusted. */
   readinessFailMs: 15_000,
-  /** How long the CLI version probe may take before it counts as a failure. */
-  probeWaitMs: 10_000,
-  /** Consecutive failed CLI probes before the check reports a failure. */
+  probeWaitMs: 5_000,
   probeFailuresToReport: 2,
 });
 export type ReviewerLimits = {

@@ -123,8 +123,18 @@ test("an unknown or not-enabled harness fails the attempt and never falls back",
     assignment("job-other", { harness: "gemini" }),
     signal,
   );
+  const reviewNotEnabled = await dispatcher.execute(
+    {
+      jobId: "job-review-pi",
+      action: "review.independent",
+      agentConfig: { harness: "pi" },
+    } as unknown as JobAssignment,
+    signal,
+  );
   assertEquals(notEnabled.status, "failed");
   assertEquals(faultCode(notEnabled), "HARNESS_NOT_ENABLED");
+  assertEquals(reviewNotEnabled.status, "failed");
+  assertEquals(faultCode(reviewNotEnabled), "HARNESS_NOT_ENABLED");
   assertEquals(unknown.status, "failed");
   assertEquals(faultCode(unknown), "HARNESS_UNKNOWN");
   assertEquals(ran, []);

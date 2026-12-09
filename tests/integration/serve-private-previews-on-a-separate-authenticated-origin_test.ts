@@ -106,6 +106,15 @@ async function liveAttempt(fixture: WorkerFixture, name: string) {
   return { worker, job, assignment };
 }
 
+function heard(fixture: WorkerFixture, offset: string) {
+  return fixture.pgDatabase.query(
+    `update bakery.worker_hosts
+        set last_heartbeat_at = clock_timestamp() + $2::interval
+      where organization_id = $1`,
+    [fixture.organizationId, offset],
+  );
+}
+
 function register(
   fixture: WorkerFixture,
   worker: RegisteredWorker,
@@ -392,6 +401,7 @@ Deno.test("the preview is read as what it is now, not as what it was registered 
         "update bakery.previews set expires_at = now() + interval '1 hour' where id = $1",
         [preview.id],
       );
+      await heard(fixture, "0 seconds");
     };
     const expectState = async (
       status: string,
@@ -432,6 +442,10 @@ Deno.test("the preview is read as what it is now, not as what it was registered 
       "update bakery.job_attempts set status = 'lost' where id = $1",
       [assignment.attemptId],
     );
+    await expectState("stopped", "machine_lost");
+    await reset();
+
+    await heard(fixture, "-2 minutes");
     await expectState("stopped", "machine_lost");
     await reset();
 
@@ -547,6 +561,21 @@ Deno.test("stopping a preview ends it for everyone and every open session", () =
     assertEquals(refused.status, 409);
     const items = await listRun(fixture, job.runId);
     assertEquals(items[0].stoppedBy, fixture.principalId);
+  }, options));
+
+Deno.test("a person's stop holds after a silent machine is heard again", () =>
+  withWorkerFixture(async (fixture) => {
+    const { preview, job } = await openPreview(fixture, "preview-silent-stop");
+    await heard(fixture, "-2 minutes");
+    const stopped = await person(fixture, `/v1/previews/${preview.id}/stop`, {
+      method: "POST",
+      headers: { "idempotency-key": crypto.randomUUID() },
+    });
+    assertEquals(stopped.status, 201, await stopped.clone().text());
+    await stopped.body?.cancel();
+    await heard(fixture, "0 seconds");
+    const [item] = await listRun(fixture, job.runId);
+    assertEquals([item.status, item.stopReason], ["stopped", "person"]);
   }, options));
 
 Deno.test("one person's access can be ended and only by that person", () =>

@@ -69021,7 +69021,7 @@
               "type": "integer",
               "minimum": 5,
               "maximum": 300,
-              "description": "Requested lease duration in seconds for the renewed lease, bounded to 5-300 seconds; the default lease TTL used elsewhere is 45 seconds. LeaseRenewal.leaseSeconds must be at least 5. LeaseRenewal.leaseSeconds must be at most 300."
+              "description": "Requested lease duration in seconds for the renewed lease, bounded to 5-300 seconds; the default lease TTL used elsewhere is 300 seconds. LeaseRenewal.leaseSeconds must be at least 5. LeaseRenewal.leaseSeconds must be at most 300."
             },
             "workerSessionId": {
               "description": "Current worker process-session UUID. Protocol v2 runtime requires it and authenticates it against both the host's current session and this attempt's session binding before a renewal mutation.",
@@ -334378,7 +334378,7 @@
           "type": "integer",
           "minimum": 5,
           "maximum": 300,
-          "description": "Requested lease duration in seconds for the renewed lease, bounded to 5-300 seconds; the default lease TTL used elsewhere is 45 seconds. LeaseRenewal.leaseSeconds must be at least 5. LeaseRenewal.leaseSeconds must be at most 300."
+          "description": "Requested lease duration in seconds for the renewed lease, bounded to 5-300 seconds; the default lease TTL used elsewhere is 300 seconds. LeaseRenewal.leaseSeconds must be at least 5. LeaseRenewal.leaseSeconds must be at most 300."
         },
         "workerSessionId": {
           "description": "Current worker process-session UUID. Protocol v2 runtime requires it and authenticates it against both the host's current session and this attempt's session binding before a renewal mutation.",
