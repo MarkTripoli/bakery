@@ -13,6 +13,9 @@ import { canonicalJson, sha256Hex } from "./workflow-compiler/canonical.ts";
 /** Most observations one `quality.check` result may carry. */
 export const CHECK_OBSERVATION_MAX_ITEMS = 32;
 
+export const CHECK_BLOCKED_HOSTS_MAX_ITEMS = 3;
+export const CHECK_BLOCKED_HOST_MAX_LENGTH = 80;
+
 /**
  * The only revision a `quality.check` of a fixed policy accepts: a full,
  * lowercase 40-character commit id. A ref would let the worker choose what it
@@ -58,6 +61,7 @@ export const CHECK_REASONS = Object.freeze(
     "tool_missing",
     "unsupported_checker",
     "revision_unavailable",
+    "blocked_host",
     "skipped",
     "metadata_missing",
     "metadata_too_large",
@@ -91,6 +95,7 @@ export const CHECK_REASON_RESULTS: Readonly<Record<CheckReason, CheckResult>> =
     tool_missing: "unavailable",
     unsupported_checker: "unavailable",
     revision_unavailable: "unavailable",
+    blocked_host: "failed",
     skipped: "unavailable",
     metadata_missing: "unavailable",
     metadata_too_large: "unavailable",

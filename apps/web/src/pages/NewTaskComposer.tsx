@@ -26,6 +26,7 @@ import type { RunCreate, TaskCreate } from "../api/client.ts";
 import { useBakeryApi } from "../api/context.tsx";
 import {
   agentDefaultOptionsQueryOptions,
+  attachableSkillsQueryOptions,
   effectiveAccessQueryOptions,
   externalTicketsPagesQueryOptions,
   repositoriesListQueryOptions,
@@ -86,6 +87,11 @@ import { useComposerFiles } from "./task-attachments/use-composer-files.tsx";
 import { useWindowFileDrop } from "./task-attachments/use-window-file-drop.ts";
 import { formatMachineDate, machineBadge } from "./machine-state.ts";
 import { derivedTitle } from "./task-composer-title.ts";
+import {
+  composerPrompt,
+  plainPrompt,
+  referencesOf,
+} from "./task-prompt/skill-prompt.tsx";
 import { formatFileSize } from "./file-size.ts";
 import { LINK_SLOT, withLink } from "./with-link.tsx";
 import {
@@ -108,6 +114,7 @@ const ISSUE_PICKER_LIMIT = 50;
 export type ComposerDraft = Readonly<{
   values: Values;
   linked: LinkedIssue | null;
+  promptChips: readonly UI.PromptChip[];
   planFirst: boolean;
   approval: boolean;
   budgetTyped: boolean;
@@ -151,10 +158,11 @@ function refusalFormKey(submission: ComposerSubmission): string {
 
 function briefOf(
   task: Readonly<{ title: string; description?: string | null }>,
+  chips: readonly UI.PromptChip[] = [],
 ): string {
   const description = task.description?.trim() ?? "";
   if (description === "") return task.title;
-  return task.title === derivedTitle(description)
+  return task.title === derivedTitle(plainPrompt(description, chips))
     ? description
     : `${task.title}\n\n${description}`;
 }
@@ -165,7 +173,7 @@ function valuesFrom(submission: ComposerSubmission): Values {
     presetId: submission.run?.presetId ??
       (submission.brief === undefined ? NO_RUN_PRESET_ID : ""),
     taskType: submission.task.taskType,
-    description: briefOf(submission.task),
+    description: briefOf(submission.task, submission.chips),
     budget: submission.run?.budgetLimitUsd ?? "",
   };
 }
@@ -245,6 +253,9 @@ export function NewTaskComposer(
   const [source, setSource] = useState<UI.TaskComposerSourceChoice>("describe");
   const [linked, setLinked] = useState<LinkedIssue | null>(
     () => kept?.linked ?? null,
+  );
+  const [promptChips, setPromptChips] = useState<readonly UI.PromptChip[]>(
+    () => initial?.submission?.chips ?? kept?.promptChips ?? [],
   );
   const [issueQuery, setIssueQuery] = useState("");
   const [branchChangedFor, setBranchChangedFor] = useState<string | null>(null);
@@ -326,6 +337,10 @@ export function NewTaskComposer(
     ...repositoryBranchesQueryOptions(api, scope, values.repositoryId),
     enabled: organizationId !== null && values.repositoryId !== "",
   });
+  const skills = useQuery({
+    ...attachableSkillsQueryOptions(api, scope),
+    enabled: organizationId !== null,
+  });
   const agentOptions = useQuery({
     ...agentDefaultOptionsQueryOptions(api, scope),
     enabled: organizationId !== null,
@@ -391,16 +406,19 @@ export function NewTaskComposer(
   const earlier = useEarlierBrief(
     initial?.submission ? undefined : target?.from,
     kept?.briefFrom,
-    (copied) =>
+    (copied) => {
+      setPromptChips([]);
       setValues((current) => ({
         ...current,
         description: briefOf(copied),
-      })),
+      }));
+    },
   );
   useEffect(() => {
     draft.current = {
       values,
       linked,
+      promptChips,
       planFirst,
       approval,
       budgetTyped,
@@ -414,6 +432,7 @@ export function NewTaskComposer(
     draft,
     values,
     linked,
+    promptChips,
     planFirst,
     approval,
     budgetTyped,
@@ -713,12 +732,17 @@ export function NewTaskComposer(
       repositoryId: repository.id,
       ...(profileId === null ? {} : { repositoryProfileId: profileId }),
       taskType: values.taskType,
-      title: derivedTitle(values.description),
+      title: derivedTitle(plainPrompt(values.description, promptChips)),
       description: values.description,
       ...targetInput,
-      ...(linked === null
-        ? {}
-        : { references: [{ type: "github.issue" as const, key: linked.key }] }),
+      ...(linked === null && promptChips.length === 0 ? {} : {
+        references: [
+          ...(linked === null
+            ? []
+            : [{ type: "github.issue" as const, key: linked.key }]),
+          ...referencesOf(promptChips),
+        ],
+      }),
       ...(stagePolicy === undefined ? {} : { approvalPolicy: stagePolicy }),
     };
     const run: RunCreate | null = planning || preset === undefined ||
@@ -733,7 +757,14 @@ export function NewTaskComposer(
         ...(machinePick === "" ? {} : { workerHostId: machinePick }),
         ...signOff,
       };
-    return { task, run, ...(planning ? { brief: briefOf(task) } : {}) };
+    return {
+      task,
+      run,
+      ...(planning
+        ? { brief: plainPrompt(briefOf(task, promptChips), promptChips) }
+        : {}),
+      ...(promptChips.length === 0 ? {} : { chips: promptChips }),
+    };
   };
 
   const writingTask = (presetId: RunCreate["presetId"]) =>
@@ -741,9 +772,12 @@ export function NewTaskComposer(
       ? {
         task: {
           taskType: CONTENT_TASK_TYPE,
-          title: derivedTitle(values.description),
+          title: derivedTitle(plainPrompt(values.description, promptChips)),
           description: values.description,
           ...targetInput,
+          ...(promptChips.length === 0
+            ? {}
+            : { references: referencesOf(promptChips) }),
         },
         run: {
           presetId,
@@ -751,6 +785,7 @@ export function NewTaskComposer(
           budgetLimitUsd: budget.trim(),
           ...(mediaConnections.length > 1 ? { mediaConnectionId } : {}),
         },
+        ...(promptChips.length === 0 ? {} : { chips: promptChips }),
       } satisfies ComposerSubmission
       : null;
 
@@ -868,7 +903,9 @@ export function NewTaskComposer(
   useEffect(() => {
     if (phone || view !== "ready") return;
     focusAfterPaint(() =>
-      composer.current?.querySelector<HTMLElement>("textarea")
+      composer.current?.querySelector<HTMLElement>(
+        "textarea, [role=textbox]",
+      )
     );
   }, [view === "ready"]);
   const unfinished = attached.find((item) => item.state.step === "failed");
@@ -1057,6 +1094,7 @@ export function NewTaskComposer(
     const own = repositories.data?.items.find((item) =>
       `${item.owner}/${item.name}` === snapshot.repository
     );
+    setPromptChips([]);
     change("description", text.slice(0, TASK_DESCRIPTION_LIMIT));
     if (own !== undefined) change("repositoryId", own.id);
     setLinked({
@@ -1368,6 +1406,15 @@ export function NewTaskComposer(
           })
           : undefined}
         descriptionRefusals={descriptionRefusals}
+        prompt={composerPrompt({
+          skills: skills.data ?? [],
+          chips: promptChips,
+          t,
+          onChange: (description, next) => {
+            setPromptChips(next);
+            change("description", description);
+          },
+        })}
         mediaConnection={media === undefined ? undefined : (
           <MediaConnectionField
             admin={admin}

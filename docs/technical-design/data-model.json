@@ -785,6 +785,156 @@
       ]
     },
     {
+      "group": "Projects",
+      "name": "repository_check_host_lists",
+      "purpose": "One repository's list of hosts the checks may reach: the detected registry defaults and the saved version",
+      "fields": [
+        {
+          "name": "organization_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "organizations"
+        },
+        {
+          "name": "repository_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "repositories"
+        },
+        {
+          "name": "version",
+          "type": "int",
+          "nullable": false,
+          "references": null,
+          "description": "Starts at 1 while no admin has saved a list; each save increments it and must name it as If-Match."
+        },
+        {
+          "name": "defaults",
+          "type": "jsonb",
+          "nullable": false,
+          "references": null,
+          "description": "Known public registries the latest default-branch inspection found, each with the package file it came from."
+        },
+        {
+          "name": "defaults_readable",
+          "type": "boolean",
+          "nullable": false,
+          "references": null,
+          "description": "False when a package file could not be read, so the defaults may be incomplete."
+        },
+        {
+          "name": "defaults_observed_at",
+          "type": "timestamptz",
+          "nullable": true,
+          "references": null,
+          "description": "When the defaults were last recorded."
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "references": null
+        },
+        {
+          "name": "updated_at",
+          "type": "timestamptz",
+          "nullable": true,
+          "references": null,
+          "description": "When an admin last saved the list."
+        },
+        {
+          "name": "updated_by",
+          "type": "uuid",
+          "nullable": true,
+          "references": "principals",
+          "description": "Admin who last saved the list."
+        }
+      ],
+      "constraints": "PRIMARY KEY(organization_id,repository_id). Not part of the repository profile, so a save changes no profile digest; validation and compare-and-swap on version are enforced in TypeScript.",
+      "scopedReferences": [
+        {
+          "fields": [
+            "organization_id",
+            "repository_id"
+          ],
+          "references": "repositories(organization_id,id)",
+          "nullable": false
+        }
+      ]
+    },
+    {
+      "group": "Projects",
+      "name": "repository_check_hosts",
+      "purpose": "The saved hosts a repository's checks may reach and the defaults an admin removed",
+      "fields": [
+        {
+          "name": "organization_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "organizations"
+        },
+        {
+          "name": "repository_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "repositories"
+        },
+        {
+          "name": "host",
+          "type": "text",
+          "nullable": false,
+          "references": null,
+          "description": "Exact lowercase DNS host name."
+        },
+        {
+          "name": "source",
+          "type": "text",
+          "nullable": false,
+          "references": null,
+          "description": "default or added."
+        },
+        {
+          "name": "found_in",
+          "type": "text",
+          "nullable": true,
+          "references": null,
+          "description": "Package file path a default came from; null for an added host."
+        },
+        {
+          "name": "removed",
+          "type": "boolean",
+          "nullable": false,
+          "references": null,
+          "description": "True for a default an admin removed; it stays blocked until added back."
+        },
+        {
+          "name": "added_by",
+          "type": "uuid",
+          "nullable": true,
+          "references": "principals",
+          "description": "Admin who added the host."
+        },
+        {
+          "name": "added_at",
+          "type": "timestamptz",
+          "nullable": true,
+          "references": null,
+          "description": "When the host was added."
+        }
+      ],
+      "constraints": "PRIMARY KEY(organization_id,repository_id,host). Rows are replaced as a whole on each save.",
+      "scopedReferences": [
+        {
+          "fields": [
+            "organization_id",
+            "repository_id"
+          ],
+          "references": "repository_check_host_lists(organization_id,repository_id)",
+          "nullable": false
+        }
+      ]
+    },
+    {
       "group": "Conversation",
       "name": "conversations",
       "purpose": "Shared discussion with an immutable authorization boundary",
@@ -7456,6 +7606,13 @@
           "type": "enum(verified,exit_nonzero,signal,deadline,output_limit,rule_violation,description_placeholder,tool_missing,unsupported_checker,revision_unavailable,skipped,metadata_missing,metadata_too_large,rule_unbound,rule_binding_ambiguous,policy_missing,awaiting_result,canceled)",
           "nullable": false,
           "references": null
+        },
+        {
+          "name": "blocked_hosts",
+          "type": "text[]",
+          "nullable": true,
+          "references": null,
+          "description": "Hosts a command check needed that are not on the repository list of hosts the checks may reach; set only with the blocked_host reason."
         },
         {
           "name": "exit_code",

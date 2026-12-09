@@ -21,6 +21,7 @@ import {
   canonicalJson,
   sha256Hex,
 } from "../../apps/server/src/platform/canonical-json.ts";
+import { detectCheckHostDefaults } from "../../apps/server/src/modules/projects/check-host-rules.ts";
 import { WorkerApiClient } from "../../apps/worker/src/client.ts";
 import {
   inspectionDigest,
@@ -663,6 +664,51 @@ Deno.test("owned neutral scope preserves repository root and nearest nested pack
     }
   } finally {
     await removeRepositoryInspectionDirectory(host);
+  }
+});
+
+Deno.test("registry files past the read limit are passed on unread", async () => {
+  const directory = await Deno.makeTempDir({
+    prefix: "inspection-registry-overflow-",
+  });
+  try {
+    await git(directory, ["init", "--bare", "--object-format=sha1"]);
+    const npmrc = await object(
+      directory,
+      "blob",
+      encoder.encode("registry=https://registry.npmjs.org/\n"),
+    );
+    const subtree = await object(
+      directory,
+      "tree",
+      joinEntries([treeEntry(".npmrc", npmrc)]),
+    );
+    const root = await object(
+      directory,
+      "tree",
+      joinEntries(
+        Array.from(
+          { length: 33 },
+          (_, index) =>
+            modeEntry("40000", `d${String(index).padStart(2, "0")}`, subtree),
+        ),
+      ),
+    );
+    const snapshot = await object(directory, "commit", commit(root));
+    await ownerOnlyWritable(directory);
+    const registryFiles: { path: string; text: string | null }[] = [];
+    await inspectTrustedRepositorySource(
+      scope,
+      mapping(directory, snapshot),
+      undefined,
+      "full",
+      registryFiles,
+    );
+    assertEquals(registryFiles.length, 33);
+    assertEquals(registryFiles.filter((file) => file.text === null).length, 1);
+    assertEquals(detectCheckHostDefaults(registryFiles).readable, false);
+  } finally {
+    await rm(directory, { recursive: true });
   }
 });
 
