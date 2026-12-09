@@ -1309,8 +1309,8 @@ status, a failure code and detail, and the last 8 KiB of the command's output.
   live start when there is one, otherwise queues the job. It refuses with 409
   `preview_command_missing`, `preview_no_commit`, `preview_no_machine`,
   `preview_machine_offline`, `preview_no_run`, `preview_no_repository` or
-  `task_archived`. Only a person can start or stop a preview, never an agent
-  session.
+  `task_archived`. Only a person with `run:write` can start a preview and
+  only one with `run:control` can stop it, never an agent session.
 - `GET /v1/tasks/{id}/preview` (`taskPreview.get`) returns `PreviewStart`:
   `status` is `starting`, `ready`, `failed` or `stopped`; `previewId` is set
   only when ready. A start whose machine stopped answering reads as failed
@@ -1318,12 +1318,20 @@ status, a failure code and detail, and the last 8 KiB of the command's output.
 - `POST /v1/tasks/{id}/preview/stop` (`taskPreview.stop`) stops the preview,
   cancels a queued job directly and sends the machine a `cancel` command for a
   running one. A repeat returns the same stopped start.
-- The worker checks out the commit, runs the command, finds the port, opens the
-  preview tunnel first and registers the preview only after the tunnel is
-  open. It reports progress with `POST /v1/worker/attempts/{id}/previews/progress`
+- The worker (`apps/worker/src/preview-job.ts`) checks out the commit in a
+  private worktree, runs the command with `/bin/sh -c` in its own process
+  group and a private HOME, finds the port, opens the preview tunnel first and
+  registers the preview only after the tunnel is open. The port is the
+  command's configured port when there is one; otherwise it is the first
+  local port the command's output names or its process session listens on
+  (read from `/proc` on Linux) that accepts a connection, searched for 60
+  seconds. It reports progress with `POST /v1/worker/attempts/{id}/previews/progress`
   (phase, log tail, port, failure code) and the server answers `stopped` once a
   person has stopped the start. The job holds its lease until a person stops it
-  or four hours pass.
+  or four hours pass; a stop, a lost lease or the time limit ends the command's
+  whole process group. A command that exits, a port not found, a tunnel that
+  will not open and a refused registration each end the job with the matching
+  failure code and the redacted log tail.
 - A preview job needs no budget reservation and no capability. Its claim is
   filtered to the pinned machine and to a start still queued.
 
