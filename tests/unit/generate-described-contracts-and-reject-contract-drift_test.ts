@@ -883,8 +883,11 @@ test("CheckOutput field descriptions say what each field means before they state
 
 test("compatibility migration approves only its exact generated delta", () => {
   const approvedBases = [
-    "761d7e8a171961964b8505ae5673bc183ca50eb0",
+    "5a813bc2c3ef044900858e68ebd9862d8b69b3bd",
   ];
+  const skillReferencesOn761dBase = "761d7e8a171961964b8505ae5673bc183ca50eb0";
+  const skillReferencesOn761dDigest =
+    "sha256:273304aa2d932d8d367c6a20e4643794afcf2ed65432564f514d20baf1665e42";
   const codingInstructionsOn3c49Base =
     "3c4984173c9c749e2f05d059b25660d31d6775d4";
   const codingInstructionsOn3c49Digest =
@@ -1085,7 +1088,7 @@ test("compatibility migration approves only its exact generated delta", () => {
   const olderRebindDigest =
     "sha256:003fab5f1bd5116cf33a43e1256cad240c87f6604bfcca13ef921887c86759ea";
   const approvedDigest =
-    "sha256:273304aa2d932d8d367c6a20e4643794afcf2ed65432564f514d20baf1665e42";
+    "sha256:dc89b430c920b9aac59308358b0cb91a60b46f1bcd194caea269e83ad702168d";
   const rejectedPriorDigests = [
     olderRebindDigest,
     "sha256:309dcdf280769132dddc36873b29c72898a8d69619508d60bcd03c68d4ef70b7",
@@ -1533,6 +1536,7 @@ test("compatibility migration approves only its exact generated delta", () => {
   assertEquals(migration.targetCompatibilityDigest, approvedDigest);
   assert(alteredDigest !== approvedDigest);
   const [
+    skillReferencesOn761d,
     codingInstructionsOn3c49,
     stepRetryOn7aa2,
     stepRetryOn8f98,
@@ -1604,6 +1608,7 @@ test("compatibility migration approves only its exact generated delta", () => {
   ] = migration.priorApprovals;
   assertEquals(
     [
+      skillReferencesOn761d,
       codingInstructionsOn3c49,
       stepRetryOn7aa2,
       stepRetryOn8f98,
@@ -1678,6 +1683,7 @@ test("compatibility migration approves only its exact generated delta", () => {
       approval.targetCompatibilityDigest,
     ]),
     [
+      [[skillReferencesOn761dBase], skillReferencesOn761dDigest],
       [[codingInstructionsOn3c49Base], codingInstructionsOn3c49Digest],
       [[stepRetryOn7aa2Base], stepRetryOn7aa2Digest],
       [[stepRetryOn8f98Base], stepRetryOn8f98Digest],

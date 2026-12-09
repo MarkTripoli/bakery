@@ -27,7 +27,8 @@ type GrantCreate = z.output<typeof contractSchemas.McpUseGrantCreate>;
 type Row = {
   id: string;
   connection_id: string;
-  workflow_id: string;
+  workflow_id: string | null;
+  task_id: string | null;
   granted_by: string;
   created_at: Date;
   revoked_at: Date | null;
@@ -35,13 +36,14 @@ type Row = {
 };
 
 const COLUMNS =
-  "id, connection_id, workflow_id, granted_by, created_at, revoked_at, revoked_by";
+  "id, connection_id, workflow_id, task_id, granted_by, created_at, revoked_at, revoked_by";
 
 function toGrant(row: Row): Grant {
   return {
     id: row.id,
     connectionId: row.connection_id,
     workflowId: row.workflow_id,
+    taskId: row.task_id,
     grantedBy: row.granted_by,
     createdAt: row.created_at.toISOString(),
     revokedAt: row.revoked_at?.toISOString() ?? null,
@@ -174,7 +176,11 @@ export async function revokeMcpUseGrant(
     resourceId: connection.id,
     requestId: context.requestId,
     traceId: context.traceId,
-    details: { grantId, workflowId: revoked.workflow_id },
+    details: {
+      grantId,
+      workflowId: revoked.workflow_id,
+      taskId: revoked.task_id,
+    },
   });
   return toGrant(revoked);
 }

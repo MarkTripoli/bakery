@@ -39,7 +39,7 @@ export function referenceChip(
   item: ReferenceSearchItem,
   t: Translator,
 ): PromptChip | null {
-  if (item.type === null) return null;
+  if (item.type === null || item.type === "mcp.connection") return null;
   const glyph = item.type === "github.issue"
     ? "issue" as const
     : item.type === "github.pull_request"
