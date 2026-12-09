@@ -1,5 +1,5 @@
 {
-  "revision": "134d94b1de36c333c29b0747cade9c9ace82f0fc107b8c66d94d8d00d0b73fcd",
+  "revision": "814b724e280236aa31bc15dbffb333e420c611278b901085a80535e256e47c74",
   "schemaVersion": 1,
   "owner": "Mark Tripoli",
   "rules": [
@@ -17657,6 +17657,163 @@
       ]
     },
     {
+      "id": "ui.taskList",
+      "name": "TaskList",
+      "description": "Presents the Tasks screen: a page heading, a filter toolbar, status groups of whole-row task links and a trailing control, in one column.",
+      "level": "organism",
+      "owner": "Mark Tripoli",
+      "storyTitle": "Bakery/Organisms/TaskList",
+      "usage": {
+        "whenToUse": "List tasks grouped by what they need, after the route supplies rows, filters and navigation.",
+        "whenNotToUse": "Do not own task queries, filters, cursors or authorization.",
+        "ruleIds": [
+          "ui.semantic-import",
+          "ui.layout-containment",
+          "ui.accessible-control",
+          "ui.translated-copy"
+        ],
+        "alternatives": [
+          {
+            "when": "Generic sortable records that are not tasks",
+            "use": "ui.dataTable"
+          }
+        ],
+        "replacesElements": [],
+        "allowedLevels": [
+          "organism",
+          "template",
+          "page",
+          "app"
+        ]
+      },
+      "variants": [
+        "default"
+      ],
+      "states": [
+        "default"
+      ],
+      "themes": [
+        "light",
+        "dark"
+      ],
+      "layoutProfiles": [
+        "sheet",
+        "pane",
+        "rail"
+      ],
+      "pointerProfiles": [
+        "coarse",
+        "fine"
+      ],
+      "requirementIds": [
+        "theme.paired",
+        "layout.reflow",
+        "pointer.independent",
+        "a11y.semantic-focus",
+        "i18n.translated-logical"
+      ],
+      "requiredCases": [
+        {
+          "id": "contract",
+          "description": "Exercises the heading, toolbar and grouped task rows across required contexts.",
+          "variants": [
+            "default"
+          ],
+          "states": [
+            "default"
+          ],
+          "baselineIds": []
+        }
+      ],
+      "evidenceRefs": [
+        "design.enterprise"
+      ],
+      "status": "implemented",
+      "coverage": {
+        "automated": {
+          "theme:light": [
+            "runtime:ui.taskList.contract.desktop-light-fine"
+          ],
+          "theme:dark": [
+            "suite:storybook.canonical-dark-axe"
+          ],
+          "layout:sheet": [
+            "suite:storybook.canonical-reflow"
+          ],
+          "layout:pane": [
+            "suite:storybook.canonical-reflow"
+          ],
+          "layout:rail": [
+            "runtime:ui.taskList.contract.desktop-light-fine"
+          ],
+          "pointer:fine": [
+            "runtime:ui.taskList.contract.desktop-light-fine"
+          ],
+          "pointer:coarse": [
+            "suite:storybook.coarse-targets"
+          ]
+        },
+        "notApplicable": {},
+        "visualContexts": [
+          "desktop-light-fine"
+        ]
+      },
+      "paper": [],
+      "paperAbsentReason": "Designed in the approved one-column Tasks mock-up (issue 1423), not in Paper.",
+      "a11y": {
+        "role": "list",
+        "accessibleName": "content",
+        "keyboard": [
+          "Tab moves between task links",
+          "Enter opens the task"
+        ],
+        "targetSize": "min-block-size var(--target-min)",
+        "notes": "Each group is a section named by its heading; the whole row is one link and its glyph is aria-hidden because the status is written beside it."
+      },
+      "tokens": [
+        "--accent",
+        "--border",
+        "--border-default",
+        "--card",
+        "--corner-xl",
+        "--focus-offset-inset",
+        "--focus-width",
+        "--font-mono",
+        "--font-ui",
+        "--ink-primary",
+        "--ink-secondary",
+        "--layout-content",
+        "--layout-item-action",
+        "--layout-section-rail",
+        "--line",
+        "--raised",
+        "--size-row",
+        "--space-0",
+        "--space-1",
+        "--space-10",
+        "--space-2",
+        "--space-2-5",
+        "--space-3",
+        "--space-3-5",
+        "--space-4",
+        "--space-5",
+        "--status-amber",
+        "--status-green",
+        "--status-red",
+        "--step-body",
+        "--step-body-leading",
+        "--step-display",
+        "--step-display-leading",
+        "--step-display-tracking",
+        "--step-meta",
+        "--step-meta-leading",
+        "--step-ui",
+        "--step-ui-leading",
+        "--step-weight-medium",
+        "--step-weight-semibold"
+      ]
+    },
+    {
       "id": "ui.taskQueue",
       "name": "TaskQueue",
       "description": "Presents grouped task triage rows as a labelled table or stacked phone rows.",
@@ -26976,7 +27133,7 @@
   "compositions": [
     {
       "id": "work-queue",
-      "description": "Work queue screen: records listed as a table, object rows or the grouped TaskQueue, each with a status label or StatusDot stage, and tabs, a segmented control or TaskInbox view tabs to switch the queue view; mirrors the Paper Work queue frames.",
+      "description": "Work queue screen: records listed as a table, object rows, the grouped TaskQueue or the one-column TaskList, each with its status in words, and tabs, a segmented control or TaskInbox view tabs to switch the view.",
       "appliesTo": [
         "page.workQueue",
         "apps/web/src/pages/Task*Page.tsx",
@@ -26987,14 +27144,16 @@
           "anyOf": [
             "ui.dataTable",
             "ui.objectRow",
-            "ui.taskQueue"
+            "ui.taskQueue",
+            "ui.taskList"
           ]
         },
         {
           "anyOf": [
             "ui.statusBadge",
             "ui.statusLabel",
-            "ui.statusDot"
+            "ui.statusDot",
+            "ui.taskList"
           ]
         },
         {

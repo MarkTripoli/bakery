@@ -5604,7 +5604,7 @@ Deno.test("Observed task/run/job pins survive reinspection and incapable authent
       assertEquals(job.input.revision, source.snapshotSha);
       assertEquals(job.input.checks, ["source.integrity"]);
       assertEquals(job.requirements, {
-        capabilities: ["git", "shell", "browser", "node"],
+        capabilities: ["git", "shell", "node"],
         platform: "linux",
       });
       assertEquals([
@@ -6808,7 +6808,7 @@ Deno.test("Data migration 0049 preserves frozen v1 execution, replay bytes and c
     ], [legacyJob.applicationId, legacyJob.profileId, 1, profileDigest, "7"]);
     assertEquals(job.requirements, {
       ...oldRequirements,
-      capabilities: ["operator.approved", "git", "shell", "browser"],
+      capabilities: ["operator.approved", "git", "shell"],
     });
     assertEquals(
       await withPgTransaction(
@@ -6820,7 +6820,7 @@ Deno.test("Data migration 0049 preserves frozen v1 execution, replay bytes and c
             legacyJob.jobId,
           ),
       ),
-      { capabilities: ["git", "shell", "browser", "operator.approved"] },
+      { capabilities: ["git", "shell", "operator.approved"] },
     );
     assertEquals(
       columnsOf(

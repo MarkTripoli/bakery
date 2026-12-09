@@ -4040,6 +4040,18 @@ const transportSchemas = {
           "type": "uuid",
           "required": false,
           "description": "Approval that authorizes this run when the task's stage policy requires human approval of the plan. It is consumed once, inside the admission transaction, only when it is approved, unexpired, unrevoked and bound to this task, the current approved plan revision digest, the plan stage and the task's policy digest; otherwise admission fails with STATE_CONFLICT approval_unavailable and creates no run."
+        },
+        {
+          "name": "workerHostId",
+          "type": "uuid",
+          "required": false,
+          "description": "Machine every job of this run must run on; no other machine claims them. It must be an enrolled machine of the caller's organization that is neither revoked nor archived, otherwise 409 machine_unavailable; an offline machine is accepted and the run waits for it. Omitted lets any free machine take the work."
+        },
+        {
+          "name": "agentId",
+          "type": "uuid",
+          "required": false,
+          "description": "Agent that does the writing work of this run, in place of the repository's or the organization's default for every model step that is not a reviewer. It must be an organization agent that is turned on, has an active version, can run a model with a priced billing route and meets the capabilities every such step requires, otherwise 409 agent_unavailable for the whole run. Omitted keeps the defaults."
         }
       ],
       "rules": [
@@ -4659,7 +4671,27 @@ const transportSchemas = {
           "bounds": {
             "maxLength": 200
           },
-          "description": "Case-insensitive bounded text matched against task titles and descriptions."
+          "description": "Case-insensitive bounded text matched against task titles, descriptions and repository names."
+        },
+        {
+          "name": "view",
+          "type": "enum",
+          "enum": [
+            "needs_you",
+            "working",
+            "done"
+          ],
+          "required": false,
+          "description": "Group of lifecycle statuses to include: needs_you is draft, waiting_input, blocked and failed; working is queued and active; done is completed and canceled."
+        },
+        {
+          "name": "creator",
+          "type": "enum",
+          "enum": [
+            "me"
+          ],
+          "required": false,
+          "description": "Set to me to include only tasks the caller created; omitted means everyone's."
         }
       ],
       "pagination": "pagination",
@@ -25836,7 +25868,8 @@ const transportSchemas = {
         "baseSha",
         "approvalPolicy",
         "planningOnly",
-        "stopped"
+        "stopped",
+        "createdByName"
       ],
       "fieldTypes": {
         "id": "uuid",
@@ -25863,7 +25896,8 @@ const transportSchemas = {
         "baseSha": "gitSha|null",
         "approvalPolicy": "json|null",
         "planningOnly": "boolean",
-        "stopped": "boolean"
+        "stopped": "boolean",
+        "createdByName": "string"
       },
       "nullableFields": [
         "repositoryId",
@@ -25904,7 +25938,8 @@ const transportSchemas = {
         "baseSha": "Exact inspected commit frozen at task creation.",
         "approvalPolicy": "Stage policy snapshot chosen at creation; null reads as the legacy policy where the plan stage is automatic.",
         "planningOnly": "Whether the task is planning only and run admission is refused.",
-        "stopped": "True when the current run ended because a workflow stopped it or a sign-off was rejected, sent back or left unanswered, and no person canceled it."
+        "stopped": "True when the current run ended because a workflow stopped it or a sign-off was rejected, sent back or left unanswered, and no person canceled it.",
+        "createdByName": "Display name of the principal who created the task; sent by tasks.list only."
       },
       "optionalFields": [
         "repositoryProfileId",
@@ -25915,7 +25950,8 @@ const transportSchemas = {
         "baseSha",
         "approvalPolicy",
         "planningOnly",
-        "stopped"
+        "stopped",
+        "createdByName"
       ]
     },
     "TaskDependency": {
@@ -45862,8 +45898,7 @@ const transportSchemas = {
       "schemaSource": "06-workflows-delivery-and-acceptance.md action schema registry",
       "capabilities": [
         "git",
-        "shell",
-        "browser"
+        "shell"
       ]
     },
     "review.independent": {

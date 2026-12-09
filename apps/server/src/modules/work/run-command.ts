@@ -1033,14 +1033,37 @@ async function taskGatesChoice(
     effectiveApprovalPolicy(task.approval_policy).gates;
 }
 
+async function resolveRunPlacement(
+  transaction: PgTransactionClient,
+  organizationId: string,
+  workerHostId: string | undefined,
+  placement: RunPlacement | undefined,
+): Promise<RunPlacement | Record<string, never>> {
+  if (workerHostId === undefined) {
+    return placement === undefined ? {} : RunPlacementSchema.parse(placement);
+  }
+  const machine = await transaction.query<{ id: string }>(
+    `select id from bakery.worker_hosts
+      where organization_id = $1 and id = $2
+        and archived_at is null and status <> 'revoked'`,
+    [organizationId, workerHostId],
+  );
+  if (machine.rows.length === 0) {
+    throw new StandardError({
+      code: "STATE_CONFLICT",
+      params: { reason: "machine_unavailable" },
+    });
+  }
+  const base = RunPlacementSchema.parse(placement ?? {});
+  return {
+    ...base,
+    requirements: { ...base.requirements, workerHostId },
+  };
+}
+
 export async function createRunCommand(
   context: ActionContext,
   input: RunCreateInput,
-  /**
-   * Server-side only: where the run's work may execute (chapter 25 section 8).
-   * No public field carries it yet, so a caller that knows a constraint passes
-   * it here and every other run records the empty one.
-   */
   options: {
     placement?: RunPlacement;
     storageConnections?: StorageConnectionDeps;
@@ -1314,6 +1337,7 @@ export async function createRunCommand(
           task.repository_id,
         )
         : profile.config.agentBindings,
+      agentId: input.agentId,
     },
   );
   const attachments = withTargetFirst(
@@ -1583,11 +1607,13 @@ export async function createRunCommand(
       profile?.observationDigest ?? null,
       profile?.baseSha ?? null,
       input.environment ?? "live",
-      // An ordinary run records the empty placement, `{}`: no constraint.
       JSON.stringify(
-        options.placement === undefined
-          ? {}
-          : RunPlacementSchema.parse(options.placement),
+        await resolveRunPlacement(
+          transaction,
+          organizationId,
+          input.workerHostId,
+          options.placement,
+        ),
       ),
     ],
   );

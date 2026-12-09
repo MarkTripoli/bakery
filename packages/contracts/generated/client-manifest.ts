@@ -16156,14 +16156,14 @@ export const clientManifest = {
               "additionalProperties": false
             },
             "allowedCapabilities": {
-              "description": "Optional unique capabilities from the registered worker-action vocabulary.",
+              "description": "Optional unique capabilities from the closed worker capability vocabulary.",
               "maxItems": 100,
               "type": "array",
               "items": {
                 "type": "string",
                 "minLength": 1,
                 "maxLength": 200,
-                "description": "Execution capability declared by at least one registered worker action."
+                "description": "Execution capability a worker can offer, such as git, shell or browser."
               }
             },
             "promptBindings": {
@@ -24255,6 +24255,18 @@ export const clientManifest = {
           "type": "string",
           "format": "uuid",
           "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+        },
+        "workerHostId": {
+          "description": "Machine every job of this run must run on; no other machine claims them. It must be an enrolled machine of the caller's organization that is neither revoked nor archived, otherwise 409 machine_unavailable; an offline machine is accepted and the run waits for it. Omitted lets any free machine take the work.",
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+        },
+        "agentId": {
+          "description": "Agent that does the writing work of this run, in place of the repository's or the organization's default for every model step that is not a reviewer. It must be an organization agent that is turned on, has an active version, can run a model with a priced billing route and meets the capabilities every such step requires, otherwise 409 agent_unavailable for the whole run. Omitted keeps the defaults.",
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
         }
       },
       "required": [
@@ -25109,9 +25121,25 @@ export const clientManifest = {
           "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
         },
         "search": {
-          "description": "Case-insensitive bounded text matched against task titles and descriptions. TaskCursorQuery.search must contain at most 200 characters.",
+          "description": "Case-insensitive bounded text matched against task titles, descriptions and repository names. TaskCursorQuery.search must contain at most 200 characters.",
           "type": "string",
           "maxLength": 200
+        },
+        "view": {
+          "description": "Group of lifecycle statuses to include: needs_you is draft, waiting_input, blocked and failed; working is queued and active; done is completed and canceled.",
+          "type": "string",
+          "enum": [
+            "needs_you",
+            "working",
+            "done"
+          ]
+        },
+        "creator": {
+          "description": "Set to me to include only tasks the caller created; omitted means everyone's.",
+          "type": "string",
+          "enum": [
+            "me"
+          ]
         }
       },
       "additionalProperties": false,
@@ -44048,6 +44076,11 @@ export const clientManifest = {
               "stopped": {
                 "description": "True when the current run ended because a workflow stopped it or a sign-off was rejected, sent back or left unanswered, and no person canceled it.",
                 "type": "boolean"
+              },
+              "createdByName": {
+                "description": "Display name of the principal who created the task; sent by tasks.list only.",
+                "type": "string",
+                "maxLength": 65536
               }
             },
             "required": [
@@ -69834,6 +69867,11 @@ export const clientManifest = {
         "stopped": {
           "description": "True when the current run ended because a workflow stopped it or a sign-off was rejected, sent back or left unanswered, and no person canceled it.",
           "type": "boolean"
+        },
+        "createdByName": {
+          "description": "Display name of the principal who created the task; sent by tasks.list only.",
+          "type": "string",
+          "maxLength": 65536
         }
       },
       "required": [

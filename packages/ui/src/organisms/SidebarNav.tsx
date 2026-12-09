@@ -97,7 +97,10 @@ export function SidebarNav(
             type="button"
           >
             <IconGlyph name="compose" />
-            <span className="bakery-sidebar__action-label">
+            <span
+              className="bakery-sidebar__action-label"
+              data-rail="truncation-allowed"
+            >
               {newTask.label}
             </span>
             {newTask.hint

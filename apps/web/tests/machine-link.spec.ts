@@ -289,7 +289,7 @@ test.describe("approve a machine", () => {
     expect(f.approvals[0]!.postDataJSON()).toEqual({
       name: "release-box",
       slots: 2,
-      capabilities: ["git", "shell", "web", "model"],
+      capabilities: ["git", "shell", "web", "model", "reviewer"],
     });
     expect(f.approvals[0]!.headers()["idempotency-key"]).toBeTruthy();
     await still(page, "link-waiting");

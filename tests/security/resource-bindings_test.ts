@@ -1,4 +1,4 @@
-import { assertEquals, assertNotEquals } from "@std/assert";
+import { assert, assertEquals, assertNotEquals } from "@std/assert";
 import {
   authRequest,
   call,
@@ -262,6 +262,36 @@ Deno.test("a guest bound on a repository acts on that repository's tasks only", 
     assertEquals(await ids(await asDeveloper(f, "GET", "/v1/repositories")), [
       w.repoA1,
     ]);
+    const named = async (id: string) => {
+      const found = await f.pgDatabase.query<{ full: string }>(
+        "select owner || '/' || name as full from bakery.repositories where id = $1",
+        [id],
+      );
+      return encodeURIComponent(found.rows[0].full);
+    };
+    const inView = await asDeveloper(
+      f,
+      "GET",
+      `/v1/tasks?view=needs_you&search=${await named(w.repoA1)}`,
+    );
+    assertEquals(inView.status, 200, await inView.clone().text());
+    const [listed] = (await inView.json()).items;
+    assertEquals(listed.id, w.taskA1);
+    assert(listed.createdByName.length > 0);
+    for (
+      const query of [
+        `search=${await named(w.repoA2)}`,
+        "creator=me",
+        `view=working&search=${await named(w.repoA1)}`,
+        `view=done&search=${await named(w.repoA1)}`,
+      ]
+    ) {
+      assertEquals(
+        await ids(await asDeveloper(f, "GET", `/v1/tasks?${query}`)),
+        [],
+        query,
+      );
+    }
     // A repository binding does not reveal its parent application or siblings.
     assertEquals(
       await ids(await asDeveloper(f, "GET", "/v1/applications")),
