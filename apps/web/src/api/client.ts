@@ -547,6 +547,10 @@ export type AgentDefinitionListResponse =
   ClientOutputMap["Page<AgentDefinition>"];
 export type RepositoryResponse = ClientOutputMap["Repository"];
 export type RepositoryProfileResponse = ClientOutputMap["RepositoryProfile"];
+export type RepositoryCheckHostsResponse =
+  ClientOutputMap["RepositoryCheckHosts"];
+export type RepositoryCheckHostEntry =
+  RepositoryCheckHostsResponse["hosts"][number];
 /** The rules in force for one repository, each with where it came from, and what could check them. */
 export type RepositoryEffectiveRulesResponse =
   ClientOutputMap["RepositoryEffectiveRules"];
@@ -3217,6 +3221,19 @@ export type BakeryApiClient = {
     readonly limit?: number;
     readonly signal?: AbortSignal;
   }) => Promise<ApiResult<RepositoryProfileListResponse>>;
+  readonly getRepositoryCheckHosts: (options: {
+    readonly organizationId: string;
+    readonly repositoryId: string;
+    readonly signal?: AbortSignal;
+  }) => Promise<ApiResult<RepositoryCheckHostsResponse>>;
+  readonly putRepositoryCheckHosts: (options: {
+    readonly organizationId: string;
+    readonly repositoryId: string;
+    readonly hosts: readonly string[];
+    readonly version: number;
+    readonly idempotencyKey: string;
+    readonly signal?: AbortSignal;
+  }) => Promise<ApiResult<RepositoryCheckHostsResponse>>;
   readonly createRepositoryProfile: (options: {
     readonly organizationId: string;
     readonly repositoryId: string;
@@ -10264,6 +10281,40 @@ export function createBakeryApiClient({
         const data = await client.actions["projects.roles.resolve"](
           { applicationId: options.applicationId, ...options.input },
           { signal: options.signal },
+        );
+        return { ok: true, data };
+      } catch (error) {
+        return failed(error);
+      } finally {
+        organizationId = undefined;
+      }
+    },
+
+    async getRepositoryCheckHosts(options) {
+      organizationId = options.organizationId;
+      try {
+        const data = await client.actions["repositoryCheckHosts.get"](
+          { id: options.repositoryId },
+          { signal: options.signal },
+        );
+        return { ok: true, data };
+      } catch (error) {
+        return failed(error);
+      } finally {
+        organizationId = undefined;
+      }
+    },
+
+    async putRepositoryCheckHosts(options) {
+      organizationId = options.organizationId;
+      try {
+        const data = await client.actions["repositoryCheckHosts.put"](
+          { id: options.repositoryId, hosts: [...options.hosts] },
+          {
+            ifMatch: options.version > 0 ? `"${options.version}"` : undefined,
+            idempotencyKey: options.idempotencyKey,
+            signal: options.signal,
+          },
         );
         return { ok: true, data };
       } catch (error) {

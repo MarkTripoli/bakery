@@ -11,6 +11,7 @@ import {
   mergeAttemptsQueryOptions,
   mergeEntriesQueryOptions,
   pullRequestsQueryOptions,
+  repositoryCheckHostsQueryOptions,
   reviewFindingsQueryOptions,
   runChecksQueryOptions,
   runDeliveryDecisionsQueryOptions,
@@ -234,9 +235,14 @@ export function DeliverySection(
     decisions.data?.items.some((entry) =>
       entry.decision === "stop" && entry.reason === "repair_cycles_exhausted"
     ) ?? false;
+  const hasBlockedHostCheck =
+    checks.data?.items.some((check) =>
+      check.result === "failed" && check.reason === "blocked_host"
+    ) ?? false;
   const access = useQuery({
     ...effectiveAccessQueryOptions(api, scope),
-    enabled: enabled && (merged || outOfTries || limitStop !== null),
+    enabled: enabled &&
+      (merged || outOfTries || limitStop !== null || hasBlockedHostCheck),
   });
   const mayDeploy = access.data?.role === "admin" ||
     access.data?.role === "developer";
@@ -293,6 +299,18 @@ export function DeliverySection(
       runEnded,
     })
     : null;
+  const blockedChecks = model?.now.kind === "checksFailed"
+    ? model.now.blocked
+    : undefined;
+  const checkHostsRead = useQuery({
+    ...repositoryCheckHostsQueryOptions(api, scope, model?.repositoryId ?? ""),
+    enabled: enabled && blockedChecks !== undefined &&
+      model?.repositoryId != null,
+  });
+  const checkHosts = {
+    mayAllow: access.data?.role === "admin",
+    allowed: new Set(checkHostsRead.data?.hosts.map((entry) => entry.host)),
+  };
   const refreshDecision = useCallback(async () => {
     await Promise.all([
       approvals.refetch(),
@@ -428,6 +446,7 @@ export function DeliverySection(
         }
       }}
       onTellBakery={onTellBakery}
+      checkHosts={checkHosts}
       state={state}
       trace={trace}
     />

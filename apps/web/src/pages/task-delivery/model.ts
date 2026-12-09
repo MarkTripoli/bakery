@@ -63,6 +63,8 @@ export type DeliveryCheck = Readonly<{
   kind?: string;
   /** The file version that holds the check's output, when one was kept. */
   evidenceVersionId?: string | null;
+  /** For a `blocked_host` result: the hosts it tried to reach that are not allowed. */
+  blockedHosts?: readonly string[];
 }>;
 
 export type ReviewStatus =
@@ -444,6 +446,13 @@ export type RunEnding =
   | "needsPerson"
   | Readonly<{ fileCheck: FileCheckLine }>;
 
+/** A check that ended because it tried to reach a host that is not allowed. */
+export type BlockedHostCheck = Readonly<{
+  name: string;
+  hosts: readonly string[];
+  evidenceVersionId: string | null;
+}>;
+
 export type CheckRow = Readonly<{
   id: string;
   name: string;
@@ -454,6 +463,8 @@ export type CheckRow = Readonly<{
   rule: boolean;
   /** The file version holding the output, else null. */
   evidenceVersionId: string | null;
+  /** For a `blocked_host` result: the hosts it tried to reach, when the server named them. */
+  blockedHosts?: readonly string[];
   exitCode: number | null;
   durationMs: number | null;
   /** The short sha of the older commit this result belongs to, else null. */
@@ -556,7 +567,11 @@ export type NowCard =
   | Readonly<{ kind: "changesRequested" }>
   | Readonly<{ kind: "rejected" }>
   /** `failed` counts every check that did not pass: failed, could not run or canceled. */
-  | Readonly<{ kind: "checksFailed"; failed: number }>
+  | Readonly<{
+    kind: "checksFailed";
+    failed: number;
+    blocked?: readonly BlockedHostCheck[];
+  }>
   | Readonly<
     {
       kind: "stopped";
@@ -1030,6 +1045,9 @@ export function deliveryModel(input: DeliveryInput): DeliveryModel {
     reason: check.reason ?? null,
     rule: check.kind !== undefined && check.kind !== "command",
     evidenceVersionId: check.evidenceVersionId ?? null,
+    ...(check.blockedHosts === undefined
+      ? {}
+      : { blockedHosts: check.blockedHosts }),
     exitCode: check.exitCode,
     durationMs: check.durationMs,
     olderSha: headSha !== null && check.headSha !== headSha
@@ -1453,7 +1471,19 @@ function nowCard(
   if (review.status === "approved" || accepted) {
     const notPassed = checks.failed + checks.unavailable + checks.canceled;
     if (notPassed > 0) {
-      return { kind: "checksFailed", failed: notPassed };
+      const blocked = checks.rows.flatMap((row) =>
+        row.olderSha === null && row.result === "failed" &&
+          row.reason === "blocked_host"
+          ? [{
+            name: row.name,
+            hosts: row.blockedHosts ?? [],
+            evidenceVersionId: row.evidenceVersionId,
+          }]
+          : []
+      );
+      return blocked.length === 0
+        ? { kind: "checksFailed", failed: notPassed }
+        : { kind: "checksFailed", failed: notPassed, blocked };
     }
     // Results for an older commit cannot be approved: the notice says so and
     // the card keeps saying the results are being checked.
