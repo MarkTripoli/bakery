@@ -15792,6 +15792,79 @@ export const clientManifest = {
       ],
       "organizationContext": "required_authenticated_context",
       "implemented": true
+    },
+    {
+      "group": "Work",
+      "method": "GET",
+      "path": "/v1/tasks/{id}/preview",
+      "action": "taskPreview.get",
+      "access": "Developer",
+      "permission": "preview:read",
+      "input": "IdPath",
+      "output": "PreviewStart",
+      "event": "",
+      "mcp": "",
+      "idempotency": "read",
+      "errors": [
+        "AUTH_REQUIRED",
+        "AUTH_FORBIDDEN",
+        "RESOURCE_NOT_FOUND",
+        "SCOPE_REQUIRED",
+        "MALFORMED_REQUEST"
+      ],
+      "organizationContext": "required_authenticated_context",
+      "implemented": true
+    },
+    {
+      "group": "Work",
+      "method": "POST",
+      "path": "/v1/tasks/{id}/preview/start",
+      "action": "taskPreview.start",
+      "access": "Developer",
+      "permission": "run:write",
+      "input": "IdPath",
+      "output": "PreviewStart",
+      "event": "",
+      "mcp": "",
+      "idempotency": "Idempotency-Key required",
+      "errors": [
+        "AUTH_REQUIRED",
+        "AUTH_FORBIDDEN",
+        "RESOURCE_NOT_FOUND",
+        "SCOPE_REQUIRED",
+        "MALFORMED_REQUEST",
+        "UNPROCESSABLE",
+        "STATE_CONFLICT",
+        "IDEMPOTENCY_PAYLOAD_MISMATCH",
+        "IDEMPOTENCY_IN_FLIGHT"
+      ],
+      "organizationContext": "required_authenticated_context",
+      "implemented": true
+    },
+    {
+      "group": "Work",
+      "method": "POST",
+      "path": "/v1/tasks/{id}/preview/stop",
+      "action": "taskPreview.stop",
+      "access": "Developer",
+      "permission": "run:control",
+      "input": "IdPath",
+      "output": "PreviewStart",
+      "event": "",
+      "mcp": "",
+      "idempotency": "Idempotency-Key required",
+      "errors": [
+        "AUTH_REQUIRED",
+        "AUTH_FORBIDDEN",
+        "RESOURCE_NOT_FOUND",
+        "SCOPE_REQUIRED",
+        "MALFORMED_REQUEST",
+        "STATE_CONFLICT",
+        "IDEMPOTENCY_PAYLOAD_MISMATCH",
+        "IDEMPOTENCY_IN_FLIGHT"
+      ],
+      "organizationContext": "required_authenticated_context",
+      "implemented": true
     }
   ],
   "schemas": {
@@ -20499,6 +20572,46 @@ export const clientManifest = {
           "description": "Reference to a previously stored secret version supplying this connection's credential; never the raw credential value itself. IntegrationConnectionCreate.secretRef must contain at most 500 characters.",
           "type": "string",
           "maxLength": 500
+        },
+        "credentials": {
+          "description": "Credential field values keyed by the field ids the provider's manifest declares, such as a site address, an account email and an API token. The server checks them with a read-only call to the provider before saving the connection, seals the secret ones, and never returns or logs them. IntegrationConnectionCreate.credentials must contain at most 16000 UTF-8 bytes.",
+          "anyOf": [
+            {
+              "type": "string",
+              "description": "JSON string value."
+            },
+            {
+              "type": "number",
+              "description": "JSON number value."
+            },
+            {
+              "type": "boolean",
+              "description": "JSON boolean value."
+            },
+            {
+              "type": "null",
+              "description": "JSON null value."
+            },
+            {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/__schema1"
+              },
+              "description": "JSON array value."
+            },
+            {
+              "type": "object",
+              "propertyNames": {
+                "type": "string",
+                "description": "JSON object key."
+              },
+              "additionalProperties": {
+                "$ref": "#/$defs/__schema1"
+              },
+              "description": "JSON object value."
+            }
+          ],
+          "x-utf8-max-bytes": 16000
         }
       },
       "required": [
@@ -20619,6 +20732,117 @@ export const clientManifest = {
               "description": "JSON object value."
             }
           ]
+        },
+        "__schema1": {
+          "description": "JSON value node.",
+          "anyOf": [
+            {
+              "type": "string",
+              "description": "JSON string value."
+            },
+            {
+              "type": "number",
+              "description": "JSON number value."
+            },
+            {
+              "type": "boolean",
+              "description": "JSON boolean value."
+            },
+            {
+              "type": "null",
+              "description": "JSON null value."
+            },
+            {
+              "type": "array",
+              "items": {
+                "description": "JSON value node.",
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "description": "JSON string value."
+                  },
+                  {
+                    "type": "number",
+                    "description": "JSON number value."
+                  },
+                  {
+                    "type": "boolean",
+                    "description": "JSON boolean value."
+                  },
+                  {
+                    "type": "null",
+                    "description": "JSON null value."
+                  },
+                  {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/$defs/__schema1"
+                    },
+                    "description": "JSON array value."
+                  },
+                  {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string",
+                      "description": "JSON object key."
+                    },
+                    "additionalProperties": {
+                      "$ref": "#/$defs/__schema1"
+                    },
+                    "description": "JSON object value."
+                  }
+                ]
+              },
+              "description": "JSON array value."
+            },
+            {
+              "type": "object",
+              "propertyNames": {
+                "type": "string",
+                "description": "JSON object key."
+              },
+              "additionalProperties": {
+                "description": "JSON value node.",
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "description": "JSON string value."
+                  },
+                  {
+                    "type": "number",
+                    "description": "JSON number value."
+                  },
+                  {
+                    "type": "boolean",
+                    "description": "JSON boolean value."
+                  },
+                  {
+                    "type": "null",
+                    "description": "JSON null value."
+                  },
+                  {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/$defs/__schema1"
+                    },
+                    "description": "JSON array value."
+                  },
+                  {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string",
+                      "description": "JSON object key."
+                    },
+                    "additionalProperties": {
+                      "$ref": "#/$defs/__schema1"
+                    },
+                    "description": "JSON object value."
+                  }
+                ]
+              },
+              "description": "JSON object value."
+            }
+          ]
         }
       }
     },
@@ -20674,6 +20898,46 @@ export const clientManifest = {
         "enabled": {
           "description": "Toggles dispatch for this connection: disabling blocks new external-effect dispatch and cached credential use immediately, but keeps existing resource selections and lets already-submitted effects finish reconciling.",
           "type": "boolean"
+        },
+        "credentials": {
+          "description": "Credential field values keyed by the field ids the provider's manifest declares, such as a site address, an account email and an API token. The server checks them with a read-only call to the provider before replacing the stored credential, seals the secret ones, and never returns or logs them. IntegrationConnectionUpdate.credentials must contain at most 16000 UTF-8 bytes.",
+          "anyOf": [
+            {
+              "type": "string",
+              "description": "JSON string value."
+            },
+            {
+              "type": "number",
+              "description": "JSON number value."
+            },
+            {
+              "type": "boolean",
+              "description": "JSON boolean value."
+            },
+            {
+              "type": "null",
+              "description": "JSON null value."
+            },
+            {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/__schema1"
+              },
+              "description": "JSON array value."
+            },
+            {
+              "type": "object",
+              "propertyNames": {
+                "type": "string",
+                "description": "JSON object key."
+              },
+              "additionalProperties": {
+                "$ref": "#/$defs/__schema1"
+              },
+              "description": "JSON object value."
+            }
+          ],
+          "x-utf8-max-bytes": 16000
         }
       },
       "additionalProperties": false,
@@ -20781,6 +21045,117 @@ export const clientManifest = {
                     },
                     "additionalProperties": {
                       "$ref": "#/$defs/__schema0"
+                    },
+                    "description": "JSON object value."
+                  }
+                ]
+              },
+              "description": "JSON object value."
+            }
+          ]
+        },
+        "__schema1": {
+          "description": "JSON value node.",
+          "anyOf": [
+            {
+              "type": "string",
+              "description": "JSON string value."
+            },
+            {
+              "type": "number",
+              "description": "JSON number value."
+            },
+            {
+              "type": "boolean",
+              "description": "JSON boolean value."
+            },
+            {
+              "type": "null",
+              "description": "JSON null value."
+            },
+            {
+              "type": "array",
+              "items": {
+                "description": "JSON value node.",
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "description": "JSON string value."
+                  },
+                  {
+                    "type": "number",
+                    "description": "JSON number value."
+                  },
+                  {
+                    "type": "boolean",
+                    "description": "JSON boolean value."
+                  },
+                  {
+                    "type": "null",
+                    "description": "JSON null value."
+                  },
+                  {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/$defs/__schema1"
+                    },
+                    "description": "JSON array value."
+                  },
+                  {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string",
+                      "description": "JSON object key."
+                    },
+                    "additionalProperties": {
+                      "$ref": "#/$defs/__schema1"
+                    },
+                    "description": "JSON object value."
+                  }
+                ]
+              },
+              "description": "JSON array value."
+            },
+            {
+              "type": "object",
+              "propertyNames": {
+                "type": "string",
+                "description": "JSON object key."
+              },
+              "additionalProperties": {
+                "description": "JSON value node.",
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "description": "JSON string value."
+                  },
+                  {
+                    "type": "number",
+                    "description": "JSON number value."
+                  },
+                  {
+                    "type": "boolean",
+                    "description": "JSON boolean value."
+                  },
+                  {
+                    "type": "null",
+                    "description": "JSON null value."
+                  },
+                  {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/$defs/__schema1"
+                    },
+                    "description": "JSON array value."
+                  },
+                  {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string",
+                      "description": "JSON object key."
+                    },
+                    "additionalProperties": {
+                      "$ref": "#/$defs/__schema1"
                     },
                     "description": "JSON object value."
                   }
@@ -23231,7 +23606,11 @@ export const clientManifest = {
             "emailSettings.put",
             "emailSettings.test",
             "emailSettings.delete",
-            "mergeAttempts.list"
+            "mergeAttempts.list",
+            "taskPreview.get",
+            "taskPreview.start",
+            "taskPreview.stop",
+            "worker.previewProgress"
           ],
           "description": "Exact registered Bakery action name to grant within the selected organization; wildcard and prefix matching are forbidden."
         },
@@ -54273,10 +54652,11 @@ export const clientManifest = {
                 "type": "string",
                 "enum": [
                   "github",
+                  "jira",
                   "linear",
                   "slack"
                 ],
-                "description": "Integration provider this connection binds: github, linear or slack, each a provider registered in this Bakery build."
+                "description": "Integration provider this connection binds: github, jira, linear or slack, each a provider registered in this Bakery build."
               },
               "label": {
                 "type": "string",
@@ -57447,7 +57827,11 @@ export const clientManifest = {
                   "emailSettings.put",
                   "emailSettings.test",
                   "emailSettings.delete",
-                  "mergeAttempts.list"
+                  "mergeAttempts.list",
+                  "taskPreview.get",
+                  "taskPreview.start",
+                  "taskPreview.stop",
+                  "worker.previewProgress"
                 ],
                 "description": "Exact Bakery action name granted to the principal; wildcard and prefix meanings are forbidden."
               },
@@ -82618,10 +83002,11 @@ export const clientManifest = {
           "type": "string",
           "enum": [
             "github",
+            "jira",
             "linear",
             "slack"
           ],
-          "description": "Integration provider this connection binds: github, linear or slack, each a provider registered in this Bakery build."
+          "description": "Integration provider this connection binds: github, jira, linear or slack, each a provider registered in this Bakery build."
         },
         "label": {
           "type": "string",
@@ -85709,7 +86094,11 @@ export const clientManifest = {
             "emailSettings.put",
             "emailSettings.test",
             "emailSettings.delete",
-            "mergeAttempts.list"
+            "mergeAttempts.list",
+            "taskPreview.get",
+            "taskPreview.start",
+            "taskPreview.stop",
+            "worker.previewProgress"
           ],
           "description": "Exact Bakery action name granted to the principal; wildcard and prefix meanings are forbidden."
         },
@@ -98381,10 +98770,11 @@ export const clientManifest = {
           "type": "string",
           "enum": [
             "github",
+            "jira",
             "linear",
             "slack"
           ],
-          "description": "Integration provider this attempt authorizes against: github, linear or slack, each a provider registered in this Bakery build."
+          "description": "Integration provider this attempt authorizes against: github, jira, linear or slack, each a provider registered in this Bakery build."
         },
         "reconnectConnectionId": {
           "anyOf": [
@@ -145909,6 +146299,170 @@ export const clientManifest = {
       ],
       "additionalProperties": false,
       "description": "Everything a task refers to."
+    },
+    "PreviewStart": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+          "description": "Stable UUID identifying this start."
+        },
+        "taskId": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+          "description": "The task whose preview this is."
+        },
+        "runId": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+          "description": "The task's run that the preview shows the work of."
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "starting",
+            "ready",
+            "failed",
+            "stopped"
+          ],
+          "description": "starting while the machine checks out the commit, runs the command and finds the port; ready once the preview is registered and open; failed with a failureCode when it could not come up or the machine went away; stopped when a person or the time limit ended it."
+        },
+        "failureCode": {
+          "anyOf": [
+            {
+              "type": "string",
+              "enum": [
+                "checkout_failed",
+                "port_not_found",
+                "command_exited",
+                "tunnel_failed",
+                "register_failed",
+                "job_failed",
+                "machine_offline"
+              ],
+              "description": "Why it failed: the checkout failed, no port was found within 60 seconds, the command exited, the tunnel or the registration failed, the job failed for another reason, or the machine is offline. Null unless status is failed."
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that the value is unavailable."
+            }
+          ],
+          "description": "PreviewStart.failureCode may be null in this transport value."
+        },
+        "failureDetail": {
+          "anyOf": [
+            {
+              "type": "string",
+              "maxLength": 65536,
+              "description": "One plain sentence about the failure, such as the exit code of the command; null unless status is failed."
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that the value is unavailable."
+            }
+          ],
+          "description": "PreviewStart.failureDetail may be null in this transport value."
+        },
+        "logTail": {
+          "type": "string",
+          "maxLength": 65536,
+          "description": "The last output of the dev command, at most 8 KiB, so a person can see why it is slow or why it failed."
+        },
+        "command": {
+          "type": "string",
+          "maxLength": 65536,
+          "description": "The command that was run, as stored when the start was requested."
+        },
+        "port": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991,
+              "description": "The local port found for the dev server, or null while none is found. Never used to reach the preview from outside."
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that the value is unavailable."
+            }
+          ],
+          "description": "PreviewStart.port may be null in this transport value."
+        },
+        "previewId": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+              "description": "The registered preview to open through the preview access route; null until the status is ready."
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that the value is unavailable."
+            }
+          ],
+          "description": "PreviewStart.previewId may be null in this transport value."
+        },
+        "revision": {
+          "type": "string",
+          "maxLength": 65536,
+          "description": "The commit the preview runs."
+        },
+        "machineId": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+          "description": "The machine running the dev server: the one that ran the task."
+        },
+        "machineName": {
+          "type": "string",
+          "maxLength": 65536,
+          "description": "That machine's name as the organization knows it now."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+          "description": "UTC timestamp when the start was requested."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+          "description": "UTC timestamp of the latest change."
+        },
+        "version": {
+          "type": "integer",
+          "minimum": -9007199254740991,
+          "maximum": 9007199254740991,
+          "description": "Optimistic-concurrency version of the start."
+        }
+      },
+      "required": [
+        "id",
+        "taskId",
+        "runId",
+        "status",
+        "failureCode",
+        "failureDetail",
+        "logTail",
+        "command",
+        "port",
+        "previewId",
+        "revision",
+        "machineId",
+        "machineName",
+        "createdAt",
+        "updatedAt",
+        "version"
+      ],
+      "additionalProperties": false,
+      "description": "One start of a task's live preview: the command Bakery ran on the task's machine, how far it has got and, once it is up, the preview to open. It is private to people who can read the task."
     }
   }
 } as const;

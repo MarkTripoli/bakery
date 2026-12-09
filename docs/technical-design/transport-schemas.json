@@ -2394,6 +2394,15 @@
             "maxLength": 500
           },
           "description": "Reference to a previously stored secret version supplying this connection's credential; never the raw credential value itself."
+        },
+        {
+          "name": "credentials",
+          "type": "json",
+          "required": false,
+          "bounds": {
+            "maxBytes": 16000
+          },
+          "description": "Credential field values keyed by the field ids the provider's manifest declares, such as a site address, an account email and an API token. The server checks them with a read-only call to the provider before saving the connection, seals the secret ones, and never returns or logs them."
         }
       ],
       "description": "Registers a new integration connection through a non-OAuth, secret-based provider profile; GitHub and other OAuth providers must complete an auth attempt instead of posting this directly."
@@ -2423,6 +2432,15 @@
           "type": "boolean",
           "required": false,
           "description": "Toggles dispatch for this connection: disabling blocks new external-effect dispatch and cached credential use immediately, but keeps existing resource selections and lets already-submitted effects finish reconciling."
+        },
+        {
+          "name": "credentials",
+          "type": "json",
+          "required": false,
+          "bounds": {
+            "maxBytes": 16000
+          },
+          "description": "Credential field values keyed by the field ids the provider's manifest declares, such as a site address, an account email and an API token. The server checks them with a read-only call to the provider before replacing the stored credential, seals the secret ones, and never returns or logs them."
         }
       ],
       "description": "Edits an existing connection's label, validated configuration or enabled state; the connection's external account identity stays immutable."
@@ -17657,6 +17675,98 @@
         }
       ],
       "description": "A worker's own report of its self-update progress toward the build its Bakery server hands out."
+    },
+    "WorkerPreviewProgress": {
+      "fields": [
+        {
+          "name": "leaseToken",
+          "type": "secretString",
+          "required": true,
+          "bounds": {
+            "maxLength": 500
+          },
+          "description": "Proof of the attempt's current lease backing this progress report."
+        },
+        {
+          "name": "fence",
+          "type": "decimalString",
+          "required": true,
+          "bounds": {
+            "min": 0
+          },
+          "description": "Monotonic fence value bound to the current attempt; the report is rejected once a newer attempt has advanced this job's fence."
+        },
+        {
+          "name": "phase",
+          "type": "enum",
+          "required": true,
+          "description": "starting while the worker checks out the commit and runs the dev command; failed when it cannot bring the preview up, with the reason in failureCode.",
+          "enum": [
+            "starting",
+            "failed"
+          ]
+        },
+        {
+          "name": "failureCode",
+          "type": "enum",
+          "required": true,
+          "nullable": true,
+          "description": "Why the preview could not start; null while phase is starting.",
+          "enum": [
+            "checkout_failed",
+            "port_not_found",
+            "command_exited",
+            "tunnel_failed",
+            "register_failed"
+          ]
+        },
+        {
+          "name": "failureDetail",
+          "type": "string",
+          "required": true,
+          "nullable": true,
+          "bounds": {
+            "maxLength": 500
+          },
+          "description": "One plain sentence about the failure, such as the exit code of the command; null while phase is starting."
+        },
+        {
+          "name": "logTail",
+          "type": "string",
+          "required": true,
+          "bounds": {
+            "maxLength": 8192
+          },
+          "description": "The last output of the dev command, redacted of the worker's own secrets, shown to the person while the preview loads or after it fails."
+        },
+        {
+          "name": "port",
+          "type": "integer",
+          "required": true,
+          "nullable": true,
+          "bounds": {
+            "min": 1024,
+            "max": 65535
+          },
+          "description": "The local port found for the dev server so far, or null while none is found."
+        },
+        {
+          "name": "workerSessionId",
+          "type": "uuid",
+          "required": false,
+          "description": "Worker session that holds the attempt; required for protocol v2 hosts."
+        },
+        {
+          "name": "workerSessionGeneration",
+          "type": "decimalString",
+          "required": false,
+          "description": "Generation of that worker session; required with workerSessionId."
+        }
+      ],
+      "rules": [
+        "Worker with the attempt's lease. Idempotency-Key is required. A report for a start that a person already stopped is answered with status stopped so the worker ends the dev server; a report for an attempt that is not a preview start answers 404."
+      ],
+      "description": "Reports how far the worker of a preview start has got and the tail of the dev command's output, so the task page can show loading and error states."
     }
   },
   "projections": {
@@ -19338,7 +19448,7 @@
       ],
       "fieldTypes": {
         "id": "uuid",
-        "provider": "enum(github|linear|slack)",
+        "provider": "enum(github|jira|linear|slack)",
         "label": "string",
         "externalAccountId": "string",
         "config": "json",
@@ -19371,7 +19481,7 @@
       "description": "Explicit safe projection list. Runtime serializers use this allowlist; never auto-export new database columns. Config JSON is validated/redacted by its provider or action schema.",
       "fieldDescriptions": {
         "id": "Stable UUID identifying the integration connection record.",
-        "provider": "Integration provider this connection binds: github, linear or slack, each a provider registered in this Bakery build.",
+        "provider": "Integration provider this connection binds: github, jira, linear or slack, each a provider registered in this Bakery build.",
         "label": "Human-readable label for the connection; the provider account login when Bakery creates it.",
         "externalAccountId": "Immutable provider account id the connection is bound to, such as the numeric GitHub account id of the installation owner, as a string.",
         "config": "Validated provider configuration for the connection; an empty object until an Admin configures it.",
@@ -28049,7 +28159,7 @@
       ],
       "fieldTypes": {
         "id": "uuid",
-        "provider": "enum(github|linear|slack)",
+        "provider": "enum(github|jira|linear|slack)",
         "label": "string",
         "externalAccountId": "string",
         "config": "json",
@@ -28076,7 +28186,7 @@
       "description": "An organization's binding to one host-verified provider installation, such as a GitHub App installation or Slack workspace: label, validated config, granted provider permissions, and lifecycle status (`pending`/`enabled`/`disabled`/`degraded`/`revoked`), where `degraded` reflects a failed health check rather than an Admin action. Read via GET /v1/integration-connections/{id}; Admins create and update it.",
       "fieldDescriptions": {
         "id": "Stable UUID identifying the integration connection record.",
-        "provider": "Integration provider this connection binds: github, linear or slack, each a provider registered in this Bakery build.",
+        "provider": "Integration provider this connection binds: github, jira, linear or slack, each a provider registered in this Bakery build.",
         "label": "Human-readable label for the connection; the provider account login when Bakery creates it.",
         "externalAccountId": "Immutable provider account id the connection is bound to, such as the numeric GitHub account id of the installation owner, as a string.",
         "config": "Validated provider configuration for the connection; an empty object until an Admin configures it.",
@@ -32847,7 +32957,7 @@
         "id": "uuid",
         "organizationId": "uuid",
         "initiatingPrincipalId": "uuid",
-        "provider": "enum(github|linear|slack)",
+        "provider": "enum(github|jira|linear|slack)",
         "reconnectConnectionId": "uuid|null",
         "returnPath": "string|null",
         "expiresAt": "timestamp",
@@ -32871,7 +32981,7 @@
         "id": "Stable UUID identifying this integration auth attempt record.",
         "organizationId": "UUID of the organization that owns this record.",
         "initiatingPrincipalId": "UUID of the principal associated with this integration auth attempt record.",
-        "provider": "Integration provider this attempt authorizes against: github, linear or slack, each a provider registered in this Bakery build.",
+        "provider": "Integration provider this attempt authorizes against: github, jira, linear or slack, each a provider registered in this Bakery build.",
         "reconnectConnectionId": "UUID identifying the related reconnect connection resource. May be null when unavailable.",
         "returnPath": "Bakery path the browser returns to after the flow, or null when the caller gave none.",
         "expiresAt": "Timestamp recording when the expire event occurred for this integration auth attempt record.",
@@ -44936,6 +45046,81 @@
         "reason": "Why a rolled_back update went back: integrity when the new release failed its signature or digest check, start_failed when it did not start; null for other states.",
         "reportedAt": "Server receipt time of the heartbeat that reported this step."
       }
+    },
+    "WorkerPreviewProgressResult": {
+      "fields": [
+        "status"
+      ],
+      "fieldTypes": {
+        "status": "enum(recorded|stopped)"
+      },
+      "description": "What the server did with a progress report from a preview worker.",
+      "fieldDescriptions": {
+        "status": "recorded when the report was kept, stopped when a person already stopped the preview and the worker should end the dev server."
+      }
+    },
+    "PreviewStart": {
+      "fields": [
+        "id",
+        "taskId",
+        "runId",
+        "status",
+        "failureCode",
+        "failureDetail",
+        "logTail",
+        "command",
+        "port",
+        "previewId",
+        "revision",
+        "machineId",
+        "machineName",
+        "createdAt",
+        "updatedAt",
+        "version"
+      ],
+      "fieldTypes": {
+        "id": "uuid",
+        "taskId": "uuid",
+        "runId": "uuid",
+        "status": "enum(starting|ready|failed|stopped)",
+        "failureCode": "enum(checkout_failed|port_not_found|command_exited|tunnel_failed|register_failed|job_failed|machine_offline)|null",
+        "failureDetail": "string|null",
+        "logTail": "string",
+        "command": "string",
+        "port": "integer|null",
+        "previewId": "uuid|null",
+        "revision": "string",
+        "machineId": "uuid",
+        "machineName": "string",
+        "createdAt": "timestamp",
+        "updatedAt": "timestamp",
+        "version": "integer"
+      },
+      "nullableFields": [
+        "failureCode",
+        "failureDetail",
+        "port",
+        "previewId"
+      ],
+      "description": "One start of a task's live preview: the command Bakery ran on the task's machine, how far it has got and, once it is up, the preview to open. It is private to people who can read the task.",
+      "fieldDescriptions": {
+        "id": "Stable UUID identifying this start.",
+        "taskId": "The task whose preview this is.",
+        "runId": "The task's run that the preview shows the work of.",
+        "status": "starting while the machine checks out the commit, runs the command and finds the port; ready once the preview is registered and open; failed with a failureCode when it could not come up or the machine went away; stopped when a person or the time limit ended it.",
+        "failureCode": "Why it failed: the checkout failed, no port was found within 60 seconds, the command exited, the tunnel or the registration failed, the job failed for another reason, or the machine is offline. Null unless status is failed.",
+        "failureDetail": "One plain sentence about the failure, such as the exit code of the command; null unless status is failed.",
+        "logTail": "The last output of the dev command, at most 8 KiB, so a person can see why it is slow or why it failed.",
+        "command": "The command that was run, as stored when the start was requested.",
+        "port": "The local port found for the dev server, or null while none is found. Never used to reach the preview from outside.",
+        "previewId": "The registered preview to open through the preview access route; null until the status is ready.",
+        "revision": "The commit the preview runs.",
+        "machineId": "The machine running the dev server: the one that ran the task.",
+        "machineName": "That machine's name as the organization knows it now.",
+        "createdAt": "UTC timestamp when the start was requested.",
+        "updatedAt": "UTC timestamp of the latest change.",
+        "version": "Optimistic-concurrency version of the start."
+      }
     }
   },
   "pageEnvelope": {
@@ -46700,6 +46885,20 @@
         "plugin.job.contained"
       ],
       "description": "Runs one plugin job's code inside a contained runtime with no network. The code comes from the plugin version the job names in versionId, which must be a published version of the install's own package. The version is required: it is the pin the job was admitted against, so an install that moves to a newer version never changes the code an in-flight job fetches, and a job that names no version is refused rather than served the install's current one. The install's status and grants are always the ones checked. The job reaches Bakery only through the server's install-scoped broker, which the server holds; no broker token or credential is given to the worker host."
+    },
+    "preview.run": {
+      "inputFields": {
+        "startId": "uuid",
+        "repositoryId": "uuid",
+        "revision": "string<=64bytes",
+        "command": "string<=500bytes",
+        "port": "integer|null"
+      },
+      "outputFields": {
+        "reason": "enum(time_limit|stopped)"
+      },
+      "capabilities": [],
+      "description": "Runs the dev command of a task's preview on the machine that ran the task. The worker checks out the commit, starts the command, finds the port, opens the preview tunnel first and registers the preview only after the tunnel is open, then holds the lease until a person stops it or four hours pass. Standalone job pinned to one machine, never a workflow step."
     }
   },
   "workerEvents": {

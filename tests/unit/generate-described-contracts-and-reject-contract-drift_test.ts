@@ -883,8 +883,11 @@ test("CheckOutput field descriptions say what each field means before they state
 
 test("compatibility migration approves only its exact generated delta", () => {
   const approvedBases = [
-    "40442cc1059dd72e8e890c11978c266dac77a756",
+    "b720e6f61726117336a25cc2c7476fabe3b8c467",
   ];
+  const spendLimitsOn4044Base = "40442cc1059dd72e8e890c11978c266dac77a756";
+  const spendLimitsOn4044Digest =
+    "sha256:c30e2610e4434570cbcfaa39ce82d5f36cf9acc5ede25aad201e8edbe7ddf20f";
   const mcpTaskGrantOn5a81Base = "5a813bc2c3ef044900858e68ebd9862d8b69b3bd";
   const mcpTaskGrantOn5a81Digest =
     "sha256:dc89b430c920b9aac59308358b0cb91a60b46f1bcd194caea269e83ad702168d";
@@ -1091,7 +1094,7 @@ test("compatibility migration approves only its exact generated delta", () => {
   const olderRebindDigest =
     "sha256:003fab5f1bd5116cf33a43e1256cad240c87f6604bfcca13ef921887c86759ea";
   const approvedDigest =
-    "sha256:c30e2610e4434570cbcfaa39ce82d5f36cf9acc5ede25aad201e8edbe7ddf20f";
+    "sha256:be0d54b63a504fb878765e35cccca737f44632b2ecaeb070ac8364f6cf81076d";
   const rejectedPriorDigests = [
     olderRebindDigest,
     "sha256:309dcdf280769132dddc36873b29c72898a8d69619508d60bcd03c68d4ef70b7",
@@ -1539,6 +1542,7 @@ test("compatibility migration approves only its exact generated delta", () => {
   assertEquals(migration.targetCompatibilityDigest, approvedDigest);
   assert(alteredDigest !== approvedDigest);
   const [
+    spendLimitsOn4044,
     mcpTaskGrantOn5a81,
     skillReferencesOn761d,
     codingInstructionsOn3c49,
@@ -1612,6 +1616,7 @@ test("compatibility migration approves only its exact generated delta", () => {
   ] = migration.priorApprovals;
   assertEquals(
     [
+      spendLimitsOn4044,
       mcpTaskGrantOn5a81,
       skillReferencesOn761d,
       codingInstructionsOn3c49,
@@ -1688,6 +1693,7 @@ test("compatibility migration approves only its exact generated delta", () => {
       approval.targetCompatibilityDigest,
     ]),
     [
+      [[spendLimitsOn4044Base], spendLimitsOn4044Digest],
       [[mcpTaskGrantOn5a81Base], mcpTaskGrantOn5a81Digest],
       [[skillReferencesOn761dBase], skillReferencesOn761dDigest],
       [[codingInstructionsOn3c49Base], codingInstructionsOn3c49Digest],

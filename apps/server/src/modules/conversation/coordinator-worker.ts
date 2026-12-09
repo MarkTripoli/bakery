@@ -76,44 +76,74 @@ export async function pushCoordinatorCancelToWorker(
   database: PgDatabase,
   options: Readonly<{ organizationId: string; turnId: string; jobId: string }>,
 ): Promise<boolean> {
-  try {
-    return await withPgTransaction(database, async (tx) => {
-      const live = await tx.query<{ id: string }>(
-        `select attempt.id
-           from bakery.job_attempts attempt
-           join bakery.jobs job
-             on job.organization_id = attempt.organization_id
-            and job.id = attempt.job_id
-          where attempt.organization_id = $1 and attempt.job_id = $2
-            and attempt.status in ('leased', 'running', 'canceling')
-            and attempt.fence = job.current_fence
-          order by attempt.attempt_no desc, attempt.id desc
-          limit 1`,
-        [options.organizationId, options.jobId],
-      );
-      const attemptId = live.rows[0]?.id;
-      if (!attemptId) return false;
-      await enqueueWorkerControlCommand(tx, {
+  return await withPgTransaction(
+    database,
+    (tx) =>
+      cancelLiveAttemptOfJob(tx, {
         organizationId: options.organizationId,
+        jobId: options.jobId,
+        subjectId: options.turnId,
+        reason: "coordinator_turn_canceled",
+        keyPrefix: "coordinator-cancel",
+      }),
+  );
+}
+
+export async function cancelLiveAttemptOfJob(
+  tx: PgTransactionClient,
+  options: Readonly<{
+    organizationId: string;
+    jobId: string;
+    subjectId: string;
+    reason: string;
+    keyPrefix: string;
+  }>,
+): Promise<boolean> {
+  try {
+    await tx.query("savepoint cancel_live_attempt");
+    const live = await tx.query<{ id: string }>(
+      `select attempt.id
+         from bakery.job_attempts attempt
+         join bakery.jobs job
+           on job.organization_id = attempt.organization_id
+          and job.id = attempt.job_id
+        where attempt.organization_id = $1 and attempt.job_id = $2
+          and attempt.status in ('leased', 'running', 'canceling')
+          and attempt.fence = job.current_fence
+        order by attempt.attempt_no desc, attempt.id desc
+        limit 1`,
+      [options.organizationId, options.jobId],
+    );
+    const attemptId = live.rows[0]?.id;
+    if (!attemptId) {
+      await tx.query("release savepoint cancel_live_attempt");
+      return false;
+    }
+    await enqueueWorkerControlCommand(tx, {
+      organizationId: options.organizationId,
+      attemptId,
+      action: "cancel",
+      reason: options.reason,
+      idempotencyKey: `${options.keyPrefix}:${options.subjectId}`,
+      requestDigest: await sha256Hex(canonicalJson({
+        turnId: options.subjectId,
         attemptId,
         action: "cancel",
-        reason: "coordinator_turn_canceled",
-        idempotencyKey: `coordinator-cancel:${options.turnId}`,
-        requestDigest: await sha256Hex(canonicalJson({
-          turnId: options.turnId,
-          attemptId,
-          action: "cancel",
-        })),
-        traceId: crypto.randomUUID(),
-      });
-      return true;
+      })),
+      traceId: crypto.randomUUID(),
     });
+    await tx.query("release savepoint cancel_live_attempt");
+    return true;
   } catch (error) {
     if (
       error instanceof StandardError &&
       (error.code === "STATE_CONFLICT" || error.code === "ALREADY_TERMINAL" ||
         error.code === "RESOURCE_NOT_FOUND")
-    ) return false;
+    ) {
+      await tx.query("rollback to savepoint cancel_live_attempt");
+      await tx.query("release savepoint cancel_live_attempt");
+      return false;
+    }
     throw error;
   }
 }

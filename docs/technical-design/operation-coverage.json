@@ -307,6 +307,17 @@
         "contains": "previews/tunnel"
       }
     },
+    "worker.previewProgress": {
+      "state": "served-outside-registry",
+      "route": {
+        "file": "apps/server/src/modules/execution/routes.ts",
+        "literal": "/v1/worker/attempts/:id/previews/progress"
+      },
+      "test": {
+        "file": "tests/integration/run-a-task-preview-on-its-machine_test.ts",
+        "contains": "previews/progress"
+      }
+    },
     "worker.register": {
       "state": "served-outside-registry",
       "route": {
@@ -740,7 +751,7 @@
       },
       "organization_spend_settings": {
         "module": "agents",
-        "migration": "apps/server/src/modules/agents/migrations/bakery/0441_organization_spend_settings.sql"
+        "migration": "apps/server/src/modules/agents/migrations/bakery/0443_organization_spend_settings.sql"
       },
       "organization_sso_settings": {
         "module": "auth",

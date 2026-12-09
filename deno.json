@@ -79,6 +79,8 @@
     "markdown-it": "npm:markdown-it@15.0.3",
     "zod": "npm:zod@4.6.7",
     "@aws-sdk/client-s3": "npm:@aws-sdk/client-s3@3.1179.0",
+    "@bakery/integration-jira/manifest": "./packages/integration-jira/src/manifest.ts",
+    "@bakery/integration-jira/server": "./packages/integration-jira/src/server/mod.ts",
     "@bakery/integration-linear/manifest": "./packages/integration-linear/src/manifest.ts",
     "@bakery/integration-linear/server": "./packages/integration-linear/src/server/mod.ts",
     "@bakery/integration-linear/web": "./packages/integration-linear/src/web/mod.ts",

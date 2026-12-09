@@ -25,6 +25,7 @@ import {
 } from "./machine-readiness.ts";
 import { appendAudit, appendDomainEvent } from "./event-audit.ts";
 import { executionActionCapabilities } from "./action-admission.ts";
+import { PREVIEW_RUN_ACTION } from "./preview-starts.ts";
 import {
   otherLiveFolderWriterSql,
   takeFilesFolder,
@@ -532,6 +533,15 @@ export function createClaimsRepository(
              )
            )
            or (
+             jobs.run_step_id is null and jobs.action = 'preview.run'
+             and exists (
+               select 1 from bakery.preview_starts queued_start
+                where queued_start.organization_id = jobs.organization_id
+                  and queued_start.job_id = jobs.id
+                  and queued_start.status = 'queued'
+             )
+           )
+           or (
              jobs.run_step_id is null and jobs.action = 'repository.inspect'
              and exists (
                select 1 from bakery.repository_onboardings onboarding
@@ -712,7 +722,10 @@ export function createClaimsRepository(
           await transaction.query("release savepoint claim_candidate");
           continue;
         }
-        if (row.action !== "repository.inspect") {
+        if (
+          row.action !== "repository.inspect" &&
+          row.action !== PREVIEW_RUN_ACTION
+        ) {
           try {
             const requirements = row.action === COORDINATOR_TURN_ACTION
               ? await admitCoordinatorTurnJob(

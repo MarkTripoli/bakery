@@ -761,8 +761,8 @@ p.ui-diff-review__status {
 .ui-comment-rail textarea,
 .ui-comment-sheet textarea,
 .ui-send-to-agent-dialog textarea {
-  border: var(--border-default) solid var(--border-input);
-  border-radius: var(--radius-sm);
+  border: var(--border-default) solid var(--input);
+  border-radius: var(--radius-md);
   color: var(--ink-primary);
   background: var(--field-fill);
 }

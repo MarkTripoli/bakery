@@ -393,6 +393,7 @@ export function InstallationMonitoringScreen(
                 <>
                   <UI.Inline gap="compact">
                     <UI.SearchField
+                      clearLabel={translate("core.actions.clearSearch")}
                       aria-label={translate(
                         "installation.monitoring.search.label",
                       )}

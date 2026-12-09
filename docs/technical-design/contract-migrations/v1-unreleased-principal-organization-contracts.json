@@ -1,13 +1,23 @@
 {
   "id": "v1-unreleased-principal-organization-contracts",
   "fromBaseRefs": [
-    "40442cc1059dd72e8e890c11978c266dac77a756"
+    "b720e6f61726117336a25cc2c7476fabe3b8c467"
   ],
   "status": "approved",
   "allowBreaking": true,
-  "targetCompatibilityDigest": "sha256:c30e2610e4434570cbcfaa39ce82d5f36cf9acc5ede25aad201e8edbe7ddf20f",
-  "reason": "Spend limits are an organization setting that is off by default: a batch may have no spend limit and Batch.maxSpendUsd may be null, and every member may read the setting, onto main 40442cc1. The earlier approval for 5a813bc2 is displaced.",
+  "targetCompatibilityDigest": "sha256:be0d54b63a504fb878765e35cccca737f44632b2ecaeb070ac8364f6cf81076d",
+  "reason": "Spend limits are an organization setting that is off by default: a batch may have no spend limit and Batch.maxSpendUsd may be null, and every member may read the setting, onto main b720e6f6. The earlier approval for 40442cc1 is displaced.",
   "priorApprovals": [
+    {
+      "id": "v1-unreleased-principal-organization-contracts",
+      "fromBaseRefs": [
+        "40442cc1059dd72e8e890c11978c266dac77a756"
+      ],
+      "status": "displaced",
+      "allowBreaking": true,
+      "targetCompatibilityDigest": "sha256:c30e2610e4434570cbcfaa39ce82d5f36cf9acc5ede25aad201e8edbe7ddf20f",
+      "reason": "Spend limits are an organization setting that is off by default: a batch may have no spend limit and Batch.maxSpendUsd may be null, and every member may read the setting, onto main 40442cc1. The earlier approval for 5a813bc2 is displaced."
+    },
     {
       "id": "v1-unreleased-principal-organization-contracts",
       "fromBaseRefs": [
