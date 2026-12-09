@@ -1044,7 +1044,8 @@ async function resolveRunPlacement(
   }
   const machine = await transaction.query<{ id: string }>(
     `select id from bakery.worker_hosts
-      where organization_id = $1 and id = $2 and archived_at is null`,
+      where organization_id = $1 and id = $2
+        and archived_at is null and status <> 'revoked'`,
     [organizationId, workerHostId],
   );
   if (machine.rows.length === 0) {

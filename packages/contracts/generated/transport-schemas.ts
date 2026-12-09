@@ -4045,7 +4045,7 @@ const transportSchemas = {
           "name": "workerHostId",
           "type": "uuid",
           "required": false,
-          "description": "Machine every job of this run must run on; no other machine claims them. It must be an enrolled, unarchived machine of the caller's organization, otherwise 409 machine_unavailable; an offline machine is accepted and the run waits for it. Omitted lets any free machine take the work."
+          "description": "Machine every job of this run must run on; no other machine claims them. It must be an enrolled machine of the caller's organization that is neither revoked nor archived, otherwise 409 machine_unavailable; an offline machine is accepted and the run waits for it. Omitted lets any free machine take the work."
         }
       ],
       "rules": [

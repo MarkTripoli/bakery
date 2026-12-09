@@ -7,8 +7,16 @@ import { withRunPlacement } from "../../packages/persistence/src/repository-admi
 // #428 part 1: placement is data on the run. It only adds gates to a job's
 // own requirements, and the existing claim rule enforces the result.
 
-const linuxGit = { os: "linux", capabilities: ["git", "model"] };
-const linuxNoModel = { os: "linux", capabilities: ["git"] };
+const linuxGit = {
+  id: "00000000-0000-4000-8000-0000000000a1",
+  os: "linux",
+  capabilities: ["git", "model"],
+};
+const linuxNoModel = {
+  id: "00000000-0000-4000-8000-0000000000a1",
+  os: "linux",
+  capabilities: ["git"],
+};
 
 test("a run with no placement leaves a job's requirements untouched", () => {
   const job = { capabilities: ["git"], platform: "linux" };

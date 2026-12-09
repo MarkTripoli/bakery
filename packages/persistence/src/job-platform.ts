@@ -23,7 +23,7 @@ export function hostMeetsJobRequirements(
     readonly workerHostId?: string;
   },
   host: {
-    readonly id?: string;
+    readonly id: string;
     readonly os: string;
     readonly capabilities: readonly string[];
   },
