@@ -1,4 +1,5 @@
 import { StandardError } from "@bakery/contracts/http";
+import { parseStepKey } from "@bakery/contracts/workflow-compiler";
 import {
   CHECK_OBSERVATION_MAX_ITEMS,
   CHECK_REVISION_PATTERN,
@@ -177,10 +178,7 @@ function stepSkillPinsOf(
       Array.isArray(pins) && pins.every(isPin)
     )
   ) throw new Error("STEP_SKILL_PINS_INVALID");
-  const qualifiedId = stepKey.split(".").map((segment) =>
-    segment.replace(/@\d+$/, "")
-  ).join(".");
-  return (byStep[qualifiedId] ?? []) as StepSkillPin[];
+  return (byStep[parseStepKey(stepKey).qualifiedId] ?? []) as StepSkillPin[];
 }
 
 export function stepSkillPins(

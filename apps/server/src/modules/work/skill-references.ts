@@ -4,12 +4,15 @@ import {
   stepSkillsOf,
   type WorkflowSemanticDocument,
 } from "@bakery/contracts/workflow-compiler";
-import type { StepSkillPin } from "@bakery/persistence/repository-admission";
-import type { TaskSkillPin } from "@bakery/persistence/repository-admission";
+import type {
+  StepSkillPin,
+  TaskSkillPin,
+} from "@bakery/persistence/repository-admission";
 import type { PgTransactionClient } from "../../platform/database.ts";
 import { authorize } from "../auth/application/authorize.ts";
 import type { OrganizationActor } from "../auth/application/authority.ts";
 import { SKILL_VISIBLE_TO } from "../catalog/skill-scope-guard.ts";
+import { collectStepSkills } from "../catalog/skill-use-grants.ts";
 
 export type SkillAnswer =
   | Readonly<{
@@ -96,18 +99,24 @@ export async function stepSkillSnapshot(
   transaction: PgTransactionClient,
   organizationId: string,
   document: WorkflowSemanticDocument,
+  authored: unknown,
 ): Promise<Readonly<Record<string, readonly StepSkillPin[]>>> {
   const wanted = stepSkillsOf(document);
+  const checkedVersionIds = new Set(
+    collectStepSkills(authored).map((ref) => ref.versionId),
+  );
   const versionIds = [...new Set([...wanted.values()].flat())];
   if (versionIds.length === 0) return {};
   const found = await transaction.query<{
     version_id: string;
     digest: string;
+    personal: boolean;
     usable: boolean;
   }>(
     `select version.id as version_id, version.digest,
+            skill.scope = 'personal' as personal,
             (version.status = 'published' and skill.enabled
-              and coalesce(source.enabled, true)) as usable
+              and coalesce(source.enabled, false)) as usable
        from bakery.skill_versions version
        join bakery.skills skill
          on skill.organization_id = version.organization_id
@@ -128,6 +137,16 @@ export async function stepSkillSnapshot(
           code: "STATE_CONFLICT",
           params: {
             reason: "step_skill_unavailable",
+            step,
+            skillVersionId: versionId,
+          },
+        });
+      }
+      if (row.personal && !checkedVersionIds.has(versionId)) {
+        throw new StandardError({
+          code: "STATE_CONFLICT",
+          params: {
+            reason: "step_skill_stopped",
             step,
             skillVersionId: versionId,
           },

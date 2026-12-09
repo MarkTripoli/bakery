@@ -370,11 +370,13 @@ async function stepSkillsSection(
   transaction: PgTransactionClient,
   organizationId: string,
   document: WorkflowSemanticDocument,
+  authored: unknown,
 ): Promise<Pick<RunSnapshot, "stepSkills">> {
   const stepSkills = await stepSkillSnapshot(
     transaction,
     organizationId,
     document,
+    authored,
   );
   return Object.keys(stepSkills).length === 0 ? {} : { stepSkills };
 }
@@ -1576,6 +1578,7 @@ export async function createRunCommand(
       transaction,
       organizationId,
       planAdmission.document,
+      workflow.normalized_spec,
     ),
     ...(references.skills.length === 0 ? {} : {
       taskSkills: await taskSkillPins(

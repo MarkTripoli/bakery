@@ -1,5 +1,5 @@
 import type { WorkflowSemanticDocument } from "./schema.ts";
-import { actionsOf } from "./passes/reviewer-inputs.ts";
+import { actionsOf } from "./passes/placed-actions.ts";
 
 export function stepSkillsOf(
   document: WorkflowSemanticDocument,
