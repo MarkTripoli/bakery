@@ -41,15 +41,17 @@ import {
 export { isTaskComposerTaskType, TASK_COMPOSER_TASK_TYPES };
 export type { TaskComposerTaskType };
 
-export type TaskComposerWorkflow = {
+export type TaskComposerOption = {
   value: string;
   label: string;
   disabled?: boolean;
 };
 
+export type TaskComposerWorkflow = TaskComposerOption;
+
 export type TaskComposerChoice = {
   label: string;
-  options: readonly TaskComposerWorkflow[];
+  options: readonly TaskComposerOption[];
   value: string;
   onChange: (value: string) => void;
   hint?: ReactNode;

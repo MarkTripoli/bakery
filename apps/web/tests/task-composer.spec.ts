@@ -863,11 +863,14 @@ test("the agent and the machine chosen on the form are sent with the run", async
     .toBeAttached();
   await expect(agent.getByRole("option", { name: "Claude (turned off)" }))
     .toBeDisabled();
-  await agent.selectOption(writer);
   const machine = page.getByRole("combobox", { name: "Machine" });
   if (!(await machine.isVisible())) {
     await page.getByText("More options").click();
   }
+  await expect(machine).toHaveValue("");
+  await page.mouse.move(5, 5);
+  await still(page, "task-composer-agent-and-machine-default");
+  await agent.selectOption(writer);
   await expect(machine.getByRole("option", { name: "Any free machine" }))
     .toBeAttached();
   await expect(
@@ -968,6 +971,29 @@ test("what was typed stays when the window crosses the phone width and back", as
       "Release notes for administrators, one page.",
     );
     await expect(field.budget(page)).toHaveValue("7.50");
+  }
+});
+
+test("the chosen agent stays when the window crosses the phone width and back", async ({ page }) => {
+  const writer = "00000000-0000-4000-8000-000000000411";
+  await mockComposer(page);
+  await page.route("**/v1/agent-defaults/options*", (route) =>
+    route.fulfill({
+      json: {
+        items: [{ agentId: writer, name: "Codex", state: "ready" }],
+        nextCursor: null,
+      },
+    }));
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/tasks/new");
+  await fill(page);
+  await page.getByRole("combobox", { name: "Agent" }).selectOption(writer);
+  for (
+    const size of [{ width: 390, height: 844 }, { width: 1440, height: 900 }]
+  ) {
+    await page.setViewportSize(size);
+    await expect(page.getByRole("combobox", { name: "Agent" }))
+      .toHaveValue(writer);
   }
 });
 

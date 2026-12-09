@@ -106,6 +106,8 @@ export type ComposerDraft = Readonly<{
   planFirst: boolean;
   approval: boolean;
   budgetTyped: boolean;
+  agentChoice: string;
+  machineChoice: string;
   briefFrom?: string;
   uploads: Uploads;
 }>;
@@ -251,8 +253,10 @@ export function NewTaskComposer(
   const [descriptionCount, setDescriptionCount] = useState<number | null>(null);
   const [descriptionRefusals, setDescriptionRefusals] = useState(0);
   const [mediaConnectionId, setMediaConnectionId] = useState("");
-  const [agentChoice, setAgentChoice] = useState("");
-  const [machineChoice, setMachineChoice] = useState("");
+  const [agentChoice, setAgentChoice] = useState(kept?.agentChoice ?? "");
+  const [machineChoice, setMachineChoice] = useState(
+    kept?.machineChoice ?? "",
+  );
   const [mediaError, setMediaError] = useState<string | null>(null);
   const refusedTask = useRef<RefusedTask | null>(null);
   const [uploads] = useState(() =>
@@ -380,6 +384,8 @@ export function NewTaskComposer(
       planFirst,
       approval,
       budgetTyped,
+      agentChoice,
+      machineChoice,
       uploads,
       ...(earlier.copied === undefined ? {} : { briefFrom: earlier.copied }),
     };
@@ -390,6 +396,8 @@ export function NewTaskComposer(
     planFirst,
     approval,
     budgetTyped,
+    agentChoice,
+    machineChoice,
     uploads,
     earlier.copied,
   ]);
@@ -862,7 +870,7 @@ export function NewTaskComposer(
   const startableMachines = (machines.data?.items ?? []).filter((machine) =>
     machineBadge(machine) !== "retired"
   );
-  const machineChoices: UI.TaskComposerWorkflow[] = [
+  const machineChoices: UI.TaskComposerOption[] = [
     { value: "", label: t("tasks.composer.machine.any") },
     ...startableMachines.map((machine) => {
       const unreachable = UNREACHABLE_MACHINES.has(machineBadge(machine));
@@ -885,7 +893,7 @@ export function NewTaskComposer(
       };
     }),
   ];
-  const agentChoices: UI.TaskComposerWorkflow[] = [
+  const agentChoices: UI.TaskComposerOption[] = [
     { value: "", label: t("tasks.composer.agent.default") },
     ...(agentOptions.data?.items ?? []).map((agent) => ({
       value: agent.agentId,
@@ -1190,7 +1198,7 @@ export function NewTaskComposer(
             onChange: setMachineChoice,
             hint: withLink(
               t("tasks.composer.machine.hint", { link: LINK_SLOT }),
-              <RouterLink to="/machines">
+              <RouterLink to="/machines" variant="sentence">
                 {t("tasks.composer.machine.manage")}
               </RouterLink>,
             ),
