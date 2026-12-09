@@ -5,6 +5,7 @@ ENV=/usr/bin/env
 TRUE=/usr/bin/true
 READLINK=/usr/bin/readlink
 MKTEMP=/usr/bin/mktemp
+RESTRICTION=/proc/sys/kernel/apparmor_restrict_unprivileged_userns
 
 usage() {
   printf '%s\n' \
@@ -167,10 +168,12 @@ args+=(--dev /dev --tmpfs /tmp)
 [ "$proc" -eq 0 ] || args+=(--unshare-pid --proc /proc)
 
 for path in "${hides[@]}"; do
-  if [ -d "$path" ]; then
-    args+=(--tmpfs "$path")
-  elif [ -e "$path" ]; then
-    args+=(--ro-bind /dev/null "$path")
+  [ -e "$path" ] || continue
+  real=$("$READLINK" -f -- "$path") || refuse "unreadable $path"
+  if [ -d "$real" ]; then
+    args+=(--tmpfs "$real")
+  else
+    args+=(--ro-bind /dev/null "$real")
   fi
 done
 for path in "${ros[@]}"; do
@@ -209,12 +212,12 @@ else
   trial_binds=()
 fi
 
-if ! "$BWRAP" "${args[@]}" "${trial_binds[@]}" -- "${trial[@]}" > /dev/null 2>&1; then
-  restriction=/proc/sys/kernel/apparmor_restrict_unprivileged_userns
-  if [ -r "$restriction" ] && [ "$(< "$restriction")" = 1 ]; then
+if ! trial_error=$("$BWRAP" "${args[@]}" "${trial_binds[@]}" -- "${trial[@]}" 2>&1 > /dev/null); then
+  if [ -r "$RESTRICTION" ] && [ "$(< "$RESTRICTION")" = 1 ] &&
+    ! "$BWRAP" --unshare-user --ro-bind / / -- "$TRUE" > /dev/null 2>&1; then
     refuse "trial run failed; this host restricts user namespaces (kernel.apparmor_restrict_unprivileged_userns is 1). A native worker needs an AppArmor profile that allows userns for /usr/bin/bwrap and /usr/bin/unshare. A Docker Compose install: install and load the AppArmor profile bakery-server persistently (sudo install -m 0644 infra/exec-boundary/apparmor/bakery-server /etc/apparmor.d/bakery-server && sudo apparmor_parser -r -W /etc/apparmor.d/bakery-server), then start with infra/compose.apparmor.yaml (scripts/deploy/compose.sh adds it)"
   fi
-  refuse "trial run failed"
+  refuse "trial run failed${trial_error:+: ${trial_error%%$'\n'*}}"
 fi
 
 environment=()
