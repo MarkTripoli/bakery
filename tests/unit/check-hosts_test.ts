@@ -39,6 +39,10 @@ test("a check host is an exact lowercase DNS name with at least two labels", () 
       "a.example\n",
       "a.1",
       "a.0x7f",
+      "1.example.com",
+      "0x7f.example.com",
+      "in-addr.arpa",
+      "x.arpa",
       "a.0x",
       "printer.local",
       "db.internal",
@@ -67,6 +71,17 @@ test("the worker never accepts a host the server's rules refuse", () => {
     "10.0.0.1",
     "0x7f.1",
     "a.0x7f",
+    "1.example.com",
+    "0x.example.com",
+    "x.arpa",
+    "x.home.arpa",
+    "x.lan",
+    "app.home",
+    "app.corp",
+    "app.intranet",
+    "registry.yarnpkg.com",
+    "jsr.io",
+    "npm.jsr.io",
     "printer.local",
     "db.internal",
     "xn--bcher-kva.example",
@@ -84,9 +99,7 @@ test("the worker never accepts a host the server's rules refuse", () => {
     "",
   ];
   for (const host of corpus) {
-    if (isCheckHost(host)) {
-      assertEquals(normalizeCheckHost(host), host, host);
-    }
+    assertEquals(isCheckHost(host), normalizeCheckHost(host) === host, host);
   }
 });
 

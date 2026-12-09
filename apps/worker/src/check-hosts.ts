@@ -11,16 +11,13 @@ const HOST_MAX_LENGTH = 253;
 const LABEL = /^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$/;
 const NUMERIC_OR_HEX = /^(?:[0-9]+|0x[0-9a-f]*)$/;
 const REFUSED_SUFFIXES = Object.freeze([
-  "local",
   "localhost",
-  "localdomain",
+  "local",
   "internal",
-  "intranet",
+  "localdomain",
   "lan",
-  "home",
-  "corp",
-  "private",
   "home.arpa",
+  "arpa",
 ]);
 const PUNYCODE_PREFIX = "xn--";
 
@@ -30,7 +27,7 @@ export function isCheckHost(value: unknown): value is string {
   if (labels.length < 2) return false;
   if (!labels.every((label) => LABEL.test(label))) return false;
   if (labels.some((label) => label.startsWith(PUNYCODE_PREFIX))) return false;
-  if (NUMERIC_OR_HEX.test(labels[labels.length - 1]!)) return false;
+  if (labels.some((label) => NUMERIC_OR_HEX.test(label))) return false;
   return !REFUSED_SUFFIXES.some((suffix) =>
     value === suffix || value.endsWith(`.${suffix}`)
   );
