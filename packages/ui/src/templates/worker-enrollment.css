@@ -294,8 +294,8 @@
     flex-wrap: wrap;
     column-gap: min(50%, var(--layout-device-status-gap));
     row-gap: var(--space-0);
-    padding: calc(var(--space-5) + var(--border-default)) var(--space-6)
-      calc(var(--space-5) - var(--border-default));
+    padding: calc(var(--space-5) + var(--border-default))
+      min(var(--space-6), 8%) calc(var(--space-5) - var(--border-default));
     min-block-size: calc(var(--layout-header) - 2 * var(--border-default));
     font: var(--type-device-clock);
   }

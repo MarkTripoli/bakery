@@ -222,7 +222,7 @@ test("immutable observed admission survives receipt expiry and ignores optional 
   assertEquals(admitted.observationDigest, fixture.row.observation_digest);
   assertEquals(admitted.baseSha, fixture.row.base_sha);
   assertEquals(repositoryExecutionRequirements(admitted, "quality.check"), {
-    capabilities: ["git", "shell", "browser", "node"],
+    capabilities: ["git", "shell", "node"],
     platform: "linux",
   });
 });
@@ -241,7 +241,7 @@ test("strict-v1 admits only a null observation triple and retains action capabil
     profile,
   );
   assertEquals(repositoryExecutionRequirements(admitted, "quality.check"), {
-    capabilities: ["git", "shell", "browser"],
+    capabilities: ["git", "shell"],
   });
   assertEquals([
     admitted.observationId,

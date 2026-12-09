@@ -52,8 +52,8 @@
  * - `<BAKERY_M1_SHOTS>/ids.json` (optional): a flat string-to-string map,
  *   merged into the manifest `ids` as `journey.<key>`.
  *
- * Worker: unit `bakery-m1-<sha8>-worker`, worker name `m1-claude-worker`,
- * capabilities `git,shell,web,model`. The orchestrator cannot start it (the
+ * Worker: unit `bakery-m1-<sha8>-worker`, worker name `m1-claude-worker`.
+ * The orchestrator cannot start it (the
  * enrollment token does not exist yet), so the spec starts it with
  * `bash <state>/worker-launch.sh` after the Machines UI enrollment and kills
  * it with `worker-kill.sh`. The journey MUST end with the unit active: the
@@ -105,6 +105,7 @@ import {
   M1_PROOF_MODEL,
   pricingSnapshotSql,
 } from "./m1-billing.ts";
+import { ENROLLMENT_CAPABILITIES } from "../../apps/web/src/pages/machine-wizard.ts";
 
 // ---- constants --------------------------------------------------------------
 
@@ -1462,7 +1463,7 @@ class M1Orchestrator {
         `http://127.0.0.1:${this.stackEnv.BAKERY_SERVER_PORT}`,
       ],
       ["BAKERY_WORKER_NAME", "m1-claude-worker"],
-      ["BAKERY_WORKER_CAPABILITIES", "git,shell,web,model"],
+      ["BAKERY_WORKER_CAPABILITIES", ENROLLMENT_CAPABILITIES.join(",")],
       ["BAKERY_WORKER_SLOTS", "1"],
       ["BAKERY_WORKER_STATE_DIR", this.statePath("worker-state")],
       [

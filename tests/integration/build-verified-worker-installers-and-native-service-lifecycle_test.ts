@@ -475,7 +475,7 @@ async function bin(root: string, args: string[]) {
   };
 }
 
-Deno.test("the shipped command line runs status, doctor, drain and plan with the real probes, and setup says this build has no release origin", async () => {
+Deno.test("the shipped command line runs status, doctor, drain and plan with the real probes, and setup refuses a release that is not an exact version", async () => {
   const root = await tempRoot();
   const releases = releaseOrigin();
   const server = bakery();
@@ -536,19 +536,19 @@ Deno.test("the shipped command line runs status, doctor, drain and plan with the
     );
     assertFalse(plan.out.includes(SECRET));
 
-    const noOrigin = await bin(root, [
+    const notExact = await bin(root, [
       "setup",
       "--server",
       server.origin,
       "--release",
-      "1.2.3",
+      "latest",
       "--token-file",
       file,
       "--root",
       root,
     ]);
-    assertEquals(noOrigin.code, 2);
-    assertStringIncludes(noOrigin.out + noOrigin.err, "no release origin");
+    assertEquals(notExact.code, 2);
+    assertStringIncludes(notExact.out + notExact.err, "never a tag or a range");
 
     const shortcut = await bin(root, [
       "pair",

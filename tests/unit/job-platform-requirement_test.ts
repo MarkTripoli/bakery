@@ -5,8 +5,16 @@ import { hostMeetsJobRequirements } from "../../packages/persistence/src/job-pla
 // #52 AC2: the claim rule. A job's required platform must equal the host's
 // enrolled OS; free capacity or a superset of capabilities never overrides it.
 
-const linux = { os: "linux", capabilities: ["git", "model", "xcode"] };
-const mac = { os: "macos", capabilities: ["git", "model"] };
+const linux = {
+  id: "00000000-0000-4000-8000-0000000000a1",
+  os: "linux",
+  capabilities: ["git", "model", "xcode"],
+};
+const mac = {
+  id: "00000000-0000-4000-8000-0000000000a1",
+  os: "macos",
+  capabilities: ["git", "model"],
+};
 
 test("a Linux host cannot take a macOS-only job even with every capability", () => {
   assertEquals(
@@ -47,6 +55,7 @@ test("platform match is exact, not a prefix or case fold", () => {
   for (const os of ["MacOS", "mac", "macos ", "darwin"]) {
     assertEquals(
       hostMeetsJobRequirements({ capabilities: [], platform: "macos" }, {
+        id: "00000000-0000-4000-8000-0000000000a1",
         os,
         capabilities: [],
       }),
