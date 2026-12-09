@@ -61,6 +61,7 @@ function plan(
       BAKERY_SERVER_URL: "http://127.0.0.1:8000",
       BAKERY_WORKER_STATE_DIR: join(stateDir, "state"),
       BAKERY_WORKER_CAPABILITIES: "git",
+      BAKERY_WORKER_AGENT_WORKSPACE: join(stateDir, "workspace"),
     },
     encoding: "utf8",
   });
@@ -159,8 +160,12 @@ test("a node under a hidden folder still brings its package tools along", () => 
     });
     symlinkSync("../lib/node_modules/agent/cli.js", join(bin, "claude"));
     writeFileSync(join(bin, "private-notes"), "not a package tool\n");
-    const argv = plan(scratch, `${bin}:/usr/bin:/bin`);
+    mkdirSync(join(scratch, "workspace"));
+    symlinkSync(join(scratch, "node-24"), join(scratch, "current"));
+    const searched = `${join(scratch, "current", "bin")}:/usr/bin:/bin`;
+    const argv = plan(scratch, searched);
     const separator = argv.indexOf("--");
+    assertEquals(argv[separator + 1], join(bin, "node"));
     const [launcher, ...flags] = argv.slice(0, separator);
     const run = spawnSync(
       launcher!,
@@ -169,7 +174,9 @@ test("a node under a hidden folder still brings its package tools along", () => 
         "--",
         "/bin/sh",
         "-c",
-        `corepack --version && test ! -e ${join(bin, "private-notes")}`,
+        `corepack --version && ${join(bin, "claude")} && test ! -e ${
+          join(bin, "private-notes")
+        }`,
       ],
       { env: { PATH: `${bin}:/usr/bin:/bin` }, encoding: "utf8" },
     );
