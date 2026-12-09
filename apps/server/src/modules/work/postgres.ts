@@ -8,7 +8,10 @@ import type { PgTransactionClient } from "../../platform/database.ts";
 import { requireWorkTransaction } from "./work-transaction.ts";
 import { auditAgentSessionId } from "../auth/application/agent-power-grants.ts";
 import { nextOrganizationSequence } from "../../platform/event-clock.ts";
-import { resolveExecutableBinding } from "../projects/binding.ts";
+import {
+  resolveBranchBinding,
+  resolveExecutableBinding,
+} from "../projects/binding.ts";
 import { recordTaskTarget } from "./task-targets.ts";
 import {
   parseApprovalPolicy,
@@ -421,7 +424,7 @@ export const createTaskCommand = async (
       "repository_profile_requires_repository",
     );
   }
-  const binding = repositoryId === null || applicationId === null
+  const activeBinding = repositoryId === null || applicationId === null
     ? null
     : await resolveExecutableBinding(
       transaction,
@@ -429,15 +432,27 @@ export const createTaskCommand = async (
       applicationId,
       repositoryId,
     );
+  const chosenBranchBinding = activeBinding !== null &&
+      value.repositoryProfileId !== undefined &&
+      activeBinding.repositoryProfileId !== value.repositoryProfileId &&
+      repositoryId !== null && applicationId !== null
+    ? await resolveBranchBinding(
+      transaction,
+      { organizationId, applicationId, repositoryId },
+      value.repositoryProfileId,
+    )
+    : null;
   if (
-    binding !== null && value.repositoryProfileId !== undefined &&
-    binding.repositoryProfileId !== value.repositoryProfileId
+    activeBinding !== null && value.repositoryProfileId !== undefined &&
+    activeBinding.repositoryProfileId !== value.repositoryProfileId &&
+    chosenBranchBinding === null
   ) {
     throw new StandardError({
       code: "STATE_CONFLICT",
       params: { reason: "repository_profile_selection_stale" },
     });
   }
+  const binding = chosenBranchBinding ?? activeBinding;
   // Absent policy stores null: the legacy policy where the plan stage is
   // automatic. Only an explicit `human_approval` changes admission.
   const approvalPolicy = value.approvalPolicy === undefined

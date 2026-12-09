@@ -4,7 +4,7 @@ import {
   readWorkerLaunchPermissions,
   WORKER_RUNTIME_ENVIRONMENT_NAMES,
 } from "../../apps/worker/src/config.ts";
-import { readFile } from "node:fs/promises";
+import { readdir, readFile } from "node:fs/promises";
 
 const script = await readFile(
   new URL("../../apps/worker/scripts/run-worker.sh", import.meta.url),
@@ -57,3 +57,47 @@ test(
     assert(!grants.write.includes("/home/ana/staging"));
   },
 );
+
+test("a worker run from a source checkout may read, and the compose worker may mount, every package its own code imports", async () => {
+  const sources = new URL("../../apps/worker/src/", import.meta.url);
+  const imported = new Set<string>();
+  for (const name of await readdir(sources)) {
+    if (!name.endsWith(".ts")) continue;
+    const text = await readFile(new URL(name, sources), "utf8");
+    for (
+      const match of text.matchAll(
+        /from "\.\.\/\.\.\/\.\.\/packages\/([^/"]+)\//g,
+      )
+    ) {
+      imported.add(match[1]!);
+    }
+  }
+  assert(imported.size > 0, "no worker source imports a sibling package");
+  const grants = readWorkerLaunchPermissions({
+    BAKERY_ENV: "production",
+    BAKERY_SERVER_URL: "https://bakery.example.test",
+    BAKERY_WORKER_STATE_DIR: "/var/lib/bakery-worker/state",
+  }, "/workspace");
+  const composeFile = await readFile(
+    new URL("../../infra/compose.yaml", import.meta.url),
+    "utf8",
+  );
+  const compose = /^ {2}worker:\n[\s\S]*?(?=^ {2}\S)/m.exec(composeFile)?.[0] ??
+    "";
+  assert(
+    compose.includes("worker-state:"),
+    "the worker service block was not found",
+  );
+  assertEquals(
+    [...imported].filter((name) =>
+      !compose.includes(`../packages/${name}:/workspace/packages/${name}:ro`)
+    ).sort(),
+    [],
+  );
+  assertEquals(
+    [...imported].filter((name) =>
+      !grants.read.includes(`/workspace/packages/${name}`)
+    ).sort(),
+    [],
+  );
+});

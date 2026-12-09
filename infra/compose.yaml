@@ -520,6 +520,7 @@ services:
       - ../packages/contracts:/workspace/packages/contracts:ro
       - ../docs/technical-design/api-catalog.json:/workspace/docs/technical-design/api-catalog.json:ro
       - ../packages/cli:/workspace/packages/cli:ro
+      - ../packages/worker-bootstrap:/workspace/packages/worker-bootstrap:ro
       - ../infra/exec-boundary:/workspace/infra/exec-boundary:ro
       - ../node_modules:/workspace/node_modules:ro
       - worker-state:/var/lib/bakery-worker

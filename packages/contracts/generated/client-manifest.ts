@@ -223,6 +223,29 @@ export const clientManifest = {
     {
       "group": "Projects",
       "method": "GET",
+      "path": "/v1/repositories/{id}/branches",
+      "action": "repositories.listBranches",
+      "access": "Developer",
+      "permission": "repository:read",
+      "input": "RepositoryBranchList",
+      "output": "Page<RepositoryBranch>",
+      "event": "",
+      "mcp": "",
+      "idempotency": "read",
+      "errors": [
+        "AUTH_REQUIRED",
+        "AUTH_FORBIDDEN",
+        "SCOPE_REQUIRED",
+        "RESOURCE_NOT_FOUND",
+        "MALFORMED_REQUEST",
+        "DEPENDENCY_UNAVAILABLE"
+      ],
+      "organizationContext": "required_authenticated_context",
+      "implemented": true
+    },
+    {
+      "group": "Projects",
+      "method": "GET",
       "path": "/v1/repositories/{id}",
       "action": "repositories.get",
       "access": "Developer",
@@ -22318,6 +22341,7 @@ export const clientManifest = {
             "applications.create",
             "applications.update",
             "repositories.list",
+            "repositories.listBranches",
             "repositories.get",
             "repositories.create",
             "repositories.update",
@@ -23078,9 +23102,16 @@ export const clientManifest = {
     "RepositoryOnboardingStart": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "type": "object",
-      "properties": {},
+      "properties": {
+        "branch": {
+          "description": "Start branch to inspect instead of the default branch. The result is a profile for that branch alone, usable by one task and never made the repository's active profile; omit to inspect the default branch. RepositoryOnboardingStart.branch must contain at least 1 characters. RepositoryOnboardingStart.branch must contain at most 255 characters.",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 255
+        }
+      },
       "additionalProperties": false,
-      "description": "Starts bounded trusted inspection of the selected repository's locked active baseline. Source, policy, worker requirements and publication identity are server-derived; callers cannot submit commands, reports or activation authority."
+      "description": "Starts bounded trusted inspection of the selected repository's locked active baseline, or of one named start branch. Source, policy, worker requirements and publication identity are server-derived; callers cannot submit commands, reports or activation authority."
     },
     "QuestionAnswer": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -23865,6 +23896,35 @@ export const clientManifest = {
       },
       "additionalProperties": false,
       "description": "Partial update to a repository's display name, default branch, or archived state."
+    },
+    "RepositoryBranchList": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+          "description": "Repository whose branches are listed; it is also the repository path parameter."
+        },
+        "query": {
+          "description": "Text a branch name must contain, ignoring case; omit to list every branch. RepositoryBranchList.query must contain at most 200 UTF-8 bytes.",
+          "type": "string",
+          "maxLength": 65536,
+          "x-utf8-max-bytes": 200
+        },
+        "limit": {
+          "description": "Most branches returned besides the default branch, which is always listed first when it matches; the newest are kept; defaults to 50 and cannot exceed 100. RepositoryBranchList.limit must be at least 1. RepositoryBranchList.limit must be at most 100.",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "additionalProperties": false,
+      "description": "Lists the branches of one repository the connected source can read: the default branch first, then the most recently committed to among the first 100 branches matching the search text."
     },
     "RepositoryRoleList": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -43065,6 +43125,103 @@ export const clientManifest = {
       "additionalProperties": false,
       "description": "Cursor page of Repository."
     },
+    "Page<RepositoryBranch>": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "items": {
+          "maxItems": 100,
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": "string",
+                "maxLength": 65536,
+                "description": "Branch name without the refs/heads/ prefix."
+              },
+              "isDefault": {
+                "type": "boolean",
+                "description": "True for the repository's default branch."
+              },
+              "committedAt": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "date-time",
+                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+                    "description": "When the branch's newest commit was made; null when the source does not say, as for a repository read without a connection."
+                  },
+                  {
+                    "type": "null",
+                    "description": "Null indicates that the value is unavailable."
+                  }
+                ],
+                "description": "RepositoryBranch.committedAt may be null in this transport value."
+              }
+            },
+            "required": [
+              "name",
+              "isDefault",
+              "committedAt"
+            ],
+            "additionalProperties": false,
+            "description": "One branch of a repository that a task can start from."
+          },
+          "description": "RepositoryBranch items in this cursor page. Page<RepositoryBranch>.items must contain at most 100 items."
+        },
+        "nextCursor": {
+          "anyOf": [
+            {
+              "type": "string",
+              "maxLength": 512,
+              "description": "Opaque continuation cursor value."
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that no continuation page remains."
+            }
+          ],
+          "description": "Opaque continuation cursor, or null at the end."
+        },
+        "prevCursor": {
+          "description": "Page<RepositoryBranch>.prevCursor may be null in this transport value.",
+          "anyOf": [
+            {
+              "type": "string",
+              "maxLength": 65536,
+              "description": "Opaque token for paging backward to the previous page, present only when one exists. Like nextCursor it is bound to this exact operation, scope, and filter set and must be treated as an opaque value, never parsed or constructed by the client. Page<RepositoryBranch>.prevCursor must contain at most 512 UTF-8 bytes.",
+              "x-utf8-max-bytes": 512
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that the value is unavailable."
+            }
+          ]
+        },
+        "highwater": {
+          "description": "Page<RepositoryBranch>.highwater may be null in this transport value.",
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^(?:0|[1-9][0-9]*)$",
+              "description": "Page<RepositoryBranch>.highwater is a bounded decimal string.",
+              "x-bigint-minimum": "0"
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that the value is unavailable."
+            }
+          ]
+        }
+      },
+      "required": [
+        "items",
+        "nextCursor"
+      ],
+      "additionalProperties": false,
+      "description": "Cursor page of RepositoryBranch."
+    },
     "Page<RoleBinding>": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "type": "object",
@@ -56233,6 +56390,7 @@ export const clientManifest = {
                   "applications.create",
                   "applications.update",
                   "repositories.list",
+                  "repositories.listBranches",
                   "repositories.get",
                   "repositories.create",
                   "repositories.update",
@@ -84459,6 +84617,7 @@ export const clientManifest = {
             "applications.create",
             "applications.update",
             "repositories.list",
+            "repositories.listBranches",
             "repositories.get",
             "repositories.create",
             "repositories.update",

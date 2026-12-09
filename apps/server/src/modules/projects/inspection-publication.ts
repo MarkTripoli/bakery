@@ -260,6 +260,8 @@ export async function publishInspection(
     config.data.branches.base !== repository.default_branch ||
     input.profile.revision !== (maximum.rows[0]?.max ?? 0) + 1 ||
     await profileDigest(input.profile.config) !== input.profile.digest ||
+    input.profile.config.branches.base !==
+      (input.branch ?? repository.default_branch) ||
     (input.profile.config.fixedPolicy !== undefined &&
       input.profile.config.fixedPolicy.trustedChecker.configDigest !==
         await profileDigest(input.profile.config.checkPolicy))
@@ -325,7 +327,7 @@ export async function publishInspection(
       readiness,
     ],
   );
-  if (readiness === "eligible") {
+  if (readiness === "eligible" && input.branch === undefined) {
     const activated = await transaction.query(
       `update bakery.repositories set active_profile_id = $5, version = version + 1, updated_at = now()
         where organization_id = $1 and application_id = $2 and id = $3 and version = $4
