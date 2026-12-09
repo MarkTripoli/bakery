@@ -1,0 +1,159 @@
+.ui-prompt-editor {
+  cursor: text;
+  min-block-size: calc(var(--layout-header) * 2);
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+.ui-prompt-editor[data-empty="true"]::before {
+  color: var(--ink-muted);
+  content: attr(data-placeholder);
+  pointer-events: none;
+  position: absolute;
+}
+.ui-prompt-editor:focus-visible {
+  outline: var(--border-none);
+}
+.ui-prompt-chip {
+  display: inline-block;
+  user-select: all;
+  vertical-align: baseline;
+}
+.ui-prompt-chip__body {
+  align-items: center;
+  background: var(--bg-subtle);
+  border: var(--border-default) solid var(--border-hairline);
+  border-radius: var(--corner-md);
+  color: var(--ink-primary);
+  display: inline-flex;
+  font: var(--text-small);
+  gap: var(--space-1-5);
+  max-inline-size: 100%;
+  padding: var(--space-0-5) var(--space-2);
+  white-space: nowrap;
+}
+.ui-prompt-chip[data-selected="true"] > .ui-prompt-chip__body {
+  border-color: var(--ring);
+}
+.ui-prompt-chip__label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ui-prompt-chip__label[data-mono="true"],
+.ui-prompt-menu__label[data-mono="true"] {
+  font-family: var(--font-mono);
+}
+.ui-prompt-menu {
+  background: var(--bg-elevated);
+  border: var(--border-default) solid var(--border-hairline);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-popover);
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  inline-size: var(--layout-menu-blocks);
+  max-inline-size: 100%;
+  inset-block-start: var(--space-0);
+  inset-inline-start: var(--space-0);
+  position: fixed;
+  visibility: hidden;
+  z-index: var(--layer-popover);
+}
+.ui-prompt-menu[data-placed="true"] {
+  visibility: visible;
+}
+.ui-prompt-menu__head,
+.ui-prompt-menu__foot {
+  align-items: center;
+  display: flex;
+  font: var(--text-small);
+  gap: var(--space-2-5);
+  padding: var(--space-2) var(--space-4);
+}
+.ui-prompt-menu__head {
+  border-block-end: var(--border-default) solid var(--border-hairline);
+}
+.ui-prompt-menu__foot {
+  border-block-start: var(--border-default) solid var(--border-hairline);
+  color: var(--ink-muted);
+  justify-content: space-between;
+}
+.ui-prompt-menu__trigger,
+.ui-prompt-menu__query {
+  color: var(--ink-primary);
+  font-family: var(--font-mono);
+}
+.ui-prompt-menu__query {
+  margin-inline-end: var(--space-1);
+}
+.ui-prompt-menu__heading {
+  color: var(--ink-muted);
+}
+.ui-prompt-menu__list {
+  list-style: none;
+  margin: var(--space-0);
+  max-block-size: calc(var(--layout-inspector) - var(--space-4));
+  overflow-y: auto;
+  padding: var(--space-1) var(--space-0);
+}
+.ui-prompt-menu__list ul {
+  list-style: none;
+  margin: var(--space-0);
+  padding: var(--space-0);
+}
+.ui-prompt-menu__group {
+  color: var(--ink-muted);
+  display: block;
+  font: var(--text-caption);
+  padding: var(--space-2) var(--space-4) var(--space-1);
+}
+.ui-prompt-menu__item {
+  align-items: center;
+  border-radius: var(--corner-md);
+  cursor: pointer;
+  display: flex;
+  font: var(--type-body);
+  gap: var(--space-2-5);
+  margin: var(--space-0) var(--space-2);
+  padding: var(--space-1-5) var(--space-2);
+}
+.ui-prompt-menu__item[aria-selected="true"] {
+  background: var(--bg-selected);
+}
+.ui-prompt-menu__item[aria-disabled="true"] {
+  color: var(--ink-muted);
+  cursor: default;
+}
+.ui-prompt-menu__label {
+  flex: none;
+  font-weight: var(--weight-medium);
+}
+.ui-prompt-menu__description {
+  color: var(--ink-muted);
+  flex: 1;
+  min-inline-size: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ui-prompt-menu__meta {
+  color: var(--ink-muted);
+  flex: none;
+  font: var(--text-small);
+}
+.ui-prompt-menu__empty {
+  color: var(--ink-muted);
+  font: var(--type-body);
+  padding: var(--space-4);
+}
+.ui-task-composer__prompt-hint {
+  color: var(--ink-muted);
+  font: var(--text-small);
+  padding: var(--space-0) var(--space-4) var(--space-2);
+  text-align: end;
+}
+@media (max-width: 743px) {
+  .ui-prompt-menu__meta,
+  .ui-prompt-menu__keys {
+    display: none;
+  }
+}

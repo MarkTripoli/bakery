@@ -9997,5 +9997,15 @@
   "tasks.composer.branch.refusal.timeout": "⟦Çĥëçķïñĝ {name} ïš ŧàķïñĝ ŧôô ļôñĝ. Ŧŕÿ àĝàïñ ïñ à ɱïñûŧë. ŧëšŧ çôþÿ ŧëšŧ çôþ⟧",
   "tasks.tools.changes.live": "⟦Ûþðàŧëš àš ŧĥë àĝëñŧ ëðïŧš ŧëšŧ çô⟧",
   "tasks.tools.changes.empty.body": "⟦Ŧĥë àĝëñŧ ĥàšñ'ŧ šàṽëð àñÿ çĥàñĝëð ƒïļëš ƒôŕ ŧĥïš ŧàšķ. Ïŧš çĥàñĝëš šĥôŵ ûþ ĥëŕë àš ïŧ ëðïŧš. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿŧ⟧",
-  "settings.landing.agents.defaultWithModel": "⟦{name} · {model} ŧëš⟧"
+  "settings.landing.agents.defaultWithModel": "⟦{name} · {model} ŧëš⟧",
+  "tasks.composer.prompt.added": "⟦Àððëð⟧",
+  "tasks.composer.prompt.full": "⟦{limit} àŧ ɱôšŧ ŧëš⟧",
+  "tasks.composer.prompt.hint": "⟦Ŧÿþë / ŧô àðð à šķïļļ ŧëšŧŧ⟧",
+  "tasks.composer.prompt.keys": "⟦Ûþ àñð ðôŵñ ŧô çĥôôšë, Ëñŧëŕ ŧô àðð, Ëšç ŧô çļôšë ŧëšŧ çôþÿ ŧëšŧŧ⟧",
+  "tasks.composer.prompt.skillMeta": "⟦{scope} · ṽ{revision} ŧëšŧŧ⟧",
+  "tasks.composer.prompt.skillName": "⟦Šķïļļ {name}, ṽëŕšïôñ {revision} ŧëšŧ çôþÿ⟧",
+  "tasks.composer.prompt.skills": "⟦Šķïļļš…⟧",
+  "tasks.composer.prompt.skillsEmpty": "⟦Ñô šķïļļ ɱàŧçĥëš “{query}”. ŧëšŧ çô⟧",
+  "tasks.composer.prompt.skillsFooter": "⟦Ṁàñàĝë šķïļļš ïñ Ļïƀŕàŕÿ ŧëšŧ ç⟧",
+  "tasks.composer.prompt.skillsHeading": "⟦Àðð à šķïļļ ŧ⟧"
 }

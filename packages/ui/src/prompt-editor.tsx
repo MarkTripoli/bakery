@@ -1,0 +1,598 @@
+import {
+  type ClipboardEvent,
+  type KeyboardEvent,
+  type ReactNode,
+  useCallback,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
+import { createPortal } from "react-dom";
+import { IconGlyph, type IconGlyphName } from "./atoms/IconGlyph.tsx";
+import "./prompt-editor.css";
+
+export type PromptChip = Readonly<{
+  key: string;
+  type: string;
+  label: string;
+  name: string;
+  glyph: IconGlyphName;
+  mono?: boolean;
+}>;
+
+export type PromptMenuItem = Readonly<{
+  id: string;
+  label: string;
+  description?: string;
+  meta?: string;
+  glyph: IconGlyphName;
+  mono?: boolean;
+  disabled?: boolean;
+  chip: PromptChip;
+}>;
+
+export type PromptMenuGroup = Readonly<{
+  label: string;
+  items: readonly PromptMenuItem[];
+}>;
+
+export type PromptMenu = Readonly<{
+  heading: string;
+  listLabel: string;
+  groups: readonly PromptMenuGroup[];
+  empty: string;
+  footer?: ReactNode;
+  keys?: ReactNode;
+}>;
+
+export type PromptTrigger = "/" | "@";
+
+export type TaskComposerPrompt = Readonly<{
+  chips: readonly PromptChip[];
+  menu: (trigger: PromptTrigger, query: string) => PromptMenu | null;
+  triggers: readonly PromptTrigger[];
+  hint?: ReactNode;
+  onChange: (description: string, chips: readonly PromptChip[]) => void;
+}>;
+
+type OpenMenu = Readonly<{
+  trigger: PromptTrigger;
+  query: string;
+  node: Text;
+  start: number;
+  end: number;
+  anchor: DOMRect;
+}>;
+
+const MARKER = /\[ref:(\d+)\]/g;
+const LITERAL_MARKER = "[ref\u200b:";
+const TRIGGER_AT_CARET = /(^|[\s ])([/@])([^\s /@]{0,30})$/;
+const MENU_GAP = 6;
+const SCREEN_EDGE = 16;
+const PHONE_WIDTH = 640;
+
+function chipHost(key: string): HTMLElement {
+  const host = globalThis.document.createElement("span");
+  host.contentEditable = "false";
+  host.dataset.chipKey = key;
+  host.className = "ui-prompt-chip";
+  return host;
+}
+
+function endMarker(): HTMLElement {
+  const end = globalThis.document.createElement("br");
+  end.dataset.promptEnd = "true";
+  return end;
+}
+
+function isEnd(node: Node): boolean {
+  return node instanceof HTMLElement && node.dataset.promptEnd !== undefined;
+}
+
+function chipKeyOf(node: Node): string | undefined {
+  return node instanceof HTMLElement ? node.dataset.chipKey : undefined;
+}
+
+function serialize(box: HTMLElement): { value: string; keys: string[] } {
+  const keys: string[] = [];
+  let value = "";
+  const walk = (node: Node) => {
+    const key = chipKeyOf(node);
+    if (node instanceof Text) {
+      value += node.data.replaceAll("\u00a0", " ").replaceAll(
+        "[ref:",
+        LITERAL_MARKER,
+      );
+    } else if (key !== undefined) {
+      keys.push(key);
+      value += "[ref:" + keys.length + "]";
+    } else if (isEnd(node)) {
+      return;
+    } else if (node instanceof HTMLBRElement) {
+      value += "\n";
+    } else if (node instanceof HTMLElement) {
+      if (value !== "" && !value.endsWith("\n")) value += "\n";
+      node.childNodes.forEach(walk);
+    }
+  };
+  box.childNodes.forEach(walk);
+  return { value, keys };
+}
+
+function seed(
+  box: HTMLElement,
+  value: string,
+  chips: readonly PromptChip[],
+): void {
+  box.replaceChildren();
+  let from = 0;
+  for (const found of value.matchAll(MARKER)) {
+    const chip = chips[Number(found[1]) - 1];
+    if (chip === undefined) continue;
+    if (found.index > from) {
+      box.append(
+        globalThis.document.createTextNode(value.slice(from, found.index)),
+      );
+    }
+    box.append(chipHost(chip.key));
+    from = found.index + found[0].length;
+  }
+  if (from < value.length) {
+    box.append(globalThis.document.createTextNode(value.slice(from)));
+  }
+  box.append(endMarker());
+}
+
+function chipsOf(box: HTMLElement): HTMLElement[] {
+  return Array.from(box.querySelectorAll<HTMLElement>("[data-chip-key]"));
+}
+
+function caretAfter(node: Node): void {
+  const selection = globalThis.getSelection();
+  const range = globalThis.document.createRange();
+  range.setStartAfter(node);
+  range.collapse(true);
+  selection?.removeAllRanges();
+  selection?.addRange(range);
+}
+
+function neighbour(box: HTMLElement, forward: boolean): Node | null {
+  const selection = globalThis.getSelection();
+  if (!selection?.rangeCount || !selection.isCollapsed) return null;
+  const { startContainer: container, startOffset: offset } = selection
+    .getRangeAt(0);
+  let node: Node | null = null;
+  if (container === box) {
+    node = box.childNodes[forward ? offset : offset - 1] ?? null;
+  } else if (container instanceof Text && box.contains(container)) {
+    const length = container.data.length;
+    if (forward ? offset === length : offset === 0) {
+      node = forward ? container.nextSibling : container.previousSibling;
+    }
+  }
+  while (node instanceof Text && node.data === "") {
+    node = forward ? node.nextSibling : node.previousSibling;
+  }
+  return node;
+}
+
+function placeMenu(
+  menu: HTMLElement,
+  anchor: DOMRect,
+): { left: number; top: number; width?: number } {
+  const screenWidth = globalThis.document.documentElement.clientWidth;
+  const phone = screenWidth < PHONE_WIDTH;
+  const width = Math.min(
+    phone ? screenWidth : menu.offsetWidth,
+    screenWidth - SCREEN_EDGE * 2,
+  );
+  let left = phone ? SCREEN_EDGE : anchor.left;
+  if (!phone && left + width > screenWidth - SCREEN_EDGE) {
+    left = anchor.right - width;
+  }
+  left = Math.max(SCREEN_EDGE, left);
+  const room = globalThis.innerHeight - anchor.bottom - MENU_GAP;
+  const top = menu.offsetHeight > room && anchor.top > room
+    ? anchor.top - MENU_GAP - menu.offsetHeight
+    : anchor.bottom + MENU_GAP;
+  return phone
+    ? { left, top: Math.round(top), width }
+    : { left: Math.round(left), top: Math.round(top) };
+}
+
+function ChipBody({ chip }: { chip: PromptChip }) {
+  return (
+    <span aria-label={chip.name} className="ui-prompt-chip__body" role="img">
+      <IconGlyph name={chip.glyph} size="small" />
+      <span
+        className="ui-prompt-chip__label"
+        data-mono={chip.mono ? "true" : undefined}
+      >
+        {chip.label}
+      </span>
+    </span>
+  );
+}
+
+function PromptMenuPanel(
+  { menu, open, active, listId, onHover, onPick }: {
+    menu: PromptMenu;
+    open: OpenMenu;
+    active: number;
+    listId: string;
+    onHover: (index: number) => void;
+    onPick: (item: PromptMenuItem) => void;
+  },
+) {
+  const panel = useRef<HTMLDivElement>(null);
+  const [style, setStyle] = useState<
+    { left: number; top: number; width?: number } | null
+  >(null);
+  useLayoutEffect(() => {
+    if (panel.current) setStyle(placeMenu(panel.current, open.anchor));
+  }, [open.anchor, menu]);
+  let index = -1;
+  return createPortal(
+    <div
+      aria-label={menu.heading}
+      className="ui-prompt-menu"
+      role="region"
+      data-placed={style === null ? undefined : "true"}
+      onMouseDown={(event) => event.preventDefault()}
+      ref={panel}
+      style={style ?? undefined}
+    >
+      <div className="ui-prompt-menu__head">
+        <span className="ui-prompt-menu__trigger">{open.trigger}</span>
+        <span className="ui-prompt-menu__heading">
+          {open.query === ""
+            ? null
+            : <span className="ui-prompt-menu__query">{open.query}</span>}
+          {menu.heading}
+        </span>
+      </div>
+      <ul
+        aria-label={menu.listLabel}
+        className="ui-prompt-menu__list"
+        id={listId}
+        role="listbox"
+      >
+        {menu.groups.map((group) => (
+          <li key={group.label} role="presentation">
+            <span className="ui-prompt-menu__group">{group.label}</span>
+            <ul role="presentation">
+              {group.items.map((item) => {
+                index += 1;
+                const position = index;
+                return (
+                  <li
+                    aria-disabled={item.disabled || undefined}
+                    aria-selected={position === active}
+                    className="ui-prompt-menu__item"
+                    id={listId + "-" + position}
+                    key={item.id}
+                    onMouseDown={(event) => {
+                      event.preventDefault();
+                      if (!item.disabled) onPick(item);
+                    }}
+                    onMouseEnter={() => onHover(position)}
+                    role="option"
+                  >
+                    <IconGlyph name={item.glyph} size="small" />
+                    <span
+                      className="ui-prompt-menu__label"
+                      data-mono={item.mono ? "true" : undefined}
+                    >
+                      {item.label}
+                    </span>
+                    <span className="ui-prompt-menu__description">
+                      {item.description}
+                    </span>
+                    <span className="ui-prompt-menu__meta">{item.meta}</span>
+                  </li>
+                );
+              })}
+            </ul>
+          </li>
+        ))}
+        {index < 0
+          ? (
+            <li className="ui-prompt-menu__empty" role="presentation">
+              {menu.empty}
+            </li>
+          )
+          : null}
+      </ul>
+      <div className="ui-prompt-menu__foot">
+        <span className="ui-prompt-menu__footer">{menu.footer}</span>
+        <span className="ui-prompt-menu__keys">{menu.keys}</span>
+      </div>
+    </div>,
+    globalThis.document.body,
+  );
+}
+
+export function PromptEditor(
+  {
+    id,
+    label,
+    placeholder,
+    value,
+    prompt,
+    readOnly,
+    describedBy,
+    invalid,
+    onSubmit,
+    onFiles,
+  }: {
+    id: string;
+    label: string;
+    placeholder: string;
+    value: string;
+    prompt: TaskComposerPrompt;
+    readOnly: boolean;
+    describedBy?: string;
+    invalid?: boolean;
+    onSubmit: () => void;
+    onFiles?: (files: readonly File[]) => void;
+  },
+) {
+  const { chips, menu: menuFor, triggers, onChange } = prompt;
+  const box = useRef<HTMLDivElement>(null);
+  const emitted = useRef<{ value: string; keys: string } | null>(null);
+  const known = useRef(new Map<string, PromptChip>());
+  const listId = useId();
+  const [hosts, setHosts] = useState<readonly HTMLElement[]>([]);
+  const [open, setOpen] = useState<OpenMenu | null>(null);
+  const [active, setActive] = useState(0);
+  const [empty, setEmpty] = useState(value === "");
+
+  for (const chip of chips) known.current.set(chip.key, chip);
+
+  const refresh = useCallback(() => {
+    const el = box.current;
+    if (el === null) return;
+    const last = el.lastChild;
+    if (!(last instanceof HTMLElement && last.dataset.promptEnd)) {
+      el.append(endMarker());
+    }
+    const read = serialize(el);
+    setEmpty(read.value === "" && read.keys.length === 0);
+    setHosts(chipsOf(el));
+    return read;
+  }, []);
+
+  const emit = useCallback(() => {
+    const read = refresh();
+    if (read === undefined) return;
+    emitted.current = { value: read.value, keys: read.keys.join("\n") };
+    onChange(
+      read.value,
+      read.keys.flatMap((key) => {
+        const chip = known.current.get(key);
+        return chip === undefined ? [] : [chip];
+      }),
+    );
+  }, [onChange, refresh]);
+
+  useLayoutEffect(() => {
+    const el = box.current;
+    if (el === null) return;
+    const keys = chips.map((chip) => chip.key).join("\n");
+    const same = emitted.current?.value === value &&
+      (emitted.current.keys === keys || !value.includes("[ref:"));
+    if (same) return;
+    seed(el, value, chips);
+    emitted.current = null;
+    refresh();
+  }, [value, chips, refresh]);
+
+  const detect = useCallback(() => {
+    const selection = globalThis.getSelection();
+    const el = box.current;
+    if (!selection?.rangeCount || el === null || !selection.isCollapsed) {
+      return setOpen(null);
+    }
+    const range = selection.getRangeAt(0);
+    const node = range.startContainer;
+    if (!(node instanceof Text) || !el.contains(node)) return setOpen(null);
+    const before = node.data.slice(0, range.startOffset);
+    const found = TRIGGER_AT_CARET.exec(before);
+    const trigger = found?.[2] as PromptTrigger | undefined;
+    if (
+      found === null || trigger === undefined || !triggers.includes(trigger)
+    ) {
+      return setOpen(null);
+    }
+    const start = range.startOffset - found[3].length - 1;
+    const mark = globalThis.document.createRange();
+    mark.setStart(node, start);
+    mark.setEnd(node, start + 1);
+    const rect = mark.getBoundingClientRect();
+    const anchor = rect.width === 0 && rect.height === 0
+      ? el.getBoundingClientRect()
+      : rect;
+    setOpen((was) => {
+      if (was === null || was.trigger !== trigger || was.query !== found[3]) {
+        setActive(0);
+      }
+      return {
+        trigger,
+        query: found[3],
+        node,
+        start,
+        end: range.startOffset,
+        anchor,
+      };
+    });
+  }, [triggers]);
+
+  useEffect(() => {
+    globalThis.document.addEventListener("selectionchange", detect);
+    globalThis.addEventListener("resize", detect);
+    globalThis.addEventListener("scroll", detect, true);
+    return () => {
+      globalThis.document.removeEventListener("selectionchange", detect);
+      globalThis.removeEventListener("resize", detect);
+      globalThis.removeEventListener("scroll", detect, true);
+    };
+  }, [detect]);
+
+  const menu = open === null ? null : menuFor(open.trigger, open.query);
+  const items = menu?.groups.flatMap((group) => group.items) ?? [];
+
+  const clearSelected = () => {
+    box.current?.querySelectorAll("[data-selected]").forEach((node) =>
+      node.removeAttribute("data-selected")
+    );
+  };
+
+  const pick = (item: PromptMenuItem) => {
+    if (open === null || box.current === null) return;
+    known.current.set(item.chip.key, item.chip);
+    const range = globalThis.document.createRange();
+    range.setStart(open.node, open.start);
+    range.setEnd(open.node, open.end);
+    range.deleteContents();
+    const present = chipsOf(box.current).some((host) =>
+      host.dataset.chipKey === item.chip.key
+    );
+    if (present) {
+      range.collapse(true);
+      globalThis.getSelection()?.removeAllRanges();
+      globalThis.getSelection()?.addRange(range);
+    } else {
+      const space = globalThis.document.createTextNode(" ");
+      range.insertNode(space);
+      range.insertNode(chipHost(item.chip.key));
+      caretAfter(space);
+    }
+    setOpen(null);
+    emit();
+  };
+
+  const insertText = (text: string) => {
+    const selection = globalThis.getSelection();
+    const el = box.current;
+    if (!selection?.rangeCount || el === null) return;
+    const range = selection.getRangeAt(0);
+    range.deleteContents();
+    const node = globalThis.document.createTextNode(text);
+    range.insertNode(node);
+    caretAfter(node);
+    emit();
+    detect();
+  };
+
+  const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    if (event.nativeEvent.isComposing) return;
+    if (open !== null && menu !== null) {
+      if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+        event.preventDefault();
+        const step = event.key === "ArrowDown" ? 1 : -1;
+        setActive((now) =>
+          (now + step + items.length) % Math.max(items.length, 1)
+        );
+        return;
+      }
+      if ((event.key === "Enter" || event.key === "Tab") && items.length > 0) {
+        event.preventDefault();
+        const item = items[active];
+        if (item && !item.disabled) pick(item);
+        return;
+      }
+      if (event.key === "Escape") {
+        event.preventDefault();
+        setOpen(null);
+        return;
+      }
+    }
+    if (event.key === "Enter") {
+      event.preventDefault();
+      if (event.metaKey || event.ctrlKey) return onSubmit();
+      return insertText("\n");
+    }
+    if (event.key === "Backspace" || event.key === "Delete") {
+      const target = neighbour(
+        box.current as HTMLElement,
+        event.key === "Delete",
+      );
+      if (target instanceof HTMLElement && target.dataset.chipKey) {
+        event.preventDefault();
+        if (target.dataset.selected) {
+          target.remove();
+          emit();
+        } else {
+          clearSelected();
+          target.dataset.selected = "true";
+        }
+        return;
+      }
+    }
+    clearSelected();
+  };
+
+  const onPaste = (event: ClipboardEvent<HTMLDivElement>) => {
+    event.preventDefault();
+    const pasted = [...event.clipboardData.files];
+    if (pasted.length > 0 && onFiles !== undefined) return onFiles(pasted);
+    const text = event.clipboardData.getData("text/plain");
+    if (text !== "") insertText(text);
+  };
+
+  return (
+    <>
+      <div
+        aria-activedescendant={menu === null || items.length === 0
+          ? undefined
+          : listId + "-" + active}
+        aria-controls={menu === null ? undefined : listId}
+        aria-haspopup="listbox"
+        aria-invalid={invalid ? true : undefined}
+        aria-describedby={describedBy}
+        aria-label={label}
+        aria-multiline="true"
+        aria-placeholder={placeholder}
+        aria-readonly={readOnly ? true : undefined}
+        className="ui-task-composer__text ui-prompt-editor"
+        contentEditable={!readOnly}
+        data-empty={empty ? "true" : undefined}
+        data-placeholder={placeholder}
+        id={id}
+        onBlur={() => setOpen(null)}
+        onInput={() => {
+          clearSelected();
+          emit();
+          detect();
+        }}
+        onKeyDown={onKeyDown}
+        onPaste={onPaste}
+        ref={box}
+        role="textbox"
+        spellCheck
+        suppressContentEditableWarning
+        tabIndex={0}
+      />
+      {hosts.map((host) => {
+        const chip = known.current.get(host.dataset.chipKey ?? "");
+        return chip === undefined
+          ? null
+          : createPortal(<ChipBody chip={chip} />, host, chip.key);
+      })}
+      {open !== null && menu !== null
+        ? (
+          <PromptMenuPanel
+            active={active}
+            listId={listId}
+            menu={menu}
+            onHover={setActive}
+            onPick={pick}
+            open={open}
+          />
+        )
+        : null}
+    </>
+  );
+}
