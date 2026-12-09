@@ -10000,7 +10000,6 @@
   "settings.landing.agents.defaultWithModel": "⟦{name} · {model} ŧëš⟧",
   "tasks.composer.prompt.added": "⟦Àððëð⟧",
   "tasks.composer.prompt.full": "⟦{limit} àŧ ɱôšŧ ŧëš⟧",
-  "tasks.composer.prompt.hint": "⟦Ŧÿþë / ŧô àðð à šķïļļ ŧëšŧŧ⟧",
   "tasks.composer.prompt.keys": "⟦Ûþ àñð ðôŵñ ŧô çĥôôšë, Ëñŧëŕ ŧô àðð, Ëšç ŧô çļôšë ŧëšŧ çôþÿ ŧëšŧŧ⟧",
   "tasks.composer.prompt.skillMeta": "⟦{scope} · ṽ{revision} ŧëšŧŧ⟧",
   "tasks.composer.prompt.skillName": "⟦Šķïļļ {name}, ṽëŕšïôñ {revision} ŧëšŧ çôþÿ⟧",
@@ -10021,7 +10020,6 @@
   "tasks.composer.prompt.notConnected": "⟦Ñôŧ çôññëçŧëð ŧë⟧",
   "tasks.composer.prompt.tagEmpty": "⟦Ñôŧĥïñĝ ôþëñ ɱàŧçĥëš {query}. ŧëšŧ çôþ⟧",
   "tasks.composer.prompt.tagFailed": "⟦Çôûļð ñôŧ šëàŕçĥ. Ķëëþ ŧÿþïñĝ ŧô ŧŕÿ àĝàïñ. ŧëšŧ çôþÿ ŧëš⟧",
-  "tasks.composer.prompt.tagHeading": "⟦Ŧàĝ àñ ïššûë, þûļļ ŕëǫûëšŧ ôŕ ŕëþôšïŧôŕÿ ŧëšŧ çôþÿ ŧ⟧",
   "tasks.composer.prompt.tagSearching": "⟦Šëàŕçĥïñĝ… ŧ⟧",
   "tasks.composer.prompt.tags": "⟦Ŧĥïñĝš ŧô ŧàĝ ŧë⟧",
   "tasks.composer.prompt.cardGets": "⟦Ŵĥàŧ ŧĥë àĝëñŧ ĝëŧš ŧëšŧ⟧",
@@ -10054,5 +10052,7 @@
   "tasks.composer.prompt.getsMcpServer": "⟦Çôññëçŧëð ŧô ŧĥïš ŧàšķ. Ŧĥë àĝëñŧ çàñ ûšë ŧĥïš šëŕṽëŕ'š ŧôôļš ŵĥïļë ïŧ ŵôŕķš ôñ ŧĥë ŧàšķ. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ⟧",
   "tasks.composer.prompt.groupMcpServers": "⟦ṀÇÞ šëŕṽëŕš ŧ⟧",
   "tasks.composer.prompt.nameMcpServer": "⟦ṀÇÞ šëŕṽëŕ {title} ŧëš⟧",
-  "tasks.composer.prompt.nounMcpServer": "⟦ṀÇÞ šëŕṽëŕ ŧ⟧"
+  "tasks.composer.prompt.nounMcpServer": "⟦ṀÇÞ šëŕṽëŕ ŧ⟧",
+  "tasks.composer.prompt.hint": "⟦Ŧÿþë / ƒôŕ šķïļļš ôŕ @ ƒôŕ ïššûëš, þûļļ ŕëǫûëšŧš, ŕëþôšïŧôŕïëš àñð ṀÇÞ šëŕṽëŕš ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧŧ⟧",
+  "tasks.composer.prompt.tagHeading": "⟦Ŧàĝ àñ ïššûë, þûļļ ŕëǫûëšŧ, ŕëþôšïŧôŕÿ ôŕ ṀÇÞ šëŕṽëŕ ŧëšŧ çôþÿ ŧëšŧ ç⟧"
 }
