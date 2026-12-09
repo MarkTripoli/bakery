@@ -36,8 +36,8 @@
 }
 
 .ui-resize-handle__chip {
-  background: var(--bg-elevated);
-  border: var(--border-default) solid var(--border-hairline);
+  background: var(--popover);
+  border: var(--border-default) solid var(--border);
   box-shadow: var(--shadow-popover);
   border-radius: var(--corner-md);
   color: var(--ink-secondary);

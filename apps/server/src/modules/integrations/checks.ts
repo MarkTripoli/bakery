@@ -38,6 +38,7 @@ import {
 import { PROVIDER_REMOVED_PROBLEM } from "./connection-problems.ts";
 import { PROVIDERS } from "./registry.ts";
 import { GITHUB_PROVIDER, type IntegrationsDependencies } from "./postgres.ts";
+import { placedRequestPort, storedOriginOf } from "./api-token-connect.ts";
 import {
   connectionNotEnabled,
   installationNotEnabled,
@@ -84,6 +85,8 @@ type CheckedConnection = {
   installationExternalId: string;
   installationStatus: string;
   grantedPermissions: unknown;
+  config: unknown;
+  externalAccountId: string;
 };
 
 /** The router validated the path; parse it again so no unchecked value is used. */
@@ -113,6 +116,7 @@ async function readCheckedConnection(
        connection.installation_id as "installationId",
        connection.external_authorization_id as "installationExternalId",
        connection.granted_permissions as "grantedPermissions",
+       connection.config, connection.external_account_id as "externalAccountId",
        installation.status as "installationStatus"
        from bakery.integration_connections as connection
        join bakery.integration_installations as installation
@@ -551,6 +555,8 @@ type ProviderCheckTarget = {
   installationExternalId: string;
   provider: string;
   token: string;
+  placement: "bearer" | "basic" | "raw-authorization";
+  origin: URL | null;
 };
 
 const PROVIDER_CHECK_DEADLINE_MS = 10_000;
@@ -560,6 +566,14 @@ export async function storedBearerToken(
   dependencies: Pick<IntegrationsDependencies, "secretsKey">,
   connection: Pick<CheckedConnection, "provider" | "credentialSecretId">,
 ): Promise<string> {
+  return (await storedCredential(transaction, dependencies, connection)).token;
+}
+
+async function storedCredential(
+  transaction: PgTransactionClient,
+  dependencies: Pick<IntegrationsDependencies, "secretsKey">,
+  connection: Pick<CheckedConnection, "provider" | "credentialSecretId">,
+) {
   const provider = checkedProvider(connection.provider);
   if (connection.credentialSecretId === null) {
     throw new StandardError({ code: "DEPENDENCY_UNAVAILABLE" });
@@ -586,7 +600,7 @@ export async function storedBearerToken(
       now: () => new Date(),
     },
   });
-  return minted.token;
+  return minted;
 }
 
 async function probeProvider(
@@ -607,7 +621,12 @@ async function probeProvider(
 > {
   const provider = checkedProvider(target.provider);
   const connect = provider.impl.connect;
-  if (!isOAuth2Profile(connect)) {
+  const origin = isOAuth2Profile(connect)
+    ? { apiBaseUrl: connect.apiBaseUrl, webBaseUrl: connect.webBaseUrl }
+    : target.origin === null
+    ? null
+    : { apiBaseUrl: target.origin, webBaseUrl: target.origin };
+  if (origin === null) {
     throw new StandardError({ code: "DEPENDENCY_UNAVAILABLE" });
   }
   const signal = AbortSignal.any([
@@ -617,16 +636,15 @@ async function probeProvider(
   let verdict;
   try {
     verdict = await provider.impl.health.check({
-      provider: bearerRequestPort(
-        fetcher,
-        connect.apiBaseUrl,
-        target.token,
-        signal,
-      ),
-      origin: {
-        apiBaseUrl: connect.apiBaseUrl,
-        webBaseUrl: connect.webBaseUrl,
-      },
+      provider: isOAuth2Profile(connect)
+        ? bearerRequestPort(fetcher, origin.apiBaseUrl, target.token, signal)
+        : placedRequestPort(
+          fetcher,
+          origin.apiBaseUrl,
+          { token: target.token, placement: target.placement },
+          signal,
+        ),
+      origin,
       signal,
       now: () => new Date(),
     });
@@ -747,6 +765,12 @@ export function createConnectionCheckRunner(
         );
         assertWithinQuota(connection);
         if (connection.provider !== GITHUB_PROVIDER) {
+          const credential = await storedCredential(
+            value.transaction,
+            dependencies,
+            connection,
+          );
+          const provider = checkedProvider(connection.provider);
           return {
             providerTarget: {
               principalId: actor.subject.principalId,
@@ -754,10 +778,12 @@ export function createConnectionCheckRunner(
               expectedVersion: connection.version,
               installationExternalId: connection.installationExternalId,
               provider: connection.provider,
-              token: await storedBearerToken(
-                value.transaction,
-                dependencies,
-                connection,
+              token: credential.token,
+              placement: credential.placement,
+              origin: storedOriginOf(
+                provider,
+                connection.config,
+                connection.externalAccountId,
               ),
             } satisfies ProviderCheckTarget,
           };

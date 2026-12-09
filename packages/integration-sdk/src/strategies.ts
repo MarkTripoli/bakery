@@ -118,7 +118,7 @@ export type ConnectedResource = Readonly<{
  */
 export type ApiTokenProbe = {
   probe(
-    token: string,
+    fields: Readonly<Record<string, string>>,
     ctx: DriverContext,
   ): Promise<AuthorizationOutcome>;
 };
