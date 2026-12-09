@@ -12645,7 +12645,7 @@
       "access": "Developer",
       "permission": "artifactVersion:read",
       "organizationContext": "required_authenticated_context",
-      "input": "CursorQuery",
+      "input": "StorageFolderEntriesQuery",
       "output": "Page<StorageFolderItem>",
       "event": "",
       "mcp": null,
