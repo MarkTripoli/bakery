@@ -2483,12 +2483,22 @@ test.describe("dark disabled primary keeps its label readable", () => {
     const root = join(import.meta.dirname, "..", "src", "foundations");
     const theme = await readFile(join(root, "theme.css"), "utf8");
     const darkBlock = theme.slice(theme.indexOf('[data-theme="dark"]'));
-    const token = (name: string) => {
-      const match = new RegExp(`--${name}:\\s*(#[0-9A-Fa-f]{6})`).exec(
-        darkBlock,
-      );
+    const declared = (name: string): string => {
+      const match = new RegExp(`--${name}:\\s*([^;]+);`).exec(darkBlock);
       if (!match) throw new Error(`dark theme does not declare --${name}`);
-      return match[1];
+      const alias = /^var\(--([\w-]+)\)$/.exec(match[1]!.trim());
+      return alias ? declared(alias[1]!) : match[1]!.trim();
+    };
+    const token = (name: string, under?: string) => {
+      const value = declared(name);
+      if (value.length === 9 && under !== undefined) {
+        return blend(
+          value.slice(0, 7),
+          under,
+          parseInt(value.slice(7), 16) / 255,
+        );
+      }
+      return value;
     };
     return { token };
   };
@@ -2509,12 +2519,14 @@ test.describe("dark disabled primary keeps its label readable", () => {
 
   test("a faded dark disabled primary label clears 4.5:1 on both surfaces", async () => {
     const { token } = await readTokens();
-    for (const surface of ["bg-workspace", "bg-card"]) {
+    const canvas = token("background");
+    for (const surfaceName of ["bg-workspace", "bg-card"]) {
+      const surface = token(surfaceName, canvas);
       const ratio = contrastRatio(
-        blend(token("ink-strong"), token(surface), 0.55),
-        blend(token("bg-subtle"), token(surface), 0.55),
+        blend(token("ink-strong", surface), surface, 0.55),
+        blend(token("bg-subtle", surface), surface, 0.55),
       );
-      expect(ratio, surface).toBeGreaterThanOrEqual(4.5);
+      expect(ratio, surfaceName).toBeGreaterThanOrEqual(4.5);
     }
   });
 

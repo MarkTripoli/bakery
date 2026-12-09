@@ -53,7 +53,8 @@ function isForbidden(error: unknown): boolean {
 }
 
 export function TaskArtifactPane(
-  { taskId, runId, drafts, connectivity = "online" }: {
+  { taskId, runId, drafts, connectivity = "online", onShown }: {
+    onShown?: (artifactId: string | null) => void;
     taskId: string;
     runId: string;
     drafts?: readonly Readonly<{ stepKey: string; label: string }>[];
@@ -323,6 +324,10 @@ export function TaskArtifactPane(
     ? "reconnecting"
     : "ready";
 
+  const shownArtifactId = state === "empty" ? null : artifact?.id ?? null;
+  useEffect(() => {
+    onShown?.(shownArtifactId);
+  }, [onShown, shownArtifactId]);
   // A run that has published nothing draws no pane: the section appears with its
   // first artifact (the run section design, "Removed").
   if (state === "empty") return null;

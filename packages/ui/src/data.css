@@ -455,7 +455,7 @@
 }
 .ui-badge--information {
   background: var(--bg-selected);
-  color: var(--accent);
+  color: var(--accent-on-tint);
 }
 .ui-data-table {
   overflow-x: auto;
@@ -649,7 +649,7 @@
   align-items: center;
   background: var(--bg-selected);
   border-radius: var(--radius-circle);
-  color: var(--accent);
+  color: var(--accent-wash-foreground);
   display: inline-flex;
   font: var(--type-avatar);
   justify-content: center;

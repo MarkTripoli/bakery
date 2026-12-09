@@ -1135,9 +1135,7 @@
   "tasks.run.outcome.canceled.title": "⟦Ŕûñ çàñçëļëð ŧë⟧",
   "tasks.run.identity.unavailable": "⟦Ɓàķëŕÿ çàññôŧ ŧëļļ ŵĥïçĥ ɱàçĥïñë ŕàñ ŧĥïš. ŧëšŧ çôþÿ ŧë⟧",
   "tasks.run.outcome.historical": "⟦Ŕëçôŕðëð ŧŕÿ: {state} ŧëšŧŧ⟧",
-  "tasks.run.artifact.title": "⟦Àŕŧïƒàçŧš ŧ⟧",
   "tasks.run.artifact.revision": "⟦Ṽëŕšïôñ {revision} ŧëšŧ⟧",
-  "tasks.run.artifact.detail": "⟦À šàṽëð ṽëŕšïôñ ñëṽëŕ çĥàñĝëš. ŧëšŧ çôþ⟧",
   "tasks.run.artifact.open": "⟦Ôþëñ àŕŧïƒàçŧ ŧë⟧",
   "tasks.run.artifact.download": "⟦Ðôŵñļôàð…⟧",
   "tasks.run.artifact.downloading": "⟦Ðôŵñļôàðïñĝ… ŧë⟧",
@@ -9210,7 +9208,6 @@
   "tasks.video.startedAt": "⟦Šŧàŕŧëð {time} ŧë⟧",
   "tasks.video.failedUnknown": "⟦Ŧĥë þŕôṽïðëŕ ĝàṽë ñô ŕëàšôñ. ŧëšŧ çô⟧",
   "tasks.video.renderingNote": "⟦Çļïþš ŕëñðëŕ ôñ ŧĥë þŕôṽïðëŕ àñð çàñ ŧàķë à ƒëŵ ɱïñûŧëš. Ŧĥïš þàĝë ûþðàŧëš ƀÿ ïŧšëļƒ. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çô⟧",
-  "tasks.video.cutLine": "⟦Çûŧ {number} · {size} ŧëšŧŧ⟧",
   "tasks.conversation.stage.script": "⟦Šçŕïþŧ…⟧",
   "tasks.conversation.stage.storyboard": "⟦Šŧôŕÿƀôàŕð ŧ⟧",
   "tasks.conversation.stage.scenes": "⟦Šçëñëš…⟧",
@@ -9962,7 +9959,6 @@
   "tasks.tools.changes.viewer": "⟦Çĥàñĝëð ƒïļëš ŧë⟧",
   "tasks.changes.heading": "⟦Çĥàñĝëš…⟧",
   "tasks.changes.review": "⟦Ŕëṽïëŵ çĥàñĝëš ŧë⟧",
-  "tasks.changes.summary": "⟦{files} ƒïļëš çĥàñĝëð · {added} ļïñëš àððëð, {removed} ŕëɱôṽëð ŧëšŧ çôþÿ ŧëšŧ çôþÿ⟧",
   "tasks.changes.fileCounts": "⟦{added} àððëð, {removed} ŕëɱôṽëð ŧëšŧ çôþÿ⟧",
   "tasks.changes.openFile": "⟦Ŕëṽïëŵ çĥàñĝëš ïñ {path} ŧëšŧ ç⟧",
   "tasks.changes.more": "⟦{count} ɱôŕë ƒïļëš ïñ ŧĥë ŕëṽïëŵ ŧëšŧ çôþÿ⟧",
@@ -10123,5 +10119,8 @@
   "tasks.checks.blockedHost.alsoUnknown": "⟦Ïŧ àļšô ŧŕïëð ŧô ŕëàçĥ ŧĥë ñëŧŵôŕķ àñð ŵàš ƀļôçķëð. ŧëšŧ çôþÿ ŧëšŧŧ⟧",
   "projects.repository.check.reason.blockedHost": "⟦{check} ñëëðëð {hosts}, ŵĥïçĥ çĥëçķš çàñ'ŧ ŕëàçĥ. Àļļôŵ {count, plural, one {it} other {them}} ïñ {link} ƀëļôŵ, ŧĥëñ çĥëçķ àĝàïñ. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëš⟧",
   "tasks.tools.preview.loading": "⟦Ļôàðïñĝ ŧĥë þŕëṽïëŵ ŧëšŧ⟧",
-  "tasks.tools.preview.error": "⟦Çàñ'ŧ ļôàð ŧĥë þŕëṽïëŵ ƒôŕ ŧĥïš ŧàšķ. ŧëšŧ çôþÿŧ⟧"
+  "tasks.tools.preview.error": "⟦Çàñ'ŧ ļôàð ŧĥë þŕëṽïëŵ ƒôŕ ŧĥïš ŧàšķ. ŧëšŧ çôþÿŧ⟧",
+  "tasks.run.artifacts.heading": "⟦Ƒïļëš ƒŕôɱ ŧĥïš ŧàšķ ŧëšŧ⟧",
+  "tasks.run.artifact.shownAbove": "⟦Šĥôŵñ àƀôṽë ŧ⟧",
+  "tasks.changes.summary": "⟦{files, plural, one {# file} other {# files}} çĥàñĝëð · {added} ļïñëš àððëð, {removed} ŕëɱôṽëð ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿŧ⟧"
 }

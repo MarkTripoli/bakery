@@ -3026,6 +3026,9 @@ button.ui-activity-line__row:hover {
 .ui-access-offer[data-tone="success"] {
   background: var(--bg-success-soft);
 }
+.ui-access-offer .ui-button--text {
+  color: var(--accent-on-tint);
+}
 .ui-access-offer__actions {
   display: flex;
   flex-wrap: wrap;

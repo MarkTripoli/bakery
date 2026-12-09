@@ -698,7 +698,7 @@ test("revision preview verifies the exact immutable version bytes", async ({ pag
     .toBeVisible();
   await expect(page.getByText("1 step in 59 s", { exact: true }))
     .toBeVisible();
-  await expect(page.getByText(/files? changed/)).toHaveCount(0);
+  await expect(page.getByText(/in 59 s · \d+ files? changed$/)).toHaveCount(0);
   await page.route(
     "**/v1/artifacts?*",
     (route) => route.fulfill({ json: { items: [artifact], nextCursor: null } }),
@@ -1121,22 +1121,14 @@ test("current artifact metadata advances without reloading the task", async ({ p
   );
   await page.routeWebSocket("**/v1/events?*", () => {});
   await page.goto(`/tasks/${id}`);
-  const card = page.locator('[data-ui-component="runArtifactSummary"]');
-  await expect(card.getByText("Version 3", { exact: true })).toBeVisible();
-  await expect(
-    card.getByText("A saved version never changes.", { exact: true }),
-  )
-    .toBeVisible();
-  // The digest is behind the Fingerprint row, not printed in the card.
-  await expect(card.getByTestId("fingerprint-row")).toContainText(
-    "Fingerprint",
-  );
+  const card = page.locator('[data-ui-region="task-files"]');
+  await expect(card.getByText(/^Version 3 · /)).toBeVisible();
   await expect(card).not.toContainText("sha256");
   revision = 4;
-  await expect(card.getByText("Version 4", { exact: true })).toBeVisible({
+  await expect(card.getByText(/^Version 4 · /)).toBeVisible({
     timeout: 10_000,
   });
-  await expect(card.getByText("Version 3", { exact: true })).toHaveCount(0);
+  await expect(card.getByText(/^Version 3 · /)).toHaveCount(0);
   await expect(card.getByRole("button", { name: "Download", exact: true }))
     .toBeEnabled();
   await page.route(

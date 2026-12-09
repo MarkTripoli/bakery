@@ -226,7 +226,7 @@
   display: flex;
   align-items: center;
   gap: var(--space-3);
-  color: var(--accent);
+  color: var(--accent-wash-foreground);
 }
 .ui-worker-enrollment__listening-title > strong {
   font: var(--type-status-emphasis);
@@ -235,6 +235,9 @@
   background: var(--bg-success-soft);
   border-radius: var(--radius-lg);
   padding: var(--space-4);
+}
+.ui-worker-enrollment__status[data-panel="connected"] .ui-text--hint {
+  color: var(--ink-primary);
 }
 .ui-worker-enrollment__badge {
   justify-self: start;

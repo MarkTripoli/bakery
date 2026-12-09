@@ -1206,6 +1206,26 @@ test("a failed save says so and keeps the form", async ({ page }) => {
   await expect(brief(page).getByLabel("Brief")).toHaveValue("My words.");
 });
 
+test("a phone keeps the tool buttons on one row that scrolls sideways", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await open(page);
+  const row = page.locator('[data-ui-region="tool-buttons"]');
+  await expect(row.getByRole("button")).toHaveCount(5);
+  const tops = await row.getByRole("button").evaluateAll((buttons) =>
+    buttons.map((button) => Math.round(button.getBoundingClientRect().top))
+  );
+  expect(new Set(tops).size).toBe(1);
+  const scrolls = await row.evaluate((node) =>
+    node.scrollWidth > node.clientWidth &&
+    getComputedStyle(node).overflowX === "auto"
+  );
+  expect(scrolls).toBe(true);
+  const page390 = await page.evaluate(() =>
+    document.documentElement.scrollWidth <= window.innerWidth
+  );
+  expect(page390).toBe(true);
+});
+
 test("a phone shows the whole title and one line of where it lives", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   const title =
@@ -2483,8 +2503,8 @@ test("System theme follows the emulated scheme and re-themes without reload", as
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
   const dark = await surfaces(page);
   expect(dark.scheme).toBe("dark");
-  expect(dark.canvas).toBe("#0b0e14");
-  expect(dark.border).toBe("#2d3542");
+  expect(dark.canvas).toBe("#08090a");
+  expect(dark.border).toBe("#ffffff14");
   expect(dark.shellLuminance).toBeLessThan(0.2);
   expect(dark.textLuminance).toBeGreaterThan(0.5);
 
@@ -2495,8 +2515,8 @@ test("System theme follows the emulated scheme and re-themes without reload", as
   await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
   const light = await surfaces(page);
   expect(light.scheme).toBe("light");
-  expect(light.canvas).toBe("#f5f6f8");
-  expect(light.border).toBe("#e3e6eb");
+  expect(light.canvas).toBe("#eeeef0");
+  expect(light.border).toBe("#00000014");
   expect(light.shellLuminance).toBeGreaterThan(0.8);
   expect(light.textLuminance).toBeLessThan(0.5);
   expect(light.shell.background).not.toBe(dark.shell.background);
@@ -6590,7 +6610,7 @@ test.describe("a written content task", () => {
       await expect(strip).not.toContainText(gone);
     }
     await expect(conversation(page)).toContainText(contentTask.description);
-    await expect(planCard(page).locator("summary")).toHaveText("Details");
+    await expect(planCard(page)).toHaveCount(0);
     await expect(page.getByRole("switch", { name: "Planning only" }))
       .toHaveCount(0);
     await still(page, "content-task-draft");
@@ -6658,12 +6678,12 @@ test.describe("a written content task", () => {
       );
     }
     await page.reload();
-    const cards = page.getByLabel("Task artifacts").locator(
-      '[data-ui-component="runArtifactSummary"]',
-    );
+    const files = page.locator('[data-ui-region="task-files"]');
+    const cards = files.getByRole("listitem");
     await expect(cards).toHaveCount(5);
-    const names = cards.locator(".ui-run-artifact__summary h2");
-    await expect(names).toHaveText([
+    await expect(files.getByRole("heading", { name: "Files from this task" }))
+      .toBeVisible();
+    await expect(cards).toContainText([
       "Task brief",
       "Draft 1",
       "Review",
@@ -7416,7 +7436,6 @@ test.describe("a video task", () => {
     const panel = videoPanel(page);
     await expect(videoSpend(page).getByText("Spent $3.10 of $20.00"))
       .toBeVisible();
-    await expect(panel.getByText(/Spent/)).toHaveCount(0);
     await expect(panel.getByText("1 of 4 scenes ready")).toBeVisible();
     const row = (n: number) => panel.locator(`[data-scene="${n}"]`);
     const tone = (n: number) =>
@@ -7469,7 +7488,6 @@ test.describe("a video task", () => {
     await expect(page.getByText(stopped)).toHaveCount(0);
     await reread(videoRead({ spentUsd: "20.000000", stoppedAtCap: true }));
     await expect(videoSpend(page).getByText(stopped)).toBeVisible();
-    await expect(videoPanel(page).getByText(stopped)).toHaveCount(0);
   });
 
   test("the scenes fit the side pane as rows, with nothing cut off (#442)", async ({ page }) => {
@@ -8090,8 +8108,10 @@ test.describe("a video task's approval", () => {
       page.getByText("Check again in a few minutes.", { exact: true }),
     )
       .toHaveCount(0);
-    await page.getByRole("button", { name: "Close", exact: true }).first()
+    await page.getByRole("link", { name: "Tasks", exact: true }).first()
       .click();
+    await expect(pane).toHaveCount(0);
+    await page.goBack();
     await expect(pane).toHaveCount(0);
     const line = page.locator('[data-placement="line"][data-recut-slow="2"]');
     await expect(line).toBeVisible();

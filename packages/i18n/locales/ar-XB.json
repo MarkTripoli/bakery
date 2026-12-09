@@ -1137,9 +1137,7 @@
   "tasks.run.outcome.canceled.title": "⟪Run canceled⟫",
   "tasks.run.identity.unavailable": "⟪Bakery cannot tell which machine ran this.⟫",
   "tasks.run.outcome.historical": "⟪Recorded try: {state}⟫",
-  "tasks.run.artifact.title": "⟪Artifacts⟫",
   "tasks.run.artifact.revision": "⟪Version {revision}⟫",
-  "tasks.run.artifact.detail": "⟪A saved version never changes.⟫",
   "tasks.run.artifact.open": "⟪Open artifact⟫",
   "tasks.run.artifact.download": "⟪Download⟫",
   "tasks.run.artifact.downloading": "⟪Downloading…⟫",
@@ -9210,7 +9208,6 @@
   "tasks.video.startedAt": "⟪Started {time}⟫",
   "tasks.video.failedUnknown": "⟪The provider gave no reason.⟫",
   "tasks.video.renderingNote": "⟪Clips render on the provider and can take a few minutes. This page updates by itself.⟫",
-  "tasks.video.cutLine": "⟪Cut {number} · {size}⟫",
   "tasks.conversation.stage.script": "⟪Script⟫",
   "tasks.conversation.stage.storyboard": "⟪Storyboard⟫",
   "tasks.conversation.stage.scenes": "⟪Scenes⟫",
@@ -9962,7 +9959,6 @@
   "tasks.tools.changes.viewer": "⟪Changed files⟫",
   "tasks.changes.heading": "⟪Changes⟫",
   "tasks.changes.review": "⟪Review changes⟫",
-  "tasks.changes.summary": "⟪{files} files changed · {added} lines added, {removed} removed⟫",
   "tasks.changes.fileCounts": "⟪{added} added, {removed} removed⟫",
   "tasks.changes.openFile": "⟪Review changes in {path}⟫",
   "tasks.changes.more": "⟪{count} more files in the review⟫",
@@ -10123,5 +10119,8 @@
   "tasks.checks.blockedHost.alsoUnknown": "⟪It also tried to reach the network and was blocked.⟫",
   "projects.repository.check.reason.blockedHost": "⟪{check} needed {hosts}, which checks can't reach. Allow {count, plural, one {it} other {them}} in {link} below, then check again.⟫",
   "tasks.tools.preview.loading": "⟪Loading the preview⟫",
-  "tasks.tools.preview.error": "⟪Can't load the preview for this task.⟫"
+  "tasks.tools.preview.error": "⟪Can't load the preview for this task.⟫",
+  "tasks.run.artifacts.heading": "⟪Files from this task⟫",
+  "tasks.run.artifact.shownAbove": "⟪Shown above⟫",
+  "tasks.changes.summary": "⟪{files, plural, one {# file} other {# files}} changed · {added} lines added, {removed} removed⟫"
 }

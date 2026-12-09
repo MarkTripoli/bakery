@@ -1,10 +1,10 @@
 import * as UI from "@bakery/ui";
 import type { RunMediaResponse } from "../../api/client.ts";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
-import { formatFileSize } from "../file-size.ts";
 import { durationText, moneyText } from "../media-format.ts";
 import { mediaUnreadable, useRunMedia } from "./use-run-media.ts";
 import { useShellViewport } from "../../app/responsive.ts";
+import { VideoSpend } from "./VideoSpend.tsx";
 
 type Scene = RunMediaResponse["scenes"][number];
 
@@ -21,7 +21,7 @@ export function RunMediaPanel(
     readonly runId: string;
   },
 ) {
-  const { translate: t, locale, timeZone } = useI18n();
+  const { translate: t } = useI18n();
   const read = useRunMedia(runId);
   const phone = useShellViewport() === "phone";
   if (read.data === undefined) {
@@ -51,6 +51,26 @@ export function RunMediaPanel(
       : null;
   }
   const video = read.data;
+  return (
+    <UI.PaneSection
+      ruled
+      heading="strong"
+      title={t("tasks.video.heading")}
+      data-video-run={runId}
+      data-task={taskId}
+      aria-label={t("tasks.video.heading")}
+      role="region"
+    >
+      <UI.Stack gap="standard">
+        {video.scenes.length > 0 ? <VideoScenes video={video} /> : null}
+        <VideoSpend read={video} />
+      </UI.Stack>
+    </UI.PaneSection>
+  );
+}
+
+export function VideoScenes({ video }: { readonly video: RunMediaResponse }) {
+  const { translate: t, locale, timeZone } = useI18n();
   const money = (amount: string) => moneyText(t, amount);
   const ready = video.scenes.filter((scene) => scene.state === "ready").length;
   const rendering = video.scenes.some((scene) => scene.state === "rendering");
@@ -133,52 +153,15 @@ export function RunMediaPanel(
     </UI.Stack>
   );
   return (
-    <UI.PaneSection
-      ruled
-      heading="strong"
-      title={t("tasks.video.heading")}
-      data-video-run={runId}
-      data-task={taskId}
-      aria-label={t("tasks.video.heading")}
-      role="region"
-    >
-      <UI.Stack gap="standard">
-        {video.scenes.length > 0
-          ? (
-            <UI.Stack gap="compact">
-              <UI.Text>
-                {t("tasks.video.scenesReady", {
-                  ready,
-                  total: video.scenes.length,
-                })}
-              </UI.Text>
-              {rows}
-              {rendering
-                ? (
-                  <UI.Text variant="muted">
-                    {t("tasks.video.renderingNote")}
-                  </UI.Text>
-                )
-                : null}
-            </UI.Stack>
-          )
-          : null}
-        {video.cuts.length > 0
-          ? (
-            <UI.Text variant="caption">
-              {t("tasks.video.cutLine", {
-                number: video.cuts[0]!.number,
-                size: formatFileSize(
-                  video.cuts[0]!.sizeBytes,
-                  locale,
-                  (key, values) => t(key as never, values),
-                ),
-              })}
-            </UI.Text>
-          )
-          : null}
-      </UI.Stack>
-    </UI.PaneSection>
+    <UI.Stack gap="compact">
+      <UI.Text>
+        {t("tasks.video.scenesReady", { ready, total: video.scenes.length })}
+      </UI.Text>
+      {rows}
+      {rendering
+        ? <UI.Text variant="muted">{t("tasks.video.renderingNote")}</UI.Text>
+        : null}
+    </UI.Stack>
   );
 }
 

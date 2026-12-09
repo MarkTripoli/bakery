@@ -78,8 +78,7 @@ async function openAccess(
       await page.getByRole("link", { name: "Profile", exact: true }).click();
       await expect(page).toHaveURL("/settings/profile");
     }
-    await page.getByRole("link", { name: "People", exact: true })
-      .click();
+    await page.getByRole("link", { name: /^People\b/ }).click();
     await expect(page).toHaveURL(ACCESS_PATH);
   };
   const until = options.until;

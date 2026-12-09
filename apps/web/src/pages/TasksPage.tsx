@@ -163,6 +163,15 @@ function Detail(
   const api = useBakeryApi();
   const online = useOnline();
   const [reviewingStep, setReviewingStep] = useState(false);
+  const [shownArtifactId, setShownArtifactId] = useState<string | null>(null);
+  const reviewStep = () => {
+    setReviewingStep(true);
+    globalThis.setTimeout(() => {
+      const heading = document.getElementById("step-approval-heading");
+      heading?.scrollIntoView({ block: "start" });
+      heading?.focus();
+    }, 0);
+  };
   const [decisionNote, setDecisionNote] = useState("");
   const [syncConnectivity, setSyncConnectivity] = useState<
     DurableSyncConnectivity
@@ -262,7 +271,7 @@ function Detail(
             )}
           </>
         }
-        onReviewStep={() => setReviewingStep(true)}
+        onReviewStep={reviewStep}
         state={syncConnectivity === "reconnecting" ? "reconnecting" : "ready"}
         renderStepReview={() =>
           reviewingStep && task.currentRunId
@@ -292,17 +301,20 @@ function Detail(
         taskContent={task.currentRunId && isContentTask(task)
           ? (
             <>
-              <RunMediaPanel
-                key={`video-${task.currentRunId}`}
-                taskId={id}
-                runId={task.currentRunId}
-              />
+              {reviewingStep ? null : (
+                <RunMediaPanel
+                  key={`video-${task.currentRunId}`}
+                  taskId={id}
+                  runId={task.currentRunId}
+                />
+              )}
               <TaskArtifactPane
                 key={task.currentRunId}
                 taskId={id}
                 runId={task.currentRunId}
                 drafts={contentDrafts(t)}
                 connectivity={syncConnectivity}
+                onShown={setShownArtifactId}
               />
             </>
           )
@@ -344,7 +356,7 @@ function Detail(
               task={task}
               enabled={!query.isError && valid}
               landingStepId={landingStepId}
-              onReviewStep={() => setReviewingStep(true)}
+              onReviewStep={reviewStep}
               onConnectivity={setSyncConnectivity}
               artifacts={task.currentRunId
                 ? (
@@ -354,6 +366,7 @@ function Detail(
                     presentation="run"
                     runId={task.currentRunId}
                     drafts={isContentTask(task) ? contentDrafts(t) : undefined}
+                    shownAbove={shownArtifactId}
                   />
                 )
                 : undefined}
@@ -711,7 +724,9 @@ function TaskArtifacts(
     presentation = "default",
     runId = null,
     drafts,
+    shownAbove = null,
   }: {
+    shownAbove?: string | null;
     /** Show nothing instead of the empty message when no artifact exists. */
     hideEmpty?: boolean;
     taskId: string;
@@ -815,26 +830,38 @@ function TaskArtifacts(
                 onLoadMore={attached.loadMore}
               />
             )}
-            {outputs.map((artifact) =>
-              presentation === "run"
-                ? (
-                  <TaskRunArtifactCard
-                    key={artifact.id}
-                    taskId={taskId}
-                    artifact={artifact}
-                    onView={() => view(artifact)}
-                    titleOf={titleOf}
-                  />
-                )
-                : (
-                  <TaskOutputLink
-                    key={artifact.id}
-                    taskId={taskId}
-                    artifact={artifact}
-                    onView={() => view(artifact)}
-                  />
-                )
-            )}
+            {presentation === "run"
+              ? outputs.length > 0 && (
+                <UI.Panel data-ui-region="task-files">
+                  <UI.Stack gap="compact">
+                    <UI.Heading level="section">
+                      {t("tasks.run.artifacts.heading")}
+                    </UI.Heading>
+                    <UI.Stack gap="none" role="list">
+                      {outputs.map((artifact) => (
+                        <div key={artifact.id} role="listitem">
+                          <TaskRunArtifactCard
+                            artifactShownAbove={shownAbove}
+                            taskId={taskId}
+                            artifact={artifact}
+                            onView={() =>
+                              view(artifact)}
+                            titleOf={titleOf}
+                          />
+                        </div>
+                      ))}
+                    </UI.Stack>
+                  </UI.Stack>
+                </UI.Panel>
+              )
+              : outputs.map((artifact) => (
+                <TaskOutputLink
+                  key={artifact.id}
+                  taskId={taskId}
+                  artifact={artifact}
+                  onView={() => view(artifact)}
+                />
+              ))}
           </>
         )}
       {openInPanel === null && (viewing !== null || outputs.length > 0) && (

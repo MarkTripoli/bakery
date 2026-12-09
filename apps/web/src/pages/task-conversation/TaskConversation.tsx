@@ -98,7 +98,6 @@ import { rereadRequests } from "../task-requests/reread.ts";
 import { TASK_READS, useQuestionAnswers } from "./useQuestionAnswers.ts";
 import { planningOnlyHintKey, StageStrip } from "./StageStrip.tsx";
 import { mediaUnreadable, useRunMedia } from "../task-media/use-run-media.ts";
-import { VideoSpend } from "../task-media/VideoSpend.tsx";
 import { stoppedAtRecutLimit } from "../task-media/recut-limit.ts";
 import { TurnStatus } from "./TurnStatus.tsx";
 import { ToolButtons, ToolPanel } from "../task-tools/ToolPanel.tsx";
@@ -585,6 +584,12 @@ export function TaskConversation(
       : !runEnded);
   const planAutoOpen = planKey > 0 || runActive || planOpen ||
     planNeedsAttention;
+  const [planLatched, setPlanLatched] = useState(false);
+  useEffect(() => {
+    if (planAutoOpen) setPlanLatched(true);
+  }, [planAutoOpen]);
+  const planHasContent = revision != null || shownQuestions.length > 0 ||
+    sectionsLoading || sectionForbidden || sectionError;
   const patch = useTaskPatch(
     task.id,
     task.currentRunId !== null,
@@ -880,9 +885,6 @@ export function TaskConversation(
                     runId={task.currentRunId}
                   />
                 )}
-                {videoRead.data === undefined
-                  ? null
-                  : <VideoSpend read={videoRead.data} />}
               </>
             }
             data-ui-region="task-conversation"
@@ -1052,46 +1054,54 @@ export function TaskConversation(
               onSaved={refresh}
               task={task}
             />
-            <UI.Disclosure
-              key={planKey}
-              data-ui-region="plan-card"
-              open={planToggle ?? planAutoOpen}
-              onOpenChange={setPlanToggle}
-              summary={revision
-                ? t("tasks.conversation.plan.revision", {
-                  revision: String(revision.revision),
-                })
-                : paneHeading}
-            >
-              <UI.Stack gap="standard">
-                {phone && !content && (
-                  <UI.Stack gap="tight">
-                    <UI.Switch
-                      aria-describedby="stage-planning-only-hint-phone"
-                      checked={planningPending ?? task.planningOnly ?? false}
-                      disabled={planningPending !== null || !online}
-                      onChange={(event) =>
-                        void setPlanningOnly(event.currentTarget.checked)}
-                    >
-                      {t("tasks.conversation.stage.planningOnly")}
-                    </UI.Switch>
-                    <UI.Text
-                      id="stage-planning-only-hint-phone"
-                      variant="hint"
-                    >
-                      {t(planningOnlyHintKey(
-                        planningPending ?? task.planningOnly ?? false,
-                        runActive || runBlocked,
-                      ))}
-                    </UI.Text>
-                  </UI.Stack>
-                )}
-                {paneContent}
-                {plan?.footer && (
-                  <UI.Inline variant="actions">{plan.footer}</UI.Inline>
-                )}
-              </UI.Stack>
-            </UI.Disclosure>
+            {content && !planHasContent ? null : (
+              <UI.Disclosure
+                key={planKey}
+                data-ui-region="plan-card"
+                open={planToggle ?? (planLatched || planAutoOpen)}
+                onOpenChange={setPlanToggle}
+                summary={revision
+                  ? t("tasks.conversation.plan.revision", {
+                    revision: String(revision.revision),
+                  })
+                  : paneHeading}
+              >
+                <UI.Stack gap="standard">
+                  {phone && !content && (
+                    <UI.Stack gap="tight">
+                      <UI.Switch
+                        aria-describedby="stage-planning-only-hint-phone"
+                        checked={planningPending ?? task.planningOnly ?? false}
+                        disabled={planningPending !== null || !online}
+                        onChange={(event) =>
+                          void setPlanningOnly(event.currentTarget.checked)}
+                      >
+                        {t("tasks.conversation.stage.planningOnly")}
+                      </UI.Switch>
+                      <UI.Text
+                        id="stage-planning-only-hint-phone"
+                        variant="hint"
+                      >
+                        {t(planningOnlyHintKey(
+                          planningPending ?? task.planningOnly ?? false,
+                          runActive || runBlocked,
+                        ))}
+                      </UI.Text>
+                    </UI.Stack>
+                  )}
+                  {planHasContent
+                    ? paneContent
+                    : (
+                      <UI.Text variant="muted" data-ui-region="plan-empty">
+                        {t("tasks.conversation.plan.none")}
+                      </UI.Text>
+                    )}
+                  {plan?.footer && (
+                    <UI.Inline variant="actions">{plan.footer}</UI.Inline>
+                  )}
+                </UI.Stack>
+              </UI.Disclosure>
+            )}
             {renderStepReview?.()}
             <TaskChanges patch={patch} onReview={reviewChanges} />
             {taskContent === undefined

@@ -84,7 +84,7 @@ body:has([data-theme="dark"] > .storybook-story) {
   gap: var(--space-2);
   padding: var(--space-4);
   color: var(--color-fg);
-  background: var(--color-surface);
+  background: var(--color-canvas);
   border: var(--border-default) solid var(--color-border);
   border-radius: var(--radius-surface);
 }
@@ -120,7 +120,7 @@ body:has([data-theme="dark"] > .storybook-story) {
   --color-selection: #0d63c6;
   --color-selection-surface: #ecf1f8;
   --paper-contract-border: #e3e6ea;
-  --paper-contract-description: rgb(111 117 130);
+  --paper-contract-description: var(--color-fg-muted);
   --paper-contract-fg: #141a24;
 }
 

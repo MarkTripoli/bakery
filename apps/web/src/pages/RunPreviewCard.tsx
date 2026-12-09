@@ -65,8 +65,7 @@ export type RunPreviewCardViewProps = {
   readonly onStop: () => void;
   readonly onSubmitted: () => void;
   readonly headingId: string;
-  /** Inside a panel that already names it: no rule and a visually hidden title. */
-  readonly bare?: boolean;
+  readonly insideNamedPanel?: boolean;
 };
 
 const FORM_ID = "run-preview-handoff-form";
@@ -183,12 +182,12 @@ export function RunPreviewCardView(props: RunPreviewCardViewProps) {
 
   return (
     <UI.PaneSection
-      ruled={props.bare !== true}
+      ruled={props.insideNamedPanel !== true}
       heading="strong"
-      title={props.bare === true
+      title={props.insideNamedPanel === true
         ? undefined
         : translate("tasks.preview.heading")}
-      trailing={props.bare === true
+      trailing={props.insideNamedPanel === true
         ? undefined
         : <UI.Badge tone={badge.tone}>{translate(badge.key)}</UI.Badge>}
       // Focus returns to the card after Stop: the section, named by its heading.
@@ -199,7 +198,7 @@ export function RunPreviewCardView(props: RunPreviewCardViewProps) {
       data-preview-state={state.kind}
     >
       <UI.Stack gap="compact">
-        {props.bare === true
+        {props.insideNamedPanel === true
           ? (
             <UI.Inline gap="compact">
               <UI.VisuallyHidden as="div">
@@ -361,11 +360,11 @@ export function RunPreviewCardView(props: RunPreviewCardViewProps) {
  * refresh it, and it re-reads when its own time limit passes.
  */
 export function RunPreviewCard(
-  { runId, taskId, connectivity = "online", bare }: {
+  { runId, taskId, connectivity = "online", insideNamedPanel }: {
     readonly runId: string;
     readonly taskId: string;
     readonly connectivity?: PreviewConnectivity;
-    readonly bare?: boolean;
+    readonly insideNamedPanel?: boolean;
   },
 ) {
   const api = useBakeryApi();
@@ -543,7 +542,7 @@ export function RunPreviewCard(
       currentPrincipalId={session.identity?.principalId ?? null}
       now={now}
       headingId={headingId}
-      bare={bare}
+      insideNamedPanel={insideNamedPanel}
       onPrepare={() => void prepare()}
       onStop={() => void stop()}
       onSubmitted={() => {

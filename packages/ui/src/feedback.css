@@ -210,6 +210,7 @@
 
 .ui-inline-notice--success {
   background: var(--bg-success-soft);
+  color: var(--ink-primary);
 }
 
 .ui-inline-notice--warning {
@@ -883,7 +884,7 @@
 }
 .ui-inline-notice--bar .ui-inline-notice__action .ui-button--quiet {
   border: var(--border-none);
-  color: var(--accent);
+  color: var(--accent-on-tint);
   font: var(--text-small-medium);
   min-block-size: var(--space-0);
   min-inline-size: var(--space-0);

@@ -224,6 +224,7 @@ export type ArtifactPreviewViewProps =
     readonly footer?: ReactNode;
     /** `full` for a file opened full size; a panel's size otherwise. */
     readonly size?: "panel" | "full";
+    readonly frame?: "card" | "bare";
   }
   & (
     | { readonly state: "content"; readonly content: UI.ArtifactViewerContent }
@@ -290,6 +291,7 @@ export function ArtifactPreviewView(props: ArtifactPreviewViewProps) {
       content={content}
       footer={props.footer}
       size={props.size}
+      frame={props.frame}
     />
   );
 }
