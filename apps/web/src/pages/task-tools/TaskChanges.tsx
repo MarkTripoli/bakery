@@ -56,8 +56,7 @@ export function TaskChanges(
             <UI.ListRow
               key={file.path}
               role="listitem"
-              title={file.path}
-              titleEnd={undefined}
+              title={UI.markInvisible(file.path)}
               detail={file.binary
                 ? t("tasks.fileViewer.diff.binary")
                 : t("tasks.changes.fileCounts", {

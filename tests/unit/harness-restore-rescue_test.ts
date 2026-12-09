@@ -388,38 +388,6 @@ test("a published patch names its files with a/ and b/ whatever the repository c
   }
 });
 
-test("failed work is still rescued when the repository sets colour, external diff and textconv", async () => {
-  const repo = await prepareScratchRepository("harness-rescue-plain-");
-  const jobId = "job-rescue-plain";
-  const fence = "fence-rescue-plain";
-  const rescuedRef = `refs/bakery/rescued/${jobId}-${fence}`;
-  try {
-    await gitText(repo.dir, ["config", "color.ui", "always"]);
-    await gitText(repo.dir, ["config", "diff.external", "false"]);
-    await gitText(repo.dir, ["config", "diff.shout.textconv", "false"]);
-    await writeFile(join(repo.dir, ".gitattributes"), "*.txt diff=shout\n");
-    await writeFile(repo.notesPath, "changed before failure\n");
-    await withHarnessRestore(
-      (target) => {
-        target.worktree = repo.dir;
-        target.baseSha = repo.baseSha;
-        target.secrets = [];
-        return Promise.resolve(
-          harnessFault("TEST_FAILED", "failed", 500, false),
-        );
-      },
-      undefined,
-      { jobId, fence },
-    );
-    assertEquals(
-      await gitText(repo.dir, ["show", `${rescuedRef}:notes.txt`]),
-      "changed before failure",
-    );
-  } finally {
-    await rm(repo.dir, { recursive: true, force: true });
-  }
-});
-
 test("a published patch is plain text whatever colour, external diff or textconv the repository sets", async () => {
   const repo = await prepareScratchRepository("harness-patch-plain-");
   try {

@@ -161,6 +161,34 @@ test("quoted git paths are decoded", () => {
   assertEquals(files?.[0]?.path, "café.txt");
 });
 
+test("a quoted path of any length is decoded", () => {
+  const name = "a".repeat(200_000);
+  const plain = parsePatch(patch(
+    `--- "${name}"`,
+    `+++ "${name}"`,
+    "@@ -1 +1 @@",
+    "-a",
+    "+b",
+  ));
+  assertEquals(plain?.[0]?.path, name);
+  const git = parsePatch(patch(
+    `diff --git "a/${name}" "b/${name}"`,
+    "old mode 100644",
+    "new mode 100755",
+  ));
+  assertEquals(git?.[0]?.path, name);
+});
+
+test("a mode that is not octal digits is not kept", () => {
+  const files = parsePatch(patch(
+    "diff --git a/x b/x",
+    "old mode 100644",
+    "new mode 100\u202e755",
+  ));
+  assertEquals(files?.[0]?.oldMode, "100644");
+  assertEquals(files?.[0]?.newMode, undefined);
+});
+
 test("a patch that cannot be parsed is not shown as a diff", () => {
   for (
     const text of [

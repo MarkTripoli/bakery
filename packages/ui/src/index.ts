@@ -179,7 +179,11 @@ export * from "./organisms/StatusPage.tsx";
 export * from "./organisms/PageSkeleton.tsx";
 export * from "./organisms/LoadingScreen.tsx";
 export * from "./code-language.ts";
-export { type DiffReviewLine, isolatePath } from "./code-diff.ts";
+export {
+  type DiffReviewLine,
+  isolatePath,
+  markInvisible,
+} from "./code-diff.ts";
 export { type DiffPosition } from "./code-diff-review.tsx";
 export {
   parsePatch,

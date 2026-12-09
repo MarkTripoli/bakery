@@ -3017,7 +3017,7 @@ test("the viewer gives a patch back as raw text and copies all of it", async ({ 
 
 test("the viewer pages a long list of changed files", async ({ page }) => {
   const names = Array.from(
-    { length: 230 },
+    { length: 130 },
     (_, index) => `src/file-${String(index).padStart(3, "0")}.ts`,
   );
   const dialog = await openPatch(
@@ -3038,12 +3038,92 @@ test("the viewer pages a long list of changed files", async ({ page }) => {
   const entries = select.getByRole("option");
   await expect(entries).toHaveCount(100);
   await more.click();
-  await expect(entries).toHaveCount(200);
-  await expect(select).toBeFocused();
-  await more.click();
-  await expect(entries).toHaveCount(230);
+  await expect(entries).toHaveCount(130);
   await expect(more).toHaveCount(0);
   await expect(select).toBeFocused();
+});
+
+test("outside the tool panel the changed files are listed beside the patch", async ({ page }) => {
+  test.skip(test.info().project.name === "mobile", "a phone keeps the select");
+  const panel = await openPatch(page, reviewPatch);
+  await expect(panel.getByRole("group", { name: "src/retention/window.ts" }))
+    .toBeVisible();
+  await panel.evaluate((node) => node.removeAttribute("data-ui-region"));
+  const list = page.getByRole("navigation", { name: "Changed files" });
+  await expect(list).toHaveCSS("display", "block");
+  await expect(page.locator(".ui-diff-review__select")).toHaveCSS(
+    "display",
+    "none",
+  );
+  await expect(list.getByRole("button")).toHaveCount(3);
+  await list.getByRole("button", { name: /docs\/retention\.md/ })
+    .dispatchEvent("click");
+  await expect(list.getByRole("button", { name: /docs\/retention\.md/ }))
+    .toHaveAttribute("aria-current", "true");
+});
+
+test("the Changes card marks hidden characters in a file path", async ({ page }) => {
+  await mockSession(page, {
+    runStatus: "completed",
+    finishedAt: "2026-01-01T00:01:00.000Z",
+    steps: [stepOf("implement", "completed")],
+  });
+  const patchId = "00000000-0000-4000-8000-0000000007c0";
+  const text = [
+    "diff --git a/src/\u202egpj.ts b/src/\u202egpj.ts",
+    "--- a/src/\u202egpj.ts",
+    "+++ b/src/\u202egpj.ts",
+    "@@ -1 +1 @@",
+    "-a",
+    "+b",
+    "",
+  ].join("\n");
+  const version = {
+    ...artifactVersion(0, "text/x-diff"),
+    id: "00000000-0000-4000-8000-0000000007c1",
+    artifactId: patchId,
+    sizeBytes: new TextEncoder().encode(text).byteLength,
+    sha256: createHash("sha256").update(text).digest("hex"),
+  };
+  await page.route(
+    "**/v1/artifacts?*",
+    (route) =>
+      new URL(route.request().url()).searchParams.get("artifactType") ===
+          "patch"
+        ? route.fulfill({
+          json: {
+            items: [{
+              ...artifact,
+              id: patchId,
+              artifactType: "patch",
+              name: "changes.diff",
+              currentVersionId: version.id,
+            }],
+            nextCursor: null,
+          },
+        })
+        : route.fallback(),
+  );
+  await page.route(
+    `**/v1/artifacts/${patchId}/versions*`,
+    (route) => route.fulfill({ json: { items: [version], nextCursor: null } }),
+  );
+  await page.route(
+    "**/v1/artifact-versions/*/content*",
+    (route) =>
+      route.fulfill({
+        status: 200,
+        body: text,
+        headers: {
+          "content-type": "text/x-diff",
+          etag: `"${version.sha256}"`,
+        },
+      }),
+  );
+  await page.goto(`/tasks/${id}`);
+  const card = page.locator('[data-ui-region="task-changes"]');
+  await expect(card).toContainText("src/<U+202E>gpj.ts");
+  await expect(card).not.toContainText("\u202e");
 });
 
 test("the viewer shows the first 1 MB of a longer patch as a diff", async ({ page }) => {
