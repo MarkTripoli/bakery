@@ -2509,6 +2509,13 @@
       "context": "desktop-light-fine"
     },
     {
+      "id": "ui.taskList.contract.desktop-light-fine",
+      "catalogId": "ui.taskList",
+      "requiredCaseId": "contract",
+      "storyId": "bakery-organisms-tasklist--contract",
+      "context": "desktop-light-fine"
+    },
+    {
       "id": "ui.taskQueue.contract.desktop-light-fine",
       "catalogId": "ui.taskQueue",
       "requiredCaseId": "contract",

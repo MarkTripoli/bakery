@@ -6,7 +6,7 @@ import {
   useQueryClient,
 } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useBakeryApi } from "../api/context.tsx";
 import {
   effectiveAccessQueryOptions,
@@ -32,15 +32,7 @@ import {
   useSignInChanges,
 } from "./SignInRows.tsx";
 import { LoadingArea } from "../shell/offline-read.tsx";
-
-function useDebounced<T>(value: T, delayMs: number): T {
-  const [settled, setSettled] = useState(value);
-  useEffect(() => {
-    const timer = setTimeout(() => setSettled(value), delayMs);
-    return () => clearTimeout(timer);
-  }, [value, delayMs]);
-  return settled;
-}
+import { useDebounced } from "../app/use-debounced.ts";
 
 export function AgentSignInsPage() {
   const api = useBakeryApi();

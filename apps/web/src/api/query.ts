@@ -1268,34 +1268,64 @@ export function workerProviderAuthQueryOptions(
   });
 }
 
+function tasksListKey(input: Readonly<TaskCursorQuery>) {
+  return {
+    status: input.status ?? null,
+    repositoryId: input.repositoryId ?? null,
+    search: input.search ?? null,
+    view: input.view ?? null,
+    creator: input.creator ?? null,
+    cursor: input.cursor ?? null,
+    limit: input.limit ?? null,
+  };
+}
+
 export function tasksListQueryOptions(
   client: Pick<BakeryApiClient, "listTasks">,
   scope: ApiScope,
   input: Readonly<TaskCursorQuery> = {},
 ) {
-  const normalizedInput = {
-    status: input.status ?? null,
-    repositoryId: input.repositoryId ?? null,
-    search: input.search ?? null,
-    cursor: input.cursor ?? null,
-    limit: input.limit ?? null,
-  };
   return queryOptions<TaskListResponse, ApiFailure>({
-    queryKey: protectedQueryKey(scope, "tasks.list", normalizedInput),
-    queryFn: async ({ signal }) => {
-      if (!scope.organizationId) {
-        throw { kind: "invalid-response", status: 0 } satisfies ApiFailure;
-      }
-      return unwrap(
+    queryKey: protectedQueryKey(scope, "tasks.list", tasksListKey(input)),
+    queryFn: async ({ signal }) =>
+      unwrap(
         await client.listTasks({
-          organizationId: scope.organizationId,
+          organizationId: requireOrganization(scope),
           ...input,
-          cursor: input.cursor,
-          limit: input.limit,
           signal,
         }),
-      );
-    },
+      ),
+    retry: retryNetworkOnce,
+  });
+}
+
+export function tasksPagesQueryOptions(
+  client: Pick<BakeryApiClient, "listTasks">,
+  scope: ApiScope,
+  input: Readonly<Omit<TaskCursorQuery, "cursor">>,
+) {
+  return infiniteQueryOptions<
+    TaskListResponse,
+    ApiFailure,
+    { pages: TaskListResponse[]; pageParams: (string | null)[] },
+    ReturnType<typeof protectedQueryKey>,
+    string | null
+  >({
+    queryKey: protectedQueryKey(scope, "tasks.list", {
+      ...tasksListKey(input),
+      pages: true,
+    }),
+    initialPageParam: null,
+    getNextPageParam: (last) => last.nextCursor,
+    queryFn: async ({ signal, pageParam }) =>
+      unwrap(
+        await client.listTasks({
+          organizationId: requireOrganization(scope),
+          ...input,
+          cursor: pageParam ?? undefined,
+          signal,
+        }),
+      ),
     retry: retryNetworkOnce,
   });
 }

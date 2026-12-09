@@ -1,8 +1,9 @@
-import type { ChangeEvent } from "react";
+import type { ChangeEvent, ReactNode } from "react";
 import "../controls.css";
 
 export type SegmentedControlOption = {
   disabled?: boolean;
+  icon?: ReactNode;
   label: string;
   value: string;
 };
@@ -47,7 +48,10 @@ export function SegmentedControl(
             type="radio"
             value={option.value}
           />
-          <span className="ui-segmented-control__item">{option.label}</span>
+          <span className="ui-segmented-control__item">
+            {option.icon}
+            {option.label}
+          </span>
         </label>
       ))}
     </fieldset>

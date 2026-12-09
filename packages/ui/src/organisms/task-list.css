@@ -1,0 +1,176 @@
+.ui-task-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+  inline-size: 100%;
+  margin-inline: auto;
+  max-inline-size: calc(var(--layout-content) + var(--layout-item-action));
+  min-inline-size: 0;
+  padding-block: var(--space-4) var(--space-10);
+}
+.ui-task-list__title {
+  color: var(--ink-primary);
+  font: var(--step-weight-semibold) var(--step-display) / var(
+    --step-display-leading
+  ) var(--font-ui);
+  letter-spacing: var(--step-display-tracking);
+  margin: var(--space-0);
+}
+.ui-task-list__toolbar {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2-5);
+}
+.ui-task-list__toolbar > .ui-search-field {
+  flex: 1 1 var(--layout-section-rail);
+  min-inline-size: 0;
+}
+.ui-task-list__group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin-block-start: var(--space-2);
+}
+.ui-task-list__heading {
+  color: var(--ink-secondary);
+  font: var(--step-weight-medium) var(--step-ui) / var(--step-ui-leading)
+    var(--font-ui);
+  margin: var(--space-0);
+  padding-inline: var(--space-1);
+}
+.ui-task-list__count {
+  margin-inline-start: var(--space-1);
+}
+.ui-task-list__rows {
+  background: var(--card);
+  border: var(--border-default) solid var(--border);
+  border-radius: var(--corner-xl);
+  list-style: none;
+  margin: var(--space-0);
+  overflow: hidden;
+  padding: var(--space-0);
+}
+.ui-task-list__rows > li + li {
+  border-block-start: var(--border-default) solid var(--line);
+}
+.ui-task-list__row {
+  align-items: center;
+  box-sizing: border-box;
+  color: var(--ink-primary);
+  display: grid;
+  gap: var(--space-1) var(--space-3-5);
+  grid-template-columns: auto minmax(var(--space-0), 1fr) auto auto;
+  min-block-size: calc(var(--size-row) + var(--space-5));
+  padding: var(--space-3) var(--space-3-5);
+  text-decoration: none;
+}
+.ui-task-list__row:hover {
+  background: var(--raised);
+}
+.ui-task-list__row:focus-visible {
+  outline: var(--focus-width) solid var(--accent);
+  outline-offset: var(--focus-offset-inset);
+}
+.ui-task-list__glyph,
+.ui-task-list__chevron {
+  color: var(--ink-secondary);
+  display: flex;
+}
+.ui-task-list__glyph[data-status="waiting"] {
+  color: var(--status-amber);
+}
+.ui-task-list__glyph[data-status="running"] {
+  color: var(--ink-primary);
+}
+.ui-task-list__glyph[data-status="done"] {
+  color: var(--status-green);
+}
+.ui-task-list__glyph[data-status="failed"] {
+  color: var(--status-red);
+}
+[dir="rtl"] .ui-task-list__chevron {
+  transform: scaleX(-1);
+}
+.ui-task-list__body {
+  display: grid;
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+.ui-task-list__name {
+  font: var(--step-weight-medium) var(--step-body) / var(--step-body-leading)
+    var(--font-ui);
+}
+.ui-task-list__meta {
+  color: var(--ink-secondary);
+  column-gap: var(--space-2);
+  display: flex;
+  flex-wrap: wrap;
+  font: var(--step-meta) / var(--step-meta-leading) var(--font-ui);
+}
+.ui-task-list__repository {
+  font-family: var(--font-mono);
+}
+.ui-task-list__side {
+  display: grid;
+  justify-items: end;
+  text-align: end;
+}
+.ui-task-list__status {
+  color: var(--ink-secondary);
+  font: var(--step-ui) / var(--step-ui-leading) var(--font-ui);
+}
+.ui-task-list__row[data-tone="attention"] .ui-task-list__status {
+  color: var(--status-amber);
+}
+.ui-task-list__row[data-tone="danger"] .ui-task-list__status {
+  color: var(--status-red);
+}
+.ui-task-list__time {
+  color: var(--ink-secondary);
+  font: var(--step-meta) / var(--step-meta-leading) var(--font-ui);
+}
+.ui-task-list__footer {
+  display: grid;
+}
+@media (max-width: 743px) {
+  .ui-task-list__toolbar > .ui-segmented-control {
+    flex: 1 1 100%;
+  }
+  .ui-task-list__toolbar > .ui-segmented-control > label {
+    display: grid;
+    flex: 1 1 auto;
+    justify-items: stretch;
+    text-align: center;
+  }
+  .ui-task-list__row {
+    grid-template-columns: auto minmax(var(--space-0), 1fr) auto;
+  }
+  .ui-task-list__glyph {
+    grid-column: 1;
+    grid-row: 1 / span 2;
+  }
+  .ui-task-list__body {
+    grid-column: 2;
+    grid-row: 1;
+  }
+  .ui-task-list__side {
+    grid-column: 2;
+    grid-row: 2;
+    justify-items: start;
+    text-align: start;
+  }
+  .ui-task-list__time {
+    block-size: 1px;
+    clip: rect(0 0 0 0);
+    clip-path: inset(50%);
+    inline-size: 1px;
+    overflow: hidden;
+    position: absolute;
+    white-space: nowrap;
+  }
+  .ui-task-list__chevron {
+    grid-column: 3;
+    grid-row: 1 / span 2;
+  }
+}

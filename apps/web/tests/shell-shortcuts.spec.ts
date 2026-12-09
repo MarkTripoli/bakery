@@ -204,39 +204,3 @@ test("the command input draws no focus line", async ({ page }) => {
     ),
   ).toBe("0px");
 });
-
-async function openWorkOnPhone(page: Page) {
-  await page.setViewportSize({ width: 390, height: 844 });
-  await page.route(
-    "**/v1/**",
-    (route) => route.fulfill({ json: { items: [], nextCursor: null } }),
-  );
-  await mockAuthenticatedSession(page);
-  await page.goto("/tasks");
-  await page.locator("main#bakery-main").waitFor();
-}
-
-test("the selected Work tab label is ink-primary on the phone", async ({ page }) => {
-  await openWorkOnPhone(page);
-  const ink = await page.evaluate(() => {
-    const probe = document.createElement("span");
-    probe.style.color = "var(--ink-primary)";
-    document.body.append(probe);
-    const resolved = getComputedStyle(probe).color;
-    probe.remove();
-    return resolved;
-  });
-  await expect(page.getByRole("tab", { selected: true })).toHaveCSS(
-    "color",
-    ink,
-  );
-});
-
-test("the selected Work tab has room around its label", async ({ page }) => {
-  await openWorkOnPhone(page);
-  const tab = page.getByRole("tab", { selected: true });
-  await expect(tab).toHaveCSS("padding-left", "10px");
-  await expect(tab).toHaveCSS("padding-right", "10px");
-  await page.setViewportSize({ width: 1440, height: 900 });
-  await expect(tab).toHaveCSS("padding-left", "10px");
-});
