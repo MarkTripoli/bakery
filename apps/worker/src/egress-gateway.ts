@@ -1,5 +1,5 @@
 import { randomBytes, timingSafeEqual } from "node:crypto";
-import { lookup } from "node:dns/promises";
+import dns from "node:dns";
 import { BlockList, connect, isIP, type Socket } from "node:net";
 import { CHECK_HOST_PORT, isCheckHost } from "./check-hosts.ts";
 
@@ -59,7 +59,10 @@ export function isPublicAddress(address: string): boolean {
 export type GatewayDial = (host: string, port: number) => Promise<Socket>;
 
 export const dialPublicHost: GatewayDial = async (host, port) => {
-  const addresses = await lookup(host, { all: true, verbatim: true });
+  const addresses = await dns.promises.lookup(host, {
+    all: true,
+    verbatim: true,
+  });
   if (
     addresses.length === 0 ||
     !addresses.every((entry) => isPublicAddress(entry.address))
@@ -196,16 +199,18 @@ export function registerWithGateway(token: string): Promise<boolean> {
   });
 }
 
-export async function dialThroughGateway(
+export function dialThroughGateway(
   token: string,
   host: string,
   port: number,
 ): Promise<Socket> {
   const socket = connectToGateway();
-  if (socket === undefined) throw new Error("GATEWAY_UNREACHABLE");
+  if (socket === undefined) {
+    return Promise.reject(new Error("GATEWAY_UNREACHABLE"));
+  }
   socket.on(
     "connect",
     () => socket.write(`connect ${token} ${host}:${port}\n`),
   );
-  return socket;
+  return Promise.resolve(socket);
 }

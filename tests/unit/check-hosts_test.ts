@@ -1,5 +1,6 @@
 import { test } from "node:test";
 import { assertEquals } from "../helpers/assert.ts";
+import { normalizeCheckHost } from "../../apps/server/src/modules/projects/check-host-rules.ts";
 import {
   checkEgressList,
   extractBlockedHosts,
@@ -12,7 +13,6 @@ test("a check host is an exact lowercase DNS name with at least two labels", () 
     const good of [
       "registry.npmjs.org",
       "a.b",
-      "xn--bcher-kva.example",
       "deno.land",
       "my-host.example-site.co.uk",
     ]
@@ -38,6 +38,15 @@ test("a check host is an exact lowercase DNS name with at least two labels", () 
       "a b.example",
       "a.example\n",
       "a.1",
+      "a.0x7f",
+      "a.0x",
+      "printer.local",
+      "db.internal",
+      "localhost.localdomain",
+      "x.localhost",
+      "router.home.arpa",
+      "xn--bcher-kva.example",
+      "www.xn--bcher-kva.example",
       `${"a".repeat(64)}.example`,
       `${"a.".repeat(130)}example`,
       42,
@@ -46,6 +55,39 @@ test("a check host is an exact lowercase DNS name with at least two labels", () 
       ["a.example"],
     ]
   ) assertEquals(isCheckHost(bad), false, String(bad));
+});
+
+test("the worker never accepts a host the server's rules refuse", () => {
+  const corpus = [
+    "registry.npmjs.org",
+    "deno.land",
+    "localhost",
+    "localhost.localdomain",
+    "a.localhost",
+    "10.0.0.1",
+    "0x7f.1",
+    "a.0x7f",
+    "printer.local",
+    "db.internal",
+    "xn--bcher-kva.example",
+    "Mixed.Case.example",
+    "a..b",
+    "-a.example",
+    "a-.example",
+    "a_b.example",
+    "a.example.",
+    "*.example",
+    "a.example:443",
+    "a.1",
+    "1.2.3.4",
+    "a".repeat(64) + ".example",
+    "",
+  ];
+  for (const host of corpus) {
+    if (isCheckHost(host)) {
+      assertEquals(normalizeCheckHost(host), host, host);
+    }
+  }
 });
 
 test("the check host list is absent, or a list of at most 32 valid hosts, and never widens", () => {
@@ -200,12 +242,17 @@ for (const [name, output, allowed, hosts] of table) {
   });
 }
 
-test("at most 32 blocked hosts come back", () => {
+test("at most 3 blocked hosts come back", () => {
   const output = Array.from(
     { length: 40 },
     (_, index) => `getaddrinfo ENOTFOUND h${index}.example`,
   ).join("\n");
-  assertEquals(extractBlockedHosts(output, []).length, 32);
+  assertEquals(extractBlockedHosts(output, []).length, 3);
+});
+
+test("a host too long to report is not reported", () => {
+  const long = `${"a".repeat(60)}.${"b".repeat(30)}.example`;
+  assertEquals(extractBlockedHosts(`getaddrinfo ENOTFOUND ${long}`, []), []);
 });
 
 test("hostile output cannot make the extractor spend long", () => {

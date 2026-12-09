@@ -183,7 +183,12 @@ export async function legacyProfileContext(): Promise<Record<string, unknown>> {
 
 /** The `quality.check` assignment a worker would claim. */
 export function checkAssignment(
-  input: { revision: string; checks: readonly string[]; profile?: unknown },
+  input: {
+    revision: string;
+    checks: readonly string[];
+    profile?: unknown;
+    checkHosts?: unknown;
+  },
 ): JobAssignment {
   return {
     ...localAssignment(),
@@ -192,6 +197,9 @@ export function checkAssignment(
       repositoryId: crypto.randomUUID(),
       revision: input.revision,
       checks: [...input.checks],
+      ...(input.checkHosts === undefined
+        ? {}
+        : { checkHosts: input.checkHosts }),
       ...(input.profile === undefined
         ? {}
         : { repositoryProfile: input.profile }),
@@ -344,6 +352,8 @@ export type RunOptions = {
   readonly readAttemptContext?: ReadAttemptContext;
   readonly killGroup?: CheckExecutorOptions["killGroup"];
   readonly redactionSecrets?: readonly string[];
+  readonly checkHosts?: unknown;
+  readonly checkNetwork?: CheckExecutorOptions["checkNetwork"];
   readonly credentialPaths?: (state: {
     stateDir: string;
     registrationPath: string;
@@ -379,9 +389,11 @@ export async function runCheckExecutor(options: RunOptions): Promise<
       groupKillExecutable: options.groupKillExecutable,
       readAttemptContext: options.readAttemptContext,
       killGroup: options.killGroup,
+      checkNetwork: options.checkNetwork,
     },
   );
   const base = checkAssignment({
+    checkHosts: options.checkHosts,
     revision: options.revision ?? options.scratch.revision,
     checks: options.checks ?? options.commands.map(({ id }) => id),
     profile: options.profile === undefined ? profile.context : options.profile,

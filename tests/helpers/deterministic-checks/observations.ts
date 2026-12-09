@@ -107,12 +107,8 @@ export function worstCaseObservation(): ObservationFixture {
   const definition = transportType("CheckObservation");
   const types = definition.fieldTypes as Record<string, string>;
   const bounds = (definition.fieldBounds ?? {}) as Record<string, FieldBounds>;
-  const optional = new Set(
-    (definition.optionalFields ?? []) as readonly string[],
-  );
   const value: JsonRecord = {};
   for (const [field, type] of Object.entries(types)) {
-    if (optional.has(field)) continue;
     const base = type.replace(/\|null$/, "");
     const bound = bounds[field] ?? {};
     if (base === "uuid") value[field] = crypto.randomUUID();

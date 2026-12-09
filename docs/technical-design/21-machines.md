@@ -1222,6 +1222,25 @@ no profile digest or pin.
 - A check that needed a host not on the list ends `failed` with reason
   `blocked_host` and `blockedHosts` (up to three names); a readiness
   inspection check carries the same reason and field.
+- The worker enforces the list, not just the page that shows it. It checks
+  every host again with the same strict rules and fails the job with
+  `CHECK_HOSTS_INVALID` before any process starts when one is refused. Each
+  check command (and its tool probe) then runs in its own sandbox: with an
+  empty list it has no network at all, otherwise only the listed names on 443,
+  through a relay the worker serves for that one check. The relay reaches the
+  host through a gateway endpoint of the worker's own egress relay, which
+  accepts only a registered one-use token, a plain DNS name on 443, and
+  addresses that are public. The check cannot reach the server, a model
+  provider, a loopback service or the worker's own allowlist, and it cannot
+  see the worker's state folder. A failed check whose output shows a name
+  lookup or request for an unlisted host is reported as `blocked_host` with
+  up to three such names; another failure keeps its own reason.
+- Each repository has one cache folder under the worker's state directory,
+  `check-caches/<repositoryId>` (mode 0700, created on first use, emptied when
+  it passes 8 GiB). Only that repository's check sandbox can write to it.
+  `npm_config_cache`, `XDG_CACHE_HOME`, `DENO_DIR`, `npm_config_store_dir`
+  and `COREPACK_HOME` point into it, so installs are not repeated for each
+  check; no home-level credential file is placed there.
 
 ## Data-model additions
 

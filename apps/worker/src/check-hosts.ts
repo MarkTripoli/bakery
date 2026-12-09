@@ -1,4 +1,7 @@
-import { isIP } from "node:net";
+import {
+  CHECK_BLOCKED_HOST_MAX_LENGTH,
+  CHECK_BLOCKED_HOSTS_MAX_ITEMS,
+} from "../../../packages/contracts/src/check-evidence.ts";
 
 export const CHECK_HOSTS_MAX = 32;
 export const CHECK_HOST_PORT = 443;
@@ -6,15 +9,31 @@ export const CHECK_HOSTS_INVALID_CODE = "CHECK_HOSTS_INVALID";
 
 const HOST_MAX_LENGTH = 253;
 const LABEL = /^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$/;
-const NUMERIC = /^[0-9]+$/;
+const NUMERIC_OR_HEX = /^(?:[0-9]+|0x[0-9a-f]*)$/;
+const REFUSED_SUFFIXES = Object.freeze([
+  "local",
+  "localhost",
+  "localdomain",
+  "internal",
+  "intranet",
+  "lan",
+  "home",
+  "corp",
+  "private",
+  "home.arpa",
+]);
+const PUNYCODE_PREFIX = "xn--";
 
 export function isCheckHost(value: unknown): value is string {
   if (typeof value !== "string" || value.length > HOST_MAX_LENGTH) return false;
-  if (isIP(value) !== 0) return false;
   const labels = value.split(".");
   if (labels.length < 2) return false;
   if (!labels.every((label) => LABEL.test(label))) return false;
-  return !NUMERIC.test(labels[labels.length - 1]!);
+  if (labels.some((label) => label.startsWith(PUNYCODE_PREFIX))) return false;
+  if (NUMERIC_OR_HEX.test(labels[labels.length - 1]!)) return false;
+  return !REFUSED_SUFFIXES.some((suffix) =>
+    value === suffix || value.endsWith(`.${suffix}`)
+  );
 }
 
 export type CheckHostsRead =
@@ -103,8 +122,11 @@ export function extractBlockedHosts(
   for (const pattern of BLOCKED_HOST_PATTERNS) {
     for (const match of scanned.matchAll(pattern)) {
       const host = match[1]!.toLowerCase();
-      if (isCheckHost(host) && !permitted.has(host)) found.add(host);
-      if (found.size >= CHECK_HOSTS_MAX) return [...found];
+      if (
+        isCheckHost(host) && host.length <= CHECK_BLOCKED_HOST_MAX_LENGTH &&
+        !permitted.has(host)
+      ) found.add(host);
+      if (found.size >= CHECK_BLOCKED_HOSTS_MAX_ITEMS) return [...found];
     }
   }
   return [...found];

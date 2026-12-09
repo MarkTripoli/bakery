@@ -198,7 +198,9 @@ test("a check with no hosts has no route anywhere and never asks the gateway", a
   try {
     assertEquals(result.code, 0, result.err);
     const seen = JSON.parse(result.out.trim().split("\n").at(-1)!);
-    for (const name of ["reachable", "other", "loopback", "internet", "gateway"]) {
+    for (
+      const name of ["reachable", "other", "loopback", "internet", "gateway"]
+    ) {
       assert(
         !String(seen[name]).startsWith("got:") && seen[name] !== "timeout",
         `${name} reached something: ${seen[name]}`,

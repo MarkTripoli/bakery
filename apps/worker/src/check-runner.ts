@@ -651,33 +651,6 @@ function observedFrom(
   };
 }
 
-export const CHECK_RESULT_BUDGET_BYTES = 30_000;
-
-export function trimBlockedHosts(
-  observations: readonly CheckObservation[],
-  measure: (candidate: readonly CheckObservation[]) => number,
-): CheckObservation[] {
-  const trimmed = observations.map((observation) =>
-    observation.blockedHosts === undefined
-      ? observation
-      : { ...observation, blockedHosts: [...observation.blockedHosts] }
-  );
-  while (measure(trimmed) > CHECK_RESULT_BUDGET_BYTES) {
-    let widest = -1;
-    let most = 1;
-    trimmed.forEach((observation, index) => {
-      const count = observation.blockedHosts?.length ?? 0;
-      if (count > most) {
-        most = count;
-        widest = index;
-      }
-    });
-    if (widest < 0) break;
-    (trimmed[widest]!.blockedHosts as string[]).pop();
-  }
-  return trimmed;
-}
-
 function withBlockedHosts(
   observed: Observed,
   allowed: readonly string[],
@@ -1076,7 +1049,7 @@ async function executeCheck(
     }
 
     const verdict = deriveCheckVerdict(observations, policy.decisions);
-    const unfitted = {
+    const result = {
       allRequired: verdict.allRequired,
       checkRunIds: observations.map((observation) => observation.checkRunId),
       failedCheckIds: [...verdict.failedCheckIds],
@@ -1088,16 +1061,6 @@ async function executeCheck(
         trustedCheckerConfigDigest: profile.data.trustedCheckerConfigDigest,
         entries: profile.data.repositoryRules?.entries ?? [],
       }),
-    };
-    const result = {
-      ...unfitted,
-      observations: trimBlockedHosts(
-        observations,
-        (candidate) =>
-          new TextEncoder().encode(
-            JSON.stringify({ ...unfitted, observations: candidate }),
-          ).byteLength,
-      ),
     };
     if (!workerActionOutputSchema(CHECK_ACTION).safeParse(result).success) {
       return checkFault(
