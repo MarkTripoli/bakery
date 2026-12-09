@@ -50644,6 +50644,7 @@ export const clientManifest = {
                 "description": "ready when runs can use it; turned_off when the agent is disabled; cannot_run_model when it has no active version, no priced way to pay for a model, or may not use one."
               },
               "model": {
+                "description": "AgentDefaultChoice.model may be null in this transport value.",
                 "anyOf": [
                   {
                     "type": "string",
@@ -50654,15 +50655,13 @@ export const clientManifest = {
                     "type": "null",
                     "description": "Null indicates that the value is unavailable."
                   }
-                ],
-                "description": "AgentDefaultChoice.model may be null in this transport value."
+                ]
               }
             },
             "required": [
               "agentId",
               "name",
-              "state",
-              "model"
+              "state"
             ],
             "additionalProperties": false,
             "description": "One chosen default agent and whether it can run a model step now."
@@ -143372,6 +143371,7 @@ export const clientManifest = {
                   "description": "ready when runs can use it; turned_off when the agent is disabled; cannot_run_model when it has no active version, no priced way to pay for a model, or may not use one."
                 },
                 "model": {
+                  "description": "AgentDefaultChoice.model may be null in this transport value.",
                   "anyOf": [
                     {
                       "type": "string",
@@ -143382,15 +143382,13 @@ export const clientManifest = {
                       "type": "null",
                       "description": "Null indicates that the value is unavailable."
                     }
-                  ],
-                  "description": "AgentDefaultChoice.model may be null in this transport value."
+                  ]
                 }
               },
               "required": [
                 "agentId",
                 "name",
-                "state",
-                "model"
+                "state"
               ],
               "additionalProperties": false,
               "description": "Chosen writing agent, or null when none is chosen."
@@ -143428,6 +143426,7 @@ export const clientManifest = {
                   "description": "ready when runs can use it; turned_off when the agent is disabled; cannot_run_model when it has no active version, no priced way to pay for a model, or may not use one."
                 },
                 "model": {
+                  "description": "AgentDefaultChoice.model may be null in this transport value.",
                   "anyOf": [
                     {
                       "type": "string",
@@ -143438,15 +143437,13 @@ export const clientManifest = {
                       "type": "null",
                       "description": "Null indicates that the value is unavailable."
                     }
-                  ],
-                  "description": "AgentDefaultChoice.model may be null in this transport value."
+                  ]
                 }
               },
               "required": [
                 "agentId",
                 "name",
-                "state",
-                "model"
+                "state"
               ],
               "additionalProperties": false,
               "description": "Chosen reviewing agent, or null when none is chosen."

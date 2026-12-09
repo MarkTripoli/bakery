@@ -43718,6 +43718,9 @@ const transportSchemas = {
       "nullableFields": [
         "model"
       ],
+      "optionalFields": [
+        "model"
+      ],
       "description": "One chosen default agent and whether it can run a model step now.",
       "fieldDescriptions": {
         "agentId": "Chosen agent definition.",
