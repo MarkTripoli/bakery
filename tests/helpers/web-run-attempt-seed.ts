@@ -69,8 +69,9 @@ try {
   await database.query(
     `insert into bakery.worker_hosts (id, organization_id, principal_id, principal_type, name,
        os, architecture, capabilities, slots, credential_hash, worker_session_id,
-       worker_session_generation, adapter_capabilities)
-     values ($1, $2, $3, 'worker', 'Control proof host', 'linux', 'x64', '[]', 1, $4, $5, 0, $6::jsonb)`,
+       worker_session_generation, adapter_capabilities, last_heartbeat_at)
+     values ($1, $2, $3, 'worker', 'Control proof host', 'linux', 'x64', '[]', 1, $4, $5, 0, $6::jsonb,
+       clock_timestamp() + interval '30 minutes')`,
     [
       ids.hostId,
       target.organizationId,

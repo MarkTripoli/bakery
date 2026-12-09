@@ -1,5 +1,8 @@
 import { test } from "node:test";
-import { assertEquals, assertThrows } from "../helpers/assert.ts";
+import { assert, assertEquals, assertThrows } from "../helpers/assert.ts";
+import { DEFAULT_LEASE_SECONDS } from "@bakery/persistence";
+import { UPDATE_DRAIN_TIMEOUT_SECONDS } from "../../apps/server/src/platform/update-pause.ts";
+import { hostActionTimeoutMs } from "../../scripts/deploy/release.mjs";
 import {
   parseUpdateArgs,
   UPDATE_REFUSAL_EXIT_CODES,
@@ -10,6 +13,14 @@ import {
  * refuses a bad argument before it opens the database, and a refused pause
  * has an exit code the launcher can tell apart without reading text.
  */
+
+test("an update outwaits a dead machine's lease and the launcher outwaits the update", () => {
+  assert(UPDATE_DRAIN_TIMEOUT_SECONDS > DEFAULT_LEASE_SECONDS);
+  assert(
+    hostActionTimeoutMs("update", ["sha", "pause"]) >
+      UPDATE_DRAIN_TIMEOUT_SECONDS * 1000,
+  );
+});
 
 test("one known subcommand is accepted", () => {
   for (

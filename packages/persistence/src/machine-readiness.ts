@@ -721,6 +721,10 @@ export function blockingChecks(options: {
     failedCheckIds: [...failedCheckIds].sort(),
   };
 }
+export function machineHeardSql(host: string): string {
+  return `((${host}.last_heartbeat_at >= clock_timestamp() - make_interval(secs => ${WORKER_OFFLINE_AFTER_SECONDS})) is true)`;
+}
+
 /** Connectivity derives only from the server's authenticated receipt time. */
 export function connectivityState(
   lastHeartbeatAt: Date | string | null,
