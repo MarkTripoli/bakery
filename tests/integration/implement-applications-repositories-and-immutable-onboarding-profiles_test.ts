@@ -7441,6 +7441,7 @@ Deno.test("a start branch is inspected on its own, kept off the active profile a
           title: "start on the default branch",
         })).json(),
       );
+      const foreignRepository = await harness.createRepository(false);
       const targets = await withPgTransaction(
         fixture.appPg,
         async (transaction) => ({
@@ -7449,6 +7450,12 @@ Deno.test("a start branch is inspected on its own, kept off the active profile a
             harness.organizationId,
             task.id,
             repository.repositoryId,
+          ),
+          foreign: await targetBranchOf(
+            transaction,
+            harness.organizationId,
+            task.id,
+            foreignRepository.repositoryId,
           ),
           byDefault: await targetBranchOf(
             transaction,
@@ -7477,6 +7484,7 @@ Deno.test("a start branch is inspected on its own, kept off the active profile a
       );
       assertEquals(targets.branch, "feature/start-here");
       assertEquals(targets.byDefault, "main");
+      assertEquals(targets.foreign, "main");
       assertEquals(
         targets.projected.map((row) => row.branch),
         ["feature/start-here", "main"],

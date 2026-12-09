@@ -15,6 +15,7 @@ export function pinnedTargetBranchSql(references: {
         and pinned.id = pinned_task.repository_profile_id
       where pinned_task.organization_id = ${organization}
         and pinned_task.id = ${task}
+        and pinned.repository_id = ${repository}.id
         and pinned.id is distinct from ${repository}.active_profile_id
         and pinned.config->'branches'->>'base' <> ${repository}.default_branch),
     ${repository}.default_branch)`;

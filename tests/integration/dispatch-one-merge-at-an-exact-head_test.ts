@@ -16,6 +16,7 @@ import {
   openPullRequest,
   withMergeFixture,
 } from "../helpers/merge-dispatch-fixture.ts";
+import { pinTaskToStartBranch } from "../helpers/start-branch-pin.ts";
 
 Deno.test("a merge at the exact head is dispatched once and recorded", async () => {
   await withMergeFixture(async (f, seed) => {
@@ -206,5 +207,47 @@ Deno.test("a pull request's attempts list newest first, keep their stored state 
       () => list(other, { cursor: first.nextCursor! }),
       StandardError,
     );
+  });
+});
+
+Deno.test("a merge for a task pinned to a start branch targets that branch", async () => {
+  await withMergeFixture(async (f, seed) => {
+    const task = (await f.pgDatabase.query<{ id: string }>(
+      `select task_id as id from bakery.pull_requests where id = $1`,
+      [seed.pullRequestId],
+    )).rows[0]!;
+    await pinTaskToStartBranch(f.pgDatabase, {
+      organizationId: seed.organizationId,
+      repositoryId: seed.repositoryId,
+      taskId: task.id,
+      createdBy: seed.principalId,
+      branch: "feature/start-here",
+    });
+    const github = fakeGitHub({
+      pullRequest: openPullRequest(),
+      checks: [{ status: "completed", conclusion: "success" }],
+      merge: { kind: "merged", mergedSha: MERGED },
+    });
+    const attempt = await withPgTransaction(
+      f.pgDatabase,
+      (transaction) =>
+        mergePullRequest(
+          { github: github.client, broker: f.broker },
+          contextOf(seed, transaction),
+          {
+            expectedHeadSha: HEAD,
+            expectedBaseSha: BASE,
+            ...seed.evidence,
+            mergeMethod: "squash",
+          },
+        ),
+    );
+    assertEquals(attempt.state, "merged");
+    const stored = await f.pgDatabase.query<{ baseBranch: string }>(
+      `select base_branch as "baseBranch"
+         from bakery.pull_request_merge_attempts where id = $1`,
+      [attempt.id],
+    );
+    assertEquals(stored.rows[0]!.baseBranch, "feature/start-here");
   });
 });
