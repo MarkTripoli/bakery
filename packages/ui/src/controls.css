@@ -768,11 +768,14 @@ input.ui-password-input__field {
   display: block;
   field-sizing: content;
   font: var(--text-body);
-  min-block-size: var(--layout-menu-blocks);
+  min-block-size: calc(var(--layout-header) * 2);
   min-inline-size: 0;
   outline: var(--border-none);
   padding: var(--space-4) var(--space-4) var(--space-2);
   resize: none;
+}
+.ui-task-composer__text:focus-visible {
+  outline: var(--border-none);
 }
 .ui-task-composer__text::placeholder {
   color: var(--ink-muted);

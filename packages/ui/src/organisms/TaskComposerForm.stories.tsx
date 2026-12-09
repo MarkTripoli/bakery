@@ -33,7 +33,6 @@ const repositories = [
 const filled: TaskComposerValues = {
   repositoryId: "repo-1",
   presetId: "",
-  title: "",
   taskType: "feature",
   description: "Choose a repository and check the worker toolchain.",
   budget: "5.00",

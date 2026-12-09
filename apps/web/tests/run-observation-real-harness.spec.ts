@@ -162,20 +162,13 @@ test(
         .getAttribute("value");
     expect(repositoryId, "a repository to run against").toBeTruthy();
     await repositories.selectOption(repositoryId!);
-    await page.getByRole("combobox", { name: /^Workflow/ }).selectOption({
-      label: "Fixed coding",
-    });
-    await page.getByRole("textbox", { name: /^Title/ }).fill(
-      `FS06 run observation (${harnessKind}) ${new Date().toISOString()}`,
+    await page.getByRole("textbox", { name: "What should the agent do?" }).fill(
+      `FS06 run observation (${harnessKind}) ${new Date().toISOString()}\n\n${
+        process.env.BAKERY_FS06_INSTRUCTIONS ??
+          (harnessKind === "real" ? REAL_INSTRUCTIONS : FAKE_INSTRUCTIONS)
+      }`,
     );
-    await page.getByRole("textbox", { name: /^Description/ }).fill(
-      process.env.BAKERY_FS06_INSTRUCTIONS ??
-        (harnessKind === "real" ? REAL_INSTRUCTIONS : FAKE_INSTRUCTIONS),
-    );
-    await page.getByRole("button", {
-      name: "Create task and start run",
-      exact: true,
-    }).click();
+    await page.getByRole("button", { name: "Start task", exact: true }).click();
     await expect(page).toHaveURL(/\/tasks\/[0-9a-f-]{36}$/);
     const taskId = page.url().split("/").at(-1)!;
     console.log(JSON.stringify({ fs06: "task", taskId, harnessKind }));

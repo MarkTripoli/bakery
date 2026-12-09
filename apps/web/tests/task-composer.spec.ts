@@ -327,31 +327,51 @@ const form = (page: Page) => page.getByRole("form", { name: "New task" });
 const field = {
   repository: (page: Page) =>
     page.getByRole("combobox", { name: /^Repository/ }),
-  title: (page: Page) => page.getByRole("textbox", { name: /^Title/ }),
-  type: (page: Page) => page.getByRole("combobox", { name: /^Task type/ }),
   description: (page: Page) =>
-    page.getByRole("textbox", { name: /^Description/ }),
+    page.getByRole("textbox", {
+      name:
+        /^(What should the agent do\?|What to write|What to change|What the video is about)$/,
+    }),
   budget: (page: Page) =>
     page.getByRole("textbox", { name: /^Budget limit \(USD\)/ }),
   preset: (page: Page) => page.getByRole("combobox", { name: /^Workflow/ }),
   start: (page: Page) =>
-    page.getByRole("button", {
-      name: "Create task and start run",
-      exact: true,
-    }),
+    page.getByRole("button", { name: "Start task", exact: true }),
   create: (page: Page) =>
-    page.getByRole("button", { name: "Create task", exact: true }),
+    page.getByRole("button", { name: "Save task", exact: true }),
   retry: (page: Page) =>
     page.getByRole("button", { name: "Retry submission", exact: true }),
   discard: (page: Page) =>
     page.getByRole("button", { name: "Discard draft", exact: true }),
 };
 
+const moreOptions = (page: Page) =>
+  form(page).locator("[data-ui-component='disclosure']");
+
+async function openMore(page: Page) {
+  await expect(moreOptions(page)).toBeVisible();
+  if (await moreOptions(page).getAttribute("data-state") !== "open") {
+    await moreOptions(page).locator("summary").click();
+  }
+}
+
+async function choose(
+  page: Page,
+  workflow: Parameters<Locator["selectOption"]>[0],
+) {
+  await openMore(page);
+  await field.preset(page).selectOption(workflow);
+}
+
+const prompt = (title: string, rest: string) => `${title}\n\n${rest}`;
+
+const planFirst = (page: Page) =>
+  form(page).getByRole("switch", { name: "Ask for a plan first" });
+
 async function fill(page: Page) {
   await field.repository(page).selectOption(repositoryId);
-  await field.preset(page).selectOption("fixed-coding");
-  await field.title(page).fill(task.title);
-  await field.description(page).fill(task.description);
+  await choose(page, "fixed-coding");
+  await field.description(page).fill(prompt(task.title, task.description));
 }
 
 test.beforeEach(async ({ page }) => {
@@ -359,7 +379,7 @@ test.beforeEach(async ({ page }) => {
 });
 
 test(
-  "New task opens the composer: inspector on desktop, full page on phone",
+  "New task opens the composer as one full page",
   async ({ page }, testInfo) => {
     await mockComposer(page);
     await page.goto("/tasks");
@@ -371,47 +391,29 @@ test(
         name: "New task",
       })).click();
     await expect(page).toHaveURL(/\/tasks\/new$/);
-    await expect(form(page)).toBeVisible();
-    if (testInfo.project.name === "mobile") {
-      // Phones get the composer as the page: its heading is the only h1.
-      await expect(page.getByRole("heading", { level: 1, name: "New task" }))
-        .toBeVisible();
-      await expect(page.getByRole("complementary")).toHaveCount(0);
-    } else {
-      // Desktop keeps the queue and puts the form in the inspector region.
-      await expect(page.getByRole("heading", { level: 1, name: "Tasks" }))
-        .toBeVisible();
-      await expect(
-        page.getByRole("navigation", { name: "Breadcrumb" }).getByRole(
-          "listitem",
-        ),
-      ).toHaveText(["New task"]);
-      await expect(
-        page.getByRole("complementary", { name: "New task" }).getByRole(
-          "form",
-          {
-            name: "New task",
-          },
-        ),
-      ).toBeVisible();
-    }
-    await expect(field.repository(page)).toBeVisible();
-    await expect(field.preset(page)).toBeVisible();
-    await expect(field.preset(page)).toHaveValue("");
+    await expect(
+      page.getByRole("heading", {
+        level: 1,
+        name: "What should the agent do?",
+      }),
+    ).toBeVisible();
+    await expect(page.getByRole("complementary", { name: "New task" }))
+      .toHaveCount(0);
+    await expect(field.repository(page)).toHaveValue(repositoryId);
+    await expect(field.preset(page)).toBeHidden();
     await expect(page.getByRole("radio")).toHaveCount(0);
-    await expect(field.type(page)).toBeVisible();
-    await expect(field.budget(page)).toHaveCount(0);
-    await expect(field.create(page)).toBeDisabled();
-    await fill(page);
-    await expect(field.budget(page)).toHaveValue("5.00");
+    await expect(field.start(page)).toBeDisabled();
+    await field.description(page).fill(task.title);
     await expect(field.start(page)).toBeEnabled();
+    await openMore(page);
+    await expect(field.budget(page)).toHaveValue("5.00");
     expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
   },
 );
 
 test(
-  "a failed repositories load keeps one page heading on phone and the region heading on desktop",
-  async ({ page }, testInfo) => {
+  "a failed repositories load shows one page heading with the error",
+  async ({ page }) => {
     await mockComposer(page);
     await page.route(
       "**/v1/repositories?*",
@@ -424,31 +426,15 @@ test(
     );
     await page.goto("/tasks/new");
     const error = "Tasks could not be loaded. Try again.";
-    await expect(page.getByText(error)).toBeVisible();
-    const block = page.locator('[data-ui-component="errorState"]');
-    if (testInfo.project.name === "mobile") {
-      await expectScene(block, "server-error");
-    } else {
-      await expect(block.locator('[data-ui-component="scene"]')).toHaveCount(0);
-    }
+    await expect(page.getByRole("heading", { level: 1, name: error }))
+      .toBeVisible();
+    await expect(page.locator("main h1")).toHaveCount(1);
+    await expectScene(
+      page.locator('[data-ui-component="errorState"]'),
+      "server-error",
+    );
     await expect(page.getByRole("button", { name: "Try again", exact: true }))
       .toBeVisible();
-    if (testInfo.project.name === "mobile") {
-      // The sheet is the page, so its error state must own the only h1.
-      await expect(page.locator("main h1")).toHaveCount(1);
-      await expect(page.getByRole("heading", { level: 1, name: error }))
-        .toBeVisible();
-    } else {
-      // The rail keeps the queue's h1 and shows the error as a region h2.
-      await expect(page.getByRole("heading", { level: 1, name: "Tasks" }))
-        .toBeVisible();
-      await expect(
-        page.getByRole("complementary", { name: "New task" }).getByRole(
-          "heading",
-          { level: 2, name: error },
-        ),
-      ).toBeVisible();
-    }
   },
 );
 
@@ -459,9 +445,9 @@ test(
     await page.goto("/tasks/new");
     await expect(form(page)).toBeVisible();
     if (testInfo.project.name === "mobile") {
-      await expect(field.title(page)).not.toBeFocused();
+      await expect(field.description(page)).not.toBeFocused();
     } else {
-      await expect(field.title(page)).toBeFocused();
+      await expect(field.description(page)).toBeFocused();
     }
     await still(page, "new-task-title-focused");
   },
@@ -472,7 +458,7 @@ test("still: the New task panel", async ({ page }) => {
   await mockComposer(page);
   await page.goto("/tasks/new");
   await field.repository(page).selectOption(repositoryId);
-  await field.title(page).fill("Add repository onboarding");
+  await field.description(page).fill("Add repository onboarding");
   await expect(form(page)).toBeVisible();
   await still(page, "new-task-panel");
 });
@@ -488,8 +474,8 @@ test("a setup-required preset names every missing requirement and a press sends 
   });
   await page.goto("/tasks/new");
   await field.repository(page).selectOption(repositoryId);
-  await field.preset(page).selectOption("fixed-coding");
-  await field.title(page).fill("Needs setup");
+  await choose(page, "fixed-coding");
+  await field.description(page).fill("Needs setup");
   const setupNotice = form(page).locator(
     "[data-ui-component='inlineNotice'][tabindex='-1']",
   );
@@ -499,7 +485,7 @@ test("a setup-required preset names every missing requirement and a press sends 
     Object.keys(REASON_COPY).length,
   );
   await expect(setupNotice.getByText(
-    "You can still create the task without a run: choose No workflow.",
+    "You can still save the task: under More options, choose “Don't start yet”.",
   )).toBeVisible();
   const list = setupNotice.getByRole("listitem");
   await expect(list).toHaveCount(Object.keys(REASON_COPY).length);
@@ -543,8 +529,8 @@ test("still: the composer pressed with one requirement missing", async ({ page }
   });
   await page.goto("/tasks/new");
   await field.repository(page).selectOption(repositoryId);
-  await field.preset(page).selectOption("fixed-coding");
-  await field.title(page).fill("Needs a coding agent");
+  await choose(page, "fixed-coding");
+  await field.description(page).fill("Needs a coding agent");
   const setupNotice = form(page).locator(
     "[data-ui-component='inlineNotice'][tabindex='-1']",
   );
@@ -643,34 +629,18 @@ test("the default-budget server reason clears when the user raises the budget", 
   await expect(field.start(page)).toBeEnabled();
 });
 
-test("a title over 500 characters shows a field error with the count and sends nothing", async ({ page }) => {
+test("a long first line is cut to a short title and the whole request is sent", async ({ page }) => {
   const seen = await mockComposer(page);
   await page.goto("/tasks/new");
   await fill(page);
-  await field.title(page).fill("t".repeat(501));
-  await field.start(page).click();
-  await expect(
-    form(page).getByText("Use 500 characters or fewer. This title has 501."),
-  ).toBeVisible();
-  await expect(field.title(page)).toBeFocused();
-  await expect(field.title(page)).toBeEditable();
-  await expect(field.description(page)).toBeEditable();
-  await expect(
-    page.getByText("The server did not confirm the submission."),
-  ).toHaveCount(0);
-  expect(seen.tasks).toHaveLength(0);
-  expect(seen.runs).toHaveLength(0);
-  await field.description(page).click();
-  await expect(field.title(page)).not.toBeFocused();
-  await field.start(page).click();
-  await expect(field.title(page)).toBeFocused();
-  expect(seen.tasks).toHaveLength(0);
-  await field.title(page).fill(task.title);
-  await expect(form(page).getByText(/Use 500 characters or fewer/))
-    .toHaveCount(0);
+  const words = "word ".repeat(120).trim();
+  await field.description(page).fill(words);
   await field.start(page).click();
   await expect(page).toHaveURL(new RegExp(`/tasks/${taskId}$`));
-  expect(seen.tasks).toHaveLength(1);
+  expect(seen.tasks[0].body).toMatchObject({
+    title: "word ".repeat(16).trim(),
+    description: words,
+  });
 });
 
 test("a description over 20000 characters shows a field error with the count and sends nothing", async ({ page }) => {
@@ -729,7 +699,7 @@ test("submit sends one task then one preset run on one scoped intent and opens t
     repositoryProfileId: profileId,
     taskType: "feature",
     title: task.title,
-    description: task.description,
+    description: prompt(task.title, task.description),
   });
   expect(seen.runs[0].body).toEqual({
     presetId: "fixed-coding",
@@ -757,7 +727,7 @@ test("an unknown outcome locks the form; Retry replays identical keys and bodies
     "The server did not confirm the submission.",
   );
   await expect(field.start(page)).toHaveCount(0);
-  await expect(field.title(page)).toHaveAttribute("readonly", "");
+  await expect(field.description(page)).toHaveAttribute("readonly", "");
   await expect(field.description(page)).toHaveAttribute("readonly", "");
   await expect(field.budget(page)).toHaveAttribute("readonly", "");
   await expect(field.repository(page)).toBeDisabled();
@@ -792,8 +762,10 @@ test("a reload during an unknown outcome restores the frozen draft and its inten
   expect(stored).not.toBeNull();
   await page.reload();
   await expect(field.retry(page)).toBeVisible();
-  await expect(field.title(page)).toHaveValue(task.title);
-  await expect(field.title(page)).toHaveAttribute("readonly", "");
+  await expect(field.description(page)).toHaveValue(
+    prompt(task.title, task.description),
+  );
+  await expect(field.description(page)).toHaveAttribute("readonly", "");
   await field.retry(page).click();
   await expect(page).toHaveURL(new RegExp(`/tasks/${taskId}$`));
   expect(seen.tasks[1]).toEqual(seen.tasks[0]);
@@ -805,8 +777,7 @@ test("what was typed stays when the window crosses the phone width and back", as
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/tasks/new");
   await field.repository(page).selectOption(repositoryId);
-  await field.preset(page).selectOption("content-factory");
-  await field.title(page).fill("Release notes");
+  await choose(page, "content-factory");
   await brief(page).fill("Release notes for administrators, one page.");
   await field.budget(page).fill("7.50");
   for (
@@ -814,7 +785,6 @@ test("what was typed stays when the window crosses the phone width and back", as
   ) {
     await page.setViewportSize(size);
     await expect(field.preset(page)).toHaveValue("content-factory");
-    await expect(field.title(page)).toHaveValue("Release notes");
     await expect(brief(page)).toHaveValue(
       "Release notes for administrators, one page.",
     );
@@ -832,7 +802,7 @@ test("a composer left for the task list opens empty again", async ({ page }) => 
   await page.goBack();
   await expect(page).toHaveURL(/\/tasks$/);
   await page.goForward();
-  await expect(field.title(page)).toHaveValue("");
+  await expect(field.description(page)).toHaveValue("");
 });
 
 test("Discard drops the draft and the stored intent", async ({ page }) => {
@@ -918,7 +888,9 @@ test("a task refused because the default branch changed names the cause, keeps t
   await expect(field.retry(page)).toHaveCount(0);
   await expect(notice).toBeFocused();
   await expect(notice).toBeInViewport();
-  await expect(field.title(page)).toHaveValue(task.title);
+  await expect(field.description(page)).toHaveValue(
+    prompt(task.title, task.description),
+  );
   await expect(field.start(page)).toBeEnabled();
   expect(refused).toBe(1);
   await notice.getByRole("link", { name: "Open Working settings" }).click();
@@ -1066,7 +1038,7 @@ test("offline blocks submit and says nothing is sent; back online restores the f
   );
   await expect(field.start(page)).toBeDisabled();
   await context.setOffline(false);
-  await expect(form(page).getByRole("status")).not.toContainText("Offline.");
+  await expect(form(page).getByText(/^Offline\./)).toHaveCount(0);
   await expect(field.start(page)).toBeEnabled();
   expect(seen.tasks).toHaveLength(0);
 });
@@ -1126,8 +1098,10 @@ for (const locale of ["en-XA", "ar-XB"]) {
       locale === "ar-XB" ? "rtl" : "ltr",
     );
     await expect(page.getByRole("form")).toBeVisible();
-    await page.getByRole("combobox").nth(1).selectOption(repositoryId);
-    await page.getByRole("combobox").first().selectOption("fixed-coding");
+    await page.getByRole("combobox").first().selectOption(repositoryId);
+    const more = page.locator('[data-ui-component="disclosure"]');
+    await more.locator("summary").click();
+    await more.getByRole("combobox").selectOption("fixed-coding");
     await expect(page.getByRole("form").getByRole("listitem")).toHaveCount(2);
     expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
     expect(
@@ -1143,7 +1117,7 @@ test("keyboard order follows the form", async ({ page }) => {
   await mockComposer(page);
   await page.goto("/tasks/new");
   await fill(page);
-  await field.preset(page).focus();
+  await field.description(page).focus();
   const order: string[] = [];
   const label = () =>
     page.evaluate(() => {
@@ -1163,17 +1137,17 @@ test("keyboard order follows the form", async ({ page }) => {
     order.push(await label());
   }
   expect(order.map((entry) => entry.split(":")[0])).toEqual([
-    "select",
-    "select",
-    "input",
-    "input",
-    "select",
     "textarea",
     "button",
+    "select",
     "button",
+    "summary",
+    "input",
+    "select",
+    "input",
   ]);
-  expect(order[6]).toContain("Attach files");
-  expect(order[7]).toContain("Create task and start run");
+  expect(order[1]).toContain("browse");
+  expect(order[3]).toContain("Start task");
 });
 
 // Coarse-pointer floor: 44px. The iPhone project is the coarse pointer.
@@ -1189,10 +1163,10 @@ test(
     await fill(page);
     const targets = [
       field.repository(page),
-      field.title(page),
-      field.type(page),
+      field.description(page),
       field.budget(page),
       field.start(page),
+      moreOptions(page).locator("summary"),
     ];
     for (const control of targets) {
       const box = await control.boundingBox();
@@ -1238,31 +1212,31 @@ test("reduced motion removes composer transitions", async ({ page }) => {
   }
 });
 
-test("the composer opens with No workflow chosen; nothing is preselected or recommended (#429, built-ins are optional)", async ({ page }) => {
+test("the composer opens with no workflow chosen: one agent does the whole task", async ({ page }) => {
   await mockComposer(page);
   await page.goto("/tasks/new");
-  await expect(field.preset(page)).toHaveValue("");
+  await openMore(page);
+  await expect(field.preset(page)).toHaveValue("fixed-coding");
   await expect(field.preset(page).locator("option:checked")).toHaveText(
-    "No workflow",
+    "None: one agent does the whole task",
   );
   await expect(page.getByRole("radio")).toHaveCount(0);
   await expect(form(page).getByText(/recommended|default workflow/i))
     .toHaveCount(0);
-  await expect(field.budget(page)).toHaveCount(0);
-  await expect(field.create(page)).toBeVisible();
-  await expect(field.start(page)).toHaveCount(0);
+  await expect(field.budget(page)).toHaveValue("5.00");
+  await expect(field.start(page)).toBeDisabled();
+  await expect(field.create(page)).toHaveCount(0);
 });
 
-test("a task is created with no run when no workflow is chosen, and choosing one then going back to none sends no run (#429)", async ({ page }) => {
+test("a task that is only saved starts no run, also after a workflow was chosen first (#429)", async ({ page }) => {
   const seen = await mockComposer(page);
   await page.goto("/tasks/new");
   await field.repository(page).selectOption(repositoryId);
-  await field.preset(page).selectOption("fixed-coding");
+  await choose(page, "fixed-coding");
   await expect(field.budget(page)).toHaveValue("5.00");
-  await field.preset(page).selectOption("");
+  await choose(page, "none");
   await expect(field.budget(page)).toHaveCount(0);
-  await field.title(page).fill(task.title);
-  await field.description(page).fill(task.description);
+  await field.description(page).fill(prompt(task.title, task.description));
   await field.create(page).click();
   await expect(page).toHaveURL(new RegExp(`/tasks/${taskId}$`));
   expect(seen.tasks).toHaveLength(1);
@@ -1273,10 +1247,10 @@ test("a budget the person typed stays when they switch workflow (#429)", async (
   await mockComposer(page);
   await page.goto("/tasks/new");
   await field.repository(page).selectOption(repositoryId);
-  await field.preset(page).selectOption("fixed-coding");
+  await choose(page, "fixed-coding");
   await field.budget(page).fill("7.50");
-  await field.preset(page).selectOption("");
-  await field.preset(page).selectOption("fixed-coding");
+  await choose(page, "none");
+  await choose(page, "fixed-coding");
   await expect(field.budget(page)).toHaveValue("7.50");
 });
 
@@ -1325,9 +1299,12 @@ test("the approval box is not drawn with no workflow, nor for a workflow with no
   await mockComposer(page, { presets: WITH_DELIVER });
   await page.goto("/tasks/new");
   await field.repository(page).selectOption(repositoryId);
-  await expect(field.preset(page)).toHaveValue("");
+  await openMore(page);
+  await expect(field.preset(page)).toHaveValue("fixed-coding");
   await expect(approval(page)).toHaveCount(0);
-  await field.preset(page).selectOption("fixed-coding");
+  await choose(page, "none");
+  await expect(approval(page)).toHaveCount(0);
+  await choose(page, "fixed-coding");
   await expect(field.budget(page)).toBeVisible();
   await expect(approval(page)).toHaveCount(0);
   await still(page, "task-composer-no-approval");
@@ -1337,7 +1314,7 @@ test("a Deliver template draws the approval box ticked, between Workflow and Bud
   await mockComposer(page, { presets: WITH_DELIVER });
   await page.goto("/tasks/new");
   await field.repository(page).selectOption(repositoryId);
-  await field.preset(page).selectOption("deliver-oneshot");
+  await choose(page, "deliver-oneshot");
   await expect(approval(page)).toBeChecked();
   await expect(
     form(page).getByText(
@@ -1355,11 +1332,11 @@ test("ticked sends gates plan; cleared sends gates none and the choice survives 
   const seen = await mockComposer(page, { presets: WITH_DELIVER });
   await page.goto("/tasks/new");
   await field.repository(page).selectOption(repositoryId);
-  await field.preset(page).selectOption("deliver-oneshot");
+  await choose(page, "deliver-oneshot");
   await approval(page).uncheck();
-  await field.preset(page).selectOption("deliver-lean");
+  await choose(page, "deliver-lean");
   await expect(approval(page)).not.toBeChecked();
-  await field.title(page).fill(task.title);
+  await field.description(page).fill(task.title);
   await field.start(page).click();
   await expect(page).toHaveURL(new RegExp(`/tasks/${taskId}$`));
   expect(seen.tasks[0].body).toMatchObject({
@@ -1378,8 +1355,8 @@ test("left ticked, a Deliver template run is sent with gates plan", async ({ pag
   const seen = await mockComposer(page, { presets: WITH_DELIVER });
   await page.goto("/tasks/new");
   await field.repository(page).selectOption(repositoryId);
-  await field.preset(page).selectOption("deliver-oneshot");
-  await field.title(page).fill(task.title);
+  await choose(page, "deliver-oneshot");
+  await field.description(page).fill(task.title);
   await field.start(page).click();
   await expect(page).toHaveURL(new RegExp(`/tasks/${taskId}$`));
   expect(seen.runs[0].body).toMatchObject({
@@ -1395,11 +1372,11 @@ test("switching from a Deliver template to Fixed coding sends no gates", async (
   const seen = await mockComposer(page, { presets: WITH_DELIVER });
   await page.goto("/tasks/new");
   await field.repository(page).selectOption(repositoryId);
-  await field.preset(page).selectOption("deliver-oneshot");
+  await choose(page, "deliver-oneshot");
   await approval(page).uncheck();
-  await field.preset(page).selectOption("fixed-coding");
+  await choose(page, "fixed-coding");
   await expect(approval(page)).toHaveCount(0);
-  await field.title(page).fill(task.title);
+  await field.description(page).fill(task.title);
   await field.start(page).click();
   await expect(page).toHaveURL(new RegExp(`/tasks/${taskId}$`));
   expect(seen.runs[0].body).not.toHaveProperty("gates");
@@ -1410,13 +1387,12 @@ test("Plan first and no workflow send no run, so no approval choice", async ({ p
   const seen = await mockComposer(page, { presets: WITH_DELIVER });
   await page.goto("/tasks/new");
   await field.repository(page).selectOption(repositoryId);
-  await field.preset(page).selectOption("deliver-oneshot");
+  await choose(page, "deliver-oneshot");
   await expect(approval(page)).toBeVisible();
-  await form(page).getByRole("checkbox", { name: "Plan first" }).check();
+  await planFirst(page).check();
   await expect(approval(page)).toHaveCount(0);
-  await field.title(page).fill(task.title);
-  await form(page).getByRole("button", { name: "Create task and plan" })
-    .click();
+  await field.description(page).fill(task.title);
+  await field.start(page).click();
   await expect(page).toHaveURL(new RegExp(`/tasks/${taskId}$`));
   expect(seen.runs).toHaveLength(0);
 });
@@ -1425,13 +1401,12 @@ test("Plan first asks the agent for a plan with the brief as the first message",
   const seen = await mockComposer(page, { presets: WITH_DELIVER });
   await page.goto("/tasks/new");
   await field.repository(page).selectOption(repositoryId);
-  await form(page).getByRole("checkbox", { name: "Plan first" }).check();
-  await field.title(page).fill("Add onboarding");
+  await openMore(page);
+  await planFirst(page).check();
   await field.description(page).fill(
-    "Walk a new person through the first run.",
+    "Add onboarding\n\nWalk a new person through the first run.",
   );
-  await form(page).getByRole("button", { name: "Create task and plan" })
-    .click();
+  await field.start(page).click();
   await expect(page).toHaveURL(new RegExp(`/tasks/${taskId}$`));
   expect(seen.tasks[0].body).toMatchObject({
     approvalPolicy: { plan: "human_approval" },
@@ -1464,10 +1439,10 @@ test("Plan first whose message could not be sent opens the task with the run-sta
   });
   await page.goto("/tasks/new");
   await field.repository(page).selectOption(repositoryId);
-  await form(page).getByRole("checkbox", { name: "Plan first" }).check();
-  await field.title(page).fill(task.title);
-  await form(page).getByRole("button", { name: "Create task and plan" })
-    .click();
+  await openMore(page);
+  await planFirst(page).check();
+  await field.description(page).fill(task.title);
+  await field.start(page).click();
   await expect(page).toHaveURL(new RegExp(`/tasks/${taskId}$`));
   expect(seen.messages).toHaveLength(1);
   await expect(
@@ -1485,9 +1460,9 @@ test("an unknown outcome locks the approval box showing what was sent; a reload 
   });
   await page.goto("/tasks/new");
   await field.repository(page).selectOption(repositoryId);
-  await field.preset(page).selectOption("deliver-oneshot");
+  await choose(page, "deliver-oneshot");
   await approval(page).uncheck();
-  await field.title(page).fill(task.title);
+  await field.description(page).fill(task.title);
   await field.start(page).click();
   await expect(field.retry(page)).toBeVisible();
   await expect(approval(page)).toBeDisabled();
@@ -1543,12 +1518,12 @@ test("Written content asks only for the brief and starts a task with no reposito
   });
   await page.goto("/tasks/new");
   await field.repository(page).selectOption(repositoryId);
-  await field.preset(page).selectOption({ label: "Written content" });
+  await choose(page, { label: "Written content" });
   await expect(field.repository(page)).toHaveCount(0);
-  await expect(field.type(page)).toHaveCount(0);
-  await expect(page.getByRole("checkbox", { name: /^Plan first/ }))
+  await expect(planFirst(page))
     .toHaveCount(0);
-  await expect(brief(page)).toHaveAccessibleDescription(
+  await expect(brief(page)).toHaveAttribute(
+    "placeholder",
     "Say who it's for, what it should cover and how long it should be.",
   );
   await expect(
@@ -1556,10 +1531,7 @@ test("Written content asks only for the brief and starts a task with no reposito
       "You approve the final draft on the task page before it's done.",
     ),
   ).toBeVisible();
-  await field.title(page).fill("Release notes");
-  await field.start(page).click();
-  await expect(form(page).getByText("Describe what to write.")).toBeVisible();
-  expect(seen.tasks).toHaveLength(0);
+  await expect(field.start(page)).toBeDisabled();
   await brief(page).fill("Release notes for administrators, one page.");
   await page.mouse.move(5, 5);
   await still(page, "task-composer-written-content");
@@ -1567,7 +1539,7 @@ test("Written content asks only for the brief and starts a task with no reposito
   await expect(page).toHaveURL(new RegExp(`/tasks/${taskId}$`));
   expect(seen.tasks[0].body).toEqual({
     taskType: "content",
-    title: "Release notes",
+    title: "Release notes for administrators, one page",
     description: "Release notes for administrators, one page.",
   });
   expect(seen.runs[0].body).toEqual(WRITTEN_RUN);
@@ -1596,10 +1568,10 @@ test("Video asks what the video is about, shows the most it can cost and starts 
   });
   await page.goto("/tasks/new");
   await field.repository(page).selectOption(repositoryId);
-  await field.preset(page).selectOption({ label: "Video" });
+  await choose(page, { label: "Video" });
   await expect(field.repository(page)).toHaveCount(0);
-  await expect(field.type(page)).toHaveCount(0);
-  await expect(videoBrief(page)).toHaveAccessibleDescription(
+  await expect(videoBrief(page)).toHaveAttribute(
+    "placeholder",
     "Say who it's for, how long it should be and the tone.",
   );
   await expect(
@@ -1612,10 +1584,7 @@ test("Video asks what the video is about, shows the most it can cost and starts 
       "You approve the video on the task page before it's published.",
     ),
   ).toBeVisible();
-  await field.title(page).fill("Launch video");
-  await field.start(page).click();
-  await expect(form(page).getByText("Describe the video.")).toBeVisible();
-  expect(seen.tasks).toHaveLength(0);
+  await expect(field.start(page)).toBeDisabled();
   await videoBrief(page).fill("A 30 second launch video for operators.");
   await page.mouse.move(5, 5);
   await still(page, "task-composer-video");
@@ -1623,7 +1592,7 @@ test("Video asks what the video is about, shows the most it can cost and starts 
   await expect(page).toHaveURL(new RegExp(`/tasks/${taskId}$`));
   expect(seen.tasks[0].body).toEqual({
     taskType: "content",
-    title: "Launch video",
+    title: "A 30 second launch video for operators",
     description: "A 30 second launch video for operators.",
   });
   expect(seen.runs[0].body).toEqual({
@@ -1699,8 +1668,7 @@ async function openVideo(
   );
   await page.goto("/tasks/new");
   await field.repository(page).selectOption(repositoryId);
-  await field.preset(page).selectOption({ label: "Video" });
-  await field.title(page).fill("Launch video");
+  await choose(page, { label: "Video" });
   await videoBrief(page).fill("A 30 second launch video for operators.");
   return seen;
 }
@@ -1836,13 +1804,13 @@ test("a media connection the server refuses shows its reason under the field and
   ]);
 });
 
-test("going back to a coding workflow shows an empty Repository again (#442)", async ({ page }) => {
+test("going back to a coding workflow shows the only Repository chosen again (#442)", async ({ page }) => {
   await mockComposer(page, { presets: [preset(), writtenContent()] });
   await page.goto("/tasks/new");
   await field.repository(page).selectOption(repositoryId);
-  await field.preset(page).selectOption("content-factory");
-  await field.preset(page).selectOption("fixed-coding");
-  await expect(field.repository(page)).toHaveValue("");
+  await choose(page, "content-factory");
+  await choose(page, "fixed-coding");
+  await expect(field.repository(page)).toHaveValue(repositoryId);
   await expect(field.description(page)).toBeVisible();
 });
 
@@ -1855,16 +1823,19 @@ test("with no repository the composer offers Written content and shows how to ad
   await page.goto("/tasks/new");
   await expect(field.preset(page)).toHaveValue("content-factory");
   await expect(
-    page.getByRole("option", { name: "Fixed coding (needs a repository)" }),
+    page.getByRole("option", {
+      name: "None: one agent does the whole task (needs a repository)",
+    }),
   ).toBeDisabled();
-  await expect(page.getByRole("option", { name: "No workflow" }))
-    .toBeDisabled();
+  await expect(
+    page.getByRole("option", { name: "Don't start yet: only save the task" }),
+  ).toBeDisabled();
   await expect(form(page).getByText("Coding workflows need a repository."))
     .toBeVisible();
   await expect(
     form(page).getByRole("link", { name: "Add a repository" }),
   ).toHaveAttribute("href", "/projects");
-  await field.title(page).fill("Release notes");
+  await field.description(page).fill("Release notes");
   await brief(page).fill("Release notes for administrators, one page.");
   await page.mouse.move(5, 5);
   await still(page, "task-composer-no-repository");
@@ -1892,7 +1863,7 @@ test("an unset default agent sends the person to Default agents (#442)", async (
     "/settings/organization/default-agents",
   );
   await expect(form(page).getByText("this repository")).toHaveCount(0);
-  await field.title(page).fill("Release notes");
+  await field.description(page).fill("Release notes");
   await brief(page).fill("Release notes for administrators, one page.");
   await page.mouse.move(5, 5);
   await still(page, "task-composer-default-agents-missing");
@@ -2114,7 +2085,7 @@ const textFile = (name: string, content = "meeting notes") => ({
 
 async function attach(page: Page, ...files: ReturnType<typeof textFile>[]) {
   const chooser = page.waitForEvent("filechooser");
-  await page.getByRole("button", { name: "Attach files", exact: true }).click();
+  await page.getByRole("button", { name: "browse", exact: true }).click();
   await (await chooser).setFiles(files);
 }
 
@@ -2130,12 +2101,11 @@ test("an attached file is uploaded, saved on the task and given to the run (#446
   await page.goto("/tasks/new");
   await fill(page);
   await expect(
-    page.getByText(
-      "Up to 10 files, 1 KB each. Files of 8 MB or less can add up to 2 KB.",
-    ),
-  )
-    .toBeVisible();
+    page.getByText("Screenshots, logs, PDFs · up to 10 files, 1 KB each"),
+  ).toBeVisible();
   await attach(page, textFile("notes.txt"));
+  await expect(page.getByText(/Files of 8 MB or less can add up to 2 KB\./))
+    .toBeVisible();
   const list = attachedList(page);
   await expect(list.getByRole("progressbar", { name: "Uploading notes.txt" }))
     .toBeVisible();
@@ -2277,13 +2247,13 @@ test("files dropped on the form attach, up to ten, and an offline upload waits (
     }
     return transfer;
   });
-  await field.title(page).dispatchEvent("drop", { dataTransfer: files });
+  await field.description(page).dispatchEvent("drop", { dataTransfer: files });
   await expect(attachedList(page).getByRole("listitem")).toHaveCount(10);
   await expect(
     page.getByText("A task takes up to 10 files. The others weren't added."),
   ).toBeVisible();
   await expect(
-    page.getByRole("button", { name: "Attach files", exact: true }),
+    page.getByRole("button", { name: "browse", exact: true }),
   ).toBeDisabled();
   await goOffline(page);
   await expect(
@@ -2484,17 +2454,15 @@ test("a task started from the current version of a file lists it, asks what to c
   await expect(field.preset(page)).toHaveValue("content-factory");
   await expect(page.getByText("What to change", { exact: false }).first())
     .toBeVisible();
-  await expect(
-    page.getByText(
-      "Say what should be different. The agent works on this version.",
-    ),
-  ).toBeVisible();
+  await expect(whatToChange(page)).toHaveAttribute(
+    "placeholder",
+    "Say what should be different. The agent works on this version.",
+  );
   await expect(
     page.getByText(
       "When you approve the result, it's saved as version 4 of report.md.",
     ),
   ).toBeVisible();
-  await field.title(page).fill("Tighten the summary");
   await whatToChange(page).fill("Shorten the summary to three lines.");
   await still(page, "task-composer-target-current");
   await field.start(page).click();
@@ -2533,7 +2501,7 @@ test("a file that is not text says so, and Start task refuses it under the file 
   await page.goto(targetUrl(targetCurrentId));
   await expect(page.getByText(textOnly)).toBeVisible();
   await expect(page.getByRole("alert")).toHaveCount(0);
-  await field.title(page).fill("Brighten the photo");
+  await field.description(page).fill("Brighten the photo");
   await expect(field.start(page)).toBeEnabled();
   await field.start(page).click();
   await expect(page.getByRole("alert").getByText(textOnly)).toBeVisible();
@@ -2554,21 +2522,23 @@ test("a server refusal of the file's type shows the same line under the file (#4
   });
   await mockTargetFile(page);
   await page.goto(targetUrl(targetCurrentId));
-  await field.title(page).fill("Tighten the summary");
   await whatToChange(page).fill("Shorten the summary to three lines.");
   await field.start(page).click();
   await expect(page.getByRole("alert").getByText(textOnly)).toBeVisible();
-  await expect(field.title(page)).toHaveValue("Tighten the summary");
+  await expect(field.description(page)).toHaveValue(
+    "Shorten the summary to three lines.",
+  );
   expect(seen.tasks).toHaveLength(1);
 });
 
-test("a missing description in a file task asks what to change and sends nothing", async ({ page }) => {
+test("an empty file task keeps Start off and sends nothing", async ({ page }) => {
   const seen = await mockComposer(page, { presets: TARGET_PRESETS });
   await mockTargetFile(page);
   await page.goto(targetUrl(targetCurrentId));
-  await field.title(page).fill("Tighten the summary");
-  await field.start(page).click();
-  await expect(page.getByText("Say what to change.")).toBeVisible();
+  await expect(targetRow(page)).toContainText("report.md");
+  await expect(whatToChange(page)).toHaveValue("");
+  await expect(field.start(page)).toBeDisabled();
+  await whatToChange(page).press("Control+Enter");
   expect(seen.tasks).toHaveLength(0);
   await still(page, "task-composer-target-missing");
 });
@@ -2582,7 +2552,7 @@ test("Remove drops the file: every workflow is offered again and the task is ord
   }).click();
   await expect(targetRow(page)).toHaveCount(0);
   await expect(field.preset(page).locator("option")).toHaveCount(3);
-  await field.preset(page).selectOption("fixed-coding");
+  await choose(page, "fixed-coding");
   await fill(page);
   await field.start(page).click();
   await expect.poll(() => seen.tasks.length).toBe(1);
@@ -2599,7 +2569,7 @@ test("a file that can't be found says so and can be removed; nothing is sent wit
   )).toBeVisible();
   await expect(page.getByRole("textbox", { name: /^What to change/ }))
     .toBeVisible();
-  await field.title(page).fill("Tighten the summary");
+  await field.description(page).fill("Tighten the summary");
   await expect(field.start(page)).toBeDisabled();
   await expect(field.start(page)).toHaveAccessibleDescription(
     /This version was not found\./,
@@ -2623,10 +2593,11 @@ test("a file read that fails says so, offers Try again and holds Create until th
   await expect(page.getByText("This version was not found.")).toHaveCount(0);
   await expect(page.getByRole("textbox", { name: /^What to change/ }))
     .toBeVisible();
-  await expect(page.getByText(
+  await expect(whatToChange(page)).toHaveAttribute(
+    "placeholder",
     "Say what should be different. The agent works on this version.",
-  )).toBeVisible();
-  await field.title(page).fill("Tighten the summary");
+  );
+  await field.description(page).fill("Tighten the summary");
   await expect(field.start(page)).toBeDisabled();
   await expect(field.start(page)).toHaveAccessibleDescription(
     /Couldn't load this file's details\./,
@@ -2635,7 +2606,7 @@ test("a file read that fails says so, offers Try again and holds Create until th
   outage.on = false;
   await page.getByRole("button", { name: "Try again", exact: true }).click();
   await expect(targetRow(page)).toContainText("report.md, version 3");
-  await expect(field.title(page)).toHaveValue("Tighten the summary");
+  await expect(field.description(page)).toHaveValue("Tighten the summary");
   expect(seen.tasks).toHaveLength(0);
 });
 
@@ -2643,14 +2614,14 @@ test("when no workflow can change a file, the page says so instead of offering o
   await mockComposer(page, { presets: [preset()] });
   await mockTargetFile(page);
   await page.goto(targetUrl(targetCurrentId));
-  await expect(page.getByRole("checkbox", { name: "Plan first" }))
+  await expect(planFirst(page))
     .toHaveCount(0);
   await expect(
     page.getByText(
       "No workflow here can change a file yet. Remove the file to start an ordinary task.",
     ),
   ).toBeVisible();
-  await field.title(page).fill("Tighten the summary");
+  await field.description(page).fill("Tighten the summary");
   await field.repository(page).selectOption(repositoryId);
   await expect(field.create(page).or(field.start(page))).toBeDisabled();
   await expect(field.create(page).or(field.start(page)))
@@ -2705,9 +2676,8 @@ for (
     await mockTargetFile(page);
     await page.goto(targetUrl(targetCurrentId));
     await expect(targetRow(page)).toContainText("report.md");
-    await expect(page.getByRole("checkbox", { name: "Plan first" }))
+    await expect(planFirst(page))
       .toHaveCount(0);
-    await field.title(page).fill("Tighten the summary");
     await whatToChange(page).fill("Shorten the summary to three lines.");
     await field.start(page).click();
     await expect(page).toHaveURL(new RegExp(`/tasks/${taskId}$`));
@@ -2745,7 +2715,6 @@ test("a server refusal because the person can't change the file keeps the draft 
   });
   await mockTargetFile(page);
   await page.goto(targetUrl(targetCurrentId));
-  await field.title(page).fill("Tighten the summary");
   await whatToChange(page).fill("Shorten the summary to three lines.");
   await field.start(page).click();
   await expect(
@@ -2753,7 +2722,9 @@ test("a server refusal because the person can't change the file keeps the draft 
       "You can't change report.md from here. Ask for edit access, or remove the file to start an ordinary task.",
     ),
   ).toBeVisible();
-  await expect(field.title(page)).toHaveValue("Tighten the summary");
+  await expect(field.description(page)).toHaveValue(
+    "Shorten the summary to three lines.",
+  );
   await expect(field.start(page)).toBeEnabled();
   expect(seen.tasks).toHaveLength(1);
   await still(page, "task-composer-target-refused");
@@ -2788,19 +2759,18 @@ test("starting again carries the earlier brief to the current version (#446)", a
     hasText: "Couldn't copy the brief from the earlier task.",
   });
   await expect(unread).toBeVisible();
-  await expect(field.title(page)).toHaveValue("");
+  await expect(field.description(page)).toHaveValue("");
   outage.on = false;
   await unread.getByRole("button", { name: "Try again" }).click();
-  await expect(field.title(page)).toHaveValue("Tighten the summary");
   await expect(whatToChange(page)).toHaveValue(
-    "Shorten the summary to three lines.",
+    "Tighten the summary\n\nShorten the summary to three lines.",
   );
   await expect(unread).toHaveCount(0);
-  await field.title(page).fill("Tighten it harder");
+  await field.description(page).fill("Tighten it harder");
   const width = page.viewportSize()!.width;
   await page.setViewportSize({ width: width > 600 ? 390 : 1440, height: 844 });
   await expect(targetRow(page)).toContainText("report.md, version 3");
-  await expect(field.title(page)).toHaveValue("Tighten it harder");
+  await expect(field.description(page)).toHaveValue("Tighten it harder");
   await still(page, "task-composer-target-start-again");
 });
 
@@ -2866,11 +2836,11 @@ test("after a media refusal the same form starts the same task and does not publ
   });
 });
 
-test("after a media refusal a changed title starts a new task with its own files (#442)", async ({ page }) => {
+test("after a media refusal a changed request starts a new task with its own files (#442)", async ({ page }) => {
   const { seen, attaching } = await refuseThenStartAfter(
     page,
     async (target) => {
-      await field.title(target).fill("Launch video, second try");
+      await field.description(target).fill("Launch video, second try");
     },
     1,
   );
@@ -2879,7 +2849,10 @@ test("after a media refusal a changed title starts a new task with its own files
   expect(seen.tasks).toHaveLength(2);
   expect(
     seen.tasks.map((created) => (created.body as { title: string }).title),
-  ).toEqual(["Launch video", "Launch video, second try"]);
+  ).toEqual([
+    "A 30 second launch video for operators",
+    "Launch video, second try",
+  ]);
   expect(attaching.seen.artifacts).toHaveLength(2);
   expect(seen.runs).toHaveLength(2);
 });
@@ -2888,7 +2861,7 @@ test("after a media refusal a changed workflow starts a new task (#442)", async 
   const { seen } = await refuseThenStartAfter(
     page,
     async (target) => {
-      await field.preset(target).selectOption({ label: "Written content" });
+      await choose(target, { label: "Written content" });
     },
     1,
   );

@@ -25,6 +25,7 @@ import {
   repositoriesListQueryOptions,
   workersListQueryOptions,
   workflowPresetsQueryOptions,
+  uploadLimitsQueryOptions,
 } from "../api/query.ts";
 import { useShellViewport } from "../app/responsive.ts";
 import { useProtectedScope } from "../app/query-scope-context.tsx";
@@ -73,6 +74,8 @@ import { useComposerFiles } from "./task-attachments/use-composer-files.tsx";
 import { useWindowFileDrop } from "./task-attachments/use-window-file-drop.ts";
 import { machineBadge } from "./machine-state.ts";
 import { derivedTitle } from "./task-composer-title.ts";
+import { formatFileSize } from "./file-size.ts";
+import { LAZY_CONTEXT_INPUT_BYTES } from "@bakery/contracts/worker-input-read";
 import { LINK_SLOT, withLink } from "./with-link.tsx";
 import {
   attachedFiles,
@@ -107,7 +110,6 @@ const UNREACHABLE_MACHINES: ReadonlySet<string> = new Set([
 const EMPTY: Values = {
   repositoryId: "",
   presetId: "",
-  title: "",
   taskType: "feature",
   description: "",
   budget: "",
@@ -128,22 +130,23 @@ function refusalFormKey(submission: ComposerSubmission): string {
   });
 }
 
-function briefOf(task: TaskCreate): string {
+function briefOf(
+  task: Readonly<{ title: string; description?: string | null }>,
+): string {
   const description = task.description?.trim() ?? "";
-  return description === "" ? task.title : `${task.title}\n\n${description}`;
+  if (description === "") return task.title;
+  return task.title === derivedTitle(description)
+    ? description
+    : `${task.title}\n\n${description}`;
 }
 
 function valuesFrom(submission: ComposerSubmission): Values {
-  const description = submission.task.description ?? "";
   return {
     repositoryId: submission.task.repositoryId ?? "",
     presetId: submission.run?.presetId ??
       (submission.brief === undefined ? NO_RUN_PRESET_ID : ""),
-    title: submission.task.title === derivedTitle(description)
-      ? ""
-      : submission.task.title,
     taskType: submission.task.taskType,
-    description,
+    description: briefOf(submission.task),
     budget: submission.run?.budgetLimitUsd ?? "",
   };
 }
@@ -335,11 +338,10 @@ export function NewTaskComposer(
   const earlier = useEarlierBrief(
     initial?.submission ? undefined : target?.from,
     kept?.briefFrom,
-    ({ title, description }) =>
+    (copied) =>
       setValues((current) => ({
         ...current,
-        title: description === "" ? "" : title,
-        description: description === "" ? title : description,
+        description: briefOf(copied),
       })),
   );
   useEffect(() => {
@@ -421,6 +423,12 @@ export function NewTaskComposer(
     : {};
 
   const minimumBudget = preset?.availability?.minimumBudgetLimitUsd ?? null;
+  const limits = useQuery({
+    ...uploadLimitsQueryOptions(api, scope),
+    enabled: scope.organizationId !== null,
+  });
+  const size = (bytes: number) =>
+    formatFileSize(bytes, locale, t as Parameters<typeof formatFileSize>[2]);
   const labels = composerLabels(
     t,
     minimumBudget !== null && Number.isFinite(Number(minimumBudget))
@@ -618,8 +626,6 @@ export function NewTaskComposer(
     await navigate({ to: "/tasks/$taskId", params: { taskId } });
   };
 
-  const title = () => values.title.trim() || derivedTitle(values.description);
-
   const repositoryTask = (): ComposerSubmission | null => {
     if (repository === undefined) return null;
     const profileId = repository.activeProfileId;
@@ -640,7 +646,7 @@ export function NewTaskComposer(
       repositoryId: repository.id,
       ...(profileId === null ? {} : { repositoryProfileId: profileId }),
       taskType: values.taskType,
-      title: title(),
+      title: derivedTitle(values.description),
       description: values.description,
       ...targetInput,
       ...(stagePolicy === undefined ? {} : { approvalPolicy: stagePolicy }),
@@ -663,7 +669,7 @@ export function NewTaskComposer(
       ? {
         task: {
           taskType: CONTENT_TASK_TYPE,
-          title: title(),
+          title: derivedTitle(values.description),
           description: values.description,
           ...targetInput,
         },
@@ -936,7 +942,16 @@ export function NewTaskComposer(
           items: chips,
           dragging,
           full,
-          note: chips.length > 0 ? t("tasks.composer.attach.saved") : undefined,
+          note: chips.length === 0
+            ? undefined
+            : limits.data === undefined
+            ? t("tasks.composer.attach.saved")
+            : `${t("tasks.composer.attach.saved")} ${
+              t("tasks.composer.attach.total", {
+                small: size(LAZY_CONTEXT_INPUT_BYTES),
+                total: size(limits.data.maxAttachmentsTotalBytes),
+              })
+            }`,
           problem: (
             <>
               {overflowed && full
@@ -970,7 +985,13 @@ export function NewTaskComposer(
             onChange: setApproval,
           }
           : undefined}
-        labels={labels}
+        labels={limits.data === undefined ? labels : {
+          ...labels,
+          dropHint: t("tasks.composer.drop.hintSized", {
+            count: MAX_ATTACHMENTS,
+            limit: size(limits.data.maxAttachmentBytes),
+          }),
+        }}
         waitingLine={areaOffline && view === "loading"
           ? <OfflineRead />
           : undefined}

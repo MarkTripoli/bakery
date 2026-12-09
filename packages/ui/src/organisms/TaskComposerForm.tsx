@@ -5,6 +5,7 @@ import {
   useEffect,
   useId,
   useRef,
+  useState,
 } from "react";
 import { Button } from "../atoms/Button.tsx";
 import { Checkbox } from "../atoms/Checkbox.tsx";
@@ -47,7 +48,6 @@ export type TaskComposerWorkflow = {
 export type TaskComposerValues = {
   repositoryId: string;
   presetId: string;
-  title: string;
   taskType: string;
   description: string;
   budget: string;
@@ -171,7 +171,6 @@ export type TaskComposerFormProps = {
   mediaConnection?: ReactNode;
   note?: ReactNode;
   moreOpen?: boolean;
-  onMoreOpenChange?: (open: boolean) => void;
   onChange: <Name extends TaskComposerField>(
     field: Name,
     value: TaskComposerValues[Name],
@@ -204,7 +203,13 @@ function ComposerFileChip({ file }: { file: TaskComposerFile }) {
         <span className="ui-task-composer__file-name">{file.name}</span>
         <span className="ui-task-composer__file-detail">
           {file.detail}
-          {file.status ? <>· {file.status}</> : null}
+          {file.status
+            ? (
+              <>
+                {" "}· <span>{file.status}</span>
+              </>
+            )
+            : null}
         </span>
         {file.progress}
         {file.problem
@@ -307,7 +312,6 @@ export function TaskComposerForm(
     note,
     onChange,
     onDiscard,
-    onMoreOpenChange,
     onRetry,
     onSubmit,
     planFirst,
@@ -338,6 +342,7 @@ export function TaskComposerForm(
       document.getElementById(`${id}-description`)?.focus();
     }
   }, [id, descriptionError, descriptionRefusals]);
+  const [moreChoice, setMoreChoice] = useState<boolean>();
   const setup = setupReasons.length > 0 && planFirst?.checked !== true;
   const locked = submitState === "submitting" || submitState === "unknown";
   const inert = locked || view !== "ready";
@@ -353,7 +358,7 @@ export function TaskComposerForm(
   const canSubmit = view === "ready" && submitState === "idle" &&
     submitBlock === undefined &&
     (repositoryFree || values.repositoryId !== "") &&
-    (values.description.trim() !== "" || values.title.trim() !== "");
+    values.description.trim() !== "";
   const send = () => {
     if (!canSubmit) return;
     if (setup) {
@@ -586,9 +591,8 @@ export function TaskComposerForm(
         : null}
       {note ? <Text id={noteId} variant="muted">{note}</Text> : null}
       <Disclosure
-        key={moreOpen ? "open" : "closed"}
-        defaultOpen={moreOpen}
-        onOpenChange={onMoreOpenChange}
+        open={moreChoice ?? moreOpen}
+        onOpenChange={setMoreChoice}
         summary={
           <>
             {labels.more}{" "}
