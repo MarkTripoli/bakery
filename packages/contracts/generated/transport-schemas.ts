@@ -17441,7 +17441,7 @@ const transportSchemas = {
       ],
       "pagination": "pagination",
       "rules": [
-        "Open issues, open pull requests and active repositories come from what the organization has connected; closed items need a pasted link. Each group is shown only to a caller whose role may read that kind of thing. Keyset pagination per group; the cursor is bound to the kind, the query, the principal and the organization."
+        "The caller needs repository:read to open the menu; each group is then shown only to a caller whose role and token scope may read that kind of thing, and a group the caller may not read is left out. Open issues, open pull requests and active repositories come from what the organization has connected; closed items need a pasted link. Keyset pagination per group; the cursor is bound to the kind, the query, the principal and the organization."
       ],
       "description": "Searches what a person can refer to with @ in a task description: issues, pull requests, repositories, connections, MCP servers and people, grouped by kind."
     },

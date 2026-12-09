@@ -33,10 +33,9 @@ async function search(
   fx: TicketFixture,
   principalId: string,
   input: Search,
-  role?: string,
+  override: { role?: string; tokenScopes?: string[] } = {},
 ): Promise<Group[]> {
-  const actor = await fx.actor(principalId);
-  const authority = role === undefined ? actor : { ...actor, role };
+  const authority = { ...await fx.actor(principalId), ...override };
   const answer = await fx.inTransaction((transaction) =>
     createReferenceSearchHandler(SECRET)(
       { transaction, authority } as unknown as ActionContext,
@@ -242,10 +241,12 @@ Deno.test("a guest is offered no group the role cannot read", () =>
   withTicketFixture(async (fx) => {
     const sourceId = await fx.insertSource();
     await observe(fx, sourceId, 1, "One", "open");
-    const menu = await search(fx, fx.adminId, {}, "guest");
+    const menu = await search(fx, fx.adminId, {}, { role: "guest" });
     assertEquals(menu.map((group) => group.kind), []);
     assertEquals(
-      (await search(fx, fx.adminId, {}, "admin")).map((group) => group.kind),
+      (await search(fx, fx.adminId, {}, { role: "admin" })).map((group) =>
+        group.kind
+      ),
       [
         "issue",
         "pull_request",
@@ -255,4 +256,48 @@ Deno.test("a guest is offered no group the role cannot read", () =>
         "person",
       ],
     );
+  }));
+
+Deno.test("a read-only token gets the read groups and never the people", () =>
+  withTicketFixture(async (fx) => {
+    const menu = await search(fx, fx.adminId, {}, {
+      tokenScopes: ["bakery:read"],
+    });
+    assertEquals(menu.map((group) => group.kind), [
+      "issue",
+      "pull_request",
+      "repository",
+      "connection",
+      "mcp_server",
+    ]);
+  }));
+
+Deno.test("a cursor cannot be used by another person", () =>
+  withTicketFixture(async (fx) => {
+    const sourceId = await fx.insertSource();
+    await observe(fx, sourceId, 1, "One", "open");
+    await observe(fx, sourceId, 2, "Two", "open");
+    const cursor = groupOf(
+      await search(fx, fx.adminId, { kind: "issue", limit: 1 }),
+      "issue",
+    ).nextCursor;
+    assert(cursor);
+    await assertRejects(() =>
+      search(fx, fx.developerId!, { kind: "issue", cursor })
+    );
+  }));
+
+Deno.test("percent and underscore in the text match themselves only", () =>
+  withTicketFixture(async (fx) => {
+    const sourceId = await fx.insertSource();
+    await observe(fx, sourceId, 1, "100% sure", "open");
+    await observe(fx, sourceId, 2, "1000 sure", "open");
+    await observe(fx, sourceId, 3, "a_b", "open");
+    await observe(fx, sourceId, 4, "axb", "open");
+    const titles = async (query: string) =>
+      groupOf(await search(fx, fx.adminId, { query }), "issue").items.map(
+        (item) => item.title,
+      );
+    assertEquals(await titles("100%"), ["100% sure"]);
+    assertEquals(await titles("a_b"), ["a_b"]);
   }));

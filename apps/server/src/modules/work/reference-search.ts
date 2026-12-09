@@ -7,6 +7,7 @@ import type {
 } from "@bakery/contracts/contracts";
 import { decodeCursor, encodeCursor } from "../../platform/cursor.ts";
 import type { PgTransactionClient } from "../../platform/database.ts";
+import { scopeAllows } from "../auth/application/scopes.ts";
 import { ELIGIBLE_MEMBER_SQL, memberHolds } from "../conversation/mentions.ts";
 import { requireWorkTransaction } from "./work-transaction.ts";
 
@@ -114,6 +115,7 @@ async function issues(scope: Scope): Promise<Page> {
          on source.organization_id = ticket.organization_id
         and source.id = ticket.ticket_source_id
       where ticket.organization_id = $1 and ticket.state = 'open'
+        and source.provider in ('github', 'linear', 'jira', 'slack')
         and ($2::text = ''
           or ticket.snapshot->>'title' ilike $3 escape '\\'
           or ticket.key ilike $3 escape '\\'
@@ -138,7 +140,7 @@ async function issues(scope: Scope): Promise<Page> {
     label: `Issue #${row.key.slice(row.key.lastIndexOf("#") + 1)}`,
     title: row.title,
     state: row.state,
-    provider: row.provider === "linear" ? "linear" : "github",
+    provider: row.provider as Item["provider"],
     href: row.href,
     connected: true,
     id: null,
@@ -328,7 +330,9 @@ async function mcpServers(scope: Scope): Promise<Page> {
           or (lower(connection.label), connection.id) > (
             select lower(after_row.label), after_row.id
               from bakery.mcp_connections as after_row
-             where after_row.organization_id = $1 and after_row.id = $4::uuid))
+             where after_row.organization_id = $1 and after_row.id = $4::uuid
+               and (after_row.owner_principal_id is null
+                 or after_row.owner_principal_id = $6::uuid)))
       order by lower(connection.label), connection.id
       limit $5`,
     [
@@ -363,7 +367,11 @@ async function people(scope: Scope): Promise<Page> {
        and ($2::text = '' or principal.display_name ilike $3 escape '\\')
        and ($4::uuid is null or (lower(principal.display_name), principal.id) > (
          select lower(after_row.display_name), after_row.id
-           from bakery.principals as after_row where after_row.id = $4::uuid))
+           from bakery.principals as after_row
+           join bakery.organization_memberships as after_member
+             on after_member.principal_id = after_row.id
+            and after_member.organization_id = $1
+          where after_row.id = $4::uuid))
      order by lower(principal.display_name), principal.id
      limit $5`,
     [
@@ -415,8 +423,13 @@ export function createReferenceSearchHandler(secret: string) {
         ? [...actor.customRole.permissions]
         : [],
     };
+    if (actor.accessScope !== undefined) return { groups: [] };
     const readable = (input.kind ? [input.kind] : REFERENCE_SEARCH_KINDS)
-      .filter((kind) => memberHolds(holder, [READ_PERMISSION[kind]]));
+      .filter((kind) =>
+        memberHolds(holder, [READ_PERMISSION[kind]]) &&
+        (actor.tokenScopes === undefined ||
+          scopeAllows(READ_PERMISSION[kind], actor.tokenScopes))
+      );
     const groups: Group[] = [];
     for (const kind of readable) {
       const binding = {
