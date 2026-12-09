@@ -20,9 +20,18 @@ export function hostMeetsJobRequirements(
   requirements: {
     readonly capabilities: readonly string[];
     readonly platform?: string;
+    readonly workerHostId?: string;
   },
-  host: { readonly os: string; readonly capabilities: readonly string[] },
+  host: {
+    readonly id?: string;
+    readonly os: string;
+    readonly capabilities: readonly string[];
+  },
 ): boolean {
+  if (
+    requirements.workerHostId !== undefined &&
+    requirements.workerHostId !== host.id
+  ) return false;
   const satisfied = hostSatisfiedCapabilities(
     hostAllowedCapabilities(host.capabilities, host.capabilities),
   );

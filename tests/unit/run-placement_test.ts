@@ -42,6 +42,38 @@ test("placement supplies a platform the job did not name", () => {
   assertEquals(hostMeetsJobRequirements(merged, linuxGit), false);
 });
 
+test("a placement machine pins the job to that machine alone", () => {
+  const machine = "0b0f7c6e-2f55-4a4c-9d6e-1a2b3c4d5e6f";
+  const placement = RunPlacementSchema.parse({
+    requirements: { workerHostId: machine },
+  });
+  const merged = withRunPlacement({ capabilities: ["git"] }, placement);
+  assertEquals(merged.workerHostId, machine);
+  assertEquals(
+    hostMeetsJobRequirements(merged, { ...linuxGit, id: machine }),
+    true,
+  );
+  assertEquals(
+    hostMeetsJobRequirements(merged, {
+      ...linuxGit,
+      id: "7c1d2e3f-0000-4000-8000-000000000001",
+    }),
+    false,
+  );
+});
+
+test("a placement machine that contradicts the job's refuses", () => {
+  const placement = RunPlacementSchema.parse({
+    requirements: { workerHostId: "0b0f7c6e-2f55-4a4c-9d6e-1a2b3c4d5e6f" },
+  });
+  assertThrows(() =>
+    withRunPlacement({
+      capabilities: ["git"],
+      workerHostId: "7c1d2e3f-0000-4000-8000-000000000001",
+    }, placement)
+  );
+});
+
 test("a placement platform that contradicts the job's refuses instead of weakening it", () => {
   const placement = RunPlacementSchema.parse({
     requirements: { platform: "macos" },

@@ -4040,6 +4040,12 @@ const transportSchemas = {
           "type": "uuid",
           "required": false,
           "description": "Approval that authorizes this run when the task's stage policy requires human approval of the plan. It is consumed once, inside the admission transaction, only when it is approved, unexpired, unrevoked and bound to this task, the current approved plan revision digest, the plan stage and the task's policy digest; otherwise admission fails with STATE_CONFLICT approval_unavailable and creates no run."
+        },
+        {
+          "name": "workerHostId",
+          "type": "uuid",
+          "required": false,
+          "description": "Machine every job of this run must run on; no other machine claims them. It must be an enrolled, unarchived machine of the caller's organization, otherwise 409 machine_unavailable; an offline machine is accepted and the run waits for it. Omitted lets any free machine take the work."
         }
       ],
       "rules": [

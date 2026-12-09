@@ -1668,13 +1668,25 @@ export function withRunPlacement(
       params: { reason: "placement_platform_conflict" },
     });
   }
+  if (
+    added.workerHostId !== undefined &&
+    requirements.workerHostId !== undefined &&
+    added.workerHostId !== requirements.workerHostId
+  ) {
+    throw new StandardError({
+      code: "STATE_CONFLICT",
+      params: { reason: "placement_machine_conflict" },
+    });
+  }
   const platform = requirements.platform ?? added.platform;
+  const workerHostId = requirements.workerHostId ?? added.workerHostId;
   return RepositoryExecutionRequirementsSchema.parse({
     ...requirements,
     capabilities: [
       ...new Set([...requirements.capabilities, ...added.capabilities]),
     ],
     ...(platform === undefined ? {} : { platform }),
+    ...(workerHostId === undefined ? {} : { workerHostId }),
   });
 }
 
@@ -1752,7 +1764,9 @@ export async function admitRepositoryExecutionJob(
   organizationId: string,
   jobId: string,
   options: { enqueue?: boolean } = {},
-): Promise<{ capabilities: string[]; platform?: string }> {
+): Promise<
+  { capabilities: string[]; platform?: string; workerHostId?: string }
+> {
   const result = await transaction.query<{
     run_id: string;
     requested_by: string | null;
@@ -2005,5 +2019,8 @@ export async function admitRepositoryExecutionJob(
     ...((requirements.platform ?? persisted.data.platform) === undefined
       ? {}
       : { platform: requirements.platform ?? persisted.data.platform }),
+    ...(persisted.data.workerHostId === undefined
+      ? {}
+      : { workerHostId: persisted.data.workerHostId }),
   };
 }
