@@ -1,0 +1,22 @@
++ ls -l /etc/bakery-worker/build-trust.json
+-rw-r--r-- 1 root root 134 Dec  9 08:22 /etc/bakery-worker/build-trust.json
++ cat /etc/bakery-worker/build-trust.json
+{"serverOrigin":"http://localhost:39993","keyId":"build-7b16ffe55b6bd5ff","publicKey":"8LImShzW4m9Nore6VDzvegiZFegSBgm7q2FPq+Gt9UI="}
++ echo
++ readlink /var/lib/bakery-worker/current
+
+releases/0.0.0-build.5096cdd6f5f2-linux-x64
++ stat -c '%a %U %n' /var/lib/bakery-worker/started /var/lib/bakery-worker/started/start-2i07gK
+700 bakery-worker /var/lib/bakery-worker/started
+700 bakery-worker /var/lib/bakery-worker/started/start-2i07gK
++ systemctl show bakery-worker -p ActiveState -p NRestarts -p MainPID
+MainPID=4536
+NRestarts=0
+ActiveState=active
++ ps -eo pid,user,args
++ grep started/start-
++ grep -v grep
++ head -2
++ cut -c1-220
+   4536 bakery-+ /bin/bash /var/lib/bakery-worker/started/start-2i07gK/.bakery-worker-815857704a679b771b6c214c337f544dc8e26e95aea955918c3fe34eeab96ede/infra/exec-boundary/egress.sh --node /opt/node24/bin/node --script /v
+   4704 bakery-+ /opt/node24/bin/node /var/lib/bakery-worker/started/start-2i07gK/.bakery-worker-815857704a679b771b6c214c337f544dc8e26e95aea955918c3fe34eeab96ede/apps/worker/scripts/egress-relay.ts outer /tmp/bakery-egre

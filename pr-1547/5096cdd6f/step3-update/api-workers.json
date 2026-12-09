@@ -1,0 +1,15 @@
+[
+ {
+  "name": "proof-box",
+  "status": "online",
+  "readiness": "ready",
+  "workerVersion": "0.0.0-build.b0000000000b",
+  "workerUpdate": {
+   "state": "current",
+   "targetVersion": null,
+   "detail": null,
+   "reason": null,
+   "reportedAt": "2026-12-09T08:23:22.343Z"
+  }
+ }
+]
