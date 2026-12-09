@@ -5,7 +5,8 @@ export const ROOT_SETUP_PATH = `/var/lib/bakery-worker/${ROOT_SETUP_FILE}`;
 export const ROOT_SETUP_LEVEL = 1;
 export const WORKER_BWRAP = `${WORKER_BWRAP_DIRECTORY}/bwrap`;
 export const WORKER_BWRAP_REMOVE = `${WORKER_BWRAP_DIRECTORY}/remove-bwrap.sh`;
-export const WORKER_BWRAP_PROFILE_STAGING = "/run/bakery-worker-bwrap.profile";
+export const WORKER_BWRAP_PROFILE_STAGING =
+  "/etc/apparmor.d/.bakery-worker-bwrap.new";
 export const WORKER_BWRAP_PROFILE = "/etc/apparmor.d/bakery-worker-bwrap";
 export const WORKER_BWRAP_SERVICE =
   "/etc/systemd/system/bakery-worker-bwrap.service";
@@ -65,6 +66,7 @@ export function workerBwrapRemoveScript(): string {
     "systemctl disable --now bakery-worker-bwrap.path bakery-worker-bwrap.service || true",
     `rm -f ${WORKER_BWRAP_WATCH} ${WORKER_BWRAP_SERVICE}`,
     "systemctl daemon-reload || true",
+    `rm -f ${WORKER_BWRAP_PROFILE_STAGING}`,
     `if [ -f ${WORKER_BWRAP_PROFILE} ]; then`,
     `  apparmor_parser -R ${WORKER_BWRAP_PROFILE} || true`,
     `  rm -f ${WORKER_BWRAP_PROFILE}`,

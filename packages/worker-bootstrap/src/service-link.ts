@@ -114,6 +114,8 @@ function workerBwrapSetup(account: string): string[] {
   return [
     `bwrap=${SYSTEM_BWRAP}`,
     "wrapper=",
+    "had_setup=0",
+    `[ ! -f ${WORKER_BWRAP_REMOVE} ] || had_setup=1`,
     `if [ "$(cat ${USERNS_RESTRICTION} 2>/dev/null || true)" = 1 ]; then`,
     `command -v apparmor_parser >/dev/null 2>&1 || exit ${APPARMOR_REFUSED_EXIT}`,
     fileFrom(
@@ -122,7 +124,7 @@ function workerBwrapSetup(account: string): string[] {
       "0644",
       "root",
     ),
-    `apparmor_parser -r -W ${WORKER_BWRAP_PROFILE_STAGING} || { rm -f ${WORKER_BWRAP_PROFILE_STAGING}; exit ${APPARMOR_REFUSED_EXIT}; }`,
+    `apparmor_parser -r -K ${WORKER_BWRAP_PROFILE_STAGING} || { rm -f ${WORKER_BWRAP_PROFILE_STAGING}; exit ${APPARMOR_REFUSED_EXIT}; }`,
     `mv -f ${WORKER_BWRAP_PROFILE_STAGING} ${WORKER_BWRAP_PROFILE}`,
     `install -d -m 0755 -o root -g root ${WORKER_BWRAP_DIRECTORY}`,
     fileFrom(workerBwrapRemoveScript(), WORKER_BWRAP_REMOVE, "0755", "root"),
@@ -143,7 +145,7 @@ function sandboxTrials(account: string): string[] {
     `$wrapper ${UNSHARE_TRIAL}`,
     `$wrapper ${UNSHARE_PREFIX} "$bwrap" --unshare-user --ro-bind / / -- ${SYSTEM_BWRAP} ${SANDBOX_TRIAL}`,
   ].map((trial) =>
-    `runuser -u ${account} -- setpriv --no-new-privs ${trial} >/dev/null || { [ ! -f ${WORKER_BWRAP_REMOVE} ] || sh ${WORKER_BWRAP_REMOVE}; exit ${NAMESPACES_REFUSED_EXIT}; }`
+    `runuser -u ${account} -- setpriv --no-new-privs ${trial} >/dev/null || { [ "$had_setup" = 1 ] || [ ! -f ${WORKER_BWRAP_REMOVE} ] || sh ${WORKER_BWRAP_REMOVE} || true; exit ${NAMESPACES_REFUSED_EXIT}; }`
   );
 }
 

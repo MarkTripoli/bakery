@@ -609,6 +609,7 @@ type Machine = Readonly<{
   restricted?: boolean;
   ownBwrap?: "refused";
   apparmorParser?: "refused";
+  priorSetup?: boolean;
   calls?: string[];
 }>;
 
@@ -631,8 +632,10 @@ async function preflight(machine: Machine = {}): Promise<number> {
     const log = join(dir, "calls");
     await writeFile(log, "");
     Object.assign(commands, {
-      mv: "exit 0",
-      install: 'case "$*" in *" /dev/stdin "*) cat >/dev/null ;; esac',
+      mv: `echo "mv $*" >>${log}`,
+      "remove-bwrap-stub": `echo remove-ran >>${log}`,
+      install:
+        'for last; do :; done\ncase "$*" in *" /dev/stdin "*) cat >/dev/null ;; esac\ncase "$last" in */bakery-preflight-*/remove) : >"$last" ;; esac',
       apparmor_parser: `echo "apparmor_parser $*" >>${log}\nexit ${
         machine.apparmorParser === "refused" ? 1 : 0
       }`,
@@ -648,6 +651,7 @@ async function preflight(machine: Machine = {}): Promise<number> {
       await writeFile(join(dir, name), `#!/bin/sh\n${body}\n`);
       await chmod(join(dir, name), 0o755);
     }
+    if (machine.priorSetup) await writeFile(join(dir, "remove"), "");
     const tools = join(dir, "tools");
     await mkdir(tools);
     const stand = (path: string) =>
@@ -673,6 +677,7 @@ async function preflight(machine: Machine = {}): Promise<number> {
       .replaceAll("/usr/bin/bwrap", join(dir, "bwrap"))
       .replaceAll("/usr/bin/unshare", join(dir, "unshare"))
       .replaceAll("/usr/lib/bakery-worker/bwrap", join(dir, "own-bwrap"))
+      .replaceAll(`sh ${WORKER_BWRAP_REMOVE}`, "remove-bwrap-stub")
       .replaceAll(WORKER_BWRAP_PROFILE_STAGING, join(dir, "staging"))
       .replaceAll(WORKER_BWRAP_PROFILE, join(dir, "profile"))
       .replaceAll(WORKER_BWRAP_REMOVE, join(dir, "remove"))
@@ -689,7 +694,8 @@ async function preflight(machine: Machine = {}): Promise<number> {
       ...(await readFile(log, "utf8")).replaceAll(
         join(dir, "staging"),
         WORKER_BWRAP_PROFILE_STAGING,
-      ).split("\n").filter(Boolean),
+      ).replaceAll(join(dir, "profile"), WORKER_BWRAP_PROFILE).split("\n")
+        .filter(Boolean),
     );
     return code;
   } finally {
@@ -724,23 +730,49 @@ Deno.test("Linux link gives the worker its own Bubblewrap only where user namesp
   assertEquals(open, []);
   const restricted: string[] = [];
   assertEquals(await preflight({ restricted: true, calls: restricted }), 0);
-  assertEquals(restricted.length, 4);
+  assertEquals(restricted.length, 5);
   assertEquals(
     restricted[0],
-    `apparmor_parser -r -W ${WORKER_BWRAP_PROFILE_STAGING}`,
+    `apparmor_parser -r -K ${WORKER_BWRAP_PROFILE_STAGING}`,
   );
-  assert(restricted[1]!.startsWith("own-bwrap --unshare-user"));
-  assert(restricted[2]!.includes("--dev-bind / / -- /"));
-  assert(restricted[3]!.includes("--unshare-user --ro-bind / / -- /"));
-  assert(restricted[3]!.includes("--map-root-user"));
   assertEquals(
-    await preflight({ restricted: true, ownBwrap: "refused" }),
+    restricted[1],
+    `mv -f ${WORKER_BWRAP_PROFILE_STAGING} ${WORKER_BWRAP_PROFILE}`,
+  );
+  assert(restricted[2]!.startsWith("own-bwrap --unshare-user"));
+  assert(restricted[3]!.includes("--dev-bind / / -- /"));
+  assert(restricted[4]!.includes("--unshare-user --ro-bind / / -- /"));
+  assert(restricted[4]!.includes("--map-root-user"));
+
+  const refused: string[] = [];
+  assertEquals(
+    await preflight({ restricted: true, ownBwrap: "refused", calls: refused }),
     NAMESPACES_REFUSED_EXIT,
   );
+  assertEquals(refused.at(-1), "remove-ran");
+
+  const kept: string[] = [];
   assertEquals(
-    await preflight({ restricted: true, apparmorParser: "refused" }),
+    await preflight({
+      restricted: true,
+      ownBwrap: "refused",
+      priorSetup: true,
+      calls: kept,
+    }),
+    NAMESPACES_REFUSED_EXIT,
+  );
+  assertFalse(kept.includes("remove-ran"));
+
+  const noParser: string[] = [];
+  assertEquals(
+    await preflight({
+      restricted: true,
+      apparmorParser: "refused",
+      calls: noParser,
+    }),
     APPARMOR_REFUSED_EXIT,
   );
+  assertFalse(noParser.some((call) => call.startsWith("mv ")));
 });
 
 async function removeWith(failing: boolean): Promise<void> {

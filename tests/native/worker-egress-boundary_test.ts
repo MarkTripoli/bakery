@@ -181,7 +181,7 @@ test("under the worker's own Bubblewrap copy a step sandbox starts inside the bo
     assertEquals(result.code, 0, result.err);
     assertEquals(result.out.trim(), "0 step ran", result.err);
     assert(
-      readFileSync(copy.log, "utf8").split("\n").filter(Boolean).length >= 2,
+      readFileSync(copy.log, "utf8").split("\n").filter(Boolean).length >= 3,
     );
   } finally {
     rmSync(copy.directory, { recursive: true, force: true });
