@@ -718,8 +718,13 @@ a.bakery-application-rail__link:hover {
 }
 
 .bakery-page-header--list[data-hero-actions="true"]
-  .ui-inline[data-trailing-popover] {
-  align-items: stretch;
+  .ui-inline[data-trailing-popover]
+  > .ui-popover
+  > .ui-popover__trigger {
+  background: var(--muted);
+  border-color: var(--muted);
+  font: var(--type-auth-button);
+  min-block-size: var(--target-coarse);
 }
 
 .bakery-top-bar__subtitle {
@@ -2167,8 +2172,12 @@ a.bakery-application-rail__link:hover {
   margin-block: var(--space-0); /* the frame is already the 44px target */
 }
 .ui-settings-content .ui-link--button::before {
-  border-color: var(--control-edge);
+  background: var(--muted);
+  border-color: var(--muted);
   inset: var(--space-0);
+}
+.ui-settings-content .ui-link--button:hover::before {
+  background: var(--accent-wash);
 }
 .ui-settings-content .ui-description-item .ui-link {
   min-inline-size: 0; /* auth.css:8 .text-link has no minimum width */
