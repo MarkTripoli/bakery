@@ -268,7 +268,6 @@ test("a plugin page opens under Bakery's strip in a sealed frame that is told ho
   expect(state.documents.length).toBeGreaterThan(0);
   // The strip and frame as they are, with the phone drawer still closed.
   await shot(page, "plugin-page");
-  // The rail names the pages' owner: a Plugins group, after Settings.
   await openRail(page);
   const group = page.getByRole("group", { name: "Plugins" });
   await expect(group.getByRole("link", { name: "Release checklist" }))
@@ -278,7 +277,7 @@ test("a plugin page opens under Bakery's strip in a sealed frame that is told ho
   const mine = await group.getByRole("link", { name: "Release checklist" })
     .boundingBox();
   if (settings === null || mine === null) throw new Error("no boxes");
-  expect(mine.y).toBeGreaterThan(settings.y);
+  expect(mine.y).toBeLessThan(settings.y);
   // Opening a page is not an update: no notice says the plugin changed.
   await expect(page.getByText(/was updated to/)).toHaveCount(0);
   await railShot(page, "plugin-page-rail");

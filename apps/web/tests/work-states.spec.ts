@@ -43,7 +43,7 @@ test("a failed Work load is one error block with a content-width secondary butto
   await page.goto("/tasks");
   const error = page.locator('[data-ui-component="errorState"]');
   await expect(error).toBeVisible();
-  await expect(error).toContainText("Work could not be loaded");
+  await expect(error).toContainText("Tasks could not be loaded");
   await expect(error).toContainText("Check your connection, then try again.");
   const retry = error.getByRole("button", { name: "Try again", exact: true });
   await expect(retry).toBeVisible();
@@ -124,7 +124,7 @@ test(
     );
     await expectTaskTrail(page, testInfo.project.name);
     await still(page, "task-unavailable-404");
-    await empty.getByRole("button", { name: "Back to Work", exact: true })
+    await empty.getByRole("button", { name: "Back to Tasks", exact: true })
       .click();
     await expect(page).toHaveURL(/\/tasks$/);
     await expectBackSkipsDeadEnd(page, new RegExp(taskId));
@@ -135,7 +135,7 @@ test(
   "a task that answers 403 shows the no-access state",
   async ({ page }, testInfo) => {
     const empty = await openRefusedTask(page, 403);
-    await expect(empty).toContainText("You don’t have access to Work");
+    await expect(empty).toContainText("You don’t have access to Tasks");
     await expect(empty.getByRole("button")).toHaveCount(0);
     await expectScene(empty, "forbidden");
     await expectTaskTrail(page, testInfo.project.name);
@@ -220,7 +220,9 @@ test("the repository filter draws while its options load, then leaves if there a
   const repository = page.getByRole("button", {
     name: "Repository: All repositories",
   });
-  await expect(page.getByRole("link", { name: listedTask.title }))
+  await expect(
+    page.getByRole("main").getByRole("link", { name: listedTask.title }),
+  )
     .toBeVisible();
   await expect(repository).toBeVisible();
   release();
@@ -240,7 +242,7 @@ test("a Work list the person cannot read says so, with no button and no filters"
   );
   await page.goto("/tasks");
   const empty = page.locator('[data-ui-component="emptyState"]');
-  await expect(empty).toContainText("You don’t have access to Work");
+  await expect(empty).toContainText("You don’t have access to Tasks");
   await expect(empty).toContainText(
     "Your role in this organization doesn’t include it.",
   );
@@ -389,7 +391,7 @@ test("a task page that is loading shows skeleton rows, not a bare line", async (
   release();
 });
 
-test("a task that fails to load says so, with Try again and Back to Work", async ({ page }) => {
+test("a task that fails to load says so, with Try again and Back to Tasks", async ({ page }) => {
   await prepare(page);
   let failing = true;
   await page.route(`**/v1/tasks/${taskId}`, (route) =>
@@ -407,7 +409,9 @@ test("a task that fails to load says so, with Try again and Back to Work", async
   await expectScene(error, "server-error");
   const retry = error.getByRole("button", { name: "Try again", exact: true });
   await expect(retry).toHaveClass(/secondary/);
-  await expect(error.getByRole("button", { name: "Back to Work", exact: true }))
+  await expect(
+    error.getByRole("button", { name: "Back to Tasks", exact: true }),
+  )
     .toBeVisible();
   await still(page, "task-failed");
   failing = false;
