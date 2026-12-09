@@ -16,10 +16,10 @@ export type DisclosureProps =
     summary: ReactNode;
     /** What opens. It is not read or reached while the control is closed. */
     children: ReactNode;
-    /** A row in a list: the control spans it, so every chevron lines up. */
-    variant?: "default" | "row";
+    variant?: "default" | "row" | "leading";
     /** Starts open. Closed by default. */
     defaultOpen?: boolean;
+    open?: boolean;
     /** Told when the person opens or closes it: a read behind it can wait until it is open. */
     onOpenChange?: (open: boolean) => void;
   };
@@ -34,13 +34,15 @@ export function Disclosure(
     summary,
     children,
     defaultOpen = false,
+    open: controlled,
     onOpenChange,
     variant = "default",
     ...unsafeProps
   }: DisclosureProps,
 ) {
   const props = withoutSemanticOwnerProps(unsafeProps);
-  const [open, setOpen] = useState(defaultOpen);
+  const [own, setOwn] = useState(defaultOpen);
+  const open = controlled ?? own;
   return (
     <details
       className="ui-disclosure"
@@ -50,7 +52,7 @@ export function Disclosure(
       data-ui-component="disclosure"
       data-variant={variant}
       onToggle={(event) => {
-        setOpen(event.currentTarget.open);
+        setOwn(event.currentTarget.open);
         onOpenChange?.(event.currentTarget.open);
       }}
     >

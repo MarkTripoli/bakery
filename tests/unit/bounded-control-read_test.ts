@@ -13,7 +13,7 @@ const activeAttempt = {
   currentFence: "7",
   workerSessionId: "worker-session",
   hostSessionId: "worker-session",
-  leaseLive: true,
+  holderLive: true,
   sessionCurrent: true,
   adapterCapabilities: ["steer", "follow_up"],
 };
@@ -38,7 +38,7 @@ test("resume mirrors worker-scoped admission while other actions fail closed", (
     evaluateRunControlCapabilities("run-1", "running", {
       ...activeAttempt,
       workerSessionId: null,
-      leaseLive: false,
+      holderLive: false,
       sessionCurrent: false,
     }),
     {
@@ -115,7 +115,7 @@ test("control capability read uses one snapshot statement", async () => {
           currentFence: null,
           workerSessionId: null,
           hostSessionId: null,
-          leaseLive: null,
+          holderLive: null,
           sessionCurrent: null,
         }],
       });
@@ -176,7 +176,7 @@ test("control capability read passes the waiting flag from the single statement"
           currentFence: null,
           workerSessionId: null,
           hostSessionId: null,
-          leaseLive: null,
+          holderLive: null,
           sessionCurrent: null,
           waitingCancelable: true,
         }],
@@ -229,7 +229,7 @@ test("an action can be requested only if it can be requested of every live lane"
   // lapsed is not hidden behind a lane that is fine.
   const lapsed = evaluateRunControlCapabilities("run-1", "running", [
     activeAttempt,
-    { ...activeAttempt, leaseLive: false },
+    { ...activeAttempt, holderLive: false },
   ]);
   assertEquals(
     lapsed.actions.find((action) => action.action === "pause")?.reason,

@@ -9,21 +9,20 @@ import { firstRender } from "./helpers/first-render.ts";
 registerPageHealth(test);
 
 test.describe("protected scope and auth boundary", () => {
-  test("redirects the Settings index to Profile", async ({ page }) => {
+  test("keeps the Settings index on its own address with Settings selected", async ({ page }) => {
     await mockAuthenticatedSession(page);
     await page.setViewportSize({ width: 1280, height: 960 });
     await firstRender(
       () => page.goto("/settings"),
-      (timeout) => expect(page).toHaveURL("/settings/profile", { timeout }),
+      (timeout) =>
+        expect(
+          page.getByRole("main").getByRole("link", { name: /^Repositories/ }),
+        ).toBeVisible({ timeout }),
     );
+    await expect(page).toHaveURL("/settings");
     await expect(
       page.locator('nav.bakery-application-rail a[aria-current="page"]'),
     ).toHaveText("Settings");
-    await expect(
-      page.locator(
-        '.bakery-section-navigation a[aria-current="page"][href="/settings/profile"]',
-      ),
-    ).toHaveCount(1);
   });
 
   test("partitions the protected cache when organization identity changes", async ({ page }) => {

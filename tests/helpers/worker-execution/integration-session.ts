@@ -1,4 +1,5 @@
 import { assert, assertEquals } from "@std/assert";
+import { DEFAULT_LEASE_SECONDS } from "@bakery/persistence";
 import {
   problemCode,
   readExecutionState,
@@ -42,7 +43,7 @@ Deno.test("claims honor the supported-action allowlist and return server lease t
     });
     assertEquals(assignment.jobId, job.jobId);
     assertEquals(assignment.action, "quality.check");
-    assertEquals(assignment.leaseDurationSeconds, 45);
+    assertEquals(assignment.leaseDurationSeconds, DEFAULT_LEASE_SECONDS);
     assert(Number.isFinite(Date.parse(assignment.serverTime)));
   }));
 

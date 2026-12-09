@@ -21,6 +21,13 @@ node_command=${BAKERY_NODE:-$(command -v node || true)}
   echo "WORKER_NODE_UNAVAILABLE" >&2
   exit 70
 }
+node_command=$(env -i "${node_command}" -p process.execPath) || node_command=
+[[ "${node_command}" == /* ]] || {
+  echo "WORKER_NODE_UNAVAILABLE" >&2
+  exit 70
+}
+node_bin=${node_command%/*}
+[[ ":${PATH}:" == *":${node_bin}:"* ]] || PATH="${PATH}:${node_bin}"
 
 declare -a environment_values=() environment_flags=() agent_search_flags=()
 IFS=, read -r -a environment_names <<<"${worker_environment_names}"
@@ -53,7 +60,21 @@ IFS=, read -r -a read_paths <<<"${worker_grants[0]}"
 IFS=, read -r -a write_paths <<<"${worker_grants[1]}"
 mkdir -p -- "${write_paths[0]}"
 
-common=(--ro-root --proc --hostname bakery-worker --cwd "${worker_directory}")
+inside_a_granted_folder() {
+  local granted
+  for granted in "${read_paths[@]}"; do
+    [[ -d "${granted}" && "$1" == "${granted}/"* ]] && return 0
+  done
+  return 1
+}
+
+worker_bwrap=/usr/lib/bakery-worker/bwrap
+declare -a bwrap_flags=()
+userns_restriction=/proc/sys/kernel/apparmor_restrict_unprivileged_userns
+if [[ -x "${worker_bwrap}" && -r "${userns_restriction}" && "$(<"${userns_restriction}")" == 1 ]]; then
+  bwrap_flags=(--bwrap "${worker_bwrap}")
+fi
+common=("${bwrap_flags[@]}" --ro-root --proc --hostname bakery-worker --cwd "${worker_directory}")
 for directory in "${hidden_directories[@]}"; do
   common+=(--hide "${directory}")
 done
@@ -61,7 +82,12 @@ for path in "${read_paths[@]}"; do
   [[ -e "${path}" ]] || continue
   for directory in "${masked_directories[@]}"; do
     if [[ "${path}" == "${directory}" || "${path}" == "${directory}/"* ]]; then
-      common+=(--ro "${path}")
+      target=$(readlink -f -- "${path}")
+      if [[ -L "${path}" ]] && inside_a_granted_folder "${target}"; then
+        common+=(--symlink "${target}" "${path}")
+      else
+        common+=(--ro "${path}")
+      fi
       break
     fi
   done
@@ -74,7 +100,7 @@ common+=("${environment_flags[@]}" --env BAKERY_WORKER_NET_ALLOW --env BAKERY_WO
 
 node_flags=(--no-addons --disable-sigusr1 --import ./src/net-guard-bootstrap.ts)
 
-egress_command=("${egress_launcher}" --node "${node_command}" --script "${egress_script}" --allow "${worker_grants[5]}" --)
+egress_command=("${egress_launcher}" "${bwrap_flags[@]}" --node "${node_command}" --script "${egress_script}" --allow "${worker_grants[5]}" --)
 
 if [[ "${1:-}" == --print-egress ]]; then
   printf '%s\n' "${worker_grants[5]}"

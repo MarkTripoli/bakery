@@ -24,6 +24,7 @@ import {
   type ActiveAssignment,
   canPublishActiveAssignment,
   defaultSleep,
+  isTransientControlPlaneFailure,
   leaseDeadline,
   leaseDeadlineFromAuthoritativeServerTime,
   leaseValid,
@@ -387,7 +388,7 @@ export class WorkerSupervisor {
           }
         } catch (error) {
           if (
-            error instanceof WorkerRequestError && error.retryable &&
+            isTransientControlPlaneFailure(unwrapFlushAttemptError(error)) &&
             !deadlineController.signal.aborted
           ) {
             await state.sleep(

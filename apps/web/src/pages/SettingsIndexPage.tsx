@@ -117,6 +117,13 @@ export function SettingsIndexPage() {
       translate("settings.landing.machines.about"),
       machines.data && machinesSummary(machines.data.items),
     ),
+    row(
+      "issues",
+      "/issues",
+      "issue",
+      "shell.navigation.issues",
+      translate("settings.landing.issues.about"),
+    ),
     ...(member ? [] : [
       row(
         "agents",
