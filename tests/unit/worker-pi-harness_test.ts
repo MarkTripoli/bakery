@@ -16,6 +16,10 @@ import {
   ADD_FILE_BESIDE_INPUTS,
   pinnedBrief,
 } from "../helpers/harness-context-fixture.ts";
+import {
+  PINNED_SKILL_TEXT,
+  pinnedSkill,
+} from "../helpers/harness-skill-fixture.ts";
 import type { ReadAttemptContext } from "../../apps/worker/src/harness-context.ts";
 import {
   createPiHarnessExecutor,
@@ -1164,6 +1168,7 @@ async function freeformRun(
     checkout?: boolean;
     toolGateway?: ToolGatewayFactory;
     largeInput?: Awaited<ReturnType<typeof largeInputFixture>>;
+    skills?: boolean;
   } = {},
 ) {
   const scratch = await prepareScratchRepository("bakery-pi-freeform-");
@@ -1221,6 +1226,9 @@ done
     },
     ...extra.assignment,
   } as unknown as JobAssignment;
+  const skilled = extra.skills
+    ? await pinnedSkill(`${scratch.dir}/worker-state`, value)
+    : undefined;
   const outcome = await createPiHarnessExecutor({
     ...(extra.toolGateway ? { toolGateway: extra.toolGateway } : {}),
     publishFor: () => async (request) => {
@@ -1240,15 +1248,18 @@ done
     readAttemptContext: extra.largeInput?.readAttemptContext ??
       brief?.readAttemptContext,
   }).execute(
-    extra.largeInput?.withContext(value) ??
+    extra.largeInput?.withContext(value) ?? skilled?.assignment ??
       (brief === undefined ? value : brief.withContext(value)),
     new AbortController().signal,
+    undefined,
+    skilled?.prepared,
   );
   const read = async (path: string) =>
     await readFile(path, "utf8").catch(() => "");
   return {
     outcome,
     value,
+    skillRoot: skilled?.prepared.roots[0].rootPath,
     published: published.map((bytes) => new TextDecoder().decode(bytes)),
     args: await read(argsPath),
     prompt: await read(promptPath),
@@ -1273,6 +1284,35 @@ function freeformResult(
   if (outcome.status !== "completed") throw new Error("unreachable");
   return outcome.result as { sessionId: string; status: string };
 }
+
+test("Pi gives the model the pinned skills on agent.freeform", async () => {
+  const run = await freeformRun(
+    [turn("done"), settled].join("\n"),
+    {},
+    5_000,
+    undefined,
+    { skills: true },
+  );
+  freeformResult(run.outcome);
+  assert(run.prompt.includes(PINNED_SKILL_TEXT), "the model reads the skill");
+  assert(run.prompt.includes(run.skillRoot!), "and is told where it is");
+});
+
+test("Pi gives the model the pinned skills on harness.implement", async () => {
+  const scratch = await prepareScratchRepository("bakery-pi-skills-");
+  const fake = await fakePi(scratch.dir);
+  const stateDir = `${scratch.dir}/worker-state`;
+  const { assignment: skilled, prepared } = await pinnedSkill(
+    stateDir,
+    await assignment(scratch.dir),
+  );
+  const outcome = await executorFor(scratch.dir, fake.executable, stateDir)
+    .execute(skilled, new AbortController().signal, undefined, prepared);
+  assertEquals(outcome.status, "completed");
+  const prompt = await readFile(fake.promptPath, "utf8");
+  assert(prompt.includes(PINNED_SKILL_TEXT), "the model reads the skill");
+  assert(prompt.includes(prepared.roots[0].rootPath));
+});
 
 test("Pi freeform answers with only the tools it asked for and publishes the last message", async () => {
   const run = await freeformRun(

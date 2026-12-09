@@ -94,7 +94,11 @@ import {
   withHarnessRestore,
 } from "./harness-common.ts";
 import { provenCanceledOutcome, type PublishArtifact } from "./task-brief.ts";
-import type { JobAssignment, JsonValue } from "./types.ts";
+import type {
+  JobAssignment,
+  JsonValue,
+  PreparedSkillContext,
+} from "./types.ts";
 import {
   HARNESS_DEFAULT_TIME_LIMIT_MS,
   WORKER_RESULT_MAX_BYTES,
@@ -1740,11 +1744,15 @@ async function retainPiSession(
   return { checkpoint, sessionFile: checkpointTokenValue };
 }
 
+type PiAttemptOptions =
+  & PiHarnessOptions
+  & Readonly<{ preparedSkills?: PreparedSkillContext }>;
+
 async function executePiHarness(
   assignment: JobAssignment,
   signal: AbortSignal,
   output: NativeOutputSink | undefined,
-  options: PiHarnessOptions,
+  options: PiAttemptOptions,
   restore: HarnessRestoreTarget,
 ): Promise<ExecutionOutcome> {
   await enforceWorkerFixedPolicy(assignment);
@@ -1828,6 +1836,8 @@ async function executePiHarness(
         : implementGoal(planArtifact, input),
       workDir: worktree,
       readAttemptContext: options.readAttemptContext,
+      stateDir: options.stateDir,
+      preparedSkills: options.preparedSkills,
     });
     if (!context.ok) {
       return piHarnessFault(
@@ -2208,7 +2218,7 @@ async function executePiFreeform(
   assignment: JobAssignment,
   signal: AbortSignal,
   output: NativeOutputSink | undefined,
-  options: PiHarnessOptions,
+  options: PiAttemptOptions,
   /** A repository to read, for a step that reads one; otherwise an empty directory. */
   workspace?: string,
 ): Promise<ExecutionOutcome> {
@@ -2259,6 +2269,9 @@ async function executePiFreeform(
         "Answer the prompt below; the step's inputs are the files listed here.",
       workDir,
       readAttemptContext: options.readAttemptContext,
+      stateDir: options.stateDir,
+      preparedSkills: options.preparedSkills,
+      canReadFiles: tools.includes("Read"),
       readsLargeInputsOnDemand: readsByRange,
     });
     if (!context.ok) {
@@ -2613,6 +2626,7 @@ export function createPiHarnessExecutor(
       return activeControl.send(action, messageId, body);
     },
     execute(assignment, signal, output, preparedSkills) {
+      const attempt = { ...options, preparedSkills };
       if (assignment.action === FREEFORM_ACTION) {
         return withFreeformWorkspace(
           assignment,
@@ -2622,7 +2636,7 @@ export function createPiHarnessExecutor(
           },
           signal,
           (workspace) =>
-            executePiFreeform(assignment, signal, output, options, workspace),
+            executePiFreeform(assignment, signal, output, attempt, workspace),
         );
       }
       if (assignment.action === RPI_RESEARCH_ACTION) {
@@ -2644,7 +2658,7 @@ export function createPiHarnessExecutor(
               worktree: await options.repositoryFor(assignment),
               failurePrefix: "PI_HARNESS",
               runFreeform: (derived, workspace) =>
-                executePiFreeform(derived, signal, output, options, workspace),
+                executePiFreeform(derived, signal, output, attempt, workspace),
             }))().finally(harnessBusy.release);
         });
       }
@@ -2652,7 +2666,7 @@ export function createPiHarnessExecutor(
         // A design or a plan is a bounded freeform session over a pinned artifact.
         return executeRpiFreeform(
           assignment,
-          (derived) => executePiFreeform(derived, signal, output, options),
+          (derived) => executePiFreeform(derived, signal, output, attempt),
           { designToolAvailable: options.designToolAvailable },
         );
       }
@@ -2691,7 +2705,7 @@ export function createPiHarnessExecutor(
               assignment,
               signal,
               output,
-              { ...options, registerControl },
+              { ...attempt, registerControl },
               restore,
             ),
           guard?.stateDir,

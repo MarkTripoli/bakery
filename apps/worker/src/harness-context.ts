@@ -22,6 +22,7 @@ import type { ContextDocument } from "./context-document.ts";
 import { verifyContextTree } from "./context-digest.ts";
 import type { ExecutionOutcome } from "./executor.ts";
 import { harnessFault } from "./harness-common.ts";
+import { prepareHarnessSkills } from "./harness-skills.ts";
 import type { FreeformFaultNaming } from "./harness-freeform.ts";
 import {
   describeSeedingFault,
@@ -31,7 +32,7 @@ import {
 } from "./context-seed.ts";
 import type { AttemptContextSlice } from "./client.ts";
 import { renderContextDocument } from "./context-document.ts";
-import type { JobAssignment } from "./types.ts";
+import type { JobAssignment, PreparedSkillContext } from "./types.ts";
 
 /** Reads the bytes the server pinned for one attempt. */
 export type ReadAttemptContext = (
@@ -48,8 +49,8 @@ export type HarnessContext =
     /** The directory the inputs were written to; absent when there are none. */
     contextDir?: string;
     document?: ContextDocument;
-    /** Text to append to the prompt; empty when there are no inputs. */
     promptSection: string;
+    skillDirectories: readonly string[];
   }>
   | Readonly<{
     ok: false;
@@ -57,17 +58,40 @@ export type HarnessContext =
     code:
       | "CONTEXT_READER_MISSING"
       | "CONTEXT_UNREADABLE"
-      | "CONTEXT_UNMATERIALIZABLE";
+      | "CONTEXT_UNMATERIALIZABLE"
+      | "SKILLS_UNAVAILABLE";
     detail: string;
     status: number;
     retryable: boolean;
   }>;
 
-/**
- * Writes the assignment's pinned inputs under `attemptRoot` and renders the
- * prompt section that names them.
- */
-export async function prepareHarnessContext(options: {
+export async function prepareHarnessContext(
+  options: Parameters<typeof preparePinnedInputs>[0] & {
+    stateDir?: string;
+    preparedSkills?: PreparedSkillContext;
+    canReadFiles?: boolean;
+  },
+): Promise<HarnessContext> {
+  const skills = await prepareHarnessSkills(options);
+  if (!skills.ok) {
+    return {
+      ok: false,
+      code: "SKILLS_UNAVAILABLE",
+      detail: skills.detail,
+      status: 500,
+      retryable: false,
+    };
+  }
+  const inputs = await preparePinnedInputs(options);
+  if (!inputs.ok) return inputs;
+  return {
+    ...inputs,
+    promptSection: `${inputs.promptSection}${skills.promptSection}`,
+    skillDirectories: skills.directories,
+  };
+}
+
+async function preparePinnedInputs(options: {
   assignment: JobAssignment;
   /** The attempt's private root; removed with it when the attempt ends. */
   attemptRoot: string;
@@ -77,7 +101,10 @@ export async function prepareHarnessContext(options: {
   workDir: string;
   readAttemptContext?: ReadAttemptContext;
   readsLargeInputsOnDemand?: boolean;
-}): Promise<HarnessContext> {
+}): Promise<
+  | Omit<Extract<HarnessContext, { ok: true }>, "skillDirectories">
+  | Extract<HarnessContext, { ok: false }>
+> {
   const pins = options.assignment.contextInputs ?? [];
   if (pins.length === 0) return { ok: true, promptSection: "" };
   const read = options.readAttemptContext;
