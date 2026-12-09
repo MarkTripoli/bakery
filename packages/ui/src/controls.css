@@ -276,7 +276,7 @@ input:not([type="hidden"], [type="radio"], [type="checkbox"]) {
   position: relative;
 }
 .ui-search-field__input {
-  background: var(--bg-workspace);
+  background: var(--field-fill);
   border: var(--border-default) solid var(--border-input);
   border-radius: var(--radius-sm);
   box-sizing: border-box;
@@ -481,7 +481,7 @@ input.ui-text-input,
 textarea.ui-text-input,
 input.ui-password-input__field,
 input.ui-one-time-code-input {
-  background: var(--bg-workspace);
+  background: var(--field-fill);
   border: var(--border-default) solid var(--border-input);
   border-radius: var(--radius-sm);
   box-sizing: border-box;
@@ -502,7 +502,7 @@ input.ui-one-time-code-input {
   }
 }
 .ui-field--textarea textarea:not(.ui-text-input) {
-  background: var(--bg-workspace);
+  background: var(--field-fill);
   border: var(--border-default) solid var(--border-input);
   border-radius: var(--radius-sm);
   box-sizing: border-box;
@@ -516,7 +516,7 @@ input.ui-one-time-code-input {
 .ui-field
   input:not([type="checkbox"], [type="radio"], [type="hidden"], .ui-text-input, .ui-password-input__field, .ui-one-time-code-input),
 .ui-field select {
-  background: var(--bg-workspace);
+  background: var(--field-fill);
   border: var(--border-default) solid var(--border-input);
   border-radius: var(--radius-sm);
   box-sizing: border-box;

@@ -22,7 +22,7 @@
    element; AlertBanner and Toast keep the bordered surface treatment. */
 .ui-inline-notice {
   align-items: flex-start;
-  background: var(--bg-selected);
+  background: var(--muted);
   border: var(--border-none);
   border-radius: var(--radius-md);
   color: var(--ink-secondary);

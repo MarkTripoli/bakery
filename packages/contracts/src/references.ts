@@ -5,6 +5,7 @@ export const REFERENCE_TYPES = Object.freeze(
     "github.repository",
     "skill",
     "mcp.connection",
+    "linear.issue",
   ] as const,
 );
 
@@ -12,14 +13,20 @@ export type ReferenceType = typeof REFERENCE_TYPES[number];
 
 export type GitHubReferenceType = Exclude<
   ReferenceType,
-  "skill" | "mcp.connection"
+  "skill" | "mcp.connection" | "linear.issue"
 >;
 
 export const MAX_TASK_REFERENCES = 10;
 
 export type ReferenceDeclaration = Readonly<{
-  family: "issue" | "pull_request" | "repository" | "skill" | "mcp_connection";
-  provider: "github" | "bakery";
+  family:
+    | "issue"
+    | "pull_request"
+    | "repository"
+    | "skill"
+    | "mcp_connection"
+    | "linear_issue";
+  provider: "github" | "bakery" | "linear";
   noun: string;
   trigger: "@" | "/";
 }>;
@@ -57,6 +64,12 @@ export const REFERENCE_DECLARATIONS: Readonly<
     noun: "MCP connection",
     trigger: "@",
   },
+  "linear.issue": {
+    family: "linear_issue",
+    provider: "linear",
+    noun: "Linear issue",
+    trigger: "@",
+  },
 });
 
 export type ReferenceTarget = Readonly<{ type: ReferenceType; key: string }>;
@@ -64,6 +77,16 @@ export type ReferenceTarget = Readonly<{ type: ReferenceType; key: string }>;
 export type GitHubReferenceTarget = Readonly<
   { type: GitHubReferenceType; key: string }
 >;
+
+export type LinearReferenceTarget = Readonly<
+  { type: "linear.issue"; key: string }
+>;
+
+export function isLinearReference(
+  target: ReferenceTarget,
+): target is LinearReferenceTarget {
+  return target.type === "linear.issue";
+}
 
 export function isGitHubReference(
   target: ReferenceTarget,
@@ -84,6 +107,7 @@ const UUID =
   "[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}";
 const SKILL_KEY = new RegExp(`^(${UUID})@(${UUID})$`);
 const MCP_KEY = new RegExp(`^${UUID}$`);
+const LINEAR_KEY = /^([A-Z][A-Z0-9]{0,9})-([1-9][0-9]{0,8})$/;
 
 const KEY_PATTERNS: Readonly<Record<GitHubReferenceType, RegExp>> = {
   "github.issue": new RegExp(`^(${OWNER}/${REPOSITORY})#(${NUMBER})$`),
@@ -144,8 +168,19 @@ export function parseMcpReferenceKey(
   return MCP_KEY.test(key) ? { connectionId: key.toLowerCase() } : null;
 }
 
+export function parseLinearReferenceKey(
+  key: string,
+): Readonly<{ teamKey: string; number: number }> | null {
+  const found = LINEAR_KEY.exec(key);
+  if (found === null) return null;
+  return { teamKey: found[1], number: Number(found[2]) };
+}
+
 export function isReferenceKey(target: ReferenceTarget): boolean {
   if (isGitHubReference(target)) return parseReferenceKey(target) !== null;
+  if (isLinearReference(target)) {
+    return parseLinearReferenceKey(target.key) !== null;
+  }
   return target.type === "skill"
     ? parseSkillReferenceKey(target.key) !== null
     : parseMcpReferenceKey(target.key) !== null;
@@ -160,15 +195,33 @@ export function referenceKey(
   return `${fullName}${type === "github.issue" ? "#" : "!"}${number}`;
 }
 
+function matchLinearUrl(url: URL): LinearReferenceTarget | null {
+  const [workspace, section, identifier] = url.pathname.split("/").filter(
+    (segment) => segment !== "",
+  );
+  if (
+    workspace === undefined || section !== "issue" || identifier === undefined
+  ) return null;
+  const key = identifier.toUpperCase();
+  return parseLinearReferenceKey(key) === null
+    ? null
+    : { type: "linear.issue", key };
+}
+
 export function matchReferenceUrl(
   value: string,
-): GitHubReferenceTarget | null {
+): GitHubReferenceTarget | LinearReferenceTarget | null {
   let url: URL;
   try {
     url = new URL(value.trim());
   } catch {
     return null;
   }
+  if (
+    (url.protocol === "https:" || url.protocol === "http:") &&
+    url.hostname === "linear.app" && url.port === "" && url.username === "" &&
+    url.password === ""
+  ) return matchLinearUrl(url);
   if (
     (url.protocol !== "https:" && url.protocol !== "http:") ||
     !GITHUB_HOSTS.has(url.hostname) || url.port !== "" ||
@@ -198,7 +251,9 @@ export function matchReferenceUrl(
 }
 
 export function referenceHref(target: ReferenceTarget): string | null {
-  if (target.type === "mcp.connection") return null;
+  if (target.type === "mcp.connection" || target.type === "linear.issue") {
+    return null;
+  }
   if (!isGitHubReference(target)) {
     const skill = parseSkillReferenceKey(target.key);
     return skill && `/library/skills/${skill.skillId}`;
@@ -213,6 +268,7 @@ export function referenceHref(target: ReferenceTarget): string | null {
 
 export function referenceLabel(target: ReferenceTarget): string {
   if (target.type === "mcp.connection") return "MCP connection";
+  if (target.type === "linear.issue") return `Issue ${target.key}`;
   if (!isGitHubReference(target)) return "Skill";
   const parts = parseReferenceKey(target);
   if (parts === null || parts.number === null) return target.key;
