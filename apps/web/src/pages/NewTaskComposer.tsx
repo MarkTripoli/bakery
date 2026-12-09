@@ -25,6 +25,7 @@ import * as UI from "@bakery/ui";
 import type { RunCreate, TaskCreate } from "../api/client.ts";
 import { useBakeryApi } from "../api/context.tsx";
 import {
+  agentDefaultOptionsQueryOptions,
   effectiveAccessQueryOptions,
   externalTicketsPagesQueryOptions,
   repositoriesListQueryOptions,
@@ -78,7 +79,7 @@ import { chooseFiles } from "./files/choose-files.ts";
 import type { Uploads } from "./files/uploads.ts";
 import { useComposerFiles } from "./task-attachments/use-composer-files.tsx";
 import { useWindowFileDrop } from "./task-attachments/use-window-file-drop.ts";
-import { machineBadge } from "./machine-state.ts";
+import { formatMachineDate, machineBadge } from "./machine-state.ts";
 import { derivedTitle } from "./task-composer-title.ts";
 import { formatFileSize } from "./file-size.ts";
 import { LINK_SLOT, withLink } from "./with-link.tsx";
@@ -105,6 +106,8 @@ export type ComposerDraft = Readonly<{
   planFirst: boolean;
   approval: boolean;
   budgetTyped: boolean;
+  agentChoice: string;
+  machineChoice: string;
   briefFrom?: string;
   uploads: Uploads;
 }>;
@@ -207,7 +210,7 @@ export function NewTaskComposer(
   const session = useSession();
   const cache = useQueryClient();
   const navigate = useNavigate();
-  const { translate: t, locale } = useI18n();
+  const { translate: t, locale, timeZone } = useI18n();
   const areaOffline = useOffline();
   const organizationId = scope.organizationId;
   const principalId = session.identity?.principalId ?? null;
@@ -250,6 +253,10 @@ export function NewTaskComposer(
   const [descriptionCount, setDescriptionCount] = useState<number | null>(null);
   const [descriptionRefusals, setDescriptionRefusals] = useState(0);
   const [mediaConnectionId, setMediaConnectionId] = useState("");
+  const [agentChoice, setAgentChoice] = useState(kept?.agentChoice ?? "");
+  const [machineChoice, setMachineChoice] = useState(
+    kept?.machineChoice ?? "",
+  );
   const [mediaError, setMediaError] = useState<string | null>(null);
   const refusedTask = useRef<RefusedTask | null>(null);
   const [uploads] = useState(() =>
@@ -297,6 +304,10 @@ export function NewTaskComposer(
   });
   const machines = useQuery({
     ...workersListQueryOptions(api, scope, { limit: 100 }),
+    enabled: organizationId !== null,
+  });
+  const agentOptions = useQuery({
+    ...agentDefaultOptionsQueryOptions(api, scope),
     enabled: organizationId !== null,
   });
   const [targetRemoved, setTargetRemoved] = useState(false);
@@ -373,6 +384,8 @@ export function NewTaskComposer(
       planFirst,
       approval,
       budgetTyped,
+      agentChoice,
+      machineChoice,
       uploads,
       ...(earlier.copied === undefined ? {} : { briefFrom: earlier.copied }),
     };
@@ -383,6 +396,8 @@ export function NewTaskComposer(
     planFirst,
     approval,
     budgetTyped,
+    agentChoice,
+    machineChoice,
     uploads,
     earlier.copied,
   ]);
@@ -686,6 +701,8 @@ export function NewTaskComposer(
         repositoryProfileId: profileId,
         executionMode: "repository",
         budgetLimitUsd: budget.trim(),
+        ...(agentPick === "" ? {} : { agentId: agentPick }),
+        ...(machinePick === "" ? {} : { workerHostId: machinePick }),
         ...signOff,
       };
     return { task, run, ...(planning ? { brief: briefOf(task) } : {}) };
@@ -850,6 +867,56 @@ export function NewTaskComposer(
   const onlineMachines = machines.data?.items.map(machineBadge).filter((
     badge,
   ) => !UNREACHABLE_MACHINES.has(badge)).length;
+  const startableMachines = (machines.data?.items ?? []).filter((machine) =>
+    machineBadge(machine) !== "retired"
+  );
+  const machineChoices: UI.TaskComposerOption[] = [
+    { value: "", label: t("tasks.composer.machine.any") },
+    ...startableMachines.map((machine) => {
+      const unreachable = UNREACHABLE_MACHINES.has(machineBadge(machine));
+      return {
+        value: machine.id,
+        disabled: unreachable,
+        label: !unreachable
+          ? machine.name
+          : machine.lastHeartbeatAt === null
+          ? t("tasks.composer.machine.offline", { name: machine.name })
+          : t("tasks.composer.machine.offlineSince", {
+            name: machine.name,
+            time: formatMachineDate(
+              machine.lastHeartbeatAt,
+              locale,
+              timeZone,
+              "",
+            ),
+          }),
+      };
+    }),
+  ];
+  const agentChoices: UI.TaskComposerOption[] = [
+    { value: "", label: t("tasks.composer.agent.default") },
+    ...(agentOptions.data?.items ?? []).map((agent) => ({
+      value: agent.agentId,
+      disabled: agent.state !== "ready",
+      label: agent.state === "ready" ? agent.name : t(
+        agent.state === "turned_off"
+          ? "tasks.composer.agent.turnedOff"
+          : "tasks.composer.agent.cannotRun",
+        { name: agent.name },
+      ),
+    })),
+  ];
+  const picking = !planning && !repositoryFree && preset !== undefined;
+  const agentPick = picking &&
+      agentChoices.some((item) => item.value === agentChoice && !item.disabled)
+    ? agentChoice
+    : "";
+  const machinePick = picking &&
+      machineChoices.some((item) =>
+        item.value === machineChoice && !item.disabled
+      )
+    ? machineChoice
+    : "";
   const startNote = planning
     ? t("tasks.composer.note.plan")
     : presetId === NO_RUN_PRESET_ID
@@ -1115,6 +1182,28 @@ export function NewTaskComposer(
           onChange: setPlanFirst,
         }}
         branch={repository?.defaultBranch}
+        agent={picking && agentChoices.length > 1
+          ? {
+            label: t("tasks.composer.agent"),
+            options: agentChoices,
+            value: agentPick,
+            onChange: setAgentChoice,
+          }
+          : undefined}
+        machine={picking && startableMachines.length > 0
+          ? {
+            label: t("tasks.composer.machine"),
+            options: machineChoices,
+            value: machinePick,
+            onChange: setMachineChoice,
+            hint: withLink(
+              t("tasks.composer.machine.hint", { link: LINK_SLOT }),
+              <RouterLink to="/machines" variant="sentence">
+                {t("tasks.composer.machine.manage")}
+              </RouterLink>,
+            ),
+          }
+          : undefined}
         repositoryFree={repositoryFree && !planning}
         workflows={targeting || presets.data === undefined
           ? workflows
