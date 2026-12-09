@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "records": [
     {
-      "baseSha": "2afbef29bb903caaa45b39a58c67fcf00c50853c",
+      "baseSha": "df6d32373c46f6683400d5bd97da029146c6cead",
       "kind": "app-route",
       "identity": "apps/web/src/router.tsx|production|status|/",
       "rationale": "The service status page moves to /status so the app address redirects to New task.",
