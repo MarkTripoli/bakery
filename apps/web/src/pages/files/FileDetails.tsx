@@ -22,7 +22,7 @@ import {
   useOffline,
 } from "../../shell/offline-read.tsx";
 import { kindText, sizeParts } from "./files-state.ts";
-import { FilePreview, previewKind } from "./FilePreview.tsx";
+import { FilePreview } from "./FilePreview.tsx";
 import { durationText } from "../media-format.ts";
 import { mismatchSubject } from "./mismatch-selection.ts";
 import { refusedDownload } from "./media-failure.ts";
@@ -42,9 +42,7 @@ export function FileDetails(
     onRevision,
     phone,
     backLabel,
-    opened,
-    onOpenView,
-    onCloseView,
+    pager,
     onNewVersion,
     uploadRows,
     location,
@@ -62,10 +60,12 @@ export function FileDetails(
     /** The version number being shown; undefined for the current version. */
     readonly revision: number | undefined;
     readonly onRevision: (revision: number | undefined) => void;
-    /** The file is opened full size: in the page column, or on a phone in this page. */
-    readonly opened: boolean;
-    readonly onOpenView: () => void;
-    readonly onCloseView: () => void;
+    readonly pager?: {
+      readonly index: number;
+      readonly count: number;
+      readonly onPrevious: (() => void) | undefined;
+      readonly onNext: (() => void) | undefined;
+    } | undefined;
   },
 ) {
   const api = useBakeryApi();
@@ -89,9 +89,10 @@ export function FileDetails(
   const canStartTasks = access.data?.role === "admin" ||
     access.data?.role === "developer";
   const [downloadFailed, setDownloadFailed] = useState(false);
-  // Whether the file has anything to open, as its preview reports it.
-  const [openable, setOpenable] = useState(true);
   const [copy, setCopy] = useState<"idle" | "copied" | "failed">("idle");
+  const [linkCopy, setLinkCopy] = useState<"idle" | "copied" | "failed">(
+    "idle",
+  );
   const [moreOpen, setMoreOpen] = useState(false);
   const copyPath = async () => {
     try {
@@ -101,6 +102,17 @@ export function FileDetails(
       setCopy("failed");
     }
     setMoreOpen(false);
+  };
+  const copyLink = async () => {
+    try {
+      const address = new URL(window.location.href);
+      address.search = "";
+      address.searchParams.set("file", file.id);
+      await navigator.clipboard.writeText(address.href);
+      setLinkCopy("copied");
+    } catch {
+      setLinkCopy("failed");
+    }
   };
   const download = async () => {
     setDownloadFailed(false);
@@ -153,6 +165,7 @@ export function FileDetails(
     setBytesMismatch(false);
     setDownloadFailed(false);
     setMoreOpen(false);
+    setLinkCopy("idle");
   }
 
   const shown = revision === undefined || revision === current?.revision
@@ -309,16 +322,6 @@ export function FileDetails(
   const artifactTarget = file.artifactId !== null && current?.workItemId
     ? { taskId: current.workItemId, artifactId: file.artifactId }
     : null;
-  // Open is offered only where there is something to open: not for a file with
-  // no preview, one too large or unreadable, or a video that cannot be played.
-  // A phone's file page already shows a picture or a player at full width, so
-  // only text, which it cuts to its first lines, has more to open there.
-  const showOpen = !(shown?.contentRemoved ?? file.contentRemoved) &&
-    openable &&
-    (phone
-      ? previewKind(shown?.mediaType ?? file.mediaType) === "text"
-      : !opened);
-
   const more = (
     query: {
       hasNextPage: boolean;
@@ -567,6 +570,34 @@ export function FileDetails(
           </UI.Link>
         )
         : null}
+      {phone && pager !== undefined
+        ? (
+          <UI.Inline variant="between" gap="compact">
+            <UI.Button
+              variant="quiet"
+              aria-disabled={pager.onPrevious === undefined}
+              aria-label={translate("files.viewer.previous")}
+              onClick={pager.onPrevious}
+            >
+              ‹
+            </UI.Button>
+            <UI.Text variant="muted">
+              {translate("files.viewer.position", {
+                index: pager.index,
+                count: pager.count,
+              })}
+            </UI.Text>
+            <UI.Button
+              variant="quiet"
+              aria-disabled={pager.onNext === undefined}
+              aria-label={translate("files.viewer.next")}
+              onClick={pager.onNext}
+            >
+              ›
+            </UI.Button>
+          </UI.Inline>
+        )
+        : null}
       <UI.Inline variant="between" gap="compact" data-header="named">
         <UI.Heading level="section">
           {file.displayName ?? file.name}
@@ -598,16 +629,13 @@ export function FileDetails(
           </UI.Stack>
         )
         : null}
-      {opened && !phone ? null : (
-        <FilePreview
-          file={file}
-          version={shown}
-          full={opened && phone}
-          onOpenable={setOpenable}
-          onMismatch={setBytesMismatch}
-          downloadRefused={bytesMismatch}
-        />
-      )}
+      <FilePreview
+        file={file}
+        version={shown}
+        full
+        onMismatch={setBytesMismatch}
+        downloadRefused={bytesMismatch}
+      />
       <UI.Inline gap="compact">
         {artifactTarget !== null
           ? (
@@ -622,18 +650,6 @@ export function FileDetails(
               {translate("files.action.open")}
             </UI.Button>
           )
-          : showOpen
-          ? (
-            <UI.Button
-              variant="primary"
-              aria-pressed={phone ? opened : undefined}
-              onClick={phone && opened ? onCloseView : onOpenView}
-            >
-              {phone && opened
-                ? translate("files.action.showLess")
-                : translate("files.action.open")}
-            </UI.Button>
-          )
           : null}
         {(shown?.contentRemoved ?? file.contentRemoved) || downloadWithheld
           ? null
@@ -641,9 +657,7 @@ export function FileDetails(
             <UI.Button
               // The first button in the row is the primary one: Download, when
               // there is nothing to open (or the file is already open).
-              variant={artifactTarget !== null || showOpen
-                ? "secondary"
-                : "primary"}
+              variant={artifactTarget !== null ? "secondary" : "primary"}
               onClick={() => void download()}
             >
               {shown === null
@@ -651,6 +665,11 @@ export function FileDetails(
                 : translate("files.action.downloadVersion")}
             </UI.Button>
           )}
+        <UI.Button variant="secondary" onClick={() => void copyLink()}>
+          {linkCopy === "copied"
+            ? translate("files.viewer.linkCopied")
+            : translate("files.viewer.copyLink")}
+        </UI.Button>
         {moreShown
           ? (
             <UI.Button
@@ -723,6 +742,13 @@ export function FileDetails(
         )
         : null}
       {uploadRows}
+      {linkCopy === "failed"
+        ? (
+          <UI.Text variant="muted" role="status">
+            {translate("files.viewer.linkFailed")}
+          </UI.Text>
+        )
+        : null}
       {copy === "failed"
         ? (
           <UI.Text variant="muted" role="status">

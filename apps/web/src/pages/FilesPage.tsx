@@ -1,10 +1,10 @@
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { useNavigate, useSearch } from "@tanstack/react-router";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { formatDate, formatNumber, unplacedStepTitle } from "@bakery/i18n";
 import * as UI from "@bakery/ui";
 import { useBakeryApi } from "../api/context.tsx";
-import type { StorageFolderItem } from "../api/client.ts";
+import type { FolderOrder, StorageFolderItem } from "../api/client.ts";
 import {
   storageFolderChainQueryOptions,
   storageFolderEntriesQueryOptions,
@@ -17,7 +17,19 @@ import { useI18n } from "../i18n/I18nProvider.tsx";
 import { NoAccess, useAccessRefusal } from "../app/no-access.tsx";
 import { ShellActiveNavigation, ShellSlot } from "../shell/shell-slots.tsx";
 import { FileDetails, type FileTab } from "./files/FileDetails.tsx";
-import { FileOpened } from "./files/FileOpened.tsx";
+import { FolderCrumbMenu } from "./files/FolderCrumbMenu.tsx";
+import {
+  FOLDER_COUNT_ATTEMPTS,
+  type FolderSortColumn,
+  nextOrder,
+  orderChoice,
+  orderFromChoice,
+  ORDER_CHOICES,
+  orderInAddress,
+  orderOf,
+  relativeTime,
+} from "./files/folder-order.ts";
+import { folderKeys } from "./files/folder-keys.ts";
 import { isLibraryPath, LibraryFilesPage } from "./files/LibraryFilesPage.tsx";
 import {
   FileSearchControls,
@@ -57,7 +69,9 @@ function StorageFilesPage({ path }: { readonly path: string }) {
   const navigate = useNavigate();
   const viewport = useShellViewport();
   const phone = viewport === "phone";
-  const ownPage = viewport !== "desktop";
+  const [wide, setWide] = useState(false);
+  const [recount, setRecount] = useState(0);
+  const ownPage = !wide;
   const { translate, locale, timeZone } = useI18n();
   const ready = scope.organizationId !== null;
   const atTop = path === "";
@@ -71,11 +85,6 @@ function StorageFilesPage({ path }: { readonly path: string }) {
     enabled: ready && !atTop,
   });
   const folder = chain.data?.at(-1) ?? null;
-  const entries = useInfiniteQuery({
-    ...storageFolderEntriesQueryOptions(api, scope, folder?.id ?? ""),
-    enabled: ready && folder !== null,
-  });
-
   const search = useSearch({ strict: false }) as {
     file?: string;
     tab?: FileTab;
@@ -85,9 +94,21 @@ function StorageFilesPage({ path }: { readonly path: string }) {
     kind?: string;
     by?: string;
     fact?: string;
-    view?: "open";
+    sort?: FolderSortColumn;
+    dir?: FolderOrder["direction"];
     in?: "all";
   };
+  const order = orderOf(search);
+  const entries = useInfiniteQuery({
+    ...storageFolderEntriesQueryOptions(
+      api,
+      scope,
+      folder?.id ?? "",
+      order,
+    ),
+    enabled: ready && folder !== null,
+  });
+
   const searchState: SearchState = {
     q: search.q ?? "",
     kind: search.kind,
@@ -115,7 +136,8 @@ function StorageFilesPage({ path }: { readonly path: string }) {
       kind?: string | undefined;
       by?: string | undefined;
       fact?: string | undefined;
-      view?: "open" | undefined;
+      sort?: FolderSortColumn | undefined;
+      dir?: FolderOrder["direction"] | undefined;
       in?: "all" | undefined;
     },
   ) => {
@@ -128,7 +150,8 @@ function StorageFilesPage({ path }: { readonly path: string }) {
       kind: search.kind,
       by: search.by,
       fact: search.fact,
-      view: search.view,
+      sort: search.sort,
+      dir: search.dir,
       in: search.in,
       ...next,
     };
@@ -141,7 +164,8 @@ function StorageFilesPage({ path }: { readonly path: string }) {
       kind?: string;
       by?: string;
       fact?: string;
-      view?: "open";
+      sort?: FolderSortColumn;
+      dir?: FolderOrder["direction"];
       in?: "all";
     } = {};
     if (merged.q !== undefined && merged.q !== "") query.q = merged.q;
@@ -151,7 +175,8 @@ function StorageFilesPage({ path }: { readonly path: string }) {
     if (merged.fact !== undefined && merged.kind !== undefined) {
       query.fact = merged.fact;
     }
-    if (merged.view !== undefined) query.view = merged.view;
+    if (merged.sort !== undefined) query.sort = merged.sort;
+    if (merged.dir !== undefined) query.dir = merged.dir;
     if (merged.in !== undefined) query.in = merged.in;
     if (merged.file !== undefined) query.file = merged.file;
     if (merged.tab !== undefined) query.tab = merged.tab;
@@ -171,6 +196,21 @@ function StorageFilesPage({ path }: { readonly path: string }) {
   const open = (target: string) =>
     void navigate({ to: "/files/$", params: { _splat: target.slice(1) } });
   const goTop = () => void navigate(leaveDeadEnd({ to: "/files" }));
+  const goUp = () => {
+    const above = path.slice(0, path.lastIndexOf("/"));
+    if (above === "") void navigate({ to: "/files" });
+    else open(above);
+  };
+  const changeOrder = (next: FolderOrder) => {
+    const written = orderInAddress(next);
+    setSearch({
+      sort: written.sort,
+      dir: written.dir,
+      file: undefined,
+      tab: undefined,
+      version: undefined,
+    });
+  };
 
   const nameOf = (item: StorageFolderItem) => {
     if (item.runFolder) return runFolderName(translate, item, item.name);
@@ -241,7 +281,6 @@ function StorageFilesPage({ path }: { readonly path: string }) {
               file: item.id,
               tab: undefined,
               version: undefined,
-              view: undefined,
             });
           }}
         >
@@ -266,24 +305,80 @@ function StorageFilesPage({ path }: { readonly path: string }) {
       {name(item)}
     </UI.Inline>
   );
-  const size = (item: StorageFolderItem) => {
-    if (item.kind === "folder" || item.sizeBytes === null) {
-      return translate("files.size.none");
-    }
-    const { value, unit } = sizeParts(item.sizeBytes);
+  const bytesText = (bytes: number) => {
+    const { value, unit } = sizeParts(bytes);
     return translate(`files.size.${unit}` as never, {
       value: formatNumber(value, locale, {
         maximumFractionDigits: unit === "bytes" ? 0 : 1,
       }),
     });
   };
+  const totalsKnown = (item: StorageFolderItem) =>
+    item.kind === "folder" && typeof item.totalBytes === "number" &&
+    typeof item.fileCount === "number";
+  const folderSizeText = (item: StorageFolderItem) => {
+    if (!totalsKnown(item)) {
+      return translate(
+        recount >= FOLDER_COUNT_ATTEMPTS
+          ? "files.size.uncounted"
+          : "files.size.counting",
+      );
+    }
+    return item.fileCount === 0
+      ? translate("files.size.emptyFolder")
+      : translate("files.size.folder", {
+        size: bytesText(item.totalBytes ?? 0),
+        count: item.fileCount ?? 0,
+      });
+  };
+  const size = (item: StorageFolderItem) => {
+    if (item.kind === "folder") return folderSizeText(item);
+    if (item.sizeBytes === null) return translate("files.size.none");
+    return bytesText(item.sizeBytes);
+  };
+  const phoneLine = (row: StorageFolderItem) =>
+    row.kind === "folder"
+      ? totalsKnown(row)
+        ? row.fileCount === 0
+          ? translate("files.size.emptyFolder")
+          : translate("files.size.folderPhone", {
+            size: bytesText(row.totalBytes ?? 0),
+            count: row.fileCount ?? 0,
+          })
+        : folderSizeText(row)
+      : [
+        row.kindName ? kindText(row.kindName, translate) : "",
+        row.durationMs === null || row.durationMs === undefined
+          ? ""
+          : durationText(row.durationMs),
+        row.madeByStepKey === null || row.madeByStepKey === undefined
+          ? ""
+          : unplacedStepTitle(translate, row.madeByStepKey),
+        size(row),
+        relativeTime(row.updatedAt, locale, Date.now()),
+      ].filter((part) => part !== "").join(" · ");
 
+  const chainItems = chain.data ?? [];
   const crumbs = [
     { label: translate("files.breadcrumb.root"), href: "/files" },
-    ...(chain.data ?? []).map((item) => ({
-      label: nameOf(item),
-      href: filesHref(item.path),
-    })),
+    ...chainItems.map((item, index) => {
+      const above = chainItems[index - 1];
+      return {
+        label: nameOf(item),
+        href: filesHref(item.path),
+        menu: (
+          <FolderCrumbMenu
+            parentId={above?.id ?? null}
+            parentName={above === undefined
+              ? translate("files.breadcrumb.root")
+              : nameOf(above)}
+            current={item}
+            nameOf={nameOf}
+            onOpen={open}
+          />
+        ),
+      };
+    }),
   ];
 
   const phoneFolder = phone && !atTop ? chain.data?.at(-1) : undefined;
@@ -304,10 +399,28 @@ function StorageFilesPage({ path }: { readonly path: string }) {
   const rows = atTop
     ? roots.data?.items ?? []
     : entries.data?.pages.flatMap((page) => page.items) ?? [];
+  const totalsPending = !atTop &&
+    rows.some((row) => row.kind === "folder" && !totalsKnown(row));
+  const { refetch: refetchEntries, isFetching: entriesFetching } = entries;
+  useEffect(() => {
+    setRecount(0);
+  }, [folder?.id, order.sort, order.direction]);
+  useEffect(() => {
+    if (!totalsPending || recount >= FOLDER_COUNT_ATTEMPTS || entriesFetching) {
+      return;
+    }
+    const timer = setTimeout(() => {
+      setRecount((attempts) => attempts + 1);
+      void refetchEntries();
+    }, 1500);
+    return () => clearTimeout(timer);
+  }, [totalsPending, recount, entriesFetching, refetchEntries]);
+  const fileRows = rows.filter((row) => row.kind === "file");
   const selected = search.file === undefined
     ? null
     : rows.find((row) => row.id === search.file && row.kind === "file") ??
       null;
+  const splitOpen = wide && selected !== null;
   // A link to a file past the first page: page the folder until it turns up.
   const wanted = search.file !== undefined && selected === null && !atTop;
   const { hasNextPage, isFetchingNextPage, isError, fetchNextPage } = entries;
@@ -322,6 +435,26 @@ function StorageFilesPage({ path }: { readonly path: string }) {
   const fileFinding = wanted && !fileMissing && !searching && !loading &&
     !entries.isError;
   const filePage = selected !== null && ownPage && !searching;
+  const position = selected === null
+    ? -1
+    : fileRows.findIndex((row) => row.id === selected.id);
+  const stepTo = (target: StorageFolderItem | undefined) => {
+    if (target !== undefined) {
+      setSearch({ file: target.id, tab: undefined, version: undefined });
+    }
+  };
+  const pager = filePage && position >= 0 && fileRows.length > 1
+    ? {
+      index: position + 1,
+      count: fileRows.length,
+      onPrevious: position > 0
+        ? () => stepTo(fileRows[position - 1])
+        : undefined,
+      onNext: position < fileRows.length - 1
+        ? () => stepTo(fileRows[position + 1])
+        : undefined,
+    }
+    : undefined;
   const shownIds = new Set(searching ? [] : rows.map((row) => row.id));
   const waiting = uploadList.filter((upload) =>
     upload.folderId === folder?.id &&
@@ -357,6 +490,7 @@ function StorageFilesPage({ path }: { readonly path: string }) {
         )
         : null}
       phone={ownPage}
+      pager={pager}
       backLabel={translate("files.back", {
         name: (chain.data?.at(-1) ? nameOf(chain.data.at(-1)!) : "") ||
           translate("files.breadcrumb.root"),
@@ -366,15 +500,11 @@ function StorageFilesPage({ path }: { readonly path: string }) {
       onRevision={(next) => setSearch({ version: next })}
       onTab={(next) =>
         setSearch({ tab: next === "details" ? undefined : next })}
-      opened={search.view === "open"}
-      onOpenView={() => setSearch({ view: "open" })}
-      onCloseView={() => setSearch({ view: undefined })}
       onClose={() =>
         setSearch({
           file: undefined,
           tab: undefined,
           version: undefined,
-          view: undefined,
         })}
     />
   );
@@ -397,21 +527,390 @@ function StorageFilesPage({ path }: { readonly path: string }) {
     );
   }
 
+  const listPane = (
+    <UI.Stack
+      gap="spacious"
+      data-testid="files-page"
+      onKeyDown={folderKeys({ atTop, goUp })}
+    >
+      {atTop || filePage || !phone || missing ? null : (
+        <UI.Link
+          href={crumbs.at(-2)?.href ?? "/files"}
+          variant="back"
+          onClick={(event) => {
+            event.preventDefault();
+            if (crumbs.length > 2) {
+              void navigate({
+                to: "/files/$",
+                params: {
+                  _splat: (crumbs.at(-2)?.href ?? "").slice(
+                    "/files/".length,
+                  ),
+                },
+              });
+            } else {
+              void navigate({ to: "/files" });
+            }
+          }}
+        >
+          {translate("files.back", {
+            name: crumbs.at(-2)?.label ??
+              translate("files.breadcrumb.root"),
+          })}
+        </UI.Link>
+      )}
+      {filePage ? null : (
+        <UI.PageHeader
+          variant="list"
+          flush
+          phoneTitle={phoneFolder === undefined ? "hidden" : undefined}
+          actionsLayout="inline"
+          title={phoneFolder === undefined
+            ? translate("files.title")
+            : nameOf(phoneFolder)}
+          subtitle={phone && !atTop
+            ? undefined
+            : translate("files.description")}
+          actions={phone ? uploadButton("files-upload") : undefined}
+        />
+      )}
+      {atTop || filePage || phone ? null : (
+        <UI.Breadcrumbs
+          aria-label={translate("files.breadcrumb")}
+          items={crumbs}
+        />
+      )}
+      {filePage ? null : (
+        <FileSearchControls
+          state={searchState}
+          atTop={atTop}
+          onChange={(next) =>
+            setSearch({
+              q: next.q,
+              type: next.type,
+              kind: next.kind,
+              by: next.by,
+              fact: next.fact,
+              in: next.everywhere && !atTop ? "all" : undefined,
+              file: undefined,
+              tab: undefined,
+              version: undefined,
+            })}
+        />
+      )}
+      {fileMissing
+        ? (
+          <UI.InlineNotice tone="information">
+            {translate("files.file.missing")}
+          </UI.InlineNotice>
+        )
+        : fileFinding
+        ? (
+          <LoadingArea>
+            <UI.Text variant="muted" role="status">
+              {translate("files.file.finding")}
+            </UI.Text>
+          </LoadingArea>
+        )
+        : null}
+      <DropArea onFiles={filePage ? null : dropFiles}>
+        {filePage || uploads === null
+          ? null
+          : <UploadList items={waiting} uploads={uploads} />}
+        {searching
+          ? (
+            <FileSearchResults
+              state={searchState}
+              folderPath={path}
+              onOpen={(hit) => {
+                const target = libraryItemTarget(hit);
+                if (target !== null) {
+                  void navigate(target);
+                  return;
+                }
+                const parent = hit.path.slice(0, hit.path.lastIndexOf("/"));
+                void navigate({
+                  to: "/files/$",
+                  params: { _splat: parent.slice(1) },
+                  search: hit.entryId !== null && hit.source === "files"
+                    ? { file: hit.entryId }
+                    : {},
+                });
+              }}
+            />
+          )
+          : missing
+          ? (
+            <UI.EmptyState
+              layout="centered"
+              title={translate("files.notFound.title")}
+              description={translate("files.notFound.description")}
+              action={
+                <UI.Button variant="secondary" onClick={goTop}>
+                  {translate("files.notFound.action")}
+                </UI.Button>
+              }
+            />
+          )
+          : failed
+          ? (
+            <UI.ErrorState
+              title={translate("files.error")}
+              action={
+                <UI.Button variant="secondary" onClick={retry}>
+                  {translate("files.retry")}
+                </UI.Button>
+              }
+            />
+          )
+          : loading
+          ? (
+            <LoadingArea
+              page
+              offlineMessage={translate("shell.states.areaOfflineFiles")}
+            >
+              <UI.Stack
+                aria-busy="true"
+                aria-label={translate("files.loading")}
+                data-testid="files-loading"
+                gap="compact"
+                role="status"
+              >
+                <UI.Skeleton shape="row" />
+                <UI.Skeleton shape="row" />
+                <UI.Skeleton shape="row" />
+              </UI.Stack>
+            </LoadingArea>
+          )
+          : detailsPanel !== null && ownPage
+          ? detailsPanel
+          : rows.length === 0
+          ? waiting.length > 0 ? null : (
+            <UI.EmptyState
+              layout="centered"
+              title={translate("files.empty.title")}
+              description={translate(
+                dropFiles === null
+                  ? "files.empty.description"
+                  : "files.empty.uploadDescription",
+              )}
+              action={uploadButton("files-upload-empty")}
+            />
+          )
+          : (
+            <UI.Stack gap="standard">
+              {phone && !atTop
+                ? (
+                  <UI.Combobox
+                    appearance="filter"
+                    label={translate("files.sort.label")}
+                    value={orderChoice(order)}
+                    onChange={(event) =>
+                      changeOrder(orderFromChoice(event.target.value))}
+                    options={ORDER_CHOICES.map((choice) => ({
+                      value: orderChoice(choice),
+                      label: translate(
+                        `files.sort.${choice.sort}.${choice.direction}`,
+                      ),
+                    }))}
+                  />
+                )
+                : null}
+              {phone
+                ? (
+                  <UI.Stack
+                    gap="none"
+                    role="list"
+                    aria-label={translate("files.table.caption")}
+                  >
+                    {rows.map((row) => (
+                      <div
+                        key={row.id}
+                        role="listitem"
+                        data-entry-id={row.id}
+                      >
+                        <UI.StackedRow
+                          leading={poster(row)}
+                          title={name(row)}
+                          titleLines="clamp"
+                          status={savedBadge(row)}
+                        >
+                          <UI.Text variant="caption">
+                            {atTop
+                              ? (() => {
+                                const key = rootNoteKey(row);
+                                return key === null ? "" : translate(key);
+                              })()
+                              : phoneLine(row)}
+                          </UI.Text>
+                        </UI.StackedRow>
+                      </div>
+                    ))}
+                  </UI.Stack>
+                )
+                : (
+                  <UI.DataTable<StorageFolderItem>
+                    caption={translate("files.table.caption")}
+                    captionHidden
+                    variant="ruled"
+                    inset="edge"
+                    rowLinks
+                    sort={atTop ? undefined : {
+                      id: order.sort === "modified" ? "changed" : order.sort,
+                      direction: order.direction === "asc"
+                        ? "ascending"
+                        : "descending",
+                    }}
+                    onSort={(id) =>
+                      changeOrder(
+                        nextOrder(
+                          order,
+                          id === "changed"
+                            ? "modified"
+                            : id as FolderSortColumn,
+                        ),
+                      )}
+                    rows={[...rows]}
+                    state="ready"
+                    getRowKey={(row) => row.id}
+                    getRowAttributes={(row) => ({
+                      "data-entry-id": row.id,
+                      ...(row.id === selected?.id
+                        ? { "data-selected": "true" }
+                        : {}),
+                    })}
+                    columns={atTop
+                      ? [
+                        {
+                          id: "name",
+                          width: "34%",
+                          header: translate("files.table.name"),
+                          cell: named,
+                        },
+                        {
+                          id: "what",
+                          header: translate("files.table.whatIsHere"),
+                          cell: (row) => {
+                            const key = rootNoteKey(row);
+                            return key === null
+                              ? null
+                              : (
+                                <UI.Text variant="muted">
+                                  {translate(key)}
+                                </UI.Text>
+                              );
+                          },
+                        },
+                      ]
+                      : [
+                        {
+                          id: "name",
+                          sortable: true,
+                          header: translate("files.table.name"),
+                          cell: (row) => (
+                            <UI.Inline gap="compact">
+                              {named(row)}
+                              {savedBadge(row)}
+                            </UI.Inline>
+                          ),
+                        },
+                        ...(splitOpen ? [] : [
+                          {
+                            id: "kind",
+                            width: rows.some(isVideo) ? "12%" : "20%",
+                            header: translate("files.table.kind"),
+                            cell: (row: StorageFolderItem) =>
+                              row.kind === "folder"
+                                ? translate("files.kind.folder")
+                                : row.kindName
+                                ? kindText(row.kindName, translate)
+                                : translate("files.kind.none"),
+                          },
+                        ]),
+                        ...(rows.some(isVideo) && !splitOpen
+                          ? [
+                            {
+                              id: "duration",
+                              width: "10%",
+                              header: translate("files.table.duration"),
+                              cell: (row: StorageFolderItem) =>
+                                row.durationMs === null ||
+                                  row.durationMs === undefined
+                                  ? ""
+                                  : durationText(row.durationMs),
+                            },
+                            {
+                              id: "madeBy",
+                              width: "16%",
+                              header: translate("files.table.madeBy"),
+                              cell: (row: StorageFolderItem) =>
+                                row.madeByStepKey === null ||
+                                  row.madeByStepKey === undefined
+                                  ? ""
+                                  : unplacedStepTitle(
+                                    translate,
+                                    row.madeByStepKey,
+                                  ),
+                            },
+                          ]
+                          : []),
+                        {
+                          id: "size",
+                          sortable: true,
+                          width: splitOpen
+                            ? "30%"
+                            : rows.some(isVideo)
+                            ? "14%"
+                            : "20%",
+                          align: "end",
+                          header: translate("files.table.size"),
+                          cell: size,
+                        },
+                        {
+                          id: "changed",
+                          sortable: true,
+                          width: "8.5rem",
+                          nowrap: true,
+                          header: translate("files.table.changed"),
+                          cell: (row) =>
+                            formatDate(new Date(row.updatedAt), locale, {
+                              dateStyle: "medium",
+                              timeZone,
+                            }),
+                        },
+                      ]}
+                  />
+                )}
+              {!atTop && entries.isFetchNextPageError
+                ? (
+                  <UI.AlertBanner tone="error">
+                    {translate("files.loadMoreError")}
+                  </UI.AlertBanner>
+                )
+                : null}
+              {!atTop && entries.hasNextPage
+                ? (
+                  <UI.Button
+                    variant="secondary"
+                    disabled={entries.isFetchingNextPage}
+                    onClick={() => void entries.fetchNextPage()}
+                  >
+                    {entries.isFetchingNextPage
+                      ? translate("files.loadingMore")
+                      : entries.isFetchNextPageError
+                      ? translate("files.retry")
+                      : translate("files.loadMore")}
+                  </UI.Button>
+                )
+                : null}
+            </UI.Stack>
+          )}
+      </DropArea>
+    </UI.Stack>
+  );
   return (
     <>
       <ShellActiveNavigation id="files" />
-      {detailsPanel !== null && !ownPage
-        ? (
-          <ShellSlot name="inspector">
-            <UI.InspectorPanel
-              label={translate("files.details.label")}
-              variant="column"
-            >
-              {detailsPanel}
-            </UI.InspectorPanel>
-          </ShellSlot>
-        )
-        : null}
       {filePage || phone || dropFiles === null
         ? null
         : (
@@ -419,369 +918,17 @@ function StorageFilesPage({ path }: { readonly path: string }) {
             {uploadButton("files-upload")}
           </ShellSlot>
         )}
-      <UI.Stack gap="spacious" data-testid="files-page">
-        {atTop || filePage || !phone || missing ? null : (
-          <UI.Link
-            href={crumbs.at(-2)?.href ?? "/files"}
-            variant="back"
-            onClick={(event) => {
-              event.preventDefault();
-              if (crumbs.length > 2) {
-                void navigate({
-                  to: "/files/$",
-                  params: {
-                    _splat: (crumbs.at(-2)?.href ?? "").slice(
-                      "/files/".length,
-                    ),
-                  },
-                });
-              } else {
-                void navigate({ to: "/files" });
-              }
-            }}
-          >
-            {translate("files.back", {
-              name: crumbs.at(-2)?.label ??
-                translate("files.breadcrumb.root"),
-            })}
-          </UI.Link>
-        )}
-        {filePage ? null : (
-          <UI.PageHeader
-            variant="list"
-            flush
-            phoneTitle={phoneFolder === undefined ? "hidden" : undefined}
-            actionsLayout="inline"
-            title={phoneFolder === undefined
-              ? translate("files.title")
-              : nameOf(phoneFolder)}
-            subtitle={phone && !atTop
-              ? undefined
-              : translate("files.description")}
-            actions={phone ? uploadButton("files-upload") : undefined}
-          />
-        )}
-        {atTop || filePage || phone ? null : (
-          <UI.Breadcrumbs
-            aria-label={translate("files.breadcrumb")}
-            items={crumbs}
-          />
-        )}
-        {filePage ? null : (
-          <FileSearchControls
-            state={searchState}
-            atTop={atTop}
-            onChange={(next) =>
-              setSearch({
-                q: next.q,
-                type: next.type,
-                kind: next.kind,
-                by: next.by,
-                fact: next.fact,
-                in: next.everywhere && !atTop ? "all" : undefined,
-                file: undefined,
-                tab: undefined,
-                version: undefined,
-              })}
-          />
-        )}
-        {fileMissing
-          ? (
-            <UI.InlineNotice tone="information">
-              {translate("files.file.missing")}
-            </UI.InlineNotice>
-          )
-          : fileFinding
-          ? (
-            <LoadingArea>
-              <UI.Text variant="muted" role="status">
-                {translate("files.file.finding")}
-              </UI.Text>
-            </LoadingArea>
-          )
-          : null}
-        <DropArea onFiles={filePage ? null : dropFiles}>
-          {filePage || uploads === null
-            ? null
-            : <UploadList items={waiting} uploads={uploads} />}
-          {searching
-            ? (
-              <FileSearchResults
-                state={searchState}
-                folderPath={path}
-                onOpen={(hit) => {
-                  const target = libraryItemTarget(hit);
-                  if (target !== null) {
-                    void navigate(target);
-                    return;
-                  }
-                  const parent = hit.path.slice(0, hit.path.lastIndexOf("/"));
-                  void navigate({
-                    to: "/files/$",
-                    params: { _splat: parent.slice(1) },
-                    search: hit.entryId !== null && hit.source === "files"
-                      ? { file: hit.entryId }
-                      : {},
-                  });
-                }}
-              />
-            )
-            : missing
-            ? (
-              <UI.EmptyState
-                layout="centered"
-                title={translate("files.notFound.title")}
-                description={translate("files.notFound.description")}
-                action={
-                  <UI.Button variant="secondary" onClick={goTop}>
-                    {translate("files.notFound.action")}
-                  </UI.Button>
-                }
-              />
-            )
-            : failed
-            ? (
-              <UI.ErrorState
-                title={translate("files.error")}
-                action={
-                  <UI.Button variant="secondary" onClick={retry}>
-                    {translate("files.retry")}
-                  </UI.Button>
-                }
-              />
-            )
-            : loading
-            ? (
-              <LoadingArea
-                page
-                offlineMessage={translate("shell.states.areaOfflineFiles")}
-              >
-                <UI.Stack
-                  aria-busy="true"
-                  aria-label={translate("files.loading")}
-                  data-testid="files-loading"
-                  gap="compact"
-                  role="status"
-                >
-                  <UI.Skeleton shape="row" />
-                  <UI.Skeleton shape="row" />
-                  <UI.Skeleton shape="row" />
-                </UI.Stack>
-              </LoadingArea>
-            )
-            : detailsPanel !== null && ownPage
-            ? detailsPanel
-            : search.view === "open" && selected !== null
-            ? (
-              <FileOpened
-                file={selected}
-                revision={search.version}
-                onBack={() => setSearch({ view: undefined })}
-              />
-            )
-            : rows.length === 0
-            ? waiting.length > 0 ? null : (
-              <UI.EmptyState
-                layout="centered"
-                title={translate("files.empty.title")}
-                description={translate(
-                  dropFiles === null
-                    ? "files.empty.description"
-                    : "files.empty.uploadDescription",
-                )}
-                action={uploadButton("files-upload-empty")}
-              />
-            )
-            : (
-              <UI.Stack gap="standard">
-                {phone
-                  ? (
-                    <UI.Stack
-                      gap="none"
-                      role="list"
-                      aria-label={translate("files.table.caption")}
-                    >
-                      {rows.map((row) => (
-                        <div
-                          key={row.id}
-                          role="listitem"
-                          data-entry-id={row.id}
-                        >
-                          <UI.StackedRow
-                            leading={poster(row)}
-                            title={name(row)}
-                            titleLines="clamp"
-                            status={savedBadge(row)}
-                          >
-                            <UI.Text variant="caption">
-                              {atTop
-                                ? (() => {
-                                  const key = rootNoteKey(row);
-                                  return key === null ? "" : translate(key);
-                                })()
-                                : [
-                                  row.kind === "folder"
-                                    ? translate("files.kind.folder")
-                                    : row.kindName
-                                    ? kindText(row.kindName, translate)
-                                    : "",
-                                  row.durationMs === null ||
-                                    row.durationMs === undefined
-                                    ? ""
-                                    : durationText(row.durationMs),
-                                  row.madeByStepKey === null ||
-                                    row.madeByStepKey === undefined
-                                    ? ""
-                                    : unplacedStepTitle(
-                                      translate,
-                                      row.madeByStepKey,
-                                    ),
-                                  row.kind === "file" ? size(row) : "",
-                                  formatDate(new Date(row.updatedAt), locale, {
-                                    dateStyle: "medium",
-                                    timeZone,
-                                  }),
-                                ].filter((part) => part !== "").join(" · ")}
-                            </UI.Text>
-                          </UI.StackedRow>
-                        </div>
-                      ))}
-                    </UI.Stack>
-                  )
-                  : (
-                    <UI.DataTable<StorageFolderItem>
-                      caption={translate("files.table.caption")}
-                      captionHidden
-                      variant="ruled"
-                      inset="edge"
-                      rows={[...rows]}
-                      state="ready"
-                      getRowKey={(row) => row.id}
-                      getRowAttributes={(row) => ({
-                        "data-entry-id": row.id,
-                        ...(row.id === selected?.id
-                          ? { "data-selected": "true" }
-                          : {}),
-                      })}
-                      columns={atTop
-                        ? [
-                          {
-                            id: "name",
-                            width: "34%",
-                            header: translate("files.table.name"),
-                            cell: named,
-                          },
-                          {
-                            id: "what",
-                            header: translate("files.table.whatIsHere"),
-                            cell: (row) => {
-                              const key = rootNoteKey(row);
-                              return key === null
-                                ? null
-                                : (
-                                  <UI.Text variant="muted">
-                                    {translate(key)}
-                                  </UI.Text>
-                                );
-                            },
-                          },
-                        ]
-                        : [
-                          {
-                            id: "name",
-                            header: translate("files.table.name"),
-                            cell: (row) => (
-                              <UI.Inline gap="compact">
-                                {named(row)}
-                                {savedBadge(row)}
-                              </UI.Inline>
-                            ),
-                          },
-                          {
-                            id: "kind",
-                            width: rows.some(isVideo) ? "12%" : "20%",
-                            header: translate("files.table.kind"),
-                            cell: (row) =>
-                              row.kind === "folder"
-                                ? translate("files.kind.folder")
-                                : row.kindName
-                                ? kindText(row.kindName, translate)
-                                : translate("files.kind.none"),
-                          },
-                          ...(rows.some(isVideo)
-                            ? [
-                              {
-                                id: "duration",
-                                width: "10%",
-                                header: translate("files.table.duration"),
-                                cell: (row: StorageFolderItem) =>
-                                  row.durationMs === null ||
-                                    row.durationMs === undefined
-                                    ? ""
-                                    : durationText(row.durationMs),
-                              },
-                              {
-                                id: "madeBy",
-                                width: "16%",
-                                header: translate("files.table.madeBy"),
-                                cell: (row: StorageFolderItem) =>
-                                  row.madeByStepKey === null ||
-                                    row.madeByStepKey === undefined
-                                    ? ""
-                                    : unplacedStepTitle(
-                                      translate,
-                                      row.madeByStepKey,
-                                    ),
-                              },
-                            ]
-                            : []),
-                          {
-                            id: "size",
-                            width: rows.some(isVideo) ? "10%" : "14%",
-                            align: "end",
-                            header: translate("files.table.size"),
-                            cell: size,
-                          },
-                          {
-                            id: "changed",
-                            width: "8.5rem",
-                            nowrap: true,
-                            header: translate("files.table.changed"),
-                            cell: (row) =>
-                              formatDate(new Date(row.updatedAt), locale, {
-                                dateStyle: "medium",
-                                timeZone,
-                              }),
-                          },
-                        ]}
-                    />
-                  )}
-                {!atTop && entries.isFetchNextPageError
-                  ? (
-                    <UI.AlertBanner tone="error">
-                      {translate("files.loadMoreError")}
-                    </UI.AlertBanner>
-                  )
-                  : null}
-                {!atTop && entries.hasNextPage
-                  ? (
-                    <UI.Button
-                      variant="secondary"
-                      disabled={entries.isFetchingNextPage}
-                      onClick={() => void entries.fetchNextPage()}
-                    >
-                      {entries.isFetchingNextPage
-                        ? translate("files.loadingMore")
-                        : entries.isFetchNextPageError
-                        ? translate("files.retry")
-                        : translate("files.loadMore")}
-                    </UI.Button>
-                  )
-                  : null}
-              </UI.Stack>
-            )}
-        </DropArea>
-      </UI.Stack>
+      <UI.SplitPane
+        list={listPane}
+        viewer={wide ? detailsPanel : null}
+        onWideChange={setWide}
+        handleLabel={translate("files.split.resize")}
+        handleTitle={translate("files.split.hint")}
+        valueText={(width) =>
+          translate("files.split.valueText", { width: String(width) })}
+        chipText={(width) =>
+          translate("files.split.chip", { width: String(width) })}
+      />
     </>
   );
 }

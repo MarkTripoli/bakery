@@ -100,6 +100,8 @@ export type Entry = {
   runStepPasses?: { loop: "forEach" | "repeat"; pass: number; max: number }[];
   canAddFiles?: boolean;
   version?: number;
+  totalBytes?: number | null;
+  fileCount?: number | null;
 };
 
 export type Version = {
@@ -364,6 +366,8 @@ const item = (entry: Entry) => ({
   kindName: entry.kindName ?? null,
   mediaType: entry.mediaType ?? null,
   sizeBytes: entry.kind === "file" ? entry.sizeBytes ?? 0 : null,
+  totalBytes: entry.kind === "folder" ? entry.totalBytes ?? null : null,
+  fileCount: entry.kind === "folder" ? entry.fileCount ?? null : null,
   artifactId: entry.artifactId === undefined || entry.artifactId === null
     ? null
     : uuid(entry.artifactId),
@@ -401,6 +405,8 @@ export async function filesFixture(page: Page, options: FilesOptions = {}) {
   const tree = options.tree ?? TREE;
   const seen = {
     entries: [] as string[],
+    /** The sort and direction each folder read asked for. */
+    orders: [] as string[],
     versions: 0,
     uses: 0,
     /** The revision each content read asked for; null for the current one. */
@@ -442,6 +448,9 @@ export async function filesFixture(page: Page, options: FilesOptions = {}) {
       const url = new URL(route.request().url());
       const id = url.pathname.split("/")[4]!;
       seen.entries.push(id);
+      const sort = url.searchParams.get("sort") ?? "name";
+      const direction = url.searchParams.get("direction") ?? "asc";
+      seen.orders.push(`${sort}:${direction}`);
       if (options.holdAfterFirstPage && url.searchParams.has("cursor")) {
         return;
       }
@@ -466,9 +475,16 @@ export async function filesFixture(page: Page, options: FilesOptions = {}) {
       }
       const all = tree
         .filter((entry) => entry.parent !== null && uuid(entry.parent) === id)
-        .sort((a, b) =>
-          listRank(a) - listRank(b) || a.name.localeCompare(b.name)
-        );
+        .sort((a, b) => {
+          const by = sort === "size"
+            ? (a.totalBytes ?? a.sizeBytes ?? 0) -
+              (b.totalBytes ?? b.sizeBytes ?? 0)
+            : sort === "modified"
+            ? (a.updatedAt ?? "").localeCompare(b.updatedAt ?? "")
+            : a.name.localeCompare(b.name);
+          return listRank(a) - listRank(b) ||
+            (direction === "desc" ? -by : by) || a.name.localeCompare(b.name);
+        });
       const size = options.pageSize ?? 50;
       const start = Number(url.searchParams.get("cursor") ?? "0");
       const slice = all.slice(start, start + size);

@@ -7750,6 +7750,122 @@
       "paperAbsentReason": "Designed in the #70 UX design revision 2 (comment 7087868212); no Paper frame names it."
     },
     {
+      "id": "ui.splitPane",
+      "name": "SplitPane",
+      "description": "Lays a list and a viewer side by side when the centre is wide enough, with a handle between them that the person drags to change the split; on a narrower centre it shows the list alone.",
+      "level": "organism",
+      "owner": "Mark Tripoli",
+      "storyTitle": "Bakery/Organisms/SplitPane",
+      "usage": {
+        "whenToUse": "Show a list and the item opened from it at once on a wide centre, for example the files list beside the open file.",
+        "whenNotToUse": "Do not use it for a side panel of tools or details, which belongs to the app shell, or where the open item should replace the list.",
+        "ruleIds": [
+          "ui.semantic-import",
+          "ui.layout-containment",
+          "ui.accessible-control",
+          "ui.translated-copy"
+        ],
+        "alternatives": [],
+        "replacesElements": [],
+        "allowedLevels": [
+          "organism",
+          "template",
+          "page",
+          "app"
+        ]
+      },
+      "paper": [],
+      "a11y": {
+        "role": "separator",
+        "accessibleName": "aria-label",
+        "keyboard": [
+          "Arrow keys resize the viewer by a step",
+          "Home and End jump to the minimum and maximum"
+        ]
+      },
+      "tokens": [
+        "--border-default",
+        "--border-hairline",
+        "--space-0",
+        "--space-4"
+      ],
+      "variants": [
+        "default"
+      ],
+      "states": [
+        "idle",
+        "dragging"
+      ],
+      "themes": [
+        "light",
+        "dark"
+      ],
+      "layoutProfiles": [
+        "sheet",
+        "pane",
+        "rail"
+      ],
+      "pointerProfiles": [
+        "coarse",
+        "fine"
+      ],
+      "requirementIds": [
+        "theme.paired",
+        "layout.reflow",
+        "pointer.independent",
+        "a11y.semantic-focus",
+        "i18n.translated-logical"
+      ],
+      "requiredCases": [
+        {
+          "id": "contract",
+          "description": "Exercises the documented SplitPane states across required contexts.",
+          "variants": [
+            "default"
+          ],
+          "states": [
+            "idle",
+            "dragging"
+          ],
+          "baselineIds": []
+        }
+      ],
+      "evidenceRefs": [
+        "design.components"
+      ],
+      "status": "implemented",
+      "coverage": {
+        "automated": {
+          "theme:light": [
+            "runtime:ui.splitPane.contract.desktop-light-fine"
+          ],
+          "theme:dark": [
+            "suite:storybook.canonical-dark-axe"
+          ],
+          "layout:sheet": [
+            "suite:storybook.canonical-reflow"
+          ],
+          "layout:pane": [
+            "suite:storybook.canonical-reflow"
+          ],
+          "layout:rail": [
+            "runtime:ui.splitPane.contract.desktop-light-fine"
+          ],
+          "pointer:fine": [
+            "runtime:ui.splitPane.contract.desktop-light-fine"
+          ],
+          "pointer:coarse": [
+            "suite:storybook.coarse-targets"
+          ]
+        },
+        "notApplicable": {},
+        "visualContexts": [
+          "desktop-light-fine"
+        ]
+      },
+      "paperAbsentReason": "Designed in the 2026-12-09 owner critiques design, section Files: where a file opens; no Paper frame names it."
+    },
+    {
       "id": "ui.emptyState",
       "name": "EmptyState",
       "description": "Names why a bounded collection is empty and offers an appropriate next action.",

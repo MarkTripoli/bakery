@@ -1769,7 +1769,8 @@ function validateFilesSearch(
   kind?: string;
   by?: string;
   fact?: string;
-  view?: "open";
+  sort?: "name" | "size" | "modified";
+  dir?: "asc" | "desc";
   in?: "all";
 } {
   return {
@@ -1791,7 +1792,13 @@ function validateFilesSearch(
     ...(typeof search.by === "string" && search.by !== ""
       ? { by: search.by.slice(0, 64) }
       : {}),
-    ...(search.view === "open" ? { view: "open" as const } : {}),
+    ...(search.sort === "name" || search.sort === "size" ||
+        search.sort === "modified"
+      ? { sort: search.sort }
+      : {}),
+    ...(search.dir === "asc" || search.dir === "desc"
+      ? { dir: search.dir }
+      : {}),
     ...(typeof search.fact === "string" && search.fact.includes(":")
       ? { fact: search.fact.slice(0, 700) }
       : {}),

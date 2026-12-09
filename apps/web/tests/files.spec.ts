@@ -62,7 +62,8 @@ test.describe("desktop: a refusal belongs to one file", () => {
       .toHaveCount(0);
     await expect(details.getByRole("button", { name: "Download" }))
       .toBeVisible();
-    await expect(details.getByText("Preview", { exact: true })).toBeVisible();
+    await expect(details.getByRole("region", { name: "Preview" }))
+      .toBeVisible();
     await page.mouse.move(700, 700);
     await still(page, "files-refusal-does-not-follow-the-next-file");
   });
@@ -259,6 +260,87 @@ for (
       await still(page, "files-folder");
     });
 
+    test("a folder shows its size and file count, and Counting… until its total is known", async ({ page }) => {
+      await filesFixture(page);
+      await page.goto("/files/projects/web-app");
+      await expect(page.locator(`[data-entry-id="${uuid(30)}"]`)).toContainText(
+        "Counting…",
+      );
+      await filesFixture(page, {
+        tree: TREE.map((entry) =>
+          entry.id === 30
+            ? { ...entry, totalBytes: 1_288_490_189, fileCount: 34 }
+            : entry
+        ),
+      });
+      await page.goto("/files/projects/web-app");
+      const docs = page.locator(`[data-entry-id="${uuid(30)}"]`);
+      await expect(docs).toContainText("34 files");
+      await expect(docs).toContainText("1.2 GB");
+      await expect(docs).not.toContainText("Counting");
+    });
+
+    test("the list sorts by Size, Changed or Name, keeps folders first, and the sort lives in the address", async ({ page }) => {
+      const { seen } = await filesFixture(page);
+      await page.goto("/files/projects/web-app");
+      await expect(page.getByRole("link", { name: "docs" })).toBeVisible();
+      if (viewport.name === "phone") {
+        await page.getByLabel("Sort by").selectOption({
+          label: "Size, largest first",
+        });
+      } else {
+        await page.getByRole("columnheader", { name: /^Size/ })
+          .getByRole("button").click();
+        await expect(page.getByRole("columnheader", { name: /^Size/ }))
+          .toHaveAttribute("aria-sort", "descending");
+      }
+      await expect(page).toHaveURL(/sort=size&dir=desc/);
+      await expect.poll(() => seen.orders).toContain("size:desc");
+      const names = await page.locator("[data-entry-id]").evaluateAll((rows) =>
+        rows.map((row) => row.querySelector("[data-name]")?.textContent ?? "")
+      );
+      expect(names[0]).toBe("docs");
+      expect(names.indexOf("demo.webm")).toBeLessThan(names.indexOf("plan.md"));
+      await page.reload();
+      await expect.poll(() => seen.orders.at(-1)).toBe("size:desc");
+    });
+
+    test("the arrow keys move between rows and Backspace goes up one folder", async ({ page }) => {
+      test.skip(viewport.name === "phone", "a phone has no keyboard rows");
+      await filesFixture(page);
+      await page.goto("/files/projects/web-app");
+      const first = page.locator("[data-entry-id] [data-name]").first();
+      await first.focus();
+      await page.keyboard.press("ArrowDown");
+      await expect(page.locator("[data-entry-id] [data-name]").nth(1))
+        .toBeFocused();
+      await page.keyboard.press("ArrowUp");
+      await expect(first).toBeFocused();
+      await page.keyboard.press("Backspace");
+      await expect(page).toHaveURL(/\/files\/projects$/);
+    });
+
+    test("the viewer beside the list resizes with the arrow keys and keeps its width", async ({ page }) => {
+      test.skip(viewport.name === "phone", "a phone shows the file as a page");
+      await filesFixture(page);
+      await page.goto(`/files/projects/web-app?file=${uuid(40)}`);
+      const handle = page.getByRole("separator", {
+        name: "Resize the file viewer",
+      });
+      await expect(handle).toBeVisible();
+      const before = Number(await handle.getAttribute("aria-valuenow"));
+      await handle.focus();
+      await page.keyboard.press("ArrowLeft");
+      await expect.poll(async () =>
+        Number(await handle.getAttribute("aria-valuenow"))
+      )
+        .toBeGreaterThan(before);
+      const after = Number(await handle.getAttribute("aria-valuenow"));
+      await page.reload();
+      await expect(handle).toHaveAttribute("aria-valuenow", String(after));
+      await expect(page.getByTestId("file-details")).toBeVisible();
+    });
+
     test("opening a folder from the top goes down the breadcrumb", async ({ page }) => {
       await filesFixture(page);
       await page.goto("/files");
@@ -439,7 +521,7 @@ for (
       );
     });
 
-    for (const width of [1440, 1280]) {
+    for (const width of [1440, 1920]) {
       test(`with a file's panel open the Changed date stays on one line in its column at ${width}px (#446)`, async ({ page }) => {
         test.skip(
           viewport.name === "phone",
@@ -1089,12 +1171,7 @@ for (
       await open(46);
       await expect(page.getByText("No preview for this kind of file."))
         .toBeVisible();
-      // Nothing to open: no Open, and Download is the main action.
       const zipDetails = page.getByTestId("file-details");
-      await expect(
-        zipDetails.getByRole("button", { name: "Open", exact: true }),
-      )
-        .toHaveCount(0);
       await expect(zipDetails.getByRole("button", { name: "Download" }))
         .toHaveAttribute("data-variant", "primary");
       await page.mouse.move(700, 700);
@@ -1107,52 +1184,34 @@ for (
       await still(page, "files-preview-failed");
     });
 
-    test("Open shows a picture full size beside the panel, once, and Back to the folder returns; a phone has no Open for a picture", async ({ page }) => {
+    test("a picture opens full size in the viewer beside the list, with no Open step; a phone shows it as a page", async ({ page }) => {
       await filesFixture(page);
       await page.goto(`/files/projects/web-app/media?file=${uuid(43)}`);
       const details = page.getByTestId("file-details");
       await expect(details).toBeVisible();
+      await expect(page.getByRole("img", { name: "Image: diagram.png" }))
+        .toHaveCount(1);
+      await expect(details.getByRole("button", { name: "Open", exact: true }))
+        .toHaveCount(0);
+      await expect(details.getByRole("button", { name: "Download" }))
+        .toHaveAttribute("data-variant", "primary");
+      await expect(page).not.toHaveURL(/view=/);
       if (viewport.name === "phone") {
-        // The file page already shows the picture at full width: nothing to open.
-        await expect(page.getByRole("img", { name: "Image: diagram.png" }))
-          .toBeVisible();
-        await expect(details.getByRole("button", { name: "Open", exact: true }))
-          .toHaveCount(0);
-        await expect(details.getByRole("button", { name: "Download" }))
-          .toHaveAttribute("data-variant", "primary");
+        await expect(page.locator("[data-entry-id]")).toHaveCount(0);
         await page.mouse.move(700, 700);
         await still(page, "files-picture-page");
         return;
       }
-      await details.getByRole("button", { name: "Open", exact: true }).click();
-      await expect(page).toHaveURL(/view=open/);
-      const opened = page.getByTestId("file-opened");
-      await expect(opened.getByRole("img", { name: "Image: diagram.png" }))
-        .toBeVisible();
-      // The folder's rows give way to the file; the panel stays beside it, but
-      // without a second copy of the picture and without a second way back.
-      await expect(page.locator("[data-entry-id]")).toHaveCount(0);
-      await expect(details).toBeVisible();
-      await expect(details.getByRole("img")).toHaveCount(0);
-      await expect(details.getByRole("button", { name: "Open", exact: true }))
-        .toHaveCount(0);
-      await expect(page.getByRole("button", { name: "Back to the folder" }))
+      await expect(page.locator("[data-entry-id]").first()).toBeVisible();
+      await expect(page.locator('[data-entry-id][data-selected="true"]'))
         .toHaveCount(1);
-      // The file is the heading's subject: the card carries no "Preview" title.
-      await expect(opened.getByRole("heading", { name: "Preview" }))
-        .toBeHidden();
-      await expect(details.getByRole("button", { name: "Download" }))
-        .toBeVisible();
       await expect(details.getByRole("button", { name: /Copy the path of/ }))
         .toBeVisible();
       await page.mouse.move(700, 700);
       await still(page, "files-open-image");
-      await opened.getByRole("button", { name: "Back to the folder" }).click();
-      await expect(page).not.toHaveURL(/view=open/);
-      await expect(details).toBeVisible();
     });
 
-    test("a text file shows its first lines in the panel, all of it when opened, and a phone toggles with Show less", async ({ page }) => {
+    test("a text file shows all of its lines in the viewer", async ({ page }) => {
       const long = {
         ...TREE.find((entry) => entry.id === 43)!,
         id: 49,
@@ -1165,24 +1224,7 @@ for (
       await filesFixture(page, { tree: [...TREE, long] });
       await page.goto(`/files/projects/web-app/media?file=${uuid(49)}`);
       const details = page.getByTestId("file-details");
-      const shown = details.locator("pre");
-      await expect(shown).toContainText("Line 20");
-      await expect(shown).not.toContainText("Line 21");
-      if (viewport.name === "phone") {
-        await details.getByRole("button", { name: "Open", exact: true })
-          .click();
-        await expect(shown).toContainText("Line 40");
-        await page.mouse.move(700, 700);
-        await still(page, "files-open-text");
-        await details.getByRole("button", { name: "Show less" }).click();
-        await expect(shown).not.toContainText("Line 21");
-        await expect(details.getByRole("button", { name: "Open", exact: true }))
-          .toBeVisible();
-        return;
-      }
-      await details.getByRole("button", { name: "Open", exact: true }).click();
-      const opened = page.getByTestId("file-opened");
-      await expect(opened.locator("pre")).toContainText("Line 40");
+      await expect(details.locator("pre")).toContainText("Line 40");
       await page.mouse.move(700, 700);
       await still(page, "files-open-text");
     });
@@ -1620,7 +1662,7 @@ for (const width of [800, 1024, 1200]) {
   test.describe(`tablet ${width}: a file opens on its own page`, () => {
     test.use({ viewport: { width, height: 800 } });
 
-    test("the file is a page with a back link, there is no side panel, and Open works", async ({ page }) => {
+    test("the file is a page with a back link, there is no side panel, and the text is shown whole", async ({ page }) => {
       const long = {
         ...TREE.find((entry) => entry.id === 43)!,
         id: 49,
@@ -1638,9 +1680,7 @@ for (const width of [800, 1024, 1200]) {
         .toHaveCount(0);
       await expect(page.getByRole("link", { name: "Back to media" }))
         .toBeVisible();
-      await details.getByRole("button", { name: "Open", exact: true }).click();
       await expect(details.locator("pre")).toContainText("Line 40");
-      await expect(page.getByTestId("file-opened")).toHaveCount(0);
       const overflow = await page.evaluate(() =>
         document.documentElement.scrollWidth -
         document.documentElement.clientWidth

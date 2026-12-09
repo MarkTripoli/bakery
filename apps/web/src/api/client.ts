@@ -855,6 +855,10 @@ export type OutputReadPage = ClientOutputMap["OutputReadPage"];
 
 export type StorageFolderPage = ClientOutputMap["Page<StorageFolderItem>"];
 export type StorageFolderItem = StorageFolderPage["items"][number];
+export type FolderOrder = {
+  readonly sort: "name" | "size" | "modified";
+  readonly direction: "asc" | "desc";
+};
 export type StorageFileVersionPage =
   ClientOutputMap["Page<StorageFileVersion>"];
 export type StorageFileVersion = StorageFileVersionPage["items"][number];
@@ -949,12 +953,12 @@ export type BakeryApiClient = {
       organizationId: string,
       signal?: AbortSignal,
     ) => Promise<ApiResult<StorageFolderPage>>;
-    /** One folder's entries, folders first, by name. */
     readonly entries: (
       organizationId: string,
       folderId: string,
       cursor?: string,
       signal?: AbortSignal,
+      order?: FolderOrder,
     ) => Promise<ApiResult<StorageFolderPage>>;
     readonly versions: (
       organizationId: string,
@@ -5219,7 +5223,7 @@ export function createBakeryApiClient({
           return failed(error);
         }
       },
-      async entries(org, folderId, cursor, signal) {
+      async entries(org, folderId, cursor, signal, order) {
         const scoped = createBakeryClient({
           baseUrl,
           fetch: fetchImpl,
@@ -5232,6 +5236,10 @@ export function createBakeryApiClient({
               id: folderId,
               cursor,
               limit: 50,
+              ...(order === undefined ? {} : {
+                sort: order.sort,
+                direction: order.direction,
+              }),
             }, { signal }),
           };
         } catch (error) {
