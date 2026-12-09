@@ -112,6 +112,16 @@ function readInput(value: unknown): PreviewInput | undefined {
   return { startId, revision, command, port: port ?? null };
 }
 
+function redactSecrets(value: string, secrets: readonly string[]): string {
+  let redacted = value;
+  for (const secret of secrets) {
+    if (secret.length >= MIN_SECRET_LENGTH) {
+      redacted = redacted.split(secret).join("[redacted]");
+    }
+  }
+  return redacted;
+}
+
 class LogTail {
   #text = "";
   readonly #decoder = new TextDecoder();
@@ -135,13 +145,7 @@ class LogTail {
   }
 
   text(): string {
-    let redacted = this.#text;
-    for (const secret of this.secrets) {
-      if (secret.length >= MIN_SECRET_LENGTH) {
-        redacted = redacted.split(secret).join("[redacted]");
-      }
-    }
-    return redacted.slice(-this.limit);
+    return redactSecrets(this.#text, this.secrets).slice(-this.limit);
   }
 }
 
@@ -167,6 +171,7 @@ type RunContext = Readonly<{
   proof: AttemptProof;
   input: PreviewInput;
   workspace: string;
+  stateDir: string;
   signal: AbortSignal;
   output: NativeOutputSink | undefined;
   options: PreviewExecutorOptions;
@@ -190,11 +195,19 @@ function progressBody(
 }
 
 async function runPreview(context: RunContext): Promise<ExecutionOutcome> {
-  const { assignment, proof, input, workspace, signal, options, limits } =
-    context;
+  const {
+    assignment,
+    proof,
+    input,
+    workspace,
+    stateDir,
+    signal,
+    options,
+    limits,
+  } = context;
   const attemptId = assignment.attemptId;
   const log = new LogTail(limits.logTailChars, options.redactionSecrets ?? []);
-  const home = join(options.stateDir!, "preview-homes", attemptId);
+  const home = join(stateDir, "preview-homes", attemptId);
   await mkdir(home, { recursive: true, mode: 0o700 });
   let tunnel: OpenPreviewTunnel | undefined;
   let teardown: ReturnType<typeof killHarnessProcessGroup> | undefined;
@@ -311,6 +324,7 @@ async function runPreview(context: RunContext): Promise<ExecutionOutcome> {
       return undefined;
     };
 
+    const portSearchSeconds = Math.round(limits.portSearchMs / 1000);
     const deadline = Date.now() + limits.portSearchMs;
     let nextReport = 0;
     let port: number | undefined;
@@ -331,8 +345,8 @@ async function runPreview(context: RunContext): Promise<ExecutionOutcome> {
         return await fail(
           "port_not_found",
           input.port === null
-            ? "The command did not open a port in 60 seconds."
-            : `Nothing answered on port ${input.port} in 60 seconds.`,
+            ? `The command did not open a port in ${portSearchSeconds} seconds.`
+            : `Nothing answered on port ${input.port} in ${portSearchSeconds} seconds.`,
           null,
         );
       }
@@ -434,6 +448,16 @@ export async function executePreview(
       FAILURE_TITLE,
     );
   }
+  const stateDir = options.stateDir;
+  if (stateDir === undefined) {
+    return harnessFault(
+      "PREVIEW_STATE_DIR_MISSING",
+      "This worker has no state folder, so the preview cannot start.",
+      422,
+      false,
+      FAILURE_TITLE,
+    );
+  }
   const limits = { ...PREVIEW_LIMITS, ...options.limits };
   let started = false;
   const outcome = await withWritableCheckout(
@@ -448,6 +472,7 @@ export async function executePreview(
         proof,
         input,
         workspace,
+        stateDir,
         signal,
         output,
         options,
@@ -463,7 +488,8 @@ export async function executePreview(
         phase: "failed",
         failureCode: "checkout_failed",
         failureDetail: typeof fault.detail === "string"
-          ? fault.detail.slice(0, 500)
+          ? redactSecrets(fault.detail, options.redactionSecrets ?? [])
+            .slice(0, 500)
           : "The commit could not be checked out on this machine.",
         logTail: "",
         port: null,

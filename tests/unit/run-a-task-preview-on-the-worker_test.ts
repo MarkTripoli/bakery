@@ -312,6 +312,22 @@ test("the time limit ends a ready preview", async () => {
   assertEquals(alive(await pidOf(pidFile)), false);
 });
 
+test("a worker with no state folder refuses to start a preview", async () => {
+  const { assignment, scratch } = await fixture(() => "true");
+  const { client, recorded } = recordingClient();
+  const executor = createPreviewExecutor(inner, {
+    repository: () => Promise.resolve(scratch.dir),
+    stateDir: undefined,
+    client,
+  });
+  const outcome = await executor.execute(
+    assignment,
+    new AbortController().signal,
+  );
+  assertEquals(outcome.status, "failed");
+  assertEquals(recorded.events, []);
+});
+
 test("a commit that cannot be checked out fails with checkout_failed", async () => {
   const { assignment, executor, recorded } = await fixture(() => "true");
   const outcome = await executor.execute(
