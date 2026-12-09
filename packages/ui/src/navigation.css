@@ -116,7 +116,7 @@
 }
 
 a.bakery-application-rail__link:hover {
-  background: var(--accent-wash);
+  background: var(--muted);
   color: var(--ink-primary);
 }
 
@@ -2065,14 +2065,11 @@ a.bakery-application-rail__link:hover {
   font: var(--text-title);
 }
 
-/* V-0 `reauth` invalid (auth.js `reauth`): the error lives in the notice above
-   the form; the mock leaves the password box on its neutral border. The input
-   keeps `aria-invalid`, so assistive technology still hears the failure. */
 .ui-auth-entry
   form[data-form="reauth"]
   .ui-password-input[data-state="invalid"]
   .ui-password-input__field {
-  border-color: var(--input);
+  border-color: var(--destructive);
 }
 
 /* Paper's `heading(title, description)` helper — the title/description pair
@@ -2159,7 +2156,7 @@ a.bakery-application-rail__link:hover {
   margin-block: var(--space-0); /* the frame is already the 44px target */
 }
 .ui-settings-content .ui-link--button::before {
-  border-color: var(--input);
+  border-color: var(--control-edge);
   inset: var(--space-0);
 }
 .ui-settings-content .ui-description-item .ui-link {

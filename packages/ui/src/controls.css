@@ -93,7 +93,7 @@ input:not([type="hidden"], [type="radio"], [type="checkbox"]) {
   padding-block: var(--space-0);
 }
 .ui-button--outline:hover:not(:disabled, [aria-disabled="true"]) {
-  background: var(--accent-wash);
+  background: var(--muted);
 }
 .ui-button--outline .ui-icon {
   stroke-width: var(--icon-stroke-compact);
@@ -103,7 +103,7 @@ input:not([type="hidden"], [type="radio"], [type="checkbox"]) {
   color: var(--ink-secondary);
 }
 .ui-button--quiet:hover:not(:disabled, [aria-disabled="true"]) {
-  background: var(--accent-wash);
+  background: var(--muted);
   color: var(--ink-primary);
 }
 .ui-icon-button {
@@ -111,7 +111,7 @@ input:not([type="hidden"], [type="radio"], [type="checkbox"]) {
   color: var(--ink-muted);
 }
 .ui-icon-button:hover:not(:disabled) {
-  background: var(--accent-wash);
+  background: var(--muted);
   color: var(--ink-primary);
 }
 .ui-button--destructive {
@@ -119,7 +119,7 @@ input:not([type="hidden"], [type="radio"], [type="checkbox"]) {
   color: var(--status-red);
 }
 .ui-button--destructive:hover:not(:disabled, [aria-disabled="true"]) {
-  background: var(--accent-wash);
+  background: var(--danger-soft-hover);
 }
 .ui-button--destructive-outline {
   background: transparent;
@@ -372,7 +372,7 @@ input:not([type="hidden"], [type="radio"], [type="checkbox"]) {
   translate: 0 -50%;
 }
 .ui-switch input::before {
-  background: var(--input);
+  background: var(--control-edge);
   block-size: calc(var(--size-checkbox) + var(--space-0-5));
   border-radius: var(--radius-pill);
   inline-size: var(--size-switch);
