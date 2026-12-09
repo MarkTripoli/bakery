@@ -21,6 +21,8 @@ node_command=${BAKERY_NODE:-$(command -v node || true)}
   echo "WORKER_NODE_UNAVAILABLE" >&2
   exit 70
 }
+node_bin=$(dirname "$(env -i "${node_command}" -p process.execPath)")
+[[ ":${PATH}:" == *":${node_bin}:"* ]] || PATH="${PATH}:${node_bin}"
 
 declare -a environment_values=() environment_flags=() agent_search_flags=()
 IFS=, read -r -a environment_names <<<"${worker_environment_names}"
@@ -61,7 +63,11 @@ for path in "${read_paths[@]}"; do
   [[ -e "${path}" ]] || continue
   for directory in "${masked_directories[@]}"; do
     if [[ "${path}" == "${directory}" || "${path}" == "${directory}/"* ]]; then
-      common+=(--ro "${path}")
+      if [[ -L "${path}" && "${path%/*}" == "${node_bin}" && " npm npx corepack " == *" ${path##*/} "* ]]; then
+        common+=(--symlink "$(readlink -- "${path}")" "${path}")
+      else
+        common+=(--ro "${path}")
+      fi
       break
     fi
   done

@@ -703,11 +703,13 @@ export function workerRuntimeReadPaths(
 
 export function nodePackageToolReadPaths(
   nodePath: string,
-  home: string | undefined,
 ): readonly string[] {
-  const prefix = dirname(dirname(nodePath));
-  if (home && (prefix === home || prefix === join(home, ".local"))) return [];
-  return [join(prefix, "bin"), join(prefix, "lib", "node_modules")];
+  const bin = dirname(nodePath);
+  const modules = join(dirname(bin), "lib", "node_modules");
+  return [
+    ...["npm", "npx", "corepack"].map((name) => join(bin, name)),
+    ...["npm", "corepack"].map((name) => join(modules, name)),
+  ];
 }
 
 function pathUnder(root: string, suffix: string): string {
@@ -878,7 +880,7 @@ export function readWorkerLaunchPermissions(
     ...workerRuntimeReadPaths(process.execPath, {
       codingHarness: codingHarnesses.length > 0,
     }),
-    ...nodePackageToolReadPaths(process.execPath, env.HOME),
+    ...nodePackageToolReadPaths(process.execPath),
     stateDir,
     ...harnessRepositories,
     ...stdio.programs,
