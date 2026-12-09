@@ -1,5 +1,6 @@
 import { assert, assertEquals, assertStringIncludes } from "@std/assert";
 import {
+  isReferenceKey,
   matchReferenceUrl,
   referenceHref,
   referenceLabel,
@@ -160,4 +161,18 @@ Deno.test("a repository reference is a summary, and a label needs only one read 
   const label = github(routes);
   await repositoryDocument(label.client, repository, false, signal);
   assertEquals(label.requested, ["/repos/acme/storefront"]);
+});
+
+Deno.test("a skill is referred to by its skill and version ids (#1531)", () => {
+  const skill = "0b6f3a52-1f7e-4c52-9b30-6a52f3c1d001";
+  const version = "0B6F3A52-1F7E-8C52-9B30-6A52F3C1D002";
+  const target = { type: "skill", key: `${skill}@${version}` } as const;
+  assert(isReferenceKey(target));
+  assertEquals(
+    [referenceLabel(target), referenceHref(target)],
+    ["Skill", `/library/skills/${skill}`],
+  );
+  assert(!isReferenceKey({ type: "skill", key: skill }));
+  assert(!isReferenceKey({ type: "github.issue", key: target.key }));
+  assertEquals(matchReferenceUrl(`https://github.com/${target.key}`), null);
 });

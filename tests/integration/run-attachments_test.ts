@@ -1,3 +1,4 @@
+import type { ActionContext } from "../../packages/contracts/src/action-registry.ts";
 import { assert, assertEquals } from "@std/assert";
 import { Buffer } from "node:buffer";
 import { join } from "node:path";
@@ -18,9 +19,13 @@ import {
 import { uploadBlob } from "../helpers/blob-upload.ts";
 import {
   admitPresetRun,
+  createCodingAgent,
+  presetBilling,
   seedFundedCodingAgent,
   startPresetRun,
 } from "../helpers/fixed-coding-preset.ts";
+import { makeUpload } from "../helpers/local-skill-publication.ts";
+import { seedProviderPricingSnapshot } from "../helpers/funded-model-job.ts";
 import { publishWorkflow } from "../helpers/pinned-rules.ts";
 import {
   registeredWorker,
@@ -510,7 +515,7 @@ Deno.test("a task's references reach the coding step as files and are named in i
         readRunReferences(transaction, {
           organizationId: fixture.organizationId,
           principalId,
-          context: {},
+          context: {} as ActionContext,
         }, task.id),
     );
     assertEquals(later.files, []);
@@ -564,4 +569,201 @@ Deno.test("the worker can read the file a reference was stored as (#1531)", () =
     } finally {
       await Deno.remove(root, { recursive: true });
     }
+  }));
+
+async function publishedSkill(
+  fixture: WorkerFixture,
+  name: string,
+  revisions = 1,
+) {
+  const skill = await expectJson<{ id: string }>(
+    await apiCall(fixture, fixture, "POST", "/v1/skills", {
+      body: { slug: name, name },
+    }),
+    201,
+  );
+  const versions: { id: string; digest: string; key: string }[] = [];
+  for (let revision = 1; revision <= revisions; revision++) {
+    const upload = await makeUpload([{
+      path: "SKILL.md",
+      content: new TextEncoder().encode(`# ${name} ${revision}`),
+    }], { revision });
+    const version = await expectJson<{ id: string }>(
+      await apiCall(
+        fixture,
+        fixture,
+        "POST",
+        `/v1/skills/${skill.id}/versions`,
+        { body: upload },
+      ),
+      201,
+    );
+    versions.push({
+      id: version.id,
+      digest: upload.digest,
+      key: `${skill.id}@${version.id}`,
+    });
+  }
+  return { id: skill.id, name, versions };
+}
+
+Deno.test("a skill chosen for a task is pinned to the coding step for a person who may use it (#1531)", () =>
+  withBlobDesk(async (fixture) => {
+    const chosen = await publishedSkill(fixture, "release-notes", 2);
+    const withdrawn = await publishedSkill(fixture, "house-style");
+    const [older, newer] = chosen.versions;
+    const billing = presetBilling("skills");
+    await seedProviderPricingSnapshot(fixture.pgDatabase, { billing });
+    const agent = await createCodingAgent(fixture, fixture, "skills", {
+      harness: "codex",
+      billing,
+      skillBindings: { notes: older.id },
+    });
+    const repository = await seedPresetRepository(fixture.pgDatabase, fixture, {
+      agentVersionId: agent,
+    });
+    const newTask = (references: unknown[]) =>
+      apiCall(fixture, fixture, "POST", "/v1/tasks", {
+        body: {
+          applicationId: repository.applicationId,
+          repositoryId: repository.repositoryId,
+          repositoryProfileId: repository.profileId,
+          taskType: "bug",
+          title: "Write the notes",
+          description: "Use [ref:1] and [ref:2].",
+          references,
+        },
+      });
+    const both = await newTask([
+      { type: "skill", key: newer.key },
+      { type: "skill", key: older.key },
+    ]);
+    assertEquals(both.status, 422, await both.text());
+
+    const mine = await publishedSkill(fixture, "my-checklist");
+    await fixture.pgDatabase.query(
+      `update bakery.skills set scope = 'personal', owner_principal_id = $2
+        where id = $1`,
+      [mine.id, fixture.principalId],
+    );
+    const task = await expectJson<{ id: string; conversationId: string }>(
+      await newTask([
+        { type: "skill", key: newer.key },
+        { type: "skill", key: withdrawn.versions[0].key },
+        { type: "skill", key: mine.versions[0].key },
+      ]),
+      201,
+    );
+    const listed = (await expectJson<{ items: Record<string, unknown>[] }>(
+      await apiCall(fixture, fixture, "GET", `/v1/tasks/${task.id}/references`),
+      200,
+    )).items;
+    assertEquals(
+      listed.map((item) => [
+        item.status,
+        item.label,
+        item.state,
+        item.href,
+        item.versionId,
+      ]),
+      [chosen, withdrawn, mine].map((skill, index) => [
+        "read",
+        skill.name,
+        index === 0 ? "v2" : "v1",
+        `/library/skills/${skill.id}`,
+        null,
+      ]),
+    );
+
+    const { id: someoneElse } = await expectJson<{ id: string }>(
+      await apiCall(fixture, fixture, "POST", "/v1/principals", {
+        body: { displayName: "Another keeper", role: "developer" },
+      }),
+      201,
+    );
+    await fixture.pgDatabase.query(
+      `update bakery.skills set scope = 'personal', owner_principal_id = $2
+        where id = $1`,
+      [withdrawn.id, someoneElse],
+    );
+    const hidden = (await expectJson<{ items: Record<string, unknown>[] }>(
+      await apiCall(fixture, fixture, "GET", `/v1/tasks/${task.id}/references`),
+      200,
+    )).items[1];
+    assertEquals([hidden.label, hidden.title, hidden.state], [
+      "Skill",
+      null,
+      null,
+    ]);
+
+    const unseen = await expectJson<{ id: string }>(
+      await newTask([{ type: "skill", key: withdrawn.versions[0].key }]),
+      201,
+    );
+    const mixed = await expectJson<{ id: string }>(
+      await newTask([{ type: "skill", key: `${chosen.id}@${withdrawn.id}` }]),
+      201,
+    );
+    for (const other of [unseen, mixed]) {
+      const [item] = (await expectJson<{ items: Record<string, unknown>[] }>(
+        await apiCall(
+          fixture,
+          fixture,
+          "GET",
+          `/v1/tasks/${other.id}/references`,
+        ),
+        200,
+      )).items;
+      assertEquals([item.status, item.title], ["not_found", null]);
+    }
+
+    const run = await expectJson<{ id: string; workflowVersionId: string }>(
+      await startPresetRun(fixture, fixture, task, repository, {}),
+      201,
+    );
+    const admitted = await admitPresetRun(fixture.pgDatabase, fixture, run);
+    const [stored] = (await fixture.pgDatabase.query<{ pins: unknown }>(
+      `select snapshot->'taskSkills' as pins from bakery.workflow_runs
+        where id = $1`,
+      [run.id],
+    )).rows;
+    assertEquals(
+      (stored.pins as { replaces: string[] }[]).map((pin) => pin.replaces),
+      [[older.id], []],
+    );
+    const jobs = (await fixture.pgDatabase.query<{
+      id: string;
+      action: string;
+      pins: unknown;
+      input: string;
+    }>(
+      `select job.id, job.action, job.skill_refs as pins,
+              to_jsonb(job)::text as input
+         from bakery.jobs job
+         join bakery.run_steps step
+           on step.organization_id = job.organization_id
+          and step.id = job.run_step_id
+        where step.run_id = $1`,
+      [run.id],
+    )).rows;
+    const implement = jobs.find((job) => job.id === admitted.implementJobId)!;
+    assertEquals(implement.pins, [
+      { versionId: newer.id, digest: newer.digest },
+      { versionId: mine.versions[0].id, digest: mine.versions[0].digest },
+    ]);
+    assert(implement.input.includes("A private skill"), implement.input);
+    assert(!implement.input.includes("my-checklist"), implement.input);
+    assert(
+      implement.input.includes('Skill \\"release-notes\\", version 2'),
+      implement.input,
+    );
+    assert(
+      implement.input.includes("A skill that is not available to this run"),
+      implement.input,
+    );
+    assert(!implement.input.includes("house-style"), implement.input);
+    assertEquals(
+      jobs.find((job) => job.action === "task.brief")!.pins,
+      [],
+    );
   }));

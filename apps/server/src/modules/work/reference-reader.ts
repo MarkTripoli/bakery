@@ -1,6 +1,6 @@
 import type {
-  ReferenceTarget,
-  ReferenceType,
+  GitHubReferenceTarget,
+  GitHubReferenceType,
 } from "@bakery/contracts/references";
 import type { PgTransactionClient } from "../../platform/database.ts";
 import type { AccessScope } from "../auth/application/bindings.ts";
@@ -27,7 +27,7 @@ export type ReferenceDetail = "summary" | "content";
 export type ReferenceRead =
   | Readonly<{
     kind: "read";
-    type: ReferenceType;
+    type: GitHubReferenceType;
     key: string;
     title: string;
     state: string | null;
@@ -47,7 +47,7 @@ export interface ReferenceReader {
   ): Promise<LocatedRepository>;
   read(
     handle: RepositoryHandle,
-    target: ReferenceTarget,
+    target: GitHubReferenceTarget,
     detail: ReferenceDetail,
     signal: AbortSignal,
   ): Promise<ReferenceRead>;

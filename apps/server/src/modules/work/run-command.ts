@@ -27,8 +27,12 @@ import {
 } from "@bakery/contracts/repository-rules";
 import { workflowPresetById } from "@bakery/contracts/workflow-presets";
 import type { FrozenActionBinding } from "@bakery/persistence";
-import type { ReviewLoopLimits } from "@bakery/persistence/repository-admission";
+import type {
+  ReviewLoopLimits,
+  TaskSkillPin,
+} from "@bakery/persistence/repository-admission";
 import { planReviewLoopLimits } from "../review-loop/limits.ts";
+import { taskSkillPins } from "./skill-references.ts";
 import type { PgTransactionClient } from "../../platform/database.ts";
 import { assertStepSkillsAllowed } from "../catalog/skill-use-grants.ts";
 import { nextOrganizationSequence } from "../../platform/event-clock.ts";
@@ -330,6 +334,7 @@ type RunSnapshot = {
   filesWorkspaces?: FilesWorkspaces;
   filesWriters?: Readonly<Record<string, string>>;
   attachmentVersionIds?: readonly string[];
+  taskSkills?: readonly TaskSkillPin[];
   /**
    * The workspaces the run's steps declare, derived once at admission (O23).
    * `required: false` is a run that mounts no repository.
@@ -1513,6 +1518,16 @@ export async function createRunCommand(
     ...laneSnapshot,
     ...(attachments.length === 0 ? {} : {
       attachmentVersionIds: attachments.map((item) => item.versionId),
+    }),
+    ...(references.skills.length === 0 ? {} : {
+      taskSkills: await taskSkillPins(
+        transaction,
+        organizationId,
+        references.skills,
+        Object.values(planAdmission.agents).flatMap((agent) =>
+          agent.skillRefs.map((pin) => pin.versionId)
+        ),
+      ),
     }),
     ...(folders.size === 0 ? {} : {
       filesWorkspaces,

@@ -1,9 +1,9 @@
 import { StandardError } from "@bakery/contracts/http";
 import {
+  type GitHubReferenceTarget,
+  type GitHubReferenceType,
   parseReferenceKey,
   referenceKey,
-  type ReferenceTarget,
-  type ReferenceType,
 } from "@bakery/contracts/references";
 import {
   type PgDatabase,
@@ -34,7 +34,7 @@ import {
 import type { InstallationTokenBroker } from "../../token-broker.ts";
 
 const REFERENCE_PERMISSIONS: Readonly<
-  Record<ReferenceType, Readonly<GitHubPermissions>>
+  Record<GitHubReferenceType, Readonly<GitHubPermissions>>
 > = {
   "github.issue": { metadata: "read", issues: "read" },
   "github.pull_request": {
@@ -190,7 +190,7 @@ export function createReferenceReader(
 
   async function mint(
     handle: RepositoryHandle,
-    type: ReferenceType,
+    type: GitHubReferenceType,
     signal: AbortSignal,
   ): Promise<string | null> {
     const generation = broker.generation(handle.connectionId);
@@ -243,10 +243,10 @@ export function createReferenceReader(
 
   async function readWith(
     handle: RepositoryHandle,
-    target: ReferenceTarget,
+    target: GitHubReferenceTarget,
     detail: ReferenceDetail,
     token: string,
-    tokenFor: (type: ReferenceType) => Promise<string | null>,
+    tokenFor: (type: GitHubReferenceType) => Promise<string | null>,
     signal: AbortSignal,
   ): Promise<ReferenceRead> {
     const parts = parseReferenceKey(target);
@@ -254,7 +254,7 @@ export function createReferenceReader(
     const repository = { token, fullName: handle.fullName };
     const withContent = detail === "content";
     const found = (
-      type: ReferenceType,
+      type: GitHubReferenceType,
       document: ReferenceDocument,
     ): ReferenceRead => ({
       kind: "read",
@@ -316,7 +316,7 @@ export function createReferenceReader(
     locate,
     async read(handle, target, detail, signal) {
       let token: string | null = null;
-      const tokenFor = async (type: ReferenceType) =>
+      const tokenFor = async (type: GitHubReferenceType) =>
         token = await mint(handle, type, signal);
       try {
         const retryAfter = await spendRateLimitAttempt(
