@@ -53,9 +53,13 @@ export function CheckHostsCard(
   const arrived = useRef(false);
   useEffect(() => {
     if (allow === null || arrived.current) return;
-    globalThis.document.querySelector(`[data-testid="${CHECK_HOSTS_CARD}"]`)
-      ?.scrollIntoView({ block: "start" });
+    const bringIntoView = () =>
+      globalThis.document.querySelector(
+        `[data-testid="${CHECK_HOSTS_CARD}"]`,
+      )?.scrollIntoView({ block: "start" });
+    bringIntoView();
     if (saved === undefined && !query.isError) return;
+    globalThis.requestAnimationFrame(bringIntoView);
     arrived.current = true;
     if (editable && saved !== undefined) show(allow.hosts);
     onAllowHandled();

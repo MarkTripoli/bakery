@@ -10311,7 +10311,7 @@ export function createBakeryApiClient({
         const data = await client.actions["repositoryCheckHosts.put"](
           { id: options.repositoryId, hosts: [...options.hosts] },
           {
-            ifMatch: options.version > 0 ? `"${options.version}"` : undefined,
+            ifMatch: `"${options.version}"`,
             idempotencyKey: options.idempotencyKey,
             signal: options.signal,
           },

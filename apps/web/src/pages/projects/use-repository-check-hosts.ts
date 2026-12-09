@@ -33,12 +33,22 @@ function failureOf(error: unknown): CheckHostsFailure {
   }
 }
 
-function issuePath(error: unknown): string | null {
-  if (typeof error !== "object" || error === null) return null;
-  const problem = (error as {
-    problem?: { issues?: readonly { path: string }[] };
+function problemOf(error: unknown) {
+  if (typeof error !== "object" || error === null) return undefined;
+  return (error as {
+    problem?: {
+      issues?: readonly { path: string }[];
+      issueCodes?: readonly string[];
+    };
   }).problem;
-  return problem?.issues?.[0]?.path ?? null;
+}
+
+function issuePath(error: unknown): string | null {
+  return problemOf(error)?.issues?.[0]?.path ?? null;
+}
+
+function refusalReason(error: unknown): string | null {
+  return problemOf(error)?.issueCodes?.[0] ?? problemReason(error);
 }
 
 function outcomeUnknown(error: unknown): boolean {
@@ -80,7 +90,7 @@ export function useRepositoryCheckHosts(repositoryId: string) {
           if (!outcomeUnknown(result.error)) intent.current = null;
           const refused = failureStatus(result.error) === 422
             ? refusalOf(
-              problemReason(result.error),
+              refusalReason(result.error),
               issuePath(result.error),
               input.hosts,
             )

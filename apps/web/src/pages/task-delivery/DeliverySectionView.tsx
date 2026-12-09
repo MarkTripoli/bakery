@@ -81,6 +81,7 @@ export type DeliverySectionViewProps = Readonly<{
 }>;
 
 export type CheckHostsOffer = Readonly<{
+  repositoryId: string | null;
   mayAllow: boolean;
   allowed: ReadonlySet<string>;
 }>;
@@ -661,7 +662,7 @@ function ReadyView(
   const blockedCopy = blockedChecks === undefined
     ? null
     : blockedHostCopy(t, blockedChecks, {
-      mayAllow: checkHosts.mayAllow && model.repositoryId !== null,
+      mayAllow: checkHosts.mayAllow && checkHosts.repositoryId !== null,
       allowed: checkHosts.allowed,
     });
   const plainCopy = model.now.kind === "paused"
@@ -981,10 +982,10 @@ function ReadyView(
       : []
   );
   const stillBlocked = blockedCopy?.stillBlocked ?? [];
-  const allowHostsLink = model.repositoryId === null ? null : (
+  const allowHostsLink = checkHosts.repositoryId === null ? null : (
     <RouterLink
       key="allowHosts"
-      params={{ repositoryId: model.repositoryId }}
+      params={{ repositoryId: checkHosts.repositoryId }}
       search={{
         check: undefined,
         settings: undefined,

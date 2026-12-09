@@ -20,6 +20,7 @@ import {
   runOutputStepIdsQueryOptions,
   runQueryOptions,
   runReviewsQueryOptions,
+  taskQueryOptions,
 } from "../../api/query.ts";
 import { useProtectedScope } from "../../app/query-scope-context.tsx";
 import { protectedQueryKey } from "../../app/query-scope.ts";
@@ -302,12 +303,19 @@ export function DeliverySection(
   const blockedChecks = model?.now.kind === "checksFailed"
     ? model.now.blocked
     : undefined;
+  const taskRead = useQuery({
+    ...taskQueryOptions(api, scope, taskId),
+    enabled: enabled && blockedChecks !== undefined,
+  });
+  const checkRepositoryId = model?.repositoryId ??
+    taskRead.data?.repositoryId ?? null;
   const checkHostsRead = useQuery({
-    ...repositoryCheckHostsQueryOptions(api, scope, model?.repositoryId ?? ""),
+    ...repositoryCheckHostsQueryOptions(api, scope, checkRepositoryId ?? ""),
     enabled: enabled && blockedChecks !== undefined &&
-      model?.repositoryId != null,
+      checkRepositoryId !== null,
   });
   const checkHosts = {
+    repositoryId: checkRepositoryId,
     mayAllow: access.data?.role === "admin",
     allowed: new Set(checkHostsRead.data?.hosts.map((entry) => entry.host)),
   };

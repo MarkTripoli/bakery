@@ -600,6 +600,7 @@ export function RepositoryPage(
                   settings: address.settings,
                 },
                 replace: true,
+                resetScroll: false,
               })}
           />
           <NamesCard repository={current} canManage={canManage} />
