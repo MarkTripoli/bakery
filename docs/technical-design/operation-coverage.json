@@ -307,6 +307,17 @@
         "contains": "previews/tunnel"
       }
     },
+    "worker.previewProgress": {
+      "state": "served-outside-registry",
+      "route": {
+        "file": "apps/server/src/modules/execution/routes.ts",
+        "literal": "/v1/worker/attempts/:id/previews/progress"
+      },
+      "test": {
+        "file": "tests/integration/run-a-task-preview-on-its-machine_test.ts",
+        "contains": "previews/progress"
+      }
+    },
     "worker.register": {
       "state": "served-outside-registry",
       "route": {

@@ -26,6 +26,11 @@ import type { OrganizationBlobStore } from "../catalog/storage-port.ts";
 import { createReferenceSearchHandler } from "./reference-search.ts";
 import { readTaskTarget, saveTaskTarget } from "./task-targets.ts";
 import {
+  readTaskPreview,
+  startTaskPreview,
+  stopTaskPreview,
+} from "./task-preview.ts";
+import {
   listTaskReferences,
   resolveReferences,
   withTaskReferences,
@@ -64,6 +69,9 @@ export function createWorkTaskHandlers(
         }),
       options.agentSpawn ?? DEFAULT_AGENT_SPAWN,
     ),
+    previewGet: readTaskPreview,
+    previewStart: startTaskPreview,
+    previewStop: stopTaskPreview,
     targetGet: readTaskTarget,
     targetSave: (
       context: Parameters<typeof saveTaskTarget>[0],

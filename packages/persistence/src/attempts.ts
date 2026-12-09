@@ -1,6 +1,11 @@
 import { StandardError } from "@bakery/contracts/http";
 import { hostAllowedCapabilities } from "@bakery/contracts/workflow-action-registry";
 import { COORDINATOR_TURN_ACTION } from "@bakery/contracts/coordinator-turn";
+import {
+  failPreviewJobAttemptsExhausted,
+  finishPreviewStart,
+  PREVIEW_RUN_ACTION,
+} from "./preview-starts.ts";
 import { releaseCoordinatorJobReservation } from "./coordinator-jobs.ts";
 import { admitRepositoryExecutionJob } from "./repository-admission.ts";
 import { hostMeetsJobRequirements } from "./job-platform.ts";
@@ -168,8 +173,10 @@ export async function markJobAssignmentPayloadInvalid(
       context.taskCurrentRunId !== context.runId
     )
   ) return false;
+  const previewJob = jobRow.action === PREVIEW_RUN_ACTION &&
+    jobRow.runStepId === null;
   if (
-    !context && !coordinatorJob &&
+    !context && !coordinatorJob && !previewJob &&
     (jobRow.action !== "repository.inspect" || jobRow.runStepId)
   ) {
     return false;
@@ -211,6 +218,14 @@ export async function markJobAssignmentPayloadInvalid(
   );
   const failedRow = failed.rows[0];
   if (!failedRow) return false;
+  if (previewJob) {
+    await finishPreviewStart(transaction, {
+      organizationId: options.organizationId,
+      jobId: options.jobId,
+      outcome: "failed",
+      failureDetail: "The machine could not take the preview job.",
+    });
+  }
   const latestAttempt = await transaction.query<{ id: string }>(
     `select id
        from bakery.job_attempts
@@ -545,6 +560,10 @@ export async function markJobAttemptBudgetExhausted(
       attemptId,
       metadata,
     );
+    return;
+  }
+  if (jobRow.action === PREVIEW_RUN_ACTION && jobRow.runStepId === null) {
+    await failPreviewJobAttemptsExhausted(transaction, organizationId, jobId);
     return;
   }
   if (jobRow.action !== "repository.inspect" || jobRow.runStepId !== null) {
