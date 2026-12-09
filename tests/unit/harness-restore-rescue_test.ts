@@ -372,6 +372,23 @@ async function publishedPatches(repo: {
   return patches;
 }
 
+test("a repository commit hook that rejects the change does not stop the harness commit", async () => {
+  const repo = await prepareScratchRepository("harness-commit-hook-");
+  try {
+    const hooks = join(repo.dir, ".githooks");
+    await mkdir(hooks, { recursive: true });
+    await writeFile(join(hooks, "pre-commit"), "#!/bin/sh\nexit 1\n", {
+      mode: 0o755,
+    });
+    await gitText(repo.dir, ["config", "core.hooksPath", ".githooks"]);
+    await writeFile(repo.notesPath, "changed while a hook rejects commits\n");
+    const patches = await publishedPatches(repo);
+    assertEquals(patches.some((patch) => patch.includes("a/notes.txt")), true);
+  } finally {
+    await rm(repo.dir, { recursive: true });
+  }
+});
+
 test("a published patch names its files with a/ and b/ whatever the repository config says", async () => {
   const repo = await prepareScratchRepository("harness-patch-prefix-");
   try {

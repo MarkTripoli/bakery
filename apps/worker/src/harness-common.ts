@@ -1390,6 +1390,8 @@ export async function publishHarnessPatch(
   }
   const committed = await runHarnessGit(options.repository, [
     "-c",
+    "core.hooksPath=/dev/null",
+    "-c",
     `user.email=${options.commitUserEmail}`,
     "-c",
     `user.name=${options.commitUserName}`,
