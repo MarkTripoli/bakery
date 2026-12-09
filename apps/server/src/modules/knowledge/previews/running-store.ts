@@ -603,6 +603,7 @@ export async function exchangeRunningGrant(
 export type RunningSession = {
   readonly previewId: string;
   readonly attemptId: string;
+  readonly tunneled: boolean;
   readonly upstreamPort: number;
   /** Whose authority the preview is served under: the grantor's. */
   readonly organizationId: string;
@@ -625,12 +626,14 @@ export async function readRunningSession(
     {
       id: string;
       attempt_id: string;
+      tunneled: boolean;
       upstream_port: number;
       organization_id: string;
       principal_id: string;
     }
   >(
-    `select p.id, p.attempt_id, p.upstream_port, p.organization_id, g.principal_id
+    `select p.id, p.attempt_id, a.preview_tunnel_at is not null as tunneled,
+            p.upstream_port, p.organization_id, g.principal_id
        from bakery.preview_sessions s
        join bakery.preview_grants g
          on g.organization_id = s.organization_id and g.id = s.grant_id
@@ -654,6 +657,7 @@ export async function readRunningSession(
     ? {
       previewId: row.id,
       attemptId: row.attempt_id,
+      tunneled: row.tunneled,
       upstreamPort: row.upstream_port,
       organizationId: row.organization_id,
       principalId: row.principal_id,

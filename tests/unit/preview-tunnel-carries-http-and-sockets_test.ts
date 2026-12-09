@@ -210,3 +210,21 @@ test("a response the browser does not read is cut off instead of piling up", asy
   }
   assertEquals(worker.controls().at(-1), { t: "abort", id });
 });
+
+test("a message cannot change from binary to text halfway", () => {
+  const worker = fakeWorker();
+  const socket = worker.tunnel.openSocket("/", new Headers(), []);
+  if (socket === null) throw new Error("no socket");
+  const events: string[] = [];
+  socket.onmessage = () => events.push("message");
+  socket.onclose = (event) => events.push(`close:${event.code}`);
+  const id = worker.controls()[0]!.id as number;
+  worker.tunnel.receive(JSON.stringify({ t: "open", id, protocol: "" }));
+  worker.tunnel.receive(
+    encodeTunnelData(1 | TUNNEL_MORE, id, new Uint8Array([1, 2])),
+  );
+  worker.tunnel.receive(
+    encodeTunnelData(TUNNEL_SOCKET_TEXT, id, new TextEncoder().encode("x")),
+  );
+  assertEquals(events, ["close:1009"]);
+});

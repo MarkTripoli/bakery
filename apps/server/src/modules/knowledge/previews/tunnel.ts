@@ -4,7 +4,6 @@ export const TUNNEL_SOCKET_TEXT = 2;
 export const TUNNEL_MORE = 0x80;
 export const TUNNEL_MAX_MESSAGE_BYTES = 8 * 1024 * 1024;
 const MAX_QUEUED_BODY_BYTES = 8 * 1024 * 1024;
-const REMEMBERED_ATTEMPTS = 10_000;
 export const TUNNEL_CHUNK_BYTES = 64 * 1024;
 export const TUNNEL_MAX_FRAME_BYTES = TUNNEL_CHUNK_BYTES + 5;
 export const TUNNEL_MAX_CONTROL_BYTES = 64 * 1024;
@@ -125,6 +124,7 @@ export class TunnelSocket {
   readonly #id: number;
   #partial: Uint8Array[] = [];
   #partialBytes = 0;
+  #partialKind: number | null = null;
 
   constructor(tunnel: PreviewTunnel, id: number) {
     this.#tunnel = tunnel;
@@ -145,7 +145,7 @@ export class TunnelSocket {
       : new Uint8Array(data);
     if (
       bytes.byteLength > TUNNEL_MAX_MESSAGE_BYTES ||
-      this.#tunnel.bufferedAmount > MAX_BUFFERED_BYTES
+      this.#tunnel.bufferedAmount + bytes.byteLength > MAX_BUFFERED_BYTES
     ) {
       this.close(1009, "message too big");
       return;
@@ -179,6 +179,9 @@ export class TunnelSocket {
 
   received(kind: number, payload: Uint8Array): boolean {
     if (this.readyState !== OPEN) return true;
+    const base = kind & ~TUNNEL_MORE;
+    if (this.#partialKind !== null && this.#partialKind !== base) return false;
+    this.#partialKind = base;
     this.#partialBytes += payload.byteLength;
     if (this.#partialBytes > TUNNEL_MAX_MESSAGE_BYTES) return false;
     this.#partial.push(payload.slice());
@@ -191,7 +194,8 @@ export class TunnelSocket {
     }
     this.#partial = [];
     this.#partialBytes = 0;
-    const data = (kind & ~TUNNEL_MORE) === TUNNEL_SOCKET_TEXT
+    this.#partialKind = null;
+    const data = base === TUNNEL_SOCKET_TEXT
       ? new TextDecoder().decode(whole)
       : whole.buffer;
     this.onmessage?.(new MessageEvent("message", { data }));
@@ -465,15 +469,8 @@ export class PreviewTunnel {
 
 export class PreviewTunnels {
   readonly #byAttempt = new Map<string, PreviewTunnel>();
-  readonly #tunneled = new Set<string>();
 
   attach(tunnel: PreviewTunnel): void {
-    this.#tunneled.delete(tunnel.attemptId);
-    this.#tunneled.add(tunnel.attemptId);
-    if (this.#tunneled.size > REMEMBERED_ATTEMPTS) {
-      const oldest = this.#tunneled.values().next().value;
-      if (oldest !== undefined) this.#tunneled.delete(oldest);
-    }
     const previous = this.#byAttempt.get(tunnel.attemptId);
     this.#byAttempt.set(tunnel.attemptId, tunnel);
     if (previous !== undefined && previous !== tunnel) {
@@ -485,10 +482,6 @@ export class PreviewTunnels {
     if (this.#byAttempt.get(tunnel.attemptId) === tunnel) {
       this.#byAttempt.delete(tunnel.attemptId);
     }
-  }
-
-  everTunneled(attemptId: string): boolean {
-    return this.#tunneled.has(attemptId);
   }
 
   get(attemptId: string): PreviewTunnel | undefined {

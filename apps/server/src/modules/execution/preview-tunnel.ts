@@ -93,6 +93,12 @@ async function holdsAttempt(
           hello.workerSessionGeneration,
         );
         assertActiveLease(attempt, identity, tokenHash, hello.fence);
+        await transaction.query(
+          `update bakery.job_attempts set preview_tunnel_at = now()
+            where organization_id = $1 and id = $2
+              and preview_tunnel_at is null`,
+          [identity.host.organization_id, attempt.id],
+        );
       },
     );
     return true;

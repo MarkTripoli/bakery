@@ -359,7 +359,7 @@ export function createRunningPreviewHandler(
     target.pathname = url.pathname;
     target.search = url.search;
     const tunnel = tunnels.get(session.attemptId);
-    if (tunnel === undefined && tunnels.everTunneled(session.attemptId)) {
+    if (tunnel === undefined && session.tunneled) {
       release();
       return silent();
     }
@@ -451,7 +451,7 @@ export function createRunningPreviewHandler(
         duplex: "half",
       };
       const tunnel = tunnels.get(session.attemptId);
-      if (tunnel === undefined && tunnels.everTunneled(session.attemptId)) {
+      if (tunnel === undefined && session.tunneled) {
         return silent();
       }
       upstream = tunnel === undefined
