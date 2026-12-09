@@ -27,7 +27,7 @@ import { useProtectedScope } from "../app/query-scope-context.tsx";
 import { useRestoreOrganizationScope } from "../app/restore-organization.ts";
 import { useShellViewport } from "../app/responsive.ts";
 import { useI18n } from "../i18n/I18nProvider.tsx";
-import { ShellSlot } from "../shell/shell-slots.tsx";
+import { ShellFlushMain, ShellSlot } from "../shell/shell-slots.tsx";
 import {
   byName,
   definitionBadge,
@@ -215,9 +215,6 @@ export function LibraryPage() {
         }),
       href: `/library?tab=memory&fact=${entry.id}`,
       openLabel: translate("library.memory.openNamed" as never, { fact }),
-      ...(badge === "suggested"
-        ? { actionText: translate("library.memory.review" as never) }
-        : {}),
       ...(badge === "noLongerUsed" ? { muted: true } : {}),
     };
   };
@@ -271,6 +268,7 @@ export function LibraryPage() {
         arrowKeys={tab === "memory"}
         label={label}
         onNavigate={openRow}
+        phone={phone}
         rows={rows}
       />
     </UI.ListSection>
@@ -433,6 +431,7 @@ export function LibraryPage() {
     ? (
       <MemoryFactProblem
         kind={factProblem}
+        phone={phone}
         onClose={() =>
           void navigate({
             to: "/library",
@@ -602,6 +601,7 @@ export function LibraryPage() {
                         <LibraryRows
                           label={translate("library.workflows.listLabel")}
                           onNavigate={openRow}
+                          phone={phone}
                           rows={workflowRows}
                         />
                       )
@@ -684,31 +684,35 @@ export function LibraryPage() {
       </UI.Button>
     )
     : null;
-  const heroActions = refused ? null : (
-    <UI.Inline gap="compact">
-      {startRunButton}
-      {canManage ? newWorkflowButton("primary") : null}
-      {mayAddSkills(access.data?.role)
-        ? (
-          <UI.Button
-            variant="secondary"
-            disabled={offlineNow}
-            onClick={() => void navigate({ to: "/library/skills/add" })}
-          >
-            {translate("library.skills.addSkill")}
-          </UI.Button>
-        )
-        : null}
-    </UI.Inline>
-  );
+  const addSkillButton = mayAddSkills(access.data?.role)
+    ? (
+      <UI.Button
+        variant="primary"
+        disabled={offlineNow}
+        onClick={() => void navigate({ to: "/library/skills/add" })}
+      >
+        {translate("library.skills.addSkill")}
+      </UI.Button>
+    )
+    : null;
+  const heroActions = refused
+    ? null
+    : tab === "workflows"
+    ? (canManage ? newWorkflowButton("primary") : null)
+    : tab === "skills"
+    ? addSkillButton
+    : tab === "evaluations"
+    ? startRunButton
+    : null;
+  const factPage = tab === "memory" &&
+    (openFact !== undefined || factProblem !== null);
 
   return (
     <>
       <ShellSlot name="breadcrumbs">
         <UI.Breadcrumbs
           aria-label={translate("shell.navigation.breadcrumb")}
-          items={tab === "memory" &&
-              (openFact !== undefined || factProblem !== null)
+          items={factPage
             ? [
               { href: "/library", label: translate("library.title" as never) },
               {
@@ -720,58 +724,92 @@ export function LibraryPage() {
             : [{ label: translate("library.title" as never) }]}
         />
       </ShellSlot>
+      {factPage && phone
+        ? <ShellFlushMain inset="pageWide" phoneHeader="page" />
+        : null}
       <UI.SettingsContent data-testid="library-page" variant="wide">
-        <UI.PageHeader
-          variant="list"
-          flush
-          title={translate("library.title" as never)}
-          subtitle={translate("library.description" as never)}
-          actions={heroActions}
-          actionsLayout="end"
-        />
-        <UI.Tabs
-          aria-label={translate("library.tabs.label" as never)}
-          variant="route"
-          selectedId={tab}
-          onSelect={(id) =>
-            void navigate({
-              to: "/library",
-              search: {
-                tab: id === "agents" || id === "skills" || id === "memory" ||
-                    id === "evaluations"
-                  ? id
-                  : undefined,
-              },
-              replace: true,
-            })}
-          tabs={[
-            {
-              id: "workflows",
-              label: translate("library.tab.workflows" as never),
-              content: tab === "workflows" ? content : null,
-            },
-            {
-              id: "agents",
-              label: translate("library.tab.agents" as never),
-              content: tab === "agents" ? content : null,
-            },
-            {
-              id: "skills",
-              label: translate("library.tab.skills"),
-              content: tab === "skills" ? content : null,
-            },
-            {
-              id: "memory",
-              label: translate("library.tab.memory" as never),
-              content: tab === "memory" ? content : null,
-            },
-            {
-              id: "evaluations",
-              label: translate("library.tab.evaluations" as never),
-              content: tab === "evaluations" ? content : null,
-            },
-          ]}
-        />
+        {factPage && phone
+          ? (
+            <UI.TopBar
+              variant="compact"
+              leading={
+                <UI.Link
+                  aria-label={translate("library.memory.fact.close" as never)}
+                  href="/library?tab=memory"
+                  variant="back"
+                  onClick={(event) => {
+                    event.preventDefault();
+                    void navigate({
+                      to: "/library",
+                      search: { tab: "memory" },
+                      replace: true,
+                    });
+                  }}
+                >
+                  <UI.IconGlyph name="chevron-left" size="small" />
+                  {translate("library.memory.fact.title" as never)}
+                </UI.Link>
+              }
+            />
+          )
+          : null}
+        {factPage ? content : null}
+        {factPage ? null : (
+          <>
+            <UI.PageHeader
+              variant="list"
+              flush
+              title={translate("library.title" as never)}
+              subtitle={translate("library.description" as never)}
+              actions={heroActions}
+              actionsLayout="end"
+            />
+            <UI.Tabs
+              aria-label={translate("library.tabs.label" as never)}
+              variant="route"
+              selectedId={tab}
+              onSelect={(id) =>
+                void navigate({
+                  to: "/library",
+                  search: {
+                    tab:
+                      id === "agents" || id === "skills" || id === "memory" ||
+                        id === "evaluations"
+                        ? id
+                        : undefined,
+                  },
+                  replace: true,
+                })}
+              tabs={[
+                {
+                  id: "workflows",
+                  label: translate("library.tab.workflows" as never),
+                  content: tab === "workflows" ? content : null,
+                },
+                {
+                  id: "agents",
+                  label: translate("library.tab.agents" as never),
+                  content: tab === "agents" ? content : null,
+                },
+                {
+                  id: "skills",
+                  label: translate("library.tab.skills"),
+                  content: tab === "skills" ? content : null,
+                },
+                {
+                  id: "memory",
+                  label: translate("library.tab.memory" as never),
+                  content: tab === "memory" ? content : null,
+                },
+                {
+                  id: "evaluations",
+                  label: translate("library.tab.evaluations" as never),
+                  content: tab === "evaluations" ? content : null,
+                },
+              ]}
+            />
+          </>
+        )}
       </UI.SettingsContent>
       {newSkill
         ? (

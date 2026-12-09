@@ -1,9 +1,7 @@
 import type {
   AgentDefinitionResponse,
   WorkflowDefinitionResponse,
-  WorkflowPresetResponse,
 } from "../../api/client.ts";
-import { treeOf } from "./workflow-tree.ts";
 
 /** The lists the Library offers. */
 export type LibraryTab =
@@ -45,11 +43,6 @@ export function byName<
   return [...rows].sort((a, b) =>
     a.name.localeCompare(b.name) || a.id.localeCompare(b.id)
   );
-}
-
-/** The built-in presets in the order the server gives them, with how many steps each runs. */
-export function presetSteps(preset: WorkflowPresetResponse): number {
-  return treeOf(preset.definition).stepCount;
 }
 
 export function presetDeclaresGates(definition: unknown): boolean {

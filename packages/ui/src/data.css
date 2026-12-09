@@ -1472,8 +1472,11 @@
   > .ui-settings-index-row {
   border-block-end: var(--border-none);
 }
-.ui-list-section .ui-search-field__input {
-  min-block-size: max(var(--space-8), var(--target-min));
+.ui-list-section__header .ui-button,
+.ui-list-section__header .ui-search-field__input {
+  block-size: var(--control-h);
+  box-sizing: border-box;
+  min-block-size: var(--control-h);
 }
 .ui-list-section .ui-error-state {
   max-inline-size: none;

@@ -483,10 +483,8 @@ for (
         "Source: Runbook, version 3 · corrected 2 times",
       );
       await expect(row(page, 1)).toContainText("Repository: api-service");
-      await expect(row(page, 2)).toContainText("Suggested");
-      // A suggestion waits on a person: its button says Review.
-      await expect(row(page, 2).getByRole("link")).toContainText("Review");
-      await expect(row(page, 1).getByRole("link")).not.toContainText("Review");
+      await expect(row(page, 2)).toContainText("Needs review");
+      await expect(row(page, 1)).not.toContainText("Needs review");
       await expect(row(page, 2)).toContainText("Source: Runbook, version 3");
       await expect(row(page, 2)).not.toContainText("corrected");
       await expect(row(page, 3)).toContainText("Source missing");
@@ -547,7 +545,9 @@ for (
       // Only the opened fact's history is read.
       expect([...new Set(seen.revisionReads)]).toEqual([uuid(1)]);
       await shot(page, "library-memory-fact", [], { windowOnly: true });
-      await sheet.getByRole("button", { name: "Back to remembered facts" })
+      await page.getByRole(viewport.name === "phone" ? "link" : "button", {
+        name: "Back to remembered facts",
+      })
         .click();
       await expect(sheet).toHaveCount(0);
       await expect(page).not.toHaveURL(/fact=/);
@@ -610,7 +610,9 @@ for (
       await shot(page, "library-memory-source-missing", [], {
         windowOnly: true,
       });
-      await sheet.getByRole("button", { name: "Back to remembered facts" })
+      await page.getByRole(viewport.name === "phone" ? "link" : "button", {
+        name: "Back to remembered facts",
+      })
         .click();
       await row(page, 4).getByRole("link", { name: /^Open fact:/ }).click();
       const denied = page.getByTestId("memory-fact");
@@ -638,7 +640,7 @@ for (
       // The wording is the fact's own state, not "In use".
       const first = sheet.getByTestId("memory-history").getByRole("listitem")
         .first();
-      await expect(first).toContainText("Suggested");
+      await expect(first).toContainText("Needs review");
       await expect(first).not.toContainText("In use");
       await expect(sheet.getByRole("button", { name: "Approve", exact: true }))
         .toBeVisible();
@@ -725,7 +727,9 @@ for (
         body: { status: "active" },
       });
       await expect(sheet).toContainText("In use");
-      await sheet.getByRole("button", { name: "Back to remembered facts" })
+      await page.getByRole(viewport.name === "phone" ? "link" : "button", {
+        name: "Back to remembered facts",
+      })
         .click();
       await expect(row(page, 2)).toContainText("corrected once");
       await row(page, 2).getByRole("link", { name: /^Open fact:/ }).click();
@@ -790,7 +794,7 @@ for (
         "Another fact on the same topic is already in use. Stop using that one first.",
       );
       await expect(page.getByTestId("memory-toast")).toHaveCount(0);
-      await expect(sheet).toContainText("Suggested");
+      await expect(sheet).toContainText("Needs review");
       expect(seen.updates).toHaveLength(1);
     });
 
@@ -883,7 +887,9 @@ for (
       seen.correct(1, "Deploys run from main after review.");
       events.revised(1);
       await expect(sheet.getByTestId("memory-changed-by-other")).toBeVisible();
-      await sheet.getByRole("button", { name: "Back to remembered facts" })
+      await page.getByRole(viewport.name === "phone" ? "link" : "button", {
+        name: "Back to remembered facts",
+      })
         .click();
       await expect(row(page, 2)).toContainText("corrected once");
       await row(page, 1).getByRole("link", { name: /^Open fact:/ }).click();
@@ -1094,7 +1100,9 @@ for (
             only: viewport.name === "desktop" ? "desktop" : "mobile",
           });
         }
-        await missing.getByRole("button", { name: "Back to remembered facts" })
+        await page.getByRole(viewport.name === "phone" ? "link" : "button", {
+          name: "Back to remembered facts",
+        })
           .click();
         await expect(missing).toHaveCount(0);
         await expect(page).not.toHaveURL(/fact=/);

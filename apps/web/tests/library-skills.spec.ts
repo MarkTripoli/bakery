@@ -87,36 +87,19 @@ for (
       await expect(
         rows(page).filter({ hasText: "Old checklist" }).getByText("Turned off"),
       ).toBeVisible();
-      if (viewport.phone) {
-        await expect(
-          house.getByText("Yours · Version 2 · changed yesterday"),
-        ).toBeVisible();
-        await expect(
-          rows(page).filter({ hasText: "Writing guide" }).getByText(
-            "Shared by Bakery · Version 3 · changed Oct 23, 2026",
-          ),
-        ).toBeVisible();
-        await expect(
-          rows(page).filter({ hasText: "Release notes" }).getByText(
-            "Organization · Version 1 · changed 3 hours ago",
-          ),
-        ).toBeVisible();
-      } else {
-        await expect(page.getByRole("columnheader")).toHaveText([
-          "Name",
-          "Belongs to",
-          "Version in use",
-          "Changed",
-        ]);
-        await expect(house.getByText("Yours")).toBeVisible();
-        await expect(house.getByText("Version 2")).toBeVisible();
-        await expect(house.getByText("yesterday")).toBeVisible();
-        await expect(
-          rows(page).filter({ hasText: "Writing guide" }).getByText(
-            "Shared by Bakery",
-          ),
-        ).toBeVisible();
-      }
+      await expect(
+        house.getByText("Yours · Version 2 · changed yesterday"),
+      ).toBeVisible();
+      await expect(
+        rows(page).filter({ hasText: "Writing guide" }).getByText(
+          "Shared by Bakery · Version 3 · changed Oct 23, 2026",
+        ),
+      ).toBeVisible();
+      await expect(
+        rows(page).filter({ hasText: "Release notes" }).getByText(
+          "Organization · Version 1 · changed 3 hours ago",
+        ),
+      ).toBeVisible();
       await expect(page.getByText("Only mine")).toHaveCount(0);
       await expect(page.getByRole("button", { name: "New skill" }))
         .toBeVisible();
@@ -751,57 +734,6 @@ for (
         expect(search.width).toBeLessThan(300);
         expect(filter.width).toBeLessThan(600);
       }
-    });
-
-    test("every cell of a table row sits on one text line, with or without a badge", async ({ page }) => {
-      test.skip(viewport.phone, "The phone shows rows, not a table.");
-      await skillsFixture(page);
-      await page.goto(LIST);
-      await expect(rows(page)).toHaveCount(7);
-      for (const name of ["House style", "Old checklist"]) {
-        const tops = await rows(page).filter({ hasText: name }).locator("td")
-          .evaluateAll((cells) =>
-            cells.map((cell) => {
-              const walker = document.createTreeWalker(
-                cell,
-                NodeFilter.SHOW_TEXT,
-              );
-              let node = walker.nextNode();
-              while (node && (node.textContent ?? "").trim() === "") {
-                node = walker.nextNode();
-              }
-              const range = document.createRange();
-              range.selectNodeContents(node!);
-              return range.getBoundingClientRect().top;
-            })
-          );
-        expect(tops).toHaveLength(4);
-        for (const top of tops) {
-          expect(Math.abs(top - tops[0])).toBeLessThan(1);
-        }
-      }
-    });
-
-    test("the phone list draws one rule between rows, not two", async ({ page }) => {
-      test.skip(!viewport.phone, "A table has its own rules.");
-      await skillsFixture(page);
-      await page.goto(LIST);
-      await expect(rows(page)).toHaveCount(7);
-      const rules = await rows(page).evaluateAll((items) =>
-        items.map((item) => ({
-          top: getComputedStyle(item).borderBlockStartWidth,
-          bottom: getComputedStyle(item).borderBlockEndWidth,
-        }))
-      );
-      // Every row has its top rule; only the last has a bottom rule, so two
-      // rules never touch between rows.
-      for (const rule of rules) {
-        expect(rule.top).not.toBe("0px");
-      }
-      for (const rule of rules.slice(0, -1)) {
-        expect(rule.bottom).toBe("0px");
-      }
-      expect(rules.at(-1)!.bottom).not.toBe("0px");
     });
 
     test("the Library tab strip shows that it scrolls and keeps the selected tab in view", async ({ page }) => {

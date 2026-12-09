@@ -149,30 +149,32 @@ export function MemoryFactSheet(
   );
   const content = (
     <UI.Stack gap="standard">
-      <UI.Heading level="section">
-        {translate("library.memory.fact.source" as never)}
-      </UI.Heading>
-      {sourceBox}
-      {current === null ? null : (
-        <UI.DescriptionList>
-          <UI.DescriptionItem
-            title={translate("library.memory.fact.howSure" as never)}
-            description={`${
-              translate(
-                `library.memory.confidence.${
-                  confidenceBand(current.confidence)
-                }` as never,
-              )
-            }. ${translate("library.memory.fact.howSureHelp" as never)}`}
-          />
-          <UI.DescriptionItem
-            title={translate("library.memory.fact.expires" as never)}
-            description={current.expiresAt === null
-              ? translate("library.memory.fact.never" as never)
-              : date(current.expiresAt)}
-          />
-        </UI.DescriptionList>
-      )}
+      <UI.DescriptionList>
+        <UI.DescriptionItem
+          title={translate("library.memory.fact.source" as never)}
+          description={sourceBox}
+        />
+        {current === null ? null : (
+          <>
+            <UI.DescriptionItem
+              title={translate("library.memory.fact.howSure" as never)}
+              description={`${
+                translate(
+                  `library.memory.confidence.${
+                    confidenceBand(current.confidence)
+                  }` as never,
+                )
+              }. ${translate("library.memory.fact.howSureHelp" as never)}`}
+            />
+            <UI.DescriptionItem
+              title={translate("library.memory.fact.expires" as never)}
+              description={current.expiresAt === null
+                ? translate("library.memory.fact.never" as never)
+                : date(current.expiresAt)}
+            />
+          </>
+        )}
+      </UI.DescriptionList>
       <MemoryFactActions canManage={canManage} entry={entry} phone={phone} />
       <UI.Heading level="section">
         {translate("library.memory.fact.history" as never)}
@@ -240,14 +242,16 @@ export function MemoryFactSheet(
       }}
     >
       <UI.Stack gap="standard">
-        <UI.Inline gap="compact">
-          <UI.Button variant="quiet" onClick={onClose}>
-            <UI.IconGlyph name="chevron-left" />
-            {close}
-          </UI.Button>
-        </UI.Inline>
+        {phone ? null : (
+          <UI.Inline gap="compact">
+            <UI.Button variant="quiet" onClick={onClose}>
+              <UI.IconGlyph name="chevron-left" />
+              {close}
+            </UI.Button>
+          </UI.Inline>
+        )}
         <UI.Stack gap="tight">
-          <UI.Heading level="section" data-testid="memory-fact-body">
+          <UI.Heading level="page" data-testid="memory-fact-body">
             {current?.body ?? ""}
           </UI.Heading>
           <UI.Inline gap="compact">
@@ -275,8 +279,9 @@ export function MemoryFactSheet(
  * the same place a fact would, with Close.
  */
 export function MemoryFactProblem(
-  { kind, onClose, onRetry }: {
+  { kind, onClose, onRetry, phone }: {
     readonly kind: "missing" | "failed";
+    readonly phone: boolean;
     readonly onClose: () => void;
     readonly onRetry: () => void;
   },
@@ -311,13 +316,15 @@ export function MemoryFactProblem(
   );
   return (
     <UI.Stack gap="standard">
-      <UI.Inline gap="compact">
-        <UI.Button variant="quiet" onClick={onClose}>
-          <UI.IconGlyph name="chevron-left" />
-          {close}
-        </UI.Button>
-      </UI.Inline>
-      <UI.Heading level="section">{title}</UI.Heading>
+      {phone ? null : (
+        <UI.Inline gap="compact">
+          <UI.Button variant="quiet" onClick={onClose}>
+            <UI.IconGlyph name="chevron-left" />
+            {close}
+          </UI.Button>
+        </UI.Inline>
+      )}
+      <UI.Heading level="page">{title}</UI.Heading>
       <UI.Panel>{body}</UI.Panel>
     </UI.Stack>
   );
