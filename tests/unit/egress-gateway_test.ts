@@ -106,7 +106,32 @@ test("only a public address may be dialed", () => {
 test("a name that resolves to a loopback address is refused before any connection", async () => {
   let refusal: unknown;
   try {
-    await dialPublicHost("localhost", 443);
+    await dialPublicHost(
+      "localhost",
+      443,
+      () => Promise.resolve([{ address: "127.0.0.1", family: 4 }]),
+    );
+  } catch (error) {
+    refusal = error;
+  }
+  assertEquals(
+    (refusal as Error | undefined)?.message,
+    "GATEWAY_TARGET_NOT_PUBLIC",
+  );
+});
+
+test("a name with even one non-public address is refused", async () => {
+  let refusal: unknown;
+  try {
+    await dialPublicHost(
+      "mixed.example.com",
+      443,
+      () =>
+        Promise.resolve([
+          { address: "93.184.216.34", family: 4 },
+          { address: "10.0.0.5", family: 4 },
+        ]),
+    );
   } catch (error) {
     refusal = error;
   }
@@ -131,11 +156,8 @@ async function harness(): Promise<Harness> {
     socket.on("data", (chunk) => socket.write(`echo:${chunk}`));
     socket.on("error", () => socket.destroy());
   });
-  await new Promise<void>((resolve) =>
-    echo.listen(0, "127.0.0.1", () => resolve())
-  );
-  const address = echo.address();
-  if (address === null || typeof address === "string") throw new Error("bound");
+  const echoPath = join(directory, "e");
+  await new Promise<void>((resolve) => echo.listen(echoPath, () => resolve()));
   const relay = serveOuterRelay(
     socketPath,
     parseEgressList(EGRESS_GATEWAY_KEY),
@@ -143,7 +165,7 @@ async function harness(): Promise<Harness> {
       gatewayDial: (host, port) => {
         dialed.push(`${host}:${port}`);
         return Promise.resolve(
-          connect({ host: "127.0.0.1", port: address.port }),
+          connect(echoPath),
         );
       },
     },

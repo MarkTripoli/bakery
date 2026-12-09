@@ -58,11 +58,19 @@ export function isPublicAddress(address: string): boolean {
 
 export type GatewayDial = (host: string, port: number) => Promise<Socket>;
 
-export const dialPublicHost: GatewayDial = async (host, port) => {
-  const addresses = await dns.promises.lookup(host, {
-    all: true,
-    verbatim: true,
-  });
+export type GatewayResolve = (
+  host: string,
+) => Promise<{ address: string; family: number }[]>;
+
+const resolveHost: GatewayResolve = (host) =>
+  dns.promises.lookup(host, { all: true, verbatim: true });
+
+export async function dialPublicHost(
+  host: string,
+  port: number,
+  resolve: GatewayResolve = resolveHost,
+): Promise<Socket> {
+  const addresses = await resolve(host);
   if (
     addresses.length === 0 ||
     !addresses.every((entry) => isPublicAddress(entry.address))
@@ -71,7 +79,7 @@ export const dialPublicHost: GatewayDial = async (host, port) => {
   }
   const ordered = [...addresses].sort((a, b) => a.family - b.family);
   return connect({ host: ordered[0]!.address, port });
-};
+}
 
 export function newGatewayToken(): string {
   return randomBytes(32).toString("base64url");
