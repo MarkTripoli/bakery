@@ -18,7 +18,8 @@ export function NewWorkflowDialog(
 ) {
   const { translate } = useI18n();
   const draft = useCreateDraft();
-  const [chosen, setChosen] = useState<string | null>(presets[0]?.id ?? null);
+  const [picked, setChosen] = useState<string | null>(null);
+  const chosen = picked ?? presets[0]?.id ?? null;
   const [name, setName] = useState("");
   const [tried, setTried] = useState(false);
   const preset = presets.find((item) => item.id === chosen);
@@ -49,8 +50,32 @@ export function NewWorkflowDialog(
       state={draft.pending ? "submitting" : "open"}
       title={translate("library.workflow.new.title")}
       variant="form"
+      footer={
+        <>
+          <UI.Button
+            variant="secondary"
+            disabled={draft.pending}
+            onClick={onClose}
+          >
+            {translate("core.actions.cancel")}
+          </UI.Button>
+          <UI.Button
+            form="new-workflow-form"
+            type="submit"
+            variant="primary"
+            disabled={draft.pending || preset === undefined}
+          >
+            {translate(
+              made !== null
+                ? "library.copy.retry"
+                : "library.workflow.new.submit",
+            )}
+          </UI.Button>
+        </>
+      }
     >
       <form
+        id="new-workflow-form"
         noValidate
         data-testid="new-workflow-form"
         onSubmit={(event) => {
@@ -63,7 +88,6 @@ export function NewWorkflowDialog(
             label={translate("library.workflow.new.name")}
             htmlFor="new-workflow-name"
             hint={made !== null ? translate("library.copy.locked") : undefined}
-            required
             error={tried && empty
               ? translate("library.workflow.new.empty")
               : nameFailed
@@ -127,26 +151,6 @@ export function NewWorkflowDialog(
                 )}
               </UI.InlineNotice>
             )}
-          <UI.Inline gap="compact">
-            <UI.Button
-              variant="secondary"
-              disabled={draft.pending}
-              onClick={onClose}
-            >
-              {translate("core.actions.cancel")}
-            </UI.Button>
-            <UI.Button
-              type="submit"
-              variant="primary"
-              disabled={draft.pending || preset === undefined}
-            >
-              {translate(
-                made !== null
-                  ? "library.copy.retry"
-                  : "library.workflow.new.submit",
-              )}
-            </UI.Button>
-          </UI.Inline>
         </UI.Stack>
       </form>
     </UI.Dialog>

@@ -8,15 +8,11 @@ export type PresetTile =
     "children" | "title"
   >
   & {
-    /** Stable key of the tile in the list. */
     id: string;
     href: string;
     title: ReactNode;
-    /** One line saying what the preset does. */
     description?: ReactNode;
-    /** A glyph or two that show what the preset does. */
     icon?: ReactNode;
-    /** A short tag at the foot of the tile, such as "Locked". */
     flag?: ReactNode;
   };
 
@@ -27,11 +23,6 @@ export type PresetTilesProps =
   & {
     tiles: readonly PresetTile[];
   };
-
-/**
- * Presets as linked tiles in a grid: two columns from 1024px, one under it.
- * Each tile is one link to the preset's own page.
- */
 export function PresetTiles({ tiles, ...props }: PresetTilesProps) {
   return (
     <ul

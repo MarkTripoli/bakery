@@ -56,7 +56,9 @@ for (
       )).toBeVisible();
       const builtIn = section(page, "library-built-in");
       await expect(builtIn).toContainText("Built in");
-      await expect(builtIn).toContainText("Maintained by Bakery.");
+      await expect(builtIn).toContainText(
+        "Maintained by Bakery. Make a copy to change one.",
+      );
       const fixed = builtIn.getByRole("link", { name: /Fixed coding/ });
       await expect(fixed).toHaveAttribute(
         "href",
@@ -65,9 +67,6 @@ for (
       await expect(fixed).toContainText("Locked");
       await expect(builtIn.getByRole("link", { name: /independent review/ }))
         .toBeVisible();
-      await expect(builtIn).toContainText(
-        "Built-in workflows are locked; make a copy to change one.",
-      );
       const own = section(page, "library-organization");
       await expect(own).toContainText("Your workflows");
       const row = (id: number) =>
@@ -98,16 +97,12 @@ for (
         page.getByRole("heading", { name: "Built in" }),
       );
       const rowTitle = await left(
-        page.locator(
-          '[data-library-id="00000000-0000-4000-8000-000000000010"] .ui-stacked-row__title',
-        ),
+        page.getByTestId("library-organization").locator(".ui-panel"),
       );
       const own = await left(page.getByRole("heading", {
         name: "Your workflows",
       }));
       expect([heading, rowTitle, own]).toEqual([title, title, title]);
-      // Tabs that lead to their own content close with no rule of their own;
-      // the last row's rule is the only one.
       expect(
         await page.locator(".ui-tabs").evaluate((element) =>
           getComputedStyle(element).borderBlockEndWidth
@@ -177,7 +172,7 @@ for (
     test("an agent with a blank name reads Unnamed agent and still opens", async ({ page }) => {
       await open(
         page,
-        { agents: [definition(22, "   ")] },
+        { agents: [definition(22, "   ", { description: null })] },
         "/library?tab=agents",
       );
       const name = page.getByRole("tabpanel").getByText("Unnamed agent");
@@ -185,7 +180,7 @@ for (
       await expect(name).toHaveClass(/ui-text--muted/);
       await shot(page, "library-agents-unnamed");
       await expect(
-        page.getByRole("button", { name: "Open Unnamed agent" }),
+        page.getByRole("link", { name: "Open Unnamed agent" }),
       ).toBeVisible();
     });
 

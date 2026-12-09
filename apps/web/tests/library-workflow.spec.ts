@@ -378,7 +378,7 @@ for (
     test("opens from the list and shows the version in use: its steps, agents, and every version with its state", async ({ page }) => {
       await libraryFixture(page, WORLD);
       await page.goto("/library");
-      await page.getByRole("button", { name: "Open Release train" }).click();
+      await page.getByRole("link", { name: "Open Release train" }).click();
       await expect(page).toHaveURL(`/library/workflows/${WORKFLOW.id}`);
       await expect(page.getByRole("heading", {
         name: "Release train",

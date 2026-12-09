@@ -658,6 +658,22 @@
   justify-content: center;
   margin-block-start: var(--space-3);
 }
+.ui-dialog--form {
+  backdrop-filter: var(--frost);
+  background: var(--popover);
+  border-color: var(--border);
+  border-radius: var(--corner-xl);
+}
+.ui-dialog--form .ui-dialog__footer {
+  justify-content: flex-end;
+  margin-block-start: var(--space-5);
+}
+@media (max-width: 743px) {
+  .ui-dialog--form .ui-dialog__footer {
+    align-items: stretch;
+    flex-direction: column-reverse;
+  }
+}
 
 .ui-dialog--viewer {
   block-size: calc(100dvb - var(--layout-header));

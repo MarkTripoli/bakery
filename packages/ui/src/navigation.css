@@ -3104,6 +3104,14 @@ a.bakery-application-rail__link:hover {
   }
 }
 @media (max-width: 743px) {
+  .bakery-page-header--list[data-actions="end"]
+    .bakery-page-header__actions
+    .ui-inline {
+    align-items: stretch;
+    flex-direction: column;
+  }
+}
+@media (max-width: 743px) {
   .bakery-page-header--list {
     border-block-end: var(--border-default) solid var(--border-hairline);
     padding: var(--space-3) var(--space-4) var(--space-4);

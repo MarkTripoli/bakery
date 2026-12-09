@@ -58,7 +58,6 @@ export function MemoryFactSheet(
   const takeFocus = useCallback((panel: HTMLDivElement | null) => {
     panel?.focus();
   }, []);
-  const title = translate("library.memory.fact.title" as never);
   const close = translate("library.memory.fact.close" as never);
   const source = sourceLine(entry);
   const date = (iso: string) =>
@@ -150,49 +149,29 @@ export function MemoryFactSheet(
   );
   const content = (
     <UI.Stack gap="standard">
-      <UI.Inline gap="compact">
-        <UI.Badge tone={memoryBadgeTone(badge)}>
-          {translate(`library.memory.badge.${badge}` as never)}
-        </UI.Badge>
-        {repositoryName === null ? null : (
-          <UI.Text variant="muted">
-            {translate("library.memory.repository" as never, {
-              name: repositoryName,
-            })}
-          </UI.Text>
-        )}
-      </UI.Inline>
-      <UI.Text data-testid="memory-fact-body">
-        {current?.body ?? ""}
-      </UI.Text>
       <UI.Heading level="section">
         {translate("library.memory.fact.source" as never)}
       </UI.Heading>
       {sourceBox}
       {current === null ? null : (
-        <UI.Stack gap="tight">
-          <UI.Text>
-            <strong>
-              {translate("library.memory.fact.howSure" as never)}
-            </strong>{" "}
-            {translate(
-              `library.memory.confidence.${
-                confidenceBand(current.confidence)
-              }` as never,
-            )}
-          </UI.Text>
-          <UI.Text variant="muted">
-            {translate("library.memory.fact.howSureHelp" as never)}
-          </UI.Text>
-          <UI.Text>
-            <strong>
-              {translate("library.memory.fact.expires" as never)}
-            </strong>{" "}
-            {current.expiresAt === null
+        <UI.DescriptionList>
+          <UI.DescriptionItem
+            title={translate("library.memory.fact.howSure" as never)}
+            description={`${
+              translate(
+                `library.memory.confidence.${
+                  confidenceBand(current.confidence)
+                }` as never,
+              )
+            }. ${translate("library.memory.fact.howSureHelp" as never)}`}
+          />
+          <UI.DescriptionItem
+            title={translate("library.memory.fact.expires" as never)}
+            description={current.expiresAt === null
               ? translate("library.memory.fact.never" as never)
               : date(current.expiresAt)}
-          </UI.Text>
-        </UI.Stack>
+          />
+        </UI.DescriptionList>
       )}
       <MemoryFactActions canManage={canManage} entry={entry} phone={phone} />
       <UI.Heading level="section">
@@ -263,10 +242,27 @@ export function MemoryFactSheet(
       <UI.Stack gap="standard">
         <UI.Inline gap="compact">
           <UI.Button variant="quiet" onClick={onClose}>
+            <UI.IconGlyph name="chevron-left" />
             {close}
           </UI.Button>
         </UI.Inline>
-        <UI.Heading level="section">{title}</UI.Heading>
+        <UI.Stack gap="tight">
+          <UI.Heading level="section" data-testid="memory-fact-body">
+            {current?.body ?? ""}
+          </UI.Heading>
+          <UI.Inline gap="compact">
+            <UI.Badge tone={memoryBadgeTone(badge)}>
+              {translate(`library.memory.badge.${badge}` as never)}
+            </UI.Badge>
+            {repositoryName === null ? null : (
+              <UI.Text variant="muted">
+                {translate("library.memory.repository" as never, {
+                  name: repositoryName,
+                })}
+              </UI.Text>
+            )}
+          </UI.Inline>
+        </UI.Stack>
         <UI.Panel>{content}</UI.Panel>
       </UI.Stack>
     </div>
@@ -316,7 +312,10 @@ export function MemoryFactProblem(
   return (
     <UI.Stack gap="standard">
       <UI.Inline gap="compact">
-        <UI.Button variant="quiet" onClick={onClose}>{close}</UI.Button>
+        <UI.Button variant="quiet" onClick={onClose}>
+          <UI.IconGlyph name="chevron-left" />
+          {close}
+        </UI.Button>
       </UI.Inline>
       <UI.Heading level="section">{title}</UI.Heading>
       <UI.Panel>{body}</UI.Panel>

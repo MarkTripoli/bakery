@@ -60,7 +60,6 @@ export function presetDeclaresGates(definition: unknown): boolean {
     Object.hasOwn(inputs, "gates");
 }
 
-/** The glyph on a built-in workflow's tile. */
 export function presetTileGlyph(
   id: string,
 ): "code" | "shield" | "lanes" | "plan" {
@@ -76,7 +75,6 @@ export function presetTileGlyph(
   }
 }
 
-/** The workflows whose name or description holds the words typed, in the order given. */
 export function workflowsMatching<
   Row extends { readonly name: string; readonly description?: string | null },
 >(rows: readonly Row[], text: string): Row[] {

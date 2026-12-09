@@ -76,6 +76,7 @@ export function LibraryPage() {
     fact?: string;
   };
   const tab = libraryTab(search.tab);
+  const [creating, setCreating] = useState(false);
   const ready = Boolean(scope.organizationId);
   const workflows = useQuery({
     ...libraryWorkflowsQueryOptions(api, scope),
@@ -83,7 +84,7 @@ export function LibraryPage() {
   });
   const presets = useQuery({
     ...workflowPresetsQueryOptions(api, scope, null),
-    enabled: ready && tab === "workflows",
+    enabled: ready && (tab === "workflows" || creating),
   });
   const agents = useQuery({
     ...libraryAgentsQueryOptions(api, scope),
@@ -111,7 +112,6 @@ export function LibraryPage() {
     () => void queryClient.invalidateQueries({ queryKey: ["protected"] }),
   );
   const memoryStale = tab === "memory" && (offlineNow || live === "lost");
-  const [creating, setCreating] = useState(false);
   const [searchText, setSearchText] = useState("");
   const [importing, setImporting] = useState(false);
   const [newSkill, setNewSkill] = useState(false);
@@ -158,7 +158,7 @@ export function LibraryPage() {
 
   const badgeRow = (
     definition: WorkflowDefinitionResponse | AgentDefinitionResponse,
-    openable = false,
+    href: string,
   ): LibraryRow => {
     const badge = definitionBadge(definition);
     return {
@@ -175,13 +175,10 @@ export function LibraryPage() {
         ? "warning"
         : "neutral",
       note: "",
-      ...(openable
-        ? {
-          openLabel: translate("library.workflow.openNamed" as never, {
-            name: definition.name,
-          }),
-        }
-        : {}),
+      href,
+      openLabel: translate("library.workflow.openNamed" as never, {
+        name: definition.name,
+      }),
     };
   };
   const repositoryNames = new Map(
@@ -216,16 +213,12 @@ export function LibraryPage() {
         : translate("library.memory.repository" as never, {
           name: repositoryName,
         }),
+      href: `/library?tab=memory&fact=${entry.id}`,
       openLabel: translate("library.memory.openNamed" as never, { fact }),
-      // A suggestion waits on a person: its button says so and is the primary one.
       ...(badge === "suggested"
-        ? {
-          openText: translate("library.memory.review" as never),
-          primary: true,
-        }
+        ? { actionText: translate("library.memory.review" as never) }
         : {}),
       ...(badge === "noLongerUsed" ? { muted: true } : {}),
-      selected: search.fact === entry.id,
     };
   };
   const builtInTiles = (
@@ -253,6 +246,13 @@ export function LibraryPage() {
       })}
     />
   );
+  const openRow = (row: LibraryRow) =>
+    void (tab === "memory"
+      ? navigate({
+        to: "/library",
+        search: { tab: "memory", fact: row.id },
+      })
+      : navigate({ to: row.href }));
   const section = (
     id: string,
     title: string,
@@ -270,24 +270,8 @@ export function LibraryPage() {
       <LibraryRows
         arrowKeys={tab === "memory"}
         label={label}
-        onNavigate={(href) => void navigate({ to: href })}
-        onOpen={(row) =>
-          void (tab === "memory"
-            ? navigate({
-              to: "/library",
-              search: { tab: "memory", fact: row.id },
-            })
-            : tab === "agents"
-            ? navigate({
-              to: "/library/agents/$agentId",
-              params: { agentId: row.id },
-            })
-            : navigate({
-              to: "/library/workflows/$workflowId",
-              params: { workflowId: row.id },
-            }))}
+        onNavigate={openRow}
         rows={rows}
-        translate={translate}
       />
     </UI.ListSection>
   );
@@ -349,8 +333,13 @@ export function LibraryPage() {
       </UI.ListSection>
     );
   };
-  const empty = (title: string, description: string) => (
+  const empty = (
+    title: string,
+    description: string,
+    action?: React.ReactNode,
+  ) => (
     <UI.EmptyState
+      action={action}
       title={title}
       description={description}
       variant="firstUse"
@@ -365,7 +354,7 @@ export function LibraryPage() {
     searchText,
   );
   const workflowRows = matchingWorkflows.map((row) => ({
-    ...badgeRow(row, true),
+    ...badgeRow(row, `/library/workflows/${row.id}`),
     note: translate("library.workflows.edited", {
       when: changedWhen(row.updatedAt, new Date(), locale, timeZone),
     }),
@@ -374,7 +363,7 @@ export function LibraryPage() {
   const agentRows = byName(agents.data?.items ?? []).map((row) => ({
     ...badgeRow(
       { ...row, name: displayAgentName(row.name, unnamedAgent) },
-      true,
+      `/library/agents/${row.id}`,
     ),
     muted: row.name.trim() === "",
   }));
@@ -386,6 +375,20 @@ export function LibraryPage() {
     ? memories.data?.truncated
     : agents.data?.truncated;
 
+  const newWorkflowButton = (variant: "primary" | "secondary") => (
+    <UI.Button
+      variant={variant}
+      disabled={offlineNow}
+      onClick={() => {
+        dialogOpener.current = document.activeElement instanceof HTMLElement
+          ? document.activeElement
+          : null;
+        setCreating(true);
+      }}
+    >
+      {translate("library.workflow.new")}
+    </UI.Button>
+  );
   const importAction = canManage
     ? (
       <UI.Button
@@ -420,7 +423,7 @@ export function LibraryPage() {
           });
           focusAfterPaint(() =>
             document.querySelector<HTMLElement>(
-              `[data-library-id="${id}"] button`,
+              `[data-library-id="${id}"] a`,
             )
           );
         }}
@@ -559,23 +562,18 @@ export function LibraryPage() {
                     description={translate("library.builtIn.description")}
                     variant={phone ? "list" : "table"}
                   >
-                    <UI.Stack gap="standard">
-                      {builtInTiles}
-                      <UI.Text variant="muted">
-                        {translate("library.builtIn.footer")}
-                      </UI.Text>
-                    </UI.Stack>
+                    {builtInTiles}
                   </UI.ListSection>
                 )}
               {workflows.isPending
                 ? regionLoading(
                   "library-organization",
-                  translate("library.organization.title" as never),
+                  translate("library.workflows.yours" as never),
                 )
                 : workflows.isError
                 ? regionFailed(
                   "library-organization",
-                  translate("library.organization.title" as never),
+                  translate("library.workflows.yours" as never),
                   workflows,
                 )
                 : ownWorkflows.length > 0
@@ -602,13 +600,8 @@ export function LibraryPage() {
                       ? (
                         <LibraryRows
                           label={translate("library.workflows.listLabel")}
-                          onOpen={(row) =>
-                            void navigate({
-                              to: "/library/workflows/$workflowId",
-                              params: { workflowId: row.id },
-                            })}
+                          onNavigate={openRow}
                           rows={workflowRows}
-                          translate={translate}
                         />
                       )
                       : (
@@ -624,7 +617,6 @@ export function LibraryPage() {
                           description={translate(
                             "library.workflows.noMatch.description",
                           )}
-                          scene="empty-search"
                           title={translate("library.workflows.noMatch.title", {
                             text: searchText.trim(),
                           })}
@@ -644,6 +636,7 @@ export function LibraryPage() {
                     {empty(
                       translate("library.workflows.emptyTitle" as never),
                       translate("library.workflows.emptyDescription" as never),
+                      canManage ? newWorkflowButton("primary") : undefined,
                     )}
                   </UI.ListSection>
                 )}
@@ -652,7 +645,7 @@ export function LibraryPage() {
           : agentRows.length > 0
           ? section(
             "library-organization",
-            translate("library.organization.title" as never),
+            translate("library.agents.yours" as never),
             undefined,
             agentRows,
             translate("library.agents.listLabel" as never),
@@ -661,7 +654,7 @@ export function LibraryPage() {
             <UI.ListSection
               data-testid="library-organization"
               flush
-              title={translate("library.organization.title" as never)}
+              title={translate("library.agents.yours" as never)}
               variant={phone ? "list" : "table"}
             >
               {empty(
@@ -693,23 +686,7 @@ export function LibraryPage() {
   const heroActions = refused ? null : (
     <UI.Inline gap="compact">
       {startRunButton}
-      {canManage
-        ? (
-          <UI.Button
-            variant="primary"
-            disabled={offlineNow || (presets.data?.items.length ?? 0) === 0}
-            onClick={() => {
-              dialogOpener.current =
-                document.activeElement instanceof HTMLElement
-                  ? document.activeElement
-                  : null;
-              setCreating(true);
-            }}
-          >
-            {translate("library.workflow.new")}
-          </UI.Button>
-        )
-        : null}
+      {canManage ? newWorkflowButton("primary") : null}
       {mayAddSkills(access.data?.role)
         ? (
           <UI.Button
@@ -729,9 +706,17 @@ export function LibraryPage() {
       <ShellSlot name="breadcrumbs">
         <UI.Breadcrumbs
           aria-label={translate("shell.navigation.breadcrumb")}
-          items={[
-            { label: translate("library.title" as never) },
-          ]}
+          items={tab === "memory" &&
+              (openFact !== undefined || factProblem !== null)
+            ? [
+              { href: "/library", label: translate("library.title" as never) },
+              {
+                href: "/library?tab=memory",
+                label: translate("library.tab.memory" as never),
+              },
+              { label: translate("library.memory.fact.title" as never) },
+            ]
+            : [{ label: translate("library.title" as never) }]}
         />
       </ShellSlot>
       <UI.SettingsContent data-testid="library-page" variant="wide">
