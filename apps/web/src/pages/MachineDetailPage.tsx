@@ -265,6 +265,8 @@ export function MachineDetailPage(
       enrollmentToken: result.data.enrollmentToken,
       command: result.data.command,
       expiresAt: result.data.expiresAt,
+      workerReleaseState: result.data.workerReleaseState,
+      workerRelease: result.data.workerRelease,
       issuedAt: Date.now(),
     });
     await queryClient.invalidateQueries({

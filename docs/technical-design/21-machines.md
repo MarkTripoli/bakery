@@ -156,15 +156,15 @@ either drifts from the matrix.
 picks one the Bakery origin serves the command itself: `GET /v1/worker/link.tgz`
 (public, `Cache-Control: public, max-age=300`, ETag) answers an npm tarball
 holding a `package.json` with one `bin` and the bootstrap bundled into one ES
-module that runs under Node 22+ (`npx` takes a tarball URL). The bundle is
+module that runs under Node 24+ (`npx` takes a tarball URL). The bundle is
 committed at `packages/worker-bootstrap/generated/link-bundle.ts`
-(`pnpm worker-link:generate`, built by `deno bundle`; a unit test fails when it
-is older than the bootstrap source), and the server packs it with fixed times,
+(`pnpm worker-link:generate`, built by esbuild; a unit test fails when it is
+older than the bootstrap source), and the server packs it with fixed times,
 owners and modes, so one commit always serves the same bytes. The tarball holds
-code only, never a code or credential. The bootstrap's release origin and trust
-root are still not set (`packages/worker-bootstrap/src/release-config.ts`,
-B00.04), so `link` on a real machine uses a worker already installed in its root
-and prints the service steps rather than running them.
+code only, never a code or credential. It carries the release origin and trust
+root from `packages/worker-bootstrap/src/release-config.ts`, so `link` on a new
+computer installs the newest published release; see
+[Which release a new computer gets](#which-release-a-new-computer-gets).
 
 ## One-command installation with npx
 
@@ -233,16 +233,17 @@ local test releases). GitHub answers a download with a redirect to
 `release-assets.githubusercontent.com` or `objects.githubusercontent.com`; those
 two hosts, over https on the default port, are the only places a redirect may
 lead, inside the same bound of three hops, and their signed query string is
-kept. The committed `release-config.ts` stays `undefined`: only the release
-workflow writes it, with
-`packages/worker-bootstrap/scripts/write-release-config.ts`.
+kept. The committed `release-config.ts` holds the origin and the public keys and
+names no release. The release workflow overwrites it, with
+`packages/worker-bootstrap/scripts/write-release-config.ts`, to pin the
+bootstrap it builds to its own release.
 
 The trust root is one Ed25519 key. Its private half exists only as the secret
 `RELEASE_MANIFEST_SIGNING_KEY` of the GitHub environment `release`. Its public
 half is the repository variable `RELEASE_MANIFEST_PUBLIC_KEY` (raw 32-byte key,
-base64; several keys separated by spaces or commas). The key id is `release-`
-and the first 16 hex characters of the SHA-256 of the raw public key, so the id
-never needs to be stored.
+base64; several keys separated by spaces or commas), and the same keys are
+committed in `release-config.ts`. The key id is `release-` and the first 16 hex
+characters of the SHA-256 of the raw public key.
 
 The workflow `.github/workflows/release.yml` runs on a `v*` tag in two jobs.
 The `build` job can only read the repository: it stops unless the tagged commit
@@ -253,7 +254,8 @@ records one digest over the built files and saves them to the Actions cache.
 The `release` job, the only one in the `release` environment and the only one
 with write rights, restores those files, stops unless they match that digest,
 signs the manifest with `sign-release-manifest.ts` (which refuses a key whose
-public half is not in the variable and never prints the key), attests build
+public half is not both in the variable and in the committed
+`release-config.ts`, and never prints the key), attests build
 provenance for every file with `actions/attest-build-provenance`, and publishes
 the release; a version with a hyphen is published as a prerelease. Anyone can
 check a file with `gh attestation verify <file> --repo MarkTripoli/bakery`; the
@@ -331,10 +333,34 @@ The bootstrap file `bakery-worker-bootstrap-<release>.mjs` is the fresh-machine
 entry. `node bakery-worker-bootstrap-<release>.mjs link --server <url>`
 downloads and installs that release when none is installed, adds the service and
 starts it; `setup --release <release> --server <url>` installs and pairs without
-adding a service. The bundle the Bakery server serves at `/v1/worker/link.tgz`
-is built from the committed `release-config.ts`, which stays `undefined`, so its
-`link` has no release to install from and works only where a worker is already
-installed.
+adding a service.
+
+#### Which release a new computer gets
+
+The command on **Add machine** runs the bundle the Bakery server serves at
+`/v1/worker/link.tgz`. That bundle is built from the committed
+`release-config.ts`, which names no release, so when no worker is installed
+`link` reads
+`https://api.github.com/repos/MarkTripoli/bakery/releases` and installs the
+newest published one: the highest full release, or the highest prerelease while
+there is no full release. A draft, a tag that is not `v<release>` and a release
+without `manifest.json` are not candidates. Up to ten pages of 100 releases are
+read. The manifest and the file are then
+checked as above, against the keys that came with the bundle from the Bakery
+origin, not from GitHub Releases. Cutting a release needs no code change and no
+server restart. A computer that already has a worker keeps it. GitHub allows 60
+anonymous reads of that list an hour for one public address; past that, `link`
+stops and says the limit can take up to an hour to reset.
+
+The choice is made on the computer, not by the server, so the served bytes stay
+the same for one commit, `npx` never holds a stale release in its URL cache, and
+the command works when the server cannot reach GitHub. The server asks the same
+question, and checks that manifest against the same keys, only to tell the Admin: `workers.enroll` and
+`workers.repairEnrollment` answer `workerReleaseState` (`published`, `none` or
+`unchecked`) and `workerRelease`. `none` means no release the command can
+install: nothing is published, or the newest manifest has expired or does not
+verify. The answer is kept for five minutes, a failed read is retried after 30
+seconds, and **Add machine** and a repair warn only on `none`.
 
 The signing key is a PKCS#8 PEM Ed25519 private key. The owner makes it once,
 offline: `openssl genpkey -algorithm ed25519 -out release.pem`, stores it with
@@ -344,8 +370,9 @@ the variable from
 then deletes the file.
 
 Rotating the key takes three releases. First, generate the new key and add its
-public half to `RELEASE_MANIFEST_PUBLIC_KEY` next to the old one, still signing
-with the old key, and ship a release: every bootstrap from then on trusts both.
+public half to `RELEASE_MANIFEST_PUBLIC_KEY` and to `release-config.ts` next to
+the old one, still signing with the old key, and ship a release: every bootstrap
+and every server from then on trusts both.
 Second, once those bootstraps are what people run, replace the environment
 secret with the new private key and ship. Third, remove the old public key from
 the variable and ship, so new bootstraps no longer trust it. A suspected leak

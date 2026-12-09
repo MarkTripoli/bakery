@@ -58,6 +58,7 @@
     "./workflow-interpreter": "./src/workflow-interpreter/mod.ts",
     "./route-stuck": "./src/workflow-interpreter/route-stuck.ts",
     "./workflow-presets": "./src/workflow-presets.ts",
+    "./references": "./src/references.ts",
     "./library-packages": "./src/library-packages.ts",
     "./workflow-starts": "./src/workflow-starts.ts",
     "./worker-input-read": "./src/worker-input-read.ts",

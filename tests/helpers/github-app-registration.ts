@@ -61,6 +61,7 @@ export async function openGitHubAppFixture(
     /** Status-note writer of the ticket routes; the integration gate by default. */
     ticketNoteWriter?: TicketNoteWriter;
     ticketCreator?: RemoteTicketCreator;
+    referenceFetch?: typeof fetch;
     /** Extra runtime environment, such as the server budget policy. */
     env?: Record<string, string>;
   } = {},
@@ -86,6 +87,7 @@ export async function openGitHubAppFixture(
     ticketFactIndex: options.ticketFactIndex,
     ticketNoteWriter: options.ticketNoteWriter,
     ticketCreator: options.ticketCreator,
+    referenceFetch: options.referenceFetch,
     env: options.env,
   });
   await clearGitHubAppRegistrations(fixture);

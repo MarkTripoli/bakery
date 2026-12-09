@@ -729,7 +729,7 @@
       },
       "organization_spend_settings": {
         "module": "agents",
-        "migration": "apps/server/src/modules/agents/migrations/bakery/0432_organization_spend_settings.sql"
+        "migration": "apps/server/src/modules/agents/migrations/bakery/0433_organization_spend_settings.sql"
       },
       "organization_sso_settings": {
         "module": "auth",
@@ -1078,6 +1078,10 @@
       "task_repositories": {
         "module": "work",
         "migration": "apps/server/src/modules/work/migrations/bakery/0120_coordination_plans.sql"
+      },
+      "task_references": {
+        "module": "work",
+        "migration": "apps/server/src/modules/work/migrations/bakery/0432_task_references.sql"
       },
       "task_targets": {
         "module": "work",

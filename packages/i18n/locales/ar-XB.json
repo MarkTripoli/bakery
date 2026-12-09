@@ -6627,7 +6627,6 @@
   "batches.start.summary.modeNone": "⟪Choose what happens after each merge.⟫",
   "batches.start.error.workflowRequired": "⟪Choose a workflow first.⟫",
   "batches.start.summary.workNoRepository": "⟪Work through ready issues one at a time.⟫",
-  "machines.add.lead": "⟪Run one command on the computer. Bakery installs its worker there and starts it.⟫",
   "machines.add.nameHint": "⟪Leave it empty to use the computer's own name.⟫",
   "machines.add.stepsLabel": "⟪Add a machine⟫",
   "machines.add.step1": "⟪Choose its settings⟫",
@@ -6643,7 +6642,6 @@
   "machines.add.changeWarning": "⟪Changing the settings makes a new command. The old one stops working.⟫",
   "machines.add.commandLabel": "⟪Command to run on the machine⟫",
   "machines.add.terminal": "⟪Paste it in a terminal on the machine. It asks one question before it installs anything.⟫",
-  "machines.add.once": "⟪Works once, for 10 minutes ({clock} left). The machine needs Node.js and {systems}.⟫",
   "machines.add.or": "⟪or⟫",
   "machines.add.shownOnce": "⟪The command is shown once.⟫",
   "machines.add.new": "⟪Get a new command⟫",
@@ -9847,5 +9845,9 @@
   "batches.meter.spend.noLimit": "⟪No spend limit⟫",
   "batches.finish.spendLimitMissing": "⟪spend limits were turned on and it has no spend limit⟫",
   "batches.limit.spendMissing": "⟪Spend limits are on and this batch has no spend limit⟫",
-  "batches.start.limits.noteWithoutSpend": "⟪Bakery checks these before it starts each issue. An issue that has already started is not cut short, so the last one can run past the time.⟫"
+  "batches.start.limits.noteWithoutSpend": "⟪Bakery checks these before it starts each issue. An issue that has already started is not cut short, so the last one can run past the time.⟫",
+  "machines.add.lead": "⟪Run one command on a Linux computer. Bakery installs its worker there and starts it. macOS is not supported yet.⟫",
+  "machines.add.once": "⟪Works once, for 10 minutes ({clock} left). The machine needs Node.js 24 or newer and {systems}.⟫",
+  "machines.add.release.published": "⟪A computer without the Bakery worker gets version {version}, the newest published release.⟫",
+  "machines.add.release.none": "⟪There is no worker release this command can install right now, so it cannot set up a new computer. It only links one that already has the Bakery worker.⟫"
 }

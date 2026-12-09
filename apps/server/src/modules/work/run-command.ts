@@ -52,6 +52,7 @@ import {
 } from "./run-input-pins.ts";
 import { requestRunStart } from "./run-start.ts";
 import { resolveRunTarget, withTargetFirst } from "./task-targets.ts";
+import { readRunReferences } from "./task-references.ts";
 import type { OrganizationBlobStore } from "../catalog/storage-port.ts";
 import { resolveDependencyReadiness } from "./dependency-readiness.ts";
 import {
@@ -1187,9 +1188,15 @@ export async function createRunCommand(
     (preset && presetDeclaresGates(preset)
       ? await taskGatesChoice(transaction, organizationId, task)
       : undefined);
+  const references = await readRunReferences(
+    transaction,
+    { organizationId, principalId, context },
+    task.id,
+  );
+  const briefed = { ...task, referenceNotes: references.notes };
   const suppliedInputs = preset
     ? {
-      ...presetRunInputs(preset, task, approvedPlan, gates),
+      ...presetRunInputs(preset, briefed, approvedPlan, gates),
       ...(presetMedia === undefined ? {} : { media: presetMedia }),
     }
     : input.inputs === undefined
@@ -1313,7 +1320,7 @@ export async function createRunCommand(
       document: planAdmission.document,
       blobStore: options.blobStore,
     }),
-    uploaded,
+    withTargetFirst(references.files, uploaded),
   );
   const filesWorkspaces = await admitFilesWorkspaces(transaction, {
     organizationId,
@@ -1458,7 +1465,7 @@ export async function createRunCommand(
       ...inputs as Record<string, unknown>,
       ...presetRunInputs(
         preset,
-        task,
+        briefed,
         approvedPlan,
         gates,
         briefRoomBytes(inputs, repositoryProfile),

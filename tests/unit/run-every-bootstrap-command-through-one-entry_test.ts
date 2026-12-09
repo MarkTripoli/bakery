@@ -209,7 +209,7 @@ function harness(
       now: () => NOW,
       sleep: () => Promise.resolve(),
       machine: { platform: "linux", arch: "arm64", hostname: "test-host" },
-      install: () => Promise.resolve(),
+      install: () => Promise.resolve(null),
       startService: () => Promise.resolve(),
       registeredHost: () => Promise.resolve({ kind: "none" as const }),
     },

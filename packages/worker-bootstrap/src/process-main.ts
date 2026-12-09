@@ -51,7 +51,7 @@ async function exists(path: string): Promise<boolean> {
   }
 }
 
-const systemServiceRunner: ServiceRunner = {
+export const systemServiceRunner: ServiceRunner = {
   run: (argv, log) =>
     new Promise((resolve) => {
       const [program, ...args] = argv;
@@ -63,8 +63,13 @@ const systemServiceRunner: ServiceRunner = {
         void appendFile(log, chunk, { mode: 0o600 }).catch(() => undefined);
       child.stdout.on("data", record);
       child.stderr.on("data", record);
-      child.on("error", () => resolve(127));
       child.on("close", (code) => resolve(code ?? 1));
+      child.on("error", (error) => {
+        const unstarted = () => resolve(127);
+        child.removeAllListeners("close");
+        void appendFile(log, `${error.message}\n`, { mode: 0o600 })
+          .then(unstarted, unstarted);
+      });
     }),
   writeFile: (path, text, mode) => writeFile(path, text, { mode }),
   remove: (path) => rm(path, { force: true }),

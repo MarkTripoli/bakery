@@ -1,4 +1,8 @@
 import { test } from "node:test";
+import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { systemServiceRunner } from "../../packages/worker-bootstrap/src/process-main.ts";
 import { assert, assertEquals, assertRejects } from "../helpers/assert.ts";
 import {
   BWRAP_MISSING_EXIT,
@@ -418,4 +422,16 @@ test("Linux link names the program a run needs that the machine lacks", async ()
     script.indexOf("test -x /usr/bin/true") < script.indexOf("setpriv"),
     "a missing program is named before the sandbox trials that use it",
   );
+});
+
+test("a service step whose program cannot start leaves the reason in the log it names", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "bakery-service-"));
+  try {
+    const log = join(dir, "service.log");
+    const missing = join(dir, "sudo");
+    assertEquals(await systemServiceRunner.run([missing], log), 127);
+    assert((await readFile(log, "utf8")).includes(missing));
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
 });

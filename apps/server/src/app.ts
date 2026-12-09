@@ -95,6 +95,9 @@ import {
   type GitHubAppClient,
   type InstallationTokenBroker,
 } from "./modules/integrations/index.ts";
+import { createGitHubReferenceClient } from "./modules/integrations/providers/github/reference-client.ts";
+import { createReferenceReader } from "./modules/integrations/providers/github/reference-reads.ts";
+import { createReferenceAuthority } from "./modules/work/task-references.ts";
 import { createProviderRequestPort } from "./modules/integrations/credential-port.ts";
 import { PROVIDERS } from "./modules/integrations/registry.ts";
 import { GITHUB_PROVIDER } from "./modules/integrations/registry.ts";
@@ -207,6 +210,10 @@ import {
 
 import { createExecutionRoutes } from "./modules/execution/index.ts";
 import {
+  createWorkerReleaseLookup,
+  type WorkerReleaseLookup,
+} from "./modules/execution/worker-release.ts";
+import {
   type BrokerOperation,
   createPluginBroker,
 } from "./modules/catalog/plugin-broker.ts";
@@ -270,6 +277,7 @@ export function createApp(options: {
   installationSettings?: InstallationSettingsReader;
   taskHandlers?: TaskActionHandlers;
   secretsFetch?: typeof fetch;
+  referenceFetch?: typeof fetch;
   /**
    * The typed operations a plugin job may ask the host for (#29). Production
    * registers none yet, so a job's every request is refused as unknown; tests
@@ -279,6 +287,7 @@ export function createApp(options: {
   /** GitHub App API port; the fetch client against api.github.com by default. */
   githubAppClient?: GitHubAppClient;
   oauth2Fetch?: OAuth2Fetch;
+  workerReleases?: WorkerReleaseLookup;
   /**
    * The process's installation token broker; tests inject one to drive a
    * reconcile against the same cache the API uses.
@@ -591,7 +600,14 @@ export function createApp(options: {
           : {}),
       }),
     {
-      authorityRunner: new PostgresAuthorityRunner(options.pgDatabase),
+      authorityRunner: createReferenceAuthority(
+        new PostgresAuthorityRunner(options.pgDatabase),
+        createReferenceReader({
+          database: options.pgDatabase,
+          broker: installationTokenBroker,
+          client: createGitHubReferenceClient(options.referenceFetch),
+        }),
+      ),
       commandRunner: createPostgresCommandRunner(),
     },
   );
@@ -827,6 +843,10 @@ export function createApp(options: {
     ));
   // One broker per process. Its key and epoch exist only here: the relay calls
   // it with claims the server built, so no token is ever issued or sent.
+  const workerReleases = options.workerReleases ??
+    (options.config.environment === "test"
+      ? undefined
+      : createWorkerReleaseLookup(fetch));
   const pluginBroker = createPluginBroker({
     key: crypto.getRandomValues(new Uint8Array(32)),
     epoch: crypto.randomUUID(),
@@ -851,6 +871,7 @@ export function createApp(options: {
       secretsKey: options.config.secretsKey,
       secretsFetch: options.secretsFetch,
       pluginBroker,
+      workerReleases,
       ...(skillFileStore
         ? { pluginBundles: new ScopedOrganizationBlobStore(skillFileStore) }
         : {}),
@@ -983,6 +1004,7 @@ export function createApp(options: {
   const tasks = new Hono<{ Variables: AuthVariables }>();
   tasks.use("/v1/tasks/*", tokenSession);
   tasks.use("/v1/runs/*", tokenSession);
+  tasks.use("/v1/references/*", tokenSession);
   tasks.use("/v1/workflow-presets", tokenSession);
   tasks.use("/v1/sync", tokenSession);
   tasks.use("/v1/usage", tokenSession);
@@ -1284,6 +1306,7 @@ export function createApp(options: {
       secretsKey: options.config.secretsKey,
       secretsFetch: options.secretsFetch,
       pluginBroker,
+      workerReleases,
       artifactPreviewOrigin: previewOrigin,
       storageLocalRoot: options.config.storageLocalRoot?.root,
       ...(skillFileStore

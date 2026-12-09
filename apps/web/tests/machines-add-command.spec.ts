@@ -36,6 +36,7 @@ type Fixture = {
   reads: number;
   list: unknown[];
   replacementGone: boolean;
+  release: string | null;
 };
 
 function fixture(over: Partial<Fixture> = {}): Fixture {
@@ -54,9 +55,15 @@ function fixture(over: Partial<Fixture> = {}): Fixture {
     reads: 0,
     list: [],
     replacementGone: false,
+    release: "0.1.0-rc.1",
     ...over,
   };
 }
+
+const releaseFields = (f: Fixture) => ({
+  workerReleaseState: f.release === null ? "none" : "published",
+  workerRelease: f.release,
+});
 
 const worker = (f: Fixture) => ({
   id: MACHINE_ID,
@@ -171,6 +178,7 @@ async function open(
           expiresAt: f.expiresAt,
           linkCode: "ABCD-2345",
           command: COMMAND,
+          ...releaseFields(f),
         }, 201));
       }
       return route.fulfill(json({ items: f.list, nextCursor: null }));
@@ -202,6 +210,7 @@ async function open(
         expiresAt: inMinutes(10),
         linkCode: "WXYZ-6789",
         command: NEW_COMMAND,
+        ...releaseFields(f),
       }, 201));
     },
   );
@@ -281,6 +290,22 @@ const status = (page: Page) => page.getByTestId("machine-add-status");
 const steps = (page: Page) => page.locator("[data-ui-component=stepItem]");
 
 test.describe("add a machine with one command", () => {
+  test("with no published release the page says a new computer cannot be set up", async ({ page }) => {
+    await open(page, fixture({ release: null }));
+    await getTheCommand(page);
+    await expect(
+      page.getByText("There is no worker release this command can install"),
+    )
+      .toContainText("it cannot set up a new computer");
+    await expect(page.getByText("the newest published release")).toHaveCount(0);
+    const command = await page.locator("[data-ui-component=codeBlock]")
+      .boundingBox();
+    expect(command!.x + command!.width).toBeLessThanOrEqual(
+      page.viewportSize()!.width,
+    );
+    await shot(page, "add-machine-no-release");
+  });
+
   test("the settings, then the command, then waiting", async ({ page }) => {
     const f = fixture();
     await open(page, f);
@@ -318,6 +343,16 @@ test.describe("add a machine with one command", () => {
       .toBeVisible();
     await expect(page.getByText("Works once, for 10 minutes", { exact: false }))
       .toContainText("Linux arm64 or Linux x86_64");
+    await expect(page.getByText("macOS is not supported yet.")).toBeVisible();
+    await expect(
+      page.getByText(
+        "A computer without the Bakery worker gets version 0.1.0-rc.1, the newest published release.",
+      ),
+    ).toBeVisible();
+    await expect(
+      page.getByText("There is no worker release this command can install"),
+    )
+      .toHaveCount(0);
     await expect(status(page)).toHaveText(
       "Waiting for the machine · this page updates by itself",
     );
