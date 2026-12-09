@@ -129,6 +129,7 @@ import type {
   QuestionListResponse,
   RepositoryEffectiveRulesResponse,
   RepositoryListResponse,
+  RepositoryBranchListResponse,
   RepositoryOnboardingResponse,
   RepositoryProfileListResponse,
   RepositoryProfileObservationResponse,
@@ -3250,6 +3251,34 @@ export function repositoriesListQueryOptions(
       );
     },
     retry: retryNetworkOnce,
+  });
+}
+
+export function repositoryBranchesQueryOptions(
+  client: Pick<BakeryApiClient, "listRepositoryBranches">,
+  scope: ApiScope,
+  repositoryId: string,
+) {
+  return queryOptions<RepositoryBranchListResponse, ApiFailure>({
+    queryKey: protectedQueryKey(scope, "repositories.listBranches", {
+      repositoryId,
+    }),
+    queryFn: async ({ signal }) => {
+      if (!scope.organizationId || !repositoryId) {
+        throw { kind: "invalid-response", status: 0 } satisfies ApiFailure;
+      }
+      return unwrap(
+        await client.listRepositoryBranches({
+          organizationId: scope.organizationId,
+          repositoryId,
+          limit: 100,
+          signal,
+        }),
+      );
+    },
+    enabled: Boolean(scope.organizationId && repositoryId),
+    retry: retryNetworkOnce,
+    staleTime: 60_000,
   });
 }
 
