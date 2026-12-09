@@ -2405,6 +2405,15 @@ const transportSchemas = {
             "maxLength": 500
           },
           "description": "Reference to a previously stored secret version supplying this connection's credential; never the raw credential value itself."
+        },
+        {
+          "name": "credentials",
+          "type": "json",
+          "required": false,
+          "bounds": {
+            "maxBytes": 16000
+          },
+          "description": "Credential field values keyed by the field ids the provider's manifest declares, such as a site address, an account email and an API token. The server checks them with a read-only call to the provider before saving the connection, seals the secret ones, and never returns or logs them."
         }
       ],
       "description": "Registers a new integration connection through a non-OAuth, secret-based provider profile; GitHub and other OAuth providers must complete an auth attempt instead of posting this directly."
@@ -2434,6 +2443,15 @@ const transportSchemas = {
           "type": "boolean",
           "required": false,
           "description": "Toggles dispatch for this connection: disabling blocks new external-effect dispatch and cached credential use immediately, but keeps existing resource selections and lets already-submitted effects finish reconciling."
+        },
+        {
+          "name": "credentials",
+          "type": "json",
+          "required": false,
+          "bounds": {
+            "maxBytes": 16000
+          },
+          "description": "Credential field values keyed by the field ids the provider's manifest declares, such as a site address, an account email and an API token. The server checks them with a read-only call to the provider before replacing the stored credential, seals the secret ones, and never returns or logs them."
         }
       ],
       "description": "Edits an existing connection's label, validated configuration or enabled state; the connection's external account identity stays immutable."
@@ -19325,7 +19343,7 @@ const transportSchemas = {
       ],
       "fieldTypes": {
         "id": "uuid",
-        "provider": "enum(github|linear|slack)",
+        "provider": "enum(github|jira|linear|slack)",
         "label": "string",
         "externalAccountId": "string",
         "config": "json",
@@ -19358,7 +19376,7 @@ const transportSchemas = {
       "description": "Explicit safe projection list. Runtime serializers use this allowlist; never auto-export new database columns. Config JSON is validated/redacted by its provider or action schema.",
       "fieldDescriptions": {
         "id": "Stable UUID identifying the integration connection record.",
-        "provider": "Integration provider this connection binds: github, linear or slack, each a provider registered in this Bakery build.",
+        "provider": "Integration provider this connection binds: github, jira, linear or slack, each a provider registered in this Bakery build.",
         "label": "Human-readable label for the connection; the provider account login when Bakery creates it.",
         "externalAccountId": "Immutable provider account id the connection is bound to, such as the numeric GitHub account id of the installation owner, as a string.",
         "config": "Validated provider configuration for the connection; an empty object until an Admin configures it.",
@@ -28036,7 +28054,7 @@ const transportSchemas = {
       ],
       "fieldTypes": {
         "id": "uuid",
-        "provider": "enum(github|linear|slack)",
+        "provider": "enum(github|jira|linear|slack)",
         "label": "string",
         "externalAccountId": "string",
         "config": "json",
@@ -28063,7 +28081,7 @@ const transportSchemas = {
       "description": "An organization's binding to one host-verified provider installation, such as a GitHub App installation or Slack workspace: label, validated config, granted provider permissions, and lifecycle status (`pending`/`enabled`/`disabled`/`degraded`/`revoked`), where `degraded` reflects a failed health check rather than an Admin action. Read via GET /v1/integration-connections/{id}; Admins create and update it.",
       "fieldDescriptions": {
         "id": "Stable UUID identifying the integration connection record.",
-        "provider": "Integration provider this connection binds: github, linear or slack, each a provider registered in this Bakery build.",
+        "provider": "Integration provider this connection binds: github, jira, linear or slack, each a provider registered in this Bakery build.",
         "label": "Human-readable label for the connection; the provider account login when Bakery creates it.",
         "externalAccountId": "Immutable provider account id the connection is bound to, such as the numeric GitHub account id of the installation owner, as a string.",
         "config": "Validated provider configuration for the connection; an empty object until an Admin configures it.",
@@ -32834,7 +32852,7 @@ const transportSchemas = {
         "id": "uuid",
         "organizationId": "uuid",
         "initiatingPrincipalId": "uuid",
-        "provider": "enum(github|linear|slack)",
+        "provider": "enum(github|jira|linear|slack)",
         "reconnectConnectionId": "uuid|null",
         "returnPath": "string|null",
         "expiresAt": "timestamp",
@@ -32858,7 +32876,7 @@ const transportSchemas = {
         "id": "Stable UUID identifying this integration auth attempt record.",
         "organizationId": "UUID of the organization that owns this record.",
         "initiatingPrincipalId": "UUID of the principal associated with this integration auth attempt record.",
-        "provider": "Integration provider this attempt authorizes against: github, linear or slack, each a provider registered in this Bakery build.",
+        "provider": "Integration provider this attempt authorizes against: github, jira, linear or slack, each a provider registered in this Bakery build.",
         "reconnectConnectionId": "UUID identifying the related reconnect connection resource. May be null when unavailable.",
         "returnPath": "Bakery path the browser returns to after the flow, or null when the caller gave none.",
         "expiresAt": "Timestamp recording when the expire event occurred for this integration auth attempt record.",

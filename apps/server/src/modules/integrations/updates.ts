@@ -25,6 +25,14 @@ import {
 } from "./callbacks.ts";
 import { getConnection, resourceColumns } from "./connections.ts";
 import { followConnectionStatus } from "./slack-receipts.ts";
+import {
+  apiTokenProviderOf,
+  isApiTokenProviderSlug,
+  replaceApiTokenCredential,
+  revokeApiTokenInstallation,
+  verificationOf,
+} from "./api-token-connect.ts";
+import { identityForSlug } from "./registry.ts";
 import type { GitHubAppClient } from "./github-app.ts";
 import { type IntegrationsDependencies, isSelectionTaken } from "./postgres.ts";
 import { CHANNEL_KIND, SLACK_PROVIDER } from "./slack-channels.ts";
@@ -214,11 +222,43 @@ function connectionChange(input: ConnectionUpdate) {
   }
   if (
     label === undefined && input.enabled === undefined &&
-    input.settings === undefined
+    input.settings === undefined && input.credentials === undefined
   ) {
     throw unprocessable([], "no_change_requested");
   }
   return { label, enabled: input.enabled, settings: input.settings };
+}
+
+async function replaceCredential(
+  transaction: PgTransactionClient,
+  context: ActionContext,
+  input: Readonly<{
+    organizationId: string;
+    principalId: string;
+    connectionId: string;
+    providerSlug: string;
+    secretsKey: IntegrationsDependencies["secretsKey"];
+  }>,
+): Promise<void> {
+  const identity = identityForSlug(input.providerSlug);
+  const provider = identity === undefined
+    ? null
+    : apiTokenProviderOf(identity.uuid);
+  const verification = verificationOf(context);
+  if (provider === null) {
+    throw unprocessable(["credentials"], "credentials_not_supported");
+  }
+  if (verification === undefined) {
+    throw new StandardError({ code: "INTERNAL" });
+  }
+  await replaceApiTokenCredential(transaction, {
+    provider,
+    organizationId: input.organizationId,
+    connectionId: input.connectionId,
+    principalId: input.principalId,
+    verification,
+    secretsKey: input.secretsKey,
+  });
 }
 
 function settingsFor(
@@ -254,9 +294,17 @@ function resourceChange(input: ResourceUpdate): boolean {
  * at least one live, available selected resource and keeps health
  * unchanged; disabling keeps every selection.
  */
-export async function updateConnection(
+export function createConnectionUpdateHandler(
+  dependencies: Pick<IntegrationsDependencies, "secretsKey">,
+) {
+  return (context: ActionContext, input: ConnectionUpdate) =>
+    updateConnection(context, input, dependencies);
+}
+
+async function updateConnection(
   context: ActionContext,
   input: ConnectionUpdate,
+  dependencies: Pick<IntegrationsDependencies, "secretsKey">,
 ): Promise<Connection> {
   const { context: value, actor } = organizationActor(context);
   const id = connectionPath(value);
@@ -271,6 +319,16 @@ export async function updateConnection(
     true,
   );
   const settings = settingsFor(current.provider, change.settings);
+  const credentialReplaced = input.credentials !== undefined;
+  if (credentialReplaced) {
+    await replaceCredential(transaction, value, {
+      organizationId: actor.organizationId,
+      principalId: actor.subject.principalId,
+      connectionId: id,
+      providerSlug: current.provider,
+      secretsKey: dependencies.secretsKey,
+    });
+  }
   let status = current.status;
   if (change.enabled === true) {
     requireActiveInstallation(current);
@@ -327,6 +385,7 @@ export async function updateConnection(
       from: current.status,
       to: status,
       labelChanged: change.label !== undefined,
+      credentialReplaced,
       ...(settings === undefined ? {} : {
         privateChannels: {
           from: current.privateChannels,
@@ -442,9 +501,9 @@ function requirePrivateChannelsAllowed(
  * as `revoked`, which no update can change; its repository selections are
  * released (selection is exclusive, so another connection may take them) and
  * its reference to an organization secret is dropped. The secret itself is an
- * organization resource and is not deleted here. The host-owned provider
- * installation is untouched; connecting it again through the provider setup
- * returns the connection to `pending`.
+ * organization resource and is not deleted here. A token-connected provider's
+ * installation loses its sealed credential; the host-owned installation of any
+ * other provider is untouched.
  */
 export async function removeConnection(
   context: ActionContext,
@@ -466,6 +525,9 @@ export async function removeConnection(
       where organization_id = $1 and connection_id = $2 and selected`,
     [actor.organizationId, id],
   );
+  if (isApiTokenProviderSlug(current.provider)) {
+    await revokeApiTokenInstallation(transaction, actor.organizationId, id);
+  }
   const updated = await transaction.query<{ version: number }>(
     `update bakery.integration_connections
         set status = 'revoked', secret_id = null,

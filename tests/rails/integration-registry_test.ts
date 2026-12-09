@@ -200,7 +200,7 @@ test("the deployed list is ordered by the registry, not by the literal", () => {
     ),
     [...deployedGateIds()],
   );
-  assertEquals(deployedProviderSlugs(), ["github", "linear", "slack"]);
+  assertEquals(deployedProviderSlugs(), ["github", "linear", "slack", "jira"]);
 });
 
 test("a deployed manifest refuses mutation all the way down", () => {
