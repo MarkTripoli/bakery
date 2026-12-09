@@ -585,9 +585,11 @@ test("a slow preview read shows the loading state, not the empty one", async ({ 
     .toBeVisible();
   await expect(page.locator('[data-ui-region="tool-preview-empty"]'))
     .toHaveCount(0);
+  await still(page, "run-preview-tool-loading");
   release();
   await expect(page.locator('[data-ui-region="tool-preview-empty"]'))
     .toBeVisible();
+  await still(page, "run-preview-tool-empty");
 });
 
 test("a preview read that fails says so and tries again", async ({ page }) => {
@@ -619,6 +621,7 @@ test("a preview read that fails says so and tries again", async ({ page }) => {
   });
   await expect(page.locator('[data-ui-region="tool-preview-empty"]'))
     .toHaveCount(0);
+  await still(page, "run-preview-tool-error");
   failing = false;
   await failure.getByRole("button", { name: "Try again" }).click();
   await expect(card(page)).toBeVisible();

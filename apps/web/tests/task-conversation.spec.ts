@@ -1017,7 +1017,66 @@ test("a plan that a running run opened stays open when the run ends", async ({ p
     )
   );
   await expect(planCard(page)).toHaveJSProperty("open", true);
+  await still(page, "plan-open-after-run-ended");
 });
+
+const planOpeningCauses: {
+  cause: string;
+  state: () => World;
+  still: string;
+}[] = [
+  {
+    cause: "a decision waiting for approval",
+    state: () => world({ questions: [] }),
+    still: "plan-opened-by-approval",
+  },
+  {
+    cause: "an open question",
+    state: () => world({ approvals: [] }),
+    still: "plan-opened-by-question",
+  },
+  {
+    cause: "a failed read",
+    state: () => world({ sectionsStatus: 500, approvals: [], questions: [] }),
+    still: "plan-opened-by-failed-read",
+  },
+];
+for (const opening of planOpeningCauses) {
+  test(`the Plan opens on its own for ${opening.cause}`, async ({ page }) => {
+    await open(page, opening.state());
+    await expect(planCard(page)).toHaveJSProperty("open", true);
+    await still(page, opening.still);
+  });
+}
+
+test("the Plan stays closed when nothing needs a person", async ({ page }) => {
+  await open(page, world({ approvals: [], questions: [] }));
+  await expect(planCard(page)).toBeAttached();
+  await expect(planCard(page)).toHaveJSProperty("open", false);
+});
+
+test(
+  "at 1280x533 in dark the Plan decisions stay reachable",
+  async ({ page }, testInfo) => {
+    test.skip(
+      testInfo.project.name !== "desktop",
+      "a phone has no 1280 window",
+    );
+    await page.setViewportSize({ width: 1280, height: 533 });
+    await open(page);
+    await showPlan(page);
+    const decisions = [
+      approve(page, 3),
+      page.getByRole("button", { name: "Request changes", exact: true }),
+      page.getByRole("button", { name: "Reject", exact: true }),
+    ];
+    for (const decision of decisions) {
+      await decision.scrollIntoViewIfNeeded();
+      await expect(decision).toBeInViewport({ ratio: 1 });
+    }
+    await windowStill(page, "plan-decisions-1280x533");
+  },
+);
 
 async function startRunElsewhere(page: Page, state: World) {
   await page.route(
@@ -2592,6 +2651,8 @@ test(
       "Reject",
     ]);
     expect(zoomed.length).toBeGreaterThanOrEqual(5);
+    await controls[0].scrollIntoViewIfNeeded();
+    await windowStill(page, "plan-zoom-200-decisions");
     // Axe at 200% zoom in System dark finds nothing the 100% light case lacks.
     const zoomAxe = (await new AxeBuilder({ page }).analyze()).violations
       .map((v) => v.id);
