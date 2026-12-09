@@ -218,9 +218,32 @@ test("a joiner between letters of a script that joins is text, between other let
   }
 });
 
-test("variation selectors after a letter or emoji are never marked", () => {
-  const text = "\u263a\ufe0f a\ufe0e";
-  assertEquals(splitMarks(text), [{ text, mark: false }]);
+test("a variation selector is plain after an emoji, a keycap digit or a CJK ideograph", () => {
+  const plain = [
+    "\u263a\ufe0f",
+    "\u2764\ufe0f",
+    "\u263a\ufe0e",
+    "1\ufe0f\u20e3",
+    "\u{1f469}\u{1f3fd}\u200d\u{1f680}",
+    "\u2764\ufe0f\u200d\u{1f525}",
+    "\u8fba\ufe00",
+    "\u8fba\ufe02",
+  ];
+  for (const text of plain) {
+    assertEquals(splitMarks(text), [{ text, mark: false }]);
+  }
+});
+
+test("a variation selector inside a word or path is a mark", () => {
+  assertEquals(markInvisible("fo\ufe0fo"), "fo<U+FE0F>o");
+  assertEquals(markInvisible("fo\ufe0eo"), "fo<U+FE0E>o");
+  assertEquals(markInvisible("src/ut\ufe0fil.ts"), "src/ut<U+FE0F>il.ts");
+  assertEquals(markInvisible("1\ufe0f"), "1<U+FE0F>");
+  assertEquals(markInvisible("\u8fba\ufe0f"), "\u8fba<U+FE0F>");
+  assertEquals(
+    markInvisible("a\ufe0f\u200d\u{1f600}"),
+    "a<U+FE0F><U+200D>\u{1f600}",
+  );
 });
 
 test("a return that ends every line is transport, a lone one is content", () => {
