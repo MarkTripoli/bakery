@@ -11,6 +11,8 @@ import {
   mergeAttemptsQueryOptions,
   mergeEntriesQueryOptions,
   pullRequestsQueryOptions,
+  repositoryCheckHostsQueryOptions,
+  repositoryQueryOptions,
   reviewFindingsQueryOptions,
   runChecksQueryOptions,
   runDeliveryDecisionsQueryOptions,
@@ -19,6 +21,7 @@ import {
   runOutputStepIdsQueryOptions,
   runQueryOptions,
   runReviewsQueryOptions,
+  taskQueryOptions,
 } from "../../api/query.ts";
 import { useProtectedScope } from "../../app/query-scope-context.tsx";
 import { protectedQueryKey } from "../../app/query-scope.ts";
@@ -32,6 +35,7 @@ import {
   offersMoreTries,
   type RunEnding,
 } from "./model.ts";
+import { checkHostsPendingOf } from "./check-hosts-pending.ts";
 import { useMerge } from "./use-merge.ts";
 import { useApprovalDecision } from "./use-approval-decision.ts";
 import { useGoBack } from "./use-go-back.ts";
@@ -234,9 +238,14 @@ export function DeliverySection(
     decisions.data?.items.some((entry) =>
       entry.decision === "stop" && entry.reason === "repair_cycles_exhausted"
     ) ?? false;
+  const hasBlockedHostCheck =
+    checks.data?.items.some((check) =>
+      check.result === "failed" && check.reason === "blocked_host"
+    ) ?? false;
   const access = useQuery({
     ...effectiveAccessQueryOptions(api, scope),
-    enabled: enabled && (merged || outOfTries || limitStop !== null),
+    enabled: enabled &&
+      (merged || outOfTries || limitStop !== null || hasBlockedHostCheck),
   });
   const mayDeploy = access.data?.role === "admin" ||
     access.data?.role === "developer";
@@ -293,6 +302,41 @@ export function DeliverySection(
       runEnded,
     })
     : null;
+  const blockedChecks = model?.now.kind === "checksFailed"
+    ? model.now.blocked
+    : undefined;
+  const taskRead = useQuery({
+    ...taskQueryOptions(api, scope, taskId),
+    enabled: enabled && blockedChecks !== undefined,
+  });
+  const checkRepositoryId = model?.repositoryId ??
+    taskRead.data?.repositoryId ?? null;
+  const checkHostsRead = useQuery({
+    ...repositoryCheckHostsQueryOptions(api, scope, checkRepositoryId ?? ""),
+    enabled: enabled && blockedChecks !== undefined &&
+      checkRepositoryId !== null,
+  });
+  const checkRepositoryRead = useQuery({
+    ...repositoryQueryOptions(api, scope, checkRepositoryId ?? ""),
+    enabled: enabled && blockedChecks !== undefined &&
+      checkRepositoryId !== null,
+  });
+  const checkRepositoryArchived = checkRepositoryRead.data !== undefined &&
+    checkRepositoryRead.data.archivedAt !== null;
+  const checkHostsPending = checkHostsPendingOf({
+    repositoryId: checkRepositoryId,
+    task: taskRead,
+    repository: checkRepositoryRead,
+    hosts: checkHostsRead,
+  });
+  const checkHosts = {
+    repositoryId: checkRepositoryId,
+    archived: checkRepositoryArchived,
+    pending: checkHostsPending,
+    mayAllow: access.data?.role === "admin" && !checkHostsPending &&
+      checkRepositoryRead.data !== undefined && !checkRepositoryArchived,
+    allowed: new Set(checkHostsRead.data?.hosts.map((entry) => entry.host)),
+  };
   const refreshDecision = useCallback(async () => {
     await Promise.all([
       approvals.refetch(),
@@ -428,6 +472,7 @@ export function DeliverySection(
         }
       }}
       onTellBakery={onTellBakery}
+      checkHosts={checkHosts}
       state={state}
       trace={trace}
     />
