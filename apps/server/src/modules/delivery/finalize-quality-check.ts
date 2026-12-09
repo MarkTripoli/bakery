@@ -168,10 +168,11 @@ async function insertCheckRuns(
          id, organization_id, run_id, run_step_id, job_id, attempt_id, fence,
          check_id, kind, rule_key, result, reason, exit_code, duration_ms,
          output_digest, evidence_version_id, head_sha, base_sha,
-         profile_digest, policy_digest, subject_digest, checker_digest
+         profile_digest, policy_digest, subject_digest, checker_digest,
+         blocked_hosts
        ) values (
          $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15,
-         $16, $17, $18, $19, $20, $21, $22
+         $16, $17, $18, $19, $20, $21, $22, $23
        ) on conflict do nothing returning id`,
       [
         observation.checkRunId,
@@ -196,6 +197,7 @@ async function insertCheckRuns(
         pins.policyDigest,
         pin.subjectDigest,
         pins.checkerDigest,
+        observation.blockedHosts ?? null,
       ],
     );
     // A conflict is a replayed row id or a repeated (job, fence, check id):
