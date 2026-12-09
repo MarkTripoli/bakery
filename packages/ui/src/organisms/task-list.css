@@ -161,7 +161,13 @@
     text-align: start;
   }
   .ui-task-list__time {
-    display: none;
+    block-size: 1px;
+    clip: rect(0 0 0 0);
+    clip-path: inset(50%);
+    inline-size: 1px;
+    overflow: hidden;
+    position: absolute;
+    white-space: nowrap;
   }
   .ui-task-list__chevron {
     grid-column: 3;

@@ -212,9 +212,62 @@ test("no match says so, and clearing the search keeps the field", async ({ page 
 
 test("an address the list does not understand is dropped", async ({ page }) => {
   await mockList(page);
-  await page.goto("/tasks?view=bogus&mine=perhaps");
+  await page.goto(
+    "/tasks?view=bogus&mine=perhaps&status=draft&repository=web&pages=%5B%22x%22%5D",
+  );
   await expect(row(page, "Add webhook intake")).toBeVisible();
-  await expect(page).not.toHaveURL(/view=|mine=/);
+  await expect(page).not.toHaveURL(/view=|mine=|status=|repository=|pages=/);
+});
+
+test("the number of tasks shown is announced politely", async ({ page }) => {
+  await mockList(page);
+  await page.goto("/tasks");
+  const announcement = list(page).getByText(/^\d+ tasks? shown$/);
+  await expect(announcement).toHaveText("6 tasks shown");
+  await chooseView(page, "Working");
+  await expect(announcement).toHaveText("2 tasks shown");
+});
+
+test("the list says it is refreshing while a new filter loads", async ({ page }) => {
+  let release: () => void = () => {};
+  const pending = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route("**/v1/tasks?*", async (route) => {
+    if (new URL(route.request().url()).searchParams.get("creator") === "me") {
+      await pending;
+    }
+    await fulfillTasks(route, tasks);
+  });
+  await page.goto("/tasks");
+  await expect(row(page, "Add webhook intake")).toBeVisible();
+  await list(page).getByRole("checkbox", { name: "Only mine" }).click();
+  await expect(list(page)).toHaveAttribute("aria-busy", "true");
+  release();
+  await expect(list(page)).not.toHaveAttribute("aria-busy", "true");
+});
+
+test("results stay while the list reconnects, then it settles", async ({ page, context }) => {
+  let hold = false;
+  let release: () => void = () => {};
+  const pending = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route("**/v1/tasks?*", async (route) => {
+    if (hold) await pending;
+    await fulfillTasks(route, tasks);
+  });
+  await page.goto("/tasks");
+  await expect(row(page, "Add webhook intake")).toBeVisible();
+  hold = true;
+  await context.setOffline(true);
+  await expect(list(page)).toContainText("You are offline");
+  await context.setOffline(false);
+  await expect(list(page)).toContainText("Reconnecting");
+  await expect(row(page, "Add webhook intake")).toBeVisible();
+  release();
+  await expect(list(page)).not.toContainText("Reconnecting");
+  await expect(row(page, "Add webhook intake")).toBeVisible();
 });
 
 test("Show older tasks reads the next page", async ({ page }) => {

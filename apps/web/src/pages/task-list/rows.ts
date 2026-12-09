@@ -11,7 +11,7 @@ export const STAGE_ROWS = {
   blocked: { state: "waiting", tone: "attention" },
   completed: { state: "done", tone: "default" },
   failed: { state: "failed", tone: "danger" },
-  canceled: { state: "queued", tone: "default" },
+  canceled: { state: "failed", tone: "default" },
   stopped: { state: "failed", tone: "default" },
 } as const satisfies Record<
   Stage,

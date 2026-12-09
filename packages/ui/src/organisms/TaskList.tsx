@@ -5,6 +5,7 @@ import {
   useId,
 } from "react";
 import { IconGlyph, type IconGlyphName } from "../atoms/IconGlyph.tsx";
+import { VisuallyHidden } from "../atoms/VisuallyHidden.tsx";
 import type { SemanticNativeProps } from "../foundations/semantic-native-props.ts";
 import "./task-list.css";
 
@@ -42,6 +43,8 @@ export type TaskListProps =
   & {
     title: ReactNode;
     toolbar?: ReactNode;
+    busy?: boolean;
+    summary?: string;
     groups?: readonly TaskListGroup[];
     onOpen?: (
       event: MouseEvent<HTMLAnchorElement>,
@@ -121,11 +124,21 @@ function TaskListSection(
 }
 
 export function TaskList(
-  { children, footer, groups = [], onOpen, title, toolbar, ...props }:
-    TaskListProps,
+  {
+    busy,
+    children,
+    footer,
+    groups = [],
+    onOpen,
+    summary,
+    title,
+    toolbar,
+    ...props
+  }: TaskListProps,
 ) {
   return (
     <div
+      aria-busy={busy || undefined}
       className="ui-task-list"
       {...props}
       data-state="default"
@@ -134,6 +147,9 @@ export function TaskList(
     >
       <h1 className="ui-task-list__title" tabIndex={-1}>{title}</h1>
       {toolbar ? <div className="ui-task-list__toolbar">{toolbar}</div> : null}
+      {summary
+        ? <VisuallyHidden role="status">{summary}</VisuallyHidden>
+        : null}
       {children}
       {groups.map((group) => (
         <TaskListSection group={group} key={group.id} onOpen={onOpen} />

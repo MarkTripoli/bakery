@@ -282,7 +282,8 @@ Deno.test("a guest bound on a repository acts on that repository's tasks only", 
       const query of [
         `search=${await named(w.repoA2)}`,
         "creator=me",
-        "view=done",
+        `view=working&search=${await named(w.repoA1)}`,
+        `view=done&search=${await named(w.repoA1)}`,
       ]
     ) {
       assertEquals(

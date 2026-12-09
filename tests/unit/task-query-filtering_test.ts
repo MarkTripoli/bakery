@@ -133,6 +133,22 @@ test("task list groups statuses by view, narrows to the caller and names the aut
   assertEquals(result.items[0].createdByName, "Ada");
 });
 
+test("task list maps every view to its own statuses", async () => {
+  const expected = {
+    needs_you: ["draft", "waiting_input", "blocked", "failed"],
+    working: ["queued", "active"],
+    done: ["completed", "canceled"],
+  } as const;
+  for (const view of Object.keys(expected) as (keyof typeof expected)[]) {
+    const queries: CapturedQuery[] = [];
+    await createTaskQueryHandlers("task-views-secret").list(
+      fixtureContext(queries),
+      { view },
+    );
+    assertEquals(queries[0].values[1], expected[view], view);
+  }
+});
+
 test("task list cursor is bound to every filter and principal", async () => {
   const firstQueries: CapturedQuery[] = [];
   const handlers = createTaskQueryHandlers("task-cursor-secret");

@@ -1390,6 +1390,7 @@
   "tasks.list.view.done": "Done",
   "tasks.list.mine": "Only mine",
   "tasks.list.older": "Show older tasks",
+  "tasks.list.shown": "{count, plural, one {# task shown} other {# tasks shown}}",
   "tasks.list.startedByYou": "Started by you",
   "tasks.list.status.draft": "Not started",
   "tasks.list.status.queued": "Waiting for a free machine",

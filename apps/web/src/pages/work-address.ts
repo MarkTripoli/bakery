@@ -10,6 +10,8 @@ export type WorkSearch = {
 
 const MAX_TERM = 200;
 
+export const LEGACY_KEYS = ["status", "repository", "pages"] as const;
+
 export function workSearch(search: Record<string, unknown>): WorkSearch {
   const { q, view, mine } = search;
   return {
@@ -23,8 +25,9 @@ export function workSearch(search: Record<string, unknown>): WorkSearch {
 
 export function leavesAddress(search: Record<string, unknown>): boolean {
   const kept = workSearch(search);
-  return (["q", "view", "mine"] as const).some((key) =>
-    search[key] !== undefined &&
-    JSON.stringify(search[key]) !== JSON.stringify(kept[key])
-  );
+  return LEGACY_KEYS.some((key) => search[key] !== undefined) ||
+    (["q", "view", "mine"] as const).some((key) =>
+      search[key] !== undefined &&
+      JSON.stringify(search[key]) !== JSON.stringify(kept[key])
+    );
 }

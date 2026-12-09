@@ -491,7 +491,9 @@ function TaskLiveReads(
 }
 
 export function TaskListScreen(
-  { children, groups, older, onOpen, toolbar }: {
+  { busy, children, groups, older, onOpen, shown, toolbar }: {
+    busy?: boolean;
+    shown?: number;
     toolbar?: TaskListToolbar;
     groups?: readonly UI.TaskListGroup[];
     onOpen?: UI.TaskListProps["onOpen"];
@@ -507,6 +509,7 @@ export function TaskListScreen(
   };
   return (
     <UI.TaskList
+      busy={busy}
       data-testid="task-list"
       footer={older
         ? (
@@ -522,6 +525,9 @@ export function TaskListScreen(
         : undefined}
       groups={groups}
       onOpen={onOpen}
+      summary={shown === undefined
+        ? undefined
+        : t("tasks.list.shown", { count: shown })}
       title={t("tasks.queue.title")}
       toolbar={toolbar
         ? (
@@ -656,9 +662,11 @@ function TaskListPage(
     <>
       {bare ? null : <ShellSlot name="actions">{newTask}</ShellSlot>}
       <TaskListScreen
+        busy={list.refreshing}
         groups={list.groups}
         older={list.older}
         onOpen={list.open}
+        shown={bare || list.unread ? undefined : list.shown}
         toolbar={bare ? undefined : list.toolbar}
       >
         {block}

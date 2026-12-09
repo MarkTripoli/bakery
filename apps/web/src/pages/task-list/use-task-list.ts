@@ -17,6 +17,7 @@ import { useI18n } from "../../i18n/I18nProvider.tsx";
 import { scopeFailureState } from "../scope-failure.ts";
 import { relativeTime } from "../session-thread-model.ts";
 import {
+  LEGACY_KEYS,
   leavesAddress,
   WORK_VIEWS,
   type WorkSearch,
@@ -58,7 +59,7 @@ function useSearchAddress() {
   const pathname = useLocation({ select: (location) => location.pathname });
   const rawSearch = useSearch({ strict: false }) as Record<string, unknown>;
   const address = workSearch(rawSearch);
-  const write = (next: Partial<WorkSearch>) =>
+  const write = (next: Partial<WorkSearch> & Record<string, unknown>) =>
     void navigate({
       to: pathname,
       search: ((previous: Record<string, unknown>) => ({
@@ -86,8 +87,18 @@ function useSearchAddress() {
   };
   useEffect(() => {
     if (!leavesAddress(rawSearch)) return;
-    write({ q: address.q, view: address.view, mine: address.mine });
-  }, [rawSearch.q, rawSearch.view, rawSearch.mine]);
+    write({
+      q: address.q,
+      view: address.view,
+      mine: address.mine,
+      ...Object.fromEntries(LEGACY_KEYS.map((key) => [key, undefined])),
+    });
+  }, [
+    rawSearch.q,
+    rawSearch.view,
+    rawSearch.mine,
+    ...LEGACY_KEYS.map((key) => rawSearch[key]),
+  ]);
   return { address, search, onSearch, write };
 }
 
@@ -125,14 +136,15 @@ export function useTaskList(scopeRestore: OrganizationScopeRestore) {
     done: useTaskPages("done", filters, view === "all" || view === "done"),
   };
   const shown = view === "all" ? WORK_VIEWS : [view];
-  const read = WORK_VIEWS.filter((id) => shown.includes(id) || id !== "done")
+  const read = shown.map((id) => pages[id]);
+  const counted = WORK_VIEWS.filter((id) => shown.includes(id) || id !== "done")
     .map((id) => pages[id]);
   const connectivity = useConnectivity({
     refetch: scope.organizationId !== null
-      ? () => Promise.all(read.map((query) => query.refetch()))
+      ? () => Promise.all(counted.map((query) => query.refetch()))
       : undefined,
-    refetching: read.some((query) => query.isFetching),
-    dataUpdatedAt: Math.min(...read.map((query) => query.dataUpdatedAt)),
+    refetching: counted.some((query) => query.isFetching),
+    dataUpdatedAt: Math.min(...counted.map((query) => query.dataUpdatedAt)),
   });
   const repositories = useQuery({
     ...repositoriesAllQueryOptions(api, scope),
@@ -188,8 +200,8 @@ export function useTaskList(scopeRestore: OrganizationScopeRestore) {
         : task.createdByName,
       status: t(`tasks.list.status.${stage}`),
       ...STAGE_ROWS[stage],
-      time: relativeTime(task.updatedAt, locale, now).label,
-      dateTime: task.updatedAt,
+      time: relativeTime(task.createdAt, locale, now).label,
+      dateTime: task.createdAt,
     };
   };
   const countOf = (id: WorkView) =>
@@ -233,7 +245,9 @@ export function useTaskList(scopeRestore: OrganizationScopeRestore) {
     groups: broken ? [] : groups,
     open,
     view,
-    term: address.q ?? term,
+    term,
+    refreshing: read.some((query) => query.isPlaceholderData),
+    shown: shown.map((id) => itemsOf(id).length).reduce((a, b) => a + b, 0),
     retrying: read.some((query) => query.isFetching),
     retry: scopeFailure !== null
       ? scopeRestore.retry
