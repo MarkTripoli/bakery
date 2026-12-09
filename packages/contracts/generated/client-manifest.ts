@@ -709,6 +709,28 @@ export const clientManifest = {
     {
       "group": "Work",
       "method": "GET",
+      "path": "/v1/references/search",
+      "action": "references.search",
+      "access": "Developer",
+      "permission": "repository:read",
+      "input": "ReferenceSearchQuery",
+      "output": "ReferenceSearchResults",
+      "event": "",
+      "mcp": "bakery_references_search",
+      "idempotency": "read",
+      "errors": [
+        "AUTH_REQUIRED",
+        "AUTH_FORBIDDEN",
+        "SCOPE_REQUIRED",
+        "INVALID_CURSOR",
+        "MALFORMED_REQUEST"
+      ],
+      "organizationContext": "required_authenticated_context",
+      "implemented": true
+    },
+    {
+      "group": "Work",
+      "method": "GET",
       "path": "/v1/tasks/{id}/references",
       "action": "taskReferences.list",
       "access": "Developer",
@@ -22361,6 +22383,7 @@ export const clientManifest = {
             "tasks.list",
             "tasks.get",
             "references.resolve",
+            "references.search",
             "taskReferences.list",
             "taskTargets.get",
             "taskTargets.save",
@@ -22659,6 +22682,7 @@ export const clientManifest = {
             "worker.result",
             "worker.artifacts",
             "worker.previews",
+            "worker.previewTunnel",
             "worker.handoffManifests",
             "worker.invokeTool",
             "artifacts.list",
@@ -39612,6 +39636,43 @@ export const clientManifest = {
       "additionalProperties": false,
       "description": "Asks what pasted links refer to, for the person asking."
     },
+    "ReferenceSearchQuery": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "query": {
+          "description": "What the writer has typed after the @, matched case-insensitively against titles, names and keys; omit or leave empty to list the most recent open issues and pull requests, then the connections, tools and people. ReferenceSearchQuery.query must contain at most 100 characters.",
+          "type": "string",
+          "maxLength": 100
+        },
+        "kind": {
+          "description": "Page one group only. Omit it to get the first page of every group the caller may read; send it with the cursor of that group to get its next page.",
+          "type": "string",
+          "enum": [
+            "issue",
+            "pull_request",
+            "repository",
+            "connection",
+            "mcp_server",
+            "person"
+          ]
+        },
+        "cursor": {
+          "description": "Opaque continuation token from the nextCursor of one group; it needs the same kind and query and is rejected anywhere else. ReferenceSearchQuery.cursor must contain at most 512 UTF-8 bytes.",
+          "type": "string",
+          "maxLength": 65536,
+          "x-utf8-max-bytes": 512
+        },
+        "limit": {
+          "description": "Most items per group in this answer; defaults to 5 and cannot exceed 25, so the menu stays a short list. ReferenceSearchQuery.limit must be at least 1. ReferenceSearchQuery.limit must be at most 25.",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 25
+        }
+      },
+      "additionalProperties": false,
+      "description": "Searches what a person can refer to with @ in a task description: issues, pull requests, repositories, connections, MCP servers and people, grouped by kind."
+    },
     "PluginState": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "type": "object",
@@ -56424,6 +56485,7 @@ export const clientManifest = {
                   "tasks.list",
                   "tasks.get",
                   "references.resolve",
+                  "references.search",
                   "taskReferences.list",
                   "taskTargets.get",
                   "taskTargets.save",
@@ -56722,6 +56784,7 @@ export const clientManifest = {
                   "worker.result",
                   "worker.artifacts",
                   "worker.previews",
+                  "worker.previewTunnel",
                   "worker.handoffManifests",
                   "worker.invokeTool",
                   "artifacts.list",
@@ -84651,6 +84714,7 @@ export const clientManifest = {
             "tasks.list",
             "tasks.get",
             "references.resolve",
+            "references.search",
             "taskReferences.list",
             "taskTargets.get",
             "taskTargets.save",
@@ -84949,6 +85013,7 @@ export const clientManifest = {
             "worker.result",
             "worker.artifacts",
             "worker.previews",
+            "worker.previewTunnel",
             "worker.handoffManifests",
             "worker.invokeTool",
             "artifacts.list",
@@ -144525,6 +144590,195 @@ export const clientManifest = {
       ],
       "additionalProperties": false,
       "description": "A media run read for its task page: spend against the cap, the stages its preset declares, each repeated item and every rendered cut."
+    },
+    "ReferenceSearchResults": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "groups": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "issue",
+                  "pull_request",
+                  "repository",
+                  "connection",
+                  "mcp_server",
+                  "person"
+                ],
+                "description": "The kind every item in the group has."
+              },
+              "items": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "kind": {
+                      "type": "string",
+                      "enum": [
+                        "issue",
+                        "pull_request",
+                        "repository",
+                        "connection",
+                        "mcp_server",
+                        "person"
+                      ],
+                      "description": "Which group the item belongs to."
+                    },
+                    "type": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": [
+                            "github.issue",
+                            "github.pull_request",
+                            "github.repository"
+                          ],
+                          "description": "Reference type to send back in TaskCreate.references; null for kinds that cannot yet be attached to a task."
+                        },
+                        {
+                          "type": "null",
+                          "description": "Null indicates that the value is unavailable."
+                        }
+                      ],
+                      "description": "ReferenceSearchItem.type may be null in this transport value."
+                    },
+                    "key": {
+                      "type": "string",
+                      "maxLength": 65536,
+                      "description": "Canonical name: owner/repo#12 for an issue, owner/repo!12 for a pull request, owner/repo for a repository, the provider name for a connection, the server slug for an MCP server, the principal id for a person."
+                    },
+                    "label": {
+                      "type": "string",
+                      "maxLength": 65536,
+                      "description": "Short text for the chip or menu row, such as Issue #12."
+                    },
+                    "title": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "maxLength": 65536,
+                          "description": "What the row shows beside the label: the item title, the connection label or the person's display name."
+                        },
+                        {
+                          "type": "null",
+                          "description": "Null indicates that the value is unavailable."
+                        }
+                      ],
+                      "description": "ReferenceSearchItem.title may be null in this transport value."
+                    },
+                    "state": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "maxLength": 65536,
+                          "description": "open for an issue or pull request; the connection or server status otherwise; null for a repository or person."
+                        },
+                        {
+                          "type": "null",
+                          "description": "Null indicates that the value is unavailable."
+                        }
+                      ],
+                      "description": "ReferenceSearchItem.state may be null in this transport value."
+                    },
+                    "provider": {
+                      "type": "string",
+                      "enum": [
+                        "github",
+                        "linear",
+                        "jira",
+                        "slack",
+                        "mcp",
+                        "bakery"
+                      ],
+                      "description": "Whose mark the row shows: github, linear, jira or slack for a source, mcp for an MCP server, bakery for a person."
+                    },
+                    "href": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "maxLength": 65536,
+                          "description": "Where the chip opens; null when there is nowhere to open."
+                        },
+                        {
+                          "type": "null",
+                          "description": "Null indicates that the value is unavailable."
+                        }
+                      ],
+                      "description": "ReferenceSearchItem.href may be null in this transport value."
+                    },
+                    "connected": {
+                      "type": "boolean",
+                      "description": "False for a provider the organization has not connected: shown greyed out with a Connect action."
+                    },
+                    "id": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                          "description": "Connection, MCP connection or principal id; null for an issue, pull request, repository or unconnected provider."
+                        },
+                        {
+                          "type": "null",
+                          "description": "Null indicates that the value is unavailable."
+                        }
+                      ],
+                      "description": "ReferenceSearchItem.id may be null in this transport value."
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "type",
+                    "key",
+                    "label",
+                    "title",
+                    "state",
+                    "provider",
+                    "href",
+                    "connected",
+                    "id"
+                  ],
+                  "additionalProperties": false,
+                  "description": "The group's items for this page, most recent first for issues and pull requests, by name for the rest. Each array item follows this format."
+                },
+                "description": "The group's items for this page, most recent first for issues and pull requests, by name for the rest."
+              },
+              "nextCursor": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "maxLength": 65536,
+                    "description": "Opaque token for this group's next page; null when it is the last."
+                  },
+                  {
+                    "type": "null",
+                    "description": "Null indicates that the value is unavailable."
+                  }
+                ],
+                "description": "ReferenceSearchGroup.nextCursor may be null in this transport value."
+              }
+            },
+            "required": [
+              "kind",
+              "items",
+              "nextCursor"
+            ],
+            "additionalProperties": false,
+            "description": "One entry per kind the caller may read, in menu order: issue, pull_request, repository, connection, mcp_server, person. A group with nothing to show has no items. Each array item follows this format."
+          },
+          "description": "One entry per kind the caller may read, in menu order: issue, pull_request, repository, connection, mcp_server, person. A group with nothing to show has no items."
+        }
+      },
+      "required": [
+        "groups"
+      ],
+      "additionalProperties": false,
+      "description": "What the @ menu shows for the text typed."
     },
     "ReferenceResolution": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
