@@ -596,7 +596,7 @@ a.bakery-application-rail__link:hover {
   justify-content: center;
 }
 
-@media (max-width: 420px) {
+@media (max-width: 20rem) {
   .bakery-workspace-switcher__initial {
     display: none;
   }
@@ -1066,7 +1066,7 @@ a.bakery-application-rail__link:hover {
   padding-inline: calc(var(--space-8) + var(--space-1));
 }
 
-@media (max-width: 420px) {
+@media (max-width: 20rem) {
   .bakery-app-shell:not([data-appearance], .bakery-app-shell--sheet)
     .bakery-app-shell__header {
     padding-inline: var(--gutter);
