@@ -119,6 +119,7 @@ export const Contract: StoryObj = {
         source?: TaskComposerSourceChoice;
         issues?: TaskComposerIssues;
         linked?: boolean;
+        branches?: boolean;
       } = {},
     ): ReactNode => (
       <div data-case={key} key={key}>
@@ -130,6 +131,21 @@ export const Contract: StoryObj = {
             onChange: () => {},
           }}
           branch="main"
+          branchChoice={options.branches
+            ? {
+              label: t("tasks.composer.branch"),
+              options: [
+                {
+                  value: "",
+                  label: t("tasks.composer.branch.default", { name: "main" }),
+                },
+                { value: "feature/start-here", label: "feature/start-here" },
+                { value: "release/1.4", label: "release/1.4" },
+              ],
+              value: "",
+              onChange: () => {},
+            }
+            : undefined}
           agent={{
             label: t("tasks.composer.agent"),
             options: [
@@ -221,6 +237,7 @@ export const Contract: StoryObj = {
         </Text>
         {form("idle")}
         {form("more options open", { moreOpen: true })}
+        {form("branch picker", { branches: true })}
         {form("files attached", { files: attached })}
         {form("files dragged over", {
           files: { ...attached, items: [], dragging: true },

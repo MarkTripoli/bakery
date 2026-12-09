@@ -459,7 +459,6 @@ export function TaskConversation(
     setChangesAt(file);
     setTool("changes");
   }, []);
-  const patch = useTaskPatch(task.id, task.currentRunId !== null);
   const [artifactAt, setArtifactAt] = useState<string | null>(null);
   const openArtifact = useCallback((artifactId: string) => {
     setArtifactAt(artifactId);
@@ -576,6 +575,12 @@ export function TaskConversation(
       ? task.status !== "completed" && task.status !== "failed" &&
         task.status !== "canceled"
       : !runEnded);
+  const patch = useTaskPatch(
+    task.id,
+    task.currentRunId !== null,
+    runActive,
+    runActive ? poll : false,
+  );
   const people = participantsOf(
     transcript.map((message) =>
       message.messageType === "user" ? message.authorId : null
@@ -802,7 +807,14 @@ export function TaskConversation(
                     onOpen={setArtifactAt}
                   />
                 )
-                : <ToolContent tool={id} patch={patch} at={changesAt} />}
+                : (
+                  <ToolContent
+                    tool={id}
+                    patch={patch}
+                    at={changesAt}
+                    running={runActive}
+                  />
+                )}
           />
           <UI.TaskDetail
             layout="conversation"

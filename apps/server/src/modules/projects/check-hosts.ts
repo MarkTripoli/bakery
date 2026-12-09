@@ -45,6 +45,7 @@ type HostRow = {
 };
 
 const ISO = `'YYYY-MM-DD"T"HH24:MI:SS.US"Z"'`;
+const UNSAVED_VERSION = 1;
 
 type StoredCheckHosts = CheckHostState & {
   readonly version: number;
@@ -83,7 +84,7 @@ export async function readCheckHostState(
   const row = list.rows[0];
   if (row === undefined) {
     return {
-      version: 0,
+      version: UNSAVED_VERSION,
       updatedAt: null,
       defaults: [],
       defaultsReadable: false,
@@ -91,7 +92,7 @@ export async function readCheckHostState(
       rows: [],
     };
   }
-  const hosts = row.version === 0
+  const hosts = row.version === UNSAVED_VERSION
     ? { rows: [] as HostRow[] }
     : await transaction
       .query<HostRow>(
@@ -108,7 +109,7 @@ export async function readCheckHostState(
     updatedAt: row.updated_at,
     defaults: storedDefaults(row.defaults),
     defaultsReadable: row.defaults_readable,
-    saved: row.version > 0,
+    saved: row.version > UNSAVED_VERSION,
     rows: hosts.rows.map((host) => ({
       host: host.host,
       source: host.source === "added" ? "added" : "default",
@@ -237,17 +238,11 @@ export async function putRepositoryCheckHosts(
     repositoryId,
     { lock: true },
   );
-  if (stored.version === 0) {
-    if (expectedVersion !== undefined && expectedVersion !== 0) {
-      throw new StandardError({ code: "PRECONDITION_FAILED" });
-    }
-  } else {
-    if (expectedVersion === undefined) {
-      throw new StandardError({ code: "PRECONDITION_REQUIRED" });
-    }
-    if (expectedVersion !== stored.version) {
-      throw new StandardError({ code: "PRECONDITION_FAILED" });
-    }
+  if (expectedVersion === undefined) {
+    throw new StandardError({ code: "PRECONDITION_REQUIRED" });
+  }
+  if (expectedVersion !== stored.version) {
+    throw new StandardError({ code: "PRECONDITION_FAILED" });
   }
   const version = stored.version + 1;
   const written = await transaction.query(

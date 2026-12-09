@@ -2,12 +2,29 @@ export const CHECK_HOSTS_MAX = 32;
 const HOST_MAX_LENGTH = 253;
 const LABEL_MAX_LENGTH = 63;
 const LABEL = /^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$/;
-const NUMERIC_LABEL = /^[0-9]+$/;
+const NUMERIC_LABEL = /^(?:[0-9]+|0x[0-9a-f]*)$/;
 const LOOPBACK_NAMES = new Set(["localhost", "localhost.localdomain"]);
+const INTERNAL_SUFFIXES = [
+  "localhost",
+  "local",
+  "internal",
+  "localdomain",
+  "lan",
+  "home.arpa",
+  "arpa",
+] as const;
+const PUNYCODE_PREFIX = "xn--";
 
 export const NPM_REGISTRY_HOST = "registry.npmjs.org";
 export const JSR_HOST = "jsr.io";
 export const JSR_NPM_HOST = "npm.jsr.io";
+export const YARN_REGISTRY_HOST = "registry.yarnpkg.com";
+const KNOWN_REGISTRY_HOSTS: ReadonlySet<string> = new Set([
+  NPM_REGISTRY_HOST,
+  JSR_HOST,
+  JSR_NPM_HOST,
+  YARN_REGISTRY_HOST,
+]);
 
 export type CheckHostRefusal =
   | "check_host_invalid"
@@ -25,15 +42,19 @@ export type CheckHostListVerdict =
 export function normalizeCheckHost(raw: string): string | null {
   const host = raw.trim().toLowerCase();
   if (host.length === 0 || host.length > HOST_MAX_LENGTH) return null;
-  if (LOOPBACK_NAMES.has(host) || host.endsWith(".localhost")) return null;
+  if (LOOPBACK_NAMES.has(host)) return null;
+  if (
+    INTERNAL_SUFFIXES.some((suffix) =>
+      host === suffix || host.endsWith(`.${suffix}`)
+    )
+  ) return null;
   const labels = host.split(".");
   if (labels.length < 2) return null;
   const valid = labels.every((label) =>
-    label.length <= LABEL_MAX_LENGTH && LABEL.test(label)
+    label.length <= LABEL_MAX_LENGTH && LABEL.test(label) &&
+    !NUMERIC_LABEL.test(label) && !label.startsWith(PUNYCODE_PREFIX)
   );
-  if (!valid) return null;
-  if (NUMERIC_LABEL.test(labels[labels.length - 1]!)) return null;
-  return host;
+  return valid ? host : null;
 }
 
 export function validateCheckHosts(
@@ -156,7 +177,7 @@ function urlHost(value: string): string | null {
   } catch {
     return null;
   }
-  if (url.protocol !== "https:" && url.protocol !== "http:") return null;
+  if (url.protocol !== "https:") return null;
   return normalizeCheckHost(url.hostname);
 }
 
@@ -262,6 +283,7 @@ export function detectCheckHostDefaults(
       continue;
     }
     for (const host of hosts) {
+      if (!KNOWN_REGISTRY_HOSTS.has(host)) continue;
       if (!found.has(host)) found.set(host, file.path);
     }
   }
@@ -334,11 +356,13 @@ export function assembleCheckHosts(state: CheckHostState): CheckHostReadModel {
     });
   }
   const views = [...listed.values()];
+  const added = views.filter((view) => view.source === "added").toSorted(
+    byHost,
+  );
+  const defaults = views.filter((view) => view.source === "default")
+    .toSorted(byHost).slice(0, Math.max(0, CHECK_HOSTS_MAX - added.length));
   return {
-    hosts: [
-      ...views.filter((view) => view.source === "default").toSorted(byHost),
-      ...views.filter((view) => view.source === "added").toSorted(byHost),
-    ].slice(0, CHECK_HOSTS_MAX),
+    hosts: [...defaults, ...added.slice(0, CHECK_HOSTS_MAX)],
     removedDefaults: [...removed].toSorted(),
     defaultsReadable: state.defaultsReadable,
   };

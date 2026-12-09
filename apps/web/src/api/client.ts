@@ -481,6 +481,8 @@ export type BrowserSessionRevocationCount =
   ClientOutputMap["BrowserSessionRevocationCount"];
 export type ApplicationListResponse = ClientOutputMap["Page<Application>"];
 export type RepositoryListResponse = ClientOutputMap["Page<Repository>"];
+export type RepositoryBranchListResponse =
+  ClientOutputMap["Page<RepositoryBranch>"];
 export type RepositoryProfileListResponse =
   ClientOutputMap["Page<RepositoryProfile>"];
 export type ApplicationResponse = ClientOutputMap["Application"];
@@ -3195,6 +3197,13 @@ export type BakeryApiClient = {
     readonly limit?: number;
     readonly signal?: AbortSignal;
   }) => Promise<ApiResult<RepositoryListResponse>>;
+  readonly listRepositoryBranches: (options: {
+    readonly organizationId: string;
+    readonly repositoryId: string;
+    readonly query?: string;
+    readonly limit?: number;
+    readonly signal?: AbortSignal;
+  }) => Promise<ApiResult<RepositoryBranchListResponse>>;
   readonly getRepository: (options: {
     readonly organizationId: string;
     readonly id: string;
@@ -3281,6 +3290,7 @@ export type BakeryApiClient = {
   readonly startRepositoryOnboarding: (options: {
     readonly organizationId: string;
     readonly repositoryId: string;
+    readonly branch?: string;
     readonly idempotencyKey?: string;
     readonly signal?: AbortSignal;
   }) => Promise<ApiResult<RepositoryOnboardingResponse>>;
@@ -10105,6 +10115,25 @@ export function createBakeryApiClient({
       }
     },
 
+    async listRepositoryBranches(options) {
+      organizationId = options.organizationId;
+      try {
+        const data = await client.actions["repositories.listBranches"](
+          {
+            id: options.repositoryId,
+            ...(options.query === undefined ? {} : { query: options.query }),
+            ...(options.limit === undefined ? {} : { limit: options.limit }),
+          },
+          { signal: options.signal },
+        );
+        return { ok: true, data };
+      } catch (error) {
+        return failed(error);
+      } finally {
+        organizationId = undefined;
+      }
+    },
+
     async getRepository(options) {
       organizationId = options.organizationId;
       try {
@@ -10157,7 +10186,10 @@ export function createBakeryApiClient({
       organizationId = options.organizationId;
       try {
         const data = await client.actions["repositories.onboard"](
-          { id: options.repositoryId },
+          {
+            id: options.repositoryId,
+            ...(options.branch === undefined ? {} : { branch: options.branch }),
+          },
           { idempotencyKey: options.idempotencyKey, signal: options.signal },
         );
         if (data.repositoryId !== options.repositoryId) {
