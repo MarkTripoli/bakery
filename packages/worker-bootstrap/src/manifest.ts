@@ -70,6 +70,11 @@ export function isExactRelease(value: string): boolean {
   return EXACT_RELEASE.test(value);
 }
 
+const REPOSITORY = /^[A-Za-z0-9-]{1,39}\/[A-Za-z0-9._-]{1,100}$/;
+export function isRepository(value: string): boolean {
+  return REPOSITORY.test(value) && !value.includes("..");
+}
+
 const FILE_NAME = /^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/;
 const KEY_ID = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/;
 const SHA256 = /^[0-9a-f]{64}$/;

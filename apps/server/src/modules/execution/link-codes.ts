@@ -1,5 +1,6 @@
 import { contractSchemas } from "@bakery/contracts/contracts";
 import { type ExecutionRouteOptions, sha256Hex } from "./shared.ts";
+import type { WorkerReleaseStatus } from "./worker-release.ts";
 
 /**
  * Short codes for the one-paste machine link (#70): the link code an Admin's
@@ -100,19 +101,17 @@ export function linkCommand(publicBaseUrl: string, linkCode: string): string {
   return `npx -y ${origin}/v1/worker/link.tgz link --server ${origin} --code ${linkCode}`;
 }
 
-/**
- * The enrollment answer with the one-line command built from its link code
- * (#70). The command is derived here, never stored: replays rebuild it.
- */
 export function withLinkCommand(
   options: Pick<ExecutionRouteOptions, "publicBaseUrl">,
   response: Record<string, unknown>,
+  release: WorkerReleaseStatus,
 ) {
   const linkCode = typeof response.linkCode === "string"
     ? response.linkCode
     : "";
   return contractSchemas.WorkerEnrollment.parse({
     ...response,
+    ...release,
     command: linkCommand(options.publicBaseUrl, linkCode),
   });
 }

@@ -27,17 +27,19 @@ import {
   MachineStatusLine,
   useMachineArrival,
 } from "./machine-arrival.tsx";
-import { MachineCommand } from "./MachineCommand.tsx";
+import { type CommandRelease, MachineCommand } from "./MachineCommand.tsx";
 import { MachineSettingsFields } from "./MachineSettingsFields.tsx";
 import { LoadFailed, LoadingArea } from "../shell/offline-read.tsx";
 
 type EnrollmentRow = WorkerEnrollmentListResponse["items"][number];
 
-type Issued = Readonly<{
-  enrollmentId: string;
-  command: string;
-  expiresAt: string;
-}>;
+type Issued =
+  & CommandRelease
+  & Readonly<{
+    enrollmentId: string;
+    command: string;
+    expiresAt: string;
+  }>;
 
 function settingsLine(
   answers: { name: string; slots: number },
@@ -151,6 +153,8 @@ export function MachineAddPage({ finishId }: { finishId?: string }) {
       enrollmentId: result.data.enrollmentId,
       command: result.data.command,
       expiresAt: result.data.expiresAt,
+      workerReleaseState: result.data.workerReleaseState,
+      workerRelease: result.data.workerRelease,
     });
     await afterCommand();
   };
@@ -182,6 +186,8 @@ export function MachineAddPage({ finishId }: { finishId?: string }) {
       enrollmentId: result.data.enrollmentId,
       command: result.data.command,
       expiresAt: result.data.expiresAt,
+      workerReleaseState: result.data.workerReleaseState,
+      workerRelease: result.data.workerRelease,
     });
     await afterCommand();
   };
@@ -374,6 +380,7 @@ export function MachineAddPage({ finishId }: { finishId?: string }) {
             command={issued.command}
             expiresAt={issued.expiresAt}
             now={now}
+            release={issued}
             translate={translate}
           />
         )

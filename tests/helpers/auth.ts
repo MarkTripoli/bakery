@@ -135,6 +135,7 @@ export async function openAuthFixture(options: {
   /** GitHub App API port; tests pass the fake from fake-github-app.ts. */
   githubAppClient?: Parameters<typeof createApp>[0]["githubAppClient"];
   oauth2Fetch?: Parameters<typeof createApp>[0]["oauth2Fetch"];
+  workerReleases?: Parameters<typeof createApp>[0]["workerReleases"];
   /** Telemetry the execution routes tell about renewals, completions and settlements. */
   telemetry?: Parameters<typeof createApp>[0]["telemetry"];
   /** Token broker the app's API and a test's reconcile share. */
@@ -289,6 +290,7 @@ export async function openAuthFixture(options: {
       secretsFetch: options.secretsFetch,
       githubAppClient: options.githubAppClient,
       oauth2Fetch: options.oauth2Fetch,
+      workerReleases: options.workerReleases,
       telemetry: options.telemetry,
       installationTokenBroker: options.installationTokenBroker,
       ticketReader: options.ticketReader,

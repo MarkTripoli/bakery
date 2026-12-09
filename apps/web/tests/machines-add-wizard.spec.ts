@@ -132,6 +132,8 @@ async function open(
           enrollmentToken: SETUP_CODE,
           expiresAt: inMinutes(10),
           linkCode: LINK_CODE,
+          workerReleaseState: "published",
+          workerRelease: "0.1.0-rc.1",
           command: linkCommand(LINK_CODE),
         }, 201));
       }
@@ -147,6 +149,8 @@ async function open(
         enrollmentToken: NEW_SETUP_CODE,
         expiresAt: inMinutes(10),
         linkCode: NEW_LINK_CODE,
+        workerReleaseState: "published",
+        workerRelease: "0.1.0-rc.1",
         command: linkCommand(NEW_LINK_CODE),
       }, 201));
     },

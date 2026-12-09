@@ -3,7 +3,7 @@ import type { Translator } from "@bakery/i18n";
 import * as UI from "@bakery/ui";
 import { STILL_WAITING_AFTER_MS } from "./machine-add.ts";
 import { MachineStatusLine } from "./machine-arrival.tsx";
-import { MachineCommand } from "./MachineCommand.tsx";
+import { type CommandRelease, MachineCommand } from "./MachineCommand.tsx";
 import type { EnrollmentInput } from "./machine-wizard.ts";
 import type { MachineSystem } from "./machine-systems.ts";
 import { SetupInstructions } from "./SetupInstructions.tsx";
@@ -12,13 +12,15 @@ import {
   UnprovenSystemNotice,
 } from "./UnprovenSystemNotice.tsx";
 
-export type RepairIssued = Readonly<{
-  enrollmentId: string;
-  enrollmentToken: string;
-  command: string;
-  expiresAt: string;
-  issuedAt: number;
-}>;
+export type RepairIssued =
+  & CommandRelease
+  & Readonly<{
+    enrollmentId: string;
+    enrollmentToken: string;
+    command: string;
+    expiresAt: string;
+    issuedAt: number;
+  }>;
 
 type RepairedMachine = {
   name: string;
@@ -117,6 +119,7 @@ export function MachineRepair(
                     command={issued.command}
                     expiresAt={issued.expiresAt}
                     now={now}
+                    release={issued}
                     translate={translate}
                   />
                   <UI.Inline gap="compact">

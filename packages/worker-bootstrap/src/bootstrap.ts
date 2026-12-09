@@ -2,8 +2,13 @@ import { appendFile, lstat, mkdir } from "node:fs/promises";
 import { join } from "node:path";
 import { BootstrapError } from "./errors.ts";
 import { LinkStepFailed } from "./link.ts";
-import { boundedDownload, GITHUB_ORIGIN } from "./download.ts";
+import { boundedDownload } from "./download.ts";
 import { installRelease, type InstallResult } from "./install.ts";
+import {
+  downloadReleaseManifest,
+  newestPublishedRelease,
+  releaseLocation,
+} from "./latest-release.ts";
 import {
   detectTarget,
   isExactRelease,
@@ -27,9 +32,6 @@ export type ReleaseConfig = Readonly<{
   stateFormat: number;
 }>;
 
-/** More than any real manifest needs; the verifier's own envelope limit is the same. */
-const MAX_MANIFEST_BYTES = 128 * 1024;
-
 export type InstallFromOriginOptions = Readonly<{
   root: string;
   /** The exact release the setup command names: never a range or `latest`. */
@@ -44,46 +46,6 @@ export type InstallFromOriginOptions = Readonly<{
   upgrade?: boolean;
 }>;
 
-const REPOSITORY = /^[A-Za-z0-9-]{1,39}\/[A-Za-z0-9._-]{1,100}$/;
-
-export function isRepository(value: string): boolean {
-  return REPOSITORY.test(value) && !value.includes("..");
-}
-
-function releaseLocation(
-  origin: ReleaseConfig["origin"],
-  release: string,
-): Readonly<{ origin: string; base: string }> {
-  if (typeof origin === "string") {
-    return { origin, base: `/releases/${release}` };
-  }
-  if (
-    origin.kind !== "github-releases" || !isRepository(origin.repository)
-  ) throw new BootstrapError("DOWNLOAD_ORIGIN_INVALID");
-  return {
-    origin: GITHUB_ORIGIN,
-    base: `/${origin.repository}/releases/download/v${release}`,
-  };
-}
-
-async function readAll(
-  stream: AsyncIterable<Uint8Array>,
-): Promise<Uint8Array> {
-  const chunks: Uint8Array[] = [];
-  let total = 0;
-  for await (const chunk of stream) {
-    total += chunk.byteLength;
-    chunks.push(chunk);
-  }
-  const whole = new Uint8Array(total);
-  let at = 0;
-  for (const chunk of chunks) {
-    whole.set(chunk, at);
-    at += chunk.byteLength;
-  }
-  return whole;
-}
-
 export async function installFromOrigin(
   options: InstallFromOriginOptions,
 ): Promise<InstallResult> {
@@ -97,21 +59,11 @@ export async function installFromOrigin(
     options.release,
   );
 
-  const bytes = await readAll(
-    boundedDownload({
-      origin,
-      path: `${base}/manifest.json`,
-      expectedBytes: MAX_MANIFEST_BYTES,
-      atMost: true,
-      fetch: options.fetch,
-    })(),
-  );
-  let text: string;
-  try {
-    text = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
-  } catch {
-    throw new BootstrapError("MANIFEST_MALFORMED");
-  }
+  const text = await downloadReleaseManifest({
+    origin: options.config.origin,
+    release: options.release,
+    fetch: options.fetch,
+  });
   const manifest = verifySignedManifest(text, {
     trustRoot: options.config.trustRoot,
     release: options.release,
@@ -155,17 +107,19 @@ export async function installForLink(
     fetch: typeof fetch;
     now: Date;
   }>,
-): Promise<void> {
-  if (await isActivated(options.root)) return;
+): Promise<string | null> {
+  if (await isActivated(options.root)) return null;
   const log = join(options.root, "install.log");
-  const release = options.host?.config.release;
-  if (options.host === undefined || release === undefined) {
+  if (options.host === undefined) {
     throw new LinkStepFailed(
       "The worker is not installed: this build has no release to install from.",
       log,
     );
   }
   try {
+    const release = options.host.config.release ??
+      await newestPublishedRelease(options.host.config.origin, options.fetch);
+    if (release === null) throw new BootstrapError("RELEASE_NONE_PUBLISHED");
     await installFromOrigin({
       ...options.host,
       root: options.root,
@@ -173,6 +127,7 @@ export async function installForLink(
       fetch: options.fetch,
       now: options.now,
     });
+    return release;
   } catch (error) {
     if (!(error instanceof BootstrapError)) throw error;
     await mkdir(options.root, { recursive: true, mode: 0o755 });

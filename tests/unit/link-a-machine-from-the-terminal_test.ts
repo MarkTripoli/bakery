@@ -51,7 +51,7 @@ async function harness(options: {
   isTerminal?: boolean;
   platform?: string;
   arch?: string;
-  install?: () => Promise<void>;
+  install?: () => Promise<string | null>;
   startService?: () => Promise<void>;
   registeredHost?: RegisteredHost;
 }) {
@@ -100,7 +100,7 @@ async function harness(options: {
     },
     install: options.install ?? (() => {
       events.push("install");
-      return Promise.resolve();
+      return Promise.resolve("1.2.3");
     }),
     startService: options.startService ?? ((_binding, _root, repairOf) => {
       events.push(repairOf === null ? "service" : `repair:${repairOf}`);
@@ -156,7 +156,7 @@ test("with a code: the summary, one question, then the ticks", async () => {
         "",
         "Link this machine? [y/N] y",
         "",
-        "✓ Installed",
+        "✓ Installed worker 1.2.3",
         "✓ Service started",
         "✓ Connected to Bakery",
         "",

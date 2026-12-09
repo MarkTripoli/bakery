@@ -207,6 +207,10 @@ import {
 
 import { createExecutionRoutes } from "./modules/execution/index.ts";
 import {
+  createWorkerReleaseLookup,
+  type WorkerReleaseLookup,
+} from "./modules/execution/worker-release.ts";
+import {
   type BrokerOperation,
   createPluginBroker,
 } from "./modules/catalog/plugin-broker.ts";
@@ -279,6 +283,7 @@ export function createApp(options: {
   /** GitHub App API port; the fetch client against api.github.com by default. */
   githubAppClient?: GitHubAppClient;
   oauth2Fetch?: OAuth2Fetch;
+  workerReleases?: WorkerReleaseLookup;
   /**
    * The process's installation token broker; tests inject one to drive a
    * reconcile against the same cache the API uses.
@@ -827,6 +832,10 @@ export function createApp(options: {
     ));
   // One broker per process. Its key and epoch exist only here: the relay calls
   // it with claims the server built, so no token is ever issued or sent.
+  const workerReleases = options.workerReleases ??
+    (options.config.environment === "test"
+      ? undefined
+      : createWorkerReleaseLookup(fetch));
   const pluginBroker = createPluginBroker({
     key: crypto.getRandomValues(new Uint8Array(32)),
     epoch: crypto.randomUUID(),
@@ -851,6 +860,7 @@ export function createApp(options: {
       secretsKey: options.config.secretsKey,
       secretsFetch: options.secretsFetch,
       pluginBroker,
+      workerReleases,
       ...(skillFileStore
         ? { pluginBundles: new ScopedOrganizationBlobStore(skillFileStore) }
         : {}),
@@ -1284,6 +1294,7 @@ export function createApp(options: {
       secretsKey: options.config.secretsKey,
       secretsFetch: options.secretsFetch,
       pluginBroker,
+      workerReleases,
       artifactPreviewOrigin: previewOrigin,
       storageLocalRoot: options.config.storageLocalRoot?.root,
       ...(skillFileStore
