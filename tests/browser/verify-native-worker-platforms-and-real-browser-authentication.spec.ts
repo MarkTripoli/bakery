@@ -245,24 +245,28 @@ test("a dismissed sign-in ceremony sends nothing and signs nobody in", async () 
     authenticatorId,
     enabled: false,
   });
-  const name = await page.evaluate(async () => {
-    const options = await fetch(
-      "/api/auth/passkey/generate-authenticate-options",
-      { headers: { accept: "application/json" } },
-    ).then((response) => response.json());
-    const ceremony = new AbortController();
-    const pending = navigator.credentials.get({
-      publicKey: PublicKeyCredential.parseRequestOptionsFromJSON(options),
-      signal: ceremony.signal,
+  let name: string;
+  try {
+    name = await page.evaluate(async () => {
+      const options = await fetch(
+        "/api/auth/passkey/generate-authenticate-options",
+        { headers: { accept: "application/json" } },
+      ).then((response) => response.json());
+      const ceremony = new AbortController();
+      const pending = navigator.credentials.get({
+        publicKey: PublicKeyCredential.parseRequestOptionsFromJSON(options),
+        signal: ceremony.signal,
+      });
+      ceremony.abort();
+      return await pending.then(() => "completed", (error) => error.name);
     });
-    ceremony.abort();
-    return await pending.then(() => "completed", (error) => error.name);
-  });
-  page.off("request", count);
-  await cdp.send("WebAuthn.setAutomaticPresenceSimulation", {
-    authenticatorId,
-    enabled: true,
-  });
+  } finally {
+    page.off("request", count);
+    await cdp.send("WebAuthn.setAutomaticPresenceSimulation", {
+      authenticatorId,
+      enabled: true,
+    });
+  }
   expect(name).toBe("AbortError");
   expect(sent).toBe(0);
   expect(await identityStatus()).toBe(401);
