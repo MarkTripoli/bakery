@@ -10,8 +10,8 @@ import {
   useState,
 } from "react";
 import { createPortal } from "react-dom";
-import { IconGlyph, type IconGlyphName } from "../atoms/IconGlyph.tsx";
-import "../prompt-editor.css";
+import { IconGlyph, type IconGlyphName } from "./atoms/IconGlyph.tsx";
+import "./prompt-editor.css";
 
 export type PromptChip = Readonly<{
   key: string;
@@ -184,7 +184,10 @@ function placeMenu(
 ): { left: number; top: number; width?: number } {
   const screenWidth = globalThis.document.documentElement.clientWidth;
   const phone = screenWidth < PHONE_WIDTH;
-  const width = phone ? screenWidth - SCREEN_EDGE * 2 : menu.offsetWidth;
+  const width = Math.min(
+    phone ? screenWidth : menu.offsetWidth,
+    screenWidth - SCREEN_EDGE * 2,
+  );
   let left = phone ? SCREEN_EDGE : anchor.left;
   if (!phone && left + width > screenWidth - SCREEN_EDGE) {
     left = anchor.right - width;

@@ -50,7 +50,8 @@
   box-sizing: border-box;
   display: flex;
   flex-direction: column;
-  inline-size: min(var(--layout-menu-blocks), calc(100vw - var(--space-8)));
+  inline-size: var(--layout-menu-blocks);
+  max-inline-size: 100%;
   inset-block-start: var(--space-0);
   inset-inline-start: var(--space-0);
   position: fixed;

@@ -30,7 +30,7 @@ import {
   type PromptMenuItem,
   type PromptTrigger,
   type TaskComposerPrompt,
-} from "./task-composer-prompt.tsx";
+} from "../prompt-editor.tsx";
 import "../controls.css";
 
 /**
