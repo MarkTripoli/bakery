@@ -8347,7 +8347,7 @@
   "projects.repository.hosts.add.action": "Add",
   "projects.repository.hosts.add.keptHost": "Kept only the host name.",
   "projects.repository.hosts.problem.empty": "Enter a host name, for example registry.npmjs.org.",
-  "projects.repository.hosts.problem.invalid": "Enter one host name, like registry.npmjs.org. Wildcards and IP addresses are not allowed.",
+  "projects.repository.hosts.problem.invalid": "Enter one public host name, like registry.npmjs.org. Wildcards, IP addresses and internal names such as .local or .internal are not allowed.",
   "projects.repository.hosts.problem.duplicate": "{host} is already allowed.",
   "projects.repository.hosts.problem.tooMany": "Allow at most 32 hosts.",
   "projects.repository.hosts.noneLeft": "No hosts are allowed, so checks run with no network at all.",

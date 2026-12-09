@@ -106,7 +106,10 @@ test.describe("changing the hosts", () => {
     const added = sheet(page).getByTestId("check-host-api.example.com");
     await expect(added).toContainText("New");
     await expect(sheet(page).getByLabel("Add a host")).toHaveValue("");
-    await shot(page, "hosts-sheet-new-row", [], { windowOnly: true });
+    await shot(page, "hosts-sheet-new-row", [], {
+      windowOnly: true,
+      scrollToEnd: sheet(page),
+    });
     await sheet(page).getByRole("button", { name: "Save hosts" }).click();
     await expect(sheet(page)).toHaveCount(0);
     expect(seen.hostWrites).toHaveLength(1);
@@ -163,13 +166,16 @@ test.describe("changing the hosts", () => {
     await field.fill("*.example.com");
     await add.click();
     await expect(sheet(page)).toContainText(
-      "Wildcards and IP addresses are not allowed.",
+      "Wildcards, IP addresses and internal names",
     );
     await field.fill("JSR.io");
     await add.click();
     await expect(sheet(page)).toContainText("jsr.io is already allowed.");
     await expect(field).toHaveAttribute("aria-invalid", "true");
-    await shot(page, "hosts-sheet-error", [], { windowOnly: true });
+    await shot(page, "hosts-sheet-error", [], {
+      windowOnly: true,
+      scrollToEnd: sheet(page),
+    });
   });
 
   test("a host the server refuses is named, and the list is kept", async ({ page }) => {
@@ -179,7 +185,7 @@ test.describe("changing the hosts", () => {
     await sheet(page).getByLabel("Add a host").press("Enter");
     await sheet(page).getByRole("button", { name: "Save hosts" }).click();
     await expect(sheet(page).getByRole("alert")).toContainText(
-      "Enter one host name",
+      "Enter one public host name",
     );
     await expect(sheet(page).getByTestId("check-host-api.example.com"))
       .toBeVisible();
@@ -240,11 +246,14 @@ test.describe("the link that opens the sheet with a host to allow", () => {
     await expect(sheet(page).getByRole("button", { name: "Save hosts" }))
       .toBeFocused();
     await expect(page).not.toHaveURL(/hosts=allow/);
-    await shot(page, "hosts-sheet-deep-link", [], { windowOnly: true });
+    await shot(page, "hosts-sheet-deep-link", [], {
+      windowOnly: true,
+      scrollToEnd: sheet(page),
+    });
     await sheet(page).getByRole("button", { name: "Save hosts" }).click();
     await expect(sheet(page)).toHaveCount(0);
     expect(seen.hostWrites[0]!.hosts).toEqual(["jsr.io"]);
-    expect(seen.hostWrites[0]!.ifMatch).toBe('"0"');
+    expect(seen.hostWrites[0]!.ifMatch).toBe('"1"');
   });
 
   test("a developer is brought to the card without a sheet", async ({ page }) => {

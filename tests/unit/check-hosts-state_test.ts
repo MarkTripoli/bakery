@@ -54,6 +54,14 @@ test("a host name has two or more labels and is no address or loopback name", ()
   assertEquals(isHostName("localhost"), false);
   assertEquals(isHostName("app.localhost"), false);
   assertEquals(isHostName("10.0.0.1"), false);
+  assertEquals(isHostName("0x7f.example.com"), false);
+  assertEquals(isHostName("123.example.com"), false);
+  assertEquals(isHostName("printer.local"), false);
+  assertEquals(isHostName("db.internal"), false);
+  assertEquals(isHostName("nas.lan"), false);
+  assertEquals(isHostName("1.0.0.127.in-addr.arpa"), false);
+  assertEquals(isHostName("xn--bcher-kva.example"), false);
+  assertEquals(isHostName("localdomain"), false);
   assertEquals(isHostName("*.example.com"), false);
   assertEquals(isHostName("-bad.example.com"), false);
   assertEquals(isHostName("example.com."), false);

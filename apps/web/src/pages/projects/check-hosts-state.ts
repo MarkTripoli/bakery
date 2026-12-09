@@ -29,15 +29,28 @@ export type HostInput =
 const LABEL = "[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?";
 const HOST_NAME = new RegExp(`^${LABEL}(?:\\.${LABEL})+$`);
 const ADDRESS_SHAPE = /[/?#@]|^[a-z][a-z0-9+.-]*:\/\//i;
-const NUMERIC_LABEL = /^[0-9]+$/;
+const NUMERIC_LABEL = /^(?:[0-9]+|0x[0-9a-f]*)$/;
+const PUNYCODE_PREFIX = "xn--";
 const HOST_LENGTH_LIMIT = 253;
-const LOOPBACK_NAMES = new Set(["localhost", "localhost.localdomain"]);
+const INTERNAL_NAMES = [
+  "localhost",
+  "local",
+  "internal",
+  "localdomain",
+  "lan",
+  "home.arpa",
+  "arpa",
+] as const;
 
 export function isHostName(text: string): boolean {
   if (text.length > HOST_LENGTH_LIMIT || !HOST_NAME.test(text)) return false;
-  const labels = text.split(".");
-  return !LOOPBACK_NAMES.has(text) && !text.endsWith(".localhost") &&
-    !NUMERIC_LABEL.test(labels.at(-1) ?? "");
+  const internal = INTERNAL_NAMES.some((name) =>
+    text === name || text.endsWith(`.${name}`)
+  );
+  return !internal &&
+    text.split(".").every((label) =>
+      !NUMERIC_LABEL.test(label) && !label.startsWith(PUNYCODE_PREFIX)
+    );
 }
 
 function hostOfAddress(text: string): string | null {

@@ -127,9 +127,9 @@ type StoredHosts = {
 };
 const initialHosts = (mode: Options["checkHosts"]): StoredHosts =>
   mode === "empty"
-    ? { version: 0, hosts: [], defaultsReadable: true }
+    ? { version: 1, hosts: [], defaultsReadable: true }
     : mode === "unreadable"
-    ? { version: 0, hosts: [], defaultsReadable: false }
+    ? { version: 1, hosts: [], defaultsReadable: false }
     : {
       version: 2,
       hosts: ["jsr.io", "registry.npmjs.org", "cdn.example.com"],
@@ -1021,13 +1021,13 @@ export async function repositoryFixture(page: Page, options: Options = {}) {
     })).sort((a, b) =>
       Number(a.source === "added") - Number(b.source === "added")
     ),
-    removedDefaults: stored.version === 0
+    removedDefaults: stored.version === 1
       ? []
       : Object.keys(DEFAULT_HOSTS).filter((host) =>
         !stored.hosts.includes(host)
       ),
     defaultsReadable: stored.defaultsReadable,
-    updatedAt: stored.version === 0 ? null : HOST_ADDED_AT,
+    updatedAt: stored.version === 1 ? null : HOST_ADDED_AT,
   });
   const hostsProblem = (
     status: number,
