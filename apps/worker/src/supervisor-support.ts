@@ -404,7 +404,11 @@ export function isTransientControlPlaneFailure(
 
 const CONTROL_PLANE_CODE = /^[A-Z0-9_]{1,64}$/;
 
-export type ControlPlaneRetryRoute = "heartbeat" | "lease_renewal" | "claim";
+export type ControlPlaneRetryRoute =
+  | "heartbeat"
+  | "lease_renewal"
+  | "claim"
+  | "flush";
 
 /**
  * Logs one bounded line for a transient control-plane failure the worker is

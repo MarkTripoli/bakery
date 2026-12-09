@@ -30,6 +30,7 @@ import {
   isLeaseLoss,
   isTransientControlPlaneFailure,
   leaseValid,
+  logControlPlaneRetry,
   nowIso,
   outcomeResult,
   parseActionOutput,
@@ -1269,12 +1270,15 @@ export async function executeAssignment(
   }
 }
 
+const FLUSH_RETRY_CEILING_MS = 5_000;
+
 export async function runFlushLoop(
   state: SupervisorState,
   flushOnce: (signal?: AbortSignal) => Promise<boolean>,
   failFatal: (reason: string) => void,
   reportFault?: ReportSupervisorFault,
 ): Promise<void> {
+  let transientFailures = 0;
   while (!state.stopping) {
     if (!state.freshHeartbeatReady) {
       await state.sleep(
@@ -1285,14 +1289,19 @@ export async function runFlushLoop(
     }
     try {
       await flushOnce(state.lifecycleController.signal);
+      transientFailures = 0;
     } catch (error) {
       if (state.stopping) return;
       const cause = unwrapFlushAttemptError(error);
       if (isTransientControlPlaneFailure(cause)) {
-        await state.sleep(
-          Math.min(250, state.config.claimBackoffBaseMs),
-          state.lifecycleController.signal,
+        const delayMs = Math.min(
+          Math.min(250, state.config.claimBackoffBaseMs) *
+            2 ** transientFailures,
+          FLUSH_RETRY_CEILING_MS,
         );
+        transientFailures += 1;
+        logControlPlaneRetry("flush", cause, delayMs);
+        await state.sleep(delayMs, state.lifecycleController.signal);
         continue;
       }
       if (isServerPublicationRejection(cause)) {

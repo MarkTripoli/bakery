@@ -634,25 +634,42 @@ test("result publication outlasts server failures and keeps the journal until ac
       let fatalReason: string | undefined;
       let sleeps = 0;
       let sleepsWithJournal = 0;
-      fixture.state.sleep = () => {
+      const delays: number[] = [];
+      const warnings: string[] = [];
+      const warn = console.warn;
+      console.warn = (line: unknown) => {
+        warnings.push(String(line));
+      };
+      fixture.state.sleep = (delayMs: number) => {
+        delays.push(delayMs);
         sleeps += 1;
         const held = fixture.spool.attemptIds().length > 0;
         if (held) sleepsWithJournal += 1;
         if (!held || sleeps > 10) fixture.state.stopping = true;
         return Promise.resolve();
       };
-      await runFlushLoop(
-        fixture.state,
-        (signal) =>
-          flushOnce(
-            fixture.state,
-            signal,
-            (reason) => fatalReason = reason,
-          ),
-        (reason) => fatalReason = reason,
-      );
+      try {
+        await runFlushLoop(
+          fixture.state,
+          (signal) =>
+            flushOnce(
+              fixture.state,
+              signal,
+              (reason) => fatalReason = reason,
+            ),
+          (reason) => fatalReason = reason,
+        );
+      } finally {
+        console.warn = warn;
+      }
       assertEquals(fatalReason, undefined, scenario.name);
       assertEquals(posts, 3, scenario.name);
+      assertEquals(delays[1], delays[0]! * 2, scenario.name);
+      assertEquals(
+        warnings.filter((line) => line.includes('"route":"flush"')).length,
+        2,
+        scenario.name,
+      );
       assertEquals(sleepsWithJournal, 2, scenario.name);
       assertEquals(fixture.spool.attemptIds(), [], scenario.name);
     } finally {
