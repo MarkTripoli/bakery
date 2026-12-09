@@ -71,7 +71,7 @@ Deno.test("admins keep the hosts a repository's checks may reach and each claim 
     assertEquals(empty.status, 200);
     assertEquals(empty.json, {
       repositoryId,
-      version: 0,
+      version: 1,
       hosts: [],
       removedDefaults: [],
       defaultsReadable: false,
@@ -87,7 +87,7 @@ Deno.test("admins keep the hosts a repository's checks may reach and each claim 
       ],
     });
     const defaults = await request(fx.developer, "GET");
-    assertEquals(defaults.etag, '"0"');
+    assertEquals(defaults.etag, '"1"');
     assertEquals(
       (defaults.json as { hosts: { host: string; source: string }[] }).hosts
         .map(({ host, source }) => [host, source]),
@@ -97,11 +97,13 @@ Deno.test("admins keep the hosts a repository's checks may reach and each claim 
 
     const forbidden = await request(fx.developer, "PUT", {
       body: { hosts: ["registry.npmjs.org"] },
+      ifMatch: '"1"',
     });
     assertEquals(forbidden.status, 403);
 
     const invalid = await request(fx.admin, "PUT", {
       body: { hosts: ["registry.npmjs.org", "https://cdn.example.com/x"] },
+      ifMatch: '"1"',
     });
     assertEquals(invalid.status, 422);
     assertEquals(
@@ -109,8 +111,14 @@ Deno.test("admins keep the hosts a repository's checks may reach and each claim 
       true,
     );
 
+    const firstWithoutVersion = await request(fx.admin, "PUT", {
+      body: { hosts: ["registry.npmjs.org"] },
+    });
+    assertEquals(firstWithoutVersion.status, 428);
+
     const saved = await request(fx.admin, "PUT", {
       body: { hosts: ["registry.npmjs.org", "CDN.example.com"] },
+      ifMatch: '"1"',
     });
     assertEquals(saved.status, 200);
     const savedBody = saved.json as {
@@ -118,7 +126,7 @@ Deno.test("admins keep the hosts a repository's checks may reach and each claim 
       hosts: Record<string, unknown>[];
       removedDefaults: string[];
     };
-    assertEquals(savedBody.version, 1);
+    assertEquals(savedBody.version, 2);
     assertEquals(savedBody.removedDefaults, ["jsr.io"]);
     assertEquals(savedBody.hosts.map((host) => [host.host, host.source]), [
       ["registry.npmjs.org", "default"],
@@ -155,7 +163,7 @@ Deno.test("admins keep the hosts a repository's checks may reach and each claim 
       hosts: { host: string; source: string }[];
       removedDefaults: string[];
     };
-    assertEquals(reinspectedBody.version, 1);
+    assertEquals(reinspectedBody.version, 2);
     assertEquals(reinspectedBody.removedDefaults, ["jsr.io"]);
     assertEquals(
       reinspectedBody.hosts.map(({ host, source }) => [host, source]),
@@ -168,7 +176,7 @@ Deno.test("admins keep the hosts a repository's checks may reach and each claim 
 
     const restored = await request(fx.admin, "PUT", {
       body: { hosts: ["jsr.io", "cdn.example.com"] },
-      ifMatch: '"1"',
+      ifMatch: '"2"',
     });
     assertEquals(restored.status, 200);
     const restoredBody = restored.json as {

@@ -69844,14 +69844,14 @@ export const clientManifest = {
                     "description": "Redacted finite outcome reason; no raw output or path."
                   },
                   "blockedHosts": {
-                    "description": "Present only with the blocked_host reason.",
+                    "description": "Hosts the check tried to reach that are not on the repository's list of hosts the checks may reach; present only with the blocked_host reason.",
                     "minItems": 1,
                     "maxItems": 32,
                     "type": "array",
                     "items": {
                       "type": "string",
                       "minLength": 1,
-                      "maxLength": 253,
+                      "maxLength": 80,
                       "description": "One exact lowercase host name."
                     }
                   },
@@ -143447,7 +143447,7 @@ export const clientManifest = {
           "type": "integer",
           "minimum": -9007199254740991,
           "maximum": 9007199254740991,
-          "description": "Stored version, 0 while no admin has saved a list; send it as If-Match when saving."
+          "description": "Stored version, 1 while no admin has saved a list; every save must send it as If-Match."
         },
         "hosts": {
           "type": "array",
@@ -143561,7 +143561,7 @@ export const clientManifest = {
         "updatedAt"
       ],
       "additionalProperties": false,
-      "description": "The hosts one repository's checks may reach over HTTPS on port 443, with where each came from. Defaults are the package registries the repository's package files name; an organization admin edits the list, and the next check job receives it."
+      "description": "The hosts one repository's checks may reach over HTTPS on port 443, with where each came from. Defaults are the known public registries (registry.npmjs.org, registry.yarnpkg.com, jsr.io, npm.jsr.io) the repository's package files use; any other registry they declare is never a default and stays blocked until an organization admin adds it. An organization admin edits the list, and the next check job receives it."
     },
     "AgentDefaults": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",

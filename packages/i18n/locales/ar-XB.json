@@ -9997,7 +9997,7 @@
   "tasks.composer.branch.refusal.timeout": "⟪Checking {name} is taking too long. Try again in a minute.⟫",
   "tasks.tools.changes.live": "⟪Updates as the agent edits⟫",
   "tasks.tools.changes.empty.body": "⟪The agent hasn't saved any changed files for this task. Its changes show up here as it edits.⟫",
-  "settings.landing.agents.defaultWithModel": "⟪{name} · {model}⟫",
   "tasks.delivery.check.reason.blocked_host": "⟪Tried to reach a host that is not on the list of hosts the checks may reach.⟫",
-  "projects.repository.check.reason.blockedHost": "⟪Tried to reach a host that is not on the list of hosts the checks may reach.⟫"
+  "projects.repository.check.reason.blockedHost": "⟪Tried to reach a host that is not on the list of hosts the checks may reach.⟫",
+  "settings.landing.agents.defaultWithModel": "⟪{name} · {model}⟫"
 }

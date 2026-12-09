@@ -593,10 +593,13 @@ export async function inspectTrustedRepositorySource(
       if (record && !isManifestPath(candidate)) await readEntry(record);
     }
     if (registryFiles !== undefined) {
-      const registryRecords = records.filter((record) =>
+      const packageRecords = records.filter((record) =>
         isPackageFilePath(record.path) && !isManifestPath(record.path)
-      ).slice(0, REGISTRY_FILE_LIMIT);
-      for (const record of registryRecords) {
+      );
+      for (const record of packageRecords.slice(REGISTRY_FILE_LIMIT)) {
+        registryFiles.push({ path: record.path, text: null });
+      }
+      for (const record of packageRecords.slice(0, REGISTRY_FILE_LIMIT)) {
         const size = await blobSize(record.blobSha);
         if (size === null || size > REGISTRY_FILE_BYTES) {
           registryFiles.push({ path: record.path, text: null });
