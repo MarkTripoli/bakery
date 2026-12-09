@@ -22,6 +22,7 @@ import {
   type SkipReason,
 } from "./check-state.ts";
 import { CHECK_HOSTS_CARD } from "./CheckHostsCard.tsx";
+import { isHostName } from "./check-hosts-state.ts";
 import { isCheckMade } from "./repository-state.ts";
 import { LINK_SLOT, withLink } from "../with-link.tsx";
 import type { CheckInfo } from "./use-check-view.ts";
@@ -166,7 +167,7 @@ export function ReadinessStep(
   );
   const reasonOf = (result: CheckResult, outcome: CheckOutcome): ReactNode => {
     const blocked = result.reason === "blocked_host"
-      ? (result.blockedHosts ?? [])
+      ? (result.blockedHosts ?? []).filter(isHostName)
       : null;
     const sentence = blocked !== null
       ? translate(

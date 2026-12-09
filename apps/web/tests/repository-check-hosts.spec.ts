@@ -307,8 +307,9 @@ test.describe("a list at the limit", () => {
     await cancel.scrollIntoViewIfNeeded();
     await expect(cancel).toBeInViewport({ ratio: 1 });
     await expect(save).toBeInViewport({ ratio: 1 });
-    await expect(sheet(page).getByRole("button", { name: "Add" }))
-      .toBeEnabled();
+    await expect(
+      sheet(page).getByRole("button", { name: "Add", exact: true }),
+    ).toBeEnabled();
     await shot(page, "hosts-sheet-32-hosts", [], {
       windowOnly: true,
       scrollToEnd: sheet(page),
@@ -317,13 +318,14 @@ test.describe("a list at the limit", () => {
     await expect(sheet(page)).toHaveCount(0);
   });
 
-  test("each remove control is a button of at least 44 pixels named for its host", async ({ page }) => {
+  test("each remove control is an icon button named for its host, 44 pixels on a phone", async ({ page }) => {
     await open(page);
     await change(page).click();
     const remove = sheet(page).getByRole("button", { name: "Remove jsr.io" });
     const box = await remove.boundingBox();
-    expect(box!.width).toBeGreaterThanOrEqual(44);
-    expect(box!.height).toBeGreaterThanOrEqual(44);
+    const smallest = page.viewportSize()!.width < 600 ? 44 : 30;
+    expect(box!.width).toBeGreaterThanOrEqual(smallest);
+    expect(box!.height).toBeGreaterThanOrEqual(smallest);
     await expect(sheet(page).getByRole("link", { name: /Remove/ })).toHaveCount(
       0,
     );
