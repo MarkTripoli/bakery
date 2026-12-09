@@ -741,7 +741,9 @@ Deno.test("Linux link gives the worker its own Bubblewrap only where user namesp
   );
   assert(restricted[2]!.startsWith("own-bwrap --unshare-user"));
   assert(restricted[3]!.includes("--dev-bind / / -- /"));
-  assert(restricted[4]!.includes("--unshare-user --ro-bind / / -- /"));
+  assert(
+    restricted[4]!.includes("--unshare-user --ro-bind / / --proc /proc -- /"),
+  );
   assert(restricted[4]!.includes("--map-root-user"));
 
   const refused: string[] = [];

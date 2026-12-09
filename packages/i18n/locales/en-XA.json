@@ -9928,5 +9928,16 @@
   "tasks.composer.machine.offline": "⟦{name} (ôƒƒļïñë) ŧëš⟧",
   "tasks.composer.machine.offlineSince": "⟦{name} (ôƒƒļïñë šïñçë {time}) ŧëšŧ çôþ⟧",
   "tasks.composer.machine.hint": "⟦Ŵĥïçĥ çôɱþûŧëŕ ŕûñš ŧĥë àĝëñŧ. {link} ŧëšŧ çôþÿŧ⟧",
-  "tasks.composer.machine.manage": "⟦Ṁàñàĝë ɱàçĥïñëš ŧëš⟧"
+  "tasks.composer.machine.manage": "⟦Ṁàñàĝë ɱàçĥïñëš ŧëš⟧",
+  "machines.about.worker": "⟦Ŵôŕķëŕ…⟧",
+  "machines.worker.version": "⟦Ŵôŕķëŕ {version} ŧëš⟧",
+  "machines.worker.versionUnknown": "⟦Ŵôŕķëŕ ṽëŕšïôñ ñôŧ ŕëþôŕŧëð ÿëŧ ŧëšŧ çôþ⟧",
+  "machines.worker.update.waiting_for_idle": "⟦Ŵàïŧïñĝ ƒôŕ ŧĥë çûŕŕëñŧ ŕûñ ŧô ƒïñïšĥ, ŧĥëñ ûþðàŧïñĝ ŧô {target} ŧëšŧ çôþÿ ŧëšŧ çôþÿŧ⟧",
+  "machines.worker.update.downloading": "⟦Ûþðàŧïñĝ ŧô {target} ŧëšŧ⟧",
+  "machines.worker.update.restarting": "⟦Ŕëšŧàŕŧïñĝ ôñ {target} ŧëšŧŧ⟧",
+  "machines.worker.update.failed": "⟦Ûþðàŧë ŧô {target} ƒàïļëð; šŧïļļ ôñ {version} ŧëšŧ çôþÿ ŧëš⟧",
+  "machines.worker.update.rolled_back": "⟦{target} ŵôûļð ñôŧ šŧàŕŧ; ŵëñŧ ƀàçķ ŧô {version} ŧëšŧ çôþÿ ŧëšŧ⟧",
+  "machines.worker.update.rolled_back_integrity": "⟦{target} ƒàïļëð ïŧš ïñŧëĝŕïŧÿ çĥëçķ; ŵëñŧ ƀàçķ ŧô {version} ŧëšŧ çôþÿ ŧëšŧ çôþ⟧",
+  "machines.worker.update.key_changed": "⟦Ŧĥë šëŕṽëŕ'š šïĝñïñĝ ķëÿ çĥàñĝëð; ļïñķ ŧĥïš ɱàçĥïñë àĝàïñ ŧëšŧ çôþÿ ŧëšŧ çô⟧",
+  "machines.worker.update.needs_relink": "⟦Ŧĥïš ûþðàŧë ñëëðš àñ àðɱïñïšŧŕàŧôŕ: ŕûñ ŧĥë Àðð ɱàçĥïñë çôɱɱàñð àĝàïñ ôñ ŧĥïš ɱàçĥïñë ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çô⟧"
 }

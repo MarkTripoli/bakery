@@ -1,20 +1,11 @@
 import { type Context } from "hono";
 import { createHash } from "node:crypto";
 import { gzipSync } from "node:zlib";
+import type { WorkerBuildLinkInfo } from "./worker-build.ts";
 import {
   WORKER_LINK_BIN,
   WORKER_LINK_SOURCE_DIGEST,
 } from "../../../../../packages/worker-bootstrap/generated/link-bundle.ts";
-
-/**
- * `GET /v1/worker/link.tgz` (#70): until the owner picks an npm scope, the
- * Bakery origin serves the `link` command itself, as an npm tarball that
- * `npx -y <origin>/v1/worker/link.tgz link ...` installs and runs under
- * Node. The tarball holds a package.json and the bootstrap bundled into one
- * ES module (`pnpm worker-link:generate`). It is built once per process from
- * that committed bundle with fixed times, owners and modes, so the same
- * commit always serves the same bytes.
- */
 
 const VERSION = `0.0.0-link.${WORKER_LINK_SOURCE_DIGEST.slice(0, 12)}`;
 
@@ -35,7 +26,6 @@ function octal(value: number, width: number): string {
   return value.toString(8).padStart(width - 1, "0") + "\0";
 }
 
-/** One ustar entry: header, then the data padded to whole 512-byte blocks. */
 function tarEntry(path: string, mode: number, data: Uint8Array): Uint8Array {
   const header = new Uint8Array(512);
   const put = (offset: number, text: string) =>
@@ -61,7 +51,9 @@ function tarEntry(path: string, mode: number, data: Uint8Array): Uint8Array {
   return entry;
 }
 
-function buildTarball(): Uint8Array<ArrayBuffer> {
+function buildTarball(
+  build: WorkerBuildLinkInfo | null,
+): Uint8Array<ArrayBuffer> {
   const entries = [
     tarEntry(
       "package/package.json",
@@ -73,6 +65,19 @@ function buildTarball(): Uint8Array<ArrayBuffer> {
       0o755,
       encoder.encode(WORKER_LINK_BIN),
     ),
+    ...(build === null ? [] : [
+      tarEntry(
+        "package/build.json",
+        0o644,
+        encoder.encode(`${
+          JSON.stringify({
+            version: build.version,
+            keyId: build.keyId,
+            publicKey: build.publicKey,
+          })
+        }\n`),
+      ),
+    ]),
   ];
   const size = entries.reduce((total, entry) => total + entry.byteLength, 0);
   const tar = new Uint8Array(size + 1024);
@@ -81,29 +86,41 @@ function buildTarball(): Uint8Array<ArrayBuffer> {
     tar.set(entry, at);
     at += entry.byteLength;
   }
-  // gzip from node:zlib writes a zero modification time.
   return new Uint8Array(gzipSync(tar, { level: 9 }));
 }
 
-let cached: { bytes: Uint8Array<ArrayBuffer>; etag: string } | undefined;
+type Tarball = { bytes: Uint8Array<ArrayBuffer>; etag: string };
 
-export function workerLinkTarball(): {
-  bytes: Uint8Array<ArrayBuffer>;
-  etag: string;
-} {
-  if (!cached) {
-    const bytes = buildTarball();
-    cached = {
+const cached = new Map<string, Tarball>();
+
+function buildKey(build: WorkerBuildLinkInfo | null): string {
+  return build === null
+    ? ""
+    : `${build.version}\n${build.keyId}\n${build.publicKey}`;
+}
+
+export function workerLinkTarball(
+  build: WorkerBuildLinkInfo | null = null,
+): Tarball {
+  const key = buildKey(build);
+  let tarball = cached.get(key);
+  if (!tarball) {
+    const bytes = buildTarball(build);
+    tarball = {
       bytes,
       etag: `"${createHash("sha256").update(bytes).digest("hex")}"`,
     };
+    cached.clear();
+    cached.set(key, tarball);
   }
-  return cached;
+  return tarball;
 }
 
-/** Public and cacheable: it holds no secret, only the code every machine runs. */
-export function workerLinkTarballRoute(context: Context): Response {
-  const { bytes, etag } = workerLinkTarball();
+export function workerLinkTarballRoute(
+  context: Context,
+  build: WorkerBuildLinkInfo | null = null,
+): Response {
+  const { bytes, etag } = workerLinkTarball(build);
   const headers = {
     "content-type": "application/gzip",
     "cache-control": "public, max-age=300",

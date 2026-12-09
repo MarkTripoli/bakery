@@ -1,3 +1,4 @@
+import { basename, dirname, join } from "node:path";
 import { BWRAP_FLAG, createBwrapRuntime } from "./plugin-job-bwrap.ts";
 import { createDockerRuntime, DOCKER_FLAG } from "./plugin-job-docker.ts";
 import {
@@ -75,6 +76,30 @@ export function jobCommand(
  * directories holding harness logins. The job runs as the worker's own user
  * and sees the host read-only, so each of these is hidden by name.
  */
+export const INSTALL_ROOT_ENTRIES = [
+  "releases",
+  "staging",
+  "candidate",
+  "trust",
+  "current",
+  "bakery-worker-start",
+  "worker.env",
+  "previous-release.json",
+  "root-setup.json",
+] as const;
+
+export function installRootOf(stateDir: string): string | undefined {
+  const root = dirname(stateDir);
+  return basename(stateDir) === "state" && root !== "/" ? root : undefined;
+}
+
+export function installRootSecretPaths(stateDir: string): string[] {
+  const root = installRootOf(stateDir);
+  return root === undefined
+    ? []
+    : INSTALL_ROOT_ENTRIES.map((entry) => join(root, entry));
+}
+
 export function workerOwnedPaths(
   config: Readonly<{
     stateDir: string;
@@ -83,6 +108,7 @@ export function workerOwnedPaths(
     enrollmentTokenPath?: string | undefined;
     claudeAuthSourceDir?: string | undefined;
     codexAuthSourceDir?: string | undefined;
+    installRoot?: string | undefined;
   }>,
 ): string[] {
   return [
@@ -94,6 +120,7 @@ export function workerOwnedPaths(
         config.enrollmentTokenPath,
         config.claudeAuthSourceDir,
         config.codexAuthSourceDir,
+        config.installRoot,
       ].filter((path): path is string =>
         typeof path === "string" && path !== ""
       ),

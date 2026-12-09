@@ -92,6 +92,11 @@ import {
   pollLinkRequest,
 } from "./link.ts";
 import { workerLinkTarballRoute } from "./worker-link-package.ts";
+import {
+  serveWorkerBuilds,
+  workerBuildFileRoute,
+  workerBuildManifestRoute,
+} from "./worker-build.ts";
 import { renewLease, resultRoute } from "./results.ts";
 import { repositoryInspectionSourceRoute } from "../projects/inspection-source.ts";
 import {
@@ -325,7 +330,23 @@ export function createExecutionRoutes(
     "/v1/worker/enrollment-inspection",
     routeHandler(options, (context) => inspectEnrollment(context, options)),
   );
-  app.get("/v1/worker/link.tgz", (context) => workerLinkTarballRoute(context));
+  const workerBuilds = serveWorkerBuilds({
+    directory: options.workerBuildDir,
+    secretsKey: options.secretsKey,
+  });
+  app.get(
+    "/v1/worker/link.tgz",
+    async (context) =>
+      workerLinkTarballRoute(context, await workerBuilds.linkInfo()),
+  );
+  app.get(
+    "/v1/worker/build/manifest.json",
+    (context) => workerBuildManifestRoute(context, workerBuilds),
+  );
+  app.get(
+    "/v1/worker/build/bakery-worker",
+    (context) => workerBuildFileRoute(context, workerBuilds),
+  );
   app.post(
     "/v1/worker/link-code-inspection",
     routeHandler(options, (context) => inspectLinkCode(context, options)),

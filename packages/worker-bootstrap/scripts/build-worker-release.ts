@@ -20,6 +20,7 @@ const run = promisify(execFile);
 const REPOSITORY_ROOT = new URL("../../..", import.meta.url).pathname;
 
 export const WORKER_LAUNCH_ENTRY = "apps/worker/scripts/run-worker.sh";
+export const WORKER_SELF_CHECK_MODULE = "apps/worker/src/main.ts";
 
 export const WORKER_BUNDLES: readonly string[] = [
   "apps/worker/src/main.ts",
@@ -104,7 +105,7 @@ export async function buildWorkerRelease(
   const launcher = launcherFor(
     await buildWorkerPayload(root),
     WORKER_LAUNCH_ENTRY,
-    { release },
+    { release, selfCheckModule: WORKER_SELF_CHECK_MODULE },
   );
   await mkdir(dirname(out), { recursive: true });
   await writeFile(out, launcher, { mode: 0o755 });
