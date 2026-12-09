@@ -639,8 +639,6 @@ type FolderListInput =
     direction?: SortDirection;
   }>;
 
-const SIZE_SORT_FOLDERS_COUNTED_PER_READ = 50;
-
 const TOTAL_JOIN = " left join bakery.storage_folder_totals tot" +
   " on tot.organization_id = e.organization_id and tot.folder_id = e.id" +
   " and e.kind = 'folder' and tot.counted_generation = tot.generation" +
@@ -676,7 +674,6 @@ function folderOrder(sort: FolderSort, direction: SortDirection) {
   };
 }
 
-/** The entries of a folder the caller may see: folders first, then in the chosen order. */
 export function createFolderLister(secret: string) {
   return async (
     context: ActionContext,
@@ -720,14 +717,14 @@ export function createFolderLister(secret: string) {
       const childFolders = await tx.query<{ id: string }>(
         "select id from bakery.storage_entries" +
           " where organization_id = $1 and parent_id = $2 and kind = 'folder'" +
-          " and purged_at is null order by id limit 200",
+          " and purged_at is null order by id",
         [organizationId, folder.id],
       );
       await totalsOfFolders(
         tx,
         organizationId,
         childFolders.rows.map((row) => row.id),
-        SIZE_SORT_FOLDERS_COUNTED_PER_READ,
+        childFolders.rows.length,
       );
     }
     if (position) {

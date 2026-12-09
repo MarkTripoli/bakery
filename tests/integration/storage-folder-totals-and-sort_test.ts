@@ -63,7 +63,12 @@ async function sharedEntries(fixture: Fixture) {
   return "/v1/storage/folders/" + shared.rows[0].id + "/entries";
 }
 
-async function listAll(fixture: Fixture, base: string, query: string) {
+async function listAll(
+  fixture: Fixture,
+  base: string,
+  query: string,
+  limit = 2,
+) {
   const names: string[] = [];
   let cursor: string | null = null;
   do {
@@ -71,7 +76,7 @@ async function listAll(fixture: Fixture, base: string, query: string) {
       await call(
         fixture,
         "GET",
-        base + "?limit=2&" + query +
+        base + "?limit=" + limit + "&" + query +
           (cursor ? "&cursor=" + encodeURIComponent(cursor) : ""),
       ),
     );
@@ -206,6 +211,34 @@ Deno.test("sorting by name, size or modified keeps folders first and pages witho
     );
     assert(reused.status >= 400, "a cursor from another order is refused");
     await reused.body?.cancel();
+  }));
+
+Deno.test("a size sort over more than fifty folders pages without a gap or a repeat", () =>
+  withWorkerFixture(async (fixture) => {
+    await makeFolder(fixture, "/shared/many");
+    const names = Array.from(
+      { length: 60 },
+      (_, index) => "d" + String(index).padStart(2, "0"),
+    );
+    for (const [index, name] of names.entries()) {
+      await makeFolder(fixture, "/shared/many/" + name);
+      await ok(
+        await put(fixture, "/shared/many/" + name + "/f.txt", index + 1),
+      );
+    }
+    const many = await fixture.pgDatabase.query<{ id: string }>(
+      "select id from bakery.storage_entries where organization_id = $1 and name = 'many'",
+      [fixture.organizationId],
+    );
+    const base = "/v1/storage/folders/" + many.rows[0].id + "/entries";
+    assertEquals(
+      await listAll(fixture, base, "sort=size&direction=asc", 25),
+      names,
+    );
+    assertEquals(
+      await listAll(fixture, base, "sort=size&direction=desc", 25),
+      [...names].reverse(),
+    );
   }));
 
 Deno.test("the backfill counts folders that have no total yet", () =>
