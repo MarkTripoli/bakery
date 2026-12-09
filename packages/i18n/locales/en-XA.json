@@ -9985,5 +9985,15 @@
   "tasks.tools.artifacts.linkCopied": "⟦Ļïñķ çôþïëð ŧ⟧",
   "tasks.tools.artifacts.openFullPage": "⟦Ôþëñ ƒûļļ þàĝë ŧë⟧",
   "tasks.tools.artifacts.rowMetaVersion": "⟦{type} · Ṽëŕšïôñ {version} · {age} ŧëšŧ çôþÿ⟧",
-  "tasks.tools.artifacts.showMore": "⟦Šĥôŵ {count} ɱôŕë ƒïļëš ŧëšŧ ç⟧"
+  "tasks.tools.artifacts.showMore": "⟦Šĥôŵ {count} ɱôŕë ƒïļëš ŧëšŧ ç⟧",
+  "tasks.composer.branch.default": "⟦{name} (ðëƒàûļŧ) ŧëš⟧",
+  "tasks.composer.branch.checking": "⟦Çĥëçķïñĝ {name} ƀëƒôŕë ŧĥë ŧàšķ šŧàŕŧš... ŧëšŧ çôþÿ ŧë⟧",
+  "tasks.composer.branch.refusal.branch_not_found": "⟦{name} ñô ļôñĝëŕ ëẋïšŧš ôñ ĜïŧĤûƀ. Þïçķ àñôŧĥëŕ ƀŕàñçĥ. ŧëšŧ çôþÿ ŧëšŧ çô⟧",
+  "tasks.composer.branch.refusal.branch_name_invalid": "⟦{name} ïš ñôŧ à ƀŕàñçĥ ñàɱë Ɓàķëŕÿ çàñ ûšë. Þïçķ àñôŧĥëŕ ƀŕàñçĥ. ŧëšŧ çôþÿ ŧëšŧ çôþÿŧ⟧",
+  "tasks.composer.branch.refusal.branch_source_not_connected": "⟦Ŧĥïš ŕëþôšïŧôŕÿ ïš ñôŧ çôññëçŧëð ŧô ĜïŧĤûƀ, šô ŧàšķš çàñ ôñļÿ šŧàŕŧ ƒŕôɱ {name}. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧŧ⟧",
+  "tasks.composer.branch.refusal.branch_not_inspectable": "⟦Ɓàķëŕÿ ĥàš ñôŧ çĥëçķëð {name} ÿëŧ. Šŧàŕŧ ŧĥë ŧàšķ àĝàïñ ŧô çĥëçķ ïŧ. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧ⟧",
+  "tasks.composer.branch.refusal.source_unreadable": "⟦Ɓàķëŕÿ çôûļð ñôŧ ŕëàð {name} ƒŕôɱ ĜïŧĤûƀ. Çĥëçķ ŧĥë ŕëþôšïŧôŕÿ çôññëçŧïôñ, ŧĥëñ ŧŕÿ àĝàïñ. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ⟧",
+  "tasks.composer.branch.refusal.forbidden": "⟦Ôñļÿ àñ àðɱïñ çàñ šŧàŕŧ à ŧàšķ ƒŕôɱ {name}. Þïçķ ŧĥë ðëƒàûļŧ ƀŕàñçĥ ôŕ àšķ àñ àðɱïñ. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çô⟧",
+  "tasks.composer.branch.refusal.failed": "⟦Ɓàķëŕÿ çôûļð ñôŧ çĥëçķ {name}. Ŧŕÿ àĝàïñ ôŕ þïçķ àñôŧĥëŕ ƀŕàñçĥ. ŧëšŧ çôþÿ ŧëšŧ çôþÿŧ⟧",
+  "tasks.composer.branch.refusal.timeout": "⟦Çĥëçķïñĝ {name} ïš ŧàķïñĝ ŧôô ļôñĝ. Ŧŕÿ àĝàïñ ïñ à ɱïñûŧë. ŧëšŧ çôþÿ ŧëšŧ çôþ⟧"
 }
