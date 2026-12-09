@@ -20,7 +20,7 @@ export type SearchFieldProps =
     "type"
   >
   & {
-    clearLabel?: string;
+    clearLabel: string;
     message?: ReactNode;
     state?: "empty" | "typing" | "loading" | "results" | "error";
     variant?: "local" | "server";
@@ -41,7 +41,7 @@ export function SearchField(
     "aria-busy": ariaBusy,
     "aria-describedby": ariaDescribedBy,
     "aria-invalid": ariaInvalid,
-    clearLabel = "Clear search",
+    clearLabel,
     message,
     onChange,
     state,

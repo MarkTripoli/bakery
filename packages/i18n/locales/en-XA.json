@@ -10054,5 +10054,6 @@
   "tasks.composer.prompt.nameMcpServer": "⟦ṀÇÞ šëŕṽëŕ {title} ŧëš⟧",
   "tasks.composer.prompt.nounMcpServer": "⟦ṀÇÞ šëŕṽëŕ ŧ⟧",
   "tasks.composer.prompt.hint": "⟦Ŧÿþë / ƒôŕ šķïļļš ôŕ @ ƒôŕ ïššûëš, þûļļ ŕëǫûëšŧš, ŕëþôšïŧôŕïëš àñð ṀÇÞ šëŕṽëŕš ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧŧ⟧",
-  "tasks.composer.prompt.tagHeading": "⟦Ŧàĝ àñ ïššûë, þûļļ ŕëǫûëšŧ, ŕëþôšïŧôŕÿ ôŕ ṀÇÞ šëŕṽëŕ ŧëšŧ çôþÿ ŧëšŧ ç⟧"
+  "tasks.composer.prompt.tagHeading": "⟦Ŧàĝ àñ ïššûë, þûļļ ŕëǫûëšŧ, ŕëþôšïŧôŕÿ ôŕ ṀÇÞ šëŕṽëŕ ŧëšŧ çôþÿ ŧëšŧ ç⟧",
+  "core.actions.clearSearch": "⟦Çļëàŕ šëàŕçĥ ŧë⟧"
 }

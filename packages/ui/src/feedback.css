@@ -436,7 +436,6 @@
   display: block;
 }
 .ui-tooltip[data-dismissed="true"] .ui-tooltip__content {
-  backdrop-filter: var(--frost);
   display: none;
 }
 .ui-tooltip[data-state] .ui-tooltip__content:empty {

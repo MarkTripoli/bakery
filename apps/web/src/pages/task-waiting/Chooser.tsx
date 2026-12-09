@@ -137,6 +137,7 @@ export function Chooser(
   const searchField = (
     <UI.Field htmlFor={searchId} label={t("tasks.waiting.chooser.search")}>
       <UI.SearchField
+        clearLabel={t("core.actions.clearSearch")}
         id={searchId}
         data-testid="route-waiting-search"
         disabled={working}

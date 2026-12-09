@@ -10054,5 +10054,6 @@
   "tasks.composer.prompt.nameMcpServer": "⟪MCP server {title}⟫",
   "tasks.composer.prompt.nounMcpServer": "⟪MCP server⟫",
   "tasks.composer.prompt.hint": "⟪Type / for skills or @ for issues, pull requests, repositories and MCP servers⟫",
-  "tasks.composer.prompt.tagHeading": "⟪Tag an issue, pull request, repository or MCP server⟫"
+  "tasks.composer.prompt.tagHeading": "⟪Tag an issue, pull request, repository or MCP server⟫",
+  "core.actions.clearSearch": "⟪Clear search⟫"
 }
