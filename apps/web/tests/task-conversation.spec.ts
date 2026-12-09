@@ -765,18 +765,13 @@ const plan = (page: Page) => page.locator('[data-ui-region="plan-revision"]');
 const approve = (page: Page, n: number) =>
   page.getByRole("button", { name: `Approve plan, version ${n}`, exact: true });
 
-/**
- * On a phone the plan and its decisions open from a card in the transcript
- * (Paper 2J3V-0) instead of an inspector column, so a spec that works the
- * plan opens that sheet first.
- */
 async function showPlan(page: Page) {
-  const width = page.viewportSize()?.width ?? 1280;
-  if (width >= 744) return;
-  const sheet = page.locator('[data-ui-region="plan-sheet"]');
-  if (await sheet.isVisible()) return;
-  await page.locator('[data-ui-component="planSummaryCard"]').first().click();
-  await expect(sheet).toBeVisible();
+  const card = page.locator('[data-ui-region="plan-card"]');
+  await expect(card).toBeVisible();
+  if ((await card.getAttribute("data-state")) === "closed") {
+    await card.locator("summary").click();
+  }
+  await expect(card).toHaveAttribute("data-state", "open");
 }
 
 async function hidePlan(page: Page) {
