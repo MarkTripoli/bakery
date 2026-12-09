@@ -10,6 +10,8 @@ export type BlockedHostCopy = Readonly<{
   title: string;
   body: string;
   allowedLine: string | null;
+  alsoLine: string;
+  askAdmin: string | null;
   stillBlocked: readonly string[];
   action: "allowHosts" | "tell";
 }>;
@@ -71,7 +73,7 @@ export function blockedHostCopy(
     : unknown
     ? t("tasks.checks.blockedHost.askAdminUnknown" as never)
     : t("tasks.checks.blockedHost.askAdmin" as never, {
-      count: hosts.length,
+      count: stillBlocked.length,
     });
   const allowedLine = allowedNow.length === 0 ? null : [
     t("tasks.checks.blockedHost.allowedNow" as never, {
@@ -85,8 +87,16 @@ export function blockedHostCopy(
         count: stillBlocked.length,
       }),
   ].filter((part) => part !== null).join(" ");
+  const alsoLine = unknown
+    ? t("tasks.checks.blockedHost.alsoUnknown" as never)
+    : allowedLine ?? t("tasks.checks.blockedHost.also" as never, {
+      hosts: hostsText(t, stillBlocked),
+      count: stillBlocked.length,
+    });
   return {
     title,
+    alsoLine,
+    askAdmin,
     body: [body, askAdmin].filter((part) => part !== null).join(" "),
     allowedLine,
     stillBlocked,

@@ -88,9 +88,7 @@ export type Options = {
    * repository and its versions again to judge the result against it.
    */
   completionPublishes?: boolean;
-  /** The hosts the checks may reach: what the repository stores, or a failed read. */
   checkHosts?: "ready" | "empty" | "unreadable" | "error" | "offline" | "many";
-  /** What saving the hosts answers instead of the saved list. */
   hostsWrite?: "stale" | "down" | "forbidden" | "archived" | "invalid";
   /** The names (role bindings) of the application, of this and other repositories. */
   names?: Name[];

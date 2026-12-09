@@ -112,6 +112,7 @@ type NowCopy = Readonly<{
     | "moreTries"
     | "readDocuments"
     | "allowHosts"
+    | "tellAndAllowHosts"
     | null;
 }>;
 
@@ -668,8 +669,24 @@ function ReadyView(
   const plainCopy = model.now.kind === "paused"
     ? null
     : nowCopy(t, model.now, { model, moreTries });
+  const otherFailures = blockedChecks !== undefined &&
+    model.now.kind === "checksFailed" &&
+    blockedChecks.length < model.now.failed;
   const copy: NowCopy | null = plainCopy === null || blockedCopy === null
     ? plainCopy
+    : otherFailures
+    ? {
+      title: plainCopy.title,
+      body: [
+        t("tasks.delivery.now.checksFailed.body"),
+        blockedCopy.alsoLine,
+        blockedCopy.askAdmin,
+        t("tasks.delivery.now.nextStep"),
+      ].filter((part) => part !== null).join(" "),
+      action: blockedCopy.action === "allowHosts"
+        ? "tellAndAllowHosts"
+        : "tell",
+    }
     : {
       title: blockedCopy.title,
       body: [
@@ -896,17 +913,17 @@ function ReadyView(
     </UI.Button>
   );
   // The slice-1 buttons (Tell Bakery, Open rules) keep their place on every screen.
-  const otherButton = copyAction === "tell" || copyAction === "rules"
+  const tells = copyAction === "tell" || copyAction === "tellAndAllowHosts";
+  const otherButton = tells || copyAction === "rules"
     ? (
       <UI.Button
-        disabled={offline && copyAction === "tell"}
-        onClick={copyAction === "tell" ? onTellBakery : onOpenRules}
-        variant={copyAction === "tell" ? "primary" : "text"}
+        key="tell"
+        disabled={offline && tells}
+        onClick={tells ? onTellBakery : onOpenRules}
+        variant={tells ? "primary" : "text"}
       >
         {t(
-          copyAction === "tell"
-            ? "tasks.delivery.now.tell"
-            : "tasks.delivery.now.openRules",
+          tells ? "tasks.delivery.now.tell" : "tasks.delivery.now.openRules",
         )}
       </UI.Button>
     )
@@ -993,7 +1010,7 @@ function ReadyView(
         ...(stillBlocked.length === 0 ? {} : { host: stillBlocked.join(",") }),
       }}
       to="/projects/repositories/$repositoryId"
-      variant="primaryButton"
+      variant={copyAction === "tellAndAllowHosts" ? "button" : "primaryButton"}
     >
       {t(
         (stillBlocked.length === 0
@@ -1009,6 +1026,8 @@ function ReadyView(
     ? null
     : copyAction === "allowHosts"
     ? [allowHostsLink]
+    : copyAction === "tellAndAllowHosts"
+    ? [allowHostsLink, otherButton]
     : copyAction === "goBack"
     ? [goBackButton("primary")]
     : copyAction === "chooseNext"
@@ -1048,6 +1067,8 @@ function ReadyView(
     ))
     : copyAction === "allowHosts"
     ? allowHostsLink
+    : copyAction === "tellAndAllowHosts"
+    ? <UI.Inline>{allowHostsLink}{otherButton}</UI.Inline>
     : copyAction === "goBack"
     ? goBackButton("primary")
     : copyAction === "chooseNext"

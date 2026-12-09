@@ -159,7 +159,9 @@ export function ReadinessStep(
           `[data-testid="${CHECK_HOSTS_CARD}"]`,
         );
         card?.scrollIntoView({ block: "start" });
-        focusAfterPaint(() => card?.querySelector("button"));
+        focusAfterPaint(() =>
+          card?.querySelector("button, [data-check-hosts-note]")
+        );
       }}
     >
       {translate("projects.repository.hosts.title" as never)}

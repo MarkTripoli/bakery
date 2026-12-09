@@ -128,3 +128,32 @@ test("only the valid names among the reported ones reach the copy", () => {
     true,
   );
 });
+
+test("the ask-an-administrator line counts only the hosts still blocked", () => {
+  const copy = copyOf([check("Install", ["jsr.io", "npm.jsr.io"])], false, [
+    "jsr.io",
+  ]);
+  assertEquals(copy.body.includes("askAdmin(count=1)"), true);
+});
+
+test("the line for another failed check names the hosts still blocked", () => {
+  const copy = copyOf([check("Install", ["jsr.io", "npm.jsr.io"])], true);
+  assertEquals(
+    copy.alsoLine,
+    "also(hosts=hosts.two(first=jsr.io,second=npm.jsr.io),count=2)",
+  );
+  assertEquals(copy.askAdmin, null);
+});
+
+test("the line for another failed check says so when no host was named", () => {
+  const copy = copyOf([check("Install", [])], false);
+  assertEquals(copy.alsoLine, "alsoUnknown()");
+  assertEquals(copy.askAdmin, "askAdminUnknown()");
+});
+
+test("the line for another failed check keeps the allowed hosts first", () => {
+  const copy = copyOf([check("Install", ["jsr.io", "npm.jsr.io"])], true, [
+    "jsr.io",
+  ]);
+  assertEquals(copy.alsoLine, copy.allowedLine);
+});

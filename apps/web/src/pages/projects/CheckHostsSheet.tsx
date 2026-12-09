@@ -213,25 +213,32 @@ export function CheckHostsSheet(
                 )}
               </UI.Text>
               {draft.removedDefaults.map((host) => (
-                <UI.Inline key={host} gap="compact">
-                  <UI.DataText variant="code" state="wrapped">
-                    {host}
-                  </UI.DataText>
-                  <UI.Button
-                    variant="text"
-                    disabled={disabled}
-                    aria-label={translate(
-                      "projects.repository.hosts.row.addBackNamed" as never,
-                      { host },
-                    )}
-                    onClick={() =>
-                      edit(addHost(draft, host))}
-                  >
-                    {translate(
-                      "projects.repository.hosts.row.addBack" as never,
-                    )}
-                  </UI.Button>
-                </UI.Inline>
+                <UI.StackedRow
+                  key={host}
+                  flush
+                  data-testid={`check-host-removed-${host}`}
+                  title={
+                    <UI.DataText variant="code" state="wrapped">
+                      {host}
+                    </UI.DataText>
+                  }
+                  titleLines="wrap"
+                  status={
+                    <UI.Button
+                      variant="text"
+                      disabled={disabled}
+                      aria-label={translate(
+                        "projects.repository.hosts.row.addBackNamed" as never,
+                        { host },
+                      )}
+                      onClick={() => edit(addHost(draft, host))}
+                    >
+                      {translate(
+                        "projects.repository.hosts.row.addBack" as never,
+                      )}
+                    </UI.Button>
+                  }
+                />
               ))}
             </UI.Stack>
           )}

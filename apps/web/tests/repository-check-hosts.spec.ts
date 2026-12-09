@@ -1,5 +1,6 @@
 import { expect, type Page, test } from "@playwright/test";
 import {
+  CHECK_ID,
   type Options,
   type Profile,
   REPOSITORY_ID,
@@ -90,15 +91,20 @@ test.describe("the card of hosts the checks may reach", () => {
     await open(page, { role: "developer" });
     await expect(card(page).getByRole("listitem")).toHaveCount(3);
     await expect(change(page)).toHaveCount(0);
-    await expect(card(page)).toContainText(
+    await expect(card(page).getByTestId("check-hosts-note")).toContainText(
       "Only organization administrators can change these hosts.",
     );
+    await shot(page, "hosts-card-developer");
   });
 
   test("an archived repository shows its hosts without a way to change them", async ({ page }) => {
     await open(page, { archived: true });
     await expect(card(page).getByRole("listitem")).toHaveCount(3);
     await expect(change(page)).toHaveCount(0);
+    await expect(card(page).getByTestId("check-hosts-note")).toContainText(
+      "This repository is archived, so its hosts can't be changed.",
+    );
+    await shot(page, "hosts-card-archived");
   });
 });
 
@@ -310,12 +316,28 @@ test.describe("a list at the limit", () => {
     await expect(
       sheet(page).getByRole("button", { name: "Add", exact: true }),
     ).toBeEnabled();
-    await shot(page, "hosts-sheet-32-hosts", [], {
+    await shot(page, "hosts-sheet-32-hosts-end", [], {
       windowOnly: true,
       scrollToEnd: sheet(page),
     });
     await cancel.click();
     await expect(sheet(page)).toHaveCount(0);
+  });
+
+  test("a thirty-third host is refused with the limit named, and the top and the end of the sheet are shown", async ({ page }) => {
+    await open(page, { checkHosts: "many" });
+    await change(page).click();
+    await expect(sheet(page).getByRole("listitem")).toHaveCount(32);
+    await shot(page, "hosts-sheet-32-hosts-top", [], { windowOnly: true });
+    await sheet(page).getByLabel("Add a host").fill("extra.example.com");
+    await sheet(page).getByRole("button", { name: "Add", exact: true })
+      .click();
+    await expect(sheet(page)).toContainText("Allow at most 32 hosts.");
+    await expect(sheet(page).getByRole("listitem")).toHaveCount(32);
+    await shot(page, "hosts-sheet-32-hosts-limit", [], {
+      windowOnly: true,
+      scrollToEnd: sheet(page),
+    });
   });
 
   test("each remove control is an icon button named for its host, 44 pixels on a phone", async ({ page }) => {
@@ -329,6 +351,29 @@ test.describe("a list at the limit", () => {
     await expect(sheet(page).getByRole("link", { name: /Remove/ })).toHaveCount(
       0,
     );
+  });
+});
+
+test.describe("a removed default in the sheet", () => {
+  test("Add back trails its host on a wide sheet and stays inside a phone", async ({ page }) => {
+    await open(page);
+    await change(page).click();
+    const row = sheet(page).getByTestId("check-host-removed-npm.jsr.io");
+    const host = (await row.getByText("npm.jsr.io").boundingBox())!;
+    const addBack = (await row.getByRole("button", { name: /Add back/ })
+      .boundingBox())!;
+    const width = page.viewportSize()!.width;
+    if (width >= 600) {
+      expect(addBack.x).toBeGreaterThan(host.x + host.width);
+      expect(
+        Math.abs(addBack.y + addBack.height / 2 - (host.y + host.height / 2)),
+      ).toBeLessThan(24);
+    } else {
+      expect(addBack.x + addBack.width).toBeLessThanOrEqual(width);
+    }
+    await row.getByRole("button", { name: /Add back/ }).click();
+    await expect(sheet(page).getByTestId("check-host-npm.jsr.io"))
+      .toBeVisible();
   });
 });
 
@@ -346,4 +391,26 @@ test.describe("the readiness list", () => {
     await expect(card(page)).toBeInViewport();
     await expect(change(page)).toBeFocused();
   });
+
+  for (
+    const [name, options] of [
+      ["a developer", { role: "developer" }],
+      ["an administrator of an archived repository", { archived: true }],
+    ] as const
+  ) {
+    test(`the link from the check focuses the line that says why ${name} cannot change the hosts`, async ({ page }) => {
+      await open(
+        page,
+        { ...options, check: "blockedHost", existingCheck: true },
+        `?check=${CHECK_ID}`,
+      );
+      const row = page.locator('[data-check-id="deno"]');
+      await expect(row).toContainText("needed jsr.io", { timeout: 15_000 });
+      await row.getByRole("link", { name: "Hosts the checks may reach" })
+        .click();
+      await expect(card(page)).toBeInViewport();
+      await expect(change(page)).toHaveCount(0);
+      await expect(card(page).getByTestId("check-hosts-note")).toBeFocused();
+    });
+  }
 });
