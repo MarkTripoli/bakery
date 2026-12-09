@@ -549,6 +549,7 @@ function TaskListPage(
   const navigate = useNavigate();
   const list = useTaskList(scopeRestore);
   const { state } = list;
+  const phone = useShellViewport() === "phone";
   const newTask = (
     <UI.Button
       variant="primary"
@@ -631,7 +632,7 @@ function TaskListPage(
   const bare = list.broken || list.firstUse;
   return (
     <>
-      {bare ? null : <ShellSlot name="actions">{newTask}</ShellSlot>}
+      {bare || phone ? null : <ShellSlot name="actions">{newTask}</ShellSlot>}
       <TaskListScreen
         busy={list.refreshing}
         groups={list.groups}

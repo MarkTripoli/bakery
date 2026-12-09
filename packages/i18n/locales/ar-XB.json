@@ -3417,7 +3417,6 @@
   "notifications.group.yesterday": "⟪Yesterday⟫",
   "notifications.group.thisWeek": "⟪Earlier this week⟫",
   "notifications.group.older": "⟪Older⟫",
-  "notifications.row.menu": "⟪More for this notification⟫",
   "notifications.row.markRead": "⟪Mark read⟫",
   "notifications.row.markUnread": "⟪Mark unread⟫",
   "notifications.row.unread": "⟪Unread⟫",
@@ -10124,5 +10123,16 @@
   "projects.repository.check.reason.blockedHost": "⟪{check} needed {hosts}, which checks can't reach. Allow {count, plural, one {it} other {them}} in {link} below, then check again.⟫",
   "tasks.composer.prompt.nameTrackerIssue": "⟪{provider} issue {name}, {title}⟫",
   "tasks.composer.prompt.nounTrackerIssue": "⟪{provider} issue⟫",
-  "core.actions.clearSearch": "⟪Clear search⟫"
+  "core.actions.clearSearch": "⟪Clear search⟫",
+  "notifications.undo.doneRead": "⟪Restored {count, plural, one {# notification} other {# notifications}} to read.⟫",
+  "notifications.row.select": "⟪Select: {title}⟫",
+  "notifications.row.waiting": "⟪Waiting for you⟫",
+  "notifications.bulk.label": "⟪Selected notifications⟫",
+  "notifications.bulk.selectAll": "⟪Select all notifications⟫",
+  "notifications.bulk.selected": "⟪{count} selected⟫",
+  "notifications.bulk.clear": "⟪Clear selection⟫",
+  "notifications.bulk.offline": "⟪You are offline.⟫",
+  "notifications.bulk.doneUnread": "⟪Marked {count} unread.⟫",
+  "notifications.bulk.failedRead": "⟪Couldn't mark {count, plural, one {# notification} other {# notifications}} read. Try again.⟫",
+  "notifications.bulk.failedUnread": "⟪Couldn't mark {count, plural, one {# notification} other {# notifications}} unread. Try again.⟫"
 }

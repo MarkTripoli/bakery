@@ -3420,7 +3420,6 @@
   "notifications.group.yesterday": "⟦Yesterday — ŧëšŧ çôþÿ⟧",
   "notifications.group.thisWeek": "⟦Earlier this week — ŧëšŧ çôþÿ⟧",
   "notifications.group.older": "⟦Older — ŧëšŧ çôþÿ⟧",
-  "notifications.row.menu": "⟦More for this notification — ŧëšŧ çôþÿ⟧",
   "notifications.row.markRead": "⟦Mark read — ŧëšŧ çôþÿ⟧",
   "notifications.row.markUnread": "⟦Mark unread — ŧëšŧ çôþÿ⟧",
   "notifications.row.unread": "⟦Unread — ŧëšŧ çôþÿ⟧",
@@ -10124,5 +10123,16 @@
   "projects.repository.check.reason.blockedHost": "⟦{check} ñëëðëð {hosts}, ŵĥïçĥ çĥëçķš çàñ'ŧ ŕëàçĥ. Àļļôŵ {count, plural, one {it} other {them}} ïñ {link} ƀëļôŵ, ŧĥëñ çĥëçķ àĝàïñ. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëš⟧",
   "tasks.composer.prompt.nameTrackerIssue": "⟦{provider} ïššûë {name}, {title} ŧëšŧ çôþÿ⟧",
   "tasks.composer.prompt.nounTrackerIssue": "⟦{provider} ïššûë ŧëš⟧",
-  "core.actions.clearSearch": "⟦Çļëàŕ šëàŕçĥ ŧë⟧"
+  "core.actions.clearSearch": "⟦Çļëàŕ šëàŕçĥ ŧë⟧",
+  "notifications.undo.doneRead": "⟦Ŕëšŧôŕëð {count, plural, one {# notification} other {# notifications}} ŧô ŕëàð. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧŧ⟧",
+  "notifications.row.select": "⟦Šëļëçŧ: {title} ŧëš⟧",
+  "notifications.row.waiting": "⟦Ŵàïŧïñĝ ƒôŕ ÿôû ŧëš⟧",
+  "notifications.bulk.label": "⟦Šëļëçŧëð ñôŧïƒïçàŧïôñš ŧëšŧŧ⟧",
+  "notifications.bulk.selectAll": "⟦Šëļëçŧ àļļ ñôŧïƒïçàŧïôñš ŧëšŧ ç⟧",
+  "notifications.bulk.selected": "⟦{count} šëļëçŧëð ŧëš⟧",
+  "notifications.bulk.clear": "⟦Çļëàŕ šëļëçŧïôñ ŧëš⟧",
+  "notifications.bulk.offline": "⟦Ÿôû àŕë ôƒƒļïñë. ŧëš⟧",
+  "notifications.bulk.doneUnread": "⟦Ṁàŕķëð {count} ûñŕëàð. ŧëšŧŧ⟧",
+  "notifications.bulk.failedRead": "⟦Çôûļðñ'ŧ ɱàŕķ {count, plural, one {# notification} other {# notifications}} ŕëàð. Ŧŕÿ àĝàïñ. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿŧ⟧",
+  "notifications.bulk.failedUnread": "⟦Çôûļðñ'ŧ ɱàŕķ {count, plural, one {# notification} other {# notifications}} ûñŕëàð. Ŧŕÿ àĝàïñ. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿŧ⟧"
 }

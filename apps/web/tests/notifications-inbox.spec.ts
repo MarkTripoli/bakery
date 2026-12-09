@@ -39,34 +39,43 @@ for (
       await page.goto("/notifications");
       await expect(page.getByRole("tab", { name: "Unread (3)" })).toBeVisible();
       await page.locator(inboxRowSelector(0)).getByRole("button", {
-        name: "More for this notification",
+        name: "Mark read",
       }).click();
-      await page.getByRole("button", { name: "Mark read" }).click();
       await expect(page.getByRole("tab", { name: "Unread (2)" })).toBeVisible();
       expect(calls.patches).toHaveLength(1);
     });
 
-    test("the row menu has one item: Mark read on an unread row, Mark unread on a read one", async ({ page }) => {
+    test("a row's read switch says what it will do: Mark read when unread, Mark unread when read", async ({ page }) => {
       await inboxFixture(page);
       await page.goto("/notifications");
-      await page.locator(inboxRowSelector(0)).getByRole("button", {
-        name: "More for this notification",
-      }).click();
-      await expect(page.getByRole("button", { name: "Mark read" })).toHaveCount(
-        1,
-      );
-      await expect(page.getByRole("button", { name: "Mark unread" }))
-        .toHaveCount(0);
-      await page.keyboard.press("Escape");
-      await page.locator(inboxRowSelector(5)).getByRole("button", {
-        name: "More for this notification",
-      }).click();
-      await expect(page.getByRole("button", { name: "Mark unread" }))
-        .toHaveCount(
-          1,
-        );
+      await expect(
+        page.locator(inboxRowSelector(0)).getByRole("button", {
+          name: "Mark read",
+        }),
+      ).toHaveCount(1);
+      await expect(
+        page.locator(inboxRowSelector(0)).getByRole("button", {
+          name: "Mark unread",
+        }),
+      ).toHaveCount(0);
+      await expect(
+        page.locator(inboxRowSelector(5)).getByRole("button", {
+          name: "Mark unread",
+        }),
+      ).toHaveCount(1);
       await page.mouse.move(700, 800);
-      await still(page, "notifications-row-menu");
+      await still(page, "notifications-row-switch");
+    });
+
+    test("a question waiting for the person says so on its own line", async ({ page }) => {
+      await inboxFixture(page);
+      await page.goto("/notifications");
+      await expect(page.locator(inboxRowSelector(4))).toContainText(
+        "Waiting for you",
+      );
+      await expect(page.locator(inboxRowSelector(1))).not.toContainText(
+        "Waiting for you",
+      );
     });
 
     test("a row never prints an anchor: a step reads A step failed, a version reads Version 3", async ({ page }) => {
@@ -130,9 +139,8 @@ for (
       await inboxFixture(page, { failRead: true });
       await page.goto("/notifications");
       await page.locator(inboxRowSelector(0)).getByRole("button", {
-        name: "More for this notification",
+        name: "Mark read",
       }).click();
-      await page.getByRole("button", { name: "Mark read" }).click();
       await expect(page.getByText("That could not be saved. Try again."))
         .toBeVisible();
     });
@@ -151,6 +159,151 @@ for (
         .toBeVisible();
       await expect(page.getByRole("tab", { name: "Unread (3)" })).toBeVisible();
       expect(calls.undo).toHaveLength(1);
+    });
+
+    const tick = async (
+      page: import("@playwright/test").Page,
+      ...rows: number[]
+    ) => {
+      for (const row of rows) {
+        await page.getByRole("checkbox", { name: `Select: Task ${row}` })
+          .check();
+      }
+    };
+
+    test("ticking rows swaps the filter for a bar that says how many are selected", async ({ page }) => {
+      await inboxFixture(page);
+      await page.goto("/notifications");
+      await expect(rowsOf(page).first()).toBeVisible();
+      await expect(
+        page.getByRole("checkbox", { name: "Select all notifications" }),
+      )
+        .not.toBeChecked();
+      await tick(page, 0, 1, 2);
+      await expect(page.getByText("3 selected").locator("visible=true"))
+        .toBeVisible();
+      await expect(
+        page.getByRole("toolbar", { name: "Selected notifications" }),
+      )
+        .toBeVisible();
+      await expect(page.locator(inboxRowSelector(1))).toHaveAttribute(
+        "data-selected",
+        "true",
+      );
+      await expect(page.getByRole("button", { name: "Mark unread" }).first())
+        .toBeDisabled();
+      await expect(page.getByRole("button", { name: "Mark read" }).first())
+        .toBeEnabled();
+      await page.mouse.move(700, 880);
+      await still(page, "notifications-selected");
+    });
+
+    test("ticking a row does not open it", async ({ page }) => {
+      await inboxFixture(page);
+      await page.goto("/notifications");
+      await tick(page, 0);
+      await expect(page).toHaveURL(/\/notifications$/);
+    });
+
+    test("Mark read on three ticked rows is one request, one toast, and Undo puts them back", async ({ page }) => {
+      const { calls } = await inboxFixture(page);
+      await page.goto("/notifications");
+      await tick(page, 0, 1, 2);
+      await page.getByRole("button", { name: "Mark read" }).first().click();
+      await expect(page.getByText("Marked 3 read.")).toBeVisible();
+      await expect(page.getByRole("tab", { name: "Unread", exact: true }))
+        .toBeVisible();
+      expect(calls.readMany).toHaveLength(1);
+      expect(calls.readMany[0].read).toBe(true);
+      expect(calls.readMany[0].ids).toHaveLength(3);
+      await expect(
+        page.getByRole("toolbar", { name: "Selected notifications" }),
+      )
+        .toHaveCount(0);
+      await page.mouse.move(700, 700);
+      await still(page, "notifications-bulk-toast");
+      await page.getByRole("button", { name: "Undo" }).click();
+      await expect(page.getByText("Restored 3 notifications to unread."))
+        .toBeVisible();
+      await expect(page.getByRole("tab", { name: "Unread (3)" })).toBeVisible();
+      expect(calls.undo).toHaveLength(1);
+    });
+
+    test("Mark unread on read rows says Marked 3 unread and Undo restores them to read", async ({ page }) => {
+      const { calls } = await inboxFixture(page);
+      await page.goto("/notifications");
+      await tick(page, 5, 6, 7);
+      await expect(page.getByRole("button", { name: "Mark read" }).first())
+        .toBeDisabled();
+      await page.getByRole("button", { name: "Mark unread" }).first().click();
+      await expect(page.getByText("Marked 3 unread.")).toBeVisible();
+      await expect(page.getByRole("tab", { name: "Unread (6)" })).toBeVisible();
+      await page.getByRole("button", { name: "Undo" }).click();
+      await expect(page.getByText("Restored 3 notifications to read."))
+        .toBeVisible();
+      await expect(page.getByRole("tab", { name: "Unread (3)" })).toBeVisible();
+      expect(calls.readMany).toHaveLength(1);
+    });
+
+    test("select all ticks every loaded row, shows a partial box for some, and Escape clears", async ({ page }) => {
+      await inboxFixture(page);
+      await page.goto("/notifications");
+      const all = page.getByRole("checkbox", {
+        name: "Select all notifications",
+      });
+      await tick(page, 0);
+      await expect(all).toHaveJSProperty("indeterminate", true);
+      await all.check();
+      await expect(page.getByText("30 selected").locator("visible=true"))
+        .toBeVisible();
+      await page.mouse.move(700, 880);
+      await still(page, "notifications-all-selected");
+      await page.keyboard.press("Escape");
+      await expect(
+        page.getByRole("toolbar", { name: "Selected notifications" }),
+      )
+        .toHaveCount(0);
+      await expect(all).not.toBeChecked();
+    });
+
+    test("changing the filter clears the selection but Show more keeps it", async ({ page }) => {
+      await inboxFixture(page);
+      await page.goto("/notifications");
+      await tick(page, 0, 1);
+      await page.getByRole("button", { name: "Show more" }).click();
+      await expect(rowsOf(page)).toHaveCount(60);
+      await expect(page.getByText("2 selected").locator("visible=true"))
+        .toBeVisible();
+      await page.getByRole("tab", { name: "Mentions" }).click();
+      await expect(
+        page.getByRole("toolbar", { name: "Selected notifications" }),
+      )
+        .toHaveCount(0);
+    });
+
+    test("a bulk change that fails says so and keeps the rows ticked", async ({ page }) => {
+      await inboxFixture(page, { failReadMany: true });
+      await page.goto("/notifications");
+      await tick(page, 0, 1, 2);
+      await page.getByRole("button", { name: "Mark read" }).first().click();
+      await expect(
+        page.getByText("Couldn't mark 3 notifications read. Try again."),
+      ).toBeVisible();
+      await expect(page.getByText("3 selected").locator("visible=true"))
+        .toBeVisible();
+      await page.mouse.move(700, 700);
+      await still(page, "notifications-bulk-failed");
+    });
+
+    test("offline, the bulk buttons are disabled", async ({ page, context }) => {
+      await inboxFixture(page);
+      await page.goto("/notifications");
+      await tick(page, 0, 1);
+      await context.setOffline(true);
+      await expect(page.getByRole("button", { name: "Mark read" }).first())
+        .toBeDisabled({ timeout: 20000 });
+      await expect(page.getByRole("button", { name: "Mark unread" }).first())
+        .toBeDisabled();
     });
 
     test("Mark all read that fails says so above the list and Try again sends it again", async ({ page }) => {

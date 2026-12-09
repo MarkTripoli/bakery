@@ -1674,6 +1674,13 @@
       "context": "desktop-light-fine"
     },
     {
+      "id": "ui.notificationListFrame.contract.desktop-light-fine",
+      "catalogId": "ui.notificationListFrame",
+      "requiredCaseId": "contract",
+      "storyId": "bakery-molecules-notificationlistframe--contract",
+      "context": "desktop-light-fine"
+    },
+    {
       "id": "ui.notificationPageHeader.contract.desktop-light-fine",
       "catalogId": "ui.notificationPageHeader",
       "requiredCaseId": "contract",
