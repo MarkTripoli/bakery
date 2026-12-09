@@ -49,12 +49,18 @@ Deno.test("a run with a chosen agent freezes that agent's version and refuses an
       "update bakery.agent_definitions set enabled = false where id = $1",
       [off.agentId],
     );
+    const unfunded = await activeAgent(fixture, "unfunded");
+    await fixture.pgDatabase.query(
+      "update bakery.agent_definitions set active_version_id = null where id = $1",
+      [unfunded.agentId],
+    );
     const task = await createPresetTask(fixture, fixture, repository);
 
     for (
       const [label, agentId] of [
         ["unknown", crypto.randomUUID()],
         ["turned off", off.agentId],
+        ["without an active version", unfunded.agentId],
       ] as const
     ) {
       const refused = await startPresetRun(fixture, fixture, task, repository, {

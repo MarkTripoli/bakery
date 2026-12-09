@@ -232,13 +232,11 @@ export async function bindChosenAgent(
     nodes.set(qualifiedId, node);
     return node;
   });
-  const chosen = new Map<string, string>();
-  for (const site of options.sites) {
-    const required = workflowActionCapabilities(site.action, site.requires);
-    if (
-      !required.includes("model") ||
-      nodes.get(site.qualifiedId)?.role === "reviewer"
-    ) continue;
+  const judged = new Map<string, string>();
+  const judgeFor = async (required: readonly string[]) => {
+    const key = required.join(",");
+    const known = judged.get(key);
+    if (known !== undefined) return known;
     const verdict = await judgeDefaultAgent(
       transaction,
       options.organizationId,
@@ -251,7 +249,18 @@ export async function bindChosenAgent(
         params: { reason: "agent_unavailable" },
       });
     }
-    chosen.set(site.qualifiedId, verdict.agent.agentVersionId);
+    judged.set(key, verdict.agent.agentVersionId);
+    return verdict.agent.agentVersionId;
+  };
+  await judgeFor(["model"]);
+  const chosen = new Map<string, string>();
+  for (const site of options.sites) {
+    const required = workflowActionCapabilities(site.action, site.requires);
+    if (
+      !required.includes("model") ||
+      nodes.get(site.qualifiedId)?.role === "reviewer"
+    ) continue;
+    chosen.set(site.qualifiedId, await judgeFor(required));
   }
   if (chosen.size === 0) return options.document;
   return {
