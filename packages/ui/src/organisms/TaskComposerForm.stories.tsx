@@ -2,6 +2,7 @@ import { type ReactNode } from "react";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import {
   Stack,
+  type TaskComposerFiles,
   TaskComposerForm,
   type TaskComposerSetupReason,
   type TaskComposerSubmitState,
@@ -31,17 +32,35 @@ const repositories = [
 
 const filled: TaskComposerValues = {
   repositoryId: "repo-1",
-  presetId: "fixed-coding@1",
-  title: "Add repository onboarding",
+  presetId: "",
   taskType: "feature",
   description: "Choose a repository and check the worker toolchain.",
   budget: "5.00",
 };
 
+const attached: TaskComposerFiles = {
+  items: [{
+    key: "one",
+    name: "sign-in-overlap.png",
+    detail: "182 KB",
+    removeLabel: "Remove sign-in-overlap.png",
+    onRemove: () => {},
+  }, {
+    key: "two",
+    name: "browser-console.log",
+    detail: "4 KB",
+    problem: "The upload stopped.",
+    removeLabel: "Remove browser-console.log",
+    onRemove: () => {},
+    retryLabel: "Retry browser-console.log",
+    onRetry: () => {},
+  }],
+  onAdd: () => {},
+  onBrowse: () => {},
+};
+
 const worstCase: TaskComposerValues = {
   ...filled,
-  title: "Add repository onboarding with an extremely long title that keeps " +
-    "going so the field must hold it without growing the page sideways",
   description: "A".repeat(40) + " " + "unbroken".repeat(24) + "\n" +
     "Every line of this description is long on purpose. ".repeat(6),
 };
@@ -59,6 +78,8 @@ export const Contract: StoryObj = {
         values?: TaskComposerValues;
         planFirst?: boolean;
         approval?: boolean;
+        files?: TaskComposerFiles;
+        moreOpen?: boolean;
       } = {},
     ): ReactNode => (
       <div data-case={key} key={key}>
@@ -69,7 +90,19 @@ export const Contract: StoryObj = {
             checked: options.approval,
             onChange: () => {},
           }}
-          labels={{ ...labels, heading: `${labels.heading} (${key})` }}
+          branch="main"
+          budgeted
+          files={options.files ?? {
+            items: [],
+            onAdd: () => {},
+            onBrowse: () => {},
+          }}
+          labels={{
+            ...labels,
+            form: `${labels.form} (${key})`,
+            heading: `${labels.heading} (${key})`,
+          }}
+          moreOpen={options.moreOpen ?? options.approval !== undefined}
           onChange={() => {}}
           onDiscard={() => {}}
           onRetry={() => {}}
@@ -77,14 +110,13 @@ export const Contract: StoryObj = {
           planFirst={{
             label: t("tasks.composer.planFirst"),
             hint: t("tasks.composer.planFirstHint"),
-            submit: t("tasks.composer.submitPlan"),
             checked: options.planFirst === true,
             onChange: () => {},
           }}
-          presets={[{
-            id: "fixed-coding@1",
-            title: t("tasks.preset.fixedCoding.title"),
-            description: t("tasks.preset.fixedCoding.description"),
+          workflow="fixed-coding"
+          workflows={[{
+            value: "fixed-coding",
+            label: t("tasks.composer.workflow.single"),
           }]}
           repositories={repositories}
           setupReasons={options.setupReasons}
@@ -100,6 +132,11 @@ export const Contract: StoryObj = {
           {t("tasks.composer.unknown")}
         </Text>
         {form("idle")}
+        {form("more options open", { moreOpen: true })}
+        {form("files attached", { files: attached })}
+        {form("files dragged over", {
+          files: { ...attached, items: [], dragging: true },
+        })}
         {setupReasons.map((reason) =>
           form(`setup ${reason}`, { setupReasons: [reason] })
         )}

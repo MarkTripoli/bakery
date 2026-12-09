@@ -1,5 +1,5 @@
 {
-  "revision": "ab493bc28fe2596c9430ecf5049e320b25502e2d6728871fe0fd3b3df3340b16",
+  "revision": "e8ff5d098aaaf39ff33d572316744bc64fabba3d44141eca3749bc0ccf7e7f8f",
   "schemaVersion": 1,
   "owner": "Mark Tripoli",
   "rules": [
@@ -8896,7 +8896,8 @@
       ],
       "variants": [
         "default",
-        "row"
+        "row",
+        "leading"
       ],
       "states": [
         "closed",
@@ -8928,7 +8929,8 @@
           "description": "Exercises the documented Disclosure states across required contexts: closed and open.",
           "variants": [
             "default",
-            "row"
+            "row",
+            "leading"
           ],
           "states": [
             "closed",
@@ -19026,12 +19028,12 @@
     {
       "id": "ui.taskComposerForm",
       "name": "TaskComposerForm",
-      "description": "Collects a repository, preset, title, task type, description and budget as controlled fields, names every server setup reason once, and reports submit, retry and discard intent without owning a request.",
+      "description": "Asks what the agent should do in one prompt box with files, a repository picker and optional settings, names every server setup reason once, and reports submit, retry and discard intent without owning a request.",
       "level": "organism",
       "owner": "Mark Tripoli",
       "storyTitle": "Bakery/Organisms/TaskComposerForm",
       "usage": {
-        "whenToUse": "Start a task from a repository and a workflow preset once the route supplies options, values and callbacks.",
+        "whenToUse": "Start a task from a written request and a repository once the route supplies options, values and callbacks.",
         "whenNotToUse": "Do not own the request, retry key or authorization; the route does. Do not use for editing an existing task.",
         "ruleIds": [
           "ui.semantic-import",
@@ -19052,19 +19054,28 @@
       "paperAbsentReason": "Searched the Paper artboards of file 01M1X504XVC45FC0VDK857A37D on 2026-10-09 (pages E-0, 16-0 and the shell pages) for a new-task or composer frame and found none; the Work queue inspector option frames 5J-0 and E8-0 inform PresetOption only.",
       "a11y": {
         "role": "form",
-        "accessibleName": "aria-labelledby",
+        "accessibleName": "aria-label",
         "keyboard": [
           "Tab moves through fields in reading order",
-          "Enter in a text field submits when the form is complete",
-          "Arrow keys move between presets"
+          "Control or Command and Enter submits from the prompt box",
+          "Pasting a file into the prompt box attaches it"
         ],
         "targetSize": "min-block-size var(--target-coarse)",
         "notes": "Fields are read-only while a submission is in flight or unknown; only Retry and Discard act. One persistent status region announces view and submit notices; every setup reason is listed once and describes the submit button."
       },
       "tokens": [
+        "--accent",
+        "--accent-wash",
+        "--accent-wash-foreground",
+        "--bg-elevated",
+        "--bg-subtle",
+        "--border",
         "--border-default",
+        "--border-emphasis",
         "--border-none",
         "--border-radio-checked",
+        "--card",
+        "--card-sheen",
         "--color-border",
         "--color-control-border",
         "--color-destructive",
@@ -19079,28 +19090,49 @@
         "--color-status-warning-surface",
         "--color-surface",
         "--color-surface-subtle",
+        "--corner-lg",
+        "--corner-md",
+        "--corner-xl",
         "--icon-stroke-compact",
+        "--ink-muted",
+        "--ink-primary",
+        "--ink-secondary",
         "--layer-behind",
+        "--layout-content",
+        "--layout-menu-blocks",
+        "--line",
+        "--panel-shadow",
         "--radius-circle",
         "--radius-control",
+        "--ring",
         "--size-checkbox",
         "--size-control",
         "--space-0",
         "--space-0-5",
         "--space-1",
+        "--space-1-5",
+        "--space-16",
         "--space-2",
         "--space-2-5",
         "--space-3",
+        "--space-3-5",
         "--space-4",
         "--space-5",
         "--space-6",
+        "--space-8",
+        "--status-red",
         "--target-coarse",
         "--target-min",
+        "--text-body",
+        "--text-caption",
+        "--text-list",
         "--type-body",
         "--type-control",
+        "--type-heading-page",
         "--type-heading-subsection",
         "--type-hint",
-        "--type-notice"
+        "--type-notice",
+        "--type-reference"
       ],
       "variants": [
         "form"

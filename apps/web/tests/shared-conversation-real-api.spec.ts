@@ -144,14 +144,12 @@ test(
     await a.getByRole("combobox", { name: /^Repository/ }).selectOption(
       seeded.repositoryId,
     );
-    await a.getByRole("textbox", { name: /^Title/ }).fill("Shared onboarding");
-    await a.getByRole("textbox", { name: /^Description/ }).fill(
-      "Two people plan the repository onboarding together.",
+    await a.getByRole("textbox", { name: "What should the agent do?" }).fill(
+      "Shared onboarding\n\nTwo people plan the repository onboarding together.",
     );
-    await a.getByRole("checkbox", { name: "Plan first" }).check({
-      force: true,
-    });
-    await a.getByRole("button", { name: "Create task and plan" }).click();
+    await a.getByText("More options").click();
+    await a.getByRole("switch", { name: "Ask for a plan first" }).check();
+    await a.getByRole("button", { name: "Start task", exact: true }).click();
     await expect(a).toHaveURL(/\/tasks\/[0-9a-f-]{36}$/);
     const taskId = a.url().split("/").at(-1)!;
     const task = await api<{ conversationId: string }>(
