@@ -361,7 +361,6 @@ type Scenario = {
   repositoryArchived?: boolean;
   repositoryRead?: "fails" | Promise<void>;
   checkHostsRead?: "fails" | Promise<void>;
-  checksHold?: Promise<void>;
 };
 const traceBody = (over: Record<string, unknown> = {}) => ({
   runId,
@@ -590,10 +589,7 @@ async function mockRun(page: Page, over: Record<string, unknown> = {}) {
 async function mockDelivery(page: Page, scenario: Scenario) {
   await page.route(
     `**/v1/runs/${runId}/checks*`,
-    async (route) => {
-      if (scenario.checksHold !== undefined) await scenario.checksHold;
-      return route.fulfill({ json: page_(scenario.checks.map(checkRow)) });
-    },
+    (route) => route.fulfill({ json: page_(scenario.checks.map(checkRow)) }),
   );
   await page.route(`**/v1/runs/${runId}/reviews*`, (route) =>
     route.fulfill({
