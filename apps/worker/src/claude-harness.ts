@@ -16,6 +16,7 @@ import { sessionEnvironment } from "./session-credential-file.ts";
 import { withStepNotes } from "./step-notes-prompt.ts";
 import {
   changedContextFault,
+  type HarnessContext,
   prepareHarnessContext,
   type ReadAttemptContext,
 } from "./harness-context.ts";
@@ -105,6 +106,7 @@ import type {
   JobAssignment,
   JsonValue,
   WorkerInventoryCheck,
+  PreparedSkillContext,
 } from "./types.ts";
 import { HARNESS_DEFAULT_TIME_LIMIT_MS } from "./types.ts";
 import { RepositoryExecutionContextSchema } from "../../../packages/contracts/src/repository-inspection.ts";
@@ -1457,11 +1459,29 @@ function claudeFinalText(
   return typeof result === "string" ? result : state.answerText.join("\n\n");
 }
 
+function claudeAddedDirectories(
+  context: Extract<HarnessContext, { ok: true }>,
+): string[] {
+  const directories = [
+    ...(context.contextDir === undefined ? [] : [context.contextDir]),
+    ...context.skillDirectories,
+  ];
+  return directories.flatMap((directory) => ["--add-dir", directory]);
+}
+
+function claudeSkillEditDenials(directories: readonly string[]): string[] {
+  return directories.map((directory) => `Edit(/${directory}/**)`);
+}
+
+type ClaudeAttemptOptions =
+  & ClaudeHarnessOptions
+  & Readonly<{ preparedSkills?: PreparedSkillContext }>;
+
 async function executeClaudeHarness(
   assignment: JobAssignment,
   signal: AbortSignal,
   output: NativeOutputSink | undefined,
-  options: ClaudeHarnessOptions,
+  options: ClaudeAttemptOptions,
   restore: HarnessRestoreTarget,
 ): Promise<ExecutionOutcome> {
   await enforceWorkerFixedPolicy(assignment);
@@ -1543,6 +1563,8 @@ async function executeClaudeHarness(
         : implementGoal(planArtifact, input),
       workDir: worktree,
       readAttemptContext: options.readAttemptContext,
+      stateDir: options.stateDir,
+      preparedSkills: options.preparedSkills,
     });
     if (!context.ok) {
       return claudeHarnessFault(
@@ -1635,14 +1657,11 @@ async function executeClaudeHarness(
       "--disallowedTools",
       ...claudeReadDenials(config.path),
       `Edit(/${resolve(config.path)}/**)`,
+      ...claudeSkillEditDenials(context.skillDirectories),
       ...(options.model === undefined ? [] : ["--model", options.model]),
       ...(options.effort === undefined ? [] : ["--effort", options.effort]),
       ...(resumeSession ? ["--resume", resumeSession] : []),
-      // The pinned inputs sit in the attempt root, outside the working tree, so
-      // the file tools may read them there and nowhere else new.
-      ...(context.contextDir === undefined
-        ? []
-        : ["--add-dir", context.contextDir]),
+      ...claudeAddedDirectories(context),
     ];
     const run = await runBoundedHarness({
       executable: claudeExecutable,
@@ -1833,7 +1852,7 @@ async function executeClaudeFreeform(
   assignment: JobAssignment,
   signal: AbortSignal,
   output: NativeOutputSink | undefined,
-  options: ClaudeHarnessOptions,
+  options: ClaudeAttemptOptions,
   /** A repository to read, for a step that reads one; otherwise an empty directory. */
   workspace?: string,
   /** The session's tool gateway, when the caller already opened one. */
@@ -1866,7 +1885,7 @@ async function runClaudeFreeform(
   assignment: JobAssignment,
   signal: AbortSignal,
   output: NativeOutputSink | undefined,
-  options: ClaudeHarnessOptions,
+  options: ClaudeAttemptOptions,
   workspace: string | undefined,
   gateway: ToolGatewaySession | null,
 ): Promise<ExecutionOutcome> {
@@ -1909,6 +1928,9 @@ async function runClaudeFreeform(
         "Answer the prompt below; the step's inputs are the files listed here.",
       workDir,
       readAttemptContext: options.readAttemptContext,
+      stateDir: options.stateDir,
+      preparedSkills: options.preparedSkills,
+      canReadFiles: tools.includes("Read"),
       readsLargeInputsOnDemand: offersLargeInputRead(gateway),
     });
     if (!context.ok) {
@@ -1993,13 +2015,12 @@ async function runClaudeFreeform(
       ...(gatewayArgs.length === 0 ? sealed : gatewayArgs),
       "--disallowedTools",
       ...claudeReadDenials(config.path),
+      ...claudeSkillEditDenials(context.skillDirectories),
       "--max-budget-usd",
       String(request.maxCostUsd),
       ...(options.model === undefined ? [] : ["--model", options.model]),
       ...(options.effort === undefined ? [] : ["--effort", options.effort]),
-      ...(context.contextDir === undefined
-        ? []
-        : ["--add-dir", context.contextDir]),
+      ...claudeAddedDirectories(context),
     ];
     let run;
     try {
@@ -2265,6 +2286,7 @@ export function createClaudeHarnessExecutor(
       return await harnessReadinessChecks(checks, guard, harnessBusy);
     },
     execute(assignment, signal, output, preparedSkills) {
+      const attempt = { ...options, preparedSkills };
       if (assignment.action === COORDINATOR_TURN_ACTION) {
         if (!harnessBusy.acquire()) {
           return Promise.resolve(
@@ -2293,7 +2315,7 @@ export function createClaudeHarnessExecutor(
               assignment,
               signal,
               output,
-              options,
+              attempt,
               workspace,
               workspace === undefined ? undefined : null,
             ),
@@ -2322,7 +2344,7 @@ export function createClaudeHarnessExecutor(
                   derived,
                   signal,
                   output,
-                  options,
+                  attempt,
                   workspace,
                 ),
             }))().finally(harnessBusy.release);
@@ -2337,7 +2359,7 @@ export function createClaudeHarnessExecutor(
           return executeRpiFreeform(
             assignment,
             (derived) =>
-              executeClaudeFreeform(derived, signal, output, options),
+              executeClaudeFreeform(derived, signal, output, attempt),
             { designToolAvailable: options.designToolAvailable },
           );
         }
@@ -2354,7 +2376,7 @@ export function createClaudeHarnessExecutor(
                   derived,
                   signal,
                   output,
-                  options,
+                  attempt,
                   undefined,
                   gateway,
                 ),
@@ -2392,7 +2414,7 @@ export function createClaudeHarnessExecutor(
         }
         return withHarnessRestore(
           (restore) =>
-            executeClaudeHarness(assignment, signal, output, options, restore),
+            executeClaudeHarness(assignment, signal, output, attempt, restore),
           guard?.stateDir,
           { jobId: assignment.jobId, fence: assignment.fence },
         ).finally(harnessBusy.release);

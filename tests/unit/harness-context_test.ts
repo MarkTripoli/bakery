@@ -12,8 +12,11 @@ import type { JobAssignment } from "../../apps/worker/src/types.ts";
 import type { WorkerContextInput } from "../../apps/worker/src/client.ts";
 import { sha256Hex } from "../../apps/worker/src/harness-common.ts";
 import { prepareHarnessContext } from "../../apps/worker/src/harness-context.ts";
+import { INLINE_SKILL_BYTES_MAX } from "../../apps/worker/src/harness-skills.ts";
+import { pinnedSkill } from "../helpers/harness-skill-fixture.ts";
 import { localAssignment } from "../helpers/worker-execution/recovery-support.ts";
-import { rm, readFile } from "node:fs/promises";
+import { rm, readFile, writeFile } from "node:fs/promises";
+import { join } from "node:path";
 import { readdirSync } from "node:fs";
 import { makeTempDir } from "../helpers/temp.ts";
 import { test } from "node:test";
@@ -73,7 +76,7 @@ test("a step with no pinned inputs is left exactly as it was", async () => {
         return Promise.resolve({ inputs: [], facts: null });
       },
     });
-    assertEquals(result, { ok: true, promptSection: "" });
+    assertEquals(result, { ok: true, promptSection: "", skillDirectories: [] });
     assertEquals(reads, 0, "nothing is read for a step with no pins");
     assertEquals(
       [...readdirSync(root, { withFileTypes: true })],
@@ -226,6 +229,69 @@ test("a reader that cannot reach the server is a retryable fault", async () => {
     assert(result.detail.includes("connection reset"));
   } finally {
     await rm(root, { recursive: true });
+  }
+});
+
+test("pinned skills with no verified copy refuse the attempt instead of starting without them", async () => {
+  const root = await scratch();
+  try {
+    const { assignment, prepared } = await pinnedSkill(
+      `${root}/state`,
+      localAssignment(),
+    );
+    for (
+      const missing of [
+        { stateDir: `${root}/state` },
+        { preparedSkills: prepared },
+        { stateDir: `${root}/elsewhere`, preparedSkills: prepared },
+      ]
+    ) {
+      const result = await prepareHarnessContext({
+        assignment,
+        attemptRoot: root,
+        goal: "Implement the plan.",
+        workDir: "/work",
+        ...missing,
+      });
+      assertFalse(result.ok);
+      if (result.ok) throw new Error("unreachable");
+      assertEquals(result.code, "SKILLS_UNAVAILABLE");
+      assertEquals(result.retryable, false);
+    }
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+test("a skill too long for the prompt is named by file, and refuses a step that cannot read it", async () => {
+  const root = await scratch();
+  try {
+    const { assignment, prepared } = await pinnedSkill(
+      `${root}/state`,
+      localAssignment(),
+    );
+    const entry = join(prepared.roots[0].rootPath, "SKILL.md");
+    await writeFile(entry, "x".repeat(INLINE_SKILL_BYTES_MAX + 1));
+    const options = {
+      assignment,
+      attemptRoot: root,
+      goal: "Implement the plan.",
+      workDir: "/work",
+      stateDir: `${root}/state`,
+      preparedSkills: prepared,
+    };
+    const named = await prepareHarnessContext(options);
+    assert(named.ok);
+    if (!named.ok) throw new Error("unreachable");
+    assert(named.promptSection.includes(`Read ${entry} before you start.`));
+    assertFalse(named.promptSection.includes("xxxx"));
+    const refused = await prepareHarnessContext({
+      ...options,
+      canReadFiles: false,
+    });
+    assertFalse(refused.ok);
+  } finally {
+    await rm(root, { recursive: true, force: true });
   }
 });
 

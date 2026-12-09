@@ -23,6 +23,10 @@ import {
   pinnedBrief,
   pinnedInput,
 } from "../helpers/harness-context-fixture.ts";
+import {
+  PINNED_SKILL_TEXT,
+  pinnedSkill,
+} from "../helpers/harness-skill-fixture.ts";
 import { writeFile, chmod, stat, readFile, rm } from "node:fs/promises";
 import process from "node:process";
 import { execFile } from "node:child_process";
@@ -569,6 +573,7 @@ async function freeformRun(
     /** Runs against the scratch repository before the step starts. */
     prepare?: (dir: string) => Promise<void>;
     checkout?: boolean;
+    skills?: boolean;
   } = {},
 ) {
   const scratch = await prepareScratchRepository("bakery-codex-freeform-");
@@ -609,9 +614,15 @@ ${body}
     },
     ...extra.assignment,
   } as unknown as JobAssignment;
+  const stateDir = extra.checkout || extra.skills
+    ? `${scratch.dir}/worker-state`
+    : undefined;
+  const skilled = extra.skills
+    ? await pinnedSkill(stateDir!, value)
+    : undefined;
   const outcome = await createCodexHarnessExecutor({
     ...extra.options,
-    stateDir: extra.checkout ? `${scratch.dir}/worker-state` : undefined,
+    stateDir,
     readAttemptContext: extra.largeInput?.readAttemptContext ??
       brief?.readAttemptContext,
     publishFor: () => async (request) => {
@@ -627,15 +638,18 @@ ${body}
     authSourceDir: syntheticAuthSource("auth.json"),
     timeLimitMs,
   }).execute(
-    extra.largeInput?.withContext(value) ??
+    extra.largeInput?.withContext(value) ?? skilled?.assignment ??
       (brief === undefined ? value : brief.withContext(value)),
     new AbortController().signal,
+    undefined,
+    skilled?.prepared,
   );
   const read = async (path: string) =>
     await readFile(path, "utf8").catch(() => "");
   return {
     outcome,
     value,
+    skillRoot: skilled?.prepared.roots[0].rootPath,
     dir: scratch.dir,
     published: published.map((bytes) => new TextDecoder().decode(bytes)),
     args: await read(argsPath),
@@ -659,6 +673,55 @@ function freeformResult(
   if (outcome.status !== "completed") throw new Error("unreachable");
   return outcome.result as { sessionId: string; status: string };
 }
+
+test("Codex gives the model the pinned skills on agent.freeform", async () => {
+  const run = await freeformRun(
+    [turnDone(), answer("done")].join("\n"),
+    {},
+    30_000,
+    undefined,
+    { skills: true },
+  );
+  freeformResult(run.outcome);
+  assert(run.prompt.includes(PINNED_SKILL_TEXT), "the model reads the skill");
+  assert(run.prompt.includes(run.skillRoot!), "and is told where it is");
+});
+
+test("Codex gives the model the pinned skills on harness.implement", async () => {
+  const scratch = await prepareScratchRepository("bakery-codex-skills-");
+  const executable = `${scratch.dir}/fake-codex`;
+  const promptPath = `${scratch.dir}/prompt.txt`;
+  await writeFile(
+    executable,
+    `#!/bin/sh
+if [ "\${1:-}" = "--version" ]; then echo 'codex-cli 0.0.0-fake'; exit 0; fi
+cat > '${promptPath}'
+printf 'changed\\n' >> "$PWD/notes.txt"
+`,
+  );
+  await chmod(executable, 0o755);
+  const stateDir = `${scratch.dir}/worker-state`;
+  const { assignment: skilled, prepared } = await pinnedSkill(
+    stateDir,
+    await assignment(scratch.dir),
+  );
+  const outcome = await createCodexHarnessExecutor({
+    publishFor: () => async (request) => ({
+      artifactId: crypto.randomUUID(),
+      versionId: crypto.randomUUID(),
+      sha256: await sha256Hex(request.bytes),
+    }),
+    repositoryFor: () => scratch.dir,
+    codexExecutable: executable,
+    authSourceDir: syntheticAuthSource("auth.json"),
+    stateDir,
+    timeLimitMs: 5_000,
+  }).execute(skilled, new AbortController().signal, undefined, prepared);
+  assertEquals(outcome.status, "completed");
+  const prompt = await readFile(promptPath, "utf8");
+  assert(prompt.includes(PINNED_SKILL_TEXT), "the model reads the skill");
+  assert(prompt.includes(prepared.roots[0].rootPath));
+});
 
 test("Codex freeform answers in its read-only sandbox and publishes the final message", async () => {
   const run = await freeformRun([

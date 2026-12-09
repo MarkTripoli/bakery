@@ -87,7 +87,7 @@ import {
   withHarnessRestore,
 } from "./harness-common.ts";
 import { provenCanceledOutcome, type PublishArtifact } from "./task-brief.ts";
-import type { JobAssignment } from "./types.ts";
+import type { JobAssignment, PreparedSkillContext } from "./types.ts";
 import { HARNESS_DEFAULT_TIME_LIMIT_MS } from "./types.ts";
 import type { JudgeCallUsage, JudgeTransport } from "./bounded-judge.ts";
 import { RepositoryExecutionContextSchema } from "../../../packages/contracts/src/repository-inspection.ts";
@@ -306,11 +306,15 @@ async function prepareCodexAuth(
   await chmod(destination, 0o600);
 }
 
+type CodexAttemptOptions =
+  & CodexHarnessOptions
+  & Readonly<{ preparedSkills?: PreparedSkillContext }>;
+
 async function executeCodexHarness(
   assignment: JobAssignment,
   signal: AbortSignal,
   output: NativeOutputSink | undefined,
-  options: CodexHarnessOptions,
+  options: CodexAttemptOptions,
   restore: HarnessRestoreTarget,
 ): Promise<ExecutionOutcome> {
   await enforceWorkerFixedPolicy(assignment);
@@ -392,6 +396,8 @@ async function executeCodexHarness(
         : implementGoal(planArtifact, input),
       workDir: worktree,
       readAttemptContext: options.readAttemptContext,
+      stateDir: options.stateDir,
+      preparedSkills: options.preparedSkills,
     });
     if (!context.ok) {
       return codexHarnessFault(
@@ -599,7 +605,7 @@ async function executeCodexFreeform(
   assignment: JobAssignment,
   signal: AbortSignal,
   output: NativeOutputSink | undefined,
-  options: CodexHarnessOptions,
+  options: CodexAttemptOptions,
   /** A repository to read, for a step that reads one; otherwise an empty directory. */
   workspace?: string,
 ): Promise<ExecutionOutcome> {
@@ -657,6 +663,8 @@ async function executeCodexFreeform(
         "Answer the prompt below; the step's inputs are the files listed here.",
       workDir,
       readAttemptContext: options.readAttemptContext,
+      stateDir: options.stateDir,
+      preparedSkills: options.preparedSkills,
       readsLargeInputsOnDemand: readsByRange,
     });
     if (!context.ok) {
@@ -961,6 +969,7 @@ export function createCodexHarnessExecutor(
         )
       : inner?.readinessChecks?.bind(inner),
     execute(assignment, signal, output, preparedSkills) {
+      const attempt = { ...options, preparedSkills };
       if (assignment.action === FREEFORM_ACTION) {
         return withFreeformWorkspace(
           assignment,
@@ -974,7 +983,7 @@ export function createCodexHarnessExecutor(
               assignment,
               signal,
               output,
-              options,
+              attempt,
               workspace,
             ),
         );
@@ -1002,7 +1011,7 @@ export function createCodexHarnessExecutor(
                   derived,
                   signal,
                   output,
-                  options,
+                  attempt,
                   workspace,
                 ),
             }))().finally(harnessBusy.release);
@@ -1012,7 +1021,7 @@ export function createCodexHarnessExecutor(
         // A design or a plan is a bounded freeform session over a pinned artifact.
         return executeRpiFreeform(
           assignment,
-          (derived) => executeCodexFreeform(derived, signal, output, options),
+          (derived) => executeCodexFreeform(derived, signal, output, attempt),
           { designToolAvailable: options.designToolAvailable },
         );
       }
@@ -1043,7 +1052,7 @@ export function createCodexHarnessExecutor(
         }
         return withHarnessRestore(
           (restore) =>
-            executeCodexHarness(assignment, signal, output, options, restore),
+            executeCodexHarness(assignment, signal, output, attempt, restore),
           guard?.stateDir,
           { jobId: assignment.jobId, fence: assignment.fence },
         ).finally(harnessBusy.release);
