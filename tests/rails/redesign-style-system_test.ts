@@ -49,6 +49,8 @@ const mockupDark = mockupBlock('[data-theme="dark"] {');
 
 const deviations: Record<string, { light?: string; dark?: string }> = {
   "--ink-muted": { light: "#646872", dark: "#8D929E" },
+  "--accent": { light: "#5560CC", dark: "#828FFF" },
+  "--accent-hover": { light: "#4A55BE", dark: "#6C78DC" },
   "--status-green": { light: "#117040" },
   "--status-amber": { light: "#9E4806" },
   "--status-red": { light: "#A93216" },
