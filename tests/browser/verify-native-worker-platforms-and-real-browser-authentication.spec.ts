@@ -1,4 +1,10 @@
-import { type BrowserContext, expect, type Page, test } from "@playwright/test";
+import {
+  type BrowserContext,
+  type CDPSession,
+  expect,
+  type Page,
+  test,
+} from "@playwright/test";
 import { laneBudgetMs } from "../../apps/web/tests/helpers/lane-budget.ts";
 import {
   createTotpOffsets,
@@ -20,6 +26,8 @@ type Captured = { body: string };
 const FOREIGN_ORIGIN = "http://evil.example.test";
 let context: BrowserContext;
 let page: Page;
+let cdp: CDPSession;
+let authenticatorId: string;
 let secret: string;
 const nextOffset = createTotpOffsets();
 let captured: Captured | undefined;
@@ -90,9 +98,9 @@ test.beforeAll(async ({ browser }) => {
   context = await browser.newContext();
   page = await context.newPage();
   await page.goto("/__test__/passkeys");
-  const cdp = await context.newCDPSession(page);
+  cdp = await context.newCDPSession(page);
   await cdp.send("WebAuthn.enable");
-  await cdp.send("WebAuthn.addVirtualAuthenticator", {
+  const added = await cdp.send("WebAuthn.addVirtualAuthenticator", {
     options: {
       protocol: "ctap2",
       transport: "internal",
@@ -102,6 +110,7 @@ test.beforeAll(async ({ browser }) => {
       automaticPresenceSimulation: true,
     },
   });
+  authenticatorId = added.authenticatorId;
   const credentials = await (
     await page.request.get("/__test__/webauthn/credentials")
   ).json() as { email: string; password: string };
@@ -232,6 +241,10 @@ test("a dismissed sign-in ceremony sends nothing and signs nobody in", async () 
     }
   };
   page.on("request", count);
+  await cdp.send("WebAuthn.setAutomaticPresenceSimulation", {
+    authenticatorId,
+    enabled: false,
+  });
   const name = await page.evaluate(async () => {
     const options = await fetch(
       "/api/auth/passkey/generate-authenticate-options",
@@ -246,6 +259,10 @@ test("a dismissed sign-in ceremony sends nothing and signs nobody in", async () 
     return await pending.then(() => "completed", (error) => error.name);
   });
   page.off("request", count);
+  await cdp.send("WebAuthn.setAutomaticPresenceSimulation", {
+    authenticatorId,
+    enabled: true,
+  });
   expect(name).toBe("AbortError");
   expect(sent).toBe(0);
   expect(await identityStatus()).toBe(401);
