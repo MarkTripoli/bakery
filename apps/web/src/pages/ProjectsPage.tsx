@@ -395,8 +395,6 @@ export function ProjectsPage() {
               {needle !== "" && groups.length === 0
                 ? (
                   <UI.EmptyState
-                    layout="centered"
-                    scene="empty-search"
                     title={translate("projects.list.noMatch.title" as never, {
                       text: query.trim(),
                     })}
