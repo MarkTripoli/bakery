@@ -11,7 +11,12 @@ import transportSchemas from "../../../packages/contracts/generated/transport-sc
  */
 
 type JsonRecord = Record<string, unknown>;
-type FieldBounds = { minLength?: number; maxLength?: number; max?: number };
+type FieldBounds = {
+  minLength?: number;
+  maxLength?: number;
+  max?: number;
+  maxItems?: number;
+};
 
 export const SHA256_A = "a".repeat(64);
 export const SHA256_B = "b".repeat(64);
