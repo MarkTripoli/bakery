@@ -1671,6 +1671,25 @@
 .ui-task-detail--conversation .ui-task-detail__titles {
   display: contents;
 }
+.ui-task-detail--conversation:not(.ui-task-detail--sheet)
+  .ui-task-detail__main
+  > header:has(> .ui-task-detail__trailing) {
+  column-gap: var(--space-4);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+.ui-task-detail--conversation:not(.ui-task-detail--sheet)
+  .ui-task-detail__main
+  > header > :not(.ui-task-detail__trailing) {
+  grid-column: 1;
+}
+.ui-task-detail--conversation:not(.ui-task-detail--sheet)
+  .ui-task-detail__main
+  > header > .ui-task-detail__trailing {
+  align-self: start;
+  grid-column: 2;
+  grid-row: 1 / span 3;
+}
 .ui-task-detail--conversation.ui-task-detail--sheet .ui-task-detail__trailing {
   flex: none;
   margin-inline-start: auto;

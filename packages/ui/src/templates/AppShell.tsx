@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import type { CSSProperties, ReactNode } from "react";
 import { Sheet } from "../molecules/Sheet.tsx";
 import "../navigation.css";
 
@@ -24,6 +24,10 @@ export type AppShellProps = {
    * 496px session pane (Paper HU-0).
    */
   inspectorSize?: "standard" | "medium" | "wide";
+  inspectorWidth?: number;
+  inspectorResize?: ReactNode;
+  sidebarWidth?: number;
+  sidebarResize?: ReactNode;
   /**
    * `flush` drops the main padding for pages whose own header and rows
    * carry the Paper inset (work queue 5J-0, session HU-0). `page` also
@@ -68,6 +72,10 @@ export function AppShell(
     children,
     inspector,
     inspectorSize = "standard",
+    inspectorResize,
+    inspectorWidth,
+    sidebarResize,
+    sidebarWidth,
     mainInset = "padded",
     navigationDismissLabel,
     navigationLabel,
@@ -94,6 +102,18 @@ export function AppShell(
       className={`bakery-app-shell bakery-app-shell--${variant}`}
       data-inspector={inspector ? "true" : undefined}
       data-inspector-size={inspector ? inspectorSize : undefined}
+      data-inspector-width={inspector && inspectorWidth !== undefined
+        ? "set"
+        : undefined}
+      data-sidebar-width={sidebarWidth === undefined ? undefined : "set"}
+      style={{
+        ...(inspector && inspectorWidth !== undefined
+          ? { "--layout-inspector": `${inspectorWidth}px` }
+          : {}),
+        ...(sidebarWidth === undefined
+          ? {}
+          : { "--layout-sidebar": `${sidebarWidth}px` }),
+      } as CSSProperties}
       data-main-inset={mainInset}
       data-appearance={appearance}
       data-state={state}
@@ -129,6 +149,7 @@ export function AppShell(
             >
               {skipLink}
               {sidebar}
+              {sidebarResize}
             </aside>
           )}
         <div className="bakery-app-shell__column">
@@ -151,7 +172,12 @@ export function AppShell(
             : null}
         </div>
         {inspector
-          ? <div className="bakery-app-shell__inspector">{inspector}</div>
+          ? (
+            <div className="bakery-app-shell__inspector">
+              {inspectorResize}
+              {inspector}
+            </div>
+          )
           : null}
         {variant === "sheet" && bottomNavigation
           ? <div className="bakery-app-shell__bottom">{bottomNavigation}</div>

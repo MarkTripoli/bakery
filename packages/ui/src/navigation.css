@@ -556,6 +556,9 @@ a.bakery-application-rail__link:hover {
 .bakery-workspace-switcher__product {
   color: var(--subtle);
   font: var(--step-tag) / var(--step-tag-leading) var(--font-ui);
+  min-inline-size: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
   white-space: nowrap;
 }
 
@@ -593,6 +596,12 @@ a.bakery-application-rail__link:hover {
   justify-content: center;
 }
 
+@media (max-width: 20rem) {
+  .bakery-workspace-switcher__initial {
+    display: none;
+  }
+}
+
 .bakery-workspace-switcher__option-text {
   display: flex;
   flex: 1 1 auto;
@@ -601,7 +610,7 @@ a.bakery-application-rail__link:hover {
 }
 
 .bakery-workspace-switcher__option-note {
-  color: var(--subtle);
+  color: var(--ink-muted);
   font: var(--step-tag) / var(--step-tag-leading) var(--font-ui);
 }
 
@@ -1057,6 +1066,13 @@ a.bakery-application-rail__link:hover {
   padding-inline: calc(var(--space-8) + var(--space-1));
 }
 
+@media (max-width: 20rem) {
+  .bakery-app-shell:not([data-appearance], .bakery-app-shell--sheet)
+    .bakery-app-shell__header {
+    padding-inline: var(--gutter);
+  }
+}
+
 .bakery-app-shell:not([data-appearance]) .bakery-top-bar .ui-breadcrumbs,
 .bakery-app-shell:not([data-appearance]) .bakery-top-bar__title {
   font: var(--step-weight-medium) var(--step-title) / var(--step-title-leading)
@@ -1343,6 +1359,12 @@ a.bakery-application-rail__link:hover {
   min-block-size: 100%;
 }
 
+.bakery-app-shell[data-sidebar-width]
+  .bakery-app-shell__sidebar
+  > .bakery-sidebar:not(.bakery-sidebar--compact) {
+  inline-size: var(--layout-sidebar);
+}
+
 .bakery-app-shell__column {
   display: flex;
   flex: 1 1 var(--layout-dialog);
@@ -1607,6 +1629,7 @@ a.bakery-application-rail__link:hover {
 }
 
 @media (pointer: coarse) {
+  .bakery-sidebar .bakery-application-rail__link,
   .bakery-application-rail__link,
   .bakery-section-navigation__link,
   .bakery-section-navigation__summary,
@@ -3147,4 +3170,9 @@ a.bakery-application-rail__link:hover {
    the empty header; any other header content keeps it. */
 .bakery-app-shell__header:not(:has(> :not(.bakery-app-shell__skip-link))) {
   display: none;
+}
+
+.bakery-app-shell--rail[data-inspector-width] .bakery-app-shell__inspector {
+  box-sizing: border-box;
+  flex: 0 0 var(--layout-inspector);
 }

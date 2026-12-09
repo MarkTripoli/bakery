@@ -722,6 +722,7 @@ input.ui-password-input__field {
   margin-inline: auto;
   max-inline-size: var(--layout-content);
   min-inline-size: 0;
+  overflow-wrap: anywhere;
   padding-block: var(--space-8);
 }
 @media (max-width: 743px) {
@@ -866,6 +867,7 @@ input.ui-password-input__field {
   background: var(--bg-subtle);
   border-radius: var(--corner-lg);
   display: flex;
+  flex-wrap: wrap;
   font: var(--text-small);
   gap: var(--space-2);
   margin: var(--space-2) var(--space-2) var(--space-0);
@@ -874,7 +876,9 @@ input.ui-password-input__field {
 }
 .ui-task-composer__linked-label {
   color: var(--ink-muted);
-  flex: none;
+  flex: 0 1 auto;
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
 }
 .ui-task-composer__linked-text {
   color: var(--ink-primary);
@@ -942,6 +946,7 @@ input.ui-password-input__field {
   border: var(--border-default) solid var(--border);
   border-radius: var(--corner-lg);
   display: flex;
+  flex-wrap: wrap;
   gap: var(--space-2-5);
   max-inline-size: 100%;
   min-inline-size: 0;
@@ -964,6 +969,7 @@ input.ui-password-input__field {
 }
 .ui-task-composer__file-text {
   display: flex;
+  flex: 1 1 0;
   flex-direction: column;
   min-inline-size: 0;
 }
@@ -1006,6 +1012,16 @@ input.ui-password-input__field {
 .ui-task-composer__drop[data-compact] {
   min-block-size: var(--size-control);
   padding-block: var(--space-1);
+}
+@media (pointer: coarse) {
+  .ui-task-composer__drop .ui-button--quiet {
+    align-items: center;
+    display: inline-flex;
+    margin-block: calc((1lh - var(--target-coarse)) / 2);
+    min-block-size: var(--target-coarse);
+    min-inline-size: var(--target-coarse);
+    justify-content: center;
+  }
 }
 .ui-task-composer__drop[data-active] {
   background: var(--accent-wash);

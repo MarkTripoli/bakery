@@ -1,5 +1,5 @@
 {
-  "revision": "2ed5d22fe9ad405df0f41e042ad36dbbd7ab6a4ead4ec9e364802e13dd4af187",
+  "revision": "d0b621fe161ef4e13722a5bfe02d1703c2a170fde2e4562d0f32d0c14d8755af",
   "schemaVersion": 1,
   "owner": "Mark Tripoli",
   "rules": [
@@ -7500,6 +7500,137 @@
         ]
       },
       "paperAbsentReason": "Designed in the #1213 UX design comment, component LoadingScreen; no Paper frame names it."
+    },
+    {
+      "id": "ui.resizeHandle",
+      "name": "ResizeHandle",
+      "description": "A thin grip on a sidebar edge that resizes it by pointer drag or arrow keys, shows the width while moving, and resets on double-click.",
+      "level": "atom",
+      "owner": "Mark Tripoli",
+      "storyTitle": "Bakery/Atoms/ResizeHandle",
+      "usage": {
+        "whenToUse": "Let a person change the width of a sidebar or tool panel beside the main content.",
+        "whenNotToUse": "Do not use it to resize content inside a page, or where the layout has no room to give.",
+        "ruleIds": [
+          "ui.semantic-import",
+          "ui.layout-containment",
+          "ui.accessible-control",
+          "ui.translated-copy"
+        ],
+        "alternatives": [],
+        "replacesElements": [],
+        "allowedLevels": [
+          "atom",
+          "molecule",
+          "organism",
+          "template",
+          "page",
+          "app"
+        ]
+      },
+      "paper": [],
+      "a11y": {
+        "role": "separator",
+        "accessibleName": "aria-label",
+        "keyboard": [
+          "Arrow keys resize by a step",
+          "Home and End jump to the minimum and maximum",
+          "Enter resets to the default width"
+        ]
+      },
+      "tokens": [
+        "--accent",
+        "--bg-elevated",
+        "--border-default",
+        "--border-hairline",
+        "--brand",
+        "--corner-md",
+        "--duration-transition",
+        "--focus-width",
+        "--ink-secondary",
+        "--layer-sticky",
+        "--shadow-popover",
+        "--space-0",
+        "--space-1",
+        "--space-2",
+        "--space-3",
+        "--type-caption"
+      ],
+      "variants": [
+        "default"
+      ],
+      "states": [
+        "idle",
+        "dragging"
+      ],
+      "themes": [
+        "light",
+        "dark"
+      ],
+      "layoutProfiles": [
+        "sheet",
+        "pane",
+        "rail"
+      ],
+      "pointerProfiles": [
+        "coarse",
+        "fine"
+      ],
+      "requirementIds": [
+        "theme.paired",
+        "layout.reflow",
+        "pointer.independent",
+        "a11y.semantic-focus",
+        "i18n.translated-logical"
+      ],
+      "requiredCases": [
+        {
+          "id": "contract",
+          "description": "Exercises the documented ResizeHandle states across required contexts.",
+          "variants": [
+            "default"
+          ],
+          "states": [
+            "idle",
+            "dragging"
+          ],
+          "baselineIds": []
+        }
+      ],
+      "evidenceRefs": [
+        "design.components"
+      ],
+      "status": "implemented",
+      "coverage": {
+        "automated": {
+          "theme:light": [
+            "runtime:ui.resizeHandle.contract.desktop-light-fine"
+          ],
+          "theme:dark": [
+            "suite:storybook.canonical-dark-axe"
+          ],
+          "layout:sheet": [
+            "suite:storybook.canonical-reflow"
+          ],
+          "layout:pane": [
+            "suite:storybook.canonical-reflow"
+          ],
+          "layout:rail": [
+            "runtime:ui.resizeHandle.contract.desktop-light-fine"
+          ],
+          "pointer:fine": [
+            "runtime:ui.resizeHandle.contract.desktop-light-fine"
+          ],
+          "pointer:coarse": [
+            "suite:storybook.coarse-targets"
+          ]
+        },
+        "notApplicable": {},
+        "visualContexts": [
+          "desktop-light-fine"
+        ]
+      },
+      "paperAbsentReason": "Designed in the 2026-12-08 menu spec, section Adjustable sidebars; no Paper frame names it."
     },
     {
       "id": "ui.spinner",

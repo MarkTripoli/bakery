@@ -6,30 +6,25 @@ export type ParticipantsProps = Readonly<{
   people: readonly Person[];
 }>;
 
-/**
- * Who is in this shared conversation: an avatar and name per person. The
- * current principal is marked, so a teammate's message is never mistaken for
- * the reader's own.
- */
 export function Participants({ people }: ParticipantsProps) {
   const { translate: t } = useI18n();
   if (people.length === 0) return null;
   return (
-    <UI.PaneSection
-      ruled
+    <UI.Inline
+      gap="compact"
+      role="list"
+      aria-label={t("tasks.conversation.participants.label")}
       data-ui-region="participants"
-      title={t("tasks.conversation.participants.heading", {
-        count: String(people.length),
-      })}
     >
-      <UI.Stack
-        gap="standard"
-        role="list"
-        aria-label={t("tasks.conversation.participants.label")}
-      >
-        {people.map((person) => (
+      {people.map((person) => {
+        const name = person.you && !person.named
+          ? t("tasks.conversation.author.you")
+          : person.you
+          ? t("tasks.conversation.participants.you", { name: person.name })
+          : person.name;
+        return (
           <UI.Inline
-            gap="standard"
+            gap="compact"
             key={person.id}
             role="listitem"
             data-participant-id={person.id}
@@ -39,18 +34,10 @@ export function Participants({ people }: ParticipantsProps) {
               size="small"
               data-you={person.you ? "true" : undefined}
             />
-            <UI.Text>
-              {person.you && !person.named
-                ? t("tasks.conversation.author.you")
-                : person.you
-                ? t("tasks.conversation.participants.you", {
-                  name: person.name,
-                })
-                : person.name}
-            </UI.Text>
+            <UI.Text variant="caption">{name}</UI.Text>
           </UI.Inline>
-        ))}
-      </UI.Stack>
-    </UI.PaneSection>
+        );
+      })}
+    </UI.Inline>
   );
 }
