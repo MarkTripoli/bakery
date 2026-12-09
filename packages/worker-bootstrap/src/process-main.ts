@@ -187,7 +187,7 @@ export async function main(
           server,
           build: await linkPackageBuild(),
         }),
-      startService: (binding, root, repairOf) =>
+      startService: async (binding, root, repairOf) =>
         startLinkedService(
           binding,
           {
@@ -197,6 +197,7 @@ export async function main(
             uid: typeof process.getuid === "function" ? process.getuid() : null,
             username: userInfo().username,
             node: process.execPath,
+            serverBuild: await linkPackageBuild() !== null,
           },
           systemServiceRunner,
           repairOf,

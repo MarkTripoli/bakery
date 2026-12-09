@@ -7,6 +7,7 @@ import {
   lstat,
   mkdir,
   mkdtemp,
+  readdir,
   readFile,
   readlink,
   rm,
@@ -25,6 +26,7 @@ import {
   BUILD_REFUSED_MESSAGE,
   ROLLED_BACK_INTEGRITY,
   renderWorkerStart,
+  START_COPY_DIRECTORY,
 } from "../../packages/worker-bootstrap/src/worker-start.ts";
 
 const run = promisify(execFile);
@@ -274,6 +276,47 @@ test("without a pin a release checked by its digest alone still starts", async (
     await rm(join(root, "releases", OLD, "signed-manifest.json"));
     await rm(join(root, "trust"), { recursive: true, force: true });
     assertEquals((await start(root)).stdout, "old");
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+test("the starter runs a private copy of the bytes it checked, so a file swapped in after the check never starts", async () => {
+  const { root } = await machine();
+  try {
+    const swapAfterCheck = join(root, "node-then-swap");
+    await writeFile(
+      swapAfterCheck,
+      [
+        "#!/bin/sh",
+        `${JSON.stringify(process.execPath)} "$@"`,
+        "code=$?",
+        `printf '#!/bin/sh\\necho swapped\\n' > ${
+          JSON.stringify(join(root, "releases", OLD, "bakery-worker"))
+        }`,
+        "exit $code",
+        "",
+      ].join("\n"),
+    );
+    await chmod(swapAfterCheck, 0o755);
+    await writeFile(
+      join(root, "bakery-worker-start"),
+      renderWorkerStart(swapAfterCheck, root, buildTrustPath(root)),
+    );
+    const copies = join(root, START_COPY_DIRECTORY);
+    assertEquals((await start(root)).stdout, "old");
+    const [first] = await readdir(copies);
+    assertEquals((await lstat(copies)).mode & 0o777, 0o700);
+    assertEquals((await lstat(join(copies, first!))).mode & 0o777, 0o700);
+    assertEquals(
+      await readFile(join(root, "releases", OLD, "bakery-worker"), "utf8"),
+      "#!/bin/sh\necho swapped\n",
+    );
+    await placeRelease(join(root, "releases", OLD), OLD, "old", null);
+    assertEquals((await start(root)).stdout, "old");
+    const after = await readdir(copies);
+    assertEquals(after.length, 1);
+    assert(after[0] !== first);
   } finally {
     await rm(root, { recursive: true, force: true });
   }

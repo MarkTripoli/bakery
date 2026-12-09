@@ -456,7 +456,11 @@ starter as `/usr/lib/bakery-worker/bakery-worker-start` (0755), both owned
 by root in root-owned 0755 directories outside the install root, and points
 the service's `ExecStart` at that starter. The install root
 `/var/lib/bakery-worker` keeps releases and state for the worker account;
-neither the worker nor its sandboxes write to the two system paths. The
+neither the worker nor its sandboxes write to the two system paths. When
+the link package carries a server build (`build.json`), the link script
+refuses with exit 85 before changing anything if the pin is missing, so a
+server-built worker never starts without one. A link without a server build
+installs from a published GitHub release and removes any old pin. The
 starter is written with its install root and pin path, and hands both paths
 to the worker as `BAKERY_WORKER_START` and `BAKERY_WORKER_BUILD_TRUST`. It
 also writes the root setup level to `/var/lib/bakery-worker/root-setup.json`.
@@ -485,8 +489,11 @@ and its answer names `workerBuild` (version, key id, public key and
 **Starter.** `bakery-worker-start` runs before every start. It checks each
 release it may start: the file must match its `release.json` digest and size,
 and once a pin exists it must also carry a `signed-manifest.json` that
-verifies against the pin and names that digest and size. Without a pin (a
-release installed from GitHub Releases) the digest check alone applies. On an
+verifies against the pin and names that digest and size. Without a pin, which only a
+release installed from a published GitHub release has, the digest check alone
+applies. It then writes the verified bytes it read to a fresh 0700 directory
+under `<root>/started/`, removes older copies there, and runs that copy, so a
+file swapped into `releases/` after the check is never the one started. On an
 update request it verifies the staged release, copies it into `releases/`,
 records `previous-release.json` and `update-trial.json`, and switches
 `current` with one rename. It counts starts while the trial exists: the new

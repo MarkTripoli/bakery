@@ -475,7 +475,7 @@ async function bin(root: string, args: string[]) {
   };
 }
 
-Deno.test("the shipped command line runs status, doctor, drain and plan with the real probes, and setup says this build has no release origin", async () => {
+Deno.test("the shipped command line runs status, doctor, drain and plan with the real probes, and setup with a release asks the shipped GitHub origin and changes nothing", async () => {
   const root = await tempRoot();
   const releases = releaseOrigin();
   const server = bakery();
@@ -536,7 +536,7 @@ Deno.test("the shipped command line runs status, doctor, drain and plan with the
     );
     assertFalse(plan.out.includes(SECRET));
 
-    const noOrigin = await bin(root, [
+    const shippedOrigin = await bin(root, [
       "setup",
       "--server",
       server.origin,
@@ -547,8 +547,14 @@ Deno.test("the shipped command line runs status, doctor, drain and plan with the
       "--root",
       root,
     ]);
-    assertEquals(noOrigin.code, 2);
-    assertStringIncludes(noOrigin.out + noOrigin.err, "no release origin");
+    assertEquals(shippedOrigin.code, 2);
+    assertStringIncludes(
+      shippedOrigin.out + shippedOrigin.err,
+      "The existing installation was not changed.",
+    );
+    assertFalse(
+      (shippedOrigin.out + shippedOrigin.err).includes("no release origin"),
+    );
 
     const shortcut = await bin(root, [
       "pair",

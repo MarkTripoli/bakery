@@ -10,6 +10,7 @@ import {
   stat,
   writeFile,
 } from "node:fs/promises";
+import { spawnSync } from "node:child_process";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { gunzipSync } from "node:zlib";
@@ -22,7 +23,10 @@ import {
   type ReleaseConfig,
   verifySignedManifest,
 } from "../../packages/worker-bootstrap/src/index.ts";
-import { linuxLinkScript } from "../../packages/worker-bootstrap/src/service-link.ts";
+import {
+  BUILD_TRUST_MISSING_EXIT,
+  linuxLinkScript,
+} from "../../packages/worker-bootstrap/src/service-link.ts";
 import { RELEASE_CONFIG } from "../../packages/worker-bootstrap/src/release-config.ts";
 import { ROOT_SETUP_LEVEL } from "../../packages/worker-bootstrap/src/service-bwrap.ts";
 import {
@@ -396,26 +400,81 @@ test("a server without a build sends link back to the published release", async 
   }
 });
 
+const LINK_BINDING = {
+  version: 1,
+  enrollmentId: null,
+  serverOrigin: SERVER,
+  organizationName: "Acme",
+  name: "box",
+  os: "linux",
+  architecture: "x64",
+  slots: 1,
+  capabilities: [],
+  boundAt: NOW.toISOString(),
+} as never;
+const LINK_SOURCE = "/home/someone/.local/share/bakery-worker";
+const SOURCE_PIN = `'${LINK_SOURCE}/trust/build-trust.json'`;
+
+test("a link with a server build refuses before changing anything when the pin is missing", async () => {
+  const script = linuxLinkScript(
+    LINK_BINDING,
+    LINK_SOURCE,
+    "/usr/bin/node",
+    null,
+    true,
+  );
+  const lines = script.split("\n");
+  const guard = lines.indexOf(
+    `[ -f ${SOURCE_PIN} ] || exit ${BUILD_TRUST_MISSING_EXIT}`,
+  );
+  assert(guard > 0, script);
+  assert(
+    lines.slice(0, guard).every((line) =>
+      !/useradd|install |cp |chown|rm |systemctl (enable|restart)/.test(line)
+    ),
+    script,
+  );
+  assertEquals(BUILD_TRUST_MISSING_EXIT, 85);
+  const dir = await mkdtemp(join(tmpdir(), "bakery-link-pin-"));
+  try {
+    const missing = spawnSync("sh", [
+      "-c",
+      lines[guard]!.replace(SOURCE_PIN, `'${dir}/build-trust.json'`),
+    ]);
+    assertEquals(missing.status, BUILD_TRUST_MISSING_EXIT);
+    await writeFile(join(dir, "build-trust.json"), "{}");
+    const present = spawnSync("sh", [
+      "-c",
+      lines[guard]!.replace(SOURCE_PIN, `'${dir}/build-trust.json'`),
+    ]);
+    assertEquals(present.status, 0);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+  assert(!script.includes(`if [ -f ${SOURCE_PIN} ]`), script);
+});
+
+test("a link without a server build installs from a GitHub release with no pin and removes any old one", () => {
+  const script = linuxLinkScript(LINK_BINDING, LINK_SOURCE, "/usr/bin/node");
+  assert(!script.includes(SOURCE_PIN), script);
+  assert(!script.includes(`exit ${BUILD_TRUST_MISSING_EXIT}`), script);
+  assert(
+    script.split("\n").includes("rm -f '/etc/bakery-worker/build-trust.json'"),
+    script,
+  );
+});
+
 test("the Linux link script carries the build pin into the service state", () => {
   const script = linuxLinkScript(
-    {
-      version: 1,
-      enrollmentId: null,
-      serverOrigin: SERVER,
-      organizationName: "Acme",
-      name: "box",
-      os: "linux",
-      architecture: "x64",
-      slots: 1,
-      capabilities: [],
-      boundAt: NOW.toISOString(),
-    } as never,
-    "/home/someone/.local/share/bakery-worker",
+    LINK_BINDING,
+    LINK_SOURCE,
     "/usr/bin/node",
+    null,
+    true,
   );
   assert(
-    script.includes(
-      "if [ -f '/home/someone/.local/share/bakery-worker/trust/build-trust.json' ]; then install -m 0644 -o root -g root '/home/someone/.local/share/bakery-worker/trust/build-trust.json' '/etc/bakery-worker/build-trust.json'; fi",
+    script.split("\n").includes(
+      `install -m 0644 -o root -g root ${SOURCE_PIN} '/etc/bakery-worker/build-trust.json'`,
     ),
     script,
   );

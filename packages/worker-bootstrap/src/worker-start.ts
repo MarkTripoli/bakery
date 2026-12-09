@@ -2,6 +2,7 @@ import { join } from "node:path";
 
 export const WORKER_START_FILE = "bakery-worker-start";
 export const STAGING_DIRECTORY = "staging";
+export const START_COPY_DIRECTORY = "started";
 const CANDIDATE_DIRECTORY = "candidate";
 export const CANDIDATE_FILE = `${CANDIDATE_DIRECTORY}/bakery-worker`;
 export const SIGNED_MANIFEST_FILE = "signed-manifest.json";
@@ -21,7 +22,7 @@ export function workerStartPath(root: string): string {
 
 const START_PROGRAM: readonly string[] = [
   'import { createHash, createPublicKey, verify } from "node:crypto";',
-  'import { lstatSync, mkdirSync, readFileSync, readlinkSync, renameSync, rmSync, symlinkSync, writeFileSync } from "node:fs";',
+  'import { lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, readlinkSync, renameSync, rmSync, symlinkSync, writeFileSync } from "node:fs";',
   'import { join } from "node:path";',
   "const root = process.argv[1];",
   'const state = join(root, "state");',
@@ -112,16 +113,23 @@ const START_PROGRAM: readonly string[] = [
   "  if (starts >= STARTS && check(releaseDirectory(trial.from)) !== null) current = rollBack(trial.from, trial.to);",
   "  else record(trialPath, { from: trial.from, to: trial.to, starts });",
   "}",
-  "if (check(releaseDirectory(current)) === null) {",
+  "let started = check(releaseDirectory(current));",
+  "if (started === null) {",
   "  const previous = json(previousPath)?.name;",
-  '  if (typeof previous === "string" && NAME.test(previous) && previous !== current && check(releaseDirectory(previous)) !== null) {',
+  '  started = typeof previous === "string" && NAME.test(previous) && previous !== current ? check(releaseDirectory(previous)) : null;',
+  "  if (started !== null) {",
   "    current = rollBack(previous, current, INTEGRITY);",
   "  } else {",
   '    process.stderr.write("REFUSED\\n");',
   "    process.exit(EXIT);",
   "  }",
   "}",
-  "process.stdout.write(current);",
+  `const copies = join(root, ${JSON.stringify(START_COPY_DIRECTORY)});`,
+  "mkdirSync(copies, { recursive: true, mode: 0o700 });",
+  'const copy = mkdtempSync(join(copies, "start-"));',
+  'writeFileSync(join(copy, "bakery-worker"), started.binary, { mode: 0o700 });',
+  "for (const entry of readdirSync(copies)) if (join(copies, entry) !== copy) rmSync(join(copies, entry), { recursive: true, force: true });",
+  'process.stdout.write(join(copy, "bakery-worker"));',
 ];
 
 function quoted(value: string): string {
@@ -148,9 +156,9 @@ export function renderWorkerStart(
     "set -u",
     "root=" + quoted(root),
     "pin=" + quoted(buildTrustFile),
-    "release=$(" + quoted(node) + " --input-type=module -e '" + program +
+    "worker=$(" + quoted(node) + " --input-type=module -e '" + program +
     '\' "$root" "$pin") || exit $?',
-    'BAKERY_WORKER_BUILD_TRUST="$pin" BAKERY_WORKER_START="$0" exec "$root/releases/$release/bakery-worker" "$@"',
+    'BAKERY_WORKER_BUILD_TRUST="$pin" BAKERY_WORKER_START="$0" exec "$worker" "$@"',
     "",
   ].join("\n");
 }

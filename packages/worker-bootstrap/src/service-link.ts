@@ -43,6 +43,7 @@ export const SYSTEMD_TOO_OLD_EXIT = 81;
 export const BWRAP_MISSING_EXIT = 82;
 export const NAMESPACES_REFUSED_EXIT = 83;
 export const APPARMOR_REFUSED_EXIT = 84;
+export const BUILD_TRUST_MISSING_EXIT = 85;
 export const MINIMUM_SYSTEMD = 254;
 export const MISSING_TOOL_EXIT_BASE = 90;
 const SANDBOX_TRIAL = [
@@ -160,6 +161,7 @@ export function linuxLinkScript(
   sourceRoot: string,
   node: string,
   repairOf: string | null = null,
+  serverBuild = false,
 ): string {
   const root = LINK_LINUX_ROOT;
   const account = LINK_LINUX_ACCOUNT;
@@ -191,6 +193,9 @@ export function linuxLinkScript(
   return [
     "set -eu",
     ...repairCheck,
+    ...(serverBuild
+      ? [`[ -f ${buildTrustSource} ] || exit ${BUILD_TRUST_MISSING_EXIT}`]
+      : []),
     "systemd=$(systemctl --version 2>/dev/null | sed -n '1s/^systemd \\([0-9][0-9]*\\).*/\\1/p')",
     `[ "\${systemd:-0}" -ge ${MINIMUM_SYSTEMD} ] || exit ${SYSTEMD_TOO_OLD_EXIT}`,
     `[ -x ${SYSTEM_BWRAP} ] || exit ${BWRAP_MISSING_EXIT}`,
@@ -212,7 +217,9 @@ export function linuxLinkScript(
       quoted(join(root, "bakery-worker-start"))
     }`,
     `install --directory --owner root --group root --mode 0755 ${WORKER_BWRAP_DIRECTORY} ${WORKER_SETUP_DIRECTORY}`,
-    `if [ -f ${buildTrustSource} ]; then install -m 0644 -o root -g root ${buildTrustSource} ${buildTrustTarget}; fi`,
+    serverBuild
+      ? `install -m 0644 -o root -g root ${buildTrustSource} ${buildTrustTarget}`
+      : `rm -f ${buildTrustTarget}`,
     fileFrom(
       renderWorkerStart(node, root, LINKED_BUILD_TRUST_PATH),
       LINKED_WORKER_START,
