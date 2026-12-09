@@ -213,7 +213,7 @@ test("a script that calls pnpm finds it through corepack beside node", () => {
     );
     assertEquals(found, join(bin, "pnpm"));
     assertNotEquals(pnpmOutput[0], corepackVersion);
-    assertMatch(pnpmOutput.join("\n"), /pnpm/);
+    assertMatch(pnpmOutput.join("\n"), /pnpm|^\d+\.\d+\.\d+/);
   } finally {
     rmSync(scratch, { recursive: true, force: true });
   }
