@@ -491,7 +491,13 @@ const LINEAR_TOKEN = "lin_api_reference_token";
 
 function referenceLinear() {
   const requests: { authorization: string | null; query: string }[] = [];
-  const state = { down: false };
+  const state = {
+    down: false,
+    unauthorized: false,
+    graphqlErrors: false,
+    badJson: false,
+    hang: false,
+  };
   const issue = (identifier: string, title: string, extra = {}) => ({
     identifier,
     title,
@@ -515,6 +521,11 @@ function referenceLinear() {
       query: body.query,
     });
     if (state.down) return new Response("{}", { status: 500 });
+    if (state.badJson) return new Response("<html>", { status: 200 });
+    if (state.graphqlErrors) {
+      return Response.json({ errors: [{ message: "nope" }] });
+    }
+    if (state.unauthorized) return new Response("{}", { status: 401 });
     if (headers.get("authorization") !== `Bearer ${LINEAR_TOKEN}`) {
       return new Response("{}", { status: 401 });
     }
@@ -554,15 +565,27 @@ function referenceLinear() {
         : [];
     return Response.json({ data: { issues: { nodes: found } } });
   };
-  const fetcher =
-    ((input: string | URL | Request, init?: RequestInit) =>
-      Promise.resolve(respond(input, init))) as typeof fetch;
+  const fetcher = ((input: string | URL | Request, init?: RequestInit) => {
+    if (state.hang) {
+      return new Promise<Response>((_, reject) =>
+        init?.signal?.addEventListener(
+          "abort",
+          () => reject(new DOMException("aborted", "AbortError")),
+        )
+      );
+    }
+    return Promise.resolve(respond(input, init));
+  }) as typeof fetch;
   return { requests, state, fetcher };
 }
 
-async function connectLinear(fixture: GitHubAppFixture) {
+async function connectLinear(
+  fixture: GitHubAppFixture,
+  organizationId = fixture.organizationId,
+  sharedRegistrationId?: string,
+) {
   const made = { installationId: "", secretIds: [] as string[] };
-  const registrationId = crypto.randomUUID();
+  const registrationId = sharedRegistrationId ?? crypto.randomUUID();
   const sealed = await sealInstallationSecret(
     fixture.secretsKey,
     null,
@@ -581,15 +604,16 @@ async function connectLinear(fixture: GitHubAppFixture) {
       crypto.randomUUID(),
       crypto.randomUUID(),
     ];
-    await transaction.query(
-      `insert into bakery.secrets (id, name) values
-         ($1, 'linear-reference-client-secret'),
-         ($2, 'linear-reference-private-key')`,
-      [clientSecretId, privateKeyId],
-    );
-    made.secretIds.push(clientSecretId, privateKeyId);
-    await transaction.query(
-      `insert into bakery.integration_app_registrations (
+    if (sharedRegistrationId === undefined) {
+      await transaction.query(
+        `insert into bakery.secrets (id, name) values
+           ($1, 'linear-reference-client-secret'),
+           ($2, 'linear-reference-private-key')`,
+        [clientSecretId, privateKeyId],
+      );
+      made.secretIds.push(clientSecretId, privateKeyId);
+      await transaction.query(
+        `insert into bakery.integration_app_registrations (
          id, provider, external_app_id, slug, name, client_id, owner_login,
          owner_id, owner_type, html_url, permissions, events,
          client_secret_id, private_key_secret_id, status, registered_by
@@ -597,14 +621,15 @@ async function connectLinear(fixture: GitHubAppFixture) {
          'Iv1.linearreference', 'acme', 1, 'Organization',
          'https://github.com/apps/linear-reference-test', '{}'::jsonb,
          '[]'::jsonb, $3, $4, 'registered', $5)`,
-      [
-        registrationId,
-        `linear-reference-${registrationId.slice(0, 8)}`,
-        clientSecretId,
-        privateKeyId,
-        fixture.adminId,
-      ],
-    );
+        [
+          registrationId,
+          `linear-reference-${registrationId.slice(0, 8)}`,
+          clientSecretId,
+          privateKeyId,
+          fixture.adminId,
+        ],
+      );
+    }
     await transaction.query(
       `insert into bakery.integration_installations (
          id, provider, registration_id, external_authorization_id,
@@ -623,14 +648,14 @@ async function connectLinear(fixture: GitHubAppFixture) {
          '{}'::jsonb, 'enabled', 'healthy', $5)`,
       [
         crypto.randomUUID(),
-        fixture.organizationId,
+        organizationId,
         installationId,
         externalId,
         fixture.adminId,
       ],
     );
   });
-  return async () => {
+  const drop = async () => {
     const database = fixture.pgDatabase;
     await database.query(
       "delete from bakery.integration_connections where installation_id = $1",
@@ -640,10 +665,12 @@ async function connectLinear(fixture: GitHubAppFixture) {
       "delete from bakery.integration_installations where id = $1",
       [made.installationId],
     );
-    await database.query(
-      "delete from bakery.integration_app_registrations where id = $1",
-      [registrationId],
-    );
+    if (sharedRegistrationId === undefined) {
+      await database.query(
+        "delete from bakery.integration_app_registrations where id = $1",
+        [registrationId],
+      );
+    }
     await database.query(
       "update bakery.secrets set active_version_id = null where id = $1",
       [sealed.secretId],
@@ -657,6 +684,7 @@ async function connectLinear(fixture: GitHubAppFixture) {
       [[sealed.secretId, ...made.secretIds]],
     );
   };
+  return Object.assign(drop, { registrationId });
 }
 
 Deno.test("a Linear issue resolves, is kept as outside content and is offered by @ only once Linear is connected (#1531)", async () => {
@@ -768,6 +796,137 @@ Deno.test("a Linear issue resolves, is kept as outside content and is offered by
     );
   } finally {
     await disconnect?.();
+    await fixture.finish();
+  }
+});
+
+Deno.test("a Linear read stops at every boundary and says why (#1531)", async () => {
+  const linear = referenceLinear();
+  const fixture = await openGitHubAppFixture({
+    referenceFetch: linear.fetcher,
+  });
+  const cleanups: (() => Promise<void>)[] = [];
+  try {
+    const urls = ["https://linear.app/acme/issue/ENG-42/title"];
+    const resolve = async () =>
+      (await expectBody<{ items: Resolved[] }>(
+        await adminJson(fixture, "POST", "/v1/references/resolve", { urls }),
+        200,
+      )).items[0];
+    const search = async (path = "/v1/references/search?query=coupon") => {
+      const body = await expectBody<{
+        groups: { kind: string; items: { type: string | null }[] }[];
+      }>(await adminJson(fixture, "GET", path), 200);
+      return body.groups.find((group) => group.kind === "issue")!.items;
+    };
+    const untouched = async (work: () => Promise<unknown>) => {
+      const before = linear.requests.length;
+      await work();
+      assertEquals(linear.requests.length, before);
+    };
+
+    const otherOrganization = crypto.randomUUID();
+    await fixture.pgDatabase.query(
+      `insert into bakery.organizations (id, name, slug, metadata, created_at, updated_at, version)
+       values ($1, 'Other', $2, '{}'::jsonb, now(), now(), 1)`,
+      [otherOrganization, `other-${otherOrganization}`],
+    );
+    const disconnectOther = await connectLinear(fixture, otherOrganization);
+    cleanups.push(async () => {
+      await disconnectOther();
+      await fixture.pgDatabase.query(
+        "delete from bakery.organizations where id = $1",
+        [otherOrganization],
+      );
+    });
+    await untouched(async () => {
+      const answer = await resolve();
+      assertEquals([answer.status, answer.reason], [
+        "no_access",
+        "not_connected",
+      ]);
+      assertEquals(await search(), []);
+    });
+
+    cleanups.push(
+      await connectLinear(
+        fixture,
+        fixture.organizationId,
+        disconnectOther.registrationId,
+      ),
+    );
+    assertEquals((await resolve()).status, "resolved");
+
+    for (
+      const [column, value, restored] of [
+        ["status", "'disabled'", "'enabled'"],
+        ["archived_at", "now()", "null"],
+      ] as const
+    ) {
+      await fixture.pgDatabase.query(
+        `update bakery.integration_connections set ${column} = ${value}
+          where organization_id = $1 and provider = 'linear'`,
+        [fixture.organizationId],
+      );
+      await untouched(async () => {
+        assertEquals((await resolve()).reason, "not_connected");
+        assertEquals(await search(), []);
+      });
+      await fixture.pgDatabase.query(
+        `update bakery.integration_connections set ${column} = ${restored}
+          where organization_id = $1 and provider = 'linear'`,
+        [fixture.organizationId],
+      );
+    }
+
+    const account = await createServiceAccount(
+      fixture,
+      "refs viewer",
+      "viewer",
+    );
+    const { secret } = await mintToken(fixture, account.id, [
+      "bakery:read",
+    ]);
+    await untouched(async () => {
+      const response = await bearerCall(
+        fixture,
+        "POST",
+        "/v1/references/resolve",
+        secret,
+        { body: { urls } },
+      );
+      assertEquals(response.status, 403, await response.clone().text());
+    });
+
+    await untouched(async () => {
+      assertEquals(
+        (await search("/v1/references/search?query=coupon&limit=1")).length,
+        0,
+      );
+    });
+
+    for (
+      const [mode, status] of [
+        ["unauthorized", "no_access"],
+        ["graphqlErrors", "unavailable"],
+        ["badJson", "unavailable"],
+        ["down", "unavailable"],
+      ] as const
+    ) {
+      linear.state[mode] = true;
+      assertEquals((await resolve()).status, status, mode);
+      assertEquals(await search(), [], mode);
+      linear.state[mode] = false;
+    }
+
+    linear.state.hang = true;
+    const started = Date.now();
+    assertEquals(await search(), []);
+    assert(Date.now() - started < 8_000);
+    linear.state.hang = false;
+    assertEquals((await search()).map((item) => item.type), ["linear.issue"]);
+  } finally {
+    for (const cleanup of cleanups.reverse()) await cleanup();
     await fixture.finish();
   }
 });

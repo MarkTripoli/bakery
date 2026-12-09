@@ -35,6 +35,8 @@ import {
   type McpAnswer,
 } from "./mcp-references.ts";
 import type {
+  LinearHandle,
+  LinearIssueHit,
   LinearReferenceReader,
   LocatedLinear,
   LocatedRepository,
@@ -51,6 +53,7 @@ import {
 } from "./skill-references.ts";
 import { requireWorkTransaction } from "./work-transaction.ts";
 
+const SEARCH_DEADLINE_MS = 4_000;
 const REPOSITORY_READ = "repository:read";
 const INTEGRATION_READ = "integrationConnection:read";
 const SUMMARY_DEADLINE_MS = 8_000;
@@ -73,9 +76,14 @@ type LocatedLinearIssue = Readonly<
 
 type Located = LocatedLink | LocatedSkill | LocatedMcp | LocatedLinearIssue;
 
+export type LiveLinearSearch = Readonly<
+  { handle: LinearHandle; text: string; limit: number }
+>;
+
 type Stage = {
   readonly reader: ReferenceReader;
   readonly linear: LinearReferenceReader;
+  liveSearch?: { wanted: LiveLinearSearch; hits?: readonly LinearIssueHit[] };
   located?: readonly Located[];
   reads?: ReadonlyMap<string, ReferenceRead>;
 };
@@ -95,6 +103,17 @@ const repeatIdentity = (target: ReferenceTarget) =>
     : target.type === "skill"
     ? `skill ${parseSkillReferenceKey(target.key)!.skillId}`
     : `mcp ${parseMcpReferenceKey(target.key)!.connectionId}`;
+
+export function liveLinearHits(
+  context: ActionContext,
+  wanted: LiveLinearSearch,
+): readonly LinearIssueHit[] {
+  const stage = (context as StagedContext)[referenceStage];
+  if (stage === undefined) return [];
+  if (stage.liveSearch?.hits !== undefined) return stage.liveSearch.hits;
+  stage.liveSearch = { wanted };
+  throw new ReferencePreflight();
+}
 
 function detailFor(action: string, input: unknown): ReferenceDetail | null {
   if (action === TaskImplementedAction.ReferencesResolve) return "summary";
@@ -162,6 +181,29 @@ export function createReferenceAuthority(
 ): ActionAuthorityRunner {
   return {
     async run(action, context, input, next) {
+      if (action.name === TaskImplementedAction.ReferencesSearch) {
+        const stage: Stage = { reader, linear };
+        const staged = () =>
+          Object.assign({}, context, { [referenceStage]: stage });
+        try {
+          return await base.run(action, staged(), input, next);
+        } catch (error) {
+          if (!(error instanceof ReferencePreflight)) throw error;
+        }
+        const { wanted } = stage.liveSearch!;
+        stage.liveSearch = {
+          wanted,
+          hits: await linear.search(
+            wanted.handle,
+            wanted,
+            AbortSignal.any([
+              context.signal,
+              AbortSignal.timeout(SEARCH_DEADLINE_MS),
+            ]),
+          ),
+        };
+        return await base.run(action, staged(), input, next);
+      }
       const detail = detailFor(action.name, input);
       if (detail === null) {
         return await base.run(action, context, input, next);

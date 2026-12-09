@@ -9,7 +9,11 @@ import { decodeCursor, encodeCursor } from "../../platform/cursor.ts";
 import type { PgTransactionClient } from "../../platform/database.ts";
 import { scopeAllows } from "../auth/application/scopes.ts";
 import { ELIGIBLE_MEMBER_SQL, memberHolds } from "../conversation/mentions.ts";
-import type { LinearReferenceReader } from "./reference-reader.ts";
+import type {
+  LinearIssueHit,
+  LinearReferenceReader,
+} from "./reference-reader.ts";
+import { liveLinearHits } from "./task-references.ts";
 import { parseLinearReferenceKey } from "@bakery/contracts/references";
 import { requireWorkTransaction } from "./work-transaction.ts";
 
@@ -455,26 +459,34 @@ export function createReferenceSearchHandler(
         ? await decodeCursor(secret, input.cursor, binding)
         : null;
       const limit = input.limit ?? DEFAULT_LIMIT;
-      const live =
+      const liveLimit = Math.floor(limit / 2);
+      let live: readonly LinearIssueHit[] = [];
+      if (
         kind === "issue" && after === null && input.cursor === undefined &&
-          linear !== undefined &&
-          memberHolds(holder, [READ_PERMISSION.connection]) &&
-          (actor.tokenScopes === undefined ||
-            scopeAllows(READ_PERMISSION.connection, actor.tokenScopes))
-          ? await linear.search(transaction, {
-            organizationId,
-            principalId,
+        liveLimit > 0 && linear !== undefined &&
+        memberHolds(holder, [READ_PERMISSION.connection]) &&
+        (actor.tokenScopes === undefined ||
+          scopeAllows(READ_PERMISSION.connection, actor.tokenScopes))
+      ) {
+        const located = await linear.locate(transaction, {
+          organizationId,
+          principalId,
+        });
+        if (located.kind === "readable") {
+          live = liveLinearHits(context, {
+            handle: located.handle,
             text,
-            limit: Math.max(1, Math.floor(limit / 2)),
-          }, context.signal)
-          : [];
+            limit: liveLimit,
+          });
+        }
+      }
       const page = await SEARCHES[kind]({
         transaction,
         organizationId,
         principalId,
         text,
         pattern: likePattern(text),
-        limit: Math.max(1, limit - live.length),
+        limit: limit - live.length,
         after,
       });
       const liveKeys = new Set(live.map((hit) => hit.key));

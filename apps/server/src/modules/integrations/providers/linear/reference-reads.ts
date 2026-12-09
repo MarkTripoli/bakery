@@ -13,6 +13,7 @@ import {
 import { spendRateLimitAttempt } from "../../../auth/adapters/rate-limit-postgres.ts";
 import { openInstallationSecret } from "../../../secrets/installation-secrets.ts";
 import type {
+  LinearHandle,
   LinearIssueHit,
   LinearReferenceReader,
   ReferenceDetail,
@@ -23,8 +24,10 @@ import { decodeSecretSlots } from "../../provider-credential-port.ts";
 export const LINEAR_REFERENCE_BODY_MAX = 40_000;
 export const LINEAR_REFERENCE_COMMENT_MAX = 4_000;
 export const LINEAR_REFERENCE_COMMENTS = 50;
+const COMMENTS_REQUESTED = LINEAR_REFERENCE_COMMENTS + 1;
 const RESPONSE_MAX_BYTES = 1_000_000;
 const READS_PER_PERSON = { max: 100, windowMs: 5 * 60_000 };
+const SEARCHES_PER_PERSON = { max: 300, windowMs: 5 * 60_000 };
 const LINEAR_GRAPHQL = new URL("https://api.linear.app/graphql");
 
 const SUMMARY_QUERY = `
@@ -58,8 +61,6 @@ const RECENT_QUERY = `
   }
 `;
 
-const SEARCH_TIMEOUT_MS = 4_000;
-
 const CONTENT_QUERY = `
   query BakeryReferenceContent($teamKey: String!, $number: Float!, $comments: Int!) {
     issues(
@@ -91,7 +92,7 @@ type IssueNode = {
   title?: string;
   url?: string;
   description?: string | null;
-  state?: Named;
+  state?: (Named & { type?: string }) | null;
   team?: Named;
   assignee?: Named;
   creator?: Named;
@@ -108,15 +109,39 @@ type IssueNode = {
 type GraphqlResponse = {
   data?: {
     issues?: { nodes?: IssueNode[] } | null;
-    searchIssues?: {
-      nodes?: (IssueNode & { state?: Named & { type?: string } })[];
-    } | null;
+    searchIssues?: { nodes?: IssueNode[] } | null;
   } | null;
   errors?: unknown[];
 };
 
+const CONTROL_OR_BIDI = /[\p{Cc}\u200E\u200F\u202A-\u202E\u2066-\u2069]/gu;
+
 const oneLine = (value: string, max: number) =>
-  cut(value.replace(/\s+/g, " ").trim(), max);
+  cut(value.replace(CONTROL_OR_BIDI, " ").replace(/\s+/g, " ").trim(), max);
+
+const timestampOf = (value: string | undefined) =>
+  value !== undefined && Number.isFinite(Date.parse(value))
+    ? new Date(value).toISOString()
+    : "unknown time";
+
+async function boundedText(response: Response): Promise<string | null> {
+  const declared = Number(response.headers.get("content-length"));
+  if (Number.isFinite(declared) && declared > RESPONSE_MAX_BYTES) return null;
+  if (response.body === null) return "";
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder();
+  let received = 0;
+  let text = "";
+  for (let part = await reader.read(); !part.done; part = await reader.read()) {
+    received += part.value.byteLength;
+    if (received > RESPONSE_MAX_BYTES) {
+      await reader.cancel();
+      return null;
+    }
+    text += decoder.decode(part.value, { stream: true });
+  }
+  return text + decoder.decode();
+}
 
 const nameOf = (value: Named) => value?.name ?? "nobody";
 
@@ -137,10 +162,11 @@ function documentOf(issue: IssueNode, withContent: boolean): string {
     "",
   ];
   if (!withContent) return lines.join("\n");
-  const comments = issue.comments?.nodes ?? [];
+  const fetched = issue.comments?.nodes ?? [];
+  const comments = fetched.slice(0, LINEAR_REFERENCE_COMMENTS);
   lines.push("## Comments", "");
   if (comments.length === 0) lines.push("None.", "");
-  if (comments.length >= LINEAR_REFERENCE_COMMENTS) {
+  if (fetched.length > LINEAR_REFERENCE_COMMENTS) {
     lines.push(
       `Only the first ${LINEAR_REFERENCE_COMMENTS} are included.`,
       "",
@@ -148,7 +174,9 @@ function documentOf(issue: IssueNode, withContent: boolean): string {
   }
   for (const comment of comments) {
     lines.push(
-      `### ${oneLine(nameOf(comment.user), 200)}, ${comment.createdAt ?? ""}`,
+      `### ${oneLine(nameOf(comment.user), 200)}, ${
+        timestampOf(comment.createdAt)
+      }`,
       "",
       cut(comment.body ?? "", LINEAR_REFERENCE_COMMENT_MAX),
       "",
@@ -196,14 +224,18 @@ async function accessToken(
   });
 }
 
+function logFailure(reason: string): void {
+  console.warn(JSON.stringify({
+    event: "references.linear_read_failed",
+    error: reason,
+  }));
+}
+
 function failureOf(error: unknown): ReferenceRead {
   if (error instanceof StandardError && error.code === "STATE_CONFLICT") {
     return { kind: "no_access" };
   }
-  console.warn(JSON.stringify({
-    event: "references.linear_read_failed",
-    error: error instanceof Error ? error.name : "unknown",
-  }));
+  logFailure(error instanceof Error ? error.name : "unknown");
   return { kind: "unavailable" };
 }
 
@@ -279,7 +311,7 @@ export function createLinearReferenceReader(
           variables: {
             teamKey: parts.teamKey,
             number: parts.number,
-            ...(withContent ? { comments: LINEAR_REFERENCE_COMMENTS } : {}),
+            ...(withContent ? { comments: COMMENTS_REQUESTED } : {}),
           },
         }),
       });
@@ -287,8 +319,8 @@ export function createLinearReferenceReader(
         return { kind: "no_access" };
       }
       if (!response.ok) return { kind: "unavailable" };
-      const text = await response.text();
-      if (text.length > RESPONSE_MAX_BYTES) return { kind: "unavailable" };
+      const text = await boundedText(response);
+      if (text === null) return { kind: "unavailable" };
       const parsed = JSON.parse(text) as GraphqlResponse;
       if (parsed.errors !== undefined && parsed.errors.length > 0) {
         return { kind: "unavailable" };
@@ -314,40 +346,31 @@ export function createLinearReferenceReader(
   }
 
   async function search(
-    transaction: PgTransactionClient,
-    request: Readonly<{
-      organizationId: string;
-      principalId: string;
-      text: string;
-      limit: number;
-    }>,
+    handle: LinearHandle,
+    request: Readonly<{ text: string; limit: number }>,
     signal: AbortSignal,
   ): Promise<readonly LinearIssueHit[]> {
-    const located = await locate(transaction, request);
-    if (located.kind !== "readable") return [];
+    if (request.limit < 1) return [];
     try {
       const retryAfter = await spendRateLimitAttempt(
         database,
-        `bakery:reference-reads:${request.organizationId}:${request.principalId}`,
-        READS_PER_PERSON,
+        `bakery:reference-search:${handle.organizationId}:${handle.principalId}`,
+        SEARCHES_PER_PERSON,
         Date.now(),
       );
       if (retryAfter !== undefined) return [];
       const token = await accessToken(
         database,
         secretsKey,
-        request.organizationId,
-        located.handle.connectionId,
+        handle.organizationId,
+        handle.connectionId,
       );
       if (token === null) return [];
       const text = request.text.trim();
       const response = await send(LINEAR_GRAPHQL, {
         method: "POST",
         redirect: "error",
-        signal: AbortSignal.any([
-          signal,
-          AbortSignal.timeout(SEARCH_TIMEOUT_MS),
-        ]),
+        signal,
         headers: {
           "content-type": "application/json",
           authorization: `Bearer ${token}`,
@@ -359,21 +382,24 @@ export function createLinearReferenceReader(
             : { term: text, first: request.limit },
         }),
       });
-      if (!response.ok) return [];
-      const body = await response.text();
-      if (body.length > RESPONSE_MAX_BYTES) return [];
+      if (!response.ok) {
+        logFailure(`status_${response.status}`);
+        return [];
+      }
+      const body = await boundedText(response);
+      if (body === null) return [];
       const parsed = JSON.parse(body) as GraphqlResponse;
-      if (parsed.errors !== undefined && parsed.errors.length > 0) return [];
+      if (parsed.errors !== undefined && parsed.errors.length > 0) {
+        logFailure("graphql_errors");
+        return [];
+      }
       const nodes = text === ""
         ? parsed.data?.issues?.nodes
         : parsed.data?.searchIssues?.nodes;
       return (nodes ?? []).flatMap((node) =>
         node.identifier !== undefined &&
           parseLinearReferenceKey(node.identifier) !== null &&
-          (node.state as { type?: string } | null | undefined)?.type !==
-            "completed" &&
-          (node.state as { type?: string } | null | undefined)?.type !==
-            "canceled"
+          node.state?.type !== "completed" && node.state?.type !== "canceled"
           ? [{
             key: node.identifier,
             title: oneLine(node.title ?? node.identifier, 500),

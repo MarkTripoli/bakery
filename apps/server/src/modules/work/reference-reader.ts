@@ -74,13 +74,8 @@ export type LinearIssueHit = Readonly<{
 
 export interface LinearReferenceReader {
   search(
-    transaction: PgTransactionClient,
-    request: Readonly<{
-      organizationId: string;
-      principalId: string;
-      text: string;
-      limit: number;
-    }>,
+    handle: LinearHandle,
+    request: Readonly<{ text: string; limit: number }>,
     signal: AbortSignal,
   ): Promise<readonly LinearIssueHit[]>;
   locate(
