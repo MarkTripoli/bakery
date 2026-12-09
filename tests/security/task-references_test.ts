@@ -1355,16 +1355,42 @@ Deno.test("a Jira issue resolves, is kept as outside content and is offered by @
       ),
       ["PROJ-8"],
     );
-    const unknown = await expectBody<{
+    const dashed = await expectBody<{
       groups: { kind: string; items: unknown[] }[];
     }>(
-      await adminJson(fixture, "GET", "/v1/references/search?query=nope-1"),
+      await adminJson(fixture, "GET", "/v1/references/search?query=-coupon"),
       200,
     );
+    assertEquals(
+      dashed.groups.find((group) => group.kind === "issue")!.items.length,
+      1,
+    );
+    const lastSearch = jira.requests.filter((request) =>
+      request.url.includes("/search/jql")
+    ).at(-1)!;
+    assertStringIncludes(
+      decodeURIComponent(lastSearch.url),
+      'text ~ "coupon*"',
+    );
+    const warnings: string[] = [];
+    const warn = console.warn;
+    console.warn = (line: unknown) => warnings.push(String(line));
+    let unknown;
+    try {
+      unknown = await expectBody<{
+        groups: { kind: string; items: unknown[] }[];
+      }>(
+        await adminJson(fixture, "GET", "/v1/references/search?query=nope-1"),
+        200,
+      );
+    } finally {
+      console.warn = warn;
+    }
     assertEquals(
       unknown.groups.find((group) => group.kind === "issue")!.items,
       [],
     );
+    assertEquals(warnings, []);
 
     cleanups.push(
       await connectTracker(

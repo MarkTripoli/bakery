@@ -480,9 +480,13 @@ export function createReferenceSearchHandler(
         }
         if (handles.length > 0) {
           const share = Math.ceil(liveLimit / handles.length);
-          live = liveTrackerHits(
+          const lists = liveTrackerHits(
             context,
             handles.map((handle) => ({ handle, text, limit: share })),
+          );
+          live = Array.from(
+            { length: share },
+            (_, row) => lists.flatMap((list) => list[row] ?? []),
           ).flat().slice(0, liveLimit);
         }
       }
