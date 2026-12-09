@@ -2,7 +2,12 @@ import { test } from "node:test";
 import { assertEquals } from "../helpers/assert.ts";
 import {
   decodeTunnelData,
+  encodeTunnelData,
   TUNNEL_BODY,
+  TUNNEL_CHUNK_BYTES,
+  TUNNEL_MAX_MESSAGE_BYTES,
+  TUNNEL_MORE,
+  TUNNEL_SOCKET_BINARY,
 } from "../../packages/contracts/src/preview-tunnel.ts";
 import {
   openPreviewTunnel,
@@ -236,5 +241,93 @@ test("a socket opens on the registered port and relays both ways", async () => {
     JSON.stringify({ t: "close", id: 9, code: 4001, reason: "bye" }),
   );
   assertEquals(upstream.readyState, FakeSocket.CLOSED);
+  wire.close();
+});
+
+test("a tunnel the server never readies rejects and closes", async () => {
+  FakeSocket.made = [];
+  const opening = openPreviewTunnel({
+    baseUrl: "http://127.0.0.1:8000",
+    credential: "c",
+    protocolVersion: "2",
+    attemptId: "a",
+    lease,
+    port: 5173,
+    WebSocket: FakeSocket as unknown as typeof WebSocket,
+    readyTimeoutMs: 1,
+  });
+  const wire = FakeSocket.made[0]!;
+  wire.open();
+  let error = "";
+  try {
+    await opening;
+  } catch (caught) {
+    error = (caught as Error).message;
+  }
+  assertEquals(error, "PREVIEW_TUNNEL_NOT_READY");
+  assertEquals(wire.readyState, FakeSocket.CLOSED);
+});
+
+test("a request body reaches the app, and one the app does not read is cut off", async () => {
+  const bodies: (ReadableStream<Uint8Array> | null)[] = [];
+  const signals: AbortSignal[] = [];
+  const fetcher = ((_url: string, init: RequestInit) => {
+    bodies.push(init.body as ReadableStream<Uint8Array> | null);
+    signals.push(init.signal!);
+    return new Promise<Response>(() => {});
+  }) as unknown as typeof fetch;
+  const { wire } = await connected(fetcher);
+  wire.deliver(
+    JSON.stringify({
+      t: "http",
+      id: 3,
+      method: "POST",
+      path: "/",
+      headers: [],
+    }),
+  );
+  await settle();
+  const chunk = new Uint8Array(TUNNEL_CHUNK_BYTES);
+  const frames = TUNNEL_MAX_MESSAGE_BYTES / TUNNEL_CHUNK_BYTES + 1;
+  for (let i = 0; i < frames; i++) {
+    wire.deliver(encodeTunnelData(TUNNEL_BODY, 3, chunk));
+  }
+  assertEquals(bodies.length, 1);
+  assertEquals(signals[0]!.aborted, true);
+  assertEquals(
+    controls(wire).filter((item) => item.t === "error").map((item) => item.id),
+    [3],
+  );
+  wire.close();
+});
+
+test("a socket message larger than the limit closes that socket only", async () => {
+  const { wire } = await connected(fetch);
+  wire.deliver(
+    JSON.stringify({
+      t: "socket",
+      id: 5,
+      path: "/",
+      headers: [],
+      protocols: [],
+    }),
+  );
+  const upstream = FakeSocket.made[1]!;
+  upstream.open();
+  const chunk = new Uint8Array(TUNNEL_CHUNK_BYTES);
+  const frames = TUNNEL_MAX_MESSAGE_BYTES / TUNNEL_CHUNK_BYTES + 1;
+  for (let i = 0; i < frames; i++) {
+    wire.deliver(
+      encodeTunnelData(TUNNEL_SOCKET_BINARY | TUNNEL_MORE, 5, chunk),
+    );
+  }
+  assertEquals(upstream.readyState, FakeSocket.CLOSED);
+  assertEquals(controls(wire).at(-1), {
+    t: "close",
+    id: 5,
+    code: 1009,
+    reason: "",
+  });
+  assertEquals(wire.readyState, FakeSocket.OPEN);
   wire.close();
 });

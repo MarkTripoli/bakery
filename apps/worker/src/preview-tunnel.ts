@@ -18,7 +18,7 @@ import {
 
 const UPSTREAM_HOST = "localhost";
 const MAX_STREAMS = 256;
-const MAX_BUFFERED_BYTES = 8 * 1024 * 1024;
+const MAX_PENDING_BYTES = 8 * 1024 * 1024;
 const READY_TIMEOUT_MS = 10_000;
 const METHOD_PATTERN = /^[A-Z]{1,16}$/;
 const REQUEST_DROPPED = new Set([
@@ -137,7 +137,7 @@ class TunnelClient {
 
   async #drained(): Promise<void> {
     while (
-      this.#wire.bufferedAmount > MAX_BUFFERED_BYTES &&
+      this.#wire.bufferedAmount > MAX_PENDING_BYTES &&
       this.#wire.readyState === this.#WebSocket.OPEN
     ) {
       await new Promise((resolve) => setTimeout(resolve, 10));
@@ -247,7 +247,7 @@ class TunnelClient {
         start: (controller) => {
           stream.body = controller;
         },
-      })
+      }, new ByteLengthQueuingStrategy({ highWaterMark: MAX_PENDING_BYTES }))
       : null;
     this.#streams.set(id, stream);
     void this.#forward(id, stream, method, path, requestHeaders, body);
@@ -359,13 +359,15 @@ class TunnelClient {
       const bytes = text
         ? new TextEncoder().encode(event.data as string)
         : new Uint8Array(event.data as ArrayBuffer);
+      const tooBig = bytes.byteLength > TUNNEL_MAX_MESSAGE_BYTES;
       if (
-        bytes.byteLength > TUNNEL_MAX_MESSAGE_BYTES ||
-        this.#wire.bufferedAmount + bytes.byteLength > MAX_BUFFERED_BYTES
+        tooBig ||
+        this.#wire.bufferedAmount + bytes.byteLength > MAX_PENDING_BYTES
       ) {
+        const code = tooBig ? 1009 : 1013;
         this.#streams.delete(id);
-        upstream.close(1009, "message too big");
-        this.#control({ t: "close", id, code: 1009, reason: "" });
+        upstream.close(code, "");
+        this.#control({ t: "close", id, code, reason: "" });
         return;
       }
       const kind = text ? TUNNEL_SOCKET_TEXT : TUNNEL_SOCKET_BINARY;
@@ -400,6 +402,12 @@ class TunnelClient {
     if (stream === undefined) return true;
     if (decoded.kind === TUNNEL_BODY) {
       if (stream.kind !== "http" || stream.body === null) return false;
+      if ((stream.body.desiredSize ?? 0) < decoded.payload.byteLength) {
+        this.#streams.delete(decoded.id);
+        stream.abort.abort();
+        this.#control({ t: "error", id: decoded.id });
+        return true;
+      }
       stream.body.enqueue(decoded.payload.slice());
       return true;
     }
@@ -431,7 +439,12 @@ class TunnelClient {
     stream.partial = [];
     stream.partialBytes = 0;
     stream.partialKind = null;
-    if (stream.upstream.readyState !== this.#WebSocket.OPEN) return true;
+    if (stream.upstream.readyState !== this.#WebSocket.OPEN) {
+      this.#streams.delete(decoded.id);
+      stream.upstream.close(1000, "");
+      this.#control({ t: "close", id: decoded.id, code: 1011, reason: "" });
+      return true;
+    }
     stream.upstream.send(
       base === TUNNEL_SOCKET_TEXT ? new TextDecoder().decode(whole) : whole,
     );
@@ -444,6 +457,17 @@ class TunnelClient {
       if (stream.kind === "http") stream.abort.abort();
       else stream.upstream.close(1000, "");
     }
+  }
+}
+
+function isReady(data: unknown): boolean {
+  if (typeof data !== "string") return false;
+  try {
+    const parsed = JSON.parse(data) as { t?: unknown } | null;
+    return parsed !== null && typeof parsed === "object" &&
+      parsed.t === "ready";
+  } catch {
+    return false;
   }
 }
 
@@ -474,9 +498,7 @@ export function openPreviewTunnel(
     };
     wire.onmessage = (event: MessageEvent) => {
       if (!ready) {
-        if (
-          typeof event.data === "string" && event.data === '{"t":"ready"}'
-        ) {
+        if (isReady(event.data)) {
           ready = true;
           clearTimeout(timer);
           resolve({ closed, close: () => wire.close(1000, "") });
