@@ -25,7 +25,12 @@ import {
 import { withWorkerFixture } from "../helpers/worker-execution/scenarios.ts";
 import { rolePermissions } from "../../apps/server/src/modules/auth/application/permissions.ts";
 
-type Choice = { agentId: string; name: string; state: string } | null;
+type Choice = {
+  agentId: string;
+  name: string;
+  state: string;
+  model: string | null;
+} | null;
 type Defaults = { writer: Choice; reviewer: Choice; version: number };
 type Preset = {
   id: string;
@@ -394,13 +399,21 @@ Deno.test("a repository-free content run is admitted with the organization's def
       200,
     );
     assertEquals((await defaults(fixture)).reviewer?.state, "turned_off");
+    const writerModel = (await fixture.pgDatabase.query<{ model: string }>(
+      "select config->'billing'->>'model' as model from bakery.agent_versions where id = $1",
+      [writer.versionId],
+    )).rows[0]!.model;
     assertEquals(
-      (await options(fixture, 1)).map((option) => [option.name, option.state])
+      (await options(fixture, 1)).map((option) => [
+        option.name,
+        option.state,
+        option.model,
+      ])
         .sort(),
       [
-        [await agentName(fixture, writer.agentId), "ready"],
-        [await agentName(fixture, reviewer.agentId), "turned_off"],
-        ["No version", "cannot_run_model"],
+        [await agentName(fixture, writer.agentId), "ready", writerModel],
+        [await agentName(fixture, reviewer.agentId), "turned_off", null],
+        ["No version", "cannot_run_model", null],
       ].sort(),
     );
     assertEquals((await contentAvailability(fixture)).reasons, [
