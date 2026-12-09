@@ -1,6 +1,10 @@
 import type { KeyboardEvent, PointerEvent } from "react";
 import { useRef, useState } from "react";
-import { nextResizeValue, type ResizeEdge } from "./resize-math.ts";
+import {
+  nextResizeValue,
+  railKeyAction,
+  type ResizeEdge,
+} from "./resize-math.ts";
 import "./resize-handle.css";
 
 export type ResizeHandleProps = Readonly<{
@@ -72,9 +76,14 @@ export function ResizeHandle(
     delete document.documentElement.dataset.resizing;
   };
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
-    if (
-      onToggle && (event.key === "Enter" || (collapsed && event.key === "End"))
-    ) {
+    if (collapsed) {
+      if (onToggle && railKeyAction(event.key) === "expand") {
+        event.preventDefault();
+        onToggle();
+      }
+      return;
+    }
+    if (onToggle && event.key === "Enter") {
       event.preventDefault();
       onToggle();
       return;

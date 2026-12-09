@@ -17,3 +17,9 @@ export function nextResizeValue(
   if (key === "End") return max;
   return null;
 }
+
+export type RailKeyAction = "expand" | "ignore";
+
+export function railKeyAction(key: string): RailKeyAction {
+  return key === "Enter" || key === "End" ? "expand" : "ignore";
+}

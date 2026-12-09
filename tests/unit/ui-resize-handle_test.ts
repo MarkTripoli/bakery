@@ -2,6 +2,7 @@ import { test } from "node:test";
 import { assertEquals } from "../helpers/assert.ts";
 import {
   nextResizeValue,
+  railKeyAction,
   RESIZE_KEY_STEP,
 } from "../../packages/ui/src/atoms/resize-math.ts";
 import {
@@ -74,4 +75,12 @@ test("the menu becomes the icon rail at 1024-1099 and when collapsed", () => {
 test("phones get no handles", () => {
   const phone = applySidebars(DEFAULT_SIDEBARS, 390);
   assertEquals([phone.menu.resizable, phone.tools.resizable], [false, false]);
+});
+
+test("on the collapsed rail only Enter and End expand the menu", () => {
+  assertEquals(railKeyAction("Enter"), "expand");
+  assertEquals(railKeyAction("End"), "expand");
+  for (const key of ["ArrowLeft", "ArrowRight", "Home", "Tab", "a"]) {
+    assertEquals(railKeyAction(key), "ignore");
+  }
 });
