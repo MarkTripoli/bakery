@@ -104,33 +104,6 @@ import {
   redactionSourceDir,
 } from "./model-key.ts";
 
-/**
- * The real Codex harness adapter. It runs the pinned,
- * non-interactive `codex exec` batch interface in the assignment's prepared
- * repository worktree. Per the harness-adapter contract
- * (docs/technical-design/05-runtime-and-protocols.md) this adapter owns the
- * subprocess pipes and relies on the operator's already-authorized local
- * Codex login; Bakery receives only normalized bounded evidence: exit status,
- * the actual Git revision after the run, and artifacts published through the
- * existing `PublishArtifact` byte boundary.
- *
- * Each run gets an isolated per-attempt HOME and CODEX_HOME. Only the
- * operator's `auth.json` is copied in (never config, history or sessions), and
- * a missing login fails closed as `CODEX_HARNESS_CREDENTIAL_UNAVAILABLE`.
- *
- * Before each run the adapter probes `codex --version` and records the
- * first line as `codexVersion` on the result, so the version that produced a
- * patch is evidence rather than an assumption.
- *
- * `harness.repair` runs the same batch interface from a repair prompt (the
- * blocking findings and failed checks of one candidate) after proving the clean
- * worktree sits at exactly the revision to repair.
- *
- * `codex exec` proves batch execution only. This adapter never advertises
- * steer, resume, or follow-up capabilities, and it contains no API-billing
- * fallback.
- */
-
 const CODEX_ACTION = "harness.implement";
 const CODEX_AUTH_FILE = "auth.json";
 const MAX_CODEX_AUTH_BYTES = 64 * 1024;
