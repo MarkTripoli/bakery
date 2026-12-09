@@ -427,6 +427,9 @@ Deno.test("every task action has one fail-closed HTTP case", async () => {
     deleteDependency: () => null as never,
     targetGet: () => null as never,
     targetSave: () => null as never,
+    previewGet: () => null as never,
+    previewStart: () => null as never,
+    previewStop: () => null as never,
     referencesResolve: () => null as never,
     referencesSearch: () => null as never,
     referencesList: () => null as never,
@@ -491,6 +494,23 @@ Deno.test("every task action has one fail-closed HTTP case", async () => {
       }),
     ],
     ["taskTargets.get", new Request(`http://test/v1/tasks/${id}/target`)],
+    ["taskPreview.get", new Request(`http://test/v1/tasks/${id}/preview`)],
+    [
+      "taskPreview.start",
+      new Request(`http://test/v1/tasks/${id}/preview/start`, {
+        method: "POST",
+        body: JSON.stringify({}),
+        headers: { "content-type": "application/json" },
+      }),
+    ],
+    [
+      "taskPreview.stop",
+      new Request(`http://test/v1/tasks/${id}/preview/stop`, {
+        method: "POST",
+        body: JSON.stringify({}),
+        headers: { "content-type": "application/json" },
+      }),
+    ],
     [
       "taskTargets.save",
       new Request(`http://test/v1/tasks/${id}/target/save`, {

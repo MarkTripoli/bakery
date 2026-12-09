@@ -231,8 +231,8 @@
   padding-inline-start: var(--space-4);
 }
 .ui-stack--card {
-  background: var(--bg-workspace);
-  border: var(--border-default) solid var(--border-hairline);
+  background: var(--background);
+  border: var(--border-default) solid var(--border);
   border-radius: var(--radius-md);
   box-shadow: var(--shadow-card);
   padding: var(--space-4);
@@ -390,13 +390,13 @@
 }
 .ui-divider {
   border: var(--border-none);
-  border-block-start: var(--border-default) solid var(--border-hairline);
+  border-block-start: var(--border-default) solid var(--border);
   margin: var(--space-0);
 }
 .ui-divider--vertical {
   align-self: stretch;
   border-block-start: var(--border-none);
-  border-inline-start: var(--border-default) solid var(--border-hairline);
+  border-inline-start: var(--border-default) solid var(--border);
   inline-size: var(--border-default);
 }
 .ui-icon {
@@ -415,7 +415,7 @@
   min-inline-size: 0;
 }
 .ui-logo-mark--inverse {
-  color: var(--bg-workspace);
+  color: var(--background);
 }
 .ui-logo-mark img {
   block-size: var(--size-logo);
@@ -525,8 +525,8 @@
 }
 .ui-provider-mark__tile {
   align-items: center;
-  background: var(--bg-subtle);
-  border: var(--border-default) solid var(--border-hairline);
+  background: var(--muted);
+  border: var(--border-default) solid var(--border);
   border-radius: var(--radius-sm);
   box-sizing: border-box;
   color: var(--ink-primary);
@@ -550,7 +550,7 @@
 /* A plugin's own page: a frame that fills its parent and scrolls inside. The
    frame has no border of its own; Bakery's strip above it draws the edge. */
 .ui-sealed-frame {
-  background: var(--bg-panel);
+  background: var(--card);
   block-size: 100%;
   /* It fills the rest of the window, on a phone as on a desktop. */
   min-block-size: 70dvh;
@@ -565,7 +565,7 @@
 }
 .ui-media-poster {
   align-items: center;
-  background: var(--bg-subtle);
+  background: var(--muted);
   border-radius: var(--radius-sm);
   color: var(--ink-secondary);
   display: inline-flex;

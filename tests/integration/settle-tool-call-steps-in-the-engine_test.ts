@@ -170,6 +170,25 @@ Deno.test("a tool.call write is settled by the engine through one keyed ledger e
     ]);
   }));
 
+Deno.test("without spend limits a tool.call with a cost ceiling reserves nothing", () =>
+  withWorkerFixture(async (fixture) => {
+    const github = fakeGithub();
+    const { seeded, repository } = await atTheToolCall(fixture, github);
+    await fixture.pgDatabase.query(
+      "delete from bakery.organization_spend_settings where organization_id = $1",
+      [fixture.organizationId],
+    );
+    const key = await repository.findNext(seeded.job.runId, seeded.owner);
+    assert(key !== undefined);
+    await repository.admit(key, seeded.owner);
+    assertEquals(
+      (await step(fixture, seeded.job.runId)).status,
+      "completed",
+    );
+    assertEquals(github.posts(), 1);
+    assertEquals(await reservationsOf(fixture, seeded.job.runId), []);
+  }));
+
 Deno.test("a tool.call step replayed after a crash finds its effect and sends nothing twice (#435)", () =>
   withWorkerFixture(async (fixture) => {
     const github = fakeGithub();

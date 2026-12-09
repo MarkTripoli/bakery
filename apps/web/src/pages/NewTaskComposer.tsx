@@ -74,6 +74,7 @@ import {
   targetNote as composerTargetNote,
 } from "./task-composer-labels.ts";
 import { CONTENT_TASK_TYPE } from "./content-task.ts";
+import { useSpendLimits } from "./use-spend-limits.ts";
 import {
   admissionRefusal,
   writeAdmissionRefusal,
@@ -423,14 +424,16 @@ export function NewTaskComposer(
   const noWorkflow = targeting && presets.data !== undefined &&
     offered.length === 0;
   const targetUnread = targeting && targetFile.state !== "ready";
-  const submitBlock = targetUnread || (targeting && preset === undefined)
-    ? {
-      describedBy: [
-        targetUnread ? targetReasonId : null,
-        noWorkflow ? noWorkflowReasonId : null,
-      ].filter(Boolean).join(" ") || undefined,
-    }
-    : undefined;
+  const { limited: spendLimited, pending: spendPending } = useSpendLimits();
+  const submitBlock =
+    targetUnread || spendPending || (targeting && preset === undefined)
+      ? {
+        describedBy: [
+          targetUnread ? targetReasonId : null,
+          noWorkflow ? noWorkflowReasonId : null,
+        ].filter(Boolean).join(" ") || undefined,
+      }
+      : undefined;
   const declaresGates = preset !== undefined &&
     presetDeclaresGates(preset.definition);
   const repositoryFree = preset !== undefined &&
@@ -561,7 +564,7 @@ export function NewTaskComposer(
       : minimumBudget,
     repositoryFree,
     targeting ? { saves: savesTo(targetFile) } : null,
-    preset?.id === VIDEO_PRESET_ID
+    spendLimited && preset?.id === VIDEO_PRESET_ID
       ? validBudget(budget)
         ? new Intl.NumberFormat(locale, { style: "currency", currency: "USD" })
           .format(Number(budget))
@@ -750,6 +753,9 @@ export function NewTaskComposer(
     await navigate({ to: "/tasks/$taskId", params: { taskId } });
   };
 
+  const budgetInput = () =>
+    spendLimited ? { budgetLimitUsd: budget.trim() } : {};
+
   const repositoryTask = (
     startProfileId?: string,
   ): ComposerSubmission | null => {
@@ -757,7 +763,7 @@ export function NewTaskComposer(
     const profileId = startProfileId ?? repository.activeProfileId;
     if (
       !planning && preset !== undefined &&
-      (profileId === null || !validBudget(budget))
+      (profileId === null || (spendLimited && !validBudget(budget)))
     ) {
       return null;
     }
@@ -797,7 +803,7 @@ export function NewTaskComposer(
         presetId: preset.id,
         repositoryProfileId: profileId,
         executionMode: "repository",
-        budgetLimitUsd: budget.trim(),
+        ...budgetInput(),
         ...(agentPick === "" ? {} : { agentId: agentPick }),
         ...(machinePick === "" ? {} : { workerHostId: machinePick }),
         ...signOff,
@@ -814,7 +820,7 @@ export function NewTaskComposer(
 
   const writingTask = (presetId: RunCreate["presetId"]) => {
     const sent = sendable(values.description, promptChips);
-    return validBudget(budget)
+    return !spendLimited || validBudget(budget)
       ? {
         task: {
           taskType: CONTENT_TASK_TYPE,
@@ -828,7 +834,7 @@ export function NewTaskComposer(
         run: {
           presetId,
           executionMode: "cloud_only" as const,
-          budgetLimitUsd: budget.trim(),
+          ...budgetInput(),
           ...(mediaConnections.length > 1 ? { mediaConnectionId } : {}),
         },
         ...(sent.chips.length === 0 ? {} : { chips: sent.chips }),
@@ -1170,6 +1176,7 @@ export function NewTaskComposer(
         }}
         issues={{
           searchLabel: t("tasks.composer.issues.search"),
+          clearSearchLabel: t("core.actions.clearSearch"),
           searchPlaceholder: t("tasks.composer.issues.search"),
           query: issueQuery,
           onQuery: setIssueQuery,
@@ -1412,7 +1419,7 @@ export function NewTaskComposer(
           : preset === undefined || preset.id === SINGLE_AGENT_PRESET_ID
           ? undefined
           : presetCopy(t, preset.id).description}
-        budgeted={preset !== undefined}
+        budgeted={preset !== undefined && spendLimited}
         moreOpen={targeting || planFirst || values.presetId !== "" ||
           setupReasons.includes("budget_below_reservation")}
         note={startNote}

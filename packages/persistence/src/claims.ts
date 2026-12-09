@@ -4,7 +4,11 @@ import {
 } from "@bakery/contracts/workflow-action-registry";
 import type { PgTransactionClient } from "./postgres.ts";
 import { StandardError } from "@bakery/contracts/http";
-import { jobAssignmentPayloadSchema } from "@bakery/contracts/contracts";
+import {
+  jobAssignmentPayloadSchema,
+  unfundedJobAssignmentPayloadSchema,
+} from "@bakery/contracts/contracts";
+import { spendLimitsEnforced } from "./spend-limits.ts";
 import { admitRepositoryExecutionJob } from "./repository-admission.ts";
 import { hostMeetsJobRequirements } from "./job-platform.ts";
 import {
@@ -21,6 +25,7 @@ import {
 } from "./machine-readiness.ts";
 import { appendAudit, appendDomainEvent } from "./event-audit.ts";
 import { executionActionCapabilities } from "./action-admission.ts";
+import { PREVIEW_RUN_ACTION } from "./preview-starts.ts";
 import {
   otherLiveFolderWriterSql,
   takeFilesFolder,
@@ -528,6 +533,15 @@ export function createClaimsRepository(
              )
            )
            or (
+             jobs.run_step_id is null and jobs.action = 'preview.run'
+             and exists (
+               select 1 from bakery.preview_starts queued_start
+                where queued_start.organization_id = jobs.organization_id
+                  and queued_start.job_id = jobs.id
+                  and queued_start.status = 'queued'
+             )
+           )
+           or (
              jobs.run_step_id is null and jobs.action = 'repository.inspect'
              and exists (
                select 1 from bakery.repository_onboardings onboarding
@@ -651,6 +665,10 @@ export function createClaimsRepository(
       // Bound durable writes and retained locks without starving valid work
       // behind temporarily ineligible rows, whose savepoints are rolled back.
       let invalidCandidates = 0;
+      const enforced = await spendLimitsEnforced(transaction, organizationId);
+      const payloadSchema = enforced
+        ? jobAssignmentPayloadSchema
+        : unfundedJobAssignmentPayloadSchema;
       while (invalidCandidates < MAX_INVALID_ASSIGNMENTS_PER_CLAIM) {
         await transaction.query("savepoint claim_candidate");
         const jobs = await transaction.query<{
@@ -704,7 +722,10 @@ export function createClaimsRepository(
           await transaction.query("release savepoint claim_candidate");
           continue;
         }
-        if (row.action !== "repository.inspect") {
+        if (
+          row.action !== "repository.inspect" &&
+          row.action !== PREVIEW_RUN_ACTION
+        ) {
           try {
             const requirements = row.action === COORDINATOR_TURN_ACTION
               ? await admitCoordinatorTurnJob(
@@ -782,8 +803,8 @@ export function createClaimsRepository(
           billing: row.billing,
           installationReservationId: row.installation_reservation_id,
         };
-        const parsed = jobAssignmentPayloadSchema.safeParse(payload);
-        const unfunded = parsed.success &&
+        const parsed = payloadSchema.safeParse(payload);
+        const unfunded = enforced && parsed.success &&
           executionActionCapabilities(row.action).includes("model") &&
           !await (row.action === COORDINATOR_TURN_ACTION
             ? hasHeldCoordinatorTurnReservation(transaction, {

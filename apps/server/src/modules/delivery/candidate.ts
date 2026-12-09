@@ -28,6 +28,21 @@ import type {
   RequirementEvaluation,
 } from "./verdict.ts";
 
+export async function loadRunHeadSha(
+  transaction: PgTransactionClient,
+  input: { readonly organizationId: string; readonly runId: string },
+): Promise<string> {
+  const run = await transaction.query<{ snapshot: unknown }>(
+    `select snapshot from bakery.workflow_runs
+      where organization_id = $1 and id = $2`,
+    [input.organizationId, input.runId],
+  );
+  return candidateHeadSha(
+    run.rows[0]?.snapshot,
+    await loadStepOutputs(transaction, input),
+  );
+}
+
 /**
  * The delivery gate for a run's candidate (issue #94): whether the candidate
  * may merge, answered only from stored facts. A merge consumer (#97) calls

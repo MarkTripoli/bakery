@@ -191,10 +191,20 @@ async function mockComposer(
     taskAfterRun?: () => unknown;
     presets?: unknown[];
     repositories?: unknown[];
+    spendLimits?: boolean | "unread";
   } = {},
 ): Promise<Seen> {
   const seen: Seen = { tasks: [], runs: [], messages: [] };
   let created = false;
+  await page.route(
+    "**/v1/spend-settings",
+    (route) =>
+      options.spendLimits === "unread"
+        ? route.fulfill({ status: 500, json: {} })
+        : route.fulfill({
+          json: { enforceLimits: options.spendLimits ?? true, version: 1 },
+        }),
+  );
   await page.route(
     "**/v1/repositories?*",
     (route) =>
@@ -823,6 +833,24 @@ test("submit sends one task then one preset run on one scoped intent and opens t
   expect(await page.evaluate((key) => sessionStorage.getItem(key), intentKey))
     .toBeNull();
 });
+
+for (const spendLimits of [false, "unread"] as const) {
+  test(`with spend limits ${spendLimits || "off"} the composer asks for no budget`, async ({ page }) => {
+    const seen = await mockComposer(page, { spendLimits });
+    await page.goto("/tasks/new");
+    await fill(page);
+    await expect(field.start(page)).toBeVisible();
+    await expect(field.budget(page)).toHaveCount(0);
+    await expect(form(page)).not.toContainText("stops at this limit");
+    await field.start(page).click();
+    await expect(page).toHaveURL(new RegExp(`/tasks/${taskId}$`));
+    expect(seen.runs[0].body).toEqual({
+      presetId: "fixed-coding",
+      repositoryProfileId: profileId,
+      executionMode: "repository",
+    });
+  });
+}
 
 test("the agent and the machine chosen on the form are sent with the run", async ({ page }) => {
   const seen = await mockComposer(page);
@@ -3456,6 +3484,18 @@ const tagItems = {
     connected: true,
     id: null,
   },
+  jiraIssue: {
+    kind: "issue",
+    type: "jira.issue",
+    key: "PAY-9",
+    label: "Issue PAY-9",
+    title: "Refund email shows the wrong total",
+    state: "To Do",
+    provider: "jira",
+    href: null,
+    connected: true,
+    id: null,
+  },
   mcp: {
     kind: "mcp_server",
     type: "mcp.connection",
@@ -3484,7 +3524,7 @@ const tagItems = {
 
 async function mockTags(
   page: Page,
-  options: { mcp?: boolean; linear?: boolean } = {},
+  options: { mcp?: boolean; linear?: boolean; jira?: boolean } = {},
 ) {
   const queries: string[] = [];
   await page.route("**/v1/references/search*", (route) => {
@@ -3502,6 +3542,7 @@ async function mockTags(
             kind: "issue",
             items: [
               ...(options.linear ? [tagItems.linearIssue] : []),
+              ...(options.jira ? [tagItems.jiraIssue] : []),
               tagItems.issue,
             ].filter(keep),
             nextCursor: null,
@@ -3613,6 +3654,7 @@ const pullUrl = "https://github.com/example/web/pull/219";
 const apiUrl = "https://github.com/example/api";
 const linearUrl = "https://linear.app/example/issue/ENG-42/checkout-fails";
 const lockedLinearUrl = "https://linear.app/example/issue/OPS-7/rotate-keys";
+const jiraUrl = "https://example.atlassian.net/browse/PAY-9";
 const apiRepositoryId = "00000000-0000-4000-8000-0000000000c5";
 
 const resolveItems: Record<string, Record<string, unknown>> = {
@@ -3664,6 +3706,16 @@ const resolveItems: Record<string, Record<string, unknown>> = {
     href: linearUrl,
     title: "Checkout fails on retry",
     state: "In Progress",
+    reason: null,
+  },
+  [jiraUrl]: {
+    status: "resolved",
+    type: "jira.issue",
+    key: "PAY-9",
+    label: "Issue PAY-9",
+    href: jiraUrl,
+    title: "Refund email shows the wrong total",
+    state: "To Do",
     reason: null,
   },
   [lockedLinearUrl]: {
@@ -4038,4 +4090,65 @@ test("a Linear link the workspace cannot read stays a link and says which accoun
   await expect(page).toHaveURL(new RegExp(`/tasks/${taskId}$`));
   expect(seen.tasks[0].body).toMatchObject({ description: lockedLinearUrl });
   expect(seen.tasks[0].body).not.toHaveProperty("references");
+});
+
+test("a Jira issue in the @ list becomes a chip that is sent as a Jira reference", async ({ page }) => {
+  await mockTags(page, { jira: true });
+  const seen = await startSkillPrompt(page);
+  await page.keyboard.type("Fix @PAY-9");
+  await expect(tagMenu(page).getByRole("option")).toHaveCount(1);
+  await expect(tagMenu(page).getByRole("option")).toContainText(
+    "Issue PAY-9Refund email shows the wrong total",
+  );
+  await still(page, "composer-jira-menu");
+  await page.keyboard.press("Enter");
+  await expect(
+    field.description(page).getByRole("img", {
+      name: "Jira issue PAY-9, Refund email shows the wrong total",
+    }),
+  ).toBeVisible();
+  await field.start(page).click();
+  await expect(page).toHaveURL(new RegExp(`/tasks/${taskId}$`));
+  expect(seen.tasks[0].body).toMatchObject({
+    description: "Fix [ref:1] ",
+    references: [{ type: "jira.issue", key: "PAY-9" }],
+  });
+});
+
+test("a pasted Jira link becomes a chip that resolves and opens in Jira", async ({ page }) => {
+  const resolving = await mockResolve(page);
+  const seen = await startSkillPrompt(page);
+  const editor = field.description(page);
+  await pasteText(page, "See " + jiraUrl);
+  await expect(
+    editor.getByRole("button", {
+      name: "Looking up example.atlassian.net/browse/PAY-9",
+    }),
+  ).toBeVisible();
+  resolving.release();
+  const chip = editor.getByRole("button", {
+    name: "Jira issue PAY-9, Refund email shows the wrong total",
+  });
+  await expect(chip).toBeVisible();
+  expect(resolving.asked).toEqual([[jiraUrl]]);
+  await still(page, "composer-jira-resolved");
+  await chip.click();
+  const card = page.getByRole("dialog");
+  await expect(card).toContainText("Jira issue");
+  await expect(card).toContainText("To Do");
+  await expect(card.getByRole("link", { name: "Open in Jira" }))
+    .toHaveAttribute("href", jiraUrl);
+  expect(
+    (await new AxeBuilder({ page }).analyze()).violations.map((violation) =>
+      violation.id
+    ),
+  ).toEqual([]);
+  await still(page, "composer-jira-card");
+  await page.keyboard.press("Escape");
+  await field.start(page).click();
+  await expect(page).toHaveURL(new RegExp(`/tasks/${taskId}$`));
+  expect(seen.tasks[0].body).toMatchObject({
+    description: "See [ref:1]",
+    references: [{ type: "jira.issue", key: "PAY-9" }],
+  });
 });

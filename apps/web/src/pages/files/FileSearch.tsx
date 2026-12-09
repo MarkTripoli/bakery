@@ -300,6 +300,7 @@ export function FileSearchControls(
   return (
     <UI.Stack gap="compact" data-testid="files-search">
       <UI.SearchField
+        clearLabel={translate("core.actions.clearSearch")}
         aria-label={translate("files.search.label")}
         placeholder={translate("files.search.placeholder")}
         state={overLimit ? "error" : undefined}

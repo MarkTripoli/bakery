@@ -132,3 +132,15 @@ test("its owner, an api-paid job or a job with no coding agent needs no placemen
   );
   assertEquals(unasked.asked, []);
 });
+
+test("a job with no billing policy follows the subscription account rules", async () => {
+  assertEquals(
+    await permittedAccountPlacement(
+      machine([{ id: LOWER, permitted: false }]).transaction,
+      ORG,
+      HOST,
+      { ...JOB, billingRoute: null },
+    ),
+    { ok: false, reason: "no_permitted_account" },
+  );
+});

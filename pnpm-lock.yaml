@@ -295,6 +295,9 @@ importers:
       '@bakery/i18n':
         specifier: workspace:*
         version: link:../../packages/i18n
+      '@bakery/integration-jira':
+        specifier: workspace:*
+        version: link:../../packages/integration-jira
       '@bakery/integration-linear':
         specifier: workspace:*
         version: link:../../packages/integration-linear
@@ -486,6 +489,15 @@ importers:
       intl-messageformat:
         specifier: 12.2.1
         version: 12.2.1
+
+  packages/integration-jira:
+    dependencies:
+      '@bakery/integration-sdk':
+        specifier: workspace:*
+        version: link:../integration-sdk
+      zod:
+        specifier: 4.6.7
+        version: 4.6.7
 
   packages/integration-linear:
     dependencies:

@@ -41,6 +41,14 @@ export type AgentsActionHandlers = {
     context: ActionContext,
     input: z.output<typeof contractSchemas.AgentDefaultsPut>,
   ) => Promise<z.output<typeof contractSchemas.AgentDefaults>>;
+  getSpendSettings: (
+    context: ActionContext,
+    input: z.output<typeof contractSchemas.Empty>,
+  ) => Promise<z.output<typeof contractSchemas.SpendSettings>>;
+  putSpendSettings: (
+    context: ActionContext,
+    input: z.output<typeof contractSchemas.SpendSettingsPut>,
+  ) => Promise<z.output<typeof contractSchemas.SpendSettings>>;
   createAgent: (
     context: ActionContext,
     input: z.output<typeof contractSchemas.NamedDefinitionCreate>,
@@ -175,6 +183,26 @@ export function createAgentsActionRegistry(
     policy: commandPolicy,
     explicitIdempotency: "key",
     handler: handlers.putDefaults,
+  });
+
+  registry.register({
+    name: AgentImplementedAction.SpendSettingsGet,
+    method: HttpMethod.Get,
+    path: "/v1/spend-settings",
+    input: contractSchemas.Empty,
+    output: contractSchemas.SpendSettings,
+    policy: queryPolicy,
+    handler: handlers.getSpendSettings,
+  });
+  registry.register({
+    name: AgentImplementedAction.SpendSettingsPut,
+    method: HttpMethod.Put,
+    path: "/v1/spend-settings",
+    input: contractSchemas.SpendSettingsPut,
+    output: contractSchemas.SpendSettings,
+    policy: commandPolicy,
+    explicitIdempotency: "key",
+    handler: handlers.putSpendSettings,
   });
 
   assertRegisteredActions(registry);

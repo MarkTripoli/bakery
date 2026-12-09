@@ -292,6 +292,75 @@ export function validateCss(
   );
 }
 
+export const retiredSurfaceVariables = [
+  "--bg-workspace",
+  "--bg-panel",
+  "--bg-card",
+  "--bg-elevated",
+  "--bg-subtle",
+  "--bg-hover",
+  "--bg-hover-strong",
+  "--bg-selected",
+  "--border-hairline",
+  "--border-control",
+  "--border-strong",
+  "--border-input",
+  "--color-canvas",
+  "--color-surface",
+  "--color-surface-subtle",
+  "--color-surface-raised",
+  "--color-border",
+  "--color-border-strong",
+  "--cmd-bg",
+  "--cmd-border",
+  "--cmd-selected",
+  "--cmd-ink",
+  "--cmd-muted",
+  "--cmd-shortcut",
+  "--cmd-key",
+] as const;
+
+export type RetiredSurfaceBaseline = Readonly<Record<string, number>>;
+
+export function retiredSurfaceUses(source: string): number[] {
+  const uses: number[] = [];
+  const pattern = new RegExp(
+    `var\\(\\s*(?:${retiredSurfaceVariables.join("|")})\\s*[,)]`,
+    "g",
+  );
+  for (const match of source.matchAll(pattern)) uses.push(match.index ?? 0);
+  return uses;
+}
+
+export function retiredSurfaceDefects(
+  path: string,
+  source: string,
+  baseline: RetiredSurfaceBaseline,
+): CssDefect[] {
+  const uses = retiredSurfaceUses(source);
+  const allowed = baseline[path] ?? 0;
+  if (uses.length > allowed) {
+    const { line, column } = locate(source, uses[allowed]);
+    return [{
+      path,
+      line,
+      column,
+      message:
+        `retired surface colour: ${uses.length} uses but the baseline allows ${allowed}; use the theme colours (--background, --card, --popover, --muted, --border, --input, --field-fill)`,
+    }];
+  }
+  if (uses.length < allowed) {
+    return [{
+      path,
+      line: 1,
+      column: 1,
+      message:
+        `the retired-surface baseline lists ${allowed} uses but the file has ${uses.length}; lower the baseline`,
+    }];
+  }
+  return [];
+}
+
 export function formatCssDefect(defect: CssDefect): string {
   return `${defect.path}:${defect.line}:${defect.column}: ${defect.message}`;
 }

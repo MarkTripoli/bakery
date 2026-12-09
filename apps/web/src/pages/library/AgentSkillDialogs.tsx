@@ -258,6 +258,7 @@ export function AddSkillDialog(
       >
         <UI.Stack gap="standard">
           <UI.SearchField
+            clearLabel={translate("core.actions.clearSearch")}
             aria-label={translate("library.agent.skills.dialog.add.find")}
             id="agent-skill-find"
             maxLength={200}

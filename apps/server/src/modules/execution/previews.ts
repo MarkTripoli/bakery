@@ -17,6 +17,7 @@ import {
   registerPreview,
   ROUTE_KEY_PATTERN,
 } from "../knowledge/previews/running-store.ts";
+import { recordPreviewProgress } from "../work/task-preview.ts";
 
 /**
  * `POST /v1/worker/attempts/{id}/previews`: the worker of a live attempt says
@@ -87,5 +88,54 @@ export async function workerPreviewRoute(
     contractSchemas.Preview.parse(result.preview),
     result.kind === "created" ? 201 : 200,
     result.kind === "replayed",
+  );
+}
+
+export async function workerPreviewProgressRoute(
+  context: Context,
+  options: ExecutionRouteOptions,
+): Promise<Response> {
+  const attemptId = readAttemptId(context);
+  const input = await parseContract(
+    context,
+    contractSchemas.WorkerPreviewProgress,
+  );
+  workerIdempotencyUuid(context.req.header("Idempotency-Key"));
+  const tokenHash = await sha256Hex(input.leaseToken);
+  const status = await workerTransaction(
+    options.database,
+    context.req.raw.headers,
+    async (transaction, identity) => {
+      assertWorkerMutationSessionShape(
+        identity.host,
+        input.workerSessionId,
+        input.workerSessionGeneration,
+      );
+      const attempt = await lockAttempt(transaction, identity, attemptId);
+      assertAttemptMutationSession(
+        identity.host,
+        attempt,
+        input.workerSessionId,
+        input.workerSessionGeneration,
+      );
+      assertActiveLease(attempt, identity, tokenHash, input.fence);
+      const recorded = await recordPreviewProgress(transaction, {
+        organizationId: identity.host.organization_id,
+        attemptId: attempt.id,
+        phase: input.phase,
+        failureCode: input.failureCode,
+        failureDetail: input.failureDetail,
+        logTail: input.logTail,
+        port: input.port,
+      });
+      if (recorded === "missing") {
+        throw new StandardError({ code: "RESOURCE_NOT_FOUND" });
+      }
+      return recorded;
+    },
+  );
+  return jsonResponse(
+    contractSchemas.WorkerPreviewProgressResult.parse({ status }),
+    200,
   );
 }

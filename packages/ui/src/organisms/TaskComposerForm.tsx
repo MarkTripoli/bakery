@@ -185,6 +185,7 @@ export type TaskComposerIssue = Readonly<{
 
 export type TaskComposerIssues = Readonly<{
   searchLabel: string;
+  clearSearchLabel: string;
   searchPlaceholder: string;
   query: string;
   onQuery: (query: string) => void;
@@ -387,9 +388,9 @@ function IssuePicker({ issues }: { issues: TaskComposerIssues }) {
   return (
     <div className="ui-task-composer__issues" data-ui-region="issue-picker">
       <div className="ui-task-composer__issue-search">
-        <IconGlyph name="search" size="small" />
         <SearchField
           aria-label={issues.searchLabel}
+          clearLabel={issues.clearSearchLabel}
           onChange={(event) =>
             issues.onQuery(event.target.value)}
           placeholder={issues.searchPlaceholder}

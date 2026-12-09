@@ -63,7 +63,11 @@ export const Contract: StoryObj = {
       ]}
       title="Tasks"
       toolbar={
-        <SearchField aria-label="Search tasks" placeholder="Search tasks" />
+        <SearchField
+          clearLabel="Clear search"
+          aria-label="Search tasks"
+          placeholder="Search tasks"
+        />
       }
     />
   ),

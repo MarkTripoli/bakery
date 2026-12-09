@@ -21,6 +21,7 @@ export type CreateRefusal =
   | "notTaking"
   | "notFound"
   | "spendLow"
+  | "spendRequired"
   | "notAllowed"
   | "failed";
 
@@ -37,6 +38,9 @@ export function createRefusal(error: unknown): CreateRefusal {
   if (problem.issueCodes?.includes("repository_not_found")) return "notFound";
   if (problem.issueCodes?.includes("max_spend_below_smallest")) {
     return "spendLow";
+  }
+  if (problem.issueCodes?.includes("max_spend_required")) {
+    return "spendRequired";
   }
   return problem.status === 403 || problem.code === "AUTH_FORBIDDEN"
     ? "notAllowed"
@@ -65,6 +69,7 @@ export const CREATE_REFUSAL_KEY: Record<CreateRefusal, string> = {
   notTaking: "batches.start.error.notTaking",
   notFound: "batches.start.error.notFound",
   spendLow: "batches.start.error.maxSpendLowNoAmount",
+  spendRequired: "batches.start.error.maxSpend",
   notAllowed: "batches.start.error.forbidden",
   failed: "batches.start.error.failed",
 };
@@ -73,7 +78,7 @@ export const CREATE_REFUSAL_KEY: Record<CreateRefusal, string> = {
 export function createRefusalPlace(
   refusal: CreateRefusal,
 ): "repository" | "spend" | "notice" {
-  if (refusal === "spendLow") return "spend";
+  if (refusal === "spendLow" || refusal === "spendRequired") return "spend";
   return refusal === "notTaking" || refusal === "notFound"
     ? "repository"
     : "notice";

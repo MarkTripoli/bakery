@@ -89,6 +89,9 @@ export const TaskImplementedAction = Object.freeze(
     TaskDependenciesDelete: "taskDependencies.delete",
     TaskTargetsGet: "taskTargets.get",
     TaskTargetsSave: "taskTargets.save",
+    TaskPreviewGet: "taskPreview.get",
+    TaskPreviewStart: "taskPreview.start",
+    TaskPreviewStop: "taskPreview.stop",
     ReferencesResolve: "references.resolve",
     ReferencesSearch: "references.search",
     TaskReferencesList: "taskReferences.list",
@@ -300,6 +303,8 @@ export const AgentImplementedAction = Object.freeze(
     AgentDefaultsGet: "agentDefaults.get",
     AgentDefaultsPut: "agentDefaults.put",
     AgentDefaultsListOptions: "agentDefaults.listOptions",
+    SpendSettingsGet: "spendSettings.get",
+    SpendSettingsPut: "spendSettings.put",
   } as const satisfies Record<string, CatalogActionName>,
 );
 export const agentImplementedActions = Object.freeze(

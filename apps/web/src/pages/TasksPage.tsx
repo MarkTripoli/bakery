@@ -537,6 +537,7 @@ export function TaskListScreen(
         ? (
           <>
             <UI.SearchField
+              clearLabel={t("core.actions.clearSearch")}
               aria-label={t("tasks.list.search")}
               maxLength={200}
               onChange={(event) => toolbar.onSearch(event.target.value)}

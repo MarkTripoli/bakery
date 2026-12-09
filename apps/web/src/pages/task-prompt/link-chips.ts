@@ -23,6 +23,7 @@ const GETS_KEYS = {
   "github.pull_request": "tasks.composer.prompt.getsIssue",
   "github.repository": "tasks.composer.prompt.getsRepository",
   "linear.issue": "tasks.composer.prompt.getsIssue",
+  "jira.issue": "tasks.composer.prompt.getsIssue",
 } as const;
 
 const STATE_KEYS = {
@@ -68,7 +69,9 @@ function lookingChip(
     state: "looking",
     source,
     detail: {
-      kind: t(NOUN_KEYS[target.type]),
+      kind: t(NOUN_KEYS[target.type], {
+        provider: providerNameOf(target.type),
+      }),
       gets: t("tasks.composer.prompt.getsLooking", {
         provider: providerNameOf(target.type),
       }),
@@ -87,7 +90,7 @@ export function linkSegments(
     const target = room > 0 && URL_START.test(part)
       ? matchReferenceUrl(part)
       : null;
-    if (target === null || target.type === "jira.issue") return part;
+    if (target === null) return part;
     room -= 1;
     found = true;
     return lookingChip(target, part, t);
@@ -120,7 +123,7 @@ export function answeredChip(
   const type = chip.type as ReferenceType;
   if (!isKnown(type)) return { ...chip, state: "resolved" };
   const target = { type, key: chip.key };
-  const noun = t(NOUN_KEYS[type]);
+  const noun = t(NOUN_KEYS[type], { provider: providerNameOf(type) });
   const provider = providerNameOf(type);
   const href = answer?.href ?? referenceHref(target) ?? undefined;
   const base = { ...chip, source: chip.source };
@@ -173,11 +176,13 @@ export function answeredChip(
       state: "resolved",
       send: { type: answer.type, key: answer.key },
       detail: {
-        kind: t(NOUN_KEYS[sent]),
+        kind: t(NOUN_KEYS[sent], { provider: providerNameOf(sent) }),
         title: title ?? undefined,
         facts: [
           stateKey === undefined ? answer.state : t(stateKey),
-          sent === "linear.issue" ? null : answer.key.split(/[#!]/)[0],
+          sent === "linear.issue" || sent === "jira.issue"
+            ? null
+            : answer.key.split(/[#!]/)[0],
         ].filter((part) => part !== null && part !== "").join(" · "),
         gets: t(GETS_KEYS[sent]),
         href: answer.href ?? href,

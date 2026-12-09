@@ -2879,6 +2879,52 @@ export const clientManifest = {
     },
     {
       "group": "Definitions",
+      "method": "GET",
+      "path": "/v1/spend-settings",
+      "action": "spendSettings.get",
+      "access": "Developer",
+      "permission": "organization:read",
+      "input": "Empty",
+      "output": "SpendSettings",
+      "event": "",
+      "mcp": "",
+      "idempotency": "read",
+      "errors": [
+        "AUTH_REQUIRED",
+        "AUTH_FORBIDDEN",
+        "SCOPE_REQUIRED",
+        "MALFORMED_REQUEST"
+      ],
+      "organizationContext": "required_authenticated_context",
+      "implemented": true
+    },
+    {
+      "group": "Definitions",
+      "method": "PUT",
+      "path": "/v1/spend-settings",
+      "action": "spendSettings.put",
+      "access": "Admin",
+      "permission": "organization:manage",
+      "input": "SpendSettingsPut",
+      "output": "SpendSettings",
+      "event": "",
+      "mcp": "",
+      "idempotency": "Idempotency-Key required; If-Match with the current version once the setting was saved",
+      "errors": [
+        "AUTH_REQUIRED",
+        "AUTH_FORBIDDEN",
+        "SCOPE_REQUIRED",
+        "STATE_CONFLICT",
+        "PRECONDITION_FAILED",
+        "PRECONDITION_REQUIRED",
+        "IDEMPOTENCY_PAYLOAD_MISMATCH",
+        "MALFORMED_REQUEST"
+      ],
+      "organizationContext": "required_authenticated_context",
+      "implemented": true
+    },
+    {
+      "group": "Definitions",
       "method": "POST",
       "path": "/v1/agents/{id}/versions",
       "action": "agentVersions.create",
@@ -15746,6 +15792,79 @@ export const clientManifest = {
       ],
       "organizationContext": "required_authenticated_context",
       "implemented": true
+    },
+    {
+      "group": "Work",
+      "method": "GET",
+      "path": "/v1/tasks/{id}/preview",
+      "action": "taskPreview.get",
+      "access": "Developer",
+      "permission": "preview:read",
+      "input": "IdPath",
+      "output": "PreviewStart",
+      "event": "",
+      "mcp": "",
+      "idempotency": "read",
+      "errors": [
+        "AUTH_REQUIRED",
+        "AUTH_FORBIDDEN",
+        "RESOURCE_NOT_FOUND",
+        "SCOPE_REQUIRED",
+        "MALFORMED_REQUEST"
+      ],
+      "organizationContext": "required_authenticated_context",
+      "implemented": true
+    },
+    {
+      "group": "Work",
+      "method": "POST",
+      "path": "/v1/tasks/{id}/preview/start",
+      "action": "taskPreview.start",
+      "access": "Developer",
+      "permission": "run:write",
+      "input": "IdPath",
+      "output": "PreviewStart",
+      "event": "",
+      "mcp": "",
+      "idempotency": "Idempotency-Key required",
+      "errors": [
+        "AUTH_REQUIRED",
+        "AUTH_FORBIDDEN",
+        "RESOURCE_NOT_FOUND",
+        "SCOPE_REQUIRED",
+        "MALFORMED_REQUEST",
+        "UNPROCESSABLE",
+        "STATE_CONFLICT",
+        "IDEMPOTENCY_PAYLOAD_MISMATCH",
+        "IDEMPOTENCY_IN_FLIGHT"
+      ],
+      "organizationContext": "required_authenticated_context",
+      "implemented": true
+    },
+    {
+      "group": "Work",
+      "method": "POST",
+      "path": "/v1/tasks/{id}/preview/stop",
+      "action": "taskPreview.stop",
+      "access": "Developer",
+      "permission": "run:control",
+      "input": "IdPath",
+      "output": "PreviewStart",
+      "event": "",
+      "mcp": "",
+      "idempotency": "Idempotency-Key required",
+      "errors": [
+        "AUTH_REQUIRED",
+        "AUTH_FORBIDDEN",
+        "RESOURCE_NOT_FOUND",
+        "SCOPE_REQUIRED",
+        "MALFORMED_REQUEST",
+        "STATE_CONFLICT",
+        "IDEMPOTENCY_PAYLOAD_MISMATCH",
+        "IDEMPOTENCY_IN_FLIGHT"
+      ],
+      "organizationContext": "required_authenticated_context",
+      "implemented": true
     }
   ],
   "schemas": {
@@ -18929,7 +19048,7 @@ export const clientManifest = {
           ]
         },
         "budgetLimitUsd": {
-          "description": "Per-run budget in USD for each run this automation version starts, as on a run; defaults to 0, which a workflow with a model step refuses at start. AutomationVersionCreate.budgetLimitUsd is checked by its handler to be between 0 and 200.",
+          "description": "Per-run budget in USD for each run this automation version starts, as on a run; defaults to 0, which a workflow with a model step refuses at start while the organization enforces spend limits. AutomationVersionCreate.budgetLimitUsd is checked by its handler to be between 0 and 200.",
           "type": "string",
           "pattern": "^-?(?:0|[1-9][0-9]{0,7})(?:\\.[0-9]{1,6})?$"
         },
@@ -20453,6 +20572,46 @@ export const clientManifest = {
           "description": "Reference to a previously stored secret version supplying this connection's credential; never the raw credential value itself. IntegrationConnectionCreate.secretRef must contain at most 500 characters.",
           "type": "string",
           "maxLength": 500
+        },
+        "credentials": {
+          "description": "Credential field values keyed by the field ids the provider's manifest declares, such as a site address, an account email and an API token. The server checks them with a read-only call to the provider before saving the connection, seals the secret ones, and never returns or logs them. IntegrationConnectionCreate.credentials must contain at most 16000 UTF-8 bytes.",
+          "anyOf": [
+            {
+              "type": "string",
+              "description": "JSON string value."
+            },
+            {
+              "type": "number",
+              "description": "JSON number value."
+            },
+            {
+              "type": "boolean",
+              "description": "JSON boolean value."
+            },
+            {
+              "type": "null",
+              "description": "JSON null value."
+            },
+            {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/__schema1"
+              },
+              "description": "JSON array value."
+            },
+            {
+              "type": "object",
+              "propertyNames": {
+                "type": "string",
+                "description": "JSON object key."
+              },
+              "additionalProperties": {
+                "$ref": "#/$defs/__schema1"
+              },
+              "description": "JSON object value."
+            }
+          ],
+          "x-utf8-max-bytes": 16000
         }
       },
       "required": [
@@ -20573,6 +20732,117 @@ export const clientManifest = {
               "description": "JSON object value."
             }
           ]
+        },
+        "__schema1": {
+          "description": "JSON value node.",
+          "anyOf": [
+            {
+              "type": "string",
+              "description": "JSON string value."
+            },
+            {
+              "type": "number",
+              "description": "JSON number value."
+            },
+            {
+              "type": "boolean",
+              "description": "JSON boolean value."
+            },
+            {
+              "type": "null",
+              "description": "JSON null value."
+            },
+            {
+              "type": "array",
+              "items": {
+                "description": "JSON value node.",
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "description": "JSON string value."
+                  },
+                  {
+                    "type": "number",
+                    "description": "JSON number value."
+                  },
+                  {
+                    "type": "boolean",
+                    "description": "JSON boolean value."
+                  },
+                  {
+                    "type": "null",
+                    "description": "JSON null value."
+                  },
+                  {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/$defs/__schema1"
+                    },
+                    "description": "JSON array value."
+                  },
+                  {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string",
+                      "description": "JSON object key."
+                    },
+                    "additionalProperties": {
+                      "$ref": "#/$defs/__schema1"
+                    },
+                    "description": "JSON object value."
+                  }
+                ]
+              },
+              "description": "JSON array value."
+            },
+            {
+              "type": "object",
+              "propertyNames": {
+                "type": "string",
+                "description": "JSON object key."
+              },
+              "additionalProperties": {
+                "description": "JSON value node.",
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "description": "JSON string value."
+                  },
+                  {
+                    "type": "number",
+                    "description": "JSON number value."
+                  },
+                  {
+                    "type": "boolean",
+                    "description": "JSON boolean value."
+                  },
+                  {
+                    "type": "null",
+                    "description": "JSON null value."
+                  },
+                  {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/$defs/__schema1"
+                    },
+                    "description": "JSON array value."
+                  },
+                  {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string",
+                      "description": "JSON object key."
+                    },
+                    "additionalProperties": {
+                      "$ref": "#/$defs/__schema1"
+                    },
+                    "description": "JSON object value."
+                  }
+                ]
+              },
+              "description": "JSON object value."
+            }
+          ]
         }
       }
     },
@@ -20628,6 +20898,46 @@ export const clientManifest = {
         "enabled": {
           "description": "Toggles dispatch for this connection: disabling blocks new external-effect dispatch and cached credential use immediately, but keeps existing resource selections and lets already-submitted effects finish reconciling.",
           "type": "boolean"
+        },
+        "credentials": {
+          "description": "Credential field values keyed by the field ids the provider's manifest declares, such as a site address, an account email and an API token. The server checks them with a read-only call to the provider before replacing the stored credential, seals the secret ones, and never returns or logs them. IntegrationConnectionUpdate.credentials must contain at most 16000 UTF-8 bytes.",
+          "anyOf": [
+            {
+              "type": "string",
+              "description": "JSON string value."
+            },
+            {
+              "type": "number",
+              "description": "JSON number value."
+            },
+            {
+              "type": "boolean",
+              "description": "JSON boolean value."
+            },
+            {
+              "type": "null",
+              "description": "JSON null value."
+            },
+            {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/__schema1"
+              },
+              "description": "JSON array value."
+            },
+            {
+              "type": "object",
+              "propertyNames": {
+                "type": "string",
+                "description": "JSON object key."
+              },
+              "additionalProperties": {
+                "$ref": "#/$defs/__schema1"
+              },
+              "description": "JSON object value."
+            }
+          ],
+          "x-utf8-max-bytes": 16000
         }
       },
       "additionalProperties": false,
@@ -20735,6 +21045,117 @@ export const clientManifest = {
                     },
                     "additionalProperties": {
                       "$ref": "#/$defs/__schema0"
+                    },
+                    "description": "JSON object value."
+                  }
+                ]
+              },
+              "description": "JSON object value."
+            }
+          ]
+        },
+        "__schema1": {
+          "description": "JSON value node.",
+          "anyOf": [
+            {
+              "type": "string",
+              "description": "JSON string value."
+            },
+            {
+              "type": "number",
+              "description": "JSON number value."
+            },
+            {
+              "type": "boolean",
+              "description": "JSON boolean value."
+            },
+            {
+              "type": "null",
+              "description": "JSON null value."
+            },
+            {
+              "type": "array",
+              "items": {
+                "description": "JSON value node.",
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "description": "JSON string value."
+                  },
+                  {
+                    "type": "number",
+                    "description": "JSON number value."
+                  },
+                  {
+                    "type": "boolean",
+                    "description": "JSON boolean value."
+                  },
+                  {
+                    "type": "null",
+                    "description": "JSON null value."
+                  },
+                  {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/$defs/__schema1"
+                    },
+                    "description": "JSON array value."
+                  },
+                  {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string",
+                      "description": "JSON object key."
+                    },
+                    "additionalProperties": {
+                      "$ref": "#/$defs/__schema1"
+                    },
+                    "description": "JSON object value."
+                  }
+                ]
+              },
+              "description": "JSON array value."
+            },
+            {
+              "type": "object",
+              "propertyNames": {
+                "type": "string",
+                "description": "JSON object key."
+              },
+              "additionalProperties": {
+                "description": "JSON value node.",
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "description": "JSON string value."
+                  },
+                  {
+                    "type": "number",
+                    "description": "JSON number value."
+                  },
+                  {
+                    "type": "boolean",
+                    "description": "JSON boolean value."
+                  },
+                  {
+                    "type": "null",
+                    "description": "JSON null value."
+                  },
+                  {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/$defs/__schema1"
+                    },
+                    "description": "JSON array value."
+                  },
+                  {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string",
+                      "description": "JSON object key."
+                    },
+                    "additionalProperties": {
+                      "$ref": "#/$defs/__schema1"
                     },
                     "description": "JSON object value."
                   }
@@ -22632,6 +23053,8 @@ export const clientManifest = {
             "agentDefaults.get",
             "agentDefaults.listOptions",
             "agentDefaults.put",
+            "spendSettings.get",
+            "spendSettings.put",
             "agentVersions.create",
             "agents.activateVersion",
             "agentVersions.list",
@@ -23183,7 +23606,11 @@ export const clientManifest = {
             "emailSettings.put",
             "emailSettings.test",
             "emailSettings.delete",
-            "mergeAttempts.list"
+            "mergeAttempts.list",
+            "taskPreview.get",
+            "taskPreview.start",
+            "taskPreview.stop",
+            "worker.previewProgress"
           ],
           "description": "Exact registered Bakery action name to grant within the selected organization; wildcard and prefix matching are forbidden."
         },
@@ -24506,7 +24933,7 @@ export const clientManifest = {
           ]
         },
         "budgetLimitUsd": {
-          "description": "Maximum execution budget for this run, in US dollars; inclusive cap 200.000000 with up to six decimal places. New spend stops once the cap is reached and admission is refused with `BUDGET_CAP_EXCEEDED` if it cannot be reserved. RunCreate.budgetLimitUsd is checked by its handler to be between 0 and 200.",
+          "description": "Maximum execution budget for this run, in US dollars; inclusive cap 200.000000 with up to six decimal places. While the organization enforces spend limits, new spend stops once the cap is reached and admission is refused with `BUDGET_CAP_EXCEEDED` if it cannot be reserved. RunCreate.budgetLimitUsd is checked by its handler to be between 0 and 200.",
           "type": "string",
           "pattern": "^-?(?:0|[1-9][0-9]{0,7})(?:\\.[0-9]{1,6})?$"
         },
@@ -36423,7 +36850,7 @@ export const clientManifest = {
           "type": "integer",
           "minimum": 1,
           "maximum": 20,
-          "description": "Stop after this many issues have been merged. Required: a batch without all three limits is refused. BatchCreate.maxIssues must be at least 1. BatchCreate.maxIssues must be at most 20."
+          "description": "Stop after this many issues have been merged. Required: a batch without it is refused. BatchCreate.maxIssues must be at least 1. BatchCreate.maxIssues must be at most 20."
         },
         "maxHours": {
           "type": "integer",
@@ -36432,9 +36859,9 @@ export const clientManifest = {
           "description": "Stop starting new issues after this many hours from the start. Checked before each new issue starts, so the issue then running finishes. BatchCreate.maxHours must be at least 1. BatchCreate.maxHours must be at most 24."
         },
         "maxSpendUsd": {
+          "description": "Stop starting new issues once this much has been spent across the batch's issues. Checked before each new issue starts, so one running issue can go over it. Required while the organization enforces spend limits; leave it out for a batch with no spend limit. BatchCreate.maxSpendUsd is checked by its handler to be between 0 and 4000.",
           "type": "string",
-          "pattern": "^-?(?:0|[1-9][0-9]{0,7})(?:\\.[0-9]{1,6})?$",
-          "description": "Stop starting new issues once this much has been spent across the batch's issues. Checked before each new issue starts, so one running issue can go over it. BatchCreate.maxSpendUsd is checked by its handler to be between 0 and 4000."
+          "pattern": "^-?(?:0|[1-9][0-9]{0,7})(?:\\.[0-9]{1,6})?$"
         },
         "continueMode": {
           "type": "string",
@@ -36450,7 +36877,6 @@ export const clientManifest = {
         "presetId",
         "maxIssues",
         "maxHours",
-        "maxSpendUsd",
         "continueMode"
       ],
       "additionalProperties": false,
@@ -39726,6 +40152,21 @@ export const clientManifest = {
       ],
       "additionalProperties": false,
       "description": "The organization's default agents for work that has no repository."
+    },
+    "SpendSettingsPut": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "enforceLimits": {
+          "type": "boolean",
+          "description": "True to require a billing policy, a price and a budget reservation before model work runs; false to run model work without any of them."
+        }
+      },
+      "required": [
+        "enforceLimits"
+      ],
+      "additionalProperties": false,
+      "description": "Turns the organization's spend limits on or off."
     },
     "SandboxProviderListQuery": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -54211,10 +54652,11 @@ export const clientManifest = {
                 "type": "string",
                 "enum": [
                   "github",
+                  "jira",
                   "linear",
                   "slack"
                 ],
-                "description": "Integration provider this connection binds: github, linear or slack, each a provider registered in this Bakery build."
+                "description": "Integration provider this connection binds: github, jira, linear or slack, each a provider registered in this Bakery build."
               },
               "label": {
                 "type": "string",
@@ -56832,6 +57274,8 @@ export const clientManifest = {
                   "agentDefaults.get",
                   "agentDefaults.listOptions",
                   "agentDefaults.put",
+                  "spendSettings.get",
+                  "spendSettings.put",
                   "agentVersions.create",
                   "agents.activateVersion",
                   "agentVersions.list",
@@ -57383,7 +57827,11 @@ export const clientManifest = {
                   "emailSettings.put",
                   "emailSettings.test",
                   "emailSettings.delete",
-                  "mergeAttempts.list"
+                  "mergeAttempts.list",
+                  "taskPreview.get",
+                  "taskPreview.start",
+                  "taskPreview.stop",
+                  "worker.previewProgress"
                 ],
                 "description": "Exact Bakery action name granted to the principal; wildcard and prefix meanings are forbidden."
               },
@@ -82554,10 +83002,11 @@ export const clientManifest = {
           "type": "string",
           "enum": [
             "github",
+            "jira",
             "linear",
             "slack"
           ],
-          "description": "Integration provider this connection binds: github, linear or slack, each a provider registered in this Bakery build."
+          "description": "Integration provider this connection binds: github, jira, linear or slack, each a provider registered in this Bakery build."
         },
         "label": {
           "type": "string",
@@ -85092,6 +85541,8 @@ export const clientManifest = {
             "agentDefaults.get",
             "agentDefaults.listOptions",
             "agentDefaults.put",
+            "spendSettings.get",
+            "spendSettings.put",
             "agentVersions.create",
             "agents.activateVersion",
             "agentVersions.list",
@@ -85643,7 +86094,11 @@ export const clientManifest = {
             "emailSettings.put",
             "emailSettings.test",
             "emailSettings.delete",
-            "mergeAttempts.list"
+            "mergeAttempts.list",
+            "taskPreview.get",
+            "taskPreview.start",
+            "taskPreview.stop",
+            "worker.previewProgress"
           ],
           "description": "Exact Bakery action name granted to the principal; wildcard and prefix meanings are forbidden."
         },
@@ -90335,7 +90790,7 @@ export const clientManifest = {
         },
         "modelBillingRequired": {
           "type": "boolean",
-          "description": "Whether the action needs an agent version with a billed model; true exactly when capabilities include model. Model and billing come only from the resolved agent version."
+          "description": "Whether the action needs an agent version with a billed model while the organization enforces spend limits; true exactly when capabilities include model. Model and billing come only from the resolved agent version."
         }
       },
       "required": [
@@ -90503,7 +90958,7 @@ export const clientManifest = {
               },
               "modelBillingRequired": {
                 "type": "boolean",
-                "description": "Whether the action needs an agent version with a billed model; true exactly when capabilities include model. Model and billing come only from the resolved agent version."
+                "description": "Whether the action needs an agent version with a billed model while the organization enforces spend limits; true exactly when capabilities include model. Model and billing come only from the resolved agent version."
               }
             },
             "required": [
@@ -90838,7 +91293,7 @@ export const clientManifest = {
               },
               "modelBillingRequired": {
                 "type": "boolean",
-                "description": "Whether the step's action needs an agent version with a billed model."
+                "description": "Whether the step's action needs an agent version with a billed model while the organization enforces spend limits."
               }
             },
             "required": [
@@ -96692,6 +97147,8 @@ export const clientManifest = {
               "workflowAction:read",
               "agent:read",
               "agent:manage",
+              "organization:read",
+              "organization:manage",
               "agentVersion:manage",
               "agentVersion:read",
               "repositoryRule:read",
@@ -96802,8 +97259,6 @@ export const clientManifest = {
               "notification:write",
               "organization:readSelf",
               "organization:create",
-              "organization:read",
-              "organization:manage",
               "organizationMembership:read",
               "organizationMembership:manage",
               "organizationInvitation:read",
@@ -98315,10 +98770,11 @@ export const clientManifest = {
           "type": "string",
           "enum": [
             "github",
+            "jira",
             "linear",
             "slack"
           ],
-          "description": "Integration provider this attempt authorizes against: github, linear or slack, each a provider registered in this Bakery build."
+          "description": "Integration provider this attempt authorizes against: github, jira, linear or slack, each a provider registered in this Bakery build."
         },
         "reconnectConnectionId": {
           "anyOf": [
@@ -122931,7 +123387,7 @@ export const clientManifest = {
                     },
                     "priced": {
                       "type": "boolean",
-                      "description": "True when Bakery has an active price for this route's provider, model, account and billing route. A continuation onto an unpriced route is refused with target_pricing_unavailable, so a page shows it as not choosable."
+                      "description": "True when a continuation onto this route is not refused with target_pricing_unavailable, so a page shows a false one as not choosable. When the organization enforces spend limits that needs an active price for this route's provider, model, account and billing route; otherwise it needs only an account and a billing route a job can carry."
                     },
                     "estimatedIncrementalCost": {
                       "anyOf": [
@@ -125254,9 +125710,18 @@ export const clientManifest = {
           "description": "Limit: hours before nothing new starts."
         },
         "maxSpendUsd": {
-          "type": "string",
-          "pattern": "^-?(?:0|[1-9][0-9]{0,7})(?:\\.[0-9]{1,6})?$",
-          "description": "Limit: dollars before nothing new starts."
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^-?(?:0|[1-9][0-9]{0,7})(?:\\.[0-9]{1,6})?$",
+              "description": "Limit: dollars before nothing new starts; null for a batch with no spend limit."
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that the projected value is unavailable."
+            }
+          ],
+          "description": "Batch.maxSpendUsd may be null in the safe projection."
         },
         "continueMode": {
           "type": "string",
@@ -125731,9 +126196,18 @@ export const clientManifest = {
                 "description": "Limit: hours before nothing new starts."
               },
               "maxSpendUsd": {
-                "type": "string",
-                "pattern": "^-?(?:0|[1-9][0-9]{0,7})(?:\\.[0-9]{1,6})?$",
-                "description": "Limit: dollars before nothing new starts."
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "pattern": "^-?(?:0|[1-9][0-9]{0,7})(?:\\.[0-9]{1,6})?$",
+                    "description": "Limit: dollars before nothing new starts; null for a batch with no spend limit."
+                  },
+                  {
+                    "type": "null",
+                    "description": "Null indicates that the projected value is unavailable."
+                  }
+                ],
+                "description": "Batch.maxSpendUsd may be null in the safe projection."
               },
               "continueMode": {
                 "type": "string",
@@ -126297,12 +126771,17 @@ export const clientManifest = {
             }
           ],
           "description": "BatchStartable.smallestSpendUsd may be null in the safe projection."
+        },
+        "spendRequired": {
+          "type": "boolean",
+          "description": "True while the organization enforces spend limits, so a batch needs a spend limit to start."
         }
       },
       "required": [
         "items",
         "nextCursor",
-        "smallestSpendUsd"
+        "smallestSpendUsd",
+        "spendRequired"
       ],
       "additionalProperties": false,
       "description": "The issues a batch in one repository would take now, in the order it takes them, and the smallest spend limit that can start one issue. Returned by `GET /v1/batches/startable`. `nextCursor: null` marks the last page; there are no page numbers or offsets."
@@ -144249,6 +144728,28 @@ export const clientManifest = {
       "additionalProperties": false,
       "description": "The agents that write and review in work that has no repository."
     },
+    "SpendSettings": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "enforceLimits": {
+          "type": "boolean",
+          "description": "True when model work needs a billing policy, a price and a budget reservation; false, the default, when it needs none of them."
+        },
+        "version": {
+          "type": "integer",
+          "minimum": -9007199254740991,
+          "maximum": 9007199254740991,
+          "description": "Version to send as If-Match when saving; 0 when the setting was never saved."
+        }
+      },
+      "required": [
+        "enforceLimits",
+        "version"
+      ],
+      "additionalProperties": false,
+      "description": "Whether the organization limits what model work may spend."
+    },
     "SandboxProvider": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "type": "object",
@@ -145798,6 +146299,170 @@ export const clientManifest = {
       ],
       "additionalProperties": false,
       "description": "Everything a task refers to."
+    },
+    "PreviewStart": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+          "description": "Stable UUID identifying this start."
+        },
+        "taskId": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+          "description": "The task whose preview this is."
+        },
+        "runId": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+          "description": "The task's run that the preview shows the work of."
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "starting",
+            "ready",
+            "failed",
+            "stopped"
+          ],
+          "description": "starting while the machine checks out the commit, runs the command and finds the port; ready once the preview is registered and open; failed with a failureCode when it could not come up or the machine went away; stopped when a person or the time limit ended it."
+        },
+        "failureCode": {
+          "anyOf": [
+            {
+              "type": "string",
+              "enum": [
+                "checkout_failed",
+                "port_not_found",
+                "command_exited",
+                "tunnel_failed",
+                "register_failed",
+                "job_failed",
+                "machine_offline"
+              ],
+              "description": "Why it failed: the checkout failed, no port was found within 60 seconds, the command exited, the tunnel or the registration failed, the job failed for another reason, or the machine is offline. Null unless status is failed."
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that the value is unavailable."
+            }
+          ],
+          "description": "PreviewStart.failureCode may be null in this transport value."
+        },
+        "failureDetail": {
+          "anyOf": [
+            {
+              "type": "string",
+              "maxLength": 65536,
+              "description": "One plain sentence about the failure, such as the exit code of the command; null unless status is failed."
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that the value is unavailable."
+            }
+          ],
+          "description": "PreviewStart.failureDetail may be null in this transport value."
+        },
+        "logTail": {
+          "type": "string",
+          "maxLength": 65536,
+          "description": "The last output of the dev command, at most 8 KiB, so a person can see why it is slow or why it failed."
+        },
+        "command": {
+          "type": "string",
+          "maxLength": 65536,
+          "description": "The command that was run, as stored when the start was requested."
+        },
+        "port": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991,
+              "description": "The local port found for the dev server, or null while none is found. Never used to reach the preview from outside."
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that the value is unavailable."
+            }
+          ],
+          "description": "PreviewStart.port may be null in this transport value."
+        },
+        "previewId": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+              "description": "The registered preview to open through the preview access route; null until the status is ready."
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that the value is unavailable."
+            }
+          ],
+          "description": "PreviewStart.previewId may be null in this transport value."
+        },
+        "revision": {
+          "type": "string",
+          "maxLength": 65536,
+          "description": "The commit the preview runs."
+        },
+        "machineId": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+          "description": "The machine running the dev server: the one that ran the task."
+        },
+        "machineName": {
+          "type": "string",
+          "maxLength": 65536,
+          "description": "That machine's name as the organization knows it now."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+          "description": "UTC timestamp when the start was requested."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+          "description": "UTC timestamp of the latest change."
+        },
+        "version": {
+          "type": "integer",
+          "minimum": -9007199254740991,
+          "maximum": 9007199254740991,
+          "description": "Optimistic-concurrency version of the start."
+        }
+      },
+      "required": [
+        "id",
+        "taskId",
+        "runId",
+        "status",
+        "failureCode",
+        "failureDetail",
+        "logTail",
+        "command",
+        "port",
+        "previewId",
+        "revision",
+        "machineId",
+        "machineName",
+        "createdAt",
+        "updatedAt",
+        "version"
+      ],
+      "additionalProperties": false,
+      "description": "One start of a task's live preview: the command Bakery ran on the task's machine, how far it has got and, once it is up, the preview to open. It is private to people who can read the task."
     }
   }
 } as const;

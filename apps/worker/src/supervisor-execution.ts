@@ -8,6 +8,7 @@ import {
 } from "./control-state.ts";
 import { boundedNativeDiagnostic, NativeExecutorError } from "./executor.ts";
 import type { ExecutionOutcome } from "./executor.ts";
+import { createProviderRunMeter } from "./measured-usage.ts";
 import { openNativeOutputCapture } from "./native-output.ts";
 import { PreparedSecretInvocationError } from "./prepared-secret-invoker.ts";
 import { validatePublicationAuthority } from "./quarantine.ts";
@@ -844,6 +845,7 @@ export async function executeAssignment(
     let preparedSkills: PreparedSkillContext | undefined;
     let executorInvoked = false;
     let executorTerminationConfirmed = false;
+    const meter = createProviderRunMeter();
     try {
       if (active.assignment.action === "secret.identity.read") {
         if (active.assignment.skillRefs.length > 0) {
@@ -918,11 +920,13 @@ export async function executeAssignment(
           )
         ) return;
         executorInvoked = true;
-        const execution = executor.execute(
-          active.assignment,
-          signal,
-          outputCapture,
-          preparedSkills,
+        const execution = meter.run(() =>
+          executor.execute(
+            active.assignment,
+            signal,
+            outputCapture,
+            preparedSkills,
+          )
         );
         outcome = await execution;
         executorTerminationConfirmed = outcome.status !== "canceled" ||
@@ -1145,6 +1149,7 @@ export async function executeAssignment(
       );
       return;
     }
+    const reportedUsage = outcome.usage;
     if (outcome.status === "completed") {
       try {
         outcome = {
@@ -1171,7 +1176,7 @@ export async function executeAssignment(
     ) return;
     if (outputCapture) {
       const disposition = await outputCapture.finish({
-        leaveOpen: retryableFailureMayRequeue(outcome),
+        leaveOpen: retryableFailureMayRequeue(active.assignment, outcome),
       });
       if (disposition === null || !(await waitForOutputClose(state, active))) {
         return;
@@ -1186,6 +1191,7 @@ export async function executeAssignment(
         ),
       };
     }
+    outcome = meter.attach(active.assignment, outcome, reportedUsage);
     const journal = state.spool.journalState(assignment.attemptId);
     const existing = state.spool.records().find((record) =>
       record.attemptId === assignment.attemptId &&
@@ -1376,13 +1382,14 @@ export async function flushOnce(
   }
 }
 
-/**
- * True when the server will requeue the job for this outcome: a failed
- * result with a retryable fault and no usage receipt. The output stream must
- * then stay open for the next attempt (see `NativeOutputCapture.finish`).
- */
-function retryableFailureMayRequeue(outcome: ExecutionOutcome): boolean {
-  if (outcome.status !== "failed" || outcome.usage !== undefined) return false;
+function retryableFailureMayRequeue(
+  assignment: JobAssignment,
+  outcome: ExecutionOutcome,
+): boolean {
+  if (
+    outcome.status !== "failed" ||
+    (outcome.usage !== undefined && assignment.installationReservationId)
+  ) return false;
   const fault = outcome.fault;
   return typeof fault === "object" && fault !== null && !Array.isArray(fault) &&
     fault.retryable === true;

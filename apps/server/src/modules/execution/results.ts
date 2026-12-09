@@ -40,7 +40,11 @@ import {
   workerIdempotencyUuid,
   workerTransaction,
 } from "./shared.ts";
-import { settleWorkflowAction } from "../work/budget.ts";
+import {
+  isModelAction,
+  recordUnreservedUsage,
+  settleWorkflowAction,
+} from "../work/budget.ts";
 import {
   emitAttemptEvent,
   EXECUTION_TELEMETRY_EVENTS,
@@ -51,7 +55,11 @@ import { closeWorkerStep } from "./step-finalize.ts";
 
 import { appendAudit } from "@bakery/persistence/event-audit";
 import { createResultsRepository } from "@bakery/persistence/results";
-import { releaseCoordinatorJobReservation } from "@bakery/persistence";
+import {
+  finishPreviewStart,
+  PREVIEW_RUN_ACTION,
+  releaseCoordinatorJobReservation,
+} from "@bakery/persistence";
 import { COORDINATOR_TURN_ACTION } from "@bakery/contracts/coordinator-turn";
 import {
   forceCloseOutputBinding,
@@ -460,8 +468,6 @@ export async function resultRoute(
         });
         const coordinatorJob = jobRow.action === COORDINATOR_TURN_ACTION;
         if (resultInput.usage) {
-          // A coordinator turn is subscription-funded and run-less: there is
-          // no usage receipt to settle, so any submitted usage is refused.
           if (coordinatorJob) {
             throw new StandardError({
               code: "STATE_CONFLICT",
@@ -469,9 +475,10 @@ export async function resultRoute(
             });
           }
           if (
-            !jobRow.installationReservationId ||
             !jobRow.runId ||
-            !jobRow.runStepId
+            !jobRow.runStepId ||
+            (!jobRow.installationReservationId &&
+              !isModelAction(jobRow.action))
           ) {
             throw new StandardError({ code: "STATE_CONFLICT" });
           }
@@ -481,11 +488,10 @@ export async function resultRoute(
           ) {
             throw new StandardError({ code: "MALFORMED_REQUEST" });
           }
-          await settleWorkflowAction(transaction, {
+          const authority = {
             organizationId: attempt.organization_id,
             runId: jobRow.runId,
             runStepId: jobRow.runStepId,
-            installationReservationId: jobRow.installationReservationId,
             attemptId: attempt.id,
             workerHostId: identity.host.id,
             workerSessionId: resultInput.workerSessionId,
@@ -493,8 +499,19 @@ export async function resultRoute(
             fence: resultInput.fence,
             resultEventId: eventId,
             receipt: resultInput.usage,
-          });
-          usageSettled = true;
+          };
+          if (jobRow.installationReservationId) {
+            await settleWorkflowAction(transaction, {
+              ...authority,
+              installationReservationId: jobRow.installationReservationId,
+            });
+            usageSettled = true;
+          } else {
+            await recordUnreservedUsage(transaction, {
+              ...authority,
+              billing: jobRow.billing,
+            });
+          }
         }
         const payload = {
           localSeq: resultInput.localSeq,
@@ -540,12 +557,8 @@ export async function resultRoute(
             workerSessionGeneration: String(attempt.worker_session_generation),
             fence: String(attempt.fence),
           });
-        // A retryable failure without usage may requeue the job below. Its
-        // output stream then stays open so the next attempt opens a new
-        // producer generation on it (the lost-lease path); a closed stream
-        // cannot be reopened, so the retry would fail to bind its output.
         const mayRequeue = resultInput.status === "failed" &&
-          faultPayload?.retryable === true && resultInput.usage === undefined;
+          faultPayload?.retryable === true && !usageSettled;
         let transcriptGrantIds: string[] = mayRequeue
           ? []
           : await closeAttemptOutput();
@@ -580,9 +593,6 @@ export async function resultRoute(
           fault: faultPayload,
           observedAt: new Date(),
         });
-        // A retryable fault without usage requeues the job while attempts
-        // remain. A failure with usage stays terminal: settleWorkflowAction
-        // settled the budget intent, so a re-claim could not be funded.
         const retryQueued = mayRequeue &&
           await requeueRetryableAttemptFailure(transaction, {
             organizationId: attempt.organization_id,
@@ -630,6 +640,25 @@ export async function resultRoute(
           await releaseCoordinatorJobReservation(transaction, {
             organizationId: attempt.organization_id,
             jobId: attempt.job_id,
+          });
+          await appendAudit(transaction, {
+            organizationId: attempt.organization_id,
+            principalId: identity.host.principal_id,
+            operation: "workers.result",
+            resourceType: "job_attempt",
+            resourceId: attempt.id,
+            requestId: metadata.requestId,
+            traceId: metadata.traceId,
+            details: { jobId: attempt.job_id, status: resultInput.status },
+          });
+        } else if (jobRow.action === PREVIEW_RUN_ACTION) {
+          await finishPreviewStart(transaction, {
+            organizationId: attempt.organization_id,
+            jobId: attempt.job_id,
+            outcome: resultInput.status,
+            failureDetail: typeof faultPayload?.detail === "string"
+              ? faultPayload.detail.slice(0, 500)
+              : null,
           });
           await appendAudit(transaction, {
             organizationId: attempt.organization_id,

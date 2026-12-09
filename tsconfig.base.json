@@ -13,6 +13,7 @@
     "strict": true,
     "skipLibCheck": true,
     "isolatedModules": true,
+    "erasableSyntaxOnly": true,
     "resolveJsonModule": true,
     "types": [
       "node"
@@ -173,6 +174,12 @@
       ],
       "@bakery/persistence/repository-admission": [
         "./packages/persistence/src/repository-admission.ts"
+      ],
+      "@bakery/integration-jira/manifest": [
+        "./packages/integration-jira/src/manifest.ts"
+      ],
+      "@bakery/integration-jira/server": [
+        "./packages/integration-jira/src/server/mod.ts"
       ],
       "@bakery/integration-linear/manifest": [
         "./packages/integration-linear/src/manifest.ts"

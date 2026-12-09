@@ -2826,6 +2826,50 @@
     },
     {
       "group": "Definitions",
+      "method": "GET",
+      "path": "/v1/spend-settings",
+      "action": "spendSettings.get",
+      "access": "Developer",
+      "permission": "organization:read",
+      "organizationContext": "required_authenticated_context",
+      "input": "Empty",
+      "output": "SpendSettings",
+      "event": "",
+      "mcp": null,
+      "idempotency": "read",
+      "errors": [
+        "AUTH_REQUIRED",
+        "AUTH_FORBIDDEN",
+        "SCOPE_REQUIRED",
+        "MALFORMED_REQUEST"
+      ]
+    },
+    {
+      "group": "Definitions",
+      "method": "PUT",
+      "path": "/v1/spend-settings",
+      "action": "spendSettings.put",
+      "access": "Admin",
+      "permission": "organization:manage",
+      "organizationContext": "required_authenticated_context",
+      "input": "SpendSettingsPut",
+      "output": "SpendSettings",
+      "event": "",
+      "mcp": null,
+      "idempotency": "Idempotency-Key required; If-Match with the current version once the setting was saved",
+      "errors": [
+        "AUTH_REQUIRED",
+        "AUTH_FORBIDDEN",
+        "SCOPE_REQUIRED",
+        "STATE_CONFLICT",
+        "PRECONDITION_FAILED",
+        "PRECONDITION_REQUIRED",
+        "IDEMPOTENCY_PAYLOAD_MISMATCH",
+        "MALFORMED_REQUEST"
+      ]
+    },
+    {
+      "group": "Definitions",
       "method": "POST",
       "path": "/v1/agents/{id}/versions",
       "action": "agentVersions.create",
@@ -16089,6 +16133,100 @@
       "event": "",
       "mcp": null,
       "idempotency": "read"
+    },
+    {
+      "group": "Work",
+      "access": "Developer",
+      "organizationContext": "required_authenticated_context",
+      "event": "",
+      "mcp": null,
+      "method": "GET",
+      "path": "/v1/tasks/{id}/preview",
+      "action": "taskPreview.get",
+      "permission": "preview:read",
+      "input": "IdPath",
+      "output": "PreviewStart",
+      "idempotency": "read",
+      "errors": [
+        "AUTH_REQUIRED",
+        "AUTH_FORBIDDEN",
+        "RESOURCE_NOT_FOUND",
+        "SCOPE_REQUIRED",
+        "MALFORMED_REQUEST"
+      ]
+    },
+    {
+      "group": "Work",
+      "access": "Developer",
+      "organizationContext": "required_authenticated_context",
+      "event": "",
+      "mcp": null,
+      "method": "POST",
+      "path": "/v1/tasks/{id}/preview/start",
+      "action": "taskPreview.start",
+      "permission": "run:write",
+      "input": "IdPath",
+      "output": "PreviewStart",
+      "idempotency": "Idempotency-Key required",
+      "errors": [
+        "AUTH_REQUIRED",
+        "AUTH_FORBIDDEN",
+        "RESOURCE_NOT_FOUND",
+        "SCOPE_REQUIRED",
+        "MALFORMED_REQUEST",
+        "UNPROCESSABLE",
+        "STATE_CONFLICT",
+        "IDEMPOTENCY_PAYLOAD_MISMATCH",
+        "IDEMPOTENCY_IN_FLIGHT"
+      ]
+    },
+    {
+      "group": "Work",
+      "access": "Developer",
+      "organizationContext": "required_authenticated_context",
+      "event": "",
+      "mcp": null,
+      "method": "POST",
+      "path": "/v1/tasks/{id}/preview/stop",
+      "action": "taskPreview.stop",
+      "permission": "run:control",
+      "input": "IdPath",
+      "output": "PreviewStart",
+      "idempotency": "Idempotency-Key required",
+      "errors": [
+        "AUTH_REQUIRED",
+        "AUTH_FORBIDDEN",
+        "RESOURCE_NOT_FOUND",
+        "SCOPE_REQUIRED",
+        "MALFORMED_REQUEST",
+        "STATE_CONFLICT",
+        "IDEMPOTENCY_PAYLOAD_MISMATCH",
+        "IDEMPOTENCY_IN_FLIGHT"
+      ]
+    },
+    {
+      "group": "Worker protocol",
+      "method": "POST",
+      "path": "/v1/worker/attempts/{id}/previews/progress",
+      "action": "worker.previewProgress",
+      "access": "Worker+lease",
+      "permission": null,
+      "input": "WorkerPreviewProgress",
+      "output": "WorkerPreviewProgressResult",
+      "event": "",
+      "mcp": null,
+      "idempotency": "Idempotency-Key required",
+      "errors": [
+        "AUTH_REQUIRED",
+        "AUTH_FORBIDDEN",
+        "RESOURCE_NOT_FOUND",
+        "UNPROCESSABLE",
+        "STATE_CONFLICT",
+        "PRECONDITION_FAILED",
+        "IDEMPOTENCY_PAYLOAD_MISMATCH",
+        "LEASE_EXPIRED",
+        "LEASE_FENCED"
+      ]
     }
   ]
 }
