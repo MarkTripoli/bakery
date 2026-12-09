@@ -17483,7 +17483,8 @@ const transportSchemas = {
             "github.pull_request",
             "github.repository",
             "skill",
-            "mcp.connection"
+            "mcp.connection",
+            "linear.issue"
           ],
           "description": "Kind of thing referred to."
         },
@@ -17494,7 +17495,7 @@ const transportSchemas = {
           "bounds": {
             "maxLength": 200
           },
-          "description": "Canonical name of the thing. For a link, as references.resolve gives it: owner/name#12 for an issue, owner/name!12 for a pull request, owner/name for a repository. For a skill, the skill id, an at sign and the id of the version to use. For an MCP connection, the connection id."
+          "description": "Canonical name of the thing. For a link, as references.resolve gives it: owner/name#12 for an issue, owner/name!12 for a pull request, owner/name for a repository. For a skill, the skill id, an at sign and the id of the version to use. For an MCP connection, the connection id. For a Linear issue, its identifier such as ENG-42."
         }
       ],
       "description": "One thing a new task refers to."
@@ -44517,7 +44518,7 @@ const transportSchemas = {
       ],
       "fieldTypes": {
         "kind": "enum(issue|pull_request|repository|connection|mcp_server|person)",
-        "type": "enum(github.issue|github.pull_request|github.repository|mcp.connection)|null",
+        "type": "enum(github.issue|github.pull_request|github.repository|mcp.connection|linear.issue)|null",
         "key": "string",
         "label": "string",
         "title": "string|null",
@@ -44611,7 +44612,7 @@ const transportSchemas = {
       ],
       "fieldTypes": {
         "position": "integer",
-        "type": "enum(github.issue|github.pull_request|github.repository|skill|mcp.connection)",
+        "type": "enum(github.issue|github.pull_request|github.repository|skill|mcp.connection|linear.issue)",
         "key": "string",
         "label": "string",
         "href": "string|null",

@@ -9,6 +9,8 @@ import { decodeCursor, encodeCursor } from "../../platform/cursor.ts";
 import type { PgTransactionClient } from "../../platform/database.ts";
 import { scopeAllows } from "../auth/application/scopes.ts";
 import { ELIGIBLE_MEMBER_SQL, memberHolds } from "../conversation/mentions.ts";
+import type { LinearReferenceReader } from "./reference-reader.ts";
+import { parseLinearReferenceKey } from "@bakery/contracts/references";
 import { requireWorkTransaction } from "./work-transaction.ts";
 
 type Query = z.output<typeof contractSchemas.ReferenceSearchQuery>;
@@ -135,9 +137,15 @@ async function issues(scope: Scope): Promise<Page> {
   );
   return pageOf(result.rows, scope.limit, (row) => ({
     kind: "issue",
-    type: row.provider === "github" ? "github.issue" : null,
+    type: row.provider === "github"
+      ? "github.issue"
+      : row.provider === "linear" && parseLinearReferenceKey(row.key) !== null
+      ? "linear.issue"
+      : null,
     key: row.key,
-    label: `Issue #${row.key.slice(row.key.lastIndexOf("#") + 1)}`,
+    label: row.provider === "linear"
+      ? `Issue ${row.key}`
+      : `Issue #${row.key.slice(row.key.lastIndexOf("#") + 1)}`,
     title: row.title,
     state: row.state,
     provider: row.provider as Item["provider"],
@@ -405,7 +413,10 @@ const SEARCHES: Readonly<Record<Kind, (scope: Scope) => Promise<Page>>> = {
   person: people,
 };
 
-export function createReferenceSearchHandler(secret: string) {
+export function createReferenceSearchHandler(
+  secret: string,
+  linear?: LinearReferenceReader,
+) {
   return async (
     context: ActionContext,
     input: Query,
@@ -443,18 +454,48 @@ export function createReferenceSearchHandler(secret: string) {
       const after = input.kind
         ? await decodeCursor(secret, input.cursor, binding)
         : null;
+      const limit = input.limit ?? DEFAULT_LIMIT;
+      const live =
+        kind === "issue" && after === null && input.cursor === undefined &&
+          linear !== undefined &&
+          memberHolds(holder, [READ_PERMISSION.connection]) &&
+          (actor.tokenScopes === undefined ||
+            scopeAllows(READ_PERMISSION.connection, actor.tokenScopes))
+          ? await linear.search(transaction, {
+            organizationId,
+            principalId,
+            text,
+            limit: Math.max(1, Math.floor(limit / 2)),
+          }, context.signal)
+          : [];
       const page = await SEARCHES[kind]({
         transaction,
         organizationId,
         principalId,
         text,
         pattern: likePattern(text),
-        limit: input.limit ?? DEFAULT_LIMIT,
+        limit: Math.max(1, limit - live.length),
         after,
       });
+      const liveKeys = new Set(live.map((hit) => hit.key));
+      const liveItems: Item[] = live.map((hit) => ({
+        kind: "issue",
+        type: "linear.issue",
+        key: hit.key,
+        label: `Issue ${hit.key}`,
+        title: hit.title,
+        state: hit.state,
+        provider: "linear",
+        href: hit.href,
+        connected: true,
+        id: null,
+      }));
       groups.push({
         kind,
-        items: page.items,
+        items: [
+          ...liveItems,
+          ...page.items.filter((item) => !liveKeys.has(item.key)),
+        ],
         nextCursor: page.next
           ? await encodeCursor(secret, binding, page.next)
           : null,
