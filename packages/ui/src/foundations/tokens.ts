@@ -1,4 +1,4 @@
-/* Generated from Paper 01M1X504XVC45FC0VDK857A37D revision paper:49fea8f7; pages:14-0,15-0,16-0,V-0; accessed:2026-09-17; digest 7c07250f41f9ad58c185bfb045c4354d17b94da06430ee05d3d1d1401646760c. */
+/* Generated from Paper 01M1X504XVC45FC0VDK857A37D revision paper:49fea8f7; pages:14-0,15-0,16-0,V-0; accessed:2026-09-17; digest 6ab724bc45c301d2def1e8caf5e51cff912bfd4c04236c5f7e530bec3a3832e3. */
 export const semanticTokens = {
   "accent": "--accent",
   "accent.fill": "--accent-fill",
@@ -118,6 +118,8 @@ export const semanticTokens = {
   "color.theme.preview.dark.title": "--color-theme-preview-dark-title",
   "color.theme.preview.light.accent": "--color-theme-preview-light-accent",
   "color.theme.preview.light.muted": "--color-theme-preview-light-muted",
+  "surface.command": "--command-surface",
+  "border.control-edge": "--control-edge",
   "glass.control-h": "--control-h",
   "glass.corner": "--corner",
   "glass.corner-2xl": "--corner-2xl",
@@ -128,6 +130,7 @@ export const semanticTokens = {
   "glass.crumb-h": "--crumb-h",
   "glass.danger": "--danger",
   "glass.danger-soft": "--danger-soft",
+  "glass.danger-soft-hover": "--danger-soft-hover",
   "glass.destructive": "--destructive",
   "glass.dot": "--dot",
   "motion.disclosure": "--duration-disclosure",
@@ -225,6 +228,7 @@ export const semanticTokens = {
   "shadow.cmd": "--shadow-cmd",
   "shadow.overlay": "--shadow-overlay",
   "shadow.popover": "--shadow-popover",
+  "shadow.segment": "--shadow-segment",
   "shadow.subtle": "--shadow-subtle",
   "glass.sidebar": "--sidebar",
   "glass.sidebar-accent": "--sidebar-accent",

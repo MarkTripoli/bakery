@@ -228,15 +228,19 @@ export async function registerPreview(
   input: RegisterPreviewInput,
 ): Promise<RegisteredPreview> {
   const attempt = await transaction.query<{ run_id: string; job_id: string }>(
-    `select wr.id as run_id, j.id as job_id
+    `select coalesce(wr.id, preview_start.run_id) as run_id, j.id as job_id
        from bakery.job_attempts a
        join bakery.jobs j
          on j.organization_id = a.organization_id and j.id = a.job_id
-       join bakery.run_steps rs
+       left join bakery.run_steps rs
          on rs.organization_id = j.organization_id and rs.id = j.run_step_id
-       join bakery.workflow_runs wr
+       left join bakery.workflow_runs wr
          on wr.organization_id = rs.organization_id and wr.id = rs.run_id
-      where a.organization_id = $1 and a.id = $2`,
+       left join bakery.preview_starts preview_start
+         on preview_start.organization_id = j.organization_id
+        and preview_start.job_id = j.id
+      where a.organization_id = $1 and a.id = $2
+        and coalesce(wr.id, preview_start.run_id) is not null`,
     [input.organizationId, input.attemptId],
   );
   const found = attempt.rows[0];
@@ -293,6 +297,14 @@ export async function registerPreview(
       input.upstreamPort,
       RUNNING_PREVIEW_LIFETIME_SECONDS,
     ],
+  );
+  await transaction.query(
+    `update bakery.preview_starts
+        set status = 'ready', port = $3, updated_at = now(),
+            version = version + 1
+      where organization_id = $1 and job_id = $2
+        and status in ('queued', 'starting')`,
+    [input.organizationId, found.job_id, input.upstreamPort],
   );
   const preview = await readPreview(
     transaction,

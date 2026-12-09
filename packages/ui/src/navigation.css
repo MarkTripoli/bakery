@@ -81,7 +81,7 @@
 }
 
 .bakery-application-rail__divider {
-  border-block-start: var(--border-default) solid var(--border-hairline);
+  border-block-start: var(--border-default) solid var(--border);
   display: block;
   margin-inline: var(--space-2-5);
 }
@@ -116,7 +116,7 @@
 }
 
 a.bakery-application-rail__link:hover {
-  background: var(--bg-hover);
+  background: var(--muted);
   color: var(--ink-primary);
 }
 
@@ -133,13 +133,13 @@ a.bakery-application-rail__link:hover {
 }
 
 .bakery-application-rail__link[aria-current="page"] {
-  background: var(--bg-selected);
+  background: var(--accent-wash);
   color: var(--ink-primary);
   font: var(--text-list);
 }
 
 .bakery-section-navigation__link[aria-current="page"] {
-  background: var(--bg-selected);
+  background: var(--accent-wash);
   color: var(--foreground);
   font-weight: var(--weight-semibold);
 }
@@ -453,7 +453,7 @@ a.bakery-application-rail__link:hover {
 }
 
 .bakery-sidebar__recent-status[data-status="waiting"] {
-  color: var(--status-amber);
+  color: var(--orange);
 }
 
 .bakery-sidebar__recent-status[data-status="running"] {
@@ -720,7 +720,7 @@ a.bakery-application-rail__link:hover {
 /* Page header: 24/32 title with 13/20 meta, 24px top / 12px bottom, then a
    tab row ruled underneath (5J-0). */
 .bakery-page-header {
-  border-block-end: var(--border-default) solid var(--border-hairline);
+  border-block-end: var(--border-default) solid var(--border);
   display: grid;
   margin-block-end: var(--space-4);
 }
@@ -760,7 +760,7 @@ a.bakery-application-rail__link:hover {
 
 /* Inspector: 320px, 24px block / 20px inline padding, 20px gap (5J-0). */
 .bakery-inspector-panel {
-  background: var(--bg-workspace);
+  background: var(--background);
   box-sizing: border-box;
   color: var(--ink-primary);
   display: flex;
@@ -791,7 +791,7 @@ a.bakery-application-rail__link:hover {
    (5J-0). */
 .bakery-status-strip {
   align-items: center;
-  border-block-start: var(--border-default) solid var(--border-hairline);
+  border-block-start: var(--border-default) solid var(--border);
   box-sizing: border-box;
   color: var(--ink-secondary);
   display: flex;
@@ -811,8 +811,8 @@ a.bakery-application-rail__link:hover {
    icon over an 11/20 label (E8-0). */
 .bakery-bottom-nav {
   backdrop-filter: var(--frost);
-  background: var(--popover);
-  border-block-start: var(--border-default) solid var(--border-hairline);
+  background: var(--sidebar);
+  border-block-start: var(--border-default) solid var(--sidebar-border);
   box-sizing: border-box;
   min-inline-size: 0;
   padding: var(--space-1) var(--space-3);
@@ -885,8 +885,8 @@ a.bakery-application-rail__link:hover {
 }
 
 .bakery-section-navigation {
-  background: var(--bg-subtle);
-  border-inline-end: var(--border-default) solid var(--border-hairline);
+  background: var(--muted);
+  border-inline-end: var(--border-default) solid var(--border);
   inline-size: var(--layout-section-rail);
   min-inline-size: var(--layout-section-rail);
 }
@@ -923,8 +923,8 @@ a.bakery-application-rail__link:hover {
 
 .bakery-section-navigation__summary {
   align-items: center;
-  background: var(--bg-workspace);
-  border: var(--border-default) solid var(--border-hairline);
+  background: var(--background);
+  border: var(--border-default) solid var(--border);
   border-radius: var(--radius-sm);
   color: var(--ink-primary);
   cursor: pointer;
@@ -973,7 +973,7 @@ a.bakery-application-rail__link:hover {
 .bakery-app-shell {
   /* The work surface is the surface colour and only the sidebar is canvas
      (UI-CONTRACT.md: white work surface, subtle navigation). */
-  background: var(--bg-workspace);
+  background: var(--background);
   color: var(--ink-primary);
   min-block-size: 100dvh;
   min-inline-size: 0;
@@ -1019,7 +1019,7 @@ a.bakery-application-rail__link:hover {
   border: var(--border-default) solid var(--border);
   border-radius: var(--corner-xl);
   margin-block: var(--space-2-5);
-  margin-inline-end: var(--space-2-5);
+  margin-inline: var(--space-2-5);
 }
 
 .bakery-app-shell--rail[data-inspector]:not([data-appearance])
@@ -1059,8 +1059,24 @@ a.bakery-application-rail__link:hover {
 }
 
 .bakery-app-shell:not([data-appearance]) .bakery-app-shell__header {
+  backdrop-filter: var(--frost);
+  background: var(--popover);
   border-block-end-color: var(--line);
+  inset-block-start: var(--space-0);
   min-block-size: var(--crumb-h);
+  position: sticky;
+  z-index: var(--layer-popover);
+}
+
+.bakery-app-shell:not([data-appearance], .bakery-app-shell--sheet)
+  .bakery-app-shell__header {
+  border-start-end-radius: var(--corner-xl);
+  border-start-start-radius: var(--corner-xl);
+}
+
+.bakery-app-shell--rail[data-inspector]:not([data-appearance])
+  .bakery-app-shell__header {
+  border-start-end-radius: var(--radius-none);
 }
 
 .bakery-app-shell:not([data-appearance], .bakery-app-shell--sheet)
@@ -1084,7 +1100,7 @@ a.bakery-application-rail__link:hover {
 .bakery-app-shell[data-appearance="installation"],
 .bakery-app-shell[data-appearance="installation"] .bakery-section-navigation,
 .bakery-app-shell[data-appearance="installation"] .bakery-app-shell__header {
-  background: var(--bg-workspace);
+  background: var(--background);
 }
 
 [data-theme="dark"] .bakery-app-shell[data-appearance="installation"],
@@ -1094,7 +1110,7 @@ a.bakery-application-rail__link:hover {
 [data-theme="dark"]
   .bakery-app-shell[data-appearance="installation"]
   .bakery-app-shell__header {
-  background: var(--bg-panel);
+  background: var(--card);
 }
 
 .bakery-app-shell[data-appearance="installation"] .bakery-sidebar,
@@ -1194,7 +1210,7 @@ a.bakery-application-rail__link:hover {
 .bakery-app-shell[data-appearance="organization"],
 .bakery-app-shell[data-appearance="organization"] .bakery-section-navigation,
 .bakery-app-shell[data-appearance="organization"] .bakery-app-shell__header {
-  background: var(--bg-workspace);
+  background: var(--background);
 }
 
 [data-theme="dark"] .bakery-app-shell[data-appearance="organization"],
@@ -1204,7 +1220,7 @@ a.bakery-application-rail__link:hover {
 [data-theme="dark"]
   .bakery-app-shell[data-appearance="organization"]
   .bakery-app-shell__header {
-  background: var(--bg-panel);
+  background: var(--card);
 }
 
 .bakery-app-shell[data-appearance="organization"] .bakery-section-navigation {
@@ -1282,7 +1298,7 @@ a.bakery-application-rail__link:hover {
 .bakery-app-shell[data-appearance="organization"]
   .bakery-top-bar__actions
   .ui-avatar {
-  background: var(--border-hairline);
+  background: var(--border);
   block-size: var(--size-avatar-medium);
   inline-size: var(--size-avatar-medium);
   color: var(--ink-primary);
@@ -1394,7 +1410,7 @@ a.bakery-application-rail__link:hover {
    Focused, it is a raised surface over the page's top left and moves nothing. */
 .bakery-app-shell__skip-link {
   align-items: center;
-  background: var(--bg-elevated);
+  background: var(--popover);
   block-size: 1px;
   border-radius: var(--radius-sm);
   clip: rect(0 0 0 0);
@@ -1422,7 +1438,7 @@ a.bakery-application-rail__link:hover {
 
 .bakery-app-shell__header {
   align-items: center;
-  border-block-end: var(--border-default) solid var(--border-hairline);
+  border-block-end: var(--border-default) solid var(--border);
   box-sizing: border-box;
   display: flex;
   min-block-size: calc(var(--space-10) + var(--space-2));
@@ -1471,10 +1487,6 @@ a.bakery-application-rail__link:hover {
 .bakery-app-shell__main > [data-update-cover]:not([hidden]) {
   display: contents;
 }
-/* A toast is a direct child of main, which has no gap below it. */
-.bakery-app-shell__main > .ui-toast {
-  margin-block-end: var(--space-4);
-}
 
 .bakery-app-shell[data-main-inset="flush"] .bakery-app-shell__main,
 .bakery-app-shell[data-main-inset="page"] .bakery-app-shell__main,
@@ -1492,7 +1504,7 @@ a.bakery-application-rail__link:hover {
 }
 
 .bakery-app-shell__inspector {
-  border-block-start: var(--border-default) solid var(--border-hairline);
+  border-block-start: var(--border-default) solid var(--border);
   flex: 1 1 100%;
   min-inline-size: 0;
 }
@@ -1501,7 +1513,7 @@ a.bakery-application-rail__link:hover {
   align-self: flex-start;
   block-size: 100dvb;
   border-block-start: var(--border-none);
-  border-inline-start: var(--border-default) solid var(--border-hairline);
+  border-inline-start: var(--border-default) solid var(--border);
   /* Grid so a page-supplied panel (and any wrapper) stretches full height. */
   display: grid;
   flex: 0 1 var(--layout-inspector);
@@ -1578,7 +1590,7 @@ a.bakery-application-rail__link:hover {
 }
 
 .bakery-app-shell--artboard > .bakery-app-shell__rail {
-  background: var(--bg-panel);
+  background: var(--card);
   grid-area: rail;
 }
 
@@ -1612,7 +1624,7 @@ a.bakery-application-rail__link:hover {
     display: block;
   }
   .bakery-section-navigation__narrow-index {
-    background: var(--bg-subtle);
+    background: var(--muted);
     color: var(--ink-primary);
     display: block;
     inline-size: 100%;
@@ -1646,7 +1658,7 @@ a.bakery-application-rail__link:hover {
 }
 
 .ui-auth-entry {
-  background: var(--bg-workspace);
+  background: var(--background);
   box-sizing: border-box;
   font: var(--type-auth-body); /* auth.css:6 :root body font */
   min-block-size: 100dvb;
@@ -1657,7 +1669,7 @@ a.bakery-application-rail__link:hover {
 }
 .ui-auth-entry--context {
   align-items: center;
-  background: var(--bg-panel);
+  background: var(--card);
   display: flex;
   flex-direction: column;
   gap: var(--space-8); /* auth.css:10 .context-layout 32px */
@@ -1666,8 +1678,8 @@ a.bakery-application-rail__link:hover {
 }
 .ui-auth-entry__brand-pane {
   align-items: center;
-  background: var(--bg-panel);
-  border-inline-end: var(--border-default) solid var(--border-hairline);
+  background: var(--card);
+  border-inline-end: var(--border-default) solid var(--border);
   box-sizing: border-box;
   display: flex;
   flex-direction: column;
@@ -1715,7 +1727,7 @@ a.bakery-application-rail__link:hover {
 }
 .ui-auth-entry__step {
   align-items: center;
-  border-block-end: var(--border-default) solid var(--border-hairline);
+  border-block-end: var(--border-default) solid var(--border);
   color: var(--ink-primary);
   display: flex;
   font: var(--type-field); /* auth.css:9 .brand-steps item text 16/24 */
@@ -1755,8 +1767,8 @@ a.bakery-application-rail__link:hover {
   display: none; /* auth.css:9 .form-pane>.mobile-logo{display:none} */
 }
 .ui-auth-entry__context-shell {
-  background: var(--bg-workspace);
-  border: var(--border-default) solid var(--border-hairline);
+  background: var(--background);
+  border: var(--border-default) solid var(--border);
   border-radius: var(--radius-md);
   box-sizing: border-box;
   display: grid;
@@ -1765,7 +1777,7 @@ a.bakery-application-rail__link:hover {
   max-inline-size: 100%;
 }
 .ui-auth-entry__context-summary {
-  border-inline-end: var(--border-default) solid var(--border-hairline);
+  border-inline-end: var(--border-default) solid var(--border);
   box-sizing: border-box;
   display: flex;
   flex-direction: column;
@@ -1976,7 +1988,7 @@ a.bakery-application-rail__link:hover {
     inline-size: 100%;
   }
   .ui-auth-entry__context-summary {
-    border-block-end: var(--border-default) solid var(--border-hairline);
+    border-block-end: var(--border-default) solid var(--border);
     border-inline-end: var(--border-none);
     gap: var(--space-4); /* auth.css:13 .context-summary 16px */
     padding: var(--space-0);
@@ -2057,14 +2069,11 @@ a.bakery-application-rail__link:hover {
   font: var(--text-title);
 }
 
-/* V-0 `reauth` invalid (auth.js `reauth`): the error lives in the notice above
-   the form; the mock leaves the password box on its neutral border. The input
-   keeps `aria-invalid`, so assistive technology still hears the failure. */
 .ui-auth-entry
   form[data-form="reauth"]
   .ui-password-input[data-state="invalid"]
   .ui-password-input__field {
-  border-color: var(--border-input);
+  border-color: var(--destructive);
 }
 
 /* Paper's `heading(title, description)` helper — the title/description pair
@@ -2151,7 +2160,7 @@ a.bakery-application-rail__link:hover {
   margin-block: var(--space-0); /* the frame is already the 44px target */
 }
 .ui-settings-content .ui-link--button::before {
-  border-color: var(--border-input);
+  border-color: var(--control-edge);
   inset: var(--space-0);
 }
 .ui-settings-content .ui-description-item .ui-link {
@@ -2262,7 +2271,7 @@ a.bakery-application-rail__link:hover {
   min-inline-size: 0;
 }
 .ui-form-with-summary__actions {
-  border-block-start: var(--border-default) solid var(--border-hairline);
+  border-block-start: var(--border-default) solid var(--border);
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-3);
@@ -2429,7 +2438,7 @@ a.bakery-application-rail__link:hover {
 }
 .ui-settings-content:is([data-variant="personal"], [data-variant="access"])
   form .ui-avatar {
-  background: var(--bg-panel);
+  background: var(--card);
   color: var(--ink-primary);
   font: var(--type-field);
 }
@@ -2660,8 +2669,8 @@ a.bakery-application-rail__link:hover {
 .ui-settings-content[data-variant="preferences"] .ui-combobox select {
   appearance: none;
   background: var(--field-fill);
-  border: var(--border-default) solid var(--border-input);
-  border-radius: var(--radius-sm);
+  border: var(--border-default) solid var(--input);
+  border-radius: var(--radius-md);
   font: var(--type-field);
   min-block-size: var(--target-coarse);
   padding: var(--space-0) var(--space-3);
@@ -2720,7 +2729,7 @@ a.bakery-application-rail__link:hover {
 }
 .ui-settings-content[data-variant="access"] .ui-access-card {
   background: transparent;
-  border-color: var(--border-hairline);
+  border-color: var(--border);
   border-radius: var(--radius-md);
 }
 .ui-settings-content[data-variant="access"] .ui-access-card__title {
@@ -2735,7 +2744,7 @@ a.bakery-application-rail__link:hover {
   font: var(--text-small);
 }
 .ui-settings-content[data-variant="access"] .ui-capability-list {
-  border-block-start: var(--border-default) solid var(--border-hairline);
+  border-block-start: var(--border-default) solid var(--border);
 }
 .ui-settings-content[data-variant="access"] .ui-capability-list__item {
   align-items: center;
@@ -2765,7 +2774,7 @@ a.bakery-application-rail__link:hover {
   }
 }
 .ui-settings-content[data-variant="access"] .ui-access-card .ui-avatar {
-  background: var(--bg-panel);
+  background: var(--card);
   block-size: var(--space-10);
   inline-size: var(--space-10);
 }
@@ -2773,14 +2782,14 @@ a.bakery-application-rail__link:hover {
   .ui-access-card
   .ui-inline
   .ui-badge {
-  background: var(--bg-panel);
+  background: var(--card);
   border-radius: var(--radius-sm);
   font: var(--text-small);
   padding: var(--space-1) var(--space-2);
 }
 .ui-settings-content[data-variant="access"] .ui-description-item {
   align-items: flex-start;
-  background: var(--bg-panel);
+  background: var(--card);
   border: var(--border-none);
   border-radius: var(--radius-md);
   gap: var(--space-3-5);
@@ -2844,7 +2853,7 @@ a.bakery-application-rail__link:hover {
   }
 }
 .ui-settings-content[data-variant="preferences"] > .ui-identity {
-  border-block-end: var(--border-default) solid var(--border-hairline);
+  border-block-end: var(--border-default) solid var(--border);
   gap: var(--space-3);
   padding-block: var(--space-1) var(--space-6);
 }
@@ -2933,7 +2942,7 @@ a.bakery-application-rail__link:hover {
 .bakery-app-shell:is([data-main-inset="page"], [data-main-inset="pageWide"])
   .bakery-user-menu
   .ui-avatar {
-  background: var(--bg-subtle);
+  background: var(--muted);
 }
 
 /* Split page header (p-18-0 coordination): a title and meta line on the
@@ -2999,7 +3008,7 @@ a.bakery-application-rail__link:hover {
 .bakery-top-bar--compact {
   align-items: center;
   block-size: calc(var(--space-12) + var(--space-1));
-  border-block-end: var(--border-default) solid var(--border-hairline);
+  border-block-end: var(--border-default) solid var(--border);
   box-sizing: border-box;
   display: flex;
   gap: var(--space-1);
@@ -3040,7 +3049,7 @@ a.bakery-application-rail__link:hover {
 }
 .bakery-inspector-panel--sections .bakery-inspector-panel__header {
   align-items: center;
-  border-block-end: var(--border-default) solid var(--border-hairline);
+  border-block-end: var(--border-default) solid var(--border);
   box-sizing: border-box;
   display: flex;
   gap: var(--space-3);
@@ -3097,7 +3106,7 @@ a.bakery-application-rail__link:hover {
 }
 @media (max-width: 743px) {
   .bakery-page-header--list {
-    border-block-end: var(--border-default) solid var(--border-hairline);
+    border-block-end: var(--border-default) solid var(--border);
     padding: var(--space-3) var(--space-4) var(--space-4);
   }
   .bakery-page-header--list[data-flush="true"] {

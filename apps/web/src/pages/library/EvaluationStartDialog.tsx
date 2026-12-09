@@ -43,6 +43,7 @@ import {
   summaryFactors,
 } from "./evaluations-start.ts";
 import { workflowTitle } from "./built-in-names.ts";
+import { useSpendLimits } from "../use-spend-limits.ts";
 
 type Refusal = { readonly field: StartField; readonly problem: StartProblem };
 
@@ -59,6 +60,7 @@ export function EvaluationStartDialog(
   const phone = useShellViewport() === "phone";
   const { translate, locale, timeZone } = useI18n();
   const offline = useOffline();
+  const { limited: spendLimited, pending: spendPending } = useSpendLimits();
   const organizationId = scope.organizationId as string;
   const workflows = useQuery(libraryWorkflowsQueryOptions(api, scope));
   const agents = useQuery(libraryAgentsQueryOptions(api, scope));
@@ -113,7 +115,8 @@ export function EvaluationStartDialog(
     setSeeded(true);
     setForm(startFormFrom(from, datasets.data.items, usable));
   }
-  const problems = startProblems(form, usable);
+  const entered = spendLimited ? form : { ...form, stopAt: "" };
+  const problems = startProblems(entered, usable);
   const patch = (next: Partial<StartForm>) => {
     setForm((current) => ({ ...current, ...next }));
     setRefusal(null);
@@ -142,11 +145,12 @@ export function EvaluationStartDialog(
   };
 
   const submit = async () => {
+    if (spendPending) return;
     setTried(true);
     setFailed(false);
     if (Object.keys(problems).length > 0) return;
     try {
-      const made = await create.mutateAsync(createInput(form));
+      const made = await create.mutateAsync(createInput(entered));
       key.current = null;
       void queryClient.invalidateQueries({ queryKey: ["protected"] });
       void navigate({
@@ -172,6 +176,9 @@ export function EvaluationStartDialog(
         return;
       }
       setRefusal({ field: found.field, problem: found.problem });
+      if (found.field === "stopAt" && !spendLimited) {
+        void queryClient.invalidateQueries({ queryKey: ["protected"] });
+      }
       if (found.reload) {
         patch(
           found.field === "scorers" ? { scorerIds: [] } : { datasetId: "" },
@@ -483,7 +490,7 @@ export function EvaluationStartDialog(
           defaultOpen={textOf("repeats") !== undefined ||
             textOf("stopAt") !== undefined ||
             form.repeats !== EMPTY_START_FORM.repeats ||
-            form.stopAt !== EMPTY_START_FORM.stopAt}
+            entered.stopAt !== EMPTY_START_FORM.stopAt}
         >
           <UI.Stack gap="standard">
             <UI.Field
@@ -504,24 +511,28 @@ export function EvaluationStartDialog(
                 onChange={(value) => patch({ repeats: value })}
               />
             </UI.Field>
-            <UI.Field
-              label={translate("library.evaluations.start.stopAt")}
-              htmlFor="evaluation-start-stop-at"
-              hint={translate("library.evaluations.start.stopAt.hint")}
-              error={textOf("stopAt")}
-              width="short"
-            >
-              <UI.TextInput
-                id="evaluation-start-stop-at"
-                name="stopAt"
-                autoComplete="off"
-                type="text"
-                inputMode="decimal"
-                value={form.stopAt}
-                invalid={textOf("stopAt") !== undefined || undefined}
-                onChange={(value) => patch({ stopAt: value })}
-              />
-            </UI.Field>
+            {spendLimited
+              ? (
+                <UI.Field
+                  label={translate("library.evaluations.start.stopAt")}
+                  htmlFor="evaluation-start-stop-at"
+                  hint={translate("library.evaluations.start.stopAt.hint")}
+                  error={textOf("stopAt")}
+                  width="short"
+                >
+                  <UI.TextInput
+                    id="evaluation-start-stop-at"
+                    name="stopAt"
+                    autoComplete="off"
+                    type="text"
+                    inputMode="decimal"
+                    value={form.stopAt}
+                    invalid={textOf("stopAt") !== undefined || undefined}
+                    onChange={(value) => patch({ stopAt: value })}
+                  />
+                </UI.Field>
+              )
+              : null}
           </UI.Stack>
         </UI.Disclosure>
         {summary === null
@@ -591,7 +602,7 @@ export function EvaluationStartDialog(
               type="submit"
               variant="primary"
               loading={pending}
-              disabled={loading || loadFailed}
+              disabled={loading || loadFailed || spendPending}
             >
               {translate("library.evaluations.start.submit")}
             </UI.Button>

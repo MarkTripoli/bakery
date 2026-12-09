@@ -118,13 +118,27 @@ export type VerifiedAuthorization = {
       refreshToken: string | null;
       expiresAt: Date | null;
     }
-    | { kind: "api-token"; token: string };
+    | { kind: "api-token" };
 };
+
+export const API_TOKEN_FAILURES = [
+  "site_not_found",
+  "credentials_rejected",
+  "access_forbidden",
+  "rate_limited",
+  "unreachable",
+] as const;
+
+export type ApiTokenFailure = (typeof API_TOKEN_FAILURES)[number];
+
+export function isApiTokenFailure(value: string): value is ApiTokenFailure {
+  return (API_TOKEN_FAILURES as readonly string[]).includes(value);
+}
 
 /** Either a proven authorization or a reason a person can act on. */
 export type AuthorizationOutcome =
   | VerifiedAuthorization
-  | { failure: string };
+  | { failure: string; retryAfterSeconds?: number };
 
 /**
  * Installation lifecycle events a provider may react to (section 12.2).

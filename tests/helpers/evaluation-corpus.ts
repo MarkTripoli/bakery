@@ -6,6 +6,7 @@
 
 import { assertEquals } from "@std/assert";
 import { seedEligibleJob } from "./worker-execution.ts";
+import { enforceSpendLimits } from "./spend-limits.ts";
 import type { withWorkerFixture } from "./worker-execution/scenarios.ts";
 import type { OrganizationBlobStore } from "../../apps/server/src/modules/catalog/storage-port.ts";
 import { scoreEvaluationBatch } from "../../apps/server/src/modules/evaluations/scoring-workflow.ts";
@@ -49,6 +50,7 @@ export async function ok(response: Response, status = 200): Promise<Json> {
 /** A repository, an input artifact version, two cases, a dataset, two scorers. */
 export async function world(fixture: Fixture) {
   const db = fixture.pgDatabase;
+  await enforceSpendLimits(db, fixture.organizationId);
   const job = await seedEligibleJob(
     db,
     fixture.organizationId,

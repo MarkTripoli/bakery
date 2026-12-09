@@ -16,6 +16,7 @@ import {
 import type { PgTransactionClient } from "../../platform/database.ts";
 import { presetAvailability } from "./workflow-presets.ts";
 import { takesIssues } from "./ticket-readiness.ts";
+import { spendLimitsEnforced } from "@bakery/persistence";
 import { readSourceLiveness } from "./ticket-source-liveness.ts";
 import { requireWorkTransaction } from "./work-transaction.ts";
 
@@ -179,6 +180,7 @@ export function createBatchStartableHandler(
         input.repositoryId,
         dependencies.budget,
       ),
+      spendRequired: await spendLimitsEnforced(transaction, organizationId),
     } as Startable;
   };
 }

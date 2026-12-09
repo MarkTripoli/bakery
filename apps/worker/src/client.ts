@@ -10,6 +10,7 @@ import {
 } from "../../../packages/contracts/src/repository-inspection.ts";
 import { z } from "zod";
 import { GatewayToolSchema } from "./tool-gateway.ts";
+import { type OpenPreviewTunnel, openPreviewTunnel } from "./preview-tunnel.ts";
 import { type ModelKey, ModelKeySchema } from "./model-key.ts";
 import { McpStdioLaunchSpecSchema } from "@bakery/contracts/mcp-capabilities";
 import {
@@ -52,6 +53,9 @@ import type {
   WorkerOutputOpen,
   WorkerOutputRevoke,
   WorkerOutputRevokeReceipt,
+  WorkerPreviewProgressRequest,
+  WorkerPreviewProgressResult,
+  WorkerPreviewRequest,
   WorkerRegistration,
   WorkerRegistrationResult,
   WorkerResultRequest,
@@ -2275,6 +2279,74 @@ export class WorkerApiClient {
       wireBody.localSeq,
     );
   }
+  async registerPreview(
+    attemptId: string,
+    body: WorkerPreviewRequest,
+    idempotencyKey: string,
+    signal?: AbortSignal,
+  ): Promise<void> {
+    const wireBody = { ...body };
+    validateLegacyCompatibleRequest(contractSchemas.WorkerPreview, wireBody);
+    await this.request<unknown>(
+      "POST",
+      `/v1/worker/attempts/${encodeURIComponent(attemptId)}/previews`,
+      {
+        body: wireBody,
+        idempotencyKey,
+        authenticated: true,
+        signal,
+        successStatuses: [200, 201],
+      },
+    );
+  }
+
+  async reportPreviewProgress(
+    attemptId: string,
+    body: WorkerPreviewProgressRequest,
+    idempotencyKey: string,
+    signal?: AbortSignal,
+  ): Promise<WorkerResponse<WorkerPreviewProgressResult>> {
+    const wireBody = { ...body };
+    validateLegacyCompatibleRequest(
+      contractSchemas.WorkerPreviewProgress,
+      wireBody,
+    );
+    const response = await this.request<unknown>(
+      "POST",
+      `/v1/worker/attempts/${encodeURIComponent(attemptId)}/previews/progress`,
+      {
+        body: wireBody,
+        idempotencyKey,
+        authenticated: true,
+        signal,
+        successStatuses: [200],
+      },
+    );
+    return parseResponseEnvelope(
+      contractSchemas.WorkerPreviewProgressResult,
+      response,
+      "WORKER_RESPONSE_PREVIEW_PROGRESS_INVALID",
+    );
+  }
+
+  openPreviewTunnel(
+    attemptId: string,
+    proof: AttemptProof,
+    port: number,
+  ): Promise<OpenPreviewTunnel> {
+    if (!this.credential) {
+      throw new WorkerRequestError("WORKER_CREDENTIAL_MISSING", null, false);
+    }
+    return openPreviewTunnel({
+      baseUrl: this.baseUrl,
+      credential: this.credential,
+      protocolVersion: String(WORKER_PROTOCOL_VERSION),
+      attemptId,
+      lease: proof,
+      port,
+    });
+  }
+
   async confirmCleanup(
     attemptId: string,
     body: WorkerCleanupRequest,

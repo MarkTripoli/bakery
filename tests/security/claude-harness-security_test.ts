@@ -1650,9 +1650,19 @@ Deno.test({
     const commitScratch = await prepareScratchRepository(
       "bakery-claude-commit-",
     );
-    const hook = `${commitScratch.dir}/.git/hooks/pre-commit`;
-    await writeFile(hook, "#!/bin/sh\nexit 1\n");
-    await chmod(hook, 0o755);
+    for (
+      const setting of [["commit.gpgsign", "true"], [
+        "gpg.program",
+        "/bin/false",
+      ]]
+    ) {
+      await promisify(execFile)("git", [
+        "-C",
+        commitScratch.dir,
+        "config",
+        ...setting,
+      ]);
+    }
     const commitFake = await fakeClaude(
       commitScratch.dir,
       `printf '%s\\n' changed > '${commitScratch.dir}/patch.txt'

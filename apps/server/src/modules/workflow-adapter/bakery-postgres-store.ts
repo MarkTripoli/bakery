@@ -40,6 +40,7 @@ import {
   type PgDatabase,
   type PgTransactionClient,
   projectionOutputOf,
+  agentBillingMissingUnderSpendLimits,
   withPgTransaction,
   workflowActionCapabilities,
 } from "@bakery/persistence";
@@ -3151,7 +3152,16 @@ export function createBakeryPostgresWorkflowRepository(options: {
           );
         }
         workflowActionCapabilities(action, requiredCapabilities);
-        assertActionAgentPolicy(requiredCapabilities, agent?.config ?? null);
+        assertActionAgentPolicy(
+          requiredCapabilities,
+          agent?.config ?? null,
+          await agentBillingMissingUnderSpendLimits(
+            transaction,
+            row.organizationId,
+            requiredCapabilities,
+            agent,
+          ),
+        );
         const value = jsonRecord(resolvedInput);
         if (
           !value || Object.hasOwn(value, "repositoryProfile") ||

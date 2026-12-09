@@ -27,6 +27,7 @@
     "packages/config/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs,json,jsonc,md,css,html}",
     "packages/contracts/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs,json,jsonc,md,css,html}",
     "packages/i18n/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs,json,jsonc,md,css,html}",
+    "packages/integration-jira/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs,json,jsonc,md,css,html}",
     "packages/integration-linear/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs,json,jsonc,md,css,html}",
     "packages/integration-sdk/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs,json,jsonc,md,css,html}",
     "packages/integration-slack/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs,json,jsonc,md,css,html}",

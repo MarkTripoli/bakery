@@ -22,7 +22,6 @@ export const Contract: StoryObj = {
         </Toast>
         <Toast
           action={<Button variant="quiet">Undo</Button>}
-          placement="floating"
           tone="information"
         >
           Workspace synchronized.

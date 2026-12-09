@@ -1,4 +1,5 @@
 import { seedProviderPricingSnapshot } from "./funded-model-job.ts";
+import { enforceSpendLimits } from "./spend-limits.ts";
 import {
   type PgDatabase,
   withPgTransaction,
@@ -99,6 +100,7 @@ export async function seedAgentAndTurn(
   agentConfigOverride?: Record<string, unknown>,
 ): Promise<Scope> {
   await seedProviderPricingSnapshot(db, { billing: config });
+  await enforceSpendLimits(db, seed.organizationId);
   const agentId = crypto.randomUUID();
   const agentVersionId = crypto.randomUUID();
   const agentConfig = agentConfigOverride ?? {
@@ -203,10 +205,10 @@ export async function fund(
       agentVersionId: scope.agentVersionId,
       agentConfig: scope.agentConfig,
       billing: scope.agentConfig.billing as Record<string, unknown>,
-      installationReservationId: reservation.reservationId,
+      installationReservationId: reservation!.reservationId,
       input: jobInput(scope),
     });
-    return { reservation, job };
+    return { reservation: reservation!, job };
   });
 }
 

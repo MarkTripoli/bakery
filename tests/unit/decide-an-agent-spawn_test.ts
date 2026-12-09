@@ -93,6 +93,20 @@ test("budget: it must be named, and exactly the headroom fits", () => {
   );
 });
 
+test("without spend limits a spawn needs no budget but keeps the other bounds", () => {
+  const off = {
+    ...ok,
+    spendLimited: false,
+    requestedBudgetMicro: null,
+    parentHeadroomMicro: 0n,
+  };
+  assertEquals(decideSpawn(off), null);
+  assertEquals(
+    decideSpawn({ ...off, liveChildren: 5 }),
+    SpawnRefusal.CountExceeded,
+  );
+});
+
 test("USD decimals convert to micro-USD exactly", () => {
   assertEquals(toMicroUsd("0"), 0n);
   assertEquals(toMicroUsd("1"), 1_000_000n);

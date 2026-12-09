@@ -236,7 +236,7 @@ Deno.test("real claim durably rejects malformed work and reaches valid quality.c
       validationPaths(
         assignmentCandidate(malformedRow, malformed.jobId, worker),
       ),
-      ["agentVersionId", "billing", "installationReservationId"],
+      ["agentVersionId"],
     );
 
     const claim = async (claimKey = crypto.randomUUID()) =>
@@ -581,7 +581,7 @@ Deno.test("invalid-only claim durably fails, replays, and stays attempt-free", (
     const stored = await storedAssignmentFields(fixture.pgDatabase, job.jobId);
     assertEquals(
       validationPaths(assignmentCandidate(stored, job.jobId, worker)),
-      ["agentVersionId", "billing", "installationReservationId"],
+      ["agentVersionId"],
     );
 
     const claim = async (claimKey: string) =>

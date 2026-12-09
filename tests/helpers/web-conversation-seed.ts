@@ -8,6 +8,7 @@ import {
   canonicalJson,
   sha256Hex,
 } from "../../apps/server/src/platform/canonical-json.ts";
+import { enforceSpendLimits } from "./spend-limits.ts";
 
 /**
  * Seeds what `apps/web/tests/task-conversation-real-api.spec.ts` needs in the
@@ -83,6 +84,7 @@ try {
   );
 
   // Funded, priced coding agent bound to the fixed coding preset.
+  await enforceSpendLimits(database, scope.organizationId);
   const billing = {
     provider: "preset-provider",
     billingAccountId: `preset-account-fs26-${label}`,
