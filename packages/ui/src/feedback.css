@@ -263,22 +263,28 @@
   overflow: hidden;
 }
 .ui-toast--success {
-  background: color-mix(in oklab, var(--status-green) 12%, var(--popover));
-  border-color: color-mix(in oklab, var(--status-green) 45%, var(--border));
+  background-image: linear-gradient(
+    var(--bg-success-soft),
+    var(--bg-success-soft)
+  );
+  border-color: var(--status-green);
 }
 .ui-toast--success .ui-toast__icon {
   color: var(--status-green);
 }
 .ui-toast--warning {
-  background: color-mix(in oklab, var(--status-amber) 12%, var(--popover));
-  border-color: color-mix(in oklab, var(--status-amber) 45%, var(--border));
+  background-image: linear-gradient(var(--bg-amber-soft), var(--bg-amber-soft));
+  border-color: var(--status-amber);
 }
 .ui-toast--warning .ui-toast__icon {
   color: var(--status-amber);
 }
 .ui-toast--error {
-  background: color-mix(in oklab, var(--destructive) 12%, var(--popover));
-  border-color: color-mix(in oklab, var(--destructive) 45%, var(--border));
+  background-image: linear-gradient(
+    var(--bg-danger-soft),
+    var(--bg-danger-soft)
+  );
+  border-color: var(--destructive);
 }
 .ui-toast--error .ui-toast__icon {
   color: var(--destructive);

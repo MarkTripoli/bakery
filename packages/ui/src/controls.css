@@ -470,10 +470,7 @@ input:not([type="hidden"], [type="radio"], [type="checkbox"]) {
 .ui-segmented-control__input:checked + .ui-segmented-control__item {
   background-color: var(--card);
   background-image: var(--card-sheen);
-  box-shadow:
-    0 0 0 var(--border-default) var(--border),
-    0 var(--border-default) var(--space-0-5)
-    color-mix(in oklab, var(--foreground) 12%, transparent);
+  box-shadow: var(--shadow-segment);
   color: var(--foreground);
   font-weight: var(--weight-medium);
 }

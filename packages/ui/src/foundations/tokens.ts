@@ -1,4 +1,4 @@
-/* Generated from Paper 01M1X504XVC45FC0VDK857A37D revision paper:49fea8f7; pages:14-0,15-0,16-0,V-0; accessed:2026-09-17; digest c03122700990903f509fde2e31f918b33edfb752eae85d2a7a4e3fc35ce22610. */
+/* Generated from Paper 01M1X504XVC45FC0VDK857A37D revision paper:49fea8f7; pages:14-0,15-0,16-0,V-0; accessed:2026-09-17; digest 320a6bb4471f44b4e14c22a25181f38184e7161bd7006be9948e8714c14bd87c. */
 export const semanticTokens = {
   "accent": "--accent",
   "accent.fill": "--accent-fill",
@@ -225,6 +225,7 @@ export const semanticTokens = {
   "shadow.cmd": "--shadow-cmd",
   "shadow.overlay": "--shadow-overlay",
   "shadow.popover": "--shadow-popover",
+  "shadow.segment": "--shadow-segment",
   "shadow.subtle": "--shadow-subtle",
   "glass.sidebar": "--sidebar",
   "glass.sidebar-accent": "--sidebar-accent",

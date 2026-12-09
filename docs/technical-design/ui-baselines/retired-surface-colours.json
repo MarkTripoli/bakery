@@ -34,7 +34,7 @@
     "packages/ui/src/collaboration.css": 72,
     "packages/ui/src/controls.css": 22,
     "packages/ui/src/data.css": 78,
-    "packages/ui/src/feedback.css": 17,
+    "packages/ui/src/feedback.css": 12,
     "packages/ui/src/molecules/problem-list.css": 2,
     "packages/ui/src/navigation.css": 47,
     "packages/ui/src/organisms/loading-screen.css": 1,
