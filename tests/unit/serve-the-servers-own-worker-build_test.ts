@@ -257,6 +257,20 @@ test("link installs the server's build from --server and pins its key", async ()
       (await stat(join(root, "trust", "build-trust.json"))).mode & 0o777,
       0o600,
     );
+    assertEquals(
+      verifySignedManifest(
+        await readFile(join(root, "current", "signed-manifest.json"), "utf8"),
+        {
+          trustRoot: [{ keyId: build.keyId, publicKey: build.publicKey }],
+          release: VERSION,
+          target: "linux-x64",
+          now: NOW,
+          protocol: HOST_CONFIG.protocol,
+          stateFormat: HOST_CONFIG.stateFormat,
+        },
+      ).release,
+      VERSION,
+    );
   } finally {
     await rm(dir, { recursive: true, force: true });
   }
@@ -401,13 +415,34 @@ test("the Linux link script carries the build pin into the service state", () =>
   );
   assert(
     script.includes(
-      "if [ -f '/home/someone/.local/share/bakery-worker/trust/build-trust.json' ]; then install -m 0600 -o bakery-worker -g bakery-worker '/home/someone/.local/share/bakery-worker/trust/build-trust.json' '/var/lib/bakery-worker/trust/build-trust.json'; fi",
+      "if [ -f '/home/someone/.local/share/bakery-worker/trust/build-trust.json' ]; then install -m 0644 -o root -g root '/home/someone/.local/share/bakery-worker/trust/build-trust.json' '/var/lib/bakery-worker/trust/build-trust.json'; fi",
     ),
     script,
   );
+  const lines = script.split("\n");
+  const chownAll = lines.indexOf(
+    "chown -R bakery-worker:bakery-worker '/var/lib/bakery-worker'",
+  );
+  const trustDirectory = lines.indexOf(
+    "install --directory --owner root --group root --mode 0755 '/var/lib/bakery-worker/trust'",
+  );
+  const trustFile = lines.findIndex((line) =>
+    line.includes(
+      "install -m 0644 -o root -g root '/home/someone/.local/share/bakery-worker/trust/build-trust.json'",
+    )
+  );
+  const starter = lines.findIndex((line) =>
+    line.includes(
+      "install -m 0755 -o root -g root /dev/stdin '/var/lib/bakery-worker/bakery-worker-start'",
+    )
+  );
+  assert(chownAll >= 0, script);
+  assert(trustDirectory > chownAll, script);
+  assert(trustFile > chownAll, script);
+  assert(starter > chownAll, script);
   assert(
     script.includes(
-      "install -m 0755 -o bakery-worker -g bakery-worker /dev/stdin '/var/lib/bakery-worker/bakery-worker-start'",
+      "install -m 0755 -o root -g root /dev/stdin '/var/lib/bakery-worker/bakery-worker-start'",
     ),
     script,
   );
@@ -442,6 +477,7 @@ test("the app role may record the worker version and update state a heartbeat re
   assertEquals(grant.split(",").map((column) => column.trim()).sort(), [
     "worker_update_at",
     "worker_update_detail",
+    "worker_update_reason",
     "worker_update_state",
     "worker_update_target",
     "worker_version",

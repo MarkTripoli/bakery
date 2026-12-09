@@ -26,6 +26,7 @@ export type HeartbeatInput = {
     state: string;
     targetVersion?: string;
     detail?: string;
+    reason?: string;
   };
 };
 
@@ -532,6 +533,8 @@ export function createHeartbeatRepository(
              then worker_update_target else $5::text end,
            worker_update_detail = case when $4::text is null
              then worker_update_detail else $6::text end,
+           worker_update_reason = case when $4::text is null
+             then worker_update_reason else $7::text end,
            worker_update_at = case when $4::text is null
              then worker_update_at else $2 end,
            updated_at = $2,
@@ -545,6 +548,7 @@ export function createHeartbeatRepository(
           input.workerUpdate?.state ?? null,
           input.workerUpdate?.targetVersion ?? null,
           input.workerUpdate?.detail ?? null,
+          input.workerUpdate?.reason ?? null,
         ],
       );
       const inventoryRevision = applied.rows[0]?.inventory_revision;

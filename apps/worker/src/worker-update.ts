@@ -64,7 +64,10 @@ export type WorkerUpdateReport = Readonly<{
   state: WorkerUpdateState;
   targetVersion?: string;
   detail?: string;
+  reason?: WorkerRollbackReason;
 }>;
+
+export type WorkerRollbackReason = "integrity" | "start_failed";
 
 export type ServerWorkerBuild = Readonly<{
   version: string;
@@ -433,6 +436,7 @@ export async function createWorkerUpdater(
         detail: rolledBack.failedIntegrity
           ? ROLLED_BACK_INTEGRITY_DETAIL
           : "The new release would not start",
+        reason: rolledBack.failedIntegrity ? "integrity" : "start_failed",
       });
       return;
     }

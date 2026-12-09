@@ -446,38 +446,59 @@ Both are public: they carry code, no secret.
 
 **Add machine.** `link.tgz` carries `build.json`: the build version and the
 deployment's public key. When the server has a build, `link` installs it from
-`--server` (no redirects, same origin), verifies it with that key, and writes
-the pin `<root>/state/build-trust.json` (server origin, key id, public key).
-The bundle and the key come from the same origin the person typed, which is
-the trust they already extend to the bundle itself.
+`--server` (no redirects, same origin), verifies it with that key, stores the
+signed manifest as `signed-manifest.json` beside the release, and writes the
+pin `<root>/trust/build-trust.json` (server origin, key id, public key). The
+bundle and the key come from the same origin the person typed, which is the
+trust they already extend to the bundle itself. The Linux link script then
+makes `trust/` (0755), `build-trust.json` (0644) and `bakery-worker-start`
+(0755) owned by root, after it hands the rest of the root to the worker
+account, so the worker account cannot change them. It also writes the root
+setup level to `/var/lib/bakery-worker/root-setup.json`.
 
 **Self-update.** The heartbeat reports `workerVersion` and `workerUpdate`
-and its answer names `workerBuild` (version and key id, or null). When the
-version differs, the worker:
+and its answer names `workerBuild` (version, key id, public key and
+`rootSetup`, or null). When the version differs, the worker:
 
-1. refuses the build unless the pin's origin is its `BAKERY_SERVER_URL` and
-   the key id matches the pin; a machine linked before pins come in pins the
-   key named by its first authenticated heartbeat answer;
-2. stops claiming and waits until no attempt runs (never mid-run);
-3. downloads the manifest and file from its own server only, checks the
+1. reports `needs_relink` and stays put when the machine has no pin: a pin is
+   only ever written by Add machine, never taken from a heartbeat answer;
+2. reports `key_changed` unless the pin's origin is its `BAKERY_SERVER_URL`
+   and the key id matches the pin;
+3. reports `needs_relink` when the build's `rootSetup` is higher than the
+   level in `<root>/root-setup.json` (missing counts as 0), because the build
+   needs an administrator step this machine has not had;
+4. stops claiming and waits until no attempt runs (never mid-run);
+5. downloads the manifest and file from its own server only, checks the
    signature against the pin and the file against the signed size and digest,
-   and stages it under `releases/` beside the running one;
-4. runs the staged file with `--self-check` (unpack, Node check, load every
-   bundle) and keeps the current release if that fails;
-5. writes `update-trial.json` (from, to), switches `current` with one rename and
-   exits 75, so systemd starts the new release. Pairing lives in `state/`, which
-   an update never touches.
+   and stages the release with its signed manifest under `staging/`;
+6. runs the staged file with `--self-check` and keeps the current release if
+   that fails;
+7. writes `state/update-request.json` naming the staged release and exits 75,
+   so systemd starts `bakery-worker-start` again. Pairing lives in `state/`,
+   which an update never touches.
 
-The launcher counts starts while `update-trial.json` exists. On the third start
-without a confirmation it points `current` back at the previous release and
-records `rolled_back`. The new worker deletes the trial after its first accepted
-heartbeat. A rolled-back version is not tried again until the server's version
-changes. `BAKERY_WORKER_AUTO_UPDATE=off` turns updates off for people who
-pin a published release.
+**Starter.** `bakery-worker-start` runs before every start. It checks each
+release it may start: the file must match its `release.json` digest and size,
+and once a pin exists it must also carry a `signed-manifest.json` that
+verifies against the pin and names that digest and size. Without a pin (a
+release installed from GitHub Releases) the digest check alone applies. On an
+update request it verifies the staged release, copies it into `releases/`,
+records `previous-release.json` and `update-trial.json`, and switches
+`current` with one rename. It counts starts while the trial exists: the new
+release gets two starts, and the third start without a confirmation points
+`current` back at the previous release and records the rollback, which the
+worker reports as `rolled_back` with reason `start_failed`. When a staged or current release fails its check, the starter
+goes back to the previous verified release and records the rollback with
+reason `integrity`; with nothing verified to go back to it exits 65 and
+systemd does not retry. The new worker deletes the trial after its first
+accepted heartbeat. A rolled-back version is not tried again until the
+server's version changes. `BAKERY_WORKER_AUTO_UPDATE=off` turns updates off
+for people who pin a published release.
 
 **Machines page.** The server keeps the reported version and update state
 (`current`, `waiting_for_idle`, `downloading`, `restarting`, `failed`,
-`rolled_back`, `key_changed`) on the host row; the machine row and page show
+`rolled_back`, `key_changed`, `needs_relink`) and the rollback reason
+(`integrity` or `start_failed`) on the host row; the machine row and page show
 "Worker <version>" and, while it differs from the server, the update state in
 plain words.
 

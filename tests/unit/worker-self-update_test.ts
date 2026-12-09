@@ -387,6 +387,7 @@ test("a version the launcher rolled back is reported and not retried while the s
       state: "rolled_back",
       targetVersion: NEW,
       detail: "The new release would not start",
+      reason: "start_failed",
     });
     assertEquals(update.claimsClosed(), false);
     assertEquals(f.served.requests, []);
@@ -408,6 +409,7 @@ test("a version the starter refused for its integrity check is reported with tha
       state: "rolled_back",
       targetVersion: NEW,
       detail: ROLLED_BACK_INTEGRITY_DETAIL,
+      reason: "integrity",
     });
     assertEquals(f.served.requests, []);
   } finally {

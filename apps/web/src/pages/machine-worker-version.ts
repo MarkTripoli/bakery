@@ -6,11 +6,8 @@ type WorkerVersionFields = Pick<
   "workerVersion" | "serverWorkerVersion" | "workerUpdate"
 >;
 
-const INTEGRITY_FAILED_DETAIL = "The new release failed its integrity check";
-
 function updateTextKey(update: WorkerVersionFields["workerUpdate"]): string {
-  return update?.state === "rolled_back" &&
-      update.detail === INTEGRITY_FAILED_DETAIL
+  return update?.state === "rolled_back" && update.reason === "integrity"
     ? "machines.worker.update.rolled_back_integrity"
     : `machines.worker.update.${update?.state}`;
 }

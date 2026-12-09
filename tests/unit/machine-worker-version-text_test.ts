@@ -8,7 +8,7 @@ const translate =
     `${key} ${values.target} ${values.version}`) as never;
 
 function row(
-  detail: string | null,
+  reason: "integrity" | "start_failed" | null,
 ): Pick<
   WorkerResponse,
   "workerVersion" | "serverWorkerVersion" | "workerUpdate"
@@ -19,7 +19,8 @@ function row(
     workerUpdate: {
       state: "rolled_back",
       targetVersion: "1.1.0",
-      detail,
+      detail: null,
+      reason,
       reportedAt: "2026-12-08T00:00:00.000Z",
     },
   };
@@ -28,13 +29,13 @@ function row(
 test("a release that failed its integrity check reads differently from one that would not start", () => {
   assertEquals(
     workerUpdateText(
-      row("The new release failed its integrity check"),
+      row("integrity"),
       translate,
     ),
     "machines.worker.update.rolled_back_integrity 1.1.0 1.0.0",
   );
   assertEquals(
-    workerUpdateText(row("The new release would not start"), translate),
+    workerUpdateText(row("start_failed"), translate),
     "machines.worker.update.rolled_back 1.1.0 1.0.0",
   );
 });

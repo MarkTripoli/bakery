@@ -50,7 +50,6 @@ RUN set -eu; \
   rm -rf /tmp/pnpm-store /root/.cache /root/.local; \
   chmod -R go-w,a+rX /workspace
 
-# ---- worker build: the worker this server serves to machines ---------------
 FROM tooling AS worker-build
 USER root
 WORKDIR /workspace

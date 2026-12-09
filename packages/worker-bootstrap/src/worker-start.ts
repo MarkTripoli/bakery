@@ -1,14 +1,16 @@
 import { join } from "node:path";
+import { BUILD_TRUST_DIRECTORY, BUILD_TRUST_FILE } from "./build-trust.ts";
 
 export const WORKER_START_FILE = "bakery-worker-start";
 export const STAGING_DIRECTORY = "staging";
-export const CANDIDATE_FILE = "candidate/bakery-worker";
+const CANDIDATE_DIRECTORY = "candidate";
+export const CANDIDATE_FILE = `${CANDIDATE_DIRECTORY}/bakery-worker`;
 export const SIGNED_MANIFEST_FILE = "signed-manifest.json";
-export const PREVIOUS_RELEASE_FILE = "previous-release.json";
+const PREVIOUS_RELEASE_FILE = "previous-release.json";
 export const UPDATE_REQUEST_FILE = "update-request.json";
 export const UPDATE_TRIAL_FILE = "update-trial.json";
 export const UPDATE_ROLLED_BACK_FILE = "update-rolled-back.json";
-export const ROLLBACK_AFTER_STARTS = 3;
+const ROLLBACK_AFTER_STARTS = 3;
 export const ROLLED_BACK_INTEGRITY = "integrity";
 export const BUILD_REFUSED_EXIT_CODE = 65;
 export const BUILD_REFUSED_MESSAGE =
@@ -29,7 +31,9 @@ const START_PROGRAM: readonly string[] = [
   "const plainFile = (path) => { try { return lstatSync(path).isFile() ? readFileSync(path) : null; } catch { return null; } };",
   'const json = (path) => { const bytes = plainFile(path); if (bytes === null || bytes.length > 131072) return null; try { return JSON.parse(bytes.toString("utf8")); } catch { return null; } };',
   'const record = (path, value) => { const staged = path + "." + process.pid + ".tmp"; writeFileSync(staged, JSON.stringify(value) + "\\n", { mode: 0o600 }); renameSync(staged, path); };',
-  'const pin = json(join(root, "trust", "build-trust.json"));',
+  `const pin = json(join(root, ${JSON.stringify(BUILD_TRUST_DIRECTORY)}, ${
+    JSON.stringify(BUILD_TRUST_FILE)
+  }));`,
   "const signatureHolds = (signedText, facts, digest, size) => {",
   '  if (pin === null || typeof pin.keyId !== "string" || typeof pin.publicKey !== "string") return false;',
   "  let envelope;",
@@ -50,28 +54,39 @@ const START_PROGRAM: readonly string[] = [
   '  if (binary === null || facts === null || typeof facts.release !== "string" || typeof facts.target !== "string") return null;',
   '  const digest = createHash("sha256").update(binary).digest("hex");',
   "  if (facts.sha256 !== digest || facts.size !== binary.length) return null;",
-  '  const signed = plainFile(join(directory, "signed-manifest.json"));',
-  "  if (signed === null) return { binary, facts, signed: null };",
+  `  const signed = plainFile(join(directory, ${
+    JSON.stringify(SIGNED_MANIFEST_FILE)
+  }));`,
+  "  if (signed === null) return pin === null ? { binary, facts, signed: null } : null;",
   '  return signatureHolds(signed.toString("utf8"), facts, digest, binary.length) ? { binary, facts, signed } : null;',
   "};",
   'const releaseDirectory = (name) => join(root, "releases", name);',
   'const currentName = () => { try { const match = /^releases\\/([A-Za-z0-9][A-Za-z0-9._-]{0,127})$/.exec(readlinkSync(join(root, "current"))); return match ? match[1] : null; } catch { return null; } };',
   'const point = (name) => { const pending = join(root, ".current-start-" + process.pid); rmSync(pending, { force: true }); symlinkSync(join("releases", name), pending); renameSync(pending, join(root, "current")); };',
   'const version = (name) => name.replace(/-linux-[A-Za-z0-9_]+$/, "");',
-  'const trialPath = join(state, "update-trial.json");',
-  'const rolledBackPath = join(state, "update-rolled-back.json");',
-  'const requestPath = join(state, "update-request.json");',
-  'const previousPath = join(root, "previous-release.json");',
+  `const trialPath = join(state, ${JSON.stringify(UPDATE_TRIAL_FILE)});`,
+  `const rolledBackPath = join(state, ${
+    JSON.stringify(UPDATE_ROLLED_BACK_FILE)
+  });`,
+  `const requestPath = join(state, ${JSON.stringify(UPDATE_REQUEST_FILE)});`,
+  `const previousPath = join(root, ${JSON.stringify(PREVIOUS_RELEASE_FILE)});`,
   "const rollBack = (from, to, why) => { point(from); record(rolledBackPath, why === undefined ? { version: version(to) } : { version: version(to), reason: why }); rmSync(trialPath, { force: true }); return from; };",
   "let current = currentName();",
   'if (current === null) { process.stderr.write("REFUSED\\n"); process.exit(EXIT); }',
-  'mkdirSync(join(root, "staging"), { recursive: true, mode: 0o755 });',
-  'mkdirSync(join(root, "candidate"), { recursive: true, mode: 0o755 });',
-  'if (plainFile(join(root, "candidate", "bakery-worker")) === null) { rmSync(join(root, "candidate", "bakery-worker"), { recursive: true, force: true }); writeFileSync(join(root, "candidate", "bakery-worker"), "", { mode: 0o755 }); }',
+  `mkdirSync(join(root, ${
+    JSON.stringify(STAGING_DIRECTORY)
+  }), { recursive: true, mode: 0o755 });`,
+  `mkdirSync(join(root, ${
+    JSON.stringify(CANDIDATE_DIRECTORY)
+  }), { recursive: true, mode: 0o755 });`,
+  `const candidatePath = join(root, ${JSON.stringify(CANDIDATE_FILE)});`,
+  'if (plainFile(candidatePath) === null) { rmSync(candidatePath, { recursive: true, force: true }); writeFileSync(candidatePath, "", { mode: 0o755 }); }',
   "const request = json(requestPath);",
   "rmSync(requestPath, { force: true });",
   'if (request !== null && typeof request.to === "string" && NAME.test(request.to) && request.to !== current) {',
-  '  const staged = join(root, "staging", request.to);',
+  `  const staged = join(root, ${
+    JSON.stringify(STAGING_DIRECTORY)
+  }, request.to);`,
   "  const verified = pin === null ? null : check(staged);",
   "  if (verified !== null && verified.signed !== null) {",
   "    const target = releaseDirectory(request.to);",
@@ -80,7 +95,9 @@ const START_PROGRAM: readonly string[] = [
   "    mkdirSync(pending, { mode: 0o755 });",
   '    writeFileSync(join(pending, "bakery-worker"), verified.binary, { mode: 0o755 });',
   '    writeFileSync(join(pending, "release.json"), JSON.stringify(verified.facts, null, 2) + "\\n", { mode: 0o644 });',
-  '    writeFileSync(join(pending, "signed-manifest.json"), verified.signed, { mode: 0o644 });',
+  `    writeFileSync(join(pending, ${
+    JSON.stringify(SIGNED_MANIFEST_FILE)
+  }), verified.signed, { mode: 0o644 });`,
   "    rmSync(target, { recursive: true, force: true });",
   "    renameSync(pending, target);",
   "    record(previousPath, { name: current });",
@@ -114,7 +131,7 @@ function quoted(value: string): string {
   return "'" + value.replaceAll("'", "'\\''") + "'";
 }
 
-export function workerStartProgram(): string {
+function workerStartProgram(): string {
   return START_PROGRAM.join("\n")
     .replaceAll("REFUSED", BUILD_REFUSED_MESSAGE)
     .replaceAll("EXIT", String(BUILD_REFUSED_EXIT_CODE))

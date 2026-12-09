@@ -204,12 +204,12 @@ export function linuxLinkScript(
     `cp -a ${source}/releases ${source}/current ${
       quoted(join(sourceRoot, PAIRING_FILE))
     } ${quoted(join(sourceRoot, TOKEN_FILE))} ${target}/`,
-    `install --directory --owner ${account} --group ${account} --mode 0755 ${
+    `chown -R ${account}:${account} ${target}`,
+    `install --directory --owner root --group root --mode 0755 ${
       quoted(join(root, BUILD_TRUST_DIRECTORY))
     }`,
-    `if [ -f ${buildTrustSource} ]; then install -m 0600 -o ${account} -g ${account} ${buildTrustSource} ${buildTrustTarget}; fi`,
-    `chown -R ${account}:${account} ${target}`,
-    fileFrom(renderWorkerStart(node), workerStartPath(root), "0755", account),
+    `if [ -f ${buildTrustSource} ]; then install -m 0644 -o root -g root ${buildTrustSource} ${buildTrustTarget}; fi`,
+    fileFrom(renderWorkerStart(node), workerStartPath(root), "0755", "root"),
     fileFrom(
       `${JSON.stringify({ level: ROOT_SETUP_LEVEL })}\n`,
       ROOT_SETUP_PATH,

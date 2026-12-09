@@ -17367,6 +17367,16 @@
             "maxLength": 200
           },
           "description": "Short plain-language reason for a failed or refused update, without paths or secrets."
+        },
+        {
+          "name": "reason",
+          "type": "enum",
+          "required": false,
+          "enum": [
+            "integrity",
+            "start_failed"
+          ],
+          "description": "Why a rolled_back update went back: integrity when the new release failed its signature or digest check, start_failed when it did not start; absent for other states."
         }
       ],
       "description": "A worker's own report of its self-update progress toward the build its Bakery server hands out."
@@ -44306,23 +44316,27 @@
         "state",
         "targetVersion",
         "detail",
+        "reason",
         "reportedAt"
       ],
       "fieldTypes": {
         "state": "enum(current|waiting_for_idle|downloading|restarting|failed|rolled_back|key_changed|needs_relink)",
         "targetVersion": "string|null",
         "detail": "string|null",
+        "reason": "enum(integrity|start_failed)|null",
         "reportedAt": "timestamp"
       },
       "nullableFields": [
         "targetVersion",
-        "detail"
+        "detail",
+        "reason"
       ],
       "description": "The last self-update step a worker machine reported, kept on its host record for the Machines page.",
       "fieldDescriptions": {
         "state": "Update step: current, waiting_for_idle, downloading, restarting, failed, rolled_back, key_changed or needs_relink.",
         "targetVersion": "Release version the machine is updating to or tried; null when none was named.",
         "detail": "Short plain reason the worker gave for a failure; null when none.",
+        "reason": "Why a rolled_back update went back: integrity when the new release failed its signature or digest check, start_failed when it did not start; null for other states.",
         "reportedAt": "Server receipt time of the heartbeat that reported this step."
       }
     }

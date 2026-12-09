@@ -111,7 +111,7 @@ async function machine() {
     keyId: key.keyId,
     publicKey: key.publicKey,
   });
-  await placeRelease(join(root, "releases", OLD), OLD, "old", null);
+  await placeRelease(join(root, "releases", OLD), OLD, "old", key);
   await symlink(join("releases", OLD), join(root, "current"));
   await writeFile(
     join(root, "bakery-worker-start"),
@@ -248,6 +248,29 @@ test("with no verified release to go back to, a tampered build refuses to start"
     assertEquals(refused.code, BUILD_REFUSED_EXIT_CODE);
     assertEquals(refused.stdout, "");
     assert(refused.stderr.includes(BUILD_REFUSED_MESSAGE));
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+test("once a pin exists a release without its signed manifest does not start", async () => {
+  const { root } = await machine();
+  try {
+    await rm(join(root, "releases", OLD, "signed-manifest.json"));
+    const refused = await start(root);
+    assertEquals(refused.code, BUILD_REFUSED_EXIT_CODE);
+    assertEquals(refused.stdout, "");
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+test("without a pin a release checked by its digest alone still starts", async () => {
+  const { root } = await machine();
+  try {
+    await rm(join(root, "releases", OLD, "signed-manifest.json"));
+    await rm(join(root, "trust"), { recursive: true, force: true });
+    assertEquals((await start(root)).stdout, "old");
   } finally {
     await rm(root, { recursive: true, force: true });
   }

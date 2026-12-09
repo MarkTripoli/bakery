@@ -58820,6 +58820,23 @@ export const clientManifest = {
                         ],
                         "description": "WorkerHostUpdate.detail may be null in this transport value."
                       },
+                      "reason": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "enum": [
+                              "integrity",
+                              "start_failed"
+                            ],
+                            "description": "Why a rolled_back update went back: integrity when the new release failed its signature or digest check, start_failed when it did not start; null for other states."
+                          },
+                          {
+                            "type": "null",
+                            "description": "Null indicates that the value is unavailable."
+                          }
+                        ],
+                        "description": "WorkerHostUpdate.reason may be null in this transport value."
+                      },
                       "reportedAt": {
                         "type": "string",
                         "format": "date-time",
@@ -58831,6 +58848,7 @@ export const clientManifest = {
                       "state",
                       "targetVersion",
                       "detail",
+                      "reason",
                       "reportedAt"
                     ],
                     "additionalProperties": false,
@@ -86723,6 +86741,23 @@ export const clientManifest = {
                   ],
                   "description": "WorkerHostUpdate.detail may be null in this transport value."
                 },
+                "reason": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "enum": [
+                        "integrity",
+                        "start_failed"
+                      ],
+                      "description": "Why a rolled_back update went back: integrity when the new release failed its signature or digest check, start_failed when it did not start; null for other states."
+                    },
+                    {
+                      "type": "null",
+                      "description": "Null indicates that the value is unavailable."
+                    }
+                  ],
+                  "description": "WorkerHostUpdate.reason may be null in this transport value."
+                },
                 "reportedAt": {
                   "type": "string",
                   "format": "date-time",
@@ -86734,6 +86769,7 @@ export const clientManifest = {
                 "state",
                 "targetVersion",
                 "detail",
+                "reason",
                 "reportedAt"
               ],
               "additionalProperties": false,
@@ -92102,6 +92138,23 @@ export const clientManifest = {
                           ],
                           "description": "WorkerHostUpdate.detail may be null in this transport value."
                         },
+                        "reason": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "enum": [
+                                "integrity",
+                                "start_failed"
+                              ],
+                              "description": "Why a rolled_back update went back: integrity when the new release failed its signature or digest check, start_failed when it did not start; null for other states."
+                            },
+                            {
+                              "type": "null",
+                              "description": "Null indicates that the value is unavailable."
+                            }
+                          ],
+                          "description": "WorkerHostUpdate.reason may be null in this transport value."
+                        },
                         "reportedAt": {
                           "type": "string",
                           "format": "date-time",
@@ -92113,6 +92166,7 @@ export const clientManifest = {
                         "state",
                         "targetVersion",
                         "detail",
+                        "reason",
                         "reportedAt"
                       ],
                       "additionalProperties": false,

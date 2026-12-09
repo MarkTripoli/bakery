@@ -1,6 +1,6 @@
 import { Buffer } from "node:buffer";
-import { appendFile, lstat, mkdir } from "node:fs/promises";
-import { join } from "node:path";
+import { appendFile, lstat, mkdir, writeFile } from "node:fs/promises";
+import { dirname, join } from "node:path";
 import { BootstrapError } from "./errors.ts";
 import { LinkStepFailed } from "./link.ts";
 import { boundedDownload } from "./download.ts";
@@ -11,6 +11,7 @@ import {
   releaseLocation,
 } from "./latest-release.ts";
 import { type ServerBuild, writeBuildTrust } from "./build-trust.ts";
+import { SIGNED_MANIFEST_FILE } from "./worker-start.ts";
 import {
   detectTarget,
   isExactRelease,
@@ -166,6 +167,11 @@ export async function installFromServerBuild(
     now: options.now,
     upgrade: options.upgrade,
   });
+  await writeFile(
+    join(dirname(result.binaryPath), SIGNED_MANIFEST_FILE),
+    text,
+    { mode: 0o644 },
+  );
   await writeBuildTrust(options.root, {
     serverOrigin: options.server,
     keyId: options.build.keyId,
