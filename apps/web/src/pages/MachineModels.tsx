@@ -229,7 +229,7 @@ export function MachineModels(
 
   return (
     <UI.Stack gap="standard" data-testid="machine-models">
-      <UI.Inline variant="between">
+      <UI.Inline variant="trailing">
         <UI.Text>{say("machines.models.intro")}</UI.Text>
         {isAdmin && empty === null
           ? (
