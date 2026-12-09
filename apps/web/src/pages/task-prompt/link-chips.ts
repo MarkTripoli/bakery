@@ -69,7 +69,9 @@ function lookingChip(
     state: "looking",
     source,
     detail: {
-      kind: t(NOUN_KEYS[target.type]),
+      kind: t(NOUN_KEYS[target.type], {
+        provider: providerNameOf(target.type),
+      }),
       gets: t("tasks.composer.prompt.getsLooking", {
         provider: providerNameOf(target.type),
       }),
@@ -121,7 +123,7 @@ export function answeredChip(
   const type = chip.type as ReferenceType;
   if (!isKnown(type)) return { ...chip, state: "resolved" };
   const target = { type, key: chip.key };
-  const noun = t(NOUN_KEYS[type]);
+  const noun = t(NOUN_KEYS[type], { provider: providerNameOf(type) });
   const provider = providerNameOf(type);
   const href = answer?.href ?? referenceHref(target) ?? undefined;
   const base = { ...chip, source: chip.source };
@@ -174,7 +176,7 @@ export function answeredChip(
       state: "resolved",
       send: { type: answer.type, key: answer.key },
       detail: {
-        kind: t(NOUN_KEYS[sent]),
+        kind: t(NOUN_KEYS[sent], { provider: providerNameOf(sent) }),
         title: title ?? undefined,
         facts: [
           stateKey === undefined ? answer.state : t(stateKey),

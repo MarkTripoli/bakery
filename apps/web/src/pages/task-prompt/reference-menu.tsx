@@ -30,7 +30,7 @@ const NAME_KEYS = {
   "github.repository": "tasks.composer.prompt.nameRepository",
   "mcp.connection": "tasks.composer.prompt.nameMcpServer",
   "linear.issue": "tasks.composer.prompt.nameLinearIssue",
-  "jira.issue": "tasks.composer.prompt.nameJiraIssue",
+  "jira.issue": "tasks.composer.prompt.nameTrackerIssue",
 } as const;
 
 export const NOUN_KEYS = {
@@ -38,7 +38,7 @@ export const NOUN_KEYS = {
   "github.pull_request": "tasks.composer.prompt.nounPullRequest",
   "github.repository": "tasks.composer.prompt.nounRepository",
   "linear.issue": "tasks.composer.prompt.nounLinearIssue",
-  "jira.issue": "tasks.composer.prompt.nounJiraIssue",
+  "jira.issue": "tasks.composer.prompt.nounTrackerIssue",
 } as const;
 
 export function providerNameOf(type: string | null): string {
@@ -71,6 +71,7 @@ export function nameOf(
     number: numberOf(key),
     title: title ?? "",
     name: key,
+    provider: providerNameOf(type),
   });
 }
 
