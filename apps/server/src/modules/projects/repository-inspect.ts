@@ -23,6 +23,7 @@ import {
 import type { TrustedRepositorySource } from "../knowledge/trusted-repositories.ts";
 import { canonicalJson, sha256Hex } from "../../platform/canonical-json.ts";
 import { isPackageFilePath, type PackageFile } from "./check-host-rules.ts";
+import { PREVIEW_LOCKFILE_NAME } from "./preview-command-rules.ts";
 import {
   encodedByteLength,
   INSPECTION_GROUP_PATH_BYTES_MAX,
@@ -593,6 +594,11 @@ export async function inspectTrustedRepositorySource(
       if (record && !isManifestPath(candidate)) await readEntry(record);
     }
     if (registryFiles !== undefined) {
+      for (const record of records) {
+        if (PREVIEW_LOCKFILE_NAME.test(record.path)) {
+          registryFiles.push({ path: record.path, text: null });
+        }
+      }
       const packageRecords = records.filter((record) =>
         isPackageFilePath(record.path) && !isManifestPath(record.path)
       );

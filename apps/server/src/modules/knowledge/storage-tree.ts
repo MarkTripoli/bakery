@@ -1,4 +1,5 @@
 import type { PgTransactionClient } from "@bakery/persistence";
+import { invalidateFolderTotalsAbove } from "./storage-folder-totals.ts";
 
 /**
  * The storage tree (chapter 25 section 17, slice F2, #444).
@@ -441,7 +442,9 @@ export async function insertFileEntry(
       input.artifactId,
     ],
   );
-  return inserted.rows[0]?.id;
+  const id = inserted.rows[0]?.id;
+  if (id) await invalidateFolderTotalsAbove(db, input.organizationId, [id]);
+  return id;
 }
 
 async function attachmentsFolderId(

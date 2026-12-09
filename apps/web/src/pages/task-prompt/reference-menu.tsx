@@ -29,13 +29,19 @@ const NAME_KEYS = {
   "github.pull_request": "tasks.composer.prompt.namePullRequest",
   "github.repository": "tasks.composer.prompt.nameRepository",
   "mcp.connection": "tasks.composer.prompt.nameMcpServer",
+  "linear.issue": "tasks.composer.prompt.nameLinearIssue",
 } as const;
 
 export const NOUN_KEYS = {
   "github.issue": "tasks.composer.prompt.nounIssue",
   "github.pull_request": "tasks.composer.prompt.nounPullRequest",
   "github.repository": "tasks.composer.prompt.nounRepository",
+  "linear.issue": "tasks.composer.prompt.nounLinearIssue",
 } as const;
+
+export function providerNameOf(type: string | null): string {
+  return type === "linear.issue" ? "Linear" : "GitHub";
+}
 
 export function glyphOf(type: ReferenceType): PromptChip["glyph"] {
   return type === "github.issue"
@@ -44,6 +50,8 @@ export function glyphOf(type: ReferenceType): PromptChip["glyph"] {
     ? "branch"
     : type === "mcp.connection"
     ? "plug"
+    : type === "linear.issue"
+    ? "issue"
     : "repository";
 }
 
@@ -123,7 +131,8 @@ function rowOf(
     description: item.type === "mcp.connection"
       ? undefined
       : item.title ?? undefined,
-    meta: item.kind === "repository" || item.type === "mcp.connection"
+    meta: item.kind === "repository" || item.type === "mcp.connection" ||
+        item.type === "linear.issue"
       ? undefined
       : repositoryOf(item.key),
     status: already
@@ -134,7 +143,9 @@ function rowOf(
     glyph: chip.glyph,
     mark: {
       provider: item.provider,
-      name: item.type === "mcp.connection" ? item.label : "GitHub",
+      name: item.type === "mcp.connection"
+        ? item.label
+        : providerNameOf(item.type),
     },
     disabled: already || full,
     chip,
