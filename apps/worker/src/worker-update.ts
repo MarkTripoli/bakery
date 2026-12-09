@@ -15,6 +15,7 @@ import { dirname, isAbsolute, join, relative } from "node:path";
 import { readBuildTrust } from "../../../packages/worker-bootstrap/src/build-trust.ts";
 import {
   CANDIDATE_FILE,
+  ROLLED_BACK_INTEGRITY,
   SIGNED_MANIFEST_FILE,
   STAGING_DIRECTORY,
   UPDATE_REQUEST_FILE,
@@ -28,10 +29,17 @@ import {
   verifySignedManifest,
 } from "../../../packages/worker-bootstrap/src/manifest.ts";
 import { BootstrapError } from "../../../packages/worker-bootstrap/src/errors.ts";
+import { ROOT_SETUP_FILE } from "../../../packages/worker-bootstrap/src/service-bwrap.ts";
 
-export { UPDATE_REQUEST_FILE, UPDATE_ROLLED_BACK_FILE, UPDATE_TRIAL_FILE };
+export {
+  ROOT_SETUP_FILE,
+  UPDATE_REQUEST_FILE,
+  UPDATE_ROLLED_BACK_FILE,
+  UPDATE_TRIAL_FILE,
+};
 export const SELF_CHECK_CANDIDATE = CANDIDATE_FILE;
-export const ROOT_SETUP_FILE = "root-setup.json";
+export const ROLLED_BACK_INTEGRITY_DETAIL =
+  "The new release failed its integrity check";
 export const SELF_CHECK_TIMEOUT_MS = 60_000;
 export const KEY_CHANGED_MESSAGE =
   "The Bakery server signing key changed: link this machine again to get updates";
@@ -150,13 +158,23 @@ export async function managedRoot(
   return { root, currentName: inside };
 }
 
-export async function readRolledBackVersion(
+export type RolledBackRelease = Readonly<{
+  version: string;
+  failedIntegrity: boolean;
+}>;
+
+export async function readRolledBackRelease(
   stateDir: string,
-): Promise<string | null> {
+): Promise<RolledBackRelease | null> {
   const body = recordOf(
     await readSmallJson(join(stateDir, UPDATE_ROLLED_BACK_FILE)),
   );
-  return typeof body?.version === "string" ? body.version : null;
+  return typeof body?.version === "string"
+    ? {
+      version: body.version,
+      failedIntegrity: body.reason === ROLLED_BACK_INTEGRITY,
+    }
+    : null;
 }
 
 export async function readRootSetupLevel(root: string): Promise<number> {
@@ -407,12 +425,14 @@ export async function createWorkerUpdater(
       return;
     }
     const target = build.version;
-    const rolledBack = await readRolledBackVersion(env.stateDir);
-    if (rolledBack === target) {
+    const rolledBack = await readRolledBackRelease(env.stateDir);
+    if (rolledBack?.version === target) {
       settle({
         state: "rolled_back",
         targetVersion: target,
-        detail: "The new release would not start",
+        detail: rolledBack.failedIntegrity
+          ? ROLLED_BACK_INTEGRITY_DETAIL
+          : "The new release would not start",
       });
       return;
     }

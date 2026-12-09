@@ -6,6 +6,15 @@ type WorkerVersionFields = Pick<
   "workerVersion" | "serverWorkerVersion" | "workerUpdate"
 >;
 
+const INTEGRITY_FAILED_DETAIL = "The new release failed its integrity check";
+
+function updateTextKey(update: WorkerVersionFields["workerUpdate"]): string {
+  return update?.state === "rolled_back" &&
+      update.detail === INTEGRITY_FAILED_DETAIL
+    ? "machines.worker.update.rolled_back_integrity"
+    : `machines.worker.update.${update?.state}`;
+}
+
 export function workerUpdateText(
   row: WorkerVersionFields,
   translate: Translator,
@@ -15,7 +24,7 @@ export function workerUpdateText(
   const state = row.workerUpdate?.state;
   if (!version || !server || server === version) return undefined;
   if (!state || state === "current") return undefined;
-  return translate(`machines.worker.update.${state}` as never, {
+  return translate(updateTextKey(row.workerUpdate) as never, {
     target: row.workerUpdate?.targetVersion ?? server,
     version,
   });

@@ -5911,6 +5911,7 @@
   "machines.worker.update.restarting": "Restarting on {target}",
   "machines.worker.update.failed": "Update to {target} failed; still on {version}",
   "machines.worker.update.rolled_back": "{target} would not start; went back to {version}",
+  "machines.worker.update.rolled_back_integrity": "{target} failed its integrity check; went back to {version}",
   "machines.worker.update.key_changed": "The server's signing key changed; link this machine again",
   "machines.worker.update.needs_relink": "This update needs an administrator: run the Add machine command again on this machine",
   "machines.checks.failed": "Failed",

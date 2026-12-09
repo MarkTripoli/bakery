@@ -24,6 +24,7 @@ import {
 } from "../../packages/worker-bootstrap/src/index.ts";
 import { linuxLinkScript } from "../../packages/worker-bootstrap/src/service-link.ts";
 import { RELEASE_CONFIG } from "../../packages/worker-bootstrap/src/release-config.ts";
+import { ROOT_SETUP_LEVEL } from "../../packages/worker-bootstrap/src/service-bwrap.ts";
 import {
   createWorkerBuilds,
   deriveWorkerBuildKey,
@@ -126,6 +127,7 @@ test("the served manifest verifies for both linux targets and is re-signed after
     const info = await builds.linkInfo();
     assert(info !== null);
     assertEquals(info.version, VERSION);
+    assertEquals(info.rootSetup, ROOT_SETUP_LEVEL);
     assertEquals(await builds.current(), {
       version: VERSION,
       keyId: info.keyId,
@@ -195,7 +197,11 @@ test("link.tgz carries build.json with the build version and public key", async 
     const at = tar.indexOf("package/build.json");
     assert(at >= 0, "build.json is in the tarball");
     const data = tar.subarray(at + 512, at + 1024).toString("utf8");
-    assertEquals(JSON.parse(data.slice(0, data.indexOf("\n"))), info);
+    assertEquals(JSON.parse(data.slice(0, data.indexOf("\n"))), {
+      version: info.version,
+      keyId: info.keyId,
+      publicKey: info.publicKey,
+    });
     const etag = response.headers.get("etag");
     const plain = workerLinkTarballRoute(
       { req: { header: () => undefined } } as never,

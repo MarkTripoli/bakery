@@ -16,6 +16,8 @@ import { join } from "node:path";
 import {
   createWorkerUpdater,
   KEY_CHANGED_MESSAGE,
+  ROLLED_BACK_INTEGRITY_DETAIL,
+  ROOT_SETUP_FILE,
   type ServerWorkerBuild,
   UPDATE_REQUEST_FILE,
   UPDATE_ROLLED_BACK_FILE,
@@ -23,6 +25,7 @@ import {
   type WorkerUpdateEnvironment,
 } from "../../apps/worker/src/worker-update.ts";
 import { writeBuildTrust } from "../../packages/worker-bootstrap/src/build-trust.ts";
+import { ROLLED_BACK_INTEGRITY } from "../../packages/worker-bootstrap/src/worker-start.ts";
 
 const OLD = "0.0.0-build.aaaaaaaaaaaa";
 const NEW = "0.0.0-build.bbbbbbbbbbbb";
@@ -380,8 +383,32 @@ test("a version the launcher rolled back is reported and not retried while the s
     );
     const update = await updater(f);
     await update.accept(f.build);
-    assertEquals(update.report().state, "rolled_back");
+    assertEquals(update.report(), {
+      state: "rolled_back",
+      targetVersion: NEW,
+      detail: "The new release would not start",
+    });
     assertEquals(update.claimsClosed(), false);
+    assertEquals(f.served.requests, []);
+  } finally {
+    await rm(f.root, { recursive: true, force: true });
+  }
+});
+
+test("a version the starter refused for its integrity check is reported with that reason", async () => {
+  const f = await fixture();
+  try {
+    await writeFile(
+      join(f.stateDir, UPDATE_ROLLED_BACK_FILE),
+      JSON.stringify({ version: NEW, reason: ROLLED_BACK_INTEGRITY }),
+    );
+    const update = await updater(f);
+    await update.accept(f.build);
+    assertEquals(update.report(), {
+      state: "rolled_back",
+      targetVersion: NEW,
+      detail: ROLLED_BACK_INTEGRITY_DETAIL,
+    });
     assertEquals(f.served.requests, []);
   } finally {
     await rm(f.root, { recursive: true, force: true });
@@ -408,7 +435,7 @@ test("a build that needs a newer administrator setup keeps the current version a
   const f = await fixture();
   try {
     await writeFile(
-      join(f.root, "root-setup.json"),
+      join(f.root, ROOT_SETUP_FILE),
       JSON.stringify({ level: 1 }),
     );
     const update = await updater(f);

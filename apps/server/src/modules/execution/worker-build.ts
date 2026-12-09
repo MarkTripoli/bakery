@@ -12,6 +12,7 @@ import { join } from "node:path";
 import { type Context } from "hono";
 import { type SecretsKeyConfig, SecretsKeyConfigSchema } from "@bakery/config";
 import { RELEASE_CONFIG } from "../../../../../packages/worker-bootstrap/src/release-config.ts";
+import { ROOT_SETUP_LEVEL } from "../../../../../packages/worker-bootstrap/src/service-bwrap.ts";
 
 export const DEFAULT_WORKER_BUILD_DIRECTORY = "/workspace/.worker-build";
 export const WORKER_BUILD_FILE = "bakery-worker";
@@ -41,6 +42,7 @@ export type WorkerBuildLinkInfo = Readonly<{
   version: string;
   keyId: string;
   publicKey: string;
+  rootSetup: number;
 }>;
 
 export type WorkerBuildOptions = Readonly<{
@@ -260,6 +262,7 @@ export function createWorkerBuilds(options: WorkerBuildOptions): WorkerBuilds {
         version: ready.build.version,
         keyId: ready.buildKey.keyId,
         publicKey: ready.buildKey.publicKey,
+        rootSetup: ROOT_SETUP_LEVEL,
       };
     },
     manifest: async () => {

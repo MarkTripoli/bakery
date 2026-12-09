@@ -20,6 +20,7 @@ import { writeBuildTrust } from "../../packages/worker-bootstrap/src/build-trust
 import {
   BUILD_REFUSED_EXIT_CODE,
   BUILD_REFUSED_MESSAGE,
+  ROLLED_BACK_INTEGRITY,
   renderWorkerStart,
 } from "../../packages/worker-bootstrap/src/worker-start.ts";
 
@@ -186,6 +187,7 @@ test("a staged build signed by a key other than the pin is never promoted", asyn
     assertEquals(await exists(join(root, "staging", NEW)), false);
     assertEquals(await json(join(root, "state", "update-rolled-back.json")), {
       version: "0.0.0-build.bbbbbbbbbbbb",
+      reason: ROLLED_BACK_INTEGRITY,
     });
   } finally {
     await rm(root, { recursive: true, force: true });
@@ -206,6 +208,7 @@ test("a tampered build on disk does not start: the starter goes back to the prev
     assertEquals(await readlink(join(root, "current")), "releases/" + OLD);
     assertEquals(await json(join(root, "state", "update-rolled-back.json")), {
       version: "0.0.0-build.bbbbbbbbbbbb",
+      reason: ROLLED_BACK_INTEGRITY,
     });
   } finally {
     await rm(root, { recursive: true, force: true });

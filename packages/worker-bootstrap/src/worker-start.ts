@@ -9,6 +9,7 @@ export const UPDATE_REQUEST_FILE = "update-request.json";
 export const UPDATE_TRIAL_FILE = "update-trial.json";
 export const UPDATE_ROLLED_BACK_FILE = "update-rolled-back.json";
 export const ROLLBACK_AFTER_STARTS = 3;
+export const ROLLED_BACK_INTEGRITY = "integrity";
 export const BUILD_REFUSED_EXIT_CODE = 65;
 export const BUILD_REFUSED_MESSAGE =
   "The Bakery worker build on this machine does not match its signed record, so it was not started. Link this machine again.";
@@ -61,7 +62,7 @@ const START_PROGRAM: readonly string[] = [
   'const rolledBackPath = join(state, "update-rolled-back.json");',
   'const requestPath = join(state, "update-request.json");',
   'const previousPath = join(root, "previous-release.json");',
-  "const rollBack = (from, to) => { point(from); record(rolledBackPath, { version: version(to) }); rmSync(trialPath, { force: true }); return from; };",
+  "const rollBack = (from, to, why) => { point(from); record(rolledBackPath, why === undefined ? { version: version(to) } : { version: version(to), reason: why }); rmSync(trialPath, { force: true }); return from; };",
   "let current = currentName();",
   'if (current === null) { process.stderr.write("REFUSED\\n"); process.exit(EXIT); }',
   'mkdirSync(join(root, "staging"), { recursive: true, mode: 0o755 });',
@@ -87,7 +88,7 @@ const START_PROGRAM: readonly string[] = [
   "    point(request.to);",
   "    current = request.to;",
   "  } else {",
-  "    record(rolledBackPath, { version: version(request.to) });",
+  "    record(rolledBackPath, { version: version(request.to), reason: INTEGRITY });",
   "  }",
   "  rmSync(staged, { recursive: true, force: true });",
   "}",
@@ -100,7 +101,7 @@ const START_PROGRAM: readonly string[] = [
   "if (check(releaseDirectory(current)) === null) {",
   "  const previous = json(previousPath)?.name;",
   '  if (typeof previous === "string" && NAME.test(previous) && previous !== current && check(releaseDirectory(previous)) !== null) {',
-  "    current = rollBack(previous, current);",
+  "    current = rollBack(previous, current, INTEGRITY);",
   "  } else {",
   '    process.stderr.write("REFUSED\\n");',
   "    process.exit(EXIT);",
@@ -117,7 +118,8 @@ export function workerStartProgram(): string {
   return START_PROGRAM.join("\n")
     .replaceAll("REFUSED", BUILD_REFUSED_MESSAGE)
     .replaceAll("EXIT", String(BUILD_REFUSED_EXIT_CODE))
-    .replaceAll("STARTS", String(ROLLBACK_AFTER_STARTS));
+    .replaceAll("STARTS", String(ROLLBACK_AFTER_STARTS))
+    .replaceAll("INTEGRITY", JSON.stringify(ROLLED_BACK_INTEGRITY));
 }
 
 export function renderWorkerStart(node: string): string {

@@ -204,7 +204,7 @@ export function MachineList(
                   machineLine(row, translate),
                   atRiskLine(row, translate),
                   workerVersionLine(row, translate),
-                ].filter(Boolean).join(" ")}
+                ].filter(Boolean).join(" · ")}
               </UI.Text>
               <RowAction
                 row={row}
@@ -242,7 +242,7 @@ export function MachineList(
                 machineReasonLine(row, translate),
                 atRiskLine(row, translate),
                 workerVersionLine(row, translate),
-              ].filter(Boolean).join(" ") || undefined}
+              ].filter(Boolean).join(" · ") || undefined}
             />
           ),
         },

@@ -9861,5 +9861,16 @@
   "tasks.detail.unavailable.back": "⟪Back to Tasks⟫",
   "tasks.live.back": "⟪Back to Tasks⟫",
   "issues.start.body": "⟪Bakery creates a task in {repository}. You can follow it in Tasks.⟫",
-  "issues.start.openTasks": "⟪Open Tasks⟫"
+  "issues.start.openTasks": "⟪Open Tasks⟫",
+  "machines.about.worker": "⟪Worker⟫",
+  "machines.worker.version": "⟪Worker {version}⟫",
+  "machines.worker.versionUnknown": "⟪Worker version not reported yet⟫",
+  "machines.worker.update.waiting_for_idle": "⟪Waiting for the current run to finish, then updating to {target}⟫",
+  "machines.worker.update.downloading": "⟪Updating to {target}⟫",
+  "machines.worker.update.restarting": "⟪Restarting on {target}⟫",
+  "machines.worker.update.failed": "⟪Update to {target} failed; still on {version}⟫",
+  "machines.worker.update.rolled_back": "⟪{target} would not start; went back to {version}⟫",
+  "machines.worker.update.key_changed": "⟪The server's signing key changed; link this machine again⟫",
+  "machines.worker.update.needs_relink": "⟪This update needs an administrator: run the Add machine command again on this machine⟫",
+  "machines.worker.update.rolled_back_integrity": "⟪{target} failed its integrity check; went back to {version}⟫"
 }
