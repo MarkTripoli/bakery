@@ -16,7 +16,6 @@ export type DisclosureProps =
     summary: ReactNode;
     /** What opens. It is not read or reached while the control is closed. */
     children: ReactNode;
-    /** A row in a list: the control spans it, so every chevron lines up. A leading control puts the chevron first and the text quiet. */
     variant?: "default" | "row" | "leading";
     /** Starts open. Closed by default. */
     defaultOpen?: boolean;

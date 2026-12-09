@@ -18,7 +18,6 @@ import { Text } from "../atoms/Text.tsx";
 import { TextInput } from "../atoms/TextInput.tsx";
 import { Combobox } from "../molecules/Combobox.tsx";
 import { Disclosure } from "../molecules/Disclosure.tsx";
-import { Field } from "../molecules/Field.tsx";
 import { InlineNotice } from "../molecules/InlineNotice.tsx";
 import { TaskSetupNotice } from "../molecules/TaskSetupNotice.tsx";
 import "../controls.css";
@@ -681,23 +680,28 @@ export function TaskComposerForm(
           {budgeted && planFirst?.checked !== true
             ? (
               <div className="ui-task-composer__option">
-                <Field
-                  hint={labels.budgetHint}
-                  htmlFor={`${id}-budget`}
-                  label={labels.budget}
-                  layout="inline"
-                >
-                  <TextInput
-                    autoComplete="off"
-                    id={`${id}-budget`}
-                    inputMode="decimal"
-                    name="budget"
-                    onChange={(value) => onChange("budget", value)}
-                    readOnly={inert}
-                    type="text"
-                    value={values.budget}
-                  />
-                </Field>
+                <span className="ui-task-composer__option-text">
+                  <label
+                    className="ui-task-composer__option-label"
+                    htmlFor={`${id}-budget`}
+                  >
+                    {labels.budget}
+                  </label>
+                  <Text id={`${id}-budget-hint`} variant="hint">
+                    {labels.budgetHint}
+                  </Text>
+                </span>
+                <TextInput
+                  autoComplete="off"
+                  describedBy={`${id}-budget-hint`}
+                  id={`${id}-budget`}
+                  inputMode="decimal"
+                  name="budget"
+                  onChange={(value) => onChange("budget", value)}
+                  readOnly={inert}
+                  type="text"
+                  value={values.budget}
+                />
               </div>
             )
             : null}

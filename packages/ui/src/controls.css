@@ -849,6 +849,9 @@ input.ui-password-input__field {
   min-block-size: var(--space-16);
   padding: var(--space-3) var(--space-4);
 }
+.ui-task-composer__drop-line > span {
+  text-wrap: balance;
+}
 .ui-task-composer__drop-line {
   align-items: flex-start;
   display: inline-flex;
@@ -970,8 +973,9 @@ input.ui-password-input__field {
   max-inline-size: 100%;
   text-overflow: ellipsis;
 }
-.ui-task-composer__option > .ui-field {
-  flex: 1 1 100%;
+.ui-task-composer__option > [data-ui-component="textInput"] {
+  inline-size: calc(var(--layout-field-short) / 2);
+  max-inline-size: 100%;
 }
 .ui-task-composer__option + .ui-task-composer__option {
   border-block-start: var(--border-default) solid var(--line);
