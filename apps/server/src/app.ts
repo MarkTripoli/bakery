@@ -870,6 +870,7 @@ export function createApp(options: {
       inngest: options.config.inngest,
       secretsKey: options.config.secretsKey,
       secretsFetch: options.secretsFetch,
+      workerBuildDir: options.config.workerBuildDir,
       pluginBroker,
       workerReleases,
       ...(skillFileStore
@@ -1305,6 +1306,7 @@ export function createApp(options: {
       inngest: options.config.inngest,
       secretsKey: options.config.secretsKey,
       secretsFetch: options.secretsFetch,
+      workerBuildDir: options.config.workerBuildDir,
       pluginBroker,
       workerReleases,
       artifactPreviewOrigin: previewOrigin,

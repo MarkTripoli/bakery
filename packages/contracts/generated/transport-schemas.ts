@@ -5429,6 +5429,21 @@ const transportSchemas = {
             "maxItems": 5
           },
           "description": "Steering capabilities this worker session's harness adapters advertise, a subset of stream, resume, steer, follow_up and interrupt; omitted or empty means the adapters accept no steering and run controls other than cancel report unsupported."
+        },
+        {
+          "name": "workerVersion",
+          "type": "string",
+          "required": false,
+          "bounds": {
+            "maxLength": 64
+          },
+          "description": "Release version of the worker process sending this heartbeat, shown on the Machines page and compared with the build this server hands out."
+        },
+        {
+          "name": "workerUpdate",
+          "type": "WorkerUpdateReport",
+          "required": false,
+          "description": "Where this worker stands in updating itself to the build this server hands out; omitted by workers that do not update themselves."
         }
       ],
       "rules": [
@@ -17390,6 +17405,55 @@ const transportSchemas = {
         }
       ],
       "description": "One thing a new task refers to."
+    },
+    "WorkerUpdateReport": {
+      "fields": [
+        {
+          "name": "state",
+          "type": "enum",
+          "required": true,
+          "enum": [
+            "current",
+            "waiting_for_idle",
+            "downloading",
+            "restarting",
+            "failed",
+            "rolled_back",
+            "key_changed",
+            "needs_relink"
+          ],
+          "description": "Update step the worker is in: current, waiting_for_idle while a run finishes, downloading, restarting, failed, rolled_back after the new release would not start, key_changed when the server's signing key no longer matches the machine's pin, or needs_relink when the new build needs an administrator setup step this machine has not had."
+        },
+        {
+          "name": "targetVersion",
+          "type": "string",
+          "required": false,
+          "bounds": {
+            "maxLength": 64
+          },
+          "description": "Release version the worker is updating to, or tried to update to."
+        },
+        {
+          "name": "detail",
+          "type": "string",
+          "required": false,
+          "bounds": {
+            "maxLength": 200
+          },
+          "description": "Short plain-language reason for a failed or refused update, without paths or secrets."
+        },
+        {
+          "name": "reason",
+          "type": "enum",
+          "required": false,
+          "enum": [
+            "integrity",
+            "start_failed"
+          ],
+          "description": "Why a rolled_back update went back: integrity when the new release failed its signature or digest check, start_failed when it did not start; absent for other states."
+        }
+      ],
+      "description": "A worker's own report of its self-update progress toward the build its Bakery server hands out."
     }
   },
   "projections": {
@@ -28437,6 +28501,9 @@ const transportSchemas = {
         "checks",
         "retirement",
         "cleanup",
+        "workerVersion",
+        "serverWorkerVersion",
+        "workerUpdate",
         "createdAt",
         "updatedAt",
         "version"
@@ -28466,13 +28533,19 @@ const transportSchemas = {
         "cleanup": "WorkerHostCleanup",
         "createdAt": "timestamp",
         "updatedAt": "timestamp",
-        "version": "integer"
+        "version": "integer",
+        "workerVersion": "string|null",
+        "serverWorkerVersion": "string|null",
+        "workerUpdate": "WorkerHostUpdate|null"
       },
       "nullableFields": [
         "lastHeartbeatAt",
         "readinessReason",
         "archivedAt",
-        "retirement"
+        "retirement",
+        "workerVersion",
+        "serverWorkerVersion",
+        "workerUpdate"
       ],
       "description": "A registered worker machine's identity, derived operating state and declared capacity: OS/architecture, advertised capabilities and toolchain versions, concurrent execution slots, lifecycle status, and the server-derived desired mode, connectivity and readiness dimensions. desiredMode is Admin intent (accepting, paused, draining, revoked); connectivity derives only from authenticated heartbeat receipt times (stale after 30 seconds, offline after 60); readiness derives from current-generation checks, protocol compatibility, credential state and scheduling policy — never from a client-writable flag. Old inventory/check generations, unsafe secret isolation or offline capability cannot advertise usable capacity: readinessReason explains a needs_attention state. credentialGeneration increments on rotation or revocation, invalidating any bearer credential from an earlier generation; the credential itself is never returned in a response. Revocation stops authority immediately but deleting or archiving the cloud record never claims the host was erased: cleanup stays unconfirmed until the host itself reports the Bakery-owned files it removed. archivedAt marks a revoked host hidden from the default machine list.",
       "fieldDescriptions": {
@@ -28500,7 +28573,10 @@ const transportSchemas = {
         "cleanup": "What Bakery knows about removal of its own files and service from the host after revocation; never claims confirmed without host evidence.",
         "createdAt": "UTC timestamp when the record was created.",
         "updatedAt": "UTC timestamp when the record was last updated.",
-        "version": "Optimistic-concurrency version used when updating the record."
+        "version": "Optimistic-concurrency version used when updating the record.",
+        "workerVersion": "Worker release version the machine last reported in a heartbeat; null before it reports one.",
+        "serverWorkerVersion": "Worker build version this server hands out; null when it has none. When it differs from workerVersion the machine is updating or cannot.",
+        "workerUpdate": "The machine's last reported self-update step toward serverWorkerVersion; null before it reports one."
       },
       "optionalFields": [
         "desiredMode",
@@ -28510,7 +28586,10 @@ const transportSchemas = {
         "failedCheckIds",
         "unsettledAttemptCount",
         "checks",
-        "retirement"
+        "retirement",
+        "workerVersion",
+        "serverWorkerVersion",
+        "workerUpdate"
       ]
     },
     "Preview": {
@@ -29881,7 +29960,8 @@ const transportSchemas = {
         "serverTime",
         "inventoryRevision",
         "maintenanceAssignments",
-        "acpRegistryAgents"
+        "acpRegistryAgents",
+        "workerBuild"
       ],
       "optionalFields": [
         "reconciledAttemptIds",
@@ -29889,7 +29969,8 @@ const transportSchemas = {
         "workerSessionGeneration",
         "serverTime",
         "maintenanceAssignments",
-        "acpRegistryAgents"
+        "acpRegistryAgents",
+        "workerBuild"
       ],
       "fieldTypes": {
         "workerHostId": "uuid",
@@ -29903,7 +29984,8 @@ const transportSchemas = {
         "serverTime": "timestamp",
         "inventoryRevision": "integer",
         "maintenanceAssignments": "WorkerMaintenanceAssignment[]",
-        "acpRegistryAgents": "WorkerAcpRegistryAgent[]"
+        "acpRegistryAgents": "WorkerAcpRegistryAgent[]",
+        "workerBuild": "WorkerBuild|null"
       },
       "bounds": {
         "maintenanceAssignmentsMaxItems": 20,
@@ -29925,8 +30007,12 @@ const transportSchemas = {
         "serverTime": "PostgreSQL-authoritative receipt time for deriving monotonic client deadlines.",
         "inventoryRevision": "Host inventory revision (always at least 1) after this heartbeat applied; the worker bases its next inventory/check report on it and holds claims until a report for this revision is accepted. A replayed heartbeat returns the revision stored with the original response.",
         "maintenanceAssignments": "Up to 20 maintenance operations this machine must run or keep reporting on (assigned, applying or reconciling), oldest first; always present in new responses, and an empty list means nothing to do. A replayed heartbeat repeats the stored list.",
-        "acpRegistryAgents": "Up to 64 agents from the public Agent Client Protocol registry that the machine may look for on its PATH; it lists one only after that program answers an ACP handshake. Bakery never downloads or installs them."
-      }
+        "acpRegistryAgents": "Up to 64 agents from the public Agent Client Protocol registry that the machine may look for on its PATH; it lists one only after that program answers an ACP handshake. Bakery never downloads or installs them.",
+        "workerBuild": "The worker build this server hands out (version, signing key id and public key), or null when the server has no build; a worker updates itself when its own version differs."
+      },
+      "nullableFields": [
+        "workerBuild"
+      ]
     },
     "WorkerCommand": {
       "fields": [
@@ -42543,6 +42629,14 @@ const transportSchemas = {
         "workerHostId": "Machine registered from the approval, or null until it registers."
       }
     },
+    "WorkerBuildManifestBytes": {
+      "body": "bytes",
+      "description": "The signed release manifest (application/json) for the worker this server built from its own commit: the release envelope and payload, signed by the deployment's build key, valid 90 days and listing linux-x64 and linux-arm64. Holds code metadata only, never a secret."
+    },
+    "WorkerBuildFileBytes": {
+      "body": "bytes",
+      "description": "The worker file (application/octet-stream) this server built from its own commit, the one the signed build manifest names by size and SHA-256. Holds code only, never a credential."
+    },
     "WorkerLinkPackageBytes": {
       "body": "bytes",
       "description": "The npm tarball (application/gzip) of the one-paste link command, served by the Bakery origin until an npm scope is chosen: a package.json with one bin and the worker bootstrap bundled into one ES module for Node. Holds code only, never a link code or credential; the same commit serves the same bytes."
@@ -44294,6 +44388,59 @@ const transportSchemas = {
       "description": "Everything a task refers to.",
       "fieldDescriptions": {
         "items": "The task's references in position order, at most 10."
+      }
+    },
+    "WorkerBuild": {
+      "fields": [
+        "version",
+        "keyId",
+        "publicKey",
+        "rootSetup"
+      ],
+      "fieldTypes": {
+        "version": "string",
+        "keyId": "string",
+        "publicKey": "string",
+        "rootSetup": "integer"
+      },
+      "description": "The worker build a Bakery server hands out from its own commit and the deployment key that signs its manifest.",
+      "fieldDescriptions": {
+        "version": "Exact release version of the build, such as 0.0.0-build. followed by 12 hex characters of the commit.",
+        "keyId": "Signing key id: build- followed by 16 hex characters of the public key's SHA-256.",
+        "publicKey": "Base64 Ed25519 public key that verifies the build manifest signature.",
+        "rootSetup": "Administrator setup level the build needs on the machine; a machine whose recorded level is lower keeps its version and reports needs_relink instead of updating."
+      },
+      "optionalFields": [
+        "rootSetup"
+      ]
+    },
+    "WorkerHostUpdate": {
+      "fields": [
+        "state",
+        "targetVersion",
+        "detail",
+        "reason",
+        "reportedAt"
+      ],
+      "fieldTypes": {
+        "state": "enum(current|waiting_for_idle|downloading|restarting|failed|rolled_back|key_changed|needs_relink)",
+        "targetVersion": "string|null",
+        "detail": "string|null",
+        "reason": "enum(integrity|start_failed)|null",
+        "reportedAt": "timestamp"
+      },
+      "nullableFields": [
+        "targetVersion",
+        "detail",
+        "reason"
+      ],
+      "description": "The last self-update step a worker machine reported, kept on its host record for the Machines page.",
+      "fieldDescriptions": {
+        "state": "Update step: current, waiting_for_idle, downloading, restarting, failed, rolled_back, key_changed or needs_relink.",
+        "targetVersion": "Release version the machine is updating to or tried; null when none was named.",
+        "detail": "Short plain reason the worker gave for a failure; null when none.",
+        "reason": "Why a rolled_back update went back: integrity when the new release failed its signature or digest check, start_failed when it did not start; null for other states.",
+        "reportedAt": "Server receipt time of the heartbeat that reported this step."
       }
     }
   },

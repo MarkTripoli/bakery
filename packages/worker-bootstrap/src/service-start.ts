@@ -9,6 +9,7 @@ import {
   MINIMUM_SYSTEMD,
   MISSING_TOOL_EXIT_BASE,
   APPARMOR_REFUSED_EXIT,
+  BUILD_TRUST_MISSING_EXIT,
   NAMESPACES_REFUSED_EXIT,
   NODE_UNUSABLE_EXIT,
   REGISTRATION_SET_ASIDE,
@@ -31,6 +32,7 @@ export type ServiceHost = Readonly<{
   uid: number | null;
   username: string;
   node: string;
+  serverBuild?: boolean;
 }>;
 
 export function serviceLog(root: string): string {
@@ -69,6 +71,8 @@ function unmetRequirement(code: number, node: string): string | undefined {
       return `The bakery-worker account cannot create user namespaces, which the worker needs to isolate its work. ${unchanged} Check that kernel.unprivileged_userns_clone and user.max_user_namespaces do not switch them off, and that the AppArmor profile at /etc/apparmor.d/bakery-worker-bwrap is loaded (sudo apparmor_status), then run the command again.`;
     case APPARMOR_REFUSED_EXIT:
       return `This machine restricts user namespaces, and apparmor_parser could not load the profile for the worker's copy of Bubblewrap. ${unchanged} Install the apparmor package (it provides apparmor_parser) and check that AppArmor is running, then run the command again.`;
+    case BUILD_TRUST_MISSING_EXIT:
+      return `The worker came from this Bakery server, but the server's signing key was not saved with it, so the worker could not check its updates. ${unchanged} Run the command again.`;
     default:
       return undefined;
   }
@@ -87,7 +91,13 @@ export async function startLinkedService(
         "sudo",
         "sh",
         "-c",
-        linuxLinkScript(binding, host.root, host.node, repairOf),
+        linuxLinkScript(
+          binding,
+          host.root,
+          host.node,
+          repairOf,
+          host.serverBuild === true,
+        ),
       ],
       log,
     );

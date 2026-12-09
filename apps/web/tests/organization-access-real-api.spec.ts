@@ -230,7 +230,7 @@ async function selectOrganization(page: Page, name: string): Promise<void> {
     } else {
       await option.click();
     }
-    await expect(page).toHaveURL(/\/(tasks)?$/);
+    await expect(page).toHaveURL(/\/(tasks(\/new)?)?$/);
     return;
   }
   await page.goto("/organizations");

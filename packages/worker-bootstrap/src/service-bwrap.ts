@@ -1,7 +1,15 @@
+import { BUILD_TRUST_FILE } from "./build-trust.ts";
+import { WORKER_START_FILE } from "./worker-start.ts";
+
 export const SYSTEM_BWRAP = "/usr/bin/bwrap";
 export const WORKER_BWRAP_DIRECTORY = "/usr/lib/bakery-worker";
+export const WORKER_SETUP_DIRECTORY = "/etc/bakery-worker";
 export const ROOT_SETUP_FILE = "root-setup.json";
 export const ROOT_SETUP_PATH = `/var/lib/bakery-worker/${ROOT_SETUP_FILE}`;
+export const LINKED_BUILD_TRUST_PATH =
+  `${WORKER_SETUP_DIRECTORY}/${BUILD_TRUST_FILE}`;
+export const LINKED_WORKER_START =
+  `${WORKER_BWRAP_DIRECTORY}/${WORKER_START_FILE}`;
 export const ROOT_SETUP_LEVEL = 1;
 export const WORKER_BWRAP = `${WORKER_BWRAP_DIRECTORY}/bwrap`;
 export const WORKER_BWRAP_REMOVE = `${WORKER_BWRAP_DIRECTORY}/remove-bwrap.sh`;
@@ -71,8 +79,8 @@ export function workerBwrapRemoveScript(): string {
     `  apparmor_parser -R ${WORKER_BWRAP_PROFILE} || true`,
     `  rm -f ${WORKER_BWRAP_PROFILE}`,
     "fi",
-    `rm -f ${WORKER_BWRAP} ${WORKER_BWRAP}.new ${WORKER_BWRAP_REMOVE} ${ROOT_SETUP_PATH}`,
-    `rmdir ${WORKER_BWRAP_DIRECTORY} 2>/dev/null || true`,
+    `rm -f ${WORKER_BWRAP} ${WORKER_BWRAP}.new ${WORKER_BWRAP_REMOVE} ${LINKED_WORKER_START} ${ROOT_SETUP_PATH} ${LINKED_BUILD_TRUST_PATH}`,
+    `rmdir ${WORKER_BWRAP_DIRECTORY} ${WORKER_SETUP_DIRECTORY} 2>/dev/null || true`,
     "",
   ].join("\n");
 }

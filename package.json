@@ -55,6 +55,7 @@
     "licences:audit": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/licences/audit.ts --write",
     "licences:check": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/licences/audit.ts --check",
     "worker-link:generate": "node --experimental-transform-types --no-warnings scripts/generate-worker-link-bundle.ts",
+    "worker:build": "version=0.0.0-build.$(git rev-parse --short=12 HEAD) && node --experimental-transform-types --no-warnings packages/worker-bootstrap/scripts/build-worker-release.ts --release \"$version\" --out .worker-build/bakery-worker && printf '%s\\n' \"$version\" > .worker-build/bakery-worker.version",
     "worker-link:check": "node --experimental-transform-types --no-warnings scripts/generate-worker-link-bundle.ts --check",
     "fmt:check": "dprint check"
   },

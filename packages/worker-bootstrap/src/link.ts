@@ -110,7 +110,7 @@ export type LinkIo = Readonly<{
   now: () => Date;
   sleep: (milliseconds: number) => Promise<void>;
   machine: ThisMachine;
-  install: (root: string) => Promise<string | null>;
+  install: (root: string, server: string) => Promise<string | null>;
   /** Writes the settings, adds the service and starts it; throws LinkStepFailed. */
   startService: (
     binding: PairingBinding,
@@ -414,7 +414,7 @@ async function linkWithCode(
   const os = storedOs(io.machine.platform);
   if (os === null) throw new BootstrapError("SERVICE_SYSTEM_MISMATCH");
   try {
-    const release = await io.install(command.root);
+    const release = await io.install(command.root, origin);
     io.write(
       release === null ? "✓ Installed\n" : `✓ Installed worker ${release}\n`,
     );

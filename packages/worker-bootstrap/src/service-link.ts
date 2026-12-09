@@ -1,6 +1,8 @@
 import { join } from "node:path";
 import { NATIVE_RUNTIME_REQUIRED_EXECUTABLES } from "../../contracts/src/native-runtime-tools.ts";
 import { PAIRING_FILE, type PairingBinding, TOKEN_FILE } from "./pairing.ts";
+import { buildTrustPath } from "./build-trust.ts";
+import { renderWorkerStart } from "./worker-start.ts";
 import {
   environmentFilePath,
   environmentFileText,
@@ -14,7 +16,10 @@ import {
 
 import {
   ROOT_SETUP_LEVEL,
+  LINKED_BUILD_TRUST_PATH,
+  LINKED_WORKER_START,
   ROOT_SETUP_PATH,
+  WORKER_SETUP_DIRECTORY,
   SYSTEM_BWRAP,
   USERNS_RESTRICTION,
   WORKER_BWRAP,
@@ -38,6 +43,7 @@ export const SYSTEMD_TOO_OLD_EXIT = 81;
 export const BWRAP_MISSING_EXIT = 82;
 export const NAMESPACES_REFUSED_EXIT = 83;
 export const APPARMOR_REFUSED_EXIT = 84;
+export const BUILD_TRUST_MISSING_EXIT = 85;
 export const MINIMUM_SYSTEMD = 254;
 export const MISSING_TOOL_EXIT_BASE = 90;
 const SANDBOX_TRIAL = [
@@ -84,6 +90,7 @@ export function linkServiceSpec(
   return {
     root,
     account,
+    entry: LINKED_WORKER_START,
     settings: {
       BAKERY_NODE: node,
       ...bindingSettings(binding, root),
@@ -143,7 +150,7 @@ function sandboxTrials(account: string): string[] {
   return [
     `"$bwrap" ${SANDBOX_TRIAL}`,
     `$wrapper ${UNSHARE_TRIAL}`,
-    `$wrapper ${UNSHARE_PREFIX} "$bwrap" --unshare-user --ro-bind / / -- ${SYSTEM_BWRAP} ${SANDBOX_TRIAL}`,
+    `$wrapper ${UNSHARE_PREFIX} "$bwrap" --unshare-user --ro-bind / / --proc /proc -- ${SYSTEM_BWRAP} ${SANDBOX_TRIAL}`,
   ].map((trial) =>
     `runuser -u ${account} -- setpriv --no-new-privs ${trial} >/dev/null || { [ "$had_setup" = 1 ] || [ ! -f ${WORKER_BWRAP_REMOVE} ] || sh ${WORKER_BWRAP_REMOVE} || true; exit ${NAMESPACES_REFUSED_EXIT}; }`
   );
@@ -154,6 +161,7 @@ export function linuxLinkScript(
   sourceRoot: string,
   node: string,
   repairOf: string | null = null,
+  serverBuild = false,
 ): string {
   const root = LINK_LINUX_ROOT;
   const account = LINK_LINUX_ACCOUNT;
@@ -162,6 +170,8 @@ export function linuxLinkScript(
   const target = quoted(root);
   const registration = quoted(join(root, "state", "registration.json"));
   const setAside = quoted(join(root, "state", REGISTRATION_SET_ASIDE));
+  const buildTrustSource = quoted(buildTrustPath(sourceRoot));
+  const buildTrustTarget = quoted(LINKED_BUILD_TRUST_PATH);
   const hostPattern = repairOf === null
     ? ""
     : quoted(`"workerHostId" *: *"${repairOf}"`);
@@ -183,6 +193,9 @@ export function linuxLinkScript(
   return [
     "set -eu",
     ...repairCheck,
+    ...(serverBuild
+      ? [`[ -f ${buildTrustSource} ] || exit ${BUILD_TRUST_MISSING_EXIT}`]
+      : []),
     "systemd=$(systemctl --version 2>/dev/null | sed -n '1s/^systemd \\([0-9][0-9]*\\).*/\\1/p')",
     `[ "\${systemd:-0}" -ge ${MINIMUM_SYSTEMD} ] || exit ${SYSTEMD_TOO_OLD_EXIT}`,
     `[ -x ${SYSTEM_BWRAP} ] || exit ${BWRAP_MISSING_EXIT}`,
@@ -200,6 +213,19 @@ export function linuxLinkScript(
       quoted(join(sourceRoot, PAIRING_FILE))
     } ${quoted(join(sourceRoot, TOKEN_FILE))} ${target}/`,
     `chown -R ${account}:${account} ${target}`,
+    `rm -rf ${quoted(join(root, "trust"))} ${
+      quoted(join(root, "bakery-worker-start"))
+    }`,
+    `install --directory --owner root --group root --mode 0755 ${WORKER_BWRAP_DIRECTORY} ${WORKER_SETUP_DIRECTORY}`,
+    serverBuild
+      ? `install -m 0644 -o root -g root ${buildTrustSource} ${buildTrustTarget}`
+      : `rm -f ${buildTrustTarget}`,
+    fileFrom(
+      renderWorkerStart(node, root, LINKED_BUILD_TRUST_PATH),
+      LINKED_WORKER_START,
+      "0755",
+      "root",
+    ),
     fileFrom(
       `${JSON.stringify({ level: ROOT_SETUP_LEVEL })}\n`,
       ROOT_SETUP_PATH,
