@@ -652,7 +652,7 @@ for (
       );
       await shot(page, "library-memory-review", [], { windowOnly: true });
       await sheet.getByRole("button", { name: "Approve", exact: true }).click();
-      await expect(sheet.getByTestId("memory-toast")).toContainText(
+      await expect(page.getByTestId("memory-toast")).toContainText(
         "Approved. Agents are given this fact from their next run.",
       );
       await expect(sheet).toContainText("In use");
@@ -707,7 +707,7 @@ for (
         only: viewport.name === "desktop" ? "desktop" : "mobile",
       });
       await form.getByRole("button", { name: "Save and approve" }).click();
-      await expect(sheet.getByTestId("memory-toast")).toContainText(
+      await expect(page.getByTestId("memory-toast")).toContainText(
         "Correction saved and approved.",
       );
       await expect(form).toHaveCount(0);
@@ -745,11 +745,11 @@ for (
       await expect(dialog).toContainText("you can use it again");
       expect(seen.updates).toEqual([]);
       await dialog.getByRole("button", { name: "Stop using" }).click();
-      await expect(sheet.getByTestId("memory-toast")).toContainText(
+      await expect(page.getByTestId("memory-toast")).toContainText(
         "Stopped using this fact.",
       );
       await expect(sheet).toContainText("No longer used");
-      await sheet.getByRole("button", { name: "Undo" }).click();
+      await page.getByRole("button", { name: "Undo" }).click();
       await expect(sheet).toContainText("In use");
       expect(seen.updates.map((update) => [update.ifMatch, update.body]))
         .toEqual([
@@ -762,7 +762,7 @@ for (
       const seen = await memoryFixture(page);
       const sheet = await open(page, 2);
       await sheet.getByRole("button", { name: "Don't use" }).click();
-      await expect(sheet.getByTestId("memory-toast")).toContainText(
+      await expect(page.getByTestId("memory-toast")).toContainText(
         "Not used. It stays in the list as No longer used.",
       );
       expect(seen.updates[0].body).toEqual({ status: "retired" });
@@ -789,7 +789,7 @@ for (
       await expect(sheet.getByTestId("memory-failure")).toContainText(
         "Another fact on the same topic is already in use. Stop using that one first.",
       );
-      await expect(sheet.getByTestId("memory-toast")).toHaveCount(0);
+      await expect(page.getByTestId("memory-toast")).toHaveCount(0);
       await expect(sheet).toContainText("Suggested");
       expect(seen.updates).toHaveLength(1);
     });
@@ -817,7 +817,7 @@ for (
         "Review is new.",
       );
       expect(seen.revisions).toHaveLength(1);
-      await expect(sheet.getByTestId("memory-toast")).toHaveCount(0);
+      await expect(page.getByTestId("memory-toast")).toHaveCount(0);
     });
 
     test("only an administrator is offered changes; a developer is told so", async ({ page }) => {
