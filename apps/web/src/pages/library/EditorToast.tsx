@@ -65,7 +65,6 @@ export function EditorToast(
     action?: React.ReactNode,
   ) => (
     <UI.Toast
-      placement="floating"
       tone={tone}
       onDismiss={onClose}
       {...(action === undefined ? {} : { action })}

@@ -242,6 +242,7 @@ export function WorkflowDiagram(
         </UI.Text>
       )}
       <UI.SearchField
+        clearLabel={translate("core.actions.clearSearch" as never)}
         aria-label={translate("library.editor.picker.search" as never)}
         placeholder={translate("library.editor.picker.search" as never)}
         value={pickQuery}
