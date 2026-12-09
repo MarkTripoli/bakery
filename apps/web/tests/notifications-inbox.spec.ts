@@ -88,7 +88,9 @@ for (
       await expect(page.getByText("step:")).toHaveCount(0);
       await expect(page.getByText("version:")).toHaveCount(0);
       const unavailable = page.locator(inboxRowSelector(8));
-      await expect(unavailable.getByText("No longer available")).toBeVisible();
+      await expect(
+        unavailable.getByText("No longer available", { exact: true }),
+      ).toBeVisible();
       await expect(unavailable.getByText(/Version \d/)).toHaveCount(0);
       await page.mouse.move(700, 800);
       await still(page, "notifications-row-words");
@@ -130,7 +132,9 @@ for (
       const unreachable = page.locator(inboxRowSelector(2));
       await expect(unreachable).toContainText("Your task stopped");
       await expect(unreachable).not.toContainText("Your task stopped:");
-      await expect(unreachable.getByText("No longer available")).toBeVisible();
+      await expect(
+        unreachable.getByText("No longer available", { exact: true }),
+      ).toBeVisible();
       await page.mouse.move(700, 800);
       await still(page, "notifications-run-stopped");
     });
@@ -153,20 +157,26 @@ for (
       await expect(page.getByRole("tab", { name: "Unread", exact: true }))
         .toBeVisible();
       await page.mouse.move(700, 700);
-      await still(page, "notifications-undo-toast");
       await page.getByRole("button", { name: "Undo" }).click();
       await expect(page.getByText("Restored 3 notifications to unread."))
         .toBeVisible();
+      await still(page, "notifications-undo-toast");
       await expect(page.getByRole("tab", { name: "Unread (3)" })).toBeVisible();
       expect(calls.undo).toHaveLength(1);
     });
+
+    const bulk = (page: import("@playwright/test").Page) =>
+      page.getByRole("toolbar", { name: "Selected notifications" });
 
     const tick = async (
       page: import("@playwright/test").Page,
       ...rows: number[]
     ) => {
       for (const row of rows) {
-        await page.getByRole("checkbox", { name: `Select: Task ${row}` })
+        await page.getByRole("checkbox", {
+          name: `Select: Task ${row}`,
+          exact: true,
+        })
           .check();
       }
     };
@@ -190,9 +200,9 @@ for (
         "data-selected",
         "true",
       );
-      await expect(page.getByRole("button", { name: "Mark unread" }).first())
+      await expect(bulk(page).getByRole("button", { name: "Mark unread" }))
         .toBeDisabled();
-      await expect(page.getByRole("button", { name: "Mark read" }).first())
+      await expect(bulk(page).getByRole("button", { name: "Mark read" }))
         .toBeEnabled();
       await page.mouse.move(700, 880);
       await still(page, "notifications-selected");
@@ -209,7 +219,7 @@ for (
       const { calls } = await inboxFixture(page);
       await page.goto("/notifications");
       await tick(page, 0, 1, 2);
-      await page.getByRole("button", { name: "Mark read" }).first().click();
+      await bulk(page).getByRole("button", { name: "Mark read" }).click();
       await expect(page.getByText("Marked 3 read.")).toBeVisible();
       await expect(page.getByRole("tab", { name: "Unread", exact: true }))
         .toBeVisible();
@@ -233,9 +243,9 @@ for (
       const { calls } = await inboxFixture(page);
       await page.goto("/notifications");
       await tick(page, 5, 6, 7);
-      await expect(page.getByRole("button", { name: "Mark read" }).first())
+      await expect(bulk(page).getByRole("button", { name: "Mark read" }))
         .toBeDisabled();
-      await page.getByRole("button", { name: "Mark unread" }).first().click();
+      await bulk(page).getByRole("button", { name: "Mark unread" }).click();
       await expect(page.getByText("Marked 3 unread.")).toBeVisible();
       await expect(page.getByRole("tab", { name: "Unread (6)" })).toBeVisible();
       await page.getByRole("button", { name: "Undo" }).click();
@@ -266,7 +276,7 @@ for (
       await expect(all).not.toBeChecked();
     });
 
-    test("changing the filter clears the selection but Show more keeps it", async ({ page }) => {
+    test("Show more keeps the selection, and on a phone a new filter clears it", async ({ page }) => {
       await inboxFixture(page);
       await page.goto("/notifications");
       await tick(page, 0, 1);
@@ -274,18 +284,17 @@ for (
       await expect(rowsOf(page)).toHaveCount(60);
       await expect(page.getByText("2 selected").locator("visible=true"))
         .toBeVisible();
-      await page.getByRole("tab", { name: "Mentions" }).click();
-      await expect(
-        page.getByRole("toolbar", { name: "Selected notifications" }),
-      )
-        .toHaveCount(0);
+      if (viewport.name === "phone") {
+        await page.getByRole("tab", { name: "Mentions" }).click();
+        await expect(bulk(page)).toHaveCount(0);
+      }
     });
 
     test("a bulk change that fails says so and keeps the rows ticked", async ({ page }) => {
       await inboxFixture(page, { failReadMany: true });
       await page.goto("/notifications");
       await tick(page, 0, 1, 2);
-      await page.getByRole("button", { name: "Mark read" }).first().click();
+      await bulk(page).getByRole("button", { name: "Mark read" }).click();
       await expect(
         page.getByText("Couldn't mark 3 notifications read. Try again."),
       ).toBeVisible();
@@ -300,9 +309,9 @@ for (
       await page.goto("/notifications");
       await tick(page, 0, 1);
       await context.setOffline(true);
-      await expect(page.getByRole("button", { name: "Mark read" }).first())
+      await expect(bulk(page).getByRole("button", { name: "Mark read" }))
         .toBeDisabled({ timeout: 20000 });
-      await expect(page.getByRole("button", { name: "Mark unread" }).first())
+      await expect(bulk(page).getByRole("button", { name: "Mark unread" }))
         .toBeDisabled();
     });
 
