@@ -733,6 +733,7 @@ test("every blocked-host check is one of the checks counted as not passed", () =
   assert(now.kind === "checksFailed");
   assertEquals(now.failed, 4);
   assertEquals(now.blocked?.map((entry) => entry.name), ["deno check"]);
+  assert((now.blocked?.length ?? 0) <= now.failed);
 });
 
 test("failed checks come before an open approval, and a pause before both", () => {

@@ -359,6 +359,7 @@ type Scenario = {
   trace?: ReturnType<typeof traceBody>;
   checkHosts?: string[];
   repositoryArchived?: boolean;
+  repositoryRead?: "fails" | Promise<void>;
 };
 const traceBody = (over: Record<string, unknown> = {}) => ({
   runId,
@@ -647,8 +648,18 @@ async function mockDelivery(page: Page, scenario: Scenario) {
   );
   await page.route(
     (url) => url.pathname === `/v1/repositories/${uuid(5)}`,
-    (route) =>
-      route.fulfill({
+    async (route) => {
+      if (scenario.repositoryRead === "fails") {
+        return route.fulfill({
+          status: 500,
+          contentType: "application/problem+json",
+          json: problemBody(500, "INTERNAL_ERROR"),
+        });
+      }
+      if (scenario.repositoryRead !== undefined) {
+        await scenario.repositoryRead;
+      }
+      return route.fulfill({
         json: {
           id: uuid(5),
           applicationId: uuid(4),
@@ -667,7 +678,8 @@ async function mockDelivery(page: Page, scenario: Scenario) {
           updatedAt: "2026-01-01T00:00:00.000Z",
           version: 1,
         },
-      }),
+      });
+    },
   );
   await page.route(
     "**/v1/repositories/*/check-hosts",
@@ -4836,6 +4848,77 @@ test.describe("a check that needed a host it may not reach", () => {
     }
     expect(await allow.getAttribute("href")).toContain("host=jsr.io");
   });
+
+  for (
+    const [who, role, archived, after] of [
+      ["an administrator", "admin", false, null],
+      ["an administrator", "admin", true, "This repository is archived"],
+      ["a developer", "developer", false, "Ask an organization administrator"],
+      ["a developer", "developer", true, "This repository is archived"],
+    ] as const
+  ) {
+    test(
+      `${who} sees no line about who can change the hosts until the repository is read (${
+        archived ? "archived" : "active"
+      })`,
+      async ({ page }) => {
+        let release: () => void = () => {};
+        const held = new Promise<void>((resolve) => {
+          release = resolve;
+        });
+        const section = await openDelivery(page, {
+          ...KNOWN,
+          role,
+          repositoryArchived: archived,
+          repositoryRead: held,
+        });
+        const now = section.getByTestId("delivery-now");
+        await expect(now).toContainText("deno check needed jsr.io");
+        await expect(
+          now.getByRole("button", { name: "Tell Bakery what to change" }),
+        ).toBeVisible();
+        await expect(now).not.toContainText(
+          "Ask an organization administrator",
+        );
+        await expect(now).not.toContainText("This repository is archived");
+        await expect(now.getByRole("link", { name: /Allow jsr.io/ }))
+          .toHaveCount(
+            0,
+          );
+        release();
+        if (after !== null) await expect(now).toContainText(after);
+        else {
+          await expect(now.getByRole("link", { name: /Allow jsr.io/ }))
+            .toBeVisible();
+        }
+        await expect(now).not.toContainText(
+          archived
+            ? "Ask an organization administrator"
+            : "This repository is archived",
+        );
+      },
+    );
+  }
+
+  for (const role of ["admin", "developer"] as const) {
+    test(`${role} gets the plain ask-an-administrator line and no link when the repository cannot be read`, async ({ page }) => {
+      const section = await openDelivery(page, {
+        ...KNOWN,
+        role,
+        repositoryRead: "fails",
+      });
+      const now = section.getByTestId("delivery-now");
+      await expect(now).toContainText(
+        "Ask an organization administrator to allow it.",
+      );
+      await expect(now.getByRole("link", { name: /Allow jsr.io/ })).toHaveCount(
+        0,
+      );
+      await expect(
+        now.getByRole("button", { name: "Tell Bakery what to change" }),
+      ).toBeVisible();
+    });
+  }
 
   for (
     const [who, role, scenario] of [

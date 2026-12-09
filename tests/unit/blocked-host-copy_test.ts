@@ -18,10 +18,12 @@ const copyOf = (
   mayAllow: boolean,
   allowed: string[] = [],
   archived = false,
+  pending = false,
 ) =>
   blockedHostCopy(t as never, blocked, {
     mayAllow,
     archived,
+    pending,
     allowed: new Set(allowed),
   });
 
@@ -172,4 +174,19 @@ test("an archived repository says its hosts cannot be changed and never offers t
     copyOf([check("Install", [])], false, [], true).askAdmin,
     "archived()",
   );
+});
+
+test("while the repository is being read no line about who can change the hosts is shown", () => {
+  for (const hosts of [["jsr.io"], []]) {
+    const copy = copyOf([check("Install", hosts)], false, [], false, true);
+    assertEquals(copy.action, "tell");
+    assertEquals(copy.askAdmin, null);
+    assertEquals(copy.body.includes("askAdmin"), false);
+    assertEquals(copy.body.includes("archived"), false);
+  }
+});
+
+test("a repository that could not be read gets the plain ask-an-administrator line", () => {
+  const copy = copyOf([check("Install", ["jsr.io"])], false);
+  assertEquals(copy.askAdmin, "askAdmin(count=1)");
 });

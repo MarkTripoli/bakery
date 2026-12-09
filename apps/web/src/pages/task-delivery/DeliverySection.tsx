@@ -322,10 +322,15 @@ export function DeliverySection(
   });
   const checkRepositoryArchived = checkRepositoryRead.data !== undefined &&
     checkRepositoryRead.data.archivedAt !== null;
+  const checkRepositoryPending = checkRepositoryId === null
+    ? taskRead.isPending
+    : checkRepositoryRead.isPending;
   const checkHosts = {
     repositoryId: checkRepositoryId,
     archived: checkRepositoryArchived,
-    mayAllow: access.data?.role === "admin" && !checkRepositoryArchived,
+    pending: checkRepositoryPending,
+    mayAllow: access.data?.role === "admin" &&
+      checkRepositoryRead.data !== undefined && !checkRepositoryArchived,
     allowed: new Set(checkHostsRead.data?.hosts.map((entry) => entry.host)),
   };
   const refreshDecision = useCallback(async () => {

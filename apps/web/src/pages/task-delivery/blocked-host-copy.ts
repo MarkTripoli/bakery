@@ -43,6 +43,7 @@ export function blockedHostCopy(
   state: Readonly<{
     mayAllow: boolean;
     archived: boolean;
+    pending: boolean;
     allowed: ReadonlySet<string>;
   }>,
 ): BlockedHostCopy {
@@ -72,7 +73,8 @@ export function blockedHostCopy(
       hosts: hostsText(t, hosts),
       count: hosts.length,
     });
-  const askAdmin = state.mayAllow || (!unknown && stillBlocked.length === 0)
+  const askAdmin = state.mayAllow || state.pending ||
+      (!unknown && stillBlocked.length === 0)
     ? null
     : state.archived
     ? t("tasks.checks.blockedHost.archived" as never)

@@ -83,6 +83,7 @@ export type DeliverySectionViewProps = Readonly<{
 export type CheckHostsOffer = Readonly<{
   repositoryId: string | null;
   archived: boolean;
+  pending: boolean;
   mayAllow: boolean;
   allowed: ReadonlySet<string>;
 }>;
@@ -666,6 +667,7 @@ function ReadyView(
     : blockedHostCopy(t, blockedChecks, {
       mayAllow: checkHosts.mayAllow && checkHosts.repositoryId !== null,
       archived: checkHosts.archived,
+      pending: checkHosts.pending,
       allowed: checkHosts.allowed,
     });
   const plainCopy = model.now.kind === "paused"
