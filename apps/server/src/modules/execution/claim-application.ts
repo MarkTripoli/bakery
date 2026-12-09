@@ -49,6 +49,7 @@ import {
   unprotect,
 } from "./shared.ts";
 import { meteredModelWorkOnly } from "@bakery/persistence/model-key-coverage";
+import { readRepositoryCheckHostsForJob } from "../projects/check-hosts.ts";
 
 export type ClaimInput = z.output<typeof contractSchemas.WorkerClaim>;
 
@@ -192,6 +193,31 @@ export function assignmentFromJob(
     throw new StandardError({ code: "VALIDATION_FAILED", cause: parsed.error });
   }
   return parsed.data as Assignment;
+}
+
+export async function withCurrentCheckHosts(
+  transaction: Pick<PgTransactionClient, "query">,
+  organizationId: string,
+  job: ClaimableJob,
+): Promise<ClaimableJob> {
+  if (job.action !== "quality.check") return job;
+  const input = jsonValue(job.input, {});
+  if (input === null || typeof input !== "object" || Array.isArray(input)) {
+    return job;
+  }
+  const repositoryId = (input as Record<string, unknown>).repositoryId;
+  if (typeof repositoryId !== "string") return job;
+  return {
+    ...job,
+    input: {
+      ...input,
+      checkHosts: await readRepositoryCheckHostsForJob(
+        transaction,
+        organizationId,
+        repositoryId,
+      ),
+    },
+  };
 }
 
 export async function executeClaim(
@@ -466,7 +492,11 @@ export async function executeClaim(
         job.originalTraceparent,
       );
       const response = assignmentFromJob(
-        job,
+        await withCurrentCheckHosts(
+          context.transaction,
+          identity.host.organizationId,
+          job,
+        ),
         lease.attemptId,
         identity.host.id,
         identity.host.workerSessionId,

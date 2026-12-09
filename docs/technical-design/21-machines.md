@@ -1188,6 +1188,48 @@ lost connectivity never reads as removal. This release ships the `unconfirmed`
 path only; no server path writes `confirmed` yet, so the field never
 over-claims.
 
+## Hosts the checks may reach
+
+Repository checks (install, format, lint, typecheck, ui-rules) run in the
+worker sandbox and may reach only the hosts on the repository's list, over
+HTTPS on port 443. The list is stored by the server per repository
+(`bakery.repository_check_host_lists` and `bakery.repository_check_hosts`,
+migration 0436). It is not part of the repository profile: editing it changes
+no profile digest or pin.
+
+- `GET /v1/repositories/{id}/check-hosts` (`repositoryCheckHosts.get`)
+  returns `RepositoryCheckHosts`: `version`, `hosts` (defaults first, then
+  added, each A to Z, every row with `source`, `foundIn`, `addedByName`,
+  `addedAt`), `removedDefaults`, `defaultsReadable` and `updatedAt`.
+- `PUT /v1/repositories/{id}/check-hosts` (`repositoryCheckHosts.put`,
+  organization admin) replaces the list. Each entry must be an exact DNS name
+  of two or more labels: no scheme, port, path, wildcard, IP address, trailing
+  dot, all-digit or hex label, `xn--` label, localhost or internal name
+  (`.local`, `.internal`, `.localdomain`, `.lan`, `.arpa`); spaces around
+  it are trimmed and upper case is lowered; at most 32. Idempotency-Key and
+  If-Match with the current version (`"1"` before the first save) are
+  required. An archived
+  repository answers 409 `repository_archived`.
+- Defaults are the known public registries (`registry.npmjs.org`,
+  `registry.yarnpkg.com`, `jsr.io`, `npm.jsr.io`) that the repository's
+  package files use (`package.json`, `deno.json(c)`, `jsr.json(c)`,
+  `.npmrc`, `.yarnrc.yml`, `pnpm-workspace.yaml`, https URLs only), with
+  the file each was found in. Any other registry a file declares is never a
+  default: it stays blocked until an admin adds it by hand. When the list
+  would pass 32, defaults are dropped from the end, never an added host.
+  They are computed each time a default-branch inspection starts. Until an
+  admin saves, the defaults alone are the list. After a save the stored rows
+  decide: a removed default stays removed (listed under `removedDefaults`
+  until added back), and a later inspection only adds registries it newly
+  finds, as defaults, when they were never listed or removed.
+  `defaultsReadable` is false when a package file could not be read.
+- Each time a `quality.check` job is claimed the server sets
+  `checkHosts` on the assignment input from the current list, so a retry or a
+  running task sees an edit at its next claim.
+- A check that needed a host not on the list ends `failed` with reason
+  `blocked_host` and `blockedHosts` (up to three names); a readiness
+  inspection check carries the same reason and field.
+
 ## Data-model additions
 
 All records inherit Bakery IDs, timestamps and optimistic versions. New

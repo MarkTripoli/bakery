@@ -47,7 +47,7 @@ function isDecisionReviewStatus(value: string): value is DecisionReviewStatus {
 const CHECK_RUN_ORDERING = "createdAt:asc,id:asc";
 const CHECK_RUN_COLUMNS =
   "id, run_id, run_step_id, check_id, kind, rule_key, " +
-  "result, reason, exit_code, duration_ms, output_digest, evidence_version_id, " +
+  "result, reason, blocked_hosts, exit_code, duration_ms, output_digest, evidence_version_id, " +
   "provider_run_id, head_sha, base_sha, profile_digest, policy_digest, " +
   "subject_digest, checker_digest, title_digest, body_digest, " +
   "merge_message_digest, commit_selection_digest, created_at";
@@ -64,6 +64,7 @@ type CheckRunRow = {
   rule_key: string | null;
   result: string;
   reason: string;
+  blocked_hosts: string[] | null;
   exit_code: number | null;
   duration_ms: number | null;
   output_digest: string | null;
@@ -109,6 +110,7 @@ type CheckRunOutput = {
   readonly commitSelectionDigest: string | null;
   readonly result: CheckResult;
   readonly reason: CheckReason;
+  readonly blockedHosts?: string[];
   readonly exitCode: number | null;
   readonly durationMs: number | null;
   readonly outputDigest: string | null;
@@ -175,6 +177,10 @@ function toCheckRun(row: KeysetCheckRunRow): CheckRunOutput {
     commitSelectionDigest: row.commit_selection_digest,
     result: row.result,
     reason: row.reason,
+    ...(row.reason === "blocked_host" && row.blocked_hosts !== null &&
+        row.blocked_hosts.length > 0
+      ? { blockedHosts: row.blocked_hosts }
+      : {}),
     exitCode: row.exit_code,
     durationMs: row.duration_ms,
     outputDigest: row.output_digest,

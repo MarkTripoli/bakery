@@ -10007,5 +10007,7 @@
   "tasks.composer.prompt.skills": "⟦Šķïļļš…⟧",
   "tasks.composer.prompt.skillsEmpty": "⟦Ñô šķïļļ ɱàŧçĥëš “{query}”. ŧëšŧ çô⟧",
   "tasks.composer.prompt.skillsFooter": "⟦Ṁàñàĝë šķïļļš ïñ Ļïƀŕàŕÿ ŧëšŧ ç⟧",
-  "tasks.composer.prompt.skillsHeading": "⟦Àðð à šķïļļ ŧ⟧"
+  "tasks.composer.prompt.skillsHeading": "⟦Àðð à šķïļļ ŧ⟧",
+  "tasks.delivery.check.reason.blocked_host": "⟦Ŧŕïëð ŧô ŕëàçĥ à ĥôšŧ ŧĥàŧ ïš ñôŧ ôñ ŧĥë ļïšŧ ôƒ ĥôšŧš ŧĥë çĥëçķš ɱàÿ ŕëàçĥ. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ⟧",
+  "projects.repository.check.reason.blockedHost": "⟦Ŧŕïëð ŧô ŕëàçĥ à ĥôšŧ ŧĥàŧ ïš ñôŧ ôñ ŧĥë ļïšŧ ôƒ ĥôšŧš ŧĥë çĥëçķš ɱàÿ ŕëàçĥ. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ⟧"
 }

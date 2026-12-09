@@ -41,6 +41,10 @@ import {
 } from "./postgres.ts";
 import type { ProjectsActionHandlers } from "./actions.ts";
 import {
+  getRepositoryCheckHosts,
+  putRepositoryCheckHosts,
+} from "./check-hosts.ts";
+import {
   getProjectScopeProfile,
   putProjectScopeProfile,
 } from "./scope-profiles.ts";
@@ -180,6 +184,8 @@ export function createProjectsHandlers(
     getRepository,
     createRepository,
     updateRepository,
+    getCheckHosts: getRepositoryCheckHosts,
+    putCheckHosts: putRepositoryCheckHosts,
     listProfiles: createProfilesListHandler(secret),
     createProfile,
     getEffectiveRules: getEffectiveRepositoryRules,

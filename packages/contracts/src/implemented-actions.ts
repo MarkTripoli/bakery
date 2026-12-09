@@ -267,6 +267,8 @@ export const ProjectsImplementedAction = Object.freeze(
     RepositoriesListBranches: "repositories.listBranches",
     RepositoriesCreate: "repositories.create",
     RepositoriesUpdate: "repositories.update",
+    RepositoryCheckHostsGet: "repositoryCheckHosts.get",
+    RepositoryCheckHostsPut: "repositoryCheckHosts.put",
     RepositoryProfilesList: "repositoryProfiles.list",
     RepositoryProfilesCreate: "repositoryProfiles.create",
     RepositoryRulesGetEffective: "repositoryRules.getEffective",

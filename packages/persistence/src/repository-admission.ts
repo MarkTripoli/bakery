@@ -1370,9 +1370,15 @@ export function inspectionEvidenceIsCoherent(
       ) return false;
     } else if (
       result.status !== "failed" || check.template === "tool.version.v1" ||
-      !["exit_nonzero", "deadline", "output_limit"].includes(result.reason) ||
+      !["exit_nonzero", "deadline", "output_limit", "blocked_host"].includes(
+        result.reason,
+      ) ||
       result.outputDigest === null ||
-      (result.reason === "exit_nonzero"
+      (result.reason === "blocked_host") !==
+        (result.blockedHosts !== undefined) ||
+      (result.reason === "blocked_host"
+        ? result.exitCode === 0
+        : result.reason === "exit_nonzero"
         ? result.exitCode === null || result.exitCode === 0
         : result.exitCode !== null)
     ) return false;

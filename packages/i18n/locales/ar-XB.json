@@ -10007,5 +10007,7 @@
   "tasks.composer.prompt.skills": "⟪Skills⟫",
   "tasks.composer.prompt.skillsEmpty": "⟪No skill matches “{query}”.⟫",
   "tasks.composer.prompt.skillsFooter": "⟪Manage skills in Library⟫",
-  "tasks.composer.prompt.skillsHeading": "⟪Add a skill⟫"
+  "tasks.composer.prompt.skillsHeading": "⟪Add a skill⟫",
+  "tasks.delivery.check.reason.blocked_host": "⟪Tried to reach a host that is not on the list of hosts the checks may reach.⟫",
+  "projects.repository.check.reason.blockedHost": "⟪Tried to reach a host that is not on the list of hosts the checks may reach.⟫"
 }
