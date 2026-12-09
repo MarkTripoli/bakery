@@ -9982,6 +9982,7 @@
   "tasks.tools.artifacts.latest": "v{revision} (latest)",
   "tasks.tools.artifacts.versionOf": "v{revision} of {count}",
   "tasks.tools.artifacts.showLatest": "Show latest",
+  "tasks.tools.artifacts.showMore": "Show {count} more files",
   "tasks.tools.artifacts.copyLink": "Copy link",
   "tasks.tools.artifacts.linkCopied": "Link copied",
   "tasks.tools.artifacts.openFullPage": "Open full page"

@@ -9984,5 +9984,6 @@
   "tasks.tools.artifacts.copyLink": "⟪Copy link⟫",
   "tasks.tools.artifacts.linkCopied": "⟪Link copied⟫",
   "tasks.tools.artifacts.openFullPage": "⟪Open full page⟫",
-  "tasks.tools.artifacts.rowMetaVersion": "⟪{type} · Version {version} · {age}⟫"
+  "tasks.tools.artifacts.rowMetaVersion": "⟪{type} · Version {version} · {age}⟫",
+  "tasks.tools.artifacts.showMore": "⟪Show {count} more files⟫"
 }

@@ -12,6 +12,8 @@ import { useI18n } from "../../i18n/I18nProvider.tsx";
 import { kindText } from "../files/files-state.ts";
 import { FileViewer } from "../file-viewer/FileViewer.tsx";
 import { relativeTime } from "../session-thread-model.ts";
+
+const SHOWN_ROWS = 20;
 import {
   currentVersionOf,
   currentVersionQueryOptions,
@@ -30,6 +32,7 @@ export function TaskArtifactsTool(
   const query = useQuery(
     taskArtifactsAllQueryOptions(api, scope, taskId),
   );
+  const [shown, setShown] = useState(SHOWN_ROWS);
   const artifacts = useMemo(
     () =>
       [...(query.data?.items ?? [])].sort((a, b) =>
@@ -93,20 +96,31 @@ export function TaskArtifactsTool(
     );
   }
   return (
-    <UI.Stack
-      gap="none"
-      role="list"
-      aria-label={t("tasks.tools.artifacts.list")}
-      data-ui-region="tool-artifacts-ready"
-    >
-      {artifacts.map((artifact) => (
-        <ArtifactRow
-          key={artifact.id}
-          artifact={artifact}
-          taskId={taskId}
-          onOpen={() => onOpen(artifact.id)}
-        />
-      ))}
+    <UI.Stack gap="compact" data-ui-region="tool-artifacts-ready">
+      <UI.Stack
+        gap="none"
+        role="list"
+        aria-label={t("tasks.tools.artifacts.list")}
+      >
+        {artifacts.slice(0, shown).map((artifact) => (
+          <ArtifactRow
+            key={artifact.id}
+            artifact={artifact}
+            taskId={taskId}
+            onOpen={() => onOpen(artifact.id)}
+          />
+        ))}
+      </UI.Stack>
+      {artifacts.length > shown && (
+        <UI.Button
+          variant="quiet"
+          onClick={() => setShown((count) => count + SHOWN_ROWS)}
+        >
+          {t("tasks.tools.artifacts.showMore", {
+            count: String(Math.min(SHOWN_ROWS, artifacts.length - shown)),
+          })}
+        </UI.Button>
+      )}
     </UI.Stack>
   );
 }
