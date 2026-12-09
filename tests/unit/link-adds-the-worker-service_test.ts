@@ -23,6 +23,7 @@ import type { PairingBinding } from "../../packages/worker-bootstrap/src/pairing
 import { NATIVE_RUNTIME_REQUIRED_EXECUTABLES } from "../../packages/contracts/src/native-runtime-tools.ts";
 import { GIT_EXECUTABLE } from "../../apps/worker/src/git-executable.ts";
 import {
+  ROOT_SETUP_PATH,
   workerBwrapProfile,
   workerBwrapRemoveScript,
   workerBwrapService,
@@ -163,7 +164,7 @@ test("the script records the level of the root step, owned by root after the cho
   const chown = lines.findIndex((line) => line.startsWith("chown -R"));
   const record = lines.findIndex((line) =>
     line.startsWith(
-      "install -m 0644 -o root -g root /dev/stdin '/var/lib/bakery-worker/root-setup.json'",
+      `install -m 0644 -o root -g root /dev/stdin '${ROOT_SETUP_PATH}'`,
     )
   );
   assert(record > chown && chown > 0);

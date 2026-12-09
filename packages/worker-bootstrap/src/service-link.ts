@@ -13,13 +13,14 @@ import {
 } from "./service.ts";
 
 import {
-  ROOT_SETUP_FILE,
   ROOT_SETUP_LEVEL,
+  ROOT_SETUP_PATH,
   SYSTEM_BWRAP,
   USERNS_RESTRICTION,
   WORKER_BWRAP,
   WORKER_BWRAP_DIRECTORY,
   WORKER_BWRAP_PROFILE,
+  WORKER_BWRAP_PROFILE_STAGING,
   WORKER_BWRAP_REMOVE,
   WORKER_BWRAP_SERVICE,
   WORKER_BWRAP_WATCH,
@@ -115,8 +116,14 @@ function workerBwrapSetup(account: string): string[] {
     "wrapper=",
     `if [ "$(cat ${USERNS_RESTRICTION} 2>/dev/null || true)" = 1 ]; then`,
     `command -v apparmor_parser >/dev/null 2>&1 || exit ${APPARMOR_REFUSED_EXIT}`,
-    fileFrom(workerBwrapProfile(), WORKER_BWRAP_PROFILE, "0644", "root"),
-    `apparmor_parser -r -W ${WORKER_BWRAP_PROFILE} || { rm -f ${WORKER_BWRAP_PROFILE}; exit ${APPARMOR_REFUSED_EXIT}; }`,
+    fileFrom(
+      workerBwrapProfile(),
+      WORKER_BWRAP_PROFILE_STAGING,
+      "0644",
+      "root",
+    ),
+    `apparmor_parser -r -W ${WORKER_BWRAP_PROFILE_STAGING} || { rm -f ${WORKER_BWRAP_PROFILE_STAGING}; exit ${APPARMOR_REFUSED_EXIT}; }`,
+    `mv -f ${WORKER_BWRAP_PROFILE_STAGING} ${WORKER_BWRAP_PROFILE}`,
     `install -d -m 0755 -o root -g root ${WORKER_BWRAP_DIRECTORY}`,
     fileFrom(workerBwrapRemoveScript(), WORKER_BWRAP_REMOVE, "0755", "root"),
     fileFrom(workerBwrapService(account), WORKER_BWRAP_SERVICE, "0644", "root"),
@@ -136,7 +143,7 @@ function sandboxTrials(account: string): string[] {
     `$wrapper ${UNSHARE_TRIAL}`,
     `$wrapper ${UNSHARE_PREFIX} "$bwrap" --unshare-user --ro-bind / / -- ${SYSTEM_BWRAP} ${SANDBOX_TRIAL}`,
   ].map((trial) =>
-    `runuser -u ${account} -- setpriv --no-new-privs ${trial} >/dev/null || exit ${NAMESPACES_REFUSED_EXIT}`
+    `runuser -u ${account} -- setpriv --no-new-privs ${trial} >/dev/null || { [ ! -f ${WORKER_BWRAP_REMOVE} ] || sh ${WORKER_BWRAP_REMOVE}; exit ${NAMESPACES_REFUSED_EXIT}; }`
   );
 }
 
@@ -193,7 +200,7 @@ export function linuxLinkScript(
     `chown -R ${account}:${account} ${target}`,
     fileFrom(
       `${JSON.stringify({ level: ROOT_SETUP_LEVEL })}\n`,
-      join(root, ROOT_SETUP_FILE),
+      ROOT_SETUP_PATH,
       "0644",
       "root",
     ),
