@@ -132,7 +132,7 @@
   padding: var(--space-3) var(--space-4);
 }
 .ui-run-timeline__event--active {
-  border-color: var(--accent);
+  border-color: var(--foreground);
 }
 .ui-run-timeline__event--complete,
 .ui-run-timeline__event--queued,
@@ -503,7 +503,7 @@
   padding: var(--space-0);
 }
 .ui-task-inspector .ui-tabs__tab[aria-selected="true"] {
-  color: var(--accent);
+  color: var(--foreground);
   font-weight: var(--weight-medium);
 }
 .ui-task-inspector .ui-tabs__panel {
@@ -558,7 +558,7 @@
 .ui-question-card--inline .ui-radio[data-variant="checked"],
 .ui-preset-option .ui-radio[data-variant="checked"] {
   background: var(--bg-selected);
-  border-color: var(--accent);
+  border-color: var(--foreground);
 }
 .ui-question-card--inline .ui-radio input,
 .ui-preset-option .ui-radio input {
@@ -574,7 +574,7 @@
 .ui-question-card--inline .ui-radio input:checked,
 .ui-preset-option .ui-radio input:checked {
   background: var(--bg-workspace);
-  border: var(--border-radio-checked) solid var(--accent);
+  border: var(--border-radio-checked) solid var(--foreground);
 }
 /* Preset card: the 5J-0 option frame plus a 44px target and a text stack. A
    disabled card keeps the radio state but drops the selected frame. */
@@ -983,7 +983,7 @@
 }
 .ui-run-timeline--steps .ui-run-timeline__event--active .ui-run-timeline__meta {
   background: var(--bg-selected);
-  border-inline-start: var(--border-emphasis) solid var(--accent);
+  border-inline-start: var(--border-emphasis) solid var(--foreground);
   padding: var(--space-3);
 }
 
@@ -1232,10 +1232,10 @@
 }
 .ui-stage-strip__stage[data-current="true"] {
   background: var(--bg-selected);
-  border-color: var(--accent);
+  border-color: var(--foreground);
 }
 .ui-stage-strip__stage[data-current="true"] .ui-stage-strip__title {
-  color: var(--accent);
+  color: var(--foreground);
   font-weight: var(--weight-semibold);
 }
 .ui-stage-strip__stage[data-current="true"] .ui-stage-strip__detail {
@@ -1564,7 +1564,7 @@
 }
 .ui-question-card--pane .ui-radio[data-variant="checked"] {
   background: var(--bg-selected);
-  border-color: var(--accent);
+  border-color: var(--foreground);
 }
 .ui-question-card--pane .ui-radio input {
   appearance: none;
@@ -1579,7 +1579,7 @@
 }
 .ui-question-card--pane .ui-radio input:checked {
   background: var(--bg-workspace);
-  border: var(--border-radio-checked) solid var(--accent);
+  border: var(--border-radio-checked) solid var(--foreground);
 }
 .ui-question-card--pane .ui-field {
   gap: var(--space-1-5);
@@ -1776,12 +1776,12 @@
 }
 .ui-stage-strip--compact .ui-stage-strip__stage[data-current="true"] {
   background: var(--bg-selected);
-  border: var(--border-default) solid var(--accent);
+  border: var(--border-default) solid var(--foreground);
 }
 .ui-stage-strip--compact
   .ui-stage-strip__stage[data-current="true"]
   .ui-stage-strip__title {
-  color: var(--accent);
+  color: var(--foreground);
   font-weight: var(--weight-semibold);
 }
 .ui-stage-strip__stage[data-current="true"][data-tone="muted"]
@@ -2676,7 +2676,7 @@ button.ui-activity-line__row:hover {
 }
 /* The chosen card: the same outline as keyboard focus, so it reads as "this one". */
 .ui-suggestion-card[data-variant="selected"] {
-  outline: var(--focus-width) solid var(--accent);
+  outline: var(--focus-width) solid var(--foreground);
   outline-offset: var(--focus-offset);
 }
 .ui-suggestion-card[tabindex]:focus-visible {

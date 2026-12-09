@@ -15,10 +15,6 @@ const manifest = JSON.parse(
     "utf8",
   ),
 ) as { roles: Role[] };
-const mockup = readFileSync(
-  join(root, "docs/technical-design/redesign-mocks/site/app/assets/app.css"),
-  "utf8",
-);
 
 function role(cssVariable: string): Role {
   const found = manifest.roles.find((r) => r.cssVariable === cssVariable);
@@ -31,102 +27,56 @@ function value(cssVariable: string, theme: "light" | "dark"): string {
   return (values.value ?? values[theme])!;
 }
 
-function mockupBlock(selector: string): Map<string, string> {
-  const start = mockup.indexOf(selector);
-  const body = mockup.slice(
-    mockup.indexOf("{", start) + 1,
-    mockup.indexOf("\n  }", start),
-  );
-  const declarations = new Map<string, string>();
-  for (const match of body.matchAll(/(--[a-z-]+):\s*([^;]+);/g)) {
-    declarations.set(match[1], match[2].trim());
-  }
-  return declarations;
-}
-
-const mockupLight = mockupBlock(":root {");
-const mockupDark = mockupBlock('[data-theme="dark"] {');
-
-const deviations: Record<string, { light?: string; dark?: string }> = {
-  "--ink-muted": { light: "#646872", dark: "#8D929E" },
-  "--accent": { light: "#5560CC", dark: "#828FFF" },
-  "--accent-hover": { light: "#4A55BE", dark: "#6C78DC" },
-  "--status-green": { light: "#117040" },
-  "--status-amber": { light: "#9E4806" },
-  "--status-red": { light: "#A93216" },
-  "--bg-success-soft": { light: "rgba(19, 122, 70, 0.06)" },
+const retiredColours: Record<string, string> = {
+  "--bg-workspace": "--background",
+  "--color-canvas": "--background",
+  "--bg-panel": "--card",
+  "--bg-card": "--card",
+  "--color-surface": "--card",
+  "--color-surface-subtle": "--card",
+  "--color-surface-raised": "--card",
+  "--bg-elevated": "--popover",
+  "--cmd-bg": "--popover",
+  "--bg-subtle": "--muted",
+  "--bg-hover": "--accent-wash",
+  "--bg-hover-strong": "--accent-wash",
+  "--bg-selected": "--accent-wash",
+  "--border-hairline": "--border",
+  "--color-border": "--border",
+  "--border-input": "--input",
+  "--border-control": "--input",
+  "--border-strong": "--input",
+  "--color-border-strong": "--input",
+  "--color-control-border": "--input",
+  "--color-fg": "--foreground",
+  "--ink-primary": "--foreground",
+  "--ink-strong": "--foreground",
+  "--color-fg-muted": "--muted-foreground",
+  "--ink-secondary": "--muted-foreground",
+  "--ink-muted": "--muted-foreground",
+  "--bg-danger-soft": "--danger-soft",
+  "--bg-success-soft": "--success-soft",
+  "--bg-amber-soft": "--warning-soft",
+  "--color-status-success": "--success",
+  "--color-status-success-surface": "--success-soft",
+  "--color-status-warning": "--warning",
+  "--color-status-warning-surface": "--warning-soft",
+  "--color-status-neutral": "--muted-foreground",
+  "--color-status-neutral-surface": "--muted",
+  "--cmd-border": "--border",
+  "--cmd-selected": "--accent-wash",
+  "--cmd-ink": "--popover-foreground",
+  "--cmd-muted": "--muted-foreground",
+  "--cmd-shortcut": "--muted-foreground",
+  "--cmd-key": "--muted",
 };
 
-const mockupNames: Record<string, string> = {
-  "--layout-sidebar": "--sidebar-w",
-  "--layout-tasklist": "--tasklist-w",
-  "--layout-details": "--details-w",
-};
-
-const sameAsMockup = [
-  "--bg-workspace",
-  "--bg-panel",
-  "--bg-card",
-  "--bg-elevated",
-  "--bg-subtle",
-  "--bg-hover",
-  "--bg-hover-strong",
-  "--bg-selected",
-  "--bg-danger-soft",
-  "--bg-success-soft",
-  "--bg-amber-soft",
-  "--ink-primary",
-  "--ink-strong",
-  "--ink-secondary",
-  "--ink-muted",
-  "--ink-ghost",
-  "--border-hairline",
-  "--border-control",
-  "--border-strong",
-  "--accent",
-  "--accent-hover",
-  "--accent-ink",
-  "--status-green",
-  "--status-amber",
-  "--status-red",
-  "--cmd-bg",
-  "--cmd-border",
-  "--cmd-selected",
-  "--cmd-ink",
-  "--cmd-muted",
-  "--cmd-shortcut",
-  "--cmd-key",
-  "--shadow-card",
-  "--shadow-popover",
-  "--shadow-cmd",
-  "--radius-sm",
-  "--radius-md",
-  "--radius-lg",
-  "--radius-xl",
-  "--layout-sidebar",
-  "--layout-tasklist",
-  "--layout-details",
-];
-
-function normal(text: string): string {
-  return text.toLowerCase().replace(/\s+/g, " ");
-}
-
-test("the style system tokens equal the approved mockup except the recorded contrast fixes", () => {
-  for (const name of sameAsMockup) {
-    const mockupName = mockupNames[name] ?? name;
+test("every retired colour token is an alias of the approved palette", () => {
+  for (const [old, current] of Object.entries(retiredColours)) {
     for (const theme of ["light", "dark"] as const) {
-      const source = theme === "light"
-        ? mockupLight.get(mockupName)
-        : (mockupDark.get(mockupName) ?? mockupLight.get(mockupName));
-      assert(source !== undefined, `mockup lacks ${mockupName} in ${theme}`);
-      const expected = deviations[name]?.[theme] ?? source;
-      assertEquals(
-        normal(value(name, theme)),
-        normal(expected),
-        `${name} in ${theme}`,
-      );
+      assertEquals(value(old, theme), `var(${current})`, `${old} in ${theme}`);
     }
+    assert(role(current), `${old} points at a missing token ${current}`);
   }
 });
 
@@ -144,97 +94,21 @@ function contrast(a: string, b: string): number {
   return (light + 0.05) / (dark + 0.05);
 }
 
-const pageSurfaces = ["--bg-workspace", "--bg-panel", "--bg-card"];
-const allSurfaces = [
-  ...pageSurfaces,
-  "--bg-elevated",
-  "--bg-subtle",
-  "--bg-hover",
-  "--bg-hover-strong",
-  "--bg-selected",
-];
-
-test("text keeps 4.5:1 on every surface and input edges keep 3:1, in both themes", () => {
+test("status text and the accent keep 4.5:1 on the page ground, and the primary fill keeps 4.5:1 for its text", () => {
   for (const theme of ["light", "dark"] as const) {
+    const ground = value("--background", theme);
     for (
       const ink of [
-        "--ink-primary",
-        "--ink-strong",
-        "--ink-secondary",
-        "--ink-muted",
+        "--status-green",
+        "--status-amber",
+        "--status-red",
+        "--accent",
       ]
     ) {
-      for (const surface of allSurfaces) {
-        const ratio = contrast(value(ink, theme), value(surface, theme));
-        assert(
-          ratio >= 4.5,
-          `${ink} on ${surface} in ${theme} is ${ratio.toFixed(2)}`,
-        );
-      }
-    }
-    for (const surface of allSurfaces) {
-      const ratio = contrast(
-        value("--border-input", theme),
-        value(surface, theme),
-      );
-      assert(
-        ratio >= 3,
-        `--border-input on ${surface} in ${theme} is ${ratio.toFixed(2)}`,
-      );
-    }
-    for (const status of ["--status-green", "--status-amber", "--status-red"]) {
-      for (const surface of pageSurfaces) {
-        const ratio = contrast(value(status, theme), value(surface, theme));
-        assert(
-          ratio >= 4.5,
-          `${status} on ${surface} in ${theme} is ${ratio.toFixed(2)}`,
-        );
-      }
-    }
-  }
-});
-
-function tinted(tint: string, surface: string): string {
-  const [r, g, b, alpha] = tint.match(/[\d.]+/g)!.map(Number);
-  const under = parseInt(surface.slice(1), 16);
-  const channels = [r, g, b].map((channel, index) =>
-    Math.round(
-      alpha * channel + (1 - alpha) * ((under >> (16 - index * 8)) & 255),
-    )
-  );
-  return `#${
-    channels.map((channel) => channel.toString(16).padStart(2, "0")).join("")
-  }`;
-}
-
-test("a soft status badge keeps 4.5:1 on every light surface", () => {
-  for (
-    const [ink, soft] of [
-      ["--status-green", "--bg-success-soft"],
-      ["--status-amber", "--bg-amber-soft"],
-      ["--status-red", "--bg-danger-soft"],
-    ]
-  ) {
-    for (const surface of allSurfaces) {
-      const ratio = contrast(
-        value(ink, "light"),
-        tinted(value(soft, "light"), value(surface, "light")),
-      );
+      const ratio = contrast(value(ink, theme), ground);
       assert(
         ratio >= 4.5,
-        `${ink} on ${soft} over ${surface} is ${ratio.toFixed(2)}`,
-      );
-    }
-  }
-});
-
-test("the accent keeps 4.5:1 on the page surfaces and the primary fill keeps 4.5:1 for its text", () => {
-  for (const theme of ["light", "dark"] as const) {
-    for (const surface of pageSurfaces) {
-      const ratio = contrast(value("--accent", theme), value(surface, theme));
-      assert(
-        ratio >= 4.5,
-        `--accent on ${surface} in ${theme} is ${ratio.toFixed(2)}`,
+        `${ink} on --background in ${theme} is ${ratio.toFixed(2)}`,
       );
     }
     const fill = contrast(

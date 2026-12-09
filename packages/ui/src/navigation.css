@@ -140,7 +140,7 @@ a.bakery-application-rail__link:hover {
 
 .bakery-section-navigation__link[aria-current="page"] {
   background: var(--bg-selected);
-  color: var(--accent);
+  color: var(--foreground);
   font-weight: var(--weight-semibold);
 }
 
