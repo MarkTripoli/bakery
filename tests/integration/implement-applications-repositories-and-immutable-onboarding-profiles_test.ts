@@ -7305,7 +7305,10 @@ Deno.test("a repository's branches are listed with its default branch first, the
         "GET",
         `/v1/repositories/${connected.repositoryId}/branches?limit=1`,
       );
-      assertEquals((await trimmed.json()).items.length, 2);
+      assertEquals(
+        (await trimmed.json()).items.map((item: { name: string }) => item.name),
+        ["main", "newest"],
+      );
 
       const mainOnly = await harness.memberRequest(
         "GET",

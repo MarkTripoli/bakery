@@ -23907,7 +23907,7 @@ export const clientManifest = {
           "x-utf8-max-bytes": 200
         },
         "limit": {
-          "description": "Most branches searched besides the default branch, which is always listed first when it matches; defaults to 50 and cannot exceed 100. RepositoryBranchList.limit must be at least 1. RepositoryBranchList.limit must be at most 100.",
+          "description": "Most branches returned besides the default branch, which is always listed first when it matches; the newest are kept; defaults to 50 and cannot exceed 100. RepositoryBranchList.limit must be at least 1. RepositoryBranchList.limit must be at most 100.",
           "type": "integer",
           "minimum": 1,
           "maximum": 100
