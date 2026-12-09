@@ -1268,6 +1268,35 @@ no profile digest or pin.
   installs are not repeated for each check of one commit; no home-level
   credential file is placed there.
 
+## Preview command
+
+A task's live preview runs one dev command on the task's machine. The command
+and an optional port belong to the repository and are stored by the server
+(`bakery.repository_preview_commands`, migration 0438). They are not part of
+the repository profile or its versioned working settings: a save changes no
+digest and applies from the next preview start.
+
+- `GET /v1/repositories/{id}/preview-command`
+  (`repositoryPreviewCommand.get`) returns `RepositoryPreviewCommand`:
+  `version`, the effective `command` with its `commandSource`
+  (`custom`, `default` or `none`), `defaultCommand`, `defaultSource`,
+  `defaultReadable`, `port`, `updatedAt` and `updatedByName`.
+- `PUT /v1/repositories/{id}/preview-command`
+  (`repositoryPreviewCommand.put`, organization admin) replaces the command
+  and port; a null command uses the default and a null port finds the port
+  automatically. A command is trimmed, not empty, one line and at most 500
+  characters (an empty or multi-line one answers 422 `preview_command_empty`
+  or `preview_command_multiline`); a port is 1 to 65535. Idempotency-Key and If-Match with the
+  current version (`"1"` before the first save) are required. An archived
+  repository answers 409 `repository_archived`.
+- The default is read each time a default-branch inspection starts. It is the
+  root `package.json` `dev` script run with the tool of the root lock file
+  (`pnpm-lock.yaml` gives `pnpm dev`, `yarn.lock` gives `yarn dev`,
+  `bun.lock` or `bun.lockb` gives `bun run dev`, otherwise
+  `npm run dev`), else `deno task dev` when `deno.json(c)` has a `dev`
+  task. With no dev script there is no default; `start` is never guessed.
+  `defaultReadable` is false when `package.json` could not be read.
+
 ## Data-model additions
 
 All records inherit Bakery IDs, timestamps and optimistic versions. New
