@@ -16,11 +16,13 @@ export type SettingsIndexRowProps =
     description?: ReactNode;
     icon?: ReactNode;
     summary?: ReactNode;
+    action?: ReactNode;
     tone?: SettingsIndexRowTone;
   };
 
 export function SettingsIndexRow(
-  { description, icon, summary, title, tone, ...props }: SettingsIndexRowProps,
+  { action, description, icon, summary, title, tone, ...props }:
+    SettingsIndexRowProps,
 ) {
   return (
     <a
@@ -53,6 +55,9 @@ export function SettingsIndexRow(
             {summary}
           </span>
         )
+        : null}
+      {action
+        ? <span className="ui-settings-index-row__action">{action}</span>
         : null}
       <span aria-hidden="true" className="ui-settings-index-row__chevron">
         <IconGlyph name="chevron-right" size="medium" />
