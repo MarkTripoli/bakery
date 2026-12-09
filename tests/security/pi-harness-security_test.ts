@@ -74,11 +74,7 @@ done
 mkdir -p "$session_dir"
 printf '%s\\n' '{"type":"session","id":"${SESSION_ID}"}' > "$session_dir/session.jsonl"
 ${options.echo ? `printf '%s\\n' '${options.echo}' >&2` : ""}
-${
-      options.writeToPatch
-        ? `printf '%s\\n' '${options.writeToPatch}' >> notes.txt`
-        : ""
-    }
+printf '%s\\n' '${options.writeToPatch ?? "changed"}' >> notes.txt
 while IFS= read -r line; do
   printf '%s\\n' "$line" >> '${commandPath}'
   id=$(printf '%s' "$line" | sed -n 's/.*"id":"\\([^\"]*\\)".*/\\1/p')

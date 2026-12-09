@@ -124,11 +124,14 @@ async function fakeClaude(
     SYNTHETIC_CLAUDE_CREDENTIALS,
   );
   const path = `${dir}/fake-claude`;
+  const change = body.includes('"subtype":"success"')
+    ? `printf 'changed\\n' >> "$PWD/notes.txt"\n`
+    : "";
   await writeFile(
     path,
     `#!/bin/sh\n${
       launchMarker === undefined ? "" : `: > '${launchMarker}'\n`
-    }${FAKE_CLAUDE_VERSION_PRELUDE}\n${body}\n`,
+    }${FAKE_CLAUDE_VERSION_PRELUDE}\n${change}${body}\n`,
   );
   await chmod(path, 0o755);
   return path;
