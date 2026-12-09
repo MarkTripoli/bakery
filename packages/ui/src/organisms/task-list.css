@@ -114,6 +114,8 @@
 .ui-task-list__side {
   display: grid;
   justify-items: end;
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
   text-align: end;
 }
 .ui-task-list__status {
