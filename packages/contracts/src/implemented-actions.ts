@@ -536,6 +536,7 @@ export const NotificationImplementedAction = Object.freeze(
     NotificationsSetRead: "notifications.setRead",
     NotificationsMarkAllRead: "notifications.markAllRead",
     NotificationsUndoMarkAllRead: "notifications.undoMarkAllRead",
+    NotificationsSetReadMany: "notifications.setReadMany",
   } as const satisfies Record<string, CatalogActionName>,
 );
 export const notificationImplementedActions = Object.freeze(
