@@ -110,9 +110,9 @@ export function RepositoryFrame(
           target="_blank"
           rel="noreferrer"
         >
-          {translate("projects.repository.github" as never)}
+          {translate("projects.repository.openExternal" as never)}
           <UI.VisuallyHidden>
-            {translate("projects.repository.github.newTab" as never)}
+            {translate("projects.repository.openExternal.newTab" as never)}
           </UI.VisuallyHidden>
         </UI.Link>
         <UI.Popover

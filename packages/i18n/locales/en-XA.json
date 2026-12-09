@@ -10164,8 +10164,8 @@
   "projects.list.noMatch.description": "⟦Ŧŕÿ àñôŧĥëŕ ñàɱë. ŧëš⟧",
   "projects.list.row.setUpAction": "⟦Šëŧ ûþ…⟧",
   "projects.repository.subtitle.branch": "⟦Ðëƒàûļŧ ƀŕàñçĥ {branch} ŧëšŧ ç⟧",
-  "projects.repository.github": "⟦Ôþëñ ôñ ĜïŧĤûƀ ŧë⟧",
-  "projects.repository.github.newTab": "⟦ (ôþëñš ïñ à ñëŵ ŧàƀ) ŧëšŧŧ⟧",
+  "projects.repository.openExternal": "⟦Ôþëñ ôñ ĜïŧĤûƀ ŧë⟧",
+  "projects.repository.openExternal.newTab": "⟦ (ôþëñš ïñ à ñëŵ ŧàƀ) ŧëšŧŧ⟧",
   "projects.repository.tabs.label": "⟦Ŕëþôšïŧôŕÿ šëçŧïôñš ŧëšŧ⟧",
   "projects.repository.tabs.overview": "⟦Ôṽëŕṽïëŵ…⟧"
 }
