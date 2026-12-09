@@ -1,5 +1,8 @@
 import type { PromptChip, PromptMenu, PromptMenuItem } from "@bakery/ui";
-import { MAX_TASK_REFERENCES } from "@bakery/contracts/references";
+import {
+  MAX_TASK_REFERENCES,
+  type ReferenceType,
+} from "@bakery/contracts/references";
 import type { Translator } from "@bakery/i18n";
 import type {
   ReferenceSearchItem,
@@ -18,13 +21,44 @@ const GROUP_LABELS = {
   pull_request: "tasks.composer.prompt.groupPullRequests",
   repository: "tasks.composer.prompt.groupRepositories",
   connection: "tasks.composer.prompt.groupConnections",
+  mcp_server: "tasks.composer.prompt.groupMcpServers",
 } as const;
 
 const NAME_KEYS = {
   "github.issue": "tasks.composer.prompt.nameIssue",
   "github.pull_request": "tasks.composer.prompt.namePullRequest",
   "github.repository": "tasks.composer.prompt.nameRepository",
+  "mcp.connection": "tasks.composer.prompt.nameMcpServer",
 } as const;
+
+export const NOUN_KEYS = {
+  "github.issue": "tasks.composer.prompt.nounIssue",
+  "github.pull_request": "tasks.composer.prompt.nounPullRequest",
+  "github.repository": "tasks.composer.prompt.nounRepository",
+} as const;
+
+export function glyphOf(type: ReferenceType): PromptChip["glyph"] {
+  return type === "github.issue"
+    ? "issue"
+    : type === "github.pull_request"
+    ? "branch"
+    : type === "mcp.connection"
+    ? "plug"
+    : "repository";
+}
+
+export function nameOf(
+  type: keyof typeof NAME_KEYS,
+  key: string,
+  title: string | null,
+  t: Translator,
+): string {
+  return t(NAME_KEYS[type], {
+    number: numberOf(key),
+    title: title ?? "",
+    name: key,
+  });
+}
 
 function numberOf(key: string): string {
   return key.slice(Math.max(key.lastIndexOf("#"), key.lastIndexOf("!")) + 1);
@@ -39,25 +73,25 @@ export function referenceChip(
   item: ReferenceSearchItem,
   t: Translator,
 ): PromptChip | null {
-  if (
-    item.type === null || item.type === "mcp.connection" ||
-    item.type === "linear.issue"
-  ) return null;
-  const glyph = item.type === "github.issue"
-    ? "issue" as const
-    : item.type === "github.pull_request"
-    ? "branch" as const
-    : "repository" as const;
+  if (item.type === null || item.type === "linear.issue") return null;
+  const connected = item.type === "mcp.connection";
   return {
     key: item.key,
     type: item.type,
-    label: item.title === null ? item.label : item.label + " · " + item.title,
-    name: t(NAME_KEYS[item.type], {
-      number: numberOf(item.key),
-      title: item.title ?? "",
-      name: item.key,
-    }),
-    glyph,
+    label: item.title === null || connected
+      ? item.label
+      : item.label + " · " + item.title,
+    name: nameOf(item.type, item.key, connected ? item.label : item.title, t),
+    glyph: glyphOf(item.type),
+    ...(connected
+      ? {
+        detail: {
+          kind: t("tasks.composer.prompt.nounMcpServer"),
+          title: item.label,
+          gets: t("tasks.composer.prompt.getsMcpServer"),
+        },
+      }
+      : {}),
   };
 }
 
@@ -86,15 +120,22 @@ function rowOf(
   return {
     id: chip.key,
     label: item.label,
-    description: item.title ?? undefined,
-    meta: item.kind === "repository" ? undefined : repositoryOf(item.key),
+    description: item.type === "mcp.connection"
+      ? undefined
+      : item.title ?? undefined,
+    meta: item.kind === "repository" || item.type === "mcp.connection"
+      ? undefined
+      : repositoryOf(item.key),
     status: already
       ? t("tasks.composer.prompt.added")
       : full
       ? t("tasks.composer.prompt.full", { limit: MAX_TASK_REFERENCES })
       : undefined,
-    glyph: "issue",
-    mark: { provider: item.provider, name: "GitHub" },
+    glyph: chip.glyph,
+    mark: {
+      provider: item.provider,
+      name: item.type === "mcp.connection" ? item.label : "GitHub",
+    },
     disabled: already || full,
     chip,
   };

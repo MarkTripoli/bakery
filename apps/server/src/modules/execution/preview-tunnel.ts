@@ -20,8 +20,8 @@ import {
   PreviewTunnel,
   type PreviewTunnels,
   previewTunnels,
-  TUNNEL_MAX_FRAME_BYTES,
 } from "../knowledge/previews/tunnel.ts";
+import { TUNNEL_MAX_FRAME_BYTES } from "@bakery/contracts/preview-tunnel";
 
 const HELLO_TIMEOUT_MS = 3_000;
 const LEASE_RECHECK_MS = 15_000;

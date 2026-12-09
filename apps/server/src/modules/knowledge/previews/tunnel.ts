@@ -1,12 +1,20 @@
-export const TUNNEL_BODY = 0;
-export const TUNNEL_SOCKET_BINARY = 1;
-export const TUNNEL_SOCKET_TEXT = 2;
-export const TUNNEL_MORE = 0x80;
-export const TUNNEL_MAX_MESSAGE_BYTES = 8 * 1024 * 1024;
+import {
+  decodeTunnelData,
+  encodeTunnelData,
+  isTunnelHeaderPairs,
+  readTunnelHeaders,
+  TUNNEL_BODY,
+  TUNNEL_CHUNK_BYTES,
+  TUNNEL_MAX_CONTROL_BYTES,
+  TUNNEL_MAX_MESSAGE_BYTES,
+  TUNNEL_MORE,
+  TUNNEL_SOCKET_BINARY,
+  TUNNEL_SOCKET_TEXT,
+  tunnelCloseCode,
+  tunnelHeaderPairs,
+} from "@bakery/contracts/preview-tunnel";
+
 const MAX_QUEUED_BODY_BYTES = 8 * 1024 * 1024;
-export const TUNNEL_CHUNK_BYTES = 64 * 1024;
-export const TUNNEL_MAX_FRAME_BYTES = TUNNEL_CHUNK_BYTES + 5;
-export const TUNNEL_MAX_CONTROL_BYTES = 64 * 1024;
 const MAX_STREAMS = 256;
 const MAX_BUFFERED_BYTES = 8 * 1024 * 1024;
 const CONNECTING = 0;
@@ -28,8 +36,6 @@ export type TunnelRequest = {
   readonly signal: AbortSignal;
 };
 
-type HeaderPairs = [string, string][];
-
 type HttpStream = {
   readonly kind: "http";
   resolve(response: Response): void;
@@ -45,71 +51,6 @@ type SocketStream = { readonly kind: "socket"; readonly socket: TunnelSocket };
 
 type Stream = HttpStream | SocketStream;
 
-export function encodeTunnelData(
-  kind: number,
-  id: number,
-  payload: Uint8Array,
-): Uint8Array<ArrayBuffer> {
-  const frame = new Uint8Array(payload.byteLength + 5);
-  frame[0] = kind;
-  new DataView(frame.buffer).setUint32(1, id);
-  frame.set(payload, 5);
-  return frame;
-}
-
-export function decodeTunnelData(
-  frame: Uint8Array,
-): { kind: number; id: number; payload: Uint8Array } | null {
-  if (frame.byteLength < 5 || frame.byteLength > TUNNEL_MAX_FRAME_BYTES) {
-    return null;
-  }
-  const view = new DataView(frame.buffer, frame.byteOffset, frame.byteLength);
-  return {
-    kind: frame[0]!,
-    id: view.getUint32(1),
-    payload: frame.subarray(5),
-  };
-}
-
-function headerPairs(headers: Headers): HeaderPairs {
-  const pairs: HeaderPairs = [];
-  for (const [name, value] of headers) {
-    if (name.toLowerCase() === "set-cookie") continue;
-    pairs.push([name, value]);
-  }
-  if (typeof headers.getSetCookie === "function") {
-    for (const cookie of headers.getSetCookie()) {
-      pairs.push(["set-cookie", cookie]);
-    }
-  }
-  return pairs;
-}
-
-function isHeaderPairs(value: unknown): value is HeaderPairs {
-  return Array.isArray(value) && value.length <= 200 &&
-    value.every((pair) =>
-      Array.isArray(pair) && pair.length === 2 &&
-      typeof pair[0] === "string" && typeof pair[1] === "string"
-    );
-}
-
-function readHeaders(pairs: HeaderPairs): Headers | null {
-  const headers = new Headers();
-  try {
-    for (const [name, value] of pairs) headers.append(name, value);
-  } catch (_error) {
-    return null;
-  }
-  return headers;
-}
-
-function closeCode(value: unknown): number {
-  return typeof value === "number" && Number.isInteger(value) &&
-      ((value >= 1000 && value <= 1014) || (value >= 3000 && value <= 4999))
-    ? value
-    : 1011;
-}
-
 type Listener<T> = ((event: T) => void) | null;
 
 export class TunnelSocket {
@@ -117,7 +58,8 @@ export class TunnelSocket {
   protocol = "";
   binaryType: "arraybuffer" | "blob" = "arraybuffer";
   onopen: Listener<Event> = null;
-  onmessage: Listener<MessageEvent> = null;
+  #onmessage: Listener<MessageEvent> = null;
+  #early: MessageEvent[] = [];
   onclose: Listener<CloseEvent> = null;
   onerror: Listener<Event> = null;
   readonly #tunnel: PreviewTunnel;
@@ -133,6 +75,16 @@ export class TunnelSocket {
 
   get bufferedAmount(): number {
     return 0;
+  }
+
+  get onmessage(): Listener<MessageEvent> {
+    return this.#onmessage;
+  }
+
+  set onmessage(listener: Listener<MessageEvent>) {
+    this.#onmessage = listener;
+    if (listener === null) return;
+    for (const event of this.#early.splice(0)) listener(event);
   }
 
   send(data: string | ArrayBuffer | Uint8Array): void {
@@ -198,7 +150,12 @@ export class TunnelSocket {
     const data = base === TUNNEL_SOCKET_TEXT
       ? new TextDecoder().decode(whole)
       : whole.buffer;
-    this.onmessage?.(new MessageEvent("message", { data }));
+    const event = new MessageEvent("message", { data });
+    if (this.#onmessage === null) {
+      this.#early.push(event);
+      return this.#early.length <= 64;
+    }
+    this.#onmessage(event);
     return true;
   }
 
@@ -290,7 +247,7 @@ export class PreviewTunnel {
         id,
         method: request.method,
         path: request.path,
-        headers: headerPairs(request.headers),
+        headers: tunnelHeaderPairs(request.headers),
       });
       void this.#pump(id, request).catch(() => abort());
     });
@@ -336,7 +293,7 @@ export class PreviewTunnel {
       t: "socket",
       id,
       path,
-      headers: headerPairs(headers),
+      headers: tunnelHeaderPairs(headers),
       protocols: [...protocols],
     });
     return socket;
@@ -393,7 +350,7 @@ export class PreviewTunnel {
       case "close":
         if (stream.kind !== "socket") return false;
         stream.socket.ended(
-          closeCode(message.code),
+          tunnelCloseCode(message.code),
           typeof message.reason === "string"
             ? message.reason.slice(0, 100)
             : "",
@@ -409,9 +366,9 @@ export class PreviewTunnel {
     const status = message.status;
     if (
       typeof status !== "number" || !Number.isInteger(status) ||
-      status < 200 || status > 599 || !isHeaderPairs(message.headers)
+      status < 200 || status > 599 || !isTunnelHeaderPairs(message.headers)
     ) return false;
-    const headers = readHeaders(message.headers);
+    const headers = readTunnelHeaders(message.headers);
     if (headers === null) return false;
     const empty = status === 204 || status === 304;
     const body = new ReadableStream<Uint8Array>({

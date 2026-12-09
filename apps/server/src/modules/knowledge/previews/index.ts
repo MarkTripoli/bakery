@@ -24,8 +24,6 @@ export type ArtifactPreviewHostOptions = {
   previewOrigin: string;
   publicBaseUrl: string;
   secret: string;
-  /** Host the registered ports of running-app previews are reached on. */
-  upstreamHost?: string;
 };
 
 /**
@@ -53,7 +51,6 @@ export function createArtifactPreviewHost(
     database: options.database,
     previewOrigin: options.previewOrigin,
     publicBaseUrl: options.publicBaseUrl,
-    sameMachineUpstreamHost: options.upstreamHost,
     reauthorize: createRunningPreviewReauthorizer(
       options.database,
       authority,
