@@ -9,6 +9,7 @@ import type { PgDatabase } from "../../apps/server/src/platform/database.ts";
 import type { BillingConfig } from "../../packages/contracts/src/contracts.ts";
 import { authTestOrigin } from "./auth.ts";
 import { seedProviderPricingSnapshot } from "./funded-model-job.ts";
+import { enforceSpendLimits } from "./spend-limits.ts";
 import type { WorkerFixture, WorkerScope } from "./worker-execution.ts";
 
 /** Server budget policy so preset availability and implement admission can run. */
@@ -166,6 +167,7 @@ export async function seedPresetRepository(
     ...options.profileExtra,
   };
   const profileDigest = await sha256Hex(canonicalJson(config));
+  await enforceSpendLimits(database, scope.organizationId);
   await database.query(
     `insert into bakery.applications (id, organization_id, slug, name)
      values ($1, $2, $3, 'Preset application')`,
@@ -303,6 +305,7 @@ export async function seedFundedCodingAgent(
   options: { maxUsdReservation?: number; priced?: boolean } = {},
 ): Promise<string> {
   const billing = presetBilling(label, options.maxUsdReservation);
+  await enforceSpendLimits(fixture.pgDatabase, scope.organizationId);
   if (options.priced !== false) {
     await seedProviderPricingSnapshot(fixture.pgDatabase, { billing });
   }

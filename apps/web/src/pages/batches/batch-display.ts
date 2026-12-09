@@ -110,7 +110,10 @@ export function meters(batch: BatchResponse): {
   return {
     issues: meter(batch.issuesDone, batch.maxIssues),
     time: meter(batch.elapsedSeconds, batch.maxHours * 3600),
-    spend: meter(dollars(batch.spentUsd), dollars(batch.maxSpendUsd)),
+    spend: meter(
+      dollars(batch.spentUsd),
+      batch.maxSpendUsd === null ? 0 : dollars(batch.maxSpendUsd),
+    ),
   };
 }
 
@@ -298,6 +301,7 @@ const FINISH_REASON_KEY: Record<string, string> = {
   issues_reached: "batches.finish.issuesReached",
   time_exhausted: "batches.finish.timeExhausted",
   spend_exhausted: "batches.finish.spendExhausted",
+  spend_limit_missing: "batches.finish.spendLimitMissing",
   nothing_eligible: "batches.finish.nothingEligible",
   issue_failed: "batches.finish.issueFailed",
   issue_cancelled: "batches.finish.issueCancelled",
@@ -607,6 +611,7 @@ function stateBanner(batch: BatchResponse, facts: BannerFacts): Banner {
           },
         body: {
           key: batch.finishReason === "spend_exhausted" &&
+              batch.maxSpendUsd !== null &&
               dollars(batch.spentUsd) > dollars(batch.maxSpendUsd)
             ? "batches.banner.finished.bodyOver"
             : "batches.banner.finished.body",
@@ -649,6 +654,8 @@ function limitReasonMessage(
       return { key: "batches.limit.time" };
     case "spend_exhausted":
       return { key: "batches.limit.spend" };
+    case "spend_limit_missing":
+      return { key: "batches.limit.spendMissing" };
     case "issues_reached":
       return { key: "batches.limit.issues" };
     default:
@@ -713,14 +720,10 @@ export function parseSpend(text: string): number | null {
   return n > 0 && n <= LIMITS.spendMax ? n : null;
 }
 
-/**
- * Each field's problem as a catalogue key; empty when the form can be sent.
- * `smallest` is the least spend that starts one issue in the chosen repository,
- * when the server has said; an amount below it is a problem under the field.
- */
 export function validateStart(
   form: StartForm,
   smallest: number | null = null,
+  spendRequired = true,
 ): StartErrors {
   const errors: Record<string, string> = {};
   if (form.repositoryId === "") {
@@ -736,9 +739,9 @@ export function validateStart(
     errors.maxHours = "batches.start.error.maxHours";
   }
   const spend = parseSpend(form.maxSpend);
-  if (spend === null) {
+  if (spend === null && (spendRequired || form.maxSpend.trim() !== "")) {
     errors.maxSpend = "batches.start.error.maxSpend";
-  } else if (smallest !== null && spend < smallest) {
+  } else if (spend !== null && smallest !== null && spend < smallest) {
     errors.maxSpend = "batches.start.error.maxSpendLow";
   }
   if (form.continueMode === "") {
@@ -747,22 +750,24 @@ export function validateStart(
   return errors;
 }
 
-/** The body the server takes, or null while the form has a problem. */
-export function startBody(form: StartForm): {
+export function startBody(form: StartForm, spendRequired = true): {
   repositoryId: string;
   presetId: NonNullable<BatchResponse["presetId"]>;
   maxIssues: number;
   maxHours: number;
-  maxSpendUsd: string;
+  maxSpendUsd?: string;
   continueMode: ContinueMode;
 } | null {
-  if (Object.keys(validateStart(form)).length > 0) return null;
+  if (Object.keys(validateStart(form, null, spendRequired)).length > 0) {
+    return null;
+  }
+  const spend = parseSpend(form.maxSpend);
   return {
     repositoryId: form.repositoryId,
     presetId: form.presetId as NonNullable<BatchResponse["presetId"]>,
     maxIssues: Number(form.maxIssues.trim()),
     maxHours: Number(form.maxHours.trim()),
-    maxSpendUsd: parseSpend(form.maxSpend)!.toFixed(2),
+    ...(spend === null ? {} : { maxSpendUsd: spend.toFixed(2) }),
     continueMode: form.continueMode as ContinueMode,
   };
 }

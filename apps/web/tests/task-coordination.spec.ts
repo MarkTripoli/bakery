@@ -230,6 +230,7 @@ type World = {
   workflowName?: string;
   /** Answer for the saved workflow's versions; 404 when unreadable. */
   versionsStatus?: number;
+  spendLimits?: boolean;
 };
 const world = (overrides: Partial<World> = {}): World => ({
   plans: [running()],
@@ -240,6 +241,10 @@ const world = (overrides: Partial<World> = {}): World => ({
 });
 
 async function mockWorld(page: Page, state: World) {
+  await page.route("**/v1/spend-settings", (route) =>
+    route.fulfill({
+      json: { enforceLimits: state.spendLimits ?? true, version: 1 },
+    }));
   await page.route(
     `**/v1/tasks/${taskId}`,
     (route) =>
@@ -502,6 +507,12 @@ async function open(page: Page, state: World = world()) {
 
 test.beforeEach(async ({ page }) => {
   await mockAuthenticatedSession(page);
+});
+
+test("without spend limits the split names no budget ceiling", async ({ page }) => {
+  await open(page, world({ spendLimits: false }));
+  await expect(root(page)).toContainText("1 of 3 lanes completed");
+  await expect(root(page)).not.toContainText("Shared budget ceiling");
 });
 
 test("shows the current revision with lanes as rows", async ({ page }) => {

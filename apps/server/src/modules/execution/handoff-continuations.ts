@@ -14,6 +14,7 @@ import {
   type ResumeDecision,
 } from "./handoff-eligibility.ts";
 import { HandoffManifestSchema } from "./handoff-manifest.ts";
+import { TERMINAL_JOB_STATUSES } from "./route-continuations.ts";
 
 /**
  * `handoffManifests.continue` (#33 slice 2): retire the source attempt of a
@@ -84,7 +85,6 @@ const TERMINAL_RUN_STATUSES = [
   "blocked",
   "needs_human",
 ];
-const TERMINAL_JOB_STATUSES = ["completed", "failed", "canceled"];
 const LIVE_ATTEMPT_STATUSES = ["leased", "running", "canceling"];
 const POSTGRES_UNIQUE_VIOLATION = "23505";
 

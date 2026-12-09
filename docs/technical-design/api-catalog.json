@@ -2826,6 +2826,50 @@
     },
     {
       "group": "Definitions",
+      "method": "GET",
+      "path": "/v1/spend-settings",
+      "action": "spendSettings.get",
+      "access": "Developer",
+      "permission": "organization:read",
+      "organizationContext": "required_authenticated_context",
+      "input": "Empty",
+      "output": "SpendSettings",
+      "event": "",
+      "mcp": null,
+      "idempotency": "read",
+      "errors": [
+        "AUTH_REQUIRED",
+        "AUTH_FORBIDDEN",
+        "SCOPE_REQUIRED",
+        "MALFORMED_REQUEST"
+      ]
+    },
+    {
+      "group": "Definitions",
+      "method": "PUT",
+      "path": "/v1/spend-settings",
+      "action": "spendSettings.put",
+      "access": "Admin",
+      "permission": "organization:manage",
+      "organizationContext": "required_authenticated_context",
+      "input": "SpendSettingsPut",
+      "output": "SpendSettings",
+      "event": "",
+      "mcp": null,
+      "idempotency": "Idempotency-Key required; If-Match with the current version once the setting was saved",
+      "errors": [
+        "AUTH_REQUIRED",
+        "AUTH_FORBIDDEN",
+        "SCOPE_REQUIRED",
+        "STATE_CONFLICT",
+        "PRECONDITION_FAILED",
+        "PRECONDITION_REQUIRED",
+        "IDEMPOTENCY_PAYLOAD_MISMATCH",
+        "MALFORMED_REQUEST"
+      ]
+    },
+    {
+      "group": "Definitions",
       "method": "POST",
       "path": "/v1/agents/{id}/versions",
       "action": "agentVersions.create",

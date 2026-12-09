@@ -125,18 +125,20 @@ function redactSecrets(value: string, secrets: readonly string[]): string {
 class LogTail {
   #text = "";
   readonly #decoder = new TextDecoder();
+  readonly #limit: number;
+  readonly #secrets: readonly string[];
 
-  constructor(
-    private readonly limit: number,
-    private readonly secrets: readonly string[],
-  ) {}
+  constructor(limit: number, secrets: readonly string[]) {
+    this.#limit = limit;
+    this.#secrets = secrets;
+  }
 
   push(chunk: Uint8Array): void {
     this.#text += this.#decoder.decode(chunk, { stream: true }).replace(
       ANSI,
       "",
     );
-    const keep = this.limit * 4;
+    const keep = this.#limit * 4;
     if (this.#text.length > keep) this.#text = this.#text.slice(-keep);
   }
 
@@ -145,7 +147,7 @@ class LogTail {
   }
 
   text(): string {
-    return redactSecrets(this.#text, this.secrets).slice(-this.limit);
+    return redactSecrets(this.#text, this.#secrets).slice(-this.#limit);
   }
 }
 

@@ -179,10 +179,13 @@ export function workflowActionBinding(
 export function assertActionAgentPolicy(
   required: readonly string[],
   config: AgentVersionCreateConfig | null,
+  billingRequired = true,
 ): void {
   if (required.includes("model")) {
     if (config === null) unavailable("model_agent_required");
-    if (config.billing === undefined) unavailable("model_billing_required");
+    if (billingRequired && config.billing === undefined) {
+      unavailable("model_billing_required");
+    }
   }
   const permissions = config?.allowedCapabilities === undefined
     ? null

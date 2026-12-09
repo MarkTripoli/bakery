@@ -34,6 +34,7 @@ type ScoreInput = Readonly<{
   outputArtifactVersionId: string;
   rubric: string;
   outputSchema: unknown;
+  model?: string;
 }>;
 
 type CheckInput = Readonly<{

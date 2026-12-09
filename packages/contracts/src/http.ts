@@ -874,6 +874,7 @@ export function createNormalizedCommandMetadata(
       "repositoryPreviewCommand.put",
       "scopeProfiles.put",
       "skillStorageSettings.put",
+      "spendSettings.put",
       "storageFiles.put",
       "storageSettings.put",
     ],

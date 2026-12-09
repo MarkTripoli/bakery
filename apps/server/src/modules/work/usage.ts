@@ -223,10 +223,10 @@ export async function readUsageSummary(
             sum(usage.input_tokens)::text as "inputTokens",
             sum(usage.output_tokens)::text as "outputTokens"
        from bakery.usage_records usage
-       join bakery.budget_reservations reservation
+       left join bakery.budget_reservations reservation
          on reservation.organization_id = usage.organization_id
         and reservation.id = usage.budget_reservation_id
-       join bakery.budget_accounts account
+       left join bakery.budget_accounts account
          on account.id = reservation.budget_account_id
         and account.scope = 'installation'
         and account.organization_id is null
@@ -246,8 +246,13 @@ export async function readUsageSummary(
         and receipt.cost_usd is not distinct from usage.cost_usd
         and receipt.measurement = usage.measurement
         and receipt.occurred_at = usage.occurred_at
-      where account.period_start < $1::timestamptz
-        and account.period_end > $2::timestamptz
+      where (
+          (account.period_start < $1::timestamptz
+            and account.period_end > $2::timestamptz)
+          or (usage.budget_reservation_id is null
+            and usage.occurred_at < $1::timestamptz
+            and usage.occurred_at >= $2::timestamptz)
+        )
         and ($3::text is null or usage.provider = $3::text)
         and ($4::uuid is null or usage.run_id = $4::uuid)
       group by usage.provider, usage.billing_type, usage.model

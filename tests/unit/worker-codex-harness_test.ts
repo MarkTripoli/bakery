@@ -1,3 +1,4 @@
+import { createProviderRunMeter } from "../../apps/worker/src/measured-usage.ts";
 import {
   assert,
   assertEquals,
@@ -27,7 +28,7 @@ import {
   PINNED_SKILL_TEXT,
   pinnedSkill,
 } from "../helpers/harness-skill-fixture.ts";
-import { writeFile, chmod, stat, readFile, rm } from "node:fs/promises";
+import { chmod, mkdir, readFile, rm, stat, writeFile } from "node:fs/promises";
 import process from "node:process";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
@@ -253,19 +254,21 @@ test("Codex reports a failed reset after refusing a secret patch (#159)", async 
   const canary = "canary-secret-Zq81xPLm47vN";
   const scratch = await prepareScratchRepository("bakery-codex-reset-");
   const executable = `${scratch.dir}/fake-codex`;
-  // The hook runs after the harness commit and holds the index lock, so the
-  // reset that drops the refused patch exits non-zero.
-  const hook = `${scratch.dir}/.git/hooks/post-commit`;
-  await writeFile(
-    hook,
-    '#!/bin/sh\ntouch "$(git rev-parse --git-dir)/index.lock"\n',
-  );
-  await chmod(hook, 0o755);
+  await mkdir(`${scratch.dir}/locked`);
+  await writeFile(`${scratch.dir}/locked/keep.txt`, "kept\n");
+  await promisify(execFile)("git", ["add", "locked/keep.txt"], {
+    cwd: scratch.dir,
+  });
+  await promisify(execFile)("git", ["commit", "-m", "add locked file"], {
+    cwd: scratch.dir,
+  });
   await writeFile(
     executable,
     `#!/bin/sh
 if [ "\${1:-}" = "--version" ]; then echo 'codex-cli 0.0.0-fake'; exit 0; fi
 printf '%s\\n' '${canary}' > '${scratch.dir}/leak.txt'
+rm '${scratch.dir}/locked/keep.txt'
+chmod 555 '${scratch.dir}/locked'
 exit 0
 `,
   );
@@ -282,6 +285,7 @@ exit 0
     }).execute(await assignment(scratch.dir), new AbortController().signal);
   } finally {
     console.error = original;
+    await chmod(`${scratch.dir}/locked`, 0o755).catch(() => undefined);
   }
   // The step still fails with the secret fault, and the failed reset is
   // reported, without echoing the secret.
@@ -620,7 +624,8 @@ ${body}
   const skilled = extra.skills
     ? await pinnedSkill(stateDir!, value)
     : undefined;
-  const outcome = await createCodexHarnessExecutor({
+  const meter = createProviderRunMeter();
+  const executor = createCodexHarnessExecutor({
     ...extra.options,
     stateDir,
     readAttemptContext: extra.largeInput?.readAttemptContext ??
@@ -637,17 +642,21 @@ ${body}
     codexExecutable: executable,
     authSourceDir: syntheticAuthSource("auth.json"),
     timeLimitMs,
-  }).execute(
-    extra.largeInput?.withContext(value) ?? skilled?.assignment ??
-      (brief === undefined ? value : brief.withContext(value)),
-    new AbortController().signal,
-    undefined,
-    skilled?.prepared,
+  });
+  const outcome = await meter.run(() =>
+    executor.execute(
+      extra.largeInput?.withContext(value) ?? skilled?.assignment ??
+        (brief === undefined ? value : brief.withContext(value)),
+      new AbortController().signal,
+      undefined,
+      skilled?.prepared,
+    )
   );
   const read = async (path: string) =>
     await readFile(path, "utf8").catch(() => "");
   return {
     outcome,
+    metered: meter.attach(value, outcome, undefined),
     value,
     skillRoot: skilled?.prepared.roots[0].rootPath,
     dir: scratch.dir,
@@ -755,6 +764,14 @@ test("Codex freeform answers in its read-only sandbox and publishes the final me
     );
   }
   assertEquals(run.published, ["the final answer"]);
+  assertEquals(
+    [
+      run.metered.usage?.provider,
+      run.metered.usage?.inputTokens,
+      run.metered.usage?.outputTokens,
+    ],
+    ["openai", "100", "0"],
+  );
   assert(run.prompt.includes(FREEFORM_INPUT.prompt));
   assert(run.args.includes("--sandbox\nread-only\n"));
   assert(run.args.includes("--json\n"));

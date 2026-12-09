@@ -28,6 +28,7 @@ import {
   seedPresetRepository,
 } from "../helpers/fixed-coding-preset.ts";
 import { seedProviderPricingSnapshot } from "../helpers/funded-model-job.ts";
+import { enforceSpendLimits } from "../helpers/spend-limits.ts";
 import { authTestOrigin } from "../helpers/auth.ts";
 import {
   registeredWorker,
@@ -636,6 +637,7 @@ Deno.test("a model step without a billed, model-capable agent version is refused
   withFixture(async (fixture) => {
     const api = makeApi(fixture);
     const database = fixture.pgDatabase;
+    await enforceSpendLimits(database, fixture.organizationId);
     const ok = await api.createAgent("ac1-ok");
     const okVersion = await api.addVersion(ok, 1, api.billedConfig("ac1-ok"));
     const unbilledAgent = await api.createAgent("ac1-unbilled");

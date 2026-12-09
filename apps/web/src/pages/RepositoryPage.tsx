@@ -26,6 +26,7 @@ import { useCursorPages } from "../app/cursor-pages/useCursorPages.ts";
 import { CheckHostsCard } from "./projects/CheckHostsCard.tsx";
 import { parseHostParam } from "./projects/check-hosts-state.ts";
 import { NamesCard } from "./projects/NamesCard.tsx";
+import { PreviewCommandCard } from "./projects/PreviewCommandCard.tsx";
 import { ReadinessStep } from "./projects/ReadinessStep.tsx";
 import { useCheckView } from "./projects/use-check-view.ts";
 import { standingOf } from "./projects/check-state.ts";
@@ -603,6 +604,7 @@ export function RepositoryPage(
                 resetScroll: false,
               })}
           />
+          <PreviewCommandCard repository={current} canManage={canManage} />
           <NamesCard repository={current} canManage={canManage} />
           <SupportDetails
             repository={current}
