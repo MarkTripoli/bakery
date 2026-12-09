@@ -451,10 +451,15 @@ signed manifest as `signed-manifest.json` beside the release, and writes the
 pin `<root>/trust/build-trust.json` (server origin, key id, public key). The
 bundle and the key come from the same origin the person typed, which is the
 trust they already extend to the bundle itself. The Linux link script then
-makes `trust/` (0755), `build-trust.json` (0644) and `bakery-worker-start`
-(0755) owned by root, after it hands the rest of the root to the worker
-account, so the worker account cannot change them. It also writes the root
-setup level to `/var/lib/bakery-worker/root-setup.json`.
+installs the pin as `/etc/bakery-worker/build-trust.json` (0644) and the
+starter as `/usr/lib/bakery-worker/bakery-worker-start` (0755), both owned
+by root in root-owned 0755 directories outside the install root, and points
+the service's `ExecStart` at that starter. The install root
+`/var/lib/bakery-worker` keeps releases and state for the worker account;
+neither the worker nor its sandboxes write to the two system paths. The
+starter is written with its install root and pin path, and hands both paths
+to the worker as `BAKERY_WORKER_START` and `BAKERY_WORKER_BUILD_TRUST`. It
+also writes the root setup level to `/var/lib/bakery-worker/root-setup.json`.
 
 **Self-update.** The heartbeat reports `workerVersion` and `workerUpdate`
 and its answer names `workerBuild` (version, key id, public key and

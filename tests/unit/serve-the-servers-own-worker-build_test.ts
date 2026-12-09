@@ -415,7 +415,7 @@ test("the Linux link script carries the build pin into the service state", () =>
   );
   assert(
     script.includes(
-      "if [ -f '/home/someone/.local/share/bakery-worker/trust/build-trust.json' ]; then install -m 0644 -o root -g root '/home/someone/.local/share/bakery-worker/trust/build-trust.json' '/var/lib/bakery-worker/trust/build-trust.json'; fi",
+      "if [ -f '/home/someone/.local/share/bakery-worker/trust/build-trust.json' ]; then install -m 0644 -o root -g root '/home/someone/.local/share/bakery-worker/trust/build-trust.json' '/etc/bakery-worker/build-trust.json'; fi",
     ),
     script,
   );
@@ -424,7 +424,7 @@ test("the Linux link script carries the build pin into the service state", () =>
     "chown -R bakery-worker:bakery-worker '/var/lib/bakery-worker'",
   );
   const trustDirectory = lines.indexOf(
-    "install --directory --owner root --group root --mode 0755 '/var/lib/bakery-worker/trust'",
+    "install --directory --owner root --group root --mode 0755 /usr/lib/bakery-worker /etc/bakery-worker",
   );
   const trustFile = lines.findIndex((line) =>
     line.includes(
@@ -433,7 +433,7 @@ test("the Linux link script carries the build pin into the service state", () =>
   );
   const starter = lines.findIndex((line) =>
     line.includes(
-      "install -m 0755 -o root -g root /dev/stdin '/var/lib/bakery-worker/bakery-worker-start'",
+      "install -m 0755 -o root -g root /dev/stdin '/usr/lib/bakery-worker/bakery-worker-start'",
     )
   );
   assert(chownAll >= 0, script);
@@ -442,14 +442,23 @@ test("the Linux link script carries the build pin into the service state", () =>
   assert(starter > chownAll, script);
   assert(
     script.includes(
-      "install -m 0755 -o root -g root /dev/stdin '/var/lib/bakery-worker/bakery-worker-start'",
+      "install -m 0755 -o root -g root /dev/stdin '/usr/lib/bakery-worker/bakery-worker-start'",
     ),
     script,
   );
   assert(
-    script.includes("ExecStart=/var/lib/bakery-worker/bakery-worker-start"),
+    script.includes("ExecStart=/usr/lib/bakery-worker/bakery-worker-start"),
     script,
   );
+  assert(script.includes("root='/var/lib/bakery-worker'"), script);
+  assert(script.includes("pin='/etc/bakery-worker/build-trust.json'"), script);
+  assert(
+    lines.includes(
+      "rm -rf '/var/lib/bakery-worker/trust' '/var/lib/bakery-worker/bakery-worker-start'",
+    ),
+    script,
+  );
+  assert(!script.includes("/var/lib/bakery-worker/trust/build-trust.json"));
 });
 
 test("the server start script passes the worker build directory through and lets the server read it", async () => {

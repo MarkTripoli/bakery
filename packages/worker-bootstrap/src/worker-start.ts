@@ -1,5 +1,4 @@
 import { join } from "node:path";
-import { BUILD_TRUST_DIRECTORY, BUILD_TRUST_FILE } from "./build-trust.ts";
 
 export const WORKER_START_FILE = "bakery-worker-start";
 export const STAGING_DIRECTORY = "staging";
@@ -31,9 +30,7 @@ const START_PROGRAM: readonly string[] = [
   "const plainFile = (path) => { try { return lstatSync(path).isFile() ? readFileSync(path) : null; } catch { return null; } };",
   'const json = (path) => { const bytes = plainFile(path); if (bytes === null || bytes.length > 131072) return null; try { return JSON.parse(bytes.toString("utf8")); } catch { return null; } };',
   'const record = (path, value) => { const staged = path + "." + process.pid + ".tmp"; writeFileSync(staged, JSON.stringify(value) + "\\n", { mode: 0o600 }); renameSync(staged, path); };',
-  `const pin = json(join(root, ${JSON.stringify(BUILD_TRUST_DIRECTORY)}, ${
-    JSON.stringify(BUILD_TRUST_FILE)
-  }));`,
+  "const pin = json(process.argv[2]);",
   "const signatureHolds = (signedText, facts, digest, size) => {",
   '  if (pin === null || typeof pin.keyId !== "string" || typeof pin.publicKey !== "string") return false;',
   "  let envelope;",
@@ -139,16 +136,21 @@ function workerStartProgram(): string {
     .replaceAll("INTEGRITY", JSON.stringify(ROLLED_BACK_INTEGRITY));
 }
 
-export function renderWorkerStart(node: string): string {
+export function renderWorkerStart(
+  node: string,
+  root: string,
+  buildTrustFile: string,
+): string {
   const program = workerStartProgram();
   if (program.includes("'")) throw new Error("WORKER_START_PROGRAM_QUOTE");
   return [
     "#!/bin/sh",
     "set -u",
-    'root=$(dirname "$(readlink -f "$0")")',
+    "root=" + quoted(root),
+    "pin=" + quoted(buildTrustFile),
     "release=$(" + quoted(node) + " --input-type=module -e '" + program +
-    '\' "$root") || exit $?',
-    'exec "$root/releases/$release/bakery-worker" "$@"',
+    '\' "$root" "$pin") || exit $?',
+    'BAKERY_WORKER_BUILD_TRUST="$pin" BAKERY_WORKER_START="$0" exec "$root/releases/$release/bakery-worker" "$@"',
     "",
   ].join("\n");
 }

@@ -62,13 +62,17 @@ export function buildTrustPath(installRoot: string): string {
   return join(installRoot, BUILD_TRUST_DIRECTORY, BUILD_TRUST_FILE);
 }
 
-export async function readBuildTrust(
+export function readBuildTrust(
   installRoot: string,
 ): Promise<BuildTrust | null> {
+  return readBuildTrustFile(buildTrustPath(installRoot));
+}
+
+export async function readBuildTrustFile(
+  path: string,
+): Promise<BuildTrust | null> {
   try {
-    return parseBuildTrust(
-      JSON.parse(await readRecord(buildTrustPath(installRoot))),
-    );
+    return parseBuildTrust(JSON.parse(await readRecord(path)));
   } catch {
     return null;
   }

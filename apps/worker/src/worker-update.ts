@@ -12,7 +12,10 @@ import {
   writeFile,
 } from "node:fs/promises";
 import { dirname, isAbsolute, join, relative } from "node:path";
-import { readBuildTrust } from "../../../packages/worker-bootstrap/src/build-trust.ts";
+import {
+  buildTrustPath,
+  readBuildTrustFile,
+} from "../../../packages/worker-bootstrap/src/build-trust.ts";
 import {
   CANDIDATE_FILE,
   ROLLED_BACK_INTEGRITY,
@@ -85,6 +88,8 @@ export type WorkerUpdateEnvironment = Readonly<{
   platform: string;
   arch: string;
   autoUpdate?: string;
+  buildTrustFile?: string;
+  startPath?: string;
   protocol: number;
   fetch: typeof fetch;
   now: () => Date;
@@ -144,12 +149,15 @@ function recordOf(value: unknown): Record<string, unknown> | null {
 
 export async function managedRoot(
   stateDir: string,
+  startPath?: string,
 ): Promise<ManagedRoot | null> {
   const root = dirname(stateDir);
   const current = join(root, "current");
   const info = await lstat(current).catch(() => null);
   if (!info?.isSymbolicLink()) return null;
-  const start = await lstat(workerStartPath(root)).catch(() => null);
+  const start = await lstat(startPath ?? workerStartPath(root)).catch(() =>
+    null
+  );
   if (!start?.isFile()) return null;
   const target = await readlink(current);
   const resolved = isAbsolute(target) ? target : join(root, target);
@@ -401,7 +409,7 @@ export async function createWorkerUpdater(
   host: WorkerUpdateHost,
 ): Promise<WorkerUpdater | null> {
   if (env.platform !== "linux" || env.autoUpdate === "off") return null;
-  const managed = await managedRoot(env.stateDir);
+  const managed = await managedRoot(env.stateDir, env.startPath);
   if (managed === null) return null;
   const origin = new URL(env.serverUrl).origin;
   let report: WorkerUpdateReport = { state: "current" };
@@ -444,7 +452,9 @@ export async function createWorkerUpdater(
       await rm(join(env.stateDir, UPDATE_ROLLED_BACK_FILE), { force: true });
     }
     if (failedVersion === target) return;
-    const trust = await readBuildTrust(managed.root);
+    const trust = await readBuildTrustFile(
+      env.buildTrustFile ?? buildTrustPath(managed.root),
+    );
     if (trust === null) {
       settle({
         state: "needs_relink",

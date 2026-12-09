@@ -113,6 +113,7 @@ export {
   parseBuildTrust,
   parseServerBuild,
   readBuildTrust,
+  readBuildTrustFile,
   type ServerBuild,
   writeBuildTrust,
 } from "./build-trust.ts";

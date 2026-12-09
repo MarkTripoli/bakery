@@ -16,7 +16,10 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { promisify } from "node:util";
-import { writeBuildTrust } from "../../packages/worker-bootstrap/src/build-trust.ts";
+import {
+  buildTrustPath,
+  writeBuildTrust,
+} from "../../packages/worker-bootstrap/src/build-trust.ts";
 import {
   BUILD_REFUSED_EXIT_CODE,
   BUILD_REFUSED_MESSAGE,
@@ -115,7 +118,7 @@ async function machine() {
   await symlink(join("releases", OLD), join(root, "current"));
   await writeFile(
     join(root, "bakery-worker-start"),
-    renderWorkerStart(process.execPath),
+    renderWorkerStart(process.execPath, root, buildTrustPath(root)),
   );
   await chmod(join(root, "bakery-worker-start"), 0o755);
   return { root, key };

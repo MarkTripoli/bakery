@@ -7,6 +7,7 @@ import {
   mkdtemp,
   readFile,
   readlink,
+  rename,
   rm,
   symlink,
   writeFile,
@@ -243,6 +244,25 @@ test("without a pin written at link time nothing is downloaded and the machine r
     assertEquals(await exists(join(f.root, "trust")), false);
   } finally {
     await rm(f.root, { recursive: true, force: true });
+  }
+});
+
+test("a linked machine reads its pin and starter from the paths the starter hands over", async () => {
+  const f = await fixture();
+  const system = await mkdtemp(join(tmpdir(), "bakery-worker-system-"));
+  try {
+    const pin = join(system, "build-trust.json");
+    const start = join(system, "bakery-worker-start");
+    await rename(join(f.root, "trust", "build-trust.json"), pin);
+    await rm(join(f.root, "trust"), { recursive: true, force: true });
+    await rename(join(f.root, "bakery-worker-start"), start);
+    const update = await updater(f, { buildTrustFile: pin, startPath: start });
+    await update.accept(f.build);
+    assert(update.report().state !== "needs_relink");
+    assert(f.served.requests.length > 0);
+  } finally {
+    await rm(f.root, { recursive: true, force: true });
+    await rm(system, { recursive: true, force: true });
   }
 });
 

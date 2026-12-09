@@ -1,8 +1,8 @@
 import { join } from "node:path";
 import { NATIVE_RUNTIME_REQUIRED_EXECUTABLES } from "../../contracts/src/native-runtime-tools.ts";
 import { PAIRING_FILE, type PairingBinding, TOKEN_FILE } from "./pairing.ts";
-import { BUILD_TRUST_DIRECTORY, buildTrustPath } from "./build-trust.ts";
-import { renderWorkerStart, workerStartPath } from "./worker-start.ts";
+import { buildTrustPath } from "./build-trust.ts";
+import { renderWorkerStart } from "./worker-start.ts";
 import {
   environmentFilePath,
   environmentFileText,
@@ -16,7 +16,10 @@ import {
 
 import {
   ROOT_SETUP_LEVEL,
+  LINKED_BUILD_TRUST_PATH,
+  LINKED_WORKER_START,
   ROOT_SETUP_PATH,
+  WORKER_SETUP_DIRECTORY,
   SYSTEM_BWRAP,
   USERNS_RESTRICTION,
   WORKER_BWRAP,
@@ -86,7 +89,7 @@ export function linkServiceSpec(
   return {
     root,
     account,
-    entry: workerStartPath(root),
+    entry: LINKED_WORKER_START,
     settings: {
       BAKERY_NODE: node,
       ...bindingSettings(binding, root),
@@ -166,7 +169,7 @@ export function linuxLinkScript(
   const registration = quoted(join(root, "state", "registration.json"));
   const setAside = quoted(join(root, "state", REGISTRATION_SET_ASIDE));
   const buildTrustSource = quoted(buildTrustPath(sourceRoot));
-  const buildTrustTarget = quoted(buildTrustPath(root));
+  const buildTrustTarget = quoted(LINKED_BUILD_TRUST_PATH);
   const hostPattern = repairOf === null
     ? ""
     : quoted(`"workerHostId" *: *"${repairOf}"`);
@@ -205,11 +208,17 @@ export function linuxLinkScript(
       quoted(join(sourceRoot, PAIRING_FILE))
     } ${quoted(join(sourceRoot, TOKEN_FILE))} ${target}/`,
     `chown -R ${account}:${account} ${target}`,
-    `install --directory --owner root --group root --mode 0755 ${
-      quoted(join(root, BUILD_TRUST_DIRECTORY))
+    `rm -rf ${quoted(join(root, "trust"))} ${
+      quoted(join(root, "bakery-worker-start"))
     }`,
+    `install --directory --owner root --group root --mode 0755 ${WORKER_BWRAP_DIRECTORY} ${WORKER_SETUP_DIRECTORY}`,
     `if [ -f ${buildTrustSource} ]; then install -m 0644 -o root -g root ${buildTrustSource} ${buildTrustTarget}; fi`,
-    fileFrom(renderWorkerStart(node), workerStartPath(root), "0755", "root"),
+    fileFrom(
+      renderWorkerStart(node, root, LINKED_BUILD_TRUST_PATH),
+      LINKED_WORKER_START,
+      "0755",
+      "root",
+    ),
     fileFrom(
       `${JSON.stringify({ level: ROOT_SETUP_LEVEL })}\n`,
       ROOT_SETUP_PATH,

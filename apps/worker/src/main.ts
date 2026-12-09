@@ -652,6 +652,8 @@ export async function main(
       platform: process.platform,
       arch: process.arch,
       autoUpdate: optionalEnvironmentValue("BAKERY_WORKER_AUTO_UPDATE"),
+      buildTrustFile: optionalEnvironmentValue("BAKERY_WORKER_BUILD_TRUST"),
+      startPath: optionalEnvironmentValue("BAKERY_WORKER_START"),
       protocol: WORKER_PROTOCOL_VERSION,
       fetch: (input, init) => fetch(input, init),
       now: () => new Date(),
