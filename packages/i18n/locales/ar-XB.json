@@ -10118,7 +10118,6 @@
   "projects.list.search": "⟪Search repositories⟫",
   "projects.list.noMatch.title": "⟪No repositories match \"{text}\"⟫",
   "projects.list.noMatch.description": "⟪Try another name.⟫",
-  "projects.list.noMatch.clear": "⟪Clear search⟫",
   "projects.list.row.setUpAction": "⟪Set up⟫",
   "projects.repository.subtitle.branch": "⟪Default branch {branch}⟫",
   "projects.repository.github": "⟪Open on GitHub⟫",

@@ -386,6 +386,7 @@ export function ProjectsPage() {
                   <UI.SearchField
                     aria-label={translate("projects.list.search" as never)}
                     placeholder={translate("projects.list.search" as never)}
+                    clearLabel={translate("core.actions.clearSearch" as never)}
                     value={query}
                     onChange={(event) => setQuery(event.target.value)}
                   />
@@ -407,7 +408,7 @@ export function ProjectsPage() {
                         variant="secondary"
                         onClick={() => setQuery("")}
                       >
-                        {translate("projects.list.noMatch.clear" as never)}
+                        {translate("core.actions.clearSearch" as never)}
                       </UI.Button>
                     }
                     variant="filtered"

@@ -10118,7 +10118,6 @@
   "projects.list.search": "⟦Šëàŕçĥ ŕëþôšïŧôŕïëš ŧëšŧ⟧",
   "projects.list.noMatch.title": "⟦Ñô ŕëþôšïŧôŕïëš ɱàŧçĥ \"{text}\" ŧëšŧ çôþ⟧",
   "projects.list.noMatch.description": "⟦Ŧŕÿ àñôŧĥëŕ ñàɱë. ŧëš⟧",
-  "projects.list.noMatch.clear": "⟦Çļëàŕ šëàŕçĥ ŧë⟧",
   "projects.list.row.setUpAction": "⟦Šëŧ ûþ…⟧",
   "projects.repository.subtitle.branch": "⟦Ðëƒàûļŧ ƀŕàñçĥ {branch} ŧëšŧ ç⟧",
   "projects.repository.github": "⟦Ôþëñ ôñ ĜïŧĤûƀ ŧë⟧",
