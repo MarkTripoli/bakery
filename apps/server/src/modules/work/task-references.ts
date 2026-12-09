@@ -53,9 +53,9 @@ import {
 } from "./skill-references.ts";
 import { requireWorkTransaction } from "./work-transaction.ts";
 
-const SEARCH_DEADLINE_MS = 4_000;
 const REPOSITORY_READ = "repository:read";
 const INTEGRATION_READ = "integrationConnection:read";
+const SEARCH_DEADLINE_MS = 4_000;
 const SUMMARY_DEADLINE_MS = 8_000;
 const CONTENT_DEADLINE_MS = 20_000;
 const CONCURRENT_READS = 4;
@@ -110,7 +110,12 @@ export function liveLinearHits(
 ): readonly LinearIssueHit[] {
   const stage = (context as StagedContext)[referenceStage];
   if (stage === undefined) return [];
-  if (stage.liveSearch?.hits !== undefined) return stage.liveSearch.hits;
+  const cached = stage.liveSearch;
+  if (cached?.hits !== undefined) {
+    return cached.wanted.handle.connectionId === wanted.handle.connectionId
+      ? cached.hits
+      : [];
+  }
   stage.liveSearch = { wanted };
   throw new ReferencePreflight();
 }

@@ -224,6 +224,9 @@ async function accessToken(
   });
 }
 
+const isTimeout = (reason: unknown) =>
+  reason instanceof DOMException && reason.name === "TimeoutError";
+
 function logFailure(reason: string): void {
   console.warn(JSON.stringify({
     event: "references.linear_read_failed",
@@ -320,7 +323,10 @@ export function createLinearReferenceReader(
       }
       if (!response.ok) return { kind: "unavailable" };
       const text = await boundedText(response);
-      if (text === null) return { kind: "unavailable" };
+      if (text === null) {
+        logFailure("response_too_large");
+        return { kind: "unavailable" };
+      }
       const parsed = JSON.parse(text) as GraphqlResponse;
       if (parsed.errors !== undefined && parsed.errors.length > 0) {
         return { kind: "unavailable" };
@@ -387,7 +393,10 @@ export function createLinearReferenceReader(
         return [];
       }
       const body = await boundedText(response);
-      if (body === null) return [];
+      if (body === null) {
+        logFailure("response_too_large");
+        return [];
+      }
       const parsed = JSON.parse(body) as GraphqlResponse;
       if (parsed.errors !== undefined && parsed.errors.length > 0) {
         logFailure("graphql_errors");
@@ -412,7 +421,9 @@ export function createLinearReferenceReader(
           : []
       ).slice(0, request.limit);
     } catch (error) {
-      if (!signal.aborted) failureOf(error);
+      if (signal.aborted && !isTimeout(signal.reason)) return [];
+      if (isTimeout(signal.reason)) logFailure("timeout");
+      else failureOf(error);
       return [];
     }
   }

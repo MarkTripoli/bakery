@@ -497,6 +497,7 @@ function referenceLinear() {
     graphqlErrors: false,
     badJson: false,
     hang: false,
+    observe: undefined as (() => Promise<void>) | undefined,
   };
   const issue = (identifier: string, title: string, extra = {}) => ({
     identifier,
@@ -544,6 +545,33 @@ function referenceLinear() {
         },
       });
     }
+    if (body.variables.number === 43) {
+      return Response.json({
+        data: {
+          issues: {
+            nodes: [issue("ENG-43", "Many comments", {
+              description: "Plain.",
+              creator: { name: "Lee\u202E\u001b[31m" },
+              comments: {
+                nodes: Array.from({ length: 51 }, (_, index) => ({
+                  body: `Comment ${index + 1}`,
+                  createdAt: index === 0
+                    ? "bogus\n## Forged heading"
+                    : "2026-12-02T09:00:00Z",
+                  user: { name: "Kim" },
+                })),
+              },
+            })],
+          },
+        },
+      });
+    }
+    if (body.variables.number === 44) {
+      return new Response("x".repeat(1_200_000));
+    }
+    if (body.variables.number === 45) {
+      return new Response("{}", { headers: { "content-length": "2000000" } });
+    }
     const found =
       body.variables.teamKey === "ENG" && body.variables.number === 42
         ? [
@@ -574,7 +602,7 @@ function referenceLinear() {
         )
       );
     }
-    return Promise.resolve(respond(input, init));
+    return Promise.resolve(state.observe?.()).then(() => respond(input, init));
   }) as typeof fetch;
   return { requests, state, fetcher };
 }
@@ -914,15 +942,84 @@ Deno.test("a Linear read stops at every boundary and says why (#1531)", async ()
       ] as const
     ) {
       linear.state[mode] = true;
-      assertEquals((await resolve()).status, status, mode);
-      assertEquals(await search(), [], mode);
+      const warnings: string[] = [];
+      const warn = console.warn;
+      console.warn = (line: unknown) => warnings.push(String(line));
+      try {
+        const before = linear.requests.length;
+        assertEquals((await resolve()).status, status, mode);
+        assertEquals(linear.requests.length, before + 1, mode);
+        assertEquals(await search(), [], mode);
+        assertEquals(linear.requests.length, before + 2, mode);
+      } finally {
+        console.warn = warn;
+      }
+      assert(
+        warnings.some((line) => line.includes("references.linear_read_failed")),
+        mode,
+      );
       linear.state[mode] = false;
+    }
+
+    const idleInTransaction: number[] = [];
+    linear.state.observe = async () => {
+      const found = await fixture.pgDatabase.query<{ count: string }>(
+        `select count(*) from pg_stat_activity
+          where state = 'idle in transaction' and pid <> pg_backend_pid()`,
+      );
+      idleInTransaction.push(Number(found.rows[0]!.count));
+    };
+    assertEquals((await search()).map((item) => item.type), ["linear.issue"]);
+    assertEquals((await resolve()).status, "resolved");
+    linear.state.observe = undefined;
+    assert(idleInTransaction.length > 0);
+    assertEquals(idleInTransaction.filter((count) => count > 0), []);
+
+    await fixture.pgDatabase.query(
+      `update public."rateLimit" set count = 100
+        where key like 'bakery:reference-reads:%'`,
+    );
+    assertEquals((await resolve()).status, "unavailable");
+    assertEquals((await search()).map((item) => item.type), ["linear.issue"]);
+    await fixture.pgDatabase.query(
+      `update public."rateLimit" set count = 0
+        where key like 'bakery:reference-reads:%'`,
+    );
+
+    const applicationId = await application(fixture, "refs-bounds");
+    const many = await expectBody<{ id: string }>(
+      await adminJson(
+        fixture,
+        "POST",
+        "/v1/tasks",
+        task(applicationId, [{ type: "linear.issue", key: "ENG-43" }]),
+      ),
+      201,
+    );
+    const [kept] = await referencesOf(fixture, many.id);
+    const text = await fileText(fixture, kept.versionId);
+    assertStringIncludes(text, "Only the first 50 are included.");
+    assertStringIncludes(text, "Comment 50");
+    assert(!text.includes("Comment 51"), text);
+    assertStringIncludes(text, "unknown time");
+    assert(!text.includes("## Forged heading"), text);
+    assert(!text.includes("\u202E"), text);
+    assert(!text.includes("\u001b"), text);
+
+    for (const number of [44, 45]) {
+      const oversized = await expectBody<{ items: Resolved[] }>(
+        await adminJson(fixture, "POST", "/v1/references/resolve", {
+          urls: [`https://linear.app/acme/issue/ENG-${number}`],
+        }),
+        200,
+      );
+      assertEquals(oversized.items[0].status, "unavailable", String(number));
     }
 
     linear.state.hang = true;
     const started = Date.now();
     assertEquals(await search(), []);
-    assert(Date.now() - started < 8_000);
+    assert(Date.now() - started < 6_000);
     linear.state.hang = false;
     assertEquals((await search()).map((item) => item.type), ["linear.issue"]);
   } finally {
