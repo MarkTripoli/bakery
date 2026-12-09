@@ -243,7 +243,7 @@ test.describe("a repository with working settings", () => {
     await expect(page.getByTestId("setup-settings")).toContainText(
       "Works from main, release/* · version 2",
     );
-    await page.getByRole("button", { name: "Change" }).click();
+    await page.getByRole("button", { name: "Change", exact: true }).click();
     await expect(page.getByLabel("Branches Bakery may work from")).toHaveValue(
       "main\nrelease/*",
     );
@@ -268,7 +268,7 @@ test.describe("a repository with working settings", () => {
 
   test("saving keeps what else the version holds and takes the next number", async ({ page }) => {
     const { seen } = await open(page, WORLD);
-    await page.getByRole("button", { name: "Change" }).click();
+    await page.getByRole("button", { name: "Change", exact: true }).click();
     await page.getByLabel("Branches Bakery may work from").fill(
       "main\nrelease/*\nhotfix/*",
     );
@@ -283,7 +283,7 @@ test.describe("a repository with working settings", () => {
 
   test("Use version asks first, says what changes, and only then acts", async ({ page }) => {
     const { seen } = await open(page, WORLD);
-    await page.getByRole("button", { name: "Change" }).click();
+    await page.getByRole("button", { name: "Change", exact: true }).click();
     await page.getByRole("button", { name: "Use version 1" }).click();
     const confirm = page.getByRole("alertdialog", { name: "Use version 1?" });
     await expect(confirm).toContainText(
@@ -318,7 +318,7 @@ test.describe("a repository with working settings", () => {
     });
     await expect(page.getByTestId("setup-settings")).toContainText("version 5");
     expect(seen.profileReads).toBeGreaterThanOrEqual(3);
-    await page.getByRole("button", { name: "Change" }).click();
+    await page.getByRole("button", { name: "Change", exact: true }).click();
     await expect(page.getByText(/This saves version 6\./)).toBeVisible();
   });
 });
@@ -326,7 +326,7 @@ test.describe("a repository with working settings", () => {
 test.describe("when a change does not go through", () => {
   test("a taken version number says someone else changed it and keeps the sheet", async ({ page }) => {
     await open(page, { profiles: SETTINGS, active: 2, save: "conflict" });
-    await page.getByRole("button", { name: "Change" }).click();
+    await page.getByRole("button", { name: "Change", exact: true }).click();
     await page.getByRole("button", { name: "Save and use these settings" })
       .click();
     await expect(page.getByText(/Someone else changed this repository/))
@@ -351,7 +351,7 @@ test.describe("when a change does not go through", () => {
 
   test("saved but not in use says which version to use", async ({ page }) => {
     await open(page, { profiles: SETTINGS, active: 2, use: "down" });
-    await page.getByRole("button", { name: "Change" }).click();
+    await page.getByRole("button", { name: "Change", exact: true }).click();
     await page.getByRole("button", { name: "Save and use these settings" })
       .click();
     await expect(page.getByText(/Version 3 was saved but is not in use yet/))
@@ -369,7 +369,7 @@ test.describe("when a change does not go through", () => {
       ],
       active: 2,
     });
-    await page.getByRole("button", { name: "Change" }).click();
+    await page.getByRole("button", { name: "Change", exact: true }).click();
     const line = "Made for main. The default branch is now develop.";
     await expect(page.getByTestId("profile-version-1")).toContainText(line);
     await expect(page.getByTestId("profile-version-3")).toContainText(line);
@@ -385,7 +385,7 @@ test.describe("when a change does not go through", () => {
 
   test("Use version refused because the default branch changed names the cause and refreshes the rows", async ({ page }) => {
     await open(page, { profiles: SETTINGS, active: 2, use: "stale" });
-    await page.getByRole("button", { name: "Change" }).click();
+    await page.getByRole("button", { name: "Change", exact: true }).click();
     await page.getByRole("button", { name: "Use version 1" }).click();
     const confirm = page.getByRole("alertdialog", { name: "Use version 1?" });
     await confirm.getByRole("button", { name: "Use version 1" }).click();
@@ -406,7 +406,7 @@ test.describe("when a change does not go through", () => {
 
   test("Use version that fails says so and keeps the sheet", async ({ page }) => {
     await open(page, { profiles: SETTINGS, active: 2, use: "down" });
-    await page.getByRole("button", { name: "Change" }).click();
+    await page.getByRole("button", { name: "Change", exact: true }).click();
     await page.getByRole("button", { name: "Use version 1" }).click();
     const confirm = page.getByRole("alertdialog", { name: "Use version 1?" });
     await confirm.getByRole("button", { name: "Use version 1" }).click();
@@ -426,7 +426,7 @@ test.describe("who may change it, and what the page cannot know", () => {
         "Only organization administrators can change a repository's settings.",
       ).first(),
     ).toBeVisible();
-    await page.getByRole("button", { name: "Change" }).click();
+    await page.getByRole("button", { name: "Change", exact: true }).click();
     await expect(
       page.getByRole("button", { name: "Save and use these settings" }),
     ).toBeDisabled();
@@ -490,7 +490,7 @@ test.describe("the two writes against how the server behaves", () => {
 
   test("a later save puts the new version in use with the repository's current version", async ({ page }) => {
     const { seen } = await open(page, WORLD);
-    await page.getByRole("button", { name: "Change" }).click();
+    await page.getByRole("button", { name: "Change", exact: true }).click();
     await page.getByLabel("Branches Bakery may work from").fill(
       "main\nhotfix/*",
     );
@@ -506,7 +506,7 @@ test.describe("the two writes against how the server behaves", () => {
 
   test("a put-in-use that is refused after the save says the version was saved, not that nothing was applied", async ({ page }) => {
     await open(page, { ...WORLD, use: "conflict" });
-    await page.getByRole("button", { name: "Change" }).click();
+    await page.getByRole("button", { name: "Change", exact: true }).click();
     await page.getByRole("button", { name: "Save and use these settings" })
       .click();
     await expect(page.getByText(/Version 3 was saved but is not in use yet/))
@@ -525,7 +525,7 @@ test.describe("the two writes against how the server behaves", () => {
     });
     await expect(page.getByRole("button", { name: "View" })).toHaveCount(0);
     await shot(page, "repository-page-rules-in-force");
-    await page.getByRole("button", { name: "Change" }).click();
+    await page.getByRole("button", { name: "Change", exact: true }).click();
     // The same sheet as any repository: a field, a Save, the version it makes.
     // The one word about rules is the folder's line: the rules are why it is fixed.
     await expect(sheet(page).getByLabel("Branches Bakery may work from"))
@@ -561,7 +561,7 @@ test.describe("the two writes against how the server behaves", () => {
     // The server put the new version in use itself, so the page sent nothing more.
     expect(seen.updates).toHaveLength(0);
     // The new version holds the rules still: saving again keeps them again.
-    await page.getByRole("button", { name: "Change" }).click();
+    await page.getByRole("button", { name: "Change", exact: true }).click();
     await expect(sheet(page).getByText("This saves version 4")).toBeVisible();
     await expect(sheet(page).getByTestId("profile-version-3")).toContainText(
       "In use",
@@ -589,7 +589,7 @@ test.describe("the two writes against how the server behaves", () => {
       }],
       active: 1,
     });
-    await page.getByRole("button", { name: "Change" }).click();
+    await page.getByRole("button", { name: "Change", exact: true }).click();
     const folder = sheet(page).getByTestId("folder-text");
     await expect(folder).toContainText("Working folder");
     // A real folder is a path: it reads in the code face.
@@ -630,7 +630,7 @@ test.describe("the two writes against how the server behaves", () => {
       profiles: [{ revision: 1, branches: ["main"], rules: true }],
       active: 1,
     });
-    await page.getByRole("button", { name: "Change" }).click();
+    await page.getByRole("button", { name: "Change", exact: true }).click();
     const folder = sheet(page).getByTestId("folder-text");
     await expect(folder).toContainText(
       "Set by this repository's rules. To change it, change the rules.",
@@ -643,7 +643,7 @@ test.describe("the two writes against how the server behaves", () => {
 
   test("a repository without rules still sends no rules statement and no If-Match", async ({ page }) => {
     const { seen } = await open(page, { profiles: SETTINGS, active: 2 });
-    await page.getByRole("button", { name: "Change" }).click();
+    await page.getByRole("button", { name: "Change", exact: true }).click();
     await sheet(page).getByLabel("Branches Bakery may work from").fill("main");
     await page.getByRole("button", { name: "Save and use these settings" })
       .click();
@@ -662,7 +662,7 @@ test.describe("the two writes against how the server behaves", () => {
       active: 2,
       branchesLocked: true,
     });
-    await page.getByRole("button", { name: "Change" }).click();
+    await page.getByRole("button", { name: "Change", exact: true }).click();
     await sheet(page).getByLabel("Branches Bakery may work from").fill(
       "main\nrelease/*",
     );
@@ -704,7 +704,7 @@ test.describe("the two writes against how the server behaves", () => {
       ],
       active: 2,
     });
-    await page.getByRole("button", { name: "Change" }).click();
+    await page.getByRole("button", { name: "Change", exact: true }).click();
     const notice = sheet(page).getByTestId("branches-fixed");
     await expect(notice).toContainText(
       "Your organization's rules fix the branches for this repository. An organization administrator can change that in Organization rules.",
@@ -743,7 +743,7 @@ test.describe("the two writes against how the server behaves", () => {
       profiles: [{ revision: 1, branches: ["main"], fixed: true }],
       active: 1,
     });
-    await page.getByRole("button", { name: "Change" }).click();
+    await page.getByRole("button", { name: "Change", exact: true }).click();
     const notice = sheet(page).getByTestId("branches-fixed");
     await expect(notice).toContainText(
       "An organization administrator can change that in Organization rules.",
@@ -762,7 +762,7 @@ test.describe("the two writes against how the server behaves", () => {
       ],
       active: 2,
     });
-    await page.getByRole("button", { name: "Change" }).click();
+    await page.getByRole("button", { name: "Change", exact: true }).click();
     // No rules in the chosen version: they stop applying, said and shown as a danger.
     await sheet(page).getByRole("button", { name: "Use version 1" }).click();
     const confirm = page.getByRole("alertdialog", { name: "Use version 1?" });
@@ -796,7 +796,7 @@ test.describe("the two writes against how the server behaves", () => {
 
   test("Use version over a repository without rules is the ordinary confirmation", async ({ page }) => {
     await open(page, { profiles: SETTINGS, active: 2 });
-    await page.getByRole("button", { name: "Change" }).click();
+    await page.getByRole("button", { name: "Change", exact: true }).click();
     await sheet(page).getByRole("button", { name: "Use version 1" }).click();
     const confirm = page.getByRole("alertdialog", { name: "Use version 1?" });
     await expect(confirm.getByTestId("use-rules-stop")).toHaveCount(0);
@@ -806,7 +806,7 @@ test.describe("the two writes against how the server behaves", () => {
 
   test("values the server does not accept are named as such", async ({ page }) => {
     await open(page, { ...WORLD, save: "rejected" });
-    await page.getByRole("button", { name: "Change" }).click();
+    await page.getByRole("button", { name: "Change", exact: true }).click();
     await page.getByRole("button", { name: "Save and use these settings" })
       .click();
     await expect(
@@ -818,7 +818,7 @@ test.describe("the two writes against how the server behaves", () => {
 
   test("a control character in a branch is refused in words, with nothing sent", async ({ page }) => {
     const { seen } = await open(page, WORLD);
-    await page.getByRole("button", { name: "Change" }).click();
+    await page.getByRole("button", { name: "Change", exact: true }).click();
     await page.getByLabel("Branches Bakery may work from").fill("main\u0000x");
     await page.getByRole("button", { name: "Save and use these settings" })
       .click();
@@ -1487,7 +1487,7 @@ test.describe("after a check: a person's version over a check-made one, and a fa
 
   test("the sheet says a save after a check means running the check again, and the save is a person's plain version", async ({ page }) => {
     const { seen } = await open(page, CHECKED);
-    await page.getByRole("button", { name: "Change" }).click();
+    await page.getByRole("button", { name: "Change", exact: true }).click();
     await expect(
       page.getByText(
         "This saves version 3 and puts it in use. Run the readiness check again afterwards: until it passes, tasks stop at the steps where Bakery runs its checks. Tasks already running keep version 2.",
@@ -1545,7 +1545,7 @@ test.describe("after a check: a person's version over a check-made one, and a fa
       page.getByText("Bakery can start tasks here.", { exact: true }),
     ).toBeVisible();
     // The sheet and the page agree: the version in use came from a passed check.
-    await page.getByRole("button", { name: "Change" }).click();
+    await page.getByRole("button", { name: "Change", exact: true }).click();
     await expect(
       page.getByText(/Run the readiness check again afterwards/),
     ).toBeVisible();
@@ -1559,7 +1559,7 @@ test.describe("after a check: a person's version over a check-made one, and a fa
 
   test("using a person's version over a check-made one adds the run-the-check sentence; using a check-made one does not", async ({ page }) => {
     await open(page, CHECKED);
-    await page.getByRole("button", { name: "Change" }).click();
+    await page.getByRole("button", { name: "Change", exact: true }).click();
     await page.getByRole("button", { name: "Use version 1" }).click();
     const confirm = page.getByRole("alertdialog", { name: "Use version 1?" });
     await expect(confirm).toContainText(
@@ -1578,7 +1578,7 @@ test.describe("after a check: a person's version over a check-made one, and a fa
       ],
       active: 3,
     });
-    await page.getByRole("button", { name: "Change" }).click();
+    await page.getByRole("button", { name: "Change", exact: true }).click();
     await page.getByRole("button", { name: "Use version 2" }).click();
     const confirm = page.getByRole("alertdialog", { name: "Use version 2?" });
     await expect(confirm).toContainText("New tasks use version 2.");
@@ -1599,7 +1599,7 @@ test.describe("after a check: a person's version over a check-made one, and a fa
       "2 of 3 required checks did not pass",
       { timeout: 15_000 },
     );
-    await page.getByRole("button", { name: "Change" }).click();
+    await page.getByRole("button", { name: "Change", exact: true }).click();
     // Version 3 (the candidate) is stored but not listed; the next free number is 4.
     await expect(page.getByTestId("profile-version-3")).toHaveCount(0);
     await expect(page.getByTestId("profile-version-2")).toBeVisible();
@@ -1628,7 +1628,7 @@ test.describe("a locked repository's versions", () => {
 
   test("says a version works from other branches instead of offering Use", async ({ page }) => {
     await open(page, LOCKED);
-    await page.getByRole("button", { name: "Change" }).click();
+    await page.getByRole("button", { name: "Change", exact: true }).click();
     const diverging = page.getByTestId("profile-version-1");
     await expect(diverging).toContainText("Works from other branches");
     // design-ux's ruling: muted body text where the control was, not a badge.
@@ -1660,7 +1660,7 @@ test.describe("a locked repository's versions", () => {
       ],
       active: 2,
     });
-    await page.getByRole("button", { name: "Change" }).click();
+    await page.getByRole("button", { name: "Change", exact: true }).click();
     await expect(
       page.getByTestId("profile-version-1").getByRole("button", {
         name: "Use version 1",
@@ -1685,7 +1685,7 @@ test.describe("a locked repository's versions", () => {
       ],
       active: 2,
     });
-    await page.getByRole("button", { name: "Change" }).click();
+    await page.getByRole("button", { name: "Change", exact: true }).click();
     await expect(
       page.getByTestId("profile-version-1").getByRole("button", {
         name: "Use version 1",

@@ -129,7 +129,7 @@ for (
       );
       await expect(page.getByText('No repositories match "zzz"'))
         .toBeVisible();
-      await page.getByRole("button", { name: "Clear search" }).click();
+      await page.getByRole("button", { name: "Clear search" }).last().click();
       await expect(page.getByText("acme/shop")).toBeVisible();
     });
 
