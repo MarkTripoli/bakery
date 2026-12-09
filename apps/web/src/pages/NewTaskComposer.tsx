@@ -1163,9 +1163,8 @@ export function NewTaskComposer(
                     : t(
                       `tasks.composer.branch.refusal.${branchCheck.refusal}`,
                       {
-                        name: branchCheck.refusal === "forbidden" ||
-                            branchCheck.refusal ===
-                              "branch_source_not_connected"
+                        name: branchCheck.refusal ===
+                            "branch_source_not_connected"
                           ? repository?.defaultBranch ?? branchCheck.name
                           : branchCheck.name,
                       },

@@ -3093,6 +3093,21 @@ const onboarding = (status: string, profile: string | null) => ({
 });
 
 async function mockBranches(page: Page) {
+  await page.route("**/v1/agent-defaults/options*", (route) =>
+    route.fulfill({
+      json: {
+        items: [{
+          agentId: "00000000-0000-4000-8000-000000000411",
+          name: "Codex",
+          state: "ready",
+        }],
+        nextCursor: null,
+      },
+    }));
+  await page.route(
+    "**/v1/workers?*",
+    (route) => route.fulfill({ json: { items: [worker()], nextCursor: null } }),
+  );
   await page.route(
     `**/v1/repositories/${repositoryId}/branches*`,
     (route) =>
@@ -3192,4 +3207,30 @@ test("a branch that was deleted is refused in plain words and nothing is created
   expect(seen.tasks).toHaveLength(0);
   expect(seen.runs).toHaveLength(0);
   await expect(field.start(page)).toBeEnabled();
+});
+
+test("a member who cannot inspect branches is told which branch was refused", async ({ page }) => {
+  const seen = await mockComposer(page);
+  await mockBranches(page);
+  await page.route(
+    `**/v1/repositories/${repositoryId}/onboarding-runs`,
+    (route) =>
+      route.fulfill({
+        status: 403,
+        contentType: "application/problem+json",
+        json: problem(403, "AUTH_FORBIDDEN"),
+      }),
+  );
+  await page.goto("/tasks/new");
+  await fill(page);
+  await page.getByRole("combobox", { name: "Branch" }).selectOption(
+    startBranch,
+  );
+  await field.start(page).click();
+  await expect(
+    page.getByRole("alert").filter({
+      hasText: `Only an admin can start a task from ${startBranch}.`,
+    }),
+  ).toBeVisible();
+  expect(seen.tasks).toHaveLength(0);
 });
