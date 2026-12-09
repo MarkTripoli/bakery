@@ -173,7 +173,7 @@ Deno.test("an admin reads the spend setting, turns it on and off, and a stale ve
     await staleFirst.body?.cancel();
     assertEquals(await read(), { enforceLimits: false, version: 0 });
     assertEquals(
-      await expectJson(await save(true, 0), 200),
+      await expectJson(await save(true), 200),
       { enforceLimits: true, version: 1 },
     );
     assertEquals(await read(), { enforceLimits: true, version: 1 });
