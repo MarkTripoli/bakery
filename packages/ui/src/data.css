@@ -3204,13 +3204,13 @@
 .ui-data-table[data-row-links="true"]
   tbody td:first-child
   a:first-of-type:focus-visible {
-  outline: none;
+  outline-width: var(--border-none);
 }
 .ui-data-table[data-row-links="true"]
   tbody td:first-child
   a:first-of-type:focus-visible::after {
   outline: var(--focus-width) solid var(--accent);
-  outline-offset: calc(var(--focus-width) * -1);
+  outline-offset: var(--focus-offset-inset);
 }
 .ui-data-table thead th[aria-sort="ascending"] button::after {
   content: " \2191";
