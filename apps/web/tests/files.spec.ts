@@ -278,6 +278,8 @@ for (
       await expect(docs).toContainText("34 files");
       await expect(docs).toContainText("1.2 GB");
       await expect(docs).not.toContainText("Counting");
+      await page.mouse.move(700, 700);
+      await still(page, "files-folder-totals");
     });
 
     test("the list sorts by Size, Changed or Name, keeps folders first, and the sort lives in the address", async ({ page }) => {
@@ -301,6 +303,8 @@ for (
       );
       expect(names[0]).toBe("docs");
       expect(names.indexOf("demo.webm")).toBeLessThan(names.indexOf("plan.md"));
+      await page.mouse.move(700, 700);
+      await still(page, "files-sorted");
       await page.reload();
       await expect.poll(() => seen.orders.at(-1)).toBe("size:desc");
     });
@@ -339,6 +343,8 @@ for (
       await page.reload();
       await expect(handle).toHaveAttribute("aria-valuenow", String(after));
       await expect(page.getByTestId("file-details")).toBeVisible();
+      await page.mouse.move(700, 700);
+      await still(page, "files-split-resized");
     });
 
     test("opening a folder from the top goes down the breadcrumb", async ({ page }) => {
@@ -1681,6 +1687,12 @@ for (const width of [800, 1024, 1200]) {
       await expect(page.getByRole("link", { name: "Back to media" }))
         .toBeVisible();
       await expect(details.locator("pre")).toContainText("Line 40");
+      await still(page, `files-file-page-${width}`);
+      await details.getByRole("button", { name: "Next file" }).click();
+      await expect(page).not.toHaveURL(new RegExp(`file=${uuid(49)}`));
+      await expect(page).toHaveURL(/file=/);
+      await details.getByRole("button", { name: "Previous file" }).click();
+      await expect(page).toHaveURL(new RegExp(`file=${uuid(49)}`));
       const overflow = await page.evaluate(() =>
         document.documentElement.scrollWidth -
         document.documentElement.clientWidth

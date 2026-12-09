@@ -572,30 +572,30 @@ export function FileDetails(
         : null}
       {phone && pager !== undefined
         ? (
-          <UI.Inline variant="between" gap="compact">
-            <UI.Button
-              variant="quiet"
-              aria-disabled={pager.onPrevious === undefined}
-              aria-label={translate("files.viewer.previous")}
-              onClick={pager.onPrevious}
-            >
-              ‹
-            </UI.Button>
+          <UI.Stack gap="compact">
             <UI.Text variant="muted">
               {translate("files.viewer.position", {
                 index: pager.index,
                 count: pager.count,
               })}
             </UI.Text>
-            <UI.Button
-              variant="quiet"
-              aria-disabled={pager.onNext === undefined}
-              aria-label={translate("files.viewer.next")}
-              onClick={pager.onNext}
-            >
-              ›
-            </UI.Button>
-          </UI.Inline>
+            <UI.Inline variant="actions" gap="compact">
+              <UI.Button
+                variant="secondary"
+                aria-disabled={pager.onPrevious === undefined}
+                onClick={pager.onPrevious}
+              >
+                {translate("files.viewer.previous")}
+              </UI.Button>
+              <UI.Button
+                variant="secondary"
+                aria-disabled={pager.onNext === undefined}
+                onClick={pager.onNext}
+              >
+                {translate("files.viewer.next")}
+              </UI.Button>
+            </UI.Inline>
+          </UI.Stack>
         )
         : null}
       <UI.Inline variant="between" gap="compact" data-header="named">
