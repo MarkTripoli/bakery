@@ -128,10 +128,12 @@ import type {
   ProviderSignInStatus,
   PullRequestListResponse,
   QuestionListResponse,
+  ReferenceSearchResponse,
   RepositoryEffectiveRulesResponse,
   RepositoryListResponse,
   RepositoryBranchListResponse,
   RepositoryOnboardingResponse,
+  RepositoryCheckHostsResponse,
   RepositoryProfileListResponse,
   RepositoryProfileObservationResponse,
   RepositoryResponse,
@@ -3379,6 +3381,35 @@ export function repositoryQueryOptions(
   });
 }
 
+export function repositoryCheckHostsQueryOptions(
+  client: Pick<BakeryApiClient, "getRepositoryCheckHosts">,
+  scope: ApiScope,
+  repositoryId: string,
+) {
+  return queryOptions<RepositoryCheckHostsResponse, ApiFailure>({
+    queryKey: protectedQueryKey(scope, "repositoryCheckHosts.get", {
+      id: repositoryId,
+    }),
+    queryFn: async ({ signal }) => {
+      if (!scope.organizationId) {
+        throw { kind: "invalid-response", status: 0 } satisfies ApiFailure;
+      }
+      const hosts = unwrap(
+        await client.getRepositoryCheckHosts({
+          organizationId: scope.organizationId,
+          repositoryId,
+          signal,
+        }),
+      );
+      if (signal.aborted || hosts.repositoryId !== repositoryId) {
+        throw { kind: "invalid-response", status: 200 } satisfies ApiFailure;
+      }
+      return hosts;
+    },
+    retry: retryNetworkOnce,
+  });
+}
+
 export function repositoryProfilesListQueryOptions(
   client: Pick<BakeryApiClient, "listRepositoryProfiles">,
   scope: ApiScope,
@@ -4394,6 +4425,26 @@ export function attachableSkillsQueryOptions(
     },
     enabled: Boolean(scope.organizationId),
     retry: retryNetworkOnce,
+  });
+}
+
+export function referenceSearchQueryOptions(
+  client: Pick<BakeryApiClient, "searchReferences">,
+  scope: ApiScope,
+  query: string,
+) {
+  return queryOptions<ReferenceSearchResponse, ApiFailure>({
+    queryKey: protectedQueryKey(scope, "references.search", { query }),
+    queryFn: async ({ signal }) =>
+      unwrap(
+        await client.searchReferences({
+          organizationId: requireOrganization(scope),
+          query,
+          limit: 5,
+          signal,
+        }),
+      ),
+    staleTime: 30_000,
   });
 }
 

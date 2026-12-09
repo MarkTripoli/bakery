@@ -6,6 +6,7 @@ import type {
   RepositoryResponse,
 } from "../../api/client.ts";
 import { useConnectivity } from "../../app/connectivity.ts";
+import { focusAfterPaint } from "../../app/focus.ts";
 import { useShellViewport } from "../../app/responsive.ts";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
 import { LoadingArea, useOffline } from "../../shell/offline-read.tsx";
@@ -20,7 +21,10 @@ import {
   resultOrder,
   type SkipReason,
 } from "./check-state.ts";
+import { CHECK_HOSTS_CARD } from "./CheckHostsCard.tsx";
+import { isHostName } from "./check-hosts-state.ts";
 import { isCheckMade } from "./repository-state.ts";
+import { LINK_SLOT, withLink } from "../with-link.tsx";
 import type { CheckInfo } from "./use-check-view.ts";
 import { type StartFailureKind, useStartCheck } from "./use-readiness-check.ts";
 
@@ -145,8 +149,41 @@ export function ReadinessStep(
         CHECK_NAME_KEYS[result.template]
       }` as never,
     );
-  const reasonOf = (result: CheckResult, outcome: CheckOutcome) => {
-    const sentence = result.reason === "tool_missing"
+  const hostsLink = (
+    <UI.Link
+      variant="sentence"
+      href={`#${CHECK_HOSTS_CARD}`}
+      onClick={(event) => {
+        event.preventDefault();
+        const card = globalThis.document.querySelector(
+          `[data-testid="${CHECK_HOSTS_CARD}"]`,
+        );
+        card?.scrollIntoView({ block: "start" });
+        focusAfterPaint(() =>
+          card?.querySelector("button, [data-check-hosts-note]")
+        );
+      }}
+    >
+      {translate("projects.repository.hosts.title" as never)}
+    </UI.Link>
+  );
+  const reasonOf = (result: CheckResult, outcome: CheckOutcome): ReactNode => {
+    const blocked = result.reason === "blocked_host"
+      ? (result.blockedHosts ?? []).filter(isHostName)
+      : null;
+    const sentence = blocked !== null
+      ? translate(
+        (blocked.length === 0
+          ? "projects.repository.check.reason.networkBlocked"
+          : "projects.repository.check.reason.blockedHost") as never,
+        {
+          check: nameOf(result),
+          hosts: blocked.join(", "),
+          count: blocked.length,
+          link: LINK_SLOT,
+        },
+      )
+      : result.reason === "tool_missing"
       ? (() => {
         const tools = missingTools(outcome.host);
         return tools.length === 0
@@ -163,11 +200,12 @@ export function ReadinessStep(
         }` as never,
       );
     // An optional check that did not pass says what that costs: nothing.
-    return result.required
+    const text = result.required
       ? sentence
       : `${sentence} ${
         translate("projects.repository.check.reason.optionalSuffix" as never)
       }`;
+    return blocked === null ? text : withLink(text, hostsLink);
   };
   const fileList = (paths: readonly string[], count: number) =>
     count <= SHOWN_FILES

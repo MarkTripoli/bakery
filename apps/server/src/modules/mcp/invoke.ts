@@ -100,6 +100,7 @@ export type McpPinnedStatePort = {
     automationVersionId?: string | null;
     /** The person who started the run, or null when none did. */
     startedByPrincipalId?: string | null;
+    taskId?: string | null;
   }): Promise<McpPinnedState | null>;
 };
 
@@ -163,6 +164,7 @@ export type McpInvokeInput =
      * it. An organization connection does not read this.
      */
     startedByPrincipalId?: string | null;
+    taskId?: string | null;
     /** The caller's deadline: aborting it aborts the call to the server. */
     signal?: AbortSignal;
     onSend?: () => Promise<void>;
@@ -391,6 +393,7 @@ export async function invokeMcpTool(
     skillVersionOwnerId: rawInput.skillVersionOwnerId ?? null,
     automationVersionId: rawInput.automationVersionId ?? null,
     startedByPrincipalId: rawInput.startedByPrincipalId ?? null,
+    taskId: rawInput.taskId ?? null,
   });
   if (state === null) {
     // An unknown connection is a denial, not an empty pass. Falling through to

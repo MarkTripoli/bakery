@@ -428,6 +428,7 @@ Deno.test("every task action has one fail-closed HTTP case", async () => {
     targetGet: () => null as never,
     targetSave: () => null as never,
     referencesResolve: () => null as never,
+    referencesSearch: () => null as never,
     referencesList: () => null as never,
     runsCreate: () => null as never,
     runsList: () => null as never,
@@ -519,6 +520,10 @@ Deno.test("every task action has one fail-closed HTTP case", async () => {
         body: JSON.stringify({ urls: ["https://github.com/acme/storefront"] }),
         headers: { "content-type": "application/json" },
       }),
+    ],
+    [
+      "references.search",
+      new Request("http://test/v1/references/search?query=a"),
     ],
     [
       "taskReferences.list",

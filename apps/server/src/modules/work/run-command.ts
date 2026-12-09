@@ -39,7 +39,11 @@ import type {
 import { planReviewLoopLimits } from "../review-loop/limits.ts";
 import { stepSkillSnapshot, taskSkillPins } from "./skill-references.ts";
 import type { PgTransactionClient } from "../../platform/database.ts";
-import { assertStepSkillsAllowed } from "../catalog/skill-use-grants.ts";
+import {
+  assertCalledStepSkillsAllowed,
+  assertStepSkillsAllowed,
+} from "../catalog/skill-use-grants.ts";
+import { loadCalledWorkflows } from "../workflows/called-workflows.ts";
 import { nextOrganizationSequence } from "../../platform/event-clock.ts";
 import { canonicalJson, sha256Hex } from "../../platform/canonical-json.ts";
 import { requireWorkTransaction } from "./work-transaction.ts";
@@ -373,7 +377,7 @@ async function stepSkillsSection(
   transaction: PgTransactionClient,
   organizationId: string,
   document: WorkflowSemanticDocument,
-  authored: unknown,
+  authored: readonly unknown[],
 ): Promise<Pick<RunSnapshot, "stepSkills">> {
   const stepSkills = await stepSkillSnapshot(
     transaction,
@@ -1225,6 +1229,15 @@ export async function createRunCommand(
     workflowId: workflow.workflow_id,
     definition: workflow.normalized_spec,
   });
+  const calledWorkflows = await loadCalledWorkflows(
+    transaction,
+    organizationId,
+    workflow.normalized_spec,
+  );
+  await assertCalledStepSkillsAllowed(transaction, {
+    organizationId,
+    calls: calledWorkflows,
+  });
 
   const namedBudgetUsd = input.budgetLimitUsd ?? preset?.defaultBudgetLimitUsd;
   const budgetLimitUsd = capBudgetAtWorkflowCeiling(
@@ -1583,7 +1596,7 @@ export async function createRunCommand(
       transaction,
       organizationId,
       planAdmission.document,
-      workflow.normalized_spec,
+      [workflow.normalized_spec, ...calledWorkflows.values()],
     ),
     ...(references.skills.length === 0 ? {} : {
       taskSkills: await taskSkillPins(

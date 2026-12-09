@@ -36,6 +36,14 @@ import {
   WORKER_OFFLINE_AFTER_SECONDS,
 } from "@bakery/persistence";
 import { requireWorkTransaction } from "../work/work-transaction.ts";
+import {
+  detectCheckHostDefaults,
+  type PackageFile,
+  sourcePackageFiles,
+} from "./check-host-rules.ts";
+import { recordCheckHostDefaults } from "./check-hosts.ts";
+import { detectPreviewCommandDefault } from "./preview-command-rules.ts";
+import { recordPreviewCommandDefault } from "./preview-command.ts";
 
 type LockedRepository = {
   id: string;
@@ -281,11 +289,14 @@ async function onboardRepository(
   if (branch !== undefined && operatorMapped) {
     startBranchRefusal("branch_source_not_connected");
   }
+  const registryFiles: PackageFile[] = [];
   const envelope = operatorMapped
     ? await inspectTrustedRepositorySource(
       scope,
       await createTrustedRepositoryResolver().resolve(trustedScope),
       context.signal,
+      "full",
+      registryFiles,
     )
     : await inspectConnectedRepository(
       transaction,
@@ -293,7 +304,26 @@ async function onboardRepository(
       scope,
       context.signal,
       branch,
+      registryFiles,
     );
+  if (branch === undefined) {
+    const packageFiles = sourcePackageFiles({
+      entries: envelope.entries,
+      skipped: envelope.source.skipped.entries,
+    }, registryFiles);
+    await recordCheckHostDefaults(
+      transaction,
+      organizationId,
+      repositoryId,
+      detectCheckHostDefaults(packageFiles),
+    );
+    await recordPreviewCommandDefault(
+      transaction,
+      organizationId,
+      repositoryId,
+      detectPreviewCommandDefault(packageFiles),
+    );
+  }
   const observedConfig = deriveObservedConfig(
     branch === undefined
       ? config.data
@@ -407,7 +437,8 @@ async function inspectConnectedRepository(
     repositoryId: string;
   },
   signal: AbortSignal,
-  branch?: string,
+  branch: string | undefined,
+  registryFiles: PackageFile[],
 ) {
   const snapshot = await fetchConnectedRepositorySnapshot(
     transaction,
@@ -422,6 +453,7 @@ async function inspectConnectedRepository(
       snapshot,
       signal,
       "snapshot",
+      registryFiles,
     );
   } catch (error) {
     if (error instanceof RepositoryInspectionError) inspectionRefusal(error);

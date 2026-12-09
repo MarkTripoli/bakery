@@ -502,6 +502,11 @@ export type WorkflowStepSkill = WorkflowVersionSkills["items"][number];
 /** One skill as the picker lists it: its name and scope, and the active version people attach. */
 export type SkillResponse = ClientOutputMap["Skill"];
 export type SkillListResponse = ClientOutputMap["Page<Skill>"];
+export type ReferenceSearchResponse = ClientOutputMap["ReferenceSearchResults"];
+export type ReferenceSearchGroup = ReferenceSearchResponse["groups"][number];
+export type ReferenceSearchItem = ReferenceSearchGroup["items"][number];
+export type ReferenceResolution = ClientOutputMap["ReferenceResolution"];
+export type ResolvedReference = ReferenceResolution["items"][number];
 /** Who a skill belongs to: comes with Bakery, the organization's, or one person's own. */
 export type SkillScope = SkillResponse["scope"];
 /** One revision of a skill, draft, published or retired, with its file manifest. */
@@ -550,6 +555,10 @@ export type AgentDefinitionListResponse =
   ClientOutputMap["Page<AgentDefinition>"];
 export type RepositoryResponse = ClientOutputMap["Repository"];
 export type RepositoryProfileResponse = ClientOutputMap["RepositoryProfile"];
+export type RepositoryCheckHostsResponse =
+  ClientOutputMap["RepositoryCheckHosts"];
+export type RepositoryCheckHostEntry =
+  RepositoryCheckHostsResponse["hosts"][number];
 /** The rules in force for one repository, each with where it came from, and what could check them. */
 export type RepositoryEffectiveRulesResponse =
   ClientOutputMap["RepositoryEffectiveRules"];
@@ -2695,6 +2704,19 @@ export type BakeryApiClient = {
     readonly limit?: number;
     readonly signal?: AbortSignal;
   }) => Promise<ApiResult<SkillListResponse>>;
+  readonly searchReferences: (options: {
+    readonly organizationId: string;
+    readonly query?: string;
+    readonly kind?: ReferenceSearchItem["kind"];
+    readonly cursor?: string;
+    readonly limit?: number;
+    readonly signal?: AbortSignal;
+  }) => Promise<ApiResult<ReferenceSearchResponse>>;
+  readonly resolveReferences: (options: {
+    readonly organizationId: string;
+    readonly urls: readonly string[];
+    readonly signal?: AbortSignal;
+  }) => Promise<ApiResult<ReferenceResolution>>;
   /** One skill the caller can see. */
   readonly getSkill: (options: {
     readonly organizationId: string;
@@ -3233,6 +3255,19 @@ export type BakeryApiClient = {
     readonly limit?: number;
     readonly signal?: AbortSignal;
   }) => Promise<ApiResult<RepositoryProfileListResponse>>;
+  readonly getRepositoryCheckHosts: (options: {
+    readonly organizationId: string;
+    readonly repositoryId: string;
+    readonly signal?: AbortSignal;
+  }) => Promise<ApiResult<RepositoryCheckHostsResponse>>;
+  readonly putRepositoryCheckHosts: (options: {
+    readonly organizationId: string;
+    readonly repositoryId: string;
+    readonly hosts: readonly string[];
+    readonly version: number;
+    readonly idempotencyKey: string;
+    readonly signal?: AbortSignal;
+  }) => Promise<ApiResult<RepositoryCheckHostsResponse>>;
   readonly createRepositoryProfile: (options: {
     readonly organizationId: string;
     readonly repositoryId: string;
@@ -8830,6 +8865,39 @@ export function createBakeryApiClient({
       }
     },
 
+    async searchReferences(options) {
+      organizationId = options.organizationId;
+      try {
+        const data = await client.actions["references.search"](
+          {
+            ...(options.query === undefined ? {} : { query: options.query }),
+            ...(options.kind === undefined ? {} : { kind: options.kind }),
+            ...(options.cursor === undefined ? {} : { cursor: options.cursor }),
+            ...(options.limit === undefined ? {} : { limit: options.limit }),
+          },
+          { signal: options.signal },
+        );
+        return { ok: true, data };
+      } catch (error) {
+        return failed(error);
+      } finally {
+        organizationId = undefined;
+      }
+    },
+    async resolveReferences(options) {
+      organizationId = options.organizationId;
+      try {
+        const data = await client.actions["references.resolve"](
+          { urls: [...options.urls] },
+          { signal: options.signal },
+        );
+        return { ok: true, data };
+      } catch (error) {
+        return failed(error);
+      } finally {
+        organizationId = undefined;
+      }
+    },
     async listSkills(options) {
       organizationId = options.organizationId;
       try {
@@ -10318,6 +10386,40 @@ export function createBakeryApiClient({
         const data = await client.actions["projects.roles.resolve"](
           { applicationId: options.applicationId, ...options.input },
           { signal: options.signal },
+        );
+        return { ok: true, data };
+      } catch (error) {
+        return failed(error);
+      } finally {
+        organizationId = undefined;
+      }
+    },
+
+    async getRepositoryCheckHosts(options) {
+      organizationId = options.organizationId;
+      try {
+        const data = await client.actions["repositoryCheckHosts.get"](
+          { id: options.repositoryId },
+          { signal: options.signal },
+        );
+        return { ok: true, data };
+      } catch (error) {
+        return failed(error);
+      } finally {
+        organizationId = undefined;
+      }
+    },
+
+    async putRepositoryCheckHosts(options) {
+      organizationId = options.organizationId;
+      try {
+        const data = await client.actions["repositoryCheckHosts.put"](
+          { id: options.repositoryId, hosts: [...options.hosts] },
+          {
+            ifMatch: `"${options.version}"`,
+            idempotencyKey: options.idempotencyKey,
+            signal: options.signal,
+          },
         );
         return { ok: true, data };
       } catch (error) {

@@ -177,10 +177,33 @@ export async function assertStepSkillsAllowed(
     code: "STATE_CONFLICT",
     params: {
       reason: "step_skill_stopped",
+      workflowId: facts.workflowId,
       step: stepPointer(stopped.segments),
       skillVersionId: stopped.versionId,
     },
   });
+}
+
+export async function assertCalledStepSkillsAllowed(
+  transaction: PgTransactionClient,
+  facts: Readonly<{
+    organizationId: string;
+    calls: ReadonlyMap<string, unknown>;
+  }>,
+): Promise<void> {
+  if (facts.calls.size === 0) return;
+  const owners = await transaction.query<{ id: string; workflow_id: string }>(
+    `select id, workflow_id from bakery.workflow_versions
+      where organization_id = $1 and id = any($2::uuid[])`,
+    [facts.organizationId, [...facts.calls.keys()]],
+  );
+  for (const { id, workflow_id } of owners.rows) {
+    await assertStepSkillsAllowed(transaction, {
+      organizationId: facts.organizationId,
+      workflowId: workflow_id,
+      definition: facts.calls.get(id.toLowerCase()),
+    });
+  }
 }
 
 /**

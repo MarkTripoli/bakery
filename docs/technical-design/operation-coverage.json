@@ -296,6 +296,17 @@
         "contains": "/previews"
       }
     },
+    "worker.previewTunnel": {
+      "state": "served-outside-registry",
+      "route": {
+        "file": "apps/server/src/modules/execution/routes.ts",
+        "literal": "/v1/worker/attempts/:id/previews/tunnel"
+      },
+      "test": {
+        "file": "tests/unit/preview-tunnel-route-admits-only-the-lease-holder_test.ts",
+        "contains": "previews/tunnel"
+      }
+    },
     "worker.register": {
       "state": "served-outside-registry",
       "route": {
@@ -729,7 +740,7 @@
       },
       "organization_spend_settings": {
         "module": "agents",
-        "migration": "apps/server/src/modules/agents/migrations/bakery/0435_organization_spend_settings.sql"
+        "migration": "apps/server/src/modules/agents/migrations/bakery/0441_organization_spend_settings.sql"
       },
       "organization_sso_settings": {
         "module": "auth",
@@ -1058,6 +1069,10 @@
       "storage_file_versions": {
         "module": "knowledge",
         "migration": "apps/server/src/modules/knowledge/migrations/bakery/0249_storage_working_areas.sql"
+      },
+      "storage_folder_totals": {
+        "module": "knowledge",
+        "migration": "apps/server/src/modules/knowledge/migrations/bakery/0440_storage_folder_totals.sql"
       },
       "storage_snapshot_files": {
         "module": "knowledge",

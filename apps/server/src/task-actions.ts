@@ -75,6 +75,12 @@ export type TaskActionHandlers = {
   ) =>
     | z.output<typeof contractSchemas.ReferenceResolution>
     | Promise<z.output<typeof contractSchemas.ReferenceResolution>>;
+  referencesSearch: (
+    context: ActionContext,
+    input: z.output<typeof contractSchemas.ReferenceSearchQuery>,
+  ) =>
+    | z.output<typeof contractSchemas.ReferenceSearchResults>
+    | Promise<z.output<typeof contractSchemas.ReferenceSearchResults>>;
   referencesList: (
     context: ActionContext,
     input: z.output<typeof contractSchemas.IdPath>,
@@ -241,6 +247,15 @@ export function createTaskActionRegistry(
     successStatus: 200,
     policy,
     handler: handlers.referencesResolve,
+  });
+  registry.register({
+    name: TaskImplementedAction.ReferencesSearch,
+    method: HttpMethod.Get,
+    path: "/v1/references/search",
+    input: contractSchemas.ReferenceSearchQuery,
+    output: contractSchemas.ReferenceSearchResults,
+    policy,
+    handler: handlers.referencesSearch,
   });
   registry.register({
     name: TaskImplementedAction.TaskReferencesList,

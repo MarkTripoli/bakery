@@ -667,6 +667,75 @@ test("an approval that ended without a decision is closed and the card is clean"
   }
 });
 
+test("a check that needed a blocked host is named on the card, with the hosts when known", () => {
+  const blockedCheck = check({
+    id: "c1",
+    checkId: "deno check",
+    result: "failed",
+    reason: "blocked_host",
+    blockedHosts: ["jsr.io"],
+    evidenceVersionId: "7e1e0c9a-0000-4000-8000-000000000001",
+  });
+  const withoutHosts = check({
+    id: "c2",
+    checkId: "tests",
+    result: "failed",
+    reason: "blocked_host",
+  });
+  assertEquals(deliveryModel(clean({ checks: [blockedCheck] })).now, {
+    kind: "checksFailed",
+    failed: 1,
+    blocked: [{
+      name: "deno check",
+      hosts: ["jsr.io"],
+      evidenceVersionId: "7e1e0c9a-0000-4000-8000-000000000001",
+    }],
+  });
+  assertEquals(
+    deliveryModel(clean({ checks: [withoutHosts] })).now,
+    {
+      kind: "checksFailed",
+      failed: 1,
+      blocked: [{ name: "tests", hosts: [], evidenceVersionId: null }],
+    },
+  );
+  assertEquals(
+    deliveryModel(clean({
+      checks: [check({ id: "c3", checkId: "tests", result: "failed" })],
+    })).now,
+    { kind: "checksFailed", failed: 1 },
+  );
+});
+
+test("every blocked-host check is one of the checks counted as not passed", () => {
+  const now = deliveryModel(clean({
+    checks: [
+      check({
+        id: "c1",
+        checkId: "deno check",
+        result: "failed",
+        reason: "blocked_host",
+        blockedHosts: ["jsr.io"],
+      }),
+      check({ id: "c2", checkId: "tests", result: "failed" }),
+      check({ id: "c3", checkId: "lint", result: "unavailable" }),
+      check({ id: "c4", checkId: "build", result: "canceled" }),
+      check({
+        id: "c5",
+        checkId: "older",
+        result: "failed",
+        reason: "blocked_host",
+        headSha: OLD,
+        createdAt: "2026-11-13T09:00:00.000Z",
+      }),
+    ],
+  })).now;
+  assert(now.kind === "checksFailed");
+  assertEquals(now.failed, 4);
+  assertEquals(now.blocked?.map((entry) => entry.name), ["deno check"]);
+  assert((now.blocked?.length ?? 0) <= now.failed);
+});
+
 test("failed checks come before an open approval, and a pause before both", () => {
   const failing = clean({
     checks: [check({ id: "c1", checkId: "tests", result: "failed" })],

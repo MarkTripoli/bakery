@@ -13,6 +13,7 @@ import {
   stdioWorkDir,
 } from "./stdio-mcp.ts";
 import { endpointKey, parseEgressList } from "./egress.ts";
+import { EGRESS_GATEWAY_KEY } from "./egress-gateway.ts";
 import { DF_EXECUTABLE } from "./machine-checks.ts";
 import { assertAbsolutePath } from "./storage.ts";
 import {
@@ -115,6 +116,7 @@ export type WorkerConfig = {
   scriptedHarnessDir?: string;
   codingHarness?: CodingHarnessConfig;
   codingHarnesses?: readonly CodingHarnessConfig[];
+  checkBwrap?: string;
   /**
    * Directory holding the Claude Code credentials, for the claude harness only:
    * `BAKERY_CLAUDE_AUTH_SOURCE_DIR`, else `$HOME/.claude`. Feeds both the
@@ -629,6 +631,8 @@ export const WORKER_RUNTIME_ENVIRONMENT_NAMES = [
   "BAKERY_WORKER_MCP_STDIO_PROGRAMS",
   "BAKERY_WORKER_LAUNCH_ID",
   "BAKERY_WORKER_EGRESS_ALLOW",
+  "BAKERY_WORKER_BWRAP",
+  "BAKERY_WORKER_GATEWAY_NONCE",
   "BAKERY_WORKER_SCRIPTED_HARNESS_DIR",
   "BAKERY_CLAUDE_AUTH_SOURCE_DIR",
   "BAKERY_CODEX_AUTH_SOURCE_DIR",
@@ -909,6 +913,9 @@ export function readWorkerLaunchPermissions(
     pathUnder(root, "packages/worker-bootstrap"),
     pathUnder(root, "docs/technical-design/api-catalog.json"),
     pathUnder(root, "node_modules"),
+    ...(codingHarnesses.length > 0
+      ? [pathUnder(root, "infra/exec-boundary")]
+      : []),
     ...workerRuntimeReadPaths(process.execPath, {
       codingHarness: codingHarnesses.length > 0,
     }),
@@ -951,6 +958,7 @@ export function readWorkerLaunchPermissions(
         ? [`${ingestUrl.hostname}:${ingestUrl.port || "443"}`]
         : []),
       ...harnessEgressHosts(codingHarnesses),
+      ...(codingHarnesses.length > 0 ? [EGRESS_GATEWAY_KEY] : []),
       ...parseEgressList(env.BAKERY_WORKER_EGRESS_ALLOW).map(endpointKey),
     ]),
   ];
@@ -1200,6 +1208,14 @@ export function readWorkerConfig(
       ? {
         codingHarness: harnessConfiguration.codingHarness,
         codingHarnesses,
+      }
+      : {}),
+    ...(env.BAKERY_WORKER_BWRAP?.trim()
+      ? {
+        checkBwrap: assertAbsolutePath(
+          env.BAKERY_WORKER_BWRAP.trim(),
+          "BAKERY_WORKER_BWRAP",
+        ),
       }
       : {}),
     ...(claudeAuthSourceDir ? { claudeAuthSourceDir } : {}),

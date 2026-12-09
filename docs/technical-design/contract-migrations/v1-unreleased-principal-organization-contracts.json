@@ -1,13 +1,23 @@
 {
   "id": "v1-unreleased-principal-organization-contracts",
   "fromBaseRefs": [
-    "44420a4aa1239a71cbe246e3668115ea112cd88c"
+    "40442cc1059dd72e8e890c11978c266dac77a756"
   ],
   "status": "approved",
   "allowBreaking": true,
-  "targetCompatibilityDigest": "sha256:843457dcf6c498d0666fbb1b95afe89467b4ab5bb623af3938e5b92e9af83ee4",
-  "reason": "Spend limits are an organization setting that is off by default: a batch may have no spend limit and Batch.maxSpendUsd may be null, and every member may read the setting, onto main 44420a4a. The earlier approval for 761d7e8a is displaced.",
+  "targetCompatibilityDigest": "sha256:c30e2610e4434570cbcfaa39ce82d5f36cf9acc5ede25aad201e8edbe7ddf20f",
+  "reason": "Spend limits are an organization setting that is off by default: a batch may have no spend limit and Batch.maxSpendUsd may be null, and every member may read the setting, onto main 40442cc1. The earlier approval for 5a813bc2 is displaced.",
   "priorApprovals": [
+    {
+      "id": "v1-unreleased-principal-organization-contracts",
+      "fromBaseRefs": [
+        "5a813bc2c3ef044900858e68ebd9862d8b69b3bd"
+      ],
+      "status": "displaced",
+      "allowBreaking": true,
+      "targetCompatibilityDigest": "sha256:dc89b430c920b9aac59308358b0cb91a60b46f1bcd194caea269e83ad702168d",
+      "reason": "A task may refer to an MCP connection, and a use grant may name a task instead of a workflow, so McpUseGrant.workflowId may now be null (#1531), onto main 5a813bc2. The earlier approval for 761d7e8a is displaced."
+    },
     {
       "id": "v1-unreleased-principal-organization-contracts",
       "fromBaseRefs": [

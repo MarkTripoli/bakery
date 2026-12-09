@@ -74,6 +74,22 @@ export type ProjectsActionHandlers = {
   ) =>
     | z.output<typeof contractSchemas.Repository>
     | Promise<z.output<typeof contractSchemas.Repository>>;
+  getCheckHosts: (
+    context: ActionContext,
+    input: z.output<typeof contractSchemas.IdPath>,
+  ) => Promise<z.output<typeof contractSchemas.RepositoryCheckHosts>>;
+  putCheckHosts: (
+    context: ActionContext,
+    input: z.output<typeof contractSchemas.RepositoryCheckHostsPut>,
+  ) => Promise<z.output<typeof contractSchemas.RepositoryCheckHosts>>;
+  getPreviewCommand: (
+    context: ActionContext,
+    input: z.output<typeof contractSchemas.IdPath>,
+  ) => Promise<z.output<typeof contractSchemas.RepositoryPreviewCommand>>;
+  putPreviewCommand: (
+    context: ActionContext,
+    input: z.output<typeof contractSchemas.RepositoryPreviewCommandPut>,
+  ) => Promise<z.output<typeof contractSchemas.RepositoryPreviewCommand>>;
   listRoles: (
     context: ActionContext,
     input: z.output<typeof contractSchemas.RepositoryRoleList>,
@@ -247,6 +263,50 @@ export function createProjectsActionRegistry(
     output: contractSchemas.Repository,
     policy: commandPolicy,
     handler: handlers.updateRepository,
+  });
+  const checkHostsEtag = (output: unknown) =>
+    `"${(output as { version: number }).version}"`;
+  registry.register({
+    name: ProjectsImplementedAction.RepositoryCheckHostsGet,
+    method: HttpMethod.Get,
+    path: "/v1/repositories/:id/check-hosts",
+    input: contractSchemas.IdPath,
+    output: contractSchemas.RepositoryCheckHosts,
+    policy: queryPolicy,
+    responseEtag: checkHostsEtag,
+    handler: handlers.getCheckHosts,
+  });
+  registry.register({
+    name: ProjectsImplementedAction.RepositoryCheckHostsPut,
+    method: HttpMethod.Put,
+    path: "/v1/repositories/:id/check-hosts",
+    input: contractSchemas.RepositoryCheckHostsPut,
+    output: contractSchemas.RepositoryCheckHosts,
+    policy: commandPolicy,
+    explicitIdempotency: "key",
+    successStatus: 200,
+    handler: handlers.putCheckHosts,
+  });
+  registry.register({
+    name: ProjectsImplementedAction.RepositoryPreviewCommandGet,
+    method: HttpMethod.Get,
+    path: "/v1/repositories/:id/preview-command",
+    input: contractSchemas.IdPath,
+    output: contractSchemas.RepositoryPreviewCommand,
+    policy: queryPolicy,
+    responseEtag: checkHostsEtag,
+    handler: handlers.getPreviewCommand,
+  });
+  registry.register({
+    name: ProjectsImplementedAction.RepositoryPreviewCommandPut,
+    method: HttpMethod.Put,
+    path: "/v1/repositories/:id/preview-command",
+    input: contractSchemas.RepositoryPreviewCommandPut,
+    output: contractSchemas.RepositoryPreviewCommand,
+    policy: commandPolicy,
+    explicitIdempotency: "key",
+    successStatus: 200,
+    handler: handlers.putPreviewCommand,
   });
   registry.register({
     name: ProjectsImplementedAction.RepositoryProfilesList,

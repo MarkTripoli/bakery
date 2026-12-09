@@ -90,6 +90,7 @@ export const TaskImplementedAction = Object.freeze(
     TaskTargetsGet: "taskTargets.get",
     TaskTargetsSave: "taskTargets.save",
     ReferencesResolve: "references.resolve",
+    ReferencesSearch: "references.search",
     TaskReferencesList: "taskReferences.list",
     RunsCreate: "runs.create",
     RunsList: "runs.list",
@@ -266,6 +267,10 @@ export const ProjectsImplementedAction = Object.freeze(
     RepositoriesListBranches: "repositories.listBranches",
     RepositoriesCreate: "repositories.create",
     RepositoriesUpdate: "repositories.update",
+    RepositoryCheckHostsGet: "repositoryCheckHosts.get",
+    RepositoryCheckHostsPut: "repositoryCheckHosts.put",
+    RepositoryPreviewCommandGet: "repositoryPreviewCommand.get",
+    RepositoryPreviewCommandPut: "repositoryPreviewCommand.put",
     RepositoryProfilesList: "repositoryProfiles.list",
     RepositoryProfilesCreate: "repositoryProfiles.create",
     RepositoryRulesGetEffective: "repositoryRules.getEffective",
@@ -530,6 +535,7 @@ export const NotificationImplementedAction = Object.freeze(
     NotificationsSetRead: "notifications.setRead",
     NotificationsMarkAllRead: "notifications.markAllRead",
     NotificationsUndoMarkAllRead: "notifications.undoMarkAllRead",
+    NotificationsSetReadMany: "notifications.setReadMany",
   } as const satisfies Record<string, CatalogActionName>,
 );
 export const notificationImplementedActions = Object.freeze(

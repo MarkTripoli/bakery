@@ -324,6 +324,106 @@ export const clientManifest = {
     {
       "group": "Projects",
       "method": "GET",
+      "path": "/v1/repositories/{id}/check-hosts",
+      "action": "repositoryCheckHosts.get",
+      "access": "Developer",
+      "permission": "repository:read",
+      "input": "IdPath",
+      "output": "RepositoryCheckHosts",
+      "event": "",
+      "mcp": "",
+      "idempotency": "read",
+      "errors": [
+        "AUTH_REQUIRED",
+        "AUTH_FORBIDDEN",
+        "SCOPE_REQUIRED",
+        "RESOURCE_NOT_FOUND",
+        "MALFORMED_REQUEST"
+      ],
+      "organizationContext": "required_authenticated_context",
+      "implemented": true
+    },
+    {
+      "group": "Projects",
+      "method": "PUT",
+      "path": "/v1/repositories/{id}/check-hosts",
+      "action": "repositoryCheckHosts.put",
+      "access": "Admin",
+      "permission": "repository:manage",
+      "input": "RepositoryCheckHostsPut",
+      "output": "RepositoryCheckHosts",
+      "event": "",
+      "mcp": "",
+      "idempotency": "Idempotency-Key required; If-Match with the current version once a list is stored",
+      "errors": [
+        "AUTH_REQUIRED",
+        "AUTH_FORBIDDEN",
+        "RESOURCE_NOT_FOUND",
+        "UNPROCESSABLE",
+        "STATE_CONFLICT",
+        "PRECONDITION_FAILED",
+        "PRECONDITION_REQUIRED",
+        "IDEMPOTENCY_PAYLOAD_MISMATCH",
+        "IDEMPOTENCY_IN_FLIGHT",
+        "MALFORMED_REQUEST",
+        "SCOPE_REQUIRED"
+      ],
+      "organizationContext": "required_authenticated_context",
+      "implemented": true
+    },
+    {
+      "group": "Projects",
+      "method": "GET",
+      "path": "/v1/repositories/{id}/preview-command",
+      "action": "repositoryPreviewCommand.get",
+      "access": "Developer",
+      "permission": "repository:read",
+      "input": "IdPath",
+      "output": "RepositoryPreviewCommand",
+      "event": "",
+      "mcp": "",
+      "idempotency": "read",
+      "errors": [
+        "AUTH_REQUIRED",
+        "AUTH_FORBIDDEN",
+        "SCOPE_REQUIRED",
+        "RESOURCE_NOT_FOUND",
+        "MALFORMED_REQUEST"
+      ],
+      "organizationContext": "required_authenticated_context",
+      "implemented": true
+    },
+    {
+      "group": "Projects",
+      "method": "PUT",
+      "path": "/v1/repositories/{id}/preview-command",
+      "action": "repositoryPreviewCommand.put",
+      "access": "Admin",
+      "permission": "repository:manage",
+      "input": "RepositoryPreviewCommandPut",
+      "output": "RepositoryPreviewCommand",
+      "event": "",
+      "mcp": "",
+      "idempotency": "Idempotency-Key required; If-Match with the current version (1 before the first save)",
+      "errors": [
+        "AUTH_REQUIRED",
+        "AUTH_FORBIDDEN",
+        "RESOURCE_NOT_FOUND",
+        "UNPROCESSABLE",
+        "STATE_CONFLICT",
+        "PRECONDITION_FAILED",
+        "PRECONDITION_REQUIRED",
+        "IDEMPOTENCY_PAYLOAD_MISMATCH",
+        "IDEMPOTENCY_IN_FLIGHT",
+        "MALFORMED_REQUEST",
+        "SCOPE_REQUIRED"
+      ],
+      "organizationContext": "required_authenticated_context",
+      "implemented": true
+    },
+    {
+      "group": "Projects",
+      "method": "GET",
       "path": "/v1/applications/{applicationId}/roles",
       "action": "projects.roles.list",
       "access": "Developer",
@@ -701,6 +801,28 @@ export const clientManifest = {
         "AUTH_REQUIRED",
         "AUTH_FORBIDDEN",
         "SCOPE_REQUIRED",
+        "MALFORMED_REQUEST"
+      ],
+      "organizationContext": "required_authenticated_context",
+      "implemented": true
+    },
+    {
+      "group": "Work",
+      "method": "GET",
+      "path": "/v1/references/search",
+      "action": "references.search",
+      "access": "Developer",
+      "permission": "repository:read",
+      "input": "ReferenceSearchQuery",
+      "output": "ReferenceSearchResults",
+      "event": "",
+      "mcp": "bakery_references_search",
+      "idempotency": "read",
+      "errors": [
+        "AUTH_REQUIRED",
+        "AUTH_FORBIDDEN",
+        "SCOPE_REQUIRED",
+        "INVALID_CURSOR",
         "MALFORMED_REQUEST"
       ],
       "organizationContext": "required_authenticated_context",
@@ -9779,6 +9901,29 @@ export const clientManifest = {
       "implemented": true
     },
     {
+      "group": "Conversation",
+      "method": "POST",
+      "path": "/v1/notifications/read-many",
+      "action": "notifications.setReadMany",
+      "access": "Current member",
+      "permission": "notification:write",
+      "input": "NotificationReadMany",
+      "output": "NotificationReadManyResult",
+      "event": "notifications.inbox_changed",
+      "mcp": "bakery_notifications_setReadMany",
+      "idempotency": "Idempotency-Key required",
+      "errors": [
+        "AUTH_REQUIRED",
+        "AUTH_FORBIDDEN",
+        "SCOPE_REQUIRED",
+        "UNPROCESSABLE",
+        "IDEMPOTENCY_PAYLOAD_MISMATCH",
+        "MALFORMED_REQUEST"
+      ],
+      "organizationContext": "required_authenticated_context",
+      "implemented": true
+    },
+    {
       "group": "Artifacts",
       "method": "GET",
       "path": "/v1/artifacts/{id}/comments",
@@ -12288,7 +12433,7 @@ export const clientManifest = {
       "action": "storageFolderEntries.list",
       "access": "Developer",
       "permission": "artifactVersion:read",
-      "input": "CursorQuery",
+      "input": "StorageFolderEntriesQuery",
       "output": "Page<StorageFolderItem>",
       "event": "",
       "mcp": "",
@@ -19552,6 +19697,43 @@ export const clientManifest = {
       "additionalProperties": false,
       "description": "Generic keyset-pagination input reused by every plain list operation (applications, repositories, tasks, runs, workflows, agents, skills, and more); rejects page/offset-style parameters and binds its cursor to the specific operation, principal, and scope that issued it."
     },
+    "StorageFolderEntriesQuery": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "cursor": {
+          "description": "Opaque continuation token from a prior page of this folder listing in the same order; rejected if replayed against another folder, another order, another principal or another operation. StorageFolderEntriesQuery.cursor must contain at most 512 UTF-8 bytes.",
+          "type": "string",
+          "maxLength": 65536,
+          "x-utf8-max-bytes": 512
+        },
+        "limit": {
+          "description": "Maximum entries returned per page; defaults to 25 and cannot exceed 100. StorageFolderEntriesQuery.limit must be at least 1. StorageFolderEntriesQuery.limit must be at most 100.",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100
+        },
+        "sort": {
+          "description": "What to order by inside the folders-first and files-next groups: name (the default), size (a folder by its total, folders still being counted last) or modified (when the entry or its current version last changed).",
+          "type": "string",
+          "enum": [
+            "name",
+            "size",
+            "modified"
+          ]
+        },
+        "direction": {
+          "description": "asc (the default) or desc. Folders always stay ahead of files, whichever the direction.",
+          "type": "string",
+          "enum": [
+            "asc",
+            "desc"
+          ]
+        }
+      },
+      "additionalProperties": false,
+      "description": "Reads one page of a folder's entries in a chosen order; sort and direction pick the order and the cursor keeps it, so every page follows the same one."
+    },
     "DefinitionUpdate": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "type": "object",
@@ -22391,6 +22573,10 @@ export const clientManifest = {
             "repositories.get",
             "repositories.create",
             "repositories.update",
+            "repositoryCheckHosts.get",
+            "repositoryCheckHosts.put",
+            "repositoryPreviewCommand.get",
+            "repositoryPreviewCommand.put",
             "projects.roles.list",
             "projects.roles.create",
             "projects.roles.update",
@@ -22407,6 +22593,7 @@ export const clientManifest = {
             "tasks.list",
             "tasks.get",
             "references.resolve",
+            "references.search",
             "taskReferences.list",
             "taskTargets.get",
             "taskTargets.save",
@@ -22707,6 +22894,7 @@ export const clientManifest = {
             "worker.result",
             "worker.artifacts",
             "worker.previews",
+            "worker.previewTunnel",
             "worker.handoffManifests",
             "worker.invokeTool",
             "artifacts.list",
@@ -22805,6 +22993,7 @@ export const clientManifest = {
             "notifications.setRead",
             "notifications.markAllRead",
             "notifications.undoMarkAllRead",
+            "notifications.setReadMany",
             "artifactComments.listAcrossVersions",
             "organizations.list",
             "organizations.create",
@@ -23973,6 +24162,68 @@ export const clientManifest = {
       ],
       "additionalProperties": false,
       "description": "Lists the branches of one repository the connected source can read: the default branch first, then the most recently committed to among the first 100 branches matching the search text."
+    },
+    "RepositoryCheckHostsPut": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "hosts": {
+          "maxItems": 32,
+          "type": "array",
+          "items": {
+            "type": "string",
+            "maxLength": 65536,
+            "description": "Every host name the repository's checks may reach over HTTPS on port 443, replacing the stored list: exact lowercase DNS names, at most 32; an empty list lets the checks reach no host. Each array item follows this format."
+          },
+          "description": "Every host name the repository's checks may reach over HTTPS on port 443, replacing the stored list: exact lowercase DNS names, at most 32; an empty list lets the checks reach no host. RepositoryCheckHostsPut.hosts must contain at most 32 items."
+        }
+      },
+      "required": [
+        "hosts"
+      ],
+      "additionalProperties": false,
+      "description": "Replaces the list of hosts a repository's checks may reach. The list is not part of the repository profile, so saving it changes no profile digest; the next check job of the repository receives it."
+    },
+    "RepositoryPreviewCommandPut": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "command": {
+          "anyOf": [
+            {
+              "type": "string",
+              "maxLength": 500,
+              "description": "The one-line command Bakery runs to start the dev server of a task's preview, or null to use the default read from package.json or deno.json. RepositoryPreviewCommandPut.command must contain at most 500 characters."
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that the value is unavailable."
+            }
+          ],
+          "description": "RepositoryPreviewCommandPut.command may be null in this transport value."
+        },
+        "port": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 65535,
+              "description": "The local port the dev server listens on, or null to let Bakery find it from the command's output and the ports it opens. RepositoryPreviewCommandPut.port must be at least 1. RepositoryPreviewCommandPut.port must be at most 65535."
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that the value is unavailable."
+            }
+          ],
+          "description": "RepositoryPreviewCommandPut.port may be null in this transport value."
+        }
+      },
+      "required": [
+        "command",
+        "port"
+      ],
+      "additionalProperties": false,
+      "description": "Replaces the command and port that start the preview dev server of a repository. The setting is not part of the repository profile and is not versioned with the working settings, so it applies from the next preview start."
     },
     "RepositoryRoleList": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -25470,14 +25721,17 @@ export const clientManifest = {
                   "github.issue",
                   "github.pull_request",
                   "github.repository",
-                  "skill"
+                  "skill",
+                  "mcp.connection",
+                  "linear.issue",
+                  "jira.issue"
                 ],
                 "description": "Kind of thing referred to."
               },
               "key": {
                 "type": "string",
                 "maxLength": 200,
-                "description": "Canonical name of the thing. For a link, as references.resolve gives it: owner/name#12 for an issue, owner/name!12 for a pull request, owner/name for a repository. For a skill, the skill id, an at sign and the id of the version to use. TaskReferenceRequest.key must contain at most 200 characters."
+                "description": "Canonical name of the thing. For a link, as references.resolve gives it: owner/name#12 for an issue, owner/name!12 for a pull request, owner/name for a repository. For a skill, the skill id, an at sign and the id of the version to use. For an MCP connection, the connection id. For a Linear issue, its identifier such as ENG-42. For a Jira issue, its key such as PROJ-123. TaskReferenceRequest.key must contain at most 200 characters."
               }
             },
             "required": [
@@ -34436,6 +34690,34 @@ export const clientManifest = {
       "additionalProperties": false,
       "description": "Snapshot-bounded bulk mark-all-read for the recipient's own inbox: arrivals after the cutoff are deliberately left unread."
     },
+    "NotificationReadMany": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "ids": {
+          "minItems": 1,
+          "maxItems": 100,
+          "type": "array",
+          "items": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+            "description": "The notifications to change, each one the recipient owns. An id that is not in the recipient's inbox is ignored rather than refused, so one removed row does not fail the rest. Each array item follows this format."
+          },
+          "description": "The notifications to change, each one the recipient owns. An id that is not in the recipient's inbox is ignored rather than refused, so one removed row does not fail the rest. NotificationReadMany.ids must contain at least 1 items. NotificationReadMany.ids must contain at most 100 items."
+        },
+        "read": {
+          "type": "boolean",
+          "description": "True marks every named notification read, false marks them unread again. A notification already in the wanted state is left alone."
+        }
+      },
+      "required": [
+        "ids",
+        "read"
+      ],
+      "additionalProperties": false,
+      "description": "Marks a chosen set of the recipient's own notifications read or unread in one request, as one undoable press."
+    },
     "SessionFeedList": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "type": "object",
@@ -34507,7 +34789,7 @@ export const clientManifest = {
           "type": "string",
           "format": "uuid",
           "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
-          "description": "The batchId a mark-all-read call returned. Only that press of the authenticated recipient can be undone, once, within 10 minutes."
+          "description": "The batchId a mark-all-read or mark-many call returned. Only that press of the authenticated recipient can be undone, once, within 10 minutes."
         }
       },
       "required": [
@@ -39673,6 +39955,43 @@ export const clientManifest = {
       ],
       "additionalProperties": false,
       "description": "Asks what pasted links refer to, for the person asking."
+    },
+    "ReferenceSearchQuery": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "query": {
+          "description": "What the writer has typed after the @, matched case-insensitively against titles, names and keys; omit or leave empty to list the most recent open issues and pull requests, then the connections, tools and people. ReferenceSearchQuery.query must contain at most 100 characters.",
+          "type": "string",
+          "maxLength": 100
+        },
+        "kind": {
+          "description": "Page one group only. Omit it to get the first page of every group the caller may read; send it with the cursor of that group to get its next page.",
+          "type": "string",
+          "enum": [
+            "issue",
+            "pull_request",
+            "repository",
+            "connection",
+            "mcp_server",
+            "person"
+          ]
+        },
+        "cursor": {
+          "description": "Opaque continuation token from the nextCursor of one group; it needs the same kind and query and is rejected anywhere else. ReferenceSearchQuery.cursor must contain at most 512 UTF-8 bytes.",
+          "type": "string",
+          "maxLength": 65536,
+          "x-utf8-max-bytes": 512
+        },
+        "limit": {
+          "description": "Most items per group in this answer; defaults to 5 and cannot exceed 25, so the menu stays a short list. ReferenceSearchQuery.limit must be at least 1. ReferenceSearchQuery.limit must be at most 25.",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 25
+        }
+      },
+      "additionalProperties": false,
+      "description": "Searches what a person can refer to with @ in a task description: issues, pull requests, repositories, connections, MCP servers and people, grouped by kind."
     },
     "PluginState": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -56470,6 +56789,10 @@ export const clientManifest = {
                   "repositories.get",
                   "repositories.create",
                   "repositories.update",
+                  "repositoryCheckHosts.get",
+                  "repositoryCheckHosts.put",
+                  "repositoryPreviewCommand.get",
+                  "repositoryPreviewCommand.put",
                   "projects.roles.list",
                   "projects.roles.create",
                   "projects.roles.update",
@@ -56486,6 +56809,7 @@ export const clientManifest = {
                   "tasks.list",
                   "tasks.get",
                   "references.resolve",
+                  "references.search",
                   "taskReferences.list",
                   "taskTargets.get",
                   "taskTargets.save",
@@ -56786,6 +57110,7 @@ export const clientManifest = {
                   "worker.result",
                   "worker.artifacts",
                   "worker.previews",
+                  "worker.previewTunnel",
                   "worker.handoffManifests",
                   "worker.invokeTool",
                   "artifacts.list",
@@ -56884,6 +57209,7 @@ export const clientManifest = {
                   "notifications.setRead",
                   "notifications.markAllRead",
                   "notifications.undoMarkAllRead",
+                  "notifications.setReadMany",
                   "artifactComments.listAcrossVersions",
                   "organizations.list",
                   "organizations.create",
@@ -62632,6 +62958,7 @@ export const clientManifest = {
                         "tool_missing",
                         "unsupported_checker",
                         "revision_unavailable",
+                        "blocked_host",
                         "skipped",
                         "metadata_missing",
                         "metadata_too_large",
@@ -63511,6 +63838,7 @@ export const clientManifest = {
                   "tool_missing",
                   "unsupported_checker",
                   "revision_unavailable",
+                  "blocked_host",
                   "skipped",
                   "metadata_missing",
                   "metadata_too_large",
@@ -63521,6 +63849,17 @@ export const clientManifest = {
                   "canceled"
                 ],
                 "description": "Machine-readable reason for the result, such as verified, exit_nonzero, tool_missing or metadata_missing."
+              },
+              "blockedHosts": {
+                "description": "Up to three hosts, each at most 80 characters, the check tried to reach that are not on the repository list of hosts the checks may reach; present only with the blocked_host reason. CheckRun.blockedHosts must contain at least 1 items. CheckRun.blockedHosts must contain at most 3 items.",
+                "minItems": 1,
+                "maxItems": 3,
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "maxLength": 65536,
+                  "description": "Up to three hosts, each at most 80 characters, the check tried to reach that are not on the repository list of hosts the checks may reach; present only with the blocked_host reason. Each array item follows this format."
+                }
               },
               "exitCode": {
                 "anyOf": [
@@ -69825,9 +70164,22 @@ export const clientManifest = {
                       "deadline",
                       "output_limit",
                       "platform_mismatch",
-                      "source_invalid"
+                      "source_invalid",
+                      "blocked_host"
                     ],
                     "description": "Redacted finite outcome reason; no raw output or path."
+                  },
+                  "blockedHosts": {
+                    "description": "Hosts the check tried to reach that are not on the repository's list of hosts the checks may reach; present only with the blocked_host reason.",
+                    "minItems": 1,
+                    "maxItems": 32,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 80,
+                      "description": "One exact lowercase host name."
+                    }
                   },
                   "exitCode": {
                     "anyOf": [
@@ -84699,6 +85051,10 @@ export const clientManifest = {
             "repositories.get",
             "repositories.create",
             "repositories.update",
+            "repositoryCheckHosts.get",
+            "repositoryCheckHosts.put",
+            "repositoryPreviewCommand.get",
+            "repositoryPreviewCommand.put",
             "projects.roles.list",
             "projects.roles.create",
             "projects.roles.update",
@@ -84715,6 +85071,7 @@ export const clientManifest = {
             "tasks.list",
             "tasks.get",
             "references.resolve",
+            "references.search",
             "taskReferences.list",
             "taskTargets.get",
             "taskTargets.save",
@@ -85015,6 +85372,7 @@ export const clientManifest = {
             "worker.result",
             "worker.artifacts",
             "worker.previews",
+            "worker.previewTunnel",
             "worker.handoffManifests",
             "worker.invokeTool",
             "artifacts.list",
@@ -85113,6 +85471,7 @@ export const clientManifest = {
             "notifications.setRead",
             "notifications.markAllRead",
             "notifications.undoMarkAllRead",
+            "notifications.setReadMany",
             "artifactComments.listAcrossVersions",
             "organizations.list",
             "organizations.create",
@@ -118899,6 +119258,52 @@ export const clientManifest = {
       "additionalProperties": false,
       "description": "Outcome of a snapshot-bounded mark-all-read: how many items were marked, how many are still unread, and the resulting revision."
     },
+    "NotificationReadManyResult": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "changed": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991,
+          "description": "How many notifications this call actually changed, for the toast's count; rows already in the wanted state are not counted. NotificationReadManyResult.changed must be at least 0."
+        },
+        "unread": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991,
+          "description": "How many notifications are unread for the recipient after the call. NotificationReadManyResult.unread must be at least 0."
+        },
+        "revision": {
+          "type": "integer",
+          "minimum": -9007199254740991,
+          "maximum": 9007199254740991,
+          "description": "The newest inbox revision after the change, so the client can order it against other responses."
+        },
+        "batchId": {
+          "description": "NotificationReadManyResult.batchId may be null in this transport value.",
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+              "description": "Identifier of this press for notifications.undoMarkAllRead, or null when nothing changed. Undo is accepted for 10 minutes."
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that the value is unavailable."
+            }
+          ]
+        }
+      },
+      "required": [
+        "changed",
+        "unread",
+        "revision"
+      ],
+      "additionalProperties": false,
+      "description": "Outcome of marking a chosen set of notifications read or unread: how many changed, how many remain unread, and the undo batch."
+    },
     "SessionFeed": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "type": "object",
@@ -119851,7 +120256,7 @@ export const clientManifest = {
           "type": "integer",
           "minimum": 0,
           "maximum": 9007199254740991,
-          "description": "How many items became unread again. NotificationUndoMarkAllReadResult.restored must be at least 0."
+          "description": "How many items went back to the read state they had before the press. NotificationUndoMarkAllReadResult.restored must be at least 0."
         },
         "unread": {
           "type": "integer",
@@ -119872,7 +120277,7 @@ export const clientManifest = {
         "revision"
       ],
       "additionalProperties": false,
-      "description": "Outcome of undoing one mark-all-read press."
+      "description": "Outcome of undoing one mark-all-read or mark-many press."
     },
     "DefinitionPublishGrant": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -126385,10 +126790,34 @@ export const clientManifest = {
           "description": "The personal connection the grant covers."
         },
         "workflowId": {
-          "type": "string",
-          "format": "uuid",
-          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
-          "description": "The workflow the grant lets use the connection."
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+              "description": "The workflow the grant lets use the connection; null for a grant to one task."
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that the projected value is unavailable."
+            }
+          ],
+          "description": "McpUseGrant.workflowId may be null in the safe projection."
+        },
+        "taskId": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+              "description": "The task whose runs the grant lets use the connection; null for a grant to one workflow."
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that the projected value is unavailable."
+            }
+          ],
+          "description": "McpUseGrant.taskId may be null in the safe projection."
         },
         "grantedBy": {
           "type": "string",
@@ -126437,13 +126866,14 @@ export const clientManifest = {
         "id",
         "connectionId",
         "workflowId",
+        "taskId",
         "grantedBy",
         "createdAt",
         "revokedAt",
         "revokedBy"
       ],
       "additionalProperties": false,
-      "description": "One owner's grant of a personal connection to one workflow. Revoking stamps it; it is never deleted, so what was once granted stays on record."
+      "description": "One owner's grant of a personal connection to one workflow or to one task. Revoking stamps it; it is never deleted, so what was once granted stays on record."
     },
     "McpUseGrantList": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -126467,10 +126897,34 @@ export const clientManifest = {
                 "description": "The personal connection the grant covers."
               },
               "workflowId": {
-                "type": "string",
-                "format": "uuid",
-                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
-                "description": "The workflow the grant lets use the connection."
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                    "description": "The workflow the grant lets use the connection; null for a grant to one task."
+                  },
+                  {
+                    "type": "null",
+                    "description": "Null indicates that the projected value is unavailable."
+                  }
+                ],
+                "description": "McpUseGrant.workflowId may be null in the safe projection."
+              },
+              "taskId": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                    "description": "The task whose runs the grant lets use the connection; null for a grant to one workflow."
+                  },
+                  {
+                    "type": "null",
+                    "description": "Null indicates that the projected value is unavailable."
+                  }
+                ],
+                "description": "McpUseGrant.taskId may be null in the safe projection."
               },
               "grantedBy": {
                 "type": "string",
@@ -126519,6 +126973,7 @@ export const clientManifest = {
               "id",
               "connectionId",
               "workflowId",
+              "taskId",
               "grantedBy",
               "createdAt",
               "revokedAt",
@@ -130078,6 +130533,36 @@ export const clientManifest = {
                   }
                 },
                 "additionalProperties": false
+              },
+              "totalBytes": {
+                "description": "StorageFolderItem.totalBytes may be null in this transport value.",
+                "anyOf": [
+                  {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991,
+                    "description": "For a folder, the bytes of every file inside it at any depth, leaving out sub-folders the caller's role cannot open (restricted folders); null for a file, for an agent session, and while the total is still being counted. StorageFolderItem.totalBytes must be at least 0."
+                  },
+                  {
+                    "type": "null",
+                    "description": "Null indicates that the value is unavailable."
+                  }
+                ]
+              },
+              "fileCount": {
+                "description": "StorageFolderItem.fileCount may be null in this transport value.",
+                "anyOf": [
+                  {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991,
+                    "description": "For a folder, how many files are inside it at any depth under the same rule as totalBytes; null for a file, for an agent session, and while the total is still being counted. StorageFolderItem.fileCount must be at least 0."
+                  },
+                  {
+                    "type": "null",
+                    "description": "Null indicates that the value is unavailable."
+                  }
+                ]
               }
             },
             "required": [
@@ -130892,6 +131377,36 @@ export const clientManifest = {
                 }
               },
               "additionalProperties": false
+            },
+            "totalBytes": {
+              "description": "StorageFolderItem.totalBytes may be null in this transport value.",
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991,
+                  "description": "For a folder, the bytes of every file inside it at any depth, leaving out sub-folders the caller's role cannot open (restricted folders); null for a file, for an agent session, and while the total is still being counted. StorageFolderItem.totalBytes must be at least 0."
+                },
+                {
+                  "type": "null",
+                  "description": "Null indicates that the value is unavailable."
+                }
+              ]
+            },
+            "fileCount": {
+              "description": "StorageFolderItem.fileCount may be null in this transport value.",
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991,
+                  "description": "For a folder, how many files are inside it at any depth under the same rule as totalBytes; null for a file, for an agent session, and while the total is still being counted. StorageFolderItem.fileCount must be at least 0."
+                },
+                {
+                  "type": "null",
+                  "description": "Null indicates that the value is unavailable."
+                }
+              ]
             }
           },
           "required": [
@@ -143430,6 +143945,270 @@ export const clientManifest = {
       "additionalProperties": false,
       "description": "Cursor page of WorkerAgent."
     },
+    "RepositoryCheckHosts": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "repositoryId": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+          "description": "Repository the list belongs to."
+        },
+        "version": {
+          "type": "integer",
+          "minimum": -9007199254740991,
+          "maximum": 9007199254740991,
+          "description": "Stored version, 1 while no admin has saved a list; every save must send it as If-Match."
+        },
+        "hosts": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "host": {
+                "type": "string",
+                "maxLength": 65536,
+                "description": "Exact lowercase DNS host name."
+              },
+              "source": {
+                "type": "string",
+                "enum": [
+                  "default",
+                  "added"
+                ],
+                "description": "default when a package file of the repository names the registry; added when an admin added it."
+              },
+              "foundIn": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "maxLength": 65536,
+                    "description": "Repository path of the package file that names the registry, for a default; null for an added host."
+                  },
+                  {
+                    "type": "null",
+                    "description": "Null indicates that the value is unavailable."
+                  }
+                ],
+                "description": "RepositoryCheckHost.foundIn may be null in this transport value."
+              },
+              "addedByName": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "maxLength": 65536,
+                    "description": "Display name of the admin who added the host; null for a default or when the name is unknown."
+                  },
+                  {
+                    "type": "null",
+                    "description": "Null indicates that the value is unavailable."
+                  }
+                ],
+                "description": "RepositoryCheckHost.addedByName may be null in this transport value."
+              },
+              "addedAt": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "date-time",
+                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+                    "description": "When the host was added; null for a default."
+                  },
+                  {
+                    "type": "null",
+                    "description": "Null indicates that the value is unavailable."
+                  }
+                ],
+                "description": "RepositoryCheckHost.addedAt may be null in this transport value."
+              }
+            },
+            "required": [
+              "host",
+              "source",
+              "foundIn",
+              "addedByName",
+              "addedAt"
+            ],
+            "additionalProperties": false,
+            "description": "Hosts the checks may reach: defaults first, then hosts an admin added, each group sorted by host name. Each array item follows this format."
+          },
+          "description": "Hosts the checks may reach: defaults first, then hosts an admin added, each group sorted by host name."
+        },
+        "removedDefaults": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "maxLength": 65536,
+            "description": "Default hosts an admin removed, sorted by host name; checks cannot reach them until one is added back. Each array item follows this format."
+          },
+          "description": "Default hosts an admin removed, sorted by host name; checks cannot reach them until one is added back."
+        },
+        "defaultsReadable": {
+          "type": "boolean",
+          "description": "False when the package files of the latest inspection could not be read, so the defaults are unknown."
+        },
+        "updatedAt": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "date-time",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+              "description": "When an admin last saved the list, or null when none has."
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that the value is unavailable."
+            }
+          ],
+          "description": "RepositoryCheckHosts.updatedAt may be null in this transport value."
+        }
+      },
+      "required": [
+        "repositoryId",
+        "version",
+        "hosts",
+        "removedDefaults",
+        "defaultsReadable",
+        "updatedAt"
+      ],
+      "additionalProperties": false,
+      "description": "The hosts one repository's checks may reach over HTTPS on port 443, with where each came from. Defaults are the known public registries (registry.npmjs.org, registry.yarnpkg.com, jsr.io, npm.jsr.io) the repository's package files use; any other registry they declare is never a default and stays blocked until an organization admin adds it. An organization admin edits the list, and the next check job receives it."
+    },
+    "RepositoryPreviewCommand": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "repositoryId": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+          "description": "Repository the setting belongs to."
+        },
+        "version": {
+          "type": "integer",
+          "minimum": -9007199254740991,
+          "maximum": 9007199254740991,
+          "description": "Stored version, 1 while no admin has saved the setting; every save must send it as If-Match."
+        },
+        "command": {
+          "anyOf": [
+            {
+              "type": "string",
+              "maxLength": 65536,
+              "description": "The command the next preview start runs: the custom command, else the default, else null."
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that the value is unavailable."
+            }
+          ],
+          "description": "RepositoryPreviewCommand.command may be null in this transport value."
+        },
+        "commandSource": {
+          "type": "string",
+          "enum": [
+            "custom",
+            "default",
+            "none"
+          ],
+          "description": "custom when an admin set the command, default when it comes from the repository files, none when no command is known."
+        },
+        "defaultCommand": {
+          "anyOf": [
+            {
+              "type": "string",
+              "maxLength": 65536,
+              "description": "The command read from the repository files, such as pnpm dev, or null when the files have no dev script or could not be read."
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that the value is unavailable."
+            }
+          ],
+          "description": "RepositoryPreviewCommand.defaultCommand may be null in this transport value."
+        },
+        "defaultSource": {
+          "anyOf": [
+            {
+              "type": "string",
+              "enum": [
+                "package.json",
+                "deno.json"
+              ],
+              "description": "The file the default came from, package.json or deno.json, or null when there is no default."
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that the value is unavailable."
+            }
+          ],
+          "description": "RepositoryPreviewCommand.defaultSource may be null in this transport value."
+        },
+        "defaultReadable": {
+          "type": "boolean",
+          "description": "False when package.json could not be read at the latest inspection, so a default may exist that Bakery could not see."
+        },
+        "port": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991,
+              "description": "The port an admin set, or null when Bakery finds it automatically."
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that the value is unavailable."
+            }
+          ],
+          "description": "RepositoryPreviewCommand.port may be null in this transport value."
+        },
+        "updatedAt": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "date-time",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+              "description": "When an admin last saved the setting, or null when none has."
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that the value is unavailable."
+            }
+          ],
+          "description": "RepositoryPreviewCommand.updatedAt may be null in this transport value."
+        },
+        "updatedByName": {
+          "anyOf": [
+            {
+              "type": "string",
+              "maxLength": 65536,
+              "description": "Display name of the admin who last saved the setting; null when none has or the name is unknown."
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that the value is unavailable."
+            }
+          ],
+          "description": "RepositoryPreviewCommand.updatedByName may be null in this transport value."
+        }
+      },
+      "required": [
+        "repositoryId",
+        "version",
+        "command",
+        "commandSource",
+        "defaultCommand",
+        "defaultSource",
+        "defaultReadable",
+        "port",
+        "updatedAt",
+        "updatedByName"
+      ],
+      "additionalProperties": false,
+      "description": "The command and port that start the preview dev server of one repository. An organization admin sets a custom command; without one the default read from the repository's package.json or deno.json at its latest default-branch inspection applies, and with neither no command is known. The next preview start reads it."
+    },
     "AgentDefaults": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "type": "object",
@@ -144637,6 +145416,198 @@ export const clientManifest = {
       "additionalProperties": false,
       "description": "A media run read for its task page: spend against the cap, the stages its preset declares, each repeated item and every rendered cut."
     },
+    "ReferenceSearchResults": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "groups": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "issue",
+                  "pull_request",
+                  "repository",
+                  "connection",
+                  "mcp_server",
+                  "person"
+                ],
+                "description": "The kind every item in the group has."
+              },
+              "items": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "kind": {
+                      "type": "string",
+                      "enum": [
+                        "issue",
+                        "pull_request",
+                        "repository",
+                        "connection",
+                        "mcp_server",
+                        "person"
+                      ],
+                      "description": "Which group the item belongs to."
+                    },
+                    "type": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": [
+                            "github.issue",
+                            "github.pull_request",
+                            "github.repository",
+                            "mcp.connection",
+                            "linear.issue",
+                            "jira.issue"
+                          ],
+                          "description": "Reference type to send back in TaskCreate.references; null for kinds that cannot yet be attached to a task."
+                        },
+                        {
+                          "type": "null",
+                          "description": "Null indicates that the value is unavailable."
+                        }
+                      ],
+                      "description": "ReferenceSearchItem.type may be null in this transport value."
+                    },
+                    "key": {
+                      "type": "string",
+                      "maxLength": 65536,
+                      "description": "Canonical name: owner/repo#12 for an issue, owner/repo!12 for a pull request, owner/repo for a repository, the provider name for a connection, the server slug for an MCP server, the principal id for a person."
+                    },
+                    "label": {
+                      "type": "string",
+                      "maxLength": 65536,
+                      "description": "Short text for the chip or menu row, such as Issue #12."
+                    },
+                    "title": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "maxLength": 65536,
+                          "description": "What the row shows beside the label: the item title, the connection label or the person's display name."
+                        },
+                        {
+                          "type": "null",
+                          "description": "Null indicates that the value is unavailable."
+                        }
+                      ],
+                      "description": "ReferenceSearchItem.title may be null in this transport value."
+                    },
+                    "state": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "maxLength": 65536,
+                          "description": "open for an issue or pull request; the connection or server status otherwise; null for a repository or person."
+                        },
+                        {
+                          "type": "null",
+                          "description": "Null indicates that the value is unavailable."
+                        }
+                      ],
+                      "description": "ReferenceSearchItem.state may be null in this transport value."
+                    },
+                    "provider": {
+                      "type": "string",
+                      "enum": [
+                        "github",
+                        "linear",
+                        "jira",
+                        "slack",
+                        "mcp",
+                        "bakery"
+                      ],
+                      "description": "Whose mark the row shows: github, linear, jira or slack for a source, mcp for an MCP server, bakery for a person."
+                    },
+                    "href": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "maxLength": 65536,
+                          "description": "Where the chip opens; null when there is nowhere to open."
+                        },
+                        {
+                          "type": "null",
+                          "description": "Null indicates that the value is unavailable."
+                        }
+                      ],
+                      "description": "ReferenceSearchItem.href may be null in this transport value."
+                    },
+                    "connected": {
+                      "type": "boolean",
+                      "description": "False for a provider the organization has not connected: shown greyed out with a Connect action."
+                    },
+                    "id": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                          "description": "Connection, MCP connection or principal id; null for an issue, pull request, repository or unconnected provider."
+                        },
+                        {
+                          "type": "null",
+                          "description": "Null indicates that the value is unavailable."
+                        }
+                      ],
+                      "description": "ReferenceSearchItem.id may be null in this transport value."
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "type",
+                    "key",
+                    "label",
+                    "title",
+                    "state",
+                    "provider",
+                    "href",
+                    "connected",
+                    "id"
+                  ],
+                  "additionalProperties": false,
+                  "description": "The group's items for this page, most recent first for issues and pull requests, by name for the rest. Each array item follows this format."
+                },
+                "description": "The group's items for this page, most recent first for issues and pull requests, by name for the rest."
+              },
+              "nextCursor": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "maxLength": 65536,
+                    "description": "Opaque token for this group's next page; null when it is the last."
+                  },
+                  {
+                    "type": "null",
+                    "description": "Null indicates that the value is unavailable."
+                  }
+                ],
+                "description": "ReferenceSearchGroup.nextCursor may be null in this transport value."
+              }
+            },
+            "required": [
+              "kind",
+              "items",
+              "nextCursor"
+            ],
+            "additionalProperties": false,
+            "description": "One entry per kind the caller may read, in menu order: issue, pull_request, repository, connection, mcp_server, person. A group with nothing to show has no items. Each array item follows this format."
+          },
+          "description": "One entry per kind the caller may read, in menu order: issue, pull_request, repository, connection, mcp_server, person. A group with nothing to show has no items."
+        }
+      },
+      "required": [
+        "groups"
+      ],
+      "additionalProperties": false,
+      "description": "What the @ menu shows for the text typed."
+    },
     "ReferenceResolution": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "type": "object",
@@ -144709,7 +145680,7 @@ export const clientManifest = {
                   {
                     "type": "string",
                     "maxLength": 65536,
-                    "description": "Where the chip opens."
+                    "description": "Where the chip opens, or null when the reference has nowhere to open, such as an MCP connection."
                   },
                   {
                     "type": "null",
@@ -144808,7 +145779,10 @@ export const clientManifest = {
                   "github.issue",
                   "github.pull_request",
                   "github.repository",
-                  "skill"
+                  "skill",
+                  "mcp.connection",
+                  "linear.issue",
+                  "jira.issue"
                 ],
                 "description": "Kind of thing referred to."
               },
@@ -144823,9 +145797,18 @@ export const clientManifest = {
                 "description": "Short label for the chip."
               },
               "href": {
-                "type": "string",
-                "maxLength": 65536,
-                "description": "Where the chip opens."
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "maxLength": 65536,
+                    "description": "Where the chip opens."
+                  },
+                  {
+                    "type": "null",
+                    "description": "Null indicates that the value is unavailable."
+                  }
+                ],
+                "description": "TaskReference.href may be null in this transport value."
               },
               "status": {
                 "type": "string",

@@ -22,6 +22,20 @@ import { Combobox } from "../molecules/Combobox.tsx";
 import { Disclosure } from "../molecules/Disclosure.tsx";
 import { InlineNotice } from "../molecules/InlineNotice.tsx";
 import { TaskSetupNotice } from "../molecules/TaskSetupNotice.tsx";
+import {
+  PromptEditor,
+  type PromptChip,
+  type PromptChipCardLabels,
+  type PromptChipDetail,
+  type PromptChipState,
+  type PromptNotice,
+  type PromptSegment,
+  type PromptMenu,
+  type PromptMenuGroup,
+  type PromptMenuItem,
+  type PromptTrigger,
+  type TaskComposerPrompt,
+} from "../prompt-editor.tsx";
 import "../controls.css";
 
 /**
@@ -200,7 +214,22 @@ export type TaskComposerFiles = Readonly<{
   onBrowse?: () => void;
 }>;
 
+export type {
+  PromptChip,
+  PromptChipCardLabels,
+  PromptChipDetail,
+  PromptChipState,
+  PromptNotice,
+  PromptSegment,
+  PromptMenu,
+  PromptMenuGroup,
+  PromptMenuItem,
+  PromptTrigger,
+  TaskComposerPrompt,
+};
+
 export type TaskComposerFormProps = {
+  prompt?: TaskComposerPrompt;
   alerts?: ReactNode;
   approval?: TaskComposerApproval;
   labels: TaskComposerLabels;
@@ -457,6 +486,7 @@ export function TaskComposerForm(
     onRetry,
     onSubmit,
     planFirst,
+    prompt,
     repositories,
     repositoryFree = false,
     repositoryNeeded,
@@ -636,31 +666,73 @@ export function TaskComposerForm(
               {repositoryFree ? labels.brief : labels.description}
             </VisuallyHidden>
           </label>
-          <textarea
-            aria-describedby={descriptionError || descriptionHint
-              ? messageId
-              : undefined}
-            aria-invalid={descriptionError ? true : undefined}
-            className="ui-task-composer__text"
-            id={`${id}-description`}
-            onChange={(event) => onChange("description", event.target.value)}
-            onKeyDown={(event) => {
-              if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) {
-                event.preventDefault();
-                send();
-              }
-            }}
-            onPaste={(event) => {
-              const pasted = [...event.clipboardData.files];
-              if (pasted.length === 0 || !files?.onAdd) return;
-              event.preventDefault();
-              files.onAdd(pasted);
-            }}
-            placeholder={labels.placeholder}
-            readOnly={inert}
-            rows={5}
-            value={values.description}
-          />
+          {prompt
+            ? (
+              <PromptEditor
+                describedBy={descriptionError || descriptionHint
+                  ? messageId
+                  : undefined}
+                id={`${id}-description`}
+                invalid={Boolean(descriptionError)}
+                label={repositoryFree ? labels.brief : labels.description}
+                onFiles={files?.onAdd}
+                onSubmit={send}
+                placeholder={labels.placeholder}
+                prompt={prompt}
+                readOnly={inert}
+                value={values.description}
+              />
+            )
+            : (
+              <textarea
+                aria-describedby={descriptionError || descriptionHint
+                  ? messageId
+                  : undefined}
+                aria-invalid={descriptionError ? true : undefined}
+                className="ui-task-composer__text"
+                id={`${id}-description`}
+                onChange={(event) =>
+                  onChange("description", event.target.value)}
+                onKeyDown={(event) => {
+                  if (
+                    event.key === "Enter" && (event.metaKey || event.ctrlKey)
+                  ) {
+                    event.preventDefault();
+                    send();
+                  }
+                }}
+                onPaste={(event) => {
+                  const pasted = [...event.clipboardData.files];
+                  if (pasted.length === 0 || !files?.onAdd) return;
+                  event.preventDefault();
+                  files.onAdd(pasted);
+                }}
+                placeholder={labels.placeholder}
+                readOnly={inert}
+                rows={5}
+                value={values.description}
+              />
+            )}
+          {prompt?.hint
+            ? <div className="ui-task-composer__prompt-hint">{prompt.hint}</div>
+            : null}
+          {prompt?.notices?.map((notice) => (
+            <div
+              className="ui-task-composer__prompt-notice"
+              data-tone={notice.tone}
+              key={notice.id}
+              role="status"
+            >
+              <span>{notice.text}</span>
+              {notice.action === undefined
+                ? null
+                : (
+                  <button onClick={notice.action.onAction} type="button">
+                    {notice.action.label}
+                  </button>
+                )}
+            </div>
+          ))}
           {descriptionError || descriptionHint
             ? (
               <div className="ui-task-composer__message">
