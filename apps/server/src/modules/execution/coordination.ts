@@ -9,6 +9,8 @@ import { StandardError } from "@bakery/contracts/http";
 import { COORDINATOR_TURN_ACTION } from "@bakery/contracts/coordinator-turn";
 import {
   endSessionsOfEndedSteps,
+  finishPreviewStart,
+  PREVIEW_RUN_ACTION,
   releaseCoordinatorJobReservation,
 } from "@bakery/persistence";
 import {
@@ -177,6 +179,14 @@ async function finalizeCanceledLifecycle(
         version: input.jobVersion,
       },
       traceId: input.traceId,
+    });
+    return;
+  }
+  if (input.action === PREVIEW_RUN_ACTION && input.runStepId === null) {
+    await finishPreviewStart(transaction, {
+      organizationId: input.organizationId,
+      jobId: input.jobId,
+      outcome: "canceled",
     });
     return;
   }
