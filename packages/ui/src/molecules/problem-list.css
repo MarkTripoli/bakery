@@ -7,7 +7,7 @@
 }
 .ui-problem-list__status {
   align-items: center;
-  border-block-end: var(--border-default) solid var(--border-hairline);
+  border-block-end: var(--border-default) solid var(--border);
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-3);
@@ -34,7 +34,7 @@
 }
 .ui-problem-list__row {
   align-items: flex-start;
-  border-block-end: var(--border-default) solid var(--border-hairline);
+  border-block-end: var(--border-default) solid var(--border);
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-3);
