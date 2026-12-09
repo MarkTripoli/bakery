@@ -1,6 +1,6 @@
 import { assert, assertEquals } from "@std/assert";
 import { withWorkerFixture } from "../helpers/worker-execution/scenarios.ts";
-import { storageFolderTotalsBackfill } from "../../apps/server/src/modules/knowledge/migrations/data/0439_storage_folder_totals_backfill.ts";
+import { storageFolderTotalsBackfill } from "../../apps/server/src/modules/knowledge/migrations/data/0440_storage_folder_totals_backfill.ts";
 import { readDatabaseConfig } from "../../packages/config/src/env.ts";
 import {
   closeDatabase,

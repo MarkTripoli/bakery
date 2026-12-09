@@ -7,7 +7,7 @@ import { countFolder } from "../../storage-folder-totals.ts";
 const FOLDERS_PER_BATCH = 50;
 
 export const storageFolderTotalsBackfill: DataMigration = {
-  version: "0439_storage_folder_totals_backfill",
+  version: "0440_storage_folder_totals_backfill",
   source: new URL(import.meta.url),
   async run(connection, options) {
     for (let batch = 0; batch < options.maxBatches; batch++) {

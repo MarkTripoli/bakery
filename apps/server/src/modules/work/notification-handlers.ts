@@ -12,6 +12,7 @@ import {
   readNotification,
   readNotificationCount,
   setNotificationRead,
+  setNotificationsRead,
   toNotification,
   undoMarkAllNotificationsRead,
 } from "./notifications-postgres.ts";
@@ -130,6 +131,22 @@ export function createNotificationHandlers(secret: string) {
         readBefore,
       );
       if (result.marked > 0) {
+        await signalInboxChanged(transaction, {
+          organizationId: scope.organizationId,
+          recipientId: scope.recipientId,
+          traceId: context.traceId,
+        });
+      }
+      return result;
+    },
+
+    async setReadMany(context: ActionContext, input: unknown) {
+      const { transaction, scope } = recipientOf(context);
+      const change = input as z.output<
+        typeof contractSchemas.NotificationReadMany
+      >;
+      const result = await setNotificationsRead(transaction, scope, change);
+      if (result.changed > 0) {
         await signalInboxChanged(transaction, {
           organizationId: scope.organizationId,
           recipientId: scope.recipientId,
