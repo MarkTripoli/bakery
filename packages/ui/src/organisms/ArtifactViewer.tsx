@@ -10,6 +10,11 @@ import { useOverflowClip } from "../use-overflow-clip.ts";
 import "../artifacts.css";
 import type { CodeLanguage } from "../code-language.ts";
 import { CodeDiff, HighlightedCode } from "../code-diff-view.tsx";
+import {
+  DiffReview,
+  type DiffReviewFile,
+  type DiffReviewLabels,
+} from "../code-diff-review.tsx";
 import { CodeEditor } from "./CodeEditor.tsx";
 import {
   type MarkdownLabels,
@@ -23,6 +28,12 @@ type TextContent = {
 
 export type ArtifactViewerContent =
   | TextContent & { readonly kind: "patch" | "log" }
+  | {
+    readonly kind: "diff";
+    readonly documentKey: string;
+    readonly files: readonly DiffReviewFile[];
+    readonly labels: DiffReviewLabels;
+  }
   | TextContent & { readonly kind: "text"; readonly language?: CodeLanguage }
   | TextContent & {
     readonly kind: "markdown";
@@ -147,6 +158,14 @@ function preview(content: ArtifactViewerContent, label: string): ReactNode {
       return plain(content, <CodeDiff code={content.text} />);
     case "log":
       return plain(content);
+    case "diff":
+      return (
+        <DiffReview
+          files={content.files}
+          key={content.documentKey}
+          labels={content.labels}
+        />
+      );
     case "source":
       return (
         <CodeEditor

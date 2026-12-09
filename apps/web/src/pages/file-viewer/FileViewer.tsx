@@ -16,6 +16,7 @@ import {
 } from "../task-attachments/current-version.ts";
 import { kindText } from "../files/files-state.ts";
 import { type FileView, fileViewOf, formattedJson } from "./file-view.ts";
+import { isPatchFile, parsePatch, type PatchFile } from "./parse-patch.ts";
 import { useArtifactDownload } from "./use-artifact-download.ts";
 import { useBlobUrl, useFileContent } from "./use-file-content.ts";
 
@@ -123,6 +124,14 @@ export function FileViewer({
         : null,
     [fileView.kind, text, truncated],
   );
+  const mediaType = version?.mediaType ?? "";
+  const patch = useMemo(
+    () =>
+      text !== undefined && isPatchFile(mediaType, artifact.name)
+        ? parsePatch(text, truncated)
+        : null,
+    [text, truncated, mediaType, artifact.name],
+  );
   const markdownLabels = useMarkdownLabels();
   const switchName = useId();
   const [asSource, setAsSource] = useState(false);
@@ -228,7 +237,8 @@ export function FileViewer({
     );
     if (current.state === "loading") return loading;
     if (textual) {
-      return shownText === undefined ? loading : textBody(shownText);
+      if (shownText === undefined) return loading;
+      return patch ? diffBody(patch) : textBody(shownText);
     }
     if (binary && !tooLarge) {
       return url === null ? loading : mediaBody(url);
@@ -260,6 +270,78 @@ export function FileViewer({
       />
     );
   };
+  const truncatedNotice = truncated && (
+    <UI.Inline>
+      <UI.Text variant="muted">
+        {t(
+          tooLarge
+            ? "tasks.fileViewer.truncatedTooLarge"
+            : "tasks.fileViewer.truncated",
+        )}
+      </UI.Text>
+      {tooLarge && (
+        <UI.Link
+          href={`/tasks/${taskId}/artifacts/${artifact.id}`}
+          variant="button"
+        >
+          {t("tasks.fileViewer.openPage")}
+        </UI.Link>
+      )}
+    </UI.Inline>
+  );
+  const changeOf = (file: PatchFile) => {
+    switch (file.status) {
+      case "added":
+        return t("tasks.fileViewer.diff.new");
+      case "deleted":
+        return t("tasks.fileViewer.diff.deleted");
+      case "renamed":
+        return t("tasks.fileViewer.diff.renamed", {
+          path: file.previousPath ?? "",
+        });
+      case "copied":
+        return t("tasks.fileViewer.diff.copied", {
+          path: file.previousPath ?? "",
+        });
+      case "modified":
+        return null;
+    }
+  };
+  const noticeOf = (file: PatchFile) => {
+    if (file.binary) return t("tasks.fileViewer.diff.binaryHint");
+    return file.lines.length === 0
+      ? t("tasks.fileViewer.diff.noLines")
+      : undefined;
+  };
+  const diffBody = (files: readonly PatchFile[]) => (
+    <UI.ArtifactViewer
+      content={{
+        kind: "diff",
+        documentKey,
+        files: files.map((file) => ({
+          path: file.path,
+          added: file.added,
+          removed: file.removed,
+          lines: file.lines,
+          status: [
+            changeOf(file),
+            file.binary && t("tasks.fileViewer.diff.binary"),
+          ].filter(Boolean).join(" · "),
+          notice: noticeOf(file),
+        })),
+        labels: {
+          files: t("tasks.fileViewer.diff.files"),
+          oldLine: t("tasks.fileViewer.diff.oldLine"),
+          newLine: t("tasks.fileViewer.diff.newLine"),
+          change: t("tasks.fileViewer.diff.change"),
+        },
+      }}
+      footer={truncatedNotice}
+      frame="bare"
+      label={heading}
+      size="fill"
+    />
+  );
   const textBody = (shown: string) => (
     <UI.ArtifactViewer
       content={rendered
@@ -277,25 +359,7 @@ export function FileViewer({
             ? "text"
             : UI.codeLanguage(version?.mediaType ?? "", artifact.name),
         }}
-      footer={truncated && (
-        <UI.Inline>
-          <UI.Text variant="muted">
-            {t(
-              tooLarge
-                ? "tasks.fileViewer.truncatedTooLarge"
-                : "tasks.fileViewer.truncated",
-            )}
-          </UI.Text>
-          {tooLarge && (
-            <UI.Link
-              href={`/tasks/${taskId}/artifacts/${artifact.id}`}
-              variant="button"
-            >
-              {t("tasks.fileViewer.openPage")}
-            </UI.Link>
-          )}
-        </UI.Inline>
-      )}
+      footer={truncatedNotice}
       frame="bare"
       label={heading}
       size="fill"

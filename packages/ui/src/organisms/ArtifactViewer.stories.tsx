@@ -47,6 +47,45 @@ export const Contract: StoryObj = {
           }}
         />
         <ArtifactViewer
+          label="Preview · Diff review"
+          content={{
+            kind: "diff",
+            documentKey: "diff-review",
+            labels: {
+              files: "Changed files",
+              oldLine: "Old line",
+              newLine: "New line",
+              change: "Change",
+            },
+            files: [
+              {
+                path: "evidence.ts",
+                added: 1,
+                removed: 1,
+                lines: [
+                  { kind: "hunk", text: "@@ -1,2 +1,2 @@" },
+                  {
+                    kind: "context",
+                    text: "export {",
+                    oldNumber: 1,
+                    newNumber: 1,
+                  },
+                  { kind: "removed", text: "  volatile", oldNumber: 2 },
+                  { kind: "added", text: "  durable", newNumber: 2 },
+                ],
+              },
+              {
+                path: "logo.png",
+                added: 0,
+                removed: 0,
+                status: "Binary file",
+                notice: "There are no lines to show.",
+                lines: [],
+              },
+            ],
+          }}
+        />
+        <ArtifactViewer
           label="Preview · Log"
           content={{
             kind: "log",

@@ -20295,6 +20295,7 @@
         "markdown",
         "text",
         "patch",
+        "diff",
         "log",
         "image",
         "unsupported"
@@ -20332,6 +20333,7 @@
             "markdown",
             "text",
             "patch",
+            "diff",
             "log",
             "image",
             "unsupported"
