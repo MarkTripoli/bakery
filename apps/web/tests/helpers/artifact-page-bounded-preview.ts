@@ -103,7 +103,7 @@ test("RTL text and bidi controls render as literal inert text inside the viewer"
   const viewer = page.locator('[data-ui-component="artifactViewer"] pre');
   await expect(viewer).toBeVisible();
   const marked = bidi.replace(
-    /\p{Cf}/gu,
+    /\p{Default_Ignorable_Code_Point}/gu,
     (character) =>
       `U+${
         character.codePointAt(0)!.toString(16).toUpperCase().padStart(4, "0")

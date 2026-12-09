@@ -149,6 +149,22 @@ const HIDDEN_CLASSES: Readonly<Record<string, readonly string[]>> = {
   ],
   "tag characters": ["\u{e0000}", "\u{e0001}", "\u{e0041}", "\u{e007f}"],
   "supplementary variation selectors": ["\u{e0100}", "\u{e01ef}"],
+  "mongolian free variation selectors": [
+    "\u180b",
+    "\u180c",
+    "\u180d",
+    "\u180e",
+    "\u180f",
+  ],
+  "invisible operators, marks and unassigned ignorables": [
+    "\u061c",
+    "\u2060",
+    "\u2061",
+    "\u2064",
+    "\ufeff",
+    "\u{1d173}",
+    "\u{e0fff}",
+  ],
 };
 
 for (const [name, characters] of Object.entries(HIDDEN_CLASSES)) {
