@@ -26,6 +26,22 @@ export const Contract: StoryObj = {
           onReset={() => setWidth(544)}
         />
         <Text>{width}</Text>
+        <div>
+          <ResizeHandle
+            label="Resize the tool panel while dragging"
+            edge="left"
+            state="dragging"
+            title="Drag, or use the arrow keys. Double-click to reset."
+            valueText={`${width} pixels`}
+            chipText={`${width} px`}
+            min={320}
+            max={720}
+            value={width}
+            onResize={setWidth}
+            onReset={() => setWidth(544)}
+          />
+          <Text>{width}</Text>
+        </div>
       </div>
     );
   },
