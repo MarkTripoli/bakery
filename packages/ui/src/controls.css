@@ -281,7 +281,7 @@ input:not([type="hidden"], [type="radio"], [type="checkbox"]) {
   position: relative;
 }
 .ui-search-field__icon {
-  color: var(--ink-muted);
+  color: var(--muted-foreground);
   display: flex;
   inset-inline-start: var(--space-3);
   pointer-events: none;
@@ -290,7 +290,7 @@ input:not([type="hidden"], [type="radio"], [type="checkbox"]) {
 .ui-search-field__input {
   appearance: none;
   background: var(--field-fill);
-  border: var(--border-default) solid var(--border-input);
+  border: var(--border-default) solid var(--input);
   border-radius: var(--radius-md);
   box-sizing: border-box;
   color: var(--ink-primary);
@@ -300,25 +300,26 @@ input:not([type="hidden"], [type="radio"], [type="checkbox"]) {
     var(--target-min)
   );
   padding: var(--space-2) var(--space-8);
+  padding-inline-end: calc(var(--target-min) + var(--space-1));
   inline-size: 100%;
 }
 .ui-search-field__input::placeholder {
-  color: var(--ink-muted);
+  color: var(--muted-foreground);
   opacity: 1;
 }
 .ui-search-field__input::-webkit-search-cancel-button {
   appearance: none;
 }
 .ui-search-field__input:focus-visible {
-  border-color: var(--accent);
-  outline-color: var(--accent);
+  border-color: var(--ring);
+  outline-color: var(--ring);
 }
 .ui-search-field__clear {
   align-items: center;
   background: transparent;
   border: var(--border-none);
   border-radius: var(--radius-sm);
-  color: var(--ink-muted);
+  color: var(--muted-foreground);
   cursor: pointer;
   display: flex;
   inset-inline-end: var(--space-1);
@@ -330,7 +331,7 @@ input:not([type="hidden"], [type="radio"], [type="checkbox"]) {
 }
 .ui-search-field__clear:hover {
   background: var(--accent-wash);
-  color: var(--ink-primary);
+  color: var(--foreground);
 }
 .ui-checkbox,
 .ui-radio,
@@ -442,7 +443,7 @@ input:not([type="hidden"], [type="radio"], [type="checkbox"]) {
   background: transparent;
   border: var(--border-none);
   border-radius: var(--radius-sm);
-  color: var(--ink-muted);
+  color: var(--muted-foreground);
   cursor: pointer;
   display: inline-flex;
   font: var(--text-list);
@@ -469,7 +470,10 @@ input:not([type="hidden"], [type="radio"], [type="checkbox"]) {
 .ui-segmented-control__input:checked + .ui-segmented-control__item {
   background-color: var(--card);
   background-image: var(--card-sheen);
-  box-shadow: var(--panel-shadow);
+  box-shadow:
+    0 0 0 var(--border-default) var(--border),
+    0 var(--border-default) var(--space-0-5)
+    color-mix(in oklab, var(--foreground) 12%, transparent);
   color: var(--foreground);
   font-weight: var(--weight-medium);
 }
@@ -478,7 +482,7 @@ input:not([type="hidden"], [type="radio"], [type="checkbox"]) {
   opacity: 0.55;
 }
 .ui-segmented-control__count {
-  color: var(--ink-muted);
+  color: var(--muted-foreground);
 }
 .ui-segmented-control__dot {
   background: var(--orange);
@@ -581,8 +585,8 @@ textarea.ui-text-input,
 input.ui-password-input__field,
 input.ui-one-time-code-input {
   background: var(--field-fill);
-  border: var(--border-default) solid var(--border-input);
-  border-radius: var(--radius-sm);
+  border: var(--border-default) solid var(--input);
+  border-radius: var(--radius-md);
   box-sizing: border-box;
   color: var(--ink-primary);
   font: var(--text-body);
@@ -602,8 +606,8 @@ input.ui-one-time-code-input {
 }
 .ui-field--textarea textarea:not(.ui-text-input) {
   background: var(--field-fill);
-  border: var(--border-default) solid var(--border-input);
-  border-radius: var(--radius-sm);
+  border: var(--border-default) solid var(--input);
+  border-radius: var(--radius-md);
   box-sizing: border-box;
   color: var(--ink-primary);
   font: var(--text-body);
@@ -616,8 +620,8 @@ input.ui-one-time-code-input {
   input:not([type="checkbox"], [type="radio"], [type="hidden"], .ui-text-input, .ui-password-input__field, .ui-one-time-code-input),
 .ui-field select {
   background: var(--field-fill);
-  border: var(--border-default) solid var(--border-input);
-  border-radius: var(--radius-sm);
+  border: var(--border-default) solid var(--input);
+  border-radius: var(--radius-md);
   box-sizing: border-box;
   color: var(--ink-primary);
   font: var(--text-body);

@@ -293,8 +293,30 @@ export function validateCss(
 
 export const retiredSurfaceVariables = [
   "--bg-workspace",
+  "--bg-panel",
+  "--bg-card",
   "--bg-elevated",
+  "--bg-subtle",
+  "--bg-hover",
+  "--bg-hover-strong",
+  "--bg-selected",
+  "--border-hairline",
+  "--border-control",
+  "--border-strong",
+  "--border-input",
+  "--color-canvas",
+  "--color-surface",
+  "--color-surface-subtle",
+  "--color-surface-raised",
+  "--color-border",
+  "--color-border-strong",
   "--cmd-bg",
+  "--cmd-border",
+  "--cmd-selected",
+  "--cmd-ink",
+  "--cmd-muted",
+  "--cmd-shortcut",
+  "--cmd-key",
 ] as const;
 
 export type RetiredSurfaceBaseline = Readonly<Record<string, number>>;
@@ -323,7 +345,7 @@ export function retiredSurfaceDefects(
       line,
       column,
       message:
-        `retired surface colour: ${uses.length} uses but the baseline allows ${allowed}; use the theme colours (--popover, --card, --field-fill, --muted)`,
+        `retired surface colour: ${uses.length} uses but the baseline allows ${allowed}; use the theme colours (--background, --card, --popover, --muted, --border, --input, --field-fill)`,
     }];
   }
   if (uses.length < allowed) {

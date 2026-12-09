@@ -58,6 +58,14 @@ export function SegmentedControl(
           />
           <span className="ui-segmented-control__item">
             {option.icon}
+            {option.dot
+              ? (
+                <span
+                  aria-hidden="true"
+                  className="ui-segmented-control__dot"
+                />
+              )
+              : null}
             {option.label}
             {option.count === undefined ? null : (
               <>
@@ -67,14 +75,6 @@ export function SegmentedControl(
                 </span>
               </>
             )}
-            {option.dot
-              ? (
-                <span
-                  aria-hidden="true"
-                  className="ui-segmented-control__dot"
-                />
-              )
-              : null}
           </span>
         </label>
       ))}
