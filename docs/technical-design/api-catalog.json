@@ -7825,6 +7825,26 @@
     },
     {
       "group": "Worker protocol",
+      "method": "GET",
+      "path": "/v1/worker/attempts/{id}/previews/tunnel",
+      "action": "worker.previewTunnel",
+      "access": "Worker+lease",
+      "permission": null,
+      "input": "WebSocketUpgrade",
+      "output": "WebSocketFrames",
+      "event": "",
+      "mcp": null,
+      "idempotency": "read",
+      "errors": [
+        "AUTH_REQUIRED",
+        "AUTH_FORBIDDEN",
+        "RESOURCE_NOT_FOUND",
+        "LEASE_EXPIRED",
+        "LEASE_FENCED"
+      ]
+    },
+    {
+      "group": "Worker protocol",
       "method": "POST",
       "path": "/v1/worker/attempts/{id}/handoff-manifests",
       "action": "worker.handoffManifests",

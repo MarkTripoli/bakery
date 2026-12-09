@@ -8143,6 +8143,28 @@
     },
     {
       "group": "Worker protocol",
+      "method": "GET",
+      "path": "/v1/worker/attempts/{id}/previews/tunnel",
+      "action": "worker.previewTunnel",
+      "access": "Worker+lease",
+      "permission": null,
+      "input": "WebSocketUpgrade",
+      "output": "WebSocketFrames",
+      "event": "",
+      "mcp": "",
+      "idempotency": "read",
+      "errors": [
+        "AUTH_REQUIRED",
+        "AUTH_FORBIDDEN",
+        "RESOURCE_NOT_FOUND",
+        "LEASE_EXPIRED",
+        "LEASE_FENCED"
+      ],
+      "organizationContext": "none",
+      "implemented": false
+    },
+    {
+      "group": "Worker protocol",
       "method": "POST",
       "path": "/v1/worker/attempts/{id}/handoff-manifests",
       "action": "worker.handoffManifests",
@@ -40200,6 +40222,76 @@
           }
         }
       },
+      "/v1/worker/attempts/{id}/previews/tunnel": {
+        "get": {
+          "operationId": "worker.previewTunnel",
+          "parameters": [
+            {
+              "name": "id",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                "description": "UUID of the path-addressed resource; which entity it identifies is determined by the specific operation invoking this shared schema, not by the field itself."
+              }
+            },
+            {
+              "name": "after",
+              "in": "query",
+              "required": false,
+              "schema": {
+                "description": "Opaque resume cursor previously issued in a cursor frame; when present the server resumes it immediately after hello. Maximum 512 UTF-8 bytes. WebSocketUpgrade.after must contain at most 512 UTF-8 bytes.",
+                "type": "string",
+                "maxLength": 65536,
+                "x-utf8-max-bytes": 512
+              }
+            },
+            {
+              "name": "organizationId",
+              "in": "query",
+              "required": false,
+              "schema": {
+                "description": "Organization whose event stream the connection tails; browsers pass it as a query parameter because upgrade requests cannot carry the Bakery-Organization-Id header. Omitting both is rejected before upgrade.",
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+              }
+            }
+          ],
+          "responses": {
+            "200": {
+              "description": "Successful response",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/WebSocketFrames"
+                  }
+                }
+              }
+            },
+            "400": {
+              "description": "Malformed request."
+            },
+            "401": {
+              "description": "Authentication required (AUTH_REQUIRED)."
+            },
+            "403": {
+              "description": "Forbidden (AUTH_FORBIDDEN)."
+            },
+            "404": {
+              "description": "Resource not found (RESOURCE_NOT_FOUND)."
+            },
+            "409": {
+              "description": "Conflict (LEASE_EXPIRED, LEASE_FENCED)."
+            },
+            "500": {
+              "description": "Internal server error."
+            }
+          }
+        }
+      },
       "/v1/worker/attempts/{id}/handoff-manifests": {
         "post": {
           "operationId": "worker.handoffManifests",
@@ -71365,6 +71457,7 @@
                 "worker.result",
                 "worker.artifacts",
                 "worker.previews",
+                "worker.previewTunnel",
                 "worker.handoffManifests",
                 "worker.invokeTool",
                 "artifacts.list",
@@ -128201,6 +128294,7 @@
                 "worker.result",
                 "worker.artifacts",
                 "worker.previews",
+                "worker.previewTunnel",
                 "worker.handoffManifests",
                 "worker.invokeTool",
                 "artifacts.list",
@@ -128969,6 +129063,7 @@
                 "worker.result",
                 "worker.artifacts",
                 "worker.previews",
+                "worker.previewTunnel",
                 "worker.handoffManifests",
                 "worker.invokeTool",
                 "artifacts.list",
@@ -129737,6 +129832,7 @@
                 "worker.result",
                 "worker.artifacts",
                 "worker.previews",
+                "worker.previewTunnel",
                 "worker.handoffManifests",
                 "worker.invokeTool",
                 "artifacts.list",
@@ -179570,6 +179666,7 @@
                       "worker.result",
                       "worker.artifacts",
                       "worker.previews",
+                      "worker.previewTunnel",
                       "worker.handoffManifests",
                       "worker.invokeTool",
                       "artifacts.list",
@@ -337587,6 +337684,7 @@
             "worker.result",
             "worker.artifacts",
             "worker.previews",
+            "worker.previewTunnel",
             "worker.handoffManifests",
             "worker.invokeTool",
             "artifacts.list",
@@ -394611,6 +394709,7 @@
             "worker.result",
             "worker.artifacts",
             "worker.previews",
+            "worker.previewTunnel",
             "worker.handoffManifests",
             "worker.invokeTool",
             "artifacts.list",
@@ -395379,6 +395478,7 @@
             "worker.result",
             "worker.artifacts",
             "worker.previews",
+            "worker.previewTunnel",
             "worker.handoffManifests",
             "worker.invokeTool",
             "artifacts.list",
@@ -396147,6 +396247,7 @@
             "worker.result",
             "worker.artifacts",
             "worker.previews",
+            "worker.previewTunnel",
             "worker.handoffManifests",
             "worker.invokeTool",
             "artifacts.list",
@@ -446130,6 +446231,7 @@
                   "worker.result",
                   "worker.artifacts",
                   "worker.previews",
+                  "worker.previewTunnel",
                   "worker.handoffManifests",
                   "worker.invokeTool",
                   "artifacts.list",
