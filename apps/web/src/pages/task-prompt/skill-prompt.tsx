@@ -1,0 +1,122 @@
+import type { PromptChip, PromptMenu, TaskComposerPrompt } from "@bakery/ui";
+import { MAX_TASK_REFERENCES } from "@bakery/contracts/references";
+import type { Translator } from "@bakery/i18n";
+import type { SkillListResponse } from "../../api/client.ts";
+import { RouterLink } from "../../app/router-link.tsx";
+
+type Skill = SkillListResponse["items"][number];
+
+const REFERENCE_MARKER = /\[ref:(\d+)\]/g;
+const SKILL_SCOPE_KEYS = {
+  global: "library.skills.scope.global",
+  organization: "library.skills.scope.organization",
+  personal: "library.skills.scope.personal",
+} as const;
+
+export function skillChip(skill: Skill, t: Translator): PromptChip | null {
+  if (skill.activeVersionId === null || skill.activeRevision === null) {
+    return null;
+  }
+  return {
+    key: skill.id + "@" + skill.activeVersionId,
+    type: "skill",
+    label: "/" + skill.slug,
+    name: t("tasks.composer.prompt.skillName", {
+      name: skill.name,
+      revision: skill.activeRevision,
+    }),
+    glyph: "book",
+    mono: true,
+  };
+}
+
+export function referencesOf(
+  chips: readonly PromptChip[],
+): { type: "skill"; key: string }[] {
+  return chips.flatMap((chip) =>
+    chip.type === "skill" ? [{ type: "skill" as const, key: chip.key }] : []
+  );
+}
+
+export function plainPrompt(
+  description: string,
+  chips: readonly PromptChip[],
+): string {
+  return description.replace(
+    REFERENCE_MARKER,
+    (marker, n: string) => chips[Number(n) - 1]?.label ?? marker,
+  );
+}
+
+function skillMenu(
+  skills: readonly Skill[],
+  chips: readonly PromptChip[],
+  query: string,
+  t: Translator,
+): PromptMenu {
+  const needle = query.toLowerCase();
+  const added = new Set(chips.map((chip) => chip.key));
+  const full = chips.length >= MAX_TASK_REFERENCES;
+  const items = skills.flatMap((skill) => {
+    const chip = skillChip(skill, t);
+    const text =
+      (skill.slug + " " + skill.name + " " + (skill.description ?? ""))
+        .toLowerCase();
+    if (chip === null || !text.includes(needle)) return [];
+    const already = added.has(chip.key);
+    return [{
+      id: chip.key,
+      label: chip.label,
+      description: skill.description ?? skill.name,
+      meta: already
+        ? t("tasks.composer.prompt.added")
+        : full
+        ? t("tasks.composer.prompt.full", { limit: MAX_TASK_REFERENCES })
+        : t("tasks.composer.prompt.skillMeta", {
+          scope: t(SKILL_SCOPE_KEYS[skill.scope]),
+          revision: skill.activeRevision ?? 0,
+        }),
+      glyph: "book" as const,
+      mono: true,
+      disabled: already || full,
+      chip,
+    }];
+  });
+  return {
+    heading: t("tasks.composer.prompt.skillsHeading"),
+    listLabel: t("tasks.composer.prompt.skills"),
+    groups: items.length === 0
+      ? []
+      : [{ label: t("tasks.composer.prompt.skills"), items }],
+    empty: t("tasks.composer.prompt.skillsEmpty", { query }),
+    footer: (
+      <RouterLink search={{ tab: "skills" }} to="/library">
+        {t("tasks.composer.prompt.skillsFooter")}
+      </RouterLink>
+    ),
+    keys: t("tasks.composer.prompt.keys"),
+  };
+}
+
+export function composerPrompt(
+  {
+    skills,
+    chips,
+    t,
+    onChange,
+  }: {
+    skills: readonly Skill[];
+    chips: readonly PromptChip[];
+    t: Translator;
+    onChange: TaskComposerPrompt["onChange"];
+  },
+): TaskComposerPrompt {
+  return {
+    chips,
+    triggers: ["/"],
+    hint: t("tasks.composer.prompt.hint"),
+    menu: (trigger, query) =>
+      trigger === "/" ? skillMenu(skills, chips, query, t) : null,
+    onChange,
+  };
+}
