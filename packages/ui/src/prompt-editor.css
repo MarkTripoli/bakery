@@ -15,6 +15,7 @@
 }
 .ui-prompt-chip {
   display: inline-block;
+  max-inline-size: 100%;
   user-select: all;
   vertical-align: baseline;
 }
@@ -135,7 +136,8 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.ui-prompt-menu__meta {
+.ui-prompt-menu__meta,
+.ui-prompt-menu__status {
   color: var(--ink-muted);
   flex: none;
   font: var(--text-small);
@@ -154,6 +156,9 @@
 @media (max-width: 743px) {
   .ui-prompt-menu__meta,
   .ui-prompt-menu__keys {
+    display: none;
+  }
+  .ui-prompt-menu__foot:not(:has(.ui-prompt-menu__footer)) {
     display: none;
   }
 }
