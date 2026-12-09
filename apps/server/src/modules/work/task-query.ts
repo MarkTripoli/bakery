@@ -21,12 +21,24 @@ const TASK_ORDERING = "createdAt:desc,id:desc";
 
 type TaskCursorQuery = z.output<typeof contractSchemas.TaskCursorQuery>;
 
-type KeysetTaskRow = TaskRow & { cursor_created_at: string };
+type KeysetTaskRow = TaskRow & {
+  cursor_created_at: string;
+  created_by_name: string;
+};
+
+const VIEW_STATUSES = {
+  needs_you: ["draft", "waiting_input", "blocked", "failed"],
+  working: ["queued", "active"],
+  done: ["completed", "canceled"],
+} as const;
 
 function taskBinding(
   organizationId: string,
   principalId: string,
-  filters: Pick<TaskCursorQuery, "status" | "repositoryId" | "search">,
+  filters: Pick<
+    TaskCursorQuery,
+    "status" | "repositoryId" | "search" | "view" | "creator"
+  >,
 ): CursorBinding {
   return {
     action: "tasks.list",
@@ -50,6 +62,8 @@ export function createTaskQueryHandlers(secret: string) {
           ? {}
           : { repositoryId: query.repositoryId }),
         ...(query.search === undefined ? {} : { search: query.search }),
+        ...(query.view === undefined ? {} : { view: query.view }),
+        ...(query.creator === undefined ? {} : { creator: query.creator }),
       };
       const binding = taskBinding(organizationId, principalId, filters);
       const position = await decodeCursor(secret, query.cursor, binding);
@@ -76,13 +90,25 @@ export function createTaskQueryHandlers(secret: string) {
       if (query.repositoryId !== undefined) {
         add("repository_id = ?::uuid", query.repositoryId);
       }
+      if (query.view !== undefined) {
+        add(
+          `${CURRENT_TASK_STATUS} = any(?::text[])`,
+          VIEW_STATUSES[query.view],
+        );
+      }
+      if (query.creator === "me") add("created_by = ?::uuid", principalId);
       if (query.search !== undefined) {
         const searchPattern = escapeIlikePattern(query.search);
-        values.push(searchPattern, searchPattern);
-        const first = values.length - 1;
-        const second = values.length;
+        values.push(searchPattern);
+        const matches = (column: string) =>
+          `${column} ilike '%' || $${values.length} || '%' escape E'\\\\'`;
         where.push(
-          `(title ilike '%' || $${first} || '%' escape E'\\\\' or description ilike '%' || $${second} || '%' escape E'\\\\')`,
+          `(${matches("title")} or ${matches("description")} or exists (
+             select 1 from bakery.repositories as repository
+              where repository.organization_id = tasks.organization_id
+                and repository.id = tasks.repository_id
+                and ${matches("repository.owner || '/' || repository.name")}
+           ))`,
         );
       }
       values.push(position?.createdAt ?? null, position?.id ?? null);
@@ -94,6 +120,8 @@ export function createTaskQueryHandlers(secret: string) {
       values.push(limit + 1);
       const result = await transaction.query<KeysetTaskRow>(
         `select ${TASK_COLUMNS},
+          (select author.display_name from bakery.principals as author
+            where author.id = tasks.created_by) as created_by_name,
           to_char(
             created_at at time zone 'UTC',
             'YYYY-MM-DD"T"HH24:MI:SS.US"Z"'
@@ -107,7 +135,10 @@ export function createTaskQueryHandlers(secret: string) {
       const visible = result.rows.slice(0, limit);
       const last = visible.at(-1);
       return {
-        items: visible.map(toTask),
+        items: visible.map((row) => ({
+          ...toTask(row),
+          createdByName: row.created_by_name,
+        })),
         nextCursor: result.rows.length > limit && last
           ? await encodeCursor(secret, binding, {
             createdAt: last.cursor_created_at,

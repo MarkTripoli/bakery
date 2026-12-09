@@ -39,6 +39,7 @@ function row(id: string, title = "Inbox task") {
     observation_digest: null,
     base_revision: null,
     cursor_created_at: "2026-01-02T00:00:00.000000Z",
+    created_by_name: "Ada",
   };
 }
 
@@ -81,15 +82,19 @@ test("task list applies bounded filters and preserves tenant keyset pagination",
   assert(query.sql.includes("repository_id = $3::uuid"));
   assert(query.sql.includes("title ilike '%' || $4 || '%' escape E'\\\\'"));
   assert(
-    query.sql.includes("description ilike '%' || $5 || '%' escape E'\\\\'"),
+    query.sql.includes("description ilike '%' || $4 || '%' escape E'\\\\'"),
   );
-  assert(query.sql.includes("(created_at, id) < ($6, $7::uuid)"));
-  assert(query.sql.includes("limit $8"));
+  assert(
+    query.sql.includes(
+      "repository.owner || '/' || repository.name ilike '%' || $4",
+    ),
+  );
+  assert(query.sql.includes("(created_at, id) < ($5, $6::uuid)"));
+  assert(query.sql.includes("limit $7"));
   assertEquals(query.values, [
     organizationId,
     "queued",
     repositoryId,
-    "needle",
     "needle",
     null,
     null,
@@ -107,8 +112,25 @@ test("task list escapes ILIKE wildcards and the escape character", async () => {
   const query = queries[0];
   const escaped = ["\\", "%", "\\", "_", "\\", "\\"].join("");
   assertEquals(query.values[1], escaped);
-  assertEquals(query.values[2], escaped);
   assert(query.sql.includes("escape E'\\\\'"));
+});
+
+test("task list groups statuses by view, narrows to the caller and names the author", async () => {
+  const queries: CapturedQuery[] = [];
+  const handlers = createTaskQueryHandlers("task-view-secret");
+  const result = await handlers.list(fixtureContext(queries), {
+    view: "needs_you",
+    creator: "me",
+  });
+
+  const query = queries[0];
+  assert(query.sql.includes(`${CURRENT_TASK_STATUS} = any($2::text[])`));
+  assert(query.sql.includes("created_by = $3::uuid"));
+  assertEquals(query.values.slice(1, 3), [
+    ["draft", "waiting_input", "blocked", "failed"],
+    principalId,
+  ]);
+  assertEquals(result.items[0].createdByName, "Ada");
 });
 
 test("task list cursor is bound to every filter and principal", async () => {
@@ -129,6 +151,18 @@ test("task list cursor is bound to every filter and principal", async () => {
   );
   assertEquals(error.code, "INVALID_CURSOR");
   assertEquals(changedFilterQueries.length, 0);
+  for (const changed of [{ view: "done" }, { creator: "me" }] as const) {
+    const refused = await assertRejects(
+      () =>
+        handlers.list(fixtureContext(changedFilterQueries), {
+          limit: 1,
+          cursor: first.nextCursor!,
+          ...changed,
+        }),
+      StandardError,
+    );
+    assertEquals(refused.code, "INVALID_CURSOR");
+  }
 });
 
 test("task list keeps unfiltered callers compatible and fetches one lookahead row", async () => {
