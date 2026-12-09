@@ -106,6 +106,7 @@ export {
   SERVER_BUILD_MANIFEST_PATH,
 } from "./bootstrap.ts";
 export {
+  BUILD_TRUST_DIRECTORY,
   BUILD_TRUST_FILE,
   type BuildTrust,
   buildTrustPath,
@@ -140,3 +141,9 @@ export {
   readRecord,
   UnreadableRecord,
 } from "./bounded-read.ts";
+export {
+  BUILD_REFUSED_EXIT_CODE,
+  renderWorkerStart,
+  WORKER_START_FILE,
+  workerStartPath,
+} from "./worker-start.ts";

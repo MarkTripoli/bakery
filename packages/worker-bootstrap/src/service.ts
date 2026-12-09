@@ -22,6 +22,7 @@ export type ServiceSpec = Readonly<{
   account: string;
   /** The non-secret settings the worker starts with. The setup code is a file, never a setting. */
   settings: Readonly<Record<string, string>>;
+  entry?: string;
 }>;
 
 const PATH_CHARACTERS = /^[A-Za-z0-9_./-]+$/;
@@ -89,7 +90,10 @@ function checked(spec: ServiceSpec, dedicated: boolean): void {
   if (
     !isAbsolute(spec.root) || !PATH_CHARACTERS.test(spec.root) ||
     spec.root.includes("..") || spec.root.length > 200 ||
-    !ACCOUNT.test(spec.account)
+    !ACCOUNT.test(spec.account) ||
+    (spec.entry !== undefined &&
+      (!isAbsolute(spec.entry) || !PATH_CHARACTERS.test(spec.entry) ||
+        spec.entry.includes("..")))
   ) throw new BootstrapError("SERVICE_SPEC_INVALID");
   if (
     SYSTEM_ACCOUNTS.has(spec.account) || spec.account.startsWith("systemd-")
@@ -149,7 +153,7 @@ export function renderSystemdUnit(spec: ServiceSpec): string {
     `User=${spec.account}`,
     `Group=${spec.account}`,
     `EnvironmentFile=${environmentFilePath(spec.root)}`,
-    `ExecStart=${workerPath(spec.root)}`,
+    `ExecStart=${spec.entry ?? workerPath(spec.root)}`,
     `WorkingDirectory=${spec.root}`,
     "Restart=on-failure",
     "RestartSec=3",

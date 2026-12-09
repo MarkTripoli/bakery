@@ -28,7 +28,6 @@ export type LauncherOptions = Readonly<{
 }>;
 
 export const SELF_CHECK_PASSED_MESSAGE = "Bakery worker self-check passed";
-export const ROLLBACK_AFTER_STARTS = 3;
 
 const HOST_CGROUP: CgroupSource = {
   membership: "/proc/self/cgroup",
@@ -42,39 +41,6 @@ function versionLines(release: string | undefined): string[] {
     ? []
     : [`BAKERY_VERSION=${release}`, "export BAKERY_VERSION"];
 }
-
-const RELEASE_NAME_PATTERN = "[A-Za-z0-9._-]*";
-
-const ROLLBACK_LINES: readonly string[] = [
-  "update_root=",
-  'if [ "${1:-}" != --self-check ]; then',
-  '  update_self=$(readlink -f "$0")',
-  '  case "$update_self" in',
-  '    */releases/*/bakery-worker) update_root=$(dirname "$(dirname "$(dirname "$update_self")")") ;;',
-  "  esac",
-  "fi",
-  'if [ -n "$update_root" ]; then',
-  '  mkdir -p "$update_root/candidate" 2>/dev/null || true',
-  '  if [ ! -e "$update_root/candidate/bakery-worker" ]; then : > "$update_root/candidate/bakery-worker" 2>/dev/null || true; fi',
-  "fi",
-  'trial="$update_root/update-trial.json"',
-  'if [ -n "$update_root" ] && [ -f "$trial" ]; then',
-  `  from=$(sed -n 's/.*"from": *"\\(${RELEASE_NAME_PATTERN}\\)".*/\\1/p' "$trial")`,
-  `  to=$(sed -n 's/.*"to": *"\\(${RELEASE_NAME_PATTERN}\\)".*/\\1/p' "$trial")`,
-  '  starts=$(sed -n \'s/.*"starts": *\\([0-9]\\{1,6\\}\\).*/\\1/p\' "$trial")',
-  "  starts=$((${starts:-0} + 1))",
-  `  if [ "$starts" -ge ${ROLLBACK_AFTER_STARTS} ] && [ -n "$from" ] && [ -f "$update_root/releases/$from/bakery-worker" ]; then`,
-  '    ln -s "releases/$from" "$update_root/.current-rollback-$$"',
-  '    mv -T "$update_root/.current-rollback-$$" "$update_root/current"',
-  `    printf '{"version": "%s"}\\n' "\${to%-linux-*}" > "$update_root/update-rolled-back.json.$$"`,
-  '    mv -f "$update_root/update-rolled-back.json.$$" "$update_root/update-rolled-back.json"',
-  '    rm -f "$trial"',
-  '    exec "$update_root/releases/$from/bakery-worker" "$@"',
-  "  fi",
-  `  printf '{"from": "%s", "to": "%s", "starts": %s}\\n' "$from" "$to" "$starts" > "$trial.$$"`,
-  '  mv -f "$trial.$$" "$trial"',
-  "fi",
-];
 
 const NODE_LINES: readonly string[] = [
   'node="${BAKERY_NODE:-}"',
@@ -206,7 +172,6 @@ function header(
     `payload_offset=${offset}`,
     `entry=${entry}`,
     ...versionLines(options.release),
-    ...ROLLBACK_LINES,
     ...NODE_LINES,
     ...TRUST_LINES,
     ...UNPACK_LINES,

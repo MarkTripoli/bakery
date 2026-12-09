@@ -3,6 +3,7 @@ import { join } from "node:path";
 import process from "node:process";
 import { readRecord } from "./bounded-read.ts";
 
+export const BUILD_TRUST_DIRECTORY = "trust";
 export const BUILD_TRUST_FILE = "build-trust.json";
 
 export type BuildTrust = Readonly<{
@@ -57,16 +58,16 @@ export function parseBuildTrust(value: unknown): BuildTrust | null {
   };
 }
 
-export function buildTrustPath(stateDirectory: string): string {
-  return join(stateDirectory, BUILD_TRUST_FILE);
+export function buildTrustPath(installRoot: string): string {
+  return join(installRoot, BUILD_TRUST_DIRECTORY, BUILD_TRUST_FILE);
 }
 
 export async function readBuildTrust(
-  stateDirectory: string,
+  installRoot: string,
 ): Promise<BuildTrust | null> {
   try {
     return parseBuildTrust(
-      JSON.parse(await readRecord(buildTrustPath(stateDirectory))),
+      JSON.parse(await readRecord(buildTrustPath(installRoot))),
     );
   } catch {
     return null;
@@ -74,11 +75,14 @@ export async function readBuildTrust(
 }
 
 export async function writeBuildTrust(
-  stateDirectory: string,
+  installRoot: string,
   trust: BuildTrust,
 ): Promise<void> {
-  await mkdir(stateDirectory, { recursive: true, mode: 0o700 });
-  const path = buildTrustPath(stateDirectory);
+  await mkdir(join(installRoot, BUILD_TRUST_DIRECTORY), {
+    recursive: true,
+    mode: 0o755,
+  });
+  const path = buildTrustPath(installRoot);
   const staged = `${path}.${process.pid}.tmp`;
   await writeFile(
     staged,

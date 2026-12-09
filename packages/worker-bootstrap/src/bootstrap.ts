@@ -166,7 +166,7 @@ export async function installFromServerBuild(
     now: options.now,
     upgrade: options.upgrade,
   });
-  await writeBuildTrust(join(options.root, "state"), {
+  await writeBuildTrust(options.root, {
     serverOrigin: options.server,
     keyId: options.build.keyId,
     publicKey: options.build.publicKey,

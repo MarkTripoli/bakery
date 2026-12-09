@@ -9,14 +9,19 @@ import {
   readlink,
   rename,
   rm,
-  symlink,
   writeFile,
 } from "node:fs/promises";
 import { dirname, isAbsolute, join, relative } from "node:path";
+import { readBuildTrust } from "../../../packages/worker-bootstrap/src/build-trust.ts";
 import {
-  readBuildTrust,
-  writeBuildTrust,
-} from "../../../packages/worker-bootstrap/src/build-trust.ts";
+  CANDIDATE_FILE,
+  SIGNED_MANIFEST_FILE,
+  STAGING_DIRECTORY,
+  UPDATE_REQUEST_FILE,
+  UPDATE_ROLLED_BACK_FILE,
+  UPDATE_TRIAL_FILE,
+  workerStartPath,
+} from "../../../packages/worker-bootstrap/src/worker-start.ts";
 import {
   detectTarget,
   type VerifiedManifest,
@@ -24,9 +29,8 @@ import {
 } from "../../../packages/worker-bootstrap/src/manifest.ts";
 import { BootstrapError } from "../../../packages/worker-bootstrap/src/errors.ts";
 
-export const UPDATE_TRIAL_FILE = "update-trial.json";
-export const UPDATE_ROLLED_BACK_FILE = "update-rolled-back.json";
-export const SELF_CHECK_CANDIDATE = "candidate/bakery-worker";
+export { UPDATE_REQUEST_FILE, UPDATE_ROLLED_BACK_FILE, UPDATE_TRIAL_FILE };
+export const SELF_CHECK_CANDIDATE = CANDIDATE_FILE;
 export const ROOT_SETUP_FILE = "root-setup.json";
 export const SELF_CHECK_TIMEOUT_MS = 60_000;
 export const KEY_CHANGED_MESSAGE =
@@ -134,6 +138,8 @@ export async function managedRoot(
   const current = join(root, "current");
   const info = await lstat(current).catch(() => null);
   if (!info?.isSymbolicLink()) return null;
+  const start = await lstat(workerStartPath(root)).catch(() => null);
+  if (!start?.isFile()) return null;
   const target = await readlink(current);
   const resolved = isAbsolute(target) ? target : join(root, target);
   const inside = relative(join(root, "releases"), resolved);
@@ -145,10 +151,10 @@ export async function managedRoot(
 }
 
 export async function readRolledBackVersion(
-  root: string,
+  stateDir: string,
 ): Promise<string | null> {
   const body = recordOf(
-    await readSmallJson(join(root, UPDATE_ROLLED_BACK_FILE)),
+    await readSmallJson(join(stateDir, UPDATE_ROLLED_BACK_FILE)),
   );
   return typeof body?.version === "string" ? body.version : null;
 }
@@ -160,8 +166,8 @@ export async function readRootSetupLevel(root: string): Promise<number> {
     : 0;
 }
 
-export async function confirmUpdateTrial(root: string): Promise<void> {
-  await rm(join(root, UPDATE_TRIAL_FILE), { force: true });
+export async function confirmUpdateTrial(stateDir: string): Promise<void> {
+  await rm(join(stateDir, UPDATE_TRIAL_FILE), { force: true });
 }
 
 async function writeAtomically(path: string, text: string): Promise<void> {
@@ -171,17 +177,6 @@ async function writeAtomically(path: string, text: string): Promise<void> {
     await rename(staged, path);
   } catch (error) {
     await rm(staged, { force: true });
-    throw error;
-  }
-}
-
-export async function switchCurrent(root: string, name: string): Promise<void> {
-  const pending = join(root, `.current-${randomBytes(6).toString("hex")}`);
-  try {
-    await symlink(join("releases", name), pending);
-    await rename(pending, join(root, "current"));
-  } catch (error) {
-    await rm(pending, { force: true });
     throw error;
   }
 }
@@ -307,9 +302,7 @@ async function stageRelease(
   if (digest !== manifest.sha256) {
     throw new UpdateRefused("The download did not match its signed digest");
   }
-  const releases = join(managed.root, "releases");
-  const staging = join(managed.root, "staging");
-  await mkdir(releases, { recursive: true, mode: 0o755 });
+  const staging = join(managed.root, STAGING_DIRECTORY);
   await mkdir(staging, { recursive: true, mode: 0o755 });
   const work = join(staging, randomBytes(8).toString("hex"));
   await mkdir(work, { mode: 0o700 });
@@ -338,8 +331,12 @@ async function stageRelease(
       ) + "\n",
       { mode: 0o644, flag: "wx" },
     );
+    await writeFile(join(work, SIGNED_MANIFEST_FILE), signed, {
+      mode: 0o644,
+      flag: "wx",
+    });
     await chmod(work, 0o755);
-    const releaseDir = join(releases, name);
+    const releaseDir = join(staging, name);
     await rm(releaseDir, { recursive: true, force: true });
     await rename(work, releaseDir);
     return { name, binaryPath: join(releaseDir, "bakery-worker") };
@@ -401,7 +398,7 @@ export async function createWorkerUpdater(
 
   const step = async (build: ServerWorkerBuild | null | undefined) => {
     if (!confirmed) {
-      await confirmUpdateTrial(managed.root);
+      await confirmUpdateTrial(env.stateDir);
       confirmed = true;
     }
     if (!build || build.version === env.version) {
@@ -410,7 +407,7 @@ export async function createWorkerUpdater(
       return;
     }
     const target = build.version;
-    const rolledBack = await readRolledBackVersion(managed.root);
+    const rolledBack = await readRolledBackVersion(env.stateDir);
     if (rolledBack === target) {
       settle({
         state: "rolled_back",
@@ -420,17 +417,17 @@ export async function createWorkerUpdater(
       return;
     }
     if (rolledBack !== null) {
-      await rm(join(managed.root, UPDATE_ROLLED_BACK_FILE), { force: true });
+      await rm(join(env.stateDir, UPDATE_ROLLED_BACK_FILE), { force: true });
     }
     if (failedVersion === target) return;
-    let trust = await readBuildTrust(env.stateDir);
+    const trust = await readBuildTrust(managed.root);
     if (trust === null) {
-      trust = {
-        serverOrigin: origin,
-        keyId: build.keyId,
-        publicKey: build.publicKey,
-      };
-      await writeBuildTrust(env.stateDir, trust);
+      settle({
+        state: "needs_relink",
+        targetVersion: target,
+        detail: "This machine has no pinned build key",
+      });
+      return;
     }
     if (trust.serverOrigin !== origin || trust.keyId !== build.keyId) {
       const change = `${origin} ${build.keyId}`;
@@ -469,20 +466,15 @@ export async function createWorkerUpdater(
         settle({ state: "waiting_for_idle", targetVersion: target });
         return;
       }
-      const trialPath = join(managed.root, UPDATE_TRIAL_FILE);
+      const requestPath = join(env.stateDir, UPDATE_REQUEST_FILE);
       try {
         await writeAtomically(
-          trialPath,
-          JSON.stringify({
-            from: managed.currentName,
-            to: staged.name,
-            starts: 0,
-          }) + "\n",
+          requestPath,
+          JSON.stringify({ to: staged.name }) + "\n",
         );
-        await switchCurrent(managed.root, staged.name);
         settle({ state: "restarting", targetVersion: target });
       } catch (error) {
-        await rm(trialPath, { force: true });
+        await rm(requestPath, { force: true });
         failedVersion = target;
         settle({
           state: "failed",

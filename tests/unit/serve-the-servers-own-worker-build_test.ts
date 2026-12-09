@@ -242,13 +242,13 @@ test("link installs the server's build from --server and pins its key", async ()
       new Uint8Array(await readFile(join(root, "current", "bakery-worker"))),
       BODY,
     );
-    assertEquals(await readBuildTrust(join(root, "state")), {
+    assertEquals(await readBuildTrust(root), {
       serverOrigin: SERVER,
       keyId: build.keyId,
       publicKey: build.publicKey,
     });
     assertEquals(
-      (await stat(join(root, "state", "build-trust.json"))).mode & 0o777,
+      (await stat(join(root, "trust", "build-trust.json"))).mode & 0o777,
       0o600,
     );
   } finally {
@@ -306,7 +306,7 @@ test("a manifest signed by a different key is refused and nothing is pinned", as
         ),
         code,
       );
-      assertEquals(await readBuildTrust(join(root, "state")), null);
+      assertEquals(await readBuildTrust(root), null);
     }
   } finally {
     await rm(dir, { recursive: true, force: true });
@@ -395,8 +395,18 @@ test("the Linux link script carries the build pin into the service state", () =>
   );
   assert(
     script.includes(
-      "if [ -f '/home/someone/.local/share/bakery-worker/state/build-trust.json' ]; then install -m 0600 -o bakery-worker -g bakery-worker '/home/someone/.local/share/bakery-worker/state/build-trust.json' '/var/lib/bakery-worker/state/build-trust.json'; fi",
+      "if [ -f '/home/someone/.local/share/bakery-worker/trust/build-trust.json' ]; then install -m 0600 -o bakery-worker -g bakery-worker '/home/someone/.local/share/bakery-worker/trust/build-trust.json' '/var/lib/bakery-worker/trust/build-trust.json'; fi",
     ),
+    script,
+  );
+  assert(
+    script.includes(
+      "install -m 0755 -o bakery-worker -g bakery-worker /dev/stdin '/var/lib/bakery-worker/bakery-worker-start'",
+    ),
+    script,
+  );
+  assert(
+    script.includes("ExecStart=/var/lib/bakery-worker/bakery-worker-start"),
     script,
   );
 });

@@ -806,6 +806,7 @@ function harnessEgressHosts(
 }
 
 export const SELF_UPDATE_CANDIDATE = "candidate/bakery-worker";
+export const SELF_UPDATE_WRITABLE = ["staging", "candidate"] as const;
 
 export function selfUpdateRoot(
   env: Record<string, string | undefined>,
@@ -927,10 +928,12 @@ export function readWorkerLaunchPermissions(
   ];
   const updateRoot = selfUpdateRoot(env);
   return {
-    read: [...readPaths],
+    read: [...readPaths, ...(updateRoot ? [updateRoot] : [])],
     write: [
       stateDir,
-      ...(updateRoot ? [updateRoot] : []),
+      ...(updateRoot
+        ? SELF_UPDATE_WRITABLE.map((name) => `${updateRoot}/${name}`)
+        : []),
       ...harnessRepositories,
       ...(nativeCgroupRoot ? [nativeCgroupRoot] : []),
       ...(scriptedHarnessDir

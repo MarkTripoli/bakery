@@ -79,6 +79,8 @@ import {
 import { acquireStateLock, ensurePrivateDirectory } from "./storage.ts";
 import type { PluginJobDeps } from "./plugin-job-executor.ts";
 import {
+  installRootOf,
+  installRootSecretPaths,
   jobCommand,
   PLUGIN_JOB_CAPABILITY,
   selectPluginRuntime,
@@ -216,7 +218,10 @@ export async function main(
     const pluginRuntime = options.executor
       ? { kind: "none", reasons: [] } as const
       : await selectPluginRuntime(pluginEnv, {}, {
-        hide: workerOwnedPaths(config),
+        hide: workerOwnedPaths({
+          ...config,
+          installRoot: installRootOf(config.stateDir),
+        }),
       });
     if (pluginRuntime.kind === "selected") {
       if (!config.capabilities.includes(PLUGIN_JOB_CAPABILITY)) {
@@ -281,6 +286,7 @@ export async function main(
         config.registrationPath,
         config.spoolPath,
         ...(config.enrollmentTokenPath ? [config.enrollmentTokenPath] : []),
+        ...installRootSecretPaths(config.stateDir),
       ],
       terminationGraceMs: config.terminationGraceMs,
       actions: nativeSmokeActions,

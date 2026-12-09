@@ -17,6 +17,7 @@ import {
   createWorkerUpdater,
   KEY_CHANGED_MESSAGE,
   type ServerWorkerBuild,
+  UPDATE_REQUEST_FILE,
   UPDATE_ROLLED_BACK_FILE,
   UPDATE_TRIAL_FILE,
   type WorkerUpdateEnvironment,
@@ -124,7 +125,13 @@ async function fixture(): Promise<Fixture> {
     JSON.stringify({ release: OLD, stateFormat: 1 }),
   );
   await symlink(join("releases", oldName), join(root, "current"));
+  await writeFile(join(root, "bakery-worker-start"), "#!/bin/sh\n");
   const key = makeKey();
+  await writeBuildTrust(root, {
+    serverOrigin: SERVER,
+    keyId: key.keyId,
+    publicKey: key.publicKey,
+  });
   const file = new TextEncoder().encode("#!/bin/sh\necho new\n");
   return {
     root,
@@ -185,22 +192,29 @@ async function exists(path: string): Promise<boolean> {
   return (await lstat(path).catch(() => null)) !== null;
 }
 
-test("a newer server build is verified, self-checked, staged beside the running release, and switched to with a trial record", async () => {
+test("a newer server build is verified, self-checked and staged, and the switch is left to the stable starter", async () => {
   const f = await fixture();
   try {
     const update = await updater(f);
     await update.accept(f.build);
     assertEquals(update.report(), { state: "restarting", targetVersion: NEW });
-    assertEquals(await currentTarget(f.root), `releases/${NEW}-linux-x64`);
+    assertEquals(await currentTarget(f.root), `releases/${OLD}-linux-x64`);
     assertEquals(
-      JSON.parse(await readFile(join(f.root, UPDATE_TRIAL_FILE), "utf8")),
-      { from: `${OLD}-linux-x64`, to: `${NEW}-linux-x64`, starts: 0 },
+      JSON.parse(await readFile(join(f.stateDir, UPDATE_REQUEST_FILE), "utf8")),
+      { to: `${NEW}-linux-x64` },
+    );
+    const staged = join(f.root, "staging", `${NEW}-linux-x64`);
+    assertEquals(
+      await readFile(join(staged, "bakery-worker")),
+      Buffer.from(f.file),
     );
     assertEquals(
-      await readFile(
-        join(f.root, "releases", `${NEW}-linux-x64`, "bakery-worker"),
-      ),
-      Buffer.from(f.file),
+      await readFile(join(staged, "signed-manifest.json"), "utf8"),
+      f.served.manifest,
+    );
+    assertEquals(
+      await exists(join(f.root, "releases", `${NEW}-linux-x64`)),
+      false,
     );
     assertEquals(f.selfCheck.ran, [join(f.root, "candidate", "bakery-worker")]);
     assertEquals(f.restarts, { begun: 1, restarted: 1 });
@@ -209,14 +223,21 @@ test("a newer server build is verified, self-checked, staged beside the running 
         url.startsWith(`${SERVER}/v1/worker/build/`)
       ),
     );
-    const pin = JSON.parse(
-      await readFile(join(f.stateDir, "build-trust.json"), "utf8"),
-    );
-    assertEquals(pin, {
-      serverOrigin: SERVER,
-      keyId: f.key.keyId,
-      publicKey: f.key.publicKey,
-    });
+  } finally {
+    await rm(f.root, { recursive: true, force: true });
+  }
+});
+
+test("without a pin written at link time nothing is downloaded and the machine reports needs_relink", async () => {
+  const f = await fixture();
+  try {
+    await rm(join(f.root, "trust"), { recursive: true, force: true });
+    const update = await updater(f);
+    await update.accept(f.build);
+    assertEquals(update.report().state, "needs_relink");
+    assertEquals(update.claimsClosed(), false);
+    assertEquals(f.served.requests, []);
+    assertEquals(await exists(join(f.root, "trust")), false);
   } finally {
     await rm(f.root, { recursive: true, force: true });
   }
@@ -226,7 +247,7 @@ test("a changed signing key keeps the worker on its release with claims open, lo
   const f = await fixture();
   try {
     const other = makeKey();
-    await writeBuildTrust(f.stateDir, {
+    await writeBuildTrust(f.root, {
       serverOrigin: SERVER,
       keyId: other.keyId,
       publicKey: other.publicKey,
@@ -247,7 +268,7 @@ test("a changed signing key keeps the worker on its release with claims open, lo
 test("a pin for another server origin is refused as a changed key", async () => {
   const f = await fixture();
   try {
-    await writeBuildTrust(f.stateDir, {
+    await writeBuildTrust(f.root, {
       serverOrigin: "https://other.example.test",
       keyId: f.key.keyId,
       publicKey: f.key.publicKey,
@@ -270,7 +291,7 @@ test("a manifest signed by a different key fails and keeps the current release",
     assertEquals(update.report().state, "failed");
     assertEquals(update.claimsClosed(), false);
     assertEquals(await currentTarget(f.root), `releases/${OLD}-linux-x64`);
-    assertEquals(await exists(join(f.root, UPDATE_TRIAL_FILE)), false);
+    assertEquals(await exists(join(f.stateDir, UPDATE_REQUEST_FILE)), false);
   } finally {
     await rm(f.root, { recursive: true, force: true });
   }
@@ -354,7 +375,7 @@ test("a version the launcher rolled back is reported and not retried while the s
   const f = await fixture();
   try {
     await writeFile(
-      join(f.root, UPDATE_ROLLED_BACK_FILE),
+      join(f.stateDir, UPDATE_ROLLED_BACK_FILE),
       JSON.stringify({ version: NEW }),
     );
     const update = await updater(f);
@@ -371,13 +392,13 @@ test("the first accepted heartbeat confirms a trial, and a matching version repo
   const f = await fixture();
   try {
     await writeFile(
-      join(f.root, UPDATE_TRIAL_FILE),
+      join(f.stateDir, UPDATE_TRIAL_FILE),
       JSON.stringify({ from: "x", to: "y", starts: 1 }),
     );
     const update = await updater(f);
     await update.accept({ ...f.build, version: OLD });
     assertEquals(update.report(), { state: "current" });
-    assertEquals(await exists(join(f.root, UPDATE_TRIAL_FILE)), false);
+    assertEquals(await exists(join(f.stateDir, UPDATE_TRIAL_FILE)), false);
   } finally {
     await rm(f.root, { recursive: true, force: true });
   }
@@ -402,7 +423,7 @@ test("a build that needs a newer administrator setup keeps the current version a
   }
 });
 
-test("no updater runs off Linux, with updates turned off, or outside a Bakery-managed root", async () => {
+test("no updater runs off Linux, with updates turned off, without the stable starter, or outside a Bakery-managed root", async () => {
   const f = await fixture();
   try {
     const host = {
@@ -418,6 +439,9 @@ test("no updater runs off Linux, with updates turned off, or outside a Bakery-ma
       await createWorkerUpdater(environment(f, { platform: "darwin" }), host),
       null,
     );
+    await rm(join(f.root, "bakery-worker-start"));
+    assertEquals(await createWorkerUpdater(environment(f), host), null);
+    await writeFile(join(f.root, "bakery-worker-start"), "#!/bin/sh\n");
     await rm(join(f.root, "current"));
     assertEquals(await createWorkerUpdater(environment(f), host), null);
   } finally {

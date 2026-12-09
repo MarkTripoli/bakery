@@ -7,7 +7,6 @@ import {
   mkdir,
   mkdtemp,
   readFile,
-  readlink,
   rm,
   symlink,
   writeFile,
@@ -67,10 +66,6 @@ async function setup() {
   await release(root, work, OLD, "old");
   await release(root, work, NEW, "new");
   await symlink(join("releases", NEW), join(root, "current"));
-  await writeFile(
-    join(root, "update-trial.json"),
-    JSON.stringify({ from: OLD, to: NEW, starts: 0 }) + "\n",
-  );
   return { work, root };
 }
 
@@ -79,51 +74,7 @@ const env = (work: string) => ({
   HOME: work,
 });
 
-test("the launcher counts starts under a trial and goes back to the previous release on the third", async () => {
-  const { work, root } = await setup();
-  try {
-    const start = () =>
-      run(join(root, "current", "bakery-worker"), [], { env: env(work) });
-    assertEquals((await start()).stdout.trim(), "new");
-    assertEquals((await start()).stdout.trim(), "new");
-    assertEquals(
-      JSON.parse(await readFile(join(root, "update-trial.json"), "utf8"))
-        .starts,
-      2,
-    );
-    assertEquals((await start()).stdout.trim(), "old");
-    assertEquals(await readlink(join(root, "current")), `releases/${OLD}`);
-    assertEquals(
-      JSON.parse(await readFile(join(root, "update-rolled-back.json"), "utf8")),
-      { version: "0.0.2" },
-    );
-    assertEquals(
-      await lstat(join(root, "update-trial.json")).catch(() => null),
-      null,
-    );
-    assert((await lstat(join(root, "candidate", "bakery-worker"))).isFile());
-  } finally {
-    await rm(work, { recursive: true, force: true });
-  }
-});
-
-test("without a trial the launcher runs the current release unchanged", async () => {
-  const { work, root } = await setup();
-  try {
-    await rm(join(root, "update-trial.json"));
-    for (let index = 0; index < 3; index += 1) {
-      const out = await run(join(root, "current", "bakery-worker"), [], {
-        env: env(work),
-      });
-      assertEquals(out.stdout.trim(), "new");
-    }
-    assertEquals(await readlink(join(root, "current")), `releases/${NEW}`);
-  } finally {
-    await rm(work, { recursive: true, force: true });
-  }
-});
-
-test("--self-check unpacks, loads the check module and exits 0 without counting a trial start or running the worker", async () => {
+test("--self-check unpacks, loads the check module and exits 0 without running the worker", async () => {
   const { work, root } = await setup();
   try {
     const out = await run(join(root, "releases", NEW, "bakery-worker"), [
@@ -131,9 +82,8 @@ test("--self-check unpacks, loads the check module and exits 0 without counting 
     ], { env: env(work) });
     assertEquals(out.stdout.trim(), SELF_CHECK_PASSED_MESSAGE);
     assertEquals(
-      JSON.parse(await readFile(join(root, "update-trial.json"), "utf8"))
-        .starts,
-      0,
+      await lstat(join(root, "candidate")).catch(() => null),
+      null,
     );
   } finally {
     await rm(work, { recursive: true, force: true });

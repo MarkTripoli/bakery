@@ -1,7 +1,8 @@
 import { join } from "node:path";
 import { NATIVE_RUNTIME_REQUIRED_EXECUTABLES } from "../../contracts/src/native-runtime-tools.ts";
 import { PAIRING_FILE, type PairingBinding, TOKEN_FILE } from "./pairing.ts";
-import { BUILD_TRUST_FILE } from "./build-trust.ts";
+import { BUILD_TRUST_DIRECTORY, buildTrustPath } from "./build-trust.ts";
+import { renderWorkerStart, workerStartPath } from "./worker-start.ts";
 import {
   environmentFilePath,
   environmentFileText,
@@ -66,6 +67,7 @@ export function linkServiceSpec(
   return {
     root,
     account,
+    entry: workerStartPath(root),
     settings: {
       BAKERY_NODE: node,
       ...bindingSettings(binding, root),
@@ -105,8 +107,8 @@ export function linuxLinkScript(
   const target = quoted(root);
   const registration = quoted(join(root, "state", "registration.json"));
   const setAside = quoted(join(root, "state", REGISTRATION_SET_ASIDE));
-  const buildTrustSource = quoted(join(sourceRoot, "state", BUILD_TRUST_FILE));
-  const buildTrustTarget = quoted(join(root, "state", BUILD_TRUST_FILE));
+  const buildTrustSource = quoted(buildTrustPath(sourceRoot));
+  const buildTrustTarget = quoted(buildTrustPath(root));
   const hostPattern = repairOf === null
     ? ""
     : quoted(`"workerHostId" *: *"${repairOf}"`);
@@ -146,8 +148,12 @@ export function linuxLinkScript(
     `cp -a ${source}/releases ${source}/current ${
       quoted(join(sourceRoot, PAIRING_FILE))
     } ${quoted(join(sourceRoot, TOKEN_FILE))} ${target}/`,
+    `install --directory --owner ${account} --group ${account} --mode 0755 ${
+      quoted(join(root, BUILD_TRUST_DIRECTORY))
+    }`,
     `if [ -f ${buildTrustSource} ]; then install -m 0600 -o ${account} -g ${account} ${buildTrustSource} ${buildTrustTarget}; fi`,
     `chown -R ${account}:${account} ${target}`,
+    fileFrom(renderWorkerStart(node), workerStartPath(root), "0755", account),
     fileFrom(
       environmentFileText(spec),
       environmentFilePath(root),
