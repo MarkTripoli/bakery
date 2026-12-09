@@ -556,6 +556,9 @@ a.bakery-application-rail__link:hover {
 .bakery-workspace-switcher__product {
   color: var(--subtle);
   font: var(--step-tag) / var(--step-tag-leading) var(--font-ui);
+  min-inline-size: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
   white-space: nowrap;
 }
 
@@ -593,6 +596,12 @@ a.bakery-application-rail__link:hover {
   justify-content: center;
 }
 
+@media (max-width: 479px) {
+  .bakery-workspace-switcher__initial {
+    display: none;
+  }
+}
+
 .bakery-workspace-switcher__option-text {
   display: flex;
   flex: 1 1 auto;
@@ -601,7 +610,7 @@ a.bakery-application-rail__link:hover {
 }
 
 .bakery-workspace-switcher__option-note {
-  color: var(--subtle);
+  color: var(--ink-muted);
   font: var(--step-tag) / var(--step-tag-leading) var(--font-ui);
 }
 
@@ -1055,6 +1064,13 @@ a.bakery-application-rail__link:hover {
 .bakery-app-shell:not([data-appearance], .bakery-app-shell--sheet)
   .bakery-app-shell__header {
   padding-inline: calc(var(--space-8) + var(--space-1));
+}
+
+@media (max-width: 479px) {
+  .bakery-app-shell:not([data-appearance], .bakery-app-shell--sheet)
+    .bakery-app-shell__header {
+    padding-inline: var(--gutter);
+  }
 }
 
 .bakery-app-shell:not([data-appearance]) .bakery-top-bar .ui-breadcrumbs,
@@ -1607,6 +1623,7 @@ a.bakery-application-rail__link:hover {
 }
 
 @media (pointer: coarse) {
+  .bakery-sidebar .bakery-application-rail__link,
   .bakery-application-rail__link,
   .bakery-section-navigation__link,
   .bakery-section-navigation__summary,

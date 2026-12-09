@@ -112,7 +112,10 @@ export function WorkspaceSwitcher(
                 ? (
                   <>
                     {" "}
-                    <span className="bakery-workspace-switcher__product">
+                    <span
+                      className="bakery-workspace-switcher__product"
+                      data-rail="truncation-allowed"
+                    >
                       {product}
                     </span>
                   </>
