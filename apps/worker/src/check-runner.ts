@@ -29,6 +29,7 @@ import {
   prepareAttemptRoot,
   removeAttempt,
   sweepAttempts,
+  worktreeAdministrationDirectory,
 } from "./attempt-worktree.ts";
 import {
   type ArtifactRef,
@@ -53,8 +54,8 @@ import {
 import {
   type CheckLaunch,
   type CheckNetwork,
-  CheckNetworkUnavailableError,
   type CheckNetworkSession,
+  CheckNetworkUnavailableError,
   prepareCheckCache,
 } from "./check-network.ts";
 import {
@@ -854,10 +855,14 @@ async function executeCheck(
     worktreeAdded = worktree.added;
     if (worktree.state === "aborted") return provenCanceledOutcome();
 
-    const cache = await prepareCheckCache(
-      options.stateDir,
-      profile.data.repositoryId,
-    );
+    const administration = worktree.state === "ready"
+      ? await worktreeAdministrationDirectory(options, layout, signal)
+      : undefined;
+    const cache = await prepareCheckCache(options.stateDir, {
+      repositoryId: profile.data.repositoryId,
+      revision,
+      baseSha,
+    });
     const environment = {
       HOME: layout.home,
       TMPDIR: layout.tmp,
@@ -901,6 +906,7 @@ async function executeCheck(
             worktree: layout.worktree,
             cacheDirectory: cache.directory,
             repository: options.repository,
+            administration,
           });
         } catch (error) {
           if (error instanceof CheckNetworkUnavailableError) {
@@ -941,7 +947,6 @@ async function executeCheck(
               cwd: layout.worktree,
               launch: session?.launch,
               environment: { ...environment, ...ruleEnvironment },
-              // The command's own limit, or what is left of the attempt.
               deadlineMs: Math.min(
                 options.commandTimeLimitMs,
                 Math.max(1, Math.floor(remainingMs())),
@@ -957,8 +962,6 @@ async function executeCheck(
             if (run.kind === "aborted") {
               return harnessCanceledOutcome(run.teardown);
             }
-            // A deadline or output cut whose group kill is unconfirmed may leave a
-            // runaway process writing into the worktree about to be removed.
             if (
               run.kind === "finished" && run.breach !== null &&
               run.teardown.status === "unconfirmed"

@@ -71,7 +71,7 @@ import {
 import { registerRunnerBoundaryCases } from "./runner-boundary-cases.ts";
 import { registerRunnerHostCases } from "./runner-host-cases.ts";
 import { test } from "node:test";
-import { readFile, mkdir, rm } from "node:fs/promises";
+import { mkdir, readFile, rm } from "node:fs/promises";
 import { makeTempDir } from "../temp.ts";
 
 /**

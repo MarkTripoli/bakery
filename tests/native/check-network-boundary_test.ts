@@ -1,4 +1,4 @@
-import { spawn } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import {
   existsSync,
@@ -87,7 +87,11 @@ async function fixture(): Promise<Fixture> {
   for (const directory of ["worktree", "home", "tmp"]) {
     mkdirSync(join(attemptRoot, directory), { recursive: true });
   }
-  const cache = await prepareCheckCache(state, randomUUID());
+  const cache = await prepareCheckCache(state, {
+    repositoryId: randomUUID(),
+    revision: "b".repeat(40),
+    baseSha: "a".repeat(40),
+  });
   return { state, attemptRoot, worktree, repository, cache };
 }
 
@@ -218,6 +222,121 @@ test("a check with no hosts has no route anywhere and never asks the gateway", a
     ]);
   } finally {
     listed.server.close();
+    cleanup(setup);
+  }
+});
+
+function git(cwd: string, args: readonly string[]): string {
+  const result = spawnSync("git", args, {
+    cwd,
+    encoding: "utf8",
+    env: {
+      PATH: process.env.PATH ?? "/usr/bin",
+      GIT_CONFIG_GLOBAL: "/dev/null",
+      GIT_CONFIG_SYSTEM: "/dev/null",
+    },
+  });
+  assertEquals(result.status, 0, result.stderr);
+  return result.stdout.trim();
+}
+
+function runLaunch(
+  launch: { executable: string; args: readonly string[] },
+  cwd: string,
+  environment: Record<string, string>,
+): Promise<Result> {
+  return new Promise((resolve) => {
+    const child = spawn(launch.executable, [...launch.args], {
+      cwd,
+      env: { PATH: process.env.PATH ?? "/usr/bin", ...environment },
+    });
+    let out = "";
+    let err = "";
+    child.stdout.on("data", (chunk) => out += chunk);
+    child.stderr.on("data", (chunk) => err += chunk);
+    child.on("close", (code) => resolve({ code, out, err }));
+  });
+}
+
+test("a check that rewrites the worktree's git pointer cannot reach the state folder in a later check", async () => {
+  const setup = await fixture();
+  try {
+    git(setup.repository, ["init", "--quiet", "--initial-branch=main"]);
+    writeFileSync(join(setup.repository, "file"), "x");
+    git(setup.repository, ["add", "file"]);
+    git(setup.repository, [
+      "-c",
+      "user.name=probe",
+      "-c",
+      "user.email=probe@example.invalid",
+      "commit",
+      "--quiet",
+      "-m",
+      "seed",
+    ]);
+    rmSync(setup.worktree, { recursive: true, force: true });
+    git(setup.repository, [
+      "worktree",
+      "add",
+      "--quiet",
+      "--detach",
+      setup.worktree,
+    ]);
+    const administration = git(setup.worktree, [
+      "rev-parse",
+      "--absolute-git-dir",
+    ]);
+    const network = createCheckNetwork({
+      stateDir: setup.state,
+      gateway: false,
+    });
+    const session = await network.open({
+      hosts: [],
+      attemptRoot: setup.attemptRoot,
+      worktree: setup.worktree,
+      cacheDirectory: setup.cache.directory,
+      repository: setup.repository,
+      administration,
+    });
+    const environment = {
+      HOME: join(setup.attemptRoot, "home"),
+      TMPDIR: join(setup.attemptRoot, "tmp"),
+      STATE: setup.state,
+    };
+    const rewrite = await runLaunch(
+      session.launch(
+        ["/bin/sh", "-c", 'printf "gitdir: %s\\n" "$STATE" > .git'],
+        environment,
+      ),
+      setup.worktree,
+      environment,
+    );
+    assertEquals(rewrite.code, 0, rewrite.err);
+    assertEquals(
+      readFileSync(join(setup.worktree, ".git"), "utf8").trim(),
+      `gitdir: ${setup.state}`,
+    );
+    const later = await runLaunch(
+      session.launch(
+        [
+          "/bin/sh",
+          "-c",
+          'ls "$STATE"; echo plant > "$STATE/planted" 2>/dev/null; echo done',
+        ],
+        environment,
+      ),
+      setup.worktree,
+      environment,
+    );
+    await session.close();
+    assertEquals(later.code, 0, later.err);
+    assertEquals(later.out.trim().split("\n").slice(0, 2), [
+      "check-caches",
+      "checks",
+    ]);
+    assertEquals(existsSync(join(setup.state, "planted")), false);
+    assertEquals(existsSync(join(setup.state, "registration.json")), true);
+  } finally {
     cleanup(setup);
   }
 });

@@ -116,7 +116,6 @@ export type WorkerConfig = {
   scriptedHarnessDir?: string;
   codingHarness?: CodingHarnessConfig;
   codingHarnesses?: readonly CodingHarnessConfig[];
-  /** Launcher-provided Bubblewrap copy (`BAKERY_WORKER_BWRAP`) the per-check boundary nests under. */
   checkBwrap?: string;
   /**
    * Directory holding the Claude Code credentials, for the claude harness only:
@@ -633,6 +632,7 @@ export const WORKER_RUNTIME_ENVIRONMENT_NAMES = [
   "BAKERY_WORKER_LAUNCH_ID",
   "BAKERY_WORKER_EGRESS_ALLOW",
   "BAKERY_WORKER_BWRAP",
+  "BAKERY_WORKER_GATEWAY_NONCE",
   "BAKERY_WORKER_SCRIPTED_HARNESS_DIR",
   "BAKERY_CLAUDE_AUTH_SOURCE_DIR",
   "BAKERY_CODEX_AUTH_SOURCE_DIR",

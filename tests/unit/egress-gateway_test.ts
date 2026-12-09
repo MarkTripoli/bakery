@@ -2,16 +2,20 @@ import { test } from "node:test";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { connect, createServer, type Server, type Socket } from "node:net";
+import { connect, createServer, type Server, Socket } from "node:net";
 import { assert, assertEquals } from "../helpers/assert.ts";
 import {
+  connectWithin,
   dialPublicHost,
+  dialThroughGateway,
   EGRESS_GATEWAY_ADDRESS,
   EGRESS_GATEWAY_KEY,
   EGRESS_GATEWAY_PORT,
   isPublicAddress,
+  newGatewayNonce,
   newGatewayToken,
   parseGatewayRequest,
+  registerWithGateway,
 } from "../../apps/worker/src/egress-gateway.ts";
 import {
   parseEgressList,
@@ -20,6 +24,8 @@ import {
 
 const TOKEN = newGatewayToken();
 const OTHER_TOKEN = newGatewayToken();
+const NONCE = newGatewayNonce();
+const OTHER_NONCE = newGatewayNonce();
 
 test("the gateway lives at one reserved loopback endpoint", () => {
   assertEquals(
@@ -35,8 +41,9 @@ test("a gateway token is 43 url-safe characters and never repeats", () => {
 });
 
 test("a gateway request is a register, or a connect to a plain host on 443", () => {
-  assertEquals(parseGatewayRequest(`register ${TOKEN}`), {
+  assertEquals(parseGatewayRequest(`register ${NONCE} ${TOKEN}`), {
     kind: "register",
+    nonce: NONCE,
     token: TOKEN,
   });
   assertEquals(parseGatewayRequest(`connect ${TOKEN} registry.npmjs.org:443`), {
@@ -50,7 +57,9 @@ test("a gateway request is a register, or a connect to a plain host on 443", () 
       "",
       "register",
       "register short",
-      `register ${TOKEN} extra`,
+      `register ${TOKEN}`,
+      `register ${NONCE} short`,
+      `register ${NONCE} ${TOKEN} extra`,
       `connect ${TOKEN}`,
       `connect ${TOKEN} registry.npmjs.org`,
       `connect ${TOKEN} registry.npmjs.org:80`,
@@ -148,7 +157,7 @@ type Harness = {
   close: () => void;
 };
 
-async function harness(): Promise<Harness> {
+async function harness(idleMs = 5_000): Promise<Harness> {
   const directory = mkdtempSync(join(tmpdir(), "bakery-gateway-"));
   const socketPath = join(directory, "s");
   const dialed: string[] = [];
@@ -162,6 +171,9 @@ async function harness(): Promise<Harness> {
     socketPath,
     parseEgressList(EGRESS_GATEWAY_KEY),
     {
+      gatewayNonce: NONCE,
+      gatewayIdleMs: idleMs,
+      gatewayMaxOpen: 2,
       gatewayDial: (host, port) => {
         dialed.push(`${host}:${port}`);
         return Promise.resolve(
@@ -206,28 +218,68 @@ function ask(
 
 const prefix = `${EGRESS_GATEWAY_KEY}\n`;
 
-test("the first registration is kept and no later one replaces it", async () => {
+test("only the holder of the relay nonce can register, and a later registration replaces the token", async () => {
   const gateway = await harness();
   try {
     assertEquals(
-      await ask(gateway.socketPath, [prefix, `register ${TOKEN}\n`]),
+      await ask(gateway.socketPath, [
+        prefix,
+        `register ${OTHER_NONCE} ${TOKEN}\n`,
+      ]),
+      "",
+    );
+    assertEquals(
+      await ask(gateway.socketPath, [prefix, `register ${NONCE} ${TOKEN}\n`]),
       "ok\n",
     );
     assertEquals(
-      await ask(gateway.socketPath, [prefix, `register ${OTHER_TOKEN}\n`]),
+      await ask(gateway.socketPath, [
+        prefix,
+        `register ${NONCE} ${OTHER_TOKEN}\n`,
+      ]),
+      "ok\n",
+    );
+    assertEquals(
+      await ask(gateway.socketPath, [
+        prefix,
+        `connect ${TOKEN} a.example:443\n`,
+        "hi",
+      ]),
       "",
     );
+    assertEquals(gateway.dialed, []);
     assertEquals(
       await ask(gateway.socketPath, [
         prefix,
         `connect ${OTHER_TOKEN} a.example:443\n`,
         "hi",
       ]),
-      "",
+      "ok\necho:hi",
     );
-    assertEquals(gateway.dialed, []);
+    assertEquals(gateway.dialed, ["a.example:443"]);
   } finally {
     gateway.close();
+  }
+});
+
+test("a relay started without a nonce accepts no registration", async () => {
+  const directory = mkdtempSync(join(tmpdir(), "bakery-gateway-"));
+  const socketPath = join(directory, "s");
+  const relay = serveOuterRelay(
+    socketPath,
+    parseEgressList(EGRESS_GATEWAY_KEY),
+  );
+  await new Promise<void>((resolve) =>
+    relay.once("listening", () => resolve())
+  );
+  try {
+    assertEquals(
+      await ask(socketPath, [prefix, `register ${NONCE} ${TOKEN}\n`]),
+      "",
+    );
+  } finally {
+    relay.close();
+    rmSync(directory, { recursive: true, force: true });
   }
 });
 
@@ -242,7 +294,7 @@ test("a connect before any registration or with another token dials nothing", as
       ]),
       "",
     );
-    await ask(gateway.socketPath, [prefix, `register ${TOKEN}\n`]);
+    await ask(gateway.socketPath, [prefix, `register ${NONCE} ${TOKEN}\n`]);
     assertEquals(
       await ask(gateway.socketPath, [
         prefix,
@@ -260,7 +312,7 @@ test("a connect before any registration or with another token dials nothing", as
 test("a registered token dials the named host and carries the bytes both ways", async () => {
   const gateway = await harness();
   try {
-    await ask(gateway.socketPath, [prefix, `register ${TOKEN}\n`]);
+    await ask(gateway.socketPath, [prefix, `register ${NONCE} ${TOKEN}\n`]);
     assertEquals(
       await ask(gateway.socketPath, [
         prefix,
@@ -276,7 +328,7 @@ test("a registered token dials the named host and carries the bytes both ways", 
         `connect ${TOKEN} reach.example.test:443\n`,
         "hello",
       ]),
-      "echo:hello",
+      "ok\necho:hello",
     );
     assertEquals(gateway.dialed, ["reach.example.test:443"]);
   } finally {
@@ -287,7 +339,7 @@ test("a registered token dials the named host and carries the bytes both ways", 
 test("a registered token still cannot ask for another port, an address or a wildcard", async () => {
   const gateway = await harness();
   try {
-    await ask(gateway.socketPath, [prefix, `register ${TOKEN}\n`]);
+    await ask(gateway.socketPath, [prefix, `register ${NONCE} ${TOKEN}\n`]);
     for (
       const target of [
         "reach.example.test:80",
@@ -321,7 +373,10 @@ test("a relay that was not given the gateway endpoint closes a gateway request",
     relay.once("listening", () => resolve())
   );
   try {
-    assertEquals(await ask(socketPath, [prefix, `register ${TOKEN}\n`]), "");
+    assertEquals(
+      await ask(socketPath, [prefix, `register ${NONCE} ${TOKEN}\n`]),
+      "",
+    );
   } finally {
     relay.close();
     rmSync(directory, { recursive: true, force: true });
@@ -338,4 +393,199 @@ test("an endless first line is cut off", async () => {
   } finally {
     gateway.close();
   }
+});
+
+function openRaw(socketPath: string, lines: string): Socket {
+  const socket: Socket = connect(socketPath);
+  socket.on("connect", () => socket.write(lines));
+  socket.on("error", () => socket.destroy());
+  return socket;
+}
+
+function collect(
+  socket: Socket,
+): { text: () => string; closed: () => boolean } {
+  let text = "";
+  let closed = false;
+  socket.on("data", (chunk) => text += chunk);
+  socket.on("close", () => closed = true);
+  return { text: () => text, closed: () => closed };
+}
+
+function pause(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+test("a token cannot hold more connections than the cap and frees a slot when one closes", async () => {
+  const gateway = await harness();
+  const sockets: Socket[] = [];
+  try {
+    await ask(gateway.socketPath, [prefix, `register ${NONCE} ${TOKEN}\n`]);
+    const request = `${prefix}connect ${TOKEN} a.example:443\n`;
+    const views = [0, 1, 2].map(() => {
+      const socket = openRaw(gateway.socketPath, request);
+      sockets.push(socket);
+      return collect(socket);
+    });
+    await pause(120);
+    assertEquals(views.map((view) => view.text()), ["ok\n", "ok\n", ""]);
+    assertEquals(views[2]!.closed(), true);
+    sockets[0]!.destroy();
+    await pause(60);
+    const again = openRaw(gateway.socketPath, request);
+    sockets.push(again);
+    const view = collect(again);
+    await pause(120);
+    assertEquals(view.text(), "ok\n");
+  } finally {
+    for (const socket of sockets) socket.destroy();
+    gateway.close();
+  }
+});
+
+test("an idle connection through the gateway is closed", async () => {
+  const gateway = await harness(120);
+  let socket: Socket | undefined;
+  try {
+    await ask(gateway.socketPath, [prefix, `register ${NONCE} ${TOKEN}\n`]);
+    socket = openRaw(
+      gateway.socketPath,
+      `${prefix}connect ${TOKEN} a.example:443\n`,
+    );
+    const view = collect(socket);
+    await pause(60);
+    assertEquals(view.closed(), false);
+    await pause(400);
+    assertEquals(view.closed(), true);
+  } finally {
+    socket?.destroy();
+    gateway.close();
+  }
+});
+
+async function lineServer(
+  reply: (socket: Socket) => void,
+): Promise<{ path: string; close: () => void }> {
+  const directory = mkdtempSync(join(tmpdir(), "bakery-gateway-"));
+  const path = join(directory, "g");
+  const server = createServer((socket) => {
+    socket.on("data", () => reply(socket));
+    socket.on("error", () => socket.destroy());
+  });
+  await new Promise<void>((resolve) => server.listen(path, () => resolve()));
+  return {
+    path,
+    close: () => {
+      server.close();
+      rmSync(directory, { recursive: true, force: true });
+    },
+  };
+}
+
+async function dialFailure(
+  reply: (socket: Socket) => void,
+  timeoutMs = 80,
+): Promise<string | undefined> {
+  const server = await lineServer(reply);
+  try {
+    await dialThroughGateway(
+      TOKEN,
+      "a.example",
+      443,
+      timeoutMs,
+      () => connect(server.path),
+    );
+    return undefined;
+  } catch (error) {
+    return (error as Error).message;
+  } finally {
+    server.close();
+  }
+}
+
+test("the gateway client does not hand back a socket before the gateway said ok", async () => {
+  assertEquals(await dialFailure(() => {}), "GATEWAY_REPLY_TIMEOUT");
+  assertEquals(
+    await dialFailure((socket) => socket.destroy()),
+    "GATEWAY_CLOSED",
+  );
+  assertEquals(
+    await dialFailure((socket) => socket.write("no\n")),
+    "GATEWAY_REFUSED",
+  );
+  assertEquals(
+    await dialFailure((socket) => socket.write("x".repeat(64))),
+    "GATEWAY_REFUSED",
+  );
+  const server = await lineServer((socket) => socket.write("ok\nfirst"));
+  try {
+    const socket = await dialThroughGateway(
+      TOKEN,
+      "a.example",
+      443,
+      500,
+      () => connect(server.path),
+    );
+    const view = collect(socket);
+    socket.resume();
+    await pause(60);
+    assertEquals(view.text(), "first");
+    socket.destroy();
+  } finally {
+    server.close();
+  }
+});
+
+test("a dial that never resolves or never connects gives up", async () => {
+  let refusal: unknown;
+  try {
+    await dialPublicHost(
+      "slow.example.com",
+      443,
+      () => new Promise(() => {}),
+      30,
+    );
+  } catch (error) {
+    refusal = error;
+  }
+  assertEquals(
+    (refusal as Error | undefined)?.message,
+    "GATEWAY_RESOLVE_TIMEOUT",
+  );
+  let silent: Socket | undefined;
+  refusal = undefined;
+  try {
+    await connectWithin("a.example.com", 443, 30, () => {
+      silent = new Socket();
+      return silent;
+    });
+  } catch (error) {
+    refusal = error;
+  }
+  assertEquals(
+    (refusal as Error | undefined)?.message,
+    "GATEWAY_CONNECT_TIMEOUT",
+  );
+  assertEquals(silent?.destroyed, true);
+});
+
+test("addresses that are never a public destination are refused, mapped forms included", () => {
+  for (
+    const address of [
+      "::8.8.8.8",
+      "::ffff:8.8.8.8",
+      "::ffff:808:808",
+      "::ffff:10.0.0.1",
+      "192.88.99.1",
+      "0.0.0.0",
+      "::",
+    ]
+  ) assertEquals(isPublicAddress(address), false, address);
+  for (const address of ["8.8.8.8", "93.184.216.34", "2606:4700:4700::1111"]) {
+    assertEquals(isPublicAddress(address), true, address);
+  }
+});
+
+test("a worker without the relay nonce cannot register", async () => {
+  assertEquals(await registerWithGateway(TOKEN, undefined), false);
 });

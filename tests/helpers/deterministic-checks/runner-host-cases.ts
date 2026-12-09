@@ -3,6 +3,7 @@ import {
   assertEquals,
   assertFalse,
   assertNotEquals,
+  assertRejects,
   assertStringIncludes,
 } from "@std/assert";
 import { join } from "node:path";
@@ -292,7 +293,7 @@ export function registerRunnerHostCases(): void {
       const run = await runCheckExecutor({
         scratch,
         commands: [
-          { id: "format", argv: sh("true") },
+          { id: "format", argv: sh('echo "gitdir: /elsewhere" > .git') },
           { id: "lint", argv: sh("exit 2") },
           { id: "typecheck", argv: sh("true") },
         ],
@@ -308,6 +309,11 @@ export function registerRunnerHostCases(): void {
           assertEquals(request.repository, scratch.dir);
           assertStringIncludes(request.cacheDirectory, "check-caches");
         }
+        const administrations = new Set(
+          recorded.opened.map(({ administration }) => administration),
+        );
+        assertEquals(administrations.size, 1);
+        assertStringIncludes([...administrations][0] ?? "", "/.git/worktrees/");
         const argvs = recorded.launched().map(({ argv }) => argv[0]);
         assertEquals(argvs.length, 6);
       } finally {
@@ -365,7 +371,13 @@ export function registerRunnerHostCases(): void {
       try {
         completedResult(first.outcome);
         completedResult(second.outcome);
-        const directory = join(state.stateDir, "check-caches", repositoryId);
+        const directory = join(
+          state.stateDir,
+          "check-caches",
+          repositoryId,
+          "revisions",
+          scratch.revision,
+        );
         const lines = (await Deno.readTextFile(
           join(directory, "npm", "persisted"),
         )).trim().split("\n");
@@ -382,6 +394,60 @@ export function registerRunnerHostCases(): void {
       } finally {
         await disposeRun(first);
         await disposeRun(second);
+      }
+    },
+  );
+
+  runnerTest(
+    "a candidate revision and the base never share a cache folder",
+    async () => {
+      const scratch = await committedScratch();
+      const state = await stateWithCredentials();
+      const repositoryId = crypto.randomUUID();
+      const plant = sh('echo planted > "$npm_config_cache/marker"');
+      const probe = sh('test ! -e "$npm_config_cache/marker"');
+      const planting = await fixtureProfile(
+        [{ id: "install", argv: plant }],
+        { baseSha: scratch.baseSha },
+      );
+      const probing = await fixtureProfile(
+        [{ id: "install", argv: probe }],
+        { baseSha: scratch.baseSha },
+      );
+      const base = await runCheckExecutor({
+        scratch,
+        state,
+        profile: { ...planting.context, repositoryId },
+        commands: [{ id: "install", argv: plant }],
+        revision: scratch.baseSha,
+      });
+      const candidate = await runCheckExecutor({
+        scratch,
+        state,
+        profile: { ...probing.context, repositoryId },
+        commands: [{ id: "install", argv: probe }],
+      });
+      try {
+        completedResult(base.outcome);
+        const [seen] = completedResult(candidate.outcome)
+          .observations as Array<{ result: string }>;
+        assertEquals(seen.result, "passed");
+        const root = join(state.stateDir, "check-caches", repositoryId);
+        assertEquals(
+          (await Deno.readTextFile(join(root, "base", "npm", "marker"))).trim(),
+          "planted",
+        );
+        const candidateFolder = join(root, "revisions", scratch.revision);
+        assertEquals(
+          (await Deno.stat(join(candidateFolder, "npm"))).isDirectory,
+          true,
+        );
+        await assertRejects(() =>
+          Deno.stat(join(candidateFolder, "npm", "marker"))
+        );
+      } finally {
+        await disposeRun(base);
+        await disposeRun(candidate);
       }
     },
   );

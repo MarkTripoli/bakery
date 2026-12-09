@@ -5,10 +5,10 @@ import {
   mkdir,
   mkdtemp,
   readdir,
-  readFile,
   realpath,
   rm,
   stat,
+  utimes,
 } from "node:fs/promises";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -25,8 +25,15 @@ import { type EgressEndpoint, serveOuterRelay } from "./egress.ts";
 export const CHECK_CACHE_DIRECTORY = "check-caches";
 export const CHECK_RELAY_DIRECTORY = "check-relays";
 export const CHECK_CACHE_MAX_BYTES = 8 * 1024 * 1024 * 1024;
+export const CHECK_CACHE_MAX_ENTRIES = 2_000_000;
+export const CHECK_CACHE_MAX_REVISIONS = 4;
+export const GATEWAY_NONCE_ENVIRONMENT_NAME = "BAKERY_WORKER_GATEWAY_NONCE";
+export const CHECK_RELAY_IDLE_MS = 300_000;
 
 const REPOSITORY_KEY = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
+const REVISION_KEY = /^[0-9a-f]{40}$/;
+const BASE_CACHE = "base";
+const REVISION_CACHES = "revisions";
 const CACHE_PARTS = Object.freeze({
   npm: "npm",
   xdg: "xdg",
@@ -57,21 +64,44 @@ export class CheckNetworkUnavailableError extends Error {
 
 export type CheckCache = Readonly<{
   directory: string;
+  trust: "base" | "revision";
   environment: Readonly<Record<string, string>>;
 }>;
 
-async function treeBytes(path: string, limit: number): Promise<number> {
-  let total = 0;
+export type CheckCacheScope = Readonly<{
+  repositoryId: string;
+  revision: string;
+  baseSha: string;
+}>;
+
+export type CheckCacheLimits = Readonly<{
+  maxBytes?: number;
+  maxEntries?: number;
+  maxRevisions?: number;
+}>;
+
+async function treeExceeds(
+  path: string,
+  maxBytes: number,
+  maxEntries: number,
+): Promise<boolean> {
+  let bytes = 0;
+  let entries = 0;
   const pending = [path];
-  while (pending.length > 0 && total <= limit) {
+  while (pending.length > 0) {
     const directory = pending.pop()!;
     for (const entry of await readdir(directory, { withFileTypes: true })) {
+      entries += 1;
+      if (entries > maxEntries) return true;
       const entryPath = join(directory, entry.name);
       if (entry.isDirectory()) pending.push(entryPath);
-      else if (entry.isFile()) total += (await lstat(entryPath)).size;
+      else if (entry.isFile()) {
+        bytes += (await lstat(entryPath)).size;
+        if (bytes > maxBytes) return true;
+      }
     }
   }
-  return total;
+  return false;
 }
 
 export function checkCacheEnvironment(
@@ -98,22 +128,67 @@ async function createCacheDirectories(directory: string): Promise<void> {
   }
 }
 
+async function pruneRevisionCaches(
+  revisionsDirectory: string,
+  keep: string,
+  maxRevisions: number,
+): Promise<void> {
+  const names = await readdir(revisionsDirectory);
+  const others = await Promise.all(
+    names.filter((name) => name !== keep).map(async (name) => ({
+      name,
+      modified: (await lstat(join(revisionsDirectory, name))).mtimeMs,
+    })),
+  );
+  others.sort((first, second) => second.modified - first.modified);
+  for (const stale of others.slice(Math.max(0, maxRevisions - 1))) {
+    await rm(join(revisionsDirectory, stale.name), {
+      recursive: true,
+      force: true,
+    });
+  }
+}
+
 export async function prepareCheckCache(
   stateDir: string,
-  repositoryId: string,
-  maxBytes: number = CHECK_CACHE_MAX_BYTES,
+  scope: CheckCacheScope,
+  limits: CheckCacheLimits = {},
 ): Promise<CheckCache> {
-  if (!REPOSITORY_KEY.test(repositoryId)) {
+  if (!REPOSITORY_KEY.test(scope.repositoryId)) {
     throw new CheckNetworkUnavailableError("the repository id is not a uuid");
   }
+  if (!REVISION_KEY.test(scope.revision) || !REVISION_KEY.test(scope.baseSha)) {
+    throw new CheckNetworkUnavailableError("the revision is not a commit sha");
+  }
+  const maxBytes = limits.maxBytes ?? CHECK_CACHE_MAX_BYTES;
+  const maxEntries = limits.maxEntries ?? CHECK_CACHE_MAX_ENTRIES;
+  const maxRevisions = limits.maxRevisions ?? CHECK_CACHE_MAX_REVISIONS;
+  const trust = scope.revision === scope.baseSha ? "base" : "revision";
+  const repositoryDirectory = join(
+    stateDir,
+    CHECK_CACHE_DIRECTORY,
+    scope.repositoryId,
+  );
   await createPrivateDirectory(join(stateDir, CHECK_CACHE_DIRECTORY));
-  const directory = join(stateDir, CHECK_CACHE_DIRECTORY, repositoryId);
+  await createPrivateDirectory(repositoryDirectory);
+  const revisionsDirectory = join(repositoryDirectory, REVISION_CACHES);
+  const directory = trust === "base"
+    ? join(repositoryDirectory, BASE_CACHE)
+    : join(revisionsDirectory, scope.revision);
+  if (trust === "revision") {
+    await createPrivateDirectory(revisionsDirectory);
+  }
   await createCacheDirectories(directory);
-  if (await treeBytes(directory, maxBytes) > maxBytes) {
+  if (await treeExceeds(directory, maxBytes, maxEntries)) {
     await rm(directory, { recursive: true, force: true });
     await createCacheDirectories(directory);
   }
-  return { directory, environment: checkCacheEnvironment(directory) };
+  if (trust === "revision") {
+    const now = new Date();
+    await utimes(directory, now, now);
+    await pruneRevisionCaches(revisionsDirectory, scope.revision, maxRevisions);
+  }
+  return { directory, trust, environment: checkCacheEnvironment(directory) };
 }
 
 export type CheckLauncherInput = Readonly<{
@@ -193,6 +268,7 @@ export type CheckSessionRequest = Readonly<{
   worktree: string;
   cacheDirectory: string;
   repository: string;
+  administration?: string;
 }>;
 
 export type CheckNetwork = Readonly<{
@@ -208,7 +284,8 @@ export type CheckNetworkOptions = Readonly<{
   egressLauncher?: string;
   launcher?: string;
   relayScript?: string;
-  register?: (token: string) => Promise<boolean>;
+  gatewayNonce?: string;
+  register?: (token: string, nonce: string | undefined) => Promise<boolean>;
   dial?: (token: string, host: string, port: number) => Promise<Socket>;
 }>;
 
@@ -222,16 +299,25 @@ function inside(parent: string, child: string): boolean {
   return child === parent || child.startsWith(`${parent}/`);
 }
 
-async function worktreeAdministration(
-  worktree: string,
+async function trustedAdministration(
+  administration: string | undefined,
+  repositoryReal: string,
 ): Promise<string | undefined> {
-  try {
-    const text = await readFile(join(worktree, ".git"), "utf8");
-    const target = /^gitdir:\s*(\/\S.*)$/m.exec(text)?.[1]?.trim();
-    return target === undefined ? undefined : await realpath(target);
-  } catch {
-    return undefined;
+  if (administration === undefined) return undefined;
+  const real = await realpath(administration).catch(() => undefined);
+  const folders = [
+    join(repositoryReal, ".git", "worktrees"),
+    join(repositoryReal, "worktrees"),
+  ];
+  if (
+    real === undefined ||
+    !folders.some((folder) => real.startsWith(`${folder}/`))
+  ) {
+    throw new CheckNetworkUnavailableError(
+      "the worktree administration folder is not inside the repository",
+    );
   }
+  return real;
 }
 
 async function listening(server: Server): Promise<void> {
@@ -248,7 +334,7 @@ async function listening(server: Server): Promise<void> {
 export function createCheckNetwork(options: CheckNetworkOptions): CheckNetwork {
   const token = newGatewayToken();
   const registered = options.gateway
-    ? (options.register ?? registerWithGateway)(token)
+    ? (options.register ?? registerWithGateway)(token, options.gatewayNonce)
     : Promise.resolve(true);
   const dial = options.dial ??
     (options.gateway
@@ -275,6 +361,7 @@ export function createCheckNetwork(options: CheckNetworkOptions): CheckNetwork {
     }));
     const server = serveOuterRelay(socketPath, endpoints, {
       dial: (endpoint) => dial(token, endpoint.host, endpoint.port),
+      idleMs: CHECK_RELAY_IDLE_MS,
     });
     try {
       await listening(server);
@@ -302,7 +389,10 @@ export function createCheckNetwork(options: CheckNetworkOptions): CheckNetwork {
       }
       const stateReal = await realpath(options.stateDir);
       const repositoryReal = await realpath(request.repository);
-      const administration = await worktreeAdministration(request.worktree);
+      const administration = await trustedAdministration(
+        request.administration,
+        repositoryReal,
+      );
       const relay = await startRelay(request.hosts);
       const readable = inside(stateReal, repositoryReal)
         ? [repositoryReal]

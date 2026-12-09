@@ -1,9 +1,10 @@
-import { createServer, connect, type Server, type Socket } from "node:net";
+import { connect, createServer, type Server, type Socket } from "node:net";
 import { isIP } from "node:net";
 import {
   EGRESS_GATEWAY_KEY,
+  GATEWAY_IDLE_MS,
   type GatewayDial,
-  type GatewayState,
+  newGatewayState,
   serveGatewayClient,
 } from "./egress-gateway.ts";
 
@@ -150,10 +151,23 @@ function bridge(first: Socket, second: Socket): void {
 export type OuterRelayOptions = Readonly<{
   dial?: (endpoint: EgressEndpoint) => Socket | Promise<Socket>;
   gatewayDial?: GatewayDial;
+  gatewayNonce?: string;
+  gatewayIdleMs?: number;
+  gatewayMaxOpen?: number;
+  idleMs?: number;
 }>;
 
-function joinUpstream(client: Socket, upstream: Socket, rest: Buffer): void {
+function joinUpstream(
+  client: Socket,
+  upstream: Socket,
+  rest: Buffer,
+  idleMs?: number,
+): void {
   bridge(client, upstream);
+  if (idleMs !== undefined) {
+    client.setTimeout(idleMs, () => client.destroy());
+    upstream.setTimeout(idleMs, () => upstream.destroy());
+  }
   const start = () => {
     if (rest.length > 0) upstream.write(rest);
     client.pipe(upstream);
@@ -170,7 +184,8 @@ export function serveOuterRelay(
   options: OuterRelayOptions = {},
 ): Server {
   const permitted = new Set(allowed.map(endpointKey));
-  const gateway: GatewayState = { token: undefined };
+  const gateway = newGatewayState(options.gatewayNonce);
+  const gatewayIdleMs = options.gatewayIdleMs ?? GATEWAY_IDLE_MS;
   const dial = options.dial ??
     ((endpoint: EgressEndpoint): Socket | Promise<Socket> =>
       connect({ host: endpoint.host, port: endpoint.port }));
@@ -196,14 +211,16 @@ export function serveOuterRelay(
           gateway,
           client,
           rest,
-          joinUpstream,
+          (from, upstream, remainder) =>
+            joinUpstream(from, upstream, remainder, gatewayIdleMs),
           options.gatewayDial,
+          options.gatewayMaxOpen,
         );
         return;
       }
       const endpoint = parseEgressEndpoint(request);
       Promise.resolve(dial(endpoint)).then(
-        (upstream) => joinUpstream(client, upstream, rest),
+        (upstream) => joinUpstream(client, upstream, rest, options.idleMs),
         () => client.destroy(),
       );
     };

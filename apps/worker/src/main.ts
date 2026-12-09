@@ -32,7 +32,11 @@ import {
 } from "./config.ts";
 import { netGuardInstalled } from "./net-guard.ts";
 import { createCheckExecutor } from "./check-runner.ts";
-import { createCheckNetwork, gatewayConfigured } from "./check-network.ts";
+import {
+  createCheckNetwork,
+  GATEWAY_NONCE_ENVIRONMENT_NAME,
+  gatewayConfigured,
+} from "./check-network.ts";
 import { NET_ALLOW_ENVIRONMENT_NAME } from "./net-guard.ts";
 import {
   createClaudeJudgeTransport,
@@ -455,6 +459,9 @@ export async function main(
           stateDir: config.stateDir,
           gateway: gatewayConfigured(
             optionalEnvironmentValue(NET_ALLOW_ENVIRONMENT_NAME),
+          ),
+          gatewayNonce: optionalEnvironmentValue(
+            GATEWAY_NONCE_ENVIRONMENT_NAME,
           ),
           bwrap: config.checkBwrap,
         }),

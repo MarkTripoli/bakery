@@ -62,7 +62,7 @@ if [ -n "$relay_socket" ]; then
   [[ $relay_socket == /* && -S $relay_socket ]] || refuse "no relay socket"
   "$LN" -s "$relay_socket" "$runtime/relay.sock" || refuse "cannot link the relay socket"
 else
-  "$node" "$script" outer "$runtime/relay.sock" "$allow" "$$" "$runtime/outer.ready" &
+  "$node" "$script" outer "$runtime/relay.sock" "$allow" "$$" "$runtime/outer.ready" "$runtime/gateway.nonce" &
   outer=$!
 
   waited=0
@@ -72,6 +72,12 @@ else
     kill -0 "$outer" 2> /dev/null || refuse "egress relay stopped"
     "$SLEEP" 0.1
   done
+  if [ -r "$runtime/gateway.nonce" ]; then
+    read -r gateway_nonce < "$runtime/gateway.nonce" || true
+    rm -f "$runtime/gateway.nonce"
+    export BAKERY_WORKER_GATEWAY_NONCE=$gateway_nonce
+    unset gateway_nonce
+  fi
 fi
 
 "${wrapper[@]}" "$UNSHARE" --user --map-root-user --net --pid --mount-proc --fork --kill-child -- \

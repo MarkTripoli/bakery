@@ -281,3 +281,15 @@ test("hostile output cannot make the extractor spend long", () => {
   for (const output of outputs) extractBlockedHosts(output, []);
   assertEquals(performance.now() - started < 2_000, true);
 });
+
+test("a host on the allowed list is never reported as blocked", () => {
+  const output =
+    "getaddrinfo ENOTFOUND registry.npmjs.org\nrequest to https://deno.land/x failed";
+  assertEquals(extractBlockedHosts(output, ["registry.npmjs.org"]), [
+    "deno.land",
+  ]);
+  assertEquals(
+    extractBlockedHosts(output, ["registry.npmjs.org", "deno.land"]),
+    [],
+  );
+});
