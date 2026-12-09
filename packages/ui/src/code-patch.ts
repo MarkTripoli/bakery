@@ -66,13 +66,26 @@ function unquoted(name: string): string {
   return new TextDecoder().decode(new Uint8Array(bytes));
 }
 
-function sideName(name: string): string {
-  return diffSideName(unquoted(name));
+function sideName(name: string, prefixed = true): string {
+  const plain = unquoted(name);
+  return prefixed ? diffSideName(plain) : plain === "/dev/null" ? "" : plain;
 }
 
-function headerName(line: string): string | null {
-  const name = sideName(line.slice(4).split("\t")[0]!);
+function headerName(line: string, prefixed = true): string | null {
+  const name = sideName(line.slice(4).split("\t")[0]!, prefixed);
   return name === "" ? null : name;
+}
+
+function gitLineUsesPrefixes(rest: string): boolean {
+  return /^"?a\//.test(rest) && / "?b\//.test(rest);
+}
+
+function headersUsePrefixes(before: string, after: string): boolean {
+  const name = (line: string) => unquoted(line.slice(4).split("\t")[0]!);
+  const old = name(before);
+  const next = name(after);
+  return (old === "/dev/null" || old.startsWith("a/")) &&
+    (next === "/dev/null" || next.startsWith("b/"));
 }
 
 function mnemonicNames(rest: string): readonly [string, string] | null {
@@ -88,16 +101,22 @@ function mnemonicNames(rest: string): readonly [string, string] | null {
     : null;
 }
 
-function gitNames(rest: string): readonly [string, string] | null {
+function gitNames(
+  rest: string,
+  prefixed: boolean,
+): readonly [string, string] | null {
   const quoted = QUOTED_NAME.exec(rest)?.[0];
   if (quoted !== undefined) {
-    return [sideName(quoted), sideName(rest.slice(quoted.length + 1))];
+    return [
+      sideName(quoted, prefixed),
+      sideName(rest.slice(quoted.length + 1), prefixed),
+    ];
   }
   const whole = mnemonicNames(rest);
   if (whole !== null && whole[0] === whole[1]) return whole;
   const splits = [...rest.matchAll(/ (?="?b\/)/g)].map((match) => {
-    const before = sideName(rest.slice(0, match.index));
-    const after = sideName(rest.slice(match.index + 1));
+    const before = sideName(rest.slice(0, match.index), prefixed);
+    const after = sideName(rest.slice(match.index + 1), prefixed);
     return [before, after] as const;
   });
   return splits.find(([before, after]) => before === after) ?? splits[0] ??
@@ -242,6 +261,17 @@ export function diffFiles(
   }));
 }
 
+export const PATCH_PARSE_LIMIT = 2 * 1024 * 1024;
+
+export function parsePatchHead(
+  patch: string,
+  limit = PATCH_PARSE_LIMIT,
+): readonly PatchFile[] | null {
+  if (patch.length <= limit) return parsePatch(patch);
+  const head = patch.slice(0, limit);
+  return parsePatch(head, true);
+}
+
 export function parsePatch(
   patch: string,
   truncated = false,
@@ -254,6 +284,7 @@ export function parsePatch(
   const files: Draft[] = [];
   let file: Draft | null = null;
   let section: "outside" | "header" | "body" = "outside";
+  let prefixed = true;
   const open = (created: Draft) => {
     files.push(created);
     return created;
@@ -264,12 +295,17 @@ export function parsePatch(
     const binary = /^Binary files (.+) and (.+) differ$/.exec(line);
     if (/^diff --(?:cc|combined) /.test(line)) return null;
     if (line.startsWith("diff --git ")) {
-      const names = gitNames(line.slice("diff --git ".length));
+      const rest = line.slice("diff --git ".length);
+      prefixed = gitLineUsesPrefixes(rest);
+      const names = gitNames(rest, prefixed);
       file = open(draft(names?.[1] ?? "", names?.[0]));
       section = "header";
     } else if (line.startsWith("--- ") && next.startsWith("+++ ")) {
-      if (section !== "header" || file === null) file = open(draft(""));
-      nameFile(file, headerName(line), headerName(next));
+      if (section !== "header" || file === null) {
+        file = open(draft(""));
+        prefixed = headersUsePrefixes(line, next);
+      }
+      nameFile(file, headerName(line, prefixed), headerName(next, prefixed));
       file.needsHunk = true;
       section = "header";
       index++;

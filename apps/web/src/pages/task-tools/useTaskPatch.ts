@@ -71,7 +71,7 @@ export function useTaskPatch(taskId: string, enabled = true): TaskPatch {
     },
   });
   const files = useMemo(
-    () => content.data === undefined ? null : UI.parsePatch(content.data),
+    () => content.data === undefined ? null : UI.parsePatchHead(content.data),
     [content.data],
   );
   const retry = () => {

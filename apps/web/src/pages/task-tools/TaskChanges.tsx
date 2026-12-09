@@ -12,8 +12,27 @@ export function TaskChanges(
   }>,
 ) {
   const { translate: t, locale } = useI18n();
-  if (patch.state !== "ready" || patch.files === null) return null;
+  if (patch.state !== "ready") return null;
   const files = patch.files;
+  if (files === null) {
+    return (
+      <UI.Panel data-ui-region="task-changes">
+        <UI.Inline variant="between">
+          <UI.Stack gap="none">
+            <UI.Heading level="section">
+              {t("tasks.changes.heading")}
+            </UI.Heading>
+            <UI.Text variant="caption">
+              {t("tasks.tools.changes.saved.title")}
+            </UI.Text>
+          </UI.Stack>
+          <UI.Button variant="outline" onClick={() => onReview(0)}>
+            {t("tasks.changes.review")}
+          </UI.Button>
+        </UI.Inline>
+      </UI.Panel>
+    );
+  }
   if (files.length === 0) return null;
   const count = (value: number) => formatNumber(value, locale);
   return (

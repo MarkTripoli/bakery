@@ -4,6 +4,7 @@ import { parseDiff } from "../../packages/ui/src/code-diff.ts";
 import {
   diffFiles,
   parsePatch,
+  parsePatchHead,
   summarizePatch,
 } from "../../packages/ui/src/code-patch.ts";
 import { isPatchFile } from "../../apps/web/src/pages/file-viewer/patch-file.ts";
@@ -424,4 +425,43 @@ test("a patch that cannot be read falls back to the line by line reading", () =>
   const unreadable = "@@ -1 +1 @@\n-a\n+b\n";
   assertEquals(parsePatch(unreadable), null);
   assertEquals(diffFiles(unreadable), parseDiff(unreadable));
+});
+
+test("names keep a leading a/ or b/ when the git line shows no prefixes", () => {
+  const files = parsePatch(patch(
+    "diff --git a/x.ts a/x.ts",
+    "--- a/x.ts",
+    "+++ a/x.ts",
+    "@@ -1 +1 @@",
+    "-old",
+    "+new",
+  ));
+  assertEquals(files?.map((file) => file.path), ["a/x.ts"]);
+  const plain = parsePatch(patch(
+    "--- b/notes.md\t2024-01-01",
+    "+++ b/notes.md\t2024-01-02",
+    "@@ -1 +1 @@",
+    "-old",
+    "+new",
+  ));
+  assertEquals(plain?.map((file) => file.path), ["b/notes.md"]);
+});
+
+test("a patch over the parse limit is read up to it and marked partial", () => {
+  const body = Array.from({ length: 200 }, (_, n) => `+line ${n}`);
+  const text = patch(
+    "diff --git a/big.txt b/big.txt",
+    "--- /dev/null",
+    "+++ b/big.txt",
+    "@@ -0,0 +1,200 @@",
+    ...body,
+  );
+  const files = parsePatchHead(text, 400);
+  assertEquals(files?.length, 1);
+  assertEquals(files?.[0]?.partial, true);
+  assertEquals(files![0]!.lines.length < 200, true);
+  assertEquals(
+    parsePatchHead(text)?.[0]?.lines.length,
+    parsePatch(text)?.[0]?.lines.length,
+  );
 });

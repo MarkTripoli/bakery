@@ -183,6 +183,7 @@ export { type DiffReviewLine, isolatePath } from "./code-diff.ts";
 export { type DiffPosition } from "./code-diff-review.tsx";
 export {
   parsePatch,
+  parsePatchHead,
   type PatchFile,
   type PatchLine,
   type PatchSummary,
