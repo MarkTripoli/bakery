@@ -10000,7 +10000,6 @@
   "settings.landing.agents.defaultWithModel": "⟪{name} · {model}⟫",
   "tasks.composer.prompt.added": "⟪Added⟫",
   "tasks.composer.prompt.full": "⟪{limit} at most⟫",
-  "tasks.composer.prompt.hint": "⟪Type / to add a skill⟫",
   "tasks.composer.prompt.keys": "⟪Up and down to choose, Enter to add, Esc to close⟫",
   "tasks.composer.prompt.skillMeta": "⟪{scope} · v{revision}⟫",
   "tasks.composer.prompt.skillName": "⟪Skill {name}, version {revision}⟫",
@@ -10020,7 +10019,6 @@
   "tasks.composer.prompt.notConnected": "⟪Not connected⟫",
   "tasks.composer.prompt.tagEmpty": "⟪Nothing open matches {query}.⟫",
   "tasks.composer.prompt.tagFailed": "⟪Could not search. Keep typing to try again.⟫",
-  "tasks.composer.prompt.tagHeading": "⟪Tag an issue, pull request or repository⟫",
   "tasks.composer.prompt.tagSearching": "⟪Searching…⟫",
   "tasks.composer.prompt.tags": "⟪Things to tag⟫",
   "tasks.composer.prompt.cardGets": "⟪What the agent gets⟫",
@@ -10050,7 +10048,12 @@
   "tasks.composer.prompt.stateClosed": "⟪Closed⟫",
   "tasks.composer.prompt.stateMerged": "⟪Merged⟫",
   "tasks.composer.prompt.stateOpen": "⟪Open⟫",
-  "projects.repository.check.reason.blockedHost": "⟪{check} needed {hosts}, which checks can't reach. Allow {count, plural, one {it} other {them}} in {link} below, then check again.⟫",
+  "tasks.composer.prompt.getsMcpServer": "⟪Connected to this task. The agent can use this server's tools while it works on the task.⟫",
+  "tasks.composer.prompt.groupMcpServers": "⟪MCP servers⟫",
+  "tasks.composer.prompt.nameMcpServer": "⟪MCP server {title}⟫",
+  "tasks.composer.prompt.nounMcpServer": "⟪MCP server⟫",
+  "tasks.composer.prompt.hint": "⟪Type / for skills or @ for issues, pull requests, repositories and MCP servers⟫",
+  "tasks.composer.prompt.tagHeading": "⟪Tag an issue, pull request, repository or MCP server⟫",
   "projects.repository.hosts.title": "⟪Hosts the checks may reach⟫",
   "projects.repository.hosts.intro": "⟪Checks such as install, lint and typecheck run with no network except these hosts. Everything else is blocked.⟫",
   "projects.repository.hosts.listLabel": "⟪Hosts the checks may reach⟫",
@@ -10113,5 +10116,6 @@
   "tasks.checks.blockedHost.output": "⟪Show the check output⟫",
   "tasks.checks.blockedHost.allowedNow": "⟪{hosts} {count, plural, one {is allowed now} other {are allowed now}}. Run the checks again to use {count, plural, one {it} other {them}}.⟫",
   "tasks.checks.blockedHost.also": "⟪It also needed {hosts}, which {count, plural, one {is} other {are}} blocked.⟫",
-  "tasks.checks.blockedHost.alsoUnknown": "⟪It also tried to reach the network and was blocked.⟫"
+  "tasks.checks.blockedHost.alsoUnknown": "⟪It also tried to reach the network and was blocked.⟫",
+  "projects.repository.check.reason.blockedHost": "⟪{check} needed {hosts}, which checks can't reach. Allow {count, plural, one {it} other {them}} in {link} below, then check again.⟫"
 }
