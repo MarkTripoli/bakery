@@ -29,6 +29,7 @@ import {
   effectiveAccessQueryOptions,
   externalTicketsPagesQueryOptions,
   repositoriesListQueryOptions,
+  repositoryBranchesQueryOptions,
   workersListQueryOptions,
   workflowPresetsQueryOptions,
   uploadLimitsQueryOptions,
@@ -39,6 +40,10 @@ import { NoAccess, useAccessRefusal } from "../app/no-access.tsx";
 import { useSession } from "../app/session-context.tsx";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 import { presetDeclaresGates } from "./library/library-state.ts";
+import {
+  inspectStartBranch,
+  type StartBranchRefusal,
+} from "./start-branch-inspection.ts";
 import { issueBody, issueNumber, issueSnapshot } from "./issue-state.ts";
 import {
   browserIntentStore,
@@ -109,6 +114,7 @@ export type ComposerDraft = Readonly<{
   budgetTyped: boolean;
   agentChoice: string;
   machineChoice: string;
+  branchChoice: string;
   briefFrom?: string;
   uploads: Uploads;
 }>;
@@ -258,6 +264,16 @@ export function NewTaskComposer(
   const [machineChoice, setMachineChoice] = useState(
     kept?.machineChoice ?? "",
   );
+  const [branchChoice, setBranchChoice] = useState(kept?.branchChoice ?? "");
+  const [branchCheck, setBranchCheck] = useState<
+    | { readonly step: "checking"; readonly name: string }
+    | {
+      readonly step: "refused";
+      readonly name: string;
+      readonly refusal: StartBranchRefusal;
+    }
+    | null
+  >(null);
   const [mediaError, setMediaError] = useState<string | null>(null);
   const refusedTask = useRef<RefusedTask | null>(null);
   const [uploads] = useState(() =>
@@ -306,6 +322,10 @@ export function NewTaskComposer(
   const machines = useQuery({
     ...workersListQueryOptions(api, scope, { limit: 100 }),
     enabled: organizationId !== null,
+  });
+  const branches = useQuery({
+    ...repositoryBranchesQueryOptions(api, scope, values.repositoryId),
+    enabled: organizationId !== null && values.repositoryId !== "",
   });
   const agentOptions = useQuery({
     ...agentDefaultOptionsQueryOptions(api, scope),
@@ -388,6 +408,7 @@ export function NewTaskComposer(
       budgetTyped,
       agentChoice,
       machineChoice,
+      branchChoice,
       uploads,
       ...(earlier.copied === undefined ? {} : { briefFrom: earlier.copied }),
     };
@@ -400,13 +421,18 @@ export function NewTaskComposer(
     budgetTyped,
     agentChoice,
     machineChoice,
+    branchChoice,
     uploads,
     earlier.copied,
   ]);
   const change = (field: keyof Values, value: string) => {
     if (field === "budget") setBudgetTyped(true);
     if (field === "description") setDescriptionCount(null);
-    if (field === "repositoryId") setBranchChangedFor(null);
+    if (field === "repositoryId") {
+      setBranchChangedFor(null);
+      setBranchChoice("");
+      setBranchCheck(null);
+    }
     if (field === "presetId") {
       setMediaError(null);
       setMediaConnectionId("");
@@ -670,9 +696,11 @@ export function NewTaskComposer(
   const budgetInput = () =>
     spendLimited ? { budgetLimitUsd: budget.trim() } : {};
 
-  const repositoryTask = (): ComposerSubmission | null => {
+  const repositoryTask = (
+    startProfileId?: string,
+  ): ComposerSubmission | null => {
     if (repository === undefined) return null;
-    const profileId = repository.activeProfileId;
+    const profileId = startProfileId ?? repository.activeProfileId;
     if (
       !planning && preset !== undefined &&
       (profileId === null || (spendLimited && !validBudget(budget)))
@@ -759,7 +787,40 @@ export function NewTaskComposer(
     if (uploads.snapshot().some((item) => item.state.step !== "uploaded")) {
       return setAttachRefusals((count) => count + 1);
     }
-    const form = repositoryFree ? writingTask(preset.id) : repositoryTask();
+    if (!repositoryFree && branchPick !== "" && repository !== undefined) {
+      const name = branchPick;
+      setBranchCheck({ step: "checking", name });
+      setPhase("submitting");
+      void inspectStartBranch(api, {
+        organizationId,
+        repositoryId: repository.id,
+        branch: name,
+        alive: () => alive.current,
+      }).then((inspection) => {
+        if (!alive.current) return;
+        if (!inspection.ok) {
+          setBranchCheck({
+            step: "refused",
+            name,
+            refusal: inspection.refusal,
+          });
+          return setPhase("idle");
+        }
+        setBranchCheck(null);
+        dispatch(inspection.profileId);
+      });
+      return;
+    }
+    dispatch();
+  };
+
+  const dispatch = (startProfileId?: string) => {
+    if (organizationId === null || intentKey === null) {
+      return setPhase("error");
+    }
+    const form = repositoryFree
+      ? writingTask(preset.id)
+      : repositoryTask(startProfileId);
     if (form === null) return setPhase("error");
     const files = attachedFiles(uploads);
     const submission: ComposerSubmission = files.length === 0
@@ -802,7 +863,7 @@ export function NewTaskComposer(
     uploads.add(files.slice(0, Math.max(room, 0)), { kind: "attachment" });
   };
   const sent = phase === "submitting" || phase === "unknown"
-    ? record.current?.submission?.attachments ?? []
+    ? record.current?.submission?.attachments ?? attachedFiles(uploads)
     : null;
   const adding = view === "ready" && sent === null && phase !== "forbidden"
     ? addFiles
@@ -911,6 +972,20 @@ export function NewTaskComposer(
       ),
     })),
   ];
+  const branchChoices: UI.TaskComposerOption[] = repository === undefined
+    ? []
+    : (branches.data?.items ?? []).map((item) => ({
+      value: item.isDefault ? "" : item.name,
+      label: item.isDefault
+        ? t("tasks.composer.branch.default", { name: item.name })
+        : item.name,
+    }));
+  const branchPick =
+    branchChoices.some((item) =>
+        item.value === branchChoice && item.value !== ""
+      )
+      ? branchChoice
+      : "";
   const picking = !planning && !repositoryFree && preset !== undefined;
   const agentPick = picking &&
       agentChoices.some((item) => item.value === agentChoice && !item.disabled)
@@ -1079,6 +1154,29 @@ export function NewTaskComposer(
                 </UI.InlineNotice>
               </div>
             )}
+            {branchCheck !== null && (
+              <div>
+                <UI.InlineNotice
+                  tone={branchCheck.step === "refused"
+                    ? "error"
+                    : "information"}
+                >
+                  {branchCheck.step === "checking"
+                    ? t("tasks.composer.branch.checking", {
+                      name: branchCheck.name,
+                    })
+                    : t(
+                      `tasks.composer.branch.refusal.${branchCheck.refusal}`,
+                      {
+                        name: branchCheck.refusal ===
+                            "branch_source_not_connected"
+                          ? repository?.defaultBranch ?? branchCheck.name
+                          : branchCheck.name,
+                      },
+                    )}
+                </UI.InlineNotice>
+              </div>
+            )}
             {targetProblem !== null && (
               <div role="alert">
                 <UI.InlineNotice tone="error">
@@ -1187,6 +1285,17 @@ export function NewTaskComposer(
           onChange: setPlanFirst,
         }}
         branch={repository?.defaultBranch}
+        branchChoice={branchChoices.length > 1
+          ? {
+            label: t("tasks.composer.branch"),
+            options: branchChoices,
+            value: branchPick,
+            onChange: (value) => {
+              setBranchChoice(value);
+              setBranchCheck(null);
+            },
+          }
+          : undefined}
         agent={picking && agentChoices.length > 1
           ? {
             label: t("tasks.composer.agent"),

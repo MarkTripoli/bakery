@@ -38,10 +38,22 @@ export type ConnectedRepositoryTokenSource = (
   signal: AbortSignal,
 ) => Promise<string>;
 
+export type ConnectedBranch = {
+  name: string;
+  committedAt: string | null;
+};
+
+export type ConnectedBranchLister = (
+  repository: { token: string; owner: string; name: string },
+  search: { query: string; limit: number },
+  signal: AbortSignal,
+) => Promise<ConnectedBranch[]>;
+
 export type ConnectedRepositoryDependencies = {
   readToken: ConnectedRepositoryTokenSource | null;
   gitOrigin: string;
   makeCheckDirectory?: () => Promise<string>;
+  listBranches?: ConnectedBranchLister;
 };
 
 export type ConnectedRepositorySnapshot = TrustedRepositorySource & {
@@ -94,12 +106,12 @@ export function connectedMappingRevision(providerRepoId: string): string {
   return `${CONNECTED_MAPPING_PREFIX}${providerRepoId}`;
 }
 
-export async function loadConnectedRepository(
+export async function findConnectedRepository(
   transaction: PgTransactionClient,
   organizationId: string,
   repositoryId: string,
-): Promise<ConnectedRepositoryRow> {
-  const row = (await transaction.query<ConnectedRepositoryRow>(
+): Promise<ConnectedRepositoryRow | undefined> {
+  return (await transaction.query<ConnectedRepositoryRow>(
     `select r.owner, r.name, r.default_branch as "defaultBranch",
             r.provider_repo_id as "providerRepoId",
             c.id as "connectionId", c.status as "connectionStatus",
@@ -115,6 +127,18 @@ export async function loadConnectedRepository(
       where r.organization_id = $1 and r.id = $2`,
     [organizationId, repositoryId],
   )).rows[0];
+}
+
+export async function loadConnectedRepository(
+  transaction: PgTransactionClient,
+  organizationId: string,
+  repositoryId: string,
+): Promise<ConnectedRepositoryRow> {
+  const row = await findConnectedRepository(
+    transaction,
+    organizationId,
+    repositoryId,
+  );
   if (!row) sourceUnreadable();
   return row;
 }
@@ -193,6 +217,7 @@ export async function fetchConnectedRepositorySnapshot(
     repositoryId: string;
   },
   signal: AbortSignal,
+  branch?: string,
 ): Promise<ConnectedRepositorySnapshot> {
   const row = await loadConnectedRepository(
     transaction,
@@ -232,9 +257,18 @@ export async function fetchConnectedRepositorySnapshot(
         "--depth=1",
         "--",
         url,
-        `refs/heads/${row.defaultBranch}`,
+        `refs/heads/${branch ?? row.defaultBranch}`,
       ], signal).catch(async (error) => {
         if (await packReachedSizeCap(directory)) sourceTooLarge();
+        if (
+          branch !== undefined && error instanceof StandardError &&
+          error.params?.reason === "source_unreadable"
+        ) {
+          throw new StandardError({
+            code: "STATE_CONFLICT",
+            params: { reason: "branch_not_found" },
+          });
+        }
         throw error;
       });
     } finally {

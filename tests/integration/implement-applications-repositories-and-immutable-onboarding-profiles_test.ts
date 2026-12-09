@@ -67,6 +67,10 @@ import {
 } from "../../packages/contracts/src/repository-inspection.ts";
 import { settled } from "../helpers/lock-race.ts";
 import { serveGitRepositories } from "../helpers/git-http-server.ts";
+import {
+  pinnedTargetBranchSql,
+  targetBranchOf,
+} from "../../apps/server/src/modules/delivery/target-branch.ts";
 import { recordPgFaults } from "../helpers/pg-faults.ts";
 import {
   openRepositoryInspectionHarness,
@@ -508,7 +512,7 @@ async function seedOrganization(
   userId: string,
   label: string,
 ): Promise<void> {
-  const now = new Date("2026-09-27T00:00:00.000Z");
+  const now = new Date("2026-09-27T00:00:00Z");
   const slug = label.toLowerCase().replaceAll(/[^a-z0-9]+/g, "-");
   await owner`
     insert into public."user" (
@@ -1046,7 +1050,7 @@ Deno.test("Projects Phase 1 persists tenant-safe identity and rejects manual obs
       "PATCH",
       `/v1/repositories/${repositoryB.id}`,
       organizationBId,
-      { archivedAt: "2026-09-27T00:00:00.000Z" },
+      { archivedAt: "2026-09-27T00:00:00Z" },
       '"2"',
     );
     assertEquals(archivedRepository.status, 200);
@@ -2227,7 +2231,7 @@ Deno.test(
     };
     const planDigest = await digestFor(planSpec);
     const profileDigest = await digestFor(profileConfig);
-    const now = new Date("2026-09-27T00:00:00.000Z");
+    const now = new Date("2026-09-27T00:00:00Z");
     let secondAppPg: PgDatabase | undefined;
     try {
       const databaseRows = await owner`
@@ -3160,7 +3164,7 @@ Deno.test(
       await owner`
         update bakery.repositories
            set slug = 'archived-collision',
-               archived_at = ${new Date("2026-09-27T00:01:00.000Z")}
+               archived_at = ${new Date("2026-09-27T00:01:00Z")}
          where id = ${legacyJob.repositoryId}`;
       await owner`
         insert into bakery.applications (
@@ -3178,7 +3182,7 @@ Deno.test(
           ${secondApplicationId}, ${crypto.randomUUID()},
           'legacy/secondary-repository', 'legacy-owner',
           'legacy-secondary', 'main', 'archived-collision',
-          ${new Date("2026-09-27T00:02:00.000Z")}
+          ${new Date("2026-09-27T00:02:00Z")}
         )`;
 
       const migrationError = await assertRejects(() =>
@@ -3665,7 +3669,7 @@ Deno.test(
         principalType: "human" as const,
         displayName: "Legacy Job",
       };
-      const archivedAt = "2026-09-27T00:06:00.000Z";
+      const archivedAt = "2026-09-27T00:06:00Z";
       const archiveResponse = await request(
         "PATCH",
         `/v1/applications/${legacyJob.applicationId}/roles/${created.id}`,
@@ -3809,7 +3813,7 @@ Deno.test(
       source: "archived-application-regression",
     });
     const baseSha = "a".repeat(40);
-    const observedAt = new Date("2026-09-27T00:04:00.000Z");
+    const observedAt = new Date("2026-09-27T00:04:00Z");
     const resolve = (
       organizationId: string,
       applicationId: string,
@@ -3892,7 +3896,7 @@ Deno.test(
 
       await owner`
         update bakery.applications
-           set archived_at = ${new Date("2026-09-27T00:05:00.000Z")}
+           set archived_at = ${new Date("2026-09-27T00:05:00Z")}
          where organization_id = ${legacyJob.organizationId}
            and id = ${legacyJob.applicationId}`;
 
@@ -7218,6 +7222,352 @@ Deno.test("a repository connected through GitHub runs the readiness check on its
       );
       assertEquals(noMachine.status, 409);
       assertEquals((await noMachine.json()).reason, "no_machine_linked");
+    } finally {
+      if (priorMapping !== undefined) {
+        Deno.env.set("BAKERY_TRUSTED_REPOSITORIES_JSON", priorMapping);
+      }
+      await harness.close();
+    }
+  } finally {
+    await served.close();
+    await Deno.remove(gitRoot, { recursive: true });
+    await fixture.cleanup();
+  }
+});
+
+Deno.test("a repository's branches are listed with its default branch first, then the newest, and narrowed by the search text", async () => {
+  const fixture = await migrateTestDatabase();
+  const gitRoot = await Deno.makeTempDir({ prefix: "branch-list-git-" });
+  const searches: { query: string; limit: number }[] = [];
+  const answers = [
+    { name: "older", committedAt: "2026-01-02T00:00:00Z" },
+    { name: "main", committedAt: "2026-01-03T00:00:00Z" },
+    { name: "newest", committedAt: "2026-01-04T00:00:00Z" },
+  ];
+  try {
+    const harness = await openRepositoryInspectionHarness(
+      fixture,
+      fixture.legacyJob,
+      {
+        connected: {
+          readToken: () => Promise.resolve("ghs_branch_list_token"),
+          gitOrigin: "http://127.0.0.1:1",
+          listBranches: (_repository, search) => {
+            searches.push(search);
+            return Promise.resolve(
+              answers.filter((branch) =>
+                branch.name.includes(search.query.toLowerCase())
+              ),
+            );
+          },
+        },
+      },
+    );
+    try {
+      const connected = await harness.createConnectedRepository(gitRoot);
+      const listed = await harness.memberRequest(
+        "GET",
+        `/v1/repositories/${connected.repositoryId}/branches`,
+      );
+      assertEquals(listed.status, 200);
+      assertEquals(await listed.json(), {
+        items: [
+          {
+            name: "main",
+            isDefault: true,
+            committedAt: "2026-01-03T00:00:00Z",
+          },
+          {
+            name: "newest",
+            isDefault: false,
+            committedAt: "2026-01-04T00:00:00Z",
+          },
+          {
+            name: "older",
+            isDefault: false,
+            committedAt: "2026-01-02T00:00:00Z",
+          },
+        ],
+        nextCursor: null,
+      });
+      assertEquals(searches, [{ query: "", limit: 100 }]);
+
+      const narrowed = await harness.memberRequest(
+        "GET",
+        `/v1/repositories/${connected.repositoryId}/branches?query=OLD&limit=5`,
+      );
+      assertEquals(narrowed.status, 200);
+      assertEquals(
+        (await narrowed.json()).items.map((item: { name: string }) =>
+          item.name
+        ),
+        ["older"],
+      );
+      assertEquals(searches.at(-1), { query: "OLD", limit: 100 });
+
+      const trimmed = await harness.memberRequest(
+        "GET",
+        `/v1/repositories/${connected.repositoryId}/branches?limit=1`,
+      );
+      assertEquals(
+        (await trimmed.json()).items.map((item: { name: string }) => item.name),
+        ["main", "newest"],
+      );
+
+      const mainOnly = await harness.memberRequest(
+        "GET",
+        `/v1/repositories/${connected.repositoryId}/branches?query=ma`,
+      );
+      assertEquals(
+        (await mainOnly.json()).items.map((item: { name: string }) =>
+          item.name
+        ),
+        ["main"],
+      );
+
+      const unconnected = await harness.createRepository(false);
+      const alone = await harness.memberRequest(
+        "GET",
+        `/v1/repositories/${unconnected.repositoryId}/branches`,
+      );
+      assertEquals(alone.status, 200);
+      assertEquals(await alone.json(), {
+        items: [{ name: "main", isDefault: true, committedAt: null }],
+        nextCursor: null,
+      });
+
+      const disconnected = await harness.createRepository(false);
+      const unreadable = await harness.memberRequest(
+        "POST",
+        `/v1/repositories/${disconnected.repositoryId}/onboarding-runs`,
+        { branch: "feature/start-here" },
+      );
+      assertEquals(unreadable.status, 409);
+      assertEquals((await unreadable.json()).reason, "source_unreadable");
+
+      const missing = await harness.memberRequest(
+        "GET",
+        `/v1/repositories/${crypto.randomUUID()}/branches`,
+      );
+      assertEquals(missing.status, 404);
+    } finally {
+      await harness.close();
+    }
+  } finally {
+    await Deno.remove(gitRoot, { recursive: true });
+    await fixture.cleanup();
+  }
+});
+
+Deno.test("a start branch is inspected on its own, kept off the active profile and pinned by the task that names it", async () => {
+  const fixture = await migrateTestDatabase();
+  const gitRoot = await Deno.makeTempDir({ prefix: "branch-start-git-" });
+  const token = "ghs_branch_start_token";
+  const served = serveGitRepositories(
+    gitRoot,
+    `Basic ${btoa(`x-access-token:${token}`)}`,
+  );
+  try {
+    const harness = await openRepositoryInspectionHarness(
+      fixture,
+      fixture.legacyJob,
+      {
+        connected: {
+          readToken: () => Promise.resolve(token),
+          gitOrigin: served.origin,
+        },
+      },
+    );
+    const priorMapping = Deno.env.get("BAKERY_TRUSTED_REPOSITORIES_JSON");
+    Deno.env.delete("BAKERY_TRUSTED_REPOSITORIES_JSON");
+    try {
+      const repository = await harness.createConnectedRepository(gitRoot);
+      const branchSha = await repository.commitOnBranch(
+        "feature/start-here",
+        "BRANCH.md",
+        "only on the branch\n",
+      );
+      const [before] = await fixture.owner`
+        select active_profile_id as "profileId"
+          from bakery.repositories where id = ${repository.repositoryId}`;
+
+      const onboarding = await harness.onboard(
+        repository.repositoryId,
+        "feature/start-here",
+      );
+      const assignment = await readInspectionAssignment(await harness.claim());
+      assertEquals(assignment.jobId, onboarding.jobId);
+      assertEquals(assignment.input.branch, "feature/start-here");
+      assertEquals(assignment.input.source.baseSha, branchSha);
+      assertEquals(
+        assignment.input.profile.config.branches.base,
+        "feature/start-here",
+      );
+      await harness.start(assignment);
+      const receipt = await receiveInspectionSource(harness, assignment);
+      const report = await harness.report(assignment.input, receipt);
+      const published = await harness.result(assignment, report);
+      assertEquals(published.status, 200, await published.clone().text());
+      const after = await harness.snapshot(
+        repository.repositoryId,
+        assignment.jobId,
+      );
+      assertEquals(after.job_status, "completed");
+      assertEquals(after.published_profile_id, assignment.input.profile.id);
+      assertEquals(after.active_profile_id, before.profileId);
+
+      const created = await harness.memberRequest("POST", "/v1/tasks", {
+        applicationId: repository.applicationId,
+        repositoryId: repository.repositoryId,
+        repositoryProfileId: assignment.input.profile.id,
+        taskType: "feature",
+        title: "start on the branch",
+      });
+      assertEquals(created.status, 201, await created.clone().text());
+      const task = contractSchemas.Task.parse(await created.json());
+      const [pinned] = await fixture.owner`
+        select repository_profile_id as "profileId", base_revision as "baseSha"
+          from bakery.tasks where id = ${task.id}`;
+      assertEquals(pinned, {
+        profileId: assignment.input.profile.id,
+        baseSha: branchSha,
+      });
+
+      const defaultTask = contractSchemas.Task.parse(
+        await (await harness.memberRequest("POST", "/v1/tasks", {
+          applicationId: repository.applicationId,
+          repositoryId: repository.repositoryId,
+          taskType: "feature",
+          title: "start on the default branch",
+        })).json(),
+      );
+      const foreignRepository = await harness.createRepository(false);
+      const targets = await withPgTransaction(
+        fixture.appPg,
+        async (transaction) => ({
+          branch: await targetBranchOf(
+            transaction,
+            harness.organizationId,
+            task.id,
+            repository.repositoryId,
+          ),
+          foreign: await targetBranchOf(
+            transaction,
+            harness.organizationId,
+            task.id,
+            foreignRepository.repositoryId,
+          ),
+          byDefault: await targetBranchOf(
+            transaction,
+            harness.organizationId,
+            defaultTask.id,
+            repository.repositoryId,
+          ),
+          projected: (await transaction.query<{ id: string; branch: string }>(
+            `select task.id, ${
+              pinnedTargetBranchSql({
+                organization: "task.organization_id",
+                task: "task.id",
+                repository: "repository",
+              })
+            } as branch
+               from bakery.tasks as task
+               join bakery.repositories as repository
+                 on repository.organization_id = task.organization_id
+                and repository.id = task.repository_id
+              where task.id = any($1::uuid[])`,
+            [[task.id, defaultTask.id]],
+          )).rows.sort((left, right) =>
+            left.branch.localeCompare(right.branch)
+          ),
+        }),
+      );
+      assertEquals(targets.branch, "feature/start-here");
+      assertEquals(targets.byDefault, "main");
+      assertEquals(targets.foreign, "main");
+      assertEquals(
+        targets.projected.map((row) => row.branch),
+        ["feature/start-here", "main"],
+      );
+
+      const workflowId = crypto.randomUUID();
+      const workflowVersionId = crypto.randomUUID();
+      const spec = {
+        apiVersion: "bakery.dev/v1",
+        kind: "workflow",
+        name: "start-branch-run",
+        steps: [{
+          id: "fixed_checks",
+          uses: "quality.check",
+          with: {
+            repositoryId: "$task.repositoryId",
+            revision: "$input.revision",
+            checks: "$input.checks",
+          },
+        }],
+      };
+      await fixture.owner`
+        insert into bakery.workflow_definitions
+          (id, organization_id, slug, name, description)
+        values
+          (${workflowId}, ${harness.organizationId}, 'start-branch-run',
+           'start-branch-run', '')`;
+      await fixture.owner`
+        insert into bakery.workflow_versions
+          (id, organization_id, workflow_id, revision, source_yaml,
+           normalized_spec, digest, status, created_by)
+        values
+          (${workflowVersionId}, ${harness.organizationId}, ${workflowId}, 1,
+           '', ${fixture.owner.json(spec)}, ${await digestFor(spec)},
+           'published', ${fixture.legacyJob.principalId})`;
+      await fixture.owner`
+        update bakery.workflow_definitions set active_version_id = ${workflowVersionId}
+         where organization_id = ${harness.organizationId} and id = ${workflowId}`;
+      const runResponse = await harness.memberRequest(
+        "POST",
+        `/v1/tasks/${task.id}/runs`,
+        {
+          workflowVersionId,
+          repositoryProfileId: assignment.input.profile.id,
+          executionMode: "repository",
+          budgetLimitUsd: "0.005000",
+          inputs: { revision: branchSha, checks: [] },
+        },
+      );
+      assertEquals(runResponse.status, 409);
+      assertEquals(
+        (await runResponse.json()).reason,
+        "workflow_plan_not_compilable",
+      );
+
+      const stale = await harness.memberRequest("POST", "/v1/tasks", {
+        applicationId: repository.applicationId,
+        repositoryId: repository.repositoryId,
+        repositoryProfileId: crypto.randomUUID(),
+        taskType: "feature",
+        title: "unknown profile",
+      });
+      assertEquals(stale.status, 409);
+      assertEquals(
+        (await stale.json()).reason,
+        "repository_profile_selection_stale",
+      );
+
+      const missing = await harness.memberRequest(
+        "POST",
+        `/v1/repositories/${repository.repositoryId}/onboarding-runs`,
+        { branch: "feature/deleted" },
+      );
+      assertEquals(missing.status, 409);
+      assertEquals((await missing.json()).reason, "branch_not_found");
+
+      const malformed = await harness.memberRequest(
+        "POST",
+        `/v1/repositories/${repository.repositoryId}/onboarding-runs`,
+        { branch: "bad..name" },
+      );
+      assertEquals(malformed.status, 409);
+      assertEquals((await malformed.json()).reason, "branch_name_invalid");
     } finally {
       if (priorMapping !== undefined) {
         Deno.env.set("BAKERY_TRUSTED_REPOSITORIES_JSON", priorMapping);

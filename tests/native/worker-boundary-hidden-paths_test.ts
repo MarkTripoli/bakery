@@ -182,7 +182,7 @@ function runInside(
 }
 
 test("a node under a hidden folder still brings its package tools along", () => {
-  const scratch = mkdtempSync(join(tmpdir(), "bakery-node-tools-"));
+  const scratch = mkdtempSync("/tmp/bakery-node-tools-");
   try {
     const bin = nodeUnderHiddenFolder(scratch);
     const run = runInside(

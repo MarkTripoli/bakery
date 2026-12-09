@@ -52,6 +52,10 @@ export type ProjectsActionHandlers = {
   ) =>
     | z.output<typeof contractSchemas["Page<Repository>"]>
     | Promise<z.output<typeof contractSchemas["Page<Repository>"]>>;
+  listRepositoryBranches: (
+    context: ActionContext,
+    input: z.output<typeof contractSchemas.RepositoryBranchList>,
+  ) => Promise<z.output<typeof contractSchemas["Page<RepositoryBranch>"]>>;
   getRepository: (
     context: ActionContext,
     input: z.output<typeof contractSchemas.IdPath>,
@@ -216,6 +220,15 @@ export function createProjectsActionRegistry(
     output: contractSchemas.Repository,
     policy: queryPolicy,
     handler: handlers.getRepository,
+  });
+  registry.register({
+    name: ProjectsImplementedAction.RepositoriesListBranches,
+    method: HttpMethod.Get,
+    path: "/v1/repositories/:id/branches",
+    input: contractSchemas.RepositoryBranchList,
+    output: contractSchemas["Page<RepositoryBranch>"],
+    policy: queryPolicy,
+    handler: handlers.listRepositoryBranches,
   });
   registry.register({
     name: ProjectsImplementedAction.RepositoriesCreate,

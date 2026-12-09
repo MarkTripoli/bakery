@@ -130,6 +130,7 @@ import type {
   QuestionListResponse,
   RepositoryEffectiveRulesResponse,
   RepositoryListResponse,
+  RepositoryBranchListResponse,
   RepositoryOnboardingResponse,
   RepositoryProfileListResponse,
   RepositoryProfileObservationResponse,
@@ -2170,6 +2171,24 @@ export function artifactsListQueryOptions(
   });
 }
 
+export function taskArtifactsAllQueryOptions(
+  client: Pick<BakeryApiClient, "listArtifacts">,
+  scope: ApiScope,
+  taskId: string,
+) {
+  return queryOptions<ArtifactListResponse, ApiFailure>({
+    queryKey: protectedQueryKey(scope, "artifacts.list.all", { taskId }),
+    queryFn: ({ signal }) => {
+      const organizationId = requireOrganization(scope);
+      return readAllPages((cursor) =>
+        client.listArtifacts({ organizationId, taskId, cursor, signal })
+      );
+    },
+    enabled: Boolean(scope.organizationId),
+    retry: retryNetworkOnce,
+  });
+}
+
 export function uploadLimitsQueryOptions(
   client: Pick<BakeryApiClient, "files">,
   scope: ApiScope,
@@ -3269,6 +3288,34 @@ export function repositoriesListQueryOptions(
       );
     },
     retry: retryNetworkOnce,
+  });
+}
+
+export function repositoryBranchesQueryOptions(
+  client: Pick<BakeryApiClient, "listRepositoryBranches">,
+  scope: ApiScope,
+  repositoryId: string,
+) {
+  return queryOptions<RepositoryBranchListResponse, ApiFailure>({
+    queryKey: protectedQueryKey(scope, "repositories.listBranches", {
+      repositoryId,
+    }),
+    queryFn: async ({ signal }) => {
+      if (!scope.organizationId || !repositoryId) {
+        throw { kind: "invalid-response", status: 0 } satisfies ApiFailure;
+      }
+      return unwrap(
+        await client.listRepositoryBranches({
+          organizationId: scope.organizationId,
+          repositoryId,
+          limit: 100,
+          signal,
+        }),
+      );
+    },
+    enabled: Boolean(scope.organizationId && repositoryId),
+    retry: retryNetworkOnce,
+    staleTime: 60_000,
   });
 }
 

@@ -3,6 +3,7 @@ import { contractSchemas } from "@bakery/contracts/contracts";
 import { StandardError } from "@bakery/contracts/http";
 import type { z } from "zod";
 import type { PgTransactionClient } from "../../platform/database.ts";
+import { pinnedTargetBranchSql } from "./target-branch.ts";
 import {
   type AppCredentials,
   readAppCredentials,
@@ -59,6 +60,7 @@ export type MergeDispatchDependencies = {
 
 type PullRequestRow = {
   id: string;
+  taskId: string;
   repositoryId: string;
   providerNumber: number;
   headSha: string;
@@ -70,7 +72,7 @@ type PullRequestRow = {
 type RepositoryRow = {
   owner: string;
   name: string;
-  defaultBranch: string;
+  targetBranch: string;
   connectionId: string;
   providerRepoId: string;
 };
@@ -106,7 +108,7 @@ async function loadMergeAuthority(
   pullRequestId: string,
 ): Promise<MergeAuthority> {
   const pullRequest = (await transaction.query<PullRequestRow>(
-    `select id, repository_id as "repositoryId",
+    `select id, task_id as "taskId", repository_id as "repositoryId",
        provider_number as "providerNumber", head_sha as "headSha",
        base_sha as "baseSha", status, merged_sha as "mergedSha"
        from bakery.pull_requests
@@ -115,12 +117,18 @@ async function loadMergeAuthority(
   )).rows[0];
   if (!pullRequest) throw new StandardError({ code: "RESOURCE_NOT_FOUND" });
   const repository = (await transaction.query<RepositoryRow>(
-    `select owner, name, default_branch as "defaultBranch",
+    `select owner, name, ${
+      pinnedTargetBranchSql({
+        organization: "repository.organization_id",
+        task: "$3::uuid",
+        repository: "repository",
+      })
+    } as "targetBranch",
        integration_connection_id as "connectionId",
        provider_repo_id as "providerRepoId"
-       from bakery.repositories
+       from bakery.repositories as repository
       where organization_id = $1 and id = $2 and archived_at is null`,
-    [organizationId, pullRequest.repositoryId],
+    [organizationId, pullRequest.repositoryId, pullRequest.taskId],
   )).rows[0];
   if (!repository) throw new StandardError({ code: "RESOURCE_NOT_FOUND" });
   const connection = (await transaction.query<ConnectionRow>(
@@ -232,7 +240,7 @@ function attemptTarget(
     pullRequestId: authority.pullRequest.id,
     repositoryId: authority.pullRequest.repositoryId,
     providerNumber: authority.pullRequest.providerNumber,
-    baseBranch: authority.repository.defaultBranch,
+    baseBranch: authority.repository.targetBranch,
     expectedHeadSha: input.expectedHeadSha,
     expectedBaseSha: input.expectedBaseSha,
     mergeMethod: input.mergeMethod as GitHubMergeMethod,
@@ -284,12 +292,12 @@ export async function dispatchMerge(
   await lockMergeTarget(transaction, {
     organizationId,
     repositoryId: authority.pullRequest.repositoryId,
-    baseBranch: authority.repository.defaultBranch,
+    baseBranch: authority.repository.targetBranch,
   });
   await assertCandidateEvidence(transaction, organizationId, {
     pullRequestId: authority.pullRequest.id,
     repositoryId: authority.pullRequest.repositoryId,
-    targetBranch: authority.repository.defaultBranch,
+    targetBranch: authority.repository.targetBranch,
     expectedHeadSha: input.expectedHeadSha,
     expectedBaseSha: input.expectedBaseSha,
     runId: input.runId,

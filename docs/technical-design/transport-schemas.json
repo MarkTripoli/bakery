@@ -3234,8 +3234,19 @@
       "description": "Partial update to a service account in the caller's organization: display name or disabled state. Human principals are changed through membership actions, never here."
     },
     "RepositoryOnboardingStart": {
-      "fields": [],
-      "description": "Starts bounded trusted inspection of the selected repository's locked active baseline. Source, policy, worker requirements and publication identity are server-derived; callers cannot submit commands, reports or activation authority."
+      "fields": [
+        {
+          "name": "branch",
+          "type": "string",
+          "required": false,
+          "bounds": {
+            "minLength": 1,
+            "maxLength": 255
+          },
+          "description": "Start branch to inspect instead of the default branch. The result is a profile for that branch alone, usable by one task and never made the repository's active profile; omit to inspect the default branch."
+        }
+      ],
+      "description": "Starts bounded trusted inspection of the selected repository's locked active baseline, or of one named start branch. Source, policy, worker requirements and publication identity are server-derived; callers cannot submit commands, reports or activation authority."
     },
     "CoordinatorTurnInput": {
       "fields": [],
@@ -3272,6 +3283,16 @@
           "type": "uuid",
           "required": true,
           "description": "Repository whose exact baseline, source and optimistic version must survive publication."
+        },
+        {
+          "name": "branch",
+          "type": "string",
+          "required": false,
+          "bounds": {
+            "minLength": 1,
+            "maxLength": 255
+          },
+          "description": "Start branch this inspection observes instead of the default branch; absent for the default-branch baseline."
         },
         {
           "name": "baseline",
@@ -3699,6 +3720,37 @@
         }
       ],
       "description": "Partial update to a repository's display name, default branch, or archived state."
+    },
+    "RepositoryBranchList": {
+      "fields": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "required": true,
+          "description": "Repository whose branches are listed; it is also the repository path parameter."
+        },
+        {
+          "name": "query",
+          "type": "string",
+          "required": false,
+          "bounds": {
+            "maxBytes": 200
+          },
+          "description": "Text a branch name must contain, ignoring case; omit to list every branch."
+        },
+        {
+          "name": "limit",
+          "type": "integer",
+          "required": false,
+          "bounds": {
+            "min": 1,
+            "max": 100,
+            "default": 50
+          },
+          "description": "Most branches returned besides the default branch, which is always listed first when it matches; the newest are kept; defaults to 50 and cannot exceed 100."
+        }
+      ],
+      "description": "Lists the branches of one repository the connected source can read: the default branch first, then the most recently committed to among the first 100 branches matching the search text."
     },
     "RepositoryRoleList": {
       "fields": [
@@ -23314,6 +23366,10 @@
     "Page<Repository>": {
       "pageOf": "Repository",
       "description": "Cursor page of the organization's registered Git repositories, returned by GET /v1/repositories. items and nextCursor are always present, with nextCursor=null marking the last page; there are no page numbers, totalPages or offsets."
+    },
+    "Page<RepositoryBranch>": {
+      "pageOf": "RepositoryBranch",
+      "description": "Page of a repository's branches, returned by GET /v1/repositories/{id}/branches. items and nextCursor are always present; nextCursor is always null because the list is one bounded search, so narrow it with the query instead of paging."
     },
     "Page<RoleBinding>": {
       "pageOf": "RoleBinding",
@@ -43640,6 +43696,27 @@
         "before": "The step as it was; null when added.",
         "after": "The step as proposed; null when removed.",
         "previousStepId": "The proposed step it follows, so an added step can say where it goes; null for the first step and for removals."
+      }
+    },
+    "RepositoryBranch": {
+      "fields": [
+        "name",
+        "isDefault",
+        "committedAt"
+      ],
+      "fieldTypes": {
+        "name": "string",
+        "isDefault": "boolean",
+        "committedAt": "timestamp|null"
+      },
+      "nullableFields": [
+        "committedAt"
+      ],
+      "description": "One branch of a repository that a task can start from.",
+      "fieldDescriptions": {
+        "name": "Branch name without the refs/heads/ prefix.",
+        "isDefault": "True for the repository's default branch.",
+        "committedAt": "When the branch's newest commit was made; null when the source does not say, as for a repository read without a connection."
       }
     },
     "AgentDefaultChoice": {
