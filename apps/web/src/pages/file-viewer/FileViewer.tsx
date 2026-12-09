@@ -1,4 +1,4 @@
-import { useEffect, useId, useMemo, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import * as UI from "@bakery/ui";
 import type {
@@ -16,6 +16,8 @@ import {
 } from "../task-attachments/current-version.ts";
 import { kindText } from "../files/files-state.ts";
 import { type FileView, fileViewOf, formattedJson } from "./file-view.ts";
+import { isPatchFile } from "./patch-file.ts";
+import { usePatchReview } from "./use-patch-review.ts";
 import { useArtifactDownload } from "./use-artifact-download.ts";
 import { useBlobUrl, useFileContent } from "./use-file-content.ts";
 
@@ -65,6 +67,9 @@ export function FileViewer({
   const api = useBakeryApi();
   const scope = useProtectedScope();
   const { translate: t, locale } = useI18n();
+  const patchReview = usePatchReview();
+  const formatCount = patchReview.formatCount;
+  const diffPosition = useRef<UI.DiffPosition | undefined>(undefined);
   const open = viewing !== null;
   const artifact = artifacts.find((item) => item.id === viewing?.id) ??
     viewing ?? artifacts[0]!;
@@ -123,6 +128,14 @@ export function FileViewer({
         : null,
     [fileView.kind, text, truncated],
   );
+  const mediaType = version?.mediaType ?? "";
+  const patch = useMemo(
+    () =>
+      text !== undefined && isPatchFile(mediaType, artifact.name)
+        ? UI.parsePatch(text, truncated)
+        : null,
+    [text, truncated, mediaType, artifact.name],
+  );
   const markdownLabels = useMarkdownLabels();
   const switchName = useId();
   const [asSource, setAsSource] = useState(false);
@@ -135,6 +148,7 @@ export function FileViewer({
     Readonly<{ url: string; width: number; height: number }> | null
   >(null);
   useEffect(() => {
+    diffPosition.current = undefined;
     setAsSource(false);
     setActualSize(false);
     setCopied(null);
@@ -228,7 +242,8 @@ export function FileViewer({
     );
     if (current.state === "loading") return loading;
     if (textual) {
-      return shownText === undefined ? loading : textBody(shownText);
+      if (shownText === undefined) return loading;
+      return patch && !asSource ? diffBody(patch) : textBody(shownText);
     }
     if (binary && !tooLarge) {
       return url === null ? loading : mediaBody(url);
@@ -260,6 +275,74 @@ export function FileViewer({
       />
     );
   };
+  const truncatedNotice = truncated && (
+    <UI.Inline>
+      <UI.Text variant="muted">
+        {t(
+          tooLarge
+            ? "tasks.fileViewer.truncatedTooLarge"
+            : "tasks.fileViewer.truncated",
+        )}
+      </UI.Text>
+      {tooLarge && (
+        <UI.Link
+          href={`/tasks/${taskId}/artifacts/${artifact.id}`}
+          variant="button"
+        >
+          {t("tasks.fileViewer.openPage")}
+        </UI.Link>
+      )}
+    </UI.Inline>
+  );
+  const viewToggle = (patch !== null ||
+    fileView.kind === "markdown" || formatted !== null) && (
+    <UI.SegmentedControl
+      aria-label={t("tasks.fileViewer.view")}
+      name={switchName}
+      onChange={(value) => setAsSource(value === "source")}
+      options={[
+        {
+          value: "shaped",
+          label: t(
+            patch !== null
+              ? "tasks.fileViewer.diff.view"
+              : fileView.kind === "markdown"
+              ? "tasks.fileViewer.preview"
+              : "tasks.fileViewer.formatted",
+          ),
+        },
+        {
+          value: "source",
+          label: t(
+            fileView.kind === "markdown"
+              ? "tasks.fileViewer.source"
+              : "tasks.fileViewer.raw",
+          ),
+        },
+      ]}
+      value={asSource ? "source" : "shaped"}
+    />
+  );
+  const diffBody = (files: readonly UI.PatchFile[]) => (
+    <UI.ArtifactViewer
+      content={{
+        kind: "diff",
+        documentKey,
+        formatCount,
+        initialPosition: diffPosition.current,
+        onPositionChange: (position) => {
+          diffPosition.current = position;
+        },
+        files: patchReview.reviewFiles(files),
+        labels: patchReview.labels,
+      }}
+      footer={truncatedNotice}
+      frame="bare"
+      label={heading}
+      size="fill"
+      toolbar={<UI.Inline>{viewToggle}</UI.Inline>}
+    />
+  );
   const textBody = (shown: string) => (
     <UI.ArtifactViewer
       content={rendered
@@ -277,56 +360,13 @@ export function FileViewer({
             ? "text"
             : UI.codeLanguage(version?.mediaType ?? "", artifact.name),
         }}
-      footer={truncated && (
-        <UI.Inline>
-          <UI.Text variant="muted">
-            {t(
-              tooLarge
-                ? "tasks.fileViewer.truncatedTooLarge"
-                : "tasks.fileViewer.truncated",
-            )}
-          </UI.Text>
-          {tooLarge && (
-            <UI.Link
-              href={`/tasks/${taskId}/artifacts/${artifact.id}`}
-              variant="button"
-            >
-              {t("tasks.fileViewer.openPage")}
-            </UI.Link>
-          )}
-        </UI.Inline>
-      )}
+      footer={truncatedNotice}
       frame="bare"
       label={heading}
       size="fill"
       toolbar={
         <UI.Inline>
-          {(fileView.kind === "markdown" || formatted !== null) && (
-            <UI.SegmentedControl
-              aria-label={t("tasks.fileViewer.view")}
-              name={switchName}
-              onChange={(value) => setAsSource(value === "source")}
-              options={[
-                {
-                  value: "shaped",
-                  label: t(
-                    fileView.kind === "markdown"
-                      ? "tasks.fileViewer.preview"
-                      : "tasks.fileViewer.formatted",
-                  ),
-                },
-                {
-                  value: "source",
-                  label: t(
-                    fileView.kind === "markdown"
-                      ? "tasks.fileViewer.source"
-                      : "tasks.fileViewer.raw",
-                  ),
-                },
-              ]}
-              value={asSource ? "source" : "shaped"}
-            />
-          )}
+          {viewToggle}
           {!rendered && (
             <UI.Switch
               checked={wrap}

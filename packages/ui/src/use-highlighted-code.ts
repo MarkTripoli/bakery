@@ -2,6 +2,7 @@ import { createElement, type ReactNode, useEffect, useState } from "react";
 import { highlightCode } from "@lezer/highlight";
 import { codeLanguageNamed, loadCodeLanguage } from "./code-language.ts";
 import { syntaxHighlighter } from "./code-syntax.ts";
+import { markedNodes } from "./invisible-marks.ts";
 
 type Highlighted = {
   readonly text: string;
@@ -22,10 +23,10 @@ export function useHighlightedCode(text: string, language: string): ReactNode {
         syntaxHighlighter,
         (chunk, classes) => {
           nodes.push(
-            classes === "" ? chunk : createElement(
+            classes === "" ? markedNodes(chunk) : createElement(
               "span",
               { className: classes, key: nodes.length },
-              chunk,
+              markedNodes(chunk),
             ),
           );
         },
@@ -37,5 +38,7 @@ export function useHighlightedCode(text: string, language: string): ReactNode {
       current = false;
     };
   }, [text, language]);
-  return done?.text === text && done.language === language ? done.nodes : text;
+  return done?.text === text && done.language === language
+    ? done.nodes
+    : markedNodes(text);
 }

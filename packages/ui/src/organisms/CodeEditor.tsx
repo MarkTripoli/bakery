@@ -17,6 +17,7 @@ import {
 import { type CodeLanguage, loadCodeLanguage } from "../code-language.ts";
 import { syntaxHighlighter } from "../code-syntax.ts";
 import { type CodeFold, codeFold } from "../code-fold.ts";
+import { codeMarks } from "../code-marks.ts";
 import { codeMutedLines } from "../code-muted.ts";
 import { type CodeProblemMark, codeProblemMarks } from "../code-problems.ts";
 import { yamlLiterals } from "../code-yaml-literals.ts";
@@ -104,6 +105,7 @@ export function CodeEditor(
         ...historyKeymap,
       ]),
       syntaxHighlighting(syntaxHighlighter),
+      codeMarks(),
       yamlLiterals,
       syntax.current.of([]),
       ...extensions,

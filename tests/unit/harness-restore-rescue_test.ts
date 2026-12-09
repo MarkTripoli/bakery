@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import { assertEquals } from "../helpers/assert.ts";
 import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
+import { join } from "node:path";
 import {
   harnessFault,
   harnessRestoreMarkerPath,
@@ -331,5 +332,83 @@ test("a thrown run names where its work was saved", async () => {
     );
   } finally {
     await rm(repo.dir, { recursive: true });
+  }
+});
+
+async function publishedPatches(repo: {
+  readonly dir: string;
+  readonly baseSha: string;
+}): Promise<string[]> {
+  const patches: string[] = [];
+  const publication = await publishHarnessPatch({
+    assignment: localAssignment(),
+    repository: repo.dir,
+    baseSha: repo.baseSha,
+    signal: new AbortController().signal,
+    publish: async (artifact) => {
+      if (artifact.artifactType === "patch") {
+        patches.push(new TextDecoder().decode(artifact.bytes));
+      }
+      const digest = await crypto.subtle.digest(
+        "SHA-256",
+        new Uint8Array(artifact.bytes),
+      );
+      const sha256 = Array.from(
+        new Uint8Array(digest),
+        (byte) => byte.toString(16).padStart(2, "0"),
+      ).join("");
+      return { artifactId: crypto.randomUUID(), sha256 } as never;
+    },
+    commitMessage: "prefix change",
+    commitUserEmail: "writer@bakery.local",
+    commitUserName: "Writer",
+    artifactName: "writer.patch",
+    source: "test",
+    commitFailureCode: "TEST_COMMIT_FAILED",
+    digestMismatchCode: "TEST_DIGEST_MISMATCH",
+  });
+  assertEquals("headSha" in publication, true);
+  assertEquals(patches.length > 0, true);
+  return patches;
+}
+
+test("a published patch names its files with a/ and b/ whatever the repository config says", async () => {
+  const repo = await prepareScratchRepository("harness-patch-prefix-");
+  try {
+    await gitText(repo.dir, ["config", "diff.noprefix", "true"]);
+    await writeFile(repo.notesPath, "changed with no prefix configured\n");
+    for (const patch of await publishedPatches(repo)) {
+      assertEquals(
+        patch.startsWith("diff --git a/notes.txt b/notes.txt\n"),
+        true,
+      );
+    }
+  } finally {
+    await rm(repo.dir, { recursive: true, force: true });
+  }
+});
+
+test("a published patch is plain text whatever colour, external diff or textconv the repository sets", async () => {
+  const repo = await prepareScratchRepository("harness-patch-plain-");
+  try {
+    await gitText(repo.dir, ["config", "color.ui", "always"]);
+    await gitText(repo.dir, ["config", "color.diff", "always"]);
+    await gitText(repo.dir, ["config", "diff.external", "false"]);
+    await gitText(repo.dir, ["config", "diff.shout.textconv", "false"]);
+    await writeFile(join(repo.dir, ".gitattributes"), "*.txt diff=shout\n");
+    await writeFile(repo.notesPath, "changed under hostile diff config\n");
+    for (const patch of await publishedPatches(repo)) {
+      assertEquals(patch.includes("\u001b["), false);
+      assertEquals(
+        patch.includes("diff --git a/notes.txt b/notes.txt\n"),
+        true,
+      );
+      assertEquals(
+        patch.includes("+changed under hostile diff config\n"),
+        true,
+      );
+    }
+  } finally {
+    await rm(repo.dir, { recursive: true, force: true });
   }
 });

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import { assertEquals } from "../helpers/assert.ts";
-import { summarizePatch } from "../../apps/web/src/pages/patch-summary.ts";
+import { summarizePatch } from "../../packages/ui/src/code-patch.ts";
 test("unified hunk counts preserve added plus and removed minus content", () => {
   assertEquals(
     summarizePatch(
