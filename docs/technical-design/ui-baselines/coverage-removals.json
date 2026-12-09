@@ -1,19 +1,4 @@
 {
   "schemaVersion": 1,
-  "records": [
-    {
-      "baseSha": "0731bed6e44e85961ab7304ec38f9e50934d7b1d",
-      "kind": "catalog-rule",
-      "identity": "requires:work-queue:ui.dataTable|ui.objectRow|ui.taskQueue",
-      "replacement": "requires:work-queue:ui.dataTable|ui.objectRow|ui.taskList|ui.taskQueue",
-      "rationale": "The Tasks screen became the one-column TaskList (issue 1423), which draws both the rows and their status in words, so it joins the alternatives."
-    },
-    {
-      "baseSha": "0731bed6e44e85961ab7304ec38f9e50934d7b1d",
-      "kind": "catalog-rule",
-      "identity": "requires:work-queue:ui.statusBadge|ui.statusDot|ui.statusLabel",
-      "replacement": "requires:work-queue:ui.statusBadge|ui.statusDot|ui.statusLabel|ui.taskList",
-      "rationale": "The Tasks screen became the one-column TaskList (issue 1423), which draws both the rows and their status in words, so it joins the alternatives."
-    }
-  ]
+  "records": []
 }
