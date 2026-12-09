@@ -1,0 +1,1 @@
+npx -y http://localhost:39319/v1/worker/link.tgz link --server http://localhost:39319 --code <code>

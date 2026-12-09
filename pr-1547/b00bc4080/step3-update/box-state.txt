@@ -1,0 +1,39 @@
+-rw-r--r-- 1 root root 134 Dec  9 07:30 /etc/bakery-worker/build-trust.json
++ ls -l /etc/bakery-worker/build-trust.json
++ cat /etc/bakery-worker/build-trust.json
+{"serverOrigin":"http://localhost:39319","keyId":"build-3ea8cc7ca0b25fe1","publicKey":"uc8///zLDkfojqah6pAie5Fa1NyjUFMsSU5HAoey3qU="}
+
++ echo
++ readlink /var/lib/bakery-worker/current
+releases/0.0.0-build.b0000000000b-linux-x64
++ ls -la /var/lib/bakery-worker/started /var/lib/bakery-worker/started/start-cJtzVb/
++ head -20
+/var/lib/bakery-worker/started:
+total 0
+drwx------ 1 bakery-worker bakery-worker  24 Dec  9 07:37 .
+drwx------ 1 bakery-worker bakery-worker 252 Dec  9 07:37 ..
+drwx------ 1 bakery-worker bakery-worker 184 Dec  9 07:37 start-cJtzVb
+
+/var/lib/bakery-worker/started/start-cJtzVb/:
+total 1344
+drwx------ 1 bakery-worker bakery-worker     184 Dec  9 07:37 .
+drwx------ 1 bakery-worker bakery-worker      24 Dec  9 07:37 ..
+drwx------ 1 bakery-worker bakery-worker      60 Dec  9 07:37 .bakery-worker-ae8528a61b0fa1b50b93ec6e960fabe03a7bcca8f1318f10951e2ff3d04b7d54
+-rwx------ 1 bakery-worker bakery-worker 1375497 Dec  9 07:37 bakery-worker
++ stat -c '%a %U %n' /var/lib/bakery-worker/started /var/lib/bakery-worker/started/start-cJtzVb
+700 bakery-worker /var/lib/bakery-worker/started
+700 bakery-worker /var/lib/bakery-worker/started/start-cJtzVb
++ systemctl show bakery-worker -p ActiveState -p NRestarts -p MainPID -p ExecMainStatus
+MainPID=8490
+NRestarts=1
+ExecMainStatus=0
+ActiveState=active
++ ps -eo pid,user,args
++ grep -E 'bakery-worker|started'
++ head -5
++ grep -v grep
+   8490 bakery-+ /bin/bash /var/lib/bakery-worker/started/start-cJtzVb/.bakery-worker-ae8528a61b0fa1b50b93ec6e960fabe03a7bcca8f1318f10951e2ff3d04b7d54/infra/exec-boundary/egress.sh --node /opt/node24/bin/node --script /var/lib/bakery-worker/started/start-cJtzVb/.bakery-worker-ae8528a61b0fa1b50b93ec6 ...
+   8610 bakery-+ /opt/node24/bin/node /var/lib/bakery-worker/started/start-cJtzVb/.bakery-worker-ae8528a61b0fa1b50b93ec6e960fabe03a7bcca8f1318f10951e2ff3d04b7d54/apps/worker/scripts/egress-relay.ts outer /tmp/bakery-egress-kRSyhgwn/relay.sock localhost:39319 8490 /tmp/bakery-egress-kRSyhgwn/outer.re ...
+   8619 bakery-+ /usr/bin/unshare --user --map-root-user --net --pid --mount-proc --fork --kill-child -- /bin/bash /var/lib/bakery-worker/started/start-cJtzVb/.bakery-worker-ae8528a61b0fa1b50b93ec6e960fabe03a7bcca8f1318f10951e2ff3d04b7d54/infra/exec-boundary/egress-inner.sh /opt/node24/bin/node /var ...
+   8622 bakery-+ /bin/bash /var/lib/bakery-worker/started/start-cJtzVb/.bakery-worker-ae8528a61b0fa1b50b93ec6e960fabe03a7bcca8f1318f10951e2ff3d04b7d54/infra/exec-boundary/egress-inner.sh /opt/node24/bin/node /var/lib/bakery-worker/started/start-cJtzVb/.bakery-worker-ae8528a61b0fa1b50b93ec6e960fabe03 ...
+   8624 bakery-+ /opt/node24/bin/node /var/lib/bakery-worker/started/start-cJtzVb/.bakery-worker-ae8528a61b0fa1b50b93ec6e960fabe03a7bcca8f1318f10951e2ff3d04b7d54/apps/worker/scripts/egress-relay.ts inner /tmp/bakery-egress-kRSyhgwn/relay.sock /tmp/bakery-egress-kRSyhgwn/map 1 /tmp/bakery-egress-kRSy ...

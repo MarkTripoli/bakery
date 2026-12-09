@@ -1,0 +1,16 @@
+8651fca968f23361001a7561f054efc62f9cf98fb13acaae949da1672adb5193  /var/lib/bakery-worker/releases/0.0.0-build.b0000000000b-linux-x64/bakery-worker
+3f88a49be7e538a84594587a8ba6418063b8da38e39ef3ec4a9896242676d942  /var/lib/bakery-worker/releases/0.0.0-build.b0000000000b-linux-x64/bakery-worker
+07:37:58
+releases/0.0.0-build.b00bc4080e9c-linux-x64
+{"version":"0.0.0-build.b0000000000b","reason":"integrity"}
+
+start-Y1Rmg7
+NRestarts=0
+ActiveState=active
+2026-12-09T07:37:58+00:00 proof-box systemd[1]: Stopping bakery-worker.service - Bakery native worker...
+2026-12-09T07:37:58+00:00 proof-box systemd[1]: bakery-worker.service: Deactivated successfully.
+2026-12-09T07:37:58+00:00 proof-box systemd[1]: Stopped bakery-worker.service - Bakery native worker.
+2026-12-09T07:37:58+00:00 proof-box systemd[1]: bakery-worker.service: Consumed 7.233s CPU time, 428.4M memory peak.
+2026-12-09T07:37:58+00:00 proof-box systemd[1]: Started bakery-worker.service - Bakery native worker.
+2026-12-09T07:38:04+00:00 proof-box bakery-worker-start[8930]: {"component":"worker","event":"plugin_jobs_unavailable","reasons":["plugin jobs are not enabled on this worker"]}
+2026-12-09T07:38:05+00:00 proof-box bakery-worker-start[8930]: {"component":"worker-maintenance","event":"maintenance_no_managed_components"}
