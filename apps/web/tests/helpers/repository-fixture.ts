@@ -90,6 +90,14 @@ export type Options = {
   completionPublishes?: boolean;
   checkHosts?: "ready" | "empty" | "unreadable" | "error" | "offline" | "many";
   hostsWrite?: "stale" | "down" | "forbidden" | "archived" | "invalid";
+  previewCommand?:
+    | "default"
+    | "custom"
+    | "none"
+    | "unreadable"
+    | "error"
+    | "offline";
+  previewWrite?: "stale" | "down" | "forbidden" | "archived" | "multiline";
   /** The names (role bindings) of the application, of this and other repositories. */
   names?: Name[];
   /** What writing a name answers. */
@@ -430,6 +438,13 @@ export async function repositoryFixture(page: Page, options: Options = {}) {
     hostReads: 0,
     hostWrites: [] as {
       hosts: string[];
+      ifMatch: string | null;
+      key: string | null;
+    }[],
+    previewReads: 0,
+    previewWrites: [] as {
+      command: string | null;
+      port: number | null;
       ifMatch: string | null;
       key: string | null;
     }[],
@@ -1106,6 +1121,111 @@ export async function repositoryFixture(page: Page, options: Options = {}) {
       stored.version += 1;
       stored.hosts = body.hosts;
       return route.fulfill(json(hostsBody()));
+    },
+  );
+  type StoredPreview = {
+    version: number;
+    command: string | null;
+    port: number | null;
+    defaultCommand: string | null;
+    defaultReadable: boolean;
+  };
+  const previewMode = options.previewCommand ?? "default";
+  const storedPreview: StoredPreview = previewMode === "custom"
+    ? {
+      version: 2,
+      command: "pnpm --filter web dev",
+      port: 5173,
+      defaultCommand: "pnpm dev",
+      defaultReadable: true,
+    }
+    : previewMode === "none" || previewMode === "unreadable"
+    ? {
+      version: 1,
+      command: null,
+      port: null,
+      defaultCommand: null,
+      defaultReadable: previewMode !== "unreadable",
+    }
+    : {
+      version: 1,
+      command: null,
+      port: null,
+      defaultCommand: "pnpm dev",
+      defaultReadable: true,
+    };
+  let previewStale = options.previewWrite === "stale";
+  const previewBody = () => ({
+    repositoryId: REPOSITORY_ID,
+    version: storedPreview.version,
+    command: storedPreview.command,
+    commandSource: storedPreview.command !== null
+      ? "custom"
+      : storedPreview.defaultCommand !== null
+      ? "default"
+      : "none",
+    defaultCommand: storedPreview.defaultCommand,
+    defaultSource: storedPreview.defaultCommand === null
+      ? null
+      : "package.json",
+    defaultReadable: storedPreview.defaultReadable,
+    port: storedPreview.port,
+    updatedAt: storedPreview.command === null ? null : HOST_ADDED_AT,
+    updatedByName: storedPreview.command === null ? null : "Ada Lovelace",
+  });
+  await page.route(
+    (url) =>
+      url.pathname === `/v1/repositories/${REPOSITORY_ID}/preview-command`,
+    (route) => {
+      const request = route.request();
+      if (request.method() === "GET") {
+        seen.previewReads += 1;
+        return previewMode === "offline"
+          ? route.abort("internetdisconnected")
+          : previewMode === "error"
+          ? route.fulfill(hostsProblem(500, "INTERNAL"))
+          : route.fulfill(json(previewBody()));
+      }
+      const body = request.postDataJSON() as {
+        command: string | null;
+        port: number | null;
+      };
+      seen.previewWrites.push({
+        command: body.command,
+        port: body.port,
+        ifMatch: request.headers()["if-match"] ?? null,
+        key: request.headers()["idempotency-key"] ?? null,
+      });
+      if (options.previewWrite === "down") {
+        return route.fulfill(hostsProblem(500, "INTERNAL"));
+      }
+      if (options.previewWrite === "forbidden") {
+        return route.fulfill(hostsProblem(403, "FORBIDDEN"));
+      }
+      if (options.previewWrite === "archived") {
+        return route.fulfill(
+          hostsProblem(409, "STATE_CONFLICT", {
+            reason: "repository_archived",
+          }),
+        );
+      }
+      if (previewStale) {
+        previewStale = false;
+        storedPreview.version += 1;
+        storedPreview.command = "pnpm start:other";
+        return route.fulfill(hostsProblem(412, "PRECONDITION_FAILED"));
+      }
+      if (options.previewWrite === "multiline") {
+        return route.fulfill(
+          hostsProblem(422, "UNPROCESSABLE", {
+            reason: "preview_command_multiline",
+          }),
+        );
+      }
+      storedPreview.version += 1;
+      storedPreview.command = body.command;
+      storedPreview.port = body.port;
+      return route.fulfill(json(previewBody()));
     },
   );
   return { seen, state, profiles };
