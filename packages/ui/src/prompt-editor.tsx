@@ -11,6 +11,7 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 import { IconGlyph, type IconGlyphName } from "./atoms/IconGlyph.tsx";
+import { ProviderMark } from "./atoms/ProviderMark.tsx";
 import "./prompt-editor.css";
 
 export type PromptChip = Readonly<{
@@ -27,10 +28,13 @@ export type PromptMenuItem = Readonly<{
   label: string;
   description?: string;
   meta?: string;
+  status?: string;
   glyph: IconGlyphName;
   mono?: boolean;
   disabled?: boolean;
-  chip: PromptChip;
+  mark?: Readonly<{ provider: string; name: string }>;
+  chip?: PromptChip;
+  onSelect?: () => void;
 }>;
 
 export type PromptMenuGroup = Readonly<{
@@ -43,6 +47,7 @@ export type PromptMenu = Readonly<{
   listLabel: string;
   groups: readonly PromptMenuGroup[];
   empty: string;
+  busy?: boolean;
   footer?: ReactNode;
   keys?: ReactNode;
 }>;
@@ -53,6 +58,7 @@ export type TaskComposerPrompt = Readonly<{
   chips: readonly PromptChip[];
   menu: (trigger: PromptTrigger, query: string) => PromptMenu | null;
   triggers: readonly PromptTrigger[];
+  onQuery?: (trigger: PromptTrigger | null, query: string) => void;
   hint?: ReactNode;
   onChange: (description: string, chips: readonly PromptChip[]) => void;
 }>;
@@ -280,7 +286,14 @@ function PromptMenuPanel(
                     onMouseEnter={() => onHover(position)}
                     role="option"
                   >
-                    <IconGlyph name={item.glyph} size="small" />
+                    {item.mark === undefined
+                      ? <IconGlyph name={item.glyph} size="small" />
+                      : (
+                        <ProviderMark
+                          name={item.mark.name}
+                          provider={item.mark.provider}
+                        />
+                      )}
                     <span
                       className="ui-prompt-menu__label"
                       data-mono={item.mono ? "true" : undefined}
@@ -291,6 +304,9 @@ function PromptMenuPanel(
                       {item.description}
                     </span>
                     <span className="ui-prompt-menu__meta">{item.meta}</span>
+                    <span className="ui-prompt-menu__status">
+                      {item.status}
+                    </span>
                   </li>
                 );
               })}
@@ -306,7 +322,9 @@ function PromptMenuPanel(
           : null}
       </ul>
       <div className="ui-prompt-menu__foot">
-        <span className="ui-prompt-menu__footer">{menu.footer}</span>
+        {menu.footer === undefined
+          ? <span />
+          : <span className="ui-prompt-menu__footer">{menu.footer}</span>}
         <span className="ui-prompt-menu__keys">{menu.keys}</span>
       </div>
     </div>,
@@ -339,7 +357,7 @@ export function PromptEditor(
     onFiles?: (files: readonly File[]) => void;
   },
 ) {
-  const { chips, menu: menuFor, triggers, onChange } = prompt;
+  const { chips, menu: menuFor, triggers, onChange, onQuery } = prompt;
   const box = useRef<HTMLDivElement>(null);
   const emitted = useRef<{ value: string; keys: string } | null>(null);
   const known = useRef(new Map<string, PromptChip>());
@@ -440,6 +458,12 @@ export function PromptEditor(
     };
   }, [detect]);
 
+  const queryTrigger = open?.trigger ?? null;
+  const queryText = open?.query ?? "";
+  useEffect(() => {
+    onQuery?.(queryTrigger, queryText);
+  }, [onQuery, queryTrigger, queryText]);
+
   const menu = open === null ? null : menuFor(open.trigger, open.query);
   const items = menu?.groups.flatMap((group) => group.items) ?? [];
 
@@ -451,13 +475,19 @@ export function PromptEditor(
 
   const pick = (item: PromptMenuItem) => {
     if (open === null || box.current === null) return;
-    known.current.set(item.chip.key, item.chip);
+    const chip = item.chip;
+    if (chip === undefined) {
+      setOpen(null);
+      item.onSelect?.();
+      return;
+    }
+    known.current.set(chip.key, chip);
     const range = globalThis.document.createRange();
     range.setStart(open.node, open.start);
     range.setEnd(open.node, open.end);
     range.deleteContents();
     const present = chipsOf(box.current).some((host) =>
-      host.dataset.chipKey === item.chip.key
+      host.dataset.chipKey === chip.key
     );
     if (present) {
       range.collapse(true);
@@ -466,7 +496,7 @@ export function PromptEditor(
     } else {
       const space = globalThis.document.createTextNode(" ");
       range.insertNode(space);
-      range.insertNode(chipHost(item.chip.key));
+      range.insertNode(chipHost(chip.key));
       caretAfter(space);
     }
     setOpen(null);
@@ -495,6 +525,10 @@ export function PromptEditor(
         setActive((now) =>
           (now + step + items.length) % Math.max(items.length, 1)
         );
+        return;
+      }
+      if ((event.key === "Enter" || event.key === "Tab") && menu.busy) {
+        event.preventDefault();
         return;
       }
       if ((event.key === "Enter" || event.key === "Tab") && items.length > 0) {

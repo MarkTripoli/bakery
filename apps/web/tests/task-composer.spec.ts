@@ -3394,3 +3394,177 @@ test("a skill added twice stays one chip, and Backspace selects a chip before it
   expect(seen.tasks[0].body).not.toHaveProperty("references");
   expect(seen.tasks[0].body).toMatchObject({ description: "Fix the typo." });
 });
+
+const tagItems = {
+  issue: {
+    kind: "issue",
+    type: "github.issue",
+    key: "example/web#88",
+    label: "Issue #88",
+    title: "Dates show in UTC",
+    state: "open",
+    provider: "github",
+    href: "https://github.com/example/web/issues/88",
+    connected: true,
+    id: null,
+  },
+  pullRequest: {
+    kind: "pull_request",
+    type: "github.pull_request",
+    key: "example/web!219",
+    label: "Pull request #219",
+    title: "Handle partial refunds",
+    state: "open",
+    provider: "github",
+    href: "https://github.com/example/web/pull/219",
+    connected: true,
+    id: null,
+  },
+  repository: {
+    kind: "repository",
+    type: "github.repository",
+    key: "example/web",
+    label: "example/web",
+    title: null,
+    state: null,
+    provider: "github",
+    href: "https://github.com/example/web",
+    connected: true,
+    id: null,
+  },
+  linear: {
+    kind: "connection",
+    type: null,
+    key: "linear",
+    label: "Linear",
+    title: "Linear",
+    state: "not_connected",
+    provider: "linear",
+    href: null,
+    connected: false,
+    id: null,
+  },
+  person: {
+    kind: "person",
+    type: null,
+    key: "00000000-0000-4000-8000-0000000000b1",
+    label: "Dana Lee",
+    title: "Dana Lee",
+    state: null,
+    provider: "bakery",
+    href: null,
+    connected: true,
+    id: "00000000-0000-4000-8000-0000000000b1",
+  },
+};
+
+async function mockTags(page: Page) {
+  const queries: string[] = [];
+  await page.route("**/v1/references/search*", (route) => {
+    const query = new URL(route.request().url()).searchParams.get("query") ??
+      "";
+    queries.push(query);
+    const keep = (item: { key: string; title: string | null }) =>
+      (item.key + " " + (item.title ?? "")).toLowerCase().includes(
+        query.toLowerCase(),
+      );
+    return route.fulfill({
+      json: {
+        groups: [
+          {
+            kind: "issue",
+            items: [tagItems.issue].filter(keep),
+            nextCursor: null,
+          },
+          {
+            kind: "pull_request",
+            items: [tagItems.pullRequest].filter(keep),
+            nextCursor: null,
+          },
+          {
+            kind: "repository",
+            items: [tagItems.repository].filter(keep),
+            nextCursor: null,
+          },
+          {
+            kind: "connection",
+            items: [tagItems.linear].filter(keep),
+            nextCursor: null,
+          },
+          {
+            kind: "person",
+            items: [tagItems.person].filter(keep),
+            nextCursor: null,
+          },
+        ],
+      },
+    });
+  });
+  return queries;
+}
+
+const tagMenu = (page: Page) =>
+  page.getByRole("listbox", { name: "Things to tag" });
+
+test("typing @ lists open issues, pull requests and repositories, and Enter makes a chip sent as a reference", async ({ page }) => {
+  const queries = await mockTags(page);
+  const seen = await startSkillPrompt(page);
+  const editor = field.description(page);
+  await page.keyboard.type("Fix @");
+  await expect(tagMenu(page).getByRole("option")).toHaveCount(4);
+  await expect(tagMenu(page).getByRole("option").first()).toContainText(
+    "Issue #88Dates show in UTCexample/web",
+  );
+  await expect(tagMenu(page)).not.toContainText("Dana Lee");
+  await still(page, "composer-tags-menu");
+  await page.keyboard.type("dates");
+  await expect(tagMenu(page).getByRole("option")).toHaveCount(1);
+  expect(queries).toContain("dates");
+  expect(
+    (await new AxeBuilder({ page }).analyze()).violations.map((violation) => ({
+      id: violation.id,
+      targets: violation.nodes.map((node) => node.target),
+    })),
+  ).toEqual([]);
+  await page.keyboard.press("Enter");
+  await expect(tagMenu(page)).toBeHidden();
+  await expect(
+    editor.getByRole("img", {
+      name: "GitHub issue #88, Dates show in UTC",
+    }),
+  ).toBeVisible();
+  await page.keyboard.type("then /");
+  await page.keyboard.press("Escape");
+  await still(page, "composer-tag-chip");
+  await field.start(page).click();
+  await expect(page).toHaveURL(new RegExp(`/tasks/${taskId}$`));
+  expect(seen.tasks[0].body).toMatchObject({
+    description: "Fix [ref:1] then /",
+    references: [{ type: "github.issue", key: "example/web#88" }],
+  });
+});
+
+test("an unconnected provider stays in the @ list with Connect, and a tag already added is marked Added", async ({ page }) => {
+  await mockTags(page);
+  await startSkillPrompt(page);
+  await page.keyboard.type("@lin");
+  const row = tagMenu(page).getByRole("option");
+  await expect(row).toHaveCount(1);
+  await expect(row).toContainText("LinearNot connectedConnect");
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL(/\/settings\/organization\/integrations/);
+});
+
+test("the same tag twice stays one chip", async ({ page }) => {
+  await mockTags(page);
+  await startSkillPrompt(page);
+  await page.keyboard.type("@partial");
+  await expect(tagMenu(page).getByRole("option")).toHaveCount(1);
+  await page.keyboard.press("Enter");
+  await page.keyboard.type("@partial");
+  await expect(tagMenu(page).getByRole("option").first()).toContainText(
+    "Added",
+  );
+  await page.keyboard.press("Escape");
+  await expect(field.description(page).getByRole("img")).toHaveCount(1);
+});

@@ -127,6 +127,7 @@ import type {
   ProviderSignInStatus,
   PullRequestListResponse,
   QuestionListResponse,
+  ReferenceSearchResponse,
   RepositoryEffectiveRulesResponse,
   RepositoryListResponse,
   RepositoryBranchListResponse,
@@ -4344,6 +4345,26 @@ export function skillSourceQueryOptions(
  * active version, read across a few pages. A skill with no active version, or
  * switched off, cannot be attached and is left out.
  */
+export function referenceSearchQueryOptions(
+  client: Pick<BakeryApiClient, "searchReferences">,
+  scope: ApiScope,
+  query: string,
+) {
+  return queryOptions<ReferenceSearchResponse, ApiFailure>({
+    queryKey: protectedQueryKey(scope, "references.search", { query }),
+    queryFn: async ({ signal }) =>
+      unwrap(
+        await client.searchReferences({
+          organizationId: requireOrganization(scope),
+          query,
+          limit: 5,
+          signal,
+        }),
+      ),
+    staleTime: 30_000,
+  });
+}
+
 export function attachableSkillsQueryOptions(
   client: Pick<BakeryApiClient, "listSkills">,
   scope: ApiScope,
