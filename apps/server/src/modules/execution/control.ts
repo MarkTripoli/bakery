@@ -35,6 +35,7 @@ import {
   appendAudit,
   appendDomainEvent,
 } from "@bakery/persistence/event-audit";
+import { machineHeardSql } from "@bakery/persistence/machine-readiness";
 import { DEFAULT_AGENT_SPAWN } from "@bakery/config";
 import {
   AgentPower,
@@ -130,7 +131,7 @@ type RunControlCapabilityAttempt = {
   currentFence: string | number;
   workerSessionId: string | null;
   hostSessionId: string | null;
-  leaseLive: boolean;
+  holderLive: boolean;
   sessionCurrent: boolean;
   /** Steering capabilities the attempt's worker session advertised. */
   adapterCapabilities?: readonly string[];
@@ -151,7 +152,7 @@ type RunControlCapabilityRead =
       currentFence: null;
       workerSessionId: null;
       hostSessionId: null;
-      leaseLive: null;
+      holderLive: null;
       sessionCurrent: null;
     }
   );
@@ -210,7 +211,7 @@ export function evaluateRunControlCapabilities(
       const admitted = action === "resume"
         ? workerScopeResume
         : !terminal && attempt.workerSessionId !== null &&
-          activeAttempt(attempt.attemptStatus) && attempt.leaseLive &&
+          activeAttempt(attempt.attemptStatus) && attempt.holderLive &&
           attempt.sessionCurrent && currentFence;
       const supported = adapterSupportsControl(
         action,
@@ -251,7 +252,7 @@ export async function readRunControlCapabilities(
             selected."currentFence",
             selected."workerSessionId",
             selected."hostSessionId",
-            selected."leaseLive",
+            selected."holderLive",
             selected."sessionCurrent",
             selected."adapterCapabilities",
             not exists (
@@ -273,7 +274,8 @@ export async function readRunControlCapabilities(
                 job.current_fence as "currentFence",
                 attempt.worker_session_id as "workerSessionId",
                 host.worker_session_id as "hostSessionId",
-                attempt.lease_expires_at > clock_timestamp() as "leaseLive",
+                attempt.lease_expires_at > clock_timestamp()
+                  and ${machineHeardSql("host")} as "holderLive",
                 (
                   attempt.worker_session_id = host.worker_session_id
                   and attempt.worker_session_generation = host.worker_session_generation

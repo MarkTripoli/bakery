@@ -100,7 +100,7 @@ test(
       await page.getByLabel("Password", { exact: true }).fill(password);
       await page.getByRole("button", { name: "Sign in", exact: true }).click();
     });
-    await expect(page).toHaveURL("/");
+    await expect(page).toHaveURL("/tasks/new");
 
     // A previous interrupted run may have left a pseudo-locale preference.
     const stored = await (await page.request.get("/v1/user-preferences"))
@@ -124,16 +124,12 @@ test(
     await page.getByRole("combobox", { name: /^Repository/ }).selectOption(
       seeded.repositoryId,
     );
-    await page.getByRole("textbox", { name: /^Title/ }).fill(
-      "Repository onboarding",
+    await page.getByRole("textbox", { name: "What should the agent do?" }).fill(
+      "Repository onboarding\n\nChoose a repository and check the worker toolchain.",
     );
-    await page.getByRole("textbox", { name: /^Description/ }).fill(
-      "Choose a repository and check the worker toolchain.",
-    );
-    await page.getByRole("checkbox", { name: "Plan first" }).check({
-      force: true,
-    });
-    await page.getByRole("button", { name: "Create task and plan" }).click();
+    await page.getByText("More options").click();
+    await page.getByRole("switch", { name: "Ask for a plan first" }).check();
+    await page.getByRole("button", { name: "Start task", exact: true }).click();
     // Task creation is three server round trips (create, tasks.list and
     // workflowPresets.list refetches) before the page navigates.
     await expect(page).toHaveURL(/\/tasks\/[0-9a-f-]{36}$/, {

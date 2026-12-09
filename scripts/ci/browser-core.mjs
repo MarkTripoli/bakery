@@ -99,13 +99,13 @@ export const browserCore = [
   [
     "mobile",
     "shell.spec.ts",
-    "a phone gets the section index at /settings and each row opens its page",
+    "a phone gets the Settings page at /settings and each row opens its page",
   ],
   ["desktop", "shell.spec.ts", "keeps shell navigation and route focus native"],
   [
     "desktop",
     "shell.spec.ts",
-    "the Settings rail link and /settings land on Profile",
+    "the Settings rail link opens the Settings page, with no section column",
   ],
   [
     "desktop",

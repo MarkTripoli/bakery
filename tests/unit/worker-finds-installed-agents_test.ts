@@ -1,6 +1,7 @@
 import { assertEquals } from "@std/assert";
 import { join } from "node:path";
 import {
+  nodePackageToolReadPaths,
   readWorkerConfig,
   readWorkerLaunchPermissions,
   WORKER_RUNTIME_ENVIRONMENT_NAMES,
@@ -87,6 +88,28 @@ Deno.test("the worker launch may read and run each installed agent", () => {
       permissions.run.some((entry) => entry.endsWith("claude")),
       true,
     );
+  } finally {
+    rmSync(bin, { recursive: true });
+  }
+});
+
+Deno.test("a worker grants the node package tools and nothing beside them", () => {
+  assertEquals(nodePackageToolReadPaths("/home/builder/node-24/bin/node"), [
+    "/home/builder/node-24/bin/npm",
+    "/home/builder/node-24/bin/npx",
+    "/home/builder/node-24/bin/corepack",
+    "/home/builder/node-24/lib/node_modules/npm",
+    "/home/builder/node-24/lib/node_modules/corepack",
+  ]);
+  const bin = binDirectoryWith([]);
+  try {
+    const permissions = readWorkerLaunchPermissions(
+      linkedWorker(bin),
+      process.cwd(),
+    );
+    for (const path of nodePackageToolReadPaths(process.execPath)) {
+      assertEquals(permissions.read.includes(path), true, path);
+    }
   } finally {
     rmSync(bin, { recursive: true });
   }

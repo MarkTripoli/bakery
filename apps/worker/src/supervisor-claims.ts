@@ -275,7 +275,14 @@ export async function runLeaseRenewalLoop(
   active: ActiveAssignment,
   callbacks: Pick<ClaimCallbacks, "releaseAttempt" | "failFatal">,
 ): Promise<void> {
-  let hasRenewed = false;
+  const leaseCadence = (remainingMs: number): number =>
+    Math.max(
+      100,
+      Math.min(
+        Math.floor(remainingMs / 3),
+        state.config.heartbeatIntervalMs,
+      ),
+    );
   while (
     !state.stopping &&
     state.active.get(active.assignment.attemptId) === active &&
@@ -289,13 +296,8 @@ export async function runLeaseRenewalLoop(
       );
       return;
     }
-    const leaseCadence = Math.max(100, Math.floor(remaining / 3));
-    const renewalTarget = hasRenewed ? leaseCadence : Math.min(
-      leaseCadence,
-      Math.max(100, state.config.heartbeatIntervalMs),
-    );
     const renewalDelay = Math.min(
-      renewalTarget,
+      leaseCadence(remaining),
       Math.max(0, Math.floor(remaining - 100)),
     );
     await state.sleep(
@@ -380,7 +382,6 @@ export async function runLeaseRenewalLoop(
         authority,
       );
       active.renewalKey = undefined;
-      hasRenewed = true;
     } catch (error) {
       if (active.renewalController.signal.aborted || state.stopping) return;
       if (isAlreadyTerminal(error)) {
@@ -418,10 +419,12 @@ export async function runLeaseRenewalLoop(
         );
         return;
       }
-      const retryCadence = Math.max(100, Math.floor(retryRemaining / 3));
       const retryDelay = Math.max(
         1,
-        Math.min(retryCadence, Math.floor(retryRemaining - 100)),
+        Math.min(
+          leaseCadence(retryRemaining),
+          Math.floor(retryRemaining - 100),
+        ),
       );
       logControlPlaneRetry("lease_renewal", error, retryDelay);
       await state.sleep(retryDelay, active.renewalController.signal);

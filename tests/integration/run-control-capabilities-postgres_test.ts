@@ -157,9 +157,9 @@ async function seedRun(
     await database.query(
       `insert into bakery.worker_hosts (id, organization_id, principal_id, principal_type, name,
          os, architecture, capabilities, slots, credential_hash, worker_session_id,
-         worker_session_generation, adapter_capabilities)
+         worker_session_generation, adapter_capabilities, last_heartbeat_at)
        values ($1, $2, $3, 'worker', 'Control read host', 'linux', 'x64', '[]', 1, $4, $5, 0,
-         '["steer","follow_up"]'::jsonb)`,
+         '["steer","follow_up"]'::jsonb, clock_timestamp() + interval '5 minutes')`,
       [
         ids.hostId,
         scope.organizationId,
@@ -277,6 +277,26 @@ Deno.test("control capability read uses real authorization and current lease sta
       true,
     );
     await seedShadowingStaleAttempt(stack, active);
+    assertEquals(
+      (await read(active.runId)).actions.every((action) => action.canRequest),
+      true,
+    );
+
+    const heard = (offset: string) =>
+      stack.psql(
+        `update bakery.worker_hosts
+            set last_heartbeat_at = clock_timestamp() + $2::interval
+          where id in (select worker_host_id from bakery.job_attempts
+                        where id = $1)`,
+        [active.attemptId, offset],
+      );
+    await heard("-2 minutes");
+    assertEquals(
+      (await read(active.runId)).actions.filter((action) => action.canRequest)
+        .map(({ action }) => action),
+      ["resume"],
+    );
+    await heard("5 minutes");
     assertEquals(
       (await read(active.runId)).actions.every((action) => action.canRequest),
       true,

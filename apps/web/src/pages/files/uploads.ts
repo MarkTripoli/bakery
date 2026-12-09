@@ -273,6 +273,10 @@ export class Uploads {
     this.#pump();
   }
 
+  fileOf(key: string): File | undefined {
+    return this.#find(key)?.file;
+  }
+
   retry(key: string): void {
     const job = this.#find(key);
     if (job?.state.step !== "failed") return;

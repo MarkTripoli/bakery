@@ -780,6 +780,7 @@ test.describe("settings routes and navigation", () => {
     await expect(page.locator("main .ui-settings-index-row")).toHaveText([
       /^Repositories/,
       /^Machines/,
+      /^Issues/,
       /^Agents/,
       /^Connections/,
       /^People/,
@@ -803,6 +804,23 @@ test.describe("settings routes and navigation", () => {
     await expect(page.locator("main h1")).toBeFocused();
     await expect(page.locator(".bakery-section-navigation")).toHaveCount(0);
   });
+
+  for (const [width, labelled] of [[1100, true], [1099, false]] as const) {
+    test(`at ${width}px the sidebar is ${labelled ? "full, with labels" : "the compact icon rail"}`, async ({ page }) => {
+      await mockAuthenticatedSession(page);
+      await page.setViewportSize({ width, height: 900 });
+      await page.goto("/tasks/new");
+      const sidebar = page.locator(".bakery-sidebar");
+      await expect(sidebar).toBeVisible();
+      if (labelled) {
+        await expect(sidebar.getByText("Library", { exact: true }))
+          .toBeVisible();
+      }
+      await expect(sidebar).toHaveClass(
+        labelled ? /^(?!.*bakery-sidebar--compact)/ : /bakery-sidebar--compact/,
+      );
+    });
+  }
 
   test("settings pages claim the breadcrumb region in the top bar", async ({ page }) => {
     await mockAuthenticatedSession(page);

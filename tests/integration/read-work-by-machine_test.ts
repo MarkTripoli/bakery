@@ -113,6 +113,31 @@ Deno.test("a machine's attempts split into now, needs attention and finished, an
       );
       assertEquals(await count(), 0, "an expired lease holds no slot");
       await set("lease_expires_at = clock_timestamp() + interval '5 minutes'");
+      const heard = (offset: string) =>
+        fx.owner.query(
+          `update bakery.worker_hosts
+              set last_heartbeat_at = clock_timestamp() + $2::interval
+            where id = $1`,
+          [attempt.hostId, offset],
+        );
+      await heard("-2 minutes");
+      assertEquals(await ids("now"), []);
+      const [silent] = (await list("needs_attention")).items;
+      assertEquals(
+        [silent.id, silent.leaseState],
+        [attempt.attemptId, "unknown"],
+      );
+      const history = await read<{ items: { leaseState: string }[] }>(
+        await ticketCall(
+          fx,
+          "GET",
+          `/v1/jobs/${now.jobId}/attempts?taskId=${now.taskId}`,
+        ),
+        200,
+      );
+      assertEquals(history.items.map((item) => item.leaseState), ["unknown"]);
+      await heard("5 minutes");
+      assertEquals(await ids("now"), [attempt.attemptId]);
       for (
         const [status, lease] of [["quarantined", "unknown"], ["lost", "lost"]]
       ) {

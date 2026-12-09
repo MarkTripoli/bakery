@@ -148,8 +148,12 @@
     "path": "/notifications"
   },
   {
-    "id": "status",
+    "id": "home",
     "path": "/"
+  },
+  {
+    "id": "status",
+    "path": "/status"
   },
   {
     "id": "settings-index",
