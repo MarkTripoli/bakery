@@ -100,7 +100,7 @@ export function git(
     defaultGitSpawn,
     GIT_EXECUTABLE,
     cwd,
-    args,
+    ["-c", "core.hooksPath=/dev/null", ...args],
     timeoutMs,
     signal,
     limits,

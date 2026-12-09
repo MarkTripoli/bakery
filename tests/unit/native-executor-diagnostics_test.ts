@@ -20,6 +20,18 @@ test("native executor diagnostic stays single-line printable and length-capped",
   assertEquals(text.endsWith("..."), true);
 });
 
+test("native executor diagnostic in tail mode keeps the cause that follows more than 4096 bytes of noise", () => {
+  const raw = new TextEncoder().encode(
+    `${"Compiling plugin.wasm\n".repeat(400)}[bakery] dprint check failed.`,
+  );
+  const head = boundedNativeDiagnostic(raw);
+  const tail = boundedNativeDiagnostic(raw, "tail");
+  assertEquals(head.includes("dprint check failed"), false);
+  assertStringIncludes(tail, "[bakery] dprint check failed.");
+  assertEquals(tail.startsWith("..."), true);
+  assertEquals(tail.length <= 403, true);
+});
+
 test("native executor error keeps the stable code as message and carries bounded diagnostic", () => {
   const error = new NativeExecutorError(
     "NATIVE_SANDBOX_UNAVAILABLE",

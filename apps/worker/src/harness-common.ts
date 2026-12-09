@@ -657,6 +657,7 @@ export class HarnessGitError extends Error {
  * and a diff of a large candidate, and exists only so a wedged git ends.
  */
 export const HARNESS_GIT_TIMEOUT_MS = 5 * 60 * 1000;
+const HARNESS_GIT_HOOKS_OFF = ["-c", "core.hooksPath=/dev/null"] as const;
 
 /**
  * Runs one git command in `cwd` and returns its bytes. A call that passes its
@@ -678,7 +679,7 @@ export async function runHarnessGit(
     defaultGitSpawn,
     options.executable ?? GIT_EXECUTABLE,
     cwd,
-    args,
+    [...HARNESS_GIT_HOOKS_OFF, ...args],
     options.timeoutMs ?? HARNESS_GIT_TIMEOUT_MS,
     undefined,
     options.limits,
@@ -1382,15 +1383,13 @@ export async function publishHarnessPatch(
   if (staged.code !== 0) {
     return harnessFault(
       options.commitFailureCode,
-      `git add -A failed: ${boundedNativeDiagnostic(staged.stderr)}`,
+      `git add -A failed: ${boundedNativeDiagnostic(staged.stderr, "tail")}`,
       500,
       options.commitFailureRetryable ?? true,
       options.faultTitle,
     );
   }
   const committed = await runHarnessGit(options.repository, [
-    "-c",
-    "core.hooksPath=/dev/null",
     "-c",
     `user.email=${options.commitUserEmail}`,
     "-c",
@@ -1406,7 +1405,9 @@ export async function publishHarnessPatch(
     if (!/nothing to commit|no changes added to commit/i.test(output)) {
       return harnessFault(
         options.commitFailureCode,
-        `git commit failed: ${boundedNativeDiagnostic(committed.stderr)}`,
+        `git commit failed: ${
+          boundedNativeDiagnostic(committed.stderr, "tail")
+        }`,
         500,
         options.commitFailureRetryable ?? true,
         options.faultTitle,

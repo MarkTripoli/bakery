@@ -377,9 +377,11 @@ test("a repository commit hook that rejects the change does not stop the harness
   try {
     const hooks = join(repo.dir, ".githooks");
     await mkdir(hooks, { recursive: true });
-    await writeFile(join(hooks, "pre-commit"), "#!/bin/sh\nexit 1\n", {
-      mode: 0o755,
-    });
+    for (const name of ["pre-commit", "commit-msg"]) {
+      await writeFile(join(hooks, name), "#!/bin/sh\nexit 1\n", {
+        mode: 0o755,
+      });
+    }
     await gitText(repo.dir, ["config", "core.hooksPath", ".githooks"]);
     await writeFile(repo.notesPath, "changed while a hook rejects commits\n");
     const patches = await publishedPatches(repo);
