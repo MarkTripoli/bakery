@@ -10165,6 +10165,28 @@
       "organizationContext": "required_authenticated_context"
     },
     {
+      "group": "Conversation",
+      "method": "POST",
+      "path": "/v1/notifications/read-many",
+      "action": "notifications.setReadMany",
+      "access": "Current member",
+      "permission": "notification:write",
+      "input": "NotificationReadMany",
+      "output": "NotificationReadManyResult",
+      "event": "notifications.inbox_changed",
+      "mcp": "bakery_notifications_setReadMany",
+      "idempotency": "Idempotency-Key required",
+      "errors": [
+        "AUTH_REQUIRED",
+        "AUTH_FORBIDDEN",
+        "SCOPE_REQUIRED",
+        "UNPROCESSABLE",
+        "IDEMPOTENCY_PAYLOAD_MISMATCH",
+        "MALFORMED_REQUEST"
+      ],
+      "organizationContext": "required_authenticated_context"
+    },
+    {
       "group": "Artifacts",
       "method": "GET",
       "path": "/v1/artifacts/{id}/comments",

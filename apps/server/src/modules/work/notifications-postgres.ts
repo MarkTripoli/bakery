@@ -359,23 +359,70 @@ export async function markAllNotificationsRead(
   };
 }
 
+export async function setNotificationsRead(
+  transaction: PgTransactionClient,
+  scope: NotificationScope,
+  change: { ids: readonly string[]; read: boolean },
+): Promise<
+  { changed: number; unread: number; revision: number; batchId: string | null }
+> {
+  const batch = await transaction.query<{ id: string }>(
+    `insert into bakery.notification_read_batches
+       (organization_id, recipient_id, marks_read)
+     values ($1, $2, $3) returning id`,
+    [scope.organizationId, scope.recipientId, change.read],
+  );
+  const batchId = batch.rows[0]?.id;
+  if (!batchId) throw new Error("NOTIFICATION_READ_BATCH_INSERT_FAILED");
+  const updated = await transaction.query<{ id: string }>(
+    `with target as (
+       select id from bakery.notifications
+       where organization_id = $1::uuid and recipient_id = $2::uuid
+         and id = any($3::uuid[])
+         and (read_at is null) = $4::boolean
+       order by id
+       for update
+     )
+     update bakery.notifications as n
+     set read_batch_previous_read_at = n.read_at,
+       read_at = case when $4::boolean then now() else null end,
+       revision = n.revision + 1, read_batch_id = $5::uuid
+     from target where n.id = target.id
+     returning n.id`,
+    [
+      scope.organizationId,
+      scope.recipientId,
+      [...new Set(change.ids)],
+      change.read,
+      batchId,
+    ],
+  );
+  const count = await readNotificationCount(transaction, scope);
+  const newest = await transaction.query<{ revision: number | null }>(
+    `select max(revision) as revision from bakery.notifications
+     where organization_id = $1::uuid and recipient_id = $2::uuid`,
+    [scope.organizationId, scope.recipientId],
+  );
+  return {
+    changed: updated.rows.length,
+    unread: count.unread,
+    revision: newest.rows[0]?.revision ?? 1,
+    batchId: updated.rows.length > 0 ? batchId : null,
+  };
+}
+
 /** How long a mark-all-read press can be undone (the UX toast is 10 s). */
 export const MARK_ALL_UNDO_WINDOW_SECONDS = 600;
 
-/**
- * Undoes one mark-all-read press of this recipient, once, within the window.
- * Only rows that still carry the press's batch id become unread: a row read or
- * unread again since then had its batch id cleared and keeps the newer state.
- */
 export async function undoMarkAllNotificationsRead(
   transaction: PgTransactionClient,
   scope: NotificationScope,
   batchId: string,
 ): Promise<{ restored: number; unread: number; revision: number }> {
   const locked = await transaction.query<
-    { undone: boolean; expired: boolean }
+    { undone: boolean; expired: boolean; marksRead: boolean }
   >(
-    `select undone_at is not null as undone,
+    `select undone_at is not null as undone, marks_read as "marksRead",
        created_at < now() - make_interval(secs => $4) as expired
      from bakery.notification_read_batches
      where organization_id = $1::uuid and recipient_id = $2::uuid
@@ -412,10 +459,13 @@ export async function undoMarkAllNotificationsRead(
        for update
      )
      update bakery.notifications as n
-     set read_at = null, revision = n.revision + 1, read_batch_id = null
+     set read_at = case when $4::boolean then null
+         else coalesce(n.read_batch_previous_read_at, now()) end,
+       revision = n.revision + 1, read_batch_id = null,
+       read_batch_previous_read_at = null
      from target where n.id = target.id
      returning n.id`,
-    [scope.organizationId, scope.recipientId, batchId],
+    [scope.organizationId, scope.recipientId, batchId, batch.marksRead],
   );
   const count = await readNotificationCount(transaction, scope);
   const newest = await transaction.query<{ revision: number | null }>(
