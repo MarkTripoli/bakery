@@ -23,6 +23,7 @@ import { createUsageQueryHandlers } from "./usage.ts";
 import { createWorkflowPresetHandlers } from "./workflow-presets.ts";
 import type { AgentSpawnConfig, BudgetRuntimeConfig } from "@bakery/config";
 import type { OrganizationBlobStore } from "../catalog/storage-port.ts";
+import { createReferenceSearchHandler } from "./reference-search.ts";
 import { readTaskTarget, saveTaskTarget } from "./task-targets.ts";
 import {
   listTaskReferences,
@@ -46,6 +47,7 @@ export function createWorkTaskHandlers(
     create: withTaskReferences(withAgentTaskChecks(createTaskCommand)),
     referencesResolve: resolveReferences,
     referencesList: listTaskReferences,
+    referencesSearch: createReferenceSearchHandler(secret),
     update: updateTaskCommand,
     createDependency: createTaskDependencyCommand,
     deleteDependency: deleteTaskDependencyCommand,
