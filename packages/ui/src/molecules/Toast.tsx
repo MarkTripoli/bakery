@@ -1,5 +1,4 @@
 import {
-  createContext,
   type HTMLAttributes,
   type ReactNode,
   useContext,
@@ -9,6 +8,7 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 import { IconGlyph, type IconGlyphName } from "../atoms/IconGlyph.tsx";
+import { ToastRegionContext } from "../foundations/toast-region.ts";
 import type { SemanticNativeProps } from "../foundations/semantic-native-props.ts";
 import "../feedback.css";
 
@@ -31,25 +31,6 @@ const TONE_GLYPH: Record<NonNullable<ToastProps["tone"]>, IconGlyphName> = {
 
 const SHORT_DISPLAY_MS = 6000;
 const ACTION_DISPLAY_MS = 10000;
-
-const ToastRegionContext = createContext<HTMLElement | null | undefined>(
-  undefined,
-);
-
-/** Holds the one stack where every toast in the app shell appears. */
-export function ToastRegion({ children }: { children: ReactNode }) {
-  const [region, setRegion] = useState<HTMLElement | null>(null);
-  return (
-    <ToastRegionContext.Provider value={region}>
-      {children}
-      <div
-        className="ui-toast-region"
-        data-ui-component="toastRegion"
-        ref={setRegion}
-      />
-    </ToastRegionContext.Provider>
-  );
-}
 
 function displayMs(
   tone: NonNullable<ToastProps["tone"]>,

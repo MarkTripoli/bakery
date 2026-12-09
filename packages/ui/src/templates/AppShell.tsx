@@ -1,6 +1,6 @@
-import type { CSSProperties, ReactNode } from "react";
+import { type CSSProperties, type ReactNode, useState } from "react";
 import { Sheet } from "../molecules/Sheet.tsx";
-import { ToastRegion } from "../molecules/Toast.tsx";
+import { ToastRegionContext } from "../foundations/toast-region.ts";
 import "../navigation.css";
 
 export type AppShellProps = {
@@ -92,6 +92,7 @@ export function AppShell(
     appearance,
   }: AppShellProps,
 ) {
+  const [toastRegion, setToastRegion] = useState<HTMLElement | null>(null);
   const skipLink = (
     <a className="bakery-app-shell__skip-link" href={`#${APP_SHELL_MAIN_ID}`}>
       {skipLinkLabel}
@@ -154,7 +155,7 @@ export function AppShell(
             </aside>
           )}
         <div className="bakery-app-shell__column">
-          <ToastRegion>
+          <ToastRegionContext.Provider value={toastRegion}>
             <header className="bakery-app-shell__header">
               {variant === "sheet" ? skipLink : null}
               {topBar}
@@ -172,7 +173,12 @@ export function AppShell(
             {statusStrip
               ? <div className="bakery-app-shell__status">{statusStrip}</div>
               : null}
-          </ToastRegion>
+            <div
+              className="ui-toast-region"
+              data-ui-component="toastRegion"
+              ref={setToastRegion}
+            />
+          </ToastRegionContext.Provider>
         </div>
         {inspector
           ? (
