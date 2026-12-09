@@ -352,7 +352,8 @@
   padding: var(--space-6);
 }
 
-.ui-empty-state[data-span="column"] {
+.ui-empty-state[data-span="column"],
+.ui-error-state[data-span="column"] {
   max-inline-size: none;
 }
 

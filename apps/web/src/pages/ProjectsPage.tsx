@@ -16,6 +16,7 @@ import { useConnectivity } from "../app/connectivity.ts";
 import { focusAfterPaint, usePagedFocus } from "../app/focus.ts";
 import { useProtectedScope } from "../app/query-scope-context.tsx";
 import { useRestoreOrganizationScope } from "../app/restore-organization.ts";
+import { useShellViewport } from "../app/responsive.ts";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 import { settingsCrumb } from "../shell/settings-crumb.tsx";
 import { ShellSlot } from "../shell/shell-slots.tsx";
@@ -81,6 +82,7 @@ export function ProjectsPage() {
     [applications.data],
   );
   const repositoryItems = repositories.data?.items ?? [];
+  const phone = useShellViewport() === "phone";
   const [query, setQuery] = useState("");
   const needle = query.trim().toLowerCase();
   const groups = sections(applicationItems, repositoryItems, showArchived)
@@ -271,7 +273,7 @@ export function ProjectsPage() {
           actions={canManage && !empty
             ? (
               <UI.Inline gap="compact">
-                {newApplicationButton}
+                {phone ? null : newApplicationButton}
                 {addButton}
               </UI.Inline>
             )
@@ -307,6 +309,7 @@ export function ProjectsPage() {
           : loadFailed
           ? (
             <UI.ErrorState
+              data-span="column"
               scene={loadOffline ? "offline" : "server-error"}
               title={translate(
                 (loadOffline
@@ -414,17 +417,10 @@ export function ProjectsPage() {
                             : null}
                         </UI.Heading>
                         <UI.Text variant="muted">
-                          {[
-                            application.description,
-                            translate(
-                              "projects.list.application.count" as never,
-                              {
-                                count: own.length,
-                              },
-                            ),
-                          ].filter((part) =>
-                            part !== ""
-                          ).join(" · ")}
+                          {translate(
+                            "projects.list.application.count" as never,
+                            { count: own.length },
+                          )}
                         </UI.Text>
                       </UI.Stack>
                       {canManage
@@ -552,21 +548,24 @@ export function ProjectsPage() {
                   </UI.Button>
                 )
                 : null}
-              {hasArchived(applicationItems, repositoryItems)
-                ? (
-                  <UI.Button
-                    variant="quiet"
-                    aria-pressed={showArchived}
-                    onClick={() => setShowArchived(!showArchived)}
-                  >
-                    {translate(
-                      (showArchived
-                        ? "projects.list.archived.hide"
-                        : "projects.list.archived.show") as never,
-                    )}
-                  </UI.Button>
-                )
-                : null}
+              <UI.Inline gap="compact">
+                {phone ? newApplicationButton : null}
+                {hasArchived(applicationItems, repositoryItems)
+                  ? (
+                    <UI.Button
+                      variant="quiet"
+                      aria-pressed={showArchived}
+                      onClick={() => setShowArchived(!showArchived)}
+                    >
+                      {translate(
+                        (showArchived
+                          ? "projects.list.archived.hide"
+                          : "projects.list.archived.show") as never,
+                      )}
+                    </UI.Button>
+                  )
+                  : null}
+              </UI.Inline>
             </UI.Stack>
           )}
       </UI.SettingsContent>

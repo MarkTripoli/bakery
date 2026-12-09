@@ -787,7 +787,9 @@ function ShellFrame() {
               </UI.IconButton>
             )
             : undefined}
-          title={settingsChrome && viewport === "phone"
+          title={slots?.claimed.has("back") && viewport === "phone"
+            ? <span ref={slots.target("back")} />
+            : settingsChrome && viewport === "phone"
             ? (
               <>
                 <UI.LogoMark variant="compact" />

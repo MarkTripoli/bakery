@@ -80,7 +80,8 @@ for (
         hasText: "acme/billing",
       });
       await expect(billing).toContainText("Default branch main");
-      await expect(billing).toContainText("Settings chosen");
+      await expect(billing.getByText("Settings chosen")).toHaveCount(0);
+      await expect(ledger.getByText("Set up", { exact: true })).toBeVisible();
       await expect(billing.getByText("Not set up")).toHaveCount(0);
       await expect(page.getByText("acme/legacy")).toHaveCount(0);
       await expect(page.getByRole("heading", { name: /Old app/ })).toHaveCount(
@@ -165,7 +166,7 @@ for (
     test("an empty organization is told to add a repository, or to connect GitHub first", async ({ page }) => {
       await open(page, { applications: [], repositories: [], offered: [] });
       await expect(page.getByText("No repositories yet")).toBeVisible();
-      await expect(page.getByRole("button", { name: "Add repository" }))
+      await expect(page.getByRole("button", { name: "Add a repository" }))
         .toBeVisible();
       await page.mouse.move(700, 700);
       await shot(page, "projects-empty");
@@ -180,7 +181,7 @@ for (
 
     test("Add repository with no GitHub connection says to connect GitHub first", async ({ page }) => {
       await open(page, { ...WORLD, offered: null });
-      await page.getByRole("button", { name: "Add repository" }).first()
+      await page.getByRole("button", { name: "Add a repository" }).first()
         .click();
       const dialog = page.getByRole("dialog", { name: "Add repository" });
       await expect(dialog.getByText("Connect GitHub first")).toBeVisible();
@@ -201,9 +202,9 @@ for (
     test("a member reads the list and cannot add or change anything", async ({ page }) => {
       await open(page, { ...WORLD, role: "developer" });
       await expect(section(page, "Payments")).toBeVisible();
-      await expect(page.getByRole("button", { name: "Add repository" }))
+      await expect(page.getByRole("button", { name: "Add a repository" }))
         .toHaveCount(0);
-      await expect(page.getByRole("button", { name: "New application" }))
+      await expect(page.getByRole("button", { name: "New product" }))
         .toHaveCount(0);
       await expect(page.getByRole("button", { name: /^More actions for/ }))
         .toHaveCount(0);
@@ -211,7 +212,7 @@ for (
 
     test("Add repository offers what the connection lists, shows what is already added and keeps it off the list", async ({ page }) => {
       await open(page);
-      await page.getByRole("button", { name: "Add repository" }).first()
+      await page.getByRole("button", { name: "Add a repository" }).first()
         .click();
       const dialog = page.getByRole("dialog", { name: "Add repository" });
       await expect(
@@ -236,7 +237,7 @@ for (
 
     test("step two derives a short name, takes the branch and application, and sends exactly that", async ({ page }) => {
       const seen = await open(page);
-      await page.getByRole("button", { name: "Add repository" }).first()
+      await page.getByRole("button", { name: "Add a repository" }).first()
         .click();
       const dialog = page.getByRole("dialog", { name: "Add repository" });
       await dialog.getByRole("button", { name: /acme\/payments-web/ }).click();
@@ -280,7 +281,7 @@ for (
         repositories: [],
         offered: [{ id: "5009", name: "acme/payments-web" }],
       });
-      await page.getByRole("button", { name: "Add repository" }).first()
+      await page.getByRole("button", { name: "Add a repository" }).first()
         .click();
       const dialog = page.getByRole("dialog", { name: "Add repository" });
       await dialog.getByRole("button", { name: /acme\/payments-web/ }).click();
@@ -297,7 +298,7 @@ for (
 
     test("the Application select looks and is labelled like the text fields under it", async ({ page }) => {
       await open(page);
-      await page.getByRole("button", { name: "Add repository" }).first()
+      await page.getByRole("button", { name: "Add a repository" }).first()
         .click();
       const dialog = page.getByRole("dialog", { name: "Add repository" });
       await dialog.getByRole("button", { name: /acme\/payments-web/ }).click();
@@ -349,7 +350,7 @@ for (
 
     test("a default branch Git would refuse is named in plain words and nothing is sent", async ({ page }) => {
       const seen = await open(page);
-      await page.getByRole("button", { name: "Add repository" }).first()
+      await page.getByRole("button", { name: "Add a repository" }).first()
         .click();
       const dialog = page.getByRole("dialog", { name: "Add repository" });
       await dialog.getByRole("button", { name: /acme\/payments-web/ }).click();
@@ -385,7 +386,7 @@ for (
 
     test("a short name that does not fit, or an emptied branch, is named", async ({ page }) => {
       await open(page);
-      await page.getByRole("button", { name: "Add repository" }).first()
+      await page.getByRole("button", { name: "Add a repository" }).first()
         .click();
       const dialog = page.getByRole("dialog", { name: "Add repository" });
       await dialog.getByRole("button", { name: /acme\/payments-web/ }).click();
@@ -402,7 +403,7 @@ for (
 
     test("a branch over 255 characters is kept, named under the field, focused, and sends nothing", async ({ page }) => {
       const seen = await open(page);
-      await page.getByRole("button", { name: "Add repository" }).first()
+      await page.getByRole("button", { name: "Add a repository" }).first()
         .click();
       const dialog = page.getByRole("dialog", { name: "Add repository" });
       await dialog.getByRole("button", { name: /acme\/payments-web/ }).click();
@@ -425,7 +426,7 @@ for (
 
     test("a refusal without a reason says the short name is used or the repository was just added", async ({ page }) => {
       await open(page, { ...WORLD, create: "conflict" });
-      await page.getByRole("button", { name: "Add repository" }).first()
+      await page.getByRole("button", { name: "Add a repository" }).first()
         .click();
       const dialog = page.getByRole("dialog", { name: "Add repository" });
       await dialog.getByRole("button", { name: /acme\/payments-web/ }).click();
@@ -442,7 +443,7 @@ for (
 
     test("a new application can be made inside Add repository", async ({ page }) => {
       const seen = await open(page);
-      await page.getByRole("button", { name: "Add repository" }).first()
+      await page.getByRole("button", { name: "Add a repository" }).first()
         .click();
       const dialog = page.getByRole("dialog", { name: "Add repository" });
       // A name with a space is not owner/name, so it is not offered.
@@ -471,7 +472,7 @@ for (
 
     test("New application asks for a name and a short name that follows it", async ({ page }) => {
       const seen = await open(page);
-      await page.getByRole("button", { name: "New application" }).first()
+      await page.getByRole("button", { name: "New product" }).first()
         .click();
       const dialog = page.getByRole("dialog", { name: "New application" });
       await expect(dialog.getByText(
@@ -497,7 +498,7 @@ for (
 
     test("a taken short name is named under its field, keeps what was typed and takes focus", async ({ page }) => {
       const seen = await open(page, { ...WORLD, applicationSlugTaken: true });
-      await page.getByRole("button", { name: "New application" }).first()
+      await page.getByRole("button", { name: "New product" }).first()
         .click();
       const dialog = page.getByRole("dialog", { name: "New application" });
       await dialog.getByLabel(/^Name\b/).fill("Payments");
@@ -524,7 +525,7 @@ for (
 
     test("a taken application short name inside Add repository is named under that field", async ({ page }) => {
       const seen = await open(page, { ...WORLD, applicationSlugTaken: true });
-      await page.getByRole("button", { name: "Add repository" }).first()
+      await page.getByRole("button", { name: "Add a repository" }).first()
         .click();
       const dialog = page.getByRole("dialog", { name: "Add repository" });
       await dialog.getByRole("button", { name: /acme\/payments-web/ }).click();
@@ -665,7 +666,8 @@ for (
 
     test("Cancel and Escape return focus to the button that opened a dialog", async ({ page }) => {
       await open(page);
-      const add = page.getByRole("button", { name: "Add repository" }).first();
+      const add = page.getByRole("button", { name: "Add a repository" })
+        .first();
       await add.focus();
       await page.keyboard.press("Enter");
       await expect(page.getByRole("dialog", { name: "Add repository" }))

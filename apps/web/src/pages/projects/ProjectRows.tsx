@@ -6,10 +6,6 @@ import { repositoryBadge, repositoryName } from "./project-state.ts";
 const STATUS = {
   notSetUp: { label: "projects.list.badge.notSetUp", tone: "warn" },
   archived: { label: "projects.list.badge.archived", tone: "off" },
-  settingsChosen: {
-    label: "projects.list.badge.settingsChosen",
-    tone: "ok",
-  },
 } as const;
 
 function line(repository: RepositoryResponse, translate: Translator): string {
@@ -32,7 +28,7 @@ export function ProjectRows(
     <UI.Panel padding="flush">
       {repositories.map((repository) => {
         const badge = repositoryBadge(repository);
-        const status = STATUS[badge ?? "settingsChosen"];
+        const status = badge === null ? null : STATUS[badge];
         return (
           <UI.SettingsIndexRow
             data-repository-id={repository.id}
@@ -48,9 +44,14 @@ export function ProjectRows(
               event.preventDefault();
               onOpen(repository);
             }}
-            summary={translate(status.label as never)}
+            action={badge === "notSetUp"
+              ? translate("projects.list.row.setUpAction" as never)
+              : undefined}
+            summary={status === null
+              ? undefined
+              : translate(status.label as never)}
             title={repositoryName(repository)}
-            tone={status.tone}
+            tone={status?.tone}
           />
         );
       })}

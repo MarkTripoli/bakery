@@ -13,7 +13,6 @@ import {
 import { failureStatus } from "../app/async-state.ts";
 import { useShellViewport } from "../app/responsive.ts";
 import { useI18n } from "../i18n/I18nProvider.tsx";
-import { ShellSlot } from "../shell/shell-slots.tsx";
 import {
   enforcementOf,
   RULE_KEYS,
@@ -119,9 +118,6 @@ export function RepositoryRulesPage(
     (rules.isError && isMissingRead(rules.error)) ||
     (repository.isError && isMissingRead(repository.error));
   const data = rules.isSuccess ? rules.data : undefined;
-  const repositoryName = repository.data
-    ? `${repository.data.owner} / ${repository.data.name}`
-    : null;
   const rows = data ? rowsOf(data) : [];
   const counts = {
     locked: rows.filter((row) => row.provenance === "locked_by_organization")
@@ -152,12 +148,10 @@ export function RepositoryRulesPage(
       {label}
     </UI.Link>
   );
-  // A wide screen has the button at the end of the title row; on a phone the
-  // heaviest thing above the content would be a full-width box, so it is a link.
   const organizationRulesLink = link(
     ORGANIZATION_RULES_PATH,
     translate("repository.rules.viewOrganization"),
-    phone ? undefined : "button",
+    "button",
   );
 
   const enforcementHelp = (
@@ -258,34 +252,10 @@ export function RepositoryRulesPage(
 
   return (
     <>
-      <ShellSlot name="breadcrumbs">
-        <UI.Breadcrumbs
-          aria-label={translate("shell.navigation.breadcrumb")}
-          items={[
-            {
-              label: translate("repository.rules.breadcrumb.projects"),
-              href: PROJECTS_PATH,
-            },
-            ...(repositoryName ? [{ label: repositoryName }] : []),
-            { label: translate("repository.rules.title") },
-          ]}
-        />
-      </ShellSlot>
       <RepositoryFrame
         repositoryId={repositoryId}
         tab="rules"
         testId="repository-rules"
-        title={repositoryName ?? translate("repository.rules.title")}
-        subtitle={repositoryName
-          ? (
-            <UI.Text variant="muted">
-              {translate("repository.rules.description", {
-                repository: repositoryName,
-              })}
-            </UI.Text>
-          )
-          : undefined}
-        actions={data && rows.length > 0 ? organizationRulesLink : undefined}
       >
         {waiting && noAccess
           ? (
@@ -333,6 +303,7 @@ export function RepositoryRulesPage(
               action={
                 <UI.Button
                   loading={rules.isFetching}
+                  variant="secondary"
                   onClick={() => void rules.refetch()}
                   type="button"
                 >
@@ -359,151 +330,156 @@ export function RepositoryRulesPage(
               <UI.Text data-testid="repository-rules-summary">
                 {summary}
               </UI.Text>
-              {phone
-                ? (
-                  <>
-                    <UI.VisuallyHidden as="div">
-                      <UI.Heading level="section">
-                        {translate("repository.rules.list.title")}
-                      </UI.Heading>
-                    </UI.VisuallyHidden>
-                    <UI.Inline>
-                      <UI.Inline gap="compact">
-                        <UI.Text>
-                          {translate("repository.rules.column.enforcement")}
-                        </UI.Text>
-                        {enforcementHelp}
-                      </UI.Inline>
-                      <UI.Inline gap="compact">
-                        <UI.Text>
-                          {translate("repository.rules.column.source")}
-                        </UI.Text>
-                        {sourceHelp}
-                      </UI.Inline>
-                    </UI.Inline>
-                    <div
-                      aria-label={translate("repository.rules.table.caption")}
-                      role="list"
-                    >
-                      {rows.map((row) => (
-                        <div key={row.entry.ruleKey} role="listitem">
-                          <UI.StackedRow
-                            status={
-                              <UI.Badge>
-                                {translate(SOURCE_LABEL[row.provenance])}
-                              </UI.Badge>
-                            }
-                            title={translate(RULE_NAME[row.entry.ruleKey])}
-                          >
-                            <UI.ExpandableText
-                              hideControlLabel={translate(
-                                "repository.rules.summary.hide.named",
-                                {
-                                  rule: translate(RULE_NAME[row.entry.ruleKey]),
-                                },
-                              )}
-                              hideLabel={translate("core.actions.showLess")}
-                              showControlLabel={translate(
-                                "repository.rules.summary.show.named",
-                                {
-                                  rule: translate(RULE_NAME[row.entry.ruleKey]),
-                                },
-                              )}
-                              showLabel={translate("core.actions.showAll")}
+              <UI.Panel padding="flush">
+                <UI.PanelHead
+                  divided
+                  title={translate("repository.rules.list.title")}
+                />
+                {phone
+                  ? (
+                    <>
+                      <div
+                        aria-label={translate("repository.rules.table.caption")}
+                        role="list"
+                      >
+                        {rows.map((row) => (
+                          <div key={row.entry.ruleKey} role="listitem">
+                            <UI.StackedRow
+                              status={
+                                <UI.Inline gap="compact">
+                                  <UI.Badge>
+                                    {translate(SOURCE_LABEL[row.provenance])}
+                                  </UI.Badge>
+                                  {sourceHelp}
+                                </UI.Inline>
+                              }
+                              title={translate(RULE_NAME[row.entry.ruleKey])}
                             >
-                              {summarize(row.entry, translate)}
-                            </UI.ExpandableText>
-                            <UI.Text>
-                              {translate(enforcementOf(row.entry))}
-                            </UI.Text>
-                            {checkWarning(row)}
-                            {row.overrideInactive
-                              ? (
-                                <UI.Text variant="muted">
-                                  {translate("repository.rules.supersededNote")}
+                              <UI.ExpandableText
+                                hideControlLabel={translate(
+                                  "repository.rules.summary.hide.named",
+                                  {
+                                    rule: translate(
+                                      RULE_NAME[row.entry.ruleKey],
+                                    ),
+                                  },
+                                )}
+                                hideLabel={translate("core.actions.showLess")}
+                                showControlLabel={translate(
+                                  "repository.rules.summary.show.named",
+                                  {
+                                    rule: translate(
+                                      RULE_NAME[row.entry.ruleKey],
+                                    ),
+                                  },
+                                )}
+                                showLabel={translate("core.actions.showAll")}
+                              >
+                                {summarize(row.entry, translate)}
+                              </UI.ExpandableText>
+                              <UI.Inline gap="compact">
+                                <UI.Text>
+                                  {translate(enforcementOf(row.entry))}
                                 </UI.Text>
-                              )
-                              : null}
-                          </UI.StackedRow>
-                        </div>
-                      ))}
-                    </div>
-                  </>
-                )
-                : (
-                  <UI.DataTable<Row>
-                    caption={translate("repository.rules.table.caption")}
-                    captionHidden
-                    columns={[
-                      {
-                        id: "rule",
-                        width: "50%",
-                        header: translate("repository.rules.column.rule"),
-                        cell: (row) => (
-                          <UI.Stack gap="tight">
-                            <UI.Text>
-                              {translate(RULE_NAME[row.entry.ruleKey])}
-                            </UI.Text>
-                            <UI.ExpandableText
-                              hideControlLabel={translate(
-                                "repository.rules.summary.hide.named",
-                                {
-                                  rule: translate(RULE_NAME[row.entry.ruleKey]),
-                                },
-                              )}
-                              hideLabel={translate("core.actions.showLess")}
-                              showControlLabel={translate(
-                                "repository.rules.summary.show.named",
-                                {
-                                  rule: translate(RULE_NAME[row.entry.ruleKey]),
-                                },
-                              )}
-                              showLabel={translate("core.actions.showAll")}
-                            >
-                              {summarize(row.entry, translate)}
-                            </UI.ExpandableText>
-                          </UI.Stack>
-                        ),
-                      },
-                      {
-                        id: "enforcement",
-                        width: "25%",
-                        header: (
-                          <UI.Inline gap="compact">
-                            <span>
-                              {translate("repository.rules.column.enforcement")}
-                            </span>
-                            {enforcementHelp}
-                          </UI.Inline>
-                        ),
-                        cell: enforcement,
-                      },
-                      {
-                        id: "source",
-                        width: "25%",
-                        header: (
-                          <UI.Inline gap="compact">
-                            <span>
-                              {translate("repository.rules.column.source")}
-                            </span>
-                            {sourceHelp}
-                          </UI.Inline>
-                        ),
-                        cell: sourceBadge,
-                      },
-                    ]}
-                    emptyMessage={translate("repository.rules.empty.title")}
-                    error={translate("repository.rules.loadError")}
-                    getRowKey={(row) => row.entry.ruleKey}
-                    rows={rows}
-                    state="ready"
-                    variant="table"
-                  />
-                )}
-              <UI.Stack data-testid="repository-rules-checks" gap="compact">
-                <UI.Heading level="section">
-                  {translate("repository.rules.checks.title")}
-                </UI.Heading>
+                                {enforcementHelp}
+                              </UI.Inline>
+                              {checkWarning(row)}
+                              {row.overrideInactive
+                                ? (
+                                  <UI.Text variant="muted">
+                                    {translate(
+                                      "repository.rules.supersededNote",
+                                    )}
+                                  </UI.Text>
+                                )
+                                : null}
+                            </UI.StackedRow>
+                          </div>
+                        ))}
+                      </div>
+                    </>
+                  )
+                  : (
+                    <UI.DataTable<Row>
+                      caption={translate("repository.rules.table.caption")}
+                      captionHidden
+                      columns={[
+                        {
+                          id: "rule",
+                          width: "50%",
+                          header: translate("repository.rules.column.rule"),
+                          cell: (row) => (
+                            <UI.Stack gap="tight">
+                              <UI.Text>
+                                {translate(RULE_NAME[row.entry.ruleKey])}
+                              </UI.Text>
+                              <UI.ExpandableText
+                                hideControlLabel={translate(
+                                  "repository.rules.summary.hide.named",
+                                  {
+                                    rule: translate(
+                                      RULE_NAME[row.entry.ruleKey],
+                                    ),
+                                  },
+                                )}
+                                hideLabel={translate("core.actions.showLess")}
+                                showControlLabel={translate(
+                                  "repository.rules.summary.show.named",
+                                  {
+                                    rule: translate(
+                                      RULE_NAME[row.entry.ruleKey],
+                                    ),
+                                  },
+                                )}
+                                showLabel={translate("core.actions.showAll")}
+                              >
+                                {summarize(row.entry, translate)}
+                              </UI.ExpandableText>
+                            </UI.Stack>
+                          ),
+                        },
+                        {
+                          id: "enforcement",
+                          width: "25%",
+                          header: (
+                            <UI.Inline gap="compact">
+                              <span>
+                                {translate(
+                                  "repository.rules.column.enforcement",
+                                )}
+                              </span>
+                              {enforcementHelp}
+                            </UI.Inline>
+                          ),
+                          cell: enforcement,
+                        },
+                        {
+                          id: "source",
+                          width: "25%",
+                          header: (
+                            <UI.Inline gap="compact">
+                              <span>
+                                {translate("repository.rules.column.source")}
+                              </span>
+                              {sourceHelp}
+                            </UI.Inline>
+                          ),
+                          cell: sourceBadge,
+                        },
+                      ]}
+                      emptyMessage={translate("repository.rules.empty.title")}
+                      error={translate("repository.rules.loadError")}
+                      getRowKey={(row) => row.entry.ruleKey}
+                      rows={rows}
+                      state="ready"
+                      variant="table"
+                    />
+                  )}
+              </UI.Panel>
+              <UI.Panel data-testid="repository-rules-checks">
+                <UI.PanelHead
+                  title={translate("repository.rules.checks.title")}
+                />
                 <UI.DescriptionList labels="quiet">
                   <UI.DescriptionItem
                     action={checks?.state === "unavailable"
@@ -559,11 +535,11 @@ export function RepositoryRulesPage(
                     </UI.Text>
                   )
                   : null}
-              </UI.Stack>
-              <UI.Stack data-testid="repository-rules-details" gap="compact">
-                <UI.Heading level="section">
-                  {translate("repository.rules.details.title")}
-                </UI.Heading>
+              </UI.Panel>
+              <UI.Panel data-testid="repository-rules-details">
+                <UI.PanelHead
+                  title={translate("repository.rules.details.title")}
+                />
                 <UI.DescriptionList labels="quiet">
                   <UI.DescriptionItem
                     action={
@@ -633,7 +609,7 @@ export function RepositoryRulesPage(
                     }
                   />
                 </UI.DescriptionList>
-              </UI.Stack>
+              </UI.Panel>
             </>
           )
           : null}
