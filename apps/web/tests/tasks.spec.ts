@@ -3553,3 +3553,38 @@ for (
     );
   });
 }
+
+test("the Artifacts tab shows an older version of a file and downloads that version", async ({ page }) => {
+  await mockAuthenticatedSession(page);
+  await page.goto("/__fixtures__/work/conversation/complete");
+  await page.getByRole("button", { name: "Changes" }).first().click();
+  await page.getByRole("tab", { name: "Artifacts" }).click();
+  const list = page.getByRole("list", { name: "Files from this task" });
+  await expect(list.getByRole("listitem").first()).toContainText(
+    "rollout-notes.md",
+  );
+  await expect(list.getByRole("listitem").first()).toContainText("Version 2");
+  await list.getByRole("button", { name: "rollout-notes.md" }).click();
+  const viewer = page.locator('[data-ui-region="tool-artifacts-viewer"]');
+  await expect(viewer.getByRole("heading", { name: "Checks" })).toBeVisible();
+  await viewer.getByRole("combobox", { name: "Version" }).selectOption({
+    label: "v1 of 2",
+  });
+  await expect(viewer.getByRole("button", { name: "Show latest" }))
+    .toBeVisible();
+  await expect(viewer.getByRole("heading", { name: "Checks" })).toHaveCount(0);
+  await expect(viewer).toContainText(
+    "Ship the webhook change behind the checkout flag.",
+  );
+  await expect(viewer.getByRole("link", { name: "Open full page" }))
+    .toHaveAttribute("href", /\?version=00000000-0000-4000-8000-000000000c08$/);
+  const download = page.waitForEvent("download");
+  await viewer.getByRole("button", { name: "Download" }).click();
+  const saved = await (await download).path();
+  const text = await readFile(saved, "utf8");
+  expect(text).toBe(
+    "# Rollout notes\n\nShip the webhook change behind the checkout flag.\n",
+  );
+  await viewer.getByRole("button", { name: "Show latest" }).click();
+  await expect(viewer.getByRole("heading", { name: "Checks" })).toBeVisible();
+});

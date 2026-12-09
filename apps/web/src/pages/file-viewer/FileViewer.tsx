@@ -479,6 +479,7 @@ export function FileViewer({
           </>
         }
         artifactId={artifact.id}
+        versionId={pinned?.id}
         body={body()}
         heading={heading}
         icon={icon}
@@ -539,6 +540,7 @@ function FilePanel(
     onBack,
     taskId,
     versionControl,
+    versionId,
   }: Readonly<{
     actions: ReactNode;
     artifactId: string;
@@ -549,12 +551,15 @@ function FilePanel(
     onBack: () => void;
     taskId: string;
     versionControl?: ReactNode;
+    versionId?: string;
   }>,
 ) {
   const { translate: t } = useI18n();
   const [linkCopied, setLinkCopied] = useState<boolean | null>(null);
-  const path = `/tasks/${taskId}/artifacts/${artifactId}`;
-  useEffect(() => setLinkCopied(null), [artifactId]);
+  const path = `/tasks/${taskId}/artifacts/${artifactId}${
+    versionId === undefined ? "" : `?version=${encodeURIComponent(versionId)}`
+  }`;
+  useEffect(() => setLinkCopied(null), [artifactId, versionId]);
   const copyLink = async () => {
     try {
       await navigator.clipboard.writeText(new URL(path, location.href).href);

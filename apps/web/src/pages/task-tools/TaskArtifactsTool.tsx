@@ -4,16 +4,18 @@ import * as UI from "@bakery/ui";
 import type { ArtifactResponse } from "../../api/client.ts";
 import { useBakeryApi } from "../../api/context.tsx";
 import {
-  artifactsListQueryOptions,
   artifactVersionsQueryOptions,
+  taskArtifactsAllQueryOptions,
 } from "../../api/query.ts";
 import { useProtectedScope } from "../../app/query-scope-context.tsx";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
 import { kindText } from "../files/files-state.ts";
 import { FileViewer } from "../file-viewer/FileViewer.tsx";
 import { relativeTime } from "../session-thread-model.ts";
-
-const ARTIFACT_PAGE = 50;
+import {
+  currentVersionOf,
+  currentVersionQueryOptions,
+} from "../task-attachments/current-version.ts";
 
 export function TaskArtifactsTool(
   { taskId, openId, onOpen }: Readonly<{
@@ -26,7 +28,7 @@ export function TaskArtifactsTool(
   const api = useBakeryApi();
   const scope = useProtectedScope();
   const query = useQuery(
-    artifactsListQueryOptions(api, scope, { taskId, limit: ARTIFACT_PAGE }),
+    taskArtifactsAllQueryOptions(api, scope, taskId),
   );
   const artifacts = useMemo(
     () =>
@@ -101,6 +103,7 @@ export function TaskArtifactsTool(
         <ArtifactRow
           key={artifact.id}
           artifact={artifact}
+          taskId={taskId}
           onOpen={() => onOpen(artifact.id)}
         />
       ))}
@@ -109,13 +112,22 @@ export function TaskArtifactsTool(
 }
 
 function ArtifactRow(
-  { artifact, onOpen }: Readonly<{
+  { artifact, taskId, onOpen }: Readonly<{
     artifact: ArtifactResponse;
+    taskId: string;
     onOpen: () => void;
   }>,
 ) {
   const { translate: t, locale } = useI18n();
+  const api = useBakeryApi();
+  const scope = useProtectedScope();
   const [now] = useState(() => new Date());
+  const current = currentVersionOf(
+    artifact,
+    useQuery(currentVersionQueryOptions(api, scope, taskId, artifact)),
+  );
+  const type = kindText(artifact.artifactType, t);
+  const age = relativeTime(artifact.updatedAt, locale, now).label;
   return (
     <UI.ObjectRow
       role="listitem"
@@ -128,10 +140,13 @@ function ArtifactRow(
       }
       metadata={
         <UI.Text variant="muted">
-          {t("tasks.tools.artifacts.rowMeta", {
-            type: kindText(artifact.artifactType, t),
-            age: relativeTime(artifact.updatedAt, locale, now).label,
-          })}
+          {current.state === "ready"
+            ? t("tasks.tools.artifacts.rowMetaVersion", {
+              type,
+              version: String(current.version.revision),
+              age,
+            })
+            : t("tasks.tools.artifacts.rowMeta", { type, age })}
         </UI.Text>
       }
     />

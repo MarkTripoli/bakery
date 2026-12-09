@@ -9983,5 +9983,6 @@
   "tasks.tools.artifacts.showLatest": "⟦Šĥôŵ ļàŧëšŧ ŧ⟧",
   "tasks.tools.artifacts.copyLink": "⟦Çôþÿ ļïñķ ŧ⟧",
   "tasks.tools.artifacts.linkCopied": "⟦Ļïñķ çôþïëð ŧ⟧",
-  "tasks.tools.artifacts.openFullPage": "⟦Ôþëñ ƒûļļ þàĝë ŧë⟧"
+  "tasks.tools.artifacts.openFullPage": "⟦Ôþëñ ƒûļļ þàĝë ŧë⟧",
+  "tasks.tools.artifacts.rowMetaVersion": "⟦{type} · Ṽëŕšïôñ {version} · {age} ŧëšŧ çôþÿ⟧"
 }
