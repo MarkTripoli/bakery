@@ -508,7 +508,7 @@ async function seedOrganization(
   userId: string,
   label: string,
 ): Promise<void> {
-  const now = new Date("2026-09-27T00:00:00.000Z");
+  const now = new Date("2026-09-27T00:00:00Z");
   const slug = label.toLowerCase().replaceAll(/[^a-z0-9]+/g, "-");
   await owner`
     insert into public."user" (
@@ -1046,7 +1046,7 @@ Deno.test("Projects Phase 1 persists tenant-safe identity and rejects manual obs
       "PATCH",
       `/v1/repositories/${repositoryB.id}`,
       organizationBId,
-      { archivedAt: "2026-09-27T00:00:00.000Z" },
+      { archivedAt: "2026-09-27T00:00:00Z" },
       '"2"',
     );
     assertEquals(archivedRepository.status, 200);
@@ -2227,7 +2227,7 @@ Deno.test(
     };
     const planDigest = await digestFor(planSpec);
     const profileDigest = await digestFor(profileConfig);
-    const now = new Date("2026-09-27T00:00:00.000Z");
+    const now = new Date("2026-09-27T00:00:00Z");
     let secondAppPg: PgDatabase | undefined;
     try {
       const databaseRows = await owner`
@@ -3160,7 +3160,7 @@ Deno.test(
       await owner`
         update bakery.repositories
            set slug = 'archived-collision',
-               archived_at = ${new Date("2026-09-27T00:01:00.000Z")}
+               archived_at = ${new Date("2026-09-27T00:01:00Z")}
          where id = ${legacyJob.repositoryId}`;
       await owner`
         insert into bakery.applications (
@@ -3178,7 +3178,7 @@ Deno.test(
           ${secondApplicationId}, ${crypto.randomUUID()},
           'legacy/secondary-repository', 'legacy-owner',
           'legacy-secondary', 'main', 'archived-collision',
-          ${new Date("2026-09-27T00:02:00.000Z")}
+          ${new Date("2026-09-27T00:02:00Z")}
         )`;
 
       const migrationError = await assertRejects(() =>
@@ -3665,7 +3665,7 @@ Deno.test(
         principalType: "human" as const,
         displayName: "Legacy Job",
       };
-      const archivedAt = "2026-09-27T00:06:00.000Z";
+      const archivedAt = "2026-09-27T00:06:00Z";
       const archiveResponse = await request(
         "PATCH",
         `/v1/applications/${legacyJob.applicationId}/roles/${created.id}`,
@@ -3809,7 +3809,7 @@ Deno.test(
       source: "archived-application-regression",
     });
     const baseSha = "a".repeat(40);
-    const observedAt = new Date("2026-09-27T00:04:00.000Z");
+    const observedAt = new Date("2026-09-27T00:04:00Z");
     const resolve = (
       organizationId: string,
       applicationId: string,
@@ -3892,7 +3892,7 @@ Deno.test(
 
       await owner`
         update bakery.applications
-           set archived_at = ${new Date("2026-09-27T00:05:00.000Z")}
+           set archived_at = ${new Date("2026-09-27T00:05:00Z")}
          where organization_id = ${legacyJob.organizationId}
            and id = ${legacyJob.applicationId}`;
 
@@ -7226,6 +7226,112 @@ Deno.test("a repository connected through GitHub runs the readiness check on its
     }
   } finally {
     await served.close();
+    await Deno.remove(gitRoot, { recursive: true });
+    await fixture.cleanup();
+  }
+});
+
+Deno.test("a repository's branches are listed with its default branch first, then the newest, and narrowed by the search text", async () => {
+  const fixture = await migrateTestDatabase();
+  const gitRoot = await Deno.makeTempDir({ prefix: "branch-list-git-" });
+  const searches: { query: string; limit: number }[] = [];
+  const answers = [
+    { name: "older", committedAt: "2026-01-02T00:00:00Z" },
+    { name: "main", committedAt: "2026-01-03T00:00:00Z" },
+    { name: "newest", committedAt: "2026-01-04T00:00:00Z" },
+  ];
+  try {
+    const harness = await openRepositoryInspectionHarness(
+      fixture,
+      fixture.legacyJob,
+      {
+        connected: {
+          readToken: () => Promise.resolve("ghs_branch_list_token"),
+          gitOrigin: "http://127.0.0.1:1",
+          listBranches: (_repository, search) => {
+            searches.push(search);
+            return Promise.resolve(
+              answers.filter((branch) =>
+                branch.name.includes(search.query.toLowerCase())
+              ),
+            );
+          },
+        },
+      },
+    );
+    try {
+      const connected = await harness.createConnectedRepository(gitRoot);
+      const listed = await harness.memberRequest(
+        "GET",
+        `/v1/repositories/${connected.repositoryId}/branches`,
+      );
+      assertEquals(listed.status, 200);
+      assertEquals(await listed.json(), {
+        items: [
+          {
+            name: "main",
+            isDefault: true,
+            committedAt: "2026-01-03T00:00:00Z",
+          },
+          {
+            name: "newest",
+            isDefault: false,
+            committedAt: "2026-01-04T00:00:00Z",
+          },
+          {
+            name: "older",
+            isDefault: false,
+            committedAt: "2026-01-02T00:00:00Z",
+          },
+        ],
+        nextCursor: null,
+      });
+      assertEquals(searches, [{ query: "", limit: 50 }]);
+
+      const narrowed = await harness.memberRequest(
+        "GET",
+        `/v1/repositories/${connected.repositoryId}/branches?query=OLD&limit=5`,
+      );
+      assertEquals(narrowed.status, 200);
+      assertEquals(
+        (await narrowed.json()).items.map((item: { name: string }) =>
+          item.name
+        ),
+        ["older"],
+      );
+      assertEquals(searches.at(-1), { query: "OLD", limit: 5 });
+
+      const mainOnly = await harness.memberRequest(
+        "GET",
+        `/v1/repositories/${connected.repositoryId}/branches?query=ma`,
+      );
+      assertEquals(
+        (await mainOnly.json()).items.map((item: { name: string }) =>
+          item.name
+        ),
+        ["main"],
+      );
+
+      const unconnected = await harness.createRepository(false);
+      const alone = await harness.memberRequest(
+        "GET",
+        `/v1/repositories/${unconnected.repositoryId}/branches`,
+      );
+      assertEquals(alone.status, 200);
+      assertEquals(await alone.json(), {
+        items: [{ name: "main", isDefault: true, committedAt: null }],
+        nextCursor: null,
+      });
+
+      const missing = await harness.memberRequest(
+        "GET",
+        `/v1/repositories/${crypto.randomUUID()}/branches`,
+      );
+      assertEquals(missing.status, 404);
+    } finally {
+      await harness.close();
+    }
+  } finally {
     await Deno.remove(gitRoot, { recursive: true });
     await fixture.cleanup();
   }

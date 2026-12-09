@@ -3,6 +3,7 @@ import { contractSchemas } from "@bakery/contracts/contracts";
 import { requireCommandMetadata, StandardError } from "@bakery/contracts/http";
 import type { z } from "zod";
 import { resolveRepositoryBinding } from "./binding.ts";
+import { createListRepositoryBranches } from "./branches.ts";
 import { getEffectiveRepositoryRules } from "../repository-rules/effective.ts";
 import { previewRepositoryRuleOverrides } from "../repository-rules/previews.ts";
 import {
@@ -175,6 +176,7 @@ export function createProjectsHandlers(
     createApplication,
     updateApplication,
     listRepositories: createRepositoriesListHandler(secret),
+    listRepositoryBranches: createListRepositoryBranches(connected),
     getRepository,
     createRepository,
     updateRepository,
