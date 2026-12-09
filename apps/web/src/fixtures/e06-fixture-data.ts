@@ -586,6 +586,36 @@ const taskPatchVersion = {
   updatedAt: stamp(10, 26),
   version: 1,
 };
+const NOTES_TEXT = [
+  "# Rollout notes\n\nShip the webhook change behind the checkout flag.\n",
+  "# Rollout notes\n\nShip the webhook change behind the checkout flag.\n\n## Checks\n\n- Deliveries are recorded for every signed webhook.\n- Rollback steps are in docs/payments-rollback.md.\n",
+].map((text) => new TextEncoder().encode(text));
+const NOTES_SHA = [
+  "faf117b751a3cb6fbfca8ee0d4900a909509188a3ea36d409e1df2c99e4dfea3",
+  "cce4e23a61f78c70147cd4e1e7b31a9adaa7a45d11ae7c071a3acd0493cad304",
+];
+const notesArtifact = {
+  ...committed(8, TASK_ID, "rollout-notes.md", "plan"),
+  updatedAt: stamp(10, 40),
+};
+const notesVersions = [2, 1].map((revision) => ({
+  id: revision === 2
+    ? notesArtifact.currentVersionId
+    : "00000000-0000-4000-8000-000000000c08",
+  artifactId: notesArtifact.id,
+  revision,
+  runStepId: null,
+  authorId: PRIYA_ID,
+  mediaType: "text/markdown",
+  sizeBytes: NOTES_TEXT[revision - 1]!.byteLength,
+  sha256: NOTES_SHA[revision - 1]!,
+  subjectHeadSha: null,
+  subjectBaseSha: null,
+  metadata: {},
+  createdAt: stamp(10, revision === 2 ? 40 : 30),
+  updatedAt: stamp(10, revision === 2 ? 40 : 30),
+  version: 1,
+}));
 const committedArtifacts = (taskId: string, partial: boolean) =>
   taskId === CHILD_TASK_IDS[0]
     ? [committed(1, taskId, "webhook-schema", "design")]
@@ -877,6 +907,29 @@ export function e06Fetch(world: FixtureWorld): typeof fetch {
           etag: `"${TASK_PATCH_SHA}"`,
         },
       });
+    }
+    if (path === `/v1/artifacts/${notesArtifact.id}/versions`) {
+      return json(page(notesVersions));
+    }
+    const notesVersion = notesVersions.find((version) =>
+      path === `/v1/artifact-versions/${version.id}/content`
+    );
+    if (notesVersion !== undefined) {
+      const bytes = NOTES_TEXT[notesVersion.revision - 1]!;
+      return new Response(bytes, {
+        status: 200,
+        headers: {
+          "content-type": "text/markdown",
+          "content-length": String(bytes.byteLength),
+          etag: `"${notesVersion.sha256}"`,
+        },
+      });
+    }
+    if (
+      path === "/v1/artifacts" && state === "complete" &&
+      url.searchParams.get("taskId") === TASK_ID
+    ) {
+      return json(page([notesArtifact, taskPatchArtifact]));
     }
     if (path === "/v1/artifacts") {
       return json(
