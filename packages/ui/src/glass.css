@@ -89,11 +89,6 @@
 .ui-panel-head__action {
   margin-inline-start: auto;
   min-inline-size: 0;
-  overflow-wrap: anywhere;
-}
-.ui-panel-head__action > .ui-link {
-  max-inline-size: 100%;
-  min-inline-size: min(var(--target-min), 100%);
 }
 .ui-side-panel {
   backdrop-filter: var(--frost);
