@@ -10009,7 +10009,6 @@
   "tasks.composer.prompt.skillsFooter": "⟪Manage skills in Library⟫",
   "tasks.composer.prompt.skillsHeading": "⟪Add a skill⟫",
   "tasks.delivery.check.reason.blocked_host": "⟪Tried to reach a host that is not on the list of hosts the checks may reach.⟫",
-  "projects.repository.check.reason.blockedHost": "⟪Tried to reach a host that is not on the list of hosts the checks may reach.⟫",
   "tasks.composer.prompt.connect": "⟪Connect⟫",
   "tasks.composer.prompt.groupConnections": "⟪Connections⟫",
   "tasks.composer.prompt.groupIssues": "⟪Issues⟫",
@@ -10084,5 +10083,6 @@
   "tasks.checks.blockedHost.open": "⟪Open repository setup⟫",
   "tasks.checks.blockedHost.output": "⟪Show the check output⟫",
   "tasks.checks.blockedHost.allowedNow": "⟪{hosts} {count, plural, one {is allowed now} other {are allowed now}}. Run the checks again to use {count, plural, one {it} other {them}}.⟫",
-  "tasks.checks.blockedHost.also": "⟪It also needed {hosts}, which {count, plural, one {is} other {are}} blocked.⟫"
+  "tasks.checks.blockedHost.also": "⟪It also needed {hosts}, which {count, plural, one {is} other {are}} blocked.⟫",
+  "projects.repository.check.reason.blockedHost": "⟪{check} needed {hosts}, which checks can't reach. Allow {count, plural, one {it} other {them}} in {link} below, then check again.⟫"
 }

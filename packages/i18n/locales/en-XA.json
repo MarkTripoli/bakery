@@ -10009,7 +10009,6 @@
   "tasks.composer.prompt.skillsFooter": "⟦Ṁàñàĝë šķïļļš ïñ Ļïƀŕàŕÿ ŧëšŧ ç⟧",
   "tasks.composer.prompt.skillsHeading": "⟦Àðð à šķïļļ ŧ⟧",
   "tasks.delivery.check.reason.blocked_host": "⟦Ŧŕïëð ŧô ŕëàçĥ à ĥôšŧ ŧĥàŧ ïš ñôŧ ôñ ŧĥë ļïšŧ ôƒ ĥôšŧš ŧĥë çĥëçķš ɱàÿ ŕëàçĥ. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ⟧",
-  "projects.repository.check.reason.blockedHost": "⟦Ŧŕïëð ŧô ŕëàçĥ à ĥôšŧ ŧĥàŧ ïš ñôŧ ôñ ŧĥë ļïšŧ ôƒ ĥôšŧš ŧĥë çĥëçķš ɱàÿ ŕëàçĥ. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ⟧",
   "tasks.composer.prompt.connect": "⟦Çôññëçŧ…⟧",
   "tasks.composer.prompt.groupConnections": "⟦Çôññëçŧïôñš ŧ⟧",
   "tasks.composer.prompt.groupIssues": "⟦Ïššûëš…⟧",
@@ -10084,5 +10083,6 @@
   "tasks.checks.blockedHost.open": "⟦Ôþëñ ŕëþôšïŧôŕÿ šëŧûþ ŧëšŧŧ⟧",
   "tasks.checks.blockedHost.output": "⟦Šĥôŵ ŧĥë çĥëçķ ôûŧþûŧ ŧëšŧŧ⟧",
   "tasks.checks.blockedHost.allowedNow": "⟦{hosts} {count, plural, one {is allowed now} other {are allowed now}}. Ŕûñ ŧĥë çĥëçķš àĝàïñ ŧô ûšë {count, plural, one {it} other {them}}. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ ç⟧",
-  "tasks.checks.blockedHost.also": "⟦Ïŧ àļšô ñëëðëð {hosts}, ŵĥïçĥ {count, plural, one {is} other {are}} ƀļôçķëð. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ⟧"
+  "tasks.checks.blockedHost.also": "⟦Ïŧ àļšô ñëëðëð {hosts}, ŵĥïçĥ {count, plural, one {is} other {are}} ƀļôçķëð. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ⟧",
+  "projects.repository.check.reason.blockedHost": "⟦{check} ñëëðëð {hosts}, ŵĥïçĥ çĥëçķš çàñ'ŧ ŕëàçĥ. Àļļôŵ {count, plural, one {it} other {them}} ïñ {link} ƀëļôŵ, ŧĥëñ çĥëçķ àĝàïñ. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëš⟧"
 }
