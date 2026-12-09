@@ -3444,6 +3444,18 @@ const tagItems = {
     connected: false,
     id: null,
   },
+  linearIssue: {
+    kind: "issue",
+    type: "linear.issue",
+    key: "ENG-42",
+    label: "Issue ENG-42",
+    title: "Checkout fails on retry",
+    state: "In Progress",
+    provider: "linear",
+    href: null,
+    connected: true,
+    id: null,
+  },
   mcp: {
     kind: "mcp_server",
     type: "mcp.connection",
@@ -3470,7 +3482,10 @@ const tagItems = {
   },
 };
 
-async function mockTags(page: Page, options: { mcp?: boolean } = {}) {
+async function mockTags(
+  page: Page,
+  options: { mcp?: boolean; linear?: boolean } = {},
+) {
   const queries: string[] = [];
   await page.route("**/v1/references/search*", (route) => {
     const query = new URL(route.request().url()).searchParams.get("query") ??
@@ -3485,7 +3500,10 @@ async function mockTags(page: Page, options: { mcp?: boolean } = {}) {
         groups: [
           {
             kind: "issue",
-            items: [tagItems.issue].filter(keep),
+            items: [
+              ...(options.linear ? [tagItems.linearIssue] : []),
+              tagItems.issue,
+            ].filter(keep),
             nextCursor: null,
           },
           {
@@ -3593,6 +3611,8 @@ const privateUrl = "https://github.com/acme/vault/pull/7";
 const goneUrl = "https://github.com/example/web/issues/404";
 const pullUrl = "https://github.com/example/web/pull/219";
 const apiUrl = "https://github.com/example/api";
+const linearUrl = "https://linear.app/example/issue/ENG-42/checkout-fails";
+const lockedLinearUrl = "https://linear.app/example/issue/OPS-7/rotate-keys";
 const apiRepositoryId = "00000000-0000-4000-8000-0000000000c5";
 
 const resolveItems: Record<string, Record<string, unknown>> = {
@@ -3635,6 +3655,26 @@ const resolveItems: Record<string, Record<string, unknown>> = {
     title: null,
     state: null,
     reason: null,
+  },
+  [linearUrl]: {
+    status: "resolved",
+    type: "linear.issue",
+    key: "ENG-42",
+    label: "Issue ENG-42",
+    href: linearUrl,
+    title: "Checkout fails on retry",
+    state: "In Progress",
+    reason: null,
+  },
+  [lockedLinearUrl]: {
+    status: "no_access",
+    type: "linear.issue",
+    key: "OPS-7",
+    label: "Issue OPS-7",
+    href: lockedLinearUrl,
+    title: null,
+    state: null,
+    reason: "not_connected",
   },
   [goneUrl]: {
     status: "not_found",
@@ -3914,4 +3954,88 @@ test("an MCP server in the @ list becomes a chip that is sent as a connection re
       key: "00000000-0000-4000-8000-0000000000d4",
     }],
   });
+});
+
+test("a Linear issue in the @ list becomes a chip that is sent as a Linear reference", async ({ page }) => {
+  await mockTags(page, { linear: true });
+  const seen = await startSkillPrompt(page);
+  await page.keyboard.type("Fix @checkout");
+  await expect(tagMenu(page).getByRole("option")).toHaveCount(1);
+  await expect(tagMenu(page).getByRole("option")).toContainText(
+    "Issue ENG-42Checkout fails on retry",
+  );
+  await still(page, "composer-linear-menu");
+  await page.keyboard.press("Enter");
+  await expect(
+    field.description(page).getByRole("img", {
+      name: "Linear issue ENG-42, Checkout fails on retry",
+    }),
+  ).toBeVisible();
+  await field.start(page).click();
+  await expect(page).toHaveURL(new RegExp(`/tasks/${taskId}$`));
+  expect(seen.tasks[0].body).toMatchObject({
+    description: "Fix [ref:1] ",
+    references: [{ type: "linear.issue", key: "ENG-42" }],
+  });
+});
+
+test("a pasted Linear link becomes a chip that resolves and opens in Linear", async ({ page }) => {
+  const resolving = await mockResolve(page);
+  const seen = await startSkillPrompt(page);
+  const editor = field.description(page);
+  await pasteText(page, "See " + linearUrl);
+  await expect(
+    editor.getByRole("button", {
+      name: "Looking up linear.app/example/issue/ENG-42/checkout-fails",
+    }),
+  ).toBeVisible();
+  resolving.release();
+  const chip = editor.getByRole("button", {
+    name: "Linear issue ENG-42, Checkout fails on retry",
+  });
+  await expect(chip).toBeVisible();
+  expect(resolving.asked).toEqual([[linearUrl]]);
+  await still(page, "composer-linear-resolved");
+  await chip.click();
+  const card = page.getByRole("dialog");
+  await expect(card).toContainText("Linear issue");
+  await expect(card).toContainText("In Progress");
+  await expect(card.getByRole("link", { name: "Open in Linear" }))
+    .toHaveAttribute("href", linearUrl);
+  expect(
+    (await new AxeBuilder({ page }).analyze()).violations.map((violation) =>
+      violation.id
+    ),
+  ).toEqual([]);
+  await still(page, "composer-linear-card");
+  await page.keyboard.press("Escape");
+  await field.start(page).click();
+  await expect(page).toHaveURL(new RegExp(`/tasks/${taskId}$`));
+  expect(seen.tasks[0].body).toMatchObject({
+    description: "See [ref:1]",
+    references: [{ type: "linear.issue", key: "ENG-42" }],
+  });
+});
+
+test("a Linear link the workspace cannot read stays a link and says which account is missing", async ({ page }) => {
+  const resolving = await mockResolve(page);
+  const seen = await startSkillPrompt(page);
+  const editor = field.description(page);
+  await pasteText(page, lockedLinearUrl);
+  resolving.release();
+  const chip = editor.getByRole("button", {
+    name: "Linear issue OPS-7, no access",
+  });
+  await expect(chip).toBeVisible();
+  await still(page, "composer-linear-problem");
+  await chip.click();
+  await expect(page.getByRole("dialog")).toContainText(
+    "No connected Linear account can see this.",
+  );
+  await still(page, "composer-linear-no-access");
+  await page.keyboard.press("Escape");
+  await field.start(page).click();
+  await expect(page).toHaveURL(new RegExp(`/tasks/${taskId}$`));
+  expect(seen.tasks[0].body).toMatchObject({ description: lockedLinearUrl });
+  expect(seen.tasks[0].body).not.toHaveProperty("references");
 });
