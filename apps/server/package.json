@@ -28,6 +28,7 @@
     "@bakery/config": "workspace:*",
     "@bakery/contracts": "workspace:*",
     "@bakery/i18n": "workspace:*",
+    "@bakery/integration-jira": "workspace:*",
     "@bakery/integration-linear": "workspace:*",
     "@bakery/integration-sdk": "workspace:*",
     "@bakery/integration-slack": "workspace:*",

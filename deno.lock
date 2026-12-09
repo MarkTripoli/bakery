@@ -5163,6 +5163,13 @@
           ]
         }
       },
+      "packages/integration-jira": {
+        "packageJson": {
+          "dependencies": [
+            "npm:zod@4.6.7"
+          ]
+        }
+      },
       "packages/integration-linear": {
         "packageJson": {
           "dependencies": [
