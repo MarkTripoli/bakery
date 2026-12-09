@@ -149,18 +149,18 @@ export function usePrimaryDestinations(
   }
 
   const unreadCount = unread.data?.unread ?? 0;
-  const unreadBadge = unreadCount > 0
-    ? (
-      <>
-        {unreadCount > UNREAD_BADGE_CAP
-          ? `${UNREAD_BADGE_CAP}+`
-          : String(unreadCount)}
-        <UI.VisuallyHidden>
-          {` ${translate("notifications.row.unread")}`}
-        </UI.VisuallyHidden>
-      </>
-    )
-    : undefined;
+  const unreadMarker = unreadCount > 0
+    ? {
+      badge: unreadCount > UNREAD_BADGE_CAP
+        ? `${UNREAD_BADGE_CAP}+`
+        : String(unreadCount),
+      badgeLabel: translate("shell.navigation.inboxUnread", {
+        count: unreadCount,
+      }),
+    }
+    : unread.isError && unread.data === undefined
+    ? { badgeLabel: translate("shell.navigation.inboxUnreadUnknown") }
+    : {};
   const pluginGroup = translate("shell.navigation.pluginsGroup");
   const pluginEntries = pluginPages.data?.items ?? [];
   const pluginItems: UI.ApplicationRailItem[] = [
@@ -196,7 +196,7 @@ export function usePrimaryDestinations(
           "/notifications",
           "inbox",
         ),
-        badge: unreadBadge,
+        ...unreadMarker,
       },
       link(
         "files",

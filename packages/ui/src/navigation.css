@@ -264,6 +264,14 @@ a.bakery-application-rail__link:hover {
   inline-size: var(--space-1-5);
 }
 
+.bakery-sidebar .bakery-application-rail__badge[data-marker="unknown"]::before,
+.bakery-sidebar--compact
+  .bakery-application-rail__link[data-badged="unknown"]::after {
+  background: transparent;
+  border: var(--border-default) solid var(--subtle);
+  box-sizing: border-box;
+}
+
 .bakery-sidebar--compact .bakery-application-rail__link[data-badged] {
   position: relative;
 }
@@ -494,11 +502,6 @@ a.bakery-application-rail__link:hover {
 .bakery-workspace-switcher .ui-popover__content,
 .bakery-user-menu .ui-popover__content {
   padding: var(--space-1);
-}
-
-.bakery-workspace-switcher .ui-popover__content > .ui-menu,
-.bakery-user-menu .ui-popover__content > .ui-menu {
-  box-shadow: none;
 }
 
 .bakery-sidebar--labelled .bakery-workspace-switcher .ui-popover__content,
@@ -1025,6 +1028,23 @@ a.bakery-application-rail__link:hover {
   margin-block: var(--space-2-5);
   margin-inline-end: var(--space-2-5);
   max-block-size: calc(100dvb - var(--space-8));
+}
+
+.bakery-app-shell:not([data-appearance], .bakery-app-shell--sheet):has(.ui-task-detail--conversation)
+  .bakery-app-shell__frame {
+  block-size: 100dvb;
+  flex-wrap: nowrap;
+}
+
+.bakery-app-shell:not([data-appearance], .bakery-app-shell--sheet):has(.ui-task-detail--conversation)
+  :where(.bakery-app-shell__column, .bakery-app-shell__body, .bakery-app-shell__main) {
+  min-block-size: var(--space-0);
+}
+
+.bakery-app-shell:not([data-appearance], .bakery-app-shell--sheet)
+  .bakery-app-shell__main
+  .ui-task-detail--conversation {
+  block-size: 100%;
 }
 
 .bakery-app-shell:not([data-appearance]) .bakery-app-shell__header {

@@ -48,7 +48,7 @@ function useArrivalAnnouncement(unread: number | null): string | null {
     const arrived = unread - before;
     timer.current = globalThis.setTimeout(() => {
       setAnnouncement(
-        translate("notifications.bell.newArrivals", { count: arrived }),
+        translate("notifications.inbox.newArrivals", { count: arrived }),
       );
       timer.current = null;
     }, ARRIVAL_QUIET_MS);

@@ -19,6 +19,7 @@ export type ApplicationRailItem = {
   disabled?: boolean;
   disabledHint?: ReactNode;
   badge?: ReactNode;
+  badgeLabel?: string;
   /**
    * Names a run of items that belong to someone else, such as the pages a
    * plugin adds: consecutive items with the same `group` sit under one small
@@ -97,12 +98,17 @@ export function ApplicationRail({
     const selected = selectedId === undefined
       ? isApplicationRailItemSelected(item.matchPath ?? item.href, currentPath)
       : item.id === selectedId;
+    const marker = item.badge
+      ? "count"
+      : item.badgeLabel
+      ? "unknown"
+      : undefined;
     return (
       <li key={item.id}>
         <a
           aria-current={selected ? "page" : undefined}
           className="bakery-application-rail__link"
-          data-badged={item.badge ? "" : undefined}
+          data-badged={marker}
           data-icon-only={iconOnly}
           href={item.href}
           onClick={(event) => onNavigate?.(event, item)}
@@ -110,10 +116,26 @@ export function ApplicationRail({
         >
           {item.icon}
           <span className="bakery-application-rail__label">{item.label}</span>
-          {item.badge
+          {marker
             ? (
-              <span className="bakery-application-rail__hint bakery-application-rail__badge">
-                {item.badge}
+              <span
+                className="bakery-application-rail__hint bakery-application-rail__badge"
+                data-marker={marker}
+              >
+                {item.badge
+                  ? (
+                    <span aria-hidden={item.badgeLabel ? true : undefined}>
+                      {item.badge}
+                    </span>
+                  )
+                  : null}
+                {item.badgeLabel
+                  ? (
+                    <span className="bakery-visually-hidden">
+                      {item.badgeLabel}
+                    </span>
+                  )
+                  : null}
               </span>
             )
             : null}

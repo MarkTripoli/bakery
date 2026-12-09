@@ -14,16 +14,30 @@ const inboxLink = (page: Page) =>
 test.describe("desktop: unread count on Inbox", () => {
   test.use({ viewport: { width: 1440, height: 900 } });
 
-  test("the badge reads 99+ from 100", async ({ page }) => {
+  test("the badge reads 99+ from 100 and the name keeps the true count", async ({ page }) => {
     await inboxFixture(page, { total: 120, unread: 100 });
     await page.goto("/notifications");
-    await expect(inboxLink(page)).toHaveAccessibleName("Inbox 99+ Unread");
+    await expect(inboxLink(page)).toHaveAccessibleName("Inbox 100 unread");
+    await expect(inboxLink(page)).toContainText("99+");
   });
 
   test("at 99 unread the badge reads 99 exactly", async ({ page }) => {
     await inboxFixture(page, { total: 120, unread: 99 });
     await page.goto("/notifications");
-    await expect(inboxLink(page)).toHaveAccessibleName("Inbox 99 Unread");
+    await expect(inboxLink(page)).toHaveAccessibleName("Inbox 99 unread");
+    await expect(inboxLink(page)).not.toContainText("+");
+  });
+
+  test("a count that cannot load says so instead of looking like zero", async ({ page }) => {
+    await inboxFixture(page);
+    await page.route(
+      /\/v1\/notifications\/count/,
+      (route) => route.fulfill({ status: 403, body: "" }),
+    );
+    await page.goto("/notifications");
+    await expect(inboxLink(page)).toHaveAccessibleName(
+      "Inbox Unread count unavailable",
+    );
   });
 
   test("with nothing unread Inbox carries no count", async ({ page }) => {
@@ -39,14 +53,14 @@ test.describe("desktop: unread count on Inbox", () => {
     const stream = await inboxStream(page);
     await page.goto("/notifications");
     await expect(page.getByRole("tab", { name: "Unread (3)" })).toBeVisible();
-    await expect(inboxLink(page)).toHaveAccessibleName("Inbox 3 Unread");
+    await expect(inboxLink(page)).toHaveAccessibleName("Inbox 3 unread");
     expect(stream.subscribes[0]?.scopes).toEqual([
       { type: "inbox", id: INBOX_PRINCIPAL_ID },
     ]);
     rows[10].read = false;
     stream.push();
     await expect(page.getByRole("tab", { name: "Unread (4)" })).toBeVisible();
-    await expect(inboxLink(page)).toHaveAccessibleName("Inbox 4 Unread");
+    await expect(inboxLink(page)).toHaveAccessibleName("Inbox 4 unread");
     await expect(
       page.getByRole("status").filter({ hasText: "1 new notification" }),
     ).toHaveCount(1);

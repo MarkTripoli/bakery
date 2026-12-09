@@ -64,9 +64,12 @@
   background: var(--bg-elevated);
   border: var(--border-default) solid var(--border-hairline);
   border-radius: var(--radius-md);
-  box-shadow: var(--shadow-popover);
   max-inline-size: 24rem;
   padding: var(--space-1-5);
+}
+.ui-menu:not(:where(.bakery-workspace-switcher .ui-menu, .bakery-user-menu
+  .ui-menu)) {
+  box-shadow: var(--shadow-popover);
 }
 .ui-menu a,
 .ui-menu button {

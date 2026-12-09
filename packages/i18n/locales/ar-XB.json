@@ -3443,7 +3443,6 @@
   "settings.orgAccess.personal.emptyHelp": "⟪A personal token lets a script act as you. Use one when the script is yours alone; use a service account when it belongs to a team.⟫",
   "settings.orgAccess.title": "⟪Members⟫",
   "settings.orgAccess.description": "⟪Who can use {organization}, and what they can do.⟫",
-  "notifications.bell.newArrivals": "⟪{count, plural, one {# new notification} other {# new notifications}}⟫",
   "notifications.title": "⟪Notifications⟫",
   "notifications.markAllRead": "⟪Mark all read⟫",
   "notifications.markAllRead.running": "⟪Marking…⟫",
@@ -9859,5 +9858,8 @@
   "integrations.slack.unregisteredLink": "⟪Open installation connections⟫",
   "shell.states.areaOfflineWork": "⟪You’re offline. Tasks load when the connection is back.⟫",
   "shell.states.areaOfflineProjects": "⟪You’re offline. Repositories load when the connection is back.⟫",
-  "shell.states.areaOfflineDelivery": "⟪You’re offline. Results load when the connection is back.⟫"
+  "shell.states.areaOfflineDelivery": "⟪You’re offline. Results load when the connection is back.⟫",
+  "shell.navigation.inboxUnread": "⟪{count, plural, one {# unread} other {# unread}}⟫",
+  "shell.navigation.inboxUnreadUnknown": "⟪Unread count unavailable⟫",
+  "notifications.inbox.newArrivals": "⟪{count, plural, one {# new notification} other {# new notifications}}⟫"
 }

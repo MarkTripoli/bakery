@@ -3446,7 +3446,6 @@
   "settings.orgAccess.personal.emptyHelp": "⟦À þëŕšôñàļ ŧôķëñ ļëŧš à šçŕïþŧ àçŧ àš ÿôû. Ûšë ôñë ŵĥëñ ŧĥë šçŕïþŧ ïš ÿôûŕš àļôñë; ûšë à šëŕṽïçë àççôûñŧ ŵĥëñ ïŧ ƀëļôñĝš ŧô à ŧëàɱ. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëš⟧",
   "settings.orgAccess.title": "⟦Ṁëɱƀëŕš…⟧",
   "settings.orgAccess.description": "⟦Ŵĥô çàñ ûšë {organization}, àñð ŵĥàŧ ŧĥëÿ çàñ ðô. ŧëšŧ çôþÿ ŧëšŧŧ⟧",
-  "notifications.bell.newArrivals": "⟦{count, plural, one {# new notification} other {# new notifications}} — ŧëšŧ çôþÿ⟧",
   "notifications.title": "⟦Notifications — ŧëšŧ çôþÿ⟧",
   "notifications.markAllRead": "⟦Mark all read — ŧëšŧ çôþÿ⟧",
   "notifications.markAllRead.running": "⟦Marking… — ŧëšŧ çôþÿ⟧",
@@ -9859,5 +9858,8 @@
   "integrations.slack.unregisteredLink": "⟦Ôþëñ ïñšŧàļļàŧïôñ çôññëçŧïôñš ŧëšŧ çôþ⟧",
   "shell.states.areaOfflineWork": "⟦Ÿôû’ŕë ôƒƒļïñë. Ŧàšķš ļôàð ŵĥëñ ŧĥë çôññëçŧïôñ ïš ƀàçķ. ŧëšŧ çôþÿ ŧëšŧ çô⟧",
   "shell.states.areaOfflineProjects": "⟦Ÿôû’ŕë ôƒƒļïñë. Ŕëþôšïŧôŕïëš ļôàð ŵĥëñ ŧĥë çôññëçŧïôñ ïš ƀàçķ. ŧëšŧ çôþÿ ŧëšŧ çôþÿ⟧",
-  "shell.states.areaOfflineDelivery": "⟦Ÿôû’ŕë ôƒƒļïñë. Ŕëšûļŧš ļôàð ŵĥëñ ŧĥë çôññëçŧïôñ ïš ƀàçķ. ŧëšŧ çôþÿ ŧëšŧ çô⟧"
+  "shell.states.areaOfflineDelivery": "⟦Ÿôû’ŕë ôƒƒļïñë. Ŕëšûļŧš ļôàð ŵĥëñ ŧĥë çôññëçŧïôñ ïš ƀàçķ. ŧëšŧ çôþÿ ŧëšŧ çô⟧",
+  "shell.navigation.inboxUnread": "⟦{count, plural, one {# unread} other {# unread}} ŧëšŧ çôþÿ ŧëšŧ⟧",
+  "shell.navigation.inboxUnreadUnknown": "⟦Ûñŕëàð çôûñŧ ûñàṽàïļàƀļë ŧëšŧ ç⟧",
+  "notifications.inbox.newArrivals": "⟦{count, plural, one {# new notification} other {# new notifications}} ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧë⟧"
 }
