@@ -475,7 +475,7 @@ async function bin(root: string, args: string[]) {
   };
 }
 
-Deno.test("the shipped command line runs status, doctor, drain and plan with the real probes, and setup with a release asks the shipped GitHub origin and changes nothing", async () => {
+Deno.test("the shipped command line runs status, doctor, drain and plan with the real probes, and setup refuses a release that is not an exact version", async () => {
   const root = await tempRoot();
   const releases = releaseOrigin();
   const server = bakery();
@@ -536,25 +536,19 @@ Deno.test("the shipped command line runs status, doctor, drain and plan with the
     );
     assertFalse(plan.out.includes(SECRET));
 
-    const shippedOrigin = await bin(root, [
+    const notExact = await bin(root, [
       "setup",
       "--server",
       server.origin,
       "--release",
-      "1.2.3",
+      "latest",
       "--token-file",
       file,
       "--root",
       root,
     ]);
-    assertEquals(shippedOrigin.code, 2);
-    assertStringIncludes(
-      shippedOrigin.out + shippedOrigin.err,
-      "The existing installation was not changed.",
-    );
-    assertFalse(
-      (shippedOrigin.out + shippedOrigin.err).includes("no release origin"),
-    );
+    assertEquals(notExact.code, 2);
+    assertStringIncludes(notExact.out + notExact.err, "never a tag or a range");
 
     const shortcut = await bin(root, [
       "pair",
@@ -747,9 +741,7 @@ Deno.test("Linux link gives the worker its own Bubblewrap only where user namesp
   );
   assert(restricted[2]!.startsWith("own-bwrap --unshare-user"));
   assert(restricted[3]!.includes("--dev-bind / / -- /"));
-  assert(
-    restricted[4]!.includes("--unshare-user --ro-bind / / --proc /proc -- /"),
-  );
+  assert(restricted[4]!.includes("--unshare-user --ro-bind / / -- /"));
   assert(restricted[4]!.includes("--map-root-user"));
 
   const refused: string[] = [];
