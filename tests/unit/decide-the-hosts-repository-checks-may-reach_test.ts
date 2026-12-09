@@ -18,7 +18,6 @@ const accepted: ReadonlyArray<[string, string]> = [
   ["registry.npmjs.org", "registry.npmjs.org"],
   ["JSR.io", "jsr.io"],
   ["  npm.jsr.io ", "npm.jsr.io"],
-  ["xn--bcher-kva.example", "xn--bcher-kva.example"],
   ["a-b.example.com", "a-b.example.com"],
   [`${"a".repeat(63)}.example`, `${"a".repeat(63)}.example`],
   ["1password.com", "1password.com"],
@@ -49,6 +48,23 @@ const rejected: ReadonlyArray<[string, string]> = [
   ["bad-.example", "trailing hyphen"],
   ["bad..example", "empty label"],
   ["exa mple.com", "space"],
+  ["Exa Mple.com", "upper case with a space inside"],
+  ["0x7f.0x0.0x0.0x1", "hex address"],
+  ["1.2.3.0x4", "mixed address"],
+  ["0177.0.0.1", "octal address"],
+  ["127.1", "short address"],
+  ["10.example.com", "all-digit label"],
+  ["0x.example.com", "bare hex label"],
+  ["printer.local", ".local name"],
+  ["db.internal", ".internal name"],
+  ["box.localdomain", ".localdomain name"],
+  ["nas.lan", ".lan name"],
+  ["router.home.arpa", ".home.arpa name"],
+  ["1.0.0.127.in-addr.arpa", ".arpa name"],
+  ["metadata.google.internal", "metadata host"],
+  ["instance-data.ec2.internal", "instance metadata host"],
+  ["xn--bcher-kva.example", "punycode label"],
+  ["shop.xn--p1ai", "punycode top label"],
 ];
 
 test("a host name is accepted only as an exact lowercase DNS name", () => {
@@ -102,8 +118,13 @@ test("the registries a repository declares become defaults with their file", () 
     },
     {
       path: ".npmrc",
-      text:
-        "@jsr:registry=https://npm.jsr.io\nregistry=https://npm.example.com/\n",
+      text: [
+        "@jsr:registry=https://npm.jsr.io",
+        "registry=https://npm.example.com/",
+        "@evil:registry=https://metadata.google.internal/",
+        "@x:registry=http://registry.yarnpkg.com/",
+        "",
+      ].join("\n"),
     },
     { path: "packages/lib/jsr.json", text: '{ "name": "@x/lib" }' },
     { path: "src/main.ts", text: "fetch('https://evil.example')" },
@@ -112,29 +133,30 @@ test("the registries a repository declares become defaults with their file", () 
     readable: true,
     hosts: [
       { host: "jsr.io", foundIn: "apps/server/deno.jsonc" },
-      { host: "npm.example.com", foundIn: ".npmrc" },
       { host: "npm.jsr.io", foundIn: ".npmrc" },
       { host: "registry.npmjs.org", foundIn: "apps/server/deno.jsonc" },
     ],
   });
 });
 
-test("a yarn or pnpm registry setting names its host", () => {
+test("a yarn or pnpm registry setting names a default only for a known registry", () => {
   assertEquals(
     detectCheckHostDefaults([
       {
         path: ".yarnrc.yml",
-        text: 'npmRegistryServer: "https://yarn.example.org"\n',
+        text: 'npmRegistryServer: "https://registry.yarnpkg.com"\n',
       },
       {
         path: "pnpm-workspace.yaml",
         text: "registry: https://pnpm.example.org\npackages:\n  - apps/*\n",
       },
+      {
+        path: "package.json",
+        text:
+          '{ "publishConfig": { "registry": "https://publish.example.org" } }',
+      },
     ]).hosts,
-    [
-      { host: "pnpm.example.org", foundIn: "pnpm-workspace.yaml" },
-      { host: "yarn.example.org", foundIn: ".yarnrc.yml" },
-    ],
+    [{ host: "registry.yarnpkg.com", foundIn: ".yarnrc.yml" }],
   );
 });
 
@@ -397,6 +419,36 @@ test("a check that needed a blocked host fails and names the hosts", () => {
   );
   assertEquals(
     CheckReportSchema.safeParse(report([`${"x".repeat(80)}.io`])).success,
+    false,
+  );
+});
+
+test("over 32 hosts drops defaults from the end, never an added host", () => {
+  const addedRows = Array.from({ length: 31 }, (_, index) => ({
+    host: `h${String(index).padStart(2, "0")}.example.com`,
+    source: "added" as const,
+    foundIn: null,
+    removed: false,
+    addedByName: "Ada",
+    addedAt: "2026-12-09T00:00:00.000Z",
+  }));
+  const model = assembleCheckHosts({
+    defaults: [
+      { host: "jsr.io", foundIn: "deno.json" },
+      { host: "registry.npmjs.org", foundIn: "package.json" },
+    ],
+    defaultsReadable: true,
+    saved: true,
+    rows: addedRows,
+  });
+  assertEquals(model.hosts.length, 32);
+  assertEquals(model.hosts[0]?.host, "jsr.io");
+  assertEquals(
+    model.hosts.filter((view) => view.source === "added").length,
+    31,
+  );
+  assertEquals(
+    model.hosts.some((view) => view.host === "registry.npmjs.org"),
     false,
   );
 });

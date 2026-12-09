@@ -1,10 +1,13 @@
 import { z } from "zod";
 import { PinnedRepositoryRulesSchema } from "./repository-rules.ts";
+import { CHECK_BLOCKED_HOST_MAX_LENGTH } from "./check-evidence.ts";
 import {
   RepositoryFixedPolicySchema,
   RepositoryProfileConfigSchema,
 } from "./repository-profile-config.ts";
 
+const BLOCKED_HOSTS_DESCRIPTION =
+  "Hosts the check tried to reach that are not on the repository's list of hosts the checks may reach; present only with the blocked_host reason.";
 const uuid = z.uuid().describe("Exact immutable resource identity.");
 const digest = z.string().regex(/^[0-9a-f]{64}$/).describe(
   "Lowercase SHA-256 canonical digest.",
@@ -405,10 +408,12 @@ export const RepositoryInspectionCheckResultSchema = z.object({
     "blocked_host",
   ]).describe("Redacted finite outcome reason; no raw output or path."),
   blockedHosts: z.array(
-    z.string().min(1).max(253).describe("One exact lowercase host name."),
-  ).min(1).max(32).describe(
-    "Hosts the check tried to reach that are not on the repository's list of hosts the checks may reach.",
-  ).optional().describe("Present only with the blocked_host reason."),
+    z.string().min(1).max(CHECK_BLOCKED_HOST_MAX_LENGTH).describe(
+      "One exact lowercase host name.",
+    ),
+  ).min(1).max(32).describe(BLOCKED_HOSTS_DESCRIPTION).optional().describe(
+    BLOCKED_HOSTS_DESCRIPTION,
+  ),
   exitCode: z.union([
     z.number().int().min(0).max(255).describe(
       "Actual process exit status from 0 through 255.",

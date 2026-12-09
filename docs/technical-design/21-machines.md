@@ -1204,12 +1204,19 @@ no profile digest or pin.
 - `PUT /v1/repositories/{id}/check-hosts` (`repositoryCheckHosts.put`,
   organization admin) replaces the list. Each entry must be an exact DNS name
   of two or more labels: no scheme, port, path, wildcard, IP address, trailing
-  dot or localhost; upper case is lowered; at most 32. Idempotency-Key is
-  required, and If-Match with the version once a list is stored. An archived
+  dot, all-digit or hex label, `xn--` label, localhost or internal name
+  (`.local`, `.internal`, `.localdomain`, `.lan`, `.arpa`); spaces around
+  it are trimmed and upper case is lowered; at most 32. Idempotency-Key and
+  If-Match with the current version (`"1"` before the first save) are
+  required. An archived
   repository answers 409 `repository_archived`.
-- Defaults are the package registries the repository's package files name
-  (`package.json`, `deno.json(c)`, `jsr.json(c)`, `.npmrc`,
-  `.yarnrc.yml`, `pnpm-workspace.yaml`), with the file each was found in.
+- Defaults are the known public registries (`registry.npmjs.org`,
+  `registry.yarnpkg.com`, `jsr.io`, `npm.jsr.io`) that the repository's
+  package files use (`package.json`, `deno.json(c)`, `jsr.json(c)`,
+  `.npmrc`, `.yarnrc.yml`, `pnpm-workspace.yaml`, https URLs only), with
+  the file each was found in. Any other registry a file declares is never a
+  default: it stays blocked until an admin adds it by hand. When the list
+  would pass 32, defaults are dropped from the end, never an added host.
   They are computed each time a default-branch inspection starts. Until an
   admin saves, the defaults alone are the list. After a save the stored rows
   decide: a removed default stays removed (listed under `removedDefaults`

@@ -3765,8 +3765,8 @@
         }
       ],
       "rules": [
-        "Organization admin. Idempotency-Key is required. Once a list is stored a strong If-Match with its version is required (428 when missing, 412 when stale); before the first save If-Match must be absent.",
-        "Each entry must be a DNS host name of at least two labels: no scheme, port, path, wildcard, IP address, trailing dot or localhost; upper case is lowered. An invalid entry, a duplicate or more than 32 entries answers 422 UNPROCESSABLE with reason check_host_invalid, check_host_duplicate or check_hosts_too_many at hosts.N. An archived repository answers 409 STATE_CONFLICT repository_archived; one in another organization answers 404."
+        "Organization admin. Idempotency-Key is required. A strong If-Match with the current version is required on every save, \"1\" before the first save (428 when missing, 412 when stale).",
+        "Each entry must be a DNS host name of at least two labels: no scheme, port, path, wildcard, IP address, trailing dot, all-digit or hex label, xn-- label, localhost or internal name (.local, .internal, .localdomain, .lan, .arpa); surrounding spaces are trimmed and upper case is lowered. An invalid entry, a duplicate or more than 32 entries answers 422 UNPROCESSABLE with reason check_host_invalid, check_host_duplicate or check_hosts_too_many at hosts.N. An archived repository answers 409 STATE_CONFLICT repository_archived; one in another organization answers 404."
       ],
       "description": "Replaces the list of hosts a repository's checks may reach. The list is not part of the repository profile, so saving it changes no profile digest; the next check job of the repository receives it."
     },
@@ -43748,10 +43748,10 @@
       "nullableFields": [
         "updatedAt"
       ],
-      "description": "The hosts one repository's checks may reach over HTTPS on port 443, with where each came from. Defaults are the package registries the repository's package files name; an organization admin edits the list, and the next check job receives it.",
+      "description": "The hosts one repository's checks may reach over HTTPS on port 443, with where each came from. Defaults are the known public registries (registry.npmjs.org, registry.yarnpkg.com, jsr.io, npm.jsr.io) the repository's package files use; any other registry they declare is never a default and stays blocked until an organization admin adds it. An organization admin edits the list, and the next check job receives it.",
       "fieldDescriptions": {
         "repositoryId": "Repository the list belongs to.",
-        "version": "Stored version, 0 while no admin has saved a list; send it as If-Match when saving.",
+        "version": "Stored version, 1 while no admin has saved a list; every save must send it as If-Match.",
         "hosts": "Hosts the checks may reach: defaults first, then hosts an admin added, each group sorted by host name.",
         "removedDefaults": "Default hosts an admin removed, sorted by host name; checks cannot reach them until one is added back.",
         "defaultsReadable": "False when the package files of the latest inspection could not be read, so the defaults are unknown.",
