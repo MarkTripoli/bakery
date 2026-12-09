@@ -194,8 +194,12 @@ test.describe("repository rules: the effective rules of one repository", () => {
     await rulesFixture(page);
     await page.goto(RULES_PATH);
     await expect(
-      page.getByRole("heading", { name: "Rules", level: 1 }),
+      page.getByRole("heading", { name: /payments-api/, level: 1 }),
     ).toBeVisible();
+    await expect(page.getByRole("tab", { name: "Rules" })).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
     await expect(region(page)).toContainText(
       "The rules Bakery applies to work in acme / payments-api.",
     );
@@ -784,7 +788,7 @@ test.describe("repository rules: the effective rules of one repository", () => {
     await enforcement.click();
     await expect(page.getByRole("tooltip").filter({ visible: true }))
       .toHaveCount(1);
-    await page.getByRole("heading", { name: "Rules", level: 1 }).click();
+    await page.getByRole("heading", { name: /payments-api/, level: 1 }).click();
     await expect(page.getByRole("tooltip").filter({ visible: true }))
       .toHaveCount(0);
   });

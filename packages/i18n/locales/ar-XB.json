@@ -10054,5 +10054,11 @@
   "tasks.composer.prompt.nameMcpServer": "⟪MCP server {title}⟫",
   "tasks.composer.prompt.nounMcpServer": "⟪MCP server⟫",
   "tasks.composer.prompt.hint": "⟪Type / for skills or @ for issues, pull requests, repositories and MCP servers⟫",
-  "tasks.composer.prompt.tagHeading": "⟪Tag an issue, pull request, repository or MCP server⟫"
+  "tasks.composer.prompt.tagHeading": "⟪Tag an issue, pull request, repository or MCP server⟫",
+  "projects.list.lead": "⟪Where agents open pull requests. {notSetUp, plural, =0 {Every repository is set up.} other {# of {total} not set up.}}⟫",
+  "projects.list.search": "⟪Search repositories⟫",
+  "projects.list.search.none": "⟪No repository matches that.⟫",
+  "projects.list.badge.settingsChosen": "⟪Settings chosen⟫",
+  "projects.repository.tabs.label": "⟪Repository sections⟫",
+  "projects.repository.tabs.overview": "⟪Overview⟫"
 }

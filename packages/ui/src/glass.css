@@ -77,6 +77,15 @@
   border-end-end-radius: var(--corner-lg);
   border-end-start-radius: var(--corner-lg);
 }
+.ui-panel[data-state="flush"] > .ui-settings-index-row:first-child {
+  border-start-end-radius: var(--corner-lg);
+  border-start-start-radius: var(--corner-lg);
+}
+.ui-panel[data-state="flush"] > .ui-settings-index-row:last-child {
+  border-block-end: var(--border-none);
+  border-end-end-radius: var(--corner-lg);
+  border-end-start-radius: var(--corner-lg);
+}
 .ui-panel-head__title {
   font-family: var(--font-ui);
   font-size: var(--step-title);

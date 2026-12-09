@@ -16,7 +16,6 @@ import { useConnectivity } from "../app/connectivity.ts";
 import { focusAfterPaint, usePagedFocus } from "../app/focus.ts";
 import { useProtectedScope } from "../app/query-scope-context.tsx";
 import { useRestoreOrganizationScope } from "../app/restore-organization.ts";
-import { useShellViewport } from "../app/responsive.ts";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 import { settingsCrumb } from "../shell/settings-crumb.tsx";
 import { ShellSlot } from "../shell/shell-slots.tsx";
@@ -32,6 +31,7 @@ import { ProjectRows } from "./projects/ProjectRows.tsx";
 import {
   candidates as candidatesOf,
   hasArchived,
+  repositoryName,
   sections,
 } from "./projects/project-state.ts";
 import {
@@ -61,7 +61,6 @@ export function ProjectsPage() {
   const navigate = useNavigate();
   const { translate } = useI18n();
   useRestoreOrganizationScope();
-  const phone = useShellViewport() === "phone";
   const offline = useConnectivity() === "offline";
   const access = useQuery(effectiveAccessQueryOptions(api, scope));
   const canManage = access.data?.role === "admin";
@@ -82,7 +81,28 @@ export function ProjectsPage() {
     [applications.data],
   );
   const repositoryItems = repositories.data?.items ?? [];
-  const groups = sections(applicationItems, repositoryItems, showArchived);
+  const [query, setQuery] = useState("");
+  const needle = query.trim().toLowerCase();
+  const groups = sections(applicationItems, repositoryItems, showArchived)
+    .map((group) => ({
+      ...group,
+      repositories: group.repositories.filter((repository) =>
+        needle === "" ||
+        repositoryName(repository).toLowerCase().includes(needle)
+      ),
+    }))
+    .filter((group) => needle === "" || group.repositories.length > 0);
+  const inUse = repositoryItems.filter((repository) =>
+    repository.archivedAt === null
+  );
+  const lead = repositories.isSuccess
+    ? translate("projects.list.lead" as never, {
+      notSetUp: inUse.filter((repository) =>
+        repository.activeProfileId === null
+      ).length,
+      total: inUse.length,
+    })
+    : translate("projects.list.description" as never);
   const empty = applications.isSuccess && applicationItems.length === 0 &&
     repositories.isSuccess && repositoryItems.length === 0;
   // The connection is read when the dialog opens, and on an empty list to say
@@ -241,28 +261,19 @@ export function ProjectsPage() {
           ]}
         />
       </ShellSlot>
-      {!phone && canManage && !empty
-        ? (
-          <ShellSlot name="actions">
-            <UI.Inline gap="compact">
-              {newApplicationButton}
-              {addButton}
-            </UI.Inline>
-          </ShellSlot>
-        )
-        : null}
       <UI.SettingsContent data-testid="projects-page" variant="wide">
         <UI.PageHeader
           variant="list"
           flush
+          heroActions
           title={translate("projects.list.title" as never)}
-          subtitle={translate("projects.list.description" as never)}
-          actions={phone && canManage && !empty
+          subtitle={lead}
+          actions={canManage && !empty
             ? (
-              <UI.Stack gap="compact">
-                {addButton}
+              <UI.Inline gap="compact">
                 {newApplicationButton}
-              </UI.Stack>
+                {addButton}
+              </UI.Inline>
             )
             : null}
         />
@@ -365,6 +376,19 @@ export function ProjectsPage() {
                   <UI.InlineNotice tone="warning">
                     {translate("projects.list.truncated" as never)}
                   </UI.InlineNotice>
+                )
+                : null}
+              {repositoryItems.length > 0
+                ? (
+                  <UI.SearchField
+                    aria-label={translate("projects.list.search" as never)}
+                    placeholder={translate("projects.list.search" as never)}
+                    value={query}
+                    onChange={(event) => setQuery(event.target.value)}
+                    message={needle !== "" && groups.length === 0
+                      ? translate("projects.list.search.none" as never)
+                      : undefined}
+                  />
                 )
                 : null}
               {groups.map((
@@ -480,9 +504,7 @@ export function ProjectsPage() {
                     {own.length > 0
                       ? (
                         <ProjectRows
-                          applicationName={application.name}
                           onOpen={openRepository}
-                          phone={phone}
                           repositories={own}
                           translate={translate}
                         />

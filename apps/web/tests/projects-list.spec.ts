@@ -13,13 +13,6 @@ import { chevronOffCentre } from "./helpers/chevron.ts";
 
 registerPageHealth(test);
 
-/**
- * The Projects list (design-ux, #65, slice 1): the applications and their
- * repositories with one badge (only where it is known) and one button per row,
- * Add repository from the GitHub connection, and application create, rename
- * and archive.
- */
-
 const PAYMENTS = application(1, "Payments");
 const WEB = application(2, "Web storefront");
 const OLD = application(3, "Old app", {
@@ -64,18 +57,17 @@ for (
     const section = (page: Page, name: string) =>
       page.locator(`[data-application-id]`).filter({ hasText: name }).first();
 
-    test("groups repositories under their application with a badge only where it is known and one button each", async ({ page }) => {
+    test("groups repositories under their application, each a row that opens it with its status in words", async ({ page }) => {
       await open(page);
       await expect(
         page.getByRole("heading", { name: "Repositories", level: 1 }),
       )
         .toBeVisible();
       await expect(page.getByText(
-        "Applications and the repositories Bakery works in.",
+        "Where agents open pull requests. 1 of 3 not set up.",
       )).toBeVisible();
       const payments = section(page, "Payments");
       await expect(payments.getByText("2 repositories")).toBeVisible();
-      // No working settings: Not set up, with Set up.
       const ledger = payments.locator("[data-repository-id]").filter({
         hasText: "acme/ledger",
       });
@@ -83,25 +75,19 @@ for (
       await expect(ledger).toContainText(
         "Working settings are not chosen yet.",
       );
-      await expect(ledger.getByRole("button")).toHaveCount(1);
-      await expect(ledger.getByRole("button", { name: /Set up/ }))
-        .toBeVisible();
-      // Settings in use: nothing is guessed, no badge, Open.
+      await expect(ledger.getByRole("button")).toHaveCount(0);
       const billing = payments.locator("[data-repository-id]").filter({
         hasText: "acme/billing",
       });
       await expect(billing).toContainText("Default branch main");
+      await expect(billing).toContainText("Settings chosen");
       await expect(billing.getByText("Not set up")).toHaveCount(0);
-      await expect(billing.getByRole("button", { name: /Open/ })).toBeVisible();
-      // Archived ones are hidden until asked for.
       await expect(page.getByText("acme/legacy")).toHaveCount(0);
       await expect(page.getByRole("heading", { name: /Old app/ })).toHaveCount(
         0,
       );
       await page.getByRole("button", { name: "Show archived" }).click();
       await expect(page.getByText("acme/legacy")).toBeVisible();
-      // An archived repository keeps its usual line beside its badge, not a
-      // second "Archived".
       const legacy = page.locator("[data-repository-id]").filter({
         hasText: "acme/legacy",
       });
@@ -115,16 +101,33 @@ for (
       await shot(page, "projects-list");
     });
 
-    test("a row's button opens that repository's page", async ({ page }) => {
+    test("a row opens that repository's page", async ({ page }) => {
       await open(page);
-      await section(page, "Payments").getByRole("button", {
-        name: "Set up acme/ledger",
+      await section(page, "Payments").getByRole("link", {
+        name: /acme\/ledger/,
       }).click();
       await expect(page).toHaveURL(
         new RegExp(
           `/projects/repositories/${repository(1, PAYMENTS.id, "ledger").id}$`,
         ),
       );
+    });
+
+    test("the search narrows the list by repository name", async ({ page }) => {
+      await open(page);
+      await page.getByRole("searchbox", { name: "Search repositories" }).fill(
+        "shop",
+      );
+      await expect(page.getByText("acme/shop")).toBeVisible();
+      await expect(page.getByText("acme/ledger")).toHaveCount(0);
+      await expect(page.getByRole("heading", { name: "Payments" })).toHaveCount(
+        0,
+      );
+      await page.getByRole("searchbox", { name: "Search repositories" }).fill(
+        "zzz",
+      );
+      await expect(page.getByText("No repository matches that."))
+        .toBeVisible();
     });
 
     test('a repositories read that fails is an error with Try again, never "no repositories"', async ({ page }) => {
@@ -658,25 +661,6 @@ for (
       expect(Math.abs(box.x + box.width - (row.x + row.width)))
         .toBeLessThanOrEqual(24);
       expect(box.y).toBeLessThanOrEqual(heading.y + heading.height);
-    });
-
-    test("the table headings are kept for screen readers and not drawn under every application", async ({ page }) => {
-      test.skip(
-        viewport.name === "phone",
-        "A phone stacks rows with no table head.",
-      );
-      await open(page);
-      // Still in the page for assistive technology...
-      await expect(page.getByRole("columnheader", { name: "Repository" }))
-        .not.toHaveCount(0);
-      // ...but each table's head is a 1px clip, not a drawn row.
-      const heads = page.locator("thead");
-      expect(await heads.count()).toBeGreaterThan(1);
-      for (const head of await heads.all()) {
-        const box = (await head.boundingBox())!;
-        expect(box.width).toBeLessThanOrEqual(1);
-        expect(box.height).toBeLessThanOrEqual(1);
-      }
     });
 
     test("Cancel and Escape return focus to the button that opened a dialog", async ({ page }) => {

@@ -23,6 +23,7 @@ import { PROJECTS_HOME } from "../shell/breadcrumb-paths.ts";
 import { NoAccess, useAccessRefusal } from "../app/no-access.tsx";
 import { ShellSlot } from "../shell/shell-slots.tsx";
 import { useCursorPages } from "../app/cursor-pages/useCursorPages.ts";
+import { RepositoryFrame } from "./projects/RepositoryFrame.tsx";
 import { NamesCard } from "./projects/NamesCard.tsx";
 import { ReadinessStep } from "./projects/ReadinessStep.tsx";
 import { useCheckView } from "./projects/use-check-view.ts";
@@ -271,20 +272,6 @@ export function RepositoryPage(
   const needsCheck = connectionWorks &&
     needsCheckOf(active, profiles.items) && standing === null;
 
-  // On a wide screen the page's actions are in the top bar; on a phone they
-  // follow the title (the header's own actions row is for the phone only).
-  const rulesButton = (
-    <UI.Button
-      variant="secondary"
-      onClick={() =>
-        void navigate({
-          to: "/projects/repositories/$repositoryId/rules",
-          params: { repositoryId: current.id },
-        })}
-    >
-      {translate("projects.repository.rules" as never)}
-    </UI.Button>
-  );
   const moreMenu = (
     <UI.Inline gap="compact" data-trailing-popover={phone ? "start" : ""}>
       <UI.Popover
@@ -356,12 +343,7 @@ export function RepositoryPage(
       </UI.Popover>
     </UI.Inline>
   );
-  const actions = (
-    <UI.Inline gap="compact">
-      {rulesButton}
-      {moreMenu}
-    </UI.Inline>
-  );
+  const actions = moreMenu;
   // The next action of the setup: at the end of the step's line, label-wide;
   // full width in the step's detail only on a phone.
   const choose = (
@@ -376,54 +358,53 @@ export function RepositoryPage(
   return (
     <>
       {breadcrumbs}
-      {!phone ? <ShellSlot name="actions">{actions}</ShellSlot> : null}
-      <UI.SettingsContent data-testid="repository-page" variant="wide">
-        <UI.PageHeader
-          variant="list"
-          flush
-          title={title}
-          subtitle={
-            <UI.Stack gap="compact">
-              <UI.Text variant="muted">
-                {translate("projects.repository.subtitle" as never, {
-                  application: application.data?.name ?? "",
-                  branch: current.defaultBranch,
-                })}
-              </UI.Text>
-              {setup === null && standing === null && !needsCheck
-                ? null
-                : (
-                  <UI.Inline gap="compact">
-                    {setup !== null
-                      ? (
-                        <UI.Badge tone="neutral">
-                          {translate(`projects.list.badge.${setup}` as never)}
-                        </UI.Badge>
-                      )
-                      : (
-                        <UI.Badge
-                          tone={needsCheck
-                            ? "warning"
+      <RepositoryFrame
+        repositoryId={current.id}
+        tab="overview"
+        testId="repository-page"
+        title={title}
+        actions={actions}
+        subtitle={
+          <UI.Stack gap="compact">
+            <UI.Text variant="muted">
+              {translate("projects.repository.subtitle" as never, {
+                application: application.data?.name ?? "",
+                branch: current.defaultBranch,
+              })}
+            </UI.Text>
+            {setup === null && standing === null && !needsCheck
+              ? null
+              : (
+                <UI.Inline gap="compact">
+                  {setup !== null
+                    ? (
+                      <UI.Badge tone="neutral">
+                        {translate(`projects.list.badge.${setup}` as never)}
+                      </UI.Badge>
+                    )
+                    : (
+                      <UI.Badge
+                        tone={needsCheck
+                          ? "warning"
+                          : standing === "ready"
+                          ? "success"
+                          : "danger"}
+                        data-testid="repository-standing"
+                      >
+                        {translate(
+                          (needsCheck
+                            ? "projects.repository.badge.checkNeeded"
                             : standing === "ready"
-                            ? "success"
-                            : "danger"}
-                          data-testid="repository-standing"
-                        >
-                          {translate(
-                            (needsCheck
-                              ? "projects.repository.badge.checkNeeded"
-                              : standing === "ready"
-                              ? "projects.repository.badge.ready"
-                              : "projects.repository.badge.checkFailed") as never,
-                          )}
-                        </UI.Badge>
-                      )}
-                  </UI.Inline>
-                )}
-            </UI.Stack>
-          }
-          actions={phone ? actions : null}
-        />
+                            ? "projects.repository.badge.ready"
+                            : "projects.repository.badge.checkFailed") as never,
+                        )}
+                      </UI.Badge>
+                    )}
+                </UI.Inline>
+              )}
+          </UI.Stack>
+        }
+      >
         <UI.Stack gap="spacious">
           {access.isSuccess && !canManage
             ? (
@@ -451,124 +432,129 @@ export function RepositoryPage(
             title={translate("projects.repository.setup.title" as never)}
             variant="list"
           >
-            <UI.StepList
-              label={translate("projects.repository.setup.label" as never)}
-              data-testid="repository-setup"
-            >
-              <UI.StepItem
-                data-testid="setup-connection"
-                status={connection.isError || connectionOffline
-                  ? "unknown"
-                  : connection.data === undefined
-                  ? "running"
-                  : connectionWorks
-                  ? "done"
-                  : "failed"}
-                statusLabel={connection.isError || connectionOffline
-                  ? status("unknown")
-                  : connection.data === undefined
-                  ? status("loading")
-                  : connectionWorks
-                  ? status("done")
-                  : status("todo")}
-                title={translate(
-                  "projects.repository.step.connection.title" as never,
-                )}
-                summary={connection.isError
-                  ? translate(
-                    "projects.repository.step.connection.unknown" as never,
-                  )
-                  : connectionOffline
-                  ? <OfflineRead />
-                  : connection.data === undefined
-                  ? undefined
-                  : translate(
-                    (connectionWorks
-                      ? "projects.repository.step.connection.done"
-                      : "projects.repository.step.connection.problem") as never,
-                    { account },
-                  )}
-                action={connection.isError || (connection.data !== undefined &&
-                    !connectionWorks)
-                  ? (
-                    <UI.Button
-                      variant="text"
-                      onClick={() =>
-                        void navigate({
-                          to: "/settings/organization/integrations",
-                        })}
-                    >
-                      {translate(
-                        "projects.repository.step.connection.open" as never,
-                      )}
-                    </UI.Button>
-                  )
-                  : undefined}
-              />
-              <UI.StepItem
-                data-testid="setup-settings"
-                status={settingsOffline
-                  ? "unknown"
-                  : active === null
-                  ? "running"
-                  : "done"}
-                statusLabel={settingsOffline
-                  ? status("unknown")
-                  : settingsLoading
-                  ? status("loading")
-                  : status(active === null ? "todo" : "done")}
-                title={translate(
-                  "projects.repository.step.settings.title" as never,
-                )}
-                summary={settingsOffline
-                  ? <OfflineRead />
-                  : settingsLoading
-                  ? undefined
-                  : active === null
-                  ? translate("projects.repository.step.settings.todo" as never)
-                  : translate(
-                    "projects.repository.step.settings.done" as never,
-                    {
-                      branches: branchesOf(active.config).join(", "),
-                      version: active.revision,
-                    },
-                  )}
-                action={settingsLoading
-                  ? undefined
-                  : active === null
-                  ? phone ? undefined : choose
-                  : (
-                    <UI.Button
-                      variant="text"
-                      disabled={profiles.state !== "ready" || archived}
-                      onClick={openSheet}
-                    >
-                      {translate(
-                        "projects.repository.step.settings.change" as never,
-                      )}
-                    </UI.Button>
-                  )}
+            <UI.Panel padding="flush">
+              <UI.StepList
+                label={translate("projects.repository.setup.label" as never)}
+                data-testid="repository-setup"
               >
-                {!settingsLoading && active === null && phone
-                  ? choose
-                  : undefined}
-              </UI.StepItem>
-              <ReadinessStep
-                repository={current}
-                info={info}
-                profiles={profiles.items}
-                needsCheck={needsCheckOf(active, profiles.items)}
-                active={active}
-                canManage={canManage}
-                onStarted={(id) =>
-                  void navigate({
-                    to: "/projects/repositories/$repositoryId",
-                    params: { repositoryId: current.id },
-                    search: { check: id, settings: undefined },
-                    replace: true,
-                  })}
-              />
-            </UI.StepList>
+                <UI.StepItem
+                  data-testid="setup-connection"
+                  status={connection.isError || connectionOffline
+                    ? "unknown"
+                    : connection.data === undefined
+                    ? "running"
+                    : connectionWorks
+                    ? "done"
+                    : "failed"}
+                  statusLabel={connection.isError || connectionOffline
+                    ? status("unknown")
+                    : connection.data === undefined
+                    ? status("loading")
+                    : connectionWorks
+                    ? status("done")
+                    : status("todo")}
+                  title={translate(
+                    "projects.repository.step.connection.title" as never,
+                  )}
+                  summary={connection.isError
+                    ? translate(
+                      "projects.repository.step.connection.unknown" as never,
+                    )
+                    : connectionOffline
+                    ? <OfflineRead />
+                    : connection.data === undefined
+                    ? undefined
+                    : translate(
+                      (connectionWorks
+                        ? "projects.repository.step.connection.done"
+                        : "projects.repository.step.connection.problem") as never,
+                      { account },
+                    )}
+                  action={connection.isError ||
+                      (connection.data !== undefined &&
+                        !connectionWorks)
+                    ? (
+                      <UI.Button
+                        variant="text"
+                        onClick={() =>
+                          void navigate({
+                            to: "/settings/organization/integrations",
+                          })}
+                      >
+                        {translate(
+                          "projects.repository.step.connection.open" as never,
+                        )}
+                      </UI.Button>
+                    )
+                    : undefined}
+                />
+                <UI.StepItem
+                  data-testid="setup-settings"
+                  status={settingsOffline
+                    ? "unknown"
+                    : active === null
+                    ? "running"
+                    : "done"}
+                  statusLabel={settingsOffline
+                    ? status("unknown")
+                    : settingsLoading
+                    ? status("loading")
+                    : status(active === null ? "todo" : "done")}
+                  title={translate(
+                    "projects.repository.step.settings.title" as never,
+                  )}
+                  summary={settingsOffline
+                    ? <OfflineRead />
+                    : settingsLoading
+                    ? undefined
+                    : active === null
+                    ? translate(
+                      "projects.repository.step.settings.todo" as never,
+                    )
+                    : translate(
+                      "projects.repository.step.settings.done" as never,
+                      {
+                        branches: branchesOf(active.config).join(", "),
+                        version: active.revision,
+                      },
+                    )}
+                  action={settingsLoading
+                    ? undefined
+                    : active === null
+                    ? phone ? undefined : choose
+                    : (
+                      <UI.Button
+                        variant="text"
+                        disabled={profiles.state !== "ready" || archived}
+                        onClick={openSheet}
+                      >
+                        {translate(
+                          "projects.repository.step.settings.change" as never,
+                        )}
+                      </UI.Button>
+                    )}
+                >
+                  {!settingsLoading && active === null && phone
+                    ? choose
+                    : undefined}
+                </UI.StepItem>
+                <ReadinessStep
+                  repository={current}
+                  info={info}
+                  profiles={profiles.items}
+                  needsCheck={needsCheckOf(active, profiles.items)}
+                  active={active}
+                  canManage={canManage}
+                  onStarted={(id) =>
+                    void navigate({
+                      to: "/projects/repositories/$repositoryId",
+                      params: { repositoryId: current.id },
+                      search: { check: id, settings: undefined },
+                      replace: true,
+                    })}
+                />
+              </UI.StepList>
+            </UI.Panel>
           </UI.ListSection>
           <UI.Text variant="muted">
             {translate(
@@ -692,7 +678,7 @@ export function RepositoryPage(
             />
           )
           : null}
-      </UI.SettingsContent>
+      </RepositoryFrame>
     </>
   );
 }
