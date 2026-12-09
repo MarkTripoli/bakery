@@ -30,7 +30,20 @@ export const DIFF_HEADER_LINE =
   /^(index |old mode |new mode |deleted file mode |new file mode |similarity index |dissimilarity index |rename from |rename to |copy from |copy to |Binary files )/;
 
 export const INVISIBLE_CHARACTER =
-  /(?![\t\n])\p{Cc}|[\u00ad\u061c\u180e\u200b-\u200f\u2028\u2029\u202a-\u202e\u2060-\u2064\u2066-\u2069\ufeff]/gu;
+  /(?![\t\n])\p{Cc}|(?!\u200c|\u200d)\p{Cf}|\u034f|\u17b4|\u17b5|[\u2028\u2029\u115f\u1160\u180e\u206a-\u206f\u3164\uffa0\ufff9-\ufffb]|[\u{e0000}-\u{e007f}]|[\u{e0100}-\u{e01ef}]|(?<![\p{L}\p{M}\p{Extended_Pictographic}\p{Emoji_Modifier}])(?:\u200c|\u200d)|(?:\u200c|\u200d)(?![\p{L}\p{Extended_Pictographic}])/gu;
+
+export function carriageReturnsAreTransport(lines: readonly string[]): boolean {
+  const filled = lines.slice(0, -1).filter((line) => line !== "");
+  return filled.length > 0 && filled.every((line) => line.endsWith("\r"));
+}
+
+export function withoutTransportReturns(text: string): string {
+  const lines = text.split("\n");
+  return carriageReturnsAreTransport(lines)
+    ? lines.map((line) => line.endsWith("\r") ? line.slice(0, -1) : line)
+      .join("\n")
+    : text;
+}
 
 export type TextPart = Readonly<{ text: string; mark: boolean }>;
 

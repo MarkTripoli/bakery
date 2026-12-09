@@ -3999,6 +3999,44 @@ test("the viewer shows invisible direction characters as marks", async ({ page }
   await windowStill(page, "diff-marks");
 });
 
+test("the viewer opens the next patch at its first file, not where the last one was left", async ({ page }) => {
+  const patchOf = (prefix: string) =>
+    ["a", "b", "c"].map((name) =>
+      [
+        `diff --git a/src/${prefix}${name}.ts b/src/${prefix}${name}.ts`,
+        `--- a/src/${prefix}${name}.ts`,
+        `+++ b/src/${prefix}${name}.ts`,
+        "@@ -1 +1 @@",
+        "-old",
+        "+new",
+      ].join("\n")
+    ).join("\n") + "\n";
+  await mockFiles(page, [
+    {
+      name: "first.patch",
+      mediaType: "text/x-diff",
+      body: patchOf("one-"),
+      artifactType: "patch",
+    },
+    {
+      name: "second.patch",
+      mediaType: "text/x-diff",
+      body: patchOf("two-"),
+      artifactType: "patch",
+    },
+  ]);
+  const dialog = await openFirstFile(page);
+  await patchFiles(dialog).choose("src/one-c.ts");
+  await expect(dialog.getByRole("group", { name: "src/one-c.ts" }))
+    .toBeVisible();
+  await page.evaluate(() => (document.activeElement as HTMLElement).blur());
+  await page.keyboard.press("ArrowRight");
+  await expect(dialog.getByRole("group", { name: "src/two-a.ts" }))
+    .toBeVisible();
+  await expect(dialog.getByRole("group", { name: "src/two-c.ts" }))
+    .toHaveCount(0);
+});
+
 test("the viewer shows hidden characters in the raw view too", async ({ page }) => {
   const dialog = await openPatch(
     page,
@@ -4018,6 +4056,19 @@ test("the viewer shows hidden characters in the raw view too", async ({ page }) 
   await expect(dialog.locator(".cm-content")).toContainText("<U+202E>");
   await expect(dialog.locator(".cm-content")).not.toContainText("\u202e");
   await windowStill(page, "diff-raw-mark");
+});
+
+test("the viewer shows hidden characters in rendered markdown and keeps joiners inside words", async ({ page }) => {
+  await mockFiles(page, [{
+    name: "notes.md",
+    mediaType: "text/markdown",
+    body:
+      "# Notes\n\nA\u202eB and \u200d alone, but \u0645\u06cc\u200c\u062e\u0648\u0627\u0647\u0645 stays whole.\n\n`code\u200b`\n",
+  }]);
+  const dialog = await openFirstFile(page);
+  const marks = dialog.locator(".ui-markdown [data-mark]");
+  await expect(marks).toHaveText(["U+202E", "U+200D", "U+200B"]);
+  await windowStill(page, "diff-markdown-mark");
 });
 
 test("the viewer keeps the chosen file and place when it goes to the raw view and back", async ({ page }) => {

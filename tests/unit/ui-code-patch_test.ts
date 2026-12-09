@@ -420,6 +420,16 @@ test("the file viewer, the diff view and the run summary count an odd patch the 
   assertEquals(summarizePatch(ODD), { files: 2, added: 3, removed: 2 });
 });
 
+test("a patch that cannot be read and ends every line with a return drops those returns", () => {
+  const unreadable = "@@ -1 +1 @@\r\n-a\r\n+b\r\n";
+  const [file] = diffFiles(unreadable);
+  assertEquals(file?.lines.map((line) => line.text), [
+    "@@ -1 +1 @@",
+    "a",
+    "b",
+  ]);
+});
+
 test("a patch that cannot be read falls back to the line by line reading", () => {
   const unreadable = "@@ -1 +1 @@\n-a\n+b\n";
   assertEquals(parsePatch(unreadable), null);

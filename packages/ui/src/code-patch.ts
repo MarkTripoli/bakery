@@ -1,4 +1,5 @@
 import {
+  carriageReturnsAreTransport,
   DIFF_HEADER_LINE,
   DIFF_SIGNS,
   type DiffFile,
@@ -6,6 +7,7 @@ import {
   type DiffReviewLine,
   diffSideName,
   parseDiff,
+  withoutTransportReturns,
 } from "./code-diff.ts";
 
 export type PatchLine = DiffReviewLine;
@@ -197,11 +199,6 @@ function nameFile(file: Draft, before: string | null, after: string | null) {
   if (after === null) file.status = "deleted";
 }
 
-function carriageReturnsAreTransport(lines: readonly string[]): boolean {
-  const filled = lines.slice(0, -1).filter((line) => line !== "");
-  return filled.length > 0 && filled.every((line) => line.endsWith("\r"));
-}
-
 export type PatchSummary = Readonly<
   { files: number; added: number; removed: number }
 >;
@@ -226,7 +223,7 @@ export function diffFiles(
   truncated = false,
 ): readonly DiffFile[] {
   const files = parsePatch(code, truncated);
-  if (files === null) return parseDiff(code);
+  if (files === null) return parseDiff(withoutTransportReturns(code));
   return files.map((file) => ({
     path: file.path,
     added: file.added,

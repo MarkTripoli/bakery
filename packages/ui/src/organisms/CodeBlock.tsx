@@ -2,6 +2,7 @@ import type { HTMLAttributes } from "react";
 import type { SemanticNativeProps } from "../foundations/semantic-native-props.ts";
 import "../data.css";
 import { CodeDiff } from "../code-diff-view.tsx";
+import { withoutTransportReturns } from "../code-diff.ts";
 import { markedNodes } from "../invisible-marks.ts";
 import { VisuallyHidden } from "../atoms/VisuallyHidden.tsx";
 
@@ -35,7 +36,7 @@ export function CodeBlock(
       data-state={state}
       data-variant={variant}
       data-ui-component="codeBlock"
-    ><code data-language={language}>{language === "diff" ? <CodeDiff code={code} /> : markedNodes(code)}</code>{copied
+    ><code data-language={language}>{language === "diff" ? <CodeDiff code={code} /> : markedNodes(withoutTransportReturns(code))}</code>{copied
       ? <VisuallyHidden aria-live="polite">Copied</VisuallyHidden>
       : null}</pre>
   );

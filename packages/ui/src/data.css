@@ -550,6 +550,9 @@
   font-style: normal;
   white-space: nowrap;
 }
+.ui-code-block .ui-invisible-mark {
+  color: var(--color-syntax-foreground);
+}
 .ui-code-diff__file {
   display: block;
 }

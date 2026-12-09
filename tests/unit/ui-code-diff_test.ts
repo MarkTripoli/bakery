@@ -6,6 +6,7 @@ import {
   markInvisible,
   parseDiff,
   splitMarks,
+  withoutTransportReturns,
 } from "../../packages/ui/src/code-diff.ts";
 import { markedNodes } from "../../packages/ui/src/invisible-marks.ts";
 
@@ -91,13 +92,7 @@ test("the diff view uses the shared signs, with the real minus for removals", ()
 });
 
 const HIDDEN_CLASSES: Readonly<Record<string, readonly string[]>> = {
-  "zero width and direction marks": [
-    "\u200b",
-    "\u200c",
-    "\u200d",
-    "\u200e",
-    "\u200f",
-  ],
+  "zero width and direction marks": ["\u200b", "\u200e", "\u200f"],
   "word joiner and invisible operators": [
     "\u2060",
     "\u2061",
@@ -128,6 +123,32 @@ const HIDDEN_CLASSES: Readonly<Record<string, readonly string[]>> = {
     "\u009f",
   ],
   "soft hyphen": ["\u00ad"],
+  "deprecated format controls": [
+    "\u206a",
+    "\u206b",
+    "\u206c",
+    "\u206d",
+    "\u206e",
+    "\u206f",
+  ],
+  "interlinear annotation and arabic number signs": [
+    "\ufff9",
+    "\ufffa",
+    "\ufffb",
+    "\u0600",
+    "\u0605",
+  ],
+  "invisible fillers and joiners": [
+    "\u034f",
+    "\u115f",
+    "\u1160",
+    "\u17b4",
+    "\u17b5",
+    "\u3164",
+    "\uffa0",
+  ],
+  "tag characters": ["\u{e0000}", "\u{e0001}", "\u{e0041}", "\u{e007f}"],
+  "supplementary variation selectors": ["\u{e0100}", "\u{e01ef}"],
 };
 
 for (const [name, characters] of Object.entries(HIDDEN_CLASSES)) {
@@ -149,6 +170,40 @@ test("tab, newline and ordinary text are never marked", () => {
   assertEquals(markInvisible("a\tb\nc \u00e9\u4e2d"), "a\tb\nc \u00e9\u4e2d");
   assertEquals(splitMarks("plain"), [{ text: "plain", mark: false }]);
   assertEquals(splitMarks(""), []);
+});
+
+test("a joiner between letters or emoji is part of the text, anywhere else it is a mark", () => {
+  const family = "\u{1f468}\u200d\u{1f469}\u200d\u{1f467}";
+  assertEquals(splitMarks(family), [{ text: family, mark: false }]);
+  const heart = "\u2764\ufe0f\u200d\u{1f525}";
+  assertEquals(splitMarks(heart), [{ text: heart, mark: false }]);
+  const persian = "\u0645\u06cc\u200c\u062e\u0648\u0627\u0647\u0645";
+  assertEquals(splitMarks(persian), [{ text: persian, mark: false }]);
+  for (const joiner of ["\u200c", "\u200d"]) {
+    const code = joiner === "\u200c" ? "U+200C" : "U+200D";
+    assertEquals(markInvisible(`a ${joiner} b`), `a <${code}> b`);
+    assertEquals(markInvisible(`${joiner}a`), `<${code}>a`);
+    assertEquals(markInvisible(`a${joiner}`), `a<${code}>`);
+    assertEquals(markInvisible(`a${joiner}1`), `a<${code}>1`);
+  }
+});
+
+test("variation selectors after a letter or emoji are never marked", () => {
+  const text = "\u263a\ufe0f a\ufe0e";
+  assertEquals(splitMarks(text), [{ text, mark: false }]);
+});
+
+test("a return that ends every line is transport, a lone one is content", () => {
+  assertEquals(withoutTransportReturns("a\r\nb\r\n"), "a\nb\n");
+  assertEquals(withoutTransportReturns("a\r\nb"), "a\nb");
+  assertEquals(withoutTransportReturns("a\nb\r\n"), "a\nb\r\n");
+  assertEquals(withoutTransportReturns("x\r"), "x\r");
+  assertEquals(withoutTransportReturns("a\n\nb\r\n"), "a\n\nb\r\n");
+});
+
+test("a marked node carries the key it is given", () => {
+  const node = markedNodes("a\u202eb", 7) as { key: string | null };
+  assertEquals(node.key, "7");
 });
 
 test("a carriage return is one mark", () => {

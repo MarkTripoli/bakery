@@ -78,7 +78,10 @@ export function FileViewer({
     (value: number) => formatNumber(value, locale),
     [locale],
   );
-  const diffPosition = useRef<UI.DiffPosition | undefined>(undefined);
+  const diffPosition = useRef<
+    | Readonly<{ versionId: string | undefined; position: UI.DiffPosition }>
+    | undefined
+  >(undefined);
   const open = viewing !== null;
   const artifact = artifacts.find((item) => item.id === viewing?.id) ??
     viewing ?? artifacts[0]!;
@@ -157,7 +160,6 @@ export function FileViewer({
     Readonly<{ url: string; width: number; height: number }> | null
   >(null);
   useEffect(() => {
-    diffPosition.current = undefined;
     setAsSource(false);
     setActualSize(false);
     setCopied(null);
@@ -375,9 +377,11 @@ export function FileViewer({
         kind: "diff",
         documentKey,
         formatCount,
-        initialPosition: diffPosition.current,
+        initialPosition: diffPosition.current?.versionId === version?.id
+          ? diffPosition.current?.position
+          : undefined,
         onPositionChange: (position) => {
-          diffPosition.current = position;
+          diffPosition.current = { versionId: version?.id, position };
         },
         files: files.map((file) => ({
           path: file.path,
