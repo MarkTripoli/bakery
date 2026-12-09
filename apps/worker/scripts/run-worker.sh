@@ -97,8 +97,9 @@ if [[ -L "${node_bin}/corepack" && ! -e "${pnpm_link}" ]]; then
   for directory in "${masked_directories[@]}"; do
     if [[ "${pnpm_link}" == "${directory}/"* ]]; then
       corepack_script=$(readlink -f -- "${node_bin}/corepack")
-      if inside_a_granted_folder "${corepack_script}"; then
-        common+=(--symlink "${corepack_script}" "${pnpm_link}")
+      pnpm_script="${corepack_script%/*}/pnpm.js"
+      if [[ -f "${pnpm_script}" ]] && inside_a_granted_folder "${pnpm_script}"; then
+        common+=(--symlink "${pnpm_script}" "${pnpm_link}")
       fi
       break
     fi

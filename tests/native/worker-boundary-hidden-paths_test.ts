@@ -197,9 +197,15 @@ test("a script that calls pnpm finds it through corepack beside node", () => {
   const scratch = mkdtempSync(join(tmpdir(), "bakery-nested-pnpm-"));
   try {
     const bin = nodeUnderHiddenFolder(scratch);
-    const run = runInside(scratch, bin, "command -v pnpm");
+    const run = runInside(
+      scratch,
+      bin,
+      "command -v pnpm; corepack --version; pnpm --version 2>/dev/null; true",
+    );
     assertEquals(run.status, 0, run.stderr);
-    assertEquals(run.stdout.trim(), join(bin, "pnpm"));
+    const [found, corepackVersion, pnpmVersion] = run.stdout.trim().split("\n");
+    assertEquals(found, join(bin, "pnpm"));
+    assertNotEquals(pnpmVersion, corepackVersion);
   } finally {
     rmSync(scratch, { recursive: true, force: true });
   }
