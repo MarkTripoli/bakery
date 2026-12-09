@@ -58,10 +58,11 @@ import {
   ORGANIZATION_STORAGE_PATH,
 } from "../app/auth-paths.ts";
 import { isEditing } from "../app/focus.ts";
-import { useSidebarCollapsed } from "./sidebar-collapsed.ts";
+import { useMenuWidth } from "./menu-width.tsx";
 import { useShellShortcuts } from "./shell-shortcuts.ts";
 import { useThemePreference } from "../app/server-presentation.tsx";
 import { useSession } from "../app/session-context.tsx";
+import { useToolPanelWidth } from "./tool-panel-width.tsx";
 import {
   artifactFixturePerson,
   isNorthwindFixturePath,
@@ -384,6 +385,15 @@ export function AppLayout() {
   );
 }
 
+function compactMenu(
+  viewport: string,
+  labelledSidebarFits: boolean,
+  menu: Readonly<{ collapsed: boolean; width: number | undefined }>,
+): boolean {
+  if (viewport === "tablet") return !labelledSidebarFits;
+  return menu.collapsed || menu.width === undefined;
+}
+
 function ShellFrame() {
   useBreadcrumbNavigation();
   const slots = useShellSlotTargets();
@@ -401,7 +411,7 @@ function ShellFrame() {
   const [navigationOpen, setNavigationOpen] = useState(false);
   const [commandOpen, setCommandOpen] = useState(false);
   const [commandQuery, setCommandQuery] = useState("");
-  const [sidebarCollapsed, toggleSidebarCollapsed] = useSidebarCollapsed();
+  const menuWidth = useMenuWidth(viewport !== "phone");
   const { resolvedTheme } = UI.useTheme();
   const { choose: chooseTheme } = useThemePreference();
   const ssoFixture = isSsoFixturePath(pathname);
@@ -525,6 +535,10 @@ function ShellFrame() {
 
   // A page that draws its own phone header replaces the shell's top bar.
   const pageHeader = viewport === "phone" && slots?.phoneHeader === "page";
+  const toolPanel = useToolPanelWidth(
+    viewport === "desktop" && slots?.inspectorSize === "tool" &&
+      slots.claimed.has("inspector"),
+  );
   const shellVariant = viewport === "phone"
     ? "sheet"
     : viewport === "tablet"
@@ -532,8 +546,7 @@ function ShellFrame() {
     : "rail";
   const sidebarVariant = viewport === "phone"
     ? "drawer"
-    : viewport === "tablet" && !labelledSidebarFits ||
-        viewport !== "tablet" && sidebarCollapsed
+    : compactMenu(viewport, labelledSidebarFits, menuWidth)
     ? "compact"
     : "labelled";
   const fixtureSettings = pathname === "/__fixtures__/settings" ||
@@ -654,7 +667,13 @@ function ShellFrame() {
       inspector={slots?.claimed.has("inspector")
         ? <div ref={slots.target("inspector")} />
         : undefined}
-      inspectorSize={slots?.inspectorSize}
+      inspectorSize={slots?.inspectorSize === "tool"
+        ? "medium"
+        : slots?.inspectorSize}
+      sidebarWidth={menuWidth.width}
+      sidebarResize={menuWidth.handle}
+      inspectorWidth={toolPanel.width}
+      inspectorResize={toolPanel.handle}
       mainInset={slots?.mainInset}
       statusStrip={slots?.claimed.has("statusStrip")
         ? <div ref={slots.target("statusStrip")} />
@@ -724,9 +743,7 @@ function ShellFrame() {
             ? { ...NORTHWIND_FIXTURE_PROFILE, recent: false }
             : undefined}
           fixturePerson={artifactFixturePerson(pathname)}
-          onCollapseToggle={viewport === "desktop"
-            ? toggleSidebarCollapsed
-            : undefined}
+          onCollapseToggle={menuWidth.toggle}
           onNavigate={shellNavigate}
           onNewTask={openNewTask}
           onSwitchOrganization={(organizationId) => {

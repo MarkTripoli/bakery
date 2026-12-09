@@ -28,12 +28,11 @@ import {
 } from "../app/no-access.tsx";
 import { type ComposerDraft, NewTaskComposer } from "./NewTaskComposer.tsx";
 import type { TaskTargetFile } from "./task-targets/target-search.ts";
-import { TaskArtifactPane } from "./TaskArtifactPane.tsx";
 import { TaskRunSection } from "./TaskRunSection.tsx";
 import { runArtifactCard, runArtifactsInStepOrder } from "./task-timeline.ts";
 import { useTaskStepNames } from "./use-task-step-names.ts";
 import { StepApprovalPane } from "./task-step-approval/StepApprovalPane.tsx";
-import { RunMediaPanel, VideoReadNotice } from "./task-media/RunMediaPanel.tsx";
+import { VideoReadNotice } from "./task-media/RunMediaPanel.tsx";
 import { TaskRunArtifactCard } from "./TaskRunArtifactCard.tsx";
 import { FileViewer } from "./file-viewer/FileViewer.tsx";
 import { openInViewer } from "./file-viewer/open-in-viewer.ts";
@@ -48,7 +47,6 @@ import {
 } from "./task-attachments/use-attached-files.ts";
 import { kindText } from "./files/files-state.ts";
 import { TaskStartRun } from "./TaskStartRun.tsx";
-import { RunPreviewCard } from "./RunPreviewCard.tsx";
 import { TaskSessionView } from "./task-session-view.tsx";
 import { isContentTask } from "./task-conversation/model.ts";
 import { TaskConversation } from "./task-conversation/TaskConversation.tsx";
@@ -262,7 +260,7 @@ function Detail(
         }
         onReviewStep={() => setReviewingStep(true)}
         state={syncConnectivity === "reconnecting" ? "reconnecting" : "ready"}
-        renderStepReview={(layout) =>
+        renderStepReview={() =>
           reviewingStep && task.currentRunId
             ? (
               <StepApprovalPane
@@ -271,7 +269,6 @@ function Detail(
                 description={task.description}
                 taskId={id}
                 runId={task.currentRunId}
-                layout={layout}
                 online={online}
                 onClose={() => setReviewingStep(false)}
                 onDecided={(decision, announcement) => {
@@ -288,34 +285,6 @@ function Detail(
               />
             )
             : null}
-        aside={task.currentRunId
-          ? (
-            <UI.Stack gap="standard">
-              {isContentTask(task)
-                ? (
-                  <RunMediaPanel
-                    key={`video-${task.currentRunId}`}
-                    taskId={id}
-                    runId={task.currentRunId}
-                  />
-                )
-                : null}
-              <RunPreviewCard
-                key={`preview-${task.currentRunId}`}
-                runId={task.currentRunId}
-                taskId={id}
-                connectivity={syncConnectivity}
-              />
-              <TaskArtifactPane
-                key={task.currentRunId}
-                taskId={id}
-                runId={task.currentRunId}
-                drafts={isContentTask(task) ? contentDrafts(t) : undefined}
-                connectivity={syncConnectivity}
-              />
-            </UI.Stack>
-          )
-          : undefined}
         extras={
           <>
             <UI.VisuallyHidden aria-live="polite" as="div" role="status">
