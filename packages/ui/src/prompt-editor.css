@@ -54,6 +54,7 @@ button.ui-prompt-chip__body {
   font-family: var(--font-mono);
 }
 .ui-prompt-menu {
+  backdrop-filter: var(--frost);
   background: var(--bg-elevated);
   border: var(--border-default) solid var(--border-hairline);
   border-radius: var(--radius-lg);
@@ -158,6 +159,7 @@ button.ui-prompt-chip__body {
   padding: var(--space-4);
 }
 .ui-prompt-card {
+  backdrop-filter: var(--frost);
   background: var(--bg-elevated);
   border: var(--border-default) solid var(--border-hairline);
   border-radius: var(--radius-lg);
