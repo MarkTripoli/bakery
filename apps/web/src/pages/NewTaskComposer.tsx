@@ -75,7 +75,6 @@ import { useWindowFileDrop } from "./task-attachments/use-window-file-drop.ts";
 import { machineBadge } from "./machine-state.ts";
 import { derivedTitle } from "./task-composer-title.ts";
 import { formatFileSize } from "./file-size.ts";
-import { LAZY_CONTEXT_INPUT_BYTES } from "@bakery/contracts/worker-input-read";
 import { LINK_SLOT, withLink } from "./with-link.tsx";
 import {
   attachedFiles,
@@ -944,14 +943,7 @@ export function NewTaskComposer(
           full,
           note: chips.length === 0
             ? undefined
-            : limits.data === undefined
-            ? t("tasks.composer.attach.saved")
-            : `${t("tasks.composer.attach.saved")} ${
-              t("tasks.composer.attach.total", {
-                small: size(LAZY_CONTEXT_INPUT_BYTES),
-                total: size(limits.data.maxAttachmentsTotalBytes),
-              })
-            }`,
+            : t("tasks.composer.attach.saved"),
           problem: (
             <>
               {overflowed && full

@@ -154,7 +154,6 @@ export async function fillComposer(
   return form;
 }
 
-/** Opens More options if it is closed and turns on Ask for a plan first. */
 export async function askForPlanFirst(form: Locator) {
   const more = form.locator('[data-ui-component="disclosure"]');
   if (await more.getAttribute("data-state") !== "open") {

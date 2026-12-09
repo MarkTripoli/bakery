@@ -1847,7 +1847,6 @@
   "tasks.composer.drop.browse": "browse",
   "tasks.composer.drop.hint": "Screenshots, logs, PDFs · up to {count, number} files",
   "tasks.composer.drop.hintSized": "Screenshots, logs, PDFs · up to {count, number} files, {limit} each",
-  "tasks.composer.attach.total": "Files of {small} or less can add up to {total}.",
   "tasks.composer.drop.active": "Drop to attach",
   "tasks.composer.start": "Start task",
   "tasks.composer.save": "Save task",

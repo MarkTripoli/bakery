@@ -1,5 +1,5 @@
 {
-  "revision": "aac83f57786532e2dedac363fdd64ee83a0f876db1f5d4a37c17f61e6ab77bd7",
+  "revision": "e8ff5d098aaaf39ff33d572316744bc64fabba3d44141eca3749bc0ccf7e7f8f",
   "schemaVersion": 1,
   "owner": "Mark Tripoli",
   "rules": [
@@ -8896,7 +8896,8 @@
       ],
       "variants": [
         "default",
-        "row"
+        "row",
+        "leading"
       ],
       "states": [
         "closed",
@@ -8928,7 +8929,8 @@
           "description": "Exercises the documented Disclosure states across required contexts: closed and open.",
           "variants": [
             "default",
-            "row"
+            "row",
+            "leading"
           ],
           "states": [
             "closed",

@@ -19,6 +19,10 @@ export const Contract: StoryObj = {
       <Disclosure summary="SKILL.md" variant="row">
         <Text>Changed</Text>
       </Disclosure>
+      <Text>Leading</Text>
+      <Disclosure summary="More options" variant="leading">
+        <Text>Plan first</Text>
+      </Disclosure>
       <Text>Open</Text>
       <Disclosure defaultOpen summary="Details">
         <Stack gap="compact">

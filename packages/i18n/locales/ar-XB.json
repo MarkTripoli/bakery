@@ -9868,6 +9868,5 @@
   "tasks.composer.setupNoWorkflow": "⟪You can still save the task: under More options, choose “Don't start yet”.⟫",
   "tasks.composer.planFirst": "⟪Ask for a plan first⟫",
   "tasks.composer.planFirstHint": "⟪The agent writes a plan and waits for you to approve it before it changes any code.⟫",
-  "tasks.composer.drop.hintSized": "⟪Screenshots, logs, PDFs · up to {count, number} files, {limit} each⟫",
-  "tasks.composer.attach.total": "⟪Files of {small} or less can add up to {total}.⟫"
+  "tasks.composer.drop.hintSized": "⟪Screenshots, logs, PDFs · up to {count, number} files, {limit} each⟫"
 }

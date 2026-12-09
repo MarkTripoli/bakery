@@ -2104,8 +2104,7 @@ test("an attached file is uploaded, saved on the task and given to the run (#446
     page.getByText("Screenshots, logs, PDFs · up to 10 files, 1 KB each"),
   ).toBeVisible();
   await attach(page, textFile("notes.txt"));
-  await expect(page.getByText(/Files of 8 MB or less can add up to 2 KB\./))
-    .toBeVisible();
+  await expect(page.getByText(SAVED_NOTE)).toBeVisible();
   const list = attachedList(page);
   await expect(list.getByRole("progressbar", { name: "Uploading notes.txt" }))
     .toBeVisible();

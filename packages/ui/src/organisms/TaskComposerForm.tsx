@@ -13,6 +13,7 @@ import { IconButton } from "../atoms/IconButton.tsx";
 import { IconGlyph } from "../atoms/IconGlyph.tsx";
 import { Switch } from "../atoms/Switch.tsx";
 import { VisuallyHidden } from "../atoms/VisuallyHidden.tsx";
+import { ProviderMark } from "../atoms/ProviderMark.tsx";
 import { Text } from "../atoms/Text.tsx";
 import { TextInput } from "../atoms/TextInput.tsx";
 import { Combobox } from "../molecules/Combobox.tsx";
@@ -266,20 +267,22 @@ function ComposerFiles(
         data-active={dragging || undefined}
         data-compact={attached || undefined}
       >
-        <IconGlyph name="upload" />
-        {dragging ? <span>{labels.dropActive}</span> : (
-          <span>
-            {attached ? labels.dropMoreFiles : labels.dropFiles}{" "}
-            <Button
-              disabled={files.onBrowse === undefined || files.full}
-              onClick={files.onBrowse}
-              type="button"
-              variant="quiet"
-            >
-              {labels.browse}
-            </Button>
-          </span>
-        )}
+        <span className="ui-task-composer__drop-line">
+          <IconGlyph name="upload" />
+          {dragging ? <span>{labels.dropActive}</span> : (
+            <span>
+              {attached ? labels.dropMoreFiles : labels.dropFiles}{" "}
+              <Button
+                disabled={files.onBrowse === undefined || files.full}
+                onClick={files.onBrowse}
+                type="button"
+                variant="quiet"
+              >
+                {labels.browse}
+              </Button>
+            </span>
+          )}
+        </span>
         {attached || dragging
           ? null
           : (
@@ -482,7 +485,7 @@ export function TaskComposerForm(
               disabled={inert}
               id={`${id}-repository`}
               label={labels.repository}
-              leading={<IconGlyph name="repository" size="small" />}
+              leading={<ProviderMark name="GitHub" provider="github" />}
               onChange={(event) => onChange("repositoryId", event.target.value)}
               options={[
                 ...(values.repositoryId === ""
@@ -555,9 +558,14 @@ export function TaskComposerForm(
                   type="submit"
                   variant="primary"
                 >
-                  {submitState === "submitting"
-                    ? labels.submitting
-                    : labels.submit}
+                  {submitState === "submitting" ? labels.submitting : (
+                    <>
+                      {labels.submit}
+                      <span className="ui-task-composer__send">
+                        <IconGlyph name="arrow" size="small" />
+                      </span>
+                    </>
+                  )}
                 </Button>
               )}
           </span>
@@ -593,6 +601,7 @@ export function TaskComposerForm(
       <Disclosure
         open={moreChoice ?? moreOpen}
         onOpenChange={setMoreChoice}
+        variant="leading"
         summary={
           <>
             {labels.more}{" "}
@@ -625,18 +634,27 @@ export function TaskComposerForm(
             ? null
             : (
               <div className="ui-task-composer__option">
+                <span className="ui-task-composer__option-text">
+                  <span
+                    aria-hidden="true"
+                    className="ui-task-composer__option-label"
+                  >
+                    {labels.workflow}
+                  </span>
+                  <Text data-ui-region="preset-hint" variant="hint">
+                    {workflowHint ?? labels.workflowHelp}
+                  </Text>
+                </span>
                 <Combobox
-                  appearance="field"
+                  appearance="filter"
                   disabled={inert}
                   id={`${id}-workflow`}
                   label={labels.workflow}
+                  leading={<IconGlyph name="lanes" size="small" />}
                   onChange={(event) => onChange("presetId", event.target.value)}
                   options={[...workflows]}
                   value={workflow}
                 />
-                <Text data-ui-region="preset-hint" variant="hint">
-                  {workflowHint ?? labels.workflowHelp}
-                </Text>
               </div>
             )}
           {approval && planFirst?.checked !== true
@@ -667,6 +685,7 @@ export function TaskComposerForm(
                   hint={labels.budgetHint}
                   htmlFor={`${id}-budget`}
                   label={labels.budget}
+                  layout="inline"
                 >
                   <TextInput
                     autoComplete="off"

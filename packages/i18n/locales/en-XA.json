@@ -9868,6 +9868,5 @@
   "tasks.composer.setupNoWorkflow": "⟦Ÿôû çàñ šŧïļļ šàṽë ŧĥë ŧàšķ: ûñðëŕ Ṁôŕë ôþŧïôñš, çĥôôšë “Ðôñ'ŧ šŧàŕŧ ÿëŧ”. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëš⟧",
   "tasks.composer.planFirst": "⟦Àšķ ƒôŕ à þļàñ ƒïŕšŧ ŧëšŧ⟧",
   "tasks.composer.planFirstHint": "⟦Ŧĥë àĝëñŧ ŵŕïŧëš à þļàñ àñð ŵàïŧš ƒôŕ ÿôû ŧô àþþŕôṽë ïŧ ƀëƒôŕë ïŧ çĥàñĝëš àñÿ çôðë. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çô⟧",
-  "tasks.composer.drop.hintSized": "⟦Šçŕëëñšĥôŧš, ļôĝš, ÞÐƑš · ûþ ŧô {count, number} ƒïļëš, {limit} ëàçĥ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧ⟧",
-  "tasks.composer.attach.total": "⟦Ƒïļëš ôƒ {small} ôŕ ļëšš çàñ àðð ûþ ŧô {total}. ŧëšŧ çôþÿ ŧëšŧ⟧"
+  "tasks.composer.drop.hintSized": "⟦Šçŕëëñšĥôŧš, ļôĝš, ÞÐƑš · ûþ ŧô {count, number} ƒïļëš, {limit} ëàçĥ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧ⟧"
 }

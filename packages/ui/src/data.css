@@ -1162,8 +1162,10 @@
   stroke-width: var(--icon-stroke-compact);
 }
 .ui-combobox--filter .ui-combobox__trailing .ui-icon {
+  inset-block-start: 50%;
   inset-inline-end: var(--space-2);
   inset-inline-start: auto;
+  translate: 0 -50%;
 }
 .ui-combobox--filter:has(.ui-combobox__trailing) select {
   padding-inline-end: var(--space-8);
