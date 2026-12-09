@@ -448,7 +448,7 @@ test("starting from an issue fills the text, picks its repository and links the 
   await search.fill("utc");
   await form(page).getByRole("button", { name: /^Use this issue: #88/ })
     .click();
-  await expect(field.description(page)).toHaveValue(
+  await expect(field.description(page)).toHaveText(
     "Show them in the reader's time zone.",
   );
   await expect(field.repository(page)).toHaveValue(repositoryId);
@@ -909,8 +909,14 @@ test("an unknown outcome locks the form; Retry replays identical keys and bodies
     "The server did not confirm the submission.",
   );
   await expect(field.start(page)).toHaveCount(0);
-  await expect(field.description(page)).toHaveAttribute("readonly", "");
-  await expect(field.description(page)).toHaveAttribute("readonly", "");
+  await expect(field.description(page)).toHaveAttribute(
+    "aria-readonly",
+    "true",
+  );
+  await expect(field.description(page)).toHaveAttribute(
+    "aria-readonly",
+    "true",
+  );
   await expect(field.budget(page)).toHaveAttribute("readonly", "");
   await expect(field.repository(page)).toBeDisabled();
   await expect(field.retry(page)).toBeVisible();
@@ -944,10 +950,13 @@ test("a reload during an unknown outcome restores the frozen draft and its inten
   expect(stored).not.toBeNull();
   await page.reload();
   await expect(field.retry(page)).toBeVisible();
-  await expect(field.description(page)).toHaveValue(
+  await expect(field.description(page)).toHaveText(
     prompt(task.title, task.description),
   );
-  await expect(field.description(page)).toHaveAttribute("readonly", "");
+  await expect(field.description(page)).toHaveAttribute(
+    "aria-readonly",
+    "true",
+  );
   await field.retry(page).click();
   await expect(page).toHaveURL(new RegExp(`/tasks/${taskId}$`));
   expect(seen.tasks[1]).toEqual(seen.tasks[0]);
@@ -967,7 +976,7 @@ test("what was typed stays when the window crosses the phone width and back", as
   ) {
     await page.setViewportSize(size);
     await expect(field.preset(page)).toHaveValue("content-factory");
-    await expect(brief(page)).toHaveValue(
+    await expect(brief(page)).toHaveText(
       "Release notes for administrators, one page.",
     );
     await expect(field.budget(page)).toHaveValue("7.50");
@@ -1007,7 +1016,7 @@ test("a composer left for the task list opens empty again", async ({ page }) => 
   await page.goBack();
   await expect(page).toHaveURL(/\/tasks$/);
   await page.goForward();
-  await expect(field.description(page)).toHaveValue("");
+  await expect(field.description(page)).toHaveText("");
 });
 
 test("Discard drops the draft and the stored intent", async ({ page }) => {
@@ -1093,8 +1102,9 @@ test("a task refused because the default branch changed names the cause, keeps t
   await expect(field.retry(page)).toHaveCount(0);
   await expect(notice).toBeFocused();
   await expect(notice).toBeInViewport();
-  await expect(field.description(page)).toHaveValue(
+  await expect(field.description(page)).toHaveText(
     prompt(task.title, task.description),
+    { useInnerText: true },
   );
   await expect(field.start(page)).toBeEnabled();
   expect(refused).toBe(1);
@@ -1342,7 +1352,7 @@ test("keyboard order follows the form", async ({ page }) => {
     order.push(await label());
   }
   expect(order.map((entry) => entry.split(":")[0])).toEqual([
-    "textarea",
+    "div",
     "button",
     "select",
     "button",
@@ -1728,7 +1738,7 @@ test("Written content asks only for the brief and starts a task with no reposito
   await expect(planFirst(page))
     .toHaveCount(0);
   await expect(brief(page)).toHaveAttribute(
-    "placeholder",
+    "data-placeholder",
     "Say who it's for, what it should cover and how long it should be.",
   );
   await expect(
@@ -1776,7 +1786,7 @@ test("Video asks what the video is about, shows the most it can cost and starts 
   await choose(page, { label: "Video" });
   await expect(field.repository(page)).toHaveCount(0);
   await expect(videoBrief(page)).toHaveAttribute(
-    "placeholder",
+    "data-placeholder",
     "Say who it's for, how long it should be and the tone.",
   );
   await expect(
@@ -2659,7 +2669,7 @@ test("a task started from the current version of a file lists it, asks what to c
   await expect(page.getByText("What to change", { exact: false }).first())
     .toBeVisible();
   await expect(whatToChange(page)).toHaveAttribute(
-    "placeholder",
+    "data-placeholder",
     "Say what should be different. The agent works on this version.",
   );
   await expect(
@@ -2729,7 +2739,7 @@ test("a server refusal of the file's type shows the same line under the file (#4
   await whatToChange(page).fill("Shorten the summary to three lines.");
   await field.start(page).click();
   await expect(page.getByRole("alert").getByText(textOnly)).toBeVisible();
-  await expect(field.description(page)).toHaveValue(
+  await expect(field.description(page)).toHaveText(
     "Shorten the summary to three lines.",
   );
   expect(seen.tasks).toHaveLength(1);
@@ -2740,7 +2750,7 @@ test("an empty file task keeps Start off and sends nothing", async ({ page }) =>
   await mockTargetFile(page);
   await page.goto(targetUrl(targetCurrentId));
   await expect(targetRow(page)).toContainText("report.md");
-  await expect(whatToChange(page)).toHaveValue("");
+  await expect(whatToChange(page)).toHaveText("");
   await expect(field.start(page)).toBeDisabled();
   await whatToChange(page).press("Control+Enter");
   expect(seen.tasks).toHaveLength(0);
@@ -2798,7 +2808,7 @@ test("a file read that fails says so, offers Try again and holds Create until th
   await expect(page.getByRole("textbox", { name: /^What to change/ }))
     .toBeVisible();
   await expect(whatToChange(page)).toHaveAttribute(
-    "placeholder",
+    "data-placeholder",
     "Say what should be different. The agent works on this version.",
   );
   await field.description(page).fill("Tighten the summary");
@@ -2810,7 +2820,7 @@ test("a file read that fails says so, offers Try again and holds Create until th
   outage.on = false;
   await page.getByRole("button", { name: "Try again", exact: true }).click();
   await expect(targetRow(page)).toContainText("report.md, version 3");
-  await expect(field.description(page)).toHaveValue("Tighten the summary");
+  await expect(field.description(page)).toHaveText("Tighten the summary");
   expect(seen.tasks).toHaveLength(0);
 });
 
@@ -2926,7 +2936,7 @@ test("a server refusal because the person can't change the file keeps the draft 
       "You can't change report.md from here. Ask for edit access, or remove the file to start an ordinary task.",
     ),
   ).toBeVisible();
-  await expect(field.description(page)).toHaveValue(
+  await expect(field.description(page)).toHaveText(
     "Shorten the summary to three lines.",
   );
   await expect(field.start(page)).toBeEnabled();
@@ -2963,10 +2973,10 @@ test("starting again carries the earlier brief to the current version (#446)", a
     hasText: "Couldn't copy the brief from the earlier task.",
   });
   await expect(unread).toBeVisible();
-  await expect(field.description(page)).toHaveValue("");
+  await expect(field.description(page)).toHaveText("");
   outage.on = false;
   await unread.getByRole("button", { name: "Try again" }).click();
-  await expect(whatToChange(page)).toHaveValue(
+  await expect(whatToChange(page)).toHaveText(
     "Tighten the summary\n\nShorten the summary to three lines.",
   );
   await expect(unread).toHaveCount(0);
@@ -2974,7 +2984,7 @@ test("starting again carries the earlier brief to the current version (#446)", a
   const width = page.viewportSize()!.width;
   await page.setViewportSize({ width: width > 600 ? 390 : 1440, height: 844 });
   await expect(targetRow(page)).toContainText("report.md, version 3");
-  await expect(field.description(page)).toHaveValue("Tighten it harder");
+  await expect(field.description(page)).toHaveText("Tighten it harder");
   await still(page, "task-composer-target-start-again");
 });
 
@@ -3233,4 +3243,154 @@ test("a member who cannot inspect branches is told which branch was refused", as
     }),
   ).toBeVisible();
   expect(seen.tasks).toHaveLength(0);
+});
+
+const writeTestsSkillId = "00000000-0000-4000-8000-0000000000a1";
+const writeTestsVersionId = "00000000-0000-4000-8000-0000000000a2";
+const releaseNotesSkillId = "00000000-0000-4000-8000-0000000000a3";
+const releaseNotesVersionId = "00000000-0000-4000-8000-0000000000a4";
+
+const skillRow = (
+  options: {
+    id: string;
+    versionId: string;
+    slug: string;
+    name: string;
+    description: string;
+    scope: "global" | "organization" | "personal";
+    revision: number;
+  },
+) => ({
+  id: options.id,
+  sourceId: null,
+  slug: options.slug,
+  name: options.name,
+  description: options.description,
+  activeVersionId: options.versionId,
+  activeRevision: options.revision,
+  enabled: true,
+  scope: options.scope,
+  ownerPrincipalId: null,
+  createdAt: "2026-01-01T00:00:00.000Z",
+  updatedAt: "2026-01-01T00:00:00.000Z",
+  version: 1,
+  copiedFromSkillId: null,
+  copiedFromVersionId: null,
+});
+
+async function mockSkills(page: Page) {
+  await page.route("**/v1/skills?*", (route) =>
+    route.fulfill({
+      json: {
+        items: [
+          skillRow({
+            id: writeTestsSkillId,
+            versionId: writeTestsVersionId,
+            slug: "write-tests",
+            name: "Write tests",
+            description: "Add tests that cover the change",
+            scope: "organization",
+            revision: 3,
+          }),
+          skillRow({
+            id: releaseNotesSkillId,
+            versionId: releaseNotesVersionId,
+            slug: "release-notes",
+            name: "Release notes",
+            description: "Write release notes from merged work",
+            scope: "global",
+            revision: 5,
+          }),
+        ],
+        nextCursor: null,
+      },
+    }));
+}
+
+async function startSkillPrompt(page: Page) {
+  const seen = await mockComposer(page);
+  await mockSkills(page);
+  await page.goto("/tasks/new");
+  await field.repository(page).selectOption(repositoryId);
+  await choose(page, "fixed-coding");
+  await field.description(page).click();
+  return seen;
+}
+
+const skillMenu = (page: Page) => page.getByRole("listbox", { name: "Skills" });
+
+test("typing / lists the skills and Enter makes a chip that is sent as a reference", async ({ page }) => {
+  const seen = await startSkillPrompt(page);
+  const editor = field.description(page);
+  await page.keyboard.type("Add a refund field, then /");
+  await expect(skillMenu(page).getByRole("option")).toHaveCount(2);
+  await expect(skillMenu(page).getByRole("option").first()).toContainText(
+    "/write-testsAdd tests that cover the changeOrganization · v3",
+  );
+  await still(page, "composer-skills-menu");
+  await page.keyboard.type("tests");
+  await expect(skillMenu(page).getByRole("option")).toHaveCount(1);
+  expect(
+    (await new AxeBuilder({ page }).analyze()).violations.map((violation) => ({
+      id: violation.id,
+      targets: violation.nodes.map((node) => node.target),
+    })),
+  ).toEqual([]);
+  await page.keyboard.press("Enter");
+  await expect(skillMenu(page)).toBeHidden();
+  await expect(
+    editor.getByRole("img", { name: "Skill Write tests, version 3" }),
+  )
+    .toBeVisible();
+  await page.keyboard.type("for the new field.");
+  await still(page, "composer-skill-chip");
+  await page.keyboard.type(" Keep [ref:1] as plain text.");
+  await field.start(page).click();
+  await expect(page).toHaveURL(new RegExp(`/tasks/${taskId}$`));
+  expect(seen.tasks[0].body).toMatchObject({
+    title: "Add a refund field, then /write-tests for the new field",
+    description:
+      "Add a refund field, then [ref:1] for the new field. Keep [ref\u200b:1] as plain text.",
+    references: [{
+      type: "skill",
+      key: `${writeTestsSkillId}@${writeTestsVersionId}`,
+    }],
+  });
+});
+
+test("a slash inside a link or a path opens no menu, and Escape closes the one that is open", async ({ page }) => {
+  await startSkillPrompt(page);
+  await page.keyboard.type("Read https://example.com/docs and src/lib/");
+  await expect(skillMenu(page)).toBeHidden();
+  await page.keyboard.type(" then /");
+  await expect(skillMenu(page)).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(skillMenu(page)).toBeHidden();
+  await expect(field.description(page)).toHaveText(
+    "Read https://example.com/docs and src/lib/ then /",
+  );
+});
+
+test("a skill added twice stays one chip, and Backspace selects a chip before it removes it", async ({ page }) => {
+  const seen = await startSkillPrompt(page);
+  const editor = field.description(page);
+  await page.keyboard.type("/");
+  await page.keyboard.press("Enter");
+  await page.keyboard.type("/");
+  await expect(skillMenu(page).getByRole("option").first()).toContainText(
+    "Added",
+  );
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("Backspace");
+  await page.keyboard.press("Backspace");
+  await page.keyboard.press("Backspace");
+  await expect(editor.getByRole("img")).toHaveCount(1);
+  await expect(editor.locator("[data-selected]")).toHaveCount(1);
+  await page.keyboard.press("Backspace");
+  await expect(editor.getByRole("img")).toHaveCount(0);
+  await page.keyboard.type("Fix the typo.");
+  await field.start(page).click();
+  await expect(page).toHaveURL(new RegExp(`/tasks/${taskId}$`));
+  expect(seen.tasks[0].body).not.toHaveProperty("references");
+  expect(seen.tasks[0].body).toMatchObject({ description: "Fix the typo." });
 });

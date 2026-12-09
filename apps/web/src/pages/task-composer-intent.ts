@@ -1,4 +1,5 @@
 import type { RunCreate, TaskCreate } from "../api/client.ts";
+import type { PromptChip } from "@bakery/ui";
 import type { AttachedFile } from "./task-attachments/attachments.ts";
 
 /**
@@ -18,6 +19,7 @@ export type ComposerSubmission = Readonly<{
   run: RunCreate | null;
   brief?: string;
   attachments?: readonly AttachedFile[];
+  chips?: readonly PromptChip[];
 }>;
 
 export type IntentRecord<Submission> = Readonly<{
