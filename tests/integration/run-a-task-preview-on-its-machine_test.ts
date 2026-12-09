@@ -1,4 +1,5 @@
 import { assert, assertEquals, assertNotEquals } from "@std/assert";
+import { signSessionCookie } from "../helpers/auth.ts";
 import { recordPreviewCommandDefault } from "../../apps/server/src/modules/projects/preview-command.ts";
 import {
   claimAssignment,
@@ -62,6 +63,41 @@ async function taskWithRun(fixture: WorkerFixture, worker: RegisteredWorker) {
     [seed.taskId],
   );
   return { seed, repositoryId: repository.rows[0].repository_id };
+}
+
+async function addViewer(fixture: WorkerFixture) {
+  const db = fixture.pgDatabase;
+  const providerUserId = crypto.randomUUID();
+  const principalId = crypto.randomUUID();
+  const token = `preview-viewer-${crypto.randomUUID()}`;
+  const now = new Date();
+  await db.query(
+    `insert into public."user" (id, name, email, "emailVerified", "createdAt", "updatedAt")
+     values ($1, 'Preview viewer', $2, true, $3, $3)`,
+    [providerUserId, `preview-viewer-${providerUserId}@example.test`, now],
+  );
+  await db.query(
+    `insert into bakery.principals (id, provider_user_id, display_name, principal_type)
+     values ($1, $2, 'Preview viewer', 'human')`,
+    [principalId, providerUserId],
+  );
+  await db.query(
+    `insert into bakery.organization_memberships (id, organization_id, principal_id, role, status, joined_at, created_at, updated_at, version)
+     values ($1, $2, $3, 'viewer', 'active', $4, $4, $4, 1)`,
+    [crypto.randomUUID(), fixture.organizationId, principalId, now],
+  );
+  await db.query(
+    `insert into public.session (id, token, "userId", "expiresAt", "createdAt", "updatedAt")
+     values ($1, $2, $3, $4, $5, $5)`,
+    [
+      crypto.randomUUID(),
+      token,
+      providerUserId,
+      new Date(now.getTime() + 3_600_000),
+      now,
+    ],
+  );
+  return await signSessionCookie(token, fixture.config.auth!.secret);
 }
 
 function previewRequest(
@@ -271,5 +307,43 @@ Deno.test("a preview of a machine that went quiet reads as failed", async () => 
     );
     assertEquals(offline.status, "failed");
     assertEquals(offline.failureCode, "machine_offline");
+  });
+});
+
+Deno.test("a read-only member cannot start or stop a task's preview", async () => {
+  await withWorkerFixture(async (fixture) => {
+    const worker = await registeredWorker(fixture, { slots: 3 });
+    const { seed, repositoryId } = await taskWithRun(fixture, worker);
+    await recordPreviewCommandDefault(
+      fixture.pgDatabase,
+      fixture.organizationId,
+      repositoryId,
+      { command: "pnpm dev", source: "package.json", readable: true },
+    );
+    const cookie = await addViewer(fixture);
+    const asViewer = (verb: "start" | "stop") =>
+      fixture.app.fetch(
+        new Request(
+          `${fixture.config.publicBaseUrl}/v1/tasks/${seed.taskId}/preview/${verb}`,
+          {
+            method: "POST",
+            headers: {
+              cookie,
+              origin: fixture.config.publicBaseUrl,
+              "Bakery-Organization-Id": fixture.organizationId,
+              "content-type": "application/json",
+              "Idempotency-Key": crypto.randomUUID(),
+            },
+            body: "{}",
+          },
+        ),
+      );
+    assertEquals((await asViewer("start")).status, 403);
+    assertEquals((await asViewer("stop")).status, 403);
+    const queued = await fixture.pgDatabase.query(
+      "select 1 from bakery.preview_starts where task_id = $1",
+      [seed.taskId],
+    );
+    assertEquals(queued.rows.length, 0);
   });
 });

@@ -378,6 +378,11 @@ export async function stopTaskPreview(
     [organizationId, running],
   );
   const jobId = job.rows[0].job_id;
+  await transaction.query(
+    `select 1 from bakery.jobs where organization_id = $1 and id = $2
+      for update`,
+    [organizationId, jobId],
+  );
   const previews = await transaction.query<{ id: string }>(
     `select id from bakery.previews
       where organization_id = $1 and job_id = $2
