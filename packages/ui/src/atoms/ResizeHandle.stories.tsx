@@ -29,7 +29,7 @@ export const Contract: StoryObj = {
         <div>
           <ResizeHandle
             label="Resize the tool panel while dragging"
-            edge="left"
+            edge="right"
             state="dragging"
             title="Drag, or use the arrow keys. Double-click to reset."
             valueText={`${width} pixels`}
