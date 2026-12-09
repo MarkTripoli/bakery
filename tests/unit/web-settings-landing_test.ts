@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import { assertEquals } from "../helpers/assert.ts";
 import {
+  agentsSummary,
   connectionsSummary,
   machinesSummary,
   peopleSummary,
@@ -88,4 +89,35 @@ test("an unhealthy server is not described as running well", () => {
     id: "settings.landing.server.unhealthy",
     tone: "warn",
   });
+});
+
+const agent = (model: string | null) => ({
+  agentId: "00000000-0000-4000-8000-000000000411",
+  name: "Codex",
+  state: "ready" as const,
+  model,
+});
+
+test("the default agent is shown with the model it runs on", () => {
+  assertEquals(
+    agentsSummary({ writer: agent("gpt-6.2-sol"), reviewer: null, version: 1 }),
+    {
+      id: "settings.landing.agents.defaultWithModel",
+      values: { name: "Codex", model: "gpt-6.2-sol" },
+    },
+  );
+});
+
+test("an agent with no model yet is shown by name alone", () => {
+  assertEquals(
+    agentsSummary({ writer: agent(null), reviewer: null, version: 1 }),
+    { id: "settings.landing.agents.default", values: { name: "Codex" } },
+  );
+});
+
+test("no default agent is said plainly", () => {
+  assertEquals(
+    agentsSummary({ writer: null, reviewer: null, version: 0 }),
+    { id: "settings.landing.agents.none" },
+  );
 });

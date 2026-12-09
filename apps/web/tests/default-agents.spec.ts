@@ -6,7 +6,12 @@ import {
 } from "./helpers/mock-session.ts";
 import { still } from "./helpers/stills.ts";
 
-type Choice = { agentId: string; name: string; state: string };
+type Choice = {
+  agentId: string;
+  name: string;
+  state: string;
+  model: string | null;
+};
 type Defaults = {
   writer: Choice | null;
   reviewer: Choice | null;
@@ -17,6 +22,7 @@ const agent = (suffix: string, name: string, state = "ready"): Choice => ({
   agentId: `00000000-0000-4000-8000-0000000004${suffix}`,
   name,
   state,
+  model: state === "ready" ? "gpt-6.2-sol" : null,
 });
 const writer = agent("01", "Drafting agent");
 const reviewer = agent("02", "Editing agent");
@@ -242,4 +248,26 @@ test("with no agent turned on the page leads to Machines (#442)", async ({ page 
     .toHaveAttribute("href", "/machines");
   await expect(writing(page)).toHaveCount(0);
   await still(page, "default-agents-none");
+});
+
+test("Settings shows the default agent beside the model it runs on", async ({ page }) => {
+  await mockDefaults(page, {
+    saved: { writer, reviewer: null, version: 1 },
+  });
+  await page.route(
+    `**/v1/organizations/${MOCK_ORGANIZATION_ID}/effective-access`,
+    (route) =>
+      route.fulfill({
+        json: {
+          organizationId: MOCK_ORGANIZATION_ID,
+          role: "admin",
+          capabilities: ["task:read"],
+        },
+      }),
+  );
+  await page.goto("/settings");
+  const row = page.getByRole("link", { name: /^Agents/ });
+  await expect(row).toContainText("Drafting agent · gpt-6.2-sol");
+  await page.mouse.move(5, 5);
+  await still(page, "settings-default-agent-model");
 });

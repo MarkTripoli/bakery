@@ -80,6 +80,7 @@ export type WorkerArtifactPublishRequest = {
   bytes: Uint8Array;
   subjectHeadSha?: string;
   subjectBaseSha?: string;
+  parentVersionId?: string;
   metadata?: Record<string, unknown>;
   signal?: AbortSignal;
 };
@@ -2380,6 +2381,9 @@ export class WorkerApiClient {
               "X-Bakery-Worker-Protocol-Version": String(
                 WORKER_PROTOCOL_VERSION,
               ),
+              ...(request.parentVersionId === undefined
+                ? {}
+                : { "If-Match": `"${request.parentVersionId}"` }),
             },
             body: form,
             signal: controller.signal,
