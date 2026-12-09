@@ -3444,6 +3444,18 @@ const tagItems = {
     connected: false,
     id: null,
   },
+  mcp: {
+    kind: "mcp_server",
+    type: "mcp.connection",
+    key: "00000000-0000-4000-8000-0000000000d4",
+    label: "Sentry errors",
+    title: "Sentry errors",
+    state: "enabled",
+    provider: "mcp",
+    href: null,
+    connected: true,
+    id: "00000000-0000-4000-8000-0000000000d4",
+  },
   person: {
     kind: "person",
     type: null,
@@ -3458,7 +3470,7 @@ const tagItems = {
   },
 };
 
-async function mockTags(page: Page) {
+async function mockTags(page: Page, options: { mcp?: boolean } = {}) {
   const queries: string[] = [];
   await page.route("**/v1/references/search*", (route) => {
     const query = new URL(route.request().url()).searchParams.get("query") ??
@@ -3496,6 +3508,13 @@ async function mockTags(page: Page) {
             items: [tagItems.person].filter(keep),
             nextCursor: null,
           },
+          ...(options.mcp
+            ? [{
+              kind: "mcp_server",
+              items: [tagItems.mcp].filter(keep),
+              nextCursor: null,
+            }]
+            : []),
         ],
       },
     });
@@ -3862,5 +3881,37 @@ test("when the lookup fails the chip stops spinning and is still sent as a refer
   expect(seen.tasks[0].body).toMatchObject({
     description: "[ref:1]",
     references: [{ type: "github.issue", key: "example/web#88" }],
+  });
+});
+
+test("an MCP server in the @ list becomes a chip that is sent as a connection reference", async ({ page }) => {
+  await mockTags(page, { mcp: true });
+  const seen = await startSkillPrompt(page);
+  await page.keyboard.type("Check @sent");
+  await expect(tagMenu(page).getByRole("option")).toHaveCount(1);
+  await expect(tagMenu(page)).toContainText("MCP servers");
+  await expect(tagMenu(page).getByRole("option")).toContainText(
+    "Sentry errors",
+  );
+  await still(page, "composer-mcp-menu");
+  await page.keyboard.press("Enter");
+  const chip = field.description(page).getByRole("button", {
+    name: "MCP server Sentry errors",
+  });
+  await expect(chip).toBeVisible();
+  await chip.click();
+  await expect(page.getByRole("dialog")).toContainText(
+    "Connected to this task. The agent can use this server's tools while it works on the task.",
+  );
+  await still(page, "composer-mcp-card");
+  await page.keyboard.press("Escape");
+  await field.start(page).click();
+  await expect(page).toHaveURL(new RegExp(`/tasks/${taskId}$`));
+  expect(seen.tasks[0].body).toMatchObject({
+    description: "Check [ref:1] ",
+    references: [{
+      type: "mcp.connection",
+      key: "00000000-0000-4000-8000-0000000000d4",
+    }],
   });
 });

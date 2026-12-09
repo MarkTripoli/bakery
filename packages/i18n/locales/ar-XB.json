@@ -10000,7 +10000,6 @@
   "settings.landing.agents.defaultWithModel": "⟪{name} · {model}⟫",
   "tasks.composer.prompt.added": "⟪Added⟫",
   "tasks.composer.prompt.full": "⟪{limit} at most⟫",
-  "tasks.composer.prompt.hint": "⟪Type / to add a skill⟫",
   "tasks.composer.prompt.keys": "⟪Up and down to choose, Enter to add, Esc to close⟫",
   "tasks.composer.prompt.skillMeta": "⟪{scope} · v{revision}⟫",
   "tasks.composer.prompt.skillName": "⟪Skill {name}, version {revision}⟫",
@@ -10021,7 +10020,6 @@
   "tasks.composer.prompt.notConnected": "⟪Not connected⟫",
   "tasks.composer.prompt.tagEmpty": "⟪Nothing open matches {query}.⟫",
   "tasks.composer.prompt.tagFailed": "⟪Could not search. Keep typing to try again.⟫",
-  "tasks.composer.prompt.tagHeading": "⟪Tag an issue, pull request or repository⟫",
   "tasks.composer.prompt.tagSearching": "⟪Searching…⟫",
   "tasks.composer.prompt.tags": "⟪Things to tag⟫",
   "tasks.composer.prompt.cardGets": "⟪What the agent gets⟫",
@@ -10050,5 +10048,11 @@
   "tasks.composer.prompt.reasonNotShared": "⟪The repository is not shared with Bakery.⟫",
   "tasks.composer.prompt.stateClosed": "⟪Closed⟫",
   "tasks.composer.prompt.stateMerged": "⟪Merged⟫",
-  "tasks.composer.prompt.stateOpen": "⟪Open⟫"
+  "tasks.composer.prompt.stateOpen": "⟪Open⟫",
+  "tasks.composer.prompt.getsMcpServer": "⟪Connected to this task. The agent can use this server's tools while it works on the task.⟫",
+  "tasks.composer.prompt.groupMcpServers": "⟪MCP servers⟫",
+  "tasks.composer.prompt.nameMcpServer": "⟪MCP server {title}⟫",
+  "tasks.composer.prompt.nounMcpServer": "⟪MCP server⟫",
+  "tasks.composer.prompt.hint": "⟪Type / for skills or @ for issues, pull requests, repositories and MCP servers⟫",
+  "tasks.composer.prompt.tagHeading": "⟪Tag an issue, pull request, repository or MCP server⟫"
 }
