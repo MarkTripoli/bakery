@@ -3,6 +3,7 @@ import type { contractSchemas } from "@bakery/contracts/contracts";
 import type { PgTransactionClient } from "../../platform/database.ts";
 import { pausedReason } from "./ticket-request-state.ts";
 import { openSignOffOnEndedRun } from "./ended-runs.ts";
+import { pinnedTargetBranchSql } from "../delivery/target-branch.ts";
 
 type DeliveryOutput = z.output<typeof contractSchemas.IssueDelivery>;
 
@@ -156,7 +157,7 @@ export async function deliveryFor(
             pull.id as pull_request_id,
             pull.provider_number as pull_request_number,
             pull.status as pull_request_status,
-            pull.default_branch as target_branch,
+            pull.target_branch,
             pull.merged_branch,
             pauser.principal_id as paused_by,
             pauser.display_name as paused_by_name,
@@ -205,7 +206,14 @@ export async function deliveryFor(
        ) as decision on true
        left join lateral (
          select opened.id, opened.provider_number, opened.status,
-                repository.default_branch, landed.base_branch as merged_branch
+                ${
+      pinnedTargetBranchSql({
+        organization: "opened.organization_id",
+        task: "opened.task_id",
+        repository: "repository",
+      })
+    } as target_branch,
+                landed.base_branch as merged_branch
            from bakery.pull_requests as opened
            join bakery.repositories as repository
              on repository.organization_id = opened.organization_id

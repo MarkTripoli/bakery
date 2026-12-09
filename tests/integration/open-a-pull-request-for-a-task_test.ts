@@ -8,6 +8,7 @@ import {
   removeSeed,
   seedTaskAndRepository,
 } from "../helpers/github-intake/seed.ts";
+import { pinTaskToStartBranch } from "../helpers/start-branch-pin.ts";
 
 Deno.test("a task opens a pull request from a pushed branch and registers it, once per branch", async () => {
   const fixture = await openGitHubAppFixture();
@@ -180,6 +181,60 @@ Deno.test("any branch name git accepts opens a pull request; a bad name or title
       );
       await removeSeed(fixture, seed);
     }
+    await fixture.finish();
+  }
+});
+
+Deno.test("a task pinned to a start branch opens its pull request against that branch and lists it as the target", async () => {
+  const fixture = await openGitHubAppFixture();
+  let seed: Awaited<ReturnType<typeof seedTaskAndRepository>> | undefined;
+  try {
+    const connection = await enabledConnection(fixture, { selected: 1 });
+    seed = await seedTaskAndRepository(fixture, connection.selected[0]);
+    await pinTaskToStartBranch(fixture.pgDatabase, {
+      organizationId: seed.organizationId,
+      repositoryId: seed.repositoryId,
+      taskId: seed.taskId,
+      createdBy: fixture.adminId,
+      branch: "feature/start-here",
+    });
+    const opened = await call(
+      fixture,
+      "POST",
+      `/v1/tasks/${seed.taskId}/pull-requests/open`,
+      fixture.developerCookie!,
+      {
+        body: {
+          repositoryId: seed.repositoryId,
+          headBranch: "bakery/task-feature",
+          title: "Add the feature",
+          body: "What changed and why.",
+        },
+        headers: {
+          ...orgHeader(seed.organizationId),
+          "Idempotency-Key": crypto.randomUUID(),
+        },
+      },
+    );
+    assertEquals(opened.status, 201, await opened.clone().text());
+    assertEquals(
+      fixture.github.openedPullRequests().map((pull) => pull.base),
+      ["feature/start-here"],
+    );
+    const listed = await call(
+      fixture,
+      "GET",
+      `/v1/pull-requests?taskId=${seed.taskId}`,
+      fixture.developerCookie!,
+      { headers: orgHeader(seed.organizationId) },
+    );
+    assertEquals(listed.status, 200, await listed.clone().text());
+    const page = await listed.json() as { items: { targetBranch: string }[] };
+    assertEquals(page.items.map((item) => item.targetBranch), [
+      "feature/start-here",
+    ]);
+  } finally {
+    if (seed) await removeSeed(fixture, seed);
     await fixture.finish();
   }
 });
