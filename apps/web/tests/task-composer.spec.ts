@@ -3544,7 +3544,7 @@ test("typing @ lists open issues, pull requests and repositories, and Enter make
   });
 });
 
-test("an unconnected provider stays in the @ list with Connect, and a tag already added is marked Added", async ({ page }) => {
+test("an unconnected provider stays in the @ list with Connect", async ({ page }) => {
   await mockTags(page);
   await startSkillPrompt(page);
   await page.keyboard.type("@lin");

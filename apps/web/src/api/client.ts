@@ -2681,15 +2681,6 @@ export type BakeryApiClient = {
     readonly signal?: AbortSignal;
   }) => Promise<ApiResult<WorkflowDefinitionListResponse>>;
   /** The skills the caller can see (global, organization, and their own personal ones), one page of a cursor list. */
-  /** What the @ menu offers for the text typed: open issues and pull requests, repositories, connections and people, one group each. */
-  readonly searchReferences: (options: {
-    readonly organizationId: string;
-    readonly query?: string;
-    readonly kind?: ReferenceSearchItem["kind"];
-    readonly cursor?: string;
-    readonly limit?: number;
-    readonly signal?: AbortSignal;
-  }) => Promise<ApiResult<ReferenceSearchResponse>>;
   readonly listSkills: (options: {
     readonly organizationId: string;
     /** Only the skills of one scope; left out, every skill the caller can see. */
@@ -2700,6 +2691,14 @@ export type BakeryApiClient = {
     readonly limit?: number;
     readonly signal?: AbortSignal;
   }) => Promise<ApiResult<SkillListResponse>>;
+  readonly searchReferences: (options: {
+    readonly organizationId: string;
+    readonly query?: string;
+    readonly kind?: ReferenceSearchItem["kind"];
+    readonly cursor?: string;
+    readonly limit?: number;
+    readonly signal?: AbortSignal;
+  }) => Promise<ApiResult<ReferenceSearchResponse>>;
   /** One skill the caller can see. */
   readonly getSkill: (options: {
     readonly organizationId: string;
