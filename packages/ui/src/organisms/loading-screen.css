@@ -1,6 +1,6 @@
 .ui-loading-screen {
   align-items: center;
-  background: var(--bg-workspace);
+  background: var(--background);
   box-sizing: border-box;
   display: flex;
   flex-direction: column;
