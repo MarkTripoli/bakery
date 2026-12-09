@@ -9845,5 +9845,7 @@
   "tasks.fileViewer.dimensions": "⟪{width} × {height}⟫",
   "tasks.fileViewer.tooLargeTitle": "⟪This file is too large to show here.⟫",
   "batches.meter.spend.noLimit": "⟪No spend limit⟫",
-  "batches.start.limits.spendHelpOptional": "⟪Optional. Up to $4,000⟫"
+  "batches.finish.spendLimitMissing": "⟪spend limits were turned on and it has no spend limit⟫",
+  "batches.limit.spendMissing": "⟪Spend limits are on and this batch has no spend limit⟫",
+  "batches.start.limits.noteWithoutSpend": "⟪Bakery checks these before it starts each issue. An issue that has already started is not cut short, so the last one can run past the time.⟫"
 }

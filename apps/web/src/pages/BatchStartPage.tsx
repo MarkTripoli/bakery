@@ -39,6 +39,7 @@ import {
   presetCopy,
 } from "./task-composer-labels.ts";
 import { WorkflowChoice } from "./WorkflowChoice.tsx";
+import { useSpendLimited } from "./use-spend-limits.ts";
 import { LoadingArea, OfflineRead } from "../shell/offline-read.tsx";
 
 const BATCHES_PATH = "/issues/batches";
@@ -144,8 +145,10 @@ export function BatchStartPage() {
     ? null
     : startableView(startable.data);
 
-  const spendRequired = startable.data?.spendRequired ?? false;
-  const errors = validateStart(form, smallest, spendRequired);
+  const spendLimited = useSpendLimited();
+  const spendRequired = startable.data?.spendRequired ?? spendLimited;
+  const entered = spendRequired ? form : { ...form, maxSpend: "" };
+  const errors = validateStart(entered, smallest, spendRequired);
   const shown = attempted ? errors : {};
   const change = (patch: Partial<StartForm>) => {
     setTyped((current) => ({ ...current, ...patch }));
@@ -159,7 +162,7 @@ export function BatchStartPage() {
   const start = useMutation({
     mutationKey: ["batches.create"],
     mutationFn: async () => {
-      const input = startBody(form, spendRequired);
+      const input = startBody(entered, spendRequired);
       if (input === null) throw new Error("form is not valid");
       const result = await api.batches.create({
         organizationId: scope.organizationId as string,
@@ -260,7 +263,7 @@ export function BatchStartPage() {
     ? refusalText
     : null;
 
-  const plan = planValues(form, repositoryName, locale);
+  const plan = planValues(entered, repositoryName, locale);
   const issuesPart = plan.issues === "…" ? null : translate(
     "batches.start.summary.issuesPart" as never,
     { count: Number(plan.issues) },
@@ -754,33 +757,35 @@ export function BatchStartPage() {
                 1,
                 24,
               )}
-              <UI.Field
-                htmlFor="batch-maxSpend"
-                label={translate("batches.start.limits.spend" as never)}
-                hint={startable.data?.spendRequired === false
-                  ? translate("batches.start.limits.spendHelpOptional" as never)
-                  : smallestText === null
-                  ? translate("batches.start.limits.spendHelp" as never)
-                  : translate(
-                    "batches.start.limits.spendHelpFrom" as never,
-                    { amount: smallestText },
-                  )}
-                error={spendProblem}
-              >
-                <UI.Inline gap="compact">
-                  <UI.Text variant="muted">$</UI.Text>
-                  <UI.TextInput
-                    autoComplete="off"
-                    id="batch-maxSpend"
-                    name="maxSpend"
-                    type="text"
-                    inputMode="decimal"
-                    invalid={spendProblem !== undefined}
-                    value={form.maxSpend}
-                    onChange={(value) => change({ maxSpend: value })}
-                  />
-                </UI.Inline>
-              </UI.Field>
+              {spendRequired
+                ? (
+                  <UI.Field
+                    htmlFor="batch-maxSpend"
+                    label={translate("batches.start.limits.spend" as never)}
+                    hint={smallestText === null
+                      ? translate("batches.start.limits.spendHelp" as never)
+                      : translate(
+                        "batches.start.limits.spendHelpFrom" as never,
+                        { amount: smallestText },
+                      )}
+                    error={spendProblem}
+                  >
+                    <UI.Inline gap="compact">
+                      <UI.Text variant="muted">$</UI.Text>
+                      <UI.TextInput
+                        autoComplete="off"
+                        id="batch-maxSpend"
+                        name="maxSpend"
+                        type="text"
+                        inputMode="decimal"
+                        invalid={spendProblem !== undefined}
+                        value={form.maxSpend}
+                        onChange={(value) => change({ maxSpend: value })}
+                      />
+                    </UI.Inline>
+                  </UI.Field>
+                )
+                : null}
             </UI.Inline>
             {!spendRequired || smallestText === null ||
                 spendProblem !== undefined
@@ -793,7 +798,11 @@ export function BatchStartPage() {
                 </UI.Text>
               )}
             <UI.Text variant="muted">
-              {translate("batches.start.limits.note" as never)}
+              {translate(
+                (spendRequired
+                  ? "batches.start.limits.note"
+                  : "batches.start.limits.noteWithoutSpend") as never,
+              )}
             </UI.Text>
           </UI.Stack>
           <UI.Divider />

@@ -248,6 +248,7 @@ export type AlertList = ClientOutputMap["AlertList"];
 export type AlertListQuery = ClientInputMap["AlertListQuery"];
 export type AgentDefaults = ClientOutputMap["AgentDefaults"];
 export type AgentDefaultsPut = ClientInputMap["AgentDefaultsPut"];
+export type SpendSettings = ClientOutputMap["SpendSettings"];
 export type AgentDefaultChoicePage =
   ClientOutputMap["Page<AgentDefaultChoice>"];
 export type AgentDefaultChoice = AgentDefaultChoicePage["items"][number];
@@ -2012,6 +2013,12 @@ export type BakeryApiClient = {
       readonly idempotencyKey: string;
       readonly signal?: AbortSignal;
     }) => Promise<ApiResult<AgentDefaults>>;
+  };
+  readonly spendSettings: {
+    readonly get: (options: {
+      readonly organizationId: string;
+      readonly signal?: AbortSignal;
+    }) => Promise<ApiResult<SpendSettings>>;
   };
   readonly storageSettings: {
     /** `GET /v1/storage/settings`: the organization's storage limits and how much of the quota is used. */
@@ -6223,6 +6230,21 @@ export function createBakeryApiClient({
           return {
             ok: true,
             data: await client.actions["alerts.list"](query ?? {}, { signal }),
+          };
+        } catch (error) {
+          return failed(error);
+        }
+      },
+    },
+
+    spendSettings: {
+      async get(options) {
+        try {
+          return {
+            ok: true,
+            data: await scoped(options.organizationId).actions[
+              "spendSettings.get"
+            ]({}, { signal: options.signal }),
           };
         } catch (error) {
           return failed(error);

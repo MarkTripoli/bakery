@@ -301,6 +301,7 @@ const FINISH_REASON_KEY: Record<string, string> = {
   issues_reached: "batches.finish.issuesReached",
   time_exhausted: "batches.finish.timeExhausted",
   spend_exhausted: "batches.finish.spendExhausted",
+  spend_limit_missing: "batches.finish.spendLimitMissing",
   nothing_eligible: "batches.finish.nothingEligible",
   issue_failed: "batches.finish.issueFailed",
   issue_cancelled: "batches.finish.issueCancelled",
@@ -653,6 +654,8 @@ function limitReasonMessage(
       return { key: "batches.limit.time" };
     case "spend_exhausted":
       return { key: "batches.limit.spend" };
+    case "spend_limit_missing":
+      return { key: "batches.limit.spendMissing" };
     case "issues_reached":
       return { key: "batches.limit.issues" };
     default:

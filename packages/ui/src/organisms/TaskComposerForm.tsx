@@ -159,6 +159,7 @@ export type TaskComposerFormProps = {
   headingLevel?: 1 | 2 | 3;
   submitBlock?: Readonly<{ describedBy?: string }>;
   workflowRequired?: boolean;
+  withBudget?: boolean;
   submitState?: TaskComposerSubmitState;
   view?: TaskComposerView;
   waitingLine?: ReactNode;
@@ -182,6 +183,7 @@ export function TaskComposerForm(
     setupReasons = [],
     submitBlock,
     workflowRequired = false,
+    withBudget = true,
     submitState = "idle",
     titleError,
     titleRefusals = 0,
@@ -388,7 +390,7 @@ export function TaskComposerForm(
           </div>
         )
         : null}
-      {withWorkflow
+      {withWorkflow && withBudget
         ? (
           <Field
             hint={labels.budgetHint}

@@ -42,6 +42,7 @@ const world = (over: Partial<StepWorld> = {}): StepWorld => ({
   now: at(1),
   spentMicroUsd: 0n,
   authorityOk: true,
+  spendLimitsEnforced: false,
   current: null,
   ...over,
 });
@@ -333,4 +334,22 @@ test("a Stopping batch whose starter has lost authority ends, instead of asking 
     ),
     { kind: "record_end", issueId: "i0", outcome: "failed" },
   );
+});
+
+test("a batch with no spend limit starts nothing more once limits are on", () => {
+  const uncapped = batch({ maxSpendMicroUsd: null });
+  const on = world({ spendLimitsEnforced: true });
+  assertEquals(decideBatchStep(uncapped, world()).kind, "start_next");
+  assertEquals(decideBatchStep(uncapped, on), {
+    kind: "finish",
+    reason: "spend_limit_missing",
+  });
+  assertEquals(
+    decideBatchStep(
+      batch({ maxSpendMicroUsd: null, issues: ["started"] }),
+      world({ spendLimitsEnforced: true, current: running }),
+    ),
+    { kind: "finishing", reason: "spend_limit_missing" },
+  );
+  assertEquals(decideBatchStep(batch(), on).kind, "start_next");
 });

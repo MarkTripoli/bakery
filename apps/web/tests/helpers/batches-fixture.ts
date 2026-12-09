@@ -543,6 +543,14 @@ export async function batchesFixture(page: Page, options: Options = {}) {
       return route.fulfill(json(next));
     },
   );
+  await page.route(
+    (url) => url.pathname === "/v1/spend-settings",
+    (route) =>
+      route.fulfill(json({
+        enforceLimits: options.startable?.spendRequired ?? true,
+        version: 1,
+      })),
+  );
   // Registered after the batch-by-id route, so `startable` is not read as an id.
   await page.route(
     (url) => url.pathname === "/v1/batches/startable",

@@ -46,7 +46,7 @@ async function stored(f: Fixture, organizationId: string) {
   )).rows[0];
 }
 
-Deno.test("only an organization admin reads or changes spend limits, and only for their own organization", async () => {
+Deno.test("members read spend limits, only an admin changes them, and only for their own organization", async () => {
   const f = await openInstallationFixture(true);
   try {
     const other = await seedOrganization(f, "spend-other", {
@@ -61,30 +61,40 @@ Deno.test("only an organization admin reads or changes spend limits, and only fo
       );
     for (const role of ["developer", "viewer"]) {
       await becomes(role);
-      for (const method of ["GET", "PUT"] as const) {
-        const refused = await send(
-          f,
-          method,
-          "/v1/spend-settings",
-          f.developerCookie!,
-          f.organizationId,
-        );
-        assertEquals(
-          [refused.status, refused.code],
-          [403, "AUTH_FORBIDDEN"],
-          `${role} ${method}`,
-        );
-      }
+      const read = await send(
+        f,
+        "GET",
+        "/v1/spend-settings",
+        f.developerCookie!,
+        f.organizationId,
+      );
+      assertEquals(
+        [read.status, read.body],
+        [200, { enforceLimits: false, version: 0 }],
+        `${role} GET`,
+      );
+      const refused = await send(
+        f,
+        "PUT",
+        "/v1/spend-settings",
+        f.developerCookie!,
+        f.organizationId,
+      );
+      assertEquals(
+        [refused.status, refused.code],
+        [403, "AUTH_FORBIDDEN"],
+        `${role} PUT`,
+      );
     }
     await becomes("guest");
-    const siblingGuest = await send(
-      f,
-      "PUT",
-      "/v1/agent-defaults",
-      f.developerCookie!,
-      f.organizationId,
-    );
     for (const method of ["GET", "PUT"] as const) {
+      const siblingGuest = await send(
+        f,
+        method,
+        "/v1/agent-defaults",
+        f.developerCookie!,
+        f.organizationId,
+      );
       const guest = await send(
         f,
         method,

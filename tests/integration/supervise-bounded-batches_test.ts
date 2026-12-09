@@ -44,6 +44,7 @@ import {
   type TicketFixture,
   withTicketFixture,
 } from "../helpers/ticket-admission/fixtures.ts";
+import { enforceSpendLimits } from "../helpers/spend-limits.ts";
 
 /**
  * A ticket fixture whose batch rows are removed before it closes. Batch issues point
@@ -75,7 +76,7 @@ type BatchInit = {
   startedBy?: string;
   maxIssues?: number;
   maxHours?: number;
-  maxSpendUsd?: string;
+  maxSpendUsd?: string | null;
   continueMode?: "carry_on" | "ask_first";
   state?: string;
 };
@@ -98,7 +99,7 @@ async function insertBatch(
       init.startedBy ?? fx.adminId,
       init.maxIssues ?? 2,
       init.maxHours ?? 8,
-      init.maxSpendUsd ?? "50",
+      init.maxSpendUsd === undefined ? "50" : init.maxSpendUsd,
       init.continueMode ?? "carry_on",
       init.state ?? "running",
     ],
@@ -1186,6 +1187,42 @@ Deno.test("batches: the smallest spend is the preset's minimum, and a start belo
       )).rows[0].preset_id,
       "fixed-coding",
     );
+  }));
+
+Deno.test("batches: turning spend limits on ends a batch that has none after the running issue", () =>
+  withBatches(async (fx) => {
+    const sourceId = await fx.insertSource({ policy: automaticPolicy(fx) });
+    seedLabeler(fx);
+    await fx.owner.query(
+      `delete from bakery.organization_spend_settings where organization_id = $1`,
+      [fx.organizationId],
+    );
+    const batchId = await insertBatch(fx, {
+      maxIssues: 5,
+      maxSpendUsd: null,
+    });
+    const { ports, calls } = admittingPorts(fx, sourceId);
+    await superviseBatches(fx.runtime, ports);
+    const [issue] = await issueRows(fx, batchId);
+    const runId = await runOf(fx, issue.ticket_request_id!);
+
+    await enforceSpendLimits(fx.owner, fx.organizationId);
+    await superviseBatches(fx.runtime, ports);
+    const finishing = await batchRow(fx, batchId);
+    assertEquals(
+      [finishing.state, finishing.finish_reason],
+      ["finishing", "spend_limit_missing"],
+    );
+
+    await mergeIssue(fx, runId);
+    await superviseBatches(fx.runtime, ports);
+    await superviseBatches(fx.runtime, ports);
+    const ended = await batchRow(fx, batchId);
+    assertEquals(
+      [ended.state, ended.finish_reason],
+      ["finished", "spend_limit_missing"],
+    );
+    assertEquals(calls.start.length, 1);
   }));
 
 Deno.test("batches: a spend limit is needed only when the organization enforces spend limits", () =>

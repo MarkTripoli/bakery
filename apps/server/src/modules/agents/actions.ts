@@ -191,7 +191,7 @@ export function createAgentsActionRegistry(
     path: "/v1/spend-settings",
     input: contractSchemas.Empty,
     output: contractSchemas.SpendSettings,
-    policy: { ...queryPolicy, access: ActionAccess.Admin },
+    policy: queryPolicy,
     handler: handlers.getSpendSettings,
   });
   registry.register({

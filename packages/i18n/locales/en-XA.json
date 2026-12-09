@@ -9845,5 +9845,7 @@
   "tasks.fileViewer.dimensions": "⟦{width} × {height} ŧëšŧ⟧",
   "tasks.fileViewer.tooLargeTitle": "⟦Ŧĥïš ƒïļë ïš ŧôô ļàŕĝë ŧô šĥôŵ ĥëŕë. ŧëšŧ çôþÿŧ⟧",
   "batches.meter.spend.noLimit": "⟦Ñô šþëñð ļïɱïŧ ŧë⟧",
-  "batches.start.limits.spendHelpOptional": "⟦Ôþŧïôñàļ. Ûþ ŧô $4,000 ŧëšŧŧ⟧"
+  "batches.finish.spendLimitMissing": "⟦šþëñð ļïɱïŧš ŵëŕë ŧûŕñëð ôñ àñð ïŧ ĥàš ñô šþëñð ļïɱïŧ ŧëšŧ çôþÿ ŧëšŧ ç⟧",
+  "batches.limit.spendMissing": "⟦Šþëñð ļïɱïŧš àŕë ôñ àñð ŧĥïš ƀàŧçĥ ĥàš ñô šþëñð ļïɱïŧ ŧëšŧ çôþÿ ŧëšŧ ç⟧",
+  "batches.start.limits.noteWithoutSpend": "⟦Ɓàķëŕÿ çĥëçķš ŧĥëšë ƀëƒôŕë ïŧ šŧàŕŧš ëàçĥ ïššûë. Àñ ïššûë ŧĥàŧ ĥàš àļŕëàðÿ šŧàŕŧëð ïš ñôŧ çûŧ šĥôŕŧ, šô ŧĥë ļàšŧ ôñë çàñ ŕûñ þàšŧ ŧĥë ŧïɱë. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ ç⟧"
 }

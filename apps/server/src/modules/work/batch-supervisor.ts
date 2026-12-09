@@ -45,6 +45,7 @@ export type StepWorld = Readonly<{
   spentMicroUsd: bigint;
   /** Whether the starter may still start work here, read fresh this tick. */
   authorityOk: boolean;
+  spendLimitsEnforced: boolean;
   /** What became of the issue in the `started` state, when there is one. */
   current:
     | null
@@ -57,7 +58,8 @@ export type StepWorld = Readonly<{
 export type LimitReason =
   | "issues_reached"
   | "time_exhausted"
-  | "spend_exhausted";
+  | "spend_exhausted"
+  | "spend_limit_missing";
 
 export type FinishReason =
   | LimitReason
@@ -93,7 +95,7 @@ export function limitReached(
     StepBatch,
     "maxIssues" | "maxHours" | "maxSpendMicroUsd" | "startedAt" | "issues"
   >,
-  world: Pick<StepWorld, "now" | "spentMicroUsd">,
+  world: Pick<StepWorld, "now" | "spentMicroUsd" | "spendLimitsEnforced">,
 ): LimitReason | null {
   const merged =
     batch.issues.filter((issue) => issue.state === "merged").length;
@@ -102,11 +104,12 @@ export function limitReached(
     world.now.getTime() - batch.startedAt.getTime() >=
       batch.maxHours * MS_PER_HOUR
   ) return "time_exhausted";
-  if (
-    batch.maxSpendMicroUsd !== null &&
-    world.spentMicroUsd >= batch.maxSpendMicroUsd
-  ) return "spend_exhausted";
-  return null;
+  if (batch.maxSpendMicroUsd === null) {
+    return world.spendLimitsEnforced ? "spend_limit_missing" : null;
+  }
+  return world.spentMicroUsd >= batch.maxSpendMicroUsd
+    ? "spend_exhausted"
+    : null;
 }
 
 export function decideBatchStep(batch: StepBatch, world: StepWorld): Decision {

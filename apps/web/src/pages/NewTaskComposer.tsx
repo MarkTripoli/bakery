@@ -55,6 +55,7 @@ import {
   VIDEO_PRESET_ID,
 } from "./task-composer-labels.ts";
 import { CONTENT_TASK_TYPE } from "./content-task.ts";
+import { useSpendLimited } from "./use-spend-limits.ts";
 import {
   admissionRefusal,
   writeAdmissionRefusal,
@@ -316,6 +317,7 @@ export function NewTaskComposer(
     presets.data?.items.some((item) => isRepositoryFreePreset(item.id)) ===
       true;
   const [budgetTyped, setBudgetTyped] = useState(kept?.budgetTyped ?? false);
+  const spendLimited = useSpendLimited();
   const earlier = useEarlierBrief(
     initial?.submission ? undefined : target?.from,
     kept?.briefFrom,
@@ -595,12 +597,15 @@ export function NewTaskComposer(
     await navigate({ to: "/tasks/$taskId", params: { taskId } });
   };
 
+  const budgetInput = () =>
+    spendLimited ? { budgetLimitUsd: values.budget.trim() } : {};
+
   const repositoryTask = (): ComposerSubmission | null => {
     if (repository === undefined) return null;
     const profileId = repository.activeProfileId;
     if (
       !planning && preset !== undefined &&
-      (profileId === null || !validBudget(values.budget))
+      (profileId === null || (spendLimited && !validBudget(values.budget)))
     ) {
       return null;
     }
@@ -627,14 +632,14 @@ export function NewTaskComposer(
         presetId: preset.id,
         repositoryProfileId: profileId,
         executionMode: "repository",
-        budgetLimitUsd: values.budget.trim(),
+        ...budgetInput(),
         ...signOff,
       };
     return { task, run, ...(planning ? { brief: briefOf(task) } : {}) };
   };
 
   const writingTask = (presetId: RunCreate["presetId"]) =>
-    validBudget(values.budget)
+    !spendLimited || validBudget(values.budget)
       ? {
         task: {
           taskType: CONTENT_TASK_TYPE,
@@ -645,7 +650,7 @@ export function NewTaskComposer(
         run: {
           presetId,
           executionMode: "cloud_only" as const,
-          budgetLimitUsd: values.budget.trim(),
+          ...budgetInput(),
           ...(mediaConnections.length > 1 ? { mediaConnectionId } : {}),
         },
       } satisfies ComposerSubmission
@@ -853,6 +858,7 @@ export function NewTaskComposer(
       )}
       <DropArea onFiles={adding}>
         <UI.TaskComposerForm
+          withBudget={spendLimited}
           attachments={
             <>
               <TargetFile

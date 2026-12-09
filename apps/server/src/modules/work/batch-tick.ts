@@ -1,5 +1,5 @@
 import type { Inngest } from "inngest";
-import { appendAudit } from "@bakery/persistence";
+import { appendAudit, spendLimitsEnforced } from "@bakery/persistence";
 import { StandardError } from "@bakery/contracts/http";
 import {
   type PgDatabase,
@@ -406,6 +406,8 @@ async function superviseOne(
         organizationId,
         batch.startedBy,
       ),
+      spendLimitsEnforced: batch.maxSpendUsd === null &&
+        await spendLimitsEnforced(transaction, organizationId),
       current,
     };
     const decision = decideBatchStep(step, world);
