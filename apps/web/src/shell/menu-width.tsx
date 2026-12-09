@@ -33,6 +33,7 @@ export function useMenuWidth(active: boolean) {
           chipText={chip}
           collapsed={menu.collapsed}
           collapseBelow={UI.MENU_COLLAPSE_BELOW}
+          railWidth={UI.MENU_RAIL}
           onResize={sidebars.resizeMenu}
           onReset={sidebars.resetMenu}
           onToggle={sidebars.toggleMenu}

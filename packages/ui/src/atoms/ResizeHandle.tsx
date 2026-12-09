@@ -14,6 +14,7 @@ export type ResizeHandleProps = Readonly<{
   chipText: string;
   collapsed?: boolean;
   collapseBelow?: number;
+  railWidth?: number;
   onResize: (width: number, source: "drag" | "key") => void;
   onReset: () => void;
   onToggle?: () => void;
@@ -31,6 +32,7 @@ export function ResizeHandle(
     onReset,
     onResize,
     onToggle,
+    railWidth,
     title,
     value,
     valueText,
@@ -42,7 +44,10 @@ export function ResizeHandle(
     if (event.button !== 0) return;
     event.preventDefault();
     event.currentTarget.setPointerCapture(event.pointerId);
-    start.current = { x: event.clientX, value };
+    start.current = {
+      x: event.clientX,
+      value: collapsed && railWidth !== undefined ? railWidth : value,
+    };
     setDragging(true);
     document.documentElement.dataset.resizing = "true";
   };
@@ -56,7 +61,8 @@ export function ResizeHandle(
         onToggle();
         return;
       }
-      if (collapsed && wanted >= min) onToggle();
+      if (collapsed && wanted < min) return;
+      if (collapsed) onToggle();
     }
     onResize(Math.round(Math.min(max, Math.max(min, wanted))), "drag");
   };
@@ -88,6 +94,7 @@ export function ResizeHandle(
       aria-valuetext={valueText}
       className={`ui-resize-handle ui-resize-handle--${edge}`}
       data-state={dragging ? "dragging" : "idle"}
+      data-collapsed={collapsed ? "true" : undefined}
       data-ui-component="resizeHandle"
       data-variant={edge}
       onDoubleClick={onReset}
