@@ -19,6 +19,7 @@ import { GIT_EXECUTABLE } from "./git-executable.ts";
 import {
   defaultGitSpawn,
   type GitKillLimits,
+  gitHooksOffEnvironment,
   runGitRaw,
 } from "./git-process.ts";
 import {
@@ -657,7 +658,6 @@ export class HarnessGitError extends Error {
  * and a diff of a large candidate, and exists only so a wedged git ends.
  */
 export const HARNESS_GIT_TIMEOUT_MS = 5 * 60 * 1000;
-const HARNESS_GIT_HOOKS_OFF = ["-c", "core.hooksPath=/dev/null"] as const;
 
 /**
  * Runs one git command in `cwd` and returns its bytes. A call that passes its
@@ -679,11 +679,11 @@ export async function runHarnessGit(
     defaultGitSpawn,
     options.executable ?? GIT_EXECUTABLE,
     cwd,
-    [...HARNESS_GIT_HOOKS_OFF, ...args],
+    args,
     options.timeoutMs ?? HARNESS_GIT_TIMEOUT_MS,
     undefined,
     options.limits,
-    options.env,
+    gitHooksOffEnvironment(options.env),
   );
   if (outcome.kind !== "done") {
     return {
