@@ -106,6 +106,16 @@ test.describe("the card of hosts the checks may reach", () => {
     );
     await shot(page, "hosts-card-archived");
   });
+
+  test("a developer on an archived repository is told it is archived, not that only administrators can change the hosts", async ({ page }) => {
+    await open(page, { role: "developer", archived: true });
+    await expect(change(page)).toHaveCount(0);
+    const note = card(page).getByTestId("check-hosts-note");
+    await expect(note).toContainText(
+      "This repository is archived, so its hosts can't be changed.",
+    );
+    await expect(note).not.toContainText("Only organization administrators");
+  });
 });
 
 test.describe("changing the hosts", () => {

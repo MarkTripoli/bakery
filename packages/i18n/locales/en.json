@@ -8431,6 +8431,7 @@
   "tasks.checks.blockedHost.bodyUnknown": "This repository's checks can only reach the hosts allowed in repository setup.",
   "tasks.checks.blockedHost.askAdmin": "Ask an organization administrator to allow {count, plural, one {it} other {them}}.",
   "tasks.checks.blockedHost.askAdminUnknown": "Ask an organization administrator to open repository setup.",
+  "tasks.checks.blockedHost.archived": "This repository is archived, so its hosts can't be changed.",
   "tasks.checks.blockedHost.allow.one": "Allow {host} in repository setup",
   "tasks.checks.blockedHost.allow.many": "Allow these hosts in repository setup",
   "tasks.checks.blockedHost.open": "Open repository setup",

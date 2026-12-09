@@ -17,8 +17,13 @@ const copyOf = (
   blocked: ReturnType<typeof check>[],
   mayAllow: boolean,
   allowed: string[] = [],
+  archived = false,
 ) =>
-  blockedHostCopy(t as never, blocked, { mayAllow, allowed: new Set(allowed) });
+  blockedHostCopy(t as never, blocked, {
+    mayAllow,
+    archived,
+    allowed: new Set(allowed),
+  });
 
 test("an admin is sent to allow the one host a check needed", () => {
   const copy = copyOf([check("Install", ["jsr.io"])], true);
@@ -156,4 +161,15 @@ test("the line for another failed check keeps the allowed hosts first", () => {
     "jsr.io",
   ]);
   assertEquals(copy.alsoLine, copy.allowedLine);
+});
+
+test("an archived repository says its hosts cannot be changed and never offers the link", () => {
+  const copy = copyOf([check("Install", ["jsr.io"])], false, [], true);
+  assertEquals(copy.action, "tell");
+  assertEquals(copy.askAdmin, "archived()");
+  assertEquals(copy.body.includes("askAdmin("), false);
+  assertEquals(
+    copyOf([check("Install", [])], false, [], true).askAdmin,
+    "archived()",
+  );
 });

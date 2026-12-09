@@ -10117,5 +10117,6 @@
   "tasks.checks.blockedHost.allowedNow": "⟪{hosts} {count, plural, one {is allowed now} other {are allowed now}}. Run the checks again to use {count, plural, one {it} other {them}}.⟫",
   "tasks.checks.blockedHost.also": "⟪It also needed {hosts}, which {count, plural, one {is} other {are}} blocked.⟫",
   "tasks.checks.blockedHost.alsoUnknown": "⟪It also tried to reach the network and was blocked.⟫",
-  "projects.repository.check.reason.blockedHost": "⟪{check} needed {hosts}, which checks can't reach. Allow {count, plural, one {it} other {them}} in {link} below, then check again.⟫"
+  "projects.repository.check.reason.blockedHost": "⟪{check} needed {hosts}, which checks can't reach. Allow {count, plural, one {it} other {them}} in {link} below, then check again.⟫",
+  "tasks.checks.blockedHost.archived": "⟪This repository is archived, so its hosts can't be changed.⟫"
 }

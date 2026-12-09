@@ -358,6 +358,7 @@ type Scenario = {
   role?: "admin" | "developer" | "viewer";
   trace?: ReturnType<typeof traceBody>;
   checkHosts?: string[];
+  repositoryArchived?: boolean;
 };
 const traceBody = (over: Record<string, unknown> = {}) => ({
   runId,
@@ -641,6 +642,30 @@ async function mockDelivery(page: Page, scenario: Scenario) {
           organizationId: MOCK_ORGANIZATION_ID,
           role: scenario.role ?? "admin",
           capabilities: ["run:write"],
+        },
+      }),
+  );
+  await page.route(
+    (url) => url.pathname === `/v1/repositories/${uuid(5)}`,
+    (route) =>
+      route.fulfill({
+        json: {
+          id: uuid(5),
+          applicationId: uuid(4),
+          slug: "api-service",
+          integrationConnectionId: uuid(8),
+          providerRepoId: "5001",
+          owner: "acme",
+          name: "api-service",
+          defaultBranch: "main",
+          activeProfileId: null,
+          nextProfileRevision: 1,
+          archivedAt: scenario.repositoryArchived === true
+            ? "2026-01-01T12:00:00.000Z"
+            : null,
+          createdAt: "2026-01-01T00:00:00.000Z",
+          updatedAt: "2026-01-01T00:00:00.000Z",
+          version: 1,
         },
       }),
   );
@@ -4799,12 +4824,50 @@ test.describe("a check that needed a host it may not reach", () => {
     const allow = now.getByRole("link", {
       name: "Allow jsr.io in repository setup",
     });
-    await expect(allow).toBeVisible();
+    const tell = now.getByRole("button", {
+      name: "Tell Bakery what to change",
+    });
+    for (const [width, height] of [[1440, 900], [390, 844]]) {
+      await page.setViewportSize({ width: width!, height: height! });
+      await expect(allow).toBeVisible();
+      await expect(allow).toHaveAttribute("data-variant", "button");
+      await expect(tell).toBeVisible();
+      await expect(tell).toHaveAttribute("data-variant", "primary");
+    }
     expect(await allow.getAttribute("href")).toContain("host=jsr.io");
-    await expect(
-      now.getByRole("button", { name: "Tell Bakery what to change" }),
-    ).toBeVisible();
   });
+
+  for (
+    const [who, role, scenario] of [
+      ["an administrator", "admin", KNOWN],
+      ["a developer", "developer", KNOWN],
+      ["an administrator with a mixed failure", "admin", MIXED],
+      ["a developer with a mixed failure", "developer", MIXED],
+    ] as const
+  ) {
+    test(`${who} on an archived repository is told its hosts cannot be changed and is offered no link`, async ({ page }) => {
+      const section = await openDelivery(page, {
+        ...scenario,
+        role,
+        repositoryArchived: true,
+      });
+      const now = section.getByTestId("delivery-now");
+      await expect(now).toContainText("jsr.io");
+      await expect(now).toContainText(
+        "This repository is archived, so its hosts can't be changed.",
+      );
+      await expect(now).not.toContainText("Ask an organization administrator");
+      await expect(now.getByRole("link", { name: /Allow jsr.io/ })).toHaveCount(
+        0,
+      );
+      await expect(
+        now.getByRole("link", { name: "Open repository setup" }),
+      ).toHaveCount(0);
+      await expect(
+        now.getByRole("button", { name: "Tell Bakery what to change" }),
+      ).toBeVisible();
+    });
+  }
 
   test("a developer with a mixed failure is told to ask an administrator and is offered no link", async ({ page }) => {
     const section = await openDelivery(page, { ...MIXED, role: "developer" });
@@ -4909,7 +4972,7 @@ for (const [size, width, height] of STILL_SIZES) {
   });
 }
 
-for (const scheme of ["dark"] as const) {
+for (const scheme of ["light", "dark"] as const) {
   for (const [size, width, height] of STILL_SIZES) {
     test(`still: blocked host not named, admin, ${size} ${scheme}`, async ({ page }) => {
       test.skip(STILLS === undefined, "BAKERY_STILLS_DIR is not set");
@@ -4934,25 +4997,27 @@ for (const scheme of ["dark"] as const) {
   }
 }
 
-for (const [size, width, height] of STILL_SIZES) {
-  test(`still: blocked host not named, admin, ${size} light`, async ({ page }) => {
-    test.skip(STILLS === undefined, "BAKERY_STILLS_DIR is not set");
-    test.setTimeout(laneBudgetMs(90_000));
-    await page.emulateMedia({ colorScheme: "light" });
-    await page.setViewportSize({ width, height });
-    await mockRun(page);
-    await stubStillsPage(page);
-    await mockDelivery(page, BLOCKED);
-    await page.goto(`/tasks/${id}`);
-    await expect(page.getByTestId("delivery-now")).toContainText(
-      "deno check tried to reach the network",
-    );
-    await page.setViewportSize({ width, height: TALL[size] });
-    await stillOfSection(
-      page,
-      `failure-unknown-admin-${
-        size === "1440" ? "desktop" : "phone"
-      }-light.png`,
-    );
-  });
+for (const scheme of ["light", "dark"] as const) {
+  for (const [size, width, height] of STILL_SIZES) {
+    test(`still: blocked host on an archived repository, admin, ${size} ${scheme}`, async ({ page }) => {
+      test.skip(STILLS === undefined, "BAKERY_STILLS_DIR is not set");
+      test.setTimeout(laneBudgetMs(90_000));
+      await page.emulateMedia({ colorScheme: scheme });
+      await page.setViewportSize({ width, height });
+      await mockRun(page);
+      await stubStillsPage(page);
+      await mockDelivery(page, { ...KNOWN, repositoryArchived: true });
+      await page.goto(`/tasks/${id}`);
+      await expect(page.getByTestId("delivery-now")).toContainText(
+        "This repository is archived, so its hosts can't be changed.",
+      );
+      await page.setViewportSize({ width, height: TALL[size] });
+      await stillOfSection(
+        page,
+        `failure-archived-admin-${
+          size === "1440" ? "desktop" : "phone"
+        }-${scheme}.png`,
+      );
+    });
+  }
 }

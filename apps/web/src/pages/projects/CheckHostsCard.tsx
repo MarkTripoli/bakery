@@ -150,7 +150,7 @@ export function CheckHostsCard(
             <UI.Text variant="muted">
               {translate("projects.repository.hosts.cache" as never)}
             </UI.Text>
-            {canManage && !archived ? null : (
+            {editable ? null : (
               <UI.Text
                 variant="muted"
                 data-check-hosts-note=""
@@ -158,7 +158,7 @@ export function CheckHostsCard(
                 tabIndex={-1}
               >
                 {translate(
-                  (canManage
+                  (archived
                     ? "projects.repository.hosts.archived"
                     : "projects.repository.hosts.adminOnly") as never,
                 )}

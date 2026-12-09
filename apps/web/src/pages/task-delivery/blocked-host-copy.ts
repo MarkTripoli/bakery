@@ -40,7 +40,11 @@ const hostsText = (t: Translate, hosts: readonly string[]): string => {
 export function blockedHostCopy(
   t: Translate,
   blocked: readonly BlockedHostCheck[],
-  state: Readonly<{ mayAllow: boolean; allowed: ReadonlySet<string> }>,
+  state: Readonly<{
+    mayAllow: boolean;
+    archived: boolean;
+    allowed: ReadonlySet<string>;
+  }>,
 ): BlockedHostCopy {
   const hosts = [
     ...new Set(
@@ -70,6 +74,8 @@ export function blockedHostCopy(
     });
   const askAdmin = state.mayAllow || (!unknown && stillBlocked.length === 0)
     ? null
+    : state.archived
+    ? t("tasks.checks.blockedHost.archived" as never)
     : unknown
     ? t("tasks.checks.blockedHost.askAdminUnknown" as never)
     : t("tasks.checks.blockedHost.askAdmin" as never, {

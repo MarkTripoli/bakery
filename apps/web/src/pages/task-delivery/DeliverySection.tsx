@@ -12,6 +12,7 @@ import {
   mergeEntriesQueryOptions,
   pullRequestsQueryOptions,
   repositoryCheckHostsQueryOptions,
+  repositoryQueryOptions,
   reviewFindingsQueryOptions,
   runChecksQueryOptions,
   runDeliveryDecisionsQueryOptions,
@@ -314,9 +315,17 @@ export function DeliverySection(
     enabled: enabled && blockedChecks !== undefined &&
       checkRepositoryId !== null,
   });
+  const checkRepositoryRead = useQuery({
+    ...repositoryQueryOptions(api, scope, checkRepositoryId ?? ""),
+    enabled: enabled && blockedChecks !== undefined &&
+      checkRepositoryId !== null,
+  });
+  const checkRepositoryArchived = checkRepositoryRead.data !== undefined &&
+    checkRepositoryRead.data.archivedAt !== null;
   const checkHosts = {
     repositoryId: checkRepositoryId,
-    mayAllow: access.data?.role === "admin",
+    archived: checkRepositoryArchived,
+    mayAllow: access.data?.role === "admin" && !checkRepositoryArchived,
     allowed: new Set(checkHostsRead.data?.hosts.map((entry) => entry.host)),
   };
   const refreshDecision = useCallback(async () => {
