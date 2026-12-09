@@ -9,7 +9,7 @@ import {
   OutputBatchSchema,
   outputDigest,
 } from "../../../packages/contracts/src/output.ts";
-import { summarizePatch } from "../../../apps/web/src/pages/patch-summary.ts";
+import { summarizePatch } from "../../../packages/ui/src/code-patch.ts";
 import type { Stack } from "./stack.ts";
 
 const outputLines = [
