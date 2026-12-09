@@ -111,14 +111,16 @@ const NATIVE_DIAGNOSTIC_MAX_LENGTH = 400;
 /** Single-line, printable, length-capped text safe to log for host triage. */
 export function boundedNativeDiagnostic(
   value: Uint8Array | string,
+  keep: "head" | "tail" = "head",
 ): string {
-  const text = typeof value === "string"
-    ? value
-    : new TextDecoder().decode(value.subarray(0, 4096));
+  const text = typeof value === "string" ? value : new TextDecoder().decode(
+    keep === "tail" ? value.subarray(-4096) : value.subarray(0, 4096),
+  );
   const flat = text.replace(/[^\x20-\x7e]+/g, " ").trim();
-  return flat.length > NATIVE_DIAGNOSTIC_MAX_LENGTH
-    ? `${flat.slice(0, NATIVE_DIAGNOSTIC_MAX_LENGTH)}...`
-    : flat;
+  if (flat.length <= NATIVE_DIAGNOSTIC_MAX_LENGTH) return flat;
+  return keep === "tail"
+    ? `...${flat.slice(-NATIVE_DIAGNOSTIC_MAX_LENGTH)}`
+    : `${flat.slice(0, NATIVE_DIAGNOSTIC_MAX_LENGTH)}...`;
 }
 
 export class NativeExecutorError extends Error {

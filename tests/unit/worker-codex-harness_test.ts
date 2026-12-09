@@ -27,7 +27,7 @@ import {
   PINNED_SKILL_TEXT,
   pinnedSkill,
 } from "../helpers/harness-skill-fixture.ts";
-import { writeFile, chmod, stat, readFile, rm } from "node:fs/promises";
+import { chmod, mkdir, readFile, rm, stat, writeFile } from "node:fs/promises";
 import process from "node:process";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
@@ -253,19 +253,21 @@ test("Codex reports a failed reset after refusing a secret patch (#159)", async 
   const canary = "canary-secret-Zq81xPLm47vN";
   const scratch = await prepareScratchRepository("bakery-codex-reset-");
   const executable = `${scratch.dir}/fake-codex`;
-  // The hook runs after the harness commit and holds the index lock, so the
-  // reset that drops the refused patch exits non-zero.
-  const hook = `${scratch.dir}/.git/hooks/post-commit`;
-  await writeFile(
-    hook,
-    '#!/bin/sh\ntouch "$(git rev-parse --git-dir)/index.lock"\n',
-  );
-  await chmod(hook, 0o755);
+  await mkdir(`${scratch.dir}/locked`);
+  await writeFile(`${scratch.dir}/locked/keep.txt`, "kept\n");
+  await promisify(execFile)("git", ["add", "locked/keep.txt"], {
+    cwd: scratch.dir,
+  });
+  await promisify(execFile)("git", ["commit", "-m", "add locked file"], {
+    cwd: scratch.dir,
+  });
   await writeFile(
     executable,
     `#!/bin/sh
 if [ "\${1:-}" = "--version" ]; then echo 'codex-cli 0.0.0-fake'; exit 0; fi
 printf '%s\\n' '${canary}' > '${scratch.dir}/leak.txt'
+rm '${scratch.dir}/locked/keep.txt'
+chmod 555 '${scratch.dir}/locked'
 exit 0
 `,
   );
@@ -282,6 +284,7 @@ exit 0
     }).execute(await assignment(scratch.dir), new AbortController().signal);
   } finally {
     console.error = original;
+    await chmod(`${scratch.dir}/locked`, 0o755).catch(() => undefined);
   }
   // The step still fails with the secret fault, and the failed reset is
   // reported, without echoing the secret.

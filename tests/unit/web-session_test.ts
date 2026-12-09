@@ -458,6 +458,8 @@ function fakeApi(
     listRepositoryBranches: rejecting,
     getRepositoryCheckHosts: rejecting,
     putRepositoryCheckHosts: rejecting,
+    getRepositoryPreviewCommand: rejecting,
+    putRepositoryPreviewCommand: rejecting,
     createRepositoryProfile: rejecting,
     startRepositoryOnboarding: rejecting,
     getRepositoryOnboarding: rejecting,
