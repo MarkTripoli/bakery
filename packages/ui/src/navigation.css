@@ -312,7 +312,7 @@ a.bakery-application-rail__link:hover {
 .bakery-sidebar__action-hint {
   border: var(--border-default) solid var(--border);
   border-radius: var(--radius-sm);
-  color: var(--faint);
+  color: var(--subtle);
   flex: none;
   font: var(--step-tag) / var(--step-tag-leading) var(--font-ui);
   padding-inline: var(--space-1-5);
@@ -400,7 +400,7 @@ a.bakery-application-rail__link:hover {
 }
 
 .bakery-sidebar__section-label {
-  color: var(--faint);
+  color: var(--subtle);
   font: var(--step-ui) / var(--step-ui-leading) var(--font-ui);
   margin: var(--space-0);
   padding: var(--space-5) var(--space-2-5) var(--space-1-5);
@@ -491,6 +491,21 @@ a.bakery-application-rail__link:hover {
   min-inline-size: 0;
 }
 
+.bakery-workspace-switcher .ui-popover__content,
+.bakery-user-menu .ui-popover__content {
+  padding: var(--space-1);
+}
+
+.bakery-workspace-switcher .ui-popover__content > .ui-menu,
+.bakery-user-menu .ui-popover__content > .ui-menu {
+  box-shadow: none;
+}
+
+.bakery-sidebar--labelled .bakery-workspace-switcher .ui-popover__content,
+.bakery-sidebar--labelled .bakery-user-menu .ui-popover__content {
+  inline-size: 100%;
+}
+
 .bakery-workspace-switcher__trigger,
 .bakery-user-menu__trigger {
   align-items: center;
@@ -536,7 +551,7 @@ a.bakery-application-rail__link:hover {
 }
 
 .bakery-workspace-switcher__product {
-  color: var(--faint);
+  color: var(--subtle);
   font: var(--step-tag) / var(--step-tag-leading) var(--font-ui);
   white-space: nowrap;
 }
@@ -547,7 +562,7 @@ a.bakery-application-rail__link:hover {
 }
 
 .bakery-menu-heading {
-  color: var(--faint);
+  color: var(--subtle);
   font: var(--step-tag) / var(--step-tag-leading) var(--font-ui);
   margin: var(--space-0);
   padding: var(--space-1-5) var(--space-2);
@@ -583,7 +598,7 @@ a.bakery-application-rail__link:hover {
 }
 
 .bakery-workspace-switcher__option-note {
-  color: var(--faint);
+  color: var(--subtle);
   font: var(--step-tag) / var(--step-tag-leading) var(--font-ui);
 }
 
@@ -973,6 +988,10 @@ a.bakery-application-rail__link:hover {
   pointer-events: none;
   position: fixed;
   z-index: var(--layer-behind);
+}
+
+.bakery-app-shell--sheet:not([data-appearance]) .bakery-app-shell__column {
+  background-color: var(--card);
 }
 
 .bakery-app-shell:not([data-appearance], .bakery-app-shell--sheet)
@@ -1463,6 +1482,31 @@ a.bakery-application-rail__link:hover {
   inset-inline-end: auto;
   inset-inline-start: 0;
   max-inline-size: 100%;
+  padding: var(--space-3);
+}
+
+.bakery-app-shell__drawer .ui-sheet--side[open] {
+  display: flex;
+  flex-direction: column;
+}
+
+.bakery-app-shell__drawer .ui-dialog__content {
+  display: flex;
+  flex: 1 0 auto;
+  flex-direction: column;
+}
+
+.bakery-app-shell__drawer .ui-dialog__title,
+.bakery-app-shell__drawer .ui-feedback-dismiss:not(:focus-visible) {
+  block-size: 1px;
+  clip: rect(0 0 0 0);
+  clip-path: inset(50%);
+  inline-size: 1px;
+  min-block-size: var(--space-0);
+  min-inline-size: var(--space-0);
+  overflow: hidden;
+  position: absolute;
+  white-space: nowrap;
 }
 
 /* ArtboardShell: the pre-Paper-shell grid kept for synthetic artboard
@@ -2097,7 +2141,7 @@ a.bakery-application-rail__link:hover {
   padding-inline: var(--space-1);
 }
 .ui-settings-section__note {
-  color: var(--faint);
+  color: var(--subtle);
   font: var(--step-ui) / var(--step-ui-leading) var(--font-ui);
 }
 .ui-settings-section__card {
@@ -2116,7 +2160,7 @@ a.bakery-application-rail__link:hover {
   inline-size: 100%;
   margin-inline: auto;
   max-inline-size: calc(var(--layout-form) - var(--space-5));
-  padding-block: var(--space-6) var(--space-10);
+  padding-block: var(--space-0) var(--space-10);
 }
 .ui-settings-content[data-variant="landing"]
   > .ui-auth-heading

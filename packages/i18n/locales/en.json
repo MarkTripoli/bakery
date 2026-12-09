@@ -9664,7 +9664,7 @@
   "shell.states.statusOfflineTitle": "You’re offline",
   "shell.states.historyOffline": "You’re offline. The history loads when the connection is back.",
   "shell.states.areaOffline": "You’re offline. This loads when the connection is back.",
-  "shell.states.areaOfflineWork": "You’re offline. Work loads when the connection is back.",
+  "shell.states.areaOfflineWork": "You’re offline. Tasks load when the connection is back.",
   "shell.states.areaOfflineIssues": "You’re offline. Issues load when the connection is back.",
   "shell.states.areaOfflineProjects": "You’re offline. Repositories load when the connection is back.",
   "shell.states.areaOfflineDelivery": "You’re offline. Results load when the connection is back.",

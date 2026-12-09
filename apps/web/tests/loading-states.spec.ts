@@ -140,7 +140,7 @@ test.describe("loading states", () => {
     await slowOrganizations(page, 1500);
     await page.goto("/tasks/t-1");
     await expect(skeleton(page)).toBeVisible();
-    await expect(page.getByRole("banner")).toContainText("Work");
+    await expect(page.getByRole("banner")).toContainText("Tasks");
     await expect(page.getByRole("banner")).not.toContainText("Bakery");
   });
 

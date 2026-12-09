@@ -8998,7 +8998,6 @@
   "tasks.run.activity.steeredLabel": "⟪Steered⟫",
   "library.editor.team.notice": "⟪Runs can't start this team yet. Make every seat an agent.⟫",
   "shell.states.areaOffline": "⟪You’re offline. This loads when the connection is back.⟫",
-  "shell.states.areaOfflineWork": "⟪You’re offline. Work loads when the connection is back.⟫",
   "shell.states.areaOfflineIssues": "⟪You’re offline. Issues load when the connection is back.⟫",
   "shell.states.areaOfflineMachines": "⟪You’re offline. Machines load when the connection is back.⟫",
   "shell.states.areaOfflineLibrary": "⟪You’re offline. The library loads when the connection is back.⟫",
@@ -9857,5 +9856,6 @@
   "projects.repository.check.startFailure.action.openIntegrations": "⟪Open Connections⟫",
   "integrations.slack.unregisteredLink": "⟪Open installation connections⟫",
   "shell.states.areaOfflineProjects": "⟪You’re offline. Repositories load when the connection is back.⟫",
-  "shell.states.areaOfflineDelivery": "⟪You’re offline. Results load when the connection is back.⟫"
+  "shell.states.areaOfflineDelivery": "⟪You’re offline. Results load when the connection is back.⟫",
+  "shell.states.areaOfflineWork": "⟪You’re offline. Tasks load when the connection is back.⟫"
 }

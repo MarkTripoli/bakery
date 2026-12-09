@@ -91,7 +91,9 @@ export function SettingsIndexPage() {
   ): SettingsIndexItem => ({
     id,
     href,
-    icon: <UI.IconGlyph name={icon} />,
+    icon: icon === "repository"
+      ? <UI.ProviderMark name="GitHub" provider="github" />
+      : <UI.IconGlyph name={icon} />,
     title: translate(title),
     description,
     summary: summary ? translate(summary.id, summary.values) : undefined,

@@ -1,5 +1,4 @@
 import { expect, test } from "@playwright/test";
-import { openAccountMenu } from "./helpers/shell-navigation.ts";
 import {
   MOCK_ORGANIZATION_ID,
   mockAuthenticatedSession,
@@ -41,11 +40,6 @@ test.describe("theme bootstrap and preference", () => {
   });
 
   test("persists an explicit selection and restores it on reload", async ({ page }) => {
-    // Unlike the OS-preference tests above (which only assert the
-    // pre-React bootstrap attribute, set before any route ever resolves),
-    // this test uses the real theme control in the shell's account menu, inside the
-    // authenticated shell — `/` is a protected route, so it needs a mocked
-    // session to render past `/sign-in` (see mock-session.ts's doc comment).
     await mockAuthenticatedSession(page);
     await page.addInitScript(() => {
       if (!sessionStorage.getItem("theme-test-initialized")) {
@@ -55,8 +49,7 @@ test.describe("theme bootstrap and preference", () => {
     });
     await page.emulateMedia({ colorScheme: "dark" });
     await page.goto("/");
-    await (await openAccountMenu(page, "Fixture Admin"))
-      .getByRole("button", { name: "Use light theme" }).click();
+    await page.getByRole("button", { name: "Use light theme" }).click();
     await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
     await expect.poll(() =>
       page.evaluate(() => localStorage.getItem("bakery.theme.v1"))

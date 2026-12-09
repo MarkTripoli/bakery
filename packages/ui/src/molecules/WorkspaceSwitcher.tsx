@@ -20,6 +20,7 @@ export type WorkspaceSwitcherProps = {
   options: readonly WorkspaceOption[];
   more?: MenuItem;
   onSelect?: (id: string) => void;
+  onOpenChange?: (open: boolean) => void;
   state?: "default" | "open";
   variant?: "full" | "compact";
 };
@@ -28,6 +29,7 @@ export function WorkspaceSwitcher(
   {
     label,
     more,
+    onOpenChange,
     onSelect,
     options,
     product,
@@ -82,7 +84,10 @@ export function WorkspaceSwitcher(
       <Popover
         label={label}
         triggerLabel={visibleName ? `${visibleName}, ${label}` : undefined}
-        onOpenChange={setOpen}
+        onOpenChange={(next) => {
+          setOpen(next);
+          onOpenChange?.(next);
+        }}
         open={open}
         trigger={
           <span

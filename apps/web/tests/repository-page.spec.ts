@@ -447,7 +447,7 @@ test.describe("who may change it, and what the page cannot know", () => {
     await expect(page.getByTestId("setup-connection")).toContainText(
       "The acme-org connection is not working",
     );
-    await page.getByRole("button", { name: "Open Integrations" }).click();
+    await page.getByRole("button", { name: "Open Connections" }).click();
     await expect(page).toHaveURL(/\/settings\/organization\/integrations/);
   });
 
@@ -464,7 +464,7 @@ test.describe("who may change it, and what the page cannot know", () => {
   test("a repository that is not there, not allowed, or failing each say so", async ({ page }) => {
     await open(page, { repositoryStatus: 404 });
     await expect(page.getByText("Repository not found")).toBeVisible();
-    await page.getByRole("button", { name: "Back to Projects" }).click();
+    await page.getByRole("button", { name: "Back to Repositories" }).click();
     await expect(page).toHaveURL(/\/projects$/);
   });
 
@@ -1213,7 +1213,7 @@ test.describe("the readiness check", () => {
       [
         "source_unreadable",
         "Bakery cannot read this repository from GitHub. Check that your GitHub connection still includes it.",
-        "Open Integrations",
+        "Open Connections",
         "/settings/organization/integrations",
       ],
     ] as const

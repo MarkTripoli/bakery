@@ -2967,17 +2967,15 @@ test.describe("participants and live updates", () => {
   });
 });
 
-test("the trail leads back to Workspace and Work and names the task as the current page", async ({ page, isMobile }) => {
+test("the trail leads back to Tasks and names the task as the current page", async ({ page, isMobile }) => {
   // The trail is in the top bar; a phone shows the page title there instead.
   test.skip(isMobile, "the top bar shows no trail on a phone");
   await open(page);
   const trail = page.getByRole("navigation", { name: "Breadcrumb" });
   const links = trail.getByRole("link");
-  await expect(links).toHaveCount(2);
-  await expect(links.first()).toHaveText("Workspace");
-  await expect(links.nth(1)).toContainText("Work");
+  await expect(links).toHaveCount(1);
+  await expect(links.first()).toContainText("Tasks");
   await expect(links.first()).toHaveAttribute("href", "/tasks");
-  await expect(links.nth(1)).toHaveAttribute("href", "/tasks");
   // The task's title, not its raw id, is the current page.
   const current = trail.locator("[aria-current=page]");
   await expect(current).toHaveCount(1);

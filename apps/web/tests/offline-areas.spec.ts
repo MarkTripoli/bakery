@@ -1,6 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
 import { followInApp, goOffline } from "./helpers/go-offline.ts";
-import { inboxFixture } from "./helpers/inbox-fixture.ts";
 import {
   MOCK_ORGANIZATION_ID,
   mockAuthenticatedSession,
@@ -117,30 +116,6 @@ for (
   });
 }
 
-test.describe("desktop: the bell popover first opened offline", () => {
-  test.use({ viewport: { width: 1440, height: 900 } });
-
-  test("says it loads later instead of drawing rows that are loading", async ({ page, context }) => {
-    await inboxFixture(page);
-    await page.goto("/notifications?view=mentions");
-    const bell = page.getByRole("button", { name: "Notifications, 3 unread" });
-    await expect(bell).toBeVisible();
-    await goOffline(page);
-    await bell.click();
-    const popover = page.locator('[data-ui-component="notificationPopover"]');
-    const line = popover.getByTestId("offline-read");
-    await expect(line).toHaveText(OFFLINE_LINE);
-    await expect(popover.locator("[data-ui-component=skeleton]"))
-      .toHaveCount(0);
-    await expect(popover.locator("[data-ui-component=scene]")).toHaveCount(0);
-    await page.mouse.move(40, 800);
-    await still(page, "offline-bell-popover");
-    await context.setOffline(false);
-    await expect(popover.getByText("Task 0", { exact: true })).toBeVisible();
-    await expect(line).toHaveCount(0);
-  });
-});
-
 async function emptyInstallation(page: Page) {
   await page.route(
     "**/v1/**",
@@ -201,7 +176,7 @@ test("the sidebar draws no placeholder for an organization it cannot read offlin
 });
 
 const AREAS = [
-  { name: "Work", path: "/tasks", read: "/v1/tasks", said: "Work loads" },
+  { name: "Tasks", path: "/tasks", read: "/v1/tasks", said: "Tasks load" },
   {
     name: "Issues",
     path: "/issues",
@@ -209,22 +184,25 @@ const AREAS = [
     said: "Issues load",
   },
   {
-    name: "Projects",
+    name: "Repositories",
     path: "/projects",
     read: "/v1/applications",
-    said: "Projects load",
+    said: "Repositories load",
+    from: "/settings",
   },
   {
-    name: "Delivery",
+    name: "Results",
     path: "/delivery",
     read: "/v1/metrics",
-    said: "Delivery loads",
+    said: "Results load",
+    from: "/settings",
   },
   {
     name: "Machines",
     path: "/machines",
     read: "/v1/workers",
     said: "Machines load",
+    from: "/settings",
   },
   {
     name: "Library",
@@ -241,9 +219,10 @@ test.describe("desktop: a sidebar area never read, opened offline", () => {
   for (const area of AREAS) {
     test(`${area.name} keeps its frame, says it loads later, then loads`, async ({ page, context }) => {
       await emptyInstallation(page);
-      await openShell(page, "/notifications");
-      const link = page.getByRole("link", { name: area.name, exact: true })
-        .first();
+      await openShell(page, area.from ?? "/notifications");
+      const link = area.from
+        ? page.locator(`main a[href="${area.path}"]`)
+        : page.getByRole("link", { name: area.name, exact: true }).first();
       await expect(link).toBeVisible();
       await goOffline(page);
       await link.click();
@@ -328,9 +307,9 @@ for (
     for (
       const target of [
         {
-          name: "Work",
+          name: "Tasks",
           path: "/tasks",
-          said: "Work loads",
+          said: "Tasks load",
         },
         {
           name: "a task",
@@ -359,7 +338,7 @@ for (
           .toHaveCount(0);
         await still(
           page,
-          target.name === "Work" ? "offline-work" : "offline-task",
+          target.name === "Tasks" ? "offline-work" : "offline-task",
         );
         await context.setOffline(false);
         await expect(line).toHaveCount(0);

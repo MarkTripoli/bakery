@@ -53,7 +53,10 @@ import {
   ORGANIZATIONS_PATH,
   SIGN_OUT_PATH,
 } from "../app/auth-required.tsx";
-import { ORGANIZATION_STORAGE_PATH } from "../app/auth-paths.ts";
+import {
+  isSettingsLandingPath,
+  ORGANIZATION_STORAGE_PATH,
+} from "../app/auth-paths.ts";
 import { isEditing } from "../app/focus.ts";
 import { useSidebarCollapsed } from "./sidebar-collapsed.ts";
 import { useShellShortcuts } from "./shell-shortcuts.ts";
@@ -135,9 +138,10 @@ function ShellSidebar(
     ...organizationQueryOptions(api, scope),
     enabled: inOrganization,
   });
+  const [organizationsWanted, setOrganizationsWanted] = useState(false);
   const memberships = useQuery({
     ...organizationsListQueryOptions(api, scope),
-    enabled: inOrganization,
+    enabled: inOrganization && organizationsWanted,
   });
   const recentTasks = useRecentTasks(inOrganization);
   const sessionIdentity = session.status === "authenticated"
@@ -301,6 +305,7 @@ function ShellSidebar(
               void navigate({ to: ORGANIZATIONS_PATH });
             } else if (!fixture) onSwitchOrganization(id);
           }}
+          onOpenChange={(open) => open && setOrganizationsWanted(true)}
           options={organizationOptions}
           product={translate("shell.navigation.productName")}
           variant={compact ? "compact" : "full"}
@@ -656,58 +661,55 @@ function ShellFrame() {
       navigationLabel={translate("shell.navigation.menu")}
       navigationOpen={navigationOpen}
       onNavigationOpenChange={setNavigationOpen}
-      sectionNavigation={
-        /* The phone and tablet picker is not drawn while Bakery is being
-          updated; the desktop list is part of the frame and stays (#59). */
-        update.updating && viewport !== "desktop"
-          ? undefined
-          : fixtureSettings
-          ? (
-            <SettingsNavigation
-              currentPath={pathname}
-              onNavigate={onNavigate}
-              viewport={viewport}
-            />
-          )
-          : installationSettings
-          ? (
-            <InstallationSettingsNavigation
-              currentPath={pathname === "/installation/audit" ||
-                  (pathname === "/installation/monitoring" ||
-                    pathname.startsWith("/installation/monitoring/")) ||
-                  (pathname === "/installation/sandbox-providers" ||
-                    pathname.startsWith("/installation/sandbox-providers/")) ||
-                  pathname === "/installation/usage" ||
-                  pathname === "/installation/restore" ||
-                  pathname === "/installation/updates" ||
-                  pathname === "/installation/backups" ||
-                  pathname === INSTALLATION_INTEGRATIONS_PATH
-                ? pathname
-                : pathname === "/installation/backups/settings"
-                ? "/installation/backups"
-                : "/installation/settings"}
-              onNavigate={onNavigate}
-              viewport={viewport}
-            />
-          )
-          : organizationSettings
-          ? (
-            <OrganizationSettingsNavigation
-              currentPath={pathname}
-              onNavigate={onNavigate}
-              viewport={viewport}
-            />
-          )
-          : productionSettings
-          ? (
-            <ProductionSettingsNavigation
-              currentPath={pathname}
-              onNavigate={onNavigate}
-              viewport={viewport}
-            />
-          )
-          : undefined
-      }
+      sectionNavigation={isSettingsLandingPath(pathname) ||
+          update.updating && viewport !== "desktop"
+        ? undefined
+        : fixtureSettings
+        ? (
+          <SettingsNavigation
+            currentPath={pathname}
+            onNavigate={onNavigate}
+            viewport={viewport}
+          />
+        )
+        : installationSettings
+        ? (
+          <InstallationSettingsNavigation
+            currentPath={pathname === "/installation/audit" ||
+                (pathname === "/installation/monitoring" ||
+                  pathname.startsWith("/installation/monitoring/")) ||
+                (pathname === "/installation/sandbox-providers" ||
+                  pathname.startsWith("/installation/sandbox-providers/")) ||
+                pathname === "/installation/usage" ||
+                pathname === "/installation/restore" ||
+                pathname === "/installation/updates" ||
+                pathname === "/installation/backups" ||
+                pathname === INSTALLATION_INTEGRATIONS_PATH
+              ? pathname
+              : pathname === "/installation/backups/settings"
+              ? "/installation/backups"
+              : "/installation/settings"}
+            onNavigate={onNavigate}
+            viewport={viewport}
+          />
+        )
+        : organizationSettings
+        ? (
+          <OrganizationSettingsNavigation
+            currentPath={pathname}
+            onNavigate={onNavigate}
+            viewport={viewport}
+          />
+        )
+        : productionSettings
+        ? (
+          <ProductionSettingsNavigation
+            currentPath={pathname}
+            onNavigate={onNavigate}
+            viewport={viewport}
+          />
+        )
+        : undefined}
       sidebar={
         <ShellSidebar
           creatingTask={creatingTask}

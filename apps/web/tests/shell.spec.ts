@@ -2,10 +2,7 @@ import { readFileSync, renameSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import AxeBuilder from "@axe-core/playwright";
 import { expect, type Page, test } from "@playwright/test";
-import {
-  openAccountMenu,
-  revealShellNavigation,
-} from "./helpers/shell-navigation.ts";
+import { revealShellNavigation } from "./helpers/shell-navigation.ts";
 import {
   MOCK_ORGANIZATION_ID,
   mockAuthenticatedSession,
@@ -199,14 +196,21 @@ async function expectNoHorizontalOverflow(page: Page) {
 }
 
 async function expectSelectedParent(page: Page, path: string) {
-  if (path === "/settings" || path.startsWith("/settings/")) {
+  if (
+    path === "/settings" ||
+    path.startsWith("/__fixtures__/auth/section-index-")
+  ) {
+    await expect(page.locator(".bakery-section-navigation")).toHaveCount(0);
+    return;
+  }
+  if (path.startsWith("/settings/")) {
     const expectedHref = path.startsWith("/settings/sessions")
       ? "/settings/sessions"
       : path.startsWith("/settings/organization/integrations/clients")
       ? "/settings/organization/integrations"
       : path.startsWith("/settings/clients")
       ? "/settings/organization/integrations"
-      : path === "/settings" || path.startsWith("/settings/profile")
+      : path.startsWith("/settings/profile")
       ? "/settings/profile"
       : path.startsWith("/settings/security")
       ? "/settings/security"
@@ -381,14 +385,9 @@ async function assertRouteCase(
 ): Promise<void> {
   await mockAuthenticatedSession(page);
   await page.setViewportSize(viewport);
-  const phoneIndex = route.path === "/settings" &&
-    viewport.width < 744;
   await firstRender(() => page.goto(route.path), async (timeout) => {
     if (route.path === "/settings") {
-      await expect(page).toHaveURL(
-        phoneIndex ? "/settings" : "/settings/profile",
-        { timeout },
-      );
+      await expect(page).toHaveURL("/settings", { timeout });
     }
     await expect(page.locator("main h1")).toHaveCount(1, { timeout });
   });
@@ -396,9 +395,7 @@ async function assertRouteCase(
     page.locator(".bakery-section-navigation")
       .getByRole("link", { name: "Settings", exact: true }),
   ).toHaveCount(0);
-  if (!phoneIndex) {
-    await expectSelectedParent(page, route.path);
-  }
+  await expectSelectedParent(page, route.path);
   await expectNoHorizontalOverflow(page);
   const accessibility = await new AxeBuilder({ page }).analyze();
   expect(accessibility.violations, route.id).toEqual([]);
@@ -474,7 +471,7 @@ test("keeps shell navigation and route focus native", async ({ page }) => {
     .toBeFocused();
 
   // Paper's Work destination is the task queue (5J-0).
-  await page.getByRole("link", { name: "Work", exact: true }).click();
+  await page.getByRole("link", { name: "Tasks", exact: true }).click();
   await expect(page).toHaveURL("/tasks");
   await expect(page.locator("main h1")).toBeFocused();
 });
@@ -596,7 +593,7 @@ test.describe("settings routes and navigation", () => {
     await expect(
       navigation.getByRole("list", { name: "Organization" }).getByRole("link"),
     ).toHaveText(["Service accounts & tokens"]);
-    await expect(navigation.getByRole("link", { name: "Members & access" }))
+    await expect(navigation.getByRole("link", { name: "People" }))
       .toHaveCount(0);
     await shot(page, "settings-navigation-member");
   });
@@ -725,15 +722,17 @@ test.describe("settings routes and navigation", () => {
     await expect(
       navigation.getByRole("list", { name: "Organization" }).getByRole("link"),
     ).toHaveText([
-      "Members & access",
+      "People",
       "Agent sign-ins",
       "Service accounts & tokens",
       "Custom roles",
       "Plugins",
       "Default agents",
       "Repository rules",
-      "Integrations",
-      "Audit log",
+      "Connections",
+      "Activity log",
+      "Organization settings",
+      "Storage",
       "Single sign-on",
       "User provisioning",
     ]);
@@ -741,9 +740,8 @@ test.describe("settings routes and navigation", () => {
     await shot(page, "settings-navigation-grouped");
     await expect(navigation.getByRole("link", { name: "Machines" }))
       .toHaveCount(0);
-    await expect(
-      page.getByRole("link", { name: "Machines", exact: true }).first(),
-    ).toBeVisible();
+    await page.goto("/settings");
+    await expect(page.locator('main a[href="/machines"]')).toBeVisible();
   });
 
   test("on a phone the settings menu opens one sheet with both groups as headings", async ({ page }) => {
@@ -764,8 +762,8 @@ test.describe("settings routes and navigation", () => {
     )
       .toHaveCount(0);
     const links = sheet.getByRole("link");
-    await expect(links).toHaveCount(16);
-    for (let index = 0; index < 16; index += 1) {
+    await expect(links).toHaveCount(18);
+    for (let index = 0; index < 18; index += 1) {
       const clipped = await links.nth(index).evaluate((node) =>
         node.scrollWidth > node.clientWidth + 1
       );
@@ -773,33 +771,37 @@ test.describe("settings routes and navigation", () => {
     }
   });
 
-  test("a phone gets the section index at /settings and each row opens its page", async ({ page }) => {
+  test("a phone gets the Settings page at /settings and each row opens its page", async ({ page }) => {
     await mockAuthenticatedSession(page);
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto("/settings");
     await expect(page).toHaveURL("/settings");
     await expect(page.locator("main h1")).toHaveText("Settings");
     await expect(page.locator("main .ui-settings-index-row")).toHaveText([
-      /Profile/,
-      /Account & security/,
-      /Active sessions/,
-      /Appearance/,
-      /Your access/,
-      /Service accounts/,
+      /^Repositories/,
+      /^Machines/,
+      /^Agents/,
+      /^Connections/,
+      /^People/,
+      /^Activity log/,
+      /^Profile/,
+      /^Appearance/,
+      /^Sign-in and security/,
+      /^Server/,
     ]);
     await page.getByRole("link", { name: /Appearance/ }).click();
     await expect(page).toHaveURL("/settings/appearance");
   });
 
-  test("the Settings rail link and /settings land on Profile", async ({ page }) => {
+  test("the Settings rail link opens the Settings page, with no section column", async ({ page }) => {
     await mockAuthenticatedSession(page);
     await page.setViewportSize({ width: 1280, height: 960 });
-    await page.goto("/settings");
-    await expect(page).toHaveURL("/settings/profile");
     await page.goto("/tasks");
     await page.getByRole("link", { name: "Settings", exact: true }).click();
-    await expect(page).toHaveURL("/settings/profile");
+    await expect(page).toHaveURL("/settings");
+    await expect(page.locator("main h1")).toHaveText("Settings");
     await expect(page.locator("main h1")).toBeFocused();
+    await expect(page.locator(".bakery-section-navigation")).toHaveCount(0);
   });
 
   test("settings pages claim the breadcrumb region in the top bar", async ({ page }) => {
@@ -814,12 +816,11 @@ test.describe("settings routes and navigation", () => {
     );
   });
 
-  test("organization settings is reached from the account menu, outside the Settings tree", async ({ page }) => {
+  test("organization settings is reached from the Settings sections list", async ({ page }) => {
     await mockAuthenticatedSession(page);
     await page.setViewportSize({ width: 1280, height: 960 });
-    await page.goto("/tasks");
-    const menu = await openAccountMenu(page, "Fixture Admin");
-    await menu.getByRole("button", { name: "Organization settings" }).click();
+    await page.goto("/settings/profile");
+    await page.getByRole("link", { name: "Organization settings" }).click();
     await expect(page).toHaveURL("/organization/settings");
     await expect(page.locator("main h1")).toHaveText("Organization settings");
     await expect(page.locator("main h1")).toBeFocused();
@@ -830,7 +831,7 @@ test.describe("settings routes and navigation", () => {
     await expect(breadcrumb).toContainText("Organization settings");
   });
 
-  test("organization settings is reached from the workspace switcher", async ({ page }) => {
+  test("the workspace switcher only switches organization", async ({ page }) => {
     await mockAuthenticatedSession(page);
     await page.setViewportSize({ width: 1280, height: 960 });
     await page.goto("/tasks");
@@ -839,24 +840,31 @@ test.describe("settings routes and navigation", () => {
     const switcher = page.locator('[data-ui-component="workspaceSwitcher"]');
     await expect(switcher).toContainText("Fixture Org");
     await switcher.locator("button[aria-expanded]").click();
-    await page.getByRole("button", { name: "Organization settings" }).click();
-    await expect(page).toHaveURL("/organization/settings");
+    await expect(
+      page.getByRole("navigation", { name: "Switch organization" })
+        .getByRole("button"),
+    ).toHaveText([/Fixture Org/]);
   });
 });
 
-test("a long rail label stays whole beside its hint in the right-to-left test locale", async ({ page, isMobile }) => {
+test("a long rail label stays whole beside its unread count in the right-to-left test locale", async ({ page, isMobile }) => {
   test.skip(isMobile, "the rail is a wide-screen layout");
   await mockAuthenticatedSession(page);
   await mockUserPreferences(page, {
     effectiveLocale: "ar-XB",
     direction: "rtl",
   });
+  await page.route(
+    "**/v1/notifications/count*",
+    (route) => route.fulfill({ json: { unread: 120, revision: 1 } }),
+  );
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto("/settings/sessions");
   await expect(page.locator("html")).toHaveAttribute("lang", "ar-XB");
-  const label = page.locator(".bakery-application-rail__label", {
-    hasText: "Automations",
-  });
+  const badged = page.locator(".bakery-application-rail__link[data-badged]");
+  await expect(badged.locator(".bakery-application-rail__badge"))
+    .toContainText("99+");
+  const label = badged.locator(".bakery-application-rail__label");
   await expect(label).toBeVisible();
   const lines = await label.evaluate((element) => {
     const range = document.createRange();
@@ -903,18 +911,21 @@ test("the account and organization triggers stay one row when a name is long, an
   ) {
     const row = page.locator(trigger).first();
     await expect(row).toBeVisible();
-    // One row: nothing wraps below the avatar, and the chevron stays at the end.
     const name = row.locator("[class$='__name']");
     const rowBox = (await row.boundingBox())!;
     const nameBox = (await name.boundingBox())!;
     expect(nameBox.height).toBeLessThan(28);
     expect(rowBox.height).toBeLessThan(60);
-    const chevron = row.locator("svg.ui-icon").last();
-    const chevronBox = (await chevron.boundingBox())!;
-    expect(chevronBox.x + chevronBox.width).toBeLessThanOrEqual(
-      rowBox.x + rowBox.width,
-    );
-    expect(chevronBox.x).toBeGreaterThanOrEqual(nameBox.x + nameBox.width - 1);
+    if (trigger === ".bakery-workspace-switcher__trigger") {
+      const chevron = row.locator("svg.ui-icon").last();
+      const chevronBox = (await chevron.boundingBox())!;
+      expect(chevronBox.x + chevronBox.width).toBeLessThanOrEqual(
+        rowBox.x + rowBox.width,
+      );
+      expect(chevronBox.x).toBeGreaterThanOrEqual(
+        nameBox.x + nameBox.width - 1,
+      );
+    }
   }
   await shot(page, "account-trigger-long-name");
   const person = page.locator(".bakery-user-menu__name");

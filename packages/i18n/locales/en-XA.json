@@ -8998,7 +8998,6 @@
   "tasks.run.activity.steeredLabel": "⟦Šŧëëŕëð…⟧",
   "library.editor.team.notice": "⟦Ŕûñš çàñ'ŧ šŧàŕŧ ŧĥïš ŧëàɱ ÿëŧ. Ṁàķë ëṽëŕÿ šëàŧ àñ àĝëñŧ. ŧëšŧ çôþÿ ŧëšŧ çô⟧",
   "shell.states.areaOffline": "⟦Ÿôû’ŕë ôƒƒļïñë. Ŧĥïš ļôàðš ŵĥëñ ŧĥë çôññëçŧïôñ ïš ƀàçķ. ŧëšŧ çôþÿ ŧëšŧ çô⟧",
-  "shell.states.areaOfflineWork": "⟦Ÿôû’ŕë ôƒƒļïñë. Ŵôŕķ ļôàðš ŵĥëñ ŧĥë çôññëçŧïôñ ïš ƀàçķ. ŧëšŧ çôþÿ ŧëšŧ çô⟧",
   "shell.states.areaOfflineIssues": "⟦Ÿôû’ŕë ôƒƒļïñë. Ïššûëš ļôàð ŵĥëñ ŧĥë çôññëçŧïôñ ïš ƀàçķ. ŧëšŧ çôþÿ ŧëšŧ çô⟧",
   "shell.states.areaOfflineMachines": "⟦Ÿôû’ŕë ôƒƒļïñë. Ṁàçĥïñëš ļôàð ŵĥëñ ŧĥë çôññëçŧïôñ ïš ƀàçķ. ŧëšŧ çôþÿ ŧëšŧ çôþ⟧",
   "shell.states.areaOfflineLibrary": "⟦Ÿôû’ŕë ôƒƒļïñë. Ŧĥë ļïƀŕàŕÿ ļôàðš ŵĥëñ ŧĥë çôññëçŧïôñ ïš ƀàçķ. ŧëšŧ çôþÿ ŧëšŧ çôþÿ⟧",
@@ -9857,5 +9856,6 @@
   "projects.repository.check.startFailure.action.openIntegrations": "⟦Ôþëñ Çôññëçŧïôñš ŧëš⟧",
   "integrations.slack.unregisteredLink": "⟦Ôþëñ ïñšŧàļļàŧïôñ çôññëçŧïôñš ŧëšŧ çôþ⟧",
   "shell.states.areaOfflineProjects": "⟦Ÿôû’ŕë ôƒƒļïñë. Ŕëþôšïŧôŕïëš ļôàð ŵĥëñ ŧĥë çôññëçŧïôñ ïš ƀàçķ. ŧëšŧ çôþÿ ŧëšŧ çôþÿ⟧",
-  "shell.states.areaOfflineDelivery": "⟦Ÿôû’ŕë ôƒƒļïñë. Ŕëšûļŧš ļôàð ŵĥëñ ŧĥë çôññëçŧïôñ ïš ƀàçķ. ŧëšŧ çôþÿ ŧëšŧ çô⟧"
+  "shell.states.areaOfflineDelivery": "⟦Ÿôû’ŕë ôƒƒļïñë. Ŕëšûļŧš ļôàð ŵĥëñ ŧĥë çôññëçŧïôñ ïš ƀàçķ. ŧëšŧ çôþÿ ŧëšŧ çô⟧",
+  "shell.states.areaOfflineWork": "⟦Ÿôû’ŕë ôƒƒļïñë. Ŧàšķš ļôàð ŵĥëñ ŧĥë çôññëçŧïôñ ïš ƀàçķ. ŧëšŧ çôþÿ ŧëšŧ çô⟧"
 }

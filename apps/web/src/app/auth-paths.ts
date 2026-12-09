@@ -124,6 +124,11 @@ const SETTINGS_FIXTURE_PREFIXES = [
   "clients-",
 ] as const;
 
+export function isSettingsLandingPath(pathname: string): boolean {
+  return pathname === "/settings" ||
+    pathname.startsWith("/__fixtures__/auth/section-index-");
+}
+
 export function isSettingsPath(pathname: string): boolean {
   if (pathname === "/settings" || pathname.startsWith("/settings/")) {
     return true;

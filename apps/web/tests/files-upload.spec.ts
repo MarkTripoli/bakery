@@ -375,7 +375,7 @@ test("on a phone a folder page names the folder Upload saves into (#446)", async
   test.skip(page.viewportSize()!.width >= 600);
   await uploadServer(page, writable());
   await page.goto(FOLDER);
-  const back = page.getByRole("link", { name: "Back to Projects" });
+  const back = page.getByRole("link", { name: "Back to Repositories" });
   const title = page.getByRole("heading", { name: "web-app", level: 1 });
   const button = page.getByRole("button", { name: "Upload", exact: true });
   await expect(button).toBeVisible();
