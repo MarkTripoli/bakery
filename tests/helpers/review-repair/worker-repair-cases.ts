@@ -364,7 +364,7 @@ export function registerWorkerRepairCases(): void {
           assert(result.headSha !== repository.revision);
           assertEquals(
             await gitText(repository.dir, ["log", "-1", "--format=%s"]),
-            `bakery: repair ${repository.revision}`,
+            `fix: repair ${repository.revision}`,
           );
           assertEquals(
             await gitText(repository.dir, ["rev-parse", "HEAD~1"]),
@@ -635,7 +635,7 @@ export function registerWorkerRepairCases(): void {
         );
         assertEquals(
           repairCommitMessage(request.revision),
-          `bakery: repair ${repository.revision}`,
+          `fix: repair ${repository.revision}`,
         );
         const prompt = buildRepairPrompt(request);
         assertStringIncludes(prompt, '"deno"');
