@@ -17,6 +17,7 @@
     "./skill-storage-reasons": "./src/skill-storage-reasons.ts",
     "./publish-refusals": "./src/publish-refusals.ts",
     "./quota-reset": "./src/quota-reset.ts",
+    "./preview-tunnel": "./src/preview-tunnel.ts",
     "./freeform-tools": "./src/freeform-tools.ts",
     "./source-reasons": "./src/source-reasons.ts",
     "./task-target-types": "./src/task-target-types.ts",

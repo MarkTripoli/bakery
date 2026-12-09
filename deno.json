@@ -24,6 +24,7 @@
     "@bakery/contracts/skill-storage-reasons": "./packages/contracts/src/skill-storage-reasons.ts",
     "@bakery/contracts/publish-refusals": "./packages/contracts/src/publish-refusals.ts",
     "@bakery/contracts/quota-reset": "./packages/contracts/src/quota-reset.ts",
+    "@bakery/contracts/preview-tunnel": "./packages/contracts/src/preview-tunnel.ts",
     "@bakery/contracts/freeform-tools": "./packages/contracts/src/freeform-tools.ts",
     "@bakery/contracts/source-reasons": "./packages/contracts/src/source-reasons.ts",
     "@bakery/contracts/organization-invitations": "./packages/contracts/src/organization-invitations.ts",

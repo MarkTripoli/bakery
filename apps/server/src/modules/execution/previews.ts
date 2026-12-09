@@ -59,6 +59,15 @@ export async function workerPreviewRoute(
         input.workerSessionGeneration,
       );
       assertActiveLease(attempt, identity, tokenHash, input.fence);
+      const tunnel = await transaction.query<{ tunneled: boolean }>(
+        `select preview_tunnel_at is not null as tunneled
+           from bakery.job_attempts
+          where organization_id = $1 and id = $2`,
+        [identity.host.organization_id, attempt.id],
+      );
+      if (tunnel.rows[0]?.tunneled !== true) {
+        throw new StandardError({ code: "PRECONDITION_FAILED" });
+      }
       const registered = await registerPreview(transaction, {
         organizationId: identity.host.organization_id,
         attemptId: attempt.id,
