@@ -9,7 +9,7 @@
 .ui-alert-banner,
 .ui-toast,
 .ui-error-state {
-  border: var(--border-default) solid var(--border-hairline);
+  border: var(--border-default) solid var(--border);
   border-radius: var(--radius-md);
   color: var(--ink-primary);
   font: var(--text-body);
@@ -167,7 +167,7 @@
 }
 
 .ui-alert-banner--information {
-  background: var(--bg-selected);
+  background: var(--accent-wash);
   border-color: transparent;
 }
 
@@ -400,7 +400,7 @@
   stroke-width: var(--icon-stroke-compact);
 }
 .ui-popover__trigger:hover {
-  background: var(--bg-subtle);
+  background: var(--muted);
 }
 
 .ui-empty-state {
@@ -447,12 +447,12 @@
 .ui-skeleton {
   animation: ui-skeleton-pulse var(--duration-disclosure) var(--ease-standard)
     infinite alternate;
-  background: var(--bg-subtle);
+  background: var(--muted);
   border-radius: var(--radius-sm);
 }
 
 [data-theme="dark"] .ui-skeleton {
-  background: var(--bg-hover-strong);
+  background: var(--accent-wash);
 }
 
 .ui-skeleton--text {
@@ -667,8 +667,8 @@
 .ui-dialog,
 .ui-alert-dialog,
 .ui-sheet {
-  background: var(--bg-workspace);
-  border: var(--border-default) solid var(--border-hairline);
+  background: var(--background);
+  border: var(--border-default) solid var(--border);
   box-sizing: border-box;
   border-radius: var(--radius-lg);
   box-shadow: var(--shadow-popover);
@@ -872,7 +872,7 @@
   animation: ui-spinner-turn calc(var(--duration-transition) * 3.5) linear
     infinite;
   block-size: var(--space-3-5);
-  border: var(--border-default) solid var(--border-hairline);
+  border: var(--border-default) solid var(--border);
   border-block-start-color: var(--ink-secondary);
   border-radius: var(--radius-circle);
   box-sizing: border-box;
@@ -913,14 +913,14 @@
   margin-block-start: var(--space-0);
 }
 .ui-inline-notice--bar.ui-inline-notice--neutral {
-  background: var(--bg-subtle);
+  background: var(--muted);
   color: var(--ink-primary);
 }
 .ui-inline-notice--bar.ui-inline-notice--neutral .ui-inline-notice__icon {
   color: var(--ink-secondary);
 }
 [data-theme="dark"] .ui-inline-notice--bar.ui-inline-notice--neutral {
-  background: var(--bg-card);
+  background: var(--card);
 }
 .ui-inline-notice--bar.ui-inline-notice--warning {
   color: var(--ink-primary);
@@ -1023,8 +1023,8 @@
    bottom of the content column so its actions stay in reach of a long table. */
 .ui-draft-bar {
   align-items: center;
-  background: var(--bg-elevated);
-  border: var(--border-default) solid var(--border-hairline);
+  background: var(--popover);
+  border: var(--border-default) solid var(--border);
   border-radius: var(--radius-lg);
   box-sizing: border-box;
   display: flex;
