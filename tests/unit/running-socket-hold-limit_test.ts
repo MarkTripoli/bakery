@@ -1,6 +1,9 @@
 import { test } from "node:test";
 import { assertEquals } from "../helpers/assert.ts";
-import { proxyPreviewSocket } from "../../apps/server/src/modules/knowledge/previews/running-socket.ts";
+import {
+  directUpstreamSocket,
+  proxyPreviewSocket,
+} from "../../apps/server/src/modules/knowledge/previews/running-socket.ts";
 
 // #19: the socket proxy to a running preview. These tests use a stand-in for the
 // app's socket, so they need no network. A real app and a real socket are
@@ -89,7 +92,7 @@ function options(
 ) {
   return {
     request,
-    target: new URL("ws://127.0.0.1:1/"),
+    connect: directUpstreamSocket(new URL("ws://127.0.0.1:1/")),
     headers: new Headers(),
     timeoutMs: 5000,
     recheckMs: 60_000,

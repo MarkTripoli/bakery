@@ -596,6 +596,7 @@ export type CatalogActionName =
   | "worker.plugin.broker"
   | "worker.plugin.files"
   | "worker.pollLinkRequest"
+  | "worker.previewTunnel"
   | "worker.previews"
   | "worker.providerPlacements"
   | "worker.register"

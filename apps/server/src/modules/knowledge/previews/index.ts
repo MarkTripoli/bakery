@@ -53,7 +53,7 @@ export function createArtifactPreviewHost(
     database: options.database,
     previewOrigin: options.previewOrigin,
     publicBaseUrl: options.publicBaseUrl,
-    upstreamHost: options.upstreamHost,
+    sameMachineUpstreamHost: options.upstreamHost,
     reauthorize: createRunningPreviewReauthorizer(
       options.database,
       authority,
