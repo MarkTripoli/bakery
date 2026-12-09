@@ -87,7 +87,7 @@ export function linkSegments(
     const target = room > 0 && URL_START.test(part)
       ? matchReferenceUrl(part)
       : null;
-    if (target === null) return part;
+    if (target === null || target.type === "jira.issue") return part;
     room -= 1;
     found = true;
     return lookingChip(target, part, t);
