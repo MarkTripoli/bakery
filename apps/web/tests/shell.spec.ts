@@ -780,6 +780,7 @@ test.describe("settings routes and navigation", () => {
     await expect(page.locator("main .ui-settings-index-row")).toHaveText([
       /^Repositories/,
       /^Machines/,
+      /^Issues/,
       /^Agents/,
       /^Connections/,
       /^People/,

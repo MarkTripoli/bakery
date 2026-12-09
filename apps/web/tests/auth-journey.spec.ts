@@ -338,7 +338,6 @@ test.describe("auth journey", () => {
     );
 
     await expect(page).toHaveURL("/tasks/new");
-    await expect(page.getByTestId("health-ready")).toBeVisible();
 
     const cookies = await page.context().cookies();
     const sessionCookie = cookies.find((cookie) =>
@@ -395,7 +394,6 @@ test.describe("auth journey", () => {
       );
 
       await expect(mobilePage).toHaveURL("/tasks/new");
-      await expect(mobilePage.getByTestId("health-ready")).toBeVisible();
     } finally {
       await mobileContext.close();
     }

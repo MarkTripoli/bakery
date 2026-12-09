@@ -9861,5 +9861,6 @@
   "tasks.detail.unavailable.back": "⟦Ɓàçķ ŧô Ŧàšķš ŧë⟧",
   "tasks.live.back": "⟦Ɓàçķ ŧô Ŧàšķš ŧë⟧",
   "issues.start.body": "⟦Ɓàķëŕÿ çŕëàŧëš à ŧàšķ ïñ {repository}. Ÿôû çàñ ƒôļļôŵ ïŧ ïñ Ŧàšķš. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧ⟧",
-  "issues.start.openTasks": "⟦Ôþëñ Ŧàšķš ŧ⟧"
+  "issues.start.openTasks": "⟦Ôþëñ Ŧàšķš ŧ⟧",
+  "settings.landing.issues.about": "⟦Þŕôƀļëɱš àñð ŕëǫûëšŧš ƒŕôɱ ÿôûŕ ŕëþôšïŧôŕïëš. Šŧàŕŧ à ŧàšķ ƒŕôɱ ôñë. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧ⟧"
 }
