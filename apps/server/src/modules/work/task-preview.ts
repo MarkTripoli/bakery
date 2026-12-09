@@ -9,11 +9,10 @@ import {
 } from "@bakery/persistence";
 import { appendAudit } from "@bakery/persistence/event-audit";
 import { machineHeardSql } from "@bakery/persistence/machine-readiness";
-import { candidateHeadSha } from "@bakery/persistence/repository-admission";
 import type { z } from "zod";
 import type { PgTransactionClient } from "../../platform/database.ts";
 import { cancelLiveAttemptOfJob } from "../conversation/coordinator-worker.ts";
-import { loadStepOutputs } from "../delivery/review-store.ts";
+import { loadRunHeadSha } from "../delivery/candidate.ts";
 import {
   readPreview,
   stopPreview,
@@ -215,16 +214,8 @@ async function runHead(
   organizationId: string,
   runId: string,
 ): Promise<string> {
-  const run = await transaction.query<{ snapshot: unknown }>(
-    `select snapshot from bakery.workflow_runs
-      where organization_id = $1 and id = $2`,
-    [organizationId, runId],
-  );
   try {
-    return candidateHeadSha(
-      run.rows[0]?.snapshot,
-      await loadStepOutputs(transaction, { organizationId, runId }),
-    );
+    return await loadRunHeadSha(transaction, { organizationId, runId });
   } catch (error) {
     if (error instanceof StandardError) refuse("preview_no_commit");
     throw error;
