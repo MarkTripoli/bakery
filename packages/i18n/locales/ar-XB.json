@@ -2413,7 +2413,6 @@
   "machines.check.fix.credential_isolation": "⟪The worker's sign-ins are not kept separate from other accounts on this machine. See the reason below and fix it on the machine.⟫",
   "machines.check.fix.capability.model": "⟪The coding agent cannot reach its model with its current sign-in. Sign in again.⟫",
   "machines.check.fix.capability.git": "⟪The coding agent cannot make a working copy of a repository. Check that Git is installed and can reach your Git provider.⟫",
-  "machines.check.fix.capability.reviewer": "⟪This machine is set up to review but cannot. See the reason below.⟫",
   "machines.software.title": "⟪Software⟫",
   "machines.software.empty": "⟪No software has been reported.⟫",
   "machines.retire.title": "⟪Retire this machine⟫",
@@ -9861,5 +9860,6 @@
   "tasks.composer.planFirstHint": "⟪The agent writes a plan and waits for you to approve it before it changes any code.⟫",
   "tasks.composer.drop.hintSized": "⟪Screenshots, logs, PDFs · up to {count, number} files, {limit} each⟫",
   "settings.landing.issues.about": "⟪Problems and requests from your repositories. Start a task from one.⟫",
-  "tasks.list.shown": "⟪{count, plural, one {# task shown} other {# tasks shown}}⟫"
+  "tasks.list.shown": "⟪{count, plural, one {# task shown} other {# tasks shown}}⟫",
+  "machines.check.fix.capability.reviewer": "⟪Claude Code does not start on this machine, so it cannot review changes. Check that it is installed and runs, then check again.⟫"
 }
