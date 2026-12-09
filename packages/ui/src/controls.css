@@ -770,6 +770,7 @@ input.ui-password-input__field {
   color: var(--ink-muted);
   display: flex;
   gap: var(--space-2);
+  padding-block: var(--space-1);
   padding-inline: var(--space-4);
 }
 .ui-task-composer__issue-search .ui-search-field {
