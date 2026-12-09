@@ -1,5 +1,6 @@
 import { assertEquals } from "../helpers/assert.ts";
 import {
+  addWorktree,
   type AttemptLayout,
   type AttemptScope,
   git,
@@ -7,7 +8,7 @@ import {
   removeAttempt,
   sweepAttempts,
 } from "../../apps/worker/src/attempt-worktree.ts";
-import { writeFile, rm } from "node:fs/promises";
+import { chmod, rm, stat, writeFile } from "node:fs/promises";
 import { makeTempDir } from "../helpers/temp.ts";
 import { test } from "node:test";
 
@@ -225,6 +226,38 @@ test("an attempt whose worktree was added is still removed as before", async () 
     assertEquals(await records(f.repository), [layout.worktree]);
     await removeAttempt(f.options, layout, true);
     assertEquals(await records(f.repository), []);
+  } finally {
+    await f.dispose();
+  }
+});
+
+test("adding the attempt worktree does not run the repository post-checkout hook", async () => {
+  const f = await fixture();
+  try {
+    const marker = `${f.stateDir}/post-checkout-ran`;
+    const hook = `${f.repository}/.git/hooks/post-checkout`;
+    await writeFile(hook, `#!/bin/sh\ntouch '${marker}'\n`);
+    await chmod(hook, 0o755);
+    const layout = await prepareAttemptRoot(
+      f.options,
+      scope,
+      crypto.randomUUID(),
+    );
+    const added = await addWorktree(
+      f.options,
+      layout,
+      f.revision,
+      new AbortController().signal,
+    );
+    assertEquals(added.state, "ready");
+    assertEquals(
+      await stat(marker).then(
+        () => true,
+        () => false,
+      ),
+      false,
+    );
+    await removeAttempt(f.options, layout, true);
   } finally {
     await f.dispose();
   }

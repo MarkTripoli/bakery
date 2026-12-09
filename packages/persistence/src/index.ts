@@ -12,6 +12,11 @@ export {
   workflowActionCapabilities,
 } from "./action-admission.ts";
 export {
+  agentBillingMissingUnderSpendLimits,
+  lockSpendLimitsForChange,
+  spendLimitsEnforced,
+} from "./spend-limits.ts";
+export {
   closeDatabase,
   closePgDatabase,
   isPgConnectionFailure,

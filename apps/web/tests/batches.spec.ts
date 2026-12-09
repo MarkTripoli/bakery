@@ -422,6 +422,29 @@ for (
       await still(page, "batch-new-errors");
     });
 
+    test("without spend limits a batch starts with no spend amount", async ({ page }) => {
+      const { seen } = await batchesFixture(page, {
+        startable: { spendRequired: false, smallestSpendUsd: null },
+      });
+      await page.goto("/issues/batches/new");
+      await page.getByLabel("Repository").selectOption(STOREFRONT.id);
+      await page.getByLabel("Workflow for every issue in this batch")
+        .selectOption("fixed-coding-reviewed");
+      await expect(page.getByText("so the last one can run past the time."))
+        .toBeVisible();
+      await expect(page.getByLabel("Spend")).toHaveCount(0);
+      await page.getByRole("radio", { name: "Ask me first" }).check();
+      await page.getByRole("button", { name: "Start batch" }).click();
+      await expect(page).toHaveURL(/\/issues\/batches\/[0-9a-f-]{36}$/);
+      expect(seen.created).toEqual([{
+        repositoryId: STOREFRONT.id,
+        presetId: "fixed-coding-reviewed",
+        maxIssues: 5,
+        maxHours: 8,
+        continueMode: "ask_first",
+      }]);
+    });
+
     test("with no repository taking issues the start page says why and offers Issue settings", async ({ page }) => {
       const { seen } = await batchesFixture(page, {
         noSources: true,

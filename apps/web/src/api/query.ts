@@ -169,6 +169,7 @@ import type {
   SkillUseGrantListResponse,
   SkillVersionListResponse,
   SkillVersionResponse,
+  SpendSettings,
   StepGivenResponse,
   StorageFileAtVersion,
   StorageFileUsePage,
@@ -2592,6 +2593,24 @@ export function storageSettingsQueryOptions(
     queryFn: async ({ signal }) =>
       unwrap(
         await client.storageSettings.get({
+          organizationId: requireOrganization(scope),
+          signal,
+        }),
+      ),
+    enabled: Boolean(scope.organizationId),
+    retry: retryNetworkOnce,
+  });
+}
+
+export function spendSettingsQueryOptions(
+  client: Pick<BakeryApiClient, "spendSettings">,
+  scope: ApiScope,
+) {
+  return queryOptions<SpendSettings, ApiFailure>({
+    queryKey: protectedQueryKey(scope, "spendSettings.get", {}),
+    queryFn: async ({ signal }) =>
+      unwrap(
+        await client.spendSettings.get({
           organizationId: requireOrganization(scope),
           signal,
         }),

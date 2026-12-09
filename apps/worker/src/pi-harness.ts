@@ -115,6 +115,11 @@ import {
   type ReadModelKey,
   redactionSourceDir,
 } from "./model-key.ts";
+import {
+  addTokens,
+  isTokenCount,
+  recordProviderRun,
+} from "./measured-usage.ts";
 
 const PI_ACTION = "harness.implement";
 const MAX_STREAM_LINE_BYTES = 32 * 1024 * 1024;
@@ -236,6 +241,7 @@ type PiCheckpointMetadata = {
 type PiStreamState = {
   sessionId?: string;
   sessionFile?: string;
+  provider?: string | undefined;
   model?: string;
   events: PiHarnessEvent[];
   currentMessage?: JsonObject;
@@ -250,6 +256,8 @@ type PiStreamState = {
   costUsd: number;
   /** Tokens reported by ended messages that carried no dollar cost. */
   unpricedTokens: number;
+  inputTokens: number | null;
+  outputTokens: number | null;
   promptDisposition?: string;
   settled: boolean;
   aborted: boolean;
@@ -580,6 +588,8 @@ class PiRpcParser {
     answerText: [],
     costUsd: 0,
     unpricedTokens: 0,
+    inputTokens: null,
+    outputTokens: null,
     settled: false,
     aborted: false,
     providerFailure: false,
@@ -851,6 +861,16 @@ class PiRpcParser {
     }
     const usage = isRecord(message.usage) ? message.usage : undefined;
     if (usage === undefined) return;
+    this.state.inputTokens = addTokens(
+      this.state.inputTokens,
+      [usage.input, usage.cacheRead, usage.cacheWrite],
+      isTokenCount,
+    );
+    this.state.outputTokens = addTokens(
+      this.state.outputTokens,
+      [usage.output],
+      isTokenCount,
+    );
     const cost = isRecord(usage.cost) ? usage.cost.total : undefined;
     if (typeof cost === "number" && Number.isFinite(cost) && cost >= 0) {
       this.state.costUsd += cost;
@@ -1006,6 +1026,7 @@ class PiRpcParser {
     const model = isRecord(data.model) ? data.model : undefined;
     if (model) {
       this.state.model = textField(model, ["id", "modelId", "name"]);
+      this.state.provider = textField(model, ["provider"]);
     }
   }
 }
@@ -1115,6 +1136,26 @@ async function createPiRpcRun(options: {
       if (channel === "stderr") appendStderr(chunk);
     },
   );
+  recordProviderRun({
+    get provider() {
+      return parser.state.provider;
+    },
+    get model() {
+      return parser.state.model;
+    },
+    get inputTokens() {
+      return parser.state.inputTokens;
+    },
+    get outputTokens() {
+      return parser.state.outputTokens;
+    },
+    get costUsd() {
+      return parser.state.inputTokens === null ||
+          parser.state.unpricedTokens > 0
+        ? null
+        : parser.state.costUsd;
+    },
+  });
   const statusPromise = child.status.then(
     (status: { signal?: unknown; code: number }) => {
       const code = status.signal ? 128 + 9 : status.code;

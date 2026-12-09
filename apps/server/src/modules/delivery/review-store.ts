@@ -11,6 +11,7 @@ import {
   type ReviewLoopLimits,
 } from "@bakery/persistence/repository-admission";
 import type { PgTransactionClient } from "../../platform/database.ts";
+import { spendLimitsEnforced } from "@bakery/persistence";
 import { activeLoopElapsedMs } from "../work/human-approval-store.ts";
 import {
   isInLoopItem,
@@ -536,7 +537,10 @@ export async function readRunBudgetHeadroom(
     [input.organizationId, input.runId],
   );
   const remaining = account.rows[0]?.remaining;
-  if (remaining === undefined) return null;
+  if (
+    remaining === undefined ||
+    !await spendLimitsEnforced(transaction, input.organizationId)
+  ) return null;
   return {
     remainingUsd: remaining,
     nextCycleUsd: planNextCycleUsd(input.snapshot),

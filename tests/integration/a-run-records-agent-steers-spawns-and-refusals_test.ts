@@ -8,6 +8,7 @@ import {
 } from "../helpers/agent-session.ts";
 import { addMember } from "../helpers/run-requests.ts";
 import { apiCall, expectJson } from "../helpers/fixed-coding-preset.ts";
+import { enforceSpendLimits } from "../helpers/spend-limits.ts";
 import type { JobSeed } from "../helpers/worker-execution.ts";
 import { withWorkerFixture } from "../helpers/worker-execution/scenarios.ts";
 
@@ -267,6 +268,7 @@ Deno.test("a steer shows on the steered run for an agent and a person alike", ()
 
 Deno.test("a task an agent starts shows on both runs, linked both ways", () =>
   withWorkerFixture(async (fixture) => {
+    await enforceSpendLimits(fixture.pgDatabase, fixture.organizationId);
     const session = await agentSession(fixture, { granted: "run_start" });
     await fixture.pgDatabase.query(
       `update bakery.workflow_runs set budget_limit_usd = 0.05

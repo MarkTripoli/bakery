@@ -34,11 +34,17 @@ function stand(world: {
   /** Account ids that have a billing identity, and identities with a price. */
   accounts?: Record<string, string>;
   priced?: string[];
+  enforced?: boolean;
 }) {
   const recorded: Statement[] = [];
   const transaction = {
     query: (sql: string, values: readonly unknown[] = []) => {
       recorded.push({ sql, values });
+      if (/from bakery\.organization_spend_settings/.test(sql)) {
+        return Promise.resolve({
+          rows: [{ enforceLimits: world.enforced ?? true }],
+        });
+      }
       if (/from bakery\.workflow_runs\s+where/.test(sql)) {
         return Promise.resolve({
           rows: world.run === null || world.run === undefined
@@ -161,12 +167,18 @@ test("every statement is a select inside the organization", async () => {
     candidates: [route(SOURCE)],
   });
   await listRouteContinuations(context(transaction), {});
-  assertEquals(recorded.length, 3);
+  assertEquals(recorded.length, 5);
+  const locks = recorded.filter(({ sql }) =>
+    /^\s*select pg_advisory_xact_lock_shared\(/.test(sql)
+  );
+  assertEquals(locks.length, 1);
+  const scoped = recorded.filter((statement) => !locks.includes(statement));
+  assertEquals(scoped.length, 4);
   for (const { sql, values } of recorded) {
     assert(/^\s*select/i.test(sql), sql);
     assertEquals(values[0], ORG, sql);
-    assert(/organization_id/.test(sql), sql);
   }
+  for (const { sql } of scoped) assert(/organization_id/.test(sql), sql);
   // The stalled-step query is scoped to the run, counts only a job sitting
   // queued (a leased or running attempt is still working), and excludes steps
   // that were already continued for this incident generation.
@@ -468,4 +480,26 @@ test("the stalled-step query returns one row per step in a fixed order", async (
   assert(/distinct on \(s\.id\)/.test(sql));
   // The tie-break is fixed, so the same data always gives the same offer.
   assert(/order by s\.id, i\.opened_at, pr\.id, j\.id/.test(sql));
+});
+
+test("without spend limits a target needs an account but no price", async () => {
+  const { transaction } = stand({
+    run: { status: "running" },
+    stalled: [stalledRow],
+    candidates: [
+      route(SOURCE),
+      route("no-price", { provider_account_id: "acct-1", model: "claude-z" }),
+      route("no-account", { provider_account_id: null }),
+    ],
+    accounts: { "acct-1": "identity-1" },
+    enforced: false,
+  });
+  const offer = (await listRouteContinuations(context(transaction), {}))
+    .offers[0]!;
+  assertEquals(
+    Object.fromEntries(
+      offer.targets.map((target) => [target.routeId, target.priced]),
+    ),
+    { "no-price": true, "no-account": false },
+  );
 });

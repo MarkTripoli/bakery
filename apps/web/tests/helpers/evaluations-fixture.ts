@@ -260,6 +260,7 @@ export type EvaluationsOptions = {
   placeholderReasons?: boolean;
   repeats?: boolean;
   repeatRun?: boolean;
+  spendLimits?: boolean;
   noStopRight?: boolean;
   adminWithoutStopRight?: boolean;
   compare?: {
@@ -294,6 +295,10 @@ export async function evaluationsFixture(
   options: EvaluationsOptions = {},
 ) {
   await mockAuthenticatedSession(page);
+  await page.route("**/v1/spend-settings", (route) =>
+    route.fulfill({
+      json: { enforceLimits: options.spendLimits ?? true, version: 1 },
+    }));
   // The shell asks what this person may do; an unstubbed read answers 401 and signs the page out.
   await page.route(
     `**/v1/organizations/${MOCK_ORGANIZATION_ID}/effective-access`,

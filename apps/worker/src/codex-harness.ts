@@ -18,6 +18,7 @@ import {
   codexUsageLimit,
   createCodexErrorLineReader,
 } from "./codex-usage-limit.ts";
+import { addTokens, recordProviderRun } from "./measured-usage.ts";
 import { isNotFound } from "@bakery/config/process";
 import { join } from "node:path";
 import { sessionEnvironment } from "./session-credential-file.ts";
@@ -107,33 +108,6 @@ import {
   type ReadModelKey,
   redactionSourceDir,
 } from "./model-key.ts";
-
-/**
- * The real Codex harness adapter. It runs the pinned,
- * non-interactive `codex exec` batch interface in the assignment's prepared
- * repository worktree. Per the harness-adapter contract
- * (docs/technical-design/05-runtime-and-protocols.md) this adapter owns the
- * subprocess pipes and relies on the operator's already-authorized local
- * Codex login; Bakery receives only normalized bounded evidence: exit status,
- * the actual Git revision after the run, and artifacts published through the
- * existing `PublishArtifact` byte boundary.
- *
- * Each run gets an isolated per-attempt HOME and CODEX_HOME. Only the
- * operator's `auth.json` is copied in (never config, history or sessions), and
- * a missing login fails closed as `CODEX_HARNESS_CREDENTIAL_UNAVAILABLE`.
- *
- * Before each run the adapter probes `codex --version` and records the
- * first line as `codexVersion` on the result, so the version that produced a
- * patch is evidence rather than an assumption.
- *
- * `harness.repair` runs the same batch interface from a repair prompt (the
- * blocking findings and failed checks of one candidate) after proving the clean
- * worktree sits at exactly the revision to repair.
- *
- * `codex exec` proves batch execution only. This adapter never advertises
- * steer, resume, or follow-up capabilities, and it contains no API-billing
- * fallback: no usage receipt is ever fabricated for a Codex subscription run.
- */
 
 const CODEX_ACTION = "harness.implement";
 const CODEX_AUTH_FILE = "auth.json";
@@ -513,6 +487,12 @@ async function executeCodexHarness(
       CHECKPOINT_EVERY_MS,
       () => codexRun,
     );
+    recordProviderRun({
+      provider: "openai",
+      inputTokens: null,
+      outputTokens: null,
+      costUsd: null,
+    });
     if (signal.aborted) return harnessCanceledOutcome(run.teardown);
     if (run.timedOut) {
       if (
@@ -748,6 +728,8 @@ async function executeCodexFreeform(
     let turnsCompleted = 0;
     let turns = 0;
     let tokens = 0;
+    let inputTokens: number | null = null;
+    let outputTokens: number | null = null;
     let stop: FreeformStop | undefined;
     let usageLimit: CodexUsageLimit | undefined;
     const stopper = new AbortController();
@@ -761,6 +743,9 @@ async function executeCodexFreeform(
         turnsCompleted++;
         const usage = record.usage;
         if (usage !== null && typeof usage === "object") {
+          const reported = usage as Record<string, unknown>;
+          inputTokens = addTokens(inputTokens, [reported.input_tokens]);
+          outputTokens = addTokens(outputTokens, [reported.output_tokens]);
           for (const value of Object.values(usage as Record<string, unknown>)) {
             if (typeof value === "number" && Number.isFinite(value)) {
               tokens += value;
@@ -814,6 +799,12 @@ async function executeCodexFreeform(
       signal.removeEventListener("abort", relay);
     }
     reader.finish();
+    recordProviderRun({
+      provider: "openai",
+      inputTokens,
+      outputTokens,
+      costUsd: null,
+    });
     if (
       run.teardown !== "not-needed" && run.teardown.status === "unconfirmed"
     ) return harnessTeardownFault("CODEX", run.teardown);
@@ -1121,12 +1112,6 @@ type CodexJudgeStream = {
   outputTokens: number | null;
 };
 
-function addTokens(total: number | null, value: unknown): number | null {
-  return typeof value === "number" && Number.isFinite(value)
-    ? (total ?? 0) + value
-    : total;
-}
-
 export function createCodexJudgeTransport(
   options: CodexJudgeOptions,
 ): JudgeTransport {
@@ -1164,17 +1149,16 @@ export function createCodexJudgeTransport(
           typeof record.usage === "object"
         ) {
           const usage = record.usage as Record<string, unknown>;
-          stream.inputTokens = addTokens(
-            stream.inputTokens,
+          stream.inputTokens = addTokens(stream.inputTokens, [
             usage.input_tokens,
-          );
-          stream.outputTokens = addTokens(
-            stream.outputTokens,
+          ]);
+          stream.outputTokens = addTokens(stream.outputTokens, [
             usage.output_tokens,
-          );
+          ]);
         }
       });
-      const model = call.assignment.billing?.model ?? options.model;
+      const model = call.assignment.billing?.model ?? call.model ??
+        options.model;
       const run = await runBoundedHarness({
         executable: options.codexExecutable ?? "codex",
         cwd: workDir,
@@ -1209,6 +1193,13 @@ export function createCodexJudgeTransport(
         ],
       });
       reader.finish();
+      recordProviderRun({
+        provider: "openai",
+        model,
+        inputTokens: stream.inputTokens,
+        outputTokens: stream.outputTokens,
+        costUsd: null,
+      });
       if (call.signal.aborted) return { kind: "canceled" };
       if (run.timedOut) return { kind: "timeout" };
       const usage: JudgeCallUsage = {

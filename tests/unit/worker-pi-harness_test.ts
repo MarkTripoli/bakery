@@ -1,3 +1,4 @@
+import { createProviderRunMeter } from "../../apps/worker/src/measured-usage.ts";
 import {
   assert,
   assertEquals,
@@ -1229,7 +1230,8 @@ done
   const skilled = extra.skills
     ? await pinnedSkill(`${scratch.dir}/worker-state`, value)
     : undefined;
-  const outcome = await createPiHarnessExecutor({
+  const meter = createProviderRunMeter();
+  const executor = createPiHarnessExecutor({
     ...(extra.toolGateway ? { toolGateway: extra.toolGateway } : {}),
     publishFor: () => async (request) => {
       published.push(request.bytes);
@@ -1247,17 +1249,21 @@ done
     timeLimitMs,
     readAttemptContext: extra.largeInput?.readAttemptContext ??
       brief?.readAttemptContext,
-  }).execute(
-    extra.largeInput?.withContext(value) ?? skilled?.assignment ??
-      (brief === undefined ? value : brief.withContext(value)),
-    new AbortController().signal,
-    undefined,
-    skilled?.prepared,
+  });
+  const outcome = await meter.run(() =>
+    executor.execute(
+      extra.largeInput?.withContext(value) ?? skilled?.assignment ??
+        (brief === undefined ? value : brief.withContext(value)),
+      new AbortController().signal,
+      undefined,
+      skilled?.prepared,
+    )
   );
   const read = async (path: string) =>
     await readFile(path, "utf8").catch(() => "");
   return {
     outcome,
+    metered: meter.attach(value, outcome, undefined),
     value,
     skillRoot: skilled?.prepared.roots[0].rootPath,
     published: published.map((bytes) => new TextDecoder().decode(bytes)),
@@ -1315,8 +1321,19 @@ test("Pi gives the model the pinned skills on harness.implement", async () => {
 });
 
 test("Pi freeform answers with only the tools it asked for and publishes the last message", async () => {
+  const spent = '{"input":3,"output":5,"totalTokens":8}';
   const run = await freeformRun(
-    [turn("thinking"), turn("the final answer"), settled].join("\n"),
+    [turn("thinking", spent), turn("the final answer", spent), settled].join(
+      "\n",
+    ),
+  );
+  assertEquals(
+    [
+      run.metered.usage?.provider,
+      run.metered.usage?.inputTokens,
+      run.metered.usage?.outputTokens,
+    ],
+    ["p", "6", "10"],
   );
   const result = freeformResult(run.outcome);
   assertEquals(result.status, "completed");
