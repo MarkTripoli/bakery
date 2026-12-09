@@ -89,6 +89,29 @@ test("new, deleted, renamed and binary files say what happened", () => {
   assertEquals(files?.[2]?.previousPath, "old name.md");
 });
 
+test("each binary line from a recursive diff is its own binary file", () => {
+  const files = parsePatch(patch(
+    "diff -ru old/logo.png new/logo.png",
+    "Binary files old/logo.png and new/logo.png differ",
+    "Binary files old/icon.png and new/icon.png differ",
+    "--- old/notes.txt\t2026-01-01",
+    "+++ new/notes.txt\t2026-01-02",
+    "@@ -1 +1 @@",
+    "-a",
+    "+b",
+    "Binary files old/tail.bin and new/tail.bin differ",
+  ));
+  assertEquals(
+    files?.map((file) => [file.path, file.binary, file.added]),
+    [
+      ["new/logo.png", true, 0],
+      ["new/icon.png", true, 0],
+      ["new/notes.txt", false, 1],
+      ["new/tail.bin", true, 0],
+    ],
+  );
+});
+
 test("lines that look like headers inside a hunk stay changes", () => {
   const files = parsePatch(patch(
     "--- a/x.md\t2026-01-01",

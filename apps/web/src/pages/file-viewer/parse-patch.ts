@@ -50,9 +50,7 @@ function unquoted(name: string): string {
     const escape = match[1];
     if (escape?.length === 3) bytes.push(Number.parseInt(escape, 8));
     else {
-      const plain = escape === undefined
-        ? match[0]
-        : ESCAPES[escape] ?? escape;
+      const plain = escape === undefined ? match[0] : ESCAPES[escape] ?? escape;
       bytes.push(...encoder.encode(plain));
     }
   }
@@ -207,7 +205,8 @@ export function parsePatch(
         );
       }
       file.binary = true;
-      section = "header";
+      file = null;
+      section = "outside";
     } else if (line === "-- ") {
       file = null;
       section = "outside";

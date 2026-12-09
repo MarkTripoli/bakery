@@ -3806,6 +3806,87 @@ test("the viewer reads only the first 1 MB of a longer text file", async ({ page
   expect(ranges).toContain("bytes=0-1048575");
 });
 
+const reviewPatch = [
+  "diff --git a/src/retention/window.ts b/src/retention/window.ts",
+  "index 1111111..2222222 100644",
+  "--- a/src/retention/window.ts",
+  "+++ b/src/retention/window.ts",
+  "@@ -12,4 +12,5 @@ export function retentionWindow(days: number) {",
+  "   const start = new Date();",
+  "-  start.setDate(start.getDate() - days);",
+  "+  const span = Math.max(days, 1);",
+  "+  start.setUTCDate(start.getUTCDate() - span);",
+  "   return start;",
+  " }",
+  "diff --git a/docs/old-name.md b/docs/retention.md",
+  "similarity index 100%",
+  "rename from docs/old-name.md",
+  "rename to docs/retention.md",
+  "diff --git a/public/diagram.png b/public/diagram.png",
+  "index 3333333..4444444 100644",
+  "Binary files a/public/diagram.png and b/public/diagram.png differ",
+  "",
+].join("\n");
+
+test("the viewer reviews a patch file by file", async ({ page }) => {
+  await mockFiles(page, [{
+    name: "retention.patch",
+    mediaType: "text/x-diff",
+    body: reviewPatch,
+  }]);
+  const dialog = await openFirstFile(page);
+  const file = dialog.getByRole("group", {
+    name: "src/retention/window.ts",
+  });
+  await expect(file.getByRole("row").filter({ hasText: "const span" }))
+    .toHaveText(/^13\+\s*const span = Math\.max\(days, 1\);$/);
+  await expect(file.getByRole("row").filter({ hasText: "setDate(" }))
+    .toHaveText(/^13-\s*start\.setDate\(start\.getDate\(\) - days\);$/);
+  const list = dialog.getByRole("navigation", { name: "Changed files" });
+  const select = dialog.getByRole("combobox", { name: "Changed files" });
+  const choose = async (path: string) => {
+    if (test.info().project.name === "mobile") {
+      await expect(list).toBeHidden();
+      const option = select.getByRole("option").filter({ hasText: path });
+      await select.selectOption(await option.getAttribute("value"));
+    } else {
+      await expect(select).toBeHidden();
+      await list.getByRole("button").filter({ hasText: path }).click();
+    }
+  };
+  await windowStill(page, "viewer-diff");
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+  await choose("docs/retention.md");
+  const renamed = dialog.getByRole("group", { name: "docs/retention.md" });
+  await expect(renamed).toContainText("Renamed from docs/old-name.md");
+  await expect(renamed).toContainText("No lines changed.");
+  await choose("public/diagram.png");
+  const binary = dialog.getByRole("group", { name: "public/diagram.png" });
+  await expect(binary).toContainText("Binary file");
+  await expect(binary).toContainText("There are no lines to show.");
+  await expect(binary.getByRole("table")).toHaveCount(0);
+  await expect(binary).not.toContainText("+0");
+  await windowStill(page, "viewer-diff-binary");
+});
+
+test("the viewer shows the first 1 MB of a longer patch as a diff", async ({ page }) => {
+  const added = `+${"x".repeat(62)}\n`.repeat(18 * 1024);
+  await mockFiles(page, [{
+    name: "large.diff",
+    mediaType: "text/x-diff",
+    body: `--- a/big.txt\n+++ b/big.txt\n@@ -0,0 +1,${18 * 1024} @@\n${added}`,
+  }]);
+  const dialog = await openFirstFile(page);
+  await expect(dialog).toContainText(
+    "Showing the first 1 MB. Download the file to see all of it.",
+  );
+  const file = dialog.getByRole("group", { name: "big.txt" });
+  const rows = file.locator("tbody tr");
+  await expect(rows).toHaveCount(2000);
+  await file.getByRole("button", { name: "Show more lines" }).click();
+  await expect(rows).toHaveCount(4000);
+});
+
 test("a file that did not load can be tried again", async ({ page }) => {
   const { entries } = await mockFiles(page, [{
     name: "notes.txt",

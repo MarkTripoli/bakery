@@ -56,12 +56,12 @@ export const Contract: StoryObj = {
               oldLine: "Old line",
               newLine: "New line",
               change: "Change",
+              moreLines: "Show more lines",
             },
             files: [
               {
                 path: "evidence.ts",
-                added: 1,
-                removed: 1,
+                counts: { added: 1, removed: 1 },
                 lines: [
                   { kind: "hunk", text: "@@ -1,2 +1,2 @@" },
                   {
@@ -76,8 +76,6 @@ export const Contract: StoryObj = {
               },
               {
                 path: "logo.png",
-                added: 0,
-                removed: 0,
                 status: "Binary file",
                 notice: "There are no lines to show.",
                 lines: [],

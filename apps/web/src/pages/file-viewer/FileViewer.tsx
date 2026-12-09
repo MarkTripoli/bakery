@@ -320,8 +320,9 @@ export function FileViewer({
         documentKey,
         files: files.map((file) => ({
           path: file.path,
-          added: file.added,
-          removed: file.removed,
+          counts: file.binary
+            ? undefined
+            : { added: file.added, removed: file.removed },
           lines: file.lines,
           status: [
             changeOf(file),
@@ -334,6 +335,7 @@ export function FileViewer({
           oldLine: t("tasks.fileViewer.diff.oldLine"),
           newLine: t("tasks.fileViewer.diff.newLine"),
           change: t("tasks.fileViewer.diff.change"),
+          moreLines: t("tasks.fileViewer.diff.moreLines"),
         },
       }}
       footer={truncatedNotice}

@@ -435,6 +435,13 @@
 .ui-diff-review__select .ui-version-picker select {
   inline-size: 100%;
 }
+.ui-diff-review__select .ui-version-picker select {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ui-diff-review__select .ui-version-picker select:focus-visible {
+  outline-offset: var(--focus-offset-inset);
+}
 .ui-diff-review__files,
 .ui-diff-review__file {
   min-inline-size: var(--space-0);
@@ -483,6 +490,9 @@
   color: var(--ink-secondary);
   font: var(--text-small);
 }
+.ui-diff-review__file > .ui-button {
+  margin-block-start: var(--space-2);
+}
 p.ui-diff-review__status {
   padding-inline: var(--space-2);
 }
@@ -530,7 +540,7 @@ p.ui-diff-review__status {
 }
 .ui-diff-review__line {
   display: grid;
-  grid-template-columns: 1ch minmax(0, 1fr);
+  grid-template-columns: auto minmax(0, 1fr);
   gap: var(--space-2);
 }
 .ui-diff-review__sign {

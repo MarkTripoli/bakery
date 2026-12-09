@@ -2197,6 +2197,7 @@
   "tasks.fileViewer.diff.oldLine": "Old line",
   "tasks.fileViewer.diff.newLine": "New line",
   "tasks.fileViewer.diff.change": "Change",
+  "tasks.fileViewer.diff.moreLines": "Show more lines",
   "artifact.preview.image": "Verified artifact image",
   "artifact.preview.unsupported": "This media type is download-only. Download verifies the content digest before saving.",
   "artifact.preview.error": "Content could not be verified. Preview is unavailable.",

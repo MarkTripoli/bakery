@@ -9872,5 +9872,6 @@
   "shell.states.areaOfflineDelivery": "⟦Ÿôû’ŕë ôƒƒļïñë. Ŕëšûļŧš ļôàð ŵĥëñ ŧĥë çôññëçŧïôñ ïš ƀàçķ. ŧëšŧ çôþÿ ŧëšŧ çô⟧",
   "shell.navigation.inboxUnread": "⟦{count, plural, one {# unread} other {# unread}} ŧëšŧ çôþÿ ŧëšŧ⟧",
   "shell.navigation.inboxUnreadUnknown": "⟦Ûñŕëàð çôûñŧ ûñàṽàïļàƀļë ŧëšŧ ç⟧",
-  "notifications.inbox.newArrivals": "⟦{count, plural, one {# new notification} other {# new notifications}} ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧë⟧"
+  "notifications.inbox.newArrivals": "⟦{count, plural, one {# new notification} other {# new notifications}} ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧë⟧",
+  "tasks.fileViewer.diff.moreLines": "⟦Šĥôŵ ɱôŕë ļïñëš ŧëš⟧"
 }
