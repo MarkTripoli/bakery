@@ -3822,6 +3822,36 @@ const transportSchemas = {
       ],
       "description": "Replaces the list of hosts a repository's checks may reach. The list is not part of the repository profile, so saving it changes no profile digest; the next check job of the repository receives it."
     },
+    "RepositoryPreviewCommandPut": {
+      "fields": [
+        {
+          "name": "command",
+          "type": "string",
+          "required": true,
+          "nullable": true,
+          "bounds": {
+            "maxLength": 500
+          },
+          "description": "The one-line command Bakery runs to start the dev server of a task's preview, or null to use the default read from package.json or deno.json."
+        },
+        {
+          "name": "port",
+          "type": "integer",
+          "required": true,
+          "nullable": true,
+          "bounds": {
+            "min": 1,
+            "max": 65535
+          },
+          "description": "The local port the dev server listens on, or null to let Bakery find it from the command's output and the ports it opens."
+        }
+      ],
+      "rules": [
+        "Organization admin. Idempotency-Key is required. A strong If-Match with the current version is required on every save, \"1\" before the first save (428 when missing, 412 when stale).",
+        "A command is trimmed, must not be empty and must be one line; an empty or multi-line command answers 422 UNPROCESSABLE with reason preview_command_empty or preview_command_multiline at command. A command over 500 characters or a port that is not a whole number from 1 to 65535 answers 400. An archived repository answers 409 STATE_CONFLICT repository_archived; one in another organization answers 404."
+      ],
+      "description": "Replaces the command and port that start the preview dev server of a repository. The setting is not part of the repository profile and is not versioned with the working settings, so it applies from the next preview start."
+    },
     "RepositoryRoleList": {
       "fields": [
         {
@@ -43913,6 +43943,53 @@ const transportSchemas = {
         "foundIn": "Repository path of the package file that names the registry, for a default; null for an added host.",
         "addedByName": "Display name of the admin who added the host; null for a default or when the name is unknown.",
         "addedAt": "When the host was added; null for a default."
+      }
+    },
+    "RepositoryPreviewCommand": {
+      "fields": [
+        "repositoryId",
+        "version",
+        "command",
+        "commandSource",
+        "defaultCommand",
+        "defaultSource",
+        "defaultReadable",
+        "port",
+        "updatedAt",
+        "updatedByName"
+      ],
+      "fieldTypes": {
+        "repositoryId": "uuid",
+        "version": "integer",
+        "command": "string|null",
+        "commandSource": "enum(custom|default|none)",
+        "defaultCommand": "string|null",
+        "defaultSource": "enum(package.json|deno.json)|null",
+        "defaultReadable": "boolean",
+        "port": "integer|null",
+        "updatedAt": "timestamp|null",
+        "updatedByName": "string|null"
+      },
+      "nullableFields": [
+        "command",
+        "defaultCommand",
+        "defaultSource",
+        "port",
+        "updatedAt",
+        "updatedByName"
+      ],
+      "description": "The command and port that start the preview dev server of one repository. An organization admin sets a custom command; without one the default read from the repository's package.json or deno.json at its latest default-branch inspection applies, and with neither no command is known. The next preview start reads it.",
+      "fieldDescriptions": {
+        "repositoryId": "Repository the setting belongs to.",
+        "version": "Stored version, 1 while no admin has saved the setting; every save must send it as If-Match.",
+        "command": "The command the next preview start runs: the custom command, else the default, else null.",
+        "commandSource": "custom when an admin set the command, default when it comes from the repository files, none when no command is known.",
+        "defaultCommand": "The command read from the repository files, such as pnpm dev, or null when the files have no dev script or could not be read.",
+        "defaultSource": "The file the default came from, package.json or deno.json, or null when there is no default.",
+        "defaultReadable": "False when package.json could not be read at the latest inspection, so a default may exist that Bakery could not see.",
+        "port": "The port an admin set, or null when Bakery finds it automatically.",
+        "updatedAt": "When an admin last saved the setting, or null when none has.",
+        "updatedByName": "Display name of the admin who last saved the setting; null when none has or the name is unknown."
       }
     },
     "AgentDefaultChoice": {
