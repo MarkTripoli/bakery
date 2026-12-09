@@ -99,11 +99,13 @@ export async function stepSkillSnapshot(
   transaction: PgTransactionClient,
   organizationId: string,
   document: WorkflowSemanticDocument,
-  authored: unknown,
+  authored: readonly unknown[],
 ): Promise<Readonly<Record<string, readonly StepSkillPin[]>>> {
   const wanted = stepSkillsOf(document);
   const checkedVersionIds = new Set(
-    collectStepSkills(authored).map((ref) => ref.versionId),
+    authored.flatMap((definition) =>
+      collectStepSkills(definition).map((ref) => ref.versionId)
+    ),
   );
   const versionIds = [...new Set([...wanted.values()].flat())];
   if (versionIds.length === 0) return {};
