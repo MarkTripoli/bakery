@@ -46,7 +46,7 @@ test.describe("a repository with no working settings", () => {
     await open(page);
     await expect(page.getByRole("heading", { name: "acme/api-service" }))
       .toBeVisible();
-    await expect(page.getByText("Checkout · default branch main"))
+    await expect(page.getByText("Checkout product · default branch main"))
       .toBeVisible();
     await expect(page.getByText("Not set up")).toBeVisible();
     const connection = page.getByTestId("setup-connection");
@@ -95,20 +95,19 @@ test.describe("a repository with no working settings", () => {
     await shot(page, "repository-page-not-set-up");
   });
 
-  test("Rules is visible on both viewports, in the top bar on a wide screen, and opens the rules page", async ({ page }) => {
+  test("Overview and Rules are two tabs of the repository, and Rules opens the rules page", async ({ page }) => {
     await open(page);
-    const rules = page.getByRole("button", { name: "Rules" });
+    const tabs = page.getByRole("tablist", { name: "Repository sections" });
+    await expect(tabs.getByRole("tab", { name: "Overview" })).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
+    const rules = tabs.getByRole("tab", { name: "Rules" });
     await expect(rules).toBeVisible();
     const box = (await rules.boundingBox())!;
     const title = (await page.getByRole("heading", { name: "acme/api-service" })
       .boundingBox())!;
-    if (test.info().project.name === "mobile") {
-      // On a phone it follows the title.
-      expect(box.y).toBeGreaterThan(title.y);
-    } else {
-      // On a wide screen it is in the shell's top bar, above the page's title.
-      expect(box.y + box.height).toBeLessThan(title.y);
-    }
+    expect(box.y).toBeGreaterThan(title.y);
     await page.mouse.move(700, 700);
     await shot(page, "repository-page-rules-action");
     await rules.click();
@@ -2106,9 +2105,9 @@ test.describe("names, testing a name, and details for support", () => {
     await expect(details.getByText("c".repeat(40))).toBeVisible();
   });
 
-  test("More holds Test a name and Rules is still visible beside it", async ({ page }) => {
+  test("More holds Test a name and Rules is still a tab beside Overview", async ({ page }) => {
     await open(page);
-    await expect(page.getByRole("button", { name: "Rules" })).toBeVisible();
+    await expect(page.getByRole("tab", { name: "Rules" })).toBeVisible();
     await expect(page.getByRole("button", { name: /^More/ }).first())
       .toBeVisible();
   });

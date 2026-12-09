@@ -1546,6 +1546,18 @@
 .ui-settings-index-row__summary[data-tone="ok"]::before {
   background: var(--status-green);
 }
+.ui-settings-index-row__action {
+  align-items: center;
+  background: var(--accent-fill);
+  border-radius: var(--corner-md);
+  color: var(--accent-ink);
+  display: inline-flex;
+  flex: none;
+  font: var(--step-ui) / var(--step-ui-leading) var(--font-ui);
+  font-weight: var(--step-weight-medium);
+  min-block-size: var(--target-min);
+  padding-inline: var(--space-3);
+}
 .ui-settings-index-row__summary[data-tone="warn"] {
   color: var(--status-amber);
 }
@@ -1573,6 +1585,12 @@
   .ui-settings-index-row[data-variant="tile"] .ui-settings-index-row__chevron {
     grid-column: 3;
     grid-row: 1 / span 2;
+  }
+  .ui-settings-index-row[data-variant="tile"] .ui-settings-index-row__action {
+    grid-column: 2;
+    grid-row: 3;
+    justify-self: start;
+    margin-block-start: var(--space-1);
   }
 }
 

@@ -28,7 +28,7 @@ export type PageHeaderProps = {
   description?: ReactNode;
   /** `split` only: right-aligned summary, such as a status and counts. */
   summary?: ReactNode;
-  actionsLayout?: "stack" | "row" | "inline" | "end";
+  actionsLayout?: "stack" | "row" | "inline";
   phoneTitle?: "hidden";
   aside?: ReactNode;
   /**
@@ -38,6 +38,7 @@ export type PageHeaderProps = {
    * the p-18-0 head's 24px inset that lines up with a row's text.
    */
   flush?: boolean;
+  heroActions?: boolean;
   ruled?: boolean;
 };
 
@@ -49,6 +50,7 @@ export function PageHeader(
     aside,
     description,
     flush,
+    heroActions,
     meta,
     phoneTitle,
     ruled = true,
@@ -65,9 +67,11 @@ export function PageHeader(
       <div
         className={`bakery-page-header bakery-page-header--${variant}`}
         data-state="default"
-        data-actions={variant === "list" && actions ? actionsLayout : undefined}
         data-aside={variant === "list" && aside ? "true" : undefined}
         data-flush={variant === "list" && flush ? "true" : undefined}
+        data-hero-actions={variant === "list" && heroActions && actions
+          ? "true"
+          : undefined}
         data-phone-title={phoneTitle}
         data-ruled={variant === "list" && !ruled ? "false" : undefined}
         data-ui-component="pageHeader"

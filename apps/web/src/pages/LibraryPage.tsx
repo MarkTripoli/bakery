@@ -762,7 +762,7 @@ export function LibraryPage() {
               title={translate("library.title" as never)}
               subtitle={translate("library.description" as never)}
               actions={heroActions}
-              actionsLayout="end"
+              heroActions
             />
             <UI.Tabs
               aria-label={translate("library.tabs.label" as never)}

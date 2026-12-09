@@ -176,7 +176,8 @@ test.describe("Issues against the real API and the fake GitHub App", () => {
     await page.keyboard.press("Escape");
 
     await page.goto("/projects");
-    await page.getByRole("button", { name: "Add repository" }).first().click();
+    await page.getByRole("button", { name: "Add a repository" }).first()
+      .click();
     await page.getByRole("button", { name: /acme-org\/bakery/ }).click();
     await page.getByLabel("Application name").fill("Acme Web");
     await page.getByLabel("Application short name").fill("acme-web");

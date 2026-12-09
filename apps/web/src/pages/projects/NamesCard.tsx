@@ -73,24 +73,24 @@ export function NamesCard(
   const archived = repository.archivedAt !== null;
 
   return (
-    <UI.ListSection
-      flush
-      data-testid="repository-names"
-      title={translate("projects.repository.names.title" as never)}
-      description={translate("projects.repository.names.intro" as never)}
-      variant="list"
-      actions={roles.state === "ready" && canManage && !archived
-        ? (
-          <UI.Button variant="secondary" onClick={show}>
-            {translate(
-              (active.length === 0
-                ? "projects.repository.names.add"
-                : "projects.repository.names.change") as never,
-            )}
-          </UI.Button>
-        )
-        : undefined}
-    >
+    <UI.Panel data-testid="repository-names">
+      <UI.PanelHead
+        title={translate("projects.repository.names.title" as never)}
+        action={roles.state === "ready" && canManage && !archived
+          ? (
+            <UI.Button variant="secondary" onClick={show}>
+              {translate(
+                (active.length === 0
+                  ? "projects.repository.names.add"
+                  : "projects.repository.names.change") as never,
+              )}
+            </UI.Button>
+          )
+          : undefined}
+      />
+      <UI.Text variant="muted">
+        {translate("projects.repository.names.intro" as never)}
+      </UI.Text>
       {roles.state === "loading"
         ? (
           <LoadingArea>
@@ -158,6 +158,6 @@ export function NamesCard(
           />
         )
         : null}
-    </UI.ListSection>
+    </UI.Panel>
   );
 }
