@@ -291,9 +291,9 @@ type Fetched<Body> =
   | Readonly<{ kind: "stop"; read: ReferenceRead }>;
 
 const searchTerms = (text: string) =>
-  text.replace(/[^\p{L}\p{N}\s_-]/gu, " ").split(/\s+/).filter((word) =>
-    word !== ""
-  ).slice(0, SEARCH_TERMS_MAX).map((word) =>
+  text.replace(/[^\p{L}\p{N}\s_-]/gu, " ").split(/\s+/).map((word) =>
+    word.replace(/^[-_]+/, "")
+  ).filter((word) => word !== "").slice(0, SEARCH_TERMS_MAX).map((word) =>
     word.slice(0, SEARCH_TERM_LENGTH_MAX)
   );
 
@@ -338,6 +338,7 @@ export function createJiraReferenceReader(
     access: Access,
     path: string,
     signal: AbortSignal,
+    missing: readonly number[] = [404],
   ): Promise<Fetched<Body>> {
     const response = await send(`${access.base}${path}`, {
       method: "GET",
@@ -351,7 +352,7 @@ export function createJiraReferenceReader(
     if (response.status === 401 || response.status === 403) {
       return { kind: "stop", read: { kind: "no_access" } };
     }
-    if (response.status === 404) {
+    if (missing.includes(response.status)) {
       return { kind: "stop", read: { kind: "not_found" } };
     }
     if (!response.ok) {
@@ -450,8 +451,9 @@ export function createJiraReferenceReader(
       );
       if (access === null) return [];
       const key = request.text.trim().toUpperCase();
+      const exact = parseJiraReferenceKey(key) !== null;
       const terms = searchTerms(request.text);
-      const jql = parseJiraReferenceKey(key) !== null
+      const jql = exact
         ? `key = "${key}"`
         : terms.length === 0
         ? "statusCategory != Done ORDER BY updated DESC"
@@ -464,11 +466,12 @@ export function createJiraReferenceReader(
           encodeURIComponent(jql)
         }&fields=${SUMMARY_FIELDS}&maxResults=${request.limit}`,
         signal,
+        exact ? [400, 404] : [404],
       );
       if (found.kind === "stop") return [];
       return (found.body.issues ?? []).flatMap((node) =>
         node.key !== undefined && parseJiraReferenceKey(node.key) !== null &&
-          node.fields?.status?.statusCategory?.key !== "done"
+          (exact || node.fields?.status?.statusCategory?.key !== "done")
           ? [{
             type: "jira.issue" as const,
             key: node.key,

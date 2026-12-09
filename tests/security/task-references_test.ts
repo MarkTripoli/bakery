@@ -1070,7 +1070,11 @@ const JIRA_EMAIL = "robot@acme.test";
 const JIRA_API_TOKEN = "jira_api_reference_token";
 
 function referenceJira() {
-  const requests: { url: string; authorization: string | null }[] = [];
+  const requests: {
+    url: string;
+    authorization: string | null;
+    redirect: string | undefined;
+  }[] = [];
   const state = { down: false, unauthorized: false };
   const adf = (...paragraphs: string[]) => ({
     type: "doc",
@@ -1086,6 +1090,7 @@ function referenceJira() {
     requests.push({
       url: url.origin + url.pathname + url.search,
       authorization: headers.get("authorization"),
+      redirect: init?.redirect,
     });
     if (state.down) return new Response("{}", { status: 500 });
     if (state.unauthorized) return new Response("{}", { status: 401 });
@@ -1098,6 +1103,19 @@ function referenceJira() {
     if (!oauth && !basic) return new Response("{}", { status: 401 });
     const path = url.pathname.slice(url.pathname.indexOf("/rest/api/3"));
     if (path === "/rest/api/3/search/jql") {
+      const jql = url.searchParams.get("jql") ?? "";
+      if (jql === 'key = "NOPE-1"') return new Response("{}", { status: 400 });
+      if (jql === 'key = "PROJ-8"') {
+        return Response.json({
+          issues: [{
+            key: "PROJ-8",
+            fields: {
+              summary: "Already shipped",
+              status: { name: "Done", statusCategory: { key: "done" } },
+            },
+          }],
+        });
+      }
       return Response.json({
         issues: [
           {
@@ -1119,6 +1137,40 @@ function referenceJira() {
           },
           { key: "not a key", fields: { summary: "Garbled" } },
         ],
+      });
+    }
+    if (path === "/rest/api/3/issue/PROJ-43/comment") {
+      return Response.json({
+        comments: Array.from({ length: 51 }, (_, index) => ({
+          author: { displayName: "Kim" },
+          created: index === 0 ? "bogus" : "2026-12-02T09:00:00.000+0000",
+          body: adf(`Comment ${index + 1}`),
+        })),
+      });
+    }
+    if (path.startsWith("/rest/api/3/issue/PROJ-43")) {
+      return Response.json({
+        key: "PROJ-43",
+        fields: {
+          summary: "Many comments",
+          status: { name: "Open" },
+          description: {
+            type: "doc",
+            content: [{
+              type: "table",
+              content: [{
+                type: "tableRow",
+                content: ["Left", "Right"].map((cell) => ({
+                  type: "tableCell",
+                  content: [{
+                    type: "paragraph",
+                    content: [{ type: "text", text: cell }],
+                  }],
+                })),
+              }],
+            }],
+          },
+        },
       });
     }
     if (path === "/rest/api/3/issue/PROJ-42/comment") {
@@ -1233,7 +1285,27 @@ Deno.test("a Jira issue resolves, is kept as outside content and is offered by @
         request.url,
       );
       assertEquals(request.authorization, `Bearer ${JIRA_TOKEN}`);
+      assertEquals(request.redirect, "error");
     }
+
+    const otherSite = await expectBody<{ items: Resolved[] }>(
+      await adminJson(fixture, "POST", "/v1/references/resolve", {
+        urls: ["https://other.atlassian.net/browse/PROJ-42"],
+      }),
+      200,
+    );
+    assertEquals(
+      [otherSite.items[0].status, otherSite.items[0].reason],
+      ["no_access", "not_connected"],
+    );
+    const before = jira.requests.length;
+    await expectBody<{ items: Resolved[] }>(
+      await adminJson(fixture, "POST", "/v1/references/resolve", {
+        urls: ["https://other.atlassian.net/browse/PROJ-77"],
+      }),
+      200,
+    );
+    assertEquals(jira.requests.length, before);
 
     const created = await expectBody<{ id: string }>(
       await adminJson(
@@ -1269,6 +1341,30 @@ Deno.test("a Jira issue resolves, is kept as outside content and is offered by @
       decodeURIComponent(searchRequest.url),
       'text ~ "coupon*"',
     );
+    assertStringIncludes(searchRequest.url, "maxResults=2");
+
+    const exact = await expectBody<{
+      groups: { kind: string; items: { type: string | null; key: string }[] }[];
+    }>(
+      await adminJson(fixture, "GET", "/v1/references/search?query=proj-8"),
+      200,
+    );
+    assertEquals(
+      exact.groups.find((group) => group.kind === "issue")!.items.map((item) =>
+        item.key
+      ),
+      ["PROJ-8"],
+    );
+    const unknown = await expectBody<{
+      groups: { kind: string; items: unknown[] }[];
+    }>(
+      await adminJson(fixture, "GET", "/v1/references/search?query=nope-1"),
+      200,
+    );
+    assertEquals(
+      unknown.groups.find((group) => group.kind === "issue")!.items,
+      [],
+    );
 
     cleanups.push(
       await connectTracker(
@@ -1278,10 +1374,32 @@ Deno.test("a Jira issue resolves, is kept as outside content and is offered by @
         disconnectOAuth.registrationId,
       ),
     );
+    const requestsBefore = jira.requests.length;
     assertEquals(
       (await search()).map((item) => [item.type, item.key]),
       [["linear.issue", "ENG-7"], ["jira.issue", "PROJ-7"]],
     );
+    const shared = jira.requests.slice(requestsBefore).find((request) =>
+      request.url.includes("/search/jql")
+    )!;
+    assertStringIncludes(shared.url, "maxResults=1");
+
+    const many = await expectBody<{ id: string }>(
+      await adminJson(
+        fixture,
+        "POST",
+        "/v1/tasks",
+        task(applicationId, [{ type: "jira.issue", key: "PROJ-43" }]),
+      ),
+      201,
+    );
+    const [crowded] = await referencesOf(fixture, many.id);
+    const crowdedText = await fileText(fixture, crowded.versionId);
+    assertStringIncludes(crowdedText, "Left | Right");
+    assertStringIncludes(crowdedText, "Only the first 50 are included.");
+    assertStringIncludes(crowdedText, "Comment 50");
+    assert(!crowdedText.includes("Comment 51"), crowdedText);
+    assertStringIncludes(crowdedText, "unknown time");
 
     jira.state.down = true;
     const during = await expectBody<{ id: string }>(

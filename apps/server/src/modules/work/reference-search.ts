@@ -470,22 +470,20 @@ export function createReferenceSearchHandler(
         (actor.tokenScopes === undefined ||
           scopeAllows(READ_PERMISSION.connection, actor.tokenScopes))
       ) {
-        const wanted = [];
+        const handles = [];
         for (const reader of [trackers.linear, trackers.jira]) {
           const located = await reader.locate(transaction, {
             organizationId,
             principalId,
           });
-          if (located.kind === "readable") {
-            wanted.push({
-              handle: located.handle,
-              text,
-              limit: Math.max(1, Math.floor(liveLimit / 2)),
-            });
-          }
+          if (located.kind === "readable") handles.push(located.handle);
         }
-        if (wanted.length > 0) {
-          live = liveTrackerHits(context, wanted).flat().slice(0, liveLimit);
+        if (handles.length > 0) {
+          const share = Math.ceil(liveLimit / handles.length);
+          live = liveTrackerHits(
+            context,
+            handles.map((handle) => ({ handle, text, limit: share })),
+          ).flat().slice(0, liveLimit);
         }
       }
       const page = await SEARCHES[kind]({

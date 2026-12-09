@@ -439,19 +439,18 @@ function resolvedReference(
   } as const;
 }
 
-function onConnectedSite<Found extends LocatedLink | LocatedTrackerIssue>(
-  url: string,
-  found: Found | undefined,
-): Found | LocatedTrackerIssue | undefined {
-  if (
-    found === undefined || !("tracker" in found) ||
-    found.target.type !== "jira.issue" || found.tracker.kind !== "readable"
-  ) return found;
-  const site = found.tracker.handle.site;
-  return site !== undefined && new URL(url.trim()).hostname === site
-    ? found
-    : { target: found.target, tracker: TRACKER_NOT_CONNECTED };
-}
+const siteOf = (url: string) => {
+  try {
+    return new URL(url.trim()).hostname;
+  } catch {
+    return "";
+  }
+};
+
+const placeOf = (target: ReferenceTarget, url: string) =>
+  target.type === "jira.issue"
+    ? `${identity(target)} @${siteOf(url)}`
+    : identity(target);
 
 export async function resolveReferences(
   context: ActionContext,
@@ -461,33 +460,55 @@ export async function resolveReferences(
   const targets = input.urls.map(matchReferenceUrl);
   const unique = new Map<
     string,
-    GitHubReferenceTarget | TrackerReferenceTarget
+    Readonly<{
+      target: GitHubReferenceTarget | TrackerReferenceTarget;
+      url: string;
+    }>
   >();
-  for (const target of targets) {
-    if (target !== null) unique.set(identity(target), target);
-  }
-  const wanted = [...unique.values()];
-  const located: (LocatedLink | LocatedTrackerIssue)[] = [
-    ...await locateLinks(
+  input.urls.forEach((url, index) => {
+    const target = targets[index];
+    if (target !== null) unique.set(placeOf(target, url), { target, url });
+  });
+  const wanted = [...unique.entries()];
+  const trackers = wanted.filter((entry): entry is [
+    string,
+    { target: TrackerReferenceTarget; url: string },
+  ] => isTrackerReference(entry[1].target));
+  const reached = await locateTrackers(
+    stage,
+    context,
+    trackers.map(([, entry]) => entry.target),
+  );
+  const located = new Map<string, LocatedLink | LocatedTrackerIssue>(
+    (await locateLinks(
       stage.reader,
       context,
-      wanted.filter(isGitHubReference),
-    ),
-    ...await locateTrackers(stage, context, wanted.filter(isTrackerReference)),
-  ];
+      wanted.map(([, entry]) => entry.target).filter(isGitHubReference),
+    )).map((link) => [identity(link.target), link]),
+  );
+  trackers.forEach(([place, entry], index) => {
+    const reach = reached[index];
+    const site = reach.tracker.kind === "readable"
+      ? reach.tracker.handle.site
+      : undefined;
+    located.set(
+      place,
+      entry.target.type === "jira.issue" && site !== undefined &&
+        siteOf(entry.url) !== site
+        ? { target: entry.target, tracker: TRACKER_NOT_CONNECTED }
+        : reach,
+    );
+  });
   if (stage.reads === undefined) {
-    stage.located = located;
+    stage.located = [...located.values()];
     throw new ReferencePreflight();
   }
-  const byIdentity = new Map(
-    located.map((item) => [identity(item.target), item]),
-  );
   return contractSchemas.ReferenceResolution.parse({
     items: input.urls.map((url, index) => {
       const target = targets[index];
       const found = target === null
         ? undefined
-        : onConnectedSite(url, byIdentity.get(identity(target)));
+        : located.get(placeOf(target, url));
       return resolvedReference(
         url,
         found,
