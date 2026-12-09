@@ -19,6 +19,20 @@ function currentViewport(): ShellViewport {
   return "tablet";
 }
 
+function subscribeToLabelledSidebar(onChange: () => void): () => void {
+  const wide = globalThis.matchMedia("(min-width: 1100px)");
+  wide.addEventListener("change", onChange);
+  return () => wide.removeEventListener("change", onChange);
+}
+
+export function useLabelledSidebarFits(): boolean {
+  return useSyncExternalStore(
+    subscribeToLabelledSidebar,
+    () => globalThis.matchMedia("(min-width: 1100px)").matches,
+    () => true,
+  );
+}
+
 export function useShellViewport(): ShellViewport {
   return useSyncExternalStore(
     subscribeToViewport,

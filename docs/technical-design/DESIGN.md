@@ -260,8 +260,8 @@ Variables are generated into `theme.css`; the light value is the default and
 | `--ink-ghost`                                               | #9397A1                   | #5A5F6B                       | Icons and dividers only, never text        |
 | `--border-hairline`, `--border-control`, `--border-strong`  | #EBEBEE, #DCDDE2, #C9CBD2 | #1E2027, #2D303A, #3D414E     | Dividers, cards                            |
 | `--border-input`                                            | #81858F                   | #6E7480                       | Text fields, selects, checkboxes: 3:1 edge |
-| `--accent`, `--accent-hover`                                | #005CFF, #004AD4          | #3B82F6, #2563EB              | Links, focus ring                          |
-| `--accent-fill`, `--accent-ink`                             | #005CFF, #FFFFFF          | #2563EB, #FFFFFF              | Primary button fill and its text           |
+| `--accent`, `--accent-hover`                                | #5560CC, #4A55BE          | #828FFF, #6C78DC              | Links, focus ring                          |
+| `--accent-fill`, `--accent-ink`                             | #5E6AD2, #FFFFFF          | #5E6AD2, #FFFFFF              | Primary button fill and its text           |
 | `--status-green`                                            | #117040                   | #34D399                       | Dot or icon                                |
 | `--status-amber`, `--status-red`                            | #9E4806, #A93216          | #FBBF24, #F87171              | Dot or icon                                |
 | `--cmd-*` (bg, border, selected, ink, muted, shortcut, key) | as the mockup             | as the mockup                 | Command menu                               |
