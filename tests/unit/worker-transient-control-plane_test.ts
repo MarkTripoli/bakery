@@ -26,6 +26,7 @@ import {
   protocolResponse,
   supervisorConfig,
 } from "../helpers/worker-execution/recovery-support.ts";
+import { DEFAULT_LEASE_SECONDS } from "../../packages/persistence/src/constants.ts";
 import { rm } from "node:fs/promises";
 import { makeTempDir } from "../helpers/temp.ts";
 import { test } from "node:test";
@@ -248,7 +249,12 @@ test("a transient 500 INTERNAL claim keeps an idle worker up", async () => {
 
 async function renewalFixture(
   directory: string,
-  options: { leaseMs: number; fetcher: () => Response; onSleep?: () => void },
+  options: {
+    leaseMs: number;
+    fetcher: () => Response;
+    onSleep?: (delayMs: number) => void;
+    heartbeatIntervalMs?: number;
+  },
 ) {
   const assignment = localAssignment();
   const store = new RegistrationStore(`${directory}/registration.json`);
@@ -276,12 +282,17 @@ async function renewalFixture(
     fetcher: () => Promise.resolve(options.fetcher()),
   });
   const state = createSupervisorState({
-    config: supervisorConfig(directory),
+    config: {
+      ...supervisorConfig(directory),
+      ...(options.heartbeatIntervalMs === undefined
+        ? {}
+        : { heartbeatIntervalMs: options.heartbeatIntervalMs }),
+    },
     client,
     registrationStore: store,
     spool,
-    sleep: () => {
-      options.onSleep?.();
+    sleep: (delayMs: number) => {
+      options.onSleep?.(delayMs);
       return new Promise<void>((resolve) => setTimeout(resolve, 2));
     },
   });
@@ -369,6 +380,54 @@ test("repeated 500 INTERNAL renewals past the lease release as LEASE_EXPIRED", a
     assertEquals(fatal, []);
     assertEquals(released, ["LEASE_EXPIRED"]);
     assertStringIncludes(released[0], "LEASE_EXPIRED");
+  });
+});
+
+test("an attempt outlives four minutes without a reachable server", async (t) => {
+  await withDirectory(async (directory) => {
+    let clock = 1_000_000;
+    t.mock.method(performance, "now", () => clock);
+    const recoversAt = clock + 240_000;
+    let renewedAt: number | undefined;
+    const delays: number[] = [];
+    const ref: { current?: Awaited<ReturnType<typeof renewalFixture>> } = {};
+    const fixture = await renewalFixture(directory, {
+      leaseMs: DEFAULT_LEASE_SECONDS * 1000,
+      heartbeatIntervalMs: 15_000,
+      onSleep: (delay) => {
+        delays.push(delay);
+        clock += delay;
+      },
+      fetcher: () => {
+        if (clock < recoversAt) return internalResponse();
+        renewedAt = clock;
+        queueMicrotask(() => ref.current?.active.renewalController.abort());
+        const serverTime = new Date();
+        return protocolResponse({
+          attemptId: fixture.assignment.attemptId,
+          fence: fixture.assignment.fence,
+          status: "active",
+          leaseExpiresAt: new Date(
+            serverTime.getTime() + DEFAULT_LEASE_SECONDS * 1000,
+          ).toISOString(),
+          serverTime: serverTime.toISOString(),
+        });
+      },
+    });
+    ref.current = fixture;
+    const released: string[] = [];
+    await runLeaseRenewalLoop(fixture.state, fixture.active, {
+      releaseAttempt: (_attemptId, reason) => {
+        released.push(reason);
+        fixture.state.active.delete(fixture.assignment.attemptId);
+        return Promise.resolve();
+      },
+      failFatal: (reason) => released.push(reason),
+    });
+    assertEquals(released, []);
+    assert(renewedAt !== undefined);
+    assert(renewedAt - recoversAt <= 15_000);
+    assert(Math.max(...delays) <= 15_000);
   });
 });
 
