@@ -331,11 +331,11 @@ for (
       await expect(handle).toBeVisible();
       const before = Number(await handle.getAttribute("aria-valuenow"));
       await handle.focus();
-      await page.keyboard.press("ArrowLeft");
+      await page.keyboard.press("ArrowRight");
       await expect.poll(async () =>
         Number(await handle.getAttribute("aria-valuenow"))
       )
-        .toBeGreaterThan(before);
+        .toBeLessThan(before);
       const after = Number(await handle.getAttribute("aria-valuenow"));
       await page.reload();
       await expect(handle).toHaveAttribute("aria-valuenow", String(after));
@@ -780,6 +780,7 @@ for (
       await page.mouse.move(700, 700);
       await still(page, "files-empty-filters");
       await page.getByRole("button", { name: /^Clear (search|filters)/ })
+        .filter({ hasText: /^Clear (search|filters)/ })
         .click();
       await expect(page).not.toHaveURL(/kind=|by=/);
       await expect(page.getByRole("link", { name: "docs" })).toBeVisible();
@@ -835,6 +836,7 @@ for (
       await page.mouse.move(700, 700);
       await still(page, "files-library-search");
       await page.getByRole("button", { name: /^Clear (search|filters)/ })
+        .filter({ hasText: /^Clear (search|filters)/ })
         .click();
       await page.getByRole("button", { name: "Open the Library" }).click();
       await expect(page).toHaveURL(/\/library$/);
@@ -1082,6 +1084,7 @@ for (
       await expect(results.getByRole("link", { name: "plan.md" }))
         .toHaveCount(0);
       await page.getByRole("button", { name: /^Clear (search|filters)/ })
+        .filter({ hasText: /^Clear (search|filters)/ })
         .click();
       await expect(page.getByTestId("files-results")).toHaveCount(0);
       await expect(page.getByRole("link", { name: "docs" })).toBeVisible();

@@ -4,7 +4,7 @@ export const SPLIT_STORAGE_KEY = "bakery.split.v1";
 export const SPLIT_LIST_SHARE = 0.4;
 export const SPLIT_LIST_MIN = 440;
 export const SPLIT_VIEWER_MIN = 360;
-export const SPLIT_BREAKPOINT = 1100;
+export const SPLIT_BREAKPOINT = 1000;
 
 const SHARE_MIN = 0.2;
 const SHARE_MAX = 0.8;
