@@ -12,7 +12,22 @@ import {
 import { createPortal } from "react-dom";
 import { IconGlyph, type IconGlyphName } from "./atoms/IconGlyph.tsx";
 import { ProviderMark } from "./atoms/ProviderMark.tsx";
+import { Spinner } from "./atoms/Spinner.tsx";
 import "./prompt-editor.css";
+
+export type PromptChipState =
+  | "looking"
+  | "resolved"
+  | "no_access"
+  | "not_found";
+
+export type PromptChipDetail = Readonly<{
+  kind: string;
+  title?: string;
+  facts?: string;
+  gets: string;
+  href?: string;
+}>;
 
 export type PromptChip = Readonly<{
   key: string;
@@ -21,7 +36,27 @@ export type PromptChip = Readonly<{
   name: string;
   glyph: IconGlyphName;
   mono?: boolean;
+  state?: PromptChipState;
+  source?: string;
+  send?: Readonly<{ type: string; key: string }>;
+  detail?: PromptChipDetail;
 }>;
+
+export type PromptChipCardLabels = Readonly<{
+  gets: string;
+  open: string;
+  keep: string;
+  remove: string;
+}>;
+
+export type PromptNotice = Readonly<{
+  id: string;
+  tone: "info" | "warning";
+  text: string;
+  action?: Readonly<{ label: string; onAction: () => void }>;
+}>;
+
+export type PromptSegment = string | PromptChip;
 
 export type PromptMenuItem = Readonly<{
   id: string;
@@ -59,8 +94,16 @@ export type TaskComposerPrompt = Readonly<{
   menu: (trigger: PromptTrigger, query: string) => PromptMenu | null;
   triggers: readonly PromptTrigger[];
   onQuery?: (trigger: PromptTrigger | null, query: string) => void;
+  paste?: (text: string) => readonly PromptSegment[] | null;
+  card?: PromptChipCardLabels;
+  notices?: readonly PromptNotice[];
   hint?: ReactNode;
   onChange: (description: string, chips: readonly PromptChip[]) => void;
+}>;
+
+type OpenCard = Readonly<{
+  host: HTMLElement;
+  anchor: DOMRect;
 }>;
 
 type OpenMenu = Readonly<{
@@ -208,17 +251,147 @@ function placeMenu(
     : { left: Math.round(left), top: Math.round(top) };
 }
 
-function ChipBody({ chip }: { chip: PromptChip }) {
-  return (
-    <span aria-label={chip.name} className="ui-prompt-chip__body" role="img">
-      <IconGlyph name={chip.glyph} size="small" />
+function ChipBody(
+  { chip, host, expanded, onOpen }: {
+    chip: PromptChip;
+    host: HTMLElement;
+    expanded: boolean;
+    onOpen?: (host: HTMLElement) => void;
+  },
+) {
+  const content = (
+    <>
+      {chip.state === "looking"
+        ? <Spinner />
+        : <IconGlyph name={chip.glyph} size="small" />}
       <span
         className="ui-prompt-chip__label"
         data-mono={chip.mono ? "true" : undefined}
       >
         {chip.label}
       </span>
-    </span>
+    </>
+  );
+  return chip.detail === undefined || onOpen === undefined
+    ? (
+      <span
+        aria-label={chip.name}
+        className="ui-prompt-chip__body"
+        data-state={chip.state}
+        role="img"
+      >
+        {content}
+      </span>
+    )
+    : (
+      <button
+        aria-expanded={expanded}
+        aria-haspopup="dialog"
+        aria-label={chip.name}
+        className="ui-prompt-chip__body"
+        data-state={chip.state}
+        onClick={() => onOpen(host)}
+        type="button"
+      >
+        {content}
+      </button>
+    );
+}
+
+function ChipCard(
+  { chip, anchor, labels, onClose, onKeep, onRemove }: {
+    chip: PromptChip;
+    anchor: DOMRect;
+    labels: PromptChipCardLabels;
+    onClose: () => void;
+    onKeep: () => void;
+    onRemove: () => void;
+  },
+) {
+  const panel = useRef<HTMLDivElement>(null);
+  const [style, setStyle] = useState<
+    { left: number; top: number; width?: number } | null
+  >(null);
+  const detail = chip.detail;
+  useLayoutEffect(() => {
+    if (panel.current) setStyle(placeMenu(panel.current, anchor));
+  }, [anchor, chip]);
+  const placed = style !== null;
+  useEffect(() => {
+    if (placed) panel.current?.querySelector<HTMLElement>("button, a")?.focus();
+  }, [placed]);
+  useEffect(() => {
+    const outside = (event: MouseEvent) => {
+      const target = event.target as Element;
+      if (target.closest("[data-chip-key]") !== null) return;
+      if (!panel.current?.contains(target)) onClose();
+    };
+    globalThis.document.addEventListener("mousedown", outside);
+    globalThis.addEventListener("resize", onClose);
+    return () => {
+      globalThis.document.removeEventListener("mousedown", outside);
+      globalThis.removeEventListener("resize", onClose);
+    };
+  }, [onClose]);
+  if (detail === undefined) return null;
+  return createPortal(
+    <div
+      aria-label={chip.name}
+      className="ui-prompt-card"
+      data-placed={style === null ? undefined : "true"}
+      onKeyDown={(event) => {
+        if (event.key !== "Escape") return;
+        event.preventDefault();
+        event.stopPropagation();
+        onClose();
+      }}
+      ref={panel}
+      role="dialog"
+      style={style ?? undefined}
+    >
+      <div className="ui-prompt-card__head">
+        <span className="ui-prompt-card__kind">{detail.kind}</span>
+        <span className="ui-prompt-card__title">
+          {detail.title ?? chip.label}
+        </span>
+        {detail.facts === undefined
+          ? null
+          : <span className="ui-prompt-card__facts">{detail.facts}</span>}
+      </div>
+      <div className="ui-prompt-card__gets">
+        <span className="ui-prompt-card__gets-label">{labels.gets}</span>
+        <span>{detail.gets}</span>
+      </div>
+      <div className="ui-prompt-card__actions">
+        {detail.href === undefined ? null : (
+          <a
+            className="ui-prompt-card__action"
+            href={detail.href}
+            rel="noopener noreferrer"
+            target="_blank"
+          >
+            {labels.open}
+          </a>
+        )}
+        {chip.source === undefined ? null : (
+          <button
+            className="ui-prompt-card__action"
+            onClick={onKeep}
+            type="button"
+          >
+            {labels.keep}
+          </button>
+        )}
+        <button
+          className="ui-prompt-card__action"
+          onClick={onRemove}
+          type="button"
+        >
+          {labels.remove}
+        </button>
+      </div>
+    </div>,
+    globalThis.document.body,
   );
 }
 
@@ -357,7 +530,8 @@ export function PromptEditor(
     onFiles?: (files: readonly File[]) => void;
   },
 ) {
-  const { chips, menu: menuFor, triggers, onChange, onQuery } = prompt;
+  const { chips, menu: menuFor, triggers, onChange, onQuery, card: labels } =
+    prompt;
   const box = useRef<HTMLDivElement>(null);
   const emitted = useRef<{ value: string; keys: string } | null>(null);
   const known = useRef(new Map<string, PromptChip>());
@@ -365,6 +539,7 @@ export function PromptEditor(
   const [hosts, setHosts] = useState<readonly HTMLElement[]>([]);
   const [open, setOpen] = useState<OpenMenu | null>(null);
   const [active, setActive] = useState(0);
+  const [card, setCard] = useState<OpenCard | null>(null);
   const [empty, setEmpty] = useState(value === "");
 
   for (const chip of chips) known.current.set(chip.key, chip);
@@ -516,6 +691,56 @@ export function PromptEditor(
     detect();
   };
 
+  const insertSegments = (segments: readonly PromptSegment[]) => {
+    const selection = globalThis.getSelection();
+    if (!selection?.rangeCount || box.current === null) return;
+    const range = selection.getRangeAt(0);
+    range.deleteContents();
+    const fragment = globalThis.document.createDocumentFragment();
+    for (const segment of segments) {
+      if (typeof segment === "string") {
+        fragment.append(globalThis.document.createTextNode(segment));
+      } else {
+        known.current.set(segment.key, segment);
+        fragment.append(chipHost(segment.key));
+      }
+    }
+    const last = fragment.lastChild;
+    range.insertNode(fragment);
+    if (last !== null) caretAfter(last);
+    emit();
+    detect();
+  };
+
+  const openCard = (host: HTMLElement) => {
+    const chip = known.current.get(host.dataset.chipKey ?? "");
+    if (chip?.detail === undefined) return;
+    setCard({ host, anchor: host.getBoundingClientRect() });
+  };
+
+  const closeCard = useCallback(() => setCard(null), []);
+
+  const cardChip = card === null
+    ? undefined
+    : known.current.get(card.host.dataset.chipKey ?? "");
+  const cardOpen = card !== null && cardChip !== undefined &&
+    box.current?.contains(card.host) === true;
+
+  const keepAsLink = () => {
+    if (card === null || cardChip?.source === undefined) return;
+    card.host.replaceWith(globalThis.document.createTextNode(cardChip.source));
+    setCard(null);
+    emit();
+    box.current?.focus();
+  };
+
+  const removeChip = () => {
+    card?.host.remove();
+    setCard(null);
+    emit();
+    box.current?.focus();
+  };
+
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     if (event.nativeEvent.isComposing) return;
     if (open !== null && menu !== null) {
@@ -542,6 +767,14 @@ export function PromptEditor(
         setOpen(null);
         return;
       }
+    }
+    const selected = box.current?.querySelector<HTMLElement>("[data-selected]");
+    if (
+      event.key === "Enter" && selected && labels !== undefined &&
+      !event.metaKey && !event.ctrlKey
+    ) {
+      event.preventDefault();
+      return openCard(selected);
     }
     if (event.key === "Enter") {
       event.preventDefault();
@@ -573,7 +806,10 @@ export function PromptEditor(
     const pasted = [...event.clipboardData.files];
     if (pasted.length > 0 && onFiles !== undefined) return onFiles(pasted);
     const text = event.clipboardData.getData("text/plain");
-    if (text !== "") insertText(text);
+    if (text === "") return;
+    const segments = prompt.paste?.(text) ?? null;
+    if (segments === null) return insertText(text);
+    insertSegments(segments);
   };
 
   return (
@@ -611,10 +847,30 @@ export function PromptEditor(
       />
       {hosts.map((host) => {
         const chip = known.current.get(host.dataset.chipKey ?? "");
-        return chip === undefined
-          ? null
-          : createPortal(<ChipBody chip={chip} />, host, chip.key);
+        return chip === undefined ? null : createPortal(
+          <ChipBody
+            chip={chip}
+            expanded={cardOpen && card?.host === host}
+            host={host}
+            onOpen={labels === undefined ? undefined : openCard}
+          />,
+          host,
+          chip.key,
+        );
       })}
+      {cardOpen && card !== null && cardChip !== undefined &&
+          labels !== undefined
+        ? (
+          <ChipCard
+            anchor={card.anchor}
+            chip={cardChip}
+            labels={labels}
+            onClose={closeCard}
+            onKeep={keepAsLink}
+            onRemove={removeChip}
+          />
+        )
+        : null}
       {open !== null && menu !== null
         ? (
           <PromptMenuPanel
