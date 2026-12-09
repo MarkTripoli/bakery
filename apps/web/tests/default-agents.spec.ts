@@ -22,7 +22,7 @@ const agent = (suffix: string, name: string, state = "ready"): Choice => ({
   agentId: `00000000-0000-4000-8000-0000000004${suffix}`,
   name,
   state,
-  model: state === "ready" ? "GPT-6.2 Sol" : null,
+  model: state === "ready" ? "gpt-6.2-sol" : null,
 });
 const writer = agent("01", "Drafting agent");
 const reviewer = agent("02", "Editing agent");
@@ -267,7 +267,7 @@ test("Settings shows the default agent beside the model it runs on", async ({ pa
   );
   await page.goto("/settings");
   const row = page.getByRole("link", { name: /^Agents/ });
-  await expect(row).toContainText("Drafting agent · GPT-6.2 Sol");
+  await expect(row).toContainText("Drafting agent · gpt-6.2-sol");
   await page.mouse.move(5, 5);
   await still(page, "settings-default-agent-model");
 });

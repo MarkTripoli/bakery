@@ -100,10 +100,10 @@ const agent = (model: string | null) => ({
 
 test("the default agent is shown with the model it runs on", () => {
   assertEquals(
-    agentsSummary({ writer: agent("GPT-6.2 Sol"), reviewer: null, version: 1 }),
+    agentsSummary({ writer: agent("gpt-6.2-sol"), reviewer: null, version: 1 }),
     {
       id: "settings.landing.agents.defaultWithModel",
-      values: { name: "Codex", model: "GPT-6.2 Sol" },
+      values: { name: "Codex", model: "gpt-6.2-sol" },
     },
   );
 });
