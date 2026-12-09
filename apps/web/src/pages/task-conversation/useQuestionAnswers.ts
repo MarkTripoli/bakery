@@ -7,6 +7,8 @@ import type { QuestionPhase } from "./QuestionAnswer.tsx";
 
 /** Query names a task read refreshes after a command settles. */
 export const TASK_READS = new Set([
+  "artifacts.list",
+  "artifactVersions.list",
   "conversationParticipants.list",
   "coordinationPlans.list",
   "messages.list",
