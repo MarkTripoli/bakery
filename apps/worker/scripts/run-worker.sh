@@ -92,6 +92,19 @@ for path in "${read_paths[@]}"; do
     fi
   done
 done
+pnpm_link="${node_bin}/pnpm"
+if [[ -L "${node_bin}/corepack" && ! -e "${pnpm_link}" ]]; then
+  for directory in "${masked_directories[@]}"; do
+    if [[ "${pnpm_link}" == "${directory}/"* ]]; then
+      corepack_script=$(readlink -f -- "${node_bin}/corepack")
+      pnpm_script="${corepack_script%/*}/pnpm.js"
+      if [[ -f "${pnpm_script}" ]] && inside_a_granted_folder "${pnpm_script}"; then
+        common+=(--symlink "${pnpm_script}" "${pnpm_link}")
+      fi
+      break
+    fi
+  done
+fi
 for path in "${write_paths[@]}"; do
   [[ -e "${path}" ]] || continue
   common+=(--rw "${path}")
