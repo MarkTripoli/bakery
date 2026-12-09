@@ -24721,6 +24721,7 @@ const transportSchemas = {
         "commitSelectionDigest",
         "result",
         "reason",
+        "blockedHosts",
         "exitCode",
         "durationMs",
         "outputDigest",
@@ -24758,7 +24759,8 @@ const transportSchemas = {
         "providerRunId": "string|null",
         "createdAt": "timestamp",
         "updatedAt": "timestamp",
-        "version": "integer"
+        "version": "integer",
+        "blockedHosts": "string[]"
       },
       "fieldBounds": {
         "checkId": {
@@ -24779,6 +24781,10 @@ const transportSchemas = {
         },
         "version": {
           "min": 1
+        },
+        "blockedHosts": {
+          "minItems": 1,
+          "maxItems": 3
         }
       },
       "nullableFields": [
@@ -24817,8 +24823,12 @@ const transportSchemas = {
         "providerRunId": "Identifier assigned by an external provider to this check, or null for checks Bakery ran itself.",
         "createdAt": "UTC timestamp when the record was created.",
         "updatedAt": "UTC timestamp when the record was last updated; equals createdAt because rows are immutable.",
-        "version": "Always 1 because check run rows are immutable."
-      }
+        "version": "Always 1 because check run rows are immutable.",
+        "blockedHosts": "Up to three hosts, each at most 80 characters, the check tried to reach that are not on the repository list of hosts the checks may reach; present only with the blocked_host reason."
+      },
+      "optionalFields": [
+        "blockedHosts"
+      ]
     },
     "CheckObservation": {
       "fields": [

@@ -58,6 +58,7 @@ export type Outcome =
   | "signal"
   | "deadline"
   | "output_limit"
+  | "blocked_host"
   | "tool_missing"
   | "revision_unavailable"
   | "unsupported_checker"
@@ -204,6 +205,15 @@ export function observationFor(
         reason: "exit_nonzero",
         exitCode: 1,
         durationMs: 25,
+      };
+    case "blocked_host":
+      return {
+        ...base,
+        result: "failed",
+        reason: "blocked_host",
+        exitCode: 1,
+        durationMs: 35,
+        blockedHosts: ["cdn.example.com"],
       };
     case "signal":
       return {

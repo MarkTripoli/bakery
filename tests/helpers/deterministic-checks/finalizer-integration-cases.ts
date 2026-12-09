@@ -316,6 +316,41 @@ export function registerFinalizerIntegrationCases(): void {
     });
   });
 
+  Deno.test("a blocked_host row lists its hosts on checks.list and other rows omit them", async () => {
+    await withCheckFixture(async (fixture) => {
+      const scenario = await seedCheckScenario(fixture);
+      const { report } = await scenario.honest({ unit: "blocked_host" });
+      const response = await scenario.post(report);
+      assertEquals(response.status, 200, await response.clone().text());
+      const listed = await adminRequest(
+        fixture,
+        `/v1/runs/${scenario.job.runId}/checks`,
+        undefined,
+        { method: "GET", scope: fixture },
+      );
+      assertEquals(listed.status, 200);
+      const body = await listed.json() as {
+        items: Array<
+          { checkId: string; reason: string; blockedHosts?: string[] }
+        >;
+      };
+      assertEquals(
+        body.items.map((item) => [item.checkId, item.reason, item.blockedHosts])
+          .sort(),
+        [
+          ["format", "verified", undefined],
+          ["lint", "verified", undefined],
+          ["unit", "blocked_host", ["cdn.example.com"]],
+        ],
+      );
+      assert(
+        body.items.filter((item) => item.reason !== "blocked_host").every((
+          item,
+        ) => !("blockedHosts" in item)),
+      );
+    });
+  });
+
   Deno.test("recorded rows are readable only inside their organization and run", async () => {
     await withCheckFixture(async (fixture) => {
       const first = await seedCheckScenario(fixture);

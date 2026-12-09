@@ -39,3 +39,5 @@ grant select, insert, update (version, defaults, defaults_readable,
   on bakery.repository_check_host_lists to bakery_app;
 grant select, insert, update, delete on bakery.repository_check_hosts
   to bakery_app;
+
+alter table bakery.check_runs add column blocked_hosts text[];
