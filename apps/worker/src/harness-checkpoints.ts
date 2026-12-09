@@ -15,7 +15,7 @@ export type HarnessCheckpointOptions = {
   readonly baseSha: string;
   readonly publish: PublishArtifact;
   readonly source: string;
-  readonly secrets: () => readonly string[];
+  readonly secrets: () => Promise<readonly string[]>;
   readonly signal: AbortSignal;
 };
 
@@ -34,11 +34,14 @@ export const CHECKPOINT_EDIT_TOOLS: ReadonlySet<string> = new Set([
 
 export const CHECKPOINT_EVERY_MS = 15_000;
 
+export const LIVE_CHANGES_PREFIX = "live-changes-";
+
 export function liveChangesArtifactName(
   jobId: string,
   fence: string | number,
+  session: string,
 ): string {
-  return `live-changes-${jobId}-${fence}.diff`;
+  return `${LIVE_CHANGES_PREFIX}${jobId}-${fence}-${session}.diff`;
 }
 
 export function harnessCheckpoints(
@@ -47,18 +50,21 @@ export function harnessCheckpoints(
   let chain: Promise<void> = Promise.resolve();
   let queued = false;
   let stopped = false;
+  let closing = false;
   let step = 0;
   let parent: ArtifactRef | undefined;
   let lastDigest: string | undefined;
   const { jobId, fence } = options.assignment;
+  const session = crypto.randomUUID().slice(0, 8);
+  const name = liveChangesArtifactName(jobId, fence, session);
 
   const publishCheckpoint = async () => {
     queued = false;
     if (stopped || options.signal.aborted) return;
     const patch = await workingTreePatch(options.repository, options.baseSha);
-    if (patch === null || patch.length === 0) return;
-    if (patch.length > MAX_ARTIFACT_BYTES) return;
-    if (holdsSecret(patch, options.secrets())) {
+    if (patch === null || patch.length > MAX_ARTIFACT_BYTES) return;
+    if (patch.length === 0 && parent === undefined) return;
+    if (holdsSecret(patch, await options.secrets())) {
       stopped = true;
       return;
     }
@@ -66,10 +72,10 @@ export function harnessCheckpoints(
     if (digest === lastDigest) return;
     const next = step + 1;
     parent = await options.publish({
-      idempotencyKey: `patch-checkpoint:${jobId}:${fence}:${next}`,
+      idempotencyKey: `patch-checkpoint:${jobId}:${fence}:${session}:${next}`,
       artifactType: "patch",
       mediaType: "text/x-diff",
-      name: liveChangesArtifactName(jobId, fence),
+      name,
       bytes: patch,
       subjectBaseSha: options.baseSha,
       metadata: { source: options.source, checkpoint: next },
@@ -81,14 +87,14 @@ export function harnessCheckpoints(
 
   return {
     request() {
-      if (queued || stopped) return;
+      if (queued || stopped || closing) return;
       queued = true;
       chain = chain.then(publishCheckpoint).catch(() => {
         stopped = true;
       });
     },
     settle() {
-      stopped = true;
+      closing = true;
       return chain;
     },
   };
@@ -96,10 +102,12 @@ export function harnessCheckpoints(
 
 export async function checkpointWhile<T>(
   checkpoints: HarnessCheckpoints,
-  everyMs: number,
+  everyMs: number | null,
   work: () => Promise<T>,
 ): Promise<T> {
-  const timer = setInterval(checkpoints.request, everyMs);
+  const timer = everyMs === null
+    ? undefined
+    : setInterval(checkpoints.request, everyMs);
   try {
     return await work();
   } finally {

@@ -578,6 +578,7 @@ export function TaskConversation(
   const patch = useTaskPatch(
     task.id,
     task.currentRunId !== null,
+    runActive,
     runActive ? poll : false,
   );
   const people = participantsOf(

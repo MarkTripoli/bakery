@@ -3646,14 +3646,16 @@ test("Changes follows the agent's edits while the run works and says so", async 
   await page.route(
     "**/v1/artifact-versions/*/content*",
     (route) =>
-      route.fulfill({
-        status: 200,
-        body: latest.text,
-        headers: {
-          "content-type": "text/x-diff",
-          etag: `"${latest.version.sha256}"`,
-        },
-      }),
+      latest.version.revision === 3
+        ? route.fulfill({ status: 503, body: "" })
+        : route.fulfill({
+          status: 200,
+          body: latest.text,
+          headers: {
+            "content-type": "text/x-diff",
+            etag: `"${latest.version.sha256}"`,
+          },
+        }),
   );
   await page.goto(`/tasks/${id}`);
   await page.getByRole("button", { name: "Changes" }).first().click();
@@ -3668,4 +3670,12 @@ test("Changes follows the agent's edits while the run works and says so", async 
     { timeout: 20_000 },
   );
   await still(page, "task-changes-live-second", changes);
+  latest = checkpoint(3, "This edit fails to load.");
+  await page.waitForResponse((response) =>
+    response.url().includes("/content") && response.status() === 503
+  );
+  await expect(changes).toContainText(
+    "Run pnpm notes --all to list every note.",
+  );
+  await expect(changes.getByText("Can't read the changes")).toHaveCount(0);
 });

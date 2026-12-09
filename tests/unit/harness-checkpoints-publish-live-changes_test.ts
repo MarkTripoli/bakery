@@ -37,7 +37,7 @@ test("each edit step publishes a new version of one live patch, chained to the l
       baseSha: repo.baseSha,
       publish,
       source: "claude-harness",
-      secrets: () => [],
+      secrets: () => Promise.resolve([]),
       signal: new AbortController().signal,
     });
     await writeFile(repo.notesPath, "first edit\n");
@@ -50,13 +50,14 @@ test("each edit step publishes a new version of one live patch, chained to the l
     const [first] = published;
     assertEquals(first.artifactType, "patch");
     assertEquals(first.mediaType, "text/x-diff");
+    const session = /-([0-9a-f]{8})\.diff$/.exec(first.name)?.[1] ?? "";
     assertEquals(
       first.name,
-      liveChangesArtifactName(assignment.jobId, assignment.fence),
+      liveChangesArtifactName(assignment.jobId, assignment.fence, session),
     );
     assertEquals(
       first.idempotencyKey,
-      `patch-checkpoint:${assignment.jobId}:${assignment.fence}:1`,
+      `patch-checkpoint:${assignment.jobId}:${assignment.fence}:${session}:1`,
     );
     assertEquals(first.parentVersionId, undefined);
     assertEquals(first.metadata, { source: "claude-harness", checkpoint: 1 });
@@ -82,7 +83,7 @@ test("a second step chains to the first version and an unchanged tree publishes 
       baseSha: repo.baseSha,
       publish,
       source: "codex-harness",
-      secrets: () => [],
+      secrets: () => Promise.resolve([]),
       signal: new AbortController().signal,
     });
     checkpoints.request();
@@ -119,7 +120,7 @@ test("a patch holding a secret is never published and stops later checkpoints", 
       baseSha: repo.baseSha,
       publish,
       source: "claude-harness",
-      secrets: () => ["lease-token-value"],
+      secrets: () => Promise.resolve(["lease-token-value"]),
       signal: new AbortController().signal,
     });
     await writeFile(repo.notesPath, "token lease-token-value\n");
@@ -182,4 +183,72 @@ test("the Claude stream asks for a checkpoint when an edit tool call returns", (
 
   assertEquals(steps, 1);
   assertEquals(parser.state.malformed, false);
+});
+
+test("a restarted worker publishes to a fresh live artifact instead of colliding", async () => {
+  const repo = await prepareScratchRepository("harness-checkpoints-restart-");
+  const assignment = localAssignment();
+  const { published, publish } = recordingPublisher();
+  try {
+    const options = {
+      assignment,
+      repository: repo.dir,
+      baseSha: repo.baseSha,
+      publish,
+      source: "claude-harness",
+      secrets: () => Promise.resolve([]),
+      signal: new AbortController().signal,
+    };
+    await writeFile(repo.notesPath, "before restart\n");
+    const first = harnessCheckpoints(options);
+    first.request();
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    await first.settle();
+    const second = harnessCheckpoints(options);
+    second.request();
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    await second.settle();
+
+    assertEquals(published.length, 2);
+    assertEquals(published[0]!.name === published[1]!.name, false);
+    assertEquals(
+      published[0]!.idempotencyKey === published[1]!.idempotencyKey,
+      false,
+    );
+    assertEquals(published[1]!.parentVersionId, undefined);
+  } finally {
+    await rm(repo.dir, { recursive: true });
+  }
+});
+
+test("reverting every edit publishes an empty checkpoint so the panel stops showing them", async () => {
+  const repo = await prepareScratchRepository("harness-checkpoints-revert-");
+  const { published, publish } = recordingPublisher();
+  try {
+    const checkpoints = harnessCheckpoints({
+      assignment: localAssignment(),
+      repository: repo.dir,
+      baseSha: repo.baseSha,
+      publish,
+      source: "claude-harness",
+      secrets: () => Promise.resolve([]),
+      signal: new AbortController().signal,
+    });
+    const original = await gitText(repo.dir, ["show", "HEAD:notes.txt"]);
+    await writeFile(repo.notesPath, "an edit\n");
+    checkpoints.request();
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    await writeFile(repo.notesPath, `${original}\n`);
+    checkpoints.request();
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    await checkpoints.settle();
+
+    assertEquals(published.map((request) => request.bytes.byteLength > 0), [
+      true,
+      false,
+    ]);
+    assertEquals(published[1]!.parentVersionId, "version-1");
+  } finally {
+    await rm(repo.dir, { recursive: true });
+  }
 });

@@ -75,6 +75,7 @@ import {
 } from "./harness-common.ts";
 import {
   CHECKPOINT_EDIT_TOOLS,
+  checkpointWhile,
   harnessCheckpoints,
 } from "./harness-checkpoints.ts";
 import { executeClaudeCoordinatorTurn } from "./claude-coordinator.ts";
@@ -1584,13 +1585,19 @@ async function executeClaudeHarness(
   const commitMessage = repair !== undefined
     ? repairCommitMessage(repair.revision)
     : `chore: apply bakery plan ${planArtifact}`;
+  const config = await claudeConfigDirectory(options, assignment);
   const checkpoints = harnessCheckpoints({
     assignment,
     repository: worktree,
     baseSha,
     publish: options.publishFor(assignment),
     source: "claude-harness",
-    secrets: () => restore.secrets ?? [],
+    secrets: async () => [
+      ...(restore.secrets ?? []),
+      ...await harnessCredentialSecrets(
+        join(config.path, CLAUDE_AUTH_ALLOWLIST[0]),
+      ),
+    ],
     signal,
   });
   const parser = new ClaudeStreamParser(
@@ -1602,7 +1609,6 @@ async function executeClaudeHarness(
     input,
     baseSha,
   );
-  const config = await claudeConfigDirectory(options, assignment);
   try {
     const context = await prepareHarnessContext({
       assignment,
@@ -1712,7 +1718,7 @@ async function executeClaudeHarness(
       ...(resumeSession ? ["--resume", resumeSession] : []),
       ...claudeAddedDirectories(context),
     ];
-    const run = await runBoundedHarness({
+    const claudeRun = runBoundedHarness({
       executable: claudeExecutable,
       cwd: worktree,
       prompt: `${prompt}${context.promptSection}`,
@@ -1726,8 +1732,8 @@ async function executeClaudeHarness(
       },
       args,
     });
+    const run = await checkpointWhile(checkpoints, null, () => claudeRun);
     parser.finish();
-    await checkpoints.settle();
     const sessionId = parser.state.sessionId;
     if (signal.aborted) return harnessCanceledOutcome(run.teardown);
     if (run.timedOut) {

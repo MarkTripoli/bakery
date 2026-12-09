@@ -25,9 +25,13 @@ export type TaskPatch =
     readonly files: readonly UI.PatchFile[] | null;
   };
 
+const LIVE_CHANGES_PREFIX = "live-changes-";
+const PATCH_CANDIDATES = 10;
+
 export function useTaskPatch(
   taskId: string,
   enabled = true,
+  running = false,
   refetchInterval: number | false = false,
 ): TaskPatch {
   const api = useBakeryApi();
@@ -37,12 +41,14 @@ export function useTaskPatch(
     ...artifactsListQueryOptions(api, scope, {
       taskId,
       artifactType: PATCH_TYPE,
-      limit: 1,
+      limit: PATCH_CANDIDATES,
     }),
     enabled: on,
     refetchInterval,
   });
-  const artifact = list.data?.items[0];
+  const artifact = list.data?.items.find((item) =>
+    running || !item.name.startsWith(LIVE_CHANGES_PREFIX)
+  );
   const versions = useQuery({
     ...artifactVersionsQueryOptions(api, scope, artifact?.id ?? "", {
       limit: 1,
@@ -109,6 +115,7 @@ export function useTaskPatch(
         ? lastReady.current
         : { state: "loading" };
     }
+    if (content.data.length === 0) return { state: "empty" };
     return {
       state: "ready",
       artifactId: artifact.id,

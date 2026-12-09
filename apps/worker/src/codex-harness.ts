@@ -464,50 +464,54 @@ async function executeCodexHarness(
       baseSha,
       publish: options.publishFor(assignment),
       source: "codex-harness",
-      secrets: () => [...(restore.secrets ?? []), ...credentialSecrets],
+      secrets: async () => [
+        ...(restore.secrets ?? []),
+        ...credentialSecrets,
+        ...await harnessCredentialSecrets(
+          join(dirs.codexHome, CODEX_AUTH_FILE),
+        ),
+      ],
       signal,
+    });
+    const codexRun = runBoundedHarness({
+      executable: codexExecutable,
+      cwd: worktree,
+      onOutput: (channel, chunk) => {
+        if (channel === "stderr") errorLines.feed(chunk);
+      },
+      prompt: `${prompt}${context.promptSection}`,
+      timeLimitMs: options.timeLimitMs ?? HARNESS_DEFAULT_TIME_LIMIT_MS,
+      signal,
+      output,
+      groupKillExecutable: options.groupKillExecutable,
+      environment: childEnvironment,
+      args: [
+        "exec",
+        "--cd",
+        worktree,
+        "--skip-git-repo-check",
+        "--sandbox",
+        "workspace-write",
+        // Constrain workspace-write to the prepared worktree only: no extra
+        // writable roots, no inherited TMPDIR, no hard-coded /tmp. Codex writes
+        // its own session state under HOME outside this sandbox; that is the
+        // pinned CLI's own boundary and must not be widened for the model.
+        "-c",
+        "sandbox_workspace_write.writable_roots=[]",
+        "-c",
+        "sandbox_workspace_write.exclude_tmpdir_env_var=true",
+        "-c",
+        "sandbox_workspace_write.exclude_slash_tmp=true",
+        "--color",
+        "never",
+        ...(repair === undefined ? [] : ["--output-last-message", answerPath]),
+        "-",
+      ],
     });
     const run = await checkpointWhile(
       checkpoints,
       CHECKPOINT_EVERY_MS,
-      () =>
-        runBoundedHarness({
-          executable: codexExecutable,
-          cwd: worktree,
-          onOutput: (channel, chunk) => {
-            if (channel === "stderr") errorLines.feed(chunk);
-          },
-          prompt: `${prompt}${context.promptSection}`,
-          timeLimitMs: options.timeLimitMs ?? HARNESS_DEFAULT_TIME_LIMIT_MS,
-          signal,
-          output,
-          groupKillExecutable: options.groupKillExecutable,
-          environment: childEnvironment,
-          args: [
-            "exec",
-            "--cd",
-            worktree,
-            "--skip-git-repo-check",
-            "--sandbox",
-            "workspace-write",
-            // Constrain workspace-write to the prepared worktree only: no extra
-            // writable roots, no inherited TMPDIR, no hard-coded /tmp. Codex writes
-            // its own session state under HOME outside this sandbox; that is the
-            // pinned CLI's own boundary and must not be widened for the model.
-            "-c",
-            "sandbox_workspace_write.writable_roots=[]",
-            "-c",
-            "sandbox_workspace_write.exclude_tmpdir_env_var=true",
-            "-c",
-            "sandbox_workspace_write.exclude_slash_tmp=true",
-            "--color",
-            "never",
-            ...(repair === undefined
-              ? []
-              : ["--output-last-message", answerPath]),
-            "-",
-          ],
-        }),
+      () => codexRun,
     );
     if (signal.aborted) return harnessCanceledOutcome(run.teardown);
     if (run.timedOut) {
