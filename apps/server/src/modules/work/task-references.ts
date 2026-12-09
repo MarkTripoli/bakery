@@ -17,7 +17,6 @@ import {
   type ReferenceTarget,
 } from "@bakery/contracts/references";
 import { TaskImplementedAction } from "@bakery/contracts/implemented-actions";
-import type { TaskSkillPin } from "@bakery/persistence/repository-admission";
 import type { z } from "zod";
 import type { PgTransactionClient } from "../../platform/database.ts";
 import { authorize } from "../auth/application/authorize.ts";
@@ -36,8 +35,8 @@ import type {
 import { readableTaskClause } from "./run-activity.ts";
 import {
   findSkills,
+  type LoadableSkill,
   type SkillAnswer,
-  taskSkillPins,
 } from "./skill-references.ts";
 import { requireWorkTransaction } from "./work-transaction.ts";
 
@@ -636,7 +635,7 @@ export async function readRunReferences(
   Readonly<{
     notes: string | null;
     files: readonly RunAttachment[];
-    skills: readonly TaskSkillPin[];
+    skills: readonly LoadableSkill[];
   }>
 > {
   const rows = await referenceRows(transaction, caller.organizationId, taskId);
@@ -649,7 +648,7 @@ export async function readRunReferences(
     principalId: caller.principalId,
     actor: requireWorkTransaction(caller.context).actor,
   }, keys);
-  const skills: Extract<SkillAnswer, { digest: string }>[] = [];
+  const skills: LoadableSkill[] = [];
   const lines = rows.map((row) => {
     const target = { type: row.reference_type, key: row.reference_key };
     const position = Number(row.position);
@@ -665,9 +664,10 @@ export async function readRunReferences(
       return `[ref:${position}] A skill that is not available to this run`;
     }
     skills.push(skill);
-    return `[ref:${position}] Skill ${
-      JSON.stringify(skill.name)
-    }, version ${skill.revision}, loaded for the steps that do the work`;
+    const named = skill.shared
+      ? `Skill ${JSON.stringify(skill.name)}, version ${skill.revision}`
+      : "A private skill";
+    return `[ref:${position}] ${named}, loaded for the steps that do the work`;
   });
   const about = [
     'References in this task. "[ref:n]" in the task text means item n below.',
@@ -680,6 +680,6 @@ export async function readRunReferences(
   return {
     notes: [about.join(" "), ...lines].join("\n"),
     files: files.map(({ position: _, ...file }) => file),
-    skills: await taskSkillPins(transaction, caller.organizationId, skills),
+    skills,
   };
 }

@@ -14,8 +14,11 @@ export type SkillAnswer =
     digest: string;
     name: string;
     revision: number;
+    shared: boolean;
   }>
   | Readonly<{ status: "no_access" | "not_found" }>;
+
+export type LoadableSkill = Extract<SkillAnswer, { digest: string }>;
 
 export type SkillViewer = Readonly<{
   organizationId: string;
@@ -47,9 +50,11 @@ export async function findSkills(
     revision: number;
     name: string;
     usable: boolean;
+    shared: boolean;
   }>(
     `select skill.id as skill_id, version.id as version_id, version.digest,
             version.revision, skill.name,
+            skill.scope <> 'personal' as shared,
             (version.status = 'published' and skill.enabled
               and coalesce(source.enabled, false)) as usable
        from bakery.skill_versions version
@@ -77,6 +82,7 @@ export async function findSkills(
       digest: row.digest,
       name: row.name,
       revision: Number(row.revision),
+      shared: row.shared,
     };
   };
 }
@@ -84,14 +90,16 @@ export async function findSkills(
 export async function taskSkillPins(
   transaction: PgTransactionClient,
   organizationId: string,
-  skills: readonly Extract<SkillAnswer, { digest: string }>[],
+  skills: readonly LoadableSkill[],
+  agentVersionIds: readonly string[],
 ): Promise<readonly TaskSkillPin[]> {
   if (skills.length === 0) return [];
   const versions = await transaction.query<{ id: string; skill_id: string }>(
     `select id, skill_id from bakery.skill_versions
       where organization_id = $1 and skill_id = any($2::uuid[])
+        and id = any($3::uuid[])
       order by id`,
-    [organizationId, skills.map((skill) => skill.skillId)],
+    [organizationId, skills.map((skill) => skill.skillId), agentVersionIds],
   );
   return skills.map(({ skillId, versionId, digest }) => ({
     versionId,

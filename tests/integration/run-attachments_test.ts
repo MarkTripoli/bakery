@@ -640,10 +640,17 @@ Deno.test("a skill chosen for a task is pinned to the coding step for a person w
     ]);
     assertEquals(both.status, 422, await both.text());
 
+    const mine = await publishedSkill(fixture, "my-checklist");
+    await fixture.pgDatabase.query(
+      `update bakery.skills set scope = 'personal', owner_principal_id = $2
+        where id = $1`,
+      [mine.id, fixture.principalId],
+    );
     const task = await expectJson<{ id: string; conversationId: string }>(
       await newTask([
         { type: "skill", key: newer.key },
         { type: "skill", key: withdrawn.versions[0].key },
+        { type: "skill", key: mine.versions[0].key },
       ]),
       201,
     );
@@ -659,7 +666,7 @@ Deno.test("a skill chosen for a task is pinned to the coding step for a person w
         item.href,
         item.versionId,
       ]),
-      [chosen, withdrawn].map((skill, index) => [
+      [chosen, withdrawn, mine].map((skill, index) => [
         "read",
         skill.name,
         index === 0 ? "v2" : "v1",
@@ -715,6 +722,15 @@ Deno.test("a skill chosen for a task is pinned to the coding step for a person w
       201,
     );
     const admitted = await admitPresetRun(fixture.pgDatabase, fixture, run);
+    const [stored] = (await fixture.pgDatabase.query<{ pins: unknown }>(
+      `select snapshot->'taskSkills' as pins from bakery.workflow_runs
+        where id = $1`,
+      [run.id],
+    )).rows;
+    assertEquals(
+      (stored.pins as { replaces: string[] }[]).map((pin) => pin.replaces),
+      [[older.id], []],
+    );
     const jobs = (await fixture.pgDatabase.query<{
       id: string;
       action: string;
@@ -731,10 +747,12 @@ Deno.test("a skill chosen for a task is pinned to the coding step for a person w
       [run.id],
     )).rows;
     const implement = jobs.find((job) => job.id === admitted.implementJobId)!;
-    assertEquals(implement.pins, [{
-      versionId: newer.id,
-      digest: newer.digest,
-    }]);
+    assertEquals(implement.pins, [
+      { versionId: newer.id, digest: newer.digest },
+      { versionId: mine.versions[0].id, digest: mine.versions[0].digest },
+    ]);
+    assert(implement.input.includes("A private skill"), implement.input);
+    assert(!implement.input.includes("my-checklist"), implement.input);
     assert(
       implement.input.includes('Skill \\"release-notes\\", version 2'),
       implement.input,

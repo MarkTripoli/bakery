@@ -135,17 +135,33 @@ const TASK_SKILL_ACTIONS: ReadonlySet<string> = new Set([
   "rpi.research",
 ]);
 
+function taskSkillPinsOf(value: unknown): readonly TaskSkillPin[] {
+  if (value === undefined) return [];
+  const isVersionId = (id: unknown) =>
+    typeof id === "string" && SKILL_VERSION_ID_PATTERN.test(id);
+  const isPin = (entry: unknown) => {
+    const pin = entry as Partial<TaskSkillPin> | null;
+    return pin !== null && typeof pin === "object" &&
+      Object.keys(pin).sort().join(",") === "digest,replaces,versionId" &&
+      isVersionId(pin.versionId) && typeof pin.digest === "string" &&
+      DIGEST_PATTERN.test(pin.digest) && Array.isArray(pin.replaces) &&
+      pin.replaces.every(isVersionId);
+  };
+  if (!Array.isArray(value) || !value.every(isPin)) {
+    throw new Error("TASK_SKILL_PINS_INVALID");
+  }
+  return value as TaskSkillPin[];
+}
+
 export function stepSkillPins(
   action: string,
   agentPins: readonly Readonly<{ versionId: string; digest: string }>[],
   runSnapshot: unknown,
 ): readonly Readonly<{ versionId: string; digest: string }>[] {
-  const taskPins = (runSnapshot as { taskSkills?: unknown } | null)
-    ?.taskSkills;
-  if (!Array.isArray(taskPins) || !TASK_SKILL_ACTIONS.has(action)) {
-    return agentPins;
-  }
-  const pins = taskPins as readonly TaskSkillPin[];
+  const pins = taskSkillPinsOf(
+    (runSnapshot as { taskSkills?: unknown } | null)?.taskSkills,
+  );
+  if (pins.length === 0 || !TASK_SKILL_ACTIONS.has(action)) return agentPins;
   const replaced = new Set(
     pins.flatMap((pin) => [pin.versionId, ...pin.replaces]),
   );

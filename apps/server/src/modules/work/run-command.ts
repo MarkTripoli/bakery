@@ -32,6 +32,7 @@ import type {
   TaskSkillPin,
 } from "@bakery/persistence/repository-admission";
 import { planReviewLoopLimits } from "../review-loop/limits.ts";
+import { taskSkillPins } from "./skill-references.ts";
 import type { PgTransactionClient } from "../../platform/database.ts";
 import { assertStepSkillsAllowed } from "../catalog/skill-use-grants.ts";
 import { nextOrganizationSequence } from "../../platform/event-clock.ts";
@@ -1518,9 +1519,16 @@ export async function createRunCommand(
     ...(attachments.length === 0 ? {} : {
       attachmentVersionIds: attachments.map((item) => item.versionId),
     }),
-    ...(references.skills.length === 0
-      ? {}
-      : { taskSkills: references.skills }),
+    ...(references.skills.length === 0 ? {} : {
+      taskSkills: await taskSkillPins(
+        transaction,
+        organizationId,
+        references.skills,
+        Object.values(planAdmission.agents).flatMap((agent) =>
+          agent.skillRefs.map((pin) => pin.versionId)
+        ),
+      ),
+    }),
     ...(folders.size === 0 ? {} : {
       filesWorkspaces,
       filesWriters: filesWritersOf(
