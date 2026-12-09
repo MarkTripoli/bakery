@@ -12,6 +12,21 @@ import {
   type ServiceSpec,
 } from "./service.ts";
 
+import {
+  SYSTEM_BWRAP,
+  USERNS_RESTRICTION,
+  WORKER_BWRAP,
+  WORKER_BWRAP_DIRECTORY,
+  WORKER_BWRAP_PROFILE,
+  WORKER_BWRAP_REMOVE,
+  WORKER_BWRAP_SERVICE,
+  WORKER_BWRAP_WATCH,
+  workerBwrapProfile,
+  workerBwrapRemoveScript,
+  workerBwrapService,
+  workerBwrapWatch,
+} from "./service-bwrap.ts";
+
 export const LINK_LINUX_ACCOUNT = "bakery-worker";
 export const REGISTRATION_SET_ASIDE = "registration.before-repair.json";
 export const LINK_LINUX_ROOT = "/var/lib/bakery-worker";
@@ -21,9 +36,7 @@ export const BWRAP_MISSING_EXIT = 82;
 export const NAMESPACES_REFUSED_EXIT = 83;
 export const MINIMUM_SYSTEMD = 254;
 export const MISSING_TOOL_EXIT_BASE = 90;
-const BWRAP = "/usr/bin/bwrap";
-const BWRAP_TRIAL = [
-  BWRAP,
+const SANDBOX_TRIAL = [
   "--unshare-user",
   "--unshare-ipc",
   "--unshare-pid",
@@ -35,6 +48,7 @@ const BWRAP_TRIAL = [
   "--chdir /",
   "/usr/bin/true",
 ].join(" ");
+const WRAPPER_ARGUMENTS = "--die-with-parent --dev-bind / / --";
 const UNSHARE_TRIAL =
   "/usr/bin/unshare --user --map-root-user --net --pid --mount-proc --fork --kill-child /usr/bin/true";
 
@@ -91,6 +105,36 @@ function fileFrom(text: string, path: string, mode: string, owner: string) {
   ].join("\n");
 }
 
+function workerBwrapSetup(account: string): string[] {
+  return [
+    `bwrap=${SYSTEM_BWRAP}`,
+    "wrapper=",
+    `if [ "$(cat ${USERNS_RESTRICTION} 2>/dev/null || true)" = 1 ]; then`,
+    fileFrom(workerBwrapProfile(), WORKER_BWRAP_PROFILE, "0644", "root"),
+    `apparmor_parser -r -W ${WORKER_BWRAP_PROFILE}`,
+    `install -d -m 0755 -o root -g root ${WORKER_BWRAP_DIRECTORY}`,
+    fileFrom(workerBwrapRemoveScript(), WORKER_BWRAP_REMOVE, "0755", "root"),
+    fileFrom(workerBwrapService(account), WORKER_BWRAP_SERVICE, "0644", "root"),
+    fileFrom(workerBwrapWatch(), WORKER_BWRAP_WATCH, "0644", "root"),
+    "systemctl daemon-reload",
+    "systemctl enable bakery-worker-bwrap.service bakery-worker-bwrap.path",
+    "systemctl restart bakery-worker-bwrap.service bakery-worker-bwrap.path",
+    `bwrap=${WORKER_BWRAP}`,
+    `wrapper="$bwrap ${WRAPPER_ARGUMENTS}"`,
+    "fi",
+  ];
+}
+
+function sandboxTrials(account: string): string[] {
+  return [
+    `"$bwrap" ${SANDBOX_TRIAL}`,
+    `$wrapper ${UNSHARE_TRIAL}`,
+    `"$bwrap" --unshare-user --ro-bind / / -- ${SYSTEM_BWRAP} ${SANDBOX_TRIAL}`,
+  ].map((trial) =>
+    `runuser -u ${account} -- setpriv --no-new-privs ${trial} >/dev/null || exit ${NAMESPACES_REFUSED_EXIT}`
+  );
+}
+
 export function linuxLinkScript(
   binding: PairingBinding,
   sourceRoot: string,
@@ -122,21 +166,19 @@ export function linuxLinkScript(
       MISSING_TOOL_EXIT_BASE + at
     }`
   );
-  const sandboxTrials = [BWRAP_TRIAL, UNSHARE_TRIAL].map((trial) =>
-    `runuser -u ${account} -- setpriv --no-new-privs ${trial} >/dev/null || exit ${NAMESPACES_REFUSED_EXIT}`
-  );
   return [
     "set -eu",
     ...repairCheck,
     "systemd=$(systemctl --version 2>/dev/null | sed -n '1s/^systemd \\([0-9][0-9]*\\).*/\\1/p')",
     `[ "\${systemd:-0}" -ge ${MINIMUM_SYSTEMD} ] || exit ${SYSTEMD_TOO_OLD_EXIT}`,
-    `[ -x ${BWRAP} ] || exit ${BWRAP_MISSING_EXIT}`,
+    `[ -x ${SYSTEM_BWRAP} ] || exit ${BWRAP_MISSING_EXIT}`,
     `id -u ${account} >/dev/null 2>&1 || useradd --system --user-group --home-dir ${target} --shell /usr/sbin/nologin ${account}`,
     `runuser -u ${account} -- ${
       quoted(node)
     } --version >/dev/null 2>&1 || exit ${NODE_UNUSABLE_EXIT}`,
     ...toolChecks,
-    ...sandboxTrials,
+    ...workerBwrapSetup(account),
+    ...sandboxTrials(account),
     `install --directory --owner ${account} --group ${account} --mode 0700 ${target} ${
       quoted(harnessWorkspace(root))
     } ${quoted(join(root, "state"))}`,

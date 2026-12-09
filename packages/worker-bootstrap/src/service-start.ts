@@ -65,7 +65,7 @@ function unmetRequirement(code: number, node: string): string | undefined {
     case BWRAP_MISSING_EXIT:
       return `Bubblewrap is not installed at /usr/bin/bwrap. ${unchanged} Install the bubblewrap package, then run the command again.`;
     case NAMESPACES_REFUSED_EXIT:
-      return `The bakery-worker account cannot create user namespaces, which the worker needs to isolate its work. ${unchanged} Allow them for /usr/bin/bwrap and /usr/bin/unshare (on Ubuntu this is an AppArmor setting), then run the command again.`;
+      return `The bakery-worker account cannot create user namespaces, which the worker needs to isolate its work. ${unchanged} Check that unprivileged user namespaces are not switched off on this machine (on Ubuntu, that AppArmor is running), then run the command again.`;
     default:
       return undefined;
   }

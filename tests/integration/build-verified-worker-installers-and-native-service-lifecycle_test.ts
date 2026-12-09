@@ -2,6 +2,7 @@ import {
   assert,
   assertEquals,
   assertFalse,
+  assertRejects,
   assertStringIncludes,
 } from "@std/assert";
 import { createHash, generateKeyPairSync, sign } from "node:crypto";
@@ -35,6 +36,14 @@ import {
 } from "../../packages/worker-bootstrap/src/service-link.ts";
 import type { PairingBinding } from "../../packages/worker-bootstrap/src/pairing.ts";
 import { NATIVE_RUNTIME_REQUIRED_EXECUTABLES } from "../../packages/contracts/src/native-runtime-tools.ts";
+import {
+  USERNS_RESTRICTION,
+  WORKER_BWRAP_DIRECTORY,
+  WORKER_BWRAP_PROFILE,
+  WORKER_BWRAP_SERVICE,
+  WORKER_BWRAP_WATCH,
+  workerBwrapRemoveScript,
+} from "../../packages/worker-bootstrap/src/service-bwrap.ts";
 
 // #18 (B08.06), local fixtures (G2): the verified installer end to end against
 // real loopback HTTP servers, a real file system and the real command-line
@@ -593,6 +602,9 @@ type Machine = Readonly<{
   unshare?: "refused";
   node?: "refused";
   without?: string;
+  restricted?: boolean;
+  ownBwrap?: "refused";
+  calls?: string[];
 }>;
 
 async function preflight(machine: Machine = {}): Promise<number> {
@@ -611,6 +623,19 @@ async function preflight(machine: Machine = {}): Promise<number> {
         ? {}
         : { bwrap: `exit ${machine.bwrap === "refused" ? 1 : 0}` }),
     };
+    const log = join(dir, "calls");
+    await writeFile(log, "");
+    Object.assign(commands, {
+      install: 'case "$*" in *" /dev/stdin "*) cat >/dev/null ;; esac',
+      apparmor_parser: `echo "apparmor_parser $*" >>${log}`,
+      "own-bwrap": `echo own-bwrap >>${log}\nexit ${
+        machine.ownBwrap === "refused" ? 1 : 0
+      }`,
+    });
+    await writeFile(
+      join(dir, "restriction"),
+      machine.restricted ? "1\n" : "0\n",
+    );
     for (const [name, body] of Object.entries(commands)) {
       await writeFile(join(dir, name), `#!/bin/sh\n${body}\n`);
       await chmod(join(dir, name), 0o755);
@@ -638,8 +663,10 @@ async function preflight(machine: Machine = {}): Promise<number> {
       .join("\n")
       .replace(/test -x (\S+)/g, (_, path) => `test -x ${stand(path)}`)
       .replaceAll("/usr/bin/bwrap", join(dir, "bwrap"))
-      .replaceAll("/usr/bin/unshare", join(dir, "unshare"));
-    return await new Promise((resolve) => {
+      .replaceAll("/usr/bin/unshare", join(dir, "unshare"))
+      .replaceAll("/usr/lib/bakery-worker/bwrap", join(dir, "own-bwrap"))
+      .replaceAll(USERNS_RESTRICTION, join(dir, "restriction"));
+    const code = await new Promise<number>((resolve) => {
       execFile(
         "sh",
         ["-c", checks],
@@ -647,6 +674,10 @@ async function preflight(machine: Machine = {}): Promise<number> {
         (error) => resolve(error === null ? 0 : Number(error.code)),
       );
     });
+    machine.calls?.push(
+      ...(await readFile(log, "utf8")).split("\n").filter(Boolean),
+    );
+    return code;
   } finally {
     await rm(dir, { recursive: true, force: true });
   }
@@ -671,4 +702,70 @@ Deno.test("Linux link stops before the service when the machine cannot run the w
     await preflight({ unshare: "refused" }),
     NAMESPACES_REFUSED_EXIT,
   );
+});
+
+Deno.test("Linux link gives the worker its own Bubblewrap only where user namespaces are restricted", async () => {
+  const open: string[] = [];
+  assertEquals(await preflight({ calls: open }), 0);
+  assertEquals(open, []);
+  const restricted: string[] = [];
+  assertEquals(await preflight({ restricted: true, calls: restricted }), 0);
+  assertEquals(restricted, [
+    "apparmor_parser -r -W /etc/apparmor.d/bakery-worker-bwrap",
+    "own-bwrap",
+    "own-bwrap",
+    "own-bwrap",
+  ]);
+  assertEquals(
+    await preflight({ restricted: true, ownBwrap: "refused" }),
+    NAMESPACES_REFUSED_EXIT,
+  );
+});
+
+Deno.test("the removal script takes away everything link added for Bubblewrap", async () => {
+  const root = await mkdtemp(join(tmpdir(), "bakery-bwrap-remove-"));
+  try {
+    const added = [
+      WORKER_BWRAP_PROFILE,
+      WORKER_BWRAP_SERVICE,
+      WORKER_BWRAP_WATCH,
+      `${WORKER_BWRAP_DIRECTORY}/bwrap`,
+      `${WORKER_BWRAP_DIRECTORY}/remove-bwrap.sh`,
+    ];
+    for (const path of added) {
+      await mkdir(join(root, path, ".."), { recursive: true });
+      await writeFile(join(root, path), "");
+    }
+    for (const name of ["systemctl", "apparmor_parser"]) {
+      await writeFile(
+        join(root, name),
+        `#!/bin/sh\necho "${name} $*" >>${join(root, "calls")}\n`,
+      );
+      await chmod(join(root, name), 0o755);
+    }
+    const script = workerBwrapRemoveScript()
+      .replaceAll("/etc/", `${root}/etc/`)
+      .replaceAll("/usr/lib/", `${root}/usr/lib/`);
+    await new Promise<void>((resolve, reject) => {
+      execFile(
+        "sh",
+        ["-c", script],
+        { env: { PATH: `${root}:/usr/bin:/bin` } },
+        (error) => error === null ? resolve() : reject(error),
+      );
+    });
+    for (const path of [...added, WORKER_BWRAP_DIRECTORY]) {
+      await assertRejects(() => lstat(join(root, path)));
+    }
+    assertEquals(
+      (await readFile(join(root, "calls"), "utf8")).trim().split("\n"),
+      [
+        "systemctl disable --now bakery-worker-bwrap.path bakery-worker-bwrap.service",
+        "systemctl daemon-reload",
+        `apparmor_parser -R ${root}${WORKER_BWRAP_PROFILE}`,
+      ],
+    );
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
 });

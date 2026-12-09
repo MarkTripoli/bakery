@@ -1,5 +1,12 @@
 import { spawn } from "node:child_process";
-import { existsSync, mkdtempSync, readdirSync, rmSync } from "node:fs";
+import {
+  chmodSync,
+  copyFileSync,
+  existsSync,
+  mkdtempSync,
+  readdirSync,
+  rmSync,
+} from "node:fs";
 import { randomUUID } from "node:crypto";
 import { connect, createServer, type Server } from "node:net";
 import { tmpdir } from "node:os";
@@ -51,9 +58,12 @@ function runInside(
   allow: string,
   program: string,
   extra: string[] = [],
+  bwrap?: string,
 ): Promise<Result> {
+  const bwrapFlags = bwrap === undefined ? [] : ["--bwrap", bwrap];
   return new Promise((resolve) => {
     const child = spawn(egressLauncher, [
+      ...bwrapFlags,
       "--node",
       process.execPath,
       "--script",
@@ -61,6 +71,7 @@ function runInside(
       "--allow",
       allow,
       "--",
+      ...bwrapFlags,
       "--ro-root",
       "--proc",
       "--env",
@@ -137,6 +148,91 @@ test("inside the egress boundary the worker and its children reach a listed endp
     listed.server.close();
     unlisted.server.close();
   }
+});
+
+function ownBwrap(): { directory: string; path: string } {
+  const directory = mkdtempSync("/var/tmp/bakery-own-bwrap-");
+  const path = join(directory, "bwrap");
+  copyFileSync("/usr/bin/bwrap", path);
+  chmodSync(path, 0o700);
+  return { directory, path };
+}
+
+const stepSandbox = `
+const cp = require("node:child_process");
+const step = cp.spawnSync("/usr/bin/bwrap", ["--unshare-user", "--unshare-pid", "--unshare-net", "--ro-bind", "/", "/", "--proc", "/proc", "--dev", "/dev", "/usr/bin/echo", "step ran"], { encoding: "utf8" });
+console.log(step.status + " " + step.stdout.trim() + step.stderr.trim());
+`;
+
+test("under the worker's own Bubblewrap copy a step sandbox starts inside the boundary", async () => {
+  const copy = ownBwrap();
+  try {
+    const result = await runInside(
+      "127.0.0.1:9",
+      stepSandbox,
+      [],
+      copy.path,
+    );
+    assertEquals(result.code, 0, result.err);
+    assertEquals(result.out.trim(), "0 step ran", result.err);
+  } finally {
+    rmSync(copy.directory, { recursive: true, force: true });
+  }
+});
+
+test("under the worker's own Bubblewrap copy TERM still reaches the command so it can drain", async () => {
+  const copy = ownBwrap();
+  const child = spawn(egressLauncher, [
+    "--bwrap",
+    copy.path,
+    "--node",
+    process.execPath,
+    "--script",
+    relayScript,
+    "--allow",
+    "127.0.0.1:9",
+    "--",
+    "--bwrap",
+    copy.path,
+    "--ro-root",
+    "--proc",
+    "--",
+    "/usr/bin/bash",
+    "-c",
+    'trap "echo drained; exit 9" TERM; echo ready; while :; do read -t 0.2 line || true; done',
+  ], { env: {}, stdio: ["pipe", "pipe", "pipe"] });
+  try {
+    let out = "";
+    let err = "";
+    child.stderr.on("data", (chunk) => err += chunk);
+    const closed = new Promise<number | null>((resolve) =>
+      child.on("close", resolve)
+    );
+    await new Promise<void>((resolve, reject) => {
+      child.stdout.on("data", (chunk) => {
+        out += chunk;
+        if (out.includes("ready")) resolve();
+      });
+      closed.then(() => reject(new Error(err)));
+    });
+    child.kill("SIGTERM");
+    assertEquals(await closed, 9, err);
+    assertStringIncludes(out, "drained");
+  } finally {
+    child.kill("SIGKILL");
+    rmSync(copy.directory, { recursive: true, force: true });
+  }
+});
+
+test("a --bwrap that is not there stops the launch before the command runs", async () => {
+  const result = await runInside(
+    "127.0.0.1:9",
+    "console.log('ran')",
+    [],
+    "/nonexistent/bwrap",
+  );
+  assertEquals(result.code, 70, result.err);
+  assertEquals(result.out, "");
 });
 
 test("a bad allowlist stops the launch before the command runs", async () => {

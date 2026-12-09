@@ -22,6 +22,12 @@ import { LinkStepFailed } from "../../packages/worker-bootstrap/src/link.ts";
 import type { PairingBinding } from "../../packages/worker-bootstrap/src/pairing.ts";
 import { NATIVE_RUNTIME_REQUIRED_EXECUTABLES } from "../../packages/contracts/src/native-runtime-tools.ts";
 import { GIT_EXECUTABLE } from "../../apps/worker/src/git-executable.ts";
+import {
+  workerBwrapProfile,
+  workerBwrapRemoveScript,
+  workerBwrapService,
+  workerBwrapWatch,
+} from "../../packages/worker-bootstrap/src/service-bwrap.ts";
 
 const BINDING: PairingBinding = {
   version: 1,
@@ -133,6 +139,34 @@ test("the Linux service is one sudo script: account, root, worker, settings, uni
     !script.includes("K7QM"),
     "the link code is copied as a file, never written in the script",
   );
+});
+
+test("the script writes the worker's Bubblewrap profile and refresh units for its own account", () => {
+  const script = linuxLinkScript(BINDING, SOURCE, NODE);
+  for (
+    const text of [
+      workerBwrapProfile(),
+      workerBwrapService("bakery-worker"),
+      workerBwrapWatch(),
+      workerBwrapRemoveScript(),
+    ]
+  ) assert(script.includes(text), text);
+  assert(
+    workerBwrapService("bakery-worker").includes(
+      "-m 0750 -o root -g bakery-worker /usr/bin/bwrap",
+    ),
+  );
+});
+
+test("the CI runners are provisioned with the same profile and refresh units", async () => {
+  const files = new URL("../../scripts/ops/ci-runner/files/", import.meta.url);
+  const read = (name: string) => readFile(new URL(name, files), "utf8");
+  assertEquals(await read("bakery-worker-bwrap"), workerBwrapProfile());
+  assertEquals(
+    await read("bakery-worker-bwrap.service"),
+    workerBwrapService("ci-runner"),
+  );
+  assertEquals(await read("bakery-worker-bwrap.path"), workerBwrapWatch());
 });
 
 test("rerunning the script keeps the worker's registration", () => {
