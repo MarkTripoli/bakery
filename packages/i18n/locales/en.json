@@ -8440,6 +8440,7 @@
   "projects.repository.preview.adminOnly": "Only organization administrators can change the preview command.",
   "projects.repository.preview.archived": "This repository is archived, so its preview command can't be changed.",
   "projects.repository.preview.none": "No preview command yet. package.json has no dev script, so set the command Bakery should run.",
+  "projects.repository.preview.noneUnreadable": "No preview command yet.",
   "projects.repository.preview.unreadable": "Bakery could not read package.json, so it could not suggest a command. You can still set one.",
   "projects.repository.preview.error": "The preview command could not be loaded.",
   "projects.repository.preview.retry": "Try again",

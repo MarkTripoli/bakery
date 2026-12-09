@@ -10162,5 +10162,6 @@
   "projects.repository.preview.failure.conflict": "⟪Someone else changed the command. Reload it, then try again.⟫",
   "projects.repository.preview.failure.offline": "⟪You are offline. Nothing was saved.⟫",
   "projects.repository.preview.failure.failed": "⟪The command could not be saved. Try again.⟫",
-  "projects.repository.preview.failure.archived": "⟪This repository is archived, so its preview command cannot be changed.⟫"
+  "projects.repository.preview.failure.archived": "⟪This repository is archived, so its preview command cannot be changed.⟫",
+  "projects.repository.preview.noneUnreadable": "⟪No preview command yet.⟫"
 }

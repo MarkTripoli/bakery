@@ -10162,5 +10162,6 @@
   "projects.repository.preview.failure.conflict": "⟦Šôɱëôñë ëļšë çĥàñĝëð ŧĥë çôɱɱàñð. Ŕëļôàð ïŧ, ŧĥëñ ŧŕÿ àĝàïñ. ŧëšŧ çôþÿ ŧëšŧ çôþ⟧",
   "projects.repository.preview.failure.offline": "⟦Ÿôû àŕë ôƒƒļïñë. Ñôŧĥïñĝ ŵàš šàṽëð. ŧëšŧ çôþÿŧ⟧",
   "projects.repository.preview.failure.failed": "⟦Ŧĥë çôɱɱàñð çôûļð ñôŧ ƀë šàṽëð. Ŧŕÿ àĝàïñ. ŧëšŧ çôþÿ ŧë⟧",
-  "projects.repository.preview.failure.archived": "⟦Ŧĥïš ŕëþôšïŧôŕÿ ïš àŕçĥïṽëð, šô ïŧš þŕëṽïëŵ çôɱɱàñð çàññôŧ ƀë çĥàñĝëð. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧë⟧"
+  "projects.repository.preview.failure.archived": "⟦Ŧĥïš ŕëþôšïŧôŕÿ ïš àŕçĥïṽëð, šô ïŧš þŕëṽïëŵ çôɱɱàñð çàññôŧ ƀë çĥàñĝëð. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧë⟧",
+  "projects.repository.preview.noneUnreadable": "⟦Ñô þŕëṽïëŵ çôɱɱàñð ÿëŧ. ŧëšŧ ç⟧"
 }

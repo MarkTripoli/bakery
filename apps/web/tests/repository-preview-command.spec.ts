@@ -55,6 +55,20 @@ test.describe("the Preview card on a repository", () => {
       card(page).getByRole("button", { name: "Use the default (pnpm dev)" }),
     ).toBeVisible();
     await expect(change(page)).toBeVisible();
+    const rowBox = (await card(page).getByTestId("preview-command-row")
+      .boundingBox())!;
+    const changeBox = (await change(page).boundingBox())!;
+    const defaultBox = (await card(page).getByRole("button", {
+      name: "Use the default (pnpm dev)",
+    }).boundingBox())!;
+    if (test.info().project.name === "mobile") {
+      expect(changeBox.y).toBeGreaterThan(rowBox.y + rowBox.height - 1);
+      expect(defaultBox.y).toBeGreaterThan(changeBox.y + changeBox.height - 1);
+      expect(changeBox.width).toBeGreaterThan(rowBox.width * 0.9);
+      expect(defaultBox.width).toBeGreaterThan(rowBox.width * 0.9);
+    } else {
+      expect(defaultBox.x).toBeGreaterThan(changeBox.x);
+    }
     await shot(page, "preview-card-custom");
   });
 
@@ -97,6 +111,9 @@ test.describe("the Preview card on a repository", () => {
 
   test("when package.json could not be read it says so and still allows a command", async ({ page }) => {
     await open(page, { previewCommand: "unreadable" });
+    await expect(card(page).getByTestId("preview-command-none")).toHaveText(
+      "No preview command yet.",
+    );
     await expect(card(page).getByTestId("preview-command-unreadable"))
       .toContainText("could not read package.json");
     await expect(
