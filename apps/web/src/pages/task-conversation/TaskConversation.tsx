@@ -1,6 +1,7 @@
 import {
   Fragment,
   type ReactNode,
+  useCallback,
   useEffect,
   useMemo,
   useRef,
@@ -32,7 +33,6 @@ import {
 import { useLiveEvents } from "../../api/use-live-events.ts";
 import { useConnectivity } from "../../app/connectivity.ts";
 import { useShellViewport } from "../../app/responsive.ts";
-import { FingerprintRow } from "../FingerprintRow.tsx";
 import { RouterLink } from "../../app/router-link.tsx";
 import { WORK_HOME } from "../../shell/breadcrumb-paths.ts";
 import { ShellFlushMain, ShellSlot } from "../../shell/shell-slots.tsx";
@@ -96,11 +96,16 @@ import { RequestsForYou } from "../task-requests/RequestsForYou.tsx";
 import { rereadRequests } from "../task-requests/reread.ts";
 
 import { TASK_READS, useQuestionAnswers } from "./useQuestionAnswers.ts";
-import { planningOnlyHintKey, StageStrip } from "./StageStrip.tsx";
+import { StageStrip } from "./StageStrip.tsx";
 import { mediaUnreadable, useRunMedia } from "../task-media/use-run-media.ts";
 import { VideoSpend } from "../task-media/VideoSpend.tsx";
 import { stoppedAtRecutLimit } from "../task-media/recut-limit.ts";
 import { TurnStatus } from "./TurnStatus.tsx";
+import { ToolButtons, ToolPanel } from "../task-tools/ToolPanel.tsx";
+import { ToolContent } from "../task-tools/ToolContent.tsx";
+import { TaskMenu } from "../task-tools/TaskMenu.tsx";
+import type { TaskTool } from "../task-tools/tools.ts";
+import { useTaskPatch } from "../task-tools/useTaskPatch.ts";
 
 const POLL_MS = 3_000;
 /** While the event stream is live it drives reads; polling is a slow backstop. */
@@ -116,7 +121,6 @@ type Pending<Input> = { key: string; input: Input };
  */
 export function TaskConversation(
   {
-    aside,
     banner,
     onReviewStep,
     extras,
@@ -126,9 +130,7 @@ export function TaskConversation(
     state = "ready",
     task,
   }: {
-    /** More inspector content, such as the task's artifact pane. */
-    aside?: ReactNode;
-    renderStepReview?: (layout: "rail" | "sheet") => ReactNode;
+    renderStepReview?: () => ReactNode;
     /** A notice that belongs right under the stages, such as a landing's. */
     banner?: ReactNode;
     onReviewStep?: () => void;
@@ -446,7 +448,10 @@ export function TaskConversation(
 
   // ---- planning only -----------------------------------------------------
   const phone = useShellViewport() === "phone";
-  const [planOpen, setPlanOpen] = useState(false);
+  const [planKey, setPlanKey] = useState(0);
+  const [tool, setTool] = useState<TaskTool | null>(null);
+  const closeTool = useCallback(() => setTool(null), []);
+  const patch = useTaskPatch(task.id, task.currentRunId !== null);
   const [wantedQuestion, setWantedQuestion] = useState<string | null>(null);
   useEffect(() => {
     if (wantedQuestion === null) return;
@@ -665,60 +670,12 @@ export function TaskConversation(
   const reference = references?.[task.id] ?? task.id.slice(0, 8);
   const coordinationLink = (coordination.data?.items.length ?? 0) > 0;
   const showQuestion = (questionId: string) => {
-    if (phone) setPlanOpen(true);
+    setPlanKey((key) => key + 1);
     setWantedQuestion(questionId);
   };
-  const planWaiting = sectionsLoading &&
-    !(offline && (Boolean(revision) || shownQuestions.length > 0));
-  const planCard = planWaiting
-    ? (
-      <LoadingArea>
-        <UI.Stack
-          aria-busy="true"
-          aria-label={t("tasks.conversation.sections.loading")}
-          data-ui-region="sections-loading"
-          gap="compact"
-          role="status"
-        >
-          <UI.Skeleton shape="row" />
-        </UI.Stack>
-      </LoadingArea>
-    )
-    : content && !shownQuestions[0]
-    ? (
-      <UI.Button variant="text" onClick={() => setPlanOpen(true)}>
-        {t("tasks.conversation.details.open")}
-      </UI.Button>
-    )
-    : (
-      <UI.PlanSummaryCard
-        data-approval-id={approval?.id}
-        data-question-id={revision ? undefined : shownQuestions[0]?.id}
-        title={revision
-          ? t("tasks.conversation.plan.revision", {
-            revision: String(revision.revision),
-          })
-          : (shownQuestions[0]?.prompt ?? t("tasks.conversation.plan.heading"))}
-        meta={revision
-          ? t(`tasks.conversation.plan.status.${revision.status}`)
-          : shownQuestions[0]
-          ? t("tasks.conversation.question.status.open")
-          : runEnded
-          ? t("tasks.conversation.plan.noneToApprove")
-          : t("tasks.conversation.plan.none")}
-        tone={revision || shownQuestions[0] ? "warning" : "neutral"}
-        onClick={() => setPlanOpen(true)}
-      />
-    );
-  const cardAnchor = revision?.createdAt ?? shownQuestions[0]?.createdAt;
   const placedMessageIds = new Set(transcript.map((message) => message.id));
-  const cardAfter = cardAnchor === undefined ? -1 : transcript.reduce(
-    (found, message, index) => message.createdAt <= cardAnchor ? index : found,
-    transcript.length - 1,
-  );
   const paneContent = (
     <>
-      <Participants people={people} />
       {sectionsLoading && (
         <UI.PaneSection data-ui-region="sections-loading">
           <LoadingArea>
@@ -787,17 +744,6 @@ export function TaskConversation(
         placedMessageIds={placedMessageIds}
       />
       {plan?.body}
-      {!phone && aside}
-      <UI.PaneSection>
-        <FingerprintRow
-          copyFailedText={t("tasks.queue.inspector.taskIdCopyFailed")}
-          display={reference}
-          fingerprint={task.id}
-          label={t("tasks.queue.inspector.taskId")}
-          noHelp
-          testId="task-id-row"
-        />
-      </UI.PaneSection>
     </>
   );
   return (
@@ -829,98 +775,12 @@ export function TaskConversation(
             />
           </ShellSlot>
         )}
-        {!phone && (
-          <ShellSlot name="actions">
-            <UI.Inline gap="standard">
-              {coordinationLink && (
-                <RouterLink
-                  to="/tasks/$taskId/coordination"
-                  params={{ taskId: task.id }}
-                  variant="button"
-                  data-ui-region="coordination-link"
-                >
-                  {t("tasks.conversation.coordination.link")}
-                </RouterLink>
-              )}
-            </UI.Inline>
-          </ShellSlot>
-        )}
-        {!phone && renderStepReview?.("rail") && (
-          <ShellSlot name="inspector" size="medium">
-            {renderStepReview("rail")}
-          </ShellSlot>
-        )}
-        {phone && renderStepReview?.("sheet")}
-        {!phone && !renderStepReview?.("rail") && (
-          <ShellSlot name="inspector" size="medium">
-            <UI.SessionPane
-              label={paneHeading}
-              layout="sections"
-              header={
-                <>
-                  <UI.IconGlyph name={content ? "file" : "plan"} />
-                  <UI.Text>
-                    {revision
-                      ? t("tasks.conversation.plan.revision", {
-                        revision: String(revision.revision),
-                      })
-                      : paneHeading}
-                  </UI.Text>
-                </>
-              }
-              footer={plan?.footer}
-            >
-              {paneContent}
-            </UI.SessionPane>
-          </ShellSlot>
-        )}
-        {phone && (
-          <UI.Sheet
-            open={planOpen}
-            onOpenChange={setPlanOpen}
-            title={paneHeading}
-            dismissLabel={t("tasks.conversation.sheet.close")}
-            data-ui-region="plan-sheet"
-          >
-            {!content && (
-              <UI.PaneSection ruled>
-                <UI.Stack gap="tight">
-                  <UI.Switch
-                    aria-describedby="stage-planning-only-hint-phone"
-                    checked={planningPending ?? task.planningOnly ?? false}
-                    disabled={planningPending !== null || !online}
-                    onChange={(event) =>
-                      void setPlanningOnly(event.currentTarget.checked)}
-                  >
-                    {t("tasks.conversation.stage.planningOnly")}
-                  </UI.Switch>
-                  <UI.Text id="stage-planning-only-hint-phone" variant="hint">
-                    {t(planningOnlyHintKey(
-                      planningPending ?? task.planningOnly ?? false,
-                      runActive || runBlocked,
-                    ))}
-                  </UI.Text>
-                </UI.Stack>
-              </UI.PaneSection>
-            )}
-            {paneContent}
-            {coordinationLink && (
-              <UI.PaneSection>
-                <RouterLink
-                  to="/tasks/$taskId/coordination"
-                  params={{ taskId: task.id }}
-                  variant="button"
-                  data-ui-region="coordination-link"
-                >
-                  {t("tasks.conversation.coordination.link")}
-                </RouterLink>
-              </UI.PaneSection>
-            )}
-            {plan?.footer && (
-              <UI.Inline variant="actions">{plan.footer}</UI.Inline>
-            )}
-          </UI.Sheet>
-        )}
+        <ToolPanel
+          tool={tool}
+          onTool={setTool}
+          onClose={closeTool}
+          content={(id) => <ToolContent tool={id} patch={patch} />}
+        />
         <UI.TaskDetail
           layout="conversation"
           variant={phone ? "sheet" : "rail"}
@@ -942,8 +802,24 @@ export function TaskConversation(
             )
             : undefined}
           state={state}
+          trailing={
+            <UI.Inline gap="compact">
+              {phone ? null : <ToolButtons tool={tool} onTool={setTool} />}
+              <TaskMenu
+                taskId={task.id}
+                reference={reference}
+                runId={task.currentRunId}
+                patch={patch}
+                coordinationHref={coordinationLink
+                  ? `/tasks/${task.id}/coordination`
+                  : null}
+              />
+            </UI.Inline>
+          }
           meta={
             <>
+              <Participants people={people} />
+              {phone ? <ToolButtons tool={tool} onTool={setTool} /> : null}
               <TaskFromIssue taskId={task.id} />
               {task.currentRunId !== null && (
                 <StartedByAgent
@@ -1118,6 +994,24 @@ export function TaskConversation(
             onSaved={refresh}
             task={task}
           />
+          <UI.Disclosure
+            key={planKey}
+            data-ui-region="plan-card"
+            defaultOpen={planKey > 0 || runActive}
+            summary={revision
+              ? t("tasks.conversation.plan.revision", {
+                revision: String(revision.revision),
+              })
+              : paneHeading}
+          >
+            <UI.Stack gap="standard">
+              {paneContent}
+              {plan?.footer && (
+                <UI.Inline variant="actions">{plan.footer}</UI.Inline>
+              )}
+            </UI.Stack>
+          </UI.Disclosure>
+          {renderStepReview?.()}
           {loading
             ? (
               <LoadingArea>
@@ -1184,7 +1078,7 @@ export function TaskConversation(
                     {t("tasks.conversation.loadEarlier")}
                   </UI.Button>
                 )}
-                {transcript.map((message, index) => (
+                {transcript.map((message) => (
                   <Fragment key={message.id}>
                     <UI.ConversationMessage
                       author={author(message)}
@@ -1195,15 +1089,11 @@ export function TaskConversation(
                       {message.body}
                     </UI.ConversationMessage>
                     <MessageProposals messageId={message.id} />
-                    {phone && index === cardAfter && planCard}
                   </Fragment>
                 ))}
               </UI.Stack>
             )}
-          {phone && cardAfter < 0 && !(offline && loading && planWaiting) &&
-            planCard}
           {extras}
-          {phone && aside}
         </UI.TaskDetail>
       </NowLineProvider>
     </ProposalsProvider>

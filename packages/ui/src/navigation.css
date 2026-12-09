@@ -1360,6 +1360,12 @@ a.bakery-application-rail__link:hover {
   min-block-size: 100%;
 }
 
+.bakery-app-shell[data-sidebar-width]
+  .bakery-app-shell__sidebar
+  > .bakery-sidebar:not(.bakery-sidebar--compact) {
+  inline-size: var(--layout-sidebar);
+}
+
 .bakery-app-shell__column {
   display: flex;
   flex: 1 1 var(--layout-dialog);
@@ -3165,4 +3171,9 @@ a.bakery-application-rail__link:hover {
    the empty header; any other header content keeps it. */
 .bakery-app-shell__header:not(:has(> :not(.bakery-app-shell__skip-link))) {
   display: none;
+}
+
+.bakery-app-shell--rail[data-inspector-width] .bakery-app-shell__inspector {
+  box-sizing: border-box;
+  flex: 0 0 var(--layout-inspector);
 }

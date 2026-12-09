@@ -383,7 +383,7 @@ async function open(page: Page, options: OpenOptions = {}): Promise<State> {
 
 const pane = (page: Page) =>
   page.locator(
-    '[data-ui-region="step-approval"], [data-ui-region="step-approval-sheet"]',
+    '[data-ui-region="step-approval"], [data-ui-region="step-approval-inline"]',
   );
 
 async function review(page: Page, name = "Review the signoff") {
@@ -627,7 +627,7 @@ test("Close is an icon button in the header, not a footer button", async ({ page
     return held.x + held.width;
   };
   const holder = page.locator(
-    '[data-ui-component="sessionPane"], [data-ui-region="step-approval-sheet"]',
+    '[data-ui-region="step-approval-inline"]',
   ).filter({ has: close }).last();
   expect(await edge(holder) - await edge(close)).toBeLessThanOrEqual(32);
   expect((await close.boundingBox())!.width).toBeLessThanOrEqual(48);
@@ -1003,15 +1003,15 @@ test("the pane has no accessibility violations", async ({ page }) => {
   expect(results.violations).toEqual([]);
 });
 
-test("the review as a phone shows it: the sheet, Approve there, then the run line", async ({ page }) => {
+test("the review as a phone shows it inline, Approve there, then the run line", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   const state = await open(page);
   decideAs(state, "approve");
   await review(page);
-  await expect(page.locator('[data-ui-region="step-approval-sheet"]'))
+  await expect(page.locator('[data-ui-region="step-approval-inline"]'))
     .toBeVisible();
   await page.getByRole("button", { name: "Approve", exact: true }).click();
-  await expect(page.locator('[data-ui-region="step-approval-sheet"]'))
+  await expect(page.locator('[data-ui-region="step-approval-inline"]'))
     .toHaveCount(0);
   await expect(page.locator('[data-ui-region="step-approval-announcement"]'))
     .toHaveText("Approved. The run goes on.");
