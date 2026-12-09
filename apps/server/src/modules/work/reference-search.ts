@@ -9,12 +9,12 @@ import { decodeCursor, encodeCursor } from "../../platform/cursor.ts";
 import type { PgTransactionClient } from "../../platform/database.ts";
 import { scopeAllows } from "../auth/application/scopes.ts";
 import { ELIGIBLE_MEMBER_SQL, memberHolds } from "../conversation/mentions.ts";
-import type {
-  LinearIssueHit,
-  LinearReferenceReader,
-} from "./reference-reader.ts";
-import { liveLinearHits } from "./task-references.ts";
-import { parseLinearReferenceKey } from "@bakery/contracts/references";
+import type { TrackerIssueHit, TrackerReaders } from "./reference-reader.ts";
+import { liveTrackerHits } from "./task-references.ts";
+import {
+  parseJiraReferenceKey,
+  parseLinearReferenceKey,
+} from "@bakery/contracts/references";
 import { requireWorkTransaction } from "./work-transaction.ts";
 
 type Query = z.output<typeof contractSchemas.ReferenceSearchQuery>;
@@ -145,9 +145,11 @@ async function issues(scope: Scope): Promise<Page> {
       ? "github.issue"
       : row.provider === "linear" && parseLinearReferenceKey(row.key) !== null
       ? "linear.issue"
+      : row.provider === "jira" && parseJiraReferenceKey(row.key) !== null
+      ? "jira.issue"
       : null,
     key: row.key,
-    label: row.provider === "linear"
+    label: row.provider === "linear" || row.provider === "jira"
       ? `Issue ${row.key}`
       : `Issue #${row.key.slice(row.key.lastIndexOf("#") + 1)}`,
     title: row.title,
@@ -419,7 +421,7 @@ const SEARCHES: Readonly<Record<Kind, (scope: Scope) => Promise<Page>>> = {
 
 export function createReferenceSearchHandler(
   secret: string,
-  linear?: LinearReferenceReader,
+  trackers?: TrackerReaders,
 ) {
   return async (
     context: ActionContext,
@@ -460,24 +462,30 @@ export function createReferenceSearchHandler(
         : null;
       const limit = input.limit ?? DEFAULT_LIMIT;
       const liveLimit = Math.floor(limit / 2);
-      let live: readonly LinearIssueHit[] = [];
+      let live: readonly TrackerIssueHit[] = [];
       if (
         kind === "issue" && after === null && input.cursor === undefined &&
-        liveLimit > 0 && linear !== undefined &&
+        liveLimit > 0 && trackers !== undefined &&
         memberHolds(holder, [READ_PERMISSION.connection]) &&
         (actor.tokenScopes === undefined ||
           scopeAllows(READ_PERMISSION.connection, actor.tokenScopes))
       ) {
-        const located = await linear.locate(transaction, {
-          organizationId,
-          principalId,
-        });
-        if (located.kind === "readable") {
-          live = liveLinearHits(context, {
-            handle: located.handle,
-            text,
-            limit: liveLimit,
+        const wanted = [];
+        for (const reader of [trackers.linear, trackers.jira]) {
+          const located = await reader.locate(transaction, {
+            organizationId,
+            principalId,
           });
+          if (located.kind === "readable") {
+            wanted.push({
+              handle: located.handle,
+              text,
+              limit: Math.max(1, Math.floor(liveLimit / 2)),
+            });
+          }
+        }
+        if (wanted.length > 0) {
+          live = liveTrackerHits(context, wanted).flat().slice(0, liveLimit);
         }
       }
       const page = await SEARCHES[kind]({
@@ -489,15 +497,15 @@ export function createReferenceSearchHandler(
         limit: limit - live.length,
         after,
       });
-      const liveKeys = new Set(live.map((hit) => hit.key));
+      const liveKeys = new Set(live.map((hit) => `${hit.type} ${hit.key}`));
       const liveItems: Item[] = live.map((hit) => ({
         kind: "issue",
-        type: "linear.issue",
+        type: hit.type,
         key: hit.key,
         label: `Issue ${hit.key}`,
         title: hit.title,
         state: hit.state,
-        provider: "linear",
+        provider: hit.type === "jira.issue" ? "jira" : "linear",
         href: hit.href,
         connected: true,
         id: null,
@@ -506,7 +514,9 @@ export function createReferenceSearchHandler(
         kind,
         items: [
           ...liveItems,
-          ...page.items.filter((item) => !liveKeys.has(item.key)),
+          ...page.items.filter((item) =>
+            !liveKeys.has(`${item.type} ${item.key}`)
+          ),
         ],
         nextCursor: page.next
           ? await encodeCursor(secret, binding, page.next)

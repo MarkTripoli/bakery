@@ -73,7 +73,10 @@ export function referenceChip(
   item: ReferenceSearchItem,
   t: Translator,
 ): PromptChip | null {
-  if (item.type === null || item.type === "linear.issue") return null;
+  if (
+    item.type === null || item.type === "linear.issue" ||
+    item.type === "jira.issue"
+  ) return null;
   const connected = item.type === "mcp.connection";
   return {
     key: item.key,
