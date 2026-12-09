@@ -60,10 +60,15 @@ export function machinesSummary(
 }
 
 export function agentsSummary(defaults: AgentDefaults): SettingsSummary {
-  return defaults.writer === null ? { id: "settings.landing.agents.none" } : {
-    id: "settings.landing.agents.default",
-    values: { name: defaults.writer.name },
-  };
+  const { writer } = defaults;
+  if (writer === null) return { id: "settings.landing.agents.none" };
+  const model = writer.model ?? null;
+  return model === null
+    ? { id: "settings.landing.agents.default", values: { name: writer.name } }
+    : {
+      id: "settings.landing.agents.defaultWithModel",
+      values: { name: writer.name, model },
+    };
 }
 
 export function connectionsSummary(
