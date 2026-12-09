@@ -25637,14 +25637,15 @@ export const clientManifest = {
                   "github.pull_request",
                   "github.repository",
                   "skill",
-                  "mcp.connection"
+                  "mcp.connection",
+                  "linear.issue"
                 ],
                 "description": "Kind of thing referred to."
               },
               "key": {
                 "type": "string",
                 "maxLength": 200,
-                "description": "Canonical name of the thing. For a link, as references.resolve gives it: owner/name#12 for an issue, owner/name!12 for a pull request, owner/name for a repository. For a skill, the skill id, an at sign and the id of the version to use. For an MCP connection, the connection id. TaskReferenceRequest.key must contain at most 200 characters."
+                "description": "Canonical name of the thing. For a link, as references.resolve gives it: owner/name#12 for an issue, owner/name!12 for a pull request, owner/name for a repository. For a skill, the skill id, an at sign and the id of the version to use. For an MCP connection, the connection id. For a Linear issue, its identifier such as ENG-42. TaskReferenceRequest.key must contain at most 200 characters."
               }
             },
             "required": [
@@ -145252,7 +145253,8 @@ export const clientManifest = {
                             "github.issue",
                             "github.pull_request",
                             "github.repository",
-                            "mcp.connection"
+                            "mcp.connection",
+                            "linear.issue"
                           ],
                           "description": "Reference type to send back in TaskCreate.references; null for kinds that cannot yet be attached to a task."
                         },
@@ -145568,7 +145570,8 @@ export const clientManifest = {
                   "github.pull_request",
                   "github.repository",
                   "skill",
-                  "mcp.connection"
+                  "mcp.connection",
+                  "linear.issue"
                 ],
                 "description": "Kind of thing referred to."
               },
