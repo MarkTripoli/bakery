@@ -67,6 +67,7 @@ type OpenMenu = Readonly<{
 }>;
 
 const MARKER = /\[ref:(\d+)\]/g;
+const LITERAL_MARKER = "[ref\u200b:";
 const TRIGGER_AT_CARET = /(^|[\s ])([/@])([^\s /@]{0,30})$/;
 const MENU_GAP = 6;
 const SCREEN_EDGE = 16;
@@ -100,7 +101,10 @@ function serialize(box: HTMLElement): { value: string; keys: string[] } {
   const walk = (node: Node) => {
     const key = chipKeyOf(node);
     if (node instanceof Text) {
-      value += node.data.replaceAll("\u00a0", " ");
+      value += node.data.replaceAll("\u00a0", " ").replaceAll(
+        "[ref:",
+        LITERAL_MARKER,
+      );
     } else if (key !== undefined) {
       keys.push(key);
       value += "[ref:" + keys.length + "]";

@@ -3344,11 +3344,13 @@ test("typing / lists the skills and Enter makes a chip that is sent as a referen
     .toBeVisible();
   await page.keyboard.type("for the new field.");
   await still(page, "composer-skill-chip");
+  await page.keyboard.type(" Keep [ref:1] as plain text.");
   await field.start(page).click();
   await expect(page).toHaveURL(new RegExp(`/tasks/${taskId}$`));
   expect(seen.tasks[0].body).toMatchObject({
     title: "Add a refund field, then /write-tests for the new field",
-    description: "Add a refund field, then [ref:1] for the new field.",
+    description:
+      "Add a refund field, then [ref:1] for the new field. Keep [ref\u200b:1] as plain text.",
     references: [{
       type: "skill",
       key: `${writeTestsSkillId}@${writeTestsVersionId}`,

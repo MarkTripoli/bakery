@@ -45,7 +45,7 @@ export function plainPrompt(
   return description.replace(
     REFERENCE_MARKER,
     (marker, n: string) => chips[Number(n) - 1]?.label ?? marker,
-  );
+  ).replaceAll("\u200b", "");
 }
 
 function skillMenu(
