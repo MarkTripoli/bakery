@@ -105,16 +105,6 @@ import { CLAUDE_MODEL_KEY_VARIABLES } from "./claude-harness.ts";
  * server (`fitFindingsToBudget`); the server re-verifies everything. Live
  * behavior against the real CLI is not proven by the unit tests, which use
  * fake executables.
- *
- * Operating it: the reviewer is wired only on a worker that runs the Claude
- * harness (`BAKERY_CLAUDE_HARNESS=1`). It uses that harness's executable,
- * model, effort, credential directory and `BAKERY_CLAUDE_HARNESS_TIME_LIMIT_MS`.
- * A `review.independent` job requires the capabilities `model` and `reviewer`,
- * and a worker claims it only when both are in its enrolled
- * `BAKERY_WORKER_CAPABILITIES`. Nothing adds `reviewer` automatically: the
- * operator opts the host in. The host then reports `capability:reviewer`
- * (CLI runnable and credential file readable); while it fails, the host stops
- * requesting the `reviewer` capability.
  */
 
 /** The action this executor owns. */

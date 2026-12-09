@@ -186,8 +186,6 @@ export function registerReviewerClaimCases(): void {
         [...workerActionCapabilities("review.independent")].sort(),
         [...NEEDED].sort(),
       );
-      // The fixture enrols model for the implement action; reviewer is what a
-      // host adds on purpose, so the negative hosts below are not trivially empty.
       assert(workerFixtureCapabilities.includes("model"));
       assert(!workerFixtureCapabilities.includes("reviewer"));
     },

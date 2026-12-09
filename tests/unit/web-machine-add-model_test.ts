@@ -33,14 +33,14 @@ test("the settings ask for nothing the person must choose, and name no agent", (
   ]);
   assertEquals(
     commandInput({ name: "", slots: "1" })?.capabilities,
-    ["git", "shell", "web", "model"],
+    ["git", "shell", "web", "model", "reviewer"],
   );
 });
 
 test("an empty name is left out, so the machine names itself", () => {
   const input = commandInput({ name: "  ", slots: "2" });
   assertEquals(input, {
-    capabilities: ["git", "shell", "web", "model"],
+    capabilities: ["git", "shell", "web", "model", "reviewer"],
     slots: 2,
   });
   assertEquals(

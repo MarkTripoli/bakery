@@ -74,7 +74,7 @@ Deno.test("agent registry implements exactly the ten catalog management actions"
   );
 });
 
-Deno.test("agent capabilities are the unique generated worker-action capability union", () => {
+Deno.test("agent capabilities are the generated worker-action union plus browser, which no action requires", () => {
   const generated = [
     ...new Set(
       Object.keys(transport.workerActions).flatMap((action) =>
@@ -83,7 +83,10 @@ Deno.test("agent capabilities are the unique generated worker-action capability 
     ),
   ].sort();
   assertEquals(workerActionCapabilityNames, expectedCapabilities);
-  assertEquals(generated, expectedCapabilities);
+  assertEquals(
+    generated,
+    expectedCapabilities.filter((capability) => capability !== "browser"),
+  );
   assertEquals(
     new Set(workerActionCapabilityNames).size,
     expectedCapabilities.length,

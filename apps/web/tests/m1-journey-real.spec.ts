@@ -83,6 +83,7 @@ import {
   type Stream,
 } from "./helpers/real-run-observation.ts";
 import { M1_PROOF_MODEL } from "../../../scripts/evidence/m1-billing.ts";
+import { ENROLLMENT_CAPABILITIES } from "../src/pages/machine-wizard.ts";
 
 /**
  * M1 (#132) real-journey proof: one serial spec that drives the whole usable
@@ -680,7 +681,7 @@ test("P3 worker: Machines UI enrollment, token reveal, worker start, truthful re
       name: "m1-claude-worker",
       os: "linux",
       architecture: hostProcessor,
-      capabilities: ["git", "shell", "web", "model"],
+      capabilities: [...ENROLLMENT_CAPABILITIES],
       slots: 1,
     });
     const first = String(made.enrollmentId);

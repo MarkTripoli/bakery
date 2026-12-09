@@ -1,6 +1,9 @@
 import { test } from "node:test";
-import { assertEquals } from "../helpers/assert.ts";
+import { assert, assertEquals } from "../helpers/assert.ts";
+import { WORKFLOW_PRESETS } from "../../packages/contracts/src/workflow-presets.ts";
+import { presetActionSteps } from "../../apps/server/src/modules/work/workflow-presets.ts";
 import {
+  ENROLLMENT_CAPABILITIES,
   enrollmentInput,
   environmentValue,
   initialAnswers,
@@ -12,6 +15,27 @@ import {
   systemProblems,
   workerEnvironment,
 } from "../../apps/web/src/pages/machine-wizard.ts";
+
+test("a machine added in the web has every capability the coding presets ask of a worker", async () => {
+  const enrolled: readonly string[] = ENROLLMENT_CAPABILITIES;
+  const asked = new Map<string, readonly string[]>();
+  for (const preset of WORKFLOW_PRESETS) {
+    const steps = await presetActionSteps(preset.spec);
+    if (!steps.some((step) => step.action === "harness.implement")) continue;
+    for (const step of steps) {
+      if (step.action.startsWith("delivery.")) continue;
+      asked.set(step.action, step.requires ?? []);
+    }
+  }
+  assert(asked.has("quality.check") && asked.has("review.independent"));
+  assertEquals(
+    [...asked].flatMap(([action, requires]) =>
+      requires.filter((capability) => !enrolled.includes(capability))
+        .map((capability) => `${action} needs ${capability}`)
+    ),
+    [],
+  );
+});
 
 test("with two supported systems none is chosen at first, and the first step says so", () => {
   const answers = initialAnswers();
@@ -85,7 +109,7 @@ test("the enrollment is made only from complete answers, with the capabilities a
     name: "build-arm-01",
     os: "linux",
     architecture: "arm64",
-    capabilities: ["git", "shell", "web", "model"],
+    capabilities: ["git", "shell", "web", "model", "reviewer"],
     slots: 2,
   });
   assertEquals(enrollmentInput({ ...complete, name: "" }), null);
@@ -133,7 +157,7 @@ test("the worker settings name the machine, its slots and where agents work, no 
     "BAKERY_WORKER_ENROLLMENT_TOKEN_FILE=/var/lib/bakery/worker/enrollment-token",
     "BAKERY_WORKER_NAME=ci-linux-02",
     "BAKERY_WORKER_SLOTS=3",
-    "BAKERY_WORKER_CAPABILITIES=git,shell,web,model",
+    "BAKERY_WORKER_CAPABILITIES=git,shell,web,model,reviewer",
     "BAKERY_WORKER_AGENT_WORKSPACE=/workspace/repository",
   ]);
   assertEquals(/TOKEN=|TOKEN_FD|enrollmentToken/.test(settings), false);

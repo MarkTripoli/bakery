@@ -514,6 +514,7 @@ async function corpusDigest(): Promise<string> {
     {
       id: "gate",
       uses: "quality.check",
+      requires: ["browser"],
       with: { repositoryId: "$input.repo", revision: "$step.seed.sha" },
       checks: ["test", "lint"],
     },
