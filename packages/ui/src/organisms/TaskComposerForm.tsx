@@ -12,6 +12,8 @@ import { Checkbox } from "../atoms/Checkbox.tsx";
 import { IconButton } from "../atoms/IconButton.tsx";
 import { IconGlyph } from "../atoms/IconGlyph.tsx";
 import { Switch } from "../atoms/Switch.tsx";
+import { SegmentedControl } from "../molecules/SegmentedControl.tsx";
+import { SearchField } from "../molecules/SearchField.tsx";
 import { VisuallyHidden } from "../atoms/VisuallyHidden.tsx";
 import { ProviderMark } from "../atoms/ProviderMark.tsx";
 import { Text } from "../atoms/Text.tsx";
@@ -138,6 +140,46 @@ export type TaskComposerFile = Readonly<{
   onRetry?: () => void;
 }>;
 
+export type TaskComposerSourceChoice = "describe" | "issue";
+
+export type TaskComposerSource = Readonly<{
+  label: string;
+  describe: string;
+  issue: string;
+  value: TaskComposerSourceChoice;
+  onChange: (value: TaskComposerSourceChoice) => void;
+}>;
+
+export type TaskComposerIssue = Readonly<{
+  key: string;
+  reference: string;
+  title: string;
+  detail: ReactNode;
+  useLabel: string;
+  onUse: () => void;
+}>;
+
+export type TaskComposerIssues = Readonly<{
+  searchLabel: string;
+  searchPlaceholder: string;
+  query: string;
+  onQuery: (query: string) => void;
+  listLabel: string;
+  items: readonly TaskComposerIssue[];
+  state: "ready" | "loading" | "empty" | "error";
+  message?: ReactNode;
+  more?: Readonly<{ label: string; onMore: () => void; busy?: boolean }>;
+  footer: ReactNode;
+}>;
+
+export type TaskComposerLinkedIssue = Readonly<{
+  label: ReactNode;
+  reference: string;
+  title: string;
+  removeLabel: string;
+  onRemove?: () => void;
+}>;
+
 export type TaskComposerFiles = Readonly<{
   items: readonly TaskComposerFile[];
   dragging?: boolean;
@@ -164,6 +206,9 @@ export type TaskComposerFormProps = {
   setupReasons?: readonly TaskComposerSetupReason[];
   values: TaskComposerValues;
   files?: TaskComposerFiles;
+  source?: TaskComposerSource;
+  issues?: TaskComposerIssues;
+  linkedIssue?: TaskComposerLinkedIssue;
   context?: ReactNode;
   descriptionError?: ReactNode;
   descriptionHint?: ReactNode;
@@ -296,6 +341,83 @@ function ComposerFiles(
   );
 }
 
+function IssuePicker({ issues }: { issues: TaskComposerIssues }) {
+  return (
+    <div className="ui-task-composer__issues" data-ui-region="issue-picker">
+      <div className="ui-task-composer__issue-search">
+        <IconGlyph name="search" size="small" />
+        <SearchField
+          aria-label={issues.searchLabel}
+          onChange={(event) =>
+            issues.onQuery(event.target.value)}
+          placeholder={issues.searchPlaceholder}
+          state={issues.state === "loading" ? "loading" : undefined}
+          value={issues.query}
+        />
+      </div>
+      {issues.state === "ready"
+        ? (
+          <ul
+            aria-label={issues.listLabel}
+            className="ui-task-composer__issue-list"
+          >
+            {issues.items.map((issue) => (
+              <li key={issue.key}>
+                <ProviderMark name="GitHub" provider="github" />
+                <span className="ui-task-composer__issue-text">
+                  <span className="ui-task-composer__issue-title">
+                    <span className="ui-task-composer__issue-reference">
+                      {issue.reference}
+                    </span>{" "}
+                    {issue.title}
+                  </span>
+                  <span className="ui-task-composer__issue-detail">
+                    {issue.detail}
+                  </span>
+                </span>
+                <Button
+                  aria-label={`${issue.useLabel}: ${issue.reference} ${issue.title}`}
+                  onClick={issue.onUse}
+                  type="button"
+                  variant="quiet"
+                >
+                  {issue.useLabel}
+                </Button>
+              </li>
+            ))}
+          </ul>
+        )
+        : (
+          <div
+            className="ui-task-composer__issues-message"
+            role={issues.state === "error" ? "alert" : "status"}
+          >
+            <Text variant={issues.state === "error" ? "error" : "muted"}>
+              {issues.message}
+            </Text>
+          </div>
+        )}
+      {issues.state === "ready" && issues.more
+        ? (
+          <div className="ui-task-composer__issues-more">
+            <Button
+              disabled={issues.more.busy}
+              onClick={issues.more.onMore}
+              type="button"
+              variant="quiet"
+            >
+              {issues.more.label}
+            </Button>
+          </div>
+        )
+        : null}
+      <div className="ui-task-composer__issues-footer">
+        <Text variant="muted">{issues.footer}</Text>
+      </div>
+    </div>
+  );
+}
+
 export function TaskComposerForm(
   {
     alerts,
@@ -308,7 +430,9 @@ export function TaskComposerForm(
     descriptionRefusals = 0,
     files,
     headingLevel = 1,
+    issues,
     labels,
+    linkedIssue,
     mediaConnection,
     moreOpen = false,
     note,
@@ -321,6 +445,7 @@ export function TaskComposerForm(
     repositoryFree = false,
     repositoryNeeded,
     setupReasons = [],
+    source,
     submitBlock,
     submitState = "idle",
     values,
@@ -390,6 +515,7 @@ export function TaskComposerForm(
     : submitState === "error"
     ? { tone: "error", text: labels.error }
     : null;
+  const choosing = source?.value === "issue" && issues !== undefined;
   const failed = submitState === "unknown" || submitState === "conflict" ||
     submitState === "error" || submitState === "forbidden";
   return (
@@ -432,281 +558,341 @@ export function TaskComposerForm(
           : null)}
       </div>
       {alerts}
-      <div className="ui-task-composer__card">
-        {context}
-        <label htmlFor={`${id}-description`}>
-          <VisuallyHidden>
-            {repositoryFree ? labels.brief : labels.description}
-          </VisuallyHidden>
-        </label>
-        <textarea
-          aria-describedby={descriptionError || descriptionHint
-            ? messageId
-            : undefined}
-          aria-invalid={descriptionError ? true : undefined}
-          className="ui-task-composer__text"
-          id={`${id}-description`}
-          onChange={(event) => onChange("description", event.target.value)}
-          onKeyDown={(event) => {
-            if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) {
-              event.preventDefault();
-              send();
-            }
-          }}
-          onPaste={(event) => {
-            const pasted = [...event.clipboardData.files];
-            if (pasted.length === 0 || !files?.onAdd) return;
-            event.preventDefault();
-            files.onAdd(pasted);
-          }}
-          placeholder={labels.placeholder}
-          readOnly={inert}
-          rows={5}
-          value={values.description}
-        />
-        {descriptionError || descriptionHint
-          ? (
-            <div className="ui-task-composer__message">
-              <Text
-                id={messageId}
-                variant={descriptionError ? "error" : "hint"}
-              >
-                {descriptionError ?? descriptionHint}
-              </Text>
-            </div>
-          )
-          : null}
-        {files ? <ComposerFiles files={files} labels={labels} /> : null}
-        <div className="ui-task-composer__bar">
-          {repositoryFree ? null : (
-            <Combobox
-              appearance="filter"
-              disabled={inert}
-              id={`${id}-repository`}
-              label={labels.repository}
-              leading={<ProviderMark name="GitHub" provider="github" />}
-              onChange={(event) => onChange("repositoryId", event.target.value)}
-              options={[
-                ...(values.repositoryId === ""
-                  ? [{
-                    disabled: true,
-                    label: labels.repositoryPlaceholder,
-                    value: "",
-                  }]
-                  : []),
-                ...repositories.map((repository) => ({
-                  label: repository.label,
-                  value: repository.id,
-                })),
-              ]}
-              value={values.repositoryId}
-            />
-          )}
-          {repositoryFree || branch === undefined ? null : (
-            <span
-              className="ui-task-composer__fact"
-              data-ui-region="branch"
-              title={labels.branch}
-            >
-              <IconGlyph name="branch" size="small" />
-              <VisuallyHidden>{labels.branch}</VisuallyHidden>
-              <span>{branch}</span>
-            </span>
-          )}
-          <span className="ui-task-composer__actions">
-            {failed
-              ? (
-                <>
-                  {submitState === "forbidden" && (
-                    <Button
-                      aria-describedby={noticeId}
-                      disabled
-                      type="submit"
-                      variant="primary"
-                    >
-                      {labels.submit}
-                    </Button>
-                  )}
-                  {submitState !== "conflict" && submitState !== "forbidden"
-                    ? (
-                      <Button
-                        onClick={onRetry}
-                        type="button"
-                        variant="primary"
-                      >
-                        {labels.retry}
-                      </Button>
-                    )
-                    : null}
-                  <Button
-                    onClick={onDiscard}
-                    type="button"
-                    variant="secondary"
-                  >
-                    {labels.discard}
-                  </Button>
-                </>
-              )
-              : (
-                <Button
-                  aria-describedby={submitBlock?.describedBy ??
-                    (setup ? setupId : note ? noteId : undefined)}
-                  aria-keyshortcuts="Control+Enter Meta+Enter"
-                  disabled={!canSubmit}
-                  loading={submitState === "submitting"}
-                  type="submit"
-                  variant="primary"
-                >
-                  {submitState === "submitting" ? labels.submitting : (
-                    <>
-                      {labels.submit}
-                      <span className="ui-task-composer__send">
-                        <IconGlyph name="arrow" size="small" />
-                      </span>
-                    </>
-                  )}
-                </Button>
-              )}
-          </span>
-        </div>
-      </div>
-      {repositoryNeeded === undefined
-        ? null
-        : (
-          <Text data-ui-region="repository-needed" variant="muted">
-            {repositoryNeeded}
-          </Text>
-        )}
-      {setup
+      {source
         ? (
-          <TaskSetupNotice
-            heading={labels.setupHeading}
-            id={setupId}
-            nextStep={repositoryNeeded === undefined
-              ? labels.setupNoWorkflow
-              : undefined}
-            reasons={setupReasons.map((reason) => ({
-              id: reason,
-              content: labels.setupRequired[reason] ?? labels.setupUnknown,
-            }))}
-            ref={setupRef}
-          />
+          <div className="ui-task-composer__source">
+            <SegmentedControl
+              aria-label={source.label}
+              name={`${id}-source`}
+              onChange={(value) =>
+                source.onChange(value === "issue" ? "issue" : "describe")}
+              options={[
+                { label: source.describe, value: "describe" },
+                {
+                  icon: <IconGlyph name="issue" size="small" />,
+                  label: source.issue,
+                  value: "issue",
+                },
+              ]}
+              value={source.value}
+              variant="inline"
+            />
+          </div>
         )
         : null}
-      {mediaConnection
-        ? <div data-ui-region="media-connection">{mediaConnection}</div>
-        : null}
-      {note ? <Text id={noteId} variant="muted">{note}</Text> : null}
-      <Disclosure
-        open={moreChoice ?? moreOpen}
-        onOpenChange={setMoreChoice}
-        variant="leading"
-        summary={
-          <>
-            {labels.more}{" "}
-            <span className="ui-task-composer__summary">
-              {labels.moreSummary}
-            </span>
-          </>
-        }
-      >
-        <div className="ui-task-composer__more">
-          {planFirst && !repositoryFree && repositoryNeeded === undefined
-            ? (
-              <div className="ui-task-composer__option">
-                <Switch
-                  aria-describedby={`${id}-plan-first-hint`}
-                  checked={planFirst.checked}
-                  disabled={inert}
-                  name="planFirst"
-                  onChange={(event) => planFirst.onChange(event.target.checked)}
-                >
-                  {planFirst.label}
-                </Switch>
-                <Text id={`${id}-plan-first-hint`} variant="hint">
-                  {planFirst.hint}
-                </Text>
-              </div>
-            )
-            : null}
-          {planFirst?.checked === true || workflows.length === 0
-            ? null
-            : (
-              <div className="ui-task-composer__option">
-                <span className="ui-task-composer__option-text">
-                  <span
-                    aria-hidden="true"
-                    className="ui-task-composer__option-label"
-                  >
-                    {labels.workflow}
-                  </span>
-                  <Text data-ui-region="preset-hint" variant="hint">
-                    {workflowHint ?? labels.workflowHelp}
-                  </Text>
-                </span>
-                <Combobox
-                  appearance="filter"
-                  disabled={inert}
-                  id={`${id}-workflow`}
-                  label={labels.workflow}
-                  leading={<IconGlyph name="lanes" size="small" />}
-                  onChange={(event) => onChange("presetId", event.target.value)}
-                  options={[...workflows]}
-                  value={workflow}
-                />
-              </div>
-            )}
-          {approval && planFirst?.checked !== true
+      {choosing && issues ? <IssuePicker issues={issues} /> : null}
+      <div className="ui-task-composer__describe" hidden={choosing}>
+        <div className="ui-task-composer__card">
+          {context}
+          {linkedIssue
             ? (
               <div
-                className="ui-task-composer__option"
-                data-ui-region="approval"
+                className="ui-task-composer__linked"
+                data-ui-region="linked-issue"
               >
-                <Checkbox
-                  aria-describedby={`${id}-approval-hint`}
-                  checked={approval.checked}
-                  disabled={inert}
-                  name="approval"
-                  onChange={(event) => approval.onChange(event.target.checked)}
+                <ProviderMark name="GitHub" provider="github" />
+                <span className="ui-task-composer__linked-label">
+                  {linkedIssue.label}
+                </span>
+                <span className="ui-task-composer__linked-text">
+                  <span className="ui-task-composer__issue-reference">
+                    {linkedIssue.reference}
+                  </span>{" "}
+                  {linkedIssue.title}
+                </span>
+                {linkedIssue.onRemove && !inert
+                  ? (
+                    <IconButton
+                      label={linkedIssue.removeLabel}
+                      onClick={linkedIssue.onRemove}
+                      type="button"
+                      variant="compact"
+                    >
+                      <IconGlyph name="close" size="small" />
+                    </IconButton>
+                  )
+                  : null}
+              </div>
+            )
+            : null}
+          <label htmlFor={`${id}-description`}>
+            <VisuallyHidden>
+              {repositoryFree ? labels.brief : labels.description}
+            </VisuallyHidden>
+          </label>
+          <textarea
+            aria-describedby={descriptionError || descriptionHint
+              ? messageId
+              : undefined}
+            aria-invalid={descriptionError ? true : undefined}
+            className="ui-task-composer__text"
+            id={`${id}-description`}
+            onChange={(event) => onChange("description", event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) {
+                event.preventDefault();
+                send();
+              }
+            }}
+            onPaste={(event) => {
+              const pasted = [...event.clipboardData.files];
+              if (pasted.length === 0 || !files?.onAdd) return;
+              event.preventDefault();
+              files.onAdd(pasted);
+            }}
+            placeholder={labels.placeholder}
+            readOnly={inert}
+            rows={5}
+            value={values.description}
+          />
+          {descriptionError || descriptionHint
+            ? (
+              <div className="ui-task-composer__message">
+                <Text
+                  id={messageId}
+                  variant={descriptionError ? "error" : "hint"}
                 >
-                  {approval.label}
-                </Checkbox>
-                <Text id={`${id}-approval-hint`} variant="hint">
-                  {approval.hint}
+                  {descriptionError ?? descriptionHint}
                 </Text>
               </div>
             )
             : null}
-          {budgeted && planFirst?.checked !== true
-            ? (
-              <div className="ui-task-composer__option">
-                <span className="ui-task-composer__option-text">
-                  <label
-                    className="ui-task-composer__option-label"
-                    htmlFor={`${id}-budget`}
+          {files ? <ComposerFiles files={files} labels={labels} /> : null}
+          <div className="ui-task-composer__bar">
+            {repositoryFree ? null : (
+              <Combobox
+                appearance="filter"
+                disabled={inert}
+                id={`${id}-repository`}
+                label={labels.repository}
+                leading={<ProviderMark name="GitHub" provider="github" />}
+                onChange={(event) =>
+                  onChange("repositoryId", event.target.value)}
+                options={[
+                  ...(values.repositoryId === ""
+                    ? [{
+                      disabled: true,
+                      label: labels.repositoryPlaceholder,
+                      value: "",
+                    }]
+                    : []),
+                  ...repositories.map((repository) => ({
+                    label: repository.label,
+                    value: repository.id,
+                  })),
+                ]}
+                value={values.repositoryId}
+              />
+            )}
+            {repositoryFree || branch === undefined ? null : (
+              <span
+                className="ui-task-composer__fact"
+                data-ui-region="branch"
+                title={labels.branch}
+              >
+                <IconGlyph name="branch" size="small" />
+                <VisuallyHidden>{labels.branch}</VisuallyHidden>
+                <span>{branch}</span>
+              </span>
+            )}
+            <span className="ui-task-composer__actions">
+              {failed
+                ? (
+                  <>
+                    {submitState === "forbidden" && (
+                      <Button
+                        aria-describedby={noticeId}
+                        disabled
+                        type="submit"
+                        variant="primary"
+                      >
+                        {labels.submit}
+                      </Button>
+                    )}
+                    {submitState !== "conflict" && submitState !== "forbidden"
+                      ? (
+                        <Button
+                          onClick={onRetry}
+                          type="button"
+                          variant="primary"
+                        >
+                          {labels.retry}
+                        </Button>
+                      )
+                      : null}
+                    <Button
+                      onClick={onDiscard}
+                      type="button"
+                      variant="secondary"
+                    >
+                      {labels.discard}
+                    </Button>
+                  </>
+                )
+                : (
+                  <Button
+                    aria-describedby={submitBlock?.describedBy ??
+                      (setup ? setupId : note ? noteId : undefined)}
+                    aria-keyshortcuts="Control+Enter Meta+Enter"
+                    disabled={!canSubmit}
+                    loading={submitState === "submitting"}
+                    type="submit"
+                    variant="primary"
                   >
-                    {labels.budget}
-                  </label>
-                  <Text id={`${id}-budget-hint`} variant="hint">
-                    {labels.budgetHint}
-                  </Text>
-                </span>
-                <TextInput
-                  autoComplete="off"
-                  describedBy={`${id}-budget-hint`}
-                  id={`${id}-budget`}
-                  inputMode="decimal"
-                  name="budget"
-                  onChange={(value) => onChange("budget", value)}
-                  readOnly={inert}
-                  type="text"
-                  value={values.budget}
-                />
-              </div>
-            )
-            : null}
+                    {submitState === "submitting" ? labels.submitting : (
+                      <>
+                        {labels.submit}
+                        <span className="ui-task-composer__send">
+                          <IconGlyph name="arrow" size="small" />
+                        </span>
+                      </>
+                    )}
+                  </Button>
+                )}
+            </span>
+          </div>
         </div>
-      </Disclosure>
+        {repositoryNeeded === undefined
+          ? null
+          : (
+            <Text data-ui-region="repository-needed" variant="muted">
+              {repositoryNeeded}
+            </Text>
+          )}
+        {setup
+          ? (
+            <TaskSetupNotice
+              heading={labels.setupHeading}
+              id={setupId}
+              nextStep={repositoryNeeded === undefined
+                ? labels.setupNoWorkflow
+                : undefined}
+              reasons={setupReasons.map((reason) => ({
+                id: reason,
+                content: labels.setupRequired[reason] ?? labels.setupUnknown,
+              }))}
+              ref={setupRef}
+            />
+          )
+          : null}
+        {mediaConnection
+          ? <div data-ui-region="media-connection">{mediaConnection}</div>
+          : null}
+        {note ? <Text id={noteId} variant="muted">{note}</Text> : null}
+        <Disclosure
+          open={moreChoice ?? moreOpen}
+          onOpenChange={setMoreChoice}
+          variant="leading"
+          summary={
+            <>
+              {labels.more}{" "}
+              <span className="ui-task-composer__summary">
+                {labels.moreSummary}
+              </span>
+            </>
+          }
+        >
+          <div className="ui-task-composer__more">
+            {planFirst && !repositoryFree && repositoryNeeded === undefined
+              ? (
+                <div className="ui-task-composer__option">
+                  <Switch
+                    aria-describedby={`${id}-plan-first-hint`}
+                    checked={planFirst.checked}
+                    disabled={inert}
+                    name="planFirst"
+                    onChange={(event) =>
+                      planFirst.onChange(event.target.checked)}
+                  >
+                    {planFirst.label}
+                  </Switch>
+                  <Text id={`${id}-plan-first-hint`} variant="hint">
+                    {planFirst.hint}
+                  </Text>
+                </div>
+              )
+              : null}
+            {planFirst?.checked === true || workflows.length === 0
+              ? null
+              : (
+                <div className="ui-task-composer__option">
+                  <span className="ui-task-composer__option-text">
+                    <span
+                      aria-hidden="true"
+                      className="ui-task-composer__option-label"
+                    >
+                      {labels.workflow}
+                    </span>
+                    <Text data-ui-region="preset-hint" variant="hint">
+                      {workflowHint ?? labels.workflowHelp}
+                    </Text>
+                  </span>
+                  <Combobox
+                    appearance="filter"
+                    disabled={inert}
+                    id={`${id}-workflow`}
+                    label={labels.workflow}
+                    leading={<IconGlyph name="lanes" size="small" />}
+                    onChange={(event) =>
+                      onChange("presetId", event.target.value)}
+                    options={[...workflows]}
+                    value={workflow}
+                  />
+                </div>
+              )}
+            {approval && planFirst?.checked !== true
+              ? (
+                <div
+                  className="ui-task-composer__option"
+                  data-ui-region="approval"
+                >
+                  <Checkbox
+                    aria-describedby={`${id}-approval-hint`}
+                    checked={approval.checked}
+                    disabled={inert}
+                    name="approval"
+                    onChange={(event) =>
+                      approval.onChange(event.target.checked)}
+                  >
+                    {approval.label}
+                  </Checkbox>
+                  <Text id={`${id}-approval-hint`} variant="hint">
+                    {approval.hint}
+                  </Text>
+                </div>
+              )
+              : null}
+            {budgeted && planFirst?.checked !== true
+              ? (
+                <div className="ui-task-composer__option">
+                  <span className="ui-task-composer__option-text">
+                    <label
+                      className="ui-task-composer__option-label"
+                      htmlFor={`${id}-budget`}
+                    >
+                      {labels.budget}
+                    </label>
+                    <Text id={`${id}-budget-hint`} variant="hint">
+                      {labels.budgetHint}
+                    </Text>
+                  </span>
+                  <TextInput
+                    autoComplete="off"
+                    describedBy={`${id}-budget-hint`}
+                    id={`${id}-budget`}
+                    inputMode="decimal"
+                    name="budget"
+                    onChange={(value) => onChange("budget", value)}
+                    readOnly={inert}
+                    type="text"
+                    value={values.budget}
+                  />
+                </div>
+              )
+              : null}
+          </div>
+        </Disclosure>
+      </div>
     </form>
   );
 }
