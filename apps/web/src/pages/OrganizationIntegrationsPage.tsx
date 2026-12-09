@@ -114,6 +114,7 @@ export function OrganizationIntegrationsPage(
     account: connection.label,
     health: connectionHealth(connection),
     lastCheckedAt: connection.lastCheckedAt,
+    connection,
   }));
   const removed = items.find((item) =>
     item.id === removedId && item.status === "revoked"

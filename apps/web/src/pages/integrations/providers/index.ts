@@ -21,6 +21,17 @@ export function hasSetupPages(provider: string): boolean {
 }
 
 export { useOAuthConnect } from "./use-oauth-connect.ts";
+export { JiraAvailableRow as TokenAvailableRow } from "./jira/JiraAvailableRow.tsx";
+export { JiraConnectionView as TokenConnectionView } from "./jira/JiraConnectionView.tsx";
+export { JiraReplaceTokenButton as TokenReplaceButton } from "./jira/JiraReplaceTokenButton.tsx";
+export {
+  jiraRowLine as tokenRowLine,
+  jiraStateOf as tokenStateOf,
+} from "./jira/row-line.ts";
+
+export function hasTokenConnect(provider: string): boolean {
+  return webProviderFor(provider)?.manifest.connect.kind === "api-token";
+}
 
 export function providerOutcomeCopy(
   provider: string,
@@ -35,7 +46,8 @@ export function providerOutcomeCopy(
 const WITH_OWN_PAGE = "slack";
 
 export function hasHealthCheck(provider: string): boolean {
-  return hasSetupPages(provider) || provider === WITH_OWN_PAGE;
+  return hasSetupPages(provider) || provider === WITH_OWN_PAGE ||
+    hasTokenConnect(provider);
 }
 
 export function canRemove(provider: string): boolean {
@@ -65,6 +77,13 @@ export function healthBadge<Tone extends string>(
   provider: string,
   health: Readonly<{ kind: string; tone: Tone }>,
 ): Readonly<{ key: MessageKey; tone: Tone | "success" | "danger" }> {
+  if (
+    hasTokenConnect(provider) &&
+    (health.kind === "needsAttention" || health.kind === "authRequired" ||
+      health.kind === "limited")
+  ) {
+    return { key: "settings.connections.badge.authRequired", tone: "danger" };
+  }
   if (provider === WITH_OWN_PAGE && health.kind === "needsAttention") {
     return { key: "settings.connections.badge.authRequired", tone: "danger" };
   }

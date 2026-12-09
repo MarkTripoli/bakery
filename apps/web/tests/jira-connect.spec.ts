@@ -1,0 +1,303 @@
+import { expect, type Page, test } from "@playwright/test";
+import {
+  MOCK_ORGANIZATION_ID,
+  mockAuthenticatedSession,
+} from "./helpers/mock-session.ts";
+import { still } from "./helpers/stills.ts";
+
+test.use({
+  video: process.env.BAKERY_EVIDENCE_VIDEO === "1"
+    ? { mode: "on", size: { width: 1440, height: 900 } }
+    : "off",
+});
+
+const ORGANIZATION_PATH = "/settings/organization/integrations";
+const CONNECTION_ID = "00000000-0000-4000-8000-0000000000c1";
+const PROVIDER_ID = "fc820b79-684c-59ce-8449-918d1cdcebcc";
+const STAMP = "2026-12-09T10:00:00.000Z";
+const TOKEN = "ATATT-not-a-real-token-1234";
+
+type Stored = { health: string; status: string; version: number } | null;
+
+function problem(status: number, code: string, extra: Record<string, unknown>) {
+  return {
+    status,
+    contentType: "application/problem+json",
+    body: JSON.stringify({
+      type: "https://bakery.example/problems/test",
+      title: "Request refused",
+      detail: "Request refused.",
+      status,
+      code,
+      retryable: false,
+      requestId: crypto.randomUUID(),
+      traceId: crypto.randomUUID(),
+      ...extra,
+    }),
+  };
+}
+
+function connectionBody(stored: NonNullable<Stored>) {
+  return {
+    id: CONNECTION_ID,
+    provider: "jira",
+    label: "acme.atlassian.net",
+    externalAccountId: "acme.atlassian.net",
+    installationSettingsUrl: null,
+    config: {
+      site: "https://acme.atlassian.net",
+      email: "ada@example.com",
+      connectedAs: "Ada Lovelace",
+    },
+    secretId: null,
+    health: stored.health,
+    grantedScopeNames: null,
+    removedBy: null,
+    grantedScopes: null,
+    createdBy: "00000000-0000-4000-8000-000000000001",
+    status: stored.status,
+    lastCheckedAt: stored.health === "unknown" ? null : STAMP,
+    createdAt: STAMP,
+    updatedAt: STAMP,
+    version: stored.version,
+  };
+}
+
+async function fixture(
+  page: Page,
+  options: { stored?: Stored; failure?: ReturnType<typeof problem> } = {},
+) {
+  const state = {
+    stored: options.stored ?? null,
+    failure: options.failure,
+    sent: [] as unknown[],
+  };
+  await mockAuthenticatedSession(page);
+  await page.route(
+    "**/v1/organizations/*/effective-access",
+    (route) =>
+      route.fulfill({
+        json: {
+          organizationId: MOCK_ORGANIZATION_ID,
+          role: "admin",
+          capabilities: [],
+        },
+      }),
+  );
+  const handle = (route: import("@playwright/test").Route) => {
+    const request = route.request();
+    const path = new URL(request.url()).pathname;
+    const method = request.method();
+    if (method === "POST" && path === "/v1/integration-connections") {
+      state.sent.push(request.postDataJSON());
+      if (state.failure !== undefined) return route.fulfill(state.failure);
+      state.stored = { health: "healthy", status: "enabled", version: 1 };
+      return route.fulfill({
+        status: 201,
+        json: connectionBody(state.stored),
+      });
+    }
+    if (method === "PATCH") {
+      state.sent.push(request.postDataJSON());
+      if (state.failure !== undefined) return route.fulfill(state.failure);
+      state.stored = { health: "healthy", status: "enabled", version: 2 };
+      return route.fulfill({ json: connectionBody(state.stored) });
+    }
+    if (method === "DELETE") {
+      state.stored = { health: "unknown", status: "revoked", version: 3 };
+      return route.fulfill({ json: connectionBody(state.stored) });
+    }
+    if (path === "/v1/integration-connections") {
+      return route.fulfill({
+        json: {
+          items: state.stored === null ? [] : [connectionBody(state.stored)],
+          nextCursor: null,
+        },
+      });
+    }
+    if (path.endsWith("/check") && method === "POST") {
+      return route.fulfill({
+        json: {
+          health: "healthy",
+          checkedAt: STAMP,
+          connection: connectionBody(state.stored!),
+        },
+      });
+    }
+    if (state.stored === null) {
+      return route.fulfill(problem(404, "NOT_FOUND", {}));
+    }
+    return route.fulfill({ json: connectionBody(state.stored) });
+  };
+  await page.route("**/v1/integration-connections", handle);
+  await page.route("**/v1/integration-connections/**", handle);
+  return state;
+}
+
+async function fillForm(page: Page) {
+  const dialog = page.getByRole("dialog");
+  await dialog.getByLabel("Jira site").fill("https://acme.atlassian.net/jira");
+  await dialog.getByLabel("Atlassian account email").fill("ada@example.com");
+  await dialog.getByRole("textbox", { name: /^API token/ }).fill(TOKEN);
+  return dialog;
+}
+
+test("Connect Jira names every empty field before anything is sent", async ({ page }) => {
+  const state = await fixture(page);
+  await page.goto(ORGANIZATION_PATH);
+  const row = page.getByTestId("provider-row-jira");
+  await expect(row).toContainText(
+    "Let Bakery read the Jira issues you tag in a task.",
+  );
+  await row.getByRole("button", { name: "Connect Jira" }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByRole("button", { name: "Connect", exact: true }).click();
+  await expect(dialog).toContainText(
+    "Enter your Jira site, such as acme.atlassian.net.",
+  );
+  await expect(dialog).toContainText(
+    "Enter the email of your Atlassian account.",
+  );
+  await expect(dialog).toContainText("Paste the API token.");
+  expect(state.sent).toEqual([]);
+  await still(page, "jira-connect-empty");
+});
+
+test("Connect Jira sends the site, email and token once, then says who it is", async ({ page }) => {
+  const state = await fixture(page);
+  await page.goto(ORGANIZATION_PATH);
+  await page.getByRole("button", { name: "Connect Jira" }).click();
+  const dialog = await fillForm(page);
+  await expect(dialog.getByRole("textbox", { name: /^API token/ }))
+    .toHaveAttribute(
+      "type",
+      "password",
+    );
+  await still(page, "jira-connect-filled");
+  await dialog.getByRole("button", { name: "Connect", exact: true }).click();
+  await expect(page.getByTestId("jira-announcement")).toContainText(
+    "Jira is connected as Ada Lovelace.",
+  );
+  expect(state.sent).toEqual([
+    {
+      providerId: PROVIDER_ID,
+      name: "acme.atlassian.net",
+      settings: {},
+      credentials: {
+        site: "https://acme.atlassian.net",
+        email: "ada@example.com",
+        api_token: TOKEN,
+      },
+    },
+  ]);
+  await expect(page.getByText(/Connected as Ada Lovelace · Checked/))
+    .toBeVisible();
+  await expect(page.locator("body")).not.toContainText(TOKEN);
+  await still(page, "jira-connected");
+});
+
+for (
+  const [name, failure, sentence, field] of [
+    [
+      "a site that does not answer",
+      problem(422, "UNPROCESSABLE", {
+        issues: [{
+          code: "site_not_found",
+          path: ["credentials", "site"],
+          message: "No site answers.",
+        }],
+      }),
+      "No Jira Cloud site answers at acme.atlassian.net.",
+      "Jira site",
+    ],
+    [
+      "a rejected token",
+      problem(422, "UNPROCESSABLE", {
+        issues: [{
+          code: "credentials_rejected",
+          path: ["credentials"],
+          message: "Rejected.",
+        }],
+      }),
+      "Jira did not accept this email and token.",
+      "API token",
+    ],
+    [
+      "Jira slowing Bakery down",
+      problem(429, "PROVIDER_QUOTA_EXCEEDED", {}),
+      "Jira asked Bakery to slow down.",
+      "API token",
+    ],
+  ] as const
+) {
+  test(
+    "Connect Jira with " + name + " says so and keeps the form",
+    async ({ page }) => {
+      const state = await fixture(page, { failure });
+      await page.goto(ORGANIZATION_PATH);
+      await page.getByRole("button", { name: "Connect Jira" }).click();
+      const dialog = await fillForm(page);
+      await dialog.getByRole("button", { name: "Connect", exact: true })
+        .click();
+      const notice = dialog.getByRole("alert");
+      await expect(notice).toContainText(sentence);
+      await expect(notice).toContainText("Nothing was saved.");
+      await expect(
+        dialog.getByRole("textbox", { name: new RegExp("^" + field) }),
+      ).toBeVisible();
+      expect(state.sent).toHaveLength(1);
+      await still(page, "jira-failure-" + name.replaceAll(" ", "-"));
+    },
+  );
+}
+
+test("a Jira connection whose token stopped working is replaced from its page", async ({ page }) => {
+  const state = await fixture(page, {
+    stored: { health: "auth_required", status: "degraded", version: 1 },
+  });
+  await page.goto(ORGANIZATION_PATH);
+  await expect(page.getByText("Jira no longer accepts the token."))
+    .toBeVisible();
+  await still(page, "jira-needs-token-row");
+  await page.getByRole("link", { name: /acme\.atlassian\.net/ }).click();
+  await expect(page.getByTestId("connection-problem")).toContainText(
+    "Jira no longer accepts the token.",
+  );
+  await still(page, "jira-needs-token-page");
+  await page.getByRole("button", { name: "Replace token" }).click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.getByLabel("Jira site")).toHaveValue(
+    "acme.atlassian.net",
+  );
+  await expect(dialog.getByLabel("Jira site")).toHaveAttribute("readonly", "");
+  await dialog.getByLabel("Atlassian account email").fill("ada@example.com");
+  await dialog.getByRole("textbox", { name: /^API token/ }).fill(TOKEN);
+  await dialog.getByRole("button", { name: "Save token" }).click();
+  await expect(page.getByTestId("jira-announcement")).toContainText(
+    "The new token works. Jira is connected as Ada Lovelace.",
+  );
+  await expect(page.getByTestId("connection-problem")).toHaveCount(0);
+  expect(JSON.stringify(state.sent)).toContain(TOKEN);
+  await still(page, "jira-replaced");
+});
+
+test("removing a Jira connection asks first and says what stays", async ({ page }) => {
+  await fixture(page, {
+    stored: { health: "healthy", status: "enabled", version: 1 },
+  });
+  await page.goto(ORGANIZATION_PATH + "/" + CONNECTION_ID);
+  await expect(page.getByTestId("permissions")).toContainText(
+    "Read the issues and projects this account can see.",
+  );
+  await expect(page.getByTestId("connection-details")).toContainText(
+    "ada@example.com",
+  );
+  await page.getByRole("button", { name: "Remove", exact: true }).click();
+  const confirm = page.getByRole("alertdialog");
+  await expect(confirm).toContainText(
+    "revoke the token in your Atlassian account",
+  );
+  await still(page, "jira-remove-confirm");
+  await confirm.getByRole("button", { name: "Remove", exact: true }).click();
+  await expect.poll(() => new URL(page.url()).pathname).toBe(ORGANIZATION_PATH);
+});

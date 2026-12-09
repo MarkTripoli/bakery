@@ -265,6 +265,8 @@ export type IntegrationResourcePage =
   ClientOutputMap["Page<IntegrationResource>"];
 export type IntegrationResourceQuery =
   ClientInputMap["IntegrationResourceQuery"];
+export type IntegrationConnectionCreate =
+  ClientInputMap["IntegrationConnectionCreate"];
 export type IntegrationConnectionUpdate =
   ClientInputMap["IntegrationConnectionUpdate"];
 export type IntegrationResourceUpdate =
@@ -2242,7 +2244,14 @@ export type BakeryApiClient = {
       readonly cursor?: string;
       readonly signal?: AbortSignal;
     }) => Promise<ApiResult<IntegrationConnectionPage>>;
-    /** `PATCH /v1/integration-connections/:id`: enable, disable or rename. */
+    /** `POST /v1/integration-connections`: connects a provider that takes a token, after a read-only check. */
+    readonly create: (options: {
+      readonly organizationId: string;
+      readonly input: IntegrationConnectionCreate;
+      readonly idempotencyKey: string;
+      readonly signal?: AbortSignal;
+    }) => Promise<ApiResult<IntegrationConnection>>;
+    /** `PATCH /v1/integration-connections/:id`: enable, disable, rename or replace the token. */
     readonly update: (options: {
       readonly organizationId: string;
       readonly id: string;
@@ -6817,6 +6826,21 @@ export function createBakeryApiClient({
     },
 
     integrationConnections: {
+      async create(options) {
+        try {
+          return {
+            ok: true,
+            data: await scoped(options.organizationId).actions[
+              "integrationConnections.create"
+            ](options.input, {
+              idempotencyKey: options.idempotencyKey,
+              signal: options.signal,
+            }),
+          };
+        } catch (error) {
+          return failed(error);
+        }
+      },
       async get(options) {
         try {
           return {
