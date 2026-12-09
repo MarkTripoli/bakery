@@ -30,6 +30,7 @@ const NAME_KEYS = {
   "github.repository": "tasks.composer.prompt.nameRepository",
   "mcp.connection": "tasks.composer.prompt.nameMcpServer",
   "linear.issue": "tasks.composer.prompt.nameLinearIssue",
+  "jira.issue": "tasks.composer.prompt.nameJiraIssue",
 } as const;
 
 export const NOUN_KEYS = {
@@ -37,10 +38,15 @@ export const NOUN_KEYS = {
   "github.pull_request": "tasks.composer.prompt.nounPullRequest",
   "github.repository": "tasks.composer.prompt.nounRepository",
   "linear.issue": "tasks.composer.prompt.nounLinearIssue",
+  "jira.issue": "tasks.composer.prompt.nounJiraIssue",
 } as const;
 
 export function providerNameOf(type: string | null): string {
-  return type === "linear.issue" ? "Linear" : "GitHub";
+  return type === "linear.issue"
+    ? "Linear"
+    : type === "jira.issue"
+    ? "Jira"
+    : "GitHub";
 }
 
 export function glyphOf(type: ReferenceType): PromptChip["glyph"] {
@@ -50,7 +56,7 @@ export function glyphOf(type: ReferenceType): PromptChip["glyph"] {
     ? "branch"
     : type === "mcp.connection"
     ? "plug"
-    : type === "linear.issue"
+    : type === "linear.issue" || type === "jira.issue"
     ? "issue"
     : "repository";
 }
@@ -81,7 +87,7 @@ export function referenceChip(
   item: ReferenceSearchItem,
   t: Translator,
 ): PromptChip | null {
-  if (item.type === null || item.type === "jira.issue") return null;
+  if (item.type === null) return null;
   const connected = item.type === "mcp.connection";
   return {
     key: item.key,
@@ -132,7 +138,7 @@ function rowOf(
       ? undefined
       : item.title ?? undefined,
     meta: item.kind === "repository" || item.type === "mcp.connection" ||
-        item.type === "linear.issue"
+        item.type === "linear.issue" || item.type === "jira.issue"
       ? undefined
       : repositoryOf(item.key),
     status: already

@@ -10057,5 +10057,7 @@
   "tasks.composer.prompt.nounLinearIssue": "⟪Linear issue⟫",
   "tasks.composer.prompt.reasonNotConnected": "⟪No connected {provider} account can see this.⟫",
   "tasks.composer.prompt.cardOpen": "⟪Open link⟫",
-  "tasks.composer.prompt.cardOpenIn": "⟪Open in {provider}⟫"
+  "tasks.composer.prompt.cardOpenIn": "⟪Open in {provider}⟫",
+  "tasks.composer.prompt.nameJiraIssue": "⟪Jira issue {name}, {title}⟫",
+  "tasks.composer.prompt.nounJiraIssue": "⟪Jira issue⟫"
 }

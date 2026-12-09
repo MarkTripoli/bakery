@@ -10057,5 +10057,7 @@
   "tasks.composer.prompt.nounLinearIssue": "⟦Ļïñëàŕ ïššûë ŧë⟧",
   "tasks.composer.prompt.reasonNotConnected": "⟦Ñô çôññëçŧëð {provider} àççôûñŧ çàñ šëë ŧĥïš. ŧëšŧ çôþÿ ŧëš⟧",
   "tasks.composer.prompt.cardOpen": "⟦Ôþëñ ļïñķ ŧ⟧",
-  "tasks.composer.prompt.cardOpenIn": "⟦Ôþëñ ïñ {provider} ŧëšŧ⟧"
+  "tasks.composer.prompt.cardOpenIn": "⟦Ôþëñ ïñ {provider} ŧëšŧ⟧",
+  "tasks.composer.prompt.nameJiraIssue": "⟦Ĵïŕà ïššûë {name}, {title} ŧëšŧ çô⟧",
+  "tasks.composer.prompt.nounJiraIssue": "⟦Ĵïŕà ïššûë ŧ⟧"
 }

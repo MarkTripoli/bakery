@@ -23,6 +23,7 @@ const GETS_KEYS = {
   "github.pull_request": "tasks.composer.prompt.getsIssue",
   "github.repository": "tasks.composer.prompt.getsRepository",
   "linear.issue": "tasks.composer.prompt.getsIssue",
+  "jira.issue": "tasks.composer.prompt.getsIssue",
 } as const;
 
 const STATE_KEYS = {
@@ -87,7 +88,7 @@ export function linkSegments(
     const target = room > 0 && URL_START.test(part)
       ? matchReferenceUrl(part)
       : null;
-    if (target === null || target.type === "jira.issue") return part;
+    if (target === null) return part;
     room -= 1;
     found = true;
     return lookingChip(target, part, t);
@@ -177,7 +178,9 @@ export function answeredChip(
         title: title ?? undefined,
         facts: [
           stateKey === undefined ? answer.state : t(stateKey),
-          sent === "linear.issue" ? null : answer.key.split(/[#!]/)[0],
+          sent === "linear.issue" || sent === "jira.issue"
+            ? null
+            : answer.key.split(/[#!]/)[0],
         ].filter((part) => part !== null && part !== "").join(" · "),
         gets: t(GETS_KEYS[sent]),
         href: answer.href ?? href,
