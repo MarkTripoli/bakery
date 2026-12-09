@@ -127,6 +127,7 @@ import type {
   ProviderSignInStatus,
   PullRequestListResponse,
   QuestionListResponse,
+  ReferenceSearchResponse,
   RepositoryEffectiveRulesResponse,
   RepositoryListResponse,
   RepositoryBranchListResponse,
@@ -4375,6 +4376,26 @@ export function attachableSkillsQueryOptions(
     },
     enabled: Boolean(scope.organizationId),
     retry: retryNetworkOnce,
+  });
+}
+
+export function referenceSearchQueryOptions(
+  client: Pick<BakeryApiClient, "searchReferences">,
+  scope: ApiScope,
+  query: string,
+) {
+  return queryOptions<ReferenceSearchResponse, ApiFailure>({
+    queryKey: protectedQueryKey(scope, "references.search", { query }),
+    queryFn: async ({ signal }) =>
+      unwrap(
+        await client.searchReferences({
+          organizationId: requireOrganization(scope),
+          query,
+          limit: 5,
+          signal,
+        }),
+      ),
+    staleTime: 30_000,
   });
 }
 

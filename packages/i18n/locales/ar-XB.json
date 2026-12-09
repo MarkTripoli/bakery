@@ -10009,5 +10009,19 @@
   "tasks.composer.prompt.skillsFooter": "⟪Manage skills in Library⟫",
   "tasks.composer.prompt.skillsHeading": "⟪Add a skill⟫",
   "tasks.delivery.check.reason.blocked_host": "⟪Tried to reach a host that is not on the list of hosts the checks may reach.⟫",
-  "projects.repository.check.reason.blockedHost": "⟪Tried to reach a host that is not on the list of hosts the checks may reach.⟫"
+  "projects.repository.check.reason.blockedHost": "⟪Tried to reach a host that is not on the list of hosts the checks may reach.⟫",
+  "tasks.composer.prompt.connect": "⟪Connect⟫",
+  "tasks.composer.prompt.groupConnections": "⟪Connections⟫",
+  "tasks.composer.prompt.groupIssues": "⟪Issues⟫",
+  "tasks.composer.prompt.groupPullRequests": "⟪Pull requests⟫",
+  "tasks.composer.prompt.groupRepositories": "⟪Repositories⟫",
+  "tasks.composer.prompt.nameIssue": "⟪GitHub issue #{number}, {title}⟫",
+  "tasks.composer.prompt.namePullRequest": "⟪GitHub pull request #{number}, {title}⟫",
+  "tasks.composer.prompt.nameRepository": "⟪GitHub repository {name}⟫",
+  "tasks.composer.prompt.notConnected": "⟪Not connected⟫",
+  "tasks.composer.prompt.tagEmpty": "⟪Nothing open matches {query}.⟫",
+  "tasks.composer.prompt.tagFailed": "⟪Could not search. Keep typing to try again.⟫",
+  "tasks.composer.prompt.tagHeading": "⟪Tag an issue, pull request or repository⟫",
+  "tasks.composer.prompt.tagSearching": "⟪Searching…⟫",
+  "tasks.composer.prompt.tags": "⟪Things to tag⟫"
 }
