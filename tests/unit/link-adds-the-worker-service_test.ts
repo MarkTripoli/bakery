@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { systemServiceRunner } from "../../packages/worker-bootstrap/src/process-main.ts";
 import { assert, assertEquals, assertRejects } from "../helpers/assert.ts";
 import {
+  BUILD_TRUST_MISSING_EXIT,
   BWRAP_MISSING_EXIT,
   LINK_LINUX_ROOT,
   linkServiceSpec,
@@ -210,6 +211,35 @@ test("a link names no coding agent, with or without an agent in its capabilities
       "/var/lib/bakery-worker/workspace",
     );
   }
+});
+
+test("a link from a server build sends the pin guard and explains a missing pin", async () => {
+  const host = {
+    target: "linux" as const,
+    root: SOURCE,
+    home: "/home/ana",
+    uid: 1000,
+    username: "ana",
+    node: NODE,
+    serverBuild: true,
+  };
+  const refused = fakeRunner([BUILD_TRUST_MISSING_EXIT]);
+  const error = await assertRejects(
+    () => startLinkedService(BINDING, host, refused.runner),
+    LinkStepFailed,
+  );
+  assert(
+    refused.runs[0]![3]!.includes(`|| exit ${BUILD_TRUST_MISSING_EXIT}`),
+  );
+  assert(error.message.includes("signing key was not saved"), error.message);
+  assert(error.message.includes("The service was left as it was."));
+  const plain = fakeRunner();
+  await startLinkedService(
+    BINDING,
+    { ...host, serverBuild: false },
+    plain.runner,
+  );
+  assert(!plain.runs[0]![3]!.includes(`|| exit ${BUILD_TRUST_MISSING_EXIT}`));
 });
 
 test("on Linux, link runs the script once under sudo and stops on a failure", async () => {

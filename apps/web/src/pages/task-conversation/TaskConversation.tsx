@@ -457,7 +457,7 @@ export function TaskConversation(
     setChangesAt(file);
     setTool("changes");
   }, []);
-  const patch = useTaskPatch(task.id);
+  const patch = useTaskPatch(task.id, task.currentRunId !== null);
   const [wantedQuestion, setWantedQuestion] = useState<string | null>(null);
   useEffect(() => {
     if (wantedQuestion === null) return;

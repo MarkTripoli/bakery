@@ -209,6 +209,10 @@ function createHeartbeatRequest(state: SupervisorState): PendingHeartbeat {
       ? { adapterCapabilities: [...state.config.adapterCapabilities] }
       : {}),
     ...commandOutcomeInputs(state),
+    workerVersion: state.config.version,
+    ...(state.workerUpdate
+      ? { workerUpdate: { ...state.workerUpdate.report() } }
+      : {}),
   };
   return { idempotencyKey: crypto.randomUUID(), body };
 }
@@ -820,6 +824,10 @@ export async function runHeartbeatLoop(
               void state.maintenance.accept(
                 result.result.maintenanceAssignments ?? [],
               ).catch(() => undefined);
+            }
+            if (state.workerUpdate && !result.replayed) {
+              void state.workerUpdate.accept(result.result.workerBuild)
+                .catch(() => undefined);
             }
           }
         }

@@ -12,6 +12,7 @@ import type {
   Sleep,
 } from "./supervisor-support.ts";
 import type { ControlPlaneState } from "./supervisor-control-plane.ts";
+import type { WorkerUpdater } from "./worker-update.ts";
 import {
   type ControlState,
   createControlState,
@@ -58,6 +59,7 @@ export type SupervisorState = {
   skillMaterializer: Pick<SkillMaterializer, "prepare" | "recover"> | null;
   skillRecoveryComplete: boolean;
   maintenance: SupervisorMaintenance | null;
+  workerUpdate: WorkerUpdater | null;
   agentDetection: SupervisorAgentDetection | null;
   accountFolders: SupervisorAccountFolders | null;
   sleep: Sleep;
@@ -122,6 +124,7 @@ export function createSupervisorState(options: {
   preparedSecretInvoker?: PreparedSecretInvoker;
   skillMaterializer?: Pick<SkillMaterializer, "prepare" | "recover">;
   maintenance?: SupervisorMaintenance;
+  workerUpdate?: WorkerUpdater | null;
   agentDetection?: SupervisorAgentDetection;
   accountFolders?: SupervisorAccountFolders;
   sleep: Sleep;
@@ -138,6 +141,7 @@ export function createSupervisorState(options: {
     skillMaterializer: options.skillMaterializer ?? null,
     skillRecoveryComplete: false,
     maintenance: options.maintenance ?? null,
+    workerUpdate: options.workerUpdate ?? null,
     agentDetection: options.agentDetection ?? null,
     accountFolders: options.accountFolders ?? null,
     sleep: options.sleep,
