@@ -324,6 +324,16 @@ async function mockComposer(
   return seen;
 }
 
+async function expectOnlySourceTabs(page: Page) {
+  await expect(page.getByRole("radio", { name: "Describe it" }))
+    .toHaveCount(1);
+  await expect(page.getByRole("radio", { name: "Start from an issue" }))
+    .toHaveCount(1);
+  await expect(
+    page.getByRole("radio", { name: /^(?!Describe it$|Start from an issue$)/ }),
+  ).toHaveCount(0);
+}
+
 const form = (page: Page) => page.getByRole("form", { name: "New task" });
 const field = {
   repository: (page: Page) =>
@@ -402,7 +412,7 @@ test(
       .toHaveCount(0);
     await expect(field.repository(page)).toHaveValue(repositoryId);
     await expect(field.preset(page)).toBeHidden();
-    await expect(page.getByRole("radio")).toHaveCount(2);
+    await expectOnlySourceTabs(page);
     await expect(field.start(page)).toBeDisabled();
     await field.description(page).fill(task.title);
     await expect(field.start(page)).toBeEnabled();
@@ -469,6 +479,30 @@ test("a linked issue can be removed before the task starts", async ({ page }) =>
   await field.start(page).click();
   await expect(page).toHaveURL(new RegExp(`/tasks/${taskId}$`));
   expect(seen.tasks[0].body).not.toHaveProperty("references");
+});
+
+test("the issue list loads the next page on request", async ({ page }) => {
+  await mockComposer(page);
+  const first = ticket({ number: 10, title: "First page issue" });
+  const second = ticket({ number: 11, title: "Second page issue" });
+  first.snapshot.container.displayName = "example/web";
+  second.snapshot.container.displayName = "example/web";
+  await page.route("**/v1/external-tickets?*", (route) => {
+    const next = new URL(route.request().url()).searchParams.has("cursor");
+    return route.fulfill({
+      json: next
+        ? { items: [second], nextCursor: null }
+        : { items: [first], nextCursor: "page-2" },
+    });
+  });
+  await page.goto("/tasks/new");
+  await form(page).getByText("Start from an issue", { exact: true }).click();
+  await expect(form(page).getByText("First page issue")).toBeVisible();
+  await expect(form(page).getByText("Second page issue")).toHaveCount(0);
+  await form(page).getByRole("button", { name: "Show more issues" }).click();
+  await expect(form(page).getByText("Second page issue")).toBeVisible();
+  await expect(form(page).getByRole("button", { name: "Show more issues" }))
+    .toHaveCount(0);
 });
 
 test("the issue list says when it cannot be read", async ({ page }) => {
@@ -1297,7 +1331,7 @@ test("the composer opens with no workflow chosen: one agent does the whole task"
   await expect(field.preset(page).locator("option:checked")).toHaveText(
     "None: one agent does the whole task",
   );
-  await expect(page.getByRole("radio")).toHaveCount(2);
+  await expectOnlySourceTabs(page);
   await expect(form(page).getByText(/recommended|default workflow/i))
     .toHaveCount(0);
   await expect(field.budget(page)).toHaveValue("5.00");

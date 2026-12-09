@@ -81,6 +81,7 @@ const issueRows = [{
 const issueList = (
   state: TaskComposerIssues["state"],
   message?: string,
+  more = false,
 ): TaskComposerIssues => ({
   searchLabel: "Search open issues",
   searchPlaceholder: "Search open issues",
@@ -90,6 +91,7 @@ const issueList = (
   items: state === "ready" ? issueRows : [],
   state,
   message,
+  more: more ? { label: "Show more issues", onMore: () => {} } : undefined,
   footer: "Issues come from the GitHub repositories Bakery reads.",
 });
 
@@ -224,6 +226,10 @@ export const Contract: StoryObj = {
         {form("describe tab", { source: "describe" })}
         {form("issue linked", { source: "describe", linked: true })}
         {form("issue list", { source: "issue", issues: issueList("ready") })}
+        {form("issue list more", {
+          source: "issue",
+          issues: issueList("ready", undefined, true),
+        })}
         {form("issue list loading", {
           source: "issue",
           issues: issueList("loading", "Loading the open issues"),
