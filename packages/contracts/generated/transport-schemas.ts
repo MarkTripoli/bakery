@@ -17482,7 +17482,8 @@ const transportSchemas = {
             "github.issue",
             "github.pull_request",
             "github.repository",
-            "skill"
+            "skill",
+            "mcp.connection"
           ],
           "description": "Kind of thing referred to."
         },
@@ -17493,7 +17494,7 @@ const transportSchemas = {
           "bounds": {
             "maxLength": 200
           },
-          "description": "Canonical name of the thing. For a link, as references.resolve gives it: owner/name#12 for an issue, owner/name!12 for a pull request, owner/name for a repository. For a skill, the skill id, an at sign and the id of the version to use."
+          "description": "Canonical name of the thing. For a link, as references.resolve gives it: owner/name#12 for an issue, owner/name!12 for a pull request, owner/name for a repository. For a skill, the skill id, an at sign and the id of the version to use. For an MCP connection, the connection id."
         }
       ],
       "description": "One thing a new task refers to."
@@ -39262,12 +39263,15 @@ const transportSchemas = {
         "id",
         "connectionId",
         "workflowId",
+        "taskId",
         "grantedBy",
         "createdAt",
         "revokedAt",
         "revokedBy"
       ],
       "nullableFields": [
+        "workflowId",
+        "taskId",
         "revokedAt",
         "revokedBy"
       ],
@@ -39275,16 +39279,18 @@ const transportSchemas = {
         "id": "uuid",
         "connectionId": "uuid",
         "workflowId": "uuid",
+        "taskId": "uuid",
         "grantedBy": "uuid",
         "createdAt": "timestamp",
         "revokedAt": "timestamp",
         "revokedBy": "uuid"
       },
-      "description": "One owner's grant of a personal connection to one workflow. Revoking stamps it; it is never deleted, so what was once granted stays on record.",
+      "description": "One owner's grant of a personal connection to one workflow or to one task. Revoking stamps it; it is never deleted, so what was once granted stays on record.",
       "fieldDescriptions": {
         "id": "Stable UUID identifying the grant.",
         "connectionId": "The personal connection the grant covers.",
-        "workflowId": "The workflow the grant lets use the connection.",
+        "workflowId": "The workflow the grant lets use the connection; null for a grant to one task.",
+        "taskId": "The task whose runs the grant lets use the connection; null for a grant to one workflow.",
         "grantedBy": "The owner who granted it.",
         "createdAt": "UTC timestamp when the grant was made.",
         "revokedAt": "UTC timestamp when the grant was revoked, or null while it is live.",
@@ -44490,7 +44496,7 @@ const transportSchemas = {
         "type": "Reference type; null for an unrecognized link.",
         "key": "Canonical name to send back in TaskCreate.references; null for an unrecognized link.",
         "label": "Short label for the chip, such as Issue #88.",
-        "href": "Where the chip opens.",
+        "href": "Where the chip opens, or null when the reference has nowhere to open, such as an MCP connection.",
         "title": "Title read from the provider; only for a resolved reference.",
         "state": "State read from the provider, such as open, closed, merged or draft.",
         "reason": "Why there is no access: the organization has no GitHub connection, or the repository is not shared with Bakery or with this person."
@@ -44511,7 +44517,7 @@ const transportSchemas = {
       ],
       "fieldTypes": {
         "kind": "enum(issue|pull_request|repository|connection|mcp_server|person)",
-        "type": "enum(github.issue|github.pull_request|github.repository)|null",
+        "type": "enum(github.issue|github.pull_request|github.repository|mcp.connection)|null",
         "key": "string",
         "label": "string",
         "title": "string|null",
@@ -44605,10 +44611,10 @@ const transportSchemas = {
       ],
       "fieldTypes": {
         "position": "integer",
-        "type": "enum(github.issue|github.pull_request|github.repository|skill)",
+        "type": "enum(github.issue|github.pull_request|github.repository|skill|mcp.connection)",
         "key": "string",
         "label": "string",
-        "href": "string",
+        "href": "string|null",
         "status": "enum(read|no_access|not_found|unavailable)",
         "title": "string|null",
         "state": "string|null",

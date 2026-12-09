@@ -4,17 +4,21 @@ export const REFERENCE_TYPES = Object.freeze(
     "github.pull_request",
     "github.repository",
     "skill",
+    "mcp.connection",
   ] as const,
 );
 
 export type ReferenceType = typeof REFERENCE_TYPES[number];
 
-export type GitHubReferenceType = Exclude<ReferenceType, "skill">;
+export type GitHubReferenceType = Exclude<
+  ReferenceType,
+  "skill" | "mcp.connection"
+>;
 
 export const MAX_TASK_REFERENCES = 10;
 
 export type ReferenceDeclaration = Readonly<{
-  family: "issue" | "pull_request" | "repository" | "skill";
+  family: "issue" | "pull_request" | "repository" | "skill" | "mcp_connection";
   provider: "github" | "bakery";
   noun: string;
   trigger: "@" | "/";
@@ -47,6 +51,12 @@ export const REFERENCE_DECLARATIONS: Readonly<
     noun: "Skill",
     trigger: "/",
   },
+  "mcp.connection": {
+    family: "mcp_connection",
+    provider: "bakery",
+    noun: "MCP connection",
+    trigger: "@",
+  },
 });
 
 export type ReferenceTarget = Readonly<{ type: ReferenceType; key: string }>;
@@ -58,7 +68,7 @@ export type GitHubReferenceTarget = Readonly<
 export function isGitHubReference(
   target: ReferenceTarget,
 ): target is GitHubReferenceTarget {
-  return target.type !== "skill";
+  return target.type.startsWith("github.");
 }
 
 export type GitHubReferenceParts = Readonly<{
@@ -73,6 +83,7 @@ const NUMBER = "[1-9][0-9]{0,8}";
 const UUID =
   "[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}";
 const SKILL_KEY = new RegExp(`^(${UUID})@(${UUID})$`);
+const MCP_KEY = new RegExp(`^${UUID}$`);
 
 const KEY_PATTERNS: Readonly<Record<GitHubReferenceType, RegExp>> = {
   "github.issue": new RegExp(`^(${OWNER}/${REPOSITORY})#(${NUMBER})$`),
@@ -127,10 +138,17 @@ export function parseSkillReferenceKey(
   };
 }
 
+export function parseMcpReferenceKey(
+  key: string,
+): Readonly<{ connectionId: string }> | null {
+  return MCP_KEY.test(key) ? { connectionId: key.toLowerCase() } : null;
+}
+
 export function isReferenceKey(target: ReferenceTarget): boolean {
-  return isGitHubReference(target)
-    ? parseReferenceKey(target) !== null
-    : parseSkillReferenceKey(target.key) !== null;
+  if (isGitHubReference(target)) return parseReferenceKey(target) !== null;
+  return target.type === "skill"
+    ? parseSkillReferenceKey(target.key) !== null
+    : parseMcpReferenceKey(target.key) !== null;
 }
 
 export function referenceKey(
@@ -180,6 +198,7 @@ export function matchReferenceUrl(
 }
 
 export function referenceHref(target: ReferenceTarget): string | null {
+  if (target.type === "mcp.connection") return null;
   if (!isGitHubReference(target)) {
     const skill = parseSkillReferenceKey(target.key);
     return skill && `/library/skills/${skill.skillId}`;
@@ -193,6 +212,7 @@ export function referenceHref(target: ReferenceTarget): string | null {
 }
 
 export function referenceLabel(target: ReferenceTarget): string {
+  if (target.type === "mcp.connection") return "MCP connection";
   if (!isGitHubReference(target)) return "Skill";
   const parts = parseReferenceKey(target);
   if (parts === null || parts.number === null) return target.key;

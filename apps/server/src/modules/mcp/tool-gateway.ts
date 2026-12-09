@@ -35,6 +35,7 @@ export type SessionToolScope = Readonly<{
   runId: string;
   runStepId: string;
   workflowVersionId: string | null;
+  taskId: string;
   /** The step's id from the workflow root, without repeat-round marks. */
   stepKey: string;
   /** The role the step runs as, when it declares one. */
@@ -87,6 +88,7 @@ export type EffectiveMcpTools = Readonly<{
 
 type ScopeRow = {
   run_id: string;
+  task_id: string;
   run_step_id: string;
   step_key: string;
   workflow_version_id: string | null;
@@ -152,7 +154,7 @@ export async function sessionToolScope(
   attemptId: string,
 ): Promise<SessionToolScope | null> {
   const found = await transaction.query<ScopeRow>(
-    `select run.id as run_id, step.id as run_step_id, step.step_key,
+    `select run.id as run_id, run.task_id, step.id as run_step_id, step.step_key,
             run.workflow_version_id, version.normalized_spec as definition,
             job.agent_version_id, run.requested_by, run.environment
        from bakery.job_attempts attempt
@@ -184,6 +186,7 @@ export async function sessionToolScope(
     runId: row.run_id,
     runStepId: row.run_step_id,
     workflowVersionId: row.workflow_version_id,
+    taskId: row.task_id,
     stepKey,
     seatKey: step.role,
     agentVersionId: row.agent_version_id,
@@ -260,6 +263,12 @@ export async function effectiveMcpTools(
                  and grant_row.connection_id = connection.id
                  and grant_row.revoked_at is null
                  and granted.id = $3::uuid
+            ) or exists (
+              select 1 from bakery.mcp_use_grants task_grant
+               where task_grant.organization_id = connection.organization_id
+                 and task_grant.connection_id = connection.id
+                 and task_grant.revoked_at is null
+                 and task_grant.task_id = $6::uuid
             ) as use_grant_live,
             binding.allowed_operations,
             binding.mcp_snapshot_digest as pinned_digest,
@@ -316,6 +325,7 @@ export async function effectiveMcpTools(
       scope.workflowVersionId,
       scope.stepKey,
       scope.seatKey,
+      scope.taskId,
     ],
   );
 

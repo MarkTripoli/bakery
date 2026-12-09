@@ -8,6 +8,7 @@ import {
   serveInnerRelay,
   serveOuterRelay,
 } from "../src/egress.ts";
+import { newGatewayNonce } from "../src/egress-gateway.ts";
 
 const PARENT_POLL_MS = 500;
 
@@ -35,9 +36,15 @@ if (mode === "plan") {
       .join(""),
   );
 } else if (mode === "outer") {
-  const [socketPath, allowList, parentPid, readyPath] = args;
+  const [socketPath, allowList, parentPid, readyPath, noncePath] = args;
   exitWithParent(Number(parentPid));
-  const server = serveOuterRelay(socketPath, parseEgressList(allowList));
+  const gatewayNonce = newGatewayNonce();
+  if (noncePath !== undefined) {
+    writeFileSync(noncePath, `${gatewayNonce}\n`, { mode: 0o600 });
+  }
+  const server = serveOuterRelay(socketPath, parseEgressList(allowList), {
+    gatewayNonce,
+  });
   server.on("listening", () => writeFileSync(readyPath, "ready\n"));
 } else if (mode === "inner") {
   const [socketPath, mapPath, parentPid, readyPath] = args;

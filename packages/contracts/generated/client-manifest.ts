@@ -25519,14 +25519,15 @@ export const clientManifest = {
                   "github.issue",
                   "github.pull_request",
                   "github.repository",
-                  "skill"
+                  "skill",
+                  "mcp.connection"
                 ],
                 "description": "Kind of thing referred to."
               },
               "key": {
                 "type": "string",
                 "maxLength": 200,
-                "description": "Canonical name of the thing. For a link, as references.resolve gives it: owner/name#12 for an issue, owner/name!12 for a pull request, owner/name for a repository. For a skill, the skill id, an at sign and the id of the version to use. TaskReferenceRequest.key must contain at most 200 characters."
+                "description": "Canonical name of the thing. For a link, as references.resolve gives it: owner/name#12 for an issue, owner/name!12 for a pull request, owner/name for a repository. For a skill, the skill id, an at sign and the id of the version to use. For an MCP connection, the connection id. TaskReferenceRequest.key must contain at most 200 characters."
               }
             },
             "required": [
@@ -126464,10 +126465,34 @@ export const clientManifest = {
           "description": "The personal connection the grant covers."
         },
         "workflowId": {
-          "type": "string",
-          "format": "uuid",
-          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
-          "description": "The workflow the grant lets use the connection."
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+              "description": "The workflow the grant lets use the connection; null for a grant to one task."
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that the projected value is unavailable."
+            }
+          ],
+          "description": "McpUseGrant.workflowId may be null in the safe projection."
+        },
+        "taskId": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+              "description": "The task whose runs the grant lets use the connection; null for a grant to one workflow."
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that the projected value is unavailable."
+            }
+          ],
+          "description": "McpUseGrant.taskId may be null in the safe projection."
         },
         "grantedBy": {
           "type": "string",
@@ -126516,13 +126541,14 @@ export const clientManifest = {
         "id",
         "connectionId",
         "workflowId",
+        "taskId",
         "grantedBy",
         "createdAt",
         "revokedAt",
         "revokedBy"
       ],
       "additionalProperties": false,
-      "description": "One owner's grant of a personal connection to one workflow. Revoking stamps it; it is never deleted, so what was once granted stays on record."
+      "description": "One owner's grant of a personal connection to one workflow or to one task. Revoking stamps it; it is never deleted, so what was once granted stays on record."
     },
     "McpUseGrantList": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -126546,10 +126572,34 @@ export const clientManifest = {
                 "description": "The personal connection the grant covers."
               },
               "workflowId": {
-                "type": "string",
-                "format": "uuid",
-                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
-                "description": "The workflow the grant lets use the connection."
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                    "description": "The workflow the grant lets use the connection; null for a grant to one task."
+                  },
+                  {
+                    "type": "null",
+                    "description": "Null indicates that the projected value is unavailable."
+                  }
+                ],
+                "description": "McpUseGrant.workflowId may be null in the safe projection."
+              },
+              "taskId": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                    "description": "The task whose runs the grant lets use the connection; null for a grant to one workflow."
+                  },
+                  {
+                    "type": "null",
+                    "description": "Null indicates that the projected value is unavailable."
+                  }
+                ],
+                "description": "McpUseGrant.taskId may be null in the safe projection."
               },
               "grantedBy": {
                 "type": "string",
@@ -126598,6 +126648,7 @@ export const clientManifest = {
               "id",
               "connectionId",
               "workflowId",
+              "taskId",
               "grantedBy",
               "createdAt",
               "revokedAt",
@@ -144869,7 +144920,8 @@ export const clientManifest = {
                           "enum": [
                             "github.issue",
                             "github.pull_request",
-                            "github.repository"
+                            "github.repository",
+                            "mcp.connection"
                           ],
                           "description": "Reference type to send back in TaskCreate.references; null for kinds that cannot yet be attached to a task."
                         },
@@ -145085,7 +145137,7 @@ export const clientManifest = {
                   {
                     "type": "string",
                     "maxLength": 65536,
-                    "description": "Where the chip opens."
+                    "description": "Where the chip opens, or null when the reference has nowhere to open, such as an MCP connection."
                   },
                   {
                     "type": "null",
@@ -145184,7 +145236,8 @@ export const clientManifest = {
                   "github.issue",
                   "github.pull_request",
                   "github.repository",
-                  "skill"
+                  "skill",
+                  "mcp.connection"
                 ],
                 "description": "Kind of thing referred to."
               },
@@ -145199,9 +145252,18 @@ export const clientManifest = {
                 "description": "Short label for the chip."
               },
               "href": {
-                "type": "string",
-                "maxLength": 65536,
-                "description": "Where the chip opens."
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "maxLength": 65536,
+                    "description": "Where the chip opens."
+                  },
+                  {
+                    "type": "null",
+                    "description": "Null indicates that the value is unavailable."
+                  }
+                ],
+                "description": "TaskReference.href may be null in this transport value."
               },
               "status": {
                 "type": "string",
