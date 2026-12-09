@@ -1,11 +1,10 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import type {
   ApiFailure,
   IntegrationConnection,
 } from "../../../../api/client.ts";
 import { useBakeryApi } from "../../../../api/context.tsx";
-import { failureStatus } from "../../../../app/async-state.ts";
 import * as organizationSelection from "../../../../app/organization-selection.ts";
 import { protectedQueryKey } from "../../../../app/query-scope.ts";
 import { useProtectedScope } from "../../../../app/query-scope-context.tsx";
@@ -44,6 +43,7 @@ export function useJiraSave() {
   const [status, setStatus] = useState<JiraSaveStatus>("idle");
   const [failure, setFailure] = useState<JiraFailure | null>(null);
   const busy = useRef(false);
+  const inFlight = useRef<AbortController | null>(null);
   const organizationId = scope.organizationId ??
     organizationSelection.remembered();
 
@@ -65,14 +65,17 @@ export function useJiraSave() {
 
   const run = async (
     host: string,
-    send: (organizationId: string) => Promise<Sent>,
+    send: (organizationId: string, signal: AbortSignal) => Promise<Sent>,
   ): Promise<JiraSaved | null> => {
     if (busy.current || organizationId === null) return null;
     busy.current = true;
+    const controller = new AbortController();
+    inFlight.current = controller;
     setStatus("checking");
     setFailure(null);
     try {
-      const result = await send(organizationId);
+      const result = await send(organizationId, controller.signal);
+      if (controller.signal.aborted) return null;
       if (result.ok) {
         await refresh();
         setStatus("idle");
@@ -81,15 +84,13 @@ export function useJiraSave() {
           connectedAs: jiraDetailsOf(result.data).connectedAs ?? host,
         };
       }
-      setFailure(
-        failureStatus(result.error) === 412
-          ? { kind: "saveFailed", fields: [] }
-          : jiraFailureOf(result.error),
-      );
+      setFailure(jiraFailureOf(result.error));
     } catch {
-      setFailure({ kind: "saveFailed", fields: [] });
+      if (controller.signal.aborted) return null;
+      setFailure({ kind: "other", fields: [] });
     } finally {
       busy.current = false;
+      if (inFlight.current === controller) inFlight.current = null;
     }
     setStatus("failed");
     return null;
@@ -97,9 +98,10 @@ export function useJiraSave() {
 
   const connect = (providerId: string, values: JiraValues) => {
     const host = siteHostOf(values.site);
-    return run(host, (id) =>
+    return run(host, (id, signal) =>
       api.integrationConnections.create({
         organizationId: id,
+        signal,
         idempotencyKey: crypto.randomUUID(),
         input: {
           providerId,
@@ -114,19 +116,32 @@ export function useJiraSave() {
     connection: Pick<IntegrationConnection, "id" | "version">,
     values: JiraValues,
   ) =>
-    run(siteHostOf(values.site), (id) =>
-      api.integrationConnections.update({
-        organizationId: id,
-        id: connection.id,
-        version: connection.version,
-        idempotencyKey: crypto.randomUUID(),
-        input: { credentials: credentialsOf(values) },
-      }));
+    run(
+      siteHostOf(values.site),
+      (id, signal) =>
+        api.integrationConnections.update({
+          organizationId: id,
+          signal,
+          id: connection.id,
+          version: connection.version,
+          idempotencyKey: crypto.randomUUID(),
+          input: { credentials: credentialsOf(values) },
+        }),
+    );
 
   const reset = () => {
+    const pending = inFlight.current;
+    if (pending !== null) {
+      pending.abort();
+      inFlight.current = null;
+      busy.current = false;
+      void refresh();
+    }
     setStatus("idle");
     setFailure(null);
   };
+
+  useEffect(() => () => inFlight.current?.abort(), []);
 
   return { status, failure, connect, replace, reset };
 }

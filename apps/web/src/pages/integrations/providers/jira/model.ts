@@ -4,8 +4,6 @@ import type {
 } from "../../../../api/client.ts";
 import type { MessageKey } from "@bakery/i18n";
 
-export const JIRA_SLUG = "jira";
-
 const HOST =
   /^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$/;
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -59,7 +57,10 @@ export type JiraFailureKind =
   | "network"
   | "alreadyConnected"
   | "siteCannotChange"
-  | "saveFailed";
+  | "stale"
+  | "invalid"
+  | "saveFailed"
+  | "other";
 
 export type JiraFailure = {
   readonly kind: JiraFailureKind;
@@ -74,9 +75,12 @@ const FIELD_OF_PATH: Readonly<Record<string, JiraField>> = {
 
 export function jiraFailureOf(failure: ApiFailure): JiraFailure {
   if (failure.kind === "network") return { kind: "network", fields: [] };
-  if (failure.kind !== "problem") return { kind: "saveFailed", fields: [] };
+  if (failure.kind !== "problem") return { kind: "other", fields: [] };
   const { problem } = failure;
   const codes = problem.issueCodes ?? [];
+  if (problem.status === 412 || problem.code === "PRECONDITION_FAILED") {
+    return { kind: "stale", fields: [] };
+  }
   if (problem.code === "UNPROCESSABLE") {
     if (codes.includes("site_not_found")) {
       return { kind: "siteNotFound", fields: ["site"] };
@@ -94,7 +98,7 @@ export function jiraFailureOf(failure: ApiFailure): JiraFailure {
       const field = FIELD_OF_PATH[issue.path];
       return field === undefined ? [] : [field];
     });
-    return { kind: "saveFailed", fields: pointed };
+    return { kind: "invalid", fields: pointed };
   }
   if (problem.code === "PROVIDER_QUOTA_EXCEEDED") {
     return { kind: "rateLimited", fields: [] };
@@ -110,7 +114,9 @@ export function jiraFailureOf(failure: ApiFailure): JiraFailure {
   ) {
     return { kind: "alreadyConnected", fields: [] };
   }
-  return { kind: "saveFailed", fields: [] };
+  return problem.status >= 500
+    ? { kind: "saveFailed", fields: [] }
+    : { kind: "other", fields: [] };
 }
 
 export const FAILURE_KEY: Readonly<Record<JiraFailureKind, MessageKey>> = {
@@ -122,7 +128,10 @@ export const FAILURE_KEY: Readonly<Record<JiraFailureKind, MessageKey>> = {
   network: "integrations.jira.failure.network",
   alreadyConnected: "integrations.jira.failure.alreadyConnected",
   siteCannotChange: "integrations.jira.failure.siteCannotChange",
+  stale: "integrations.jira.failure.stale",
+  invalid: "integrations.jira.failure.invalid",
   saveFailed: "integrations.jira.failure.saveFailed",
+  other: "integrations.jira.failure.other",
 };
 
 export type JiraDetails = {
@@ -161,10 +170,4 @@ export function jiraStateOf(
       connection.health === "auth_required"
     ? "needsToken"
     : "connected";
-}
-
-export function isLiveJira(
-  connection: Pick<IntegrationConnection, "provider" | "status">,
-): boolean {
-  return connection.provider === JIRA_SLUG && connection.status !== "revoked";
 }

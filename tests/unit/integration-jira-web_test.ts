@@ -97,6 +97,19 @@ test("each server answer maps to one failure and the fields it marks", () => {
   );
   assertEquals(jiraFailureOf({ kind: "network" }).kind, "network");
   assertEquals(jiraFailureOf(problem("INTERNAL", 500)).kind, "saveFailed");
+  assertEquals(jiraFailureOf(problem("NOT_FOUND", 404)).kind, "other");
+  assertEquals(
+    jiraFailureOf(problem("PRECONDITION_FAILED", 412)).kind,
+    "stale",
+  );
+  assertEquals(
+    jiraFailureOf(
+      problem("UNPROCESSABLE", 422, {
+        issues: [{ code: "x", path: "/credentials/email", message: "m" }],
+      }),
+    ),
+    { kind: "invalid", fields: ["email"] },
+  );
 });
 
 test("details and state read from the connection without any secret", () => {

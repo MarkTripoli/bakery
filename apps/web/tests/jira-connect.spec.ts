@@ -65,7 +65,12 @@ function connectionBody(stored: NonNullable<Stored>) {
 
 async function fixture(
   page: Page,
-  options: { stored?: Stored; failure?: ReturnType<typeof problem> } = {},
+  options: {
+    stored?: Stored;
+    failure?: ReturnType<typeof problem>;
+    role?: "admin" | "member";
+    delayMs?: number;
+  } = {},
 ) {
   const state = {
     stored: options.stored ?? null,
@@ -79,17 +84,20 @@ async function fixture(
       route.fulfill({
         json: {
           organizationId: MOCK_ORGANIZATION_ID,
-          role: "admin",
+          role: options.role ?? "admin",
           capabilities: [],
         },
       }),
   );
-  const handle = (route: import("@playwright/test").Route) => {
+  const handle = async (route: import("@playwright/test").Route) => {
     const request = route.request();
     const path = new URL(request.url()).pathname;
     const method = request.method();
     if (method === "POST" && path === "/v1/integration-connections") {
       state.sent.push(request.postDataJSON());
+      if (options.delayMs !== undefined) {
+        await new Promise((resolve) => setTimeout(resolve, options.delayMs));
+      }
       if (state.failure !== undefined) return route.fulfill(state.failure);
       state.stored = { health: "healthy", status: "enabled", version: 1 };
       return route.fulfill({
@@ -223,9 +231,39 @@ for (
       "API token",
     ],
     [
+      "an account without Jira access",
+      problem(422, "UNPROCESSABLE", {
+        issues: [{
+          code: "access_forbidden",
+          path: ["credentials"],
+          message: "Forbidden.",
+        }],
+      }),
+      "This account cannot use Jira on acme.atlassian.net.",
+      "API token",
+    ],
+    [
       "Jira slowing Bakery down",
       problem(429, "PROVIDER_QUOTA_EXCEEDED", {}),
       "Jira asked Bakery to slow down.",
+      "API token",
+    ],
+    [
+      "a site that cannot be reached",
+      problem(503, "DEPENDENCY_UNAVAILABLE", {}),
+      "Bakery could not reach acme.atlassian.net.",
+      "API token",
+    ],
+    [
+      "a save that failed after the check",
+      problem(500, "INTERNAL", {}),
+      "Jira accepted the token, but Bakery could not save the connection.",
+      "API token",
+    ],
+    [
+      "a Jira that is already connected",
+      problem(409, "STATE_CONFLICT", { reason: "already_connected" }),
+      "Jira is already connected for this organization. Reload to see it.",
       "API token",
     ],
   ] as const
@@ -242,14 +280,134 @@ for (
       const notice = dialog.getByRole("alert");
       await expect(notice).toContainText(sentence);
       await expect(notice).toContainText("Nothing was saved.");
+      await expect(notice).toBeFocused();
       await expect(
         dialog.getByRole("textbox", { name: new RegExp("^" + field) }),
       ).toBeVisible();
+      await expect(dialog.getByLabel("Jira site")).toHaveValue(
+        "acme.atlassian.net",
+      );
       expect(state.sent).toHaveLength(1);
       await still(page, "jira-failure-" + name.replaceAll(" ", "-"));
     },
   );
 }
+
+test("the Jira row shows on its own and the empty form opens untouched", async ({ page }) => {
+  await fixture(page);
+  await page.goto(ORGANIZATION_PATH);
+  await expect(page.getByTestId("provider-row-jira")).toBeVisible();
+  await still(page, "jira-available-row");
+  await page.getByRole("button", { name: "Connect Jira" }).click();
+  await expect(page.getByRole("dialog")).toContainText("Connect Jira");
+  await still(page, "jira-dialog-untouched");
+});
+
+test("Checking shows while Jira answers, and Cancel discards the result", async ({ page }) => {
+  const state = await fixture(page, { delayMs: 3000 });
+  await page.goto(ORGANIZATION_PATH);
+  await page.getByRole("button", { name: "Connect Jira" }).click();
+  const dialog = await fillForm(page);
+  await dialog.getByRole("button", { name: "Connect", exact: true }).click();
+  const checking = dialog.getByRole("button", { name: "Checking…" });
+  await expect(checking).toBeDisabled();
+  await expect(dialog.getByLabel("Jira site")).toHaveAttribute("readonly", "");
+  await still(page, "jira-checking");
+  await dialog.getByRole("button", { name: "Cancel" }).click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await page.waitForTimeout(3500);
+  await expect(page.getByTestId("jira-announcement")).toHaveCount(0);
+  expect(state.sent).toHaveLength(1);
+  await page.getByRole("button", { name: "Connect Jira" }).click();
+  await fillForm(page);
+  await page.getByRole("dialog").getByRole("button", {
+    name: "Connect",
+    exact: true,
+  }).click();
+  await expect(page.getByTestId("jira-announcement")).toContainText(
+    "Jira is connected as Ada Lovelace.",
+  );
+});
+
+test("a member sees Jira without Connect, Replace token or Remove", async ({ page }) => {
+  await fixture(page, {
+    role: "member",
+    stored: { health: "auth_required", status: "degraded", version: 1 },
+  });
+  await page.goto(ORGANIZATION_PATH);
+  await expect(page.getByText("Jira no longer accepts the token."))
+    .toBeVisible();
+  await expect(page.getByRole("button", { name: "Replace token" })).toHaveCount(
+    0,
+  );
+  await still(page, "jira-member-row");
+  await page.getByRole("link", { name: /acme\.atlassian\.net/ }).click();
+  await expect(page.getByTestId("connection-details")).toContainText(
+    "ada@example.com",
+  );
+  await expect(page.getByRole("button", { name: "Replace token" })).toHaveCount(
+    0,
+  );
+  await expect(page.getByRole("button", { name: "Remove", exact: true }))
+    .toHaveCount(0);
+  await still(page, "jira-member-page");
+});
+
+test("a removed Jira connection can be connected again", async ({ page }) => {
+  await fixture(page, {
+    stored: { health: "unknown", status: "revoked", version: 3 },
+  });
+  await page.goto(ORGANIZATION_PATH);
+  await expect(page.getByRole("button", { name: "Connect Jira" }))
+    .toBeVisible();
+});
+
+test("a failed token replacement keeps the old token and says so", async ({ page }) => {
+  const state = await fixture(page, {
+    stored: { health: "auth_required", status: "degraded", version: 1 },
+    failure: problem(422, "UNPROCESSABLE", {
+      issues: [{
+        code: "credentials_rejected",
+        path: ["credentials"],
+        message: "Rejected.",
+      }],
+    }),
+  });
+  await page.goto(ORGANIZATION_PATH);
+  await page.getByRole("link", { name: /acme\.atlassian\.net/ }).click();
+  await page.getByRole("button", { name: "Replace token" }).click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog).toContainText("Replace the Jira token");
+  await still(page, "jira-replace-dialog");
+  await dialog.getByLabel("Atlassian account email").fill("ada@example.com");
+  await dialog.getByRole("textbox", { name: /^API token/ }).fill(TOKEN);
+  await dialog.getByRole("button", { name: "Save token" }).click();
+  await expect(dialog.getByRole("alert")).toContainText(
+    "The old token is still in use.",
+  );
+  expect(state.sent).toHaveLength(1);
+  await still(page, "jira-replace-failure");
+});
+
+test("a stale connection asks for a reload instead of saying the token was accepted", async ({ page }) => {
+  await fixture(page, {
+    stored: { health: "auth_required", status: "degraded", version: 1 },
+    failure: problem(412, "PRECONDITION_FAILED", {}),
+  });
+  await page.goto(ORGANIZATION_PATH);
+  await page.getByRole("link", { name: /acme\.atlassian\.net/ }).click();
+  await page.getByRole("button", { name: "Replace token" }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByLabel("Atlassian account email").fill("ada@example.com");
+  await dialog.getByRole("textbox", { name: /^API token/ }).fill(TOKEN);
+  await dialog.getByRole("button", { name: "Save token" }).click();
+  await expect(dialog.getByRole("alert")).toContainText(
+    "Reload the page and try again.",
+  );
+  await expect(dialog.getByRole("alert")).not.toContainText(
+    "accepted the token",
+  );
+});
 
 test("a Jira connection whose token stopped working is replaced from its page", async ({ page }) => {
   const state = await fixture(page, {

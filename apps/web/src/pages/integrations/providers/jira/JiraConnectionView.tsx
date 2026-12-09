@@ -2,6 +2,7 @@ import { useState } from "react";
 import * as UI from "@bakery/ui";
 import type { IntegrationConnection } from "../../../../api/client.ts";
 import { useI18n } from "../../../../i18n/I18nProvider.tsx";
+import { useShellViewport } from "../../../../app/responsive.ts";
 import { JiraReplaceTokenButton } from "./JiraReplaceTokenButton.tsx";
 import { jiraDetailsOf, jiraStateOf } from "./model.ts";
 
@@ -27,6 +28,8 @@ export type JiraConnectionViewProps = {
 
 export function JiraConnectionView(props: JiraConnectionViewProps) {
   const { translate } = useI18n();
+  const phone = useShellViewport() === "phone";
+  const Actions = phone ? UI.Stack : UI.Inline;
   const { connection, canManage } = props;
   const details = jiraDetailsOf(connection);
   const state = jiraStateOf(connection);
@@ -100,7 +103,16 @@ export function JiraConnectionView(props: JiraConnectionViewProps) {
         </UI.Heading>
         <UI.DescriptionList>
           <UI.DescriptionItem
-            description={details.site}
+            description={
+              <UI.Link
+                href={`https://${details.site}`}
+                rel="noreferrer"
+                target="_blank"
+                variant="sentence"
+              >
+                {details.site}
+              </UI.Link>
+            }
             title={translate("integrations.jira.details.site")}
           />
           {details.connectedAs === null && details.email === null
@@ -117,6 +129,12 @@ export function JiraConnectionView(props: JiraConnectionViewProps) {
           <UI.DescriptionItem
             description={props.formatTime(connection.createdAt)}
             title={translate("integrations.jira.details.connected")}
+          />
+          <UI.DescriptionItem
+            description={translate("integrations.jira.details.tokenSaved", {
+              time: props.formatTime(connection.updatedAt),
+            })}
+            title={translate("integrations.jira.details.token")}
           />
           <UI.DescriptionItem
             description={connection.lastCheckedAt === null
@@ -136,7 +154,7 @@ export function JiraConnectionView(props: JiraConnectionViewProps) {
                 )
                 : null}
               <UI.Stack gap="compact">
-                <UI.Inline gap="compact">
+                <Actions gap="compact">
                   <UI.Button
                     disabled={props.checkStatus === "checking"}
                     loading={props.checkStatus === "checking"}
@@ -149,10 +167,10 @@ export function JiraConnectionView(props: JiraConnectionViewProps) {
                   <JiraReplaceTokenButton
                     connection={connection}
                     onReplaced={props.onReplaced}
-                    variant={state === "needsToken" ? "primary" : "secondary"}
+                    variant="secondary"
                   />
-                </UI.Inline>
-                <UI.Inline gap="compact">
+                </Actions>
+                <Actions gap="compact">
                   <UI.Button
                     disabled={props.removeStatus === "removing"}
                     loading={props.removeStatus === "removing"}
@@ -162,7 +180,7 @@ export function JiraConnectionView(props: JiraConnectionViewProps) {
                   >
                     {translate("integrations.jira.remove.action")}
                   </UI.Button>
-                </UI.Inline>
+                </Actions>
               </UI.Stack>
               <UI.AlertDialog
                 cancelAction={

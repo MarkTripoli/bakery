@@ -24,10 +24,8 @@ export { useOAuthConnect } from "./use-oauth-connect.ts";
 export { JiraAvailableRow as TokenAvailableRow } from "./jira/JiraAvailableRow.tsx";
 export { JiraConnectionView as TokenConnectionView } from "./jira/JiraConnectionView.tsx";
 export { JiraReplaceTokenButton as TokenReplaceButton } from "./jira/JiraReplaceTokenButton.tsx";
-export {
-  jiraRowLine as tokenRowLine,
-  jiraStateOf as tokenStateOf,
-} from "./jira/row-line.ts";
+export { jiraRowLine as tokenRowLine } from "./jira/row-line.ts";
+export { jiraStateOf as tokenStateOf } from "./jira/model.ts";
 
 export function hasTokenConnect(provider: string): boolean {
   return webProviderFor(provider)?.manifest.connect.kind === "api-token";
@@ -79,8 +77,7 @@ export function healthBadge<Tone extends string>(
 ): Readonly<{ key: MessageKey; tone: Tone | "success" | "danger" }> {
   if (
     hasTokenConnect(provider) &&
-    (health.kind === "needsAttention" || health.kind === "authRequired" ||
-      health.kind === "limited")
+    (health.kind === "needsAttention" || health.kind === "authRequired")
   ) {
     return { key: "settings.connections.badge.authRequired", tone: "danger" };
   }

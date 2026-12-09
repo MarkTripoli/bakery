@@ -36,6 +36,7 @@ export function JiraConnectDialog(
   });
   const [tried, setTried] = useState(false);
   const notice = useRef<HTMLDivElement>(null);
+  const formId = `${id}-form`;
   const errors = tried ? jiraFieldErrors(values, { siteFixed: replacing }) : {};
   const refused = new Set<JiraField>(failure?.fields ?? []);
   const set = (field: keyof JiraValues) => (value: string) =>
@@ -57,9 +58,33 @@ export function JiraConnectDialog(
           : "integrations.jira.connect",
       )}
       variant="form"
+      footer={
+        <>
+          <UI.Button
+            disabled={checking}
+            form={formId}
+            loading={checking}
+            type="submit"
+            variant="primary"
+          >
+            {translate(
+              checking
+                ? "integrations.jira.dialog.checking"
+                : replacing
+                ? "integrations.jira.dialog.saveAction"
+                : "integrations.jira.dialog.connectAction",
+            )}
+          </UI.Button>
+          <UI.Button onClick={onClose} type="button" variant="secondary">
+            {translate("core.actions.cancel")}
+          </UI.Button>
+        </>
+      }
+      fullOnPhone
     >
       <form
         data-testid="jira-connect-form"
+        id={formId}
         noValidate
         onSubmit={(event) => {
           event.preventDefault();
@@ -78,20 +103,22 @@ export function JiraConnectDialog(
               {translate("integrations.jira.dialog.lead")}
             </UI.Text>
           )}
-          {failure === null
-            ? null
-            : (
-              <div data-testid="jira-failure" ref={notice} tabIndex={-1}>
-                <UI.InlineNotice role="alert" tone="error">
-                  {translate(FAILURE_KEY[failure.kind], { site: host })}
-                  {replacing && failure.kind !== "siteCannotChange"
-                    ? ` ${
-                      translate("integrations.jira.failure.oldTokenStillInUse")
-                    }`
-                    : ""}
-                </UI.InlineNotice>
-              </div>
-            )}
+          {failure === null ? null : (
+            <UI.InlineNotice
+              data-testid="jira-failure"
+              ref={notice}
+              role="alert"
+              tabIndex={-1}
+              tone="error"
+            >
+              {translate(FAILURE_KEY[failure.kind], { site: host })}
+              {replacing && failure.kind !== "siteCannotChange"
+                ? ` ${
+                  translate("integrations.jira.failure.oldTokenStillInUse")
+                }`
+                : ""}
+            </UI.InlineNotice>
+          )}
           <UI.Field
             error={errors.site === undefined
               ? undefined
@@ -110,8 +137,7 @@ export function JiraConnectDialog(
               inputMode="url"
               invalid={state("site") === "invalid"}
               name="site"
-              onBlur={() =>
-                !replacing && values.site.trim() !== "" &&
+              onBlur={() => !replacing && values.site.trim() !== "" &&
                 setValues((current) => ({
                   ...current,
                   site: siteHostOf(current.site),
@@ -158,7 +184,7 @@ export function JiraConnectDialog(
                   href={TOKEN_PAGE}
                   rel="noreferrer"
                   target="_blank"
-                  variant="quiet"
+                  variant="sentence"
                 >
                   {translate("integrations.jira.token.link")}
                 </UI.Link>
@@ -168,6 +194,7 @@ export function JiraConnectDialog(
             label={
               <>
                 {translate("integrations.jira.fields.api_token")}
+                <span aria-hidden="true">*</span>
                 <UI.HelpTip
                   label={translate("integrations.jira.token.helpLabel")}
                 >
@@ -175,7 +202,6 @@ export function JiraConnectDialog(
                 </UI.HelpTip>
               </>
             }
-            required
             state={state("token")}
           >
             <UI.PasswordInput
@@ -193,25 +219,6 @@ export function JiraConnectDialog(
               value={values.token}
             />
           </UI.Field>
-          <UI.Inline gap="compact">
-            <UI.Button
-              disabled={checking}
-              loading={checking}
-              type="submit"
-              variant="primary"
-            >
-              {translate(
-                checking
-                  ? "integrations.jira.dialog.checking"
-                  : replacing
-                  ? "integrations.jira.dialog.saveAction"
-                  : "integrations.jira.dialog.connectAction",
-              )}
-            </UI.Button>
-            <UI.Button onClick={onClose} type="button" variant="secondary">
-              {translate("core.actions.cancel")}
-            </UI.Button>
-          </UI.Inline>
         </UI.Stack>
       </form>
     </UI.Dialog>

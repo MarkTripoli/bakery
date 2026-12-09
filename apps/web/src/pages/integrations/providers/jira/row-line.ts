@@ -1,7 +1,5 @@
 import type { MessageKey } from "@bakery/i18n";
 import { jiraDetailsOf, jiraStateOf } from "./model.ts";
-
-export { jiraStateOf };
 import type { IntegrationConnection } from "../../../../api/client.ts";
 
 type Translate = (
