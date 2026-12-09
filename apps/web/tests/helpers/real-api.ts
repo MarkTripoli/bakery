@@ -9,6 +9,7 @@ import {
   type Route,
 } from "@playwright/test";
 import { canvasSettled } from "./canvas-settled.ts";
+import { settleForShot } from "./stills.ts";
 import { spawnServerScript } from "./script-runner.ts";
 
 /**
@@ -175,6 +176,8 @@ export async function shot(
         }
       });
     }
+    if (!options.windowOnly) await settleForShot(page);
+    else await page.mouse.move(size.width - 1, 0);
     await canvasSettled(page);
     await page.screenshot({
       path: join(evidenceDirectory, `${name}--${viewport}.png`),

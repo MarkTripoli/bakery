@@ -11,6 +11,32 @@ import { canvasSettled } from "./canvas-settled.ts";
  * screen the window is made tall first and every pane is scrolled to its top,
  * which shows each whole.
  */
+export async function settleForShot(page: Page): Promise<void> {
+  const width = page.viewportSize()?.width ?? 1280;
+  await page.mouse.move(width - 1, 0);
+  if (width > 743) return;
+  const size = page.viewportSize();
+  if (size === null) return;
+  const height = await page.evaluate(() =>
+    Math.max(
+      document.documentElement.scrollHeight,
+      document.body.scrollHeight,
+      ...Array.from(document.querySelectorAll("*")).map((element) =>
+        getComputedStyle(element).overflowY === "auto" ||
+          getComputedStyle(element).overflowY === "scroll"
+          ? element.scrollHeight + element.getBoundingClientRect().top
+          : 0
+      ),
+    )
+  );
+  if (height > size.height) {
+    await page.setViewportSize({
+      width: size.width,
+      height: Math.min(height, 6000),
+    });
+  }
+}
+
 export async function still(
   page: Page,
   name: string,
@@ -66,6 +92,7 @@ export async function still(
     // the window is not scrolled as a whole, the app shell is.
     await options.scrollTo.scrollIntoViewIfNeeded();
   }
+  await settleForShot(page);
   await canvasSettled(page);
   for (const scheme of ["light", "dark"] as const) {
     await page.emulateMedia({ colorScheme: scheme });

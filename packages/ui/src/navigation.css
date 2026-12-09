@@ -3151,17 +3151,13 @@ a.bakery-application-rail__link:hover {
     white-space: nowrap;
     zoom: 1;
   }
-  .bakery-page-header--list .bakery-page-header__actions[data-layout="inline"],
-  .bakery-page-header--list .bakery-page-header__actions[data-layout="end"] {
+  .bakery-page-header--list .bakery-page-header__actions[data-layout="inline"] {
     display: flex;
     flex-wrap: wrap;
     gap: var(--space-2);
   }
   .bakery-page-header--list
     .bakery-page-header__actions[data-layout="inline"]
-    .ui-button,
-  .bakery-page-header--list
-    .bakery-page-header__actions[data-layout="end"]
     .ui-button {
     inline-size: auto;
   }
