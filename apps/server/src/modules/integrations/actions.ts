@@ -102,7 +102,6 @@ import {
 } from "./installations.ts";
 import {
   authorizeEffectRead,
-  createConnection,
   createIntegrationListHandlers,
   getConnection,
   getIntegrationEffect,
@@ -114,11 +113,15 @@ import {
   removeLinkedPerson,
 } from "./slack-people.ts";
 import {
+  createConnectionUpdateHandler,
   createResourceUpdateRunner,
   removeConnection,
-  updateConnection,
   updateResource,
 } from "./updates.ts";
+import {
+  createApiTokenRunner,
+  createConnectionHandler,
+} from "./api-token-connect.ts";
 import {
   assertPutPreconditions,
   type AttemptClaim,
@@ -463,6 +466,7 @@ export function createIntegrationsAuthorityRunner(
   );
   const resourceUpdate = createResourceUpdateRunner(authority, dependencies);
   const check = createConnectionCheckRunner(authority, dependencies, broker);
+  const apiToken = createApiTokenRunner(authority, dependencies);
   /**
    * A connection or resource edit can change the selection, the status or
    * both. Once the caller is authorized and the edit's transaction starts,
@@ -497,6 +501,12 @@ export function createIntegrationsAuthorityRunner(
         return await check(action, context, input, next);
       }
       if (
+        action.name ===
+          IntegrationsImplementedAction.IntegrationConnectionsCreate
+      ) {
+        return await apiToken(action, context, input, next);
+      }
+      if (
         action.name === IntegrationsImplementedAction.IntegrationResourcesUpdate
       ) {
         return await invalidating(
@@ -514,7 +524,11 @@ export function createIntegrationsAuthorityRunner(
         return await invalidating(
           context,
           next,
-          (edit) => authority.run(action, context, input, edit),
+          (edit) =>
+            action.name ===
+                IntegrationsImplementedAction.IntegrationConnectionsUpdate
+              ? apiToken(action, context, input, edit)
+              : authority.run(action, context, input, edit),
         );
       }
       // Bound-attempt callbacks derive their organization from the attempt,
@@ -865,7 +879,7 @@ export function createIntegrationsActionRegistry(
       organizationContext:
         OrganizationContextPolicy.RequiredAuthenticatedContext,
     },
-    handler: createConnection,
+    handler: createConnectionHandler(dependencies),
   });
   const lists = createIntegrationListHandlers(dependencies.cursorSecret);
   const memberQuery = {
@@ -968,7 +982,7 @@ export function createIntegrationsActionRegistry(
     output: contractSchemas.IntegrationConnection,
     policy: adminEdit,
     explicitIdempotency: "key-and-if-match",
-    handler: updateConnection,
+    handler: createConnectionUpdateHandler(dependencies),
   }).register({
     name: IntegrationsImplementedAction.IntegrationConnectionsRemove,
     method: HttpMethod.Post,

@@ -80,20 +80,20 @@ input:not([type="hidden"], [type="radio"], [type="checkbox"]) {
   border-color: var(--accent-fill);
 }
 .ui-button--secondary {
-  background: var(--bg-subtle);
+  background: var(--muted);
   color: var(--ink-strong);
 }
 .ui-button--secondary:hover:not(:disabled, [aria-disabled="true"]) {
-  background: var(--bg-hover-strong);
+  background: var(--accent-wash);
 }
 .ui-button--outline {
   background: transparent;
-  border-color: var(--border-control);
+  border-color: var(--input);
   color: var(--ink-strong);
   padding-block: var(--space-0);
 }
 .ui-button--outline:hover:not(:disabled, [aria-disabled="true"]) {
-  background: var(--bg-hover);
+  background: var(--muted);
 }
 .ui-button--outline .ui-icon {
   stroke-width: var(--icon-stroke-compact);
@@ -103,7 +103,7 @@ input:not([type="hidden"], [type="radio"], [type="checkbox"]) {
   color: var(--ink-secondary);
 }
 .ui-button--quiet:hover:not(:disabled, [aria-disabled="true"]) {
-  background: var(--bg-hover);
+  background: var(--muted);
   color: var(--ink-primary);
 }
 .ui-icon-button {
@@ -111,7 +111,7 @@ input:not([type="hidden"], [type="radio"], [type="checkbox"]) {
   color: var(--ink-muted);
 }
 .ui-icon-button:hover:not(:disabled) {
-  background: var(--bg-hover);
+  background: var(--muted);
   color: var(--ink-primary);
 }
 .ui-button--destructive {
@@ -119,11 +119,11 @@ input:not([type="hidden"], [type="radio"], [type="checkbox"]) {
   color: var(--status-red);
 }
 .ui-button--destructive:hover:not(:disabled, [aria-disabled="true"]) {
-  background: var(--bg-hover-strong);
+  background: var(--danger-soft-hover);
 }
 .ui-button--destructive-outline {
   background: transparent;
-  border-color: var(--border-control);
+  border-color: var(--input);
   color: var(--status-red);
   padding-block: var(--space-0);
   padding-inline: var(--space-3-5);
@@ -139,7 +139,7 @@ input:not([type="hidden"], [type="radio"], [type="checkbox"]) {
 }
 [data-theme="dark"] .ui-button--primary:disabled,
 [data-theme="dark"] .ui-button--primary[aria-disabled="true"] {
-  background: var(--bg-subtle);
+  background: var(--muted);
   color: var(--ink-strong);
 }
 .ui-link {
@@ -372,7 +372,7 @@ input:not([type="hidden"], [type="radio"], [type="checkbox"]) {
   translate: 0 -50%;
 }
 .ui-switch input::before {
-  background: var(--border-input);
+  background: var(--control-edge);
   block-size: calc(var(--size-checkbox) + var(--space-0-5));
   border-radius: var(--radius-pill);
   inline-size: var(--size-switch);
@@ -380,7 +380,7 @@ input:not([type="hidden"], [type="radio"], [type="checkbox"]) {
   margin-inline-start: calc(var(--size-switch) / -2);
 }
 .ui-switch input::after {
-  background: var(--bg-workspace);
+  background: var(--background);
   block-size: calc(var(--size-checkbox) - var(--space-0-5));
   border-radius: var(--radius-circle);
   inline-size: calc(var(--size-checkbox) - var(--space-0-5));
@@ -503,7 +503,7 @@ input:not([type="hidden"], [type="radio"], [type="checkbox"]) {
   );
 }
 .ui-tabs {
-  border-block-end: var(--border-default) solid var(--border-hairline);
+  border-block-end: var(--border-default) solid var(--border);
 }
 /* Tabs that are routes lead to content of their own below: no rule closes it. */
 .ui-tabs--route {
@@ -569,7 +569,7 @@ input:not([type="hidden"], [type="radio"], [type="checkbox"]) {
   color: var(--ink-primary);
 }
 .ui-tabs__tab[aria-selected="true"] {
-  background: var(--bg-subtle);
+  background: var(--muted);
   border-block-end-color: transparent;
   color: var(--ink-primary);
 }
@@ -663,8 +663,8 @@ input.ui-one-time-code-input[data-kind="totp"] {
 .ui-text-input[readonly],
 .ui-field input[readonly],
 .ui-field--textarea textarea[readonly]:not(.ui-text-input) {
-  border-color: var(--border-hairline);
-  background: var(--bg-subtle);
+  border-color: var(--border);
+  background: var(--muted);
 }
 .ui-password-input {
   align-items: center;
@@ -719,8 +719,8 @@ input.ui-password-input__field {
 }
 .ui-link--button::before,
 .ui-link--primaryButton::before {
-  background: var(--bg-workspace);
-  border: var(--border-default) solid var(--border-hairline);
+  background: var(--background);
+  border: var(--border-default) solid var(--border);
   border-radius: var(--radius-sm);
   content: "";
   inset: calc(
@@ -955,7 +955,7 @@ input.ui-password-input__field {
 }
 .ui-task-composer__linked {
   align-items: center;
-  background: var(--bg-subtle);
+  background: var(--muted);
   border-radius: var(--corner-lg);
   display: flex;
   flex-wrap: wrap;
@@ -1033,7 +1033,7 @@ input.ui-password-input__field {
 }
 .ui-task-composer__file {
   align-items: center;
-  background: var(--bg-subtle);
+  background: var(--muted);
   border: var(--border-default) solid var(--border);
   border-radius: var(--corner-lg);
   display: flex;
@@ -1048,7 +1048,7 @@ input.ui-password-input__field {
 }
 .ui-task-composer__thumb {
   align-items: center;
-  background: var(--bg-elevated);
+  background: var(--popover);
   block-size: var(--size-control);
   border-radius: var(--corner-md);
   display: flex;
