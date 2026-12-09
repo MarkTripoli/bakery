@@ -10174,8 +10174,6 @@
   "integrations.jira.details.site": "Site",
   "integrations.jira.details.signedInAs": "Signed in as",
   "integrations.jira.details.connected": "Connected",
-  "integrations.jira.details.token": "Token",
-  "integrations.jira.details.tokenSaved": "Saved {time}",
   "integrations.jira.details.lastChecked": "Last checked",
   "integrations.jira.can": "What Bakery can do on Jira",
   "integrations.jira.check.again": "Check again",

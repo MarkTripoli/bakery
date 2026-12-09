@@ -76,6 +76,7 @@ async function fixture(
     stored: options.stored ?? null,
     failure: options.failure,
     sent: [] as unknown[],
+    answered: 0,
   };
   await mockAuthenticatedSession(page);
   await page.route(
@@ -98,6 +99,7 @@ async function fixture(
       if (options.delayMs !== undefined) {
         await new Promise((resolve) => setTimeout(resolve, options.delayMs));
       }
+      state.answered += 1;
       if (state.failure !== undefined) return route.fulfill(state.failure);
       state.stored = { health: "healthy", status: "enabled", version: 1 };
       return route.fulfill({
@@ -321,7 +323,7 @@ test("Checking shows while Jira answers, and Cancel discards the result", async 
   await still(page, "jira-checking");
   await dialog.getByRole("button", { name: "Cancel" }).click();
   await expect(page.getByRole("dialog")).toHaveCount(0);
-  await page.waitForTimeout(3500);
+  await expect.poll(() => state.answered).toBe(1);
   await expect(page.getByTestId("jira-announcement")).toHaveCount(0);
   expect(state.sent).toHaveLength(1);
   await page.getByRole("button", { name: "Connect Jira" }).click();
@@ -364,8 +366,12 @@ test("a removed Jira connection can be connected again", async ({ page }) => {
     stored: { health: "unknown", status: "revoked", version: 3 },
   });
   await page.goto(ORGANIZATION_PATH);
-  await expect(page.getByRole("button", { name: "Connect Jira" }))
-    .toBeVisible();
+  await page.getByRole("button", { name: "Connect Jira" }).click();
+  const dialog = await fillForm(page);
+  await dialog.getByRole("button", { name: "Connect", exact: true }).click();
+  await expect(page.getByTestId("jira-announcement")).toContainText(
+    "Jira is connected as Ada Lovelace.",
+  );
 });
 
 test("a failed token replacement keeps the old token and says so", async ({ page }) => {

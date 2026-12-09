@@ -78,6 +78,7 @@ export function useJiraSave() {
       if (controller.signal.aborted) return null;
       if (result.ok) {
         await refresh();
+        if (controller.signal.aborted) return null;
         setStatus("idle");
         return {
           host,
@@ -89,8 +90,10 @@ export function useJiraSave() {
       if (controller.signal.aborted) return null;
       setFailure({ kind: "other", fields: [] });
     } finally {
-      busy.current = false;
-      if (inFlight.current === controller) inFlight.current = null;
+      if (inFlight.current === controller) {
+        inFlight.current = null;
+        busy.current = false;
+      }
     }
     setStatus("failed");
     return null;

@@ -131,12 +131,6 @@ export function JiraConnectionView(props: JiraConnectionViewProps) {
             title={translate("integrations.jira.details.connected")}
           />
           <UI.DescriptionItem
-            description={translate("integrations.jira.details.tokenSaved", {
-              time: props.formatTime(connection.updatedAt),
-            })}
-            title={translate("integrations.jira.details.token")}
-          />
-          <UI.DescriptionItem
             description={connection.lastCheckedAt === null
               ? translate("settings.connections.row.notChecked")
               : props.formatTime(connection.lastCheckedAt)}
