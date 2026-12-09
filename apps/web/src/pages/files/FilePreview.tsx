@@ -116,7 +116,9 @@ export function FilePreview(
     : mediaType.startsWith("audio/")
     ? "audio"
     : null;
+  const pdf = mediaType === "application/pdf";
   const supported = image || textMode !== undefined;
+  const [actualSize, setActualSize] = useState(false);
   const limit = image ? MAX_IMAGE_PREVIEW_BYTES : MAX_TEXT_PREVIEW_BYTES;
   const tooLarge = (sizeBytes ?? 0) > limit;
   // What the probe measured, if anything has asked yet. A file stored inline has
@@ -265,7 +267,9 @@ export function FilePreview(
     state.kind === "unchecked" || state.kind === "host-unavailable" ||
     state.kind === "too-large";
   const openable = !contentRemoved && !refused &&
-    (media !== null ? !playFailed : supported && !tooLarge && !content.isError);
+    (media !== null
+      ? !playFailed
+      : pdf || (supported && !tooLarge && !content.isError));
   useEffect(() => onOpenable?.(openable), [onOpenable, openable]);
 
   if (contentRemoved) return null;
@@ -348,10 +352,30 @@ export function FilePreview(
       />
     );
   }
+  if (pdf && scope.organizationId !== null) {
+    return (
+      <ArtifactPreviewView
+        size={full ? "full" : "panel"}
+        state="content"
+        footer={footer}
+        label={translate("files.preview.title")}
+        content={{
+          kind: "pdf",
+          src: api.files.mediaUrl(
+            scope.organizationId,
+            file.id,
+            version?.revision,
+          ),
+          label: translate("files.preview.player", { name: file.name }),
+          unavailableLabel: translate("files.preview.error"),
+        }}
+      />
+    );
+  }
   if (!supported) {
     return (
       <UI.Text variant="muted">
-        {translate("files.preview.unsupported")}
+        {translate("files.preview.cantShow")}
       </UI.Text>
     );
   }
@@ -409,6 +433,14 @@ export function FilePreview(
           src: imageUrl,
           alt: translate("files.preview.image", { name: file.name }),
           unavailableLabel: translate("files.preview.error"),
+          zoom: full
+            ? {
+              actual: actualSize,
+              label: translate("tasks.fileViewer.actualSize"),
+              onToggle: () => setActualSize((actual) => !actual),
+              onDimensions: () => undefined,
+            }
+            : undefined,
         }
         : (() => {
           // The panel shows the first lines, cut with a fade; opened, all of it.

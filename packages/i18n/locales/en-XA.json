@@ -4470,8 +4470,6 @@
   "files.action.copyFailed": "⟦Ŧĥë þàŧĥ çôûļð ñôŧ ƀë çôþïëð. Šëļëçŧ ïŧ ïñšŧëàð. ŧëšŧ çôþÿ ŧëšŧ⟧",
   "files.action.more": "⟦Ṁôŕë⟧",
   "files.action.moreLabel": "⟦Ṁôŕë àçŧïôñš ŧë⟧",
-  "files.action.open": "⟦Ôþëñ⟧",
-  "files.back": "⟦Ɓàçķ ŧô {name} ŧë⟧",
   "files.version.viewing": "⟦Ṽïëŵïñĝ…⟧",
   "files.madeBy.openItem": "⟦Ôþëñ {item} ŧ⟧",
   "settings.roles.verb.author": "⟦Çŕëàŧë, çĥàñĝë àñð þûƀļïšĥ {things} ŧëšŧ çôþÿŧ⟧",
@@ -10144,5 +10142,10 @@
   "files.viewer.position": "⟦{index, number} ôƒ {count, number} ŧëšŧ çôþÿ⟧",
   "files.viewer.copyLink": "⟦Çôþÿ ļïñķ ŧ⟧",
   "files.viewer.linkCopied": "⟦Ļïñķ çôþïëð ŧ⟧",
-  "files.viewer.linkFailed": "⟦Ŧĥë ļïñķ çôûļð ñôŧ ƀë çôþïëð. ŧëšŧ çôþ⟧"
+  "files.viewer.linkFailed": "⟦Ŧĥë ļïñķ çôûļð ñôŧ ƀë çôþïëð. ŧëšŧ çôþ⟧",
+  "files.row.actions": "⟦Àçŧïôñš ƒôŕ {name} ŧëšŧ⟧",
+  "files.table.actions": "⟦Àçŧïôñš…⟧",
+  "files.action.open": "⟦Ôþëñ ïñ ŧàšķ ŧë⟧",
+  "files.back": "⟦{name}…⟧",
+  "files.preview.cantShow": "⟦Çàñ'ŧ šĥôŵ à þŕëṽïëŵ ôƒ ŧĥïš ƒïļë. Ûšë Ðôŵñļôàð ŧô ôþëñ ïŧ ëļšëŵĥëŕë. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧë⟧"
 }

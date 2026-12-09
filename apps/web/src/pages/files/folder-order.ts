@@ -63,30 +63,3 @@ export const ORDER_CHOICES: readonly FolderOrder[] = [
   { sort: "size", direction: "desc" },
   { sort: "size", direction: "asc" },
 ];
-
-export const FOLDER_COUNT_ATTEMPTS = 6;
-
-export function relativeTime(
-  value: string,
-  locale: string,
-  now: number,
-): string {
-  const seconds = Math.round((new Date(value).getTime() - now) / 1000);
-  const units: readonly [Intl.RelativeTimeFormatUnit, number][] = [
-    ["year", 31536000],
-    ["month", 2592000],
-    ["day", 86400],
-    ["hour", 3600],
-    ["minute", 60],
-  ];
-  const format = new Intl.RelativeTimeFormat(locale, {
-    numeric: "auto",
-    style: "short",
-  });
-  for (const [unit, span] of units) {
-    if (Math.abs(seconds) >= span) {
-      return format.format(Math.round(seconds / span), unit);
-    }
-  }
-  return format.format(0, "minute");
-}

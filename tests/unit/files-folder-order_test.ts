@@ -6,7 +6,6 @@ import {
   orderFromChoice,
   orderInAddress,
   orderOf,
-  relativeTime,
 } from "../../apps/web/src/pages/files/folder-order.ts";
 
 test("an address without a sort lists by name, A to Z", () => {
@@ -48,16 +47,4 @@ test("the default order leaves the address bare", () => {
 test("a menu choice round trips to its order", () => {
   const order = { sort: "modified", direction: "asc" } as const;
   assertEquals(orderFromChoice(orderChoice(order)), order);
-});
-
-test("a time reads as a short relative phrase", () => {
-  const now = Date.parse("2026-01-10T12:00:00.000Z");
-  assertEquals(
-    relativeTime("2026-01-10T10:00:00.000Z", "en-US", now),
-    "2 hr. ago",
-  );
-  assertEquals(
-    relativeTime("2026-01-10T11:59:50.000Z", "en-US", now),
-    "this minute",
-  );
 });

@@ -76,7 +76,7 @@ export function SplitPane(
               onResize={(next) => split.resize(width - next, width)}
               onReset={split.reset}
             />
-            {viewer}
+            <div className="ui-split-pane__viewer-body">{viewer}</div>
           </div>
         )
         : null}

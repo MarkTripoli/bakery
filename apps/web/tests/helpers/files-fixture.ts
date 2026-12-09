@@ -405,7 +405,6 @@ export async function filesFixture(page: Page, options: FilesOptions = {}) {
   const tree = options.tree ?? TREE;
   const seen = {
     entries: [] as string[],
-    /** The sort and direction each folder read asked for. */
     orders: [] as string[],
     versions: 0,
     uses: 0,

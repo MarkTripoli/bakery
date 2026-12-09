@@ -62,10 +62,6 @@ export type DataTableProps<Row> = {
    */
   onSelectRow?: (row: Row) => void;
   selectedRowKey?: string | null;
-  /**
-   * Makes the whole row open the link in its first cell: the link keeps its own
-   * focus ring, and a click anywhere on the row follows it.
-   */
   rowLinks?: boolean;
 };
 

@@ -4469,8 +4469,6 @@
   "files.action.copyFailed": "⟪The path could not be copied. Select it instead.⟫",
   "files.action.more": "⟪More⟫",
   "files.action.moreLabel": "⟪More actions⟫",
-  "files.action.open": "⟪Open⟫",
-  "files.back": "⟪Back to {name}⟫",
   "files.version.viewing": "⟪Viewing⟫",
   "files.madeBy.openItem": "⟪Open {item}⟫",
   "settings.roles.verb.author": "⟪Create, change and publish {things}⟫",
@@ -10144,5 +10142,10 @@
   "files.viewer.position": "⟪{index, number} of {count, number}⟫",
   "files.viewer.copyLink": "⟪Copy link⟫",
   "files.viewer.linkCopied": "⟪Link copied⟫",
-  "files.viewer.linkFailed": "⟪The link could not be copied.⟫"
+  "files.viewer.linkFailed": "⟪The link could not be copied.⟫",
+  "files.row.actions": "⟪Actions for {name}⟫",
+  "files.table.actions": "⟪Actions⟫",
+  "files.action.open": "⟪Open in task⟫",
+  "files.back": "⟪{name}⟫",
+  "files.preview.cantShow": "⟪Can't show a preview of this file. Use Download to open it elsewhere.⟫"
 }

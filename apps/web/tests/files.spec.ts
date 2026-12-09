@@ -241,16 +241,14 @@ for (
       await expect(plan).toContainText("Plan");
       await expect(plan).toContainText("4.1 KB");
       const noKind = page.locator(`[data-entry-id="${uuid(41)}"]`);
-      await expect(noKind).toContainText(
-        viewport.name === "phone" ? "3.2 MB · " : "3.2 MB",
-      );
-      await expect(noKind.getByText("—")).toHaveCount(
-        viewport.name === "phone" ? 0 : 1,
-      );
+      await expect(noKind).toContainText("3.2 MB");
+      await expect(noKind).toContainText("Video");
+      await expect(noKind.getByText("—")).toHaveCount(0);
       if (viewport.name === "phone") {
         // A phone has a link back to the parent, not the whole trail.
-        await expect(page.getByRole("link", { name: "Back to Projects" }))
-          .toBeVisible();
+        await expect(
+          page.getByRole("link", { name: "Projects", exact: true }),
+        ).toBeVisible();
       } else {
         await expect(
           page.getByRole("navigation", { name: "Folder path" }),
@@ -287,9 +285,8 @@ for (
       await page.goto("/files/projects/web-app");
       await expect(page.getByRole("link", { name: "docs" })).toBeVisible();
       if (viewport.name === "phone") {
-        await page.getByLabel("Sort by").selectOption({
-          label: "Size, largest first",
-        });
+        await page.getByRole("button", { name: /^Sort by/ }).click();
+        await page.getByText("Size, largest first", { exact: true }).click();
       } else {
         await page.getByRole("columnheader", { name: /^Size/ })
           .getByRole("button").click();
@@ -362,8 +359,6 @@ for (
       await filesFixture(page);
       await page.goto("/files/projects/nowhere");
       await expect(page.getByText("This folder was not found")).toBeVisible();
-      await expect(page.getByRole("link", { name: /^Back to/ }))
-        .toHaveCount(0);
       await still(page, "files-folder-missing");
       await page.getByRole("button", { name: "Go to Files" }).click();
       await expect(page).toHaveURL(/\/files$/);
@@ -507,8 +502,8 @@ for (
       await expect(panel).toContainText("used version 2");
       expect(seen.uses).toBeGreaterThan(0);
       await (viewport.name === "phone"
-        ? page.getByRole("link", { name: "Back to web-app" })
-        : page.getByRole("button", { name: "Close" })).click();
+        ? page.getByRole("link", { name: "web-app", exact: true })
+        : page.getByRole("button", { name: "Close", exact: true })).click();
       await expect(page).not.toHaveURL(/file=/);
       await expect(page.getByTestId("file-details")).toHaveCount(0);
     });
@@ -550,7 +545,7 @@ for (
         expect(date).toEqual({ lines: 1, spills: false });
       });
 
-      test(`with a file's panel open a video row keeps its poster beside the name at ${width}px (#446)`, async ({ page }) => {
+      test(`with a file's panel open a video row keeps its name on one line at ${width}px (#446)`, async ({ page }) => {
         test.skip(
           viewport.name === "phone",
           "a phone shows the file as a page",
@@ -566,12 +561,8 @@ for (
         await page.goto(`/files/projects/web-app?file=${uuid(40)}`);
         await expect(page.getByTestId("file-details")).toBeVisible();
         const row = page.locator(`[data-entry-id="${uuid(41)}"]`);
-        const poster = (await row.locator('[data-ui-component="mediaPoster"]')
-          .boundingBox())!;
         const link = row.locator('[data-name="true"]');
-        const name = (await link.boundingBox())!;
-        expect(name.x).toBeGreaterThanOrEqual(poster.x + poster.width);
-        expect(name.y).toBeLessThan(poster.y + poster.height);
+        await expect(link).toBeVisible();
         expect((await row.boundingBox())!.height).toBeLessThanOrEqual(64);
         expect(
           await link.evaluate((element) => {
@@ -928,7 +919,7 @@ for (
       );
     });
 
-    test("in the Library the path comes before the search, and a phone says Back to Library", async ({ page }) => {
+    test("in the Library the path comes before the search, and a phone has a link back to the Library", async ({ page }) => {
       await filesFixture(page);
       const above = async (first: Locator, second: Locator) => {
         const a = await first.boundingBox();
@@ -942,13 +933,13 @@ for (
       });
       await page.goto("/files/library/workflows");
       if (viewport.name === "phone") {
-        const back = page.getByRole("link", { name: "Back to Library" });
+        const back = page.getByRole("link", { name: "Library", exact: true });
         await expect(back).toBeVisible();
         await above(back, search);
         await expect(page.getByText("Read only", { exact: true }))
           .toBeVisible();
         await page.goto("/files/library");
-        await expect(page.getByRole("link", { name: "Back to Files" }))
+        await expect(page.getByRole("link", { name: "Files", exact: true }))
           .toBeVisible();
       } else {
         const path = page.getByRole("navigation", { name: "Folder path" });
@@ -1175,7 +1166,11 @@ for (
       await page.goto(`/files/projects/web-app?file=${uuid(41)}`);
       await expect(page.locator("video")).toBeVisible();
       await open(46);
-      await expect(page.getByText("No preview for this kind of file."))
+      await expect(
+        page.getByText(
+          "Can't show a preview of this file. Use Download to open it elsewhere.",
+        ),
+      )
         .toBeVisible();
       const zipDetails = page.getByTestId("file-details");
       await expect(zipDetails.getByRole("button", { name: "Download" }))
@@ -1419,7 +1414,8 @@ for (
         panel.getByRole("link", { name: "Open Fix the login redirect" }),
       )
         .toHaveAttribute("href", `/tasks/${uuid(602)}`);
-      await panel.getByRole("button", { name: "Open", exact: true }).click();
+      await panel.getByRole("button", { name: "Open in task", exact: true })
+        .click();
       await expect(page).toHaveURL(
         new RegExp(`/tasks/${uuid(602)}/artifacts/${uuid(700)}`),
       );
@@ -1543,11 +1539,7 @@ for (
       const panel = page.getByTestId("file-details");
       await expect(panel).toContainText("Your files / notes.txt");
       await expect(panel).not.toContainText("/users/me");
-      if (viewport.name === "phone") {
-        await panel.getByRole("button", { name: "More" }).click();
-      } else {
-        await panel.getByRole("button", { name: /Copy the path of/ }).hover();
-      }
+      await panel.getByRole("button", { name: /Copy the path of/ }).hover();
       const help = panel.getByText("Copies the path agents and the API use.");
       await expect(help).toBeVisible();
       const bounds = (await help.boundingBox())!;
@@ -1556,16 +1548,14 @@ for (
         page.viewportSize()!.width,
       );
       await still(page, "files-location");
-      await panel.getByRole("button", {
-        name: viewport.name === "phone" ? "Copy path" : /Copy the path of/,
-      }).click();
+      await panel.getByRole("button", { name: /Copy the path of/ }).click();
       await expect(page.locator("html")).toHaveAttribute(
         "data-copied",
         "/users/me/notes.txt",
       );
     });
 
-    test("on a phone a file is a page of its own, with Copy path under More", async ({ page }) => {
+    test("on a phone a file is a page of its own, with Copy path beside Download", async ({ page }) => {
       test.skip(viewport.name !== "phone");
       await filesFixture(page);
       await page.goto(`/files/projects/web-app?file=${uuid(40)}`);
@@ -1574,12 +1564,10 @@ for (
       await expect(page.getByRole("heading", { name: "Files", level: 1 }))
         .toHaveCount(0);
       await expect(page.getByRole("button", { name: "Close" })).toHaveCount(0);
-      await expect(page.getByRole("button", { name: "Copy path" }))
-        .toHaveCount(0);
-      await page.getByRole("button", { name: "More" }).click();
-      await expect(page.getByRole("navigation", { name: "More actions" }))
-        .toBeVisible();
-      await page.getByRole("link", { name: "Back to web-app" }).click();
+      await expect(page.getByRole("button", { name: /Copy the path of/ }))
+        .toHaveCount(1);
+      await expect(page.getByRole("button", { name: "More" })).toHaveCount(0);
+      await page.getByRole("link", { name: "web-app", exact: true }).click();
       await expect(page).not.toHaveURL(/file=/);
       await expect(page.getByRole("searchbox")).toBeVisible();
     });
@@ -1684,7 +1672,7 @@ for (const width of [800, 1024, 1200]) {
       await expect(details).toBeVisible();
       await expect(page.locator("[data-ui-component=inspectorPanel]"))
         .toHaveCount(0);
-      await expect(page.getByRole("link", { name: "Back to media" }))
+      await expect(page.getByRole("link", { name: "media", exact: true }))
         .toBeVisible();
       await expect(details.locator("pre")).toContainText("Line 40");
       await still(page, `files-file-page-${width}`);
@@ -1703,7 +1691,7 @@ for (const width of [800, 1024, 1200]) {
 }
 
 test.describe("a video in Files", () => {
-  test("its row shows a poster, how long it plays and the step that made it (#442)", async ({ page }) => {
+  test("its row shows its kind with a leading icon, and no poster, length or step columns (#442)", async ({ page }) => {
     await filesFixture(page, {
       tree: TREE.map((entry) =>
         entry.id === 41
@@ -1714,43 +1702,33 @@ test.describe("a video in Files", () => {
     await page.goto("/files/projects/web-app");
     const row = page.locator(`[data-entry-id="${uuid(41)}"]`);
     await expect(row).toBeVisible();
+    await expect(row).toContainText("Video");
     await expect(row.locator('[data-ui-component="mediaPoster"]'))
-      .toBeVisible();
-    await expect(row).toContainText("0:30");
-    if ((page.viewportSize()?.width ?? 1280) >= 744) {
-      await expect(page.getByRole("columnheader", { name: "Duration" }))
-        .toBeVisible();
-      await expect(page.getByRole("columnheader", { name: "Made by" }))
-        .toBeVisible();
-    }
+      .toHaveCount(0);
+    await expect(page.getByRole("columnheader", { name: "Duration" }))
+      .toHaveCount(0);
+    await expect(page.getByRole("columnheader", { name: "Made by" }))
+      .toHaveCount(0);
     await page.mouse.move(5, 5);
     await still(page, "files-video-row");
   });
 
-  test("every row has the same leading slot, so names line up and details sit beside it", async ({ page }) => {
+  test("every row has the same leading slot, so names line up", async ({ page }) => {
     await filesFixture(page);
     await page.goto("/files/projects/web-app");
     const rows = page.locator("[data-entry-id]");
     await expect(rows.first()).toBeVisible();
-    const count = await rows.count();
-    expect(count).toBeGreaterThan(1);
-    await expect(
-      page.locator('[data-entry-id] [data-ui-component="mediaPoster"]'),
-    ).toHaveCount(count);
+    expect(await rows.count()).toBeGreaterThan(1);
     const starts = await rows.locator('[data-name="true"]').evaluateAll(
       (names) =>
         names.map((name) => Math.round(name.getBoundingClientRect().x)),
     );
     expect(new Set(starts).size).toBe(1);
-    if ((page.viewportSize()?.width ?? 1280) < 744) {
-      const caption = await rows.first().locator(".ui-text").boundingBox();
-      expect(Math.round(caption!.x)).toBe(starts[0]);
-    }
     await page.mouse.move(5, 5);
     await still(page, "files-rows");
   });
 
-  test("its details state how long it plays, and a row drops a fact it lacks (#442)", async ({ page }) => {
+  test("its details state how long it plays (#442)", async ({ page }) => {
     await filesFixture(page, {
       tree: TREE.map((entry) =>
         entry.id === 41
@@ -1758,12 +1736,6 @@ test.describe("a video in Files", () => {
           : entry
       ),
     });
-    await page.goto("/files/projects/web-app");
-    const row = page.locator(`[data-entry-id="${uuid(41)}"]`);
-    await expect(row).toContainText("0:30");
-    if ((page.viewportSize()?.width ?? 1280) < 744) {
-      await expect(row).not.toContainText("—");
-    }
     await page.goto(`/files/projects/web-app?file=${uuid(41)}`);
     const details = page.getByTestId("file-details");
     await expect(details.getByText("Duration", { exact: true }))
