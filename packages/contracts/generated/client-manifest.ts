@@ -25293,14 +25293,15 @@ export const clientManifest = {
                 "enum": [
                   "github.issue",
                   "github.pull_request",
-                  "github.repository"
+                  "github.repository",
+                  "skill"
                 ],
                 "description": "Kind of thing referred to."
               },
               "key": {
                 "type": "string",
                 "maxLength": 200,
-                "description": "Canonical name of the thing as references.resolve gives it: owner/name#12 for an issue, owner/name!12 for a pull request, owner/name for a repository. TaskReferenceRequest.key must contain at most 200 characters."
+                "description": "Canonical name of the thing. For a link, as references.resolve gives it: owner/name#12 for an issue, owner/name!12 for a pull request, owner/name for a repository. For a skill, the skill id, an at sign and the id of the version to use. TaskReferenceRequest.key must contain at most 200 characters."
               }
             },
             "required": [
@@ -144052,7 +144053,8 @@ export const clientManifest = {
                 "enum": [
                   "github.issue",
                   "github.pull_request",
-                  "github.repository"
+                  "github.repository",
+                  "skill"
                 ],
                 "description": "Kind of thing referred to."
               },
@@ -144079,14 +144081,14 @@ export const clientManifest = {
                   "not_found",
                   "unavailable"
                 ],
-                "description": "Whether the content was read when the task was created."
+                "description": "Whether the content was read when the task was created. For a skill, whether the creator could use that version then."
               },
               "title": {
                 "anyOf": [
                   {
                     "type": "string",
                     "maxLength": 65536,
-                    "description": "Title at the time it was read."
+                    "description": "Title at the time it was read. For a skill, its name, when the person asking may see it."
                   },
                   {
                     "type": "null",
@@ -144100,7 +144102,7 @@ export const clientManifest = {
                   {
                     "type": "string",
                     "maxLength": 65536,
-                    "description": "State at the time it was read."
+                    "description": "State at the time it was read. For a skill, the version number."
                   },
                   {
                     "type": "null",
@@ -144116,16 +144118,34 @@ export const clientManifest = {
                 "description": "When Bakery read it."
               },
               "artifactId": {
-                "type": "string",
-                "format": "uuid",
-                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
-                "description": "The task file holding what the agent is given."
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                    "description": "The task file holding what the agent is given; null for a skill, which the agent gets as a skill."
+                  },
+                  {
+                    "type": "null",
+                    "description": "Null indicates that the value is unavailable."
+                  }
+                ],
+                "description": "TaskReference.artifactId may be null in this transport value."
               },
               "versionId": {
-                "type": "string",
-                "format": "uuid",
-                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
-                "description": "The exact version of that file."
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                    "description": "The exact version of that file; null for a skill."
+                  },
+                  {
+                    "type": "null",
+                    "description": "Null indicates that the value is unavailable."
+                  }
+                ],
+                "description": "TaskReference.versionId may be null in this transport value."
               }
             },
             "required": [

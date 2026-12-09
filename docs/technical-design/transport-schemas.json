@@ -17300,7 +17300,8 @@
           "enum": [
             "github.issue",
             "github.pull_request",
-            "github.repository"
+            "github.repository",
+            "skill"
           ],
           "description": "Kind of thing referred to."
         },
@@ -17311,7 +17312,7 @@
           "bounds": {
             "maxLength": 200
           },
-          "description": "Canonical name of the thing as references.resolve gives it: owner/name#12 for an issue, owner/name!12 for a pull request, owner/name for a repository."
+          "description": "Canonical name of the thing. For a link, as references.resolve gives it: owner/name#12 for an issue, owner/name!12 for a pull request, owner/name for a repository. For a skill, the skill id, an at sign and the id of the version to use."
         }
       ],
       "description": "One thing a new task refers to."
@@ -44147,7 +44148,7 @@
       ],
       "fieldTypes": {
         "position": "integer",
-        "type": "enum(github.issue|github.pull_request|github.repository)",
+        "type": "enum(github.issue|github.pull_request|github.repository|skill)",
         "key": "string",
         "label": "string",
         "href": "string",
@@ -44155,12 +44156,14 @@
         "title": "string|null",
         "state": "string|null",
         "fetchedAt": "timestamp",
-        "artifactId": "uuid",
-        "versionId": "uuid"
+        "artifactId": "uuid|null",
+        "versionId": "uuid|null"
       },
       "nullableFields": [
         "title",
-        "state"
+        "state",
+        "artifactId",
+        "versionId"
       ],
       "description": "One thing a task refers to, with what Bakery read.",
       "fieldDescriptions": {
@@ -44169,12 +44172,12 @@
         "key": "Canonical name of the thing.",
         "label": "Short label for the chip.",
         "href": "Where the chip opens.",
-        "status": "Whether the content was read when the task was created.",
-        "title": "Title at the time it was read.",
-        "state": "State at the time it was read.",
+        "status": "Whether the content was read when the task was created. For a skill, whether the creator could use that version then.",
+        "title": "Title at the time it was read. For a skill, its name, when the person asking may see it.",
+        "state": "State at the time it was read. For a skill, the version number.",
         "fetchedAt": "When Bakery read it.",
-        "artifactId": "The task file holding what the agent is given.",
-        "versionId": "The exact version of that file."
+        "artifactId": "The task file holding what the agent is given; null for a skill, which the agent gets as a skill.",
+        "versionId": "The exact version of that file; null for a skill."
       }
     },
     "TaskReferenceList": {
