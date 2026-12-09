@@ -149,7 +149,7 @@ function sandboxTrials(account: string): string[] {
   return [
     `"$bwrap" ${SANDBOX_TRIAL}`,
     `$wrapper ${UNSHARE_TRIAL}`,
-    `$wrapper ${UNSHARE_PREFIX} "$bwrap" --unshare-user --ro-bind / / -- ${SYSTEM_BWRAP} ${SANDBOX_TRIAL}`,
+    `$wrapper ${UNSHARE_PREFIX} "$bwrap" --unshare-user --ro-bind / / --proc /proc -- ${SYSTEM_BWRAP} ${SANDBOX_TRIAL}`,
   ].map((trial) =>
     `runuser -u ${account} -- setpriv --no-new-privs ${trial} >/dev/null || { [ "$had_setup" = 1 ] || [ ! -f ${WORKER_BWRAP_REMOVE} ] || sh ${WORKER_BWRAP_REMOVE} || true; exit ${NAMESPACES_REFUSED_EXIT}; }`
   );
