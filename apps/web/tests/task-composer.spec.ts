@@ -16,6 +16,7 @@ import { quietTaskReads } from "./helpers/quiet-task-reads.ts";
 import { expectScene } from "./helpers/scene.ts";
 import { goOffline } from "./helpers/go-offline.ts";
 import { ticket } from "./helpers/issues-fixture.ts";
+import { worker } from "./helpers/machines-fixture.ts";
 
 const organizationId = "00000000-0000-4000-8000-000000000003";
 const principalId = "00000000-0000-4000-8000-000000000001";
@@ -823,6 +824,76 @@ test("submit sends one task then one preset run on one scoped intent and opens t
     .toBeNull();
 });
 
+test("the agent and the machine chosen on the form are sent with the run", async ({ page }) => {
+  const seen = await mockComposer(page);
+  const writer = "00000000-0000-4000-8000-000000000411";
+  const lazy = "00000000-0000-4000-8000-000000000412";
+  const idle = "00000000-0000-4000-8000-0000000000c9";
+  await page.route("**/v1/agent-defaults/options*", (route) =>
+    route.fulfill({
+      json: {
+        items: [
+          { agentId: writer, name: "Codex", state: "ready" },
+          { agentId: lazy, name: "Claude", state: "turned_off" },
+        ],
+        nextCursor: null,
+      },
+    }));
+  await page.route("**/v1/workers?*", (route) =>
+    route.fulfill({
+      json: {
+        items: [
+          worker(),
+          {
+            ...worker("offline"),
+            id: idle,
+            name: "spare-mac",
+            connectivity: "offline",
+            lastHeartbeatAt: "2025-12-24T09:30:00.000Z",
+          },
+        ],
+        nextCursor: null,
+      },
+    }));
+  await page.goto("/tasks/new");
+  await fill(page);
+  const agent = page.getByRole("combobox", { name: "Agent" });
+  await expect(agent).toHaveValue("");
+  await expect(agent.getByRole("option", { name: "Default agent" }))
+    .toBeAttached();
+  await expect(agent.getByRole("option", { name: "Claude (turned off)" }))
+    .toBeDisabled();
+  const machine = page.getByRole("combobox", { name: "Machine" });
+  if (!(await machine.isVisible())) {
+    await page.getByText("More options").click();
+  }
+  await expect(machine).toHaveValue("");
+  await page.mouse.move(5, 5);
+  await still(page, "task-composer-agent-and-machine-default");
+  await agent.selectOption(writer);
+  await expect(machine.getByRole("option", { name: "Any free machine" }))
+    .toBeAttached();
+  await expect(
+    machine.getByRole("option", { name: /^spare-mac \(offline since/ }),
+  )
+    .toBeDisabled();
+  await expect(form(page).getByRole("link", { name: "Manage machines" }))
+    .toHaveAttribute("href", "/machines");
+  await machine.selectOption({ label: "touch-target-host" });
+  await page.mouse.move(5, 5);
+  await still(page, "task-composer-agent-and-machine");
+  await field.start(page).click();
+  await expect.poll(() => seen.runs.length).toBe(1);
+  expect(seen.runs[0].body).toEqual({
+    presetId: "fixed-coding",
+    repositoryProfileId: profileId,
+    executionMode: "repository",
+    budgetLimitUsd: "5.00",
+    agentId: writer,
+    workerHostId: worker().id,
+  });
+});
+
 test("an unknown outcome locks the form; Retry replays identical keys and bodies", async ({ page }) => {
   const seen = await mockComposer(page, {
     runReply: (route, attempt) =>
@@ -900,6 +971,29 @@ test("what was typed stays when the window crosses the phone width and back", as
       "Release notes for administrators, one page.",
     );
     await expect(field.budget(page)).toHaveValue("7.50");
+  }
+});
+
+test("the chosen agent stays when the window crosses the phone width and back", async ({ page }) => {
+  const writer = "00000000-0000-4000-8000-000000000411";
+  await mockComposer(page);
+  await page.route("**/v1/agent-defaults/options*", (route) =>
+    route.fulfill({
+      json: {
+        items: [{ agentId: writer, name: "Codex", state: "ready" }],
+        nextCursor: null,
+      },
+    }));
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/tasks/new");
+  await fill(page);
+  await page.getByRole("combobox", { name: "Agent" }).selectOption(writer);
+  for (
+    const size of [{ width: 390, height: 844 }, { width: 1440, height: 900 }]
+  ) {
+    await page.setViewportSize(size);
+    await expect(page.getByRole("combobox", { name: "Agent" }))
+      .toHaveValue(writer);
   }
 });
 

@@ -1793,9 +1793,8 @@ export function repairDisputeResult(
   };
 }
 
-/** Commit message of a repair: names the revision that was repaired. */
 export function repairCommitMessage(revision: string): string {
-  return `bakery: repair ${revision}`;
+  return `fix: repair ${revision}`;
 }
 
 /**

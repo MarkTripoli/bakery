@@ -41,10 +41,20 @@ import {
 export { isTaskComposerTaskType, TASK_COMPOSER_TASK_TYPES };
 export type { TaskComposerTaskType };
 
-export type TaskComposerWorkflow = {
+export type TaskComposerOption = {
   value: string;
   label: string;
   disabled?: boolean;
+};
+
+export type TaskComposerWorkflow = TaskComposerOption;
+
+export type TaskComposerChoice = {
+  label: string;
+  options: readonly TaskComposerOption[];
+  value: string;
+  onChange: (value: string) => void;
+  hint?: ReactNode;
 };
 
 export type TaskComposerValues = {
@@ -197,6 +207,8 @@ export type TaskComposerFormProps = {
   planFirst?: TaskComposerPlanFirst;
   repositories: readonly { id: string; label: string }[];
   branch?: string;
+  agent?: TaskComposerChoice;
+  machine?: TaskComposerChoice;
   repositoryNeeded?: ReactNode;
   repositoryFree?: boolean;
   workflows: readonly TaskComposerWorkflow[];
@@ -420,6 +432,7 @@ function IssuePicker({ issues }: { issues: TaskComposerIssues }) {
 
 export function TaskComposerForm(
   {
+    agent,
     alerts,
     approval,
     branch,
@@ -433,6 +446,7 @@ export function TaskComposerForm(
     issues,
     labels,
     linkedIssue,
+    machine,
     mediaConnection,
     moreOpen = false,
     note,
@@ -695,6 +709,18 @@ export function TaskComposerForm(
                 <span>{branch}</span>
               </span>
             )}
+            {agent === undefined ? null : (
+              <Combobox
+                appearance="filter"
+                disabled={inert}
+                id={`${id}-agent`}
+                label={agent.label}
+                leading={<IconGlyph name="bot" size="small" />}
+                onChange={(event) => agent.onChange(event.target.value)}
+                options={[...agent.options]}
+                value={agent.value}
+              />
+            )}
             <span className="ui-task-composer__actions">
               {failed
                 ? (
@@ -812,6 +838,33 @@ export function TaskComposerForm(
                 </div>
               )
               : null}
+            {machine === undefined
+              ? null
+              : (
+                <div className="ui-task-composer__option">
+                  <span className="ui-task-composer__option-text">
+                    <span
+                      aria-hidden="true"
+                      className="ui-task-composer__option-label"
+                    >
+                      {machine.label}
+                    </span>
+                    <Text data-ui-region="machine-hint" variant="hint">
+                      {machine.hint}
+                    </Text>
+                  </span>
+                  <Combobox
+                    appearance="filter"
+                    disabled={inert}
+                    id={`${id}-machine`}
+                    label={machine.label}
+                    leading={<IconGlyph name="server" size="small" />}
+                    onChange={(event) => machine.onChange(event.target.value)}
+                    options={[...machine.options]}
+                    value={machine.value}
+                  />
+                </div>
+              )}
             {planFirst?.checked === true || workflows.length === 0
               ? null
               : (
