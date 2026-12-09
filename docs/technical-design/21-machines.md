@@ -1194,7 +1194,7 @@ Repository checks (install, format, lint, typecheck, ui-rules) run in the
 worker sandbox and may reach only the hosts on the repository's list, over
 HTTPS on port 443. The list is stored by the server per repository
 (`bakery.repository_check_host_lists` and `bakery.repository_check_hosts`,
-migration 0435). It is not part of the repository profile: editing it changes
+migration 0436). It is not part of the repository profile: editing it changes
 no profile digest or pin.
 
 - `GET /v1/repositories/{id}/check-hosts` (`repositoryCheckHosts.get`)
