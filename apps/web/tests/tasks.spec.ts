@@ -4037,6 +4037,31 @@ test("the viewer opens the next patch at its first file, not where the last one 
     .toHaveCount(0);
 });
 
+test("the viewer opens a patch at its first file after it was closed", async ({ page }) => {
+  const files = ["a", "b", "c"].map((name) =>
+    [
+      `diff --git a/src/${name}.ts b/src/${name}.ts`,
+      `--- a/src/${name}.ts`,
+      `+++ b/src/${name}.ts`,
+      "@@ -1 +1 @@",
+      "-old",
+      "+new",
+    ].join("\n")
+  ).join("\n") + "\n";
+  const dialog = await openPatch(page, files);
+  await patchFiles(dialog).choose("src/c.ts");
+  await expect(dialog.getByRole("group", { name: "src/c.ts" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
+  await page.getByLabel("Task artifacts", { exact: true })
+    .getByRole("link", { name: "Open artifact" }).first().click();
+  const reopened = page.getByRole("dialog");
+  await expect(reopened.getByRole("group", { name: "src/a.ts" }))
+    .toBeVisible();
+  await expect(reopened.getByRole("group", { name: "src/c.ts" }))
+    .toHaveCount(0);
+});
+
 test("the viewer shows hidden characters in the raw view too", async ({ page }) => {
   const dialog = await openPatch(
     page,
@@ -4046,13 +4071,13 @@ test("the viewer shows hidden characters in the raw view too", async ({ page }) 
       "+++ b/src/a.ts",
       "@@ -1 +1 @@",
       "-const a = 1;",
-      "+const a = '\u202e1\u200b<U+202E>';",
+      "+const a = '\u202e1\u200b<U+202E>'; let fo\u200do;",
       "",
     ].join("\n"),
   );
   await dialog.getByText("Raw", { exact: true }).click();
   const marks = dialog.locator(".cm-content [data-mark]");
-  await expect(marks).toHaveText(["U+202E", "U+200B"]);
+  await expect(marks).toHaveText(["U+202E", "U+200B", "U+200D"]);
   await expect(dialog.locator(".cm-content")).toContainText("<U+202E>");
   await expect(dialog.locator(".cm-content")).not.toContainText("\u202e");
   await windowStill(page, "diff-raw-mark");
@@ -4063,11 +4088,19 @@ test("the viewer shows hidden characters in rendered markdown and keeps joiners 
     name: "notes.md",
     mediaType: "text/markdown",
     body:
-      "# Notes\n\nA\u202eB and \u200d alone, but \u0645\u06cc\u200c\u062e\u0648\u0627\u0647\u0645 stays whole.\n\n`code\u200b`\n",
+      "# Notes\n\nA\u202eB and \u200d alone, but \u0645\u06cc\u200c\u062e\u0648\u0627\u0647\u0645 stays whole.\n\n`code\u200b`\n\nlet fo\u200do\n\n![pic\u202e](rel\u200b.png)\n\n![web\u200b](https://example.com/a.png)\n",
   }]);
   const dialog = await openFirstFile(page);
   const marks = dialog.locator(".ui-markdown [data-mark]");
-  await expect(marks).toHaveText(["U+202E", "U+200D", "U+200B"]);
+  await expect(marks).toHaveText([
+    "U+202E",
+    "U+200D",
+    "U+200B",
+    "U+200D",
+    "U+202E",
+    "U+200B",
+    "U+200B",
+  ]);
   await windowStill(page, "diff-markdown-mark");
 });
 

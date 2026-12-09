@@ -164,6 +164,9 @@ export function FileViewer({
     setActualSize(false);
     setCopied(null);
   }, [open, version?.id]);
+  useEffect(() => {
+    if (!open) diffPosition.current = undefined;
+  }, [open]);
   const rendered = fileView.kind === "markdown" && !asSource;
   const shownText = formatted !== null && !asSource ? formatted : text;
   const documentKey = `${version?.id}:${asSource}`;

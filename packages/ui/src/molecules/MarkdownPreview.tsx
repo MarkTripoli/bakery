@@ -71,12 +71,13 @@ function inline(
         return anchor(index, node.href, inline(node.content, shown, true));
       case "image":
         if (node.href) {
-          return anchor(index, node.href, labels.image(node.alt));
+          return anchor(index, node.href, markedNodes(labels.image(node.alt)));
         }
-        if (linked) return labels.image(node.alt);
+        if (linked) return markedNodes(labels.image(node.alt), index);
         return (
           <span className="ui-markdown__image" key={index}>
-            {labels.image(node.alt)} <bdi dir="ltr">{node.address}</bdi>
+            {markedNodes(labels.image(node.alt))}{" "}
+            <bdi dir="ltr">{markedNodes(node.address)}</bdi>
           </span>
         );
       default: {

@@ -188,6 +188,36 @@ test("a joiner between letters or emoji is part of the text, anywhere else it is
   }
 });
 
+test("a joiner between letters of a script that joins is text, between other letters it is a mark", () => {
+  const plain = [
+    "\u0628\u200d\u0628",
+    "\u0915\u094d\u200d\u0937",
+    "\u0d15\u0d4d\u200d\u0d37",
+    "\u0645\u06cc\u200c\u062e\u0648\u0627\u0647\u0645",
+  ];
+  for (const word of plain) {
+    assertEquals(splitMarks(word), [{ text: word, mark: false }]);
+  }
+  for (const joiner of ["\u200c", "\u200d"]) {
+    const code = joiner === "\u200c" ? "U+200C" : "U+200D";
+    assertEquals(
+      markInvisible(`const fo${joiner}o = 1;`),
+      `const fo<${code}>o = 1;`,
+    );
+    assertEquals(markInvisible(`src/ut${joiner}il.ts`), `src/ut<${code}>il.ts`);
+    assertEquals(
+      markInvisible(`\u043f${joiner}\u043f`),
+      `\u043f<${code}>\u043f`,
+    );
+    assertEquals(
+      markInvisible(`\u03b1${joiner}\u03b2`),
+      `\u03b1<${code}>\u03b2`,
+    );
+    assertEquals(markInvisible(`a${joiner}\u0628`), `a<${code}>\u0628`);
+    assertEquals(markInvisible(`\u0628${joiner}a`), `\u0628<${code}>a`);
+  }
+});
+
 test("variation selectors after a letter or emoji are never marked", () => {
   const text = "\u263a\ufe0f a\ufe0e";
   assertEquals(splitMarks(text), [{ text, mark: false }]);
