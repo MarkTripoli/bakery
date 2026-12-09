@@ -7301,6 +7301,7 @@
   "projects.repository.error.title": "The repository could not be loaded.",
   "projects.repository.error.description": "Check your connection, then try again.",
   "projects.repository.error.retry": "Try again",
+  "projects.repository.subtitle.branch": "Default branch {branch}",
   "projects.repository.subtitle": "{application} product · default branch {branch}",
   "projects.repository.rules": "Rules",
   "projects.repository.github": "Open on GitHub",

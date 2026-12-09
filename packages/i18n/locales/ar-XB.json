@@ -10055,5 +10055,6 @@
   "projects.list.add.button": "⟪Add a repository⟫",
   "projects.repository.subtitle": "⟪{application} product · default branch {branch}⟫",
   "projects.repository.tabs.label": "⟪Repository sections⟫",
-  "projects.repository.tabs.overview": "⟪Overview⟫"
+  "projects.repository.tabs.overview": "⟪Overview⟫",
+  "projects.repository.subtitle.branch": "⟪Default branch {branch}⟫"
 }

@@ -10055,5 +10055,6 @@
   "projects.list.add.button": "⟦Àðð à ŕëþôšïŧôŕÿ ŧëš⟧",
   "projects.repository.subtitle": "⟦{application} þŕôðûçŧ · ðëƒàûļŧ ƀŕàñçĥ {branch} ŧëšŧ çôþÿ ŧëšŧ⟧",
   "projects.repository.tabs.label": "⟦Ŕëþôšïŧôŕÿ šëçŧïôñš ŧëšŧ⟧",
-  "projects.repository.tabs.overview": "⟦Ôṽëŕṽïëŵ…⟧"
+  "projects.repository.tabs.overview": "⟦Ôṽëŕṽïëŵ…⟧",
+  "projects.repository.subtitle.branch": "⟦Ðëƒàûļŧ ƀŕàñçĥ {branch} ŧëšŧ ç⟧"
 }

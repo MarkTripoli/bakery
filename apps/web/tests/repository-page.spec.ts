@@ -44,7 +44,7 @@ test.describe("a repository with no working settings", () => {
     await open(page);
     await expect(page.getByRole("heading", { name: "acme/api-service" }))
       .toBeVisible();
-    await expect(page.getByText("Checkout · default branch main"))
+    await expect(page.getByText("Checkout product · default branch main"))
       .toBeVisible();
     await expect(page.getByText("Not set up")).toBeVisible();
     const connection = page.getByTestId("setup-connection");

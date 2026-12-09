@@ -10,6 +10,9 @@
   flex-direction: column;
   min-inline-size: 0;
 }
+.ui-panel:has(.ui-help-tip) {
+  backdrop-filter: none;
+}
 .ui-panel[data-state="padded"] {
   gap: var(--space-3);
   padding: var(--space-4) var(--space-5) var(--space-5);

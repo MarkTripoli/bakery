@@ -187,10 +187,15 @@ export function RepositoryFrame(
   const subtitle = (
     <UI.Stack gap="compact">
       <UI.Text variant="muted">
-        {translate("projects.repository.subtitle" as never, {
-          application: application.data?.name ?? "",
-          branch: current?.defaultBranch ?? "",
-        })}
+        {translate(
+          (application.data === undefined
+            ? "projects.repository.subtitle.branch"
+            : "projects.repository.subtitle") as never,
+          {
+            application: application.data?.name ?? "",
+            branch: current?.defaultBranch ?? "",
+          },
+        )}
       </UI.Text>
       {setup === null && status === undefined ? null : (
         <UI.Inline gap="compact">

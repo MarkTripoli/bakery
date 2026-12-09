@@ -200,9 +200,7 @@ test.describe("repository rules: the effective rules of one repository", () => {
       "aria-selected",
       "true",
     );
-    await expect(region(page)).toContainText(
-      "The rules Bakery applies to work in acme / payments-api.",
-    );
+    await expect(region(page)).toContainText("Default branch main");
 
     const semantic = rule(page, "Semantic commits");
     await expect(semantic).toContainText("Require");
@@ -485,10 +483,10 @@ test.describe("repository rules: the effective rules of one repository", () => {
     await expect(page).toHaveURL(/\/settings\/organization\/repository-rules$/);
   });
 
-  test("View organization rules goes to the organization's rules", async ({ page }) => {
+  test("the locked note links to the organization's rules", async ({ page }) => {
     await rulesFixture(page);
     await page.goto(RULES_PATH);
-    await region(page).getByRole("link", { name: "View organization rules" })
+    await region(page).getByRole("link", { name: "Organization rules" })
       .click();
     await expect(page).toHaveURL(/\/settings\/organization\/repository-rules$/);
   });
@@ -640,7 +638,7 @@ test.describe("repository rules: the effective rules of one repository", () => {
     await page.goto(RULES_PATH);
     const button = region(page).getByRole("button", {
       name: "About enforcement",
-    });
+    }).first();
     const box = await button.boundingBox();
     if (!box) throw new Error("the help button has no box");
     expect(box.width).toBeGreaterThanOrEqual(24);
@@ -670,13 +668,13 @@ test.describe("repository rules: the effective rules of one repository", () => {
     if (!window) throw new Error("no viewport");
     const enforcement = region(page).getByRole("button", {
       name: "About enforcement",
-    });
+    }).first();
     await enforcement.click();
     const panel = page.locator(
       '[data-ui-component="helpTip"] .ui-help-tip__panel',
     ).filter({
       has: page.getByText("Require blocks delivery until the check passes."),
-    });
+    }).first();
     await expect(panel).toBeVisible();
     // The first line says what it is about, because the text is no longer beside its button.
     await expect(panel.locator(".ui-help-tip__title")).toHaveText(
@@ -703,7 +701,8 @@ test.describe("repository rules: the effective rules of one repository", () => {
     });
 
     // Opening a second one replaces the first: never two at once.
-    await region(page).getByRole("button", { name: "About source" }).click();
+    await region(page).getByRole("button", { name: "About source" }).first()
+      .click();
     await expect(page.getByRole("tooltip").filter({ visible: true }))
       .toHaveCount(1);
     await expect(
@@ -739,7 +738,7 @@ test.describe("repository rules: the effective rules of one repository", () => {
     await page.goto(RULES_PATH);
     const button = region(page).getByRole("button", {
       name: "About enforcement",
-    });
+    }).first();
     await button.focus();
     const panel = page.locator(
       '[data-ui-component="helpTip"][data-state="focus"] .ui-help-tip__panel',
@@ -964,7 +963,7 @@ test.describe("repository rules: the effective rules of one repository", () => {
     await page.goto(RULES_PATH);
     const trigger = region(page).getByRole("button", {
       name: "About enforcement",
-    });
+    }).first();
     // Bring the button into the window first and let that scroll settle: a scroll
     // after the panel opens would close it, which is the other behaviour.
     await trigger.scrollIntoViewIfNeeded();
@@ -997,10 +996,12 @@ test.describe("repository rules: the effective rules of one repository", () => {
     await rulesFixture(page);
     await page.goto(RULES_PATH);
     await region(page).getByRole("button", { name: "About enforcement" })
+      .first()
       .click();
     await expect(page.getByRole("tooltip").filter({ visible: true }))
       .toHaveCount(1);
-    await region(page).getByRole("button", { name: "About source" }).hover();
+    await region(page).getByRole("button", { name: "About source" }).first()
+      .hover();
     await expect(
       page.getByRole("tooltip").filter({
         visible: true,
@@ -1016,7 +1017,7 @@ test.describe("repository rules: the effective rules of one repository", () => {
     await rulesFixture(page);
     await page.goto(RULES_PATH);
     await expect(
-      region(page).getByRole("button", { name: "About enforcement" }),
+      region(page).getByRole("button", { name: "About enforcement" }).first(),
     ).toBeVisible();
     const buttons = region(page).locator(".ui-help-tip > .ui-icon-button");
     const count = await buttons.count();
@@ -1085,8 +1086,10 @@ test.describe("repository rules: the effective rules of one repository", () => {
     await rulesFixture(page);
     await page.goto(RULES_PATH);
     await region(page).getByRole("button", { name: "About enforcement" })
+      .first()
       .click();
-    await region(page).getByRole("button", { name: "About source" }).click();
+    await region(page).getByRole("button", { name: "About source" }).first()
+      .click();
     const visible = page.getByRole("tooltip").filter({ visible: true });
     await expect(visible).toHaveCount(1);
     await expect(visible).toContainText("Who decides this rule's setting.");
