@@ -72,6 +72,7 @@ import {
   type ScopeProfileDefaults,
   type WorkspaceRequirement,
 } from "@bakery/contracts/scope-profiles";
+import { isStartBranchProfile } from "../projects/binding.ts";
 import { readProjectScopeProfile } from "../projects/scope-profiles.ts";
 import {
   formatMicroUsd,
@@ -865,10 +866,14 @@ async function loadProfile(
       params: { reason: "repository_archived" },
     });
   }
-  const startBranchProfile = profile.active_profile_id !== profile.id &&
-    RepositoryVersionedProfileConfigSchema.safeParse(profile.config)
-        .data?.branches.base !== profile.default_branch;
-  if (profile.active_profile_id !== profile.id && !startBranchProfile) {
+  const profileConfig = RepositoryVersionedProfileConfigSchema.safeParse(
+    profile.config,
+  );
+  if (
+    profile.active_profile_id !== profile.id &&
+    !(profileConfig.success &&
+      isStartBranchProfile(profileConfig.data, profile.default_branch))
+  ) {
     throw new StandardError({
       code: "STATE_CONFLICT",
       params: { reason: "repository_profile_not_current" },

@@ -7332,6 +7332,15 @@ Deno.test("a repository's branches are listed with its default branch first, the
         nextCursor: null,
       });
 
+      const disconnected = await harness.createRepository(false);
+      const unreadable = await harness.memberRequest(
+        "POST",
+        `/v1/repositories/${disconnected.repositoryId}/onboarding-runs`,
+        { branch: "feature/start-here" },
+      );
+      assertEquals(unreadable.status, 409);
+      assertEquals((await unreadable.json()).reason, "source_unreadable");
+
       const missing = await harness.memberRequest(
         "GET",
         `/v1/repositories/${crypto.randomUUID()}/branches`,

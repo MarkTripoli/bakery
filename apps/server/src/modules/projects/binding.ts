@@ -367,6 +367,13 @@ export async function resolveRepositoryBinding(
   return { status: "foreign", reason: "repository_scope_mismatch" };
 }
 
+export function isStartBranchProfile(
+  config: { branches: { base: string } },
+  defaultBranch: string,
+): boolean {
+  return config.branches.base !== defaultBranch;
+}
+
 export async function resolveBranchBinding(
   transaction: PgTransactionClient,
   scope: {
@@ -393,16 +400,8 @@ export async function resolveBranchBinding(
   );
   const row = found.rows[0];
   if (!row) return null;
-  const admitted = await admitRepositoryProfile(transaction, scope, row)
-    .catch((error) => {
-      if (error instanceof StandardError && error.code === "STATE_CONFLICT") {
-        return null;
-      }
-      throw error;
-    });
-  if (
-    admitted === null || admitted.config.branches.base === row.default_branch
-  ) return null;
+  const admitted = await admitRepositoryProfile(transaction, scope, row);
+  if (!isStartBranchProfile(admitted.config, row.default_branch)) return null;
   if (admitted.observationId === null) {
     throw new StandardError({
       code: "STATE_CONFLICT",

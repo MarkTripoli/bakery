@@ -415,13 +415,7 @@ async function inspectConnectedRepository(
     scope,
     signal,
     branch,
-  ).catch((error) => {
-    if (
-      branch !== undefined && error instanceof StandardError &&
-      error.params?.reason === "source_unreadable"
-    ) startBranchRefusal("branch_not_found");
-    throw error;
-  });
+  );
   try {
     return await inspectTrustedRepositorySource(
       scope,

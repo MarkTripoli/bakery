@@ -260,6 +260,15 @@ export async function fetchConnectedRepositorySnapshot(
         `refs/heads/${branch ?? row.defaultBranch}`,
       ], signal).catch(async (error) => {
         if (await packReachedSizeCap(directory)) sourceTooLarge();
+        if (
+          branch !== undefined && error instanceof StandardError &&
+          error.params?.reason === "source_unreadable"
+        ) {
+          throw new StandardError({
+            code: "STATE_CONFLICT",
+            params: { reason: "branch_not_found" },
+          });
+        }
         throw error;
       });
     } finally {
