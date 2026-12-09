@@ -9966,5 +9966,22 @@
   "tasks.run.line.sessionsWait": "Waiting for a free seat: {inUse, number} of {capacity, plural, one {# seat} other {# seats}} working. It starts when one frees up.",
   "tasks.run.line.counterWait.openPullRequests": "Waiting at {seat}: {inUse, number} of {capacity, plural, one {# open pull request} other {# open pull requests}}. It starts when one frees up.",
   "tasks.run.line.counterWait.itemsHeld": "Waiting at {seat}: {inUse, number} of {capacity, plural, one {# other run that reached {places} is unfinished} other {# other runs that reached {places} are unfinished}}. It starts when one finishes.",
-  "tasks.run.line.counterWait.itemsWaitingPeople": "Waiting at {seat}: {inUse, number} of {capacity, plural, one {# run waiting on a person} other {# runs waiting on a person}}. It starts when one frees up."
+  "tasks.run.line.counterWait.itemsWaitingPeople": "Waiting at {seat}: {inUse, number} of {capacity, plural, one {# run waiting on a person} other {# runs waiting on a person}}. It starts when one frees up.",
+  "tasks.tools.artifacts.label": "Artifacts",
+  "tasks.tools.artifacts.hint": "Every file this task made, newest first",
+  "tasks.tools.artifacts.list": "Files from this task",
+  "tasks.tools.artifacts.loading": "Loading the files from this task",
+  "tasks.tools.artifacts.empty.title": "The agent hasn't made any files yet",
+  "tasks.tools.artifacts.empty.body": "Briefs, documents, patches, screenshots and reports from this task show up here as the agent makes them.",
+  "tasks.tools.artifacts.error.title": "Can't load the files from this task",
+  "tasks.tools.artifacts.error.body": "Bakery couldn't read this task's file list. Check your connection and try again.",
+  "tasks.tools.artifacts.rowMeta": "{type} · {age}",
+  "tasks.tools.artifacts.back": "Back to the file list",
+  "tasks.tools.artifacts.version": "Version",
+  "tasks.tools.artifacts.latest": "v{revision} (latest)",
+  "tasks.tools.artifacts.versionOf": "v{revision} of {count}",
+  "tasks.tools.artifacts.showLatest": "Show latest",
+  "tasks.tools.artifacts.copyLink": "Copy link",
+  "tasks.tools.artifacts.linkCopied": "Link copied",
+  "tasks.tools.artifacts.openFullPage": "Open full page"
 }

@@ -1,4 +1,11 @@
-import { useEffect, useId, useMemo, useRef, useState } from "react";
+import {
+  type ReactNode,
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { useQuery } from "@tanstack/react-query";
 import * as UI from "@bakery/ui";
 import type {
@@ -52,7 +59,11 @@ export function FileViewer({
   titleOf,
   onView,
   onClose,
+  frame = "dialog",
+  versionControl,
 }: {
+  frame?: "dialog" | "panel";
+  versionControl?: ReactNode;
   artifacts: readonly ArtifactResponse[];
   viewing: ArtifactResponse | null;
   pinned?: Version;
@@ -174,7 +185,7 @@ export function FileViewer({
     if (target) onView?.(target);
   };
   useEffect(() => {
-    if (!open) return;
+    if (!open || frame === "panel") return;
     const page = (event: KeyboardEvent) => {
       if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) {
         return;
@@ -447,6 +458,37 @@ export function FileViewer({
     </>
   );
 
+  if (frame === "panel") {
+    return (
+      <FilePanel
+        actions={
+          <>
+            {textual && (
+              <UI.Button
+                aria-disabled={shownText === undefined}
+                onClick={() => void copy()}
+                variant="quiet"
+              >
+                {copyOutcome ?? t("tasks.fileViewer.copy")}
+              </UI.Button>
+            )}
+            {textual && (
+              <UI.VisuallyHidden role="status">{copyOutcome}</UI.VisuallyHidden>
+            )}
+            {!tooLarge && current.state !== "unpublished" && downloadButton}
+          </>
+        }
+        artifactId={artifact.id}
+        body={body()}
+        heading={heading}
+        icon={icon}
+        meta={meta}
+        onBack={onClose}
+        taskId={taskId}
+        versionControl={versionControl}
+      />
+    );
+  }
   return (
     <UI.Dialog
       dismissLabel={t("tasks.fileViewer.close")}
@@ -483,5 +525,79 @@ export function FileViewer({
     >
       {open && body()}
     </UI.Dialog>
+  );
+}
+
+function FilePanel(
+  {
+    actions,
+    artifactId,
+    body,
+    heading,
+    icon,
+    meta,
+    onBack,
+    taskId,
+    versionControl,
+  }: Readonly<{
+    actions: ReactNode;
+    artifactId: string;
+    body: ReactNode;
+    heading: string;
+    icon: UI.IconGlyphName;
+    meta: string;
+    onBack: () => void;
+    taskId: string;
+    versionControl?: ReactNode;
+  }>,
+) {
+  const { translate: t } = useI18n();
+  const [linkCopied, setLinkCopied] = useState<boolean | null>(null);
+  const path = `/tasks/${taskId}/artifacts/${artifactId}`;
+  useEffect(() => setLinkCopied(null), [artifactId]);
+  const copyLink = async () => {
+    try {
+      await navigator.clipboard.writeText(new URL(path, location.href).href);
+      setLinkCopied(true);
+    } catch {
+      setLinkCopied(false);
+    }
+  };
+  const linkOutcome = linkCopied === null ? null : t(
+    linkCopied
+      ? "tasks.tools.artifacts.linkCopied"
+      : "tasks.fileViewer.copyFailed",
+  );
+  return (
+    <UI.PaneSection data-ui-region="tool-artifacts-viewer">
+      <UI.Stack gap="compact">
+        <UI.Inline variant="between">
+          <UI.Inline gap="compact">
+            <UI.IconButton
+              label={t("tasks.tools.artifacts.back")}
+              onClick={onBack}
+              variant="compact"
+            >
+              <UI.IconGlyph name="back" />
+            </UI.IconButton>
+            <UI.IconGlyph name={icon} />
+            <UI.Heading level="section">{heading}</UI.Heading>
+          </UI.Inline>
+          <UI.Link href={path} variant="button">
+            {t("tasks.tools.artifacts.openFullPage")}
+          </UI.Link>
+        </UI.Inline>
+        <UI.Inline gap="compact">
+          {versionControl}
+          {actions}
+          <UI.Button onClick={() => void copyLink()} variant="quiet">
+            {linkOutcome ?? t("tasks.tools.artifacts.copyLink")}
+          </UI.Button>
+          <UI.VisuallyHidden role="status">{linkOutcome}</UI.VisuallyHidden>
+        </UI.Inline>
+        {meta && <UI.Text variant="muted">{meta}</UI.Text>}
+        {body}
+      </UI.Stack>
+    </UI.PaneSection>
   );
 }
