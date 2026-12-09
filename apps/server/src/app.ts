@@ -97,6 +97,7 @@ import {
 } from "./modules/integrations/index.ts";
 import { createGitHubReferenceClient } from "./modules/integrations/providers/github/reference-client.ts";
 import { createReferenceReader } from "./modules/integrations/providers/github/reference-reads.ts";
+import { createLinearReferenceReader } from "./modules/integrations/providers/linear/reference-reads.ts";
 import { createReferenceAuthority } from "./modules/work/task-references.ts";
 import { createProviderRequestPort } from "./modules/integrations/credential-port.ts";
 import { PROVIDERS } from "./modules/integrations/registry.ts";
@@ -589,9 +590,15 @@ export function createApp(options: {
       ? { blobStore: new ScopedOrganizationBlobStore(skillFileStore) }
       : {}),
   });
+  const linearReferenceReader = createLinearReferenceReader({
+    database: options.pgDatabase,
+    secretsKey: options.config.secretsKey,
+    fetch: options.referenceFetch,
+  });
   const taskRegistry = createTaskActionRegistry(
     options.taskHandlers ??
       createWorkTaskHandlers(options.config.auth.secret, {
+        linearReader: linearReferenceReader,
         budget: options.config.budget,
         agentSpawn: options.config.agentSpawn,
         storageLocalRoot: options.config.storageLocalRoot?.root,
@@ -607,6 +614,7 @@ export function createApp(options: {
           broker: installationTokenBroker,
           client: createGitHubReferenceClient(options.referenceFetch),
         }),
+        linearReferenceReader,
       ),
       commandRunner: createPostgresCommandRunner(),
     },

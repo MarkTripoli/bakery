@@ -27,6 +27,7 @@ export type PromptChipDetail = Readonly<{
   facts?: string;
   gets: string;
   href?: string;
+  open?: string;
 }>;
 
 export type PromptChip = Readonly<{
@@ -370,7 +371,7 @@ function ChipCard(
             rel="noopener noreferrer"
             target="_blank"
           >
-            {labels.open}
+            {detail.open ?? labels.open}
           </a>
         )}
         {chip.source === undefined ? null : (

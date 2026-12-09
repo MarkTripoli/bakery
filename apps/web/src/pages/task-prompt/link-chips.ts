@@ -1,14 +1,19 @@
 import type { PromptChip, PromptSegment } from "@bakery/ui";
 import {
-  MAX_TASK_REFERENCES,
   matchReferenceUrl,
+  MAX_TASK_REFERENCES,
   referenceHref,
   referenceLabel,
   type ReferenceType,
 } from "@bakery/contracts/references";
 import type { Translator } from "@bakery/i18n";
 import type { ResolvedReference } from "../../api/client.ts";
-import { glyphOf, nameOf, NOUN_KEYS } from "./reference-menu.tsx";
+import {
+  glyphOf,
+  nameOf,
+  NOUN_KEYS,
+  providerNameOf,
+} from "./reference-menu.tsx";
 
 const URL_START = /^https?:\/\//i;
 const LOOKUP_BATCH = 20;
@@ -17,6 +22,7 @@ const GETS_KEYS = {
   "github.issue": "tasks.composer.prompt.getsIssue",
   "github.pull_request": "tasks.composer.prompt.getsIssue",
   "github.repository": "tasks.composer.prompt.getsRepository",
+  "linear.issue": "tasks.composer.prompt.getsIssue",
 } as const;
 
 const STATE_KEYS = {
@@ -63,7 +69,9 @@ function lookingChip(
     source,
     detail: {
       kind: t(NOUN_KEYS[target.type]),
-      gets: t("tasks.composer.prompt.getsLooking"),
+      gets: t("tasks.composer.prompt.getsLooking", {
+        provider: providerNameOf(target.type),
+      }),
     },
   };
 }
@@ -113,6 +121,7 @@ export function answeredChip(
   if (!isKnown(type)) return { ...chip, state: "resolved" };
   const target = { type, key: chip.key };
   const noun = t(NOUN_KEYS[type]);
+  const provider = providerNameOf(type);
   const href = answer?.href ?? referenceHref(target) ?? undefined;
   const base = { ...chip, source: chip.source };
   if (answer?.status === "no_access" || answer?.status === "not_found") {
@@ -138,10 +147,13 @@ export function answeredChip(
         kind: noun,
         title: referenceLabel(target),
         facts: denied
-          ? t(reason ?? "tasks.composer.prompt.reasonNotConnected")
-          : t("tasks.composer.prompt.factNotFound"),
+          ? t(reason ?? "tasks.composer.prompt.reasonNotConnected", {
+            provider,
+          })
+          : t("tasks.composer.prompt.factNotFound", { provider }),
         gets: t("tasks.composer.prompt.getsLink"),
         href,
+        open: t("tasks.composer.prompt.cardOpenIn", { provider }),
       },
     };
   }
@@ -164,11 +176,12 @@ export function answeredChip(
         kind: t(NOUN_KEYS[sent]),
         title: title ?? undefined,
         facts: [
-          stateKey === undefined ? null : t(stateKey),
-          answer.key.split(/[#!]/)[0],
-        ].filter((part) => part !== null).join(" · "),
+          stateKey === undefined ? answer.state : t(stateKey),
+          sent === "linear.issue" ? null : answer.key.split(/[#!]/)[0],
+        ].filter((part) => part !== null && part !== "").join(" · "),
         gets: t(GETS_KEYS[sent]),
         href: answer.href ?? href,
+        open: t("tasks.composer.prompt.cardOpenIn", { provider }),
       },
     };
   }
@@ -179,8 +192,9 @@ export function answeredChip(
     state: "resolved",
     detail: {
       kind: noun,
-      gets: t("tasks.composer.prompt.getsUnavailable"),
+      gets: t("tasks.composer.prompt.getsUnavailable", { provider }),
       href,
+      open: t("tasks.composer.prompt.cardOpenIn", { provider }),
     },
   };
 }

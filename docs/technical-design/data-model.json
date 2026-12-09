@@ -935,6 +935,105 @@
       ]
     },
     {
+      "group": "Projects",
+      "name": "repository_preview_commands",
+      "purpose": "One repository's preview dev command: the command and port an admin set, and the default read from the repository files",
+      "fields": [
+        {
+          "name": "organization_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "organizations"
+        },
+        {
+          "name": "repository_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "repositories"
+        },
+        {
+          "name": "version",
+          "type": "int",
+          "nullable": false,
+          "references": null,
+          "description": "Starts at 1 while no admin has saved the setting; each save increments it and must name it as If-Match."
+        },
+        {
+          "name": "command",
+          "type": "text",
+          "nullable": true,
+          "references": null,
+          "description": "The command an admin set; null means use the default."
+        },
+        {
+          "name": "port",
+          "type": "int",
+          "nullable": true,
+          "references": null,
+          "description": "The port an admin set; null means find it automatically."
+        },
+        {
+          "name": "default_command",
+          "type": "text",
+          "nullable": true,
+          "references": null,
+          "description": "The command read from the repository files at the latest default-branch inspection."
+        },
+        {
+          "name": "default_source",
+          "type": "text",
+          "nullable": true,
+          "references": null,
+          "description": "package.json or deno.json, the file the default came from."
+        },
+        {
+          "name": "default_readable",
+          "type": "boolean",
+          "nullable": false,
+          "references": null,
+          "description": "False when package.json could not be read at the latest inspection."
+        },
+        {
+          "name": "default_observed_at",
+          "type": "timestamptz",
+          "nullable": true,
+          "references": null,
+          "description": "When the default was last recorded."
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "references": null
+        },
+        {
+          "name": "updated_at",
+          "type": "timestamptz",
+          "nullable": true,
+          "references": null,
+          "description": "When an admin last saved the setting."
+        },
+        {
+          "name": "updated_by",
+          "type": "uuid",
+          "nullable": true,
+          "references": "principals",
+          "description": "Admin who last saved the setting."
+        }
+      ],
+      "constraints": "PRIMARY KEY(organization_id,repository_id). Not part of the repository profile, so a save changes no profile digest; validation and compare-and-swap on version are enforced in TypeScript.",
+      "scopedReferences": [
+        {
+          "fields": [
+            "organization_id",
+            "repository_id"
+          ],
+          "references": "repositories(organization_id,id)",
+          "nullable": false
+        }
+      ]
+    },
+    {
       "group": "Conversation",
       "name": "conversations",
       "purpose": "Shared discussion with an immutable authorization boundary",

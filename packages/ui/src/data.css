@@ -1042,7 +1042,7 @@
   background: var(--bg-selected);
 }
 .ui-task-queue__table .ui-task-queue__row[data-selected] td:first-child {
-  border-inline-start: var(--border-emphasis) solid var(--accent);
+  border-inline-start: var(--border-emphasis) solid var(--foreground);
 }
 .ui-task-queue__link {
   color: var(--ink-primary);
@@ -1228,7 +1228,7 @@
 }
 .ui-theme-choice[data-state="selected"],
 .ui-theme-choice:has(input:checked) {
-  border-color: var(--accent);
+  border-color: var(--foreground);
 }
 .ui-theme-choice:has(input:focus-visible) {
   outline: var(--focus-width) solid var(--accent);
@@ -2737,7 +2737,7 @@
   border-radius: var(--radius-sm);
   /* A ring just outside the tile: it marks it without changing its size or its
      place, and leaves the text clear of the line. */
-  outline: var(--border-emphasis) solid var(--accent);
+  outline: var(--border-emphasis) solid var(--foreground);
   outline-offset: var(--space-1);
 }
 @media (pointer: coarse) {

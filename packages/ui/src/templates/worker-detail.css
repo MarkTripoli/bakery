@@ -64,7 +64,7 @@
 }
 .ui-worker-detail__navigation [data-selected] {
   background: var(--bg-selected);
-  color: var(--accent);
+  color: var(--foreground);
   font: var(--text-list);
 }
 .ui-worker-detail__rail > .ui-text {
@@ -174,8 +174,8 @@
   border-block-end: var(--border-emphasis) solid transparent;
 }
 .ui-worker-detail__tabs [data-selected] {
-  color: var(--accent);
-  border-color: var(--accent);
+  color: var(--foreground);
+  border-color: var(--foreground);
   font: var(--text-list);
   font-weight: var(--weight-semibold);
 }

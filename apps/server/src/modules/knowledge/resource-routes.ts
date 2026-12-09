@@ -1175,7 +1175,7 @@ function registerStorageActions(
       name: A.StorageFolderEntriesList,
       method: HttpMethod.Get,
       path: "/v1/storage/folders/:id/entries",
-      input: contractSchemas.CursorQuery,
+      input: contractSchemas.StorageFolderEntriesQuery,
       output: contractSchemas["Page<StorageFolderItem>"],
       policy: readPolicy,
       handler: async (context, input) =>
