@@ -22,6 +22,7 @@ export type TextInputProps = {
   name: string;
   min?: number;
   max?: number;
+  monospace?: boolean;
   step?: number;
   onBlur?: () => void;
   onChange: (value: string) => void;
@@ -45,6 +46,7 @@ export function TextInput(
     name,
     min,
     max,
+    monospace = false,
     step,
     onBlur,
     onChange,
@@ -76,7 +78,9 @@ export function TextInput(
         aria-describedby={description}
         aria-invalid={invalid || undefined}
         autoComplete={autoComplete}
-        className="ui-text-input"
+        className={monospace
+          ? "ui-text-input ui-text-input--mono"
+          : "ui-text-input"}
         disabled={disabled}
         id={id}
         inputMode={inputMode}
