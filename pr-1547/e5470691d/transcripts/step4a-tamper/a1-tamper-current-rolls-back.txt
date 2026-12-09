@@ -1,0 +1,38 @@
+$ docker exec bk1425-box sh -c <tamper script>
+== before
+== current -> releases/0.0.0-build.b0000000000b-linux-x64
+0.0.0-build.3fe9ccca7244-linux-x64
+0.0.0-build.b0000000000b-linux-x64
+09b9c007c7e72840327e0a36fc39a1f457d66c0b09ab690c5dc84982ab5b07b0  /var/lib/bakery-worker/releases/0.0.0-build.b0000000000b-linux-x64/bakery-worker
+tamper: append bytes to active release binary
+ff51dc6db80b7878340de9ae39db953e7f82e9efd263c13527ff0bed7165eb3e  /var/lib/bakery-worker/releases/0.0.0-build.b0000000000b-linux-x64/bakery-worker
+== restart service
+04:40:52
+== after
+== current -> releases/0.0.0-build.3fe9ccca7244-linux-x64
+0.0.0-build.3fe9ccca7244-linux-x64
+0.0.0-build.b0000000000b-linux-x64
+== state
+total 36
+drwx------ 1 bakery-worker bakery-worker 332 Dec  9 04:41 .
+drwx------ 1 bakery-worker bakery-worker 256 Dec  9 04:40 ..
+-rw------- 1 bakery-worker bakery-worker   0 Dec  9 04:29 .worker.lock
+drwx------ 1 bakery-worker bakery-worker   0 Dec  9 04:31 accounts
+drwx------ 1 bakery-worker bakery-worker   0 Dec  9 04:40 acp-probe
+drwx------ 1 bakery-worker bakery-worker   0 Dec  9 04:40 mcp-stdio
+drwx------ 1 bakery-worker bakery-worker   0 Dec  9 04:29 native-executions
+-rw------- 1 bakery-worker bakery-worker 300 Dec  9 04:41 registration.json
+-rw------- 1 bakery-worker bakery-worker   0 Dec  9 04:29 registration.json.lock
+drwx------ 1 bakery-worker bakery-worker  62 Dec  9 04:31 skill-materialization-v1
+-rw------- 1 bakery-worker bakery-worker 131 Dec  9 04:29 spool.json
+-rw------- 1 bakery-worker bakery-worker   0 Dec  9 04:29 spool.json.lock
+-rw------- 1 bakery-worker bakery-worker  39 Dec  9 04:40 update-rolled-back.json
+update-rolled-back.json: {"version":"0.0.0-build.b0000000000b"}
+== trust
+{"serverOrigin":"http://localhost:38907","keyId":"build-102bed9e33508493","publicKey":"zYswLlGFurYoLJkkpBJO0rAzMcZy3sKB7fB1NBVcNfo="}
+
+== previous: {"name":"0.0.0-build.3fe9ccca7244-linux-x64"}
+== service: active NRestarts=0 MainPID=1059
+Dec 09 04:40:52 proof-box systemd[1]: Started bakery-worker.service - Bakery native worker.
+Dec 09 04:40:58 proof-box bakery-worker-start[1194]: {"component":"worker","event":"plugin_jobs_unavailable","reasons":["plugin jobs are not enabled on this worker"]}
+exit=0

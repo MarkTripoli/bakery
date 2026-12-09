@@ -1,0 +1,22 @@
+Script started on 2026-12-09 04:29:25+00:00 [COMMAND="npx -y http://localhost:38907/v1/worker/link.tgz link --server http://localhost:38907 --code XXXX-XXXX; echo LINK_EXIT=$?; exit" <not executed on terminal>]
+y
+\[1G[0K|[1G[0K/[1G[0K-[1G[0K\[1G[0K|[1G[0K/[1G[0K-[1G[0K\[1G[0K|[1G[0K/[1G[0K-[1G[0K\[1G[0K|[1G[0K/[1G[0K-[1G[0K\[1G[0K|[1G[0K/[1G[0K-[1G[0K\[1G[0K|[1G[0K/[1G[0K-[1G[0K\[1G[0K|[1G[0K/[1G[0K-[1G[0K\[1G[0K|[1G[0K/[1G[0K-[1G[0K\[1G[0K|[1G[0K/[1G[0K-[1G[0K\[1G[0K|[1G[0K/[1G[0K-[1G[0K\[1G[0K|[1G[0K/[1G[0K-[1G[0K\[1G[0K|[1G[0K/[1G[0K-[1G[0K\[1G[0K|[1G[0K/[1G[0K-[1G[0K\[1G[0K|[1G[0K/[1G[0K-[1G[0K\[1G[0K|[1G[0K/[1G[0K-[1G[0K\[1G[0K|[1G[0K/[1G[0K-[1G[0K\[1G[0K|[1G[0K/[1G[0K-[1G[0K\[1G[0K|[1G[0K/[1G[0K-[1G[0K\[1G[0K|[1G[0K/[1G[0K-[1G[0K\[1G[0K|[1G[0K/[1G[0K-[1G[0K\[1G[0K|[1G[0K/[1G[0K-[1G[0K\[1G[0K|[1G[0K/[1G[0K-[1G[0K\[1G[0K|[1G[0K/[1G[0K-[1G[0K\[1G[0K|[1G[0K/[1G[0K-[1G[0K\[1G[0K|[1G[0K/[1G[0K-[1G[0K\[1G[0K|[1G[0K/[1G[0K-[1G[0K\[1G[0K|[1G[0K/[1G[0K-[1G[0K\[1G[0K|[1G[0K/[1G[0K-[1G[0K\[1G[0K|[1G[0K/[1G[0K-[1G[0K\[1G[0K|[1G[0K/[1G[0K-[1G[0K\[1G[0K|[1G[0K/[1G[0K-[1G[0KBakery worker · link this machine
+
+  Organization   Personal
+  Machine        proof-box
+  Tasks at once  1
+  This computer  Linux x86_64
+
+This installs the worker, adds the service bakery-worker
+(asks for your password once) and starts it.
+
+[1G[0JLink this machine? [y/N] [26Gy
+
+✓ Installed worker 0.0.0-build.3fe9ccca7244
+✓ Service started
+✓ Connected to Bakery
+
+proof-box is linked.
+\[1G[0KLINK_EXIT=0
+
+Script done on 2026-12-09 04:30:07+00:00 [COMMAND_EXIT_CODE="0"]
