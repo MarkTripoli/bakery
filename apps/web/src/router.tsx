@@ -30,6 +30,7 @@ import {
   RoutePending,
 } from "./shell/AppLayout.tsx";
 import { ROUTE_PENDING_MS } from "./shell/page-skeleton-variant.ts";
+import { parseHostParam } from "./pages/projects/check-hosts-state.ts";
 import { TasksPage } from "./pages/TasksPage.tsx";
 import { IssuePage } from "./pages/IssuePage.tsx";
 import { ProjectsPage } from "./pages/ProjectsPage.tsx";
@@ -2600,6 +2601,11 @@ const repositoryRoute = createRoute({
       ? search.check
       : undefined,
     settings: search.settings === true ? true : undefined,
+    ...(search.hosts === "allow" ? { hosts: "allow" as const } : {}),
+    ...(typeof search.host === "string" &&
+        parseHostParam(search.host).length > 0
+      ? { host: parseHostParam(search.host).join(",") }
+      : {}),
   }),
   beforeLoad: ({ context, location }) =>
     requireSession(context.session, location),
