@@ -5,8 +5,8 @@ import {
   readJson,
   REQUEST_TIMEOUT_MS,
   type Transport,
-} from "./github-transport.ts";
-import { RepositoryFullNameSchema } from "./github-app.ts";
+} from "../../github-transport.ts";
+import { RepositoryFullNameSchema } from "../../github-app.ts";
 
 export const REFERENCE_PAGE_SIZE = 100;
 const MAX_ITEM_BYTES = 1_048_576;

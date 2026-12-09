@@ -9,9 +9,9 @@ import {
   type PgDatabase,
   type PgTransactionClient,
   withPgTransaction,
-} from "../../platform/database.ts";
-import { spendRateLimitAttempt } from "../auth/adapters/rate-limit-postgres.ts";
-import { accessScopeClause } from "../auth/application/bindings.ts";
+} from "../../../../platform/database.ts";
+import { spendRateLimitAttempt } from "../../../auth/adapters/rate-limit-postgres.ts";
+import { accessScopeClause } from "../../../auth/application/bindings.ts";
 import type {
   LocatedRepository,
   ReferenceDetail,
@@ -19,19 +19,19 @@ import type {
   ReferenceReader,
   RepositoryHandle,
   RepositoryScope,
-} from "../work/reference-reader.ts";
-import { readAppCredentials } from "./callbacks.ts";
-import { authorityVerdict, forgetFailedToken } from "./fact-reads.ts";
-import type { GitHubPermissions } from "./github-app.ts";
-import type { GitHubReferenceClient } from "./github-reference-client.ts";
-import { GitHubReadFailure } from "./github-transport.ts";
+} from "../../../work/reference-reader.ts";
+import { readAppCredentials } from "../../callbacks.ts";
+import { authorityVerdict, forgetFailedToken } from "../../fact-reads.ts";
+import type { GitHubPermissions } from "../../github-app.ts";
+import type { GitHubReferenceClient } from "./reference-client.ts";
+import { GitHubReadFailure } from "../../github-transport.ts";
 import {
   issueDocument,
   pullRequestDocument,
   type ReferenceDocument,
   repositoryDocument,
 } from "./reference-documents.ts";
-import type { InstallationTokenBroker } from "./token-broker.ts";
+import type { InstallationTokenBroker } from "../../token-broker.ts";
 
 const REFERENCE_PERMISSIONS: Readonly<
   Record<ReferenceType, Readonly<GitHubPermissions>>

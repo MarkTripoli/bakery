@@ -4,8 +4,8 @@ import {
   type GitHubReferenceItem,
   type GitHubReferenceRepository,
   REFERENCE_PAGE_SIZE,
-} from "./github-reference-client.ts";
-import { GitHubReadFailure } from "./github-transport.ts";
+} from "./reference-client.ts";
+import { GitHubReadFailure } from "../../github-transport.ts";
 
 export const REFERENCE_BODY_MAX = 40_000;
 export const REFERENCE_COMMENT_MAX = 4_000;

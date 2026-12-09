@@ -4,11 +4,11 @@ import {
   referenceHref,
   referenceLabel,
 } from "../../packages/contracts/src/references.ts";
-import { createGitHubReferenceClient } from "../../apps/server/src/modules/integrations/github-reference-client.ts";
+import { createGitHubReferenceClient } from "../../apps/server/src/modules/integrations/providers/github/reference-client.ts";
 import {
   pullRequestDocument,
   repositoryDocument,
-} from "../../apps/server/src/modules/integrations/reference-documents.ts";
+} from "../../apps/server/src/modules/integrations/providers/github/reference-documents.ts";
 
 Deno.test("only GitHub issue, pull request and repository links are references (#1531)", () => {
   const matched = (url: string) => {

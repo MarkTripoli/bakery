@@ -95,8 +95,8 @@ import {
   type GitHubAppClient,
   type InstallationTokenBroker,
 } from "./modules/integrations/index.ts";
-import { createGitHubReferenceClient } from "./modules/integrations/github-reference-client.ts";
-import { createReferenceReader } from "./modules/integrations/reference-reads.ts";
+import { createGitHubReferenceClient } from "./modules/integrations/providers/github/reference-client.ts";
+import { createReferenceReader } from "./modules/integrations/providers/github/reference-reads.ts";
 import { createReferenceAuthority } from "./modules/work/task-references.ts";
 import { createProviderRequestPort } from "./modules/integrations/credential-port.ts";
 import { PROVIDERS } from "./modules/integrations/registry.ts";
