@@ -3,8 +3,15 @@
   "description": "Route reference ledger: every production route in routeCoverage maps to Paper frames and golden cases, or records why it cannot. See README.md in this directory.",
   "entries": [
     {
-      "routeId": "status",
+      "routeId": "home",
       "path": "/",
+      "status": "no-mock",
+      "rationale": "Redirects to the New task page, so a bookmark or a link to the app's address lands on the first menu item. It renders no UI of its own, so there is no artboard to match.",
+      "frames": []
+    },
+    {
+      "routeId": "status",
+      "path": "/status",
       "status": "no-mock",
       "rationale": "Production health/readiness probe page (HealthPage). Searched artboards.txt (all 514 Paper artboards, 2026-10-07) for health|status|readiness|probe: only E-0 SM-0 '07 · Applications & worker health' matches, which depicts the Applications/workers surface, not the readiness probe this route renders.",
       "frames": []

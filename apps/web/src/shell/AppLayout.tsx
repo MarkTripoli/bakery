@@ -45,7 +45,7 @@ import {
 import { HeldBanner } from "./HeldBanner.tsx";
 import { UpdateNotices, UpdatingPage, useUpdateWatch } from "./UpdateWatch.tsx";
 import { OrganizationSettingsNavigation } from "./OrganizationSettingsNavigation.tsx";
-import { useShellViewport } from "../app/responsive.ts";
+import { useLabelledSidebarFits, useShellViewport } from "../app/responsive.ts";
 import {
   isAuthEntryPath,
   isSettingsPath,
@@ -389,6 +389,7 @@ function ShellFrame() {
   const slots = useShellSlotTargets();
   const { translate } = useI18n();
   const viewport = useShellViewport();
+  const labelledSidebarFits = useLabelledSidebarFits();
   const navigate = useNavigate();
   const priorPath = useRef<string | null>(null);
   // Match the presented Outlet, not the URL of a still-pending destination.
@@ -531,7 +532,8 @@ function ShellFrame() {
     : "rail";
   const sidebarVariant = viewport === "phone"
     ? "drawer"
-    : viewport === "tablet" || sidebarCollapsed
+    : viewport === "tablet" && !labelledSidebarFits ||
+        viewport !== "tablet" && sidebarCollapsed
     ? "compact"
     : "labelled";
   const fixtureSettings = pathname === "/__fixtures__/settings" ||

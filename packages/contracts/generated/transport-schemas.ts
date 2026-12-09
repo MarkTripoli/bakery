@@ -2472,7 +2472,7 @@ const transportSchemas = {
             "min": 5,
             "max": 300
           },
-          "description": "Requested lease duration in seconds for the renewed lease, bounded to 5-300 seconds; the default lease TTL used elsewhere is 45 seconds."
+          "description": "Requested lease duration in seconds for the renewed lease, bounded to 5-300 seconds; the default lease TTL used elsewhere is 300 seconds."
         },
         {
           "name": "workerSessionId",
@@ -4659,7 +4659,27 @@ const transportSchemas = {
           "bounds": {
             "maxLength": 200
           },
-          "description": "Case-insensitive bounded text matched against task titles and descriptions."
+          "description": "Case-insensitive bounded text matched against task titles, descriptions and repository names."
+        },
+        {
+          "name": "view",
+          "type": "enum",
+          "enum": [
+            "needs_you",
+            "working",
+            "done"
+          ],
+          "required": false,
+          "description": "Group of lifecycle statuses to include: needs_you is draft, waiting_input, blocked and failed; working is queued and active; done is completed and canceled."
+        },
+        {
+          "name": "creator",
+          "type": "enum",
+          "enum": [
+            "me"
+          ],
+          "required": false,
+          "description": "Set to me to include only tasks the caller created; omitted means everyone's."
         }
       ],
       "pagination": "pagination",
@@ -25836,7 +25856,8 @@ const transportSchemas = {
         "baseSha",
         "approvalPolicy",
         "planningOnly",
-        "stopped"
+        "stopped",
+        "createdByName"
       ],
       "fieldTypes": {
         "id": "uuid",
@@ -25863,7 +25884,8 @@ const transportSchemas = {
         "baseSha": "gitSha|null",
         "approvalPolicy": "json|null",
         "planningOnly": "boolean",
-        "stopped": "boolean"
+        "stopped": "boolean",
+        "createdByName": "string"
       },
       "nullableFields": [
         "repositoryId",
@@ -25904,7 +25926,8 @@ const transportSchemas = {
         "baseSha": "Exact inspected commit frozen at task creation.",
         "approvalPolicy": "Stage policy snapshot chosen at creation; null reads as the legacy policy where the plan stage is automatic.",
         "planningOnly": "Whether the task is planning only and run admission is refused.",
-        "stopped": "True when the current run ended because a workflow stopped it or a sign-off was rejected, sent back or left unanswered, and no person canceled it."
+        "stopped": "True when the current run ended because a workflow stopped it or a sign-off was rejected, sent back or left unanswered, and no person canceled it.",
+        "createdByName": "Display name of the principal who created the task; sent by tasks.list only."
       },
       "optionalFields": [
         "repositoryProfileId",
@@ -25915,7 +25938,8 @@ const transportSchemas = {
         "baseSha",
         "approvalPolicy",
         "planningOnly",
-        "stopped"
+        "stopped",
+        "createdByName"
       ]
     },
     "TaskDependency": {

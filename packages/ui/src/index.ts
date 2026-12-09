@@ -231,6 +231,7 @@ export * from "./organisms/QuestionCard.tsx";
 export * from "./organisms/SessionPane.tsx";
 export * from "./organisms/TaskComposerForm.tsx";
 export * from "./organisms/TaskInspector.tsx";
+export * from "./organisms/TaskList.tsx";
 export * from "./organisms/TaskQueue.tsx";
 export * from "./organisms/RunTimeline.tsx";
 export * from "./templates/AuthEntry.tsx";

@@ -1141,7 +1141,7 @@ for (
       await settingsFixture(page);
       await openSettings(page);
       await page.getByLabel("Start work").fill("ready");
-      await page.getByRole("link", { name: "Issues" }).first().click();
+      await page.getByRole("link", { name: "Files" }).first().click();
       await expect(page.getByText("Leave without saving?").first())
         .toBeVisible();
       await expect(page.getByText(/unsaved change/)).toBeVisible();
@@ -1149,7 +1149,7 @@ for (
       await expect(page.getByTestId("issue-settings-page")).toBeVisible();
       // Discard, then leave: no question.
       await page.getByRole("button", { name: "Discard" }).click();
-      await page.getByRole("link", { name: "Issues" }).first().click();
+      await page.getByRole("link", { name: "Files" }).first().click();
       await expect(page.getByTestId("issue-settings-page")).toHaveCount(0);
     });
   });
