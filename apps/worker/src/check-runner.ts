@@ -46,6 +46,18 @@ import {
 import type { ContextDocument } from "./context-document.ts";
 import { contextChangeDetail } from "./harness-context.ts";
 import {
+  CHECK_HOSTS_INVALID_CODE,
+  extractBlockedHosts,
+  readCheckHosts,
+} from "./check-hosts.ts";
+import {
+  type CheckLaunch,
+  type CheckNetwork,
+  CheckNetworkUnavailableError,
+  type CheckNetworkSession,
+  prepareCheckCache,
+} from "./check-network.ts";
+import {
   enforceWorkerFixedPolicy,
   type ExecutionOutcome,
   NativeExecutorError,
@@ -206,6 +218,7 @@ export type CheckExecutorOptions = {
     proof: AttemptProof,
   ) => Promise<AttemptContextSlice>;
   readonly killGroup?: (pid: number, signal: GroupSignal) => void;
+  readonly checkNetwork?: CheckNetwork;
 };
 
 type FixedPolicy = NonNullable<
@@ -237,6 +250,7 @@ export type CheckObservation = {
   readonly durationMs: number;
   readonly outputDigest: string;
   readonly evidence: ArtifactRef;
+  readonly blockedHosts?: readonly string[];
 };
 
 /** Artifact name for one check of one attempt; unique per job, fence and check. */
@@ -400,6 +414,10 @@ type CommandOptions = {
   readonly groupKillExecutable?: string;
   /** Test seam: forwarded to the teardown so a refusal can be injected. */
   readonly killGroup?: (pid: number, signal: GroupSignal) => void;
+  readonly launch?: (
+    argv: readonly string[],
+    environment: Readonly<Record<string, string>>,
+  ) => CheckLaunch;
 };
 
 /** Resolves when `work` settles or after `milliseconds`, whichever is first. */
@@ -427,9 +445,10 @@ async function runCommand(options: CommandOptions): Promise<CommandRun> {
   const startedAt = performance.now();
   let child: SpawnedChild;
   try {
+    const launched = options.launch?.(options.argv, options.environment);
     child = await spawnHarnessProcess({
-      executable: options.argv[0]!,
-      args: options.argv.slice(1),
+      executable: launched?.executable ?? options.argv[0]!,
+      args: launched?.args ?? options.argv.slice(1),
       cwd: options.cwd,
       environment: options.environment,
     });
@@ -590,6 +609,7 @@ type Observed = {
   readonly durationMs: number;
   readonly stdout: TailBuffer | null;
   readonly stderr: TailBuffer | null;
+  readonly blockedHosts?: readonly string[];
 };
 
 function notRun(reason: CheckReason): Observed {
@@ -629,6 +649,49 @@ function observedFrom(
     reason: "exit_nonzero",
     exitCode: run.code >= 1 && run.code <= 255 ? run.code : null,
   };
+}
+
+export const CHECK_RESULT_BUDGET_BYTES = 30_000;
+
+export function trimBlockedHosts(
+  observations: readonly CheckObservation[],
+  measure: (candidate: readonly CheckObservation[]) => number,
+): CheckObservation[] {
+  const trimmed = observations.map((observation) =>
+    observation.blockedHosts === undefined
+      ? observation
+      : { ...observation, blockedHosts: [...observation.blockedHosts] }
+  );
+  while (measure(trimmed) > CHECK_RESULT_BUDGET_BYTES) {
+    let widest = -1;
+    let most = 1;
+    trimmed.forEach((observation, index) => {
+      const count = observation.blockedHosts?.length ?? 0;
+      if (count > most) {
+        most = count;
+        widest = index;
+      }
+    });
+    if (widest < 0) break;
+    (trimmed[widest]!.blockedHosts as string[]).pop();
+  }
+  return trimmed;
+}
+
+function withBlockedHosts(
+  observed: Observed,
+  allowed: readonly string[],
+): Observed {
+  if (observed.result !== "failed" || observed.reason !== "exit_nonzero") {
+    return observed;
+  }
+  const decoded = [observed.stdout, observed.stderr].map((tail) =>
+    tail === null ? "" : new TextDecoder().decode(tail.bytes())
+  ).join("\n");
+  const blockedHosts = extractBlockedHosts(decoded, allowed);
+  return blockedHosts.length === 0
+    ? observed
+    : { ...observed, reason: "blocked_host", blockedHosts };
 }
 
 type InputCheck = {
@@ -692,6 +755,18 @@ async function executeCheck(
   const parsed = readCheckInput(input);
   if ("status" in parsed) return parsed;
   const { revision, checks } = parsed;
+  const hostsRead = readCheckHosts(input?.checkHosts);
+  if (!hostsRead.ok) {
+    return checkFault(CHECK_HOSTS_INVALID_CODE, hostsRead.detail);
+  }
+  const hosts = hostsRead.hosts;
+  if (hosts.length > 0 && options.checkNetwork === undefined) {
+    return checkFault(
+      "CHECK_NETWORK_UNAVAILABLE",
+      "The job lists hosts the checks may reach but this worker has no check boundary to enforce them; no process started.",
+      500,
+    );
+  }
   if (!safeSegment(assignment.attemptId)) {
     return checkFault(
       "CHECK_INPUT_INVALID",
@@ -806,9 +881,14 @@ async function executeCheck(
     worktreeAdded = worktree.added;
     if (worktree.state === "aborted") return provenCanceledOutcome();
 
+    const cache = await prepareCheckCache(
+      options.stateDir,
+      profile.data.repositoryId,
+    );
     const environment = {
       HOME: layout.home,
       TMPDIR: layout.tmp,
+      ...cache.environment,
     };
     if (
       Object.values(environment).some((value) =>
@@ -840,57 +920,82 @@ async function executeCheck(
       } else {
         const argv = planned.argv!;
         const left = Math.max(1, Math.floor(remainingMs()));
-        const resolved = await toolResolves(argv[0]!, {
-          cwd: layout.worktree,
-          environment,
-          deadlineMs: limits.probeMs,
-          drainMs: limits.pumpDrainMs,
-          signal,
-          groupKillExecutable: options.groupKillExecutable,
-          killGroup: options.killGroup,
-        }, { ...limits, probeMs: Math.min(limits.probeMs, left) });
-        if (typeof resolved === "object") {
-          return harnessCanceledOutcome(resolved.teardown);
+        let session: CheckNetworkSession | undefined;
+        try {
+          session = await options.checkNetwork?.open({
+            hosts,
+            attemptRoot: layout.root,
+            worktree: layout.worktree,
+            cacheDirectory: cache.directory,
+            repository: options.repository,
+          });
+        } catch (error) {
+          if (error instanceof CheckNetworkUnavailableError) {
+            return checkFault(
+              "CHECK_NETWORK_UNAVAILABLE",
+              `${error.message}; no process started.`,
+              500,
+            );
+          }
+          throw error;
         }
-        if (!resolved) {
-          observed = notRun("tool_missing");
-        } else {
-          const ruleEnvironment: Record<string, string> =
-            planned.ruleKey !== null && planned.ruleOptions !== null
-              ? {
-                [CHECK_RULE_KEY_ENV]: planned.ruleKey,
-                [CHECK_RULE_OPTIONS_ENV]: planned.ruleOptions,
-              }
-              : {};
-          const run = await runCommand({
-            argv,
+        try {
+          const resolved = await toolResolves(argv[0]!, {
             cwd: layout.worktree,
-            environment: { ...environment, ...ruleEnvironment },
-            // The command's own limit, or what is left of the attempt.
-            deadlineMs: Math.min(
-              options.commandTimeLimitMs,
-              Math.max(1, Math.floor(remainingMs())),
-            ),
-            outputLimitBytes: limits.outputBytes,
-            tailBytes: limits.evidenceStreamBytes,
+            launch: session?.launch,
+            environment,
+            deadlineMs: limits.probeMs,
             drainMs: limits.pumpDrainMs,
             signal,
-            output,
             groupKillExecutable: options.groupKillExecutable,
             killGroup: options.killGroup,
-          });
-          if (run.kind === "aborted") {
-            return harnessCanceledOutcome(run.teardown);
+          }, { ...limits, probeMs: Math.min(limits.probeMs, left) });
+          if (typeof resolved === "object") {
+            return harnessCanceledOutcome(resolved.teardown);
           }
-          // A deadline or output cut whose group kill is unconfirmed may leave a
-          // runaway process writing into the worktree about to be removed.
-          if (
-            run.kind === "finished" && run.breach !== null &&
-            run.teardown.status === "unconfirmed"
-          ) return harnessTeardownFault("CHECK", run.teardown);
-          observed = run.kind === "finished"
-            ? observedFrom(run)
-            : notRun("tool_missing");
+          if (!resolved) {
+            observed = notRun("tool_missing");
+          } else {
+            const ruleEnvironment: Record<string, string> =
+              planned.ruleKey !== null && planned.ruleOptions !== null
+                ? {
+                  [CHECK_RULE_KEY_ENV]: planned.ruleKey,
+                  [CHECK_RULE_OPTIONS_ENV]: planned.ruleOptions,
+                }
+                : {};
+            const run = await runCommand({
+              argv,
+              cwd: layout.worktree,
+              launch: session?.launch,
+              environment: { ...environment, ...ruleEnvironment },
+              // The command's own limit, or what is left of the attempt.
+              deadlineMs: Math.min(
+                options.commandTimeLimitMs,
+                Math.max(1, Math.floor(remainingMs())),
+              ),
+              outputLimitBytes: limits.outputBytes,
+              tailBytes: limits.evidenceStreamBytes,
+              drainMs: limits.pumpDrainMs,
+              signal,
+              output,
+              groupKillExecutable: options.groupKillExecutable,
+              killGroup: options.killGroup,
+            });
+            if (run.kind === "aborted") {
+              return harnessCanceledOutcome(run.teardown);
+            }
+            // A deadline or output cut whose group kill is unconfirmed may leave a
+            // runaway process writing into the worktree about to be removed.
+            if (
+              run.kind === "finished" && run.breach !== null &&
+              run.teardown.status === "unconfirmed"
+            ) return harnessTeardownFault("CHECK", run.teardown);
+            observed = run.kind === "finished"
+              ? withBlockedHosts(observedFrom(run), hosts)
+              : notRun("tool_missing");
+          }
+        } finally {
+          await session?.close();
         }
       }
       if (signal.aborted) return provenCanceledOutcome();
@@ -964,11 +1069,14 @@ async function executeCheck(
         durationMs: observed.durationMs,
         outputDigest,
         evidence,
+        ...(observed.blockedHosts === undefined
+          ? {}
+          : { blockedHosts: observed.blockedHosts }),
       });
     }
 
     const verdict = deriveCheckVerdict(observations, policy.decisions);
-    const result = {
+    const unfitted = {
       allRequired: verdict.allRequired,
       checkRunIds: observations.map((observation) => observation.checkRunId),
       failedCheckIds: [...verdict.failedCheckIds],
@@ -980,6 +1088,16 @@ async function executeCheck(
         trustedCheckerConfigDigest: profile.data.trustedCheckerConfigDigest,
         entries: profile.data.repositoryRules?.entries ?? [],
       }),
+    };
+    const result = {
+      ...unfitted,
+      observations: trimBlockedHosts(
+        observations,
+        (candidate) =>
+          new TextEncoder().encode(
+            JSON.stringify({ ...unfitted, observations: candidate }),
+          ).byteLength,
+      ),
     };
     if (!workerActionOutputSchema(CHECK_ACTION).safeParse(result).success) {
       return checkFault(
@@ -1011,6 +1129,7 @@ export function createCheckExecutor(
     async initialize() {
       await inner.initialize?.();
       await sweepAttempts(options, CHECK_ATTEMPT_SCOPE);
+      await options.checkNetwork?.sweep();
     },
     readinessChecks: inner.readinessChecks?.bind(inner),
     control: inner.control?.bind(inner),

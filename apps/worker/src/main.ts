@@ -32,6 +32,8 @@ import {
 } from "./config.ts";
 import { netGuardInstalled } from "./net-guard.ts";
 import { createCheckExecutor } from "./check-runner.ts";
+import { createCheckNetwork, gatewayConfigured } from "./check-network.ts";
+import { NET_ALLOW_ENVIRONMENT_NAME } from "./net-guard.ts";
 import {
   createClaudeJudgeTransport,
   createHarnessJudgeTransport,
@@ -449,6 +451,13 @@ export async function main(
         commandTimeLimitMs: codingHarness.timeLimitMs,
         redactionSecrets: config.outputRedactionSecrets,
         credentialPaths,
+        checkNetwork: createCheckNetwork({
+          stateDir: config.stateDir,
+          gateway: gatewayConfigured(
+            optionalEnvironmentValue(NET_ALLOW_ENVIRONMENT_NAME),
+          ),
+          bwrap: config.checkBwrap,
+        }),
         // The check executor seeds the attempt's context from the assignment's
         // pins. Without this the executor refuses every assignment that pins
         // inputs, so the reader is not an optimisation: it is the only way a
