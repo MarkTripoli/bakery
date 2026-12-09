@@ -7286,7 +7286,7 @@ Deno.test("a repository's branches are listed with its default branch first, the
         ],
         nextCursor: null,
       });
-      assertEquals(searches, [{ query: "", limit: 50 }]);
+      assertEquals(searches, [{ query: "", limit: 100 }]);
 
       const narrowed = await harness.memberRequest(
         "GET",
@@ -7299,7 +7299,13 @@ Deno.test("a repository's branches are listed with its default branch first, the
         ),
         ["older"],
       );
-      assertEquals(searches.at(-1), { query: "OLD", limit: 5 });
+      assertEquals(searches.at(-1), { query: "OLD", limit: 100 });
+
+      const trimmed = await harness.memberRequest(
+        "GET",
+        `/v1/repositories/${connected.repositoryId}/branches?limit=1`,
+      );
+      assertEquals((await trimmed.json()).items.length, 2);
 
       const mainOnly = await harness.memberRequest(
         "GET",

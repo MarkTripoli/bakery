@@ -3740,7 +3740,7 @@ const transportSchemas = {
           "description": "Most branches searched besides the default branch, which is always listed first when it matches; defaults to 50 and cannot exceed 100."
         }
       ],
-      "description": "Lists the branches of one repository the connected source can read: the default branch first, then the most recently committed to among the first branches the source returns."
+      "description": "Lists the branches of one repository the connected source can read: the default branch first, then the most recently committed to among the first 100 branches matching the search text."
     },
     "RepositoryRoleList": {
       "fields": [

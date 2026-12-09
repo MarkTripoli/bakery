@@ -12,6 +12,7 @@ import {
 type BranchPage = z.output<typeof contractSchemas["Page<RepositoryBranch>"]>;
 
 const DEFAULT_LIMIT = 50;
+const BRANCH_WINDOW = 100;
 
 export function createListRepositoryBranches(
   dependencies: ConnectedRepositoryDependencies,
@@ -45,7 +46,7 @@ export function createListRepositoryBranches(
             owner: source.owner,
             name: source.name,
           },
-          { query, limit: input.limit ?? DEFAULT_LIMIT },
+          { query, limit: BRANCH_WINDOW },
           context.signal,
         )
         : [];
@@ -57,7 +58,8 @@ export function createListRepositoryBranches(
     const others = found.filter((branch) => branch.name !== defaultBranch)
       .sort((left, right) =>
         (right.committedAt ?? "").localeCompare(left.committedAt ?? "")
-      );
+      )
+      .slice(0, input.limit ?? DEFAULT_LIMIT);
     return {
       items: [
         ...(defaultMatches

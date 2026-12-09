@@ -27,7 +27,7 @@ Deno.test("the branch search asks GitHub's GraphQL API with the installation tok
   }, requests));
   const branches = await lister(
     repository,
-    { query: "ma", limit: 7 },
+    { query: "ma", limit: 100 },
     new AbortController().signal,
   );
   assertEquals(branches, [
@@ -45,7 +45,7 @@ Deno.test("the branch search asks GitHub's GraphQL API with the installation tok
   assertEquals(sent.variables, {
     owner: "acme",
     name: "shop",
-    first: 7,
+    first: 100,
     query: "ma",
   });
 });

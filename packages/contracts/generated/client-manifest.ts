@@ -23917,7 +23917,7 @@ export const clientManifest = {
         "id"
       ],
       "additionalProperties": false,
-      "description": "Lists the branches of one repository the connected source can read: the default branch first, then the most recently committed to among the first branches the source returns."
+      "description": "Lists the branches of one repository the connected source can read: the default branch first, then the most recently committed to among the first 100 branches matching the search text."
     },
     "RepositoryRoleList": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
