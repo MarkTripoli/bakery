@@ -7,7 +7,7 @@ ID=/usr/bin/id
 
 usage() {
   printf '%s\n' \
-    'usage: egress.sh --node PATH --script PATH --allow HOST:PORT[,HOST:PORT]... -- LAUNCHER_ARGUMENT... -- COMMAND [ARG]...' \
+    'usage: egress.sh [--bwrap PATH] --node PATH --script PATH --allow HOST:PORT[,HOST:PORT]... -- LAUNCHER_ARGUMENT... -- COMMAND [ARG]...' \
     'runs launch.sh in a network namespace with no route out; only the listed HOST:PORT pairs are reachable, through a relay outside the namespace' \
     'exit 64 on bad usage, exit 70 when the egress boundary cannot be set up; the command never runs without it' >&2
   exit 64
@@ -21,8 +21,10 @@ refuse() {
 node=
 script=
 allow=
+bwrap=
 while [ "$#" -gt 0 ]; do
   case "$1" in
+    --bwrap) [ "$#" -ge 2 ] || usage; bwrap=$2; shift 2 ;;
     --node) [ "$#" -ge 2 ] || usage; node=$2; shift 2 ;;
     --script) [ "$#" -ge 2 ] || usage; script=$2; shift 2 ;;
     --allow) [ "$#" -ge 2 ] || usage; allow=$2; shift 2 ;;
@@ -33,6 +35,11 @@ done
 [ -n "$node" ] && [ -n "$script" ] && [ "$#" -ge 1 ] || usage
 [ -x "$UNSHARE" ] || refuse "no unshare"
 [ -x "$MKTEMP" ] || refuse "no mktemp"
+wrapper=()
+if [ -n "$bwrap" ]; then
+  [[ $bwrap == /* && -x $bwrap ]] || refuse "no bwrap"
+  wrapper=("$bwrap" --die-with-parent --dev-bind / / --)
+fi
 
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P) || refuse "unreadable launcher directory"
 runtime=$("$MKTEMP" -d -t bakery-egress-XXXXXXXX) || refuse "no scratch directory"
@@ -57,17 +64,22 @@ while [ ! -e "$runtime/outer.ready" ]; do
   "$SLEEP" 0.1
 done
 
-"$UNSHARE" --user --map-root-user --net --pid --mount-proc --fork --kill-child -- \
+"${wrapper[@]}" "$UNSHARE" --user --map-root-user --net --pid --mount-proc --fork --kill-child -- \
   /bin/bash "$here/egress-inner.sh" "$node" "$script" "$runtime" "$("$ID" -u)" "$("$ID" -g)" "$here/launch.sh" "$@" &
 sandbox=$!
 
-forward() {
-  local init first
-  init=$sandbox
-  if [ -r "/proc/$sandbox/task/$sandbox/children" ]; then
-    read -r first _ < "/proc/$sandbox/task/$sandbox/children" || true
-    [ -z "$first" ] || init=$first
+first_child() {
+  local first=
+  if [ -r "/proc/$1/task/$1/children" ]; then
+    read -r first _ < "/proc/$1/task/$1/children" || true
   fi
+  printf '%s' "${first:-$1}"
+}
+
+forward() {
+  local init
+  init=$(first_child "$sandbox")
+  [ -z "$bwrap" ] || init=$(first_child "$init")
   kill -s "$1" "$init" 2> /dev/null || true
 }
 trap 'forward TERM' TERM

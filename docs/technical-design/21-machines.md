@@ -305,9 +305,24 @@ missing, unless the machine has systemd 254 or newer, has Bubblewrap at
 with both `bwrap` and `unshare`. The account must also be able to run the
 programs every run uses: `/usr/bin/ldd`, `/bin/sh`, `/usr/bin/git`,
 `/usr/bin/node`, `/usr/bin/true` and `/usr/bin/ip`. A Node.js installed for one user, as nvm
-and mise do, does not provide `/usr/bin/node`. Where AppArmor restricts unprivileged user
-namespaces (`kernel.apparmor_restrict_unprivileged_userns` is 1), those two
-programs need a profile that allows `userns`.
+and mise do, does not provide `/usr/bin/node`.
+
+Where AppArmor restricts unprivileged user namespaces
+(`kernel.apparmor_restrict_unprivileged_userns` is 1, the Ubuntu default),
+`link` gives the worker its own copy of Bubblewrap and leaves the machine's
+settings for every other program as they were. It adds:
+
+- `/usr/lib/bakery-worker/bwrap`, a copy of `/usr/bin/bwrap` owned by root,
+  mode 0750, group `bakery-worker`, so only root and the worker can run it
+- `/etc/apparmor.d/bakery-worker-bwrap`, a profile that allows `userns` for
+  that one path
+- `bakery-worker-bwrap.service` and `bakery-worker-bwrap.path`, which copy
+  `/usr/bin/bwrap` again at boot and whenever an update replaces it
+
+The worker starts its boundary with that copy when it can run it, and the
+sandboxes it makes for each step still use `/usr/bin/bwrap`. To remove all of
+it, stop the worker service and run
+`sudo sh /usr/lib/bakery-worker/remove-bwrap.sh`.
 
 Otherwise the launcher unpacks the payload into
 `.bakery-worker-<payload sha256>` beside itself, or under
