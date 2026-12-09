@@ -9995,5 +9995,6 @@
   "tasks.composer.branch.refusal.source_unreadable": "⟦Ɓàķëŕÿ çôûļð ñôŧ ŕëàð {name} ƒŕôɱ ĜïŧĤûƀ. Çĥëçķ ŧĥë ŕëþôšïŧôŕÿ çôññëçŧïôñ, ŧĥëñ ŧŕÿ àĝàïñ. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ⟧",
   "tasks.composer.branch.refusal.forbidden": "⟦Ôñļÿ àñ àðɱïñ çàñ šŧàŕŧ à ŧàšķ ƒŕôɱ {name}. Þïçķ ŧĥë ðëƒàûļŧ ƀŕàñçĥ ôŕ àšķ àñ àðɱïñ. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çô⟧",
   "tasks.composer.branch.refusal.failed": "⟦Ɓàķëŕÿ çôûļð ñôŧ çĥëçķ {name}. Ŧŕÿ àĝàïñ ôŕ þïçķ àñôŧĥëŕ ƀŕàñçĥ. ŧëšŧ çôþÿ ŧëšŧ çôþÿŧ⟧",
-  "tasks.composer.branch.refusal.timeout": "⟦Çĥëçķïñĝ {name} ïš ŧàķïñĝ ŧôô ļôñĝ. Ŧŕÿ àĝàïñ ïñ à ɱïñûŧë. ŧëšŧ çôþÿ ŧëšŧ çôþ⟧"
+  "tasks.composer.branch.refusal.timeout": "⟦Çĥëçķïñĝ {name} ïš ŧàķïñĝ ŧôô ļôñĝ. Ŧŕÿ àĝàïñ ïñ à ɱïñûŧë. ŧëšŧ çôþÿ ŧëšŧ çôþ⟧",
+  "settings.landing.agents.defaultWithModel": "⟦{name} · {model} ŧëš⟧"
 }

@@ -1778,6 +1778,7 @@
   "settings.landing.agents.title": "Agents",
   "settings.landing.agents.about": "Which AI does the work by default, and the accounts it signs in with.",
   "settings.landing.agents.default": "{name}",
+  "settings.landing.agents.defaultWithModel": "{name} · {model}",
   "settings.landing.agents.none": "No default",
   "settings.landing.connections.about": "GitHub, Linear and Slack: where issues come from and where updates go.",
   "settings.landing.connections.connected": "{count} connected",

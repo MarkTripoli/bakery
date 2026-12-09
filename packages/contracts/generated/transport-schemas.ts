@@ -43706,17 +43706,23 @@ const transportSchemas = {
       "fields": [
         "agentId",
         "name",
-        "state"
+        "state",
+        "model"
       ],
       "fieldTypes": {
         "agentId": "uuid",
         "name": "string",
-        "state": "enum(ready|turned_off|cannot_run_model)"
+        "state": "enum(ready|turned_off|cannot_run_model)",
+        "model": "string|null"
       },
+      "nullableFields": [
+        "model"
+      ],
       "description": "One chosen default agent and whether it can run a model step now.",
       "fieldDescriptions": {
         "agentId": "Chosen agent definition.",
         "name": "The agent's display name.",
+        "model": "Model the agent's active version runs on; null while the agent is turned off or cannot run a model.",
         "state": "ready when runs can use it; turned_off when the agent is disabled; cannot_run_model when it has no active version, no priced way to pay for a model, or may not use one."
       }
     },

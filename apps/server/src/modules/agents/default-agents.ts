@@ -28,7 +28,12 @@ async function choice(
   if (agentId === null) return null;
   const verdict = await judgeDefaultAgent(transaction, organizationId, agentId);
   if (verdict === null) return null;
-  return { agentId, name: verdict.name, state: verdict.state };
+  return {
+    agentId,
+    name: verdict.name,
+    state: verdict.state,
+    model: verdict.model,
+  };
 }
 
 export async function defaultChoices(
@@ -40,7 +45,12 @@ export async function defaultChoices(
   for (const { id } of rows) {
     const verdict = await judgeDefaultAgent(transaction, organizationId, id);
     if (verdict !== null) {
-      choices.push({ agentId: id, name: verdict.name, state: verdict.state });
+      choices.push({
+        agentId: id,
+        name: verdict.name,
+        state: verdict.state,
+        model: verdict.model,
+      });
     }
   }
   return choices;

@@ -9995,5 +9995,6 @@
   "tasks.composer.branch.refusal.source_unreadable": "⟪Bakery could not read {name} from GitHub. Check the repository connection, then try again.⟫",
   "tasks.composer.branch.refusal.forbidden": "⟪Only an admin can start a task from {name}. Pick the default branch or ask an admin.⟫",
   "tasks.composer.branch.refusal.failed": "⟪Bakery could not check {name}. Try again or pick another branch.⟫",
-  "tasks.composer.branch.refusal.timeout": "⟪Checking {name} is taking too long. Try again in a minute.⟫"
+  "tasks.composer.branch.refusal.timeout": "⟪Checking {name} is taking too long. Try again in a minute.⟫",
+  "settings.landing.agents.defaultWithModel": "⟪{name} · {model}⟫"
 }
