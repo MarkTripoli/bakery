@@ -176,6 +176,8 @@
   "shell.navigation.resize.hint": "Drag, or use the arrow keys. Double-click to reset.",
   "shell.navigation.resize.valueText": "{width} pixels",
   "shell.navigation.resize.chip": "{width} px",
+  "shell.navigation.resize.chipRail": "Icons only",
+  "shell.navigation.resize.valueTextRail": "Collapsed to icons",
   "shell.navigation.resize.chipMin": "{width} px · min",
   "shell.navigation.resize.chipMax": "{width} px · max",
   "shell.navigation.resizeMenu": "Resize the menu",

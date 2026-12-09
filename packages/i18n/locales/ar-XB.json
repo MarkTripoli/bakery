@@ -9909,5 +9909,7 @@
   "shell.navigation.resize.chipMin": "⟪{width} px · min⟫",
   "shell.navigation.resize.chipMax": "⟪{width} px · max⟫",
   "settings.landing.issues.about": "⟪Problems and requests from your repositories. Start a task from one.⟫",
-  "shell.navigation.resizeMenu": "⟪Resize the menu⟫"
+  "shell.navigation.resizeMenu": "⟪Resize the menu⟫",
+  "shell.navigation.resize.chipRail": "⟪Icons only⟫",
+  "shell.navigation.resize.valueTextRail": "⟪Collapsed to icons⟫"
 }

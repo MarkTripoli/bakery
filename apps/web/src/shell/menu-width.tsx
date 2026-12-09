@@ -8,7 +8,7 @@ export function useMenuWidth(active: boolean) {
   const width = String(menu.width);
   const resizable = active && menu.resizable;
   const chip = menu.collapsed
-    ? t("shell.navigation.resize.chip", { width })
+    ? t("shell.navigation.resize.chipRail")
     : menu.width <= menu.min
     ? t("shell.navigation.resize.chipMin", { width })
     : menu.width >= menu.max
@@ -26,8 +26,10 @@ export function useMenuWidth(active: boolean) {
           edge="right"
           min={menu.min}
           max={menu.max}
-          value={menu.width}
-          valueText={t("shell.navigation.resize.valueText", { width })}
+          value={menu.collapsed ? menu.min : menu.width}
+          valueText={menu.collapsed
+            ? t("shell.navigation.resize.valueTextRail")
+            : t("shell.navigation.resize.valueText", { width })}
           chipText={chip}
           collapsed={menu.collapsed}
           collapseBelow={UI.MENU_COLLAPSE_BELOW}

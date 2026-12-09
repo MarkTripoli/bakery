@@ -9909,5 +9909,7 @@
   "shell.navigation.resize.chipMin": "⟦{width} þẋ · ɱïñ ŧëš⟧",
   "shell.navigation.resize.chipMax": "⟦{width} þẋ · ɱàẋ ŧëš⟧",
   "settings.landing.issues.about": "⟦Þŕôƀļëɱš àñð ŕëǫûëšŧš ƒŕôɱ ÿôûŕ ŕëþôšïŧôŕïëš. Šŧàŕŧ à ŧàšķ ƒŕôɱ ôñë. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧ⟧",
-  "shell.navigation.resizeMenu": "⟦Ŕëšïžë ŧĥë ɱëñû ŧëš⟧"
+  "shell.navigation.resizeMenu": "⟦Ŕëšïžë ŧĥë ɱëñû ŧëš⟧",
+  "shell.navigation.resize.chipRail": "⟦Ïçôñš ôñļÿ ŧ⟧",
+  "shell.navigation.resize.valueTextRail": "⟦Çôļļàþšëð ŧô ïçôñš ŧëšŧ⟧"
 }
