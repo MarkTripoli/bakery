@@ -428,6 +428,7 @@ export async function openRepositoryInspectionHarness(
       await git(["commit", "-m", "first commit"], work);
       await git(["clone", "--bare", work, bare]);
       return {
+        applicationId: application.id,
         repositoryId: repository.id,
         snapshotSha: await git(["rev-parse", "HEAD"], work),
         async commitTree(
@@ -454,6 +455,16 @@ export async function openRepositoryInspectionHarness(
           await git(["push", bare, "main"], work);
           return await git(["rev-parse", "HEAD"], work);
         },
+        async commitOnBranch(branch: string, path: string, content: string) {
+          await git(["checkout", "-q", "-B", branch], work);
+          await Deno.writeTextFile(`${work}/${path}`, content);
+          await git(["add", "."], work);
+          await git(["commit", "-m", `add ${path}`], work);
+          await git(["push", bare, branch], work);
+          const sha = await git(["rev-parse", "HEAD"], work);
+          await git(["checkout", "-q", "main"], work);
+          return sha;
+        },
         async commit(path: string, content: string) {
           await Deno.writeTextFile(`${work}/${path}`, content);
           await git(["add", "."], work);
@@ -463,11 +474,11 @@ export async function openRepositoryInspectionHarness(
         },
       };
     },
-    async onboard(repositoryId: string) {
+    async onboard(repositoryId: string, branch?: string) {
       const response = await memberRequest(
         "POST",
         `/v1/repositories/${repositoryId}/onboarding-runs`,
-        {},
+        branch === undefined ? {} : { branch },
       );
       assertEquals(response.status, 201);
       return contractSchemas.RepositoryOnboarding.parse(await response.json());

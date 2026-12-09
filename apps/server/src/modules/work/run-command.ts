@@ -12,6 +12,7 @@ import {
 } from "@bakery/contracts/http";
 import {
   type RepositoryVersionedProfileConfig,
+  RepositoryVersionedProfileConfigSchema,
   type RunPlacement,
   RunPlacementSchema,
 } from "@bakery/contracts/repository-inspection";
@@ -71,6 +72,7 @@ import {
   type ScopeProfileDefaults,
   type WorkspaceRequirement,
 } from "@bakery/contracts/scope-profiles";
+import { isStartBranchProfile } from "../projects/binding.ts";
 import { readProjectScopeProfile } from "../projects/scope-profiles.ts";
 import {
   formatMicroUsd,
@@ -178,7 +180,11 @@ type PersistedProfileRow =
     ProfileRow,
     "config" | "observationId" | "observationDigest" | "baseSha"
   >
-  & { config: unknown; active_profile_id: string | null };
+  & {
+    config: unknown;
+    active_profile_id: string | null;
+    default_branch: string;
+  };
 const MAX_RUN_JSON_BYTES = 100_000;
 
 type DependencyRow = {
@@ -838,7 +844,7 @@ async function loadProfile(
   }
   const result = await transaction.query<PersistedProfileRow>(
     `select p.id, p.repository_id, r.application_id, p.revision, p.digest,
-            p.config, r.archived_at, r.active_profile_id
+            p.config, r.archived_at, r.active_profile_id, r.default_branch
        from bakery.repository_profiles p
        join bakery.repositories r
          on r.organization_id = p.organization_id and r.id = p.repository_id
@@ -860,7 +866,14 @@ async function loadProfile(
       params: { reason: "repository_archived" },
     });
   }
-  if (profile.active_profile_id !== profile.id) {
+  const profileConfig = RepositoryVersionedProfileConfigSchema.safeParse(
+    profile.config,
+  );
+  if (
+    profile.active_profile_id !== profile.id &&
+    !(profileConfig.success &&
+      isStartBranchProfile(profileConfig.data, profile.default_branch))
+  ) {
     throw new StandardError({
       code: "STATE_CONFLICT",
       params: { reason: "repository_profile_not_current" },
