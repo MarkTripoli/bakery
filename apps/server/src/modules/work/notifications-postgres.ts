@@ -366,14 +366,6 @@ export async function setNotificationsRead(
 ): Promise<
   { changed: number; unread: number; revision: number; batchId: string | null }
 > {
-  const batch = await transaction.query<{ id: string }>(
-    `insert into bakery.notification_read_batches
-       (organization_id, recipient_id, marks_read)
-     values ($1, $2, $3) returning id`,
-    [scope.organizationId, scope.recipientId, change.read],
-  );
-  const batchId = batch.rows[0]?.id;
-  if (!batchId) throw new Error("NOTIFICATION_READ_BATCH_INSERT_FAILED");
   const updated = await transaction.query<{ id: string }>(
     `with target as (
        select id from bakery.notifications
@@ -386,7 +378,7 @@ export async function setNotificationsRead(
      update bakery.notifications as n
      set read_batch_previous_read_at = n.read_at,
        read_at = case when $4::boolean then now() else null end,
-       revision = n.revision + 1, read_batch_id = $5::uuid
+       revision = n.revision + 1, read_batch_id = null
      from target where n.id = target.id
      returning n.id`,
     [
@@ -394,9 +386,30 @@ export async function setNotificationsRead(
       scope.recipientId,
       [...new Set(change.ids)],
       change.read,
-      batchId,
     ],
   );
+  let batchId: string | null = null;
+  if (updated.rows.length > 0) {
+    const batch = await transaction.query<{ id: string }>(
+      `insert into bakery.notification_read_batches
+         (organization_id, recipient_id, marks_read)
+       values ($1, $2, $3) returning id`,
+      [scope.organizationId, scope.recipientId, change.read],
+    );
+    batchId = batch.rows[0]?.id ?? null;
+    if (!batchId) throw new Error("NOTIFICATION_READ_BATCH_INSERT_FAILED");
+    await transaction.query(
+      `update bakery.notifications set read_batch_id = $3::uuid
+       where organization_id = $1::uuid and recipient_id = $2::uuid
+         and id = any($4::uuid[])`,
+      [
+        scope.organizationId,
+        scope.recipientId,
+        batchId,
+        updated.rows.map((row) => row.id),
+      ],
+    );
+  }
   const count = await readNotificationCount(transaction, scope);
   const newest = await transaction.query<{ revision: number | null }>(
     `select max(revision) as revision from bakery.notifications
@@ -407,7 +420,7 @@ export async function setNotificationsRead(
     changed: updated.rows.length,
     unread: count.unread,
     revision: newest.rows[0]?.revision ?? 1,
-    batchId: updated.rows.length > 0 ? batchId : null,
+    batchId,
   };
 }
 

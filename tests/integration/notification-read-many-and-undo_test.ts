@@ -121,6 +121,16 @@ Deno.test("marking a chosen set read or unread is one press with one undo", asyn
           200,
         );
         assertEquals([nothing.changed, nothing.batchId], [0, null]);
+        const batches = await fixture.pgDatabase.query<{ count: number }>(
+          `select count(*)::int as count from bakery.notification_read_batches
+         where organization_id = $1`,
+          [fixture.organizationId],
+        );
+        assertEquals(
+          batches.rows[0]!.count,
+          2,
+          "a press that changes nothing leaves no batch",
+        );
         assertEquals(await signals(), before + 1, "no change, no signal");
       },
     );
