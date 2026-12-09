@@ -27,8 +27,17 @@ export const CHECK_RELAY_DIRECTORY = "check-relays";
 export const CHECK_CACHE_MAX_BYTES = 8 * 1024 * 1024 * 1024;
 export const CHECK_CACHE_MAX_ENTRIES = 2_000_000;
 export const CHECK_CACHE_MAX_REVISIONS = 4;
+export const CHECK_CACHE_MIN_REVISION_AGE_MS = 6 * 60 * 60 * 1000;
 export const GATEWAY_NONCE_ENVIRONMENT_NAME = "BAKERY_WORKER_GATEWAY_NONCE";
 export const CHECK_RELAY_IDLE_MS = 300_000;
+
+export function takeGatewayNonce(
+  environment: Record<string, string | undefined> = process.env,
+): string | undefined {
+  const nonce = environment[GATEWAY_NONCE_ENVIRONMENT_NAME];
+  delete environment[GATEWAY_NONCE_ENVIRONMENT_NAME];
+  return nonce === undefined || nonce === "" ? undefined : nonce;
+}
 
 const REPOSITORY_KEY = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
 const REVISION_KEY = /^[0-9a-f]{40}$/;
@@ -78,6 +87,7 @@ export type CheckCacheLimits = Readonly<{
   maxBytes?: number;
   maxEntries?: number;
   maxRevisions?: number;
+  minRevisionAgeMs?: number;
 }>;
 
 async function treeExceeds(
@@ -132,6 +142,8 @@ async function pruneRevisionCaches(
   revisionsDirectory: string,
   keep: string,
   maxRevisions: number,
+  minAgeMs: number,
+  now: number,
 ): Promise<void> {
   const names = await readdir(revisionsDirectory);
   const others = await Promise.all(
@@ -142,6 +154,7 @@ async function pruneRevisionCaches(
   );
   others.sort((first, second) => second.modified - first.modified);
   for (const stale of others.slice(Math.max(0, maxRevisions - 1))) {
+    if (now - stale.modified < minAgeMs) continue;
     await rm(join(revisionsDirectory, stale.name), {
       recursive: true,
       force: true,
@@ -186,7 +199,13 @@ export async function prepareCheckCache(
   if (trust === "revision") {
     const now = new Date();
     await utimes(directory, now, now);
-    await pruneRevisionCaches(revisionsDirectory, scope.revision, maxRevisions);
+    await pruneRevisionCaches(
+      revisionsDirectory,
+      scope.revision,
+      maxRevisions,
+      limits.minRevisionAgeMs ?? CHECK_CACHE_MIN_REVISION_AGE_MS,
+      now.getTime(),
+    );
   }
   return { directory, trust, environment: checkCacheEnvironment(directory) };
 }

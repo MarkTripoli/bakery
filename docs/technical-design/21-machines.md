@@ -1240,8 +1240,10 @@ no profile digest or pin.
   from a registered token only, and answers `ok` before any byte is carried.
   Dials, replies and idle connections have time limits, and one token holds at
   most 64 connections. The relay creates a secret when it starts and hands it
-  to the worker alone, through its environment; registering a token needs that
-  secret, and registering again replaces the token, so a restarted worker
+  to the worker alone, through its environment. The worker reads it once at
+  startup and removes it from that environment, so no process it starts
+  inherits it. Registering a token needs that secret, and registering again
+  replaces the token, so a restarted worker
   recovers and no other process in the sandbox can take the gateway over. The
   check cannot reach the server, a model provider, a loopback service or the
   worker's own allowlist, and it cannot see the worker's state folder. The
@@ -1258,8 +1260,9 @@ no profile digest or pin.
   0700, created on first use). A check of the repository's base commit uses
   `base/`. A check of any other commit uses `revisions/<commit>/`, so what a
   candidate writes is read only by later checks of that same commit, never by
-  the base or another commit. The four newest commit folders are kept. A cache
-  is emptied when it passes 8 GiB or 2 million entries. Only that check's
+  the base or another commit. The four newest commit folders are kept, and a
+  folder used in the last six hours is never removed, so a second attempt
+  running at once keeps its cache. A cache is emptied when it passes 8 GiB or 2 million entries. Only that check's
   sandbox can write to its folder. `npm_config_cache`, `XDG_CACHE_HOME`,
   `DENO_DIR`, `npm_config_store_dir` and `COREPACK_HOME` point into it, so
   installs are not repeated for each check of one commit; no home-level

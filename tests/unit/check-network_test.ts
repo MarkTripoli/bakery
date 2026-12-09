@@ -24,6 +24,7 @@ import {
   createCheckNetwork,
   gatewayConfigured,
   prepareCheckCache,
+  takeGatewayNonce,
 } from "../../apps/worker/src/check-network.ts";
 import { checkEgressList } from "../../apps/worker/src/check-hosts.ts";
 import { EGRESS_GATEWAY_KEY } from "../../apps/worker/src/egress-gateway.ts";
@@ -257,6 +258,65 @@ test("only the newest candidate caches are kept and the base cache is never prun
     assert(existsSync(base.directory));
   } finally {
     rmSync(state, { recursive: true, force: true });
+  }
+});
+
+test("a candidate cache used within the last hours is never pruned by another attempt", async () => {
+  const state = temporary("bakery-check-cache-");
+  try {
+    const limits = { maxRevisions: 2 };
+    const base = await prepareCheckCache(
+      state,
+      scope(REPOSITORY, BASE_SHA),
+      limits,
+    );
+    const one = await prepareCheckCache(
+      state,
+      scope(REPOSITORY, REVISION_ONE),
+      limits,
+    );
+    const two = await prepareCheckCache(
+      state,
+      scope(REPOSITORY, REVISION_TWO),
+      limits,
+    );
+    utimesSync(one.directory, new Date(Date.now() - 60_000), new Date());
+    const three = await prepareCheckCache(
+      state,
+      scope(REPOSITORY, REVISION_THREE),
+      limits,
+    );
+    assert(existsSync(one.directory));
+    assert(existsSync(two.directory));
+    assert(existsSync(three.directory));
+    assert(existsSync(base.directory));
+    const aged = new Date(Date.now() - 7 * 60 * 60 * 1000);
+    utimesSync(one.directory, aged, aged);
+    utimesSync(two.directory, aged, aged);
+    await prepareCheckCache(state, scope(REPOSITORY, REVISION_THREE), limits);
+    assertEquals(
+      [existsSync(one.directory), existsSync(two.directory)].filter(Boolean)
+        .length,
+      1,
+    );
+  } finally {
+    rmSync(state, { recursive: true, force: true });
+  }
+});
+
+test("the gateway secret is read once and removed from the environment", () => {
+  const name = "BAKERY_WORKER_GATEWAY_NONCE";
+  const secret = "s".repeat(43);
+  process.env[name] = secret;
+  const environment: Record<string, string | undefined> = { [name]: secret };
+  try {
+    assertEquals(takeGatewayNonce(environment), secret);
+    assertEquals(name in environment, false);
+    assertEquals(takeGatewayNonce(environment), undefined);
+    assertEquals(takeGatewayNonce(), secret);
+    assertEquals(process.env[name], undefined);
+  } finally {
+    delete process.env[name];
   }
 });
 
