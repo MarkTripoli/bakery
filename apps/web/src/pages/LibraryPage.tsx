@@ -583,6 +583,7 @@ export function LibraryPage() {
                       <UI.Inline gap="compact">
                         <UI.SearchField
                           aria-label={translate("library.workflows.search")}
+                          clearLabel={translate("core.actions.clearSearch")}
                           onChange={(event) =>
                             setSearchText(event.currentTarget.value)}
                           placeholder={translate("library.workflows.search")}

@@ -2745,10 +2745,8 @@
   "library.retry": "⟪Try again⟫",
   "library.truncated": "⟪Only the first 500 are shown.⟫",
   "library.builtIn.title": "⟪Built in⟫",
-  "library.builtIn.description": "⟪Maintained by Bakery.⟫",
   "library.builtIn.version": "⟪Version {version}⟫",
   "library.builtIn.steps": "⟪{count, plural, one {# step} other {# steps}}⟫",
-  "library.organization.title": "⟪Your organization⟫",
   "library.badge.inUse": "⟪In use⟫",
   "library.badge.turnedOff": "⟪Turned off⟫",
   "library.badge.noVersionInUse": "⟪No version in use⟫",
@@ -4506,9 +4504,7 @@
   "library.memory.fact.title": "⟪Remembered fact⟫",
   "library.memory.fact.close": "⟪Close⟫",
   "library.memory.fact.source": "⟪Source⟫",
-  "library.memory.fact.howSure": "⟪How sure:⟫",
   "library.memory.fact.howSureHelp": "⟪How confident Bakery was when this was recorded. It is a guide, not a measurement.⟫",
-  "library.memory.fact.expires": "⟪Expires:⟫",
   "library.memory.fact.never": "⟪Never⟫",
   "library.memory.fact.history": "⟪History⟫",
   "library.memory.fact.historyLoading": "⟪Loading the history.⟫",
@@ -10140,5 +10136,8 @@
   "library.workflow.new.start": "⟪Start from⟫",
   "library.workflow.new.note": "⟪It starts as a draft from the built-in workflow you choose. It is not used until you publish it.⟫",
   "library.workflow.new.submit": "⟪Create workflow⟫",
-  "library.skills.addSkill": "⟪Add skill⟫"
+  "library.skills.addSkill": "⟪Add skill⟫",
+  "library.memory.fact.howSure": "⟪How sure⟫",
+  "library.memory.fact.expires": "⟪Expires⟫",
+  "library.builtIn.description": "⟪Maintained by Bakery. Make a copy to change one.⟫"
 }

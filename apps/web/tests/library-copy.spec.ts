@@ -370,7 +370,7 @@ for (
       await page.mouse.move(700, 700);
       await shot(page, "copy-half-made-row");
       // Its page says it has no versions yet.
-      await row.getByRole("button", { name: /Open Fixed coding \(copy\)/ })
+      await row.getByRole("link", { name: /Open Fixed coding \(copy\)/ })
         .click();
       await expect(page.getByTestId("workflow-page")).toContainText(
         "This workflow has no versions yet.",
