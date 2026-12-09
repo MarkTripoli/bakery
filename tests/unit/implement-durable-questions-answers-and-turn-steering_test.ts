@@ -20,7 +20,7 @@ const attempt = {
   currentFence: "3",
   workerSessionId: "session",
   hostSessionId: "session",
-  leaseLive: true,
+  holderLive: true,
   sessionCurrent: true,
 };
 
@@ -85,7 +85,7 @@ Deno.test("capability snapshot reports unsupported instead of allowed without th
   // Missing authority still reads as authority_unavailable, not unsupported.
   const fenced = evaluateRunControlCapabilities("run", "running", {
     ...attempt,
-    leaseLive: false,
+    holderLive: false,
     adapterCapabilities: ["steer"],
   });
   assertEquals(fenced.actions[0].reason, "authority_unavailable");

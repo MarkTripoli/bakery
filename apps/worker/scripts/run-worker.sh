@@ -68,7 +68,13 @@ inside_a_granted_folder() {
   return 1
 }
 
-common=(--ro-root --proc --hostname bakery-worker --cwd "${worker_directory}")
+worker_bwrap=/usr/lib/bakery-worker/bwrap
+declare -a bwrap_flags=()
+userns_restriction=/proc/sys/kernel/apparmor_restrict_unprivileged_userns
+if [[ -x "${worker_bwrap}" && -r "${userns_restriction}" && "$(<"${userns_restriction}")" == 1 ]]; then
+  bwrap_flags=(--bwrap "${worker_bwrap}")
+fi
+common=("${bwrap_flags[@]}" --ro-root --proc --hostname bakery-worker --cwd "${worker_directory}")
 for directory in "${hidden_directories[@]}"; do
   common+=(--hide "${directory}")
 done
@@ -94,7 +100,7 @@ common+=("${environment_flags[@]}" --env BAKERY_WORKER_NET_ALLOW --env BAKERY_WO
 
 node_flags=(--no-addons --disable-sigusr1 --import ./src/net-guard-bootstrap.ts)
 
-egress_command=("${egress_launcher}" --node "${node_command}" --script "${egress_script}" --allow "${worker_grants[5]}" --)
+egress_command=("${egress_launcher}" "${bwrap_flags[@]}" --node "${node_command}" --script "${egress_script}" --allow "${worker_grants[5]}" --)
 
 if [[ "${1:-}" == --print-egress ]]; then
   printf '%s\n' "${worker_grants[5]}"

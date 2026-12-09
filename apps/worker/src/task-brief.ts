@@ -3,9 +3,9 @@ import { RepositoryExecutionContextSchema } from "../../../packages/contracts/sr
 import {
   type ArtifactRef,
   type WorkerArtifactPublishRequest,
-  WorkerRequestError,
 } from "./client.ts";
 import type { ExecutionOutcome } from "./executor.ts";
+import { isTransientControlPlaneFailure } from "./supervisor-support.ts";
 import type { JobAssignment } from "./types.ts";
 
 export const TASK_BRIEF_SCHEMA = "bakery.task-brief/v1";
@@ -173,7 +173,7 @@ export function publishFailureOutcome(
 ): ExecutionOutcome {
   if (signal.aborted) return provenCanceledOutcome();
   if (
-    error instanceof WorkerRequestError && error.retryable &&
+    isTransientControlPlaneFailure(error) &&
     !LEASE_FAULT_CODES.has(error.code)
   ) {
     return {

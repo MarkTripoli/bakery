@@ -46,6 +46,7 @@ export type IconGlyphName =
   | "file"
   | "clock"
   | "refresh"
+  | "upload"
   | "caution"
   | "plan"
   | "chat"
@@ -458,6 +459,7 @@ const GLYPH_PATHS: Record<IconGlyphName, ReactNode> = {
     </>
   ),
   refresh: <path d="M20 12a8 8 0 1 1-2.3-5.6M20 4v4h-4" />,
+  upload: <path d="M12 16V4m-5 5 5-5 5 5M5 20h14" />,
   caution: <path d="M12 3 2 20h20zM12 10v4M12 17v.5" />,
   plan: <path d="M6 3h9l4 4v14H6zM9 12h7M9 16h7" />,
   chat: <path d="M4 5h16v11H9l-5 4z" />,
