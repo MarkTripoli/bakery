@@ -65,6 +65,7 @@ import {
   type StoragePolicy,
   storageQueryOf,
 } from "./storage-tree.ts";
+import { invalidateFolderTotalsAbove } from "./storage-folder-totals.ts";
 import {
   isOrganizationAdmin,
   mayEditAt,
@@ -626,6 +627,7 @@ async function appendVersion(
       " where organization_id = $1 and id = $2",
     [input.organizationId, input.entry.id, inserted.rows[0].id],
   );
+  await invalidateFolderTotalsAbove(tx, input.organizationId, [input.entry.id]);
   const revisions = await tx.query<{ revision: number }>(
     "select revision from bakery.storage_file_versions" +
       " where organization_id = $1 and entry_id = $2",
@@ -1282,6 +1284,7 @@ async function relocateEntry(
       [organizationId, ids, scopeKey, parent.owner_id, policy],
     );
   }
+  await invalidateFolderTotalsAbove(tx, organizationId, [entry.id]);
   await tx.query(
     "update bakery.storage_entries" +
       " set parent_id = $3, name = $4, name_key = $5," +
@@ -1289,6 +1292,7 @@ async function relocateEntry(
       " where organization_id = $1 and id = $2",
     [organizationId, entry.id, parent.id, name, nameKey],
   );
+  await invalidateFolderTotalsAbove(tx, organizationId, [entry.id]);
   return await revokeGrantsNotCoveredWithin(
     tx,
     organizationId,
@@ -1472,6 +1476,7 @@ async function moveToTrash(
   trashFolderId: string,
   principalId: string,
 ): Promise<RevokedGrant[]> {
+  await invalidateFolderTotalsAbove(tx, organizationId, [entryId]);
   await tx.query(
     "update bakery.storage_entries" +
       " set trash_parent_id = parent_id, trash_name = name, parent_id = $3," +
@@ -1480,6 +1485,7 @@ async function moveToTrash(
       " where organization_id = $1 and id = $2",
     [organizationId, entryId, trashFolderId, principalId],
   );
+  await invalidateFolderTotalsAbove(tx, organizationId, [entryId]);
   return await revokeGrantsNotCoveredWithin(
     tx,
     organizationId,
@@ -1514,6 +1520,7 @@ async function restoreFromTrash(
   if (await childAt(tx, organizationId, parent.id, nameKey)) {
     conflict("name_taken");
   }
+  await invalidateFolderTotalsAbove(tx, organizationId, [entry.id]);
   await tx.query(
     "update bakery.storage_entries" +
       " set parent_id = $3, name = $4, name_key = $5, trashed_at = null," +
@@ -1522,6 +1529,7 @@ async function restoreFromTrash(
       " where organization_id = $1 and id = $2",
     [organizationId, entry.id, parent.id, name, nameKey],
   );
+  await invalidateFolderTotalsAbove(tx, organizationId, [entry.id]);
   const revoked = await revokeGrantsNotCoveredWithin(
     tx,
     organizationId,
@@ -1765,6 +1773,7 @@ export async function deleteSubtree(
   const rows = await subtree(tx, organizationId, id);
   const ids = rows.map((row) => row.id);
   const bytes = await subtreeBytes(tx, organizationId, ids);
+  await invalidateFolderTotalsAbove(tx, organizationId, [id]);
   await tx.query(
     "select id from bakery.storage_entries" +
       " where organization_id = $1 and id = any($2::uuid[]) and kind = 'file'" +
@@ -2021,6 +2030,7 @@ export async function revertStepWrites(
             " where organization_id = $1 and id = $2",
           [organizationId, entry.id, step.versionId],
         );
+        await invalidateFolderTotalsAbove(tx, organizationId, [entry.id]);
         details = {
           fromVersionId: entry.current_version_id,
           toVersionId: step.versionId,

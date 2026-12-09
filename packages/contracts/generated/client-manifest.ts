@@ -12387,7 +12387,7 @@ export const clientManifest = {
       "action": "storageFolderEntries.list",
       "access": "Developer",
       "permission": "artifactVersion:read",
-      "input": "CursorQuery",
+      "input": "StorageFolderEntriesQuery",
       "output": "Page<StorageFolderItem>",
       "event": "",
       "mcp": "",
@@ -19724,6 +19724,43 @@ export const clientManifest = {
       "additionalProperties": false,
       "description": "Generic keyset-pagination input reused by every plain list operation (applications, repositories, tasks, runs, workflows, agents, skills, and more); rejects page/offset-style parameters and binds its cursor to the specific operation, principal, and scope that issued it."
     },
+    "StorageFolderEntriesQuery": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "cursor": {
+          "description": "Opaque continuation token from a prior page of this folder listing in the same order; rejected if replayed against another folder, another order, another principal or another operation. StorageFolderEntriesQuery.cursor must contain at most 512 UTF-8 bytes.",
+          "type": "string",
+          "maxLength": 65536,
+          "x-utf8-max-bytes": 512
+        },
+        "limit": {
+          "description": "Maximum entries returned per page; defaults to 25 and cannot exceed 100. StorageFolderEntriesQuery.limit must be at least 1. StorageFolderEntriesQuery.limit must be at most 100.",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100
+        },
+        "sort": {
+          "description": "What to order by inside the folders-first and files-next groups: name (the default), size (a folder by its total, folders still being counted last) or modified (when the entry or its current version last changed).",
+          "type": "string",
+          "enum": [
+            "name",
+            "size",
+            "modified"
+          ]
+        },
+        "direction": {
+          "description": "asc (the default) or desc. Folders always stay ahead of files, whichever the direction.",
+          "type": "string",
+          "enum": [
+            "asc",
+            "desc"
+          ]
+        }
+      },
+      "additionalProperties": false,
+      "description": "Reads one page of a folder's entries in a chosen order; sort and direction pick the order and the cursor keeps it, so every page follows the same one."
+    },
     "DefinitionUpdate": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "type": "object",
@@ -25714,14 +25751,15 @@ export const clientManifest = {
                   "github.pull_request",
                   "github.repository",
                   "skill",
-                  "mcp.connection"
+                  "mcp.connection",
+                  "linear.issue"
                 ],
                 "description": "Kind of thing referred to."
               },
               "key": {
                 "type": "string",
                 "maxLength": 200,
-                "description": "Canonical name of the thing. For a link, as references.resolve gives it: owner/name#12 for an issue, owner/name!12 for a pull request, owner/name for a repository. For a skill, the skill id, an at sign and the id of the version to use. For an MCP connection, the connection id. TaskReferenceRequest.key must contain at most 200 characters."
+                "description": "Canonical name of the thing. For a link, as references.resolve gives it: owner/name#12 for an issue, owner/name!12 for a pull request, owner/name for a repository. For a skill, the skill id, an at sign and the id of the version to use. For an MCP connection, the connection id. For a Linear issue, its identifier such as ENG-42. TaskReferenceRequest.key must contain at most 200 characters."
               }
             },
             "required": [
@@ -130490,6 +130528,36 @@ export const clientManifest = {
                   }
                 },
                 "additionalProperties": false
+              },
+              "totalBytes": {
+                "description": "StorageFolderItem.totalBytes may be null in this transport value.",
+                "anyOf": [
+                  {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991,
+                    "description": "For a folder, the bytes of every file inside it at any depth, leaving out sub-folders the caller's role cannot open (restricted folders); null for a file, for an agent session, and while the total is still being counted. StorageFolderItem.totalBytes must be at least 0."
+                  },
+                  {
+                    "type": "null",
+                    "description": "Null indicates that the value is unavailable."
+                  }
+                ]
+              },
+              "fileCount": {
+                "description": "StorageFolderItem.fileCount may be null in this transport value.",
+                "anyOf": [
+                  {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991,
+                    "description": "For a folder, how many files are inside it at any depth under the same rule as totalBytes; null for a file, for an agent session, and while the total is still being counted. StorageFolderItem.fileCount must be at least 0."
+                  },
+                  {
+                    "type": "null",
+                    "description": "Null indicates that the value is unavailable."
+                  }
+                ]
               }
             },
             "required": [
@@ -131304,6 +131372,36 @@ export const clientManifest = {
                 }
               },
               "additionalProperties": false
+            },
+            "totalBytes": {
+              "description": "StorageFolderItem.totalBytes may be null in this transport value.",
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991,
+                  "description": "For a folder, the bytes of every file inside it at any depth, leaving out sub-folders the caller's role cannot open (restricted folders); null for a file, for an agent session, and while the total is still being counted. StorageFolderItem.totalBytes must be at least 0."
+                },
+                {
+                  "type": "null",
+                  "description": "Null indicates that the value is unavailable."
+                }
+              ]
+            },
+            "fileCount": {
+              "description": "StorageFolderItem.fileCount may be null in this transport value.",
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991,
+                  "description": "For a folder, how many files are inside it at any depth under the same rule as totalBytes; null for a file, for an agent session, and while the total is still being counted. StorageFolderItem.fileCount must be at least 0."
+                },
+                {
+                  "type": "null",
+                  "description": "Null indicates that the value is unavailable."
+                }
+              ]
             }
           },
           "required": [
@@ -145337,7 +145435,8 @@ export const clientManifest = {
                             "github.issue",
                             "github.pull_request",
                             "github.repository",
-                            "mcp.connection"
+                            "mcp.connection",
+                            "linear.issue"
                           ],
                           "description": "Reference type to send back in TaskCreate.references; null for kinds that cannot yet be attached to a task."
                         },
@@ -145653,7 +145752,8 @@ export const clientManifest = {
                   "github.pull_request",
                   "github.repository",
                   "skill",
-                  "mcp.connection"
+                  "mcp.connection",
+                  "linear.issue"
                 ],
                 "description": "Kind of thing referred to."
               },

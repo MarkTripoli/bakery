@@ -186,3 +186,31 @@ Deno.test("an MCP connection is referred to by its id, and has nowhere to open (
   assert(!isReferenceKey({ type: "mcp.connection", key: "docs" }));
   assert(!isReferenceKey({ type: "mcp.connection", key: `${id}@${id}` }));
 });
+
+Deno.test("a Linear issue is referred to by its identifier and matched from linear.app links only (#1531)", () => {
+  const target = { type: "linear.issue", key: "ENG-42" } as const;
+  assert(isReferenceKey(target));
+  assertEquals(referenceHref(target), null);
+  assertEquals(referenceLabel(target), "Issue ENG-42");
+  for (const key of ["eng-42", "ENG-0", "ENG42", "ENG-42 ", "E-1234567890"]) {
+    assert(!isReferenceKey({ type: "linear.issue", key }), key);
+  }
+  assertEquals(
+    matchReferenceUrl("https://linear.app/acme/issue/eng-42/the-title"),
+    target,
+  );
+  assertEquals(
+    matchReferenceUrl("https://linear.app/acme/issue/ENG-42"),
+    target,
+  );
+  for (
+    const url of [
+      "https://linear.app/acme/project/ENG-42",
+      "https://linear.app/acme/issue",
+      "https://linear.app.evil.example/acme/issue/ENG-42",
+      "https://user@linear.app/acme/issue/ENG-42",
+      "https://linear.app:8443/acme/issue/ENG-42",
+      "ftp://linear.app/acme/issue/ENG-42",
+    ]
+  ) assertEquals(matchReferenceUrl(url), null, url);
+});

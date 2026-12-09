@@ -1,7 +1,8 @@
 import type { PromptChip, PromptSegment } from "@bakery/ui";
 import {
-  MAX_TASK_REFERENCES,
+  isGitHubReference,
   matchReferenceUrl,
+  MAX_TASK_REFERENCES,
   referenceHref,
   referenceLabel,
   type ReferenceType,
@@ -79,7 +80,7 @@ export function linkSegments(
     const target = room > 0 && URL_START.test(part)
       ? matchReferenceUrl(part)
       : null;
-    if (target === null) return part;
+    if (target === null || !isGitHubReference(target)) return part;
     room -= 1;
     found = true;
     return lookingChip(target, part, t);

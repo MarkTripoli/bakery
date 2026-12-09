@@ -1302,7 +1302,7 @@ digest and applies from the next preview start.
 A person starts a preview from a task; the server runs it as one standalone job
 (action `preview.run`, no workflow step) pinned to the machine that ran the
 task's latest run. The row that tracks it is `bakery.preview_starts`
-(migration 0440): one live start per task, with the commit, command, port,
+(migration 0441): one live start per task, with the commit, command, port,
 status, a failure code and detail, and the last 8 KiB of the command's output.
 
 - `POST /v1/tasks/{id}/preview/start` (`taskPreview.start`) answers the
