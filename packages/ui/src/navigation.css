@@ -711,6 +711,22 @@ a.bakery-application-rail__link:hover {
   margin: var(--space-0);
 }
 
+.bakery-top-bar__title .ui-link {
+  color: var(--ink-primary);
+  gap: var(--space-1);
+  text-decoration: none;
+}
+
+.bakery-page-header--list[data-hero-actions="true"]
+  .ui-inline[data-trailing-popover]
+  > .ui-popover
+  > .ui-popover__trigger {
+  background: var(--muted);
+  border-color: var(--muted);
+  font: var(--type-auth-button);
+  min-block-size: var(--target-coarse);
+}
+
 .bakery-top-bar__subtitle {
   color: var(--ink-secondary);
   font: var(--text-small);
@@ -2160,8 +2176,12 @@ a.bakery-application-rail__link:hover {
   margin-block: var(--space-0); /* the frame is already the 44px target */
 }
 .ui-settings-content .ui-link--button::before {
-  border-color: var(--control-edge);
+  background: var(--muted);
+  border-color: var(--muted);
   inset: var(--space-0);
+}
+.ui-settings-content .ui-link--button:hover::before {
+  background: var(--accent-wash);
 }
 .ui-settings-content .ui-description-item .ui-link {
   min-inline-size: 0; /* auth.css:8 .text-link has no minimum width */
@@ -3103,6 +3123,21 @@ a.bakery-application-rail__link:hover {
 }
 .bakery-page-header--list .bakery-page-header__actions {
   display: none;
+}
+@media (min-width: 744px) {
+  .bakery-page-header--list[data-hero-actions="true"] {
+    align-items: start;
+    column-gap: var(--space-4);
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .bakery-page-header--list[data-hero-actions="true"]
+    > .bakery-page-header__actions {
+    display: flex;
+    gap: var(--space-2);
+    grid-column: 2;
+    grid-row: 1;
+  }
 }
 @media (max-width: 743px) {
   .bakery-page-header--list {
