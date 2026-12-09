@@ -1941,6 +1941,47 @@ const transportSchemas = {
       ],
       "description": "Generic keyset-pagination input reused by every plain list operation (applications, repositories, tasks, runs, workflows, agents, skills, and more); rejects page/offset-style parameters and binds its cursor to the specific operation, principal, and scope that issued it."
     },
+    "StorageFolderEntriesQuery": {
+      "fields": [
+        {
+          "name": "cursor",
+          "type": "string",
+          "required": false,
+          "bounds": {
+            "maxBytes": 512
+          },
+          "description": "Opaque continuation token from a prior page of this folder listing in the same order; rejected if replayed against another folder, another order, another principal or another operation."
+        },
+        {
+          "name": "limit",
+          "type": "integer",
+          "required": false,
+          "bounds": {
+            "min": 1,
+            "max": 100,
+            "default": 25
+          },
+          "description": "Maximum entries returned per page; defaults to 25 and cannot exceed 100."
+        },
+        {
+          "name": "sort",
+          "type": "enum(name|size|modified)",
+          "required": false,
+          "description": "What to order by inside the folders-first and files-next groups: name (the default), size (a folder by its total, folders still being counted last) or modified (when the entry or its current version last changed)."
+        },
+        {
+          "name": "direction",
+          "type": "enum(asc|desc)",
+          "required": false,
+          "description": "asc (the default) or desc. Folders always stay ahead of files, whichever the direction."
+        }
+      ],
+      "pagination": "pagination",
+      "rules": [
+        "Cursor pagination only: reject page, pageNumber, pageIndex, offset and skip. Bind cursor to this operation, current principal, folder, sort and direction; validate and reauthorize before the keyset query."
+      ],
+      "description": "Reads one page of a folder's entries in a chosen order; sort and direction pick the order and the cursor keeps it, so every page follows the same one."
+    },
     "DefinitionUpdate": {
       "fields": [
         {
@@ -40153,7 +40194,9 @@ const transportSchemas = {
         "runNumber",
         "runStepKey",
         "runStepPasses",
-        "runStepReview"
+        "runStepReview",
+        "totalBytes",
+        "fileCount"
       ],
       "fieldTypes": {
         "id": "uuid",
@@ -40166,6 +40209,8 @@ const transportSchemas = {
         "kindName": "string|null",
         "mediaType": "string|null",
         "sizeBytes": "integer|null",
+        "totalBytes": "integer|null",
+        "fileCount": "integer|null",
         "artifactId": "uuid|null",
         "pinned": "boolean",
         "contentRemoved": "boolean",
@@ -40191,7 +40236,9 @@ const transportSchemas = {
         "madeByStepKey",
         "runFolder",
         "runNumber",
-        "runStepKey"
+        "runStepKey",
+        "totalBytes",
+        "fileCount"
       ],
       "optionalFields": [
         "version",
@@ -40201,7 +40248,9 @@ const transportSchemas = {
         "runNumber",
         "runStepKey",
         "runStepPasses",
-        "runStepReview"
+        "runStepReview",
+        "totalBytes",
+        "fileCount"
       ],
       "description": "One folder or file as the files browser lists it: what it is called, what its folder allows, its artifact kind and current size, and the artifact it shows when it is a work item's document.",
       "fieldDescriptions": {
@@ -40216,6 +40265,8 @@ const transportSchemas = {
         "kindName": "The artifact kind of a work item's document (its artifact type key); null for folders and for files written into working areas, which have no kind.",
         "mediaType": "Media type of the file's current version; null for folders.",
         "sizeBytes": "Size of the file's current version in bytes; null for folders.",
+        "totalBytes": "For a folder, the bytes of every file inside it at any depth, leaving out sub-folders the caller's role cannot open (restricted folders); null for a file, for an agent session, and while the total is still being counted.",
+        "fileCount": "For a folder, how many files are inside it at any depth under the same rule as totalBytes; null for a file, for an agent session, and while the total is still being counted.",
         "artifactId": "The artifact a work item's document shows; the page opens the artifact page for it instead of the plain file view. Null for working-area files and folders.",
         "pinned": "True when an administrator pinned the file's artifact, which suspends retention collection of its versions. Always false for folders and for working-area files, which have no artifact to pin.",
         "contentRemoved": "True when the file's current contents were removed by retention or an Admin purge; the entry stays as a record of the file. Always false for folders.",
@@ -40241,12 +40292,18 @@ const transportSchemas = {
         },
         "madeByStepKey": {
           "maxLength": 200
+        },
+        "totalBytes": {
+          "min": 0
+        },
+        "fileCount": {
+          "min": 0
         }
       }
     },
     "Page<StorageFolderItem>": {
       "pageOf": "StorageFolderItem",
-      "description": "Cursor page of storage-tree entries the caller may see. For a folder: folders first, then files, each by name; a work item's runs folder follows its files, and the runs in it list newest first. For the top of the tree: the caller's top-level folders in display order on one page (nextCursor always null). items and nextCursor are always present, with nextCursor=null marking the last page; there are no page numbers, offsets or totals."
+      "description": "Cursor page of storage-tree entries the caller may see. For a folder: folders first, then files, each in the order the query asks for (name by default); a work item's runs folder follows its files, and with the default order the runs in it list newest first. For the top of the tree: the caller's top-level folders in display order on one page (nextCursor always null). items and nextCursor are always present, with nextCursor=null marking the last page; there are no page numbers, offsets or totals."
     },
     "StorageFileVersion": {
       "fields": [
