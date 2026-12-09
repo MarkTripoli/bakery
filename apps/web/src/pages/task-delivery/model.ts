@@ -63,7 +63,6 @@ export type DeliveryCheck = Readonly<{
   kind?: string;
   /** The file version that holds the check's output, when one was kept. */
   evidenceVersionId?: string | null;
-  /** For a `blocked_host` result: the hosts it tried to reach that are not allowed. */
   blockedHosts?: readonly string[];
 }>;
 
@@ -446,7 +445,6 @@ export type RunEnding =
   | "needsPerson"
   | Readonly<{ fileCheck: FileCheckLine }>;
 
-/** A check that ended because it tried to reach a host that is not allowed. */
 export type BlockedHostCheck = Readonly<{
   name: string;
   hosts: readonly string[];
@@ -463,7 +461,6 @@ export type CheckRow = Readonly<{
   rule: boolean;
   /** The file version holding the output, else null. */
   evidenceVersionId: string | null;
-  /** For a `blocked_host` result: the hosts it tried to reach, when the server named them. */
   blockedHosts?: readonly string[];
   exitCode: number | null;
   durationMs: number | null;

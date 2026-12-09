@@ -2,6 +2,7 @@ import { test } from "node:test";
 import { assertEquals } from "../helpers/assert.ts";
 import {
   addHost,
+  alreadyAllowed,
   draftOf,
   hostProblem,
   hostsToSave,
@@ -214,4 +215,12 @@ test("a refusal names the host at its path and the kind of problem", () => {
     host: null,
   });
   assertEquals(refusalOf("other", "/hosts/0", hosts), null);
+});
+
+test("a host named in a link that is already saved is reported as allowed", () => {
+  assertEquals(
+    alreadyAllowed(saved() as never, ["jsr.io", "other.example.com"]),
+    ["jsr.io"],
+  );
+  assertEquals(alreadyAllowed(saved() as never, ["other.example.com"]), []);
 });

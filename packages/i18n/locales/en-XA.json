@@ -10059,5 +10059,6 @@
   "tasks.checks.blockedHost.output": "⟦Šĥôŵ ŧĥë çĥëçķ ôûŧþûŧ ŧëšŧŧ⟧",
   "tasks.checks.blockedHost.allowedNow": "⟦{hosts} {count, plural, one {is allowed now} other {are allowed now}}. Ŕûñ ŧĥë çĥëçķš àĝàïñ ŧô ûšë {count, plural, one {it} other {them}}. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ ç⟧",
   "tasks.checks.blockedHost.also": "⟦Ïŧ àļšô ñëëðëð {hosts}, ŵĥïçĥ {count, plural, one {is} other {are}} ƀļôçķëð. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ⟧",
-  "projects.repository.check.reason.blockedHost": "⟦{check} ñëëðëð {hosts}, ŵĥïçĥ çĥëçķš çàñ'ŧ ŕëàçĥ. Àļļôŵ {count, plural, one {it} other {them}} ïñ {link} ƀëļôŵ, ŧĥëñ çĥëçķ àĝàïñ. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëš⟧"
+  "projects.repository.check.reason.blockedHost": "⟦{check} ñëëðëð {hosts}, ŵĥïçĥ çĥëçķš çàñ'ŧ ŕëàçĥ. Àļļôŵ {count, plural, one {it} other {them}} ïñ {link} ƀëļôŵ, ŧĥëñ çĥëçķ àĝàïñ. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëš⟧",
+  "projects.repository.hosts.alreadyAllowed": "⟦{hosts} {count, plural, one {is already allowed} other {are already allowed}}. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧŧ⟧"
 }

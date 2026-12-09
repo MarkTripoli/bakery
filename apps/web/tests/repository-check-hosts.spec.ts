@@ -78,6 +78,14 @@ test.describe("the card of hosts the checks may reach", () => {
     await expect.poll(() => 0).toBe(0);
   });
 
+  test("when the page is offline the card says so instead of a load error", async ({ page }) => {
+    await open(page, { checkHosts: "offline" });
+    await expect(card(page).getByTestId("offline-read")).toBeVisible();
+    await expect(card(page).getByRole("alert")).toHaveCount(0);
+    await expect(change(page)).toHaveCount(0);
+    await shot(page, "hosts-card-offline");
+  });
+
   test("a developer reads the hosts and is told only administrators change them", async ({ page }) => {
     await open(page, { role: "developer" });
     await expect(card(page).getByRole("listitem")).toHaveCount(3);
@@ -256,6 +264,28 @@ test.describe("the link that opens the sheet with a host to allow", () => {
     expect(seen.hostWrites[0]!.ifMatch).toBe('"1"');
   });
 
+  test("a host that is already allowed says so, keeps Save off and focuses the notice", async ({ page }) => {
+    await open(page, {}, "?hosts=allow&host=jsr.io");
+    await expect(sheet(page)).toBeVisible();
+    const already = sheet(page).getByTestId("check-hosts-already");
+    await expect(already).toContainText("jsr.io is already allowed.");
+    await expect(already).toBeFocused();
+    await expect(sheet(page).getByRole("button", { name: "Save hosts" }))
+      .toBeDisabled();
+    await expect(sheet(page).getByTestId("check-host-jsr.io")).not
+      .toContainText("New");
+    await shot(page, "hosts-sheet-already-allowed", [], { windowOnly: true });
+  });
+
+  test("a host that is new beside one that is already allowed focuses Save hosts", async ({ page }) => {
+    await open(page, {}, "?hosts=allow&host=jsr.io,fresh.example.com");
+    await expect(sheet(page).getByTestId("check-hosts-already")).toContainText(
+      "jsr.io is already allowed.",
+    );
+    await expect(sheet(page).getByRole("button", { name: "Save hosts" }))
+      .toBeFocused();
+  });
+
   test("a developer is brought to the card without a sheet", async ({ page }) => {
     await open(
       page,
@@ -264,6 +294,39 @@ test.describe("the link that opens the sheet with a host to allow", () => {
     );
     await expect(card(page)).toBeInViewport();
     await expect(sheet(page)).toHaveCount(0);
+  });
+});
+
+test.describe("a list at the limit", () => {
+  test("Save hosts and Cancel stay reachable by scrolling the sheet", async ({ page }) => {
+    await open(page, { checkHosts: "many" });
+    await change(page).click();
+    await expect(sheet(page).getByRole("listitem")).toHaveCount(32);
+    const save = sheet(page).getByRole("button", { name: "Save hosts" });
+    const cancel = sheet(page).getByRole("button", { name: "Cancel" });
+    await cancel.scrollIntoViewIfNeeded();
+    await expect(cancel).toBeInViewport({ ratio: 1 });
+    await expect(save).toBeInViewport({ ratio: 1 });
+    await expect(sheet(page).getByRole("button", { name: "Add" }))
+      .toBeEnabled();
+    await shot(page, "hosts-sheet-32-hosts", [], {
+      windowOnly: true,
+      scrollToEnd: sheet(page),
+    });
+    await cancel.click();
+    await expect(sheet(page)).toHaveCount(0);
+  });
+
+  test("each remove control is a button of at least 44 pixels named for its host", async ({ page }) => {
+    await open(page);
+    await change(page).click();
+    const remove = sheet(page).getByRole("button", { name: "Remove jsr.io" });
+    const box = await remove.boundingBox();
+    expect(box!.width).toBeGreaterThanOrEqual(44);
+    expect(box!.height).toBeGreaterThanOrEqual(44);
+    await expect(sheet(page).getByRole("link", { name: /Remove/ })).toHaveCount(
+      0,
+    );
   });
 });
 

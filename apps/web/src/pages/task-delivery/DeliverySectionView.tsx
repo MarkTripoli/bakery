@@ -1163,11 +1163,15 @@ function ReadyView(
   const nowContent = copy === null ? null : (
     <>
       <UI.Heading id={NOW_TITLE_ID} level="subsection" tabIndex={-1}>
-        <ReferenceText known={known} text={copy.title} />
+        {blockedCopy === null
+          ? <ReferenceText known={known} text={copy.title} />
+          : copy.title}
       </UI.Heading>
       {copy.body === "" ? null : (
         <UI.Text>
-          <ReferenceText known={known} text={copy.body} />
+          {blockedCopy === null
+            ? <ReferenceText known={known} text={copy.body} />
+            : copy.body}
         </UI.Text>
       )}
       {blockedOutput.length === 0 ? null : (

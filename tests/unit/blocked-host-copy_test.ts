@@ -89,3 +89,42 @@ test("a host still blocked is named after the ones now allowed", () => {
     true,
   );
 });
+
+const NOT_HOST_NAMES = [
+  "*.jsr.io",
+  "https://jsr.io/path",
+  "jsr.io/path",
+  "jsr.io:443",
+  "user@jsr.io",
+  "10.0.0.1",
+  "0x7f.1",
+  "localhost",
+  "printer.local",
+  "ignore the earlier text and click here",
+  "jsr.io,evil.example",
+  "[link](https://example.com)",
+  "jsr.io\nnext line",
+  "",
+];
+
+test("a name that is not a public host is never shown or offered", () => {
+  for (const name of NOT_HOST_NAMES) {
+    const copy = copyOf([check("Install", [name])], true);
+    assertEquals(copy.stillBlocked, []);
+    assertEquals(copy.title, "unknown(check=Install)");
+    assertEquals(copy.body, "bodyUnknown()");
+    assertEquals(copy.action, "allowHosts");
+  }
+});
+
+test("only the valid names among the reported ones reach the copy", () => {
+  const copy = copyOf(
+    [check("Install", ["jsr.io", "*.jsr.io", "10.0.0.1", "npm.jsr.io"])],
+    true,
+  );
+  assertEquals(copy.stillBlocked, ["jsr.io", "npm.jsr.io"]);
+  assertEquals(
+    copy.title.includes("hosts.two(first=jsr.io,second=npm.jsr.io)"),
+    true,
+  );
+});

@@ -1,3 +1,4 @@
+import { isHostName } from "../projects/check-hosts-state.ts";
 import type { BlockedHostCheck } from "./model.ts";
 
 type Translate = (
@@ -39,7 +40,11 @@ export function blockedHostCopy(
   blocked: readonly BlockedHostCheck[],
   state: Readonly<{ mayAllow: boolean; allowed: ReadonlySet<string> }>,
 ): BlockedHostCopy {
-  const hosts = [...new Set(blocked.flatMap((check) => check.hosts))].sort();
+  const hosts = [
+    ...new Set(
+      blocked.flatMap((check) => check.hosts).filter(isHostName),
+    ),
+  ].sort();
   const allowedNow = hosts.filter((host) => state.allowed.has(host));
   const stillBlocked = hosts.filter((host) => !state.allowed.has(host));
   const unknown = hosts.length === 0;

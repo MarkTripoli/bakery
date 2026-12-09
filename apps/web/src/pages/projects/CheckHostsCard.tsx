@@ -4,10 +4,15 @@ import * as UI from "@bakery/ui";
 import type { RepositoryResponse } from "../../api/client.ts";
 import { useBakeryApi } from "../../api/context.tsx";
 import { repositoryCheckHostsQueryOptions } from "../../api/query.ts";
+import { isNetworkFailure } from "../../app/async-state.ts";
 import { focusAfterPaint } from "../../app/focus.ts";
 import { useProtectedScope } from "../../app/query-scope-context.tsx";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
-import { LoadingArea } from "../../shell/offline-read.tsx";
+import {
+  LoadingArea,
+  OfflineRead,
+  useOffline,
+} from "../../shell/offline-read.tsx";
 import { CheckHostRow } from "./CheckHostRow.tsx";
 import { CheckHostsSheet } from "./CheckHostsSheet.tsx";
 import { draftOf, loadStateOf } from "./check-hosts-state.ts";
@@ -31,6 +36,7 @@ export function CheckHostsCard(
   });
   const archived = repository.archivedAt !== null;
   const editable = canManage && !archived;
+  const disconnected = useOffline();
   const state = loadStateOf(query);
   const saved = query.data;
 
@@ -88,6 +94,9 @@ export function CheckHostsCard(
             </UI.Text>
           </LoadingArea>
         )
+        : saved === undefined &&
+            (disconnected || isNetworkFailure(query.error))
+        ? <OfflineRead />
         : state === "error" || saved === undefined
         ? (
           <UI.InlineNotice tone="error" role="alert">
@@ -130,7 +139,7 @@ export function CheckHostsCard(
               )}
             {saved.defaultsReadable ? null : (
               <UI.InlineNotice
-                tone="warning"
+                tone="information"
                 data-testid="check-hosts-unreadable"
               >
                 {translate(

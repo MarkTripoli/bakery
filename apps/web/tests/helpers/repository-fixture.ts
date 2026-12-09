@@ -89,7 +89,7 @@ export type Options = {
    */
   completionPublishes?: boolean;
   /** The hosts the checks may reach: what the repository stores, or a failed read. */
-  checkHosts?: "ready" | "empty" | "unreadable" | "error";
+  checkHosts?: "ready" | "empty" | "unreadable" | "error" | "offline" | "many";
   /** What saving the hosts answers instead of the saved list. */
   hostsWrite?: "stale" | "down" | "forbidden" | "archived" | "invalid";
   /** The names (role bindings) of the application, of this and other repositories. */
@@ -130,6 +130,15 @@ const initialHosts = (mode: Options["checkHosts"]): StoredHosts =>
     ? { version: 1, hosts: [], defaultsReadable: true }
     : mode === "unreadable"
     ? { version: 1, hosts: [], defaultsReadable: false }
+    : mode === "many"
+    ? {
+      version: 2,
+      hosts: Array.from(
+        { length: 32 },
+        (_, index) => `host-${index + 1}.example.com`,
+      ),
+      defaultsReadable: true,
+    }
     : {
       version: 2,
       hosts: ["jsr.io", "registry.npmjs.org", "cdn.example.com"],
@@ -1054,7 +1063,9 @@ export async function repositoryFixture(page: Page, options: Options = {}) {
       const request = route.request();
       if (request.method() === "GET") {
         seen.hostReads += 1;
-        return options.checkHosts === "error"
+        return options.checkHosts === "offline"
+          ? route.abort("internetdisconnected")
+          : options.checkHosts === "error"
           ? route.fulfill(hostsProblem(500, "INTERNAL"))
           : route.fulfill(json(hostsBody()));
       }

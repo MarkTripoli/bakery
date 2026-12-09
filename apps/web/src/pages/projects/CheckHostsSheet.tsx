@@ -9,6 +9,7 @@ import { useI18n } from "../../i18n/I18nProvider.tsx";
 import { CheckHostRow } from "./CheckHostRow.tsx";
 import {
   addHost,
+  alreadyAllowed,
   draftOf,
   type HostProblem,
   hostProblem,
@@ -51,13 +52,15 @@ export function CheckHostsSheet(
     Readonly<{ kind: HostProblem; host: string }> | null
   >(null);
   const [kept, setKept] = useState(false);
+  const [already] = useState(() => alreadyAllowed(saved, initialHosts));
   const saveId = `${id}-save`;
+  const alreadyId = `${id}-already`;
   const inputId = `${id}-host`;
 
   useEffect(() => {
-    if (initialHosts.length > 0) {
-      focusAfterPaint(() => globalThis.document.getElementById(saveId));
-    }
+    if (initialHosts.length === 0) return;
+    const target = isChanged(draft, current) ? saveId : alreadyId;
+    focusAfterPaint(() => globalThis.document.getElementById(target));
   }, []);
 
   const changed = isChanged(draft, current);
@@ -116,6 +119,20 @@ export function CheckHostsSheet(
         <UI.Text variant="muted">
           {translate("projects.repository.hosts.intro" as never)}
         </UI.Text>
+        {already.length === 0 ? null : (
+          <UI.InlineNotice
+            data-testid="check-hosts-already"
+            id={alreadyId}
+            role="status"
+            tabIndex={-1}
+            tone="information"
+          >
+            {translate("projects.repository.hosts.alreadyAllowed" as never, {
+              hosts: already.join(", "),
+              count: already.length,
+            })}
+          </UI.InlineNotice>
+        )}
         {writes.failure === null ? null : (
           <UI.InlineNotice
             role="alert"
@@ -165,19 +182,22 @@ export function CheckHostsSheet(
                   key={row.host}
                   row={row}
                   trailing={
-                    <UI.Button
-                      variant="text"
-                      disabled={disabled}
-                      aria-label={translate(
-                        "projects.repository.hosts.row.remove" as never,
-                        { host: row.host },
-                      )}
-                      onClick={() => edit(removeHost(draft, row.host))}
-                    >
-                      {translate(
+                    <UI.Tooltip
+                      content={translate(
                         "projects.repository.hosts.row.removeShort" as never,
                       )}
-                    </UI.Button>
+                    >
+                      <UI.IconButton
+                        disabled={disabled}
+                        label={translate(
+                          "projects.repository.hosts.row.remove" as never,
+                          { host: row.host },
+                        )}
+                        onClick={() => edit(removeHost(draft, row.host))}
+                      >
+                        <UI.IconGlyph name="close" size="small" />
+                      </UI.IconButton>
+                    </UI.Tooltip>
                   }
                 />
               ))}

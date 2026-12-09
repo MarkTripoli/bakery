@@ -145,6 +145,14 @@ export function removeHost(draft: HostsDraft, host: string): HostsDraft {
   };
 }
 
+export function alreadyAllowed(
+  saved: RepositoryCheckHostsResponse,
+  hosts: readonly string[],
+): string[] {
+  const allowed = new Set(saved.hosts.map((entry) => entry.host));
+  return hosts.filter((host) => allowed.has(host));
+}
+
 export function hostsToSave(draft: HostsDraft): string[] {
   return draft.rows.map((row) => row.host).sort(byHost);
 }

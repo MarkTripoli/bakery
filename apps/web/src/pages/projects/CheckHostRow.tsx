@@ -28,6 +28,19 @@ export function CheckHostRow(
       { name: source.name ?? "", date: date(source.at) },
     )
     : null;
+  const badge = source.kind === "default"
+    ? (
+      <UI.Badge tone="neutral">
+        {translate("projects.repository.hosts.source.default" as never)}
+      </UI.Badge>
+    )
+    : source.kind === "new"
+    ? (
+      <UI.Badge tone="information">
+        {translate("projects.repository.hosts.source.new" as never)}
+      </UI.Badge>
+    )
+    : null;
   return (
     <div role="listitem">
       <UI.StackedRow
@@ -37,22 +50,16 @@ export function CheckHostRow(
           <UI.DataText variant="code" state="wrapped">{row.host}</UI.DataText>
         }
         titleLines="wrap"
-        status={source.kind === "default"
-          ? (
-            <UI.Badge tone="neutral">
-              {translate("projects.repository.hosts.source.default" as never)}
-            </UI.Badge>
-          )
-          : source.kind === "new"
-          ? (
-            <UI.Badge tone="information">
-              {translate("projects.repository.hosts.source.new" as never)}
-            </UI.Badge>
-          )
-          : undefined}
+        status={badge === null && trailing === undefined
+          ? undefined
+          : (
+            <UI.Inline gap="compact">
+              {badge}
+              {trailing}
+            </UI.Inline>
+          )}
       >
         {detail === null ? null : <UI.Text variant="muted">{detail}</UI.Text>}
-        {trailing}
       </UI.StackedRow>
     </div>
   );

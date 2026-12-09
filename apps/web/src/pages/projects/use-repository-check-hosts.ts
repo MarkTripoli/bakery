@@ -56,6 +56,14 @@ function outcomeUnknown(error: unknown): boolean {
   return status === null || status >= 500;
 }
 
+const REFRESHED_AFTER_SAVE: ReadonlySet<string> = new Set([
+  "repositoryCheckHosts.get",
+  "repositoryOnboardings.get",
+  "repositoryChecks.get",
+  "repositoryObservations.get",
+  "checks.list",
+]);
+
 type Intent = { readonly signature: string; readonly key: string };
 
 export function useRepositoryCheckHosts(repositoryId: string) {
@@ -66,6 +74,12 @@ export function useRepositoryCheckHosts(repositoryId: string) {
   const [refusal, setRefusal] = useState<HostRefusal | null>(null);
   const intent = useRef<Intent | null>(null);
   const organizationId = scope.organizationId as string;
+  const refresh = () =>
+    void queryClient.invalidateQueries({
+      predicate: ({ queryKey }) =>
+        queryKey[0] === "protected" && queryKey[2] === organizationId &&
+        REFRESHED_AFTER_SAVE.has(String(queryKey[3])),
+    });
 
   const save = useMutation({
     mutationKey: ["repositoryCheckHosts.put", repositoryId],
@@ -78,32 +92,33 @@ export function useRepositoryCheckHosts(repositoryId: string) {
       if (intent.current?.signature !== signature) {
         intent.current = { signature, key: crypto.randomUUID() };
       }
-      try {
-        const result = await api.putRepositoryCheckHosts({
-          organizationId,
-          repositoryId,
-          hosts: input.hosts,
-          version: input.version,
-          idempotencyKey: intent.current.key,
-        });
-        if (!result.ok) {
-          if (!outcomeUnknown(result.error)) intent.current = null;
-          const refused = failureStatus(result.error) === 422
-            ? refusalOf(
-              refusalReason(result.error),
-              issuePath(result.error),
-              input.hosts,
-            )
-            : null;
-          if (refused === null) setFailure(failureOf(result.error));
-          else setRefusal(refused);
-          throw result.error;
-        }
-        intent.current = null;
-        return result.data;
-      } finally {
-        void queryClient.invalidateQueries({ queryKey: ["protected"] });
+      const result = await api.putRepositoryCheckHosts({
+        organizationId,
+        repositoryId,
+        hosts: input.hosts,
+        version: input.version,
+        idempotencyKey: intent.current.key,
+      }).catch((error: unknown) => {
+        refresh();
+        throw error;
+      });
+      if (!result.ok) {
+        if (outcomeUnknown(result.error)) refresh();
+        else intent.current = null;
+        const refused = failureStatus(result.error) === 422
+          ? refusalOf(
+            refusalReason(result.error),
+            issuePath(result.error),
+            input.hosts,
+          )
+          : null;
+        if (refused === null) setFailure(failureOf(result.error));
+        else setRefusal(refused);
+        throw result.error;
       }
+      intent.current = null;
+      refresh();
+      return result.data;
     },
   });
 
