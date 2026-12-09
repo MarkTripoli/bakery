@@ -418,7 +418,7 @@ test("the Installation navigation shows Restore while a restore holds Bakery and
   );
   const state = await restoreWorld(page);
   await open(page);
-  const nav = page.getByRole("navigation", { name: "Installation" });
+  const nav = page.getByRole("navigation", { name: "Server" });
   const item = nav.getByRole("link", { name: /Restore/ });
   await expect(item).toBeVisible();
   await expect(item.getByText("Held")).toBeVisible();

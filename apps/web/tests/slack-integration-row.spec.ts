@@ -131,7 +131,7 @@ test("Connect Slack without app details says who enters them", async ({ page }) 
   );
   await expect(page.getByTestId("unregistered-focus")).toBeFocused();
   await expect(
-    row.getByRole("link", { name: "Open installation integrations" }),
+    row.getByRole("link", { name: "Open installation connections" }),
   ).toBeVisible();
   await still(page, "slack-connect-unregistered");
   await page.route(
@@ -144,7 +144,7 @@ test("Connect Slack without app details says who enters them", async ({ page }) 
   const gitHubRead = page.waitForResponse(
     "**/v1/integration-app-registrations/github",
   );
-  await row.getByRole("link", { name: "Open installation integrations" })
+  await row.getByRole("link", { name: "Open installation connections" })
     .click();
   await gitHubRead;
   await expect(

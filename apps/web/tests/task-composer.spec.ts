@@ -140,11 +140,11 @@ const problem = (status: number, code: string, retryable = false) => ({
 /** Every availability reason, with the copy the composer owes it. */
 const REASON_COPY: Record<string, string> = {
   repository_archived:
-    "This repository is archived. Restore it in Projects to start tasks here.",
+    "This repository is archived. Restore it in Repositories to start tasks here.",
   application_archived:
-    "The application this repository belongs to is archived. Restore it in Projects to start tasks here.",
+    "The application this repository belongs to is archived. Restore it in Repositories to start tasks here.",
   no_active_profile:
-    "This repository is not set up for Bakery yet. Finish its setup in Projects.",
+    "This repository is not set up for Bakery yet. Finish its setup in Repositories.",
   coding_agent_unbound:
     "No coding agent is chosen for this repository. An organization administrator can choose one in the repository's setup.",
   coding_agent_disabled:
@@ -364,9 +364,8 @@ test(
     await mockComposer(page);
     await page.goto("/tasks");
     await (testInfo.project.name === "mobile"
-      ? page.locator(".bakery-bottom-nav").getByRole("button", {
-        name: "New",
-        exact: true,
+      ? page.locator(".bakery-bottom-nav").getByRole("link", {
+        name: "New task",
       })
       : page.locator(".bakery-sidebar").getByRole("button", {
         name: "New task",
@@ -380,14 +379,13 @@ test(
       await expect(page.getByRole("complementary")).toHaveCount(0);
     } else {
       // Desktop keeps the queue and puts the form in the inspector region.
-      await expect(page.getByRole("heading", { level: 1, name: "Work" }))
+      await expect(page.getByRole("heading", { level: 1, name: "Tasks" }))
         .toBeVisible();
-      // The panel sits under Work, and the trail says so.
       await expect(
         page.getByRole("navigation", { name: "Breadcrumb" }).getByRole(
           "listitem",
         ),
-      ).toHaveText(["Workspace", "Work", "New task"]);
+      ).toHaveText(["New task"]);
       await expect(
         page.getByRole("complementary", { name: "New task" }).getByRole(
           "form",
@@ -442,7 +440,7 @@ test(
         .toBeVisible();
     } else {
       // The rail keeps the queue's h1 and shows the error as a region h2.
-      await expect(page.getByRole("heading", { level: 1, name: "Work" }))
+      await expect(page.getByRole("heading", { level: 1, name: "Tasks" }))
         .toBeVisible();
       await expect(
         page.getByRole("complementary", { name: "New task" }).getByRole(
@@ -524,9 +522,8 @@ test("a setup-required preset names every missing requirement and a press sends 
   // The rule it names is a link to the page where it is changed.
   await expect(form(page).getByRole("link", { name: "Repository rules" }))
     .toHaveAttribute("href", "/settings/organization/repository-rules");
-  // Projects, named by three reasons, is a link to the page where it is fixed.
   const projects = form(page).getByRole("link", {
-    name: "Projects",
+    name: "Repositories",
     exact: true,
   });
   await expect(projects).toHaveCount(3);
@@ -1131,7 +1128,7 @@ for (const locale of ["en-XA", "ar-XB"]) {
     await expect(page.getByRole("form")).toBeVisible();
     await page.getByRole("combobox").nth(1).selectOption(repositoryId);
     await page.getByRole("combobox").first().selectOption("fixed-coding");
-    await expect(page.getByRole("listitem")).toHaveCount(2);
+    await expect(page.getByRole("form").getByRole("listitem")).toHaveCount(2);
     expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
     expect(
       await page.evaluate(() =>
@@ -1206,7 +1203,7 @@ test(
 );
 
 test(
-  "the phone New tab is a touch-sized button on the Work screen",
+  "the phone New task tab is touch-sized on the Tasks screen",
   async ({ page }, testInfo) => {
     test.skip(
       testInfo.project.name !== "mobile",
@@ -1217,9 +1214,8 @@ test(
     await page.goto("/tasks");
     expect(await page.evaluate(() => matchMedia("(pointer: coarse)").matches))
       .toBe(true);
-    const tab = page.locator(".bakery-bottom-nav").getByRole("button", {
-      name: "New",
-      exact: true,
+    const tab = page.locator(".bakery-bottom-nav").getByRole("link", {
+      name: "New task",
     });
     const box = await tab.boundingBox();
     expect(box!.width).toBeGreaterThanOrEqual(44);

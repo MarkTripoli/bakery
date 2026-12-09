@@ -89,7 +89,7 @@ test.describe("route guard", () => {
     await expect(page).toHaveURL("/sign-in");
     await expect.poll(() =>
       page.evaluate(() => sessionStorage.getItem("bakery.auth.returnTo.v1"))
-    ).toBe("/settings/profile");
+    ).toBe("/settings");
   });
 
   // Complements the loop-guard case below by proving the

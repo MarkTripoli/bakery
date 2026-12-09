@@ -1046,7 +1046,7 @@ for (
       );
       await fixture(page);
       await page.goto("/installation/backups");
-      const links = page.getByRole("navigation", { name: "Installation" })
+      const links = page.getByRole("navigation", { name: "Server" })
         .getByRole("link");
       await expect.poll(async () => (await links.allInnerTexts()).slice(0, 2))
         .toEqual(["Installation settings", "Backups"]);
