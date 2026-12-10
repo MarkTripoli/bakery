@@ -93,6 +93,7 @@ test("a workflow nothing uses yet says it is a draft", async ({ page }) => {
   await expect(head(page).getByTestId("editor-eyebrow")).toHaveText(
     "Workflow · Draft, not live yet",
   );
+  await expect(head(page).getByTestId("editor-problems")).toBeVisible();
   await windowStill(page, "editor-frame-draft");
 });
 
