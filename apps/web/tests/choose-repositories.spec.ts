@@ -196,7 +196,7 @@ for (
 
     /** Opens the sheet from the page's button (a wide screen puts it in the top bar). */
     const openSheet = async (page: Page) => {
-      await page.goto("/issues");
+      await page.goto("/tasks/issues");
       // The page's button beside Refresh (the empty list has its own as well).
       await page.getByRole("button", { name: "Choose repositories" }).first()
         .click();
@@ -495,7 +495,7 @@ for (
 
     test("Escape closes the sheet and returns focus to the button that opened it", async ({ page }) => {
       await fixture(page);
-      await page.goto("/issues");
+      await page.goto("/tasks/issues");
       const more = page.getByRole("button", { name: "Choose repositories" })
         .first();
       await more.click();
@@ -512,7 +512,7 @@ for (
         "The navigation drawer is a phone and tablet control.",
       );
       await fixture(page);
-      await page.goto("/issues");
+      await page.goto("/tasks/issues");
       await revealShellNavigation(page);
       const drawer = page.locator(".bakery-app-shell__drawer .ui-sheet--side");
       await expect(drawer).toBeVisible();
@@ -525,7 +525,7 @@ for (
 
     test("Cancel returns focus to the button that opened the sheet", async ({ page }) => {
       await fixture(page);
-      await page.goto("/issues");
+      await page.goto("/tasks/issues");
       const more = page.getByRole("button", { name: "Choose repositories" })
         .first();
       await more.click();
@@ -537,7 +537,7 @@ for (
 
     test("opened from the address (the issue page's action), closing returns focus to the button beside Refresh", async ({ page }) => {
       await fixture(page, { sources: [LEDGER_SOURCE] });
-      await page.goto("/issues?choose=true");
+      await page.goto("/tasks/issues?choose=true");
       const sheet = page.getByRole("dialog", { name: "Choose repositories" });
       await expect(sheet).toBeVisible();
       await sheet.getByRole("button", { name: "Cancel" }).click();
@@ -550,8 +550,8 @@ for (
 
     test("a member does not see the button", async ({ page }) => {
       await fixture(page, { role: "developer" });
-      await page.goto("/issues");
-      await expect(page.getByRole("heading", { name: "Issues", level: 1 }))
+      await page.goto("/tasks/issues");
+      await expect(page.getByRole("heading", { name: "From issues", level: 1 }))
         .toBeVisible();
       await expect(page.getByRole("button", { name: "Choose repositories" }))
         .toHaveCount(0);
@@ -559,7 +559,7 @@ for (
 
     test("with no repository in use, an administrator is offered Choose repositories, or Connect GitHub when there is no connection", async ({ page }) => {
       await fixture(page);
-      await page.goto("/issues");
+      await page.goto("/tasks/issues");
       await expect(
         page.getByText("Bakery isn't taking issues from any repository"),
       ).toBeVisible();
@@ -573,8 +573,10 @@ for (
       await fixture(page, {
         projects: { ...WORLD, offered: null },
       });
-      await page.goto("/issues");
-      await expect(page.getByText("Connect GitHub to see issues"))
+      await page.goto("/tasks/issues");
+      await expect(
+        page.getByText("Connect GitHub to start tasks from your issues"),
+      )
         .toBeVisible();
       await expect(page.getByRole("button", { name: "Connect GitHub" }))
         .toBeVisible();

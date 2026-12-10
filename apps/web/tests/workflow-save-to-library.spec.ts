@@ -69,7 +69,6 @@ async function open(page: Page, options: Options = {}) {
   return seen;
 }
 
-const phone = (page: Page) => (page.viewportSize()?.width ?? 0) < 600;
 const more = (page: Page) =>
   page.getByRole("button", { name: "More", exact: true });
 const saveItem = (page: Page) =>
@@ -91,10 +90,6 @@ async function openDialog(page: Page) {
 }
 
 async function offersNoSave(page: Page) {
-  if (!phone(page)) {
-    await expect(more(page)).toHaveCount(0);
-    return;
-  }
   await more(page).click();
   await expect(
     page.getByRole("button", { name: "View as code", exact: true }),

@@ -140,7 +140,7 @@ function ReasonNext(
       ? (
         <ReasonButton
           onClick={() =>
-            void navigate({ to: "/issues", search: { choose: true } })}
+            void navigate({ to: "/tasks/issues", search: { choose: true } })}
         >
           {translate("issues.choose.title" as never)}
         </ReasonButton>
@@ -281,11 +281,11 @@ export function IssuePage({ issueId }: { readonly issueId: string }) {
     (!refused && ticket.isError && failureStatus(ticket.error) === 404);
   const back = (
     <UI.Link
-      href="/issues"
+      href="/tasks/issues"
       variant="back"
       onClick={(event) => {
         event.preventDefault();
-        void navigate({ to: "/issues", search: { choose: undefined } });
+        void navigate({ to: "/tasks/issues", search: { choose: undefined } });
       }}
     >
       {translate("issues.back" as never)}
@@ -332,7 +332,7 @@ export function IssuePage({ issueId }: { readonly issueId: string }) {
                     variant="secondary"
                     onClick={() =>
                       void navigate(leaveDeadEnd({
-                        to: "/issues",
+                        to: "/tasks/issues",
                         search: { choose: undefined },
                       }))}
                   >
@@ -691,8 +691,12 @@ export function IssuePage({ issueId }: { readonly issueId: string }) {
           aria-label={translate("shell.navigation.breadcrumb")}
           items={[
             {
+              href: "/tasks",
+              label: translate("tasks.tabs.tasks" as never),
+            },
+            {
               href: ISSUES_HOME,
-              label: translate("shell.navigation.issues"),
+              label: translate("issues.title" as never),
             },
             { label: number === null ? snapshot.title : `#${number}` },
           ]}

@@ -547,7 +547,7 @@ test("History is not offered while a suggestion is open, and a History panel clo
   });
   const more = page.getByRole("button", { name: "More", exact: true });
   const history = async () => {
-    if (phone()) await more.click();
+    await more.click();
     await historyButton.click();
   };
   await history();
@@ -557,9 +557,9 @@ test("History is not offered while a suggestion is open, and a History panel clo
   await expect(page.getByRole("complementary", { name: "Draft history" }))
     .toHaveCount(0);
   await expect(panel(page)).toBeVisible();
-  if (phone()) await more.click();
+  await more.click();
   await expect(historyButton).toHaveCount(0);
-  if (phone()) await page.keyboard.press("Escape");
+  await page.keyboard.press("Escape");
   await panel(page).getByRole("button", { name: "Close" }).click();
   await expect(page.getByRole("complementary", { name: "Draft history" }))
     .toHaveCount(0);

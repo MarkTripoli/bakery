@@ -21,6 +21,7 @@ const saved = (over: Record<string, unknown> = {}) =>
     defaultCommand: "pnpm dev",
     defaultSource: "package.json",
     defaultReadable: true,
+    defaultObservedAt: "2026-12-01T12:00:00.000Z",
     port: null,
     updatedAt: null,
     updatedByName: null,

@@ -1,3 +1,4 @@
+import type { MessageKey } from "@bakery/i18n";
 import type { ExternalTicketResponse } from "../api/client.ts";
 
 /** One GitHub issue as the Issues list reads it: the saved copy plus its latest check. */
@@ -295,21 +296,19 @@ export function reasonKey(code: string): KnownReason | "unknown" {
 export function reasonMessage(
   row: IssueRow,
   code: string,
-): { readonly key: string; readonly values: Record<string, string> } {
+): { readonly key: MessageKey; readonly values: Record<string, string> } {
   const key = reasonKey(code);
   if (key === "unknown") return { key: "issues.reason.unknown", values: {} };
   const check = decidingCheck(row);
   const number = referencedNumber(evidenceValue(check, "blocker")) ?? "";
   const label = evidenceValue(check, "label") ?? "";
-  const unnamed = (key === "predecessor_open" || key === "closed_unmerged")
-    ? number === ""
-    : (key === "label_missing" || key === "label_withdrawn")
-    ? label === ""
-    : false;
-  return {
-    key: unnamed ? `issues.reason.${key}_unnamed` : `issues.reason.${key}`,
-    values: { number, label },
-  };
+  const values = { number, label };
+  if (key === "predecessor_open" || key === "closed_unmerged") {
+    if (number === "") return { key: `issues.reason.${key}_unnamed`, values };
+  } else if (key === "label_missing" || key === "label_withdrawn") {
+    if (label === "") return { key: `issues.reason.${key}_unnamed`, values };
+  }
+  return { key: `issues.reason.${key}`, values };
 }
 
 /** What the person can do about a reason, in the design's words: where the fix lives. */

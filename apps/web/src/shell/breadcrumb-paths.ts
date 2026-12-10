@@ -5,7 +5,7 @@ export const WORK_HOME = "/tasks";
 export const SETTINGS_HOME = "/settings";
 export const INSTALLATION_HOME = "/installation/settings";
 export const MACHINES_HOME = "/machines";
-export const ISSUES_HOME = "/issues";
+export const ISSUES_HOME = "/tasks/issues";
 export const PROJECTS_HOME = "/projects";
 
 /**

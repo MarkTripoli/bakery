@@ -95,6 +95,7 @@ export type Options = {
     | "custom"
     | "none"
     | "unreadable"
+    | "unseen"
     | "error"
     | "offline";
   previewWrite?: "stale" | "down" | "forbidden" | "archived" | "multiline";
@@ -1129,6 +1130,7 @@ export async function repositoryFixture(page: Page, options: Options = {}) {
     port: number | null;
     defaultCommand: string | null;
     defaultReadable: boolean;
+    defaultObserved: boolean;
   };
   const previewMode = options.previewCommand ?? "default";
   const storedPreview: StoredPreview = previewMode === "custom"
@@ -1138,14 +1140,17 @@ export async function repositoryFixture(page: Page, options: Options = {}) {
       port: 5173,
       defaultCommand: "pnpm dev",
       defaultReadable: true,
+      defaultObserved: true,
     }
-    : previewMode === "none" || previewMode === "unreadable"
+    : previewMode === "none" || previewMode === "unreadable" ||
+        previewMode === "unseen"
     ? {
       version: 1,
       command: null,
       port: null,
       defaultCommand: null,
-      defaultReadable: previewMode !== "unreadable",
+      defaultReadable: previewMode === "none",
+      defaultObserved: previewMode !== "unseen",
     }
     : {
       version: 1,
@@ -1153,6 +1158,7 @@ export async function repositoryFixture(page: Page, options: Options = {}) {
       port: null,
       defaultCommand: "pnpm dev",
       defaultReadable: true,
+      defaultObserved: true,
     };
   let previewStale = options.previewWrite === "stale";
   const previewBody = () => ({
@@ -1169,6 +1175,7 @@ export async function repositoryFixture(page: Page, options: Options = {}) {
       ? null
       : "package.json",
     defaultReadable: storedPreview.defaultReadable,
+    defaultObservedAt: storedPreview.defaultObserved ? HOST_ADDED_AT : null,
     port: storedPreview.port,
     updatedAt: storedPreview.command === null ? null : HOST_ADDED_AT,
     updatedByName: storedPreview.command === null ? null : "Ada Lovelace",

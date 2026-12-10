@@ -18,6 +18,15 @@ export type PreviewCommandLoadState = "loading" | "error" | "ready";
 const LINE_BREAK = /[\r\n\u2028\u2029]/;
 const DIGITS = /^[0-9]{1,5}$/;
 
+export type DefaultRead = "read" | "unreadable" | "unseen";
+
+export function defaultReadOf(
+  saved: RepositoryPreviewCommandResponse,
+): DefaultRead {
+  if (saved.defaultObservedAt === null) return "unseen";
+  return saved.defaultReadable ? "read" : "unreadable";
+}
+
 export function effectiveCommandOf(
   saved: RepositoryPreviewCommandResponse,
 ): string | null {

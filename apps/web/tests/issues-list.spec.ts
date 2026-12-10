@@ -34,7 +34,7 @@ for (
 
     test("an address that names a repository opens on it, still on Can start", async ({ page }) => {
       await issuesFixture(page, { secondSource: true });
-      await page.goto(`/issues?repository=${uuid(903)}`);
+      await page.goto(`/tasks/issues?repository=${uuid(903)}`);
       await expect(page.getByLabel("Repository").locator("option:checked"))
         .toHaveText("acme/web");
       await expect(page.getByRole("radio", { name: "Can start" }))
@@ -43,8 +43,8 @@ for (
 
     test("shows only what can start by default, and everything open under All open, each row with one status and one reason", async ({ page }) => {
       await issuesFixture(page);
-      await page.goto("/issues");
-      await expect(page.getByRole("heading", { name: "Issues", level: 1 }))
+      await page.goto("/tasks/issues");
+      await expect(page.getByRole("heading", { name: "From issues", level: 1 }))
         .toBeVisible();
       await expect(page.getByText(
         "Issues from your connected GitHub repositories, and whether Bakery can start on each.",
@@ -59,19 +59,17 @@ for (
       await chooseFilter(page, "All open");
       await expect(row(page, 202)).toContainText("Waiting");
       await expect(row(page, 202)).toContainText(
-        "acme/web · Depends on #201, which is still open.",
+        "Depends on #201, which is still open.",
       );
       await expect(row(page, 203)).toContainText("Cannot start");
       await expect(row(page, 203)).toContainText(
-        "acme/web · The issue has no acceptance criteria.",
+        "The issue has no acceptance criteria.",
       );
       await expect(row(page, 204)).toContainText("In progress");
-      await expect(row(page, 204)).toContainText(
-        "acme/web · Bakery is working on this.",
-      );
+      await expect(row(page, 204)).toContainText("Bakery is working on this.");
       await expect(row(page, 205)).toContainText("Not checked");
       await expect(row(page, 205)).toContainText(
-        "acme/web · Bakery has not checked this issue yet.",
+        "Bakery has not checked this issue yet.",
       );
       // The title is a link to the issue's page, named with its status and reason.
       await expect(
@@ -79,36 +77,22 @@ for (
           name:
             "#202 Show the export button, Waiting, acme/web · Depends on #201, which is still open.",
         }),
-      ).toHaveAttribute("href", `/issues/${uuid(202)}`);
+      ).toHaveAttribute("href", `/tasks/issues/${uuid(202)}`);
       // The title keeps the strong text colour it had before it became a link.
       const ink = (locator: ReturnType<typeof page.locator>) =>
         locator.evaluate((node) => getComputedStyle(node).color);
       expect(
         await ink(row(page, 201).getByRole("link")),
       ).toBe(
-        await ink(page.getByRole("heading", { name: "Issues", level: 1 })),
+        await ink(page.getByRole("heading", { name: "From issues", level: 1 })),
       );
       await expect(
         row(page, 201).getByRole("button", {
           name: "Start work on #201 Add invoice export",
         }),
       ).toBeVisible();
-      if (viewport.name === "desktop") {
-        const fill = (name: string, number: number) =>
-          row(page, number).getByRole("button", { name }).evaluate((node) =>
-            getComputedStyle(node).backgroundColor
-          );
-        expect(await fill("Start work on #201 Add invoice export", 201))
-          .not.toBe(await fill("Open #202 Show the export button", 202));
-      }
       for (const number of [202, 203, 204, 205]) {
-        if (viewport.name === "phone") {
-          await expect(row(page, number).getByRole("button")).toHaveCount(0);
-        } else {
-          await expect(row(page, number).getByRole("button")).toHaveCount(1);
-          await expect(row(page, number).getByRole("button"))
-            .toHaveText("Open");
-        }
+        await expect(row(page, number).getByRole("button")).toHaveCount(0);
       }
       // The pointer rests away from the rail, so no item looks hovered.
       await page.mouse.move(700, 700);
@@ -117,8 +101,11 @@ for (
 
     test("the title starts where the search below it starts", async ({ page }) => {
       await issuesFixture(page);
-      await page.goto("/issues");
-      const title = page.getByRole("heading", { name: "Issues", level: 1 });
+      await page.goto("/tasks/issues");
+      const title = page.getByRole("heading", {
+        name: "From issues",
+        level: 1,
+      });
       await expect(title).toBeVisible();
       await expect(page.getByRole("radio", { name: "Can start" }))
         .toBeAttached();
@@ -131,7 +118,7 @@ for (
 
     test("In progress shows what Bakery is working on, and Closed asks for closed issues", async ({ page }) => {
       const seen = await issuesFixture(page);
-      await page.goto("/issues");
+      await page.goto("/tasks/issues");
       await chooseFilter(page, "In progress");
       await expect(row(page, 204)).toContainText("In progress");
       await expect(row(page, 201)).toHaveCount(0);
@@ -154,7 +141,7 @@ for (
           },
         ],
       });
-      await page.goto("/issues");
+      await page.goto("/tasks/issues");
       await chooseFilter(page, "Closed");
       await expect(row(page, 190)).toContainText("Closed");
       await expect(row(page, 190).getByText("Stopped", { exact: true }))
@@ -216,7 +203,7 @@ for (
           },
         ],
       });
-      await page.goto("/issues");
+      await page.goto("/tasks/issues");
       await chooseFilter(page, "All open");
       const line = (number: number) =>
         row(page, number).getByTestId("issue-delivery-line");
@@ -276,21 +263,19 @@ for (
           },
         ],
       });
-      await page.goto("/issues");
+      await page.goto("/tasks/issues");
       await chooseFilter(page, "In progress");
       // The question's badge replaces In progress; an issue with no question keeps it.
       await expect(row(page, 204)).toContainText("Needs an answer");
       await expect(row(page, 204)).not.toContainText("In progress");
       // The line under its title says why, not that Bakery is working on it.
       await expect(row(page, 204)).toContainText(
-        "acme/web · Work is paused until someone answers.",
+        "Work is paused until someone answers.",
       );
       await expect(row(page, 204)).not.toContainText(
         "Bakery is working on this.",
       );
-      await expect(row(page, 206)).toContainText(
-        "acme/web · Bakery is working on this.",
-      );
+      await expect(row(page, 206)).toContainText("Bakery is working on this.");
       await expect(row(page, 206)).toContainText("In progress");
       await expect(row(page, 206)).not.toContainText("Needs an answer");
       await expect(row(page, 201)).toHaveCount(0);
@@ -304,7 +289,7 @@ for (
 
     test("nothing ready says why and offers All open", async ({ page }) => {
       await issuesFixture(page, { open: OPEN.slice(1, 3) });
-      await page.goto("/issues");
+      await page.goto("/tasks/issues");
       await expect(
         page.getByRole("heading", { name: "No issue is ready to start" }),
       )
@@ -316,7 +301,7 @@ for (
 
     test("with no repository to take issues from, an administrator is told to choose one", async ({ page }) => {
       await issuesFixture(page, { sources: "none" });
-      await page.goto("/issues");
+      await page.goto("/tasks/issues");
       await expect(page.getByRole("heading", {
         name: "Bakery isn't taking issues from any repository",
       })).toBeVisible();
@@ -328,7 +313,7 @@ for (
 
     test("trouble reading GitHub is said at the top, with how old the list is", async ({ page }) => {
       await issuesFixture(page, { sources: "degraded" });
-      await page.goto("/issues");
+      await page.goto("/tasks/issues");
       await expect(page.getByText(
         "Bakery can't read GitHub right now, so this list may be out of date.",
       )).toBeVisible();
@@ -349,7 +334,7 @@ for (
           await route.fallback();
         },
       );
-      await page.goto("/issues");
+      await page.goto("/tasks/issues");
       const reading = page.getByText(
         "Bakery is reading GitHub. The list updates when it's done.",
       );
@@ -403,7 +388,7 @@ for (
         sources: "degraded",
         sourcesOff: true,
       });
-      await page.goto("/issues");
+      await page.goto("/tasks/issues");
       await expect(notTaking(page)).toBeVisible();
       await expect(
         page.getByRole("button", { name: "Choose repositories" }).last(),
@@ -411,13 +396,14 @@ for (
       await expect(row(page, 201)).toHaveCount(0);
       await expect(refreshButtons(page)).toHaveCount(0);
       await expect(banners(page)).toHaveCount(0);
+      await expect(page.getByTestId("issues-missing-hint")).toHaveCount(0);
       expect(seen.syncs).toBe(0);
       await shot(page, "issues-all-off");
     });
 
     test("with every repository switched off, a member is told to ask an administrator", async ({ page }) => {
       await issuesFixture(page, { sourcesOff: true, role: "developer" });
-      await page.goto("/issues");
+      await page.goto("/tasks/issues");
       await expect(notTaking(page)).toBeVisible();
       await expect(page.getByText(
         "Ask an organization administrator to choose repositories.",
@@ -432,7 +418,7 @@ for (
         secondSource: true,
         firstSourceOff: true,
       });
-      await page.goto("/issues");
+      await page.goto("/tasks/issues");
       await expect(page.getByText(
         "1 repository is switched off, so its issues aren't listed.",
       )).toBeVisible();
@@ -445,11 +431,7 @@ for (
       await expect(row(page, 204)).toContainText("In progress");
       await expect(page.getByRole("button", { name: /^Start work on/ }))
         .toHaveCount(0);
-      await expect(
-        viewport.name === "phone"
-          ? row(page, 201).getByRole("link")
-          : page.getByRole("button", { name: "Open #201 Add invoice export" }),
-      ).toBeVisible();
+      await expect(row(page, 201).getByRole("link")).toBeVisible();
       await shot(page, "issues-repository-off");
       seen.firstSourceOff = false;
       await page.reload();
@@ -464,7 +446,7 @@ for (
     test("when GitHub cannot be read there is one banner, one Refresh and no Start work, and a refused Refresh rewords the banner", async ({ page }) => {
       await issuesFixture(page, { sources: "degraded" });
       await page.route(syncsPath, (route) => route.fulfill(refused));
-      await page.goto("/issues");
+      await page.goto("/tasks/issues");
       await expect(row(page, 201)).toBeVisible();
       await expect(page.getByText(unreadable)).toBeVisible();
       await expect(refreshButtons(page)).toHaveCount(1);
@@ -481,7 +463,7 @@ for (
 
     test("a repository never read shows one empty state, no banner and only the header Refresh", async ({ page }) => {
       await issuesFixture(page, { sources: "unknown", open: [] });
-      await page.goto("/issues");
+      await page.goto("/tasks/issues");
       await expect(page.getByRole("heading", {
         name: "Bakery hasn't read your repositories yet",
       })).toBeVisible();
@@ -504,7 +486,7 @@ for (
           await route.fallback();
         },
       );
-      await page.goto("/issues");
+      await page.goto("/tasks/issues");
       const neverRead = page.getByRole("heading", {
         name: "Bakery hasn't read your repositories yet",
       });
@@ -529,7 +511,7 @@ for (
         firstSourceOff: true,
         open: [],
       });
-      await page.goto("/issues");
+      await page.goto("/tasks/issues");
       await expect(page.getByRole("heading", {
         name: "Bakery hasn't read your repositories yet",
       })).toBeVisible();
@@ -543,7 +525,7 @@ for (
         sources: "degraded",
         firstSourceReadMinutesAgo: 180,
       });
-      await page.goto("/issues");
+      await page.goto("/tasks/issues");
       await expect(page.getByText(/^Updated from GitHub 3 hours ago/))
         .toBeVisible();
       await expect(page.getByText(/^Updated from GitHub 5 minutes ago/))
@@ -564,7 +546,7 @@ for (
             })
             : route.fallback(),
       );
-      await page.goto("/issues");
+      await page.goto("/tasks/issues");
       const banner = page.getByText(
         "Bakery could not read your repository settings",
         { exact: false },
@@ -595,10 +577,11 @@ for (
             body: JSON.stringify({ error: { code: "INTERNAL" } }),
           }),
       );
-      await page.goto("/issues");
+      await page.goto("/tasks/issues");
       const error = page.locator('[data-ui-component="errorState"]');
       await expect(error).toContainText("Issues could not be loaded.");
       await expectScene(error, "server-error");
+      await expect(page.getByTestId("issues-missing-hint")).toHaveCount(0);
       await page.mouse.move(700, 700);
       await still(page, "issues-error");
     });
@@ -609,7 +592,7 @@ for (
         open: [],
         role: "developer",
       });
-      await page.goto("/issues");
+      await page.goto("/tasks/issues");
       await expect(page.getByText(
         "Ask an organization administrator to read them with Refresh.",
       )).toBeVisible();
@@ -631,7 +614,7 @@ for (
           if (id === sourceId) await route.fulfill(refused);
           else await route.fallback();
         });
-        await page.goto("/issues");
+        await page.goto("/tasks/issues");
         await expect(row(page, 201)).toBeVisible();
         const listsBefore = seen.lists.length;
         await page.getByRole("button", { name: "Refresh" }).click();
@@ -650,7 +633,7 @@ for (
         seen.sourcesOff = true;
         await route.fulfill(refused);
       });
-      await page.goto("/issues");
+      await page.goto("/tasks/issues");
       await expect(row(page, 201)).toBeVisible();
       await page.getByRole("button", { name: "Refresh" }).click();
       await expect(notTaking(page)).toBeVisible();
@@ -660,7 +643,7 @@ for (
 
     test("offline, Refresh cannot be pressed", async ({ page, context }) => {
       await issuesFixture(page, { sources: "degraded" });
-      await page.goto("/issues");
+      await page.goto("/tasks/issues");
       await expect(row(page, 201)).toBeVisible();
       await expect(refreshButtons(page)).toHaveCount(1);
       await context.setOffline(true);
@@ -675,7 +658,7 @@ for (
         checks: ready,
       }));
       await issuesFixture(page, { open: many });
-      await page.goto("/issues");
+      await page.goto("/tasks/issues");
       await expect(row(page, 324)).toBeVisible();
       await expect(row(page, 325)).toHaveCount(0);
       const more = page.getByRole("button", { name: "Load more" });
@@ -707,7 +690,7 @@ for (
           checks: ready,
         }],
       });
-      await page.goto("/issues");
+      await page.goto("/tasks/issues");
       // Several pages are read one after another, which a busy runner takes
       // longer than the default five seconds to finish.
       await expect(row(page, 2000)).toContainText("Can start", {
@@ -718,7 +701,7 @@ for (
 
     test("search narrows the list to the issues that match", async ({ page }) => {
       await issuesFixture(page);
-      await page.goto("/issues");
+      await page.goto("/tasks/issues");
       await chooseFilter(page, "All open");
       await expect(row(page, 202)).toBeVisible();
       await page.getByRole("searchbox", { name: "Search issues" }).fill(
@@ -729,36 +712,35 @@ for (
     });
 
     if (viewport.name === "phone") {
-      test("on a phone the header holds the title, the actions share one line and a tap anywhere on a row opens it", async ({ page }) => {
+      test("on a phone the title shows, the actions sit below it and a tap anywhere on a row opens it", async ({ page }) => {
         await issuesFixture(page);
-        await page.goto("/issues");
+        await page.goto("/tasks/issues");
         await chooseFilter(page, "All open");
         const title = await page.getByRole("heading", {
-          name: "Issues",
+          name: "From issues",
           level: 1,
         }).boundingBox();
-        expect(title!.height).toBeLessThanOrEqual(1);
+        expect(title!.height).toBeGreaterThan(1);
         const [refresh, choose] = await Promise.all([
           page.getByRole("button", { name: "Refresh" }).boundingBox(),
           page.getByRole("button", { name: "Choose repositories" })
             .boundingBox(),
         ]);
-        expect(refresh!.y).toBe(choose!.y);
-        expect(refresh!.width + choose!.width).toBeLessThan(
-          viewport.width - 32,
-        );
+        expect(refresh!.y).toBeGreaterThan(title!.y);
+        expect(choose!.y).toBeGreaterThan(refresh!.y);
+        expect(choose!.width).toBe(refresh!.width);
         const box = (await row(page, 202).boundingBox())!;
         await page.mouse.click(
           box.x + box.width - 24,
           box.y + box.height - 8,
         );
-        await expect(page).toHaveURL(new RegExp(`/issues/${uuid(202)}$`));
+        await expect(page).toHaveURL(new RegExp(`/tasks/issues/${uuid(202)}$`));
       });
     }
 
     test("a search with a repository chosen and no match offers Clear filters", async ({ page }) => {
       await issuesFixture(page, { secondSource: true });
-      await page.goto(`/issues?repository=${uuid(903)}`);
+      await page.goto(`/tasks/issues?repository=${uuid(903)}`);
       await chooseFilter(page, "All open");
       await page.getByRole("searchbox", { name: "Search issues" }).fill("zzzz");
       await expect(page.getByRole("button", { name: "Clear filters" }))
@@ -773,7 +755,7 @@ for (
 
     test("a search with no match says so, and Clear search brings the list back on the same filter", async ({ page }) => {
       await issuesFixture(page);
-      await page.goto("/issues");
+      await page.goto("/tasks/issues");
       await chooseFilter(page, "All open");
       const search = page.getByRole("searchbox", { name: "Search issues" });
       await search.fill("zzzz");
@@ -805,7 +787,7 @@ for (
           checks: ready,
         })),
       });
-      await page.goto("/issues");
+      await page.goto("/tasks/issues");
       await chooseFilter(page, "All open");
       await page.getByRole("searchbox", { name: "Search issues" }).fill(
         "report",
@@ -824,7 +806,7 @@ for (
           checks: ready,
         }],
       });
-      await page.goto("/issues");
+      await page.goto("/tasks/issues");
       await chooseFilter(page, "All open");
       await page.getByRole("searchbox", { name: "Search issues" }).fill(
         "report",
@@ -841,15 +823,18 @@ for (
 
     test("the hint about a missing issue links to the repository connection for an administrator and has no link for a member", async ({ page }) => {
       await issuesFixture(page);
-      await page.goto("/issues");
+      await page.goto("/tasks/issues");
       const hint = page.getByTestId("issues-missing-hint");
       await expect(hint).toContainText("Missing an issue?");
+      await expect(hint).toContainText(
+        "Check that it has the repository's start label",
+      );
       await expect(hint.getByRole("link", { name: "Repository connection" }))
         .toHaveAttribute("href", "/settings/organization/integrations");
 
       const member = await page.context().newPage();
       await issuesFixture(member, { role: "developer" });
-      await member.goto("/issues");
+      await member.goto("/tasks/issues");
       const memberHint = member.getByTestId("issues-missing-hint");
       await expect(memberHint).toContainText("Missing an issue?");
       await expect(memberHint.getByRole("link")).toHaveCount(0);
@@ -870,7 +855,7 @@ for (
       const firstPage = page.waitForResponse((response) =>
         new URL(response.url()).pathname === "/v1/external-tickets"
       );
-      await page.goto("/issues");
+      await page.goto("/tasks/issues");
       await firstPage;
       await chooseFilter(page, "In progress");
       await expect(row(page, 2001)).toContainText("In progress", {
@@ -887,7 +872,7 @@ for (
           checks: ready,
         }],
       });
-      await page.goto("/issues");
+      await page.goto("/tasks/issues");
       await expect(page.getByText(
         "None of the issues loaded so far can start. Load more to look further.",
       )).toBeVisible();

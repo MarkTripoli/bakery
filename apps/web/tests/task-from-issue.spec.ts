@@ -237,7 +237,7 @@ for (
         section(page).getByRole("link", {
           name: "acme/web#201 Add invoice export",
         }),
-      ).toHaveAttribute("href", `/issues/${uuid(201)}`);
+      ).toHaveAttribute("href", `/tasks/issues/${uuid(201)}`);
       await expect(
         section(page).getByRole("link", {
           name: "View acme/web#201 on GitHub",

@@ -32,6 +32,7 @@ type CommandRow = {
   default_command: string | null;
   default_source: string | null;
   default_readable: boolean;
+  default_observed_at: string | null;
   updated_at: string | null;
   updated_by_name: string | null;
 };
@@ -46,6 +47,7 @@ export type StoredPreviewCommand = {
   readonly defaultCommand: string | null;
   readonly defaultSource: PreviewCommandSource | null;
   readonly defaultReadable: boolean;
+  readonly defaultObservedAt: string | null;
   readonly updatedAt: string | null;
   readonly updatedByName: string | null;
 };
@@ -63,6 +65,7 @@ export async function readPreviewCommandState(
   const result = await transaction.query<CommandRow>(
     `select c.version, c.command, c.port, c.default_command, c.default_source,
        c.default_readable,
+       to_char(c.default_observed_at at time zone 'UTC', ${ISO}) as default_observed_at,
        to_char(c.updated_at at time zone 'UTC', ${ISO}) as updated_at,
        p.display_name as updated_by_name
        from bakery.repository_preview_commands c
@@ -81,6 +84,7 @@ export async function readPreviewCommandState(
       defaultCommand: null,
       defaultSource: null,
       defaultReadable: false,
+      defaultObservedAt: null,
       updatedAt: null,
       updatedByName: null,
     };
@@ -92,6 +96,7 @@ export async function readPreviewCommandState(
     defaultCommand: row.default_command,
     defaultSource: sourceOf(row.default_source),
     defaultReadable: row.default_readable,
+    defaultObservedAt: row.default_observed_at,
     updatedAt: row.updated_at,
     updatedByName: row.updated_by_name,
   };
@@ -183,6 +188,7 @@ function projection(
     defaultCommand: stored.defaultCommand,
     defaultSource: stored.defaultSource,
     defaultReadable: stored.defaultReadable,
+    defaultObservedAt: stored.defaultObservedAt,
     port: stored.port,
     updatedAt: stored.updatedAt,
     updatedByName: stored.updatedByName,
