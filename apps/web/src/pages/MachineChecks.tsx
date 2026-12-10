@@ -4,6 +4,7 @@ import type { MessageArguments, MessageKey, Translator } from "@bakery/i18n";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 import { useShellViewport } from "../app/responsive.ts";
 import { MachineLoading } from "./MachineLoading.tsx";
+import { MachinePanel } from "./MachinePanel.tsx";
 import { MachineCheckTable } from "./MachineCheckTable.tsx";
 import { checkRows, type ReportedCheck } from "./machine-checks.ts";
 import { type SoftwareRow, softwareRows } from "./machine-software.ts";
@@ -93,13 +94,12 @@ export function MachineChecks(
     <UI.Stack gap="spacious">
       {!isRetired
         ? (
-          <UI.SettingsSection
+          <MachinePanel
             title={message(
               translate,
               "machines.checks.title",
             )}
-            variant="stack"
-            data-testid="machine-checks"
+            testId="machine-checks"
           >
             {blockers.isPending
               ? (
@@ -136,7 +136,7 @@ export function MachineChecks(
                   formatDate={formatDate}
                 />
               )}
-          </UI.SettingsSection>
+          </MachinePanel>
         )
         : null}
       <SoftwareSection
@@ -241,10 +241,9 @@ function SoftwareSection(
     );
   };
   return (
-    <UI.SettingsSection
+    <MachinePanel
       title={message(translate, "machines.software.title")}
-      variant="stack"
-      data-testid="machine-software"
+      testId="machine-software"
     >
       {change.readFailed
         ? (
@@ -426,6 +425,6 @@ function SoftwareSection(
           </UI.Button>
         )
         : null}
-    </UI.SettingsSection>
+    </MachinePanel>
   );
 }

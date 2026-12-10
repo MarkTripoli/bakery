@@ -7,6 +7,11 @@ import {
   MOCK_PRINCIPAL_ID,
   mockAuthenticatedSession,
 } from "./helpers/mock-session.ts";
+import {
+  openMachineSection,
+  sectionEntry,
+  sectionPicker,
+} from "./helpers/machine-tabs.ts";
 
 const MACHINE_ID = "00000000-0000-4000-8000-0000000000a1";
 const BINDING_ID = "00000000-0000-4000-8000-0000000000b1";
@@ -685,7 +690,7 @@ test.describe("the Coding agents rows", () => {
 
   test("the machine's software is one entry by agent name and version, in no internal words", async ({ page }) => {
     await open(page, threeStates());
-    await page.getByRole("tab", { name: "Checks and software" }).click();
+    await openMachineSection(page, "Checks and software");
     const software = page.getByTestId("machine-software");
     await expect(software).toHaveCount(1);
     await expect(software).toContainText("Software");
@@ -723,7 +728,7 @@ test.describe("the Coding agents rows", () => {
     );
     await expect(banner(page)).not.toContainText("Other work continues.");
     await expect(page.getByTestId("machine-problem-banner")).toHaveCount(0);
-    await page.getByRole("tab", { name: "Checks and software" }).click();
+    await openMachineSection(page, "Checks and software");
     const checks = page.getByTestId("machine-checks");
     await expect(checks).toContainText("Model access");
     await expect(checks).toContainText("claude: not signed in");
@@ -894,7 +899,7 @@ test.describe("the Coding agents rows", () => {
       .toBeVisible();
     await expect(banner(page)).toHaveCount(0);
     await shot(page, "machine-agents-none-found");
-    await page.getByRole("tab", { name: "Checks and software" }).click();
+    await openMachineSection(page, "Checks and software");
     const checks = page.getByTestId("machine-checks");
     await expect(checks).toContainText(
       "Install Claude Code, Codex or Pi on this machine.",
@@ -1606,8 +1611,9 @@ test.describe("the Accounts tab", () => {
     await open(page, w, accountsPath);
     await expect(page.getByTestId("machine-detail-page")).toBeVisible();
     await expect(page).toHaveURL(new RegExp(`/machines/${MACHINE_ID}$`));
-    await expect(page.getByRole("tab", { name: "Overview" })).toBeVisible();
-    await expect(page.getByRole("tab", { name: /Accounts/ })).toHaveCount(0);
+    await expect(page.getByRole("tablist").or(sectionPicker(page)))
+      .toBeVisible();
+    await expect(sectionEntry(page, "Accounts")).toHaveCount(0);
     await expect(page.getByTestId("machine-accounts")).toHaveCount(0);
   });
 
@@ -1622,11 +1628,11 @@ test.describe("the Accounts tab", () => {
     await expect(line).toContainText("Claude Max");
     await expect(line.getByText("Signed in", { exact: true })).toBeVisible();
     await expect(line.getByRole("button", { name: /^Sign in/ })).toHaveCount(0);
-    await expect(page.getByRole("tab", { name: "Accounts" })).toBeVisible();
+    await expect(sectionEntry(page, "Accounts")).toBeAttached();
     await still(page, "machine-accounts-mine-signed-in");
   });
 
-  test("a signed-out account is said once, by its row, which offers the one Sign in again and opens on the who-can-read step", async ({ page }) => {
+  test("a signed-out account is named by the banner and by its row, which offers the one Sign in again and opens on the who-can-read step", async ({ page }) => {
     const w = signedInWorld({
       bindings: [
         binding({
@@ -1637,9 +1643,10 @@ test.describe("the Accounts tab", () => {
       ],
     });
     await open(page, w, accountsPath);
-    await expect(page.getByRole("tab", { name: "Accounts" })).toBeVisible();
+    await expect(sectionEntry(page, "Accounts")).toBeAttached();
     await expect(page.getByRole("tab", { name: /signed out/ })).toHaveCount(0);
-    await expect(banner(page)).toHaveCount(0);
+    await expect(banner(page)).toBeVisible();
+    await expect(banner(page).getByRole("button")).toHaveCount(0);
     await expect(page.getByRole("button", { name: /^Sign in/ })).toHaveCount(1);
     const line = accountRow(page, "claude");
     await expect(line.getByText("Signed out", { exact: true })).toBeVisible();
@@ -1692,11 +1699,11 @@ test.describe("the Accounts tab", () => {
       .toBeVisible();
     await expect(line.getByRole("button", { name: "Sign in", exact: true }))
       .toBeVisible();
-    await expect(page.getByRole("tab", { name: "Accounts" })).toBeVisible();
+    await expect(sectionEntry(page, "Accounts")).toBeAttached();
     await still(page, "machine-accounts-not-signed-in");
   });
 
-  test("on another tab the banner points to Accounts, and an account never checked says so", async ({ page }) => {
+  test("on another tab the banner points to Accounts; on Accounts it stays and the button goes", async ({ page }) => {
     const w = world();
     await open(page, w);
     await expect(banner(page)).toBeVisible();
@@ -1709,7 +1716,8 @@ test.describe("the Accounts tab", () => {
     await expect(page).toHaveURL(
       new RegExp(`/machines/${MACHINE_ID}/accounts$`),
     );
-    await expect(banner(page)).toHaveCount(0);
+    await expect(banner(page)).toBeVisible();
+    await expect(banner(page).getByRole("button")).toHaveCount(0);
     if (page.viewportSize()!.width > 743) {
       await expect(accountRow(page, "claude")).toContainText("Not checked yet");
     }
