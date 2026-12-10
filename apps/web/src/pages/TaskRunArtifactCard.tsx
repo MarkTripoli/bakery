@@ -107,7 +107,7 @@ export function TaskRunArtifactCard(
         {failed
           ? (
             <UI.Button
-              variant="outline"
+              variant="secondary"
               onClick={() => void versions.refetch()}
             >
               {t("tasks.live.retry")}
@@ -115,7 +115,7 @@ export function TaskRunArtifactCard(
           )
           : (
             <UI.Button
-              variant="outline"
+              variant="secondary"
               disabled={!version || downloadState === "loading" || tooLarge}
               onClick={() => void download()}
             >

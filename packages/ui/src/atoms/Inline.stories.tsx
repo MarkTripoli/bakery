@@ -58,14 +58,6 @@ export const Contract: StoryObj = {
         <Text>Pick list</Text>
         <Text>What it picks</Text>
       </Inline>
-      <div style={{ inlineSize: "10rem", maxInlineSize: "100%" }}>
-        <Inline variant="scroll" gap="compact">
-          <Button variant="outline">Chat</Button>
-          <Button variant="outline">Preview</Button>
-          <Button variant="outline">Simulator</Button>
-          <Button variant="outline">Changes</Button>
-        </Inline>
-      </div>
       <Inline variant="actions">
         <Button variant="secondary">Cancel</Button>
         <Button>Confirm</Button>

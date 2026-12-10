@@ -1711,24 +1711,15 @@ test("a failed save says so and keeps the form", async ({ page }) => {
   await expect(brief(page).getByLabel("Brief")).toHaveValue("My words.");
 });
 
-test("a phone keeps the tool buttons on one row that scrolls sideways", async ({ page }) => {
+test("a phone wraps the tool buttons so none is cut off", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await open(page);
   const row = page.locator('[data-ui-region="tool-buttons"]');
   await expect(row.getByRole("button")).toHaveCount(5);
-  const tops = await row.getByRole("button").evaluateAll((buttons) =>
-    buttons.map((button) => Math.round(button.getBoundingClientRect().top))
+  const rights = await row.getByRole("button").evaluateAll((buttons) =>
+    buttons.map((button) => Math.round(button.getBoundingClientRect().right))
   );
-  expect(new Set(tops).size).toBe(1);
-  const scrolls = await row.evaluate((node) =>
-    node.scrollWidth > node.clientWidth &&
-    getComputedStyle(node).overflowX === "auto"
-  );
-  expect(scrolls).toBe(true);
-  const page390 = await page.evaluate(() =>
-    document.documentElement.scrollWidth <= window.innerWidth
-  );
-  expect(page390).toBe(true);
+  expect(Math.max(...rights)).toBeLessThanOrEqual(390);
 });
 
 test("a phone shows the whole title and one line of where it lives", async ({ page }) => {

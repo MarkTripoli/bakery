@@ -306,34 +306,6 @@
     inline-size: 100%;
   }
 }
-.ui-inline--scroll {
-  flex-wrap: nowrap;
-  max-inline-size: 100%;
-  min-inline-size: 0;
-  overflow-x: auto;
-  scrollbar-width: none;
-}
-.ui-inline--scroll::-webkit-scrollbar {
-  display: none;
-}
-.ui-inline--scroll > * {
-  flex: 0 0 auto;
-}
-.ui-inline--scroll[data-fade-left="true"] {
-  mask-image: linear-gradient(to right, transparent, black var(--space-6));
-}
-.ui-inline--scroll[data-fade-right="true"] {
-  mask-image: linear-gradient(to left, transparent, black var(--space-6));
-}
-.ui-inline--scroll[data-fade-left="true"][data-fade-right="true"] {
-  mask-image: linear-gradient(
-    to right,
-    transparent,
-    black var(--space-6),
-    black calc(100% - var(--space-6)),
-    transparent
-  );
-}
 .ui-inline--split {
   align-items: start;
   display: grid;

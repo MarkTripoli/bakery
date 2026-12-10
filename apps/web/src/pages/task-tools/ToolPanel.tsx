@@ -101,7 +101,6 @@ export function ToolButtons(
   return (
     <UI.Inline
       gap="compact"
-      variant={viewport === "phone" ? "scroll" : "flow"}
       role="group"
       aria-label={t("tasks.tools.heading")}
       data-ui-region="tool-buttons"

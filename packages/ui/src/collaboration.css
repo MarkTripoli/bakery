@@ -3300,3 +3300,38 @@ button.ui-activity-line__row:hover {
 form[data-ui-region="task-brief"] {
   scroll-margin-block-end: var(--space-2);
 }
+
+[data-ui-region="task-content"] > .ui-session-pane {
+  background-color: var(--card);
+  background-image: var(--card-sheen);
+  border: var(--border-default) solid var(--border);
+  border-radius: var(--corner-lg);
+  box-shadow: var(--panel-shadow);
+  gap: var(--space-3);
+  min-block-size: var(--space-0);
+  padding: var(--space-4) var(--space-5) var(--space-5);
+}
+[data-ui-region="task-content"] > .ui-session-pane > .ui-session-pane__header {
+  border-block-end: var(--border-none);
+  min-block-size: var(--space-0);
+  padding-inline: var(--space-0);
+}
+[data-ui-region="task-content"]
+  > .ui-session-pane
+  > .ui-session-pane__header
+  > .ui-icon {
+  display: none;
+}
+[data-ui-region="task-content"] > .ui-session-pane > .ui-session-pane__body {
+  padding-block: var(--space-0);
+}
+[data-ui-region="task-content"]
+  > .ui-session-pane
+  > .ui-session-pane__body
+  > :not(.ui-run-timeline--steps) {
+  margin-inline: var(--space-0);
+}
+[data-ui-region="task-content"] > .ui-session-pane > .ui-session-pane__footer {
+  border-block-start: var(--border-none);
+  padding: var(--space-0);
+}

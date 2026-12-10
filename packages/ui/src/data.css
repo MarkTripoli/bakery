@@ -2044,7 +2044,12 @@
   min-block-size: var(--target-coarse);
 }
 .ui-stacked-row[data-title-lines] .ui-link--button::before {
+  background: var(--muted);
+  border-color: transparent;
   inset: var(--space-0);
+}
+.ui-stacked-row[data-title-lines] .ui-link--button:hover::before {
+  background: var(--accent-wash);
 }
 .ui-stacked-row .ui-link,
 .ui-data-table--ruled .ui-link {

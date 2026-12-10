@@ -387,6 +387,7 @@ export function TaskArtifactPane(
     <ArtifactPreviewBody
       version={selected}
       refused={isArtifactContentMismatch(read.error)}
+      frame="bare"
       label={t("tasks.artifactPane.preview")}
       // The pane caps the text and fades the cut, so its Download and Open stay above
       // the fold (#437).
