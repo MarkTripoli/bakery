@@ -70,6 +70,7 @@ test("the editor names the live version, counts its steps and says it is ready",
 });
 
 test("a selected step opens its panel beside the graph", async ({ page }) => {
+  test.skip((page.viewportSize()?.width ?? 0) < 744, "wide windows only");
   await open(page);
   await page.locator("[data-card='implement']").getByRole("button").first()
     .click();
