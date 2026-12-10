@@ -344,9 +344,9 @@ test("Checking shows while Jira answers, and Cancel discards the result", async 
   await expect(page.getByTestId("jira-announcement")).toContainText(
     "Jira is connected as Ada Lovelace.",
   );
-  await expect(page.getByTestId("provider-row-jira")).toContainText(
-    "Connected",
-  );
+  await expect(
+    page.getByTestId("connected-list").getByText("Connected", { exact: true }),
+  ).toBeVisible();
 });
 
 test("a member sees Jira without Connect, Replace token or Remove", async ({ page }) => {
