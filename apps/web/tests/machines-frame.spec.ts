@@ -124,7 +124,7 @@ test.describe("alignment", () => {
     const edge = (await title.boundingBox())!.x;
     expect((await section.boundingBox())!.x).toBeCloseTo(edge, 0);
     expect(
-      (await page.getByText("The computers that run your agents.")
+      (await page.getByText(/online · .* task slots in use/)
         .boundingBox())!.x,
     ).toBeCloseTo(edge, 0);
     await page.goto(`/machines/${MACHINE_ID}`);
