@@ -15,7 +15,6 @@ import {
 } from "../app/async-state.ts";
 import { NoAccess, useAccessRefusal } from "../app/no-access.tsx";
 import { useConnectivity } from "../app/connectivity.ts";
-import { useShellViewport } from "../app/responsive.ts";
 import { useProtectedScope } from "../app/query-scope-context.tsx";
 import { useRestoreOrganizationScope } from "../app/restore-organization.ts";
 import { usePagedFocus } from "../app/focus.ts";
@@ -26,6 +25,7 @@ import { FinishingSetup } from "./FinishingSetup.tsx";
 import { MachineList } from "./MachineList.tsx";
 import {
   formatMachineDate,
+  machineBadge,
   type MachineFilter,
   machineMatchesFilter,
 } from "./machine-state.ts";
@@ -80,6 +80,7 @@ export function MachinesPage() {
   useRestoreOrganizationScope();
   const [workerCursor, setWorkerCursor] = useState<string | null>(null);
   const [filter, setFilter] = useState<MachineFilter>("all");
+  const [query, setQuery] = useState("");
   const workers = useQuery(
     workersListQueryOptions(api, scope, { limit: 100 }),
   );
@@ -108,7 +109,11 @@ export function MachinesPage() {
     ...(workers.data?.items ?? []),
     ...(workerContinuation.data?.items ?? []),
   ];
-  const visible = rows.filter((row) => machineMatchesFilter(row, filter));
+  const needle = query.trim().toLowerCase();
+  const visible = rows.filter((row) =>
+    machineMatchesFilter(row, filter) &&
+    (needle === "" || row.name.toLowerCase().includes(needle))
+  );
   // As above: the continuation's null cursor ends the list.
   const nextWorkerCursor = workerContinuation.data
     ? workerContinuation.data.nextCursor
@@ -130,19 +135,25 @@ export function MachinesPage() {
   // The add action is for an administrator who can read the list at all.
   const canAdd = isAdmin && !forbidden;
   // The empty card carries its own Add machine; everywhere else the page's
-  // action is in the top bar (wide) or under the title (phone), on a failed
-  // read too, and nowhere when the read is refused.
+  // action is in the page header, on a failed read too, and nowhere when the
+  // read is refused.
   const emptyCardShown = !forbidden && !workers.isError &&
     retryingFirst === null && rows.length === 0 && !workers.isPending;
   const connectivityKind = asyncKindForConnectivity(connectivity);
-  const phone = useShellViewport() === "phone";
+  const working = rows.filter((row) => machineBadge(row) !== "retired");
+  const lead = working.length === 0 || workers.isPending
+    ? translate("machines.description")
+    : translate("machines.lead.counts" as never, {
+      online: working.filter((row) => row.connectivity === "online").length,
+      total: working.length,
+      used: working.reduce((sum, row) => sum + row.activeAttemptCount, 0),
+      slots: working.reduce((sum, row) => sum + row.slots, 0),
+    });
   const openMachine = (row: MachineRow) =>
     void navigate({
       to: "/machines/$machineId",
       params: { machineId: row.id },
     });
-  // The page's one primary action: in the top bar on a wide screen, under the
-  // title on a phone (the page header hides its actions on a wide one).
   const addMachine = (
     <UI.Button
       variant="primary"
@@ -165,18 +176,16 @@ export function MachinesPage() {
           ]}
         />
       </ShellSlot>
-      {canAdd && !phone
-        ? <ShellSlot name="actions">{addMachine}</ShellSlot>
-        : null}
       <UI.SettingsContent data-testid="machines-page" variant="wide">
         {/* The wrapper is what the first-read retry looks for; the focus goes to its heading. */}
         <div data-paged-heading="machines">
           <UI.PageHeader
             flush
+            heroActions
             variant="list"
             title={translate("machines.title")}
-            subtitle={translate("machines.description")}
-            actions={canAdd && phone && !emptyCardShown ? addMachine : null}
+            subtitle={lead}
+            actions={canAdd && !emptyCardShown ? addMachine : null}
           />
         </div>
         {connectivityKind && !(browserOffline && workers.isPending)
@@ -263,6 +272,17 @@ export function MachinesPage() {
                 : null}
               {rows.length > FILTER_MIN_MACHINES
                 ? (
+                  <UI.SearchField
+                    aria-label={translate("machines.search" as never)}
+                    placeholder={translate("machines.search" as never)}
+                    clearLabel={translate("core.actions.clearSearch" as never)}
+                    value={query}
+                    onChange={(event) => setQuery(event.target.value)}
+                  />
+                )
+                : null}
+              {rows.length > FILTER_MIN_MACHINES
+                ? (
                   <UI.SegmentedControl
                     aria-label={translate("machines.filter.label" as never)}
                     name="machine-filter"
@@ -282,12 +302,33 @@ export function MachinesPage() {
                   />
                 )
                 : null}
-              <div data-paged-list="machines">
+              {rows.length > 0 && visible.length === 0
+                ? (
+                  <UI.EmptyState
+                    title={translate("machines.filter.empty" as never)}
+                    action={
+                      <UI.Button
+                        variant="secondary"
+                        onClick={() => {
+                          setFilter("all");
+                          setQuery("");
+                        }}
+                      >
+                        {translate("machines.filter.clear" as never)}
+                      </UI.Button>
+                    }
+                    variant="filtered"
+                  />
+                )
+                : null}
+              <div
+                data-paged-list="machines"
+                hidden={rows.length > 0 && visible.length === 0}
+              >
                 <MachineList
                   rows={visible}
                   loading={workers.isPending}
                   stale={connectivity !== "online"}
-                  phone={phone}
                   onOpen={openMachine}
                   translate={translate}
                 />

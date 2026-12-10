@@ -1,9 +1,5 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, type Page, type Route, test } from "@playwright/test";
-import {
-  type RowActionGeometry,
-  rowActionGeometry,
-} from "./helpers/row-action-overlap.ts";
 import { shot } from "./helpers/real-api.ts";
 import { expectScene } from "./helpers/scene.ts";
 import { still } from "./helpers/stills.ts";
@@ -135,15 +131,12 @@ async function open(
 }
 
 const rowOf = (page: Page, name: string) =>
-  page.getByRole("row").filter({ hasText: name }).or(
-    page.locator("[data-machine-id]").filter({ hasText: name }),
-  ).first();
+  page.locator("[data-machine-id]").filter({ hasText: name }).first();
 
 test.describe("machines list states", () => {
   test(
     "every state is one badge, one line and one button",
-    async ({ page }, testInfo) => {
-      const desktop = testInfo.project.name === "desktop";
+    async ({ page }) => {
       await open(page);
       const expectations: [string, string, string, string][] = [
         [
@@ -186,51 +179,24 @@ test.describe("machines list states", () => {
         ],
         ["old-mac-08", "Retired", "It no longer takes work.", "Open"],
       ];
-      const geometries: RowActionGeometry[] = [];
       for (const [name, badge, line, action] of expectations) {
         const row = rowOf(page, name);
         await expect(row, name).toContainText(badge);
-        if (desktop && line.includes(" · ")) {
-          const [system, agents, slots] = line.split(" · ");
-          await expect(row, name).toContainText(system!);
-          await expect(row, name).toContainText(agents!);
-          await expect(row, name).toContainText(slots!.replace(/ tasks$/, ""));
+        await expect(row, name).toContainText(line);
+        await expect(row, name).toHaveAttribute("href", /\/machines\/[^/]+$/);
+        await expect(row.locator(".ui-settings-index-row__summary"), name)
+          .toHaveText(badge);
+        if (action === "Fix") {
+          await expect(row.locator(".ui-settings-index-row__action"), name)
+            .toHaveText("Fix");
         } else {
-          await expect(row, name).toContainText(line);
+          await expect(row.locator(".ui-settings-index-row__action"), name)
+            .toHaveCount(0);
         }
-        const control = row.getByRole("link").or(row.getByRole("button"));
-        await expect(control, name).toHaveCount(1);
-        await expect(
-          row.getByRole("link", { name: `${action} ${name}` }).or(
-            row.getByRole("button", { name: `${action} ${name}` }),
-          ),
-          name,
-        ).toBeVisible();
-        await expect(row.locator("[data-ui-component=badge]"), name)
-          .toHaveCount(
-            1,
-          );
-        const geometry = await rowActionGeometry(row);
-        expect(
-          geometry.overlaps,
-          `${name}: the ${geometry.label} control covers text`,
-        )
-          .toEqual([]);
-        geometries.push(geometry);
       }
-      expect(
-        new Set(
-          geometries.map((geometry) => `${geometry.width}x${geometry.height}`),
-        ).size,
-        `control sizes: ${
-          geometries.map((g) => `${g.label} ${g.width}x${g.height}`).join(", ")
-        }`,
-      ).toBe(1);
       await expect(page.getByRole("group", { name: "Show machines" }))
         .toHaveCount(0);
-      const list = page.getByRole("table", { name: "Machines" }).or(
-        page.getByRole("list", { name: "Machines" }),
-      );
+      const list = page.getByTestId("machines-page");
       for (
         const word of [
           "Connectivity",

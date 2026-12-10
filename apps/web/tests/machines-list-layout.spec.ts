@@ -1,4 +1,3 @@
-import { rowActionGeometry } from "./helpers/row-action-overlap.ts";
 import AxeBuilder from "@axe-core/playwright";
 import { expect, type Page, test } from "@playwright/test";
 import {
@@ -130,45 +129,34 @@ test.describe("machines list layout", () => {
       test.skip(testInfo.project.name !== "mobile", "phone layout only");
       await machinesFixture(page);
       await page.goto("/machines");
-      const machines = page.getByRole("list", { name: "Machines" });
-      await expect(machines).toBeVisible();
+      const machines = page.getByTestId("machines-page");
+      const rows = machines.locator("[data-machine-id]");
+      await expect(rows).toHaveCount(WORKERS.length);
       await expect(page.getByRole("table", { name: "Machines" })).toHaveCount(
         0,
       );
-      const rows = machines.locator('[data-ui-component="stackedRow"]');
-      await expect(rows).toHaveCount(WORKERS.length);
-      await expect(machines.getByRole("listitem")).toHaveCount(WORKERS.length);
 
-      const widths = new Set<number>();
       for (const item of WORKERS) {
         const row = machines.locator(`[data-machine-id="${item.id}"]`);
         await expect(row).toContainText(item.name);
-        const button = row.getByRole("button");
-        await expect(button).toHaveCount(1);
-        const box = await button.boundingBox();
-        expect(box?.height ?? 999).toBeGreaterThanOrEqual(44);
-        expect(box?.height ?? 999).toBeLessThan(64);
-        // Under the line, not on it, and as wide as every other row's button.
-        const geometry = await rowActionGeometry(row);
-        expect(geometry.overlaps, `${item.name}: the control covers text`)
-          .toEqual([]);
-        widths.add(geometry.width);
+        await expect(row.getByRole("button")).toHaveCount(0);
+        const box = await row.boundingBox();
+        expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
+        const name = await row.locator(".ui-settings-index-row__title")
+          .boundingBox();
+        expect(name?.width ?? 0).toBeGreaterThan(80);
       }
-      expect([...widths], "one width for Fix and Open").toHaveLength(1);
-      // One badge, one line and one button per machine, and no second status.
       const first = rows.first();
       await expect(first).toContainText(
         "macOS · Claude Code, Codex · 0 of 1 tasks",
       );
       await expect(first).toContainText("Ready");
-      await expect(first.getByRole("button", { name: `Open ${LONG_NAME}` }))
-        .toBeVisible();
+      await expect(first.locator(".ui-settings-index-row__action"))
+        .toHaveCount(0);
       const second = rows.nth(1);
       await expect(second).toContainText("Needs attention");
-      await expect(
-        second.getByRole("button", { name: "Fix linux-builder-x86-02" }),
-      )
-        .toBeVisible();
+      await expect(second.locator(".ui-settings-index-row__action"))
+        .toHaveText("Fix");
       for (const word of ["Connectivity", "Last heartbeat", "Readiness"]) {
         await expect(machines).not.toContainText(word);
       }
@@ -179,35 +167,35 @@ test.describe("machines list layout", () => {
       }));
       expect(overflow.scroll).toBeLessThanOrEqual(overflow.client);
 
-      await machines.getByRole("button", { name: `Open ${LONG_NAME}` }).click();
+      await first.click();
       await expect(page).toHaveURL(new RegExp(`/machines/${WORKERS[0]!.id}$`));
     },
   );
 
-  test("desktop keeps the machines table", async ({ page }, testInfo) => {
-    test.skip(testInfo.project.name !== "desktop", "desktop layout only");
-    await machinesFixture(page);
-    await page.goto("/machines");
-    const table = page.getByRole("table", { name: "Machines" });
-    await expect(table).toBeVisible();
-    // The machines are a table; only the setups being finished are stacked rows.
-    await expect(table.locator('[data-ui-component="stackedRow"]'))
-      .toHaveCount(0);
-    await expect(table.getByRole("link", { name: `Open ${LONG_NAME}` }))
-      .toBeVisible();
-    await expect(
-      table.getByRole("link", { name: "Fix linux-builder-x86-02" }),
-    ).toBeVisible();
-    await expect(table.getByRole("columnheader")).toHaveText([
-      "Machine",
-      "System",
-      "Coding agents",
-      "Tasks",
-      "Last seen",
-      "Status",
-      "Action",
-    ]);
-  });
+  test(
+    "desktop lists the machines as rows in one panel",
+    async ({ page }, testInfo) => {
+      test.skip(testInfo.project.name !== "desktop", "desktop layout only");
+      await machinesFixture(page);
+      await page.goto("/machines");
+      const rows = page.getByTestId("machines-page").locator(
+        "[data-machine-id]",
+      );
+      await expect(rows).toHaveCount(WORKERS.length);
+      await expect(page.getByRole("table", { name: "Machines" })).toHaveCount(
+        0,
+      );
+      await expect(rows.first()).toBeVisible();
+      await expect(rows.first()).toContainText(LONG_NAME);
+      await expect(rows.first().locator(".ui-settings-index-row__summary"))
+        .toHaveText("Ready");
+      await expect(rows.nth(1).locator(".ui-settings-index-row__action"))
+        .toHaveText("Fix");
+      await expect(page.getByRole("columnheader")).toHaveCount(0);
+      await rows.first().click();
+      await expect(page).toHaveURL(new RegExp(`/machines/${WORKERS[0]!.id}$`));
+    },
+  );
 
   test(
     "phone width stacks the setups being finished with whole-word actions",
@@ -295,9 +283,9 @@ test.describe("machines list layout", () => {
       ).toBeVisible();
       // The group comes first, the machines after it.
       const groupBox = await group.boundingBox();
-      const tableBox = await page.getByRole("table", { name: "Machines" })
+      const machinesBox = await page.locator("[data-machine-id]").first()
         .boundingBox();
-      expect(groupBox!.y).toBeLessThan(tableBox!.y);
+      expect(groupBox!.y).toBeLessThan(machinesBox!.y);
     },
   );
 
@@ -317,12 +305,12 @@ test.describe("machines list layout", () => {
 
       await machinesFixture(page);
       await page.goto("/machines");
-      await expect(page.getByRole("list", { name: "Machines" })).toBeVisible();
+      await expect(page.locator("[data-machine-id]").first()).toBeVisible();
       await expect(page.getByRole("list", { name: "Finishing setup" }))
         .toBeVisible();
       const ready = await childRoles();
       expect(ready.map((list) => list.name)).toEqual(
-        expect.arrayContaining(["Machines", "Finishing setup"]),
+        expect.arrayContaining(["Finishing setup"]),
       );
       for (const list of ready) {
         expect(list.roles.length).toBeGreaterThan(0);
