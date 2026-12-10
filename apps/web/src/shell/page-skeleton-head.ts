@@ -5,7 +5,6 @@ export type PageSkeletonHead = Readonly<{
   frame: "page" | "settings";
   title: MessageKey;
   subtitle?: MessageKey;
-  column?: "personal" | "preferences" | "default";
 }>;
 
 const LIST_HEADS: Readonly<Record<string, PageSkeletonHead>> = {
@@ -46,7 +45,6 @@ const SETTINGS_HEADS: Readonly<Record<string, PageSkeletonHead>> = {
     frame: "settings",
     title: "profile.title",
     subtitle: "profile.description",
-    column: "personal",
   },
   "/settings/sessions": {
     frame: "settings",
@@ -57,7 +55,6 @@ const SETTINGS_HEADS: Readonly<Record<string, PageSkeletonHead>> = {
     frame: "settings",
     title: "preferences.title",
     subtitle: "preferences.description",
-    column: "preferences",
   },
   "/settings/organization/integrations/clients": {
     frame: "settings",

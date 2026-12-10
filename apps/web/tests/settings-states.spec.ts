@@ -689,7 +689,7 @@ test.describe("security suite keyboard-only completion", () => {
 });
 
 test.describe("security suite accessible names and landmarks", () => {
-  test("hub rows have unique button names, including connected clients", async ({ page }) => {
+  test("hub rows have unique link names, including connected clients", async ({ page }) => {
     await open(page, "security-hub", "protected");
     for (
       const name of [
@@ -701,10 +701,8 @@ test.describe("security suite accessible names and landmarks", () => {
       ]
     ) {
       await expect(
-        page.locator("main").getByRole("button", { name }),
-      ).toHaveCount(
-        1,
-      );
+        page.locator("main").getByRole("link", { name }),
+      ).toHaveCount(1);
     }
     // V-0 core: the email lives in the identity header only, with no
     // read-only "Email address" row and no verification badge.
@@ -794,11 +792,7 @@ test.describe("security suite locales", () => {
         test.setTimeout(MATRIX_CASE_TIMEOUT_MS);
         await page.setViewportSize(viewport);
         await open(page, "security-hub", "default", `?locale=${locale}`);
-        // Four rows are the control (password, passkeys, sessions, connected
-        // apps); two-factor, while off, has its own button.
-        await expect(
-          page.locator("main button.ui-description-item--selectable"),
-        )
+        await expect(page.locator("main a.ui-settings-index-row"))
           .toHaveCount(4);
         await expectNoHorizontalOverflow(page);
       });

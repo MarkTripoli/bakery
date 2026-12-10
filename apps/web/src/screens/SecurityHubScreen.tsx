@@ -56,30 +56,44 @@ export function SecurityHubScreen(
   const { translate } = useI18n();
   const navigate = useNavigate();
   const SecurityRow = (
-    { description, icon, title, to }: {
+    { description, icon, summary, title, to }: {
       readonly description: string;
       readonly icon: "lock" | "key" | "computer" | "plug" | "shield";
+      readonly summary?: ReactNode;
       readonly title: string;
       readonly to: string;
     },
   ) => (
-    <UI.DescriptionItem
-      action={<UI.IconGlyph name="arrow" size="large" />}
-      description={description}
-      icon={<UI.IconGlyph name={icon} size="large" />}
-      onSelect={() => void navigate({ to })}
-      title={title}
-    />
+    <div role="listitem">
+      <UI.SettingsIndexRow
+        description={description}
+        href={to}
+        icon={<UI.IconGlyph name={icon} size="large" />}
+        onClick={(event) => {
+          if (
+            event.defaultPrevented || event.button !== 0 || event.metaKey ||
+            event.ctrlKey || event.shiftKey || event.altKey
+          ) return;
+          event.preventDefault();
+          void navigate({ to });
+        }}
+        summary={summary}
+        title={title}
+      />
+    </div>
   );
   return (
     <UI.SettingsContent data-testid="security-hub">
-      <UI.AuthHeading
+      <UI.PageHeader
         description={translate("auth.settings.security.description")}
+        flush
         title={translate("auth.settings.security.title")}
+        variant="list"
       />
       <SecurityAsyncBoundary
         emptyDescription={translate("settings.security.emptyDescription")}
         emptyTitle={translate("settings.security.emptyTitle")}
+        framed
         kind={async}
         onRefresh={onRefresh}
         onReload={onReload}
@@ -92,82 +106,114 @@ export function SecurityHubScreen(
             </UI.InlineNotice>
           )
           : null}
-        <UI.DescriptionItem
-          description={email}
-          icon={<UI.IconGlyph name="person" size="large" />}
-          title={displayName}
-        />
-        <div>
-          <SecurityRow
-            description={translate("settings.security.passwordDescription")}
-            icon="lock"
-            title={translate("settings.security.passwordTitle")}
-            to={PASSWORD_SETTINGS_PATH}
+        <UI.Panel>
+          <UI.Identity
+            avatar={{ alt: displayName, size: "large" }}
+            detail={email}
+            name={displayName}
+            showType={false}
+            type="person"
           />
-          <SecurityRow
-            description={passkeyCount === 0
-              ? translate("settings.security.passkeysNone")
-              : translate("settings.security.passkeysCount", {
-                count: passkeyCount,
-              })}
-            icon="key"
-            title={translate("settings.security.passkeysTitle")}
-            to={PASSKEYS_SETTINGS_PATH}
+        </UI.Panel>
+        <UI.Panel padding="flush">
+          <UI.PanelHead
+            divided
+            title={translate("settings.security.signInMethods")}
           />
-          {twoFactorEnabled
-            ? (
-              <SecurityRow
-                description={translate(
-                  "auth.settings.security.twoFactorDescriptionOn",
-                  { count: backupCodesRemaining },
-                )}
-                icon="shield"
-                title={translate("auth.settings.security.twoFactorTitle")}
-                to={TWO_FACTOR_SETTINGS_PATH}
-              />
-            )
-            : (
-              <UI.DescriptionItem
-                action={
-                  <UI.Inline gap="compact">
-                    <UI.Badge tone="neutral">
-                      {translate("auth.settings.security.twoFactorOff")}
+          <UI.Stack
+            aria-label={translate("settings.security.signInMethods")}
+            gap="none"
+            role="list"
+          >
+            <SecurityRow
+              description={translate("settings.security.passwordDescription")}
+              icon="lock"
+              title={translate("settings.security.passwordTitle")}
+              to={PASSWORD_SETTINGS_PATH}
+            />
+            <SecurityRow
+              description={passkeyCount === 0
+                ? translate("settings.security.passkeysNone")
+                : translate("settings.security.passkeysCount", {
+                  count: passkeyCount,
+                })}
+              icon="key"
+              title={translate("settings.security.passkeysTitle")}
+              to={PASSKEYS_SETTINGS_PATH}
+            />
+            {twoFactorEnabled
+              ? (
+                <SecurityRow
+                  description={translate(
+                    "auth.settings.security.twoFactorDescriptionOn",
+                    { count: backupCodesRemaining },
+                  )}
+                  icon="shield"
+                  summary={
+                    <UI.Badge tone="success">
+                      {translate("auth.twoFactor.enabled")}
                     </UI.Badge>
-                    <UI.Button
-                      aria-label={translate(
-                        "settings.security.setUpTwoFactorAria",
-                      )}
-                      onClick={() =>
-                        void navigate({ to: TWO_FACTOR_SETTINGS_PATH })}
-                      variant="secondary"
-                    >
-                      {translate("auth.settings.security.turnOn")}
-                    </UI.Button>
-                  </UI.Inline>
-                }
-                description={translate(
-                  "auth.settings.security.twoFactorDescriptionOff",
-                )}
-                icon={<UI.IconGlyph name="shield" size="large" />}
-                title={translate("auth.settings.security.twoFactorTitle")}
-                titleStyle="item"
-              />
-            )}
-          <SecurityRow
-            description={translate(
-              "auth.settings.security.activeSessionsDescription",
-            )}
-            icon="computer"
-            title={translate("auth.sessions.title")}
-            to={SESSIONS_SETTINGS_PATH}
+                  }
+                  title={translate("auth.settings.security.twoFactorTitle")}
+                  to={TWO_FACTOR_SETTINGS_PATH}
+                />
+              )
+              : (
+                <div role="listitem">
+                  <UI.SettingsIndexRow
+                    action={
+                      <UI.Button
+                        aria-label={translate(
+                          "settings.security.setUpTwoFactorAria",
+                        )}
+                        onClick={() =>
+                          void navigate({ to: TWO_FACTOR_SETTINGS_PATH })}
+                        variant="secondary"
+                      >
+                        {translate("auth.settings.security.turnOn")}
+                      </UI.Button>
+                    }
+                    description={translate(
+                      "auth.settings.security.twoFactorDescriptionOff",
+                    )}
+                    icon={<UI.IconGlyph name="shield" size="large" />}
+                    summary={
+                      <UI.Badge tone="neutral">
+                        {translate("auth.settings.security.twoFactorOff")}
+                      </UI.Badge>
+                    }
+                    title={translate("auth.settings.security.twoFactorTitle")}
+                  />
+                </div>
+              )}
+          </UI.Stack>
+        </UI.Panel>
+        <UI.Panel padding="flush">
+          <UI.PanelHead
+            divided
+            title={translate("settings.security.whereSignedIn")}
           />
-          <SecurityRow
-            description={translate("settings.security.clientsDescription")}
-            icon="plug"
-            title={translate("auth.settings.clients.title")}
-            to={CONNECTED_CLIENTS_PATH}
-          />
-        </div>
+          <UI.Stack
+            aria-label={translate("settings.security.whereSignedIn")}
+            gap="none"
+            role="list"
+          >
+            <SecurityRow
+              description={translate(
+                "auth.settings.security.activeSessionsDescription",
+              )}
+              icon="computer"
+              title={translate("auth.sessions.title")}
+              to={SESSIONS_SETTINGS_PATH}
+            />
+            <SecurityRow
+              description={translate("settings.security.clientsDescription")}
+              icon="plug"
+              title={translate("auth.settings.clients.title")}
+              to={CONNECTED_CLIENTS_PATH}
+            />
+          </UI.Stack>
+        </UI.Panel>
         {linkedAccounts}
       </SecurityAsyncBoundary>
     </UI.SettingsContent>

@@ -101,14 +101,17 @@ export function ProfileScreen(
     />
   );
   return (
-    <UI.SettingsContent data-testid="profile-settings" variant="personal">
-      <UI.AuthHeading
+    <UI.SettingsContent data-testid="profile-settings">
+      <UI.PageHeader
         description={translate("profile.description")}
+        flush
         title={translate("profile.title")}
+        variant="list"
       />
       <SecurityAsyncBoundary
         emptyDescription={translate("profile.empty.description")}
         emptyTitle={translate("profile.empty.title")}
+        framed
         kind={async}
         onRefresh={onRefresh}
         onReload={onReload}
@@ -121,96 +124,94 @@ export function ProfileScreen(
             onSave();
           }}
         >
-          <UI.Stack gap="standard">
-            <UI.Identity
-              avatar={{
-                alt: displayName,
-                size: "large",
-                src: image === "" ? undefined : image,
-              }}
-              detail={translate("profile.account")}
-              name={displayName}
-              showType={false}
-              type="person"
-            />
-            {saved
-              ? (
-                <UI.InlineNotice tone="success">
-                  {translate("profile.saved")}
-                </UI.InlineNotice>
-              )
-              : null}
-            {saveFailed
-              ? (
-                <UI.InlineNotice tone="error">
-                  {translate("profile.saveError")}
-                </UI.InlineNotice>
-              )
-              : null}
-            <UI.Field
-              error={errors.name}
-              hint={translate("profile.nameHint")}
-              htmlFor={PROFILE_FIELD_IDS.name}
-              label={translate("profile.displayName")}
-              layout="inline"
-            >
-              {field("name", { autoComplete: "name", required: true })}
-            </UI.Field>
-            <UI.Field
-              error={errors.title}
-              htmlFor={PROFILE_FIELD_IDS.title}
-              label={translate("profile.jobTitle")}
-              layout="inline"
-              note={translate("profile.optional")}
-            >
-              {field("title", {
-                autoComplete: "organization-title",
-                placeholder: translate("profile.jobTitlePlaceholder"),
-              })}
-            </UI.Field>
-            <UI.Field
-              error={errors.image}
-              hint={translate("profile.photoHint")}
-              htmlFor={PROFILE_FIELD_IDS.image}
-              label={translate("profile.photoUrl")}
-              layout="inline"
-              note={translate("profile.optional")}
-            >
-              {field("image", {
-                autoComplete: "photo",
-                inputMode: "url",
-                placeholder: translate("profile.photoPlaceholder"),
-              })}
-            </UI.Field>
-            <UI.Field
-              label={translate("profile.email")}
-              layout="inline"
-            >
-              <UI.Inline gap="standard">
-                <UI.Text data-testid="profile-email">{email}</UI.Text>
-                {emailVerified
-                  ? (
-                    <UI.Badge tone="success">
-                      {translate("profile.emailVerified")}
-                    </UI.Badge>
-                  )
-                  : null}
-              </UI.Inline>
-            </UI.Field>
-            <UI.Inline gap="compact">
-              <UI.Button
-                aria-busy={pending || undefined}
-                aria-disabled={!dirty || undefined}
-                disabled={isDisconnected(async)}
-                state={pending ? "loading" : dirty ? undefined : "disabled"}
-                type="submit"
+          <UI.Panel>
+            <UI.Stack gap="standard">
+              <UI.Identity
+                avatar={{
+                  alt: displayName,
+                  size: "large",
+                  src: image === "" ? undefined : image,
+                }}
+                detail={
+                  <UI.Inline gap="standard">
+                    <UI.Text data-testid="profile-email">{email}</UI.Text>
+                    {emailVerified
+                      ? (
+                        <UI.Badge tone="success">
+                          {translate("profile.emailVerified")}
+                        </UI.Badge>
+                      )
+                      : null}
+                  </UI.Inline>
+                }
+                name={displayName}
+                showType={false}
+                type="person"
+              />
+              {saved
+                ? (
+                  <UI.InlineNotice tone="success">
+                    {translate("profile.saved")}
+                  </UI.InlineNotice>
+                )
+                : null}
+              {saveFailed
+                ? (
+                  <UI.InlineNotice tone="error">
+                    {translate("profile.saveError")}
+                  </UI.InlineNotice>
+                )
+                : null}
+              <UI.Field
+                error={errors.name}
+                hint={translate("profile.nameHint")}
+                htmlFor={PROFILE_FIELD_IDS.name}
+                label={translate("profile.displayName")}
+                layout="inline"
               >
-                {translate(
-                  pending ? "auth.common.pendingAction" : "profile.save",
-                )}
-              </UI.Button>
-            </UI.Inline>
-          </UI.Stack>
+                {field("name", { autoComplete: "name", required: true })}
+              </UI.Field>
+              <UI.Field
+                error={errors.title}
+                htmlFor={PROFILE_FIELD_IDS.title}
+                label={translate("profile.jobTitle")}
+                layout="inline"
+                note={translate("profile.optional")}
+              >
+                {field("title", {
+                  autoComplete: "organization-title",
+                  placeholder: translate("profile.jobTitlePlaceholder"),
+                })}
+              </UI.Field>
+              <UI.Field
+                error={errors.image}
+                hint={translate("profile.photoHint")}
+                htmlFor={PROFILE_FIELD_IDS.image}
+                label={translate("profile.photoUrl")}
+                layout="inline"
+                note={translate("profile.optional")}
+              >
+                {field("image", {
+                  autoComplete: "photo",
+                  inputMode: "url",
+                  placeholder: translate("profile.photoPlaceholder"),
+                })}
+              </UI.Field>
+              <UI.Inline gap="compact">
+                <UI.Button
+                  aria-busy={pending || undefined}
+                  aria-disabled={!dirty || undefined}
+                  disabled={isDisconnected(async)}
+                  state={pending ? "loading" : dirty ? undefined : "disabled"}
+                  type="submit"
+                >
+                  {translate(
+                    pending ? "auth.common.pendingAction" : "profile.save",
+                  )}
+                </UI.Button>
+              </UI.Inline>
+            </UI.Stack>
+          </UI.Panel>
         </form>
       </SecurityAsyncBoundary>
     </UI.SettingsContent>

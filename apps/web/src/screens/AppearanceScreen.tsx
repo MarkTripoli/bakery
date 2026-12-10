@@ -107,10 +107,12 @@ export function AppearanceScreen(
     system: translate("preferences.theme.system"),
   } as const;
   return (
-    <UI.SettingsContent data-testid="appearance-settings" variant="preferences">
-      <UI.AuthHeading
+    <UI.SettingsContent data-testid="appearance-settings">
+      <UI.PageHeader
         description={translate("preferences.description")}
+        flush
         title={translate("preferences.title")}
+        variant="list"
       />
       <SecurityAsyncBoundary
         emptyAction={
@@ -120,85 +122,96 @@ export function AppearanceScreen(
         }
         emptyDescription={translate("preferences.empty.description")}
         emptyTitle={translate("preferences.empty.title")}
+        framed
         kind={async}
         onRefresh={onRefresh}
         onReload={onReload}
         onRetry={onRetry}
       >
-        <UI.SettingsSection title={translate("preferences.theme.heading")}>
-          <UI.Text variant="hint">
-            {translate("preferences.theme.description")}
-          </UI.Text>
-          <UI.Inline
-            aria-label={translate("preferences.theme.groupLabel")}
-            role="radiogroup"
-            variant="thirds"
-          >
-            {(["light", "dark", "system"] as const).map((choice) => (
-              <UI.ThemeChoice
-                checked={theme === choice}
-                key={choice}
-                name="appearance-theme"
-                onChange={() =>
-                  onTheme(choice)}
-                theme={choice}
-                value={choice}
-              >
-                {themeNames[choice]}
-              </UI.ThemeChoice>
-            ))}
-          </UI.Inline>
-          <UI.Inline gap="compact" role="status">
-            <UI.IconGlyph name="check" />
-            <UI.Badge tone="success">{translate(statusKey)}</UI.Badge>
-          </UI.Inline>
-          {themeSaveFailed
-            ? (
-              <UI.InlineNotice tone="warning">
-                {translate("preferences.theme.saveFailed")}
-              </UI.InlineNotice>
-            )
-            : null}
-        </UI.SettingsSection>
-        <UI.AppearancePreview
-          action={translate("preferences.preview.action")}
-          caption={translate("preferences.preview.caption")}
-          label={translate("preferences.preview.label")}
-          meta={translate("preferences.preview.meta")}
-          status={
-            <UI.StatusBadge status="needsInput">
-              {translate("preferences.preview.status")}
-            </UI.StatusBadge>
-          }
-          title={translate("preferences.preview.title")}
-        />
-        <UI.SettingsSection title={translate("preferences.workspace.heading")}>
-          <UI.Text variant="muted">
-            {organizationName === ""
-              ? translate("preferences.workspace.description.noOrganization")
-              : translate("preferences.workspace.description", {
-                organization: organizationName,
-              })}
-          </UI.Text>
-          <UI.Inline gap="compact">
-            <UI.IconGlyph name="monitor" />
-            <UI.Text variant="hint">{translate("preferences.motion")}</UI.Text>
-          </UI.Inline>
-          <UI.Text variant="hint">{translate("preferences.autoSave")}</UI.Text>
-        </UI.SettingsSection>
-        <UI.SettingsSection title={translate("preferences.region.heading")}>
-          {phone ? null : (
+        <UI.Panel>
+          <UI.Stack gap="standard">
+            <UI.PanelHead title={translate("preferences.theme.heading")} />
             <UI.Text variant="hint">
-              {translate("preferences.region.description")}
+              {translate("preferences.theme.description")}
             </UI.Text>
-          )}
-          <form
-            onSubmit={(event) => {
-              event.preventDefault();
-              onSave();
-            }}
-          >
+            <UI.Inline
+              aria-label={translate("preferences.theme.groupLabel")}
+              role="radiogroup"
+              variant="thirds"
+            >
+              {(["light", "dark", "system"] as const).map((choice) => (
+                <UI.ThemeChoice
+                  checked={theme === choice}
+                  key={choice}
+                  name="appearance-theme"
+                  onChange={() => onTheme(choice)}
+                  theme={choice}
+                  value={choice}
+                >
+                  {themeNames[choice]}
+                </UI.ThemeChoice>
+              ))}
+            </UI.Inline>
+            <UI.Inline gap="compact" role="status">
+              <UI.IconGlyph name="check" />
+              <UI.Badge tone="success">{translate(statusKey)}</UI.Badge>
+            </UI.Inline>
+            {themeSaveFailed
+              ? (
+                <UI.InlineNotice tone="warning">
+                  {translate("preferences.theme.saveFailed")}
+                </UI.InlineNotice>
+              )
+              : null}
+            <UI.AppearancePreview
+              action={translate("preferences.preview.action")}
+              caption={translate("preferences.preview.caption")}
+              label={translate("preferences.preview.label")}
+              meta={translate("preferences.preview.meta")}
+              status={
+                <UI.StatusBadge status="needsInput">
+                  {translate("preferences.preview.status")}
+                </UI.StatusBadge>
+              }
+              title={translate("preferences.preview.title")}
+            />
+          </UI.Stack>
+        </UI.Panel>
+        <UI.Panel>
+          <UI.Stack gap="standard">
+            <UI.PanelHead title={translate("preferences.workspace.heading")} />
+            <UI.Text variant="muted">
+              {organizationName === ""
+                ? translate("preferences.workspace.description.noOrganization")
+                : translate("preferences.workspace.description", {
+                  organization: organizationName,
+                })}
+            </UI.Text>
+            <UI.Inline gap="compact">
+              <UI.IconGlyph name="monitor" />
+              <UI.Text variant="hint">
+                {translate("preferences.motion")}
+              </UI.Text>
+            </UI.Inline>
+            <UI.Text variant="hint">
+              {translate("preferences.autoSave")}
+            </UI.Text>
+          </UI.Stack>
+        </UI.Panel>
+        <form
+          onSubmit={(event) => {
+            event.preventDefault();
+            onSave();
+          }}
+        >
+          <UI.Panel>
             <UI.Stack gap="standard">
+              <UI.PanelHead title={translate("preferences.region.heading")} />
+              {phone ? null : (
+                <UI.Text variant="hint">
+                  {translate("preferences.region.description")}
+                </UI.Text>
+              )}
               {saved
                 ? (
                   <UI.InlineNotice tone="success">
@@ -217,8 +230,7 @@ export function AppearanceScreen(
                 id={APPEARANCE_FIELD_IDS.language}
                 label={translate("preferences.language.label")}
                 name="language"
-                onChange={(event) =>
-                  onLanguage(event.currentTarget.value)}
+                onChange={(event) => onLanguage(event.currentTarget.value)}
                 options={[...languageOptions]}
                 value={language}
               />
@@ -257,8 +269,8 @@ export function AppearanceScreen(
                 </UI.Button>
               </UI.Inline>
             </UI.Stack>
-          </form>
-        </UI.SettingsSection>
+          </UI.Panel>
+        </form>
       </SecurityAsyncBoundary>
     </UI.SettingsContent>
   );

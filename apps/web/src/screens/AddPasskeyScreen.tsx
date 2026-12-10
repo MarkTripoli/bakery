@@ -66,20 +66,24 @@ export function AddPasskeyScreen(props: AddPasskeyScreenProps) {
   if (step === "success") {
     return (
       <UI.SettingsContent data-testid="passkey-add-success">
-        <UI.FormContent>
-          <UI.AuthHeading
-            description={translate("passkeys.add.successDescription", {
-              name: props.savedName,
-            })}
-            title={translate("passkeys.add.successTitle")}
-          />
-          <UI.InlineNotice tone="success">
-            {translate("passkeys.add.successNotice")}
-          </UI.InlineNotice>
-          <RouterLink to={props.manageTo} variant="primaryButton">
-            {translate("passkeys.add.manage")}
-          </RouterLink>
-        </UI.FormContent>
+        <UI.PageHeader
+          flush
+          variant="list"
+          description={translate("passkeys.add.successDescription", {
+            name: props.savedName,
+          })}
+          title={translate("passkeys.add.successTitle")}
+        />
+        <UI.Panel>
+          <UI.Stack gap="standard">
+            <UI.InlineNotice tone="success">
+              {translate("passkeys.add.successNotice")}
+            </UI.InlineNotice>
+            <RouterLink to={props.manageTo} variant="primaryButton">
+              {translate("passkeys.add.manage")}
+            </RouterLink>
+          </UI.Stack>
+        </UI.Panel>
       </UI.SettingsContent>
     );
   }
@@ -87,18 +91,22 @@ export function AddPasskeyScreen(props: AddPasskeyScreenProps) {
   if (step === "unsupported") {
     return (
       <UI.SettingsContent data-testid="passkey-add-unsupported">
-        <UI.FormContent>
-          <UI.AuthHeading
-            description={translate("passkeys.add.unsupportedDescription")}
-            title={translate("passkeys.add.unsupportedTitle")}
-          />
-          <UI.InlineNotice tone="information">
-            {translate("passkeys.add.unsupportedNotice")}
-          </UI.InlineNotice>
-          <RouterLink to={PASSKEYS_SETTINGS_PATH} variant="button">
-            {translate("passkeys.add.backToPasskeys")}
-          </RouterLink>
-        </UI.FormContent>
+        <UI.PageHeader
+          flush
+          variant="list"
+          description={translate("passkeys.add.unsupportedDescription")}
+          title={translate("passkeys.add.unsupportedTitle")}
+        />
+        <UI.Panel>
+          <UI.Stack gap="standard">
+            <UI.InlineNotice tone="information">
+              {translate("passkeys.add.unsupportedNotice")}
+            </UI.InlineNotice>
+            <RouterLink to={PASSKEYS_SETTINGS_PATH} variant="button">
+              {translate("passkeys.add.backToPasskeys")}
+            </RouterLink>
+          </UI.Stack>
+        </UI.Panel>
       </UI.SettingsContent>
     );
   }
@@ -106,26 +114,30 @@ export function AddPasskeyScreen(props: AddPasskeyScreenProps) {
   if (step === "canceled" || step === "failed") {
     return (
       <UI.SettingsContent data-testid={`passkey-add-${step}`}>
-        <UI.FormContent>
-          <UI.AuthHeading
-            description={translate(
-              step === "canceled"
-                ? "passkeys.add.canceledDescription"
-                : "passkeys.add.failedNotice",
-            )}
-            title={translate(
-              step === "canceled"
-                ? "passkeys.add.canceledTitle"
-                : "passkeys.add.failedTitle",
-            )}
-          />
-          <UI.Button onClick={props.onTryAgain}>
-            {translate("passkeys.add.tryAgain")}
-          </UI.Button>
-          <RouterLink to={PASSKEYS_SETTINGS_PATH}>
-            {translate("passkeys.add.backToPasskeys")}
-          </RouterLink>
-        </UI.FormContent>
+        <UI.PageHeader
+          flush
+          variant="list"
+          description={translate(
+            step === "canceled"
+              ? "passkeys.add.canceledDescription"
+              : "passkeys.add.failedNotice",
+          )}
+          title={translate(
+            step === "canceled"
+              ? "passkeys.add.canceledTitle"
+              : "passkeys.add.failedTitle",
+          )}
+        />
+        <UI.Panel>
+          <UI.Stack gap="standard">
+            <UI.Button onClick={props.onTryAgain}>
+              {translate("passkeys.add.tryAgain")}
+            </UI.Button>
+            <RouterLink to={PASSKEYS_SETTINGS_PATH}>
+              {translate("passkeys.add.backToPasskeys")}
+            </RouterLink>
+          </UI.Stack>
+        </UI.Panel>
       </UI.SettingsContent>
     );
   }
@@ -133,138 +145,150 @@ export function AddPasskeyScreen(props: AddPasskeyScreenProps) {
   if (step === "prompt") {
     return (
       <UI.SettingsContent data-testid="passkey-add-prompt">
-        <UI.FormContent>
-          <UI.AuthHeading
-            description={translate("passkeys.add.promptDescription")}
-            title={translate("passkeys.add.promptTitle")}
-          />
-          <UI.DescriptionItem
-            description={translate("passkeys.add.promptIdentity", {
-              email: props.email,
-            })}
-            icon={<UI.IconGlyph name="key" size="large" />}
-            title={props.nameDraft}
-          />
-          <UI.InlineNotice tone="neutral">
-            {translate("passkeys.add.promptNotice")}
-          </UI.InlineNotice>
-          <ActionLink href="?" onActivate={props.onCancel}>
-            {translate("passkeys.add.promptCancel")}
-          </ActionLink>
-        </UI.FormContent>
+        <UI.PageHeader
+          flush
+          variant="list"
+          description={translate("passkeys.add.promptDescription")}
+          title={translate("passkeys.add.promptTitle")}
+        />
+        <UI.Panel>
+          <UI.Stack gap="standard">
+            <UI.DescriptionItem
+              description={translate("passkeys.add.promptIdentity", {
+                email: props.email,
+              })}
+              icon={<UI.IconGlyph name="key" size="large" />}
+              title={props.nameDraft}
+            />
+            <UI.InlineNotice tone="neutral">
+              {translate("passkeys.add.promptNotice")}
+            </UI.InlineNotice>
+            <ActionLink href="?" onActivate={props.onCancel}>
+              {translate("passkeys.add.promptCancel")}
+            </ActionLink>
+          </UI.Stack>
+        </UI.Panel>
       </UI.SettingsContent>
     );
   }
 
   return (
     <UI.SettingsContent data-testid="passkey-add">
-      <UI.AuthHeading
+      <UI.PageHeader
+        flush
+        variant="list"
         description={translate("passkeys.add.description")}
         title={translate("passkeys.add.title")}
       />
       <SecurityAsyncBoundary
         emptyDescription={translate("passkeys.add.emptyDescription")}
         emptyTitle={translate("passkeys.add.emptyTitle")}
+        framed
         kind={async}
         onRefresh={props.onRefresh}
         onReload={props.onReload}
         onRetry={props.onRetry}
       >
-        <UI.FormContent>
-          {props.failure === null
-            ? null
-            : props.failure.kind === "notice"
-            ? (
-              <UI.InlineNotice tone="error">
-                {props.failure.retryAfterSeconds === null
-                  ? translate(props.failure.messageKey)
-                  : translate(props.failure.messageKey, {
-                    wait: formatWait(props.failure.retryAfterSeconds, locale),
-                  })}
-              </UI.InlineNotice>
-            )
-            : props.failure.kind === "offline"
-            ? (
-              <UI.InlineNotice tone="warning">
-                {translate("settings.async.offlineNotice")}
-              </UI.InlineNotice>
-            )
-            : props.failure.kind === "passwordNotSet"
-            ? (
-              <PasswordNotSetNotice
-                onSignOutThenSignIn={props.onSignOutThenSignIn}
-              />
-            )
-            : null}
-          <form
-            onSubmit={(event) => {
-              event.preventDefault();
-              props.onSubmit();
-            }}
-          >
-            <UI.Stack gap="standard">
-              <UI.Field
-                hint={translate("passkeys.add.nameHint")}
-                htmlFor={PASSKEY_ADD_NAME_INPUT_ID}
-                label={translate("passkeys.add.nameLabel")}
-              >
-                <UI.TextInput
-                  autoComplete="off"
-                  id={PASSKEY_ADD_NAME_INPUT_ID}
-                  name="passkey-name"
-                  onChange={props.onNameChange}
-                  type="text"
-                  value={props.nameDraft}
+        <UI.Panel>
+          <UI.Stack gap="standard">
+            {props.failure === null
+              ? null
+              : props.failure.kind === "notice"
+              ? (
+                <UI.InlineNotice tone="error">
+                  {props.failure.retryAfterSeconds === null
+                    ? translate(props.failure.messageKey)
+                    : translate(props.failure.messageKey, {
+                      wait: formatWait(props.failure.retryAfterSeconds, locale),
+                    })}
+                </UI.InlineNotice>
+              )
+              : props.failure.kind === "offline"
+              ? (
+                <UI.InlineNotice tone="warning">
+                  {translate("settings.async.offlineNotice")}
+                </UI.InlineNotice>
+              )
+              : props.failure.kind === "passwordNotSet"
+              ? (
+                <PasswordNotSetNotice
+                  onSignOutThenSignIn={props.onSignOutThenSignIn}
                 />
-              </UI.Field>
-              {props.passwordless
-                ? (
-                  <UI.InlineNotice tone="neutral">
-                    {translate("settings.passwordless.note")}
-                  </UI.InlineNotice>
-                )
-                : (
-                  <UI.Field
-                    error={props.failure?.kind === "invalidPassword"
-                      ? translate("passkeys.add.passwordError")
-                      : undefined}
-                    htmlFor={PASSKEY_ADD_PASSWORD_INPUT_ID}
-                    label={translate("passkeys.add.passwordLabel")}
-                  >
-                    <UI.PasswordInput
-                      autoComplete="current-password"
-                      id={PASSKEY_ADD_PASSWORD_INPUT_ID}
-                      invalid={props.failure?.kind === "invalidPassword"}
-                      name="current-password"
-                      onChange={props.onPasswordChange}
-                      placeholder={translate(
-                        "passkeys.add.passwordPlaceholder",
-                      )}
-                      revealLabels={{
-                        hide: translate("auth.signIn.hidePassword"),
-                        show: translate("auth.signIn.showPassword"),
-                      }}
-                      value={props.passwordDraft}
-                    />
-                  </UI.Field>
-                )}
-              <UI.Button
-                disabled={isDisconnected(async)}
-                loading={props.pending}
-                type="submit"
-              >
-                {translate(
-                  props.pending
-                    ? "auth.common.pendingAction"
-                    : "passkeys.add.continue",
-                )}
-              </UI.Button>
-            </UI.Stack>
-          </form>
-          <ActionLink href={PASSKEYS_SETTINGS_PATH} onActivate={props.onCancel}>
-            {translate("passkeys.add.cancel")}
-          </ActionLink>
-        </UI.FormContent>
+              )
+              : null}
+            <form
+              onSubmit={(event) => {
+                event.preventDefault();
+                props.onSubmit();
+              }}
+            >
+              <UI.Stack gap="standard">
+                <UI.Field
+                  hint={translate("passkeys.add.nameHint")}
+                  htmlFor={PASSKEY_ADD_NAME_INPUT_ID}
+                  label={translate("passkeys.add.nameLabel")}
+                >
+                  <UI.TextInput
+                    autoComplete="off"
+                    id={PASSKEY_ADD_NAME_INPUT_ID}
+                    name="passkey-name"
+                    onChange={props.onNameChange}
+                    type="text"
+                    value={props.nameDraft}
+                  />
+                </UI.Field>
+                {props.passwordless
+                  ? (
+                    <UI.InlineNotice tone="neutral">
+                      {translate("settings.passwordless.note")}
+                    </UI.InlineNotice>
+                  )
+                  : (
+                    <UI.Field
+                      error={props.failure?.kind === "invalidPassword"
+                        ? translate("passkeys.add.passwordError")
+                        : undefined}
+                      htmlFor={PASSKEY_ADD_PASSWORD_INPUT_ID}
+                      label={translate("passkeys.add.passwordLabel")}
+                    >
+                      <UI.PasswordInput
+                        autoComplete="current-password"
+                        id={PASSKEY_ADD_PASSWORD_INPUT_ID}
+                        invalid={props.failure?.kind === "invalidPassword"}
+                        name="current-password"
+                        onChange={props.onPasswordChange}
+                        placeholder={translate(
+                          "passkeys.add.passwordPlaceholder",
+                        )}
+                        revealLabels={{
+                          hide: translate("auth.signIn.hidePassword"),
+                          show: translate("auth.signIn.showPassword"),
+                        }}
+                        value={props.passwordDraft}
+                      />
+                    </UI.Field>
+                  )}
+                <UI.Button
+                  disabled={isDisconnected(async)}
+                  loading={props.pending}
+                  type="submit"
+                >
+                  {translate(
+                    props.pending
+                      ? "auth.common.pendingAction"
+                      : "passkeys.add.continue",
+                  )}
+                </UI.Button>
+              </UI.Stack>
+            </form>
+            <ActionLink
+              href={PASSKEYS_SETTINGS_PATH}
+              onActivate={props.onCancel}
+            >
+              {translate("passkeys.add.cancel")}
+            </ActionLink>
+          </UI.Stack>
+        </UI.Panel>
       </SecurityAsyncBoundary>
     </UI.SettingsContent>
   );
