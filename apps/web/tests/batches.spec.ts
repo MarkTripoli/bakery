@@ -51,7 +51,7 @@ for (
           }),
         ],
       });
-      await page.goto("/issues/batches");
+      await page.goto("/tasks/issues/batches");
       await expect(page.getByRole("heading", { name: "Batches", level: 1 }))
         .toBeVisible();
       await expect(
@@ -84,7 +84,7 @@ for (
           batch({ id: batchId(2), repositoryId: STOREFRONT.id }),
         ],
       });
-      await page.goto(`/issues/batches?repository=${STOREFRONT.id}`);
+      await page.goto(`/tasks/issues/batches?repository=${STOREFRONT.id}`);
       await expect(page.locator(`[data-batch-id="${batchId(2)}"]`))
         .toBeVisible();
       await expect(page.locator(`[data-batch-id="${batchId(1)}"]`))
@@ -97,7 +97,7 @@ for (
 
     test("an empty list offers Start a batch, a failed one offers Try again, and 26 batches load 25 first", async ({ page }) => {
       await batchesFixture(page, { batches: [] });
-      await page.goto("/issues/batches");
+      await page.goto("/tasks/issues/batches");
       await expect(page.getByText("No batches yet")).toBeVisible();
       await expect(page.getByRole("button", { name: "Start a batch" }))
         .toHaveCount(1);
@@ -112,7 +112,7 @@ for (
         width: viewport.width,
         height: viewport.height,
       });
-      await failing.goto("/issues/batches");
+      await failing.goto("/tasks/issues/batches");
       await expect(failing.getByText("Batches could not be loaded."))
         .toBeVisible();
       await expectScene(
@@ -130,7 +130,7 @@ for (
         (_, index) => batch({ id: batchId(100 + index), state: "finished" }),
       );
       await batchesFixture(page, { batches: many });
-      await page.goto("/issues/batches");
+      await page.goto("/tasks/issues/batches");
       await expect(page.getByText("Showing the newest 25")).toBeVisible();
       await page.getByRole("button", { name: "Load more" }).click();
       await expect(page.getByText("26 batches · newest first")).toBeVisible();
@@ -147,10 +147,10 @@ for (
           batch({ id: batchId(1), repositoryId: last, state: "finished" }),
         ],
       });
-      await page.goto("/issues/batches");
+      await page.goto("/tasks/issues/batches");
       await expect(page.locator(`[data-batch-id="${batchId(1)}"]`))
         .toContainText("acme/extra-129");
-      await page.goto(`/issues/batches/new?repository=${last}`);
+      await page.goto(`/tasks/issues/batches/new?repository=${last}`);
       await expect(page.getByLabel("Repository")).toHaveValue(last);
       await expect(page.getByRole("option", { name: "acme/extra-129" }))
         .toHaveCount(1);
@@ -158,25 +158,54 @@ for (
 
     test("a person who may only read sees the list without Start a batch", async ({ page }) => {
       await batchesFixture(page, { canControl: false });
-      await page.goto("/issues/batches");
+      await page.goto("/tasks/issues/batches");
       await expect(page.locator(`[data-batch-id="${batchId(1)}"]`))
         .toBeVisible();
       await expect(page.getByRole("button", { name: "Start a batch" }))
         .toHaveCount(0);
     });
 
-    test("the Issues page links to Batches for someone who may read them", async ({ page }) => {
+    test("the From issues tab links to Batches for someone who may read them, and back through the breadcrumb", async ({ page }) => {
+      await batchesFixture(page);
+      await page.goto("/tasks/issues");
+      await page.getByRole("link", { name: "View all" }).click();
+      await expect(page).toHaveURL(/\/tasks\/issues\/batches$/);
+      if (viewport.width <= 743) {
+        await page.goBack();
+      } else {
+        await page.getByRole("navigation", { name: "Breadcrumb" }).getByRole(
+          "link",
+          { name: "From issues" },
+        ).click();
+      }
+      await expect(page).toHaveURL(/\/tasks\/issues$/);
+    });
+
+    test("an address under /issues lands on its twin under From issues, keeping its search", async ({ page }) => {
+      await batchesFixture(page);
+      await page.goto(`/issues/batches/new?repository=${WEB.id}`);
+      await expect(page).toHaveURL(
+        new RegExp(`/tasks/issues/batches/new\\?repository=${WEB.id}$`),
+      );
+    });
+
+    test("the bare /issues address lands on /tasks/issues", async ({ page }) => {
       await batchesFixture(page);
       await page.goto("/issues");
-      await page.getByRole("tab", { name: "Batches" }).click();
-      await expect(page).toHaveURL(/\/issues\/batches$/);
-      await page.getByRole("tab", { name: "Issues" }).click();
-      await expect(page).toHaveURL(/\/issues$/);
+      await expect(page).toHaveURL(/\/tasks\/issues$/);
+    });
+
+    test("an issue's address under /issues lands on its twin under From issues", async ({ page }) => {
+      await batchesFixture(page);
+      await page.goto(`/issues/${batchId(7)}`);
+      await expect(page).toHaveURL(
+        new RegExp(`/tasks/issues/${batchId(7)}$`),
+      );
     });
 
     test("the start page begins with five issues, eight hours, no spend and no choice, and the summary follows the fields", async ({ page }) => {
       await batchesFixture(page);
-      await page.goto(`/issues/batches/new?repository=${WEB.id}`);
+      await page.goto(`/tasks/issues/batches/new?repository=${WEB.id}`);
       await expect(
         page.getByRole("heading", { name: "Start a batch", level: 1 }),
       )
@@ -241,7 +270,7 @@ for (
 
     test("the start page lists the issues a batch would take, the smallest spend and a summary that names the first", async ({ page }) => {
       const { seen } = await batchesFixture(page);
-      await page.goto(`/issues/batches/new?repository=${WEB.id}`);
+      await page.goto(`/tasks/issues/batches/new?repository=${WEB.id}`);
       const list = page.getByTestId("batch-startable");
       await expect(list.getByText("It would start with")).toBeVisible();
       await expect(list.getByRole("listitem")).toHaveCount(5);
@@ -274,14 +303,14 @@ for (
       expect(seen.startable[0]).toContain("limit=5");
       await still(page, "batch-new-startable");
       await list.getByRole("link", { name: /#409/ }).click();
-      await expect(page).toHaveURL(new RegExp(`/issues/${uuid(409)}$`));
+      await expect(page).toHaveURL(new RegExp(`/tasks/issues/${uuid(409)}$`));
     });
 
     test("more than five startable issues show five and say more can start", async ({ page }) => {
       await batchesFixture(page, {
         startable: { numbers: [401, 402, 403, 404, 405, 406, 407] },
       });
-      await page.goto(`/issues/batches/new?repository=${WEB.id}`);
+      await page.goto(`/tasks/issues/batches/new?repository=${WEB.id}`);
       const list = page.getByTestId("batch-startable");
       await expect(list.getByRole("listitem")).toHaveCount(5);
       await expect(list).toContainText("More can start after these.");
@@ -290,7 +319,7 @@ for (
 
     test("with nothing startable the list is a warning, the summary names no issue, and Start batch stays enabled", async ({ page }) => {
       await batchesFixture(page, { startable: { numbers: [] } });
-      await page.goto(`/issues/batches/new?repository=${WEB.id}`);
+      await page.goto(`/tasks/issues/batches/new?repository=${WEB.id}`);
       const nothing = page.getByTestId("batch-startable-nothing");
       await expect(nothing).toContainText(
         "Nothing in acme/web can start right now",
@@ -308,12 +337,12 @@ for (
       await nothing.getByRole("link", {
         name: "See the issues in acme/web",
       }).click();
-      await expect(page).toHaveURL(/\/issues$/);
+      await expect(page).toHaveURL(/\/tasks\/issues$/);
     });
 
     test("a repository that cannot run work says so under the select and keeps the plain spend hint", async ({ page }) => {
       await batchesFixture(page, { startable: { smallestSpendUsd: null } });
-      await page.goto(`/issues/batches/new?repository=${WEB.id}`);
+      await page.goto(`/tasks/issues/batches/new?repository=${WEB.id}`);
       await expect(page.getByText("Work cannot start in acme/web right now"))
         .toBeVisible();
       await expect(
@@ -322,14 +351,14 @@ for (
       await expect(page.getByText("Up to $4,000", { exact: true }))
         .toBeVisible();
       await page.getByRole("link", { name: "Open Issue settings" }).click();
-      await expect(page).toHaveURL(/\/issues\/settings$/);
+      await expect(page).toHaveURL(/\/tasks\/issues\/settings$/);
     });
 
     test("a spend below the smallest is named under Spend and nothing is sent", async ({ page }) => {
       const { seen } = await batchesFixture(page, {
         workflows: { [WEB.id]: "fixed-coding" },
       });
-      await page.goto(`/issues/batches/new?repository=${WEB.id}`);
+      await page.goto(`/tasks/issues/batches/new?repository=${WEB.id}`);
       await expect(page.getByTestId("batch-startable")).toBeVisible();
       await page.getByLabel("Spend").fill("10");
       await page.getByRole("radio", { name: "Carry on by itself" }).check();
@@ -347,7 +376,7 @@ for (
       expect(seen.created).toEqual([]);
       await page.getByLabel("Spend").fill("12.50");
       await page.getByRole("button", { name: "Start batch" }).click();
-      await expect(page).toHaveURL(/\/issues\/batches\/[0-9a-f-]{36}$/);
+      await expect(page).toHaveURL(/\/tasks\/issues\/batches\/[0-9a-f-]{36}$/);
       expect(seen.created).toHaveLength(1);
     });
 
@@ -357,7 +386,7 @@ for (
         create: "spendLow",
         startable: { smallestSpendUsd: null, smallestAfterRefusal: "12.5000" },
       });
-      await page.goto(`/issues/batches/new?repository=${WEB.id}`);
+      await page.goto(`/tasks/issues/batches/new?repository=${WEB.id}`);
       await page.getByLabel("Spend").fill("1");
       await page.getByRole("radio", { name: "Carry on by itself" }).check();
       await page.getByRole("button", { name: "Start batch" }).click();
@@ -380,7 +409,7 @@ for (
       const { seen } = await batchesFixture(page, {
         startable: { failsOnce: 500 },
       });
-      await page.goto(`/issues/batches/new?repository=${WEB.id}`);
+      await page.goto(`/tasks/issues/batches/new?repository=${WEB.id}`);
       await expect(page.getByTestId("batch-startable-failed")).toContainText(
         "The issues that can start could not be loaded.",
       );
@@ -394,7 +423,7 @@ for (
 
     test("Start batch names each problem under its field and sends nothing until the form is right", async ({ page }) => {
       const { seen } = await batchesFixture(page);
-      await page.goto("/issues/batches/new");
+      await page.goto("/tasks/issues/batches/new");
       await page.getByLabel("Issues merged").fill("21");
       await page.getByLabel("Time").fill("0");
       await page.getByRole("button", { name: "Start batch" }).click();
@@ -426,7 +455,7 @@ for (
       const { seen } = await batchesFixture(page, {
         startable: { spendRequired: false, smallestSpendUsd: null },
       });
-      await page.goto("/issues/batches/new");
+      await page.goto("/tasks/issues/batches/new");
       await page.getByLabel("Repository").selectOption(STOREFRONT.id);
       await page.getByLabel("Workflow for every issue in this batch")
         .selectOption("fixed-coding-reviewed");
@@ -435,7 +464,7 @@ for (
       await expect(page.getByLabel("Spend")).toHaveCount(0);
       await page.getByRole("radio", { name: "Ask me first" }).check();
       await page.getByRole("button", { name: "Start batch" }).click();
-      await expect(page).toHaveURL(/\/issues\/batches\/[0-9a-f-]{36}$/);
+      await expect(page).toHaveURL(/\/tasks\/issues\/batches\/[0-9a-f-]{36}$/);
       expect(seen.created).toEqual([{
         repositoryId: STOREFRONT.id,
         presetId: "fixed-coding-reviewed",
@@ -450,7 +479,7 @@ for (
         noSources: true,
         role: "admin",
       });
-      await page.goto("/issues/batches/new");
+      await page.goto("/tasks/issues/batches/new");
       await expect(
         page.getByText("No repository is taking issues", { exact: true }),
       ).toBeVisible();
@@ -461,7 +490,7 @@ for (
       ).toBeVisible();
       await expect(
         page.getByRole("link", { name: "Open Issue settings" }),
-      ).toHaveAttribute("href", "/issues/settings");
+      ).toHaveAttribute("href", "/tasks/issues/settings");
       await expect(page.getByLabel("Repository")).toHaveCount(0);
       await expect(page.getByRole("button", { name: "Start batch" }))
         .toHaveCount(0);
@@ -470,7 +499,7 @@ for (
 
     test("someone who cannot change issue settings is told to ask an administrator", async ({ page }) => {
       await batchesFixture(page, { noSources: true, role: "developer" });
-      await page.goto("/issues/batches/new");
+      await page.goto("/tasks/issues/batches/new");
       await expect(
         page.getByText("No repository is taking issues", { exact: true }),
       ).toBeVisible();
@@ -491,7 +520,7 @@ for (
         role: "admin",
         accessDelayMs: 2500,
       });
-      await page.goto("/issues/batches/new");
+      await page.goto("/tasks/issues/batches/new");
       await expect(
         page.getByText("No repository is taking issues", { exact: true }),
       ).toBeVisible();
@@ -511,14 +540,14 @@ for (
 
     test("starting a batch sends the limits and the choice and opens the new batch's page", async ({ page }) => {
       const { seen } = await batchesFixture(page);
-      await page.goto("/issues/batches/new");
+      await page.goto("/tasks/issues/batches/new");
       await page.getByLabel("Repository").selectOption(STOREFRONT.id);
       await page.getByLabel("Workflow for every issue in this batch")
         .selectOption("fixed-coding-reviewed");
       await page.getByLabel("Spend").fill("$40");
       await page.getByRole("radio", { name: "Ask me first" }).check();
       await page.getByRole("button", { name: "Start batch" }).click();
-      await expect(page).toHaveURL(/\/issues\/batches\/[0-9a-f-]{36}$/);
+      await expect(page).toHaveURL(/\/tasks\/issues\/batches\/[0-9a-f-]{36}$/);
       expect(seen.created).toEqual([{
         repositoryId: STOREFRONT.id,
         presetId: "fixed-coding-reviewed",
@@ -536,7 +565,7 @@ for (
       const { seen } = await batchesFixture(page, {
         workflows: { [STOREFRONT.id]: "fixed-coding-reviewed" },
       });
-      await page.goto(`/issues/batches/new?repository=${STOREFRONT.id}`);
+      await page.goto(`/tasks/issues/batches/new?repository=${STOREFRONT.id}`);
       const field = page.getByLabel("Workflow for every issue in this batch");
       await expect(field).toHaveValue("fixed-coding-reviewed");
       const section = page.getByTestId("batch-workflow-choice");
@@ -553,7 +582,7 @@ for (
       await page.getByLabel("Spend").fill("40");
       await page.getByRole("radio", { name: "Carry on by itself" }).check();
       await page.getByRole("button", { name: "Start batch" }).click();
-      await expect(page).toHaveURL(/\/issues\/batches\/[0-9a-f-]{36}$/);
+      await expect(page).toHaveURL(/\/tasks\/issues\/batches\/[0-9a-f-]{36}$/);
       expect(seen.created.map((body) => body.presetId)).toEqual([
         "fixed-coding",
       ]);
@@ -563,7 +592,7 @@ for (
       const { seen } = await batchesFixture(page, {
         workflows: { [STOREFRONT.id]: "fixed-coding-reviewed" },
       });
-      await page.goto(`/issues/batches/new?repository=${STOREFRONT.id}`);
+      await page.goto(`/tasks/issues/batches/new?repository=${STOREFRONT.id}`);
       const field = page.getByLabel("Workflow for every issue in this batch");
       await expect(field.getByRole("option", { name: "Written content" }))
         .toHaveCount(1);
@@ -577,7 +606,7 @@ for (
       await page.getByLabel("Spend").fill("40");
       await page.getByRole("radio", { name: "Carry on by itself" }).check();
       await page.getByRole("button", { name: "Start batch" }).click();
-      await expect(page).toHaveURL(/\/issues\/batches\/[0-9a-f-]{36}$/);
+      await expect(page).toHaveURL(/\/tasks\/issues\/batches\/[0-9a-f-]{36}$/);
       expect(seen.created.map((body) => body.presetId)).toEqual([
         "content-factory",
       ]);
@@ -585,7 +614,7 @@ for (
 
     test("Start batch with nothing chosen asks for a workflow under its field, focuses it and sends nothing", async ({ page }) => {
       const { seen } = await batchesFixture(page);
-      await page.goto(`/issues/batches/new?repository=${WEB.id}`);
+      await page.goto(`/tasks/issues/batches/new?repository=${WEB.id}`);
       await expect(page.getByTestId("batch-workflow-choice")).toContainText(
         "acme/web has none set, so people choose one each time they start work.",
       );
@@ -610,7 +639,7 @@ for (
           },
         },
       });
-      await page.goto(`/issues/batches/new?repository=${WEB.id}`);
+      await page.goto(`/tasks/issues/batches/new?repository=${WEB.id}`);
       const notice = page.locator("#batch-workflow-setup");
       await expect(notice).toContainText("This workflow cannot start here yet");
       await expect(notice.locator("[data-reason='no_active_profile']"))
@@ -641,7 +670,7 @@ for (
           }),
         ],
       });
-      await page.goto(`/issues/batches/${batchId(1)}`);
+      await page.goto(`/tasks/issues/batches/${batchId(1)}`);
       await expect(page.getByTestId("batch-workflow")).toHaveText(
         "Workflow: Coding with independent review",
       );
@@ -651,7 +680,7 @@ for (
         }),
       ).toHaveAttribute("href", "/library/built-in/fixed-coding-reviewed");
       await still(page, "batch-workflow-link");
-      await page.goto(`/issues/batches/${batchId(2)}`);
+      await page.goto(`/tasks/issues/batches/${batchId(2)}`);
       await expect(banner(page)).toContainText(
         "Paused: Fixed coding can no longer start in acme/storefront",
       );
@@ -675,7 +704,7 @@ for (
             }),
           ],
         });
-        await page.goto(`/issues/batches/${batchId(1)}`);
+        await page.goto(`/tasks/issues/batches/${batchId(1)}`);
         await expect(banner(page)).toContainText(
           "Paused: Written content needs default agents.",
         );
@@ -739,7 +768,7 @@ for (
               });
           },
         );
-        await page.goto(`/issues/batches/${batchId(1)}`);
+        await page.goto(`/tasks/issues/batches/${batchId(1)}`);
         await banner(page).getByRole("button", { name: "Resume" }).click();
         await expect.poll(() => hits).toBe(1);
         await expect(banner(page).getByRole("button", { name: "Resume" }))
@@ -754,7 +783,7 @@ for (
         workflows: { [WEB.id]: "fixed-coding" },
         create: "alreadyRunning",
       });
-      await page.goto(`/issues/batches/new?repository=${WEB.id}`);
+      await page.goto(`/tasks/issues/batches/new?repository=${WEB.id}`);
       await page.getByLabel("Spend").fill("40");
       await page.getByRole("radio", { name: "Carry on by itself" }).check();
       await page.getByRole("button", { name: "Start batch" }).click();
@@ -762,7 +791,7 @@ for (
         .toBeVisible();
       await page.getByRole("button", { name: "Open it" }).click();
       await expect(page).toHaveURL(
-        new RegExp(`/issues/batches/${batchId(1)}$`),
+        new RegExp(`/tasks/issues/batches/${batchId(1)}$`),
       );
     });
 
@@ -785,7 +814,7 @@ for (
           workflows: { [WEB.id]: "fixed-coding" },
           create,
         });
-        await page.goto(`/issues/batches/new?repository=${WEB.id}`);
+        await page.goto(`/tasks/issues/batches/new?repository=${WEB.id}`);
         await page.getByLabel("Spend").fill("40");
         await page.getByRole("radio", { name: "Carry on by itself" }).check();
         await page.getByRole("button", { name: "Start batch" }).click();
@@ -795,22 +824,22 @@ for (
 
     test("leaving the start page with changes asks first, and Keep editing stays", async ({ page }) => {
       await batchesFixture(page);
-      await page.goto("/issues/batches/new");
+      await page.goto("/tasks/issues/batches/new");
       await page.getByLabel("Spend").fill("40");
       await page.getByRole("button", { name: "Cancel" }).click();
       await expect(page.getByRole("alertdialog")).toContainText(
         "Leave without starting?",
       );
       await page.getByRole("button", { name: "Keep editing" }).click();
-      await expect(page).toHaveURL(/\/issues\/batches\/new$/);
+      await expect(page).toHaveURL(/\/tasks\/issues\/batches\/new$/);
       await page.getByRole("button", { name: "Cancel" }).click();
       await page.getByRole("button", { name: "Leave" }).click();
-      await expect(page).toHaveURL(/\/issues\/batches$/);
+      await expect(page).toHaveURL(/\/tasks\/issues\/batches$/);
     });
 
     test("a running batch names the issue, its place and the three meters, with the issues in a table", async ({ page }) => {
       await batchesFixture(page);
-      await page.goto(`/issues/batches/${batchId(1)}`);
+      await page.goto(`/tasks/issues/batches/${batchId(1)}`);
       await expect(page.getByRole("heading", { level: 1 })).toContainText(
         "Batch in acme/web",
       );
@@ -854,7 +883,7 @@ for (
 
     test("Pause acts at once and the page shows who paused it, with Resume", async ({ page }) => {
       const { seen } = await batchesFixture(page);
-      await page.goto(`/issues/batches/${batchId(1)}`);
+      await page.goto(`/tasks/issues/batches/${batchId(1)}`);
       await page.getByRole("button", { name: "Pause" }).click();
       await expect(banner(page)).toContainText("Paused by Fixture Admin");
       await expect(banner(page)).toContainText(
@@ -868,7 +897,7 @@ for (
 
     test("Stop offers stopping after the issue or cancelling it, and sends the choice made", async ({ page }) => {
       const { seen } = await batchesFixture(page);
-      await page.goto(`/issues/batches/${batchId(1)}`);
+      await page.goto(`/tasks/issues/batches/${batchId(1)}`);
       await page.getByRole("button", { name: "Stop", exact: true }).click();
       const dialog = page.getByRole("alertdialog");
       await expect(dialog).toContainText("Stop this batch?");
@@ -910,7 +939,7 @@ for (
           }],
         })],
       });
-      await page.goto(`/issues/batches/${batchId(1)}`);
+      await page.goto(`/tasks/issues/batches/${batchId(1)}`);
       await expect(banner(page)).toContainText(
         "#412 is merged. Start the next issue?",
       );
@@ -953,7 +982,7 @@ for (
           },
         })],
       });
-      await page.goto(`/issues/batches/${running.id}`);
+      await page.goto(`/tasks/issues/batches/${running.id}`);
       await expect(page.getByRole("heading", { level: 1 })).toContainText(
         "Waiting for you",
       );
@@ -999,7 +1028,7 @@ for (
           waitingOn: { kind: "question", askedOf: [] },
         })],
       });
-      await page.goto(`/issues/batches/${running.id}`);
+      await page.goto(`/tasks/issues/batches/${running.id}`);
       await expect(page.getByRole("heading", { level: 1 })).toContainText(
         "Waiting for someone",
       );
@@ -1049,7 +1078,7 @@ for (
           }),
         ],
       });
-      await page.goto("/issues/batches");
+      await page.goto("/tasks/issues/batches");
       const waiting = page.locator(`[data-batch-id="${batchId(1)}"]`);
       await expect(waiting).toContainText("Waiting for you");
       if (viewport.width > 743) {
@@ -1058,7 +1087,7 @@ for (
       await expect(page.locator(`[data-batch-id="${batchId(2)}"]`))
         .toContainText("Paused");
       await still(page, "batches-list-waiting");
-      await page.goto(`/issues/batches/${batchId(2)}`);
+      await page.goto(`/tasks/issues/batches/${batchId(2)}`);
       await expect(banner(page)).toContainText("Paused by Ana Reyes");
       await expect(page.getByTestId("batch-banner-waiting")).toHaveText(
         "#421 is waiting for your approval.",
@@ -1094,7 +1123,7 @@ for (
           ],
         })],
       });
-      await page.goto(`/issues/batches/${batchId(1)}`);
+      await page.goto(`/tasks/issues/batches/${batchId(1)}`);
       await expect(banner(page)).toContainText(
         "Finished: it reached the spend limit",
       );
@@ -1113,7 +1142,7 @@ for (
 
     test("a refused action because someone changed the batch says so and reads it again", async ({ page }) => {
       const { seen } = await batchesFixture(page, { conflictOnce: true });
-      await page.goto(`/issues/batches/${batchId(1)}`);
+      await page.goto(`/tasks/issues/batches/${batchId(1)}`);
       const before = seen.gets;
       await page.getByRole("button", { name: "Pause" }).click();
       await expect(page.getByText("Someone already changed this batch."))
@@ -1123,9 +1152,9 @@ for (
 
     test("a batch that does not exist shows the not-found banner, and a person who may only read has no buttons", async ({ page }) => {
       await batchesFixture(page, { canControl: false });
-      await page.goto(`/issues/batches/${batchId(999)}`);
+      await page.goto(`/tasks/issues/batches/${batchId(999)}`);
       await expect(page.getByText(/This batch was not found/)).toBeVisible();
-      await page.goto(`/issues/batches/${batchId(1)}`);
+      await page.goto(`/tasks/issues/batches/${batchId(1)}`);
       await expect(banner(page)).toContainText("Working on #421");
       await expect(page.getByRole("button", { name: "Pause" })).toHaveCount(0);
       await expect(page.getByRole("button", { name: "Stop" })).toHaveCount(0);
@@ -1138,7 +1167,7 @@ test.describe("tablet: batch start", () => {
 
   test("between 744px and 1279px the start form is one column no wider than 620px, and the buttons end at its edge", async ({ page }) => {
     await batchesFixture(page);
-    await page.goto(`/issues/batches/new?repository=${WEB.id}`);
+    await page.goto(`/tasks/issues/batches/new?repository=${WEB.id}`);
     const layout = page.locator('[data-ui-component="formWithSummary"]');
     await expect(layout).toBeVisible();
     const box = (await layout.boundingBox())!;

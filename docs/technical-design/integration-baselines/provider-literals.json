@@ -33,12 +33,11 @@
     "apps/server/src/modules/work/ticket-snapshot.ts\tgithub": 1,
     "apps/server/src/modules/work/ticket-store.ts\tgithub": 1,
     "apps/web/src/pages/IssuePage.tsx\tgithub": 2,
-    "apps/web/src/pages/IssuesPage.tsx\tgithub": 3,
     "apps/web/src/pages/integrations/ConnectionView.tsx\tgithub": 1,
     "apps/web/src/pages/integrations/IntegrationsHomeView.tsx\tgithub": 1,
     "apps/web/src/pages/issue-state.ts\tgithub": 7,
     "packages/contracts/src/integrations.ts\tgithub": 2,
     "packages/contracts/src/ticket-admission.ts\tgithub": 9,
-    "packages/i18n/locales/en.json\tgithub": 18
+    "packages/i18n/locales/en.json\tgithub": 12
   }
 }

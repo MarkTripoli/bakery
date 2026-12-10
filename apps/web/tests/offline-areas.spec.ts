@@ -179,7 +179,7 @@ const AREAS = [
   { name: "Tasks", path: "/tasks", read: "/v1/tasks", said: "Tasks load" },
   {
     name: "Issues",
-    path: "/issues",
+    path: "/tasks/issues",
     read: "/v1/ticket-sources",
     said: "Issues load",
     from: "/settings",
@@ -267,7 +267,7 @@ const PAGES = [
     name: "a link to a saved file version",
     path: "/files/versions/00000000-0000-4000-8000-000000000012",
   },
-  { name: "the new batch form", path: "/issues/batches/new" },
+  { name: "the new batch form", path: "/tasks/issues/batches/new" },
   { name: "the add a skill form", path: "/library/skills/add" },
 ];
 

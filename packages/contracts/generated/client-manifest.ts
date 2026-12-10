@@ -25134,6 +25134,10 @@ export const clientManifest = {
             "description": "Versions of files attached to this task that the run's first job step and every model step are given, up to 10. Each must be a published version of an `attachment` artifact of this task that the caller can read; the run pins it, so a later version never changes what the step reads. Otherwise 422 `attachment_unavailable`. A file over 8 MiB is refused with 422 `attachment_too_large`, and attachments that take the run's pinned inputs past 32 MiB with 422 `attachments_too_large`: that is the most a step can be handed. Each array item follows this format."
           }
         },
+        "startFresh": {
+          "description": "When true, the run's coding steps first reset the machine's repository copy to the commit the repository profile pinned, removing any earlier Bakery-built commits there so the run builds on the pinned commit and not on top of them. Nothing in the remote repository changes. Accepted only for a repository run, otherwise 422 start_fresh_needs_repository.",
+          "type": "boolean"
+        },
         "approvalId": {
           "description": "Approval that authorizes this run when the task's stage policy requires human approval of the plan. It is consumed once, inside the admission transaction, only when it is approved, unexpired, unrevoked and bound to this task, the current approved plan revision digest, the plan stage and the task's policy digest; otherwise admission fails with STATE_CONFLICT approval_unavailable and creates no run.",
           "type": "string",
@@ -144693,6 +144697,21 @@ export const clientManifest = {
           "type": "boolean",
           "description": "False when package.json could not be read at the latest inspection, so a default may exist that Bakery could not see."
         },
+        "defaultObservedAt": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "date-time",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+              "description": "When Bakery last read the repository files for a default, or null when it never has, so nothing is known about a default yet."
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that the value is unavailable."
+            }
+          ],
+          "description": "RepositoryPreviewCommand.defaultObservedAt may be null in this transport value."
+        },
         "port": {
           "anyOf": [
             {
@@ -144746,6 +144765,7 @@ export const clientManifest = {
         "defaultCommand",
         "defaultSource",
         "defaultReadable",
+        "defaultObservedAt",
         "port",
         "updatedAt",
         "updatedByName"

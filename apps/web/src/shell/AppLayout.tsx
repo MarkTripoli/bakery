@@ -334,8 +334,8 @@ function usePageTitle(pathname: string): string | undefined {
   if (isMachinesPath(pathname)) {
     return translate("shell.navigation.machines");
   }
-  if (pathname === "/issues" || pathname.startsWith("/issues/")) {
-    return translate("shell.navigation.issues");
+  if (pathname === "/tasks/issues" || pathname.startsWith("/tasks/issues/")) {
+    return translate("shell.navigation.work");
   }
   if (pathname === "/library" || pathname.startsWith("/library/")) {
     return translate("shell.navigation.library");
@@ -371,7 +371,7 @@ const BOTTOM_BAR_PATHS: readonly string[] = [
   "/notifications",
   "/files",
   "/library",
-  "/issues",
+  "/tasks/issues",
   "/settings",
   "/projects",
   "/machines",

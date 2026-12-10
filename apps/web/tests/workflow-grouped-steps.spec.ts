@@ -154,7 +154,9 @@ test.describe("workflow editor: steps inside a group", () => {
 
   test("a problem inside a group is shown on its own step and stops publishing", async ({ page }) => {
     await editor(page, { refusedAt: "/steps/0/steps/1/with" });
-    await expect(page.getByTestId("editor-problems")).toHaveText("1 problem");
+    await expect(page.getByTestId("editor-problems")).toHaveText(
+      "1 problem to fix before publishing",
+    );
     await expect(page.locator("[data-card='implement']"))
       .toContainText("Needs setup");
     await expect(page.locator("[data-card='brief']"))

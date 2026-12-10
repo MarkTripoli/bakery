@@ -77,31 +77,31 @@
   },
   {
     "id": "issues",
-    "path": "/issues"
+    "path": "/tasks/issues"
   },
   {
     "id": "batches",
-    "path": "/issues/batches"
+    "path": "/tasks/issues/batches"
   },
   {
     "id": "batch-new",
-    "path": "/issues/batches/new"
+    "path": "/tasks/issues/batches/new"
   },
   {
     "id": "batch-detail",
-    "path": "/issues/batches/$batchId"
+    "path": "/tasks/issues/batches/$batchId"
   },
   {
     "id": "issue-detail",
-    "path": "/issues/$issueId"
+    "path": "/tasks/issues/$issueId"
   },
   {
     "id": "issue-settings",
-    "path": "/issues/settings"
+    "path": "/tasks/issues/settings"
   },
   {
     "id": "issue-settings-detail",
-    "path": "/issues/settings/$sourceId"
+    "path": "/tasks/issues/settings/$sourceId"
   },
   {
     "id": "machines",

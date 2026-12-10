@@ -16,8 +16,20 @@ import {
 } from "../../shell/offline-read.tsx";
 import { PreviewCommandSheet } from "./PreviewCommandSheet.tsx";
 import { PreviewCommandToast } from "./PreviewCommandToast.tsx";
-import { effectiveCommandOf, loadStateOf } from "./preview-command-state.ts";
+import {
+  type DefaultRead,
+  defaultReadOf,
+  effectiveCommandOf,
+  loadStateOf,
+} from "./preview-command-state.ts";
+
 import { useRepositoryPreviewCommand } from "./use-repository-preview-command.ts";
+
+const NONE_MESSAGE: Readonly<Record<DefaultRead, string>> = {
+  read: "projects.repository.preview.none",
+  unreadable: "projects.repository.preview.noneUnreadable",
+  unseen: "projects.repository.preview.noneUnseen",
+};
 
 export const PREVIEW_COMMAND_CARD = "repository-preview-command";
 
@@ -83,6 +95,7 @@ export function PreviewCommandCard(
   };
 
   const noCommand = saved?.commandSource === "none";
+  const defaultRead = saved === undefined ? "read" : defaultReadOf(saved);
   const phone = useShellViewport() === "phone";
   const changeActions = editable && saved !== undefined && !noCommand
     ? (
@@ -149,11 +162,7 @@ export function PreviewCommandCard(
               {noCommand
                 ? (
                   <UI.Text variant="muted" data-testid="preview-command-none">
-                    {translate(
-                      (saved.defaultReadable
-                        ? "projects.repository.preview.none"
-                        : "projects.repository.preview.noneUnreadable") as never,
-                    )}
+                    {translate(NONE_MESSAGE[defaultRead] as never)}
                   </UI.Text>
                 )
                 : (
@@ -194,7 +203,7 @@ export function PreviewCommandCard(
                   </UI.StackedRow>
                 )}
               {phone ? changeActions : null}
-              {saved.defaultReadable ? null : (
+              {defaultRead !== "unreadable" ? null : (
                 <UI.InlineNotice
                   tone="information"
                   data-testid="preview-command-unreadable"

@@ -457,6 +457,13 @@ async function runPreview(context: RunContext): Promise<ExecutionOutcome> {
     if (ended === "exited") {
       return await fail("command_exited", exitDetail(), port);
     }
+    const answer = await report({
+      phase: "starting",
+      failureCode: null,
+      failureDetail: null,
+      port,
+    });
+    if (answer === "stopped") return await stoppedByPerson();
     return await fail(
       "tunnel_failed",
       "The preview connection to Bakery dropped.",

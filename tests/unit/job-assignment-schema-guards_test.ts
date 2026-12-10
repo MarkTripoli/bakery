@@ -28,8 +28,10 @@ const billing = {
     "shape-only metadata; not an authorization or funding claim",
 };
 
+type FixtureAction = "rpi.design" | "quality.check" | "harness.implement";
+
 function validAssignment(
-  action: "rpi.design" | "quality.check",
+  action: FixtureAction,
 ): Record<string, unknown> {
   return {
     jobId: ids.jobId,
@@ -42,6 +44,12 @@ function validAssignment(
     requirements: {},
     input: action === "rpi.design"
       ? { researchArtifact: ids.researchArtifact }
+      : action === "harness.implement"
+      ? {
+        repositoryId: ids.repositoryId,
+        planArtifact: ids.researchArtifact,
+        startFresh: true,
+      }
       : { repositoryId: ids.repositoryId, revision: "base", checks: ["test"] },
     currentCheckpoints: [],
     agentConfig: {},
@@ -54,7 +62,7 @@ function validAssignment(
 }
 
 function validPayload(
-  action: "rpi.design" | "quality.check",
+  action: FixtureAction,
 ): Record<string, unknown> {
   const assignment = validAssignment(action);
   return {
@@ -71,6 +79,15 @@ function validPayload(
 }
 
 const assignmentSchema = contractSchemas.JobAssignment;
+
+test("an implement assignment that asks to start fresh passes both payload schemas", () => {
+  const payload = validPayload("harness.implement");
+  assertEquals(jobAssignmentPayloadSchema.safeParse(payload).success, true);
+  assertEquals(
+    unfundedJobAssignmentPayloadSchema.safeParse(payload).success,
+    true,
+  );
+});
 
 function issues(result: ReturnType<typeof assignmentSchema.safeParse>) {
   assert(!result.success);

@@ -190,6 +190,11 @@
   border-color: transparent;
 }
 
+.ui-error-state .ui-link {
+  color: var(--ink-primary);
+  text-decoration: underline;
+}
+
 .ui-alert-banner,
 .ui-inline-notice {
   color: var(--ink-secondary);
@@ -431,6 +436,12 @@
 .ui-empty-state[data-span="column"],
 .ui-error-state[data-span="column"] {
   max-inline-size: none;
+}
+.ui-error-state[data-layout="centered"] {
+  background: none;
+  justify-items: center;
+  max-inline-size: none;
+  text-align: center;
 }
 
 .ui-empty-state--page,

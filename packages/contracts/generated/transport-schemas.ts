@@ -4202,6 +4202,12 @@ const transportSchemas = {
           "description": "Versions of files attached to this task that the run's first job step and every model step are given, up to 10. Each must be a published version of an `attachment` artifact of this task that the caller can read; the run pins it, so a later version never changes what the step reads. Otherwise 422 `attachment_unavailable`. A file over 8 MiB is refused with 422 `attachment_too_large`, and attachments that take the run's pinned inputs past 32 MiB with 422 `attachments_too_large`: that is the most a step can be handed."
         },
         {
+          "name": "startFresh",
+          "type": "boolean",
+          "required": false,
+          "description": "When true, the run's coding steps first reset the machine's repository copy to the commit the repository profile pinned, removing any earlier Bakery-built commits there so the run builds on the pinned commit and not on top of them. Nothing in the remote repository changes. Accepted only for a repository run, otherwise 422 start_fresh_needs_repository."
+        },
+        {
           "name": "approvalId",
           "type": "uuid",
           "required": false,
@@ -10291,6 +10297,12 @@ const transportSchemas = {
           "type": "DocumentPhase",
           "required": false,
           "description": "The one phase of the plan this step builds; absent when the step builds the whole plan."
+        },
+        {
+          "name": "startFresh",
+          "type": "boolean",
+          "required": false,
+          "description": "Present and true when the person starting the run asked to start fresh: before building, the harness clears the machine's copy of the repository back to the commit the run is pinned to, keeping the earlier change on a saved reference."
         }
       ]
     },
@@ -44216,6 +44228,7 @@ const transportSchemas = {
         "defaultCommand",
         "defaultSource",
         "defaultReadable",
+        "defaultObservedAt",
         "port",
         "updatedAt",
         "updatedByName"
@@ -44228,6 +44241,7 @@ const transportSchemas = {
         "defaultCommand": "string|null",
         "defaultSource": "enum(package.json|deno.json)|null",
         "defaultReadable": "boolean",
+        "defaultObservedAt": "timestamp|null",
         "port": "integer|null",
         "updatedAt": "timestamp|null",
         "updatedByName": "string|null"
@@ -44236,6 +44250,7 @@ const transportSchemas = {
         "command",
         "defaultCommand",
         "defaultSource",
+        "defaultObservedAt",
         "port",
         "updatedAt",
         "updatedByName"
@@ -44249,6 +44264,7 @@ const transportSchemas = {
         "defaultCommand": "The command read from the repository files, such as pnpm dev, or null when the files have no dev script or could not be read.",
         "defaultSource": "The file the default came from, package.json or deno.json, or null when there is no default.",
         "defaultReadable": "False when package.json could not be read at the latest inspection, so a default may exist that Bakery could not see.",
+        "defaultObservedAt": "When Bakery last read the repository files for a default, or null when it never has, so nothing is known about a default yet.",
         "port": "The port an admin set, or null when Bakery finds it automatically.",
         "updatedAt": "When an admin last saved the setting, or null when none has.",
         "updatedByName": "Display name of the admin who last saved the setting; null when none has or the name is unknown."
