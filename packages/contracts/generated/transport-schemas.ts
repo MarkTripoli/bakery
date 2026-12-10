@@ -1884,10 +1884,17 @@ const transportSchemas = {
             "maxLength": 300
           },
           "description": "Display title shown for this conversation in conversation lists."
+        },
+        {
+          "name": "sideOfTaskId",
+          "type": "uuid",
+          "required": false,
+          "nullable": false,
+          "description": "Task this conversation is the caller's private side chat about. The caller's side chat for the task is returned when it already exists; applicationId, repositoryId and title are then ignored."
         }
       ],
       "rules": [
-        "Creation is independent of task creation; taskId and channel are not persisted conversation fields. A later task references this conversation; channel_links owns external routing. Repository implies its application; mismatched application is rejected. NULL repository is installation-wide and requires installation access, never a fallback for a denied repository. Scope is immutable."
+        "A side chat is a private conversation of one person about one task: only its owner can read it, it never appears in conversation lists, and its agent turns only reply and never change the task or its run. Creation is independent of task creation; taskId and channel are not persisted conversation fields. A later task references this conversation; channel_links owns external routing. Repository implies its application; mismatched application is rejected. NULL repository is installation-wide and requires installation access, never a fallback for a denied repository. Scope is immutable."
       ],
       "description": "Starts a new conversation with an immutable access boundary: a repository conversation inherits that repository's application, while omitting repository/application creates an application-only or fully organization-wide conversation. Creating a conversation does not itself create a task."
     },

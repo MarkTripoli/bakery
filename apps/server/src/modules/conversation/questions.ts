@@ -126,7 +126,10 @@ export async function scopeOf(
   conversationId: string,
 ): Promise<ScopeFacts> {
   const result = await transaction.query<ScopeFacts>(
-    `select conversation.application_id, conversation.repository_id,
+    `select case when conversation.side_principal_id is null
+              then conversation.application_id end as application_id,
+            case when conversation.side_principal_id is null
+              then conversation.repository_id end as repository_id,
             (select task.id from bakery.tasks task
               where task.organization_id = conversation.organization_id
                 and task.conversation_id = conversation.id
@@ -485,6 +488,7 @@ export async function answerQuestion(
     organizationId,
     peek.conversation_id,
     "update",
+    principalId,
   );
   const row = await loadQuestion(transaction, organizationId, id, true);
   // Approvals are decided through approvals.decide, never answered as questions.
