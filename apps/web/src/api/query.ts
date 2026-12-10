@@ -49,6 +49,7 @@ import type {
   ConnectedClientList,
   ConversationAccessGrant,
   ConversationParticipantListResponse,
+  ConversationResponse,
   ConversationSharers,
   ConversationTurnListResponse,
   CoordinationPlanListResponse,
@@ -4893,6 +4894,28 @@ export function conversationMessagesQueryOptions(
           signal,
         }),
       ),
+    retry: retryNetworkOnce,
+  });
+}
+
+export function sideChatQueryOptions(
+  client: Pick<BakeryApiClient, "createConversation">,
+  scope: ApiScope,
+  taskId: string,
+  title: string,
+) {
+  return queryOptions<ConversationResponse, ApiFailure>({
+    queryKey: protectedQueryKey(scope, "conversations.sideChat", { taskId }),
+    queryFn: async ({ signal }) =>
+      unwrap(
+        await client.createConversation({
+          organizationId: requireOrganization(scope),
+          idempotencyKey: crypto.randomUUID(),
+          input: { sideOfTaskId: taskId, title },
+          signal,
+        }),
+      ),
+    staleTime: Infinity,
     retry: retryNetworkOnce,
   });
 }

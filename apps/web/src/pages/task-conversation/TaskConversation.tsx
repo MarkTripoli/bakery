@@ -105,6 +105,7 @@ import { ToolButtons, ToolPanel } from "../task-tools/ToolPanel.tsx";
 import { ToolContent } from "../task-tools/ToolContent.tsx";
 import { TaskPreviewTool } from "../task-tools/TaskPreviewTool.tsx";
 import { TaskArtifactsTool } from "../task-tools/TaskArtifactsTool.tsx";
+import { TaskChatTool } from "../task-tools/TaskChatTool.tsx";
 import { OpenArtifactInPanel } from "../task-tools/open-artifact.ts";
 import { TaskChanges } from "../task-tools/TaskChanges.tsx";
 import { TaskMenu } from "../task-tools/TaskMenu.tsx";
@@ -250,6 +251,28 @@ export function TaskConversation(
     }
     globalThis.document.getElementById(MESSAGE_FIELD_ID)?.focus();
   };
+  const addToMessage = (text: string) => {
+    const body = draft.body.trim() === ""
+      ? text
+      : `${draft.body.trimEnd()}\n\n${text}`;
+    setDraft({ ...draft, body });
+    if (sendPhase === "error" || sendPhase === "forbidden") {
+      setSendPhase("idle");
+    }
+    if (phone) closeTool();
+    globalThis.setTimeout(() => {
+      const field = globalThis.document.getElementById(MESSAGE_FIELD_ID);
+      if (!(field instanceof HTMLTextAreaElement)) return;
+      field.focus();
+      field.setSelectionRange(field.value.length, field.value.length);
+      field.scrollIntoView({ block: "nearest" });
+    }, 0);
+  };
+  const sendToTaskBlockedReason = sendPhase === "forbidden"
+    ? t("tasks.conversation.composer.forbidden")
+    : sendPhase === "sending" || sendPhase === "unknown"
+    ? t("tasks.chat.sendToTask.blocked")
+    : null;
   const mentionField = useMentionField({
     source: { kind: "conversation", id: conversationId },
     value: draft.body,
@@ -806,6 +829,15 @@ export function TaskConversation(
                     taskId={task.id}
                     openId={artifactAt}
                     onOpen={setArtifactAt}
+                  />
+                )
+                : id === "chat"
+                ? (
+                  <TaskChatTool
+                    taskId={task.id}
+                    taskTitle={task.title}
+                    sendBlockedReason={sendToTaskBlockedReason}
+                    onSendToTask={addToMessage}
                   />
                 )
                 : id === "preview"
