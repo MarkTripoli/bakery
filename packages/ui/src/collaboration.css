@@ -3226,13 +3226,31 @@ button.ui-activity-line__row:hover {
 [data-ui-region="tool-simulator-ready"] > .ui-inline > .ui-inline:first-child {
   min-inline-size: var(--space-0);
 }
-@media (max-width: 743px) {
-  [data-ui-region="tool-simulator"]
-    .ui-empty-state
-    .ui-feedback-action
-    .ui-inline--stack {
-    inline-size: 100%;
-  }
+[data-ui-region="tool-simulator"]
+  .ui-empty-state--centered
+  .ui-empty-state__icon {
+  background: var(--bg-subtle);
+  border-radius: var(--radius-lg);
+  padding: var(--space-3);
+}
+[data-ui-region="tool-simulator"]
+  [data-ui-region="tool-simulator-failed"]
+  .ui-empty-state__icon,
+[data-ui-region="tool-simulator"]
+  [data-ui-region="tool-simulator-error"]
+  .ui-empty-state__icon {
+  background: var(--bg-danger-soft);
+  color: var(--status-red);
+}
+[data-ui-region="tool-simulator"] .ui-feedback-action .ui-inline {
+  justify-content: center;
+}
+[data-ui-region="tool-simulator"] .ui-code-block {
+  background: transparent;
+  border: var(--border-default) solid var(--border-hairline);
+  border-radius: var(--radius-lg);
+  color: var(--ink-secondary);
+  font: var(--type-data);
 }
 [data-ui-region="tool-preview-starting"] .ui-spinner {
   block-size: var(--space-6);

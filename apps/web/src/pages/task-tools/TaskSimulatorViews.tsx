@@ -130,7 +130,7 @@ export function HowTo(
   const [open, setOpen] = useState(false);
   return (
     <UI.Stack gap="standard">
-      <UI.Inline gap="compact" variant="stack">
+      <UI.Inline gap="compact">
         <HowToToggle
           label={label}
           open={open}
@@ -156,6 +156,7 @@ export function SimulatorEmpty(
   return (
     <UI.EmptyState
       layout="centered"
+      titleStyle="heading"
       data-ui-region={started
         ? "tool-simulator-stopped"
         : "tool-simulator-empty"}
@@ -167,12 +168,13 @@ export function SimulatorEmpty(
       action={
         <UI.Stack gap="standard">
           <RunFailureNotice failure={failure} action="start" />
-          <UI.Inline gap="compact" variant="stack">
+          <UI.Inline gap="compact">
             <UI.Button
               variant="primary"
               state={pending ? "loading" : "default"}
               onClick={onStart}
             >
+              <UI.IconGlyph name="phone" />
               {message("start")}
             </UI.Button>
           </UI.Inline>
@@ -194,6 +196,7 @@ export function SimulatorUnavailableView(
   return (
     <UI.EmptyState
       layout="centered"
+      titleStyle="heading"
       data-ui-region="tool-simulator-unavailable"
       icon={<UI.IconGlyph name="phone" size="large" />}
       title={message("empty.title")}
@@ -213,6 +216,7 @@ export function SimulatorNeedsSetup(
   return (
     <UI.EmptyState
       layout="centered"
+      titleStyle="heading"
       data-ui-region="tool-simulator-needs-setup"
       icon={<UI.IconGlyph name="phone" size="large" />}
       title={message("needsSetup.title", { machine: name })}
@@ -233,14 +237,16 @@ export function SimulatorOtherTask(
   return (
     <UI.EmptyState
       layout="centered"
+      titleStyle="heading"
       data-ui-region="tool-simulator-other-task"
       icon={<UI.IconGlyph name="phone" size="large" />}
       title={message("empty.title")}
       description={message("empty.body", { machine: name })}
       action={
         <UI.Stack gap="standard">
-          <UI.Inline gap="compact" variant="stack">
+          <UI.Inline gap="compact">
             <UI.Button variant="primary" disabled>
+              <UI.IconGlyph name="phone" />
               {message("start")}
             </UI.Button>
           </UI.Inline>
@@ -270,14 +276,16 @@ export function SimulatorOffline(
   return (
     <UI.EmptyState
       layout="centered"
+      titleStyle="heading"
       data-ui-region="tool-simulator-offline"
       icon={<UI.IconGlyph name="phone" size="large" />}
       title={message("empty.title")}
       description={message("empty.body", { machine: name })}
       action={
         <UI.Stack gap="standard">
-          <UI.Inline gap="compact" variant="stack">
+          <UI.Inline gap="compact">
             <UI.Button variant="primary" disabled>
+              <UI.IconGlyph name="phone" />
               {message("start")}
             </UI.Button>
           </UI.Inline>
@@ -373,8 +381,8 @@ export function SimulatorStarting(
   return (
     <UI.EmptyState
       layout="centered"
-      data-ui-region="tool-simulator-starting"
       titleStyle="heading"
+      data-ui-region="tool-simulator-starting"
       role="status"
       aria-busy="true"
       icon={<UI.Spinner />}
@@ -433,7 +441,7 @@ export function SimulatorFailed(
             ? null
             : <UI.CodeBlock code={log} aria-label={message("failed.log")} />}
           <RunFailureNotice failure={failure} action="start" />
-          <UI.Inline gap="compact" variant="stack">
+          <UI.Inline gap="compact">
             {missingPiece
               ? (
                 <HowToToggle
