@@ -1988,6 +1988,13 @@
       "context": "system-dark"
     },
     {
+      "id": "ui.presetTiles.contract.desktop-light-fine",
+      "catalogId": "ui.presetTiles",
+      "requiredCaseId": "contract",
+      "storyId": "bakery-molecules-presettiles--contract",
+      "context": "desktop-light-fine"
+    },
+    {
       "id": "ui.qrCode.contract.desktop-light-fine",
       "catalogId": "ui.qrCode",
       "requiredCaseId": "contract",

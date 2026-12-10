@@ -736,6 +736,38 @@
   justify-content: center;
   margin-block-start: var(--space-3);
 }
+.ui-dialog--form {
+  backdrop-filter: var(--frost);
+  background: var(--popover);
+  border-color: var(--border);
+  border-radius: var(--corner-xl);
+}
+.ui-dialog--form[open] {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.ui-dialog--form .ui-dialog__header,
+.ui-dialog--form .ui-dialog__footer {
+  flex: none;
+}
+.ui-dialog--form .ui-dialog__content {
+  flex: 1 1 auto;
+  margin-inline: calc(var(--space-1) * -1);
+  min-block-size: 0;
+  overflow-y: auto;
+  padding-inline: var(--space-1);
+}
+.ui-dialog--form .ui-dialog__footer {
+  justify-content: flex-end;
+  margin-block-start: var(--space-5);
+}
+@media (max-width: 743px) {
+  .ui-dialog--form .ui-dialog__footer {
+    align-items: stretch;
+    flex-direction: column-reverse;
+  }
+}
 
 .ui-dialog[data-full-on-phone] .ui-dialog__footer {
   justify-content: flex-end;
