@@ -473,7 +473,7 @@ async function settingsFixture(page: Page, options: SettingsOptions = {}) {
 }
 
 const openSettings = async (page: Page) => {
-  await page.goto(`/issues/settings/${WEB_SOURCE}`);
+  await page.goto(`/tasks/issues/settings/${WEB_SOURCE}`);
   await expect(page.getByTestId("issue-settings-page")).toBeVisible();
 };
 
@@ -488,7 +488,7 @@ for (
 
     test("the list shows one row per connected repository, with Set up for one that never took issues", async ({ page }) => {
       await settingsFixture(page);
-      await page.goto("/issues/settings");
+      await page.goto("/tasks/issues/settings");
       await expect(page.getByTestId("issue-settings-list")).toBeVisible();
       const rows = page.getByTestId("issue-settings-row");
       await expect(rows).toHaveCount(2);
@@ -506,7 +506,7 @@ for (
 
     test("the list says who can change the settings to someone who cannot", async ({ page }) => {
       await settingsFixture(page, { role: "developer" });
-      await page.goto("/issues/settings");
+      await page.goto("/tasks/issues/settings");
       // The list is still readable: this is not an error page.
       await expect(page.getByTestId("issue-settings-row")).toHaveCount(2);
       await expect(page.getByText(
@@ -520,7 +520,7 @@ for (
         (url) => url.pathname === "/v1/repositories",
         (route) => route.fulfill(json({ items: [], nextCursor: null })),
       );
-      await page.goto("/issues/settings");
+      await page.goto("/tasks/issues/settings");
       await expect(page.getByTestId("issue-settings-list")).toBeVisible();
       await expect(page.getByText("No repositories are connected"))
         .toBeVisible();

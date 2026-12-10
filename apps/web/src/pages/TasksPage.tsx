@@ -63,6 +63,7 @@ import {
 } from "./task-list/use-task-list.ts";
 import { WORK_VIEWS, type WorkView } from "./work-address.ts";
 import { ShellSlot } from "../shell/shell-slots.tsx";
+import { WorkTabs } from "./WorkTabs.tsx";
 import { type LandingSearch, parseLanding } from "../notifications/landing.ts";
 import { useLandingArrival } from "../notifications/useLandingArrival.ts";
 import { useTaskLanding } from "../notifications/useTaskLanding.ts";
@@ -667,6 +668,7 @@ function TaskListPage(
   return (
     <>
       {bare || phone ? null : <ShellSlot name="actions">{newTask}</ShellSlot>}
+      <WorkTabs selected="tasks" />
       <TaskListScreen
         busy={list.refreshing}
         groups={list.groups}

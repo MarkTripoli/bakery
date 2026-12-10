@@ -119,7 +119,7 @@ export function SettingsIndexPage() {
     ),
     row(
       "issues",
-      "/issues",
+      "/tasks/issues",
       "issue",
       "shell.navigation.issues",
       translate("settings.landing.issues.about"),

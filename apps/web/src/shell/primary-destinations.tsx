@@ -214,7 +214,6 @@ export function usePrimaryDestinations(
     ],
     secondary: [settings],
     elsewhere: [
-      link("issues", translate("shell.navigation.issues"), "/issues", "issue"),
       link(
         "projects",
         translate("shell.navigation.projects"),

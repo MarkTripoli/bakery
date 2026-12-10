@@ -325,6 +325,17 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+.ui-inline--rail {
+  align-items: start;
+  display: grid;
+  gap: var(--space-4);
+  grid-template-columns: minmax(0, 1fr);
+}
+@media (min-width: 1500px) {
+  .ui-inline--rail {
+    grid-template-columns: minmax(0, 1fr) var(--layout-inspector);
+  }
+}
 .ui-inline--thirds {
   align-items: stretch;
   display: grid;

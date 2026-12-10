@@ -40,12 +40,12 @@ function IssueLine(
         {translate(`tasks.fromIssue.${label}` as never)}
       </UI.Text>
       <UI.Link
-        href={`/issues/${row.id}`}
+        href={`/tasks/issues/${row.id}`}
         variant="quiet"
         onClick={(event) => {
           event.preventDefault();
           void navigate({
-            to: "/issues/$issueId",
+            to: "/tasks/issues/$issueId",
             params: { issueId: row.id },
           });
         }}

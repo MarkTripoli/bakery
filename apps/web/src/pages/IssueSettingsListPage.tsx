@@ -33,7 +33,7 @@ const BADGE_TONE: Record<
 };
 
 /**
- * `/issues/settings`: one row per connected repository, each linking to its
+ * `/tasks/issues/settings`: one row per connected repository, each linking to its
  * issue settings. A repository Bakery has never taken issues from offers "Set
  * up" instead of "Open". Administrators change the settings; everyone else
  * reads the list and is told who can change it.
@@ -186,13 +186,13 @@ export function IssueSettingsListPage() {
                             // repository first takes issues: it asks for the
                             // two labels a source cannot exist without.
                             void navigate({
-                              to: "/issues",
+                              to: "/tasks/issues",
                               search: { choose: true },
                             });
                             return;
                           }
                           void navigate({
-                            to: "/issues/settings/$sourceId",
+                            to: "/tasks/issues/settings/$sourceId",
                             params: { sourceId: row.source.id },
                           });
                         }}
