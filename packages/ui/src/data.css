@@ -76,6 +76,10 @@
 .ui-menu a,
 .ui-menu button {
   border-radius: var(--radius-sm);
+  box-sizing: border-box;
+}
+.ui-menu a {
+  text-decoration: none;
 }
 .ui-menu a:hover:not([aria-disabled="true"]),
 .ui-menu button:hover:not(:disabled),

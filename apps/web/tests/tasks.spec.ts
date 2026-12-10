@@ -2817,6 +2817,30 @@ test("the viewer reviews a patch file by file", async ({ page }) => {
     /window\.ts.*src\/retention.*\+2 \u22121/,
   );
   await windowStill(page, "viewer-diff");
+  const actionsTrigger = page.getByRole("button", { name: "File actions" });
+  if ((await actionsTrigger.count()) > 0) {
+    await actionsTrigger.click();
+    const rows = page.locator(".ui-popover__content li");
+    const shown = await rows.evaluateAll((items) =>
+      items.map((item) => ({
+        height: item.getBoundingClientRect().height,
+        text: item.textContent?.trim() ?? "",
+        decoration:
+          getComputedStyle(item.firstElementChild!).textDecorationLine,
+      }))
+    );
+    expect(shown.map((row) => row.text)).toEqual([
+      "Open full page",
+      "Copy",
+      "Download",
+      "Copy link",
+    ]);
+    expect(new Set(shown.map((row) => row.height)).size).toBe(1);
+    expect(new Set(shown.map((row) => row.decoration))).toEqual(
+      new Set(["none"]),
+    );
+    await page.keyboard.press("Escape");
+  }
   expect(
     (await new AxeBuilder({ page }).include('[data-ui-region="tool-panel"]')
       .analyze()).violations,

@@ -214,13 +214,11 @@ function ArtifactInPanel(
   );
   return (
     <FileViewer
-      frame="panel"
       artifacts={artifacts}
       viewing={artifact}
       pinned={old ? pinned : undefined}
       taskId={taskId}
       versionControl={versionControl}
-      onView={(next) => onOpen(next.id)}
       onClose={() => onOpen(null)}
     />
   );

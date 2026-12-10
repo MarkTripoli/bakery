@@ -38,32 +38,15 @@ function friendlyArtifactName(name: string, changesLabel: string): string {
     : name;
 }
 
-function scrollsSideways(from: Element): boolean {
-  for (
-    let element: Element | null = from;
-    element;
-    element = element.parentElement
-  ) {
-    if (
-      element.scrollWidth > element.clientWidth &&
-      /auto|scroll/.test(getComputedStyle(element).overflowX)
-    ) return true;
-  }
-  return false;
-}
-
 export function FileViewer({
   artifacts,
   viewing,
   pinned,
   taskId,
   titleOf,
-  onView,
   onClose,
-  frame = "dialog",
   versionControl,
 }: {
-  frame?: "dialog" | "panel";
   versionControl?: ReactNode;
   artifacts: readonly ArtifactResponse[];
   viewing: ArtifactResponse | null;
@@ -73,7 +56,6 @@ export function FileViewer({
     artifact: ArtifactResponse,
     version: Version | undefined,
   ) => string | undefined;
-  onView?: (artifact: ArtifactResponse) => void;
   onClose: () => void;
 }) {
   const api = useBakeryApi();
@@ -88,7 +70,6 @@ export function FileViewer({
   const open = viewing !== null;
   const artifact = artifacts.find((item) => item.id === viewing?.id) ??
     viewing ?? artifacts[0]!;
-  const index = artifacts.findIndex((item) => item.id === artifact.id);
   const versions = useQuery({
     ...currentVersionQueryOptions(api, scope, taskId, artifact),
     enabled: open && pinned === undefined && scope.organizationId !== null &&
@@ -185,31 +166,6 @@ export function FileViewer({
   const copyOutcome = copied?.key !== documentKey ? null : t(
     copied.ok ? "tasks.fileViewer.copied" : "tasks.fileViewer.copyFailed",
   );
-  const previous = index > 0 ? artifacts[index - 1] : undefined;
-  const next = index >= 0 ? artifacts[index + 1] : undefined;
-  const view = (target: ArtifactResponse | undefined) => {
-    if (target) onView?.(target);
-  };
-  useEffect(() => {
-    if (!open || frame === "panel") return;
-    const page = (event: KeyboardEvent) => {
-      if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) {
-        return;
-      }
-      if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
-      if (
-        event.defaultPrevented ||
-        (event.target instanceof Element &&
-          (event.target.closest(
-                "input[type=radio], textarea, select, video, [contenteditable=true]",
-              ) !== null || scrollsSideways(event.target)))
-      ) return;
-      event.preventDefault();
-      view(event.key === "ArrowLeft" ? previous : next);
-    };
-    addEventListener("keydown", page);
-    return () => removeEventListener("keydown", page);
-  });
   const downloadLabel = t(
     downloadState === "loading"
       ? "tasks.run.artifact.downloading"
@@ -225,7 +181,7 @@ export function FileViewer({
       {downloadLabel}
     </UI.Button>
   );
-  const metaInToolbar = frame === "panel" && textual &&
+  const metaInToolbar = textual &&
     shownText !== undefined && current.state === "ready" &&
     downloadState !== "error" && !content.isError;
   const body = () => {
@@ -452,103 +408,37 @@ export function FileViewer({
       height: String(dimensions.height),
     }),
   ].filter(Boolean).join(" · ");
-  const pager = (
-    <>
-      <UI.Button
-        aria-disabled={!previous}
-        aria-label={t("tasks.fileViewer.previous")}
-        onClick={() => view(previous)}
-        variant="quiet"
-      >
-        ‹
-      </UI.Button>
-      <UI.Text>
-        {t("tasks.fileViewer.position", {
-          index: index + 1,
-          count: artifacts.length,
-        })}
-      </UI.Text>
-      <UI.Button
-        aria-disabled={!next}
-        aria-label={t("tasks.fileViewer.next")}
-        onClick={() => view(next)}
-        variant="quiet"
-      >
-        ›
-      </UI.Button>
-    </>
-  );
-
-  if (frame === "panel") {
-    return (
-      <FilePanel
-        actions={[
-          ...(textual
-            ? [{
-              id: "copy",
-              label: copyOutcome ?? t("tasks.fileViewer.copy"),
-              disabled: shownText === undefined,
-              run: () => void copy(),
-            }]
-            : []),
-          ...(!tooLarge && current.state !== "unpublished"
-            ? [{
-              id: "download",
-              label: downloadLabel,
-              disabled: downloadDisabled,
-              run: () => void download(),
-            }]
-            : []),
-        ]}
-        announcement={textual ? copyOutcome : null}
-        artifactId={artifact.id}
-        versionId={pinned?.id}
-        body={body()}
-        heading={heading}
-        icon={icon}
-        meta={metaInToolbar ? "" : meta}
-        onBack={onClose}
-        taskId={taskId}
-        versionControl={versionControl}
-      />
-    );
-  }
   return (
-    <UI.Dialog
-      dismissLabel={t("tasks.fileViewer.close")}
-      footer={open && index >= 0 && artifacts.length > 1 && pager}
-      headerActions={open && (
-        <>
-          {textual && (
-            <UI.Button
-              aria-disabled={shownText === undefined}
-              onClick={() => void copy()}
-              variant="secondary"
-            >
-              {copyOutcome ?? t("tasks.fileViewer.copy")}
-            </UI.Button>
-          )}
-          {textual && (
-            <UI.VisuallyHidden role="status">{copyOutcome}</UI.VisuallyHidden>
-          )}
-          {!tooLarge && current.state !== "unpublished" && downloadButton}
-        </>
-      )}
-      meta={open && meta}
-      onOpenChange={(opening) => {
-        if (!opening) onClose();
-      }}
-      open={open}
-      title={open && (
-        <>
-          <UI.IconGlyph name={icon} />
-          {heading}
-        </>
-      )}
-      variant="viewer"
-    >
-      {open && body()}
-    </UI.Dialog>
+    <FilePanel
+      actions={[
+        ...(textual
+          ? [{
+            id: "copy",
+            label: copyOutcome ?? t("tasks.fileViewer.copy"),
+            disabled: shownText === undefined,
+            run: () => void copy(),
+          }]
+          : []),
+        ...(!tooLarge && current.state !== "unpublished"
+          ? [{
+            id: "download",
+            label: downloadLabel,
+            disabled: downloadDisabled,
+            run: () => void download(),
+          }]
+          : []),
+      ]}
+      announcement={textual ? copyOutcome : null}
+      artifactId={artifact.id}
+      versionId={pinned?.id}
+      body={body()}
+      heading={heading}
+      icon={icon}
+      meta={metaInToolbar ? "" : meta}
+      onBack={onClose}
+      taskId={taskId}
+      versionControl={versionControl}
+    />
   );
 }
 
@@ -633,34 +523,36 @@ function FilePanel(
           </UI.Inline>
           {phone
             ? (
-              <UI.Popover
-                align="end"
-                floating
-                label={t("tasks.tools.artifacts.fileActions")}
-                open={menuOpen}
-                onOpenChange={setMenuOpen}
-                trigger={<UI.IconGlyph name="menu" />}
-                triggerAppearance="toolbar"
-                triggerLabel={t("tasks.tools.artifacts.fileActions")}
-                triggerTitle={t("tasks.tools.artifacts.fileActions")}
-                variant="interactive"
-              >
-                <UI.Menu
-                  aria-label={t("tasks.tools.artifacts.fileActions")}
-                  items={[
-                    { id: "open", label: openLabel, href: path },
-                    ...all.map((action) => ({
-                      id: action.id,
-                      label: action.label,
-                      disabled: action.disabled,
-                    })),
-                  ]}
-                  onSelect={(id) => {
-                    setMenuOpen(false);
-                    all.find((action) => action.id === id)?.run();
-                  }}
-                />
-              </UI.Popover>
+              <UI.Inline>
+                <UI.Popover
+                  align="end"
+                  floating
+                  label={t("tasks.tools.artifacts.fileActions")}
+                  open={menuOpen}
+                  onOpenChange={setMenuOpen}
+                  trigger={<UI.IconGlyph name="menu" />}
+                  triggerAppearance="toolbar"
+                  triggerLabel={t("tasks.tools.artifacts.fileActions")}
+                  triggerTitle={t("tasks.tools.artifacts.fileActions")}
+                  variant="interactive"
+                >
+                  <UI.Menu
+                    aria-label={t("tasks.tools.artifacts.fileActions")}
+                    items={[
+                      { id: "open", label: openLabel, href: path },
+                      ...all.map((action) => ({
+                        id: action.id,
+                        label: action.label,
+                        disabled: action.disabled,
+                      })),
+                    ]}
+                    onSelect={(id) => {
+                      setMenuOpen(false);
+                      all.find((action) => action.id === id)?.run();
+                    }}
+                  />
+                </UI.Popover>
+              </UI.Inline>
             )
             : (
               <UI.Inline gap="compact">

@@ -3,7 +3,7 @@ import { parseNameStatusZ } from "./classify-changes.ts";
 
 const pageConsumers = [
   [
-    /^apps\/web\/src\/pages\/(TasksPage|TaskArtifactPane|TaskStartRun|TaskRunSection|TaskRunControls|NewTaskComposer|task-timeline|task-session-view|task-read-sync|task-composer-labels|task-composer-intent|run-admission-refusal|artifact-media)\.(ts|tsx)$/,
+    /^apps\/web\/src\/pages\/(TasksPage|TaskStartRun|TaskRunSection|TaskRunControls|NewTaskComposer|task-timeline|task-session-view|task-read-sync|task-composer-labels|task-composer-intent|run-admission-refusal|artifact-media)\.(ts|tsx)$/,
     ["tasks.spec.ts", "task-composer.spec.ts", "artifact-retrieval.spec.ts"],
   ],
   [/^apps\/web\/src\/pages\/ArtifactRetrievalPage\.tsx$/, [
