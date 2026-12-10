@@ -127,6 +127,11 @@
   padding-block-start: var(--space-3);
 }
 
+.ui-step-item__detail > .ui-step-list,
+.ui-panel[data-state="flush"] > .ui-step-list {
+  border-block-start: var(--border-none);
+}
+
 .ui-step-item__action {
   display: flex;
   justify-self: end;
