@@ -370,7 +370,7 @@ for (
         .toHaveCount(0);
       await expect(
         panel.getByText(
-          "Build a role with exactly the permissions you choose, then give it to members in Members & access.",
+          "Build a role with exactly the permissions you choose, then give it to members in Members.",
         ),
       ).toBeVisible();
       await expect(
@@ -402,7 +402,7 @@ for (
       const create = panel.getByRole("button", { name: "Create custom role" });
       await expect(create).toHaveCount(1);
       await expect(
-        panel.locator(".ui-access-settings__header").getByRole("button", {
+        panel.locator('[data-ui-component="pageHeader"]').getByRole("button", {
           name: "Create custom role",
         }),
       ).toHaveCount(1);
