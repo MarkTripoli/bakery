@@ -10,6 +10,7 @@ import { useOverflowClip } from "../use-overflow-clip.ts";
 import "../artifacts.css";
 import type { CodeLanguage } from "../code-language.ts";
 import { CodeDiff, HighlightedCode } from "../code-diff-view.tsx";
+import { withoutTransportReturns } from "../code-diff.ts";
 import { markedNodes } from "../invisible-marks.ts";
 import {
   DiffReview,
@@ -124,7 +125,7 @@ function PlainText(
 
 function plain(
   content: TextContent,
-  children: ReactNode = markedNodes(content.text),
+  children: ReactNode = markedNodes(withoutTransportReturns(content.text)),
 ): ReactNode {
   return <PlainText content={content}>{children}</PlainText>;
 }

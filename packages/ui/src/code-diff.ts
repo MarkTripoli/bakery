@@ -30,7 +30,20 @@ export const DIFF_HEADER_LINE =
   /^(index |old mode |new mode |deleted file mode |new file mode |similarity index |dissimilarity index |rename from |rename to |copy from |copy to |Binary files )/;
 
 export const INVISIBLE_CHARACTER =
-  /(?![\t\n])\p{Cc}|[\u00ad\u061c\u180e\u200b-\u200f\u2028\u2029\u202a-\u202e\u2060-\u2064\u2066-\u2069\ufeff]/gu;
+  /(?![\t\n])\p{Cc}|(?!\u200c|\u200d)\p{Cf}|(?![\ufe00-\ufe0f])(?!\u200c|\u200d)\p{Default_Ignorable_Code_Point}|[\u2028\u2029]|(?<![\p{Extended_Pictographic}\p{Script=Han}0-9#*])[\ufe00-\ufe0f]|(?<=\p{Script=Han})[\ufe03-\ufe0f]|(?<=[0-9#*])(?!\ufe0f\u20e3)[\ufe00-\ufe0f]|(?<![\p{scx=Arab}\p{scx=Syrc}\p{scx=Mong}\p{scx=Nkoo}\p{scx=Adlm}\p{scx=Deva}\p{scx=Beng}\p{scx=Guru}\p{scx=Gujr}\p{scx=Orya}\p{scx=Taml}\p{scx=Telu}\p{scx=Knda}\p{scx=Mlym}\p{scx=Sinh}\p{scx=Khmr}\p{scx=Mymr}\p{Extended_Pictographic}\p{Emoji_Modifier}])(?<!\p{Extended_Pictographic}[\ufe00-\ufe0f])(?:\u200c|\u200d)|(?:\u200c|\u200d)(?![\p{scx=Arab}\p{scx=Syrc}\p{scx=Mong}\p{scx=Nkoo}\p{scx=Adlm}\p{scx=Deva}\p{scx=Beng}\p{scx=Guru}\p{scx=Gujr}\p{scx=Orya}\p{scx=Taml}\p{scx=Telu}\p{scx=Knda}\p{scx=Mlym}\p{scx=Sinh}\p{scx=Khmr}\p{scx=Mymr}\p{Extended_Pictographic}])/gu;
+
+export function carriageReturnsAreTransport(lines: readonly string[]): boolean {
+  const filled = lines.slice(0, -1).filter((line) => line !== "");
+  return filled.length > 0 && filled.every((line) => line.endsWith("\r"));
+}
+
+export function withoutTransportReturns(text: string): string {
+  const lines = text.split("\n");
+  return carriageReturnsAreTransport(lines)
+    ? lines.map((line) => line.endsWith("\r") ? line.slice(0, -1) : line)
+      .join("\n")
+    : text;
+}
 
 export type TextPart = Readonly<{ text: string; mark: boolean }>;
 

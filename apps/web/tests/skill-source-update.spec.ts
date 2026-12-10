@@ -215,9 +215,9 @@ async function open(page: Page, setup: Setup = {}, path = PAGE) {
           changes: status !== "update_available"
             ? []
             : setup.hiddenCharacter
-            ? [change("SKILL.md", {
+            ? [change("src/rule.ts", {
               diff:
-                "@@ -1,2 +1,2 @@\n # Release notes\n-List the pull requests.\n+Group the pull\u202e requests by area.",
+                "@@ -1,2 +1,2 @@\n const a = 1;\n-const b = 'List';\n+const b = 'Group\u202e area';",
             })]
             : CHANGES,
           changesTruncated: false,
@@ -352,7 +352,7 @@ test("an update diff shows hidden characters as marks", async ({ page }) => {
   await open(page, { hiddenCharacter: true }, `${PAGE}/update`);
   const review = page.getByTestId("skill-update-page");
   const added = review.locator('[data-change="added"]').first();
-  await expect(added).toContainText("+Group the pullU+202E requests by area.");
+  await expect(added).toContainText("+const b = 'GroupU+202E area';");
   await expect(added.locator("[data-mark]")).toHaveText("U+202E");
   await expect(review).not.toContainText("\u202e");
   await still(page, "skill-update-hidden-character");

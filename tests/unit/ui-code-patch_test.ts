@@ -161,6 +161,34 @@ test("quoted git paths are decoded", () => {
   assertEquals(files?.[0]?.path, "café.txt");
 });
 
+test("a quoted path of any length is decoded", () => {
+  const name = "a".repeat(200_000);
+  const plain = parsePatch(patch(
+    `--- "${name}"`,
+    `+++ "${name}"`,
+    "@@ -1 +1 @@",
+    "-a",
+    "+b",
+  ));
+  assertEquals(plain?.[0]?.path, name);
+  const git = parsePatch(patch(
+    `diff --git "a/${name}" "b/${name}"`,
+    "old mode 100644",
+    "new mode 100755",
+  ));
+  assertEquals(git?.[0]?.path, name);
+});
+
+test("a mode that is not octal digits is not kept", () => {
+  const files = parsePatch(patch(
+    "diff --git a/x b/x",
+    "old mode 100644",
+    "new mode 100\u202e755",
+  ));
+  assertEquals(files?.[0]?.oldMode, "100644");
+  assertEquals(files?.[0]?.newMode, undefined);
+});
+
 test("a patch that cannot be parsed is not shown as a diff", () => {
   for (
     const text of [
@@ -419,6 +447,16 @@ test("the file viewer, the diff view and the run summary count an odd patch the 
     counted,
   );
   assertEquals(summarizePatch(ODD), { files: 2, added: 3, removed: 2 });
+});
+
+test("a patch that cannot be read and ends every line with a return drops those returns", () => {
+  const unreadable = "@@ -1 +1 @@\r\n-a\r\n+b\r\n";
+  const [file] = diffFiles(unreadable);
+  assertEquals(file?.lines.map((line) => line.text), [
+    "@@ -1 +1 @@",
+    "a",
+    "b",
+  ]);
 });
 
 test("a patch that cannot be read falls back to the line by line reading", () => {
