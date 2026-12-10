@@ -2551,6 +2551,15 @@
 .ui-notification-row[data-unread="true"] .ui-notification-row__headline {
   font-weight: var(--weight-medium);
 }
+.ui-notification-row__line {
+  color: var(--ink-secondary);
+  display: flex;
+  min-inline-size: 0;
+  white-space: pre;
+}
+.ui-notification-row__when {
+  flex: none;
+}
 .ui-notification-row__destination {
   color: var(--ink-secondary);
   overflow: hidden;
@@ -2566,9 +2575,119 @@
      than push the row past its container. */
   overflow-wrap: break-word;
 }
-.ui-notification-row__menu {
+.ui-notification-row[data-actions="true"] {
+  gap: var(--space-0);
+  padding-inline-start: calc(
+    var(--space-3) - (var(--target-min) - var(--space-5)) / 2
+  );
+}
+.ui-notification-row[data-actions="true"] .ui-notification-row__link {
+  grid-template-columns:
+    var(--size-avatar-small)
+    minmax(0, 1fr)
+    minmax(0, max-content);
+  padding-inline: var(--space-1) var(--space-3);
+}
+.ui-notification-row[data-actions="true"]:hover {
+  background: var(--muted);
+}
+.ui-notification-row[data-actions="true"] .ui-notification-row__link:hover {
+  background: transparent;
+}
+.ui-notification-row__when {
+  display: none;
+}
+.ui-notification-row[data-selected="true"],
+.ui-notification-row[data-actions="true"][data-selected="true"]:hover {
+  background: var(--accent-wash);
+}
+.ui-notification-row[data-selected="true"] .ui-notification-row__link:hover {
+  background: transparent;
+}
+.ui-notification-row > .ui-tooltip {
+  align-self: center;
+  flex: none;
+}
+.ui-notification-frame__bulk > .ui-tooltip,
+.ui-notification-frame__dock > .ui-tooltip {
+  align-self: center;
+}
+.ui-notification-row__select,
+.ui-notification-row__select .ui-checkbox,
+.ui-notification-frame__select .ui-checkbox {
+  gap: var(--space-0);
+  justify-content: center;
+}
+.ui-notification-row__select .ui-checkbox input,
+.ui-notification-frame__select .ui-checkbox input {
+  block-size: var(--space-5);
+  inline-size: var(--space-5);
+}
+.ui-notification-row__toggle {
+  align-items: center;
+  background: transparent;
+  border: var(--border-none);
+  border-radius: var(--radius-circle);
+  color: var(--foreground);
+  cursor: pointer;
   display: inline-flex;
   flex: none;
+  justify-content: center;
+  min-block-size: var(--target-min);
+  min-inline-size: var(--target-min);
+  padding: var(--space-0);
+}
+.ui-notification-row__toggle:hover:not(:disabled) {
+  background: var(--muted);
+}
+.ui-notification-row__toggle:focus-visible {
+  outline: var(--focus-width) solid var(--ring);
+  outline-offset: var(--focus-offset);
+}
+.ui-notification-row__toggle:disabled {
+  cursor: progress;
+  opacity: 0.56;
+}
+.ui-notification-row__toggle .ui-notification-row__dot {
+  block-size: var(--space-3);
+  border: var(--border-default) solid var(--border);
+  inline-size: var(--space-3);
+}
+.ui-notification-row[data-unread="true"]
+  .ui-notification-row__toggle
+  .ui-notification-row__dot {
+  background: var(--accent);
+  border-color: var(--accent);
+}
+@media (min-width: 744px) {
+  .ui-notification-row[data-unread="false"]
+    .ui-notification-row__toggle
+    .ui-notification-row__dot {
+    border-color: transparent;
+  }
+  .ui-notification-row[data-unread="false"]:hover
+    .ui-notification-row__toggle
+    .ui-notification-row__dot,
+  .ui-notification-row[data-unread="false"]:focus-within
+    .ui-notification-row__toggle
+    .ui-notification-row__dot {
+    border-color: var(--control-edge);
+  }
+}
+.ui-notification-row__waiting {
+  align-items: center;
+  color: var(--foreground);
+  display: inline-flex;
+  font: var(--text-small);
+  gap: var(--space-2);
+}
+.ui-notification-row__waiting::before {
+  background: var(--warning);
+  block-size: var(--space-2);
+  border-radius: var(--radius-circle);
+  content: "";
+  flex: none;
+  inline-size: var(--space-2);
 }
 
 /* A row narrower than 240px (a 200% zoom pane) gives the text the width left
@@ -2581,9 +2700,17 @@
       var(--size-avatar-small)
       minmax(0, 1fr);
   }
+  .ui-notification-row[data-actions="true"] .ui-notification-row__link {
+    grid-template-columns:
+      var(--size-avatar-small)
+      minmax(0, 1fr);
+  }
   .ui-notification-row__time {
     grid-column: 3;
     justify-self: start;
+  }
+  .ui-notification-row[data-actions="true"] .ui-notification-row__time {
+    grid-column: 2;
   }
 }
 
@@ -2651,6 +2778,148 @@
   flex-wrap: wrap;
   gap: var(--space-2);
   justify-content: space-between;
+}
+
+.ui-notification-frame {
+  display: flex;
+  flex-direction: column;
+  min-inline-size: 0;
+}
+.ui-notification-frame__head {
+  align-items: center;
+  background-color: var(--background);
+  background-image:
+    var(--card-sheen),
+    linear-gradient(var(--card), var(--card));
+  border-block-end: var(--border-default) solid var(--line);
+  border-start-end-radius: var(--corner-lg);
+  border-start-start-radius: var(--corner-lg);
+  display: flex;
+  gap: var(--space-1);
+  inset-block-start: var(--crumb-h);
+  padding-block: var(--space-2);
+  padding-inline: calc(
+    var(--space-3) - (var(--target-min) - var(--space-5)) / 2
+  ) var(--space-3);
+  position: sticky;
+  z-index: var(--layer-sticky);
+}
+[data-theme="dark"] .ui-notification-frame__head {
+  background-image:
+    var(--card-sheen),
+    linear-gradient(var(--card), var(--card)),
+    linear-gradient(var(--card), var(--card)),
+    linear-gradient(var(--accent-wash), var(--accent-wash));
+}
+.ui-notification-frame__select {
+  display: inline-flex;
+  flex: none;
+}
+.ui-notification-frame__body .ui-inline:has(> .ui-skeleton) {
+  padding-inline: var(--space-3);
+}
+.ui-notification-frame__body .ui-inline > .ui-skeleton--control {
+  block-size: var(--space-5);
+  flex: none;
+  inline-size: var(--space-5);
+}
+.ui-notification-frame__lead .ui-tabs {
+  border-block-end: var(--border-none);
+}
+.ui-notification-frame__lead .ui-tabs__panel {
+  display: none;
+}
+.ui-notification-frame__lead {
+  align-items: center;
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  justify-content: space-between;
+  min-inline-size: 0;
+}
+.ui-notification-frame__bulk,
+.ui-notification-frame__dock {
+  align-items: center;
+  display: flex;
+  flex: 1;
+  gap: var(--space-2);
+  min-inline-size: 0;
+}
+.ui-notification-frame__bulk > :first-child,
+.ui-notification-frame__dock > :first-child {
+  flex: 1;
+  min-inline-size: 0;
+}
+.ui-notification-frame__dock {
+  display: none;
+}
+.ui-notification-frame__bulk .ui-button:disabled,
+.ui-notification-frame__dock .ui-button:disabled {
+  background: transparent;
+  opacity: 0.4;
+}
+.ui-notification-frame__dock .ui-button[data-mark]::before {
+  background: var(--accent);
+  block-size: var(--space-3);
+  border: var(--border-default) solid var(--accent);
+  border-radius: var(--radius-circle);
+  content: "";
+  flex: none;
+  inline-size: var(--space-3);
+}
+.ui-notification-frame__dock .ui-button[data-mark="unread"]::before {
+  background: transparent;
+  border-color: var(--control-edge);
+}
+.ui-notification-frame[data-state="selecting"] .ui-notification-frame__lead {
+  display: none;
+}
+.ui-notification-frame__body {
+  min-inline-size: 0;
+  padding-block-end: var(--space-2);
+}
+.ui-notification-frame__body > .ui-button {
+  margin-block-start: var(--space-2);
+  margin-inline: var(--space-3);
+}
+.ui-notification-frame .ui-notification-group__title {
+  padding-inline: var(--space-3);
+}
+@media (max-width: 743px) {
+  .ui-notification-frame[data-state="selecting"] .ui-notification-frame__lead {
+    display: flex;
+  }
+  .ui-notification-frame__bulk {
+    display: none;
+  }
+  .ui-notification-frame__dock {
+    background-color: var(--background);
+    background-image: linear-gradient(var(--popover), var(--popover));
+    border-block-start: var(--border-default) solid var(--line);
+    display: flex;
+    margin-inline: calc(-1 * (var(--space-4) + var(--border-default)));
+    padding: var(--space-2) var(--space-4);
+    position: sticky;
+    z-index: var(--layer-sticky);
+  }
+  .ui-notification-frame__dock .ui-button {
+    align-items: center;
+    display: inline-flex;
+    gap: var(--space-2);
+  }
+  .ui-notification-row[data-actions="true"] .ui-notification-row__time {
+    display: none;
+  }
+  .ui-notification-row[data-actions="true"] .ui-notification-row__when {
+    display: inline;
+  }
+  body:has(.ui-notification-frame[data-state="selecting"]) .ui-toast-region {
+    inset-block-end: calc(
+      var(--space-16) + var(--space-12) + var(--space-3) +
+        env(safe-area-inset-bottom)
+    );
+  }
 }
 
 /* The page's list and day groups. */
