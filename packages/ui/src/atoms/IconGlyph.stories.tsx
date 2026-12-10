@@ -54,6 +54,8 @@ const glyphs: readonly IconGlyphName[] = [
   "library",
   "gear",
   "chevrons-up-down",
+  "ellipsis",
+  "image",
   "sun",
   "moon",
   "circle-dot",

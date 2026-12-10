@@ -116,7 +116,9 @@ export function FilePreview(
     : mediaType.startsWith("audio/")
     ? "audio"
     : null;
+  const pdf = mediaType === "application/pdf";
   const supported = image || textMode !== undefined;
+  const [actualSize, setActualSize] = useState(false);
   const limit = image ? MAX_IMAGE_PREVIEW_BYTES : MAX_TEXT_PREVIEW_BYTES;
   const tooLarge = (sizeBytes ?? 0) > limit;
   // What the probe measured, if anything has asked yet. A file stored inline has
@@ -265,7 +267,9 @@ export function FilePreview(
     state.kind === "unchecked" || state.kind === "host-unavailable" ||
     state.kind === "too-large";
   const openable = !contentRemoved && !refused &&
-    (media !== null ? !playFailed : supported && !tooLarge && !content.isError);
+    (media !== null
+      ? !playFailed
+      : pdf || (supported && !tooLarge && !content.isError));
   useEffect(() => onOpenable?.(openable), [onOpenable, openable]);
 
   if (contentRemoved) return null;
@@ -348,10 +352,30 @@ export function FilePreview(
       />
     );
   }
+  if (pdf && scope.organizationId !== null) {
+    return (
+      <ArtifactPreviewView
+        size={full ? "full" : "panel"}
+        state="content"
+        footer={footer}
+        label={translate("files.preview.title")}
+        content={{
+          kind: "pdf",
+          src: api.files.mediaUrl(
+            scope.organizationId,
+            file.id,
+            version?.revision,
+          ),
+          label: translate("files.preview.player", { name: file.name }),
+          unavailableLabel: translate("files.preview.error"),
+        }}
+      />
+    );
+  }
   if (!supported) {
     return (
       <UI.Text variant="muted">
-        {translate("files.preview.unsupported")}
+        {translate("files.preview.cantShow")}
       </UI.Text>
     );
   }
@@ -379,14 +403,19 @@ export function FilePreview(
   }
   if (content.isError) {
     return (
-      <UI.Stack gap="compact">
-        <UI.InlineNotice tone="error">
-          {translate("files.preview.error")}
-        </UI.InlineNotice>
-        <UI.Button variant="secondary" onClick={() => void content.refetch()}>
-          {translate("files.retry")}
-        </UI.Button>
-      </UI.Stack>
+      <UI.InlineNotice
+        tone="error"
+        action={
+          <UI.Button
+            variant="secondary"
+            onClick={() => void content.refetch()}
+          >
+            {translate("files.retry")}
+          </UI.Button>
+        }
+      >
+        {translate("files.preview.error")}
+      </UI.InlineNotice>
     );
   }
   if (content.data === undefined) {
@@ -402,6 +431,7 @@ export function FilePreview(
       size={full ? "full" : "panel"}
       state="content"
       footer={footer}
+      frame={textMode === "text" ? "bare" : undefined}
       label={translate("files.preview.title")}
       content={image && imageUrl !== null
         ? {
@@ -409,15 +439,36 @@ export function FilePreview(
           src: imageUrl,
           alt: translate("files.preview.image", { name: file.name }),
           unavailableLabel: translate("files.preview.error"),
+          zoom: full
+            ? {
+              actual: actualSize,
+              label: translate("tasks.fileViewer.actualSize"),
+              onToggle: () => setActualSize((actual) => !actual),
+              onDimensions: () => undefined,
+            }
+            : undefined,
         }
         : (() => {
           // The panel shows the first lines, cut with a fade; opened, all of it.
           const all = new TextDecoder().decode(content.data);
           const lines = all.split("\n");
           const cut = !full && lines.length > PANEL_LINES;
+          const shown = cut ? lines.slice(0, PANEL_LINES).join("\n") : all;
+          if (textMode === "text") {
+            return {
+              kind: "source" as const,
+              text: shown,
+              cut,
+              wrap: false,
+              documentKey: version === undefined || version === null
+                ? file.id
+                : file.id + ":" + version.revision,
+              language: UI.codeLanguage(mediaType, file.name),
+            };
+          }
           return textContent(
             textMode ?? "text",
-            cut ? lines.slice(0, PANEL_LINES).join("\n") : all,
+            shown,
             markdownLabels,
             cut,
             UI.codeLanguage(mediaType, file.name),
