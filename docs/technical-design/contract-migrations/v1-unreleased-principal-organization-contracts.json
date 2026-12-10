@@ -1,12 +1,12 @@
 {
   "id": "v1-unreleased-principal-organization-contracts",
   "fromBaseRefs": [
-    "14bc9ad7aaa74b441e053ae765028f8bd5ae4794"
+    "48f973efc6e6e6f11343cb7cc53dfaa288463ffe"
   ],
   "status": "approved",
   "allowBreaking": true,
   "targetCompatibilityDigest": "sha256:a6f09977619a8ddfb870db4176df5444571be46a908f0b30bf72c9744d7101f3",
-  "reason": "A repository's preview command now says when Bakery last read its files for a default, so RepositoryPreviewCommand.defaultObservedAt is required (#1423), onto main 14bc9ad7. The earlier approval for 159be931 is displaced.",
+  "reason": "A repository's preview command now says when Bakery last read its files for a default, so RepositoryPreviewCommand.defaultObservedAt is required (#1423), onto main 48f973ef. The earlier approval for 159be931 is displaced.",
   "priorApprovals": [
     {
       "id": "v1-unreleased-principal-organization-contracts",
