@@ -66,7 +66,11 @@ export function LibraryRows(
               key={row.id}
               role="listitem"
               data-arrow-row={arrowKeys === true ? "" : undefined}
-              {...{ [idAttribute]: row.id }}
+              data-library-id={idAttribute === "data-library-id"
+                ? row.id
+                : undefined}
+              data-skill={idAttribute === "data-skill" ? row.id : undefined}
+              data-run={idAttribute === "data-run" ? row.id : undefined}
             >
               <UI.SettingsIndexRow
                 aria-label={row.openLabel}

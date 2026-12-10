@@ -1457,7 +1457,7 @@
   font: var(--step-ui) / var(--step-ui-leading) var(--font-ui);
 }
 .ui-panel[data-state="flush"] > [role="list"] {
-  border-radius: inherit;
+  border-radius: var(--corner-lg);
   overflow: hidden;
 }
 .ui-panel[data-state="flush"] .ui-settings-index-row {
