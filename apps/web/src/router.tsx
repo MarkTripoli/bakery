@@ -91,6 +91,7 @@ import { parseIntegrationsTab } from "./screens/InstallationIntegrationsScreen.t
 import { ScimConnectionPage } from "./pages/ScimConnectionPage.tsx";
 import { AuditEventsPage } from "./pages/AuditEventsPage.tsx";
 import { OrganizationAccessPage } from "./pages/OrganizationAccessPage.tsx";
+import { PeoplePage } from "./pages/people/PeoplePage.tsx";
 import { OrganizationRepositoryRuleEditorPage } from "./pages/OrganizationRepositoryRuleEditorPage.tsx";
 import { OrganizationRepositoryRulesPage } from "./pages/OrganizationRepositoryRulesPage.tsx";
 import { RepositoryPage } from "./pages/RepositoryPage.tsx";
@@ -2588,9 +2589,7 @@ function OrganizationAccessRoutePage() {
     select: (location) =>
       location.pathname.replace(/\/$/, "").endsWith("/invitations"),
   });
-  return (
-    <OrganizationAccessPage tab={onInvitations ? "invitations" : "members"} />
-  );
+  return <PeoplePage tab={onInvitations ? "invitations" : "members"} />;
 }
 
 const organizationAccessLayoutRoute = createRoute({
@@ -2612,7 +2611,7 @@ const organizationServiceAccountsRoute = createRoute({
   path: "/settings/organization/service-accounts",
   beforeLoad: ({ context, location }) =>
     requireSession(context.session, location),
-  component: () => <OrganizationAccessPage page="service-accounts" />,
+  component: OrganizationAccessPage,
   errorComponent: ProtectedRouteError,
 });
 
@@ -3432,7 +3431,7 @@ const organizationAccessFixtureRoute = createRoute({
   path: "/__fixtures__/organization/access",
   beforeLoad: ({ context, location }) =>
     requireSession(context.session, location),
-  component: OrganizationAccessPage,
+  component: PeoplePage,
   errorComponent: ProtectedRouteError,
 });
 

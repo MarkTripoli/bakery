@@ -11,12 +11,6 @@ import { ShellActiveNavigation, ShellSlot } from "../shell/shell-slots.tsx";
 import { CustomRolesPanel } from "./CustomRolesPanel.tsx";
 import { LoadingArea } from "../shell/offline-read.tsx";
 
-/**
- * `/settings/organization/roles`. The organization's custom roles, apart from
- * the Access page that hands them out. Only an organization admin sees the
- * panel; anyone else gets a notice and no role data, and the server decides
- * who is an admin.
- */
 export function OrganizationRolesPage() {
   const api = useBakeryApi();
   const scope = useProtectedScope();
@@ -52,31 +46,44 @@ export function OrganizationRolesPage() {
           ]}
         />
       </ShellSlot>
-      <UI.SettingsContent data-testid="org-roles">
+      <UI.SettingsContent data-testid="org-roles" variant="wide">
         {showPanel ? null : (
-          <UI.AccessSettings
+          <UI.PageHeader
             description={translate("settings.roles.description")}
+            flush
             title={translate("settings.roles.title")}
+            variant="list"
           />
         )}
         {loading
           ? (
             <LoadingArea page>
-              <UI.AlertBanner
-                aria-busy="true"
-                tone="information"
-                data-testid="org-roles-loading"
-              >
-                {translate("settings.roles.loading")}
-              </UI.AlertBanner>
+              <UI.Panel>
+                <UI.Stack
+                  aria-busy="true"
+                  aria-label={translate("settings.roles.loading")}
+                  data-testid="org-roles-loading"
+                  gap="standard"
+                  role="status"
+                >
+                  <UI.Skeleton shape="row" />
+                  <UI.Skeleton shape="row" />
+                  <UI.Skeleton shape="row" />
+                </UI.Stack>
+              </UI.Panel>
             </LoadingArea>
           )
           : null}
         {forbidden
           ? (
-            <UI.AlertBanner tone="warning" data-testid="org-roles-forbidden">
-              {translate("settings.roles.forbidden")}
-            </UI.AlertBanner>
+            <UI.Panel data-testid="org-roles-forbidden">
+              <UI.EmptyState
+                description={translate("settings.roles.forbidden")}
+                layout="centered"
+                title={translate("settings.roles.forbiddenTitle")}
+                variant="filtered"
+              />
+            </UI.Panel>
           )
           : null}
         {showPanel && organizationId !== null

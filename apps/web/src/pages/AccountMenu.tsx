@@ -10,6 +10,7 @@ export function AccountMenu(
       label: string;
       disabled: boolean;
       href?: string;
+      tone?: "danger";
     }[];
     readonly onSelect: (id: string) => void;
   },
