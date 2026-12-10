@@ -1,4 +1,4 @@
-import { type ReactNode, useEffect, useMemo, useRef } from "react";
+import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import * as UI from "@bakery/ui";
 import { useBakeryApi } from "../api/context.tsx";
@@ -35,6 +35,7 @@ export function SessionStepThread(
     failedReason,
     highlightedItemId,
     rawOutput,
+    rawRequest = 0,
     source,
     stepId,
     stepName,
@@ -42,6 +43,8 @@ export function SessionStepThread(
   }: {
     failedReason?: string;
     highlightedItemId?: string;
+    /** Changes each time someone asks to read this step's output; it opens. */
+    rawRequest?: number;
     stepId: string;
     /**
      * The step's name, given when no Step select is drawn (a run with one step),
@@ -59,6 +62,10 @@ export function SessionStepThread(
   const scope = useProtectedScope();
   const offline = useOffline();
   const failedOffline = useRef(false);
+  const [rawOpen, setRawOpen] = useState<boolean | undefined>(undefined);
+  useEffect(() => {
+    if (rawRequest > 0) setRawOpen(true);
+  }, [rawRequest]);
   const keptNothing = source.phase === "ready" &&
     buildSessionThread(source.items).turns.length === 0;
   const archived = useQuery({
@@ -86,6 +93,8 @@ export function SessionStepThread(
       <UI.Disclosure
         summary={translate("session.thread.rawOutput")}
         defaultOpen={open}
+        open={rawOpen}
+        onOpenChange={setRawOpen}
       >
         {rawOutput}
       </UI.Disclosure>

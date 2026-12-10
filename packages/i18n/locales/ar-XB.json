@@ -10316,5 +10316,9 @@
   "tasks.preview.command.failure.stopFailed": "⟪Bakery couldn't stop the preview. Press Stop to try again.⟫",
   "tasks.fileViewer.diff.emptyNew": "⟪This new file is empty.⟫",
   "tasks.tools.artifacts.fileActions": "⟪File actions⟫",
-  "tasks.fileViewer.diff.filesShown": "⟪Showing {shown} of {total} files⟫"
+  "tasks.fileViewer.diff.filesShown": "⟪Showing {shown} of {total} files⟫",
+  "tasks.run.transcript.agent": "⟪See what the agent did⟫",
+  "tasks.run.transcript.output": "⟪See its output⟫",
+  "tasks.run.transcript.nothing": "⟪Nothing was recorded for this step.⟫",
+  "tasks.run.transcript.forStep": "⟪{label}: {step}⟫"
 }
