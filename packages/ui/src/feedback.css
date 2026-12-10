@@ -742,6 +742,22 @@
   border-color: var(--border);
   border-radius: var(--corner-xl);
 }
+.ui-dialog--form[open] {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.ui-dialog--form .ui-dialog__header,
+.ui-dialog--form .ui-dialog__footer {
+  flex: none;
+}
+.ui-dialog--form .ui-dialog__content {
+  flex: 1 1 auto;
+  margin-inline: calc(var(--space-1) * -1);
+  min-block-size: 0;
+  overflow-y: auto;
+  padding-inline: var(--space-1);
+}
 .ui-dialog--form .ui-dialog__footer {
   justify-content: flex-end;
   margin-block-start: var(--space-5);

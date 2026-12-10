@@ -102,6 +102,8 @@ export type Options = {
   /** A read that answers 500 INTERNAL_ERROR, or 403 AUTH_FORBIDDEN. */
   failing?: "workflows" | "agents" | "presets";
   forbidden?: boolean;
+  /** The built-in set a real server lists: eight starting points, not two. */
+  fullPresets?: boolean;
   /** The workflows read waits until `seen.release()`: the page is loading meanwhile. */
   hold?: boolean;
   /** The workflows read cannot connect, as when the device is offline. */
@@ -895,6 +897,28 @@ export async function libraryFixture(page: Page, options: Options = {}) {
             defaultBudgetLimitUsd: "8.00",
             availability: null,
           },
+          ...(options.fullPresets === true
+            ? [
+              "deliver-oneshot",
+              "deliver-lean",
+              "deliver-full",
+              "deliver-prd",
+              "content-factory",
+              "video-factory",
+            ].map((id, index) => ({
+              id,
+              revision: 1,
+              digest: String(index + 1).repeat(64),
+              nameKey: `workflowPresets.${id}.name`,
+              steps: [{ id: "brief", uses: "task.brief" }, {
+                id: "implement",
+                uses: "harness.implement",
+              }],
+              acceptsTarget: false,
+              defaultBudgetLimitUsd: "5.00",
+              availability: null,
+            }))
+            : []),
         ].map((preset) => presetRead(preset)),
       )(route);
     },

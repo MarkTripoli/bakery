@@ -47,6 +47,33 @@ for (
     };
     const section = (page: Page, id: string) => page.getByTestId(id);
 
+    test("Your workflows comes before the built-in tiles", async ({ page }) => {
+      await open(page, { ...WORLD, fullPresets: true });
+      const own = await section(page, "library-organization").boundingBox();
+      const builtIn = await section(page, "library-built-in").boundingBox();
+      expect(own).not.toBeNull();
+      expect(builtIn).not.toBeNull();
+      expect(own!.y).toBeLessThan(builtIn!.y);
+    });
+
+    test("the New workflow dialog keeps its title and buttons in view with every starting point", async ({ page }) => {
+      await open(page, { ...WORLD, fullPresets: true });
+      await page.getByRole("button", { name: "New workflow" }).first().click();
+      const dialog = page.getByRole("dialog", { name: "New workflow" });
+      await expect(dialog.getByRole("radio")).toHaveCount(8);
+      const box = await dialog.boundingBox();
+      const size = page.viewportSize();
+      expect(box).not.toBeNull();
+      expect(box!.y).toBeGreaterThanOrEqual(0);
+      expect(box!.y + box!.height).toBeLessThanOrEqual(size!.height);
+      await expect(dialog.getByRole("button", { name: "Create workflow" }))
+        .toBeInViewport();
+      await expect(dialog.getByRole("button", { name: "Cancel" }))
+        .toBeInViewport();
+      await expect(dialog.getByRole("textbox", { name: "Name" }))
+        .toBeInViewport();
+    });
+
     test("Workflows lists what is built in and what the organization has, one badge each", async ({ page }) => {
       await open(page);
       await expect(page.getByRole("heading", { name: "Library", level: 1 }))

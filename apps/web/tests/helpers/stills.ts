@@ -53,12 +53,13 @@ export async function still(
   const phone = width <= 743;
   // A card can be taller than a window-high pane that scrolls it, so a target
   // gets a window tall enough for the longest card.
-  if (!phone) {
+  const windowed = !phone && process.env.BAKERY_STILLS_WINDOW === "1";
+  if (!phone && !windowed) {
     await page.setViewportSize({ width, height: target ? 3200 : 1500 });
   }
   // The shell is as tall as the window and scrolls inside: grow the window by
   // what its scrolling panes hide, so the sidebar and the page end together.
-  if (target === undefined && options.scrollTo === undefined) {
+  if (target === undefined && options.scrollTo === undefined && !windowed) {
     const hidden = await page.evaluate(() => {
       // A page that scrolls as a whole hides what is below the window too.
       let extra = document.documentElement.scrollHeight -
@@ -114,9 +115,38 @@ export async function still(
     if (target) await target.screenshot({ path });
     else {
       await page.screenshot({
-        fullPage: options.scrollTo === undefined,
+        fullPage: options.scrollTo === undefined && !windowed,
         path,
       });
+      if (windowed) {
+        const scrolled = await page.evaluate(() => {
+          let tallest: Element | null = null;
+          let hidden = 0;
+          for (const element of document.querySelectorAll("*")) {
+            const overflow = getComputedStyle(element).overflowY;
+            if (overflow !== "auto" && overflow !== "scroll") continue;
+            const extra = element.scrollHeight - element.clientHeight;
+            if (extra > hidden) {
+              hidden = extra;
+              tallest = element;
+            }
+          }
+          if (tallest === null) return false;
+          tallest.scrollTop = tallest.scrollHeight;
+          return true;
+        });
+        if (scrolled) {
+          await canvasSettled(page);
+          await page.screenshot({
+            path: path.replace(".png", "-scrolled.png"),
+          });
+          await page.evaluate(() => {
+            for (const element of document.querySelectorAll("*")) {
+              if (element.scrollTop > 0) element.scrollTop = 0;
+            }
+          });
+        }
+      }
     }
   }
 }

@@ -179,12 +179,43 @@ export async function shot(
     if (!options.windowOnly) await settleForShot(page);
     else await page.mouse.move(size.width - 1, 0);
     await canvasSettled(page);
+    const wholePage = !options.windowOnly &&
+      (viewport === "mobile" || process.env.BAKERY_STILLS_WINDOW !== "1");
     await page.screenshot({
       path: join(evidenceDirectory, `${name}--${viewport}.png`),
-      fullPage: !options.windowOnly,
+      fullPage: wholePage,
       mask,
       maskColor: "#9ca3af",
     });
+    if (
+      !options.windowOnly && viewport === "desktop" &&
+      process.env.BAKERY_STILLS_WINDOW === "1"
+    ) {
+      const scrolled = await page.evaluate(() => {
+        let tallest: Element | null = null;
+        let hidden = 0;
+        for (const element of document.querySelectorAll("*")) {
+          const overflow = getComputedStyle(element).overflowY;
+          if (overflow !== "auto" && overflow !== "scroll") continue;
+          const extra = element.scrollHeight - element.clientHeight;
+          if (extra > hidden) {
+            hidden = extra;
+            tallest = element;
+          }
+        }
+        if (tallest === null) return false;
+        tallest.scrollTop = tallest.scrollHeight;
+        return true;
+      });
+      if (scrolled) {
+        await canvasSettled(page);
+        await page.screenshot({
+          path: join(evidenceDirectory, `${name}-scrolled--desktop.png`),
+          mask,
+          maskColor: "#9ca3af",
+        });
+      }
+    }
   }
   if (original) await page.setViewportSize(original);
 }
