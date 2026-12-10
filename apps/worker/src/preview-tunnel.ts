@@ -55,6 +55,7 @@ export type PreviewTunnelOptions = {
   readonly attemptId: string;
   readonly lease: PreviewTunnelLease;
   readonly port: number;
+  readonly upstreamHeaders?: Readonly<Record<string, string>>;
   readonly WebSocket?: typeof WebSocket;
   readonly fetch?: typeof fetch;
   readonly readyTimeoutMs?: number;
@@ -236,6 +237,11 @@ class TunnelClient {
       keptPairs(headers, REQUEST_DROPPED),
     );
     if (requestHeaders === null) return false;
+    for (
+      const [name, value] of Object.entries(this.#options.upstreamHeaders ?? {})
+    ) {
+      requestHeaders.set(name, value);
+    }
     const stream: HttpStream = {
       kind: "http",
       abort: new AbortController(),

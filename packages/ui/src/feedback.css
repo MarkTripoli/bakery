@@ -406,6 +406,10 @@
 .ui-popover__trigger--toolbar .ui-icon {
   stroke-width: var(--icon-stroke-compact);
 }
+.bakery-page-header__actions .ui-popover__trigger--toolbar,
+.ui-panel .ui-popover__trigger--toolbar {
+  min-block-size: var(--target-coarse);
+}
 .ui-popover__trigger:hover {
   background: var(--muted);
 }
@@ -1083,9 +1087,10 @@
    bottom of the content column so its actions stay in reach of a long table. */
 .ui-draft-bar {
   align-items: center;
-  background: var(--popover);
+  background: var(--background);
   border: var(--border-default) solid var(--border);
   border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-popover);
   box-sizing: border-box;
   display: flex;
   flex-wrap: wrap;

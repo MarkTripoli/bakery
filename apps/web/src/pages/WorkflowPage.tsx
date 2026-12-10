@@ -28,7 +28,6 @@ import { leaveDeadEnd } from "../app/dead-end.ts";
 import { focusAfterPaint } from "../app/focus.ts";
 import { useProtectedScope } from "../app/query-scope-context.tsx";
 import { useRestoreOrganizationScope } from "../app/restore-organization.ts";
-import { useShellViewport } from "../app/responsive.ts";
 import { RouterLink } from "../app/router-link.tsx";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 import { NoAccess, useAccessRefusal } from "../app/no-access.tsx";
@@ -99,7 +98,6 @@ export function WorkflowPage({ workflowId }: { readonly workflowId: string }) {
   const queryClient = useQueryClient();
   const { translate, locale, timeZone } = useI18n();
   useRestoreOrganizationScope();
-  const phone = useShellViewport() === "phone";
   const offline = useConnectivity() === "offline";
   const access = useQuery(effectiveAccessQueryOptions(api, scope));
   const canManage = access.data?.role === "admin";
@@ -483,7 +481,7 @@ export function WorkflowPage({ workflowId }: { readonly workflowId: string }) {
               {sheet
                 ? (
                   <UI.Button
-                    variant="quiet"
+                    variant="text"
                     onClick={() => exportVersion(version)}
                   >
                     {translate("library.workflow.export")}
@@ -675,92 +673,68 @@ export function WorkflowPage({ workflowId }: { readonly workflowId: string }) {
   ];
 
   const moreMenu = (
-    <UI.Inline gap="compact" data-trailing-popover={phone ? "start" : ""}>
-      <UI.Popover
-        label={translate("library.workflow.moreNamed" as never, {
+    <UI.Popover
+      label={translate("library.workflow.moreNamed" as never, {
+        name: current.name,
+      })}
+      variant="interactive"
+      open={menuOpen}
+      onOpenChange={setMenuOpen}
+      triggerAppearance="toolbar"
+      trigger={
+        <>
+          {translate("library.workflow.more" as never)}
+          <UI.VisuallyHidden>
+            {translate("library.workflow.moreAbout" as never, {
+              name: current.name,
+            })}
+          </UI.VisuallyHidden>
+        </>
+      }
+    >
+      <UI.Menu
+        aria-label={translate("library.workflow.moreNamed" as never, {
           name: current.name,
         })}
-        variant="interactive"
-        open={menuOpen}
-        onOpenChange={setMenuOpen}
-        triggerAppearance="toolbar"
-        trigger={
-          <>
-            {translate("library.workflow.more" as never)}
-            <UI.VisuallyHidden>
-              {translate("library.workflow.moreAbout" as never, {
-                name: current.name,
-              })}
-            </UI.VisuallyHidden>
-          </>
-        }
-      >
-        <UI.Menu
-          aria-label={translate("library.workflow.moreNamed" as never, {
-            name: current.name,
-          })}
-          items={menuItems}
-          onSelect={(id) => {
-            const trigger = document.querySelector<HTMLElement>(
-              '[data-testid="workflow-page"] .ui-popover__trigger, .bakery-top-bar__actions .ui-popover__trigger',
+        items={menuItems}
+        onSelect={(id) => {
+          const trigger = document.querySelector<HTMLElement>(
+            '[data-testid="workflow-page"] .ui-popover__trigger, .bakery-top-bar__actions .ui-popover__trigger',
+          );
+          setMenuOpen(false);
+          if (id === "export" && shown !== null) {
+            exportVersion(shown);
+          } else if (id === "edit" && shown !== null) {
+            void navigate({
+              to: "/library/workflows/$workflowId/edit",
+              params: { workflowId },
+            });
+          } else if (id === "rename") {
+            setName(current.name);
+            open({ kind: "rename" });
+          } else if (id === "copy") {
+            open({ kind: "copy" });
+          } else if (id === "library" && library.savable !== undefined) {
+            open({ kind: "library", versionId: library.savable.id });
+          } else if (id === "off") {
+            open({ kind: "off" });
+          } else if (id === "on") {
+            void run(
+              () => update.mutateAsync({ current, input: { enabled: true } }),
+              () => undefined,
             );
-            setMenuOpen(false);
-            if (id === "export" && shown !== null) {
-              exportVersion(shown);
-            } else if (id === "edit" && shown !== null) {
-              void navigate({
-                to: "/library/workflows/$workflowId/edit",
-                params: { workflowId },
-              });
-            } else if (id === "rename") {
-              setName(current.name);
-              open({ kind: "rename" });
-            } else if (id === "copy") {
-              open({ kind: "copy" });
-            } else if (id === "library" && library.savable !== undefined) {
-              open({ kind: "library", versionId: library.savable.id });
-            } else if (id === "off") {
-              open({ kind: "off" });
-            } else if (id === "on") {
-              void run(
-                () =>
-                  update.mutateAsync({ current, input: { enabled: true } }),
-                () =>
-                  undefined,
-              );
-            }
-            if (trigger !== null && id !== "on" && id !== "export") {
-              opener.current = trigger;
-            }
-          }}
-        />
-      </UI.Popover>
-    </UI.Inline>
+          }
+          if (trigger !== null && id !== "on" && id !== "export") {
+            opener.current = trigger;
+          }
+        }}
+      />
+    </UI.Popover>
   );
 
   return (
     <>
       {breadcrumbs}
-      {!phone
-        ? (
-          <ShellSlot name="actions">
-            <UI.Inline gap="compact">
-              {canManage && shown !== null
-                ? (
-                  <RouterLink
-                    to="/library/workflows/$workflowId/edit"
-                    params={{ workflowId }}
-                    variant="button"
-                  >
-                    {translate("library.workflow.edit" as never)}
-                  </RouterLink>
-                )
-                : null}
-              {moreMenu}
-            </UI.Inline>
-          </ShellSlot>
-        )
-        : null}
       <UI.SettingsContent data-testid="workflow-page" variant="wide">
         <UI.PageHeader
           variant="list"
@@ -776,7 +750,23 @@ export function WorkflowPage({ workflowId }: { readonly workflowId: string }) {
                 : <UI.Inline gap="compact">{badge}</UI.Inline>}
             </UI.Stack>
           }
-          actions={phone ? moreMenu : null}
+          actions={
+            <UI.Inline gap="compact">
+              {canManage && shown !== null
+                ? (
+                  <RouterLink
+                    to="/library/workflows/$workflowId/edit"
+                    params={{ workflowId }}
+                    variant="primaryButton"
+                  >
+                    {translate("library.workflow.edit" as never)}
+                  </RouterLink>
+                )
+                : null}
+              {moreMenu}
+            </UI.Inline>
+          }
+          heroActions
         />
         <UI.Stack gap="spacious">
           {!canManage
@@ -848,19 +838,20 @@ export function WorkflowPage({ workflowId }: { readonly workflowId: string }) {
               </UI.Text>
             )
             : null}
-          <UI.ListSection
-            flush
-            actions={
-              <DiagramViewSwitch onChange={setDiagramView} view={diagramView} />
-            }
-            data-testid="workflow-steps"
-            title={shown === null
-              ? translate("library.workflow.versions.none" as never)
-              : translate("library.workflow.steps.title" as never, {
-                version: shown.revision,
-              })}
-            variant="list"
-          >
+          <UI.Panel data-testid="workflow-steps">
+            <UI.PanelHead
+              action={
+                <DiagramViewSwitch
+                  onChange={setDiagramView}
+                  view={diagramView}
+                />
+              }
+              title={shown === null
+                ? translate("library.workflow.versions.none" as never)
+                : translate("library.workflow.steps.title" as never, {
+                  version: shown.revision,
+                })}
+            />
             <WorkflowDiagram
               {...(shownStart === undefined ? {} : { start: shownStart })}
               tree={tree}
@@ -881,7 +872,7 @@ export function WorkflowPage({ workflowId }: { readonly workflowId: string }) {
                 bindings.get(agentVersionId)?.agentName}
               view={diagramView}
             />
-          </UI.ListSection>
+          </UI.Panel>
           {memorySeats.length === 0 ? null : (
             <SeatMemorySection
               asked={askedSeat}
@@ -891,13 +882,13 @@ export function WorkflowPage({ workflowId }: { readonly workflowId: string }) {
               workflowId={workflowId}
             />
           )}
-          <UI.ListSection
-            flush
-            data-testid="workflow-versions"
-            title={translate("library.workflow.versions.title" as never)}
-            description={translate("library.workflow.steps.never" as never)}
-            variant="list"
-          >
+          <UI.Panel data-testid="workflow-versions">
+            <UI.PanelHead
+              title={translate("library.workflow.versions.title" as never)}
+            />
+            <UI.Text variant="muted">
+              {translate("library.workflow.steps.never" as never)}
+            </UI.Text>
             {versionsTruncated
               ? (
                 <UI.InlineNotice tone="warning">
@@ -932,7 +923,7 @@ export function WorkflowPage({ workflowId }: { readonly workflowId: string }) {
                 </UI.Button>
               )
               : null}
-          </UI.ListSection>
+          </UI.Panel>
         </UI.Stack>
       </UI.SettingsContent>
 
@@ -1117,13 +1108,14 @@ export function WorkflowPage({ workflowId }: { readonly workflowId: string }) {
         : null}
       {dialog?.kind === "all"
         ? (
-          <UI.Sheet
+          <UI.Dialog
             open
             onOpenChange={(next) => !next && close()}
+            dismissLabel={translate("core.actions.close")}
+            fullOnPhone
             title={translate("library.workflow.versions.allTitle" as never, {
               name: current.name,
             })}
-            variant="side"
           >
             {versionsTruncated
               ? (
@@ -1139,7 +1131,7 @@ export function WorkflowPage({ workflowId }: { readonly workflowId: string }) {
                 </div>
               ))}
             </UI.Stack>
-          </UI.Sheet>
+          </UI.Dialog>
         )
         : null}
     </>

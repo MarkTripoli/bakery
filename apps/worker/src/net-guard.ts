@@ -25,6 +25,7 @@ export type NetEndpoint = { host: string; port: number };
 
 export type LoopbackGrants = Readonly<{
   permitConnect(port: number): () => void;
+  permitListen(): () => void;
 }>;
 
 const LOOPBACK_HOSTS: ReadonlySet<string> = new Set([
@@ -33,6 +34,7 @@ const LOOPBACK_HOSTS: ReadonlySet<string> = new Set([
   "::1",
 ]);
 const connectGrants = new Map<number, number>();
+let listenGrants = 0;
 let grantsIssued = false;
 
 function release(count: number | undefined): number | undefined {
@@ -57,6 +59,15 @@ export function issueLoopbackGrants(): LoopbackGrants {
         else connectGrants.set(port, next);
       };
     },
+    permitListen(): () => void {
+      listenGrants += 1;
+      let held = true;
+      return () => {
+        if (!held) return;
+        held = false;
+        listenGrants -= 1;
+      };
+    },
   });
 }
 
@@ -64,9 +75,10 @@ function loopbackGranted(
   operation: "connect" | "listen",
   endpoint: NetEndpoint,
 ): boolean {
-  return operation === "connect" &&
-    LOOPBACK_HOSTS.has(normalizeHost(endpoint.host)) &&
-    connectGrants.has(endpoint.port);
+  if (!LOOPBACK_HOSTS.has(normalizeHost(endpoint.host))) return false;
+  return operation === "connect"
+    ? connectGrants.has(endpoint.port)
+    : listenGrants > 0 && endpoint.port === 0;
 }
 
 export class NetNotAllowedError extends Error {

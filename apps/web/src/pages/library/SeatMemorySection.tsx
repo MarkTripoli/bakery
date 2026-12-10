@@ -362,12 +362,8 @@ export function SeatMemorySection(
   }).current;
   const labels = seatLabels(seats);
   return (
-    <UI.ListSection
-      data-testid="workflow-seat-memory"
-      flush
-      title={say("title")}
-      variant="list"
-    >
+    <UI.Panel data-testid="workflow-seat-memory">
+      <UI.PanelHead title={say("title")} />
       {picked === undefined
         ? (
           <LoadingArea>
@@ -405,6 +401,6 @@ export function SeatMemorySection(
             />
           </UI.Stack>
         )}
-    </UI.ListSection>
+    </UI.Panel>
   );
 }

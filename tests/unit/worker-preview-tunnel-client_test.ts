@@ -61,7 +61,10 @@ const lease = {
   workerSessionGeneration: "2",
 };
 
-async function connected(fetcher: typeof fetch) {
+async function connected(
+  fetcher: typeof fetch,
+  upstreamHeaders?: Readonly<Record<string, string>>,
+) {
   FakeSocket.made = [];
   const opening = openPreviewTunnel({
     baseUrl: "https://bakery.example/",
@@ -70,6 +73,7 @@ async function connected(fetcher: typeof fetch) {
     attemptId: "attempt 1",
     lease,
     port: 5173,
+    ...(upstreamHeaders === undefined ? {} : { upstreamHeaders }),
     WebSocket: FakeSocket as unknown as typeof WebSocket,
     fetch: fetcher,
   });
@@ -181,6 +185,27 @@ test("a request reaches only the registered port, without the proxy's own header
   assertEquals(decoded.kind, TUNNEL_BODY);
   assertEquals(decoded.id, 7);
   assertEquals(new TextDecoder().decode(decoded.payload), "hello");
+  wire.close();
+});
+
+test("headers the worker sets for its own upstream replace the same names from the viewer", async () => {
+  const asked: Headers[] = [];
+  const fetcher = ((_url: string, init: RequestInit) => {
+    asked.push(new Headers(init.headers));
+    return Promise.resolve(new Response("ok"));
+  }) as unknown as typeof fetch;
+  const { wire } = await connected(fetcher, { "x-upstream-token": "secret" });
+  wire.deliver(JSON.stringify({
+    t: "http",
+    id: 3,
+    method: "GET",
+    path: "/screen.png",
+    headers: [["x-upstream-token", "viewer-guess"], ["accept", "image/png"]],
+  }));
+  wire.deliver(JSON.stringify({ t: "end", id: 3 }));
+  await settle();
+  assertEquals(asked[0]!.get("x-upstream-token"), "secret");
+  assertEquals(asked[0]!.get("accept"), "image/png");
   wire.close();
 });
 
