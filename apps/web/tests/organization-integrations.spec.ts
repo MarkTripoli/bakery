@@ -1223,18 +1223,12 @@ test("a workspace another organization holds gets its own plain message", async 
   await expect(outcomeBanner(page)).toContainText(
     "Another organization in Bakery already holds this connection, so nothing was connected. It can be connected here once that organization removes it.",
   );
+  await expect(page.getByTestId("returned-notice")).toBeFocused();
+  await expect(page.getByTestId("returned-notice")).toHaveCSS(
+    "outline-width",
+    "0px",
+  );
   await still(page, "connection-outcome-held-elsewhere");
-});
-
-test("with no GitHub account connected the GitHub row says Connect", async ({ page }) => {
-  await fixture(page, newWorld());
-  await page.goto(PAGE_PATH);
-  await expect(
-    page.getByTestId("available-list").getByRole("button", {
-      name: "Connect",
-      exact: true,
-    }),
-  ).toBeVisible();
 });
 
 test("once a GitHub account is connected the header offers to connect another and the GitHub row goes", async ({ page }) => {
@@ -1364,6 +1358,12 @@ test("an empty list says Connect GitHub once, as the only primary", async ({ pag
   await expect(
     page.getByRole("button", { name: "Connect another GitHub account" }),
   ).toHaveCount(0);
+  const available = page.getByTestId("available-list");
+  await expect(available).not.toContainText("GitHub");
+  await expect(available.getByRole("button", { name: /Linear/ })).toHaveCount(
+    0,
+  );
+  await expect(available).toContainText("Soon");
   await still(page, "connections-empty");
 });
 

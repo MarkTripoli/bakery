@@ -39,8 +39,12 @@ export function SettingsIndexScreen(
       {groups.map((group) => (
         <UI.Stack gap="compact" key={group.id}>
           <UI.Heading level="section">
-            {group.title}
-            {group.note === undefined ? null : ` · ${group.note}`}
+            {group.note === undefined
+              ? group.title
+              : translate("settings.landing.groupHeading", {
+                title: group.title,
+                note: group.note,
+              })}
           </UI.Heading>
           <UI.Panel padding="flush">
             <UI.Stack aria-label={group.title} gap="none" role="list">

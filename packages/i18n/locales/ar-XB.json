@@ -10315,5 +10315,6 @@
   "machines.lead.counts": "⟪{online} of {total} online · {used} of {slots} task slots in use⟫",
   "machines.row.lastSeen": "⟪Last seen {time}⟫",
   "machines.row.free": "⟪Free⟫",
-  "machines.row.running": "⟪Running {running} of {slots} tasks⟫"
+  "machines.row.running": "⟪Running {running} of {slots} tasks⟫",
+  "settings.landing.groupHeading": "⟪{title} · {note}⟫"
 }

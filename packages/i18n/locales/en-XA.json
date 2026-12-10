@@ -10315,5 +10315,6 @@
   "machines.lead.counts": "⟦{online} ôƒ {total} ôñļïñë · {used} ôƒ {slots} ŧàšķ šļôŧš ïñ ûšë ŧëšŧ çôþÿ ŧëšŧ çôþÿŧ⟧",
   "machines.row.lastSeen": "⟦Ļàšŧ šëëñ {time} ŧëš⟧",
   "machines.row.free": "⟦Ƒŕëë⟧",
-  "machines.row.running": "⟦Ŕûññïñĝ {running} ôƒ {slots} ŧàšķš ŧëšŧ çôþÿ⟧"
+  "machines.row.running": "⟦Ŕûññïñĝ {running} ôƒ {slots} ŧàšķš ŧëšŧ çôþÿ⟧",
+  "settings.landing.groupHeading": "⟦{title} · {note} ŧëš⟧"
 }

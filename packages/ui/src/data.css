@@ -1442,8 +1442,6 @@
 }
 .ui-settings-index-row__title {
   font: var(--type-item-title);
-}
-.ui-settings-index-row__title {
   min-inline-size: 0;
 }
 .ui-settings-index-row__title .ui-data-text {

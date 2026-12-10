@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import * as UI from "@bakery/ui";
 import type { MessageKey } from "@bakery/i18n";
 import { NoAccess } from "../../app/no-access.tsx";
@@ -357,7 +357,8 @@ export function IntegrationsHomeView(props: IntegrationsHomeViewProps) {
                 label={translate("settings.connections.home.available")}
                 testId="available-list"
               >
-                {rows.some((row) => row.provider === PROVIDER_IDENTITY.slug)
+                {rows.some((row) => row.provider === PROVIDER_IDENTITY.slug) ||
+                    (rows.length === 0 && canManage)
                   ? null
                   : (
                     <ConnectionListRow
@@ -389,7 +390,6 @@ export function IntegrationsHomeView(props: IntegrationsHomeViewProps) {
                     : module.connectAvailable === false
                     ? (
                       <ProviderNotYetConnectable
-                        canManage={canManage}
                         key={module.manifest.slug}
                         slug={module.manifest.slug}
                       />
@@ -618,40 +618,12 @@ function ProviderConnectable(
   );
 }
 
-/**
- * A provider this server deploys whose connect flow is not built yet.
- *
- * Shown rather than hidden, so nobody wonders where it is: a neutral status, one
- * line saying why, and Connect disabled and pointing at that line. It wins over
- * "Needs setup" because there is nothing for an administrator to do yet. It goes
- * when the provider's web module stops saying `connectAvailable: false`.
- */
-function ProviderNotYetConnectable(
-  { slug, canManage }: { slug: string; canManage: boolean },
-) {
+function ProviderNotYetConnectable({ slug }: { slug: string }) {
   const { translate } = useI18n();
-  const reason = useId();
   const name = translate(`integrations.${slug}.name` as MessageKey);
   return (
     <ConnectionListRow
-      actions={canManage
-        ? (
-          <UI.Button
-            aria-describedby={reason}
-            aria-label={translate(`integrations.${slug}.connect` as MessageKey)}
-            disabled
-            type="button"
-            variant="outline"
-          >
-            {translate("settings.connections.home.connect")}
-          </UI.Button>
-        )
-        : undefined}
-      checked={
-        <span id={reason}>
-          {translate(`integrations.${slug}.soon` as MessageKey)}
-        </span>
-      }
+      checked={translate(`integrations.${slug}.soon` as MessageKey)}
       provider={slug}
       providerName={name}
       purpose={translate(`integrations.${slug}.purpose` as MessageKey)}
