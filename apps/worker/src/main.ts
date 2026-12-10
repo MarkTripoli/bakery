@@ -481,7 +481,7 @@ export async function main(
         stateDir: config.stateDir,
         client,
         redactionSecrets: config.outputRedactionSecrets,
-        loopback: issueLoopbackGrants(),
+        ...(netGuardInstalled() ? { loopback: issueLoopbackGrants() } : {}),
       });
     // A coding harness writes a step's pinned inputs into its attempt root
     // before it starts, from the same route the check executor reads.
