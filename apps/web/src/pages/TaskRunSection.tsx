@@ -1077,14 +1077,14 @@ export function TaskRunSection(
           {row.reason}
           {offer === "nothing"
             ? (
-              <UI.Inline>
+              <UI.Inline data-transcript="nothing">
                 <UI.Text variant="muted">
                   {t("tasks.run.transcript.nothing")}
                 </UI.Text>
               </UI.Inline>
             )
             : (
-              <UI.Inline>
+              <UI.Inline data-transcript={offer}>
                 <UI.Button
                   aria-label={t("tasks.run.transcript.forStep", {
                     label,

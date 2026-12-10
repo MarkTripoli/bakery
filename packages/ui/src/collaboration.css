@@ -156,6 +156,23 @@
     > div:has(.ui-inline--stack) {
     flex-basis: 100%;
   }
+  .ui-run-timeline--detailed .ui-run-timeline__event:has([data-transcript]) {
+    align-items: start;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .ui-run-timeline--detailed
+    .ui-run-timeline__event:has([data-transcript])
+    > div {
+    grid-column: 1 / -1;
+    grid-row: 1;
+  }
+  .ui-run-timeline--detailed
+    .ui-run-timeline__event:has([data-transcript])
+    > time {
+    grid-column: 2;
+    grid-row: 1;
+  }
 }
 .ui-run-timeline__connectivity:not(:empty) {
   background: var(--bg-amber-soft);
