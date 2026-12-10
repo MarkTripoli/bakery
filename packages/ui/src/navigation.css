@@ -1488,6 +1488,10 @@ a.bakery-application-rail__link:hover {
   padding: var(--gutter);
 }
 
+.bakery-app-shell__main h1[tabindex="-1"]:focus-visible {
+  outline-width: var(--border-none);
+}
+
 .bakery-app-shell--rail
   .bakery-app-shell__main:has([data-ui-region="editor-work-surface"]) {
   padding-inline: var(--space-6);
