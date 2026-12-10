@@ -7,9 +7,10 @@ const meta = {
 } satisfies Meta;
 export default meta;
 
-const page = "data:text/html;charset=utf-8," +
+const pageNamed = (label: string) =>
+  "data:text/html;charset=utf-8," +
   encodeURIComponent(
-    "<!doctype html><title>Field Notes</title><body style='font-family:sans-serif;margin:16px'><main><h1>Notes</h1><p>12 notes, newest first</p></main></body>",
+    `<!doctype html><title>Field Notes</title><body style='font-family:sans-serif;margin:16px'><main aria-label='${label}'><h1>Notes</h1><p>12 notes, newest first</p></main></body>`,
   );
 
 export const Contract: StoryObj = {
@@ -19,7 +20,7 @@ export const Contract: StoryObj = {
       <div style={{ blockSize: "40dvh", inlineSize: "100%" }}>
         <PreviewFrame
           name="preview-contract-fit"
-          src={page}
+          src={pageNamed("Fit to the space")}
           title="Preview of Add a notes line to the README"
         />
       </div>
@@ -28,7 +29,7 @@ export const Contract: StoryObj = {
         <PreviewFrame
           deviceWidth={1280}
           name="preview-contract-laptop"
-          src={page}
+          src={pageNamed("Laptop width")}
           title="Preview of Add a notes line to the README at a laptop width"
         />
       </div>

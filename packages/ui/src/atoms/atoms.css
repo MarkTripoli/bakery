@@ -571,7 +571,7 @@
   overflow: hidden;
   position: relative;
 }
-.ui-preview-frame[data-variant="device"] {
+.ui-preview-frame[data-device] {
   background: var(--muted);
 }
 .ui-preview-frame__stage {
@@ -580,7 +580,7 @@
   overflow: hidden;
   position: absolute;
 }
-.ui-preview-frame[data-variant="device"] .ui-preview-frame__stage {
+.ui-preview-frame[data-device] .ui-preview-frame__stage {
   inset-block: var(--space-3);
 }
 .ui-preview-frame__page {
@@ -595,7 +595,7 @@
   position: absolute;
   transform-origin: top center;
 }
-.ui-preview-frame[data-variant="device"] .ui-preview-frame__page {
+.ui-preview-frame[data-device] .ui-preview-frame__page {
   border: var(--border-default) solid var(--border);
   border-radius: var(--radius-lg);
 }
