@@ -989,8 +989,10 @@ a.bakery-application-rail__link:hover {
 .bakery-app-shell {
   --bottom-nav-h: calc(
     var(--border-default) + var(--space-1) +
-      max(var(--space-1), env(safe-area-inset-bottom)) + var(--space-10) +
-      var(--space-2) + var(--space-0-5)
+      max(var(--space-1), env(safe-area-inset-bottom)) +
+      var(--space-10) +
+      var(--space-2) +
+      var(--space-0-5)
   );
   /* The work surface is the surface colour and only the sidebar is canvas
      (UI-CONTRACT.md: white work surface, subtle navigation). */
