@@ -1,5 +1,5 @@
 {
-  "revision": "5d89c319958a3a9492f3a123aa6252aa3a6f687c005be2b8a8107f91107100e2",
+  "revision": "97cad19e05f26505b31c1dea13edda3bb12045d8c494971fb333cb2742c873b8",
   "schemaVersion": 1,
   "owner": "Mark Tripoli",
   "rules": [
@@ -27419,7 +27419,8 @@
       "variants": [
         "default",
         "folder",
-        "file"
+        "file",
+        "image"
       ],
       "states": [
         "default"

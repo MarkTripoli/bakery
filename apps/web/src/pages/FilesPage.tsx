@@ -299,6 +299,8 @@ function StorageFilesPage({ path }: { readonly path: string }) {
     <UI.MediaPoster
       kind={isVideo(item)
         ? "video"
+        : isPicture(item)
+        ? "image"
         : item.kind === "folder"
         ? "folder"
         : "file"}
