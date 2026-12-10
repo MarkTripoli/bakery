@@ -112,7 +112,7 @@ import {
   publishUploadedVersion,
   uploadTaskAttachment,
 } from "./artifact-uploads.ts";
-import { createArtifactReadHandlers } from "./reads.ts";
+import { createArtifactReadHandlers, ifNoneMatchMatches } from "./reads.ts";
 import {
   BLOB_PART_REQUEST_BYTES,
   createBlobUploadHandlers,
@@ -1634,7 +1634,6 @@ export function createArtifactResourceRoutes(
     const input = contractSchemas.StorageFileThumbnailQuery.parse({
       revision: revisionText === undefined ? undefined : Number(revisionText),
     });
-    const revision = parseRevision(revisionText);
     const action = StorageImplementedAction.StorageFilesThumbnail;
     const thumbnail = await authority.run(
       registry.get(action),
@@ -1644,7 +1643,7 @@ export function createArtifactResourceRoutes(
         readStorageThumbnail(
           authorizedContext,
           storageReader(authorizedContext, action),
-          { revision },
+          { revision: input.revision ?? null },
         ),
     ) as FileThumbnail;
     const headers = new Headers({
@@ -1655,8 +1654,12 @@ export function createArtifactResourceRoutes(
       "ETag": `"${thumbnail.etag}"`,
       "X-Content-Type-Options": "nosniff",
     });
-    const sent = context.req.header("If-None-Match");
-    if (sent !== undefined && sent.includes(thumbnail.etag)) {
+    if (
+      ifNoneMatchMatches(
+        context.req.header("If-None-Match") ?? null,
+        thumbnail.etag,
+      )
+    ) {
       return new Response(null, { status: 304, headers });
     }
     return new Response(thumbnail.bytes as unknown as BodyInit, {

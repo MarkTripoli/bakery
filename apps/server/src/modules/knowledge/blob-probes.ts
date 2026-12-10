@@ -268,17 +268,26 @@ function keepUnlessAnswered(column: string): string {
   return `${column} = case when excluded.thumbnail_status is null then bakery.blob_probes.${column} else excluded.${column} end`;
 }
 
-function thumbnailValues(
+export const STORED_THUMBNAIL_MAX_BYTES = 64 * 1024;
+
+export function thumbnailValues(
   thumbnail: ArtifactThumbnail | undefined,
 ): readonly unknown[] {
   if (thumbnail === undefined) return [null, null, null, null, null];
-  if (thumbnail.status === "none") return ["none", null, null, null, null];
+  if (thumbnail.status !== "made") return ["none", null, null, null, null];
+  const bytes = Buffer.from(thumbnail.base64, "base64");
+  const storable = bytes.byteLength > 0 &&
+    bytes.byteLength <= STORED_THUMBNAIL_MAX_BYTES &&
+    thumbnail.mediaType === "image/jpeg" &&
+    Number.isInteger(thumbnail.width) && thumbnail.width > 0 &&
+    Number.isInteger(thumbnail.height) && thumbnail.height > 0;
+  if (!storable) return ["none", null, null, null, null];
   return [
     "ready",
     thumbnail.mediaType,
     thumbnail.width,
     thumbnail.height,
-    Buffer.from(thumbnail.base64, "base64"),
+    bytes,
   ];
 }
 

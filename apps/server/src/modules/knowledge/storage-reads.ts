@@ -1316,10 +1316,6 @@ async function versionProbeSubject(
   file: EntryRow,
   revision: number | null,
 ): Promise<ProbeSubject> {
-  // The subject is whichever of the three the version resolves to: a blob when
-  // the bytes live in one, an artifact version, or an inline entry and revision.
-  // Reading only the blob left every inline file and every store-less artifact
-  // version with no answer at all, however the runner had recorded it.
   const found = file.artifact_id !== null
     ? await tx.query<{
       id: string;
@@ -1333,7 +1329,6 @@ async function versionProbeSubject(
         " on a.organization_id = v.organization_id and a.id = v.artifact_id" +
         " where v.organization_id = $1 and v.artifact_id = $2" +
         " and (($3::int is null and v.id = a.current_version_id)" +
-        // A revision names a published version; a staged or refused one is not.
         " or (v.revision = $3 and v.publication_status = 'current'))",
       [organizationId, file.artifact_id, revision],
     )
