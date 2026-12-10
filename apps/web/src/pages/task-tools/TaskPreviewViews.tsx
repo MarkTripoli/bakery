@@ -49,7 +49,7 @@ export function PreviewLoadFailed(
       title={message("loadFailed.title")}
       description={message("loadFailed.body")}
       action={
-        <UI.Button variant="outline" onClick={onRetry}>
+        <UI.Button variant="secondary" onClick={onRetry}>
           {translate("tasks.tools.retry")}
         </UI.Button>
       }
@@ -190,9 +190,10 @@ function Log(
 }
 
 export function PreviewStarting(
-  { start, pending, onStop }: Readonly<{
+  { start, pending, failure, onStop }: Readonly<{
     start: PreviewStartResponse;
     pending: boolean;
+    failure: PreviewStartFailure | null;
     onStop: () => void;
   }>,
 ) {
@@ -217,8 +218,9 @@ export function PreviewStarting(
             label={message("starting.log")}
             lines={LOG_LINES_SHOWN}
           />
+          <StartFailureNotice failure={failure} machine={null} />
           <UI.Button
-            variant="outline"
+            variant="secondary"
             state={pending ? "loading" : "default"}
             onClick={onStop}
           >
@@ -330,10 +332,11 @@ export function PreviewStopped(
 }
 
 export function PreviewReady(
-  { start, title, pending, onStop }: Readonly<{
+  { start, title, pending, failure, onStop }: Readonly<{
     start: PreviewStartResponse;
     title: string;
     pending: boolean;
+    failure: PreviewStartFailure | null;
     onStop: () => void;
   }>,
 ) {
@@ -405,7 +408,7 @@ export function PreviewReady(
             {message("ready.openTab")}
           </UI.Button>
           <UI.Button
-            variant="outline"
+            variant="secondary"
             state={pending ? "loading" : "default"}
             onClick={onStop}
           >
@@ -413,6 +416,7 @@ export function PreviewReady(
           </UI.Button>
         </UI.Inline>
       </UI.Inline>
+      <StartFailureNotice failure={failure} machine={null} />
       {frame.kind === "failed" || tabFailed
         ? (
           <UI.InlineNotice
