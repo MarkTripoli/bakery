@@ -23,6 +23,64 @@ export function guardEnvironmentEntries(): Record<string, string> {
 
 export type NetEndpoint = { host: string; port: number };
 
+export type LoopbackGrants = Readonly<{
+  permitConnect(port: number): () => void;
+  permitListen(): () => void;
+}>;
+
+const LOOPBACK_HOSTS: ReadonlySet<string> = new Set([
+  "localhost",
+  "127.0.0.1",
+  "::1",
+]);
+const connectGrants = new Map<number, number>();
+let listenGrants = 0;
+let grantsIssued = false;
+
+function release(count: number | undefined): number | undefined {
+  return count === undefined || count <= 1 ? undefined : count - 1;
+}
+
+export function issueLoopbackGrants(): LoopbackGrants {
+  if (grantsIssued) throw new Error("LOOPBACK_GRANTS_ALREADY_ISSUED");
+  grantsIssued = true;
+  return Object.freeze({
+    permitConnect(port: number): () => void {
+      if (!Number.isInteger(port) || port < 1 || port > 65535) {
+        throw new Error("LOOPBACK_GRANT_PORT_INVALID");
+      }
+      connectGrants.set(port, (connectGrants.get(port) ?? 0) + 1);
+      let held = true;
+      return () => {
+        if (!held) return;
+        held = false;
+        const next = release(connectGrants.get(port));
+        if (next === undefined) connectGrants.delete(port);
+        else connectGrants.set(port, next);
+      };
+    },
+    permitListen(): () => void {
+      listenGrants += 1;
+      let held = true;
+      return () => {
+        if (!held) return;
+        held = false;
+        listenGrants -= 1;
+      };
+    },
+  });
+}
+
+function loopbackGranted(
+  operation: "connect" | "listen",
+  endpoint: NetEndpoint,
+): boolean {
+  if (!LOOPBACK_HOSTS.has(normalizeHost(endpoint.host))) return false;
+  return operation === "connect"
+    ? connectGrants.has(endpoint.port)
+    : listenGrants > 0 && endpoint.port === 0;
+}
+
 export class NetNotAllowedError extends Error {
   readonly code = "ERR_NET_NOT_ALLOWED";
   constructor(operation: "connect" | "listen", endpoint: NetEndpoint);
@@ -127,7 +185,11 @@ function guarded<Self, Args extends unknown[], Result>(
 ): (this: Self, ...args: Args) => Result {
   return function (this: Self, ...args: Args): Result {
     const requested = requestedEndpoint(args, defaultHost);
-    if ("endpoint" in requested && !isNetAllowed(allowed, requested.endpoint)) {
+    if (
+      "endpoint" in requested &&
+      !isNetAllowed(allowed, requested.endpoint) &&
+      !loopbackGranted(operation, requested.endpoint)
+    ) {
       throw new NetNotAllowedError(operation, requested.endpoint);
     }
     return Reflect.apply(original, this, args) as Result;

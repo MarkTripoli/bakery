@@ -16,6 +16,7 @@ import {
   pumpHarnessOutput,
   spawnHarnessProcess,
 } from "./harness-common.ts";
+import type { LoopbackGrants } from "./net-guard.ts";
 import type { NativeOutputSink } from "./native-output.ts";
 import {
   type HarnessGroupTeardown,
@@ -46,6 +47,7 @@ export type SimulatorOptions = {
   readonly redactionSecrets?: readonly string[];
   readonly limits?: Partial<SimulatorLimits>;
   readonly serve?: ServeScreenshots;
+  readonly loopback?: LoopbackGrants;
 };
 
 type SimulatorFailureCode =
@@ -347,6 +349,7 @@ export async function runSimulator(
   let teardown: Promise<HarnessGroupTeardown> | undefined;
   let stopEmulator: (() => Promise<HarnessGroupTeardown>) | undefined;
   let server: ScreenshotServer | undefined;
+  let releaseConnect: (() => void) | undefined;
   let tunnel:
     | Awaited<ReturnType<PreviewClient["openPreviewTunnel"]>>
     | undefined;
@@ -479,16 +482,23 @@ export async function runSimulator(
       if (answer === "stopped") return await stoppedByPerson();
     }
 
-    const served = await (options.serve ?? serveOnLoopback)(
-      screenshotHandler(async () => {
-        const shot = await adbRun(
-          ["exec-out", "screencap", "-p"],
-          limits.screenshotMaxBytes,
-        );
-        return shot.code === 0 ? shot.stdout : null;
-      }),
-    );
+    const releaseListen = options.loopback?.permitListen();
+    let served: ScreenshotServer;
+    try {
+      served = await (options.serve ?? serveOnLoopback)(
+        screenshotHandler(async () => {
+          const shot = await adbRun(
+            ["exec-out", "screencap", "-p"],
+            limits.screenshotMaxBytes,
+          );
+          return shot.code === 0 ? shot.stdout : null;
+        }),
+      );
+    } finally {
+      releaseListen?.();
+    }
     server = served;
+    releaseConnect = options.loopback?.permitConnect(served.port);
     try {
       tunnel = await options.client.openPreviewTunnel(
         attemptId,
@@ -556,6 +566,7 @@ export async function runSimulator(
   } finally {
     tunnel?.close();
     server?.close();
+    releaseConnect?.();
     await stopEmulator?.();
     await rm(home, { recursive: true, force: true }).catch(() => undefined);
   }

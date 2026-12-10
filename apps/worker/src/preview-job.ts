@@ -10,6 +10,7 @@ import {
   pumpHarnessOutput,
   spawnHarnessProcess,
 } from "./harness-common.ts";
+import type { LoopbackGrants } from "./net-guard.ts";
 import type { NativeOutputSink } from "./native-output.ts";
 import {
   acceptsConnections,
@@ -80,6 +81,7 @@ export type PreviewExecutorOptions = {
   readonly limits?: Partial<PreviewLimits>;
   readonly findPorts?: (session: number) => Promise<number[]>;
   readonly acceptsConnections?: (port: number) => Promise<boolean>;
+  readonly loopback?: LoopbackGrants;
   readonly commandShell?: string;
   readonly simulator?: Omit<
     SimulatorOptions,
@@ -227,6 +229,7 @@ async function runPreview(context: RunContext): Promise<ExecutionOutcome> {
   let teardown: ReturnType<typeof killHarnessProcessGroup> | undefined;
   let stopCommand: (() => Promise<HarnessGroupTeardown>) | undefined;
   const kills = new HarnessKillTracker();
+  const grants: Array<() => void> = [];
   try {
     const child = await spawnHarnessProcess({
       executable: options.commandShell ?? "/bin/sh",
@@ -327,7 +330,24 @@ async function runPreview(context: RunContext): Promise<ExecutionOutcome> {
         : `The command exited with code ${exitCode}.`;
 
     const findPorts = options.findPorts ?? listeningPortsOfSession;
-    const accepts = options.acceptsConnections ?? acceptsConnections;
+    const probe = options.acceptsConnections ?? acceptsConnections;
+    const accepts = async (candidate: number): Promise<boolean> => {
+      if (!Number.isInteger(candidate) || candidate < 1 || candidate > 65535) {
+        return false;
+      }
+      if (
+        options.loopback !== undefined &&
+        !(await findPorts(child.pid)).includes(candidate)
+      ) {
+        return false;
+      }
+      const release = options.loopback?.permitConnect(candidate);
+      const reachable = await probe(candidate).catch(() => false);
+      if (release === undefined) return reachable;
+      if (reachable) grants.push(release);
+      else release();
+      return reachable;
+    };
     const pickPort = async (): Promise<number | undefined> => {
       const candidates = input.port === null
         ? [...portsNamedInLog(log.raw()), ...await findPorts(child.pid)]
@@ -440,6 +460,7 @@ async function runPreview(context: RunContext): Promise<ExecutionOutcome> {
     );
   } finally {
     tunnel?.close();
+    for (const release of grants.splice(0)) release();
     await stopCommand?.();
     await rm(home, { recursive: true, force: true }).catch(() => undefined);
   }
@@ -484,6 +505,7 @@ export async function executePreview(
     }
     return await runSimulator(assignment, proof, signal, output, {
       ...options.simulator,
+      ...(options.loopback === undefined ? {} : { loopback: options.loopback }),
       client: options.client,
       stateDir,
       redactionSecrets: options.redactionSecrets,

@@ -16,6 +16,7 @@ import {
   type PreviewClient,
 } from "../../apps/worker/src/preview-job.ts";
 import type { ScreenshotHandler } from "../../apps/worker/src/simulator-job.ts";
+import type { LoopbackGrants } from "../../apps/worker/src/net-guard.ts";
 import type { JobAssignment } from "../../apps/worker/src/types.ts";
 
 const PNG_HEAD = "89504e470d0a1a0a";
@@ -123,8 +124,31 @@ async function pidOf(file: string): Promise<number> {
   throw new Error("the emulator never wrote its pid");
 }
 
+type LoopbackLog = {
+  readonly events: string[];
+  readonly grants: LoopbackGrants;
+};
+
+function loopbackLog(): LoopbackLog {
+  const events: string[] = [];
+  return {
+    events,
+    grants: {
+      permitConnect(port) {
+        events.push(`connect:${port}`);
+        return () => void events.push(`release-connect:${port}`);
+      },
+      permitListen() {
+        events.push("listen");
+        return () => void events.push("release-listen");
+      },
+    },
+  };
+}
+
 async function fixture(
   options: {
+    loopback?: LoopbackGrants;
     bootAfterCalls?: number;
     emulatorExits?: boolean;
     state?: AndroidEmulatorSetup["state"];
@@ -175,6 +199,7 @@ async function fixture(
     stateDir: state.stateDir,
     client,
     redactionSecrets: ["super-secret-token"],
+    ...(options.loopback === undefined ? {} : { loopback: options.loopback }),
     simulator: {
       setup: () => setup,
       limits: { ...LIMITS, ...options.limits },
@@ -223,6 +248,23 @@ test("a ready emulator is tunneled with its screenshot and a stop ends it", asyn
   assertEquals(alive(await pidOf(pidFile)), false);
   const homes = await readdir(join(state.stateDir, "simulator-homes"));
   assertEquals(homes.length, 0);
+});
+
+test("the screenshot server may listen only while it binds and is reachable only on its own port until the emulator ends", async () => {
+  const log = loopbackLog();
+  const { assignment, executor, recorded } = await fixture({
+    bootAfterCalls: 1,
+    loopback: log.grants,
+  });
+  const stop = new AbortController();
+  let during: string[] = [];
+  recorded.onRegistered = () => {
+    during = [...log.events];
+    stop.abort();
+  };
+  await executor.execute(assignment, stop.signal);
+  assertEquals(during, ["listen", "release-listen", `connect:${SERVED_PORT}`]);
+  assertEquals(log.events.at(-1), `release-connect:${SERVED_PORT}`);
 });
 
 test("the screenshot server answers only the screenshot path", async () => {
