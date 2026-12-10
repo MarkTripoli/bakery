@@ -13,7 +13,6 @@ import { leaveDeadEnd } from "../app/dead-end.ts";
 import { focusAfterPaint } from "../app/focus.ts";
 import { useProtectedScope } from "../app/query-scope-context.tsx";
 import { useRestoreOrganizationScope } from "../app/restore-organization.ts";
-import { useShellViewport } from "../app/responsive.ts";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 import { NoAccess, useAccessRefusal } from "../app/no-access.tsx";
 import { ShellSlot } from "../shell/shell-slots.tsx";
@@ -42,7 +41,6 @@ export function BuiltInWorkflowPage(
   const [diagramView, setDiagramView] = useDiagramView();
   const { translate } = useI18n();
   useRestoreOrganizationScope();
-  const phone = useShellViewport() === "phone";
   const offline = useConnectivity() === "offline";
   const access = useQuery(effectiveAccessQueryOptions(api, scope));
   const canManage = access.data?.role === "admin";
@@ -170,9 +168,6 @@ export function BuiltInWorkflowPage(
   return (
     <>
       {breadcrumbs}
-      {copyButton === null || phone
-        ? null
-        : <ShellSlot name="actions">{copyButton}</ShellSlot>}
       <UI.SettingsContent data-testid="builtin-workflow-page" variant="wide">
         <UI.PageHeader
           variant="list"
@@ -195,7 +190,8 @@ export function BuiltInWorkflowPage(
               </UI.Inline>
             </UI.Stack>
           }
-          actions={phone ? copyButton : null}
+          actions={copyButton}
+          heroActions
         />
         <UI.Stack gap="spacious">
           <UI.InlineNotice tone="information">

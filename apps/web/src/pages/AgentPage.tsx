@@ -371,7 +371,7 @@ export function AgentPage({ agentId }: { readonly agentId: string }) {
     return (
       <>
         {breadcrumbs}
-        <UI.SettingsContent data-testid="agent-page" variant="wide">
+        <UI.SettingsContent data-testid="agent-page">
           {heading}
           <LoadingArea page>
             <UI.Stack gap="standard" aria-busy="true">
@@ -390,7 +390,7 @@ export function AgentPage({ agentId }: { readonly agentId: string }) {
     return (
       <>
         {breadcrumbs}
-        <UI.SettingsContent data-testid="agent-page" variant="wide">
+        <UI.SettingsContent data-testid="agent-page">
           {heading}
           {notFound
             ? (
@@ -522,10 +522,7 @@ export function AgentPage({ agentId }: { readonly agentId: string }) {
   return (
     <>
       {breadcrumbs}
-      {!phone && moreMenu !== null
-        ? <ShellSlot name="actions">{moreMenu}</ShellSlot>
-        : null}
-      <UI.SettingsContent data-testid="agent-page" variant="wide">
+      <UI.SettingsContent data-testid="agent-page">
         <UI.PageHeader
           variant="list"
           flush
@@ -553,7 +550,8 @@ export function AgentPage({ agentId }: { readonly agentId: string }) {
               </UI.Inline>
             </UI.Stack>
           }
-          actions={phone ? moreMenu : null}
+          actions={moreMenu}
+          heroActions
         />
         <UI.Stack gap="spacious">
           {!canManage
@@ -613,30 +611,35 @@ export function AgentPage({ agentId }: { readonly agentId: string }) {
                 variant="list"
               >
                 {summary === null ? null : (
-                  <UI.DescriptionList>
-                    <UI.DetailRow
-                      labelWidth="wide"
-                      label={translate("library.agent.runsOn" as never)}
-                    >
-                      {harnessLabel(summary.harness)}
-                    </UI.DetailRow>
-                    <UI.DetailRow
-                      labelWidth="wide"
-                      label={translate("library.agent.model" as never)}
-                    >
-                      {summary.model ??
-                        translate("library.agent.notSet" as never)}
-                    </UI.DetailRow>
-                    <UI.DetailRow labelWidth="wide" label={helpLabel("tools")}>
-                      {names(summary.capabilities)}
-                    </UI.DetailRow>
-                    <UI.DetailRow
-                      labelWidth="wide"
-                      label={helpLabel("prompts")}
-                    >
-                      {names(summary.prompts)}
-                    </UI.DetailRow>
-                  </UI.DescriptionList>
+                  <UI.Panel>
+                    <UI.DescriptionList>
+                      <UI.DetailRow
+                        labelWidth="wide"
+                        label={translate("library.agent.runsOn" as never)}
+                      >
+                        {harnessLabel(summary.harness)}
+                      </UI.DetailRow>
+                      <UI.DetailRow
+                        labelWidth="wide"
+                        label={translate("library.agent.model" as never)}
+                      >
+                        {summary.model ??
+                          translate("library.agent.notSet" as never)}
+                      </UI.DetailRow>
+                      <UI.DetailRow
+                        labelWidth="wide"
+                        label={helpLabel("tools")}
+                      >
+                        {names(summary.capabilities)}
+                      </UI.DetailRow>
+                      <UI.DetailRow
+                        labelWidth="wide"
+                        label={helpLabel("prompts")}
+                      >
+                        {names(summary.prompts)}
+                      </UI.DetailRow>
+                    </UI.DescriptionList>
+                  </UI.Panel>
                 )}
               </UI.ListSection>
             )}
@@ -859,13 +862,14 @@ export function AgentPage({ agentId }: { readonly agentId: string }) {
         : null}
       {dialog?.kind === "all"
         ? (
-          <UI.Sheet
+          <UI.Dialog
             open
             onOpenChange={(next) => !next && close()}
+            dismissLabel={translate("core.actions.close")}
+            fullOnPhone
             title={translate("library.workflow.versions.allTitle" as never, {
               name: shownAs(current.name),
             })}
-            variant="side"
           >
             {versionsTruncated
               ? (
@@ -881,7 +885,7 @@ export function AgentPage({ agentId }: { readonly agentId: string }) {
                 </div>
               ))}
             </UI.Stack>
-          </UI.Sheet>
+          </UI.Dialog>
         )
         : null}
     </>

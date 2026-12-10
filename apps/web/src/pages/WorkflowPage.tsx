@@ -741,26 +741,6 @@ export function WorkflowPage({ workflowId }: { readonly workflowId: string }) {
   return (
     <>
       {breadcrumbs}
-      {!phone
-        ? (
-          <ShellSlot name="actions">
-            <UI.Inline gap="compact">
-              {canManage && shown !== null
-                ? (
-                  <RouterLink
-                    to="/library/workflows/$workflowId/edit"
-                    params={{ workflowId }}
-                    variant="button"
-                  >
-                    {translate("library.workflow.edit" as never)}
-                  </RouterLink>
-                )
-                : null}
-              {moreMenu}
-            </UI.Inline>
-          </ShellSlot>
-        )
-        : null}
       <UI.SettingsContent data-testid="workflow-page" variant="wide">
         <UI.PageHeader
           variant="list"
@@ -776,7 +756,23 @@ export function WorkflowPage({ workflowId }: { readonly workflowId: string }) {
                 : <UI.Inline gap="compact">{badge}</UI.Inline>}
             </UI.Stack>
           }
-          actions={phone ? moreMenu : null}
+          actions={phone ? moreMenu : (
+            <UI.Inline gap="compact">
+              {canManage && shown !== null
+                ? (
+                  <RouterLink
+                    to="/library/workflows/$workflowId/edit"
+                    params={{ workflowId }}
+                    variant="button"
+                  >
+                    {translate("library.workflow.edit" as never)}
+                  </RouterLink>
+                )
+                : null}
+              {moreMenu}
+            </UI.Inline>
+          )}
+          heroActions
         />
         <UI.Stack gap="spacious">
           {!canManage
@@ -1117,13 +1113,14 @@ export function WorkflowPage({ workflowId }: { readonly workflowId: string }) {
         : null}
       {dialog?.kind === "all"
         ? (
-          <UI.Sheet
+          <UI.Dialog
             open
             onOpenChange={(next) => !next && close()}
+            dismissLabel={translate("core.actions.close")}
+            fullOnPhone
             title={translate("library.workflow.versions.allTitle" as never, {
               name: current.name,
             })}
-            variant="side"
           >
             {versionsTruncated
               ? (
@@ -1139,7 +1136,7 @@ export function WorkflowPage({ workflowId }: { readonly workflowId: string }) {
                 </div>
               ))}
             </UI.Stack>
-          </UI.Sheet>
+          </UI.Dialog>
         )
         : null}
     </>
