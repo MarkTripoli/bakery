@@ -136,6 +136,7 @@ import type {
   RepositoryCheckHostsResponse,
   RepositoryPreviewCommandResponse,
   PreviewStartResponse,
+  SimulatorOverviewResponse,
   RepositoryProfileListResponse,
   RepositoryProfileObservationResponse,
   RepositoryResponse,
@@ -3424,6 +3425,36 @@ export function taskPreviewQueryOptions(
   });
 }
 
+export function taskSimulatorQueryOptions(
+  client: Pick<BakeryApiClient, "getTaskSimulator">,
+  scope: ApiScope,
+  taskId: string,
+) {
+  return queryOptions<SimulatorOverviewResponse, ApiFailure>({
+    queryKey: protectedQueryKey(scope, "taskSimulator.get", { id: taskId }),
+    queryFn: async ({ signal }) => {
+      if (!scope.organizationId) {
+        throw { kind: "invalid-response", status: 0 } satisfies ApiFailure;
+      }
+      const overview = unwrap(
+        await client.getTaskSimulator({
+          organizationId: scope.organizationId,
+          taskId,
+          signal,
+        }),
+      );
+      if (
+        signal.aborted ||
+        (overview.start !== null && overview.start.taskId !== taskId)
+      ) {
+        throw { kind: "invalid-response", status: 200 } satisfies ApiFailure;
+      }
+      return overview;
+    },
+    retry: retryNetworkOnce,
+  });
+}
+
 export function repositoryProfilesListQueryOptions(
   client: Pick<BakeryApiClient, "listRepositoryProfiles">,
   scope: ApiScope,
@@ -4708,6 +4739,25 @@ export function outputStreamsQueryOptions(
     },
     retry: retryNetworkOnce,
     refetchInterval: 5000,
+  });
+}
+
+export function stepSessionsQueryOptions(
+  client: Pick<BakeryApiClient, "sessions">,
+  scope: ApiScope,
+  runStepId: string,
+) {
+  return queryOptions({
+    queryKey: protectedQueryKey(scope, "sessions.list", { runStepId }),
+    queryFn: async ({ signal }) => {
+      if (!scope.organizationId) {
+        throw { kind: "invalid-response", status: 0 } satisfies ApiFailure;
+      }
+      return unwrap(
+        await client.sessions.list(scope.organizationId, runStepId, signal),
+      );
+    },
+    retry: retryNetworkOnce,
   });
 }
 

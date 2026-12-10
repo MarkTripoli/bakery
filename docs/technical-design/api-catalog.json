@@ -16227,6 +16227,76 @@
       ]
     },
     {
+      "group": "Work",
+      "access": "Developer",
+      "organizationContext": "required_authenticated_context",
+      "event": "",
+      "mcp": null,
+      "method": "GET",
+      "path": "/v1/tasks/{id}/simulator",
+      "action": "taskSimulator.get",
+      "permission": "preview:read",
+      "input": "IdPath",
+      "output": "SimulatorOverview",
+      "idempotency": "read",
+      "errors": [
+        "AUTH_REQUIRED",
+        "AUTH_FORBIDDEN",
+        "RESOURCE_NOT_FOUND",
+        "SCOPE_REQUIRED",
+        "MALFORMED_REQUEST"
+      ]
+    },
+    {
+      "group": "Work",
+      "access": "Developer",
+      "organizationContext": "required_authenticated_context",
+      "event": "",
+      "mcp": null,
+      "method": "POST",
+      "path": "/v1/tasks/{id}/simulator/start",
+      "action": "taskSimulator.start",
+      "permission": "run:write",
+      "input": "IdPath",
+      "output": "SimulatorOverview",
+      "idempotency": "Idempotency-Key required",
+      "errors": [
+        "AUTH_REQUIRED",
+        "AUTH_FORBIDDEN",
+        "RESOURCE_NOT_FOUND",
+        "SCOPE_REQUIRED",
+        "MALFORMED_REQUEST",
+        "UNPROCESSABLE",
+        "STATE_CONFLICT",
+        "IDEMPOTENCY_PAYLOAD_MISMATCH",
+        "IDEMPOTENCY_IN_FLIGHT"
+      ]
+    },
+    {
+      "group": "Work",
+      "access": "Developer",
+      "organizationContext": "required_authenticated_context",
+      "event": "",
+      "mcp": null,
+      "method": "POST",
+      "path": "/v1/tasks/{id}/simulator/stop",
+      "action": "taskSimulator.stop",
+      "permission": "run:control",
+      "input": "IdPath",
+      "output": "SimulatorOverview",
+      "idempotency": "Idempotency-Key required",
+      "errors": [
+        "AUTH_REQUIRED",
+        "AUTH_FORBIDDEN",
+        "RESOURCE_NOT_FOUND",
+        "SCOPE_REQUIRED",
+        "MALFORMED_REQUEST",
+        "STATE_CONFLICT",
+        "IDEMPOTENCY_PAYLOAD_MISMATCH",
+        "IDEMPOTENCY_IN_FLIGHT"
+      ]
+    },
+    {
       "group": "Worker protocol",
       "method": "POST",
       "path": "/v1/worker/attempts/{id}/previews/progress",

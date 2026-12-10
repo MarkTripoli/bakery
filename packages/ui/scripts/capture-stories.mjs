@@ -22,7 +22,7 @@ import { createHash } from "node:crypto";
 import { execFileSync } from "node:child_process";
 import { createServer } from "node:http";
 import { mkdir, readdir, readFile, stat, writeFile } from "node:fs/promises";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { dirname, extname, join, relative, resolve, sep } from "node:path";
 import { chromium } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
@@ -667,9 +667,10 @@ export async function runtimeAssertions(
       );
     }
     if (context.locale === "en-XA") {
-      const catalog = await readJson(
-        join(root, "packages/i18n/locales/en-XA.json"),
+      const { catalogs } = await import(
+        pathToFileURL(join(root, "packages/i18n/src/catalog.ts")).href
       );
+      const catalog = catalogs["en-XA"];
       const copy = await detail.locator(".ui-worker-detail__boundary")
         .textContent();
       if (

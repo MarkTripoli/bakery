@@ -3139,7 +3139,11 @@ a.bakery-application-rail__link:hover {
     display: block;
     margin-block-start: var(--space-2);
   }
-  .bakery-page-header--list .bakery-page-header__actions .ui-button {
+  .bakery-page-header--list .bakery-page-header__actions .ui-button,
+  .bakery-page-header--list .bakery-page-header__actions .ui-link--button,
+  .bakery-page-header--list
+    .bakery-page-header__actions
+    .ui-link--primaryButton {
     inline-size: 100%;
     min-block-size: var(--target-coarse);
   }
@@ -3159,8 +3163,32 @@ a.bakery-application-rail__link:hover {
   }
   .bakery-page-header--list
     .bakery-page-header__actions[data-layout="inline"]
-    .ui-button {
+    :is(.ui-button, .ui-link--button, .ui-link--primaryButton) {
     inline-size: auto;
+  }
+  .bakery-page-header--list
+    .bakery-page-header__actions
+    .ui-inline:not([data-trailing-popover])
+    > .ui-popover {
+    display: block;
+    inline-size: 100%;
+  }
+  .bakery-page-header--list
+    .bakery-page-header__actions
+    .ui-inline:not([data-trailing-popover])
+    > .ui-popover
+    > .ui-popover__trigger {
+    inline-size: 100%;
+    min-block-size: var(--target-coarse);
+  }
+  .bakery-page-header--list
+    .bakery-page-header__actions
+    .ui-inline:not([data-trailing-popover])
+    > .ui-popover
+    .ui-popover__content {
+    inline-size: auto;
+    inset-inline: 0;
+    max-inline-size: none;
   }
   .bakery-page-header--list .bakery-page-header__actions[data-layout="row"] {
     display: flex;

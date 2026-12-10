@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, type Page, test } from "@playwright/test";
 import { registerPageHealth } from "./helpers/page-health.ts";
 import { laneBudgetMs } from "./helpers/lane-budget.ts";
 import { expectScene } from "./helpers/scene.ts";
@@ -19,6 +19,39 @@ for (
 ) {
   test.describe(`${viewport.name}: evaluations`, () => {
     test.use({ viewport: { width: viewport.width, height: viewport.height } });
+    const onPhone = viewport.width < 600;
+    const filterSelect = (page: Page) =>
+      page.getByRole("combobox", { name: "Show results in one state" });
+    const chipLabel = async (page: Page, name: string | RegExp) => {
+      await expect(filterSelect(page)).toBeVisible();
+      const labels = await filterSelect(page).locator("option")
+        .allTextContents();
+      const found = labels.find((label) =>
+        typeof name === "string" ? label === `Show: ${name}` : name.test(label)
+      );
+      if (found === undefined) {
+        throw new Error(`no option for ${name} in ${JSON.stringify(labels)}`);
+      }
+      return found;
+    };
+    const chipShown = async (page: Page, name: string) => {
+      if (onPhone) await chipLabel(page, name);
+      else await expect(page.getByRole("radio", { name })).toBeVisible();
+    };
+    const chipChecked = async (page: Page, name: string) => {
+      if (onPhone) {
+        await expect(filterSelect(page).locator("option:checked")).toHaveText(
+          `Show: ${name}`,
+        );
+      } else await expect(page.getByRole("radio", { name })).toBeChecked();
+    };
+    const pickChip = async (page: Page, name: string | RegExp) => {
+      if (onPhone) {
+        await filterSelect(page).selectOption({
+          label: await chipLabel(page, name),
+        });
+      } else await page.getByRole("radio", { name }).check();
+    };
 
     test("each run says its state in words and what its gate decided", async ({ page }) => {
       await evaluationsFixture(page);
@@ -143,8 +176,7 @@ for (
       await page.mouse.move(700, 700);
       await still(page, "evaluation-run-gaps");
       await gate.getByRole("button", { name: "Show the 3 results" }).click();
-      await expect(page.getByRole("radio", { name: "Not run 3" }))
-        .toBeChecked();
+      await chipChecked(page, "Not run 3");
       await expect(
         page.getByText(
           "exact-answer: Not run: No machine was free to run this test case.",
@@ -152,7 +184,7 @@ for (
           .first(),
       ).toBeVisible();
       await expect(page.getByText(/exact-answer: Passed/)).toHaveCount(0);
-      await page.getByRole("radio", { name: "All" }).check();
+      await pickChip(page, "All");
       await expect(page.getByText(/exact-answer: Passed/).first())
         .toBeVisible();
     });
@@ -227,7 +259,7 @@ for (
       await expect(gate.getByText("The quality gate is not met")).toBeVisible();
       await expect(gate.getByText("4 required results failed.")).toBeVisible();
       await gate.getByRole("button", { name: "Show the 4 results" }).click();
-      await expect(page.getByRole("radio", { name: "Failed 4" })).toBeChecked();
+      await chipChecked(page, "Failed 4");
       await expect(page.getByText(/exact-answer: Failed · score 0.25/).first())
         .toBeVisible();
       await page.mouse.move(700, 700);
@@ -279,10 +311,8 @@ for (
         ),
       ).toBeVisible();
       await expect(gate.getByRole("button")).toHaveCount(0);
-      await expect(page.getByRole("radio", { name: "Not run 2" }))
-        .toBeVisible();
-      await expect(page.getByRole("radio", { name: "Stopped 1" }))
-        .toBeVisible();
+      await chipShown(page, "Not run 2");
+      await chipShown(page, "Stopped 1");
       await page.mouse.move(700, 700);
       await still(page, "evaluation-run-two-states");
     });
@@ -300,26 +330,32 @@ for (
           "Skipped 1",
         ]
       ) {
-        await expect(page.getByRole("radio", { name: chip })).toBeVisible();
+        await chipShown(page, chip);
       }
       await expect(page.getByTestId("evaluation-gate").getByRole("button"))
         .toHaveCount(0);
       // One chip holds both scoring states: the error rows come first.
-      await page.getByRole("radio", { name: "Could not be scored 2" }).check();
+      await pickChip(page, "Could not be scored 2");
       const scoring = page.getByText(/Could not be scored/);
       await expect(
         page.getByText("Could not be scored: The model did not answer in time.")
           .first(),
       ).toBeVisible();
-      await expect(page.getByText(/: Passed/)).toHaveCount(0);
+      await expect(page.locator("[data-case]").getByText(/: Passed/))
+        .toHaveCount(
+          0,
+        );
       await expect(scoring.first()).toBeVisible();
-      await page.getByRole("radio", { name: "Skipped 1" }).check();
+      await pickChip(page, "Skipped 1");
       await expect(
         page.getByText("Skipped: The test case needs a file that was removed.")
           .first(),
       ).toBeVisible();
-      await expect(page.getByText(/: Passed/)).toHaveCount(0);
-      await page.getByRole("radio", { name: "All" }).check();
+      await expect(page.locator("[data-case]").getByText(/: Passed/))
+        .toHaveCount(
+          0,
+        );
+      await pickChip(page, "All");
       await page.mouse.move(700, 700);
       await still(page, "evaluation-run-every-state");
     });
@@ -542,7 +578,7 @@ for (
         fixture.seen.filter((entry) =>
           entry.path.endsWith("/results") && entry.method === "GET"
         ).map((entry) => new URLSearchParams(entry.search).get("state"));
-      await page.getByRole("radio", { name: /65$/ }).check();
+      await pickChip(page, /65$/);
       await expect.poll(results).toContain("error");
       // The first page of errors is on screen and nothing unscored was asked for.
       await expect(page.getByRole("button", { name: "Show more" }))
@@ -581,7 +617,7 @@ for (
         },
       );
       await page.goto(run(IDS.manyErrors));
-      await page.getByRole("radio", { name: /65$/ }).check();
+      await pickChip(page, /65$/);
       const empty = page.getByText("No results in this state.");
       // While the unscored read is still in flight the page is loading, not empty.
       await page.waitForTimeout(1200);
