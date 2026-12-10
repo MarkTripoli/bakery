@@ -136,16 +136,12 @@ async function emptyInstallation(page: Page) {
 }
 
 async function openShell(page: Page, path: string) {
-  const read = [
-    `/v1/organizations/${MOCK_ORGANIZATION_ID}`,
-    `/v1/organizations/${MOCK_ORGANIZATION_ID}/effective-access`,
-  ].map((wanted) =>
-    page.waitForResponse((response) =>
-      new URL(response.url()).pathname === wanted
-    )
+  const read = page.waitForResponse((response) =>
+    new URL(response.url()).pathname ===
+      `/v1/organizations/${MOCK_ORGANIZATION_ID}`
   );
   await page.goto(path);
-  await Promise.all(read);
+  await read;
   await page.waitForLoadState("networkidle");
 }
 
