@@ -23,13 +23,20 @@
  *   some other way.
  */
 
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { lstat, mkdir, open, rm } from "node:fs/promises";
 
 /** The spool could not be used; the caller reports `sandbox-unavailable`. */
 export class SpoolUnavailableError extends Error {
-  readonly reason: "missing" | "unwritable" | "no-space";
-  constructor(reason: "missing" | "unwritable" | "no-space") {
+  readonly reason:
+    | "missing"
+    | "unwritable"
+    | "no-space"
+    | "mismatch"
+    | "timeout";
+  constructor(
+    reason: "missing" | "unwritable" | "no-space" | "mismatch" | "timeout",
+  ) {
     super(`PROBE_SPOOL_${reason.toUpperCase()}`);
     this.reason = reason;
 
@@ -89,6 +96,71 @@ export async function spoolBlob(options: {
   };
   try {
     await file.writeFile(options.bytes);
+    return { path, release };
+  } catch (error) {
+    await release();
+    throw error;
+  } finally {
+    await file.close();
+  }
+}
+
+export const SPOOL_CHUNK_BYTES = 8 * 1024 * 1024;
+
+export async function spoolBlobStream(options: {
+  dir: string;
+  sizeBytes: number;
+  maxBytes: number;
+  sha256: string;
+  readChunk: (offset: number, length: number) => Promise<Uint8Array>;
+  openFile?: typeof open;
+}): Promise<SpooledBlob> {
+  if (options.sizeBytes > options.maxBytes) {
+    throw new SpoolUnavailableError("no-space");
+  }
+  const before = await lstatOrNull(options.dir);
+  if (before === null || !before.isDirectory) {
+    throw new SpoolUnavailableError("missing");
+  }
+  const path = `${options.dir.replace(/\/+$/, "")}/probe-${randomUUID()}.blob`;
+  let file: Awaited<ReturnType<typeof open>>;
+  try {
+    file = await (options.openFile ?? open)(path, "wx", 0o600);
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "EACCES") {
+      throw new SpoolUnavailableError("unwritable");
+    }
+    throw error;
+  }
+  let released = false;
+  const release = async () => {
+    if (released) return;
+    released = true;
+    try {
+      await rm(path);
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
+    }
+  };
+  try {
+    const digest = createHash("sha256");
+    for (let offset = 0; offset < options.sizeBytes;) {
+      const length = Math.min(SPOOL_CHUNK_BYTES, options.sizeBytes - offset);
+      const chunk = await options.readChunk(offset, length);
+      if (chunk.byteLength !== length) {
+        throw new SpoolUnavailableError("mismatch");
+      }
+      digest.update(chunk);
+      await file.write(chunk).catch((error: NodeJS.ErrnoException) => {
+        throw error.code === "ENOSPC" || error.code === "EDQUOT"
+          ? new SpoolUnavailableError("no-space")
+          : error;
+      });
+      offset += length;
+    }
+    if (digest.digest("hex") !== options.sha256) {
+      throw new SpoolUnavailableError("mismatch");
+    }
     return { path, release };
   } catch (error) {
     await release();

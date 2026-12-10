@@ -1339,7 +1339,7 @@ status, a failure code and detail, and the last 8 KiB of the command's output.
 
 A person can open the Android emulator of the machine that ran the task. The
 job is the same standalone shape as a preview (action `preview.run`,
-`bakery.preview_starts` with `kind = 'simulator'`, migration 0447), plus a
+`bakery.preview_starts` with `kind = 'simulator'`, migration 0448), plus a
 `step` (the boot stage the worker last reported) and a `device` label.
 
 - A machine advertises the `android-emulator` capability when KVM, the
