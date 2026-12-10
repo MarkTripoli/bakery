@@ -304,13 +304,9 @@ export function NotificationsPage(
       <UI.Button
         disabled={marking || offline || !allowed}
         onClick={() => void markSelected(read)}
+        data-mark={read ? "read" : "unread"}
         variant="secondary"
       >
-        <span
-          aria-hidden="true"
-          className="ui-notification-frame__mark"
-          data-open={read ? undefined : "true"}
-        />
         {label}
       </UI.Button>
     );
