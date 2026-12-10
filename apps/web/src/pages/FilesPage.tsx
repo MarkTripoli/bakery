@@ -63,6 +63,9 @@ export function FilesPage({ path }: { readonly path: string }) {
     : <StorageFilesPage path={path} />;
 }
 
+const THUMBNAIL_POLL_MS = 8_000;
+const THUMBNAIL_POLL_LIMIT = 40;
+
 function StorageFilesPage({ path }: { readonly path: string }) {
   const api = useBakeryApi();
   const scope = useProtectedScope();
@@ -108,6 +111,13 @@ function StorageFilesPage({ path }: { readonly path: string }) {
       order,
     ),
     enabled: ready && folder !== null,
+    refetchInterval: (query) =>
+      query.state.dataUpdateCount < THUMBNAIL_POLL_LIMIT &&
+        query.state.data?.pages.some((page) =>
+            page.items.some((item) => item.thumbnailState === "pending")
+          ) === true
+        ? THUMBNAIL_POLL_MS
+        : false,
   });
 
   const searchState: SearchState = {
@@ -295,8 +305,16 @@ function StorageFilesPage({ path }: { readonly path: string }) {
     item.kind === "file" && item.mediaType?.startsWith("video/") === true;
   const isPicture = (item: StorageFolderItem) =>
     item.kind === "file" && item.mediaType?.startsWith("image/") === true;
-  const poster = (item: StorageFolderItem) => (
+  const poster = (
+    item: StorageFolderItem,
+    size: "default" | "compact" = "default",
+  ) => (
     <UI.MediaPoster
+      size={size}
+      src={item.kind === "file" && item.thumbnailState === "ready" &&
+          scope.organizationId !== null
+        ? api.files.thumbnailUrl(scope.organizationId, item.id)
+        : undefined}
       kind={isVideo(item)
         ? "video"
         : isPicture(item)
@@ -306,20 +324,9 @@ function StorageFilesPage({ path }: { readonly path: string }) {
         : "file"}
     />
   );
-  const rowIcon = (item: StorageFolderItem) => (
-    <UI.IconGlyph
-      name={isVideo(item)
-        ? "film"
-        : isPicture(item)
-        ? "image"
-        : item.kind === "folder"
-        ? "folder"
-        : "file"}
-    />
-  );
   const named = (item: StorageFolderItem) => (
     <UI.Inline gap="compact" data-line="media">
-      {rowIcon(item)}
+      {poster(item, "compact")}
       {name(item)}
     </UI.Inline>
   );

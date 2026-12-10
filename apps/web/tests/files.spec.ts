@@ -1227,6 +1227,41 @@ for (
       await still(page, "files-open-image");
     });
 
+    test("a picture whose thumbnail is ready shows it in its row; pending, none and a failed thumbnail keep the glyph", async ({ page }) => {
+      const picture = (
+        id: number,
+        name: string,
+        state: "ready" | "pending" | "none",
+      ) => ({
+        ...TREE.find((entry) => entry.id === 43)!,
+        id,
+        name,
+        path: `/projects/web-app/media/${name}`,
+        thumbnailState: state,
+      });
+      const tree = [
+        ...TREE,
+        picture(49, "ready.png", "ready"),
+        picture(50, "broken.png", "ready"),
+        picture(51, "pending.png", "pending"),
+        picture(52, "none.png", "none"),
+      ];
+      const { seen } = await filesFixture(page, { tree });
+      await page.goto("/files/projects/web-app/media");
+      const poster = (id: number) =>
+        page.locator(
+          `[data-entry-id="${uuid(id)}"] [data-ui-component=mediaPoster]`,
+        ).first();
+      await expect(poster(49).locator("img")).toBeVisible();
+      await expect(poster(49)).toHaveAttribute("data-thumbnail", "true");
+      await expect(poster(50).locator("img")).toHaveCount(0);
+      await expect(poster(51).locator("img")).toHaveCount(0);
+      await expect(poster(52).locator("img")).toHaveCount(0);
+      expect(seen.thumbnails.sort()).toEqual([uuid(49), uuid(50)].sort());
+      await page.mouse.move(700, 700);
+      await still(page, "files-thumbnails");
+    });
+
     test("a text file shows all of its lines in the viewer", async ({ page }) => {
       const long = {
         ...TREE.find((entry) => entry.id === 43)!,

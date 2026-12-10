@@ -412,6 +412,8 @@ export async function filesFixture(page: Page, options: FilesOptions = {}) {
     uses: 0,
     /** The revision each content read asked for; null for the current one. */
     contents: [] as (string | null)[],
+    /** The id of each file whose thumbnail was fetched. */
+    thumbnails: [] as string[],
     /** The query string of each search read. */
     searches: [] as string[],
     /** The query string of each facts read. */
@@ -800,6 +802,20 @@ export async function filesFixture(page: Page, options: FilesOptions = {}) {
           createdAt: STAMP,
         }));
       return json(route, page_(hits));
+    },
+  );
+  await page.route(
+    (url) => /^\/v1\/storage\/files\/[^/]+\/thumbnail$/.test(url.pathname),
+    (route) => {
+      const fileId = new URL(route.request().url()).pathname.split("/")[4]!;
+      seen.thumbnails.push(fileId);
+      if (fileId === uuid(50)) return route.fulfill({ status: 404 });
+      const png = diagramPng();
+      return route.fulfill({
+        status: 200,
+        body: png,
+        headers: { "content-type": "image/png" },
+      });
     },
   );
   await page.route(

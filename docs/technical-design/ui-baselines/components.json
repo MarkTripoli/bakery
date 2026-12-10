@@ -1,5 +1,5 @@
 {
-  "revision": "c265b38db287c9ca69f36e6b185e35ff9a2af046bdcafaea36f579070c019f4b",
+  "revision": "dbbce31d1587f11c9ccd3796e1b1ce5639a3e4b1d65b366e1f8ea9ed79adccec",
   "schemaVersion": 1,
   "owner": "Mark Tripoli",
   "rules": [
@@ -27659,13 +27659,13 @@
     {
       "id": "ui.mediaPoster",
       "name": "MediaPoster",
-      "description": "A 48 px muted box with a film glyph that stands in for a video's poster frame until one exists.",
+      "description": "A muted box, 48 px or 32 px compact, with a glyph for the file kind; it shows the file's thumbnail picture once one exists.",
       "level": "atom",
       "owner": "Mark Tripoli",
       "storyTitle": "Bakery/Atoms/MediaPoster",
       "usage": {
-        "whenToUse": "A 48 px muted box with a film glyph that stands in for a video's poster frame until one exists.",
-        "whenNotToUse": "Show a real image with Avatar or the artifact preview once a poster frame exists.",
+        "whenToUse": "A muted box, 48 px or 32 px compact, with a glyph for the file kind; it shows the file's thumbnail picture once one exists.",
+        "whenNotToUse": "Show a full-size image with the artifact preview; the poster is only the small stand-in beside a name.",
         "ruleIds": [
           "ui.semantic-import",
           "ui.layout-containment",
@@ -27727,7 +27727,7 @@
       "requiredCases": [
         {
           "id": "contract",
-          "description": "A 48 px muted box with a film glyph that stands in for a video's poster frame until one exists.",
+          "description": "A muted box, 48 px or 32 px compact, with a glyph for the file kind; it shows the file's thumbnail picture once one exists.",
           "variants": [
             "default",
             "folder",

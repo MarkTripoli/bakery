@@ -418,14 +418,34 @@ export function FilePreview(
       </UI.InlineNotice>
     );
   }
+  const thumbnailSrc = image && version == null &&
+      file.thumbnailState === "ready" && scope.organizationId !== null
+    ? api.files.thumbnailUrl(scope.organizationId, file.id)
+    : null;
+  const thumbnailStandIn = thumbnailSrc === null ? null : (
+    <ArtifactPreviewView
+      size={full ? "full" : "panel"}
+      state="content"
+      footer={footer}
+      label={translate("files.preview.title")}
+      content={{
+        kind: "image",
+        src: thumbnailSrc,
+        alt: translate("files.preview.image", { name: file.name }),
+        unavailableLabel: translate("files.preview.error"),
+      }}
+    />
+  );
   if (content.data === undefined) {
-    return (
+    return thumbnailStandIn ?? (
       <LoadingArea>
         <UI.Skeleton shape="surface" />
       </LoadingArea>
     );
   }
-  if (image && imageUrl === null) return <UI.Skeleton shape="surface" />;
+  if (image && imageUrl === null) {
+    return thumbnailStandIn ?? <UI.Skeleton shape="surface" />;
+  }
   return (
     <ArtifactPreviewView
       size={full ? "full" : "panel"}
