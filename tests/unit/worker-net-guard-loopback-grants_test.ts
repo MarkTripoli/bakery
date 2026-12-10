@@ -131,3 +131,77 @@ test("a loopback grant opens one port for the holder and closes when released, a
     invalid: "LOOPBACK_GRANT_PORT_INVALID",
   });
 });
+
+const SERVER_PROBE = `
+import net from "node:net";
+const { issueLoopbackGrants } = await import(process.env.GUARD_MODULE);
+const { serveOnLoopback } = await import(process.env.SIMULATOR_MODULE);
+const grants = issueLoopbackGrants();
+const outcome = async (run) => {
+  try {
+    return await run();
+  } catch (error) {
+    return error.code === "ERR_NET_NOT_ALLOWED" ? "refused" : "failed:" + error.code;
+  }
+};
+const fetchHead = (port) => new Promise((resolve, reject) => {
+  const socket = net.connect(port, "127.0.0.1");
+  let received = "";
+  socket.on("data", (chunk) => received += chunk);
+  socket.once("error", reject);
+  socket.once("close", () => resolve(received.split("\\r\\n")[0]));
+  socket.write("GET /screen.png HTTP/1.0\\r\\n\\r\\n");
+});
+const handler = () => Promise.resolve(new Response("x", { status: 200 }));
+const unguarded = await outcome(() => serveOnLoopback(handler));
+const releaseListen = grants.permitListen();
+const served = await serveOnLoopback(handler);
+releaseListen();
+const beforeConnectGrant = await outcome(() => fetchHead(served.port));
+const releaseConnect = grants.permitConnect(served.port);
+const granted = await outcome(() => fetchHead(served.port));
+releaseConnect();
+const afterRelease = await outcome(() => fetchHead(served.port));
+served.close();
+console.log(JSON.stringify({ unguarded, beforeConnectGrant, granted, afterRelease }));
+`;
+
+test("the simulator screenshot server runs under the guard with a listen grant then a connect grant for its own port", async () => {
+  const child = spawn(
+    NODE,
+    [
+      "--import",
+      bootstrap,
+      "--input-type=module",
+      "-e",
+      SERVER_PROBE,
+    ],
+    {
+      env: {
+        GUARD_MODULE: guard,
+        SIMULATOR_MODULE: new URL(
+          "../../apps/worker/src/simulator-job.ts",
+          import.meta.url,
+        ).href,
+        BAKERY_WORKER_NET_ALLOW: "",
+        BAKERY_WORKER_RUN_ALLOW: NODE,
+      },
+      stdio: ["ignore", "pipe", "pipe"],
+    },
+  );
+  let out = "";
+  let err = "";
+  child.stdout.on("data", (chunk) => out += chunk);
+  child.stderr.on("data", (chunk) => err += chunk);
+  assertEquals(
+    await new Promise((resolve) => child.once("close", resolve)),
+    0,
+    err,
+  );
+  assertEquals(JSON.parse(out.trim().split("\n").at(-1)!), {
+    unguarded: "refused",
+    beforeConnectGrant: "refused",
+    granted: "HTTP/1.1 200 OK",
+    afterRelease: "refused",
+  });
+});
