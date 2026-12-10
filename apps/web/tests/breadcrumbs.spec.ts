@@ -104,10 +104,11 @@ test("a crumb takes keyboard focus with a visible ring and opens with Enter", as
 
 test("an issue's page leads back to Issues, with the issue as the current page", async ({ page }) => {
   await issuesFixture(page, { open: OPEN });
-  await page.goto(`/issues/${uuid(201)}`);
+  await page.goto(`/tasks/issues/${uuid(201)}`);
   const links = trail(page).getByRole("link");
-  await expect(links).toHaveText(["Issues"]);
-  await expect(links.first()).toHaveAttribute("href", "/issues");
+  await expect(links).toHaveText(["Tasks", "From issues"]);
+  await expect(links.nth(0)).toHaveAttribute("href", "/tasks");
+  await expect(links.nth(1)).toHaveAttribute("href", "/tasks/issues");
   await expect(trail(page).getByText("#201")).toHaveAttribute(
     "aria-current",
     "page",
@@ -117,12 +118,11 @@ test("an issue's page leads back to Issues, with the issue as the current page",
     windowOnly: true,
     only: "desktop",
   });
-  // A click on Issues moves to the list without a page load.
   await page.evaluate(() => {
     (globalThis as unknown as { __kept: number }).__kept = 1;
   });
-  await links.first().click();
-  await expect(page).toHaveURL(/\/issues$/);
+  await links.nth(1).click();
+  await expect(page).toHaveURL(/\/tasks\/issues$/);
   expect(
     await page.evaluate(() =>
       (globalThis as unknown as { __kept: number }).__kept

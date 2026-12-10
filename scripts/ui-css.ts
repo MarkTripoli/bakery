@@ -119,6 +119,7 @@ const structuralLines = [
 const allowedMediaQueries = new Set([
   "@media (min-width: 744px)",
   "@media (min-width: 1280px)",
+  "@media (min-width: 1500px)",
   "@media (max-width: 1279px)",
   "@media (max-width: 743px)",
   "@media (max-width: 640px)",

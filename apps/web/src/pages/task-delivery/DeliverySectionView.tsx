@@ -966,7 +966,7 @@ function ReadyView(
     <RouterLink
       key="chooseNext"
       search={{ repository: model.repositoryId ?? undefined }}
-      to="/issues"
+      to="/tasks/issues"
       variant="button"
     >
       {t("tasks.delivery.chooseNext.button")}

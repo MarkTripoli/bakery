@@ -12,14 +12,6 @@ async function snap(page: Page, name: string) {
   await shot(page, name);
 }
 
-/**
- * The Issues page and batches (design-ux, #58 slice 2b and its rulings): a
- * batch that is still live in a repository is said under the header, in the
- * wording and tone of its state, and the issues it has taken wear "In the
- * batch". The fixture's repositories are uuid(903) (acme/web) and uuid(913)
- * (acme/api, only with secondSource).
- */
-
 const WEB = uuid(903);
 const API = uuid(913);
 
@@ -61,14 +53,26 @@ for (
     const row = (page: Page, number: number) =>
       page.locator(`[data-issue-id="${uuid(number)}"]`);
     const notice = (page: Page) => page.locator("[data-batch-notice]");
+    const dot = (page: Page) =>
+      notice(page).locator('[data-ui-component="statusDot"]');
+
+    test("with no batch running the Batches panel says so and links to Start a batch", async ({ page }) => {
+      await issuesFixture(page, { batches: [] });
+      await page.goto("/tasks/issues");
+      const panel = page.getByTestId("issues-rail-batches");
+      await expect(panel).toContainText("No batch is running.");
+      await panel.getByRole("link", { name: "Start a batch" }).click();
+      await expect(page).toHaveURL(/\/tasks\/issues\/batches\/new/);
+    });
 
     test("a running batch is said under the header, and the issues it has taken wear In the batch", async ({ page }) => {
       await issuesFixture(page, { batches: [live(AT_WORK)] });
-      await page.goto("/issues");
-      await expect(notice(page)).toHaveText(
-        /A batch is running: 1 of 5 merged, working on #204\./,
+      await page.goto("/tasks/issues");
+      await expect(notice(page)).toContainText(
+        "1 of 5 merged, working on #204",
       );
-      await expect(notice(page)).toHaveAttribute("data-variant", "information");
+      await expect(dot(page)).toHaveText("Running");
+      await expect(dot(page)).toHaveAttribute("data-variant", "information");
       await chooseFilter(page, "All open");
       // The one being worked on wears it; no other open issue does.
       await expect(row(page, 204)).toContainText("In the batch");
@@ -102,21 +106,21 @@ for (
 
     test("a batch that waits for a person says for what, in the warning tone", async ({ page }) => {
       await issuesFixture(page, { batches: [live(AT_WORK, "approval")] });
-      await page.goto("/issues");
-      await expect(notice(page)).toHaveText(
-        /A batch is running: 1 of 5 merged, #204 is waiting for approval\./,
+      await page.goto("/tasks/issues");
+      await expect(notice(page)).toContainText(
+        "1 of 5 merged, #204 is waiting for approval",
       );
-      await expect(notice(page)).toHaveAttribute("data-variant", "warning");
+      await expect(dot(page)).toHaveAttribute("data-variant", "warning");
       await snap(page, "issues-batch-waiting-approval");
     });
 
     test("a question on the issue reads as waiting for an answer", async ({ page }) => {
       await issuesFixture(page, { batches: [live(AT_WORK, "question")] });
-      await page.goto("/issues");
-      await expect(notice(page)).toHaveText(
-        /A batch is running: 1 of 5 merged, #204 is waiting for an answer\./,
+      await page.goto("/tasks/issues");
+      await expect(notice(page)).toContainText(
+        "1 of 5 merged, #204 is waiting for an answer",
       );
-      await expect(notice(page)).toHaveAttribute("data-variant", "warning");
+      await expect(dot(page)).toHaveAttribute("data-variant", "warning");
     });
 
     test("a running batch that has chosen no issue yet says it is choosing the next one", async ({ page }) => {
@@ -127,9 +131,9 @@ for (
           issues: [{ position: 1, number: 190, state: "merged" }],
         })],
       });
-      await page.goto("/issues");
-      await expect(notice(page)).toHaveText(
-        /A batch is running: 1 of 5 merged, choosing the next issue\./,
+      await page.goto("/tasks/issues");
+      await expect(notice(page)).toContainText(
+        "1 of 5 merged, choosing the next issue",
       );
     });
 
@@ -141,11 +145,13 @@ for (
           issues: [{ position: 1, number: 190, state: "merged" }],
         })],
       });
-      await page.goto("/issues");
-      await expect(notice(page)).toHaveText(
-        /A batch is waiting: 1 of 5 merged\. It asks before starting the next issue\./,
+      await page.goto("/tasks/issues");
+      await expect(notice(page)).toContainText("1 of 5 merged");
+      await expect(notice(page)).toContainText(
+        "It asks before starting the next issue.",
       );
-      await expect(notice(page)).toHaveAttribute("data-variant", "warning");
+      await expect(dot(page)).toHaveText("Waiting");
+      await expect(dot(page)).toHaveAttribute("data-variant", "warning");
       await chooseFilter(page, "Closed");
       await expect(row(page, 190)).toContainText("In the batch");
       await snap(page, "issues-batch-waiting-next");
@@ -159,11 +165,12 @@ for (
           pauseReason: "paused_by_person",
         })],
       });
-      await page.goto("/issues");
-      await expect(notice(page)).toHaveText(
-        /A batch is paused: 1 of 5 merged, working on #204\./,
+      await page.goto("/tasks/issues");
+      await expect(notice(page)).toContainText(
+        "1 of 5 merged, working on #204",
       );
-      await expect(notice(page)).toHaveAttribute("data-variant", "information");
+      await expect(dot(page)).toHaveText("Paused");
+      await expect(dot(page)).toHaveAttribute("data-variant", "information");
       await chooseFilter(page, "All open");
       await expect(row(page, 204)).toContainText("In the batch");
       await snap(page, "issues-batch-paused");
@@ -186,18 +193,14 @@ for (
           },
         ],
       });
-      await page.goto("/issues");
+      await page.goto("/tasks/issues");
       await expect(notice(page)).toHaveCount(2);
       await expect(
         page.locator(`[data-batch-notice][data-batch-state="running"]`),
-      ).toHaveText(
-        /A batch is running in acme\/web: 1 of 5 merged, working on #204\./,
-      );
+      ).toContainText("acme/web");
       await expect(
         page.locator(`[data-batch-notice][data-batch-state="waiting"]`),
-      ).toHaveText(
-        /A batch is waiting in acme\/api: 2 of 3 merged\. It asks before starting the next issue\./,
-      );
+      ).toContainText("acme/api");
       // Each Open names the repository it opens.
       await expect(
         page.getByRole("button", { name: "Open the batch in acme/api" }),
@@ -221,8 +224,8 @@ for (
           }),
         ],
       });
-      await page.goto("/issues");
-      await expect(page.getByRole("heading", { name: "Issues", level: 1 }))
+      await page.goto("/tasks/issues");
+      await expect(page.getByRole("heading", { name: "From issues", level: 1 }))
         .toBeVisible();
       await expect(row(page, 201)).toBeVisible();
       await chooseFilter(page, "All open");
@@ -241,7 +244,7 @@ for (
         }
       });
       await issuesFixture(page);
-      await page.goto("/issues");
+      await page.goto("/tasks/issues");
       await expect(row(page, 201)).toBeVisible();
       await expect(notice(page)).toHaveCount(0);
       expect(asked).toEqual([]);

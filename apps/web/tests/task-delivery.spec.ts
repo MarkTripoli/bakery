@@ -3997,7 +3997,10 @@ test("a healthy release says so, and Details names it and the one kept before it
   await expect(nowCard(page)).toContainText("Nothing is waiting for you");
   await expect(
     nowCard(page).getByRole("link", { name: "Choose the next issue" }),
-  ).toHaveAttribute("href", new RegExp(`/issues\\?repository=${uuid(13)}`));
+  ).toHaveAttribute(
+    "href",
+    new RegExp(`/tasks/issues\\?repository=${uuid(13)}`),
+  );
   await expect(button(nowCard(page), "Roll back"))
     .toHaveCount(0);
   await openLink(page.getByTestId("delivery-section"), "delivery-details");
