@@ -20,7 +20,7 @@ import { fitWindow, still, wideWindow, windowStill } from "./helpers/stills.ts";
 import { DEMO_WEBM } from "./helpers/media-fixtures.ts";
 
 const UNEXPLAINED =
-  "This step failed, and Bakery couldn't tell why. Its step below shows what it wrote, then start a new run.";
+  "This step failed, and Bakery couldn't tell why. Open the failed step below to see what it wrote, then start a new run.";
 
 registerPageHealth(test);
 
@@ -7433,7 +7433,7 @@ test.describe("a written content task", () => {
       "failed",
     );
     await expect(page.locator('[data-placement="line"]')).toHaveText(
-      "This step failed, and Bakery couldn't tell why. Its step below shows what it wrote.",
+      "This step failed, and Bakery couldn't tell why. Open the failed step below to see what it wrote.",
     );
     await expect(page.getByText("Raw output", { exact: true }).first())
       .toBeVisible();

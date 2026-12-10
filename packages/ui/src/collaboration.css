@@ -164,7 +164,17 @@
   .ui-run-timeline--detailed
     .ui-run-timeline__event:has([data-transcript])
     > div {
+    display: contents;
+  }
+  .ui-run-timeline--detailed
+    .ui-run-timeline__event:has([data-transcript])
+    > div > * {
     grid-column: 1 / -1;
+  }
+  .ui-run-timeline--detailed
+    .ui-run-timeline__event:has([data-transcript])
+    > div > strong {
+    grid-column: 1;
     grid-row: 1;
   }
   .ui-run-timeline--detailed

@@ -454,3 +454,29 @@ test(
     await still(page, "run-transcript-phone");
   },
 );
+
+test(
+  "a long step name never runs under its date on a phone",
+  async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name !== "mobile", "phone layout only");
+    await page.setViewportSize({ width: 390, height: 844 });
+    const world = failedWorld();
+    world.steps[1] = stepOf(
+      RUN.runId,
+      22,
+      "team@2.retention-window-purge-rule-migration-builder-for-every-tenant",
+      "failed",
+      { error: { code: "STEP_FAILED" }, finishedAt: stamp(25) },
+    );
+    await open(page, world, []);
+    const item = page.getByRole("list", { name: "Run steps" }).getByRole(
+      "listitem",
+    ).filter({
+      has: page.getByRole("button", { name: /^See what the agent did/ }),
+    });
+    const title = (await item.locator("strong").boundingBox())!;
+    const date = (await item.locator("time").boundingBox())!;
+    expect(title.x + title.width).toBeLessThanOrEqual(date.x);
+    await still(page, "run-transcript-long-name-phone");
+  },
+);
