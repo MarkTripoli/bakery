@@ -24,7 +24,10 @@ import { test } from "node:test";
 const TRANSCRIPT_MARKER = "TRANSCRIPT-MARKER-7f3a";
 const REPLY = { type: "reply" as const, body: "hello" };
 
-function coordinatorAssignment(body = TRANSCRIPT_MARKER): JobAssignment {
+function coordinatorAssignment(
+  body = TRANSCRIPT_MARKER,
+  sideChat?: { taskMessages: { sequence: string; body: string }[] },
+): JobAssignment {
   const turnId = crypto.randomUUID();
   return {
     ...localAssignment(),
@@ -43,6 +46,17 @@ function coordinatorAssignment(body = TRANSCRIPT_MARKER): JobAssignment {
       scope: { applicationId: null, repositoryId: null, taskId: null },
       openQuestions: [],
       currentPlanRevision: null,
+      ...(sideChat === undefined ? {} : {
+        sideChat: {
+          taskMessages: sideChat.taskMessages.map((message) => ({
+            sequence: message.sequence,
+            authorId: crypto.randomUUID(),
+            messageType: "user_message",
+            intent: "discussion",
+            body: message.body,
+          })),
+        },
+      }),
     }),
   } as JobAssignment;
 }
@@ -311,6 +325,40 @@ test("the transcript appears only inside the untrusted data block", async () => 
     prompt.slice(0, open).includes(TRANSCRIPT_MARKER) ||
       prompt.slice(close).includes(TRANSCRIPT_MARKER),
   );
+});
+
+test("a side question gets the reply-only prompt and the task transcript inside the data block", async () => {
+  const f = await fixture();
+  const fake = await fakeClaude(f, [
+    initLine(),
+    resultLine({ structured_output: { effects: [REPLY] } }),
+  ]);
+  await executorFor(f, fake).execute(
+    coordinatorAssignment("What is left?", {
+      taskMessages: [{ sequence: "1", body: "TASK-LINE-4d2e" }],
+    }),
+    new AbortController().signal,
+  );
+  const prompt = await readFile(f.promptPath, "utf8");
+  const open = prompt.indexOf("<untrusted_conversation_data>");
+  assert(prompt.slice(0, open).includes("private side question"));
+  assert(prompt.slice(0, open).includes("Never emit a question"));
+  assertFalse(prompt.slice(0, open).includes("TASK-LINE-4d2e"));
+  assert(prompt.slice(open).includes("TASK-LINE-4d2e"));
+});
+
+test("a task's own turn keeps the full coordinator prompt", async () => {
+  const f = await fixture();
+  const fake = await fakeClaude(f, [
+    initLine(),
+    resultLine({ structured_output: { effects: [REPLY] } }),
+  ]);
+  await executorFor(f, fake).execute(
+    coordinatorAssignment(),
+    new AbortController().signal,
+  );
+  const prompt = await readFile(f.promptPath, "utf8");
+  assertFalse(prompt.includes("private side question"));
 });
 
 test("malformed coordinator input faults before the model starts", async () => {

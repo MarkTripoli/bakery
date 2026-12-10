@@ -190,7 +190,7 @@ export function createSyncQueryHandler(secret: string) {
     if (scope.type === "inbox" || scope.type === "memory") {
       throw new StandardError({ code: "MALFORMED_REQUEST" });
     }
-    await assertScope(transaction, organizationId, scope);
+    await assertScope(transaction, organizationId, scope, principalId);
     const cursorBinding = binding(principalId, organizationId, scope);
     const position = await decodeSequenceCursor(
       secret,

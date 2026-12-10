@@ -285,6 +285,26 @@ Deno.test("stopping a preview that no machine has claimed cancels its job", asyn
   });
 });
 
+Deno.test("a preview of a run that reported no commit is refused as not ready", async () => {
+  await withWorkerFixture(async (fixture) => {
+    const worker = await registeredWorker(fixture, { slots: 3 });
+    const { seed, repositoryId } = await taskWithRun(fixture, worker);
+    await fixture.pgDatabase.query(
+      "update bakery.run_steps set output = '{}'::jsonb where id = $1",
+      [seed.runStepId],
+    );
+    await recordPreviewCommandDefault(
+      fixture.pgDatabase,
+      fixture.organizationId,
+      repositoryId,
+      { command: "pnpm dev", source: "package.json", readable: true },
+    );
+    const refused = await previewRequest(fixture, seed.taskId, "start");
+    assertEquals(refused.status, 409);
+    assert((await refused.text()).includes("preview_no_commit"));
+  });
+});
+
 Deno.test("a preview of a machine that went quiet reads as failed", async () => {
   await withWorkerFixture(async (fixture) => {
     const worker = await registeredWorker(fixture, { slots: 3 });
