@@ -248,11 +248,16 @@ for (
       await to.fill("2026-10-10");
       await expect.poll(() => {
         const last = seen.at(-1);
-        return last === undefined ? null : [
-          new Date(last.get("from")!).getDate(),
-          new Date(last.get("to")!).getDate(),
+        if (last === undefined) return null;
+        const first = new Date(last.get("from")!);
+        const end = new Date(last.get("to")!);
+        return [
+          first.getMonth(),
+          first.getDate(),
+          end.getMonth(),
+          end.getDate(),
         ];
-      }).toEqual([1, 10]);
+      }).toEqual([9, 1, 9, 10]);
       const reads = seen.length;
       await from.fill("2025-01-01");
       await expect(
