@@ -6,7 +6,12 @@ import { usePatchReview } from "../file-viewer/use-patch-review.ts";
 
 export function ToolContent(
   { patch, tool, at, running = false }: Readonly<
-    { tool: TaskTool; patch: TaskPatch; at: number; running?: boolean }
+    {
+      tool: Exclude<TaskTool, "preview">;
+      patch: TaskPatch;
+      at: number;
+      running?: boolean;
+    }
   >,
 ) {
   const { translate: t } = useI18n();
