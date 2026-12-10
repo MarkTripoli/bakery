@@ -3958,6 +3958,7 @@ function sideChatWorld() {
     cancels: 0,
     retries: 0,
     mainPosts: 0,
+    mainBodies: [] as string[],
   };
   const stamp = () =>
     new Date(Date.UTC(2026, 0, 1, 0, 2, counter)).toISOString();
@@ -4152,6 +4153,9 @@ async function openChatTab(
         return route.fulfill({ json: { items: [], nextCursor: null } });
       }
       world.seen.mainPosts += 1;
+      world.seen.mainBodies.push(
+        String((route.request().postDataJSON() as { body: string }).body),
+      );
       if (options.mainSendStatus === 403) {
         return route.fulfill({
           status: 403,
@@ -4159,7 +4163,26 @@ async function openChatTab(
           json: controlProblem(403),
         });
       }
-      return route.fulfill({ status: 201, json: {} });
+      const sent = route.request().postDataJSON() as Record<string, unknown>;
+      return route.fulfill({
+        status: 201,
+        json: {
+          id: sideUuid(900),
+          conversationId: "00000000-0000-4000-8000-000000000006",
+          authorId: "00000000-0000-4000-8000-000000000001",
+          agentSessionId: null,
+          messageType: "user",
+          body: sent.body,
+          clientMessageId: sent.clientMessageId,
+          replyToId: null,
+          createdAt: "2026-01-01T00:03:00.000Z",
+          updatedAt: "2026-01-01T00:03:00.000Z",
+          version: 1,
+          sequence: "1",
+          intent: sent.intent,
+          commentContext: null,
+        },
+      });
     },
   );
   await page.goto(`/tasks/${id}`);
@@ -4224,6 +4247,12 @@ test("the side chat answers a question and moves it into the task message", asyn
       timeout: 6000,
     });
   }
+  await page.getByRole("button", { name: "Send", exact: true }).click();
+  await expect.poll(() => world.seen.mainPosts).toBe(1);
+  expect(world.seen.mainBodies[0]).toBe(
+    "First, a note.\n\nFrom my side chat:\n> Q: Which tests cover this?\n> A: The unit tests in tests/unit cover the parser.",
+  );
+  expect(world.seen.posts).toHaveLength(1);
 });
 
 test("the side chat stops an answer and asks again", async ({ page }) => {
