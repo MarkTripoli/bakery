@@ -157,40 +157,37 @@ export function MachineList(
     );
   }
   return (
-    <UI.Panel
-      padding="flush"
-      role="list"
-      aria-label={translate("machines.table" as never)}
-      data-list-state={stale ? "stale" : "ready"}
-    >
-      {rows.map((row) => {
-        const badge = machineBadge(row);
-        const tone = badge in TONE ? TONE[badge as keyof typeof TONE] : "off";
-        return (
-          <div key={row.id} role="listitem">
-            <UI.SettingsIndexRow
-              action={machineRowAction(row) === "fix"
-                ? translate("machines.row.fix" as never)
-                : undefined}
-              data-machine-id={row.id}
-              description={describe(row, translate, locale, timeZone)}
-              href={`/machines/${row.id}`}
-              icon={<UI.IconGlyph name="server" size="medium" />}
-              onClick={(event) => {
-                if (
-                  event.defaultPrevented || event.metaKey || event.ctrlKey ||
-                  event.shiftKey || event.button !== 0
-                ) return;
-                event.preventDefault();
-                onOpen(row);
-              }}
-              summary={translate(`machines.badge.${badge}` as never)}
-              title={row.name}
-              tone={tone}
-            />
-          </div>
-        );
-      })}
+    <UI.Panel padding="flush" data-list-state={stale ? "stale" : "ready"}>
+      <div role="list" aria-label={translate("machines.table" as never)}>
+        {rows.map((row) => {
+          const badge = machineBadge(row);
+          const tone = badge in TONE ? TONE[badge as keyof typeof TONE] : "off";
+          return (
+            <div key={row.id} role="listitem">
+              <UI.SettingsIndexRow
+                action={machineRowAction(row) === "fix"
+                  ? translate("machines.row.fix" as never)
+                  : undefined}
+                data-machine-id={row.id}
+                description={describe(row, translate, locale, timeZone)}
+                href={`/machines/${row.id}`}
+                icon={<UI.IconGlyph name="server" size="medium" />}
+                onClick={(event) => {
+                  if (
+                    event.defaultPrevented || event.metaKey || event.ctrlKey ||
+                    event.shiftKey || event.button !== 0
+                  ) return;
+                  event.preventDefault();
+                  onOpen(row);
+                }}
+                summary={translate(`machines.badge.${badge}` as never)}
+                title={row.name}
+                tone={tone}
+              />
+            </div>
+          );
+        })}
+      </div>
     </UI.Panel>
   );
 }
