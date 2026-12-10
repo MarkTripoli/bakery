@@ -10359,5 +10359,12 @@
   "tasks.conversation.brief.reasonUnavailable": "⟪{provider} didn't answer when you sent the message.⟫",
   "tasks.conversation.brief.referenceMissing": "⟪(reference)⟫",
   "tasks.conversation.brief.referencesFailed": "⟪The links and tags in this brief did not load, so it cannot be edited yet.⟫",
-  "tasks.conversation.brief.unavailable": "⟪Unavailable⟫"
+  "tasks.conversation.brief.unavailable": "⟪Unavailable⟫",
+  "library.editor.eyebrow.plain": "⟪Workflow⟫",
+  "library.editor.eyebrow.draft": "⟪Workflow · Draft, not live yet⟫",
+  "library.editor.eyebrow.live": "⟪Workflow · Version {version}⟫",
+  "library.editor.readout.steps": "⟪Steps⟫",
+  "library.editor.readout.agents": "⟪Agent steps⟫",
+  "library.editor.readout.approvals": "⟪Approvals⟫",
+  "library.editor.check.fix": "⟪{count, plural, one {# problem to fix before publishing} other {# problems to fix before publishing}}⟫"
 }

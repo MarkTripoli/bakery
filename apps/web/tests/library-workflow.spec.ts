@@ -1672,7 +1672,9 @@ test.describe("Publish and the save", () => {
     const publish = page.getByRole("button", { name: "Publish" });
     await expect(publish).not.toHaveAttribute("aria-disabled", "true");
     await expect(publish).toBeEnabled();
-    await expect(page.getByTestId("editor-problems")).toHaveText("2 problems");
+    await expect(page.getByTestId("editor-problems")).toHaveText(
+      "2 problems to fix before publishing",
+    );
     await page.mouse.move(5, 5);
     await windowStill(page, "publish-not-saved");
   });
@@ -1757,11 +1759,11 @@ test.describe("the editor header on a phone", () => {
   test.use({ viewport: { width: 390, height: 844 } });
 
   const header = (page: Page) =>
-    page.locator('[data-ui-component="pageHeader"]');
+    page.locator('[data-ui-region="workflow-editor-head"]');
   const actions = (page: Page) =>
     header(page).locator(".bakery-page-header__actions");
 
-  test("the state sits under the title and Publish and More share one row", async ({ page }) => {
+  test("the save word, More and Publish share the title row", async ({ page }) => {
     await libraryFixture(page, WORLD);
     await page.goto(`/library/workflows/${WORKFLOW.id}/edit`);
     await expect(saveStatus(page)).toContainText("Saved");
@@ -1782,17 +1784,17 @@ test.describe("the editor header on a phone", () => {
     expect(code).not.toBeNull();
     expect(publish).not.toBeNull();
     expect(Math.abs(code!.y - publish!.y)).toBeLessThan(2);
-    expect(code!.x).toBeGreaterThan(publish!.x + publish!.width - 1);
+    expect(publish!.x).toBeGreaterThan(code!.x + code!.width - 1);
     expect(code!.height).toBeGreaterThanOrEqual(44);
     await page.mouse.move(5, 5);
     await still(page, "editor-header-saved");
   });
 
-  test("with problems the chip stays a 44px button in the subtitle", async ({ page }) => {
+  test("with problems the check line stays a 44px button", async ({ page }) => {
     await libraryFixture(page, { ...WORLD, validation: "errors" });
     await page.goto(`/library/workflows/${WORKFLOW.id}/edit`);
     const chip = header(page).getByTestId("editor-problems");
-    await expect(chip).toHaveText("2 problems");
+    await expect(chip).toHaveText("2 problems to fix before publishing");
     const coarse = await page.evaluate(() =>
       globalThis.matchMedia("(pointer: coarse)").matches
     );
@@ -1819,15 +1821,15 @@ test.describe("the editor header on a phone", () => {
     await still(page, "title-bar-menu-aligned");
   });
 
-  test("a failed save puts Try again beside the state, not in the actions", async ({ page }) => {
+  test("a failed save puts Try again beside the state in the title row", async ({ page }) => {
     await libraryFixture(page, WORLD);
     await page.goto(`/library/workflows/${WORKFLOW.id}/edit?state=save-failed`);
     await expect(saveStatus(page)).toContainText("Not saved");
     await expect(header(page).getByRole("button", { name: "Try again" }))
       .toBeVisible();
-    await expect(actions(page).getByRole("button")).toHaveCount(2);
+    await expect(actions(page).getByRole("button")).toHaveCount(3);
     await expect(actions(page).getByRole("button", { name: "Try again" }))
-      .toHaveCount(0);
+      .toHaveCount(1);
     await expect(actions(page).getByRole("button", { name: "Publish" }))
       .not.toHaveAttribute("aria-disabled", "true");
     await expect(page.getByText("Ready to publish")).toHaveCount(0);
@@ -1861,7 +1863,7 @@ test.describe("the editor header on a phone", () => {
   test("a member sees the title and the sentences, and no actions", async ({ page }) => {
     await libraryFixture(page, { ...WORLD, role: "member" });
     await page.goto(`/library/workflows/${WORKFLOW.id}/edit`);
-    await expect(header(page)).toContainText("Version 3 is in use");
+    await expect(header(page)).toContainText("Workflow · Version 3");
     await expect(actions(page)).toHaveCount(0);
     await expect(page.getByRole("button", { name: "Publish" })).toHaveCount(0);
     await page.mouse.move(5, 5);
@@ -1971,7 +1973,7 @@ test("a step with a problem keeps its card and shows the sentence", async ({ pag
   const sentence =
     "This kind of step cannot run yet. Delete it or put another step in its place.";
   const chip = page.getByTestId("editor-problems");
-  await expect(chip).toHaveText("1 problem");
+  await expect(chip).toHaveText("1 problem to fix before publishing");
   await chip.click();
   const list = page.getByTestId("editor-problem-list");
   await expect(list).toContainText(sentence);
@@ -1993,7 +1995,7 @@ test("a problem that points at no drawn step is counted and answered in code", a
   await page.goto(`/library/workflows/${WORKFLOW.id}/edit`);
   await expect(page.locator("[data-card='start']")).toBeVisible();
   const chip = page.getByTestId("editor-problems");
-  await expect(chip).toHaveText("2 problems");
+  await expect(chip).toHaveText("2 problems to fix before publishing");
   await chip.click();
   const list = page.getByTestId("editor-problem-list");
   // The ruled sentences, not the server's messages (fix 1). The step's code the
@@ -2139,7 +2141,7 @@ for (
       await expect(card).toContainText("Unreadable step");
       await expect(card).toContainText("Needs setup");
       const chip = page.getByTestId("editor-problems");
-      await expect(chip).toHaveText("1 problem");
+      await expect(chip).toHaveText("1 problem to fix before publishing");
       await chip.click();
       const list = page.getByTestId("editor-problem-list");
       await expect(list).toContainText("Bakery cannot read this step.");
@@ -2169,7 +2171,7 @@ for (
         .toHaveCount(0);
       // One problem, and its row can only be answered in the code.
       const chip = page.getByTestId("editor-problems");
-      await expect(chip).toHaveText("1 problem");
+      await expect(chip).toHaveText("1 problem to fix before publishing");
       await chip.click();
       const list = page.getByTestId("editor-problem-list");
       await expect(list).toContainText("The steps cannot be read.");
@@ -2424,7 +2426,7 @@ for (
       await expect(rows.first()).toContainText("A skill is missing");
       // The slot is the step's one problem: the count, the card and the list each say so once.
       const chip = page.getByTestId("editor-problems");
-      await expect(chip).toHaveText("1 problem");
+      await expect(chip).toHaveText("1 problem to fix before publishing");
       await expect(page.locator("[data-card]").filter({ hasText: "Implement" }))
         .toContainText("Needs setup");
       await chip.click();
@@ -2500,7 +2502,9 @@ for (
         name: "The selected step",
       });
       // The slot is the step's one problem, counted and on its card, and the notice above it is not drawn.
-      await expect(page.getByTestId("editor-problems")).toHaveText("1 problem");
+      await expect(page.getByTestId("editor-problems")).toHaveText(
+        "1 problem to fix before publishing",
+      );
       await expect(page.locator("[data-card]").filter({ hasText: "Implement" }))
         .toContainText("Needs setup");
       await expect(panel).not.toContainText(
@@ -2606,7 +2610,9 @@ for (
       await expect(skills.locator("[data-skill-status='missing']"))
         .toHaveCount(1);
       await expect(skills).toContainText("House style");
-      await expect(page.getByTestId("editor-problems")).toHaveText("1 problem");
+      await expect(page.getByTestId("editor-problems")).toHaveText(
+        "1 problem to fix before publishing",
+      );
       await expect.poll(() => seen.draftSaves.length).toBeGreaterThan(0);
       const sent = seen.draftSaves.at(-1)!.body as {
         resolveSkillSlots?: string[];

@@ -2212,9 +2212,9 @@ export function WorkflowEditorPage(
     ? (
       <UI.Inline gap="compact" data-testid="editor-unchecked">
         <span data-testid="editor-problems">
-          <UI.Badge tone="neutral">
+          <UI.StatusDot size="small" tone="neutral">
             {translate("library.editor.check.notChecked")}
-          </UI.Badge>
+          </UI.StatusDot>
         </span>
         <UI.Button variant="quiet" onClick={checkAgain}>
           {translate("library.editor.check.again")}
@@ -2224,7 +2224,7 @@ export function WorkflowEditorPage(
     : chip === "clean"
     ? (
       <span data-testid="editor-problems">
-        <UI.Badge tone="neutral">{problemWord}</UI.Badge>
+        <UI.StatusDot size="small" tone="success">{problemWord}</UI.StatusDot>
       </span>
     )
     : (
@@ -2233,17 +2233,13 @@ export function WorkflowEditorPage(
         data-testid="editor-problems"
         onClick={() => setProblemsOpen(true)}
       >
-        <UI.Badge tone="danger">{problemWord}</UI.Badge>
+        <UI.StatusDot size="small" tone="warning">
+          {translate("library.editor.check.fix" as never, {
+            count: problemCount,
+          })}
+        </UI.StatusDot>
       </UI.Button>
     );
-  const viewAsCodeButton = (
-    <UI.Button
-      variant="secondary"
-      onClick={() => setCodeOpen(true)}
-    >
-      {translate("library.editor.viewAsCode" as never)}
-    </UI.Button>
-  );
   const pressPublish = () => {
     if (saveState.kind === "conflict" || away) {
       setNotice({ kind: "refused", why: away ? "away" : "conflict" });
@@ -2261,21 +2257,6 @@ export function WorkflowEditorPage(
     publish.reset();
   };
   const showsHistory = draft?.status === "draft" && !reading;
-  const historyButton = showsHistory
-    ? (
-      <UI.Button
-        aria-controls="editor-draft-history"
-        aria-expanded={historyOpen}
-        onClick={() => {
-          setSelectedId(null);
-          setHistoryOpen((open) => !open);
-        }}
-        variant="secondary"
-      >
-        {translate("library.workflow.editor.history.open")}
-      </UI.Button>
-    )
-    : null;
   const offersLibrary = editing && library.savable !== undefined;
   const moreMenu = (
     <UI.Popover
@@ -2290,18 +2271,16 @@ export function WorkflowEditorPage(
       <UI.Menu
         aria-label={translate("library.editor.moreActions" as never)}
         items={[
-          ...(phone && showsHistory
+          ...(showsHistory
             ? [{
               id: "history",
               label: translate("library.workflow.editor.history.open"),
             }]
             : []),
-          ...(phone
-            ? [{
-              id: "code",
-              label: translate("library.editor.viewAsCode" as never),
-            }]
-            : []),
+          {
+            id: "code",
+            label: translate("library.editor.viewAsCode" as never),
+          },
           ...(offersLibrary
             ? [{
               id: "library",
@@ -2331,123 +2310,134 @@ export function WorkflowEditorPage(
     </UI.Button>
   );
 
-  return (
+  const titleActions = (
     <>
-      {editing && !phone
-        ? (
-          <ShellSlot name="actions">
-            <UI.Inline gap="compact">
-              {tryAgain("secondary")}
-              <UI.Text variant="muted" role="status">
-                {stateWord}
-              </UI.Text>
-              {problems}
-              {historyButton}
-              {panelTarget === null ? viewAsCodeButton : null}
-              {offersLibrary ? moreMenu : null}
-              {reading ? null : publishButton}
-            </UI.Inline>
-          </ShellSlot>
-        )
-        : null}
-      {
-        /* `list` rather than `split`: the subtitle is a stack of sentences, and
-          `split` nests it in a paragraph, which a stack cannot live inside. */
-      }
-      <UI.PageHeader
-        aside={showsSteps && !phone
-          ? (
-            <div data-ui-region="workflow-view-switch">
-              <DiagramViewSwitch onChange={setDiagramView} view={diagramView} />
-            </div>
-          )
-          : undefined}
-        flush
-        variant="list"
-        title={workflow.data?.name ??
-          translate("library.editor.title" as never)}
-        subtitle={forbidden ? undefined : (
-          <UI.Stack gap="compact">
-            {versions.data === undefined || unlisted
-              ? null
-              : (
-                <UI.Text variant="muted">
-                  {inUse === null
-                    ? translate("library.editor.version.draft" as never)
-                    : translate("library.editor.version.inUse" as never, {
-                      version: inUse.revision,
-                    })}
-                </UI.Text>
-              )}
-            {shownSave.kind !== "conflict" ? null : (
-              <UI.AlertBanner
-                action={
-                  <UI.Button
-                    onClick={() => void reloadDraft()}
-                    variant="secondary"
-                  >
-                    {translate("library.editor.conflictReload")}
-                  </UI.Button>
-                }
-                tone="warning"
-              >
-                {translate("library.editor.conflict")}
-              </UI.AlertBanner>
-            )}
-            {!away || !canManage || draft === null
-              ? null
-              : (
-                <UI.InlineNotice tone="warning" role="status">
-                  {translate("library.editor.offlineEditing")}
-                </UI.InlineNotice>
-              )}
-            {draftKept === null ? null : (
-              <DraftKeptNotice
-                onRetry={() => retryRebase(draftKept)}
-                pending={rewriting}
-                version={draftKept.used.revision}
-              />
-            )}
-            {showsSteps ? <SuggestedEditNotice edits={suggested} /> : null}
-            {showsSteps
-              ? (
-                <LibraryListingNotice
-                  canSave={access.data === undefined || canManage}
-                  conversationId={workflow.data?.origin?.conversationId ?? null}
-                  listing={library.listing}
-                />
-              )
-              : null}
-            {access.data === undefined || canManage
-              ? null
-              : (
-                <UI.Text variant="muted">
-                  {translate("library.editor.memberOnly")}
-                </UI.Text>
-              )}
-            {editing && phone
-              ? (
-                <UI.Inline gap="compact">
-                  <UI.Text variant="muted" role="status">
-                    {stateWord}
-                  </UI.Text>
-                  {tryAgain("quiet")}
-                  {problems}
-                </UI.Inline>
-              )
-              : null}
-          </UI.Stack>
+      <UI.Text variant="muted" role="status">{stateWord}</UI.Text>
+      {tryAgain("quiet")}
+      {moreMenu}
+      {reading ? null : publishButton}
+    </>
+  );
+  const eyebrow = (
+    <UI.Text variant="caption" data-testid="editor-eyebrow">
+      {versions.data === undefined || unlisted
+        ? translate("library.editor.eyebrow.plain" as never)
+        : inUse === null
+        ? translate("library.editor.eyebrow.draft" as never)
+        : translate("library.editor.eyebrow.live" as never, {
+          version: inUse.revision,
+        })}
+    </UI.Text>
+  );
+  const agentSteps =
+    steps.filter((one) =>
+      one.uses !== APPROVAL_ACTION && one.uses !== NOTIFY_ACTION
+    ).length;
+  const approvalSteps = steps.filter((one) => one.uses === APPROVAL_ACTION)
+    .length;
+  const readouts = showsSteps
+    ? (
+      <UI.Inline gap="spacious" data-ui-region="workflow-readouts">
+        <UI.StatTile
+          label={translate("library.editor.readout.steps" as never)}
+          value={steps.length}
+        />
+        <UI.StatTile
+          label={translate("library.editor.readout.agents" as never)}
+          value={agentSteps}
+        />
+        <UI.StatTile
+          label={translate("library.editor.readout.approvals" as never)}
+          value={approvalSteps}
+        />
+      </UI.Inline>
+    )
+    : null;
+  const checkRow = showsSteps
+    ? (
+      <UI.Inline
+        gap="standard"
+        variant="between"
+        data-ui-region="workflow-check"
+      >
+        {problems ?? <span />}
+        {phone
+          ? null
+          : <DiagramViewSwitch onChange={setDiagramView} view={diagramView} />}
+      </UI.Inline>
+    )
+    : null;
+  const notices = forbidden
+    ? null
+    : (
+      <UI.Stack gap="compact" data-ui-region="workflow-notices">
+        {shownSave.kind !== "conflict" ? null : (
+          <UI.AlertBanner
+            action={
+              <UI.Button onClick={() => void reloadDraft()} variant="secondary">
+                {translate("library.editor.conflictReload")}
+              </UI.Button>
+            }
+            tone="warning"
+          >
+            {translate("library.editor.conflict")}
+          </UI.AlertBanner>
         )}
-        actions={editing && phone
+        {!away || !canManage || draft === null
+          ? null
+          : (
+            <UI.InlineNotice tone="warning" role="status">
+              {translate("library.editor.offlineEditing")}
+            </UI.InlineNotice>
+          )}
+        {draftKept === null ? null : (
+          <DraftKeptNotice
+            onRetry={() => retryRebase(draftKept)}
+            pending={rewriting}
+            version={draftKept.used.revision}
+          />
+        )}
+        {showsSteps ? <SuggestedEditNotice edits={suggested} /> : null}
+        {showsSteps
           ? (
-            <>
-              {reading ? null : publishButton}
-              {moreMenu}
-            </>
+            <LibraryListingNotice
+              canSave={access.data === undefined || canManage}
+              conversationId={workflow.data?.origin?.conversationId ?? null}
+              listing={library.listing}
+            />
           )
           : null}
-        actionsLayout="row"
-      />
+        {access.data === undefined || canManage
+          ? null
+          : (
+            <UI.Text variant="muted">
+              {translate("library.editor.memberOnly")}
+            </UI.Text>
+          )}
+      </UI.Stack>
+    );
+
+  return (
+    <>
+      <UI.Stack gap="compact" data-ui-region="workflow-editor-head">
+        {eyebrow}
+        <UI.PageHeader
+          flush
+          heroActions
+          variant="list"
+          title={workflow.data?.name ??
+            translate("library.editor.title" as never)}
+          actions={editing
+            ? phone
+              ? titleActions
+              : <UI.Inline gap="compact">{titleActions}</UI.Inline>
+            : null}
+          actionsLayout="row"
+        />
+        {readouts}
+        {checkRow}
+        {notices}
+      </UI.Stack>
       {breadcrumbs}
       <LeaveGuard
         count={unsaved}

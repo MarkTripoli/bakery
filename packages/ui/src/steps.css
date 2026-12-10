@@ -956,6 +956,17 @@ button.ui-outline__main:focus-visible {
   block-size: calc(var(--space-8) * 2);
   inline-size: min(var(--layout-step-card), 100%);
 }
+[data-ui-region="workflow-readouts"] .ui-stat-tile {
+  flex: 0 0 auto;
+  flex-direction: column-reverse;
+}
+.ui-canvas-frame[data-variant="fill"] {
+  background-image: radial-gradient(
+    var(--dot) var(--border-default),
+    transparent var(--border-default)
+  );
+  background-size: var(--space-6) var(--space-6);
+}
 .ui-canvas-frame[data-variant="page"] {
   border: var(--border-default) solid var(--border-hairline);
   border-radius: var(--radius-md);
