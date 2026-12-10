@@ -93,7 +93,7 @@ export function MachineAgents(
 
   const checkButton = (
     <UI.Button
-      variant="text"
+      variant="quiet"
       data-agents-check
       loading={checkNow.running}
       onClick={checkNow.run}

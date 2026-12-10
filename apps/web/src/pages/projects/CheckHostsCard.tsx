@@ -72,20 +72,20 @@ export function CheckHostsCard(
   }, [allow, saved, query.isError, editable]);
 
   return (
-    <UI.ListSection
-      flush
-      data-testid={CHECK_HOSTS_CARD}
-      title={translate("projects.repository.hosts.title" as never)}
-      description={translate("projects.repository.hosts.intro" as never)}
-      variant="list"
-      actions={editable && saved !== undefined
-        ? (
-          <UI.Button variant="secondary" onClick={() => show([])}>
-            {translate("projects.repository.hosts.change" as never)}
-          </UI.Button>
-        )
-        : undefined}
-    >
+    <UI.Panel data-testid={CHECK_HOSTS_CARD}>
+      <UI.PanelHead
+        title={translate("projects.repository.hosts.title" as never)}
+        action={editable && saved !== undefined
+          ? (
+            <UI.Button variant="secondary" onClick={() => show([])}>
+              {translate("projects.repository.hosts.change" as never)}
+            </UI.Button>
+          )
+          : undefined}
+      />
+      <UI.Text variant="muted">
+        {translate("projects.repository.hosts.intro" as never)}
+      </UI.Text>
       {state === "loading"
         ? (
           <LoadingArea>
@@ -101,13 +101,13 @@ export function CheckHostsCard(
         ? (
           <UI.InlineNotice tone="error" role="alert">
             {translate("projects.repository.hosts.error" as never)}{" "}
-            <UI.Button variant="text" onClick={() => void query.refetch()}>
+            <UI.Button variant="quiet" onClick={() => void query.refetch()}>
               {translate("projects.repository.hosts.retry" as never)}
             </UI.Button>
           </UI.InlineNotice>
         )
         : (
-          <UI.Stack gap="compact">
+          <>
             {state === "empty"
               ? (
                 <UI.Text variant="muted">
@@ -127,44 +127,44 @@ export function CheckHostsCard(
                   ))}
                 </UI.Stack>
               )}
-            {saved.removedDefaults.length === 0
-              ? null
-              : (
-                <UI.Text variant="muted" data-testid="check-hosts-removed">
-                  {translate("projects.repository.hosts.removed" as never, {
-                    hosts: saved.removedDefaults.join(", "),
-                    count: saved.removedDefaults.length,
-                  })}
-                </UI.Text>
-              )}
             {saved.defaultsReadable ? null : (
               <UI.InlineNotice
                 tone="information"
                 data-testid="check-hosts-unreadable"
               >
-                {translate(
-                  "projects.repository.hosts.unreadable" as never,
-                )}
+                {translate("projects.repository.hosts.unreadable" as never)}
               </UI.InlineNotice>
             )}
-            <UI.Text variant="muted">
-              {translate("projects.repository.hosts.cache" as never)}
-            </UI.Text>
-            {editable ? null : (
-              <UI.Text
-                variant="muted"
-                data-check-hosts-note=""
-                data-testid="check-hosts-note"
-                tabIndex={-1}
-              >
-                {translate(
-                  (archived
-                    ? "projects.repository.hosts.archived"
-                    : "projects.repository.hosts.adminOnly") as never,
+            <UI.Stack gap="compact">
+              {saved.removedDefaults.length === 0
+                ? null
+                : (
+                  <UI.Text variant="muted" data-testid="check-hosts-removed">
+                    {translate("projects.repository.hosts.removed" as never, {
+                      hosts: saved.removedDefaults.join(", "),
+                      count: saved.removedDefaults.length,
+                    })}
+                  </UI.Text>
                 )}
+              <UI.Text variant="muted">
+                {translate("projects.repository.hosts.cache" as never)}
               </UI.Text>
-            )}
-          </UI.Stack>
+              {editable ? null : (
+                <UI.Text
+                  variant="muted"
+                  data-check-hosts-note=""
+                  data-testid="check-hosts-note"
+                  tabIndex={-1}
+                >
+                  {translate(
+                    (archived
+                      ? "projects.repository.hosts.archived"
+                      : "projects.repository.hosts.adminOnly") as never,
+                  )}
+                </UI.Text>
+              )}
+            </UI.Stack>
+          </>
         )}
       {open && saved !== undefined
         ? (
@@ -177,6 +177,6 @@ export function CheckHostsCard(
           />
         )
         : null}
-    </UI.ListSection>
+    </UI.Panel>
   );
 }

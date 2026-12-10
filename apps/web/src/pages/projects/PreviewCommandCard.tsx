@@ -7,7 +7,6 @@ import { repositoryPreviewCommandQueryOptions } from "../../api/query.ts";
 import { isNetworkFailure } from "../../app/async-state.ts";
 import { focusAfterPaint } from "../../app/focus.ts";
 import { useProtectedScope } from "../../app/query-scope-context.tsx";
-import { useShellViewport } from "../../app/responsive.ts";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
 import {
   LoadingArea,
@@ -96,39 +95,39 @@ export function PreviewCommandCard(
 
   const noCommand = saved?.commandSource === "none";
   const defaultRead = saved === undefined ? "read" : defaultReadOf(saved);
-  const phone = useShellViewport() === "phone";
-  const changeActions = editable && saved !== undefined && !noCommand
+  const canChange = editable && saved !== undefined && !noCommand;
+  const useDefaultAction = canChange && saved.commandSource === "custom" &&
+      saved.defaultCommand !== null
     ? (
-      <UI.Inline gap="spacious" variant="stack">
-        <UI.Button variant="secondary" onClick={show}>
-          {translate("projects.repository.preview.change" as never)}
+      <UI.Inline gap="compact">
+        <UI.Button
+          variant="quiet"
+          disabled={writes.pending}
+          onClick={useDefault}
+        >
+          {translate("projects.repository.preview.useDefault" as never, {
+            command: saved.defaultCommand,
+          })}
         </UI.Button>
-        {saved.commandSource === "custom" && saved.defaultCommand !== null
-          ? (
-            <UI.Button
-              variant="secondary"
-              disabled={writes.pending}
-              onClick={useDefault}
-            >
-              {translate("projects.repository.preview.useDefault" as never, {
-                command: saved.defaultCommand,
-              })}
-            </UI.Button>
-          )
-          : null}
       </UI.Inline>
     )
-    : undefined;
+    : null;
   return (
     <>
-      <UI.ListSection
-        flush
-        data-testid={PREVIEW_COMMAND_CARD}
-        title={translate("projects.repository.preview.title" as never)}
-        description={translate("projects.repository.preview.intro" as never)}
-        variant="list"
-        actions={phone ? undefined : changeActions}
-      >
+      <UI.Panel data-testid={PREVIEW_COMMAND_CARD}>
+        <UI.PanelHead
+          title={translate("projects.repository.preview.title" as never)}
+          action={canChange
+            ? (
+              <UI.Button variant="secondary" onClick={show}>
+                {translate("projects.repository.preview.change" as never)}
+              </UI.Button>
+            )
+            : undefined}
+        />
+        <UI.Text variant="muted">
+          {translate("projects.repository.preview.intro" as never)}
+        </UI.Text>
         {state === "loading"
           ? (
             <LoadingArea>
@@ -152,7 +151,7 @@ export function PreviewCommandCard(
           ? (
             <UI.InlineNotice tone="error" role="alert">
               {translate("projects.repository.preview.error" as never)}{" "}
-              <UI.Button variant="text" onClick={() => void query.refetch()}>
+              <UI.Button variant="quiet" onClick={() => void query.refetch()}>
                 {translate("projects.repository.preview.retry" as never)}
               </UI.Button>
             </UI.InlineNotice>
@@ -202,7 +201,7 @@ export function PreviewCommandCard(
                     </UI.Text>
                   </UI.StackedRow>
                 )}
-              {phone ? changeActions : null}
+              {useDefaultAction}
               {defaultRead !== "unreadable" ? null : (
                 <UI.InlineNotice
                   tone="information"
@@ -243,7 +242,7 @@ export function PreviewCommandCard(
                 )}
             </UI.Stack>
           )}
-      </UI.ListSection>
+      </UI.Panel>
       {open && saved !== undefined
         ? (
           <PreviewCommandSheet

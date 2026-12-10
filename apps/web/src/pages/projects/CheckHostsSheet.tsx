@@ -108,12 +108,32 @@ export function CheckHostsSheet(
   );
 
   return (
-    <UI.Sheet
+    <UI.Dialog
       open
       onOpenChange={(open) => !open && !writes.pending && onClose()}
       state={writes.pending ? "submitting" : "open"}
       title={translate("projects.repository.hosts.sheet" as never)}
-      variant="side"
+      variant="form"
+      footer={
+        <>
+          <UI.Button variant="secondary" disabled={disabled} onClick={onClose}>
+            {translate("projects.repository.hosts.cancel" as never)}
+          </UI.Button>
+          <UI.Button
+            id={saveId}
+            variant="primary"
+            disabled={disabled || !changed}
+            loading={writes.pending}
+            onClick={() => void save()}
+          >
+            {translate(
+              (writes.pending
+                ? "projects.repository.hosts.saving"
+                : "projects.repository.hosts.save") as never,
+            )}
+          </UI.Button>
+        </>
+      }
     >
       <UI.Stack gap="standard">
         <UI.Text variant="muted">
@@ -145,7 +165,7 @@ export function CheckHostsSheet(
               ? (
                 <>
                   {" "}
-                  <UI.Button variant="text" onClick={() => void reload()}>
+                  <UI.Button variant="quiet" onClick={() => void reload()}>
                     {translate("projects.repository.hosts.reload" as never)}
                   </UI.Button>
                 </>
@@ -225,7 +245,7 @@ export function CheckHostsSheet(
                   titleLines="wrap"
                   status={
                     <UI.Button
-                      variant="text"
+                      variant="quiet"
                       disabled={disabled}
                       aria-label={translate(
                         "projects.repository.hosts.row.addBackNamed" as never,
@@ -282,25 +302,7 @@ export function CheckHostsSheet(
         <UI.Text variant="muted">
           {translate("projects.repository.hosts.note" as never)}
         </UI.Text>
-        <UI.Inline gap="compact">
-          <UI.Button
-            id={saveId}
-            variant="primary"
-            disabled={disabled || !changed}
-            loading={writes.pending}
-            onClick={() => void save()}
-          >
-            {translate(
-              (writes.pending
-                ? "projects.repository.hosts.saving"
-                : "projects.repository.hosts.save") as never,
-            )}
-          </UI.Button>
-          <UI.Button variant="secondary" disabled={disabled} onClick={onClose}>
-            {translate("projects.repository.hosts.cancel" as never)}
-          </UI.Button>
-        </UI.Inline>
       </UI.Stack>
-    </UI.Sheet>
+    </UI.Dialog>
   );
 }

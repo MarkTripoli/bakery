@@ -17,11 +17,11 @@ export function PreviewCommandSheet(
 ) {
   const { translate } = useI18n();
   return (
-    <UI.Sheet
+    <UI.Dialog
       open
       onOpenChange={(open) => !open && onClose()}
       title={translate("projects.repository.preview.sheet" as never)}
-      variant="side"
+      variant="form"
     >
       <PreviewCommandForm
         repository={repository}
@@ -32,6 +32,6 @@ export function PreviewCommandSheet(
         onCancel={onClose}
         onReload={onReload}
       />
-    </UI.Sheet>
+    </UI.Dialog>
   );
 }

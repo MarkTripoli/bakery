@@ -123,7 +123,7 @@ export function MachineRepair(
                     translate={translate}
                   />
                   <UI.Inline gap="compact">
-                    <UI.Button variant="text" onClick={() => setByHand(true)}>
+                    <UI.Button variant="quiet" onClick={() => setByHand(true)}>
                       {translate("machines.repair.byHand" as never)}
                     </UI.Button>
                   </UI.Inline>

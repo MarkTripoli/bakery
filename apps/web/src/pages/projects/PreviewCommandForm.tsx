@@ -138,7 +138,7 @@ export function PreviewCommandForm(
             tone="error"
             action={writes.failure === "conflict"
               ? (
-                <UI.Button variant="text" onClick={() => void reload()}>
+                <UI.Button variant="quiet" onClick={() => void reload()}>
                   {translate("projects.repository.preview.reload" as never)}
                 </UI.Button>
               )
