@@ -82,6 +82,19 @@ test.describe("the Preview card on a repository", () => {
     await shot(page, "preview-card-none");
   });
 
+  test("before the files were read it says nothing is known yet and asks for the command", async ({ page }) => {
+    await open(page, { previewCommand: "unseen" });
+    await expect(card(page).getByTestId("preview-command-none")).toHaveText(
+      "No preview command yet. Bakery hasn't read this repository's package.json yet, so set the command Bakery should run.",
+    );
+    await expect(card(page).getByTestId("preview-command-unreadable"))
+      .toHaveCount(0);
+    await expect(
+      card(page).getByRole("button", { name: "Set the command" }),
+    ).toBeVisible();
+    await shot(page, "preview-card-unseen");
+  });
+
   test("while the command loads the card shows one skeleton row", async ({ page }) => {
     await repositoryFixture(page, WORLD);
     let release = () => {};

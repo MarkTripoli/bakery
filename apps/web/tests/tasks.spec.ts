@@ -3787,6 +3787,9 @@ test("Preview says the machine is offline and Start again asks once more", async
   await expect(panel).toContainText(
     "build-box is offline, so the preview can't start.",
   );
+  await expect(panel).toContainText(
+    "Bakery checked again, and it's still offline. When it's back online, start the preview again.",
+  );
   await expect(panel.locator('[data-ui-region="tool-preview-start-failure"]'))
     .toHaveCount(0);
   await windowStill(page, "task-preview-offline-after-start-again");
@@ -3935,6 +3938,11 @@ for (const role of ["admin", "member"] as const) {
     await expect(panel.getByRole("button", { name: "Open in a new tab" }))
       .toHaveCount(0);
     await expect(panel.getByRole("alert")).toHaveCount(1);
+    await expect(panel.getByRole("button", { name: "Reload the preview" }))
+      .toHaveCount(0);
+    await expect(panel.getByLabel("Preview width")).toHaveCount(0);
+    await expect(panel.getByText("localhost:5173")).toHaveCount(0);
+    await expect(panel.getByRole("button", { name: "Stop" })).toBeVisible();
     expect(seen.accesses).toBeGreaterThan(0);
     await windowStill(page, `task-preview-no-origin-${role}`);
   });

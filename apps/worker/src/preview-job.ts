@@ -463,7 +463,7 @@ async function runPreview(context: RunContext): Promise<ExecutionOutcome> {
       failureDetail: null,
       port,
     });
-    if (answer === "stopped") return await canceled();
+    if (answer === "stopped") return await stoppedByPerson();
     return await fail(
       "tunnel_failed",
       "The preview connection to Bakery dropped.",

@@ -7,6 +7,7 @@ import {
 } from "../helpers/deterministic-checks/runner-fixture.ts";
 import { localAssignment } from "../helpers/worker-execution/recovery-support.ts";
 import type { WorkerExecutor } from "../../apps/worker/src/executor.ts";
+import { exitCodeOf } from "../../apps/web/src/pages/task-tools/task-preview-state.ts";
 import {
   createPreviewExecutor,
   PREVIEW_RUN_ACTION,
@@ -330,6 +331,7 @@ test("a command that exits reports the exit code and its output", async () => {
   assertEquals(failure.phase, "failed");
   assertEquals(failure.failureCode, "command_exited");
   assertEquals(failure.failureDetail, "The command exited with code 3.");
+  assertEquals(exitCodeOf(failure.failureDetail), 3);
   assert(String(failure.logTail).includes("boot failed with [redacted]"));
   assert(!String(failure.logTail).includes("super-secret-token"));
   assertEquals(recorded.events, []);
@@ -367,7 +369,7 @@ test("a tunnel that will not open fails the preview before anything registers", 
   assertEquals(recorded.events, ["tunnel"]);
 });
 
-test("a tunnel the server closes because a person stopped the preview ends as canceled, not failed", async () => {
+test("a tunnel the server closes because a person stopped the preview ends as stopped, not failed", async () => {
   const { assignment, executor, recorded, pidFile } = await fixture((file) =>
     longRunning(true, file)
   );
@@ -379,7 +381,10 @@ test("a tunnel the server closes because a person stopped the preview ends as ca
     assignment,
     new AbortController().signal,
   );
-  assertEquals(outcome.status, "canceled");
+  assertEquals(outcome, {
+    status: "completed",
+    result: { reason: "stopped" },
+  });
   assert(
     recorded.progress.every((progress) => progress.phase !== "failed"),
     "a stop is not recorded as a failure",

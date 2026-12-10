@@ -251,11 +251,14 @@ export function PreviewOffline(
   }>,
 ) {
   const message = useMessage();
+  const [pressed, setPressed] = useState(false);
   return (
     <UI.ErrorState
       data-ui-region="tool-preview-offline"
       title={message("offline", { machine })}
-      description={message("offline.next")}
+      description={message(
+        pressed && !pending ? "offline.checkedAgain" : "offline.next",
+      )}
       action={
         <UI.Stack gap="standard">
           <StartFailureNotice
@@ -265,7 +268,10 @@ export function PreviewOffline(
           <UI.Button
             variant="primary"
             state={pending ? "loading" : "default"}
-            onClick={onStartAgain}
+            onClick={() => {
+              setPressed(true);
+              onStartAgain();
+            }}
           >
             {message("startAgain")}
           </UI.Button>
@@ -411,37 +417,42 @@ export function PreviewReady(
   };
   const address = start.port === null ? "" : `localhost:${start.port}`;
   const widths: readonly PreviewWidth[] = ["fit", "laptop", "phone"];
+  const showsFrame = frame.kind !== "notConfigured";
   return (
     <UI.Stack gap="compact" data-ui-region="tool-preview-ready">
-      <UI.Inline gap="compact">
-        <UI.IconButton
-          label={message("ready.reload")}
-          variant="compact"
-          onClick={() => setAttempt(attempt + 1)}
-        >
-          <UI.IconGlyph name="refresh" />
-        </UI.IconButton>
-        <UI.DataText
-          variant="code"
-          fit
-          aria-label={message("ready.address")}
-        >
-          {address}
-        </UI.DataText>
-        {phone ? null : (
-          <UI.SegmentedControl
-            aria-label={message("ready.width")}
-            name={`${frameName}-width`}
-            value={width}
-            onChange={(value) =>
-              setWidth(widths.find((option) => option === value) ?? "fit")}
-            options={widths.map((option) => ({
-              value: option,
-              label: message(`ready.width.${option}`),
-            }))}
-          />
-        )}
-      </UI.Inline>
+      {showsFrame
+        ? (
+          <UI.Inline gap="compact">
+            <UI.IconButton
+              label={message("ready.reload")}
+              variant="compact"
+              onClick={() => setAttempt(attempt + 1)}
+            >
+              <UI.IconGlyph name="refresh" />
+            </UI.IconButton>
+            <UI.DataText
+              variant="code"
+              fit
+              aria-label={message("ready.address")}
+            >
+              {address}
+            </UI.DataText>
+            {phone ? null : (
+              <UI.SegmentedControl
+                aria-label={message("ready.width")}
+                name={`${frameName}-width`}
+                value={width}
+                onChange={(value) =>
+                  setWidth(widths.find((option) => option === value) ?? "fit")}
+                options={widths.map((option) => ({
+                  value: option,
+                  label: message(`ready.width.${option}`),
+                }))}
+              />
+            )}
+          </UI.Inline>
+        )
+        : null}
       <UI.Inline gap="compact" variant="trailing">
         <UI.StatusDot tone="success" size="small" role="status">
           {message("ready.status", {
@@ -451,13 +462,13 @@ export function PreviewReady(
           })}
         </UI.StatusDot>
         <UI.Inline gap="compact">
-          {frame.kind === "notConfigured"
-            ? null
-            : (
+          {showsFrame
+            ? (
               <UI.Button variant="quiet" onClick={() => void openTab()}>
                 {message("ready.openTab")}
               </UI.Button>
-            )}
+            )
+            : null}
           <UI.Button
             variant="secondary"
             state={pending ? "loading" : "default"}
