@@ -266,6 +266,8 @@ export type IntegrationResourcePage =
   ClientOutputMap["Page<IntegrationResource>"];
 export type IntegrationResourceQuery =
   ClientInputMap["IntegrationResourceQuery"];
+export type IntegrationConnectionCreate =
+  ClientInputMap["IntegrationConnectionCreate"];
 export type IntegrationConnectionUpdate =
   ClientInputMap["IntegrationConnectionUpdate"];
 export type IntegrationResourceUpdate =
@@ -561,6 +563,7 @@ export type RepositoryCheckHostEntry =
   RepositoryCheckHostsResponse["hosts"][number];
 export type RepositoryPreviewCommandResponse =
   ClientOutputMap["RepositoryPreviewCommand"];
+export type PreviewStartResponse = ClientOutputMap["PreviewStart"];
 /** The rules in force for one repository, each with where it came from, and what could check them. */
 export type RepositoryEffectiveRulesResponse =
   ClientOutputMap["RepositoryEffectiveRules"];
@@ -2251,7 +2254,12 @@ export type BakeryApiClient = {
       readonly cursor?: string;
       readonly signal?: AbortSignal;
     }) => Promise<ApiResult<IntegrationConnectionPage>>;
-    /** `PATCH /v1/integration-connections/:id`: enable, disable or rename. */
+    readonly create: (options: {
+      readonly organizationId: string;
+      readonly input: IntegrationConnectionCreate;
+      readonly idempotencyKey: string;
+      readonly signal?: AbortSignal;
+    }) => Promise<ApiResult<IntegrationConnection>>;
     readonly update: (options: {
       readonly organizationId: string;
       readonly id: string;
@@ -3284,6 +3292,23 @@ export type BakeryApiClient = {
     readonly idempotencyKey: string;
     readonly signal?: AbortSignal;
   }) => Promise<ApiResult<RepositoryPreviewCommandResponse>>;
+  readonly getTaskPreview: (options: {
+    readonly organizationId: string;
+    readonly taskId: string;
+    readonly signal?: AbortSignal;
+  }) => Promise<ApiResult<PreviewStartResponse>>;
+  readonly startTaskPreview: (options: {
+    readonly organizationId: string;
+    readonly taskId: string;
+    readonly idempotencyKey: string;
+    readonly signal?: AbortSignal;
+  }) => Promise<ApiResult<PreviewStartResponse>>;
+  readonly stopTaskPreview: (options: {
+    readonly organizationId: string;
+    readonly taskId: string;
+    readonly idempotencyKey: string;
+    readonly signal?: AbortSignal;
+  }) => Promise<ApiResult<PreviewStartResponse>>;
   readonly createRepositoryProfile: (options: {
     readonly organizationId: string;
     readonly repositoryId: string;
@@ -6855,6 +6880,21 @@ export function createBakeryApiClient({
     },
 
     integrationConnections: {
+      async create(options) {
+        try {
+          return {
+            ok: true,
+            data: await scoped(options.organizationId).actions[
+              "integrationConnections.create"
+            ](options.input, {
+              idempotencyKey: options.idempotencyKey,
+              signal: options.signal,
+            }),
+          };
+        } catch (error) {
+          return failed(error);
+        }
+      },
       async get(options) {
         try {
           return {
@@ -10587,6 +10627,51 @@ export function createBakeryApiClient({
             idempotencyKey: options.idempotencyKey,
             signal: options.signal,
           },
+        );
+        return { ok: true, data };
+      } catch (error) {
+        return failed(error);
+      } finally {
+        organizationId = undefined;
+      }
+    },
+
+    async getTaskPreview(options) {
+      organizationId = options.organizationId;
+      try {
+        const data = await client.actions["taskPreview.get"](
+          { id: options.taskId },
+          { signal: options.signal },
+        );
+        return { ok: true, data };
+      } catch (error) {
+        return failed(error);
+      } finally {
+        organizationId = undefined;
+      }
+    },
+
+    async startTaskPreview(options) {
+      organizationId = options.organizationId;
+      try {
+        const data = await client.actions["taskPreview.start"](
+          { id: options.taskId },
+          { idempotencyKey: options.idempotencyKey, signal: options.signal },
+        );
+        return { ok: true, data };
+      } catch (error) {
+        return failed(error);
+      } finally {
+        organizationId = undefined;
+      }
+    },
+
+    async stopTaskPreview(options) {
+      organizationId = options.organizationId;
+      try {
+        const data = await client.actions["taskPreview.stop"](
+          { id: options.taskId },
+          { idempotencyKey: options.idempotencyKey, signal: options.signal },
         );
         return { ok: true, data };
       } catch (error) {

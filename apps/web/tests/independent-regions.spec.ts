@@ -16,7 +16,7 @@ const WORLD: Options = {
 
 const ORGANIZATION_ROW =
   '[data-library-id="00000000-0000-4000-8000-000000000010"]';
-const BUILT_IN_ROW = "[data-library-id=fixed-coding]";
+const BUILT_IN_ROW = "a[href='/library/built-in/fixed-coding']";
 
 async function holdRequest(page: Page, pathname: string) {
   let release!: () => void;

@@ -1,5 +1,5 @@
 {
-  "revision": "040f6af9007b76fc43faaaa3bfda9f8e907981200315b298a358df7c61c4bf88",
+  "revision": "935c47a7f57bce7f9c344fca2bb2a06d620076a46e43ce2bf9588d6423c4ced0",
   "schemaVersion": 1,
   "owner": "Mark Tripoli",
   "rules": [
@@ -19314,6 +19314,155 @@
       }
     },
     {
+      "id": "ui.presetTiles",
+      "name": "PresetTiles",
+      "description": "Renders a short list of presets as linked tiles in a grid, each with a title, one line, an optional glyph and an optional tag at its foot.",
+      "level": "molecule",
+      "owner": "Mark Tripoli",
+      "storyTitle": "Bakery/Molecules/PresetTiles",
+      "usage": {
+        "whenToUse": "Offer a few built-in presets as tiles that each open their own page, as on the Library Workflows tab.",
+        "whenNotToUse": "Do not use to choose one option of a group; use ui.presetOption. Do not use for a long list or for rows of a table.",
+        "ruleIds": [
+          "ui.semantic-import",
+          "ui.layout-containment",
+          "ui.accessible-control",
+          "ui.translated-copy"
+        ],
+        "alternatives": [
+          {
+            "when": "choosing one preset of a short list",
+            "use": "ui.presetOption"
+          },
+          {
+            "when": "a list of places with a live summary",
+            "use": "ui.settingsIndexRow"
+          }
+        ],
+        "replacesElements": [],
+        "allowedLevels": [
+          "molecule",
+          "organism",
+          "template",
+          "page",
+          "app"
+        ]
+      },
+      "variants": [
+        "grid"
+      ],
+      "states": [
+        "default"
+      ],
+      "themes": [
+        "light",
+        "dark"
+      ],
+      "layoutProfiles": [
+        "sheet",
+        "pane",
+        "rail"
+      ],
+      "pointerProfiles": [
+        "coarse",
+        "fine"
+      ],
+      "requirementIds": [
+        "theme.paired",
+        "layout.reflow",
+        "pointer.independent",
+        "a11y.semantic-focus",
+        "i18n.translated-logical"
+      ],
+      "requiredCases": [
+        {
+          "id": "contract",
+          "description": "Exercises the documented PresetTiles variants and observable states across required contexts.",
+          "variants": [
+            "grid"
+          ],
+          "states": [
+            "default"
+          ],
+          "baselineIds": []
+        }
+      ],
+      "evidenceRefs": [
+        "design.frontend"
+      ],
+      "status": "implemented",
+      "coverage": {
+        "automated": {
+          "theme:light": [
+            "runtime:ui.presetTiles.contract.desktop-light-fine"
+          ],
+          "theme:dark": [
+            "suite:storybook.canonical-dark-axe"
+          ],
+          "layout:sheet": [
+            "suite:storybook.canonical-reflow"
+          ],
+          "layout:pane": [
+            "suite:storybook.canonical-reflow"
+          ],
+          "layout:rail": [
+            "runtime:ui.presetTiles.contract.desktop-light-fine"
+          ],
+          "pointer:fine": [
+            "runtime:ui.presetTiles.contract.desktop-light-fine"
+          ],
+          "pointer:coarse": [
+            "suite:storybook.coarse-targets"
+          ]
+        },
+        "notApplicable": {},
+        "visualContexts": [
+          "desktop-light-fine"
+        ]
+      },
+      "paper": [],
+      "paperAbsentReason": "Designed in the approved 2026-12-07 Library screen and the full-app audit L1, not in Paper; the Paper manifests have no preset tile grid.",
+      "a11y": {
+        "role": "list",
+        "accessibleName": "aria-label",
+        "keyboard": [
+          "Tab moves between tiles",
+          "Enter opens the focused tile"
+        ],
+        "targetSize": "min 44px (coarse pointer)",
+        "notes": "Each tile is one link whose text is its title, line and tag."
+      },
+      "tokens": [
+        "--border",
+        "--border-default",
+        "--card",
+        "--card-foreground",
+        "--card-sheen",
+        "--corner-lg",
+        "--corner-md",
+        "--focus-offset",
+        "--focus-width",
+        "--font-ui",
+        "--frost-card",
+        "--muted-foreground",
+        "--panel-shadow",
+        "--raised",
+        "--space-0",
+        "--space-0-5",
+        "--space-1-5",
+        "--space-2",
+        "--space-3",
+        "--space-4",
+        "--space-5",
+        "--step-body",
+        "--step-body-leading",
+        "--step-weight-medium",
+        "--subtle",
+        "--target-coarse",
+        "--text-small"
+      ]
+    },
+    {
       "id": "ui.taskComposerForm",
       "name": "TaskComposerForm",
       "description": "Asks what the agent should do in one prompt box with files, a repository picker and optional settings, names every server setup reason once, and reports submit, retry and discard intent without owning a request.",
@@ -23124,6 +23273,120 @@
         ]
       },
       "paperAbsentReason": "Designed in the UX design comment on issue 76 (revision 5), not in Paper; the Paper manifests have no plugin page frame."
+    },
+    {
+      "id": "ui.previewFrame",
+      "name": "PreviewFrame",
+      "description": "The frame a task's running app is shown in, on the app's own separate origin; it fills its parent and can lay the page out at a device width, shrunk to fit.",
+      "level": "organism",
+      "owner": "Mark Tripoli",
+      "storyTitle": "Bakery/Organisms/PreviewFrame",
+      "usage": {
+        "whenToUse": "Show the running app of a task inside the task's Preview tab, once a one-use grant has been posted into it by name.",
+        "whenNotToUse": "Do not show a page that Bakery or a plugin made, or an address the person typed: the frame trusts its content as an app of its own, and its origin must be the separate preview origin.",
+        "ruleIds": [
+          "ui.semantic-import",
+          "ui.layout-containment",
+          "ui.accessible-control",
+          "ui.translated-copy"
+        ],
+        "alternatives": [],
+        "replacesElements": [
+          "iframe"
+        ],
+        "allowedLevels": [
+          "organism",
+          "template",
+          "page",
+          "app"
+        ]
+      },
+      "paper": [],
+      "a11y": {
+        "role": "none",
+        "accessibleName": "aria-label",
+        "keyboard": [
+          "Tab moves into the page and out of it in order."
+        ],
+        "notes": "The frame's accessible name is supplied by the caller (as its title). The page inside cannot change it, and it has no sign-in or storage of Bakery's."
+      },
+      "tokens": [
+        "--border-none",
+        "--color-canvas"
+      ],
+      "variants": [
+        "default"
+      ],
+      "states": [
+        "default"
+      ],
+      "themes": [
+        "light",
+        "dark"
+      ],
+      "layoutProfiles": [
+        "sheet",
+        "pane",
+        "rail"
+      ],
+      "pointerProfiles": [
+        "coarse",
+        "fine"
+      ],
+      "requirementIds": [
+        "theme.paired",
+        "layout.reflow",
+        "pointer.independent",
+        "a11y.semantic-focus",
+        "i18n.translated-logical"
+      ],
+      "requiredCases": [
+        {
+          "id": "contract",
+          "description": "A running app shown fit to the space and again laid out at a laptop width.",
+          "variants": [
+            "default"
+          ],
+          "states": [
+            "default"
+          ],
+          "baselineIds": []
+        }
+      ],
+      "evidenceRefs": [
+        "design.components"
+      ],
+      "status": "implemented",
+      "coverage": {
+        "automated": {
+          "theme:light": [
+            "runtime:ui.previewFrame.contract.desktop-light-fine"
+          ],
+          "theme:dark": [
+            "suite:storybook.canonical-dark-axe"
+          ],
+          "layout:sheet": [
+            "suite:storybook.canonical-reflow"
+          ],
+          "layout:pane": [
+            "suite:storybook.canonical-reflow"
+          ],
+          "layout:rail": [
+            "runtime:ui.previewFrame.contract.desktop-light-fine"
+          ],
+          "pointer:fine": [
+            "runtime:ui.previewFrame.contract.desktop-light-fine"
+          ],
+          "pointer:coarse": [
+            "suite:storybook.coarse-targets"
+          ]
+        },
+        "notApplicable": {},
+        "visualContexts": [
+          "desktop-light-fine"
+        ]
+      },
+      "paperAbsentReason": "Designed in the UX design comment on issue 1423, not in Paper; the Paper manifests have no preview frame."
     },
     {
       "id": "ui.paneSection",

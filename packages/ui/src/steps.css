@@ -156,6 +156,21 @@
   white-space: normal;
 }
 
+@media (min-width: 744px) {
+  .ui-step-item {
+    align-items: center;
+    min-block-size: calc(
+      var(--target-min, var(--target-coarse)) + var(--space-5)
+    );
+    padding-block: var(--space-3);
+  }
+
+  .ui-step-item__action,
+  .ui-step-item__mark {
+    margin-block-start: var(--space-0);
+  }
+}
+
 @media (max-width: 743px) {
   .ui-step-item {
     grid-template-columns: calc(var(--space-5) + var(--space-2)) minmax(0, 1fr);

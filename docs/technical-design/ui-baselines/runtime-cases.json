@@ -1481,6 +1481,13 @@
       "context": "desktop-light-fine"
     },
     {
+      "id": "ui.previewFrame.contract.desktop-light-fine",
+      "catalogId": "ui.previewFrame",
+      "requiredCaseId": "contract",
+      "storyId": "bakery-organisms-previewframe--contract",
+      "context": "desktop-light-fine"
+    },
+    {
       "id": "ui.providerMark.contract.desktop-light-fine",
       "catalogId": "ui.providerMark",
       "requiredCaseId": "contract",
@@ -1979,6 +1986,13 @@
       "requiredCaseId": "contract",
       "storyId": "bakery-molecules-presetoption--contract",
       "context": "system-dark"
+    },
+    {
+      "id": "ui.presetTiles.contract.desktop-light-fine",
+      "catalogId": "ui.presetTiles",
+      "requiredCaseId": "contract",
+      "storyId": "bakery-molecules-presettiles--contract",
+      "context": "desktop-light-fine"
     },
     {
       "id": "ui.qrCode.contract.desktop-light-fine",

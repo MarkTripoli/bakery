@@ -59,62 +59,25 @@ for (
     const dialog = (page: Page) =>
       page.getByRole("dialog", { name: "Make a copy" });
 
-    test("a built-in row's name opens its page and an administrator can make a copy of it; a member cannot", async ({ page }) => {
+    test("a built-in tile opens its page, says it is locked, and offers no copy on the list", async ({ page }) => {
       await open(page, WORLD, "/library");
-      const row = builtIn(page).locator("[data-library-id=fixed-coding]");
-      await expect(row.getByRole("link", { name: "Fixed coding" }))
-        .toHaveAttribute("href", "/library/built-in/fixed-coding");
-      await expect(
-        row.getByRole("button", { name: "Make a copy of Fixed coding" }),
-      ).toBeVisible();
-      // Organization rows keep their one Open button and gain nothing.
-      await expect(
-        page.getByTestId("library-organization").getByRole("button", {
-          name: /Make a copy/,
-        }),
-      ).toHaveCount(0);
-      // The button sits at the end of the name's line at its label's width on
-      // a wide screen, and spans the row under the text on a phone.
-      for (
-        const target of [
-          row.getByRole("button", { name: "Make a copy of Fixed coding" }),
-          page.getByTestId("library-organization").getByRole("button", {
-            name: "Open Release train",
-          }),
-        ]
-      ) {
-        const button = (await target.boundingBox())!;
-        const item =
-          (await target.locator("xpath=ancestor::*[@role='listitem']")
-            .boundingBox())!;
-        if (viewport.name === "desktop") {
-          expect(button.width).toBeLessThan(260);
-          expect(button.y).toBeLessThan(item.y + 60);
-          expect(button.x + button.width).toBeGreaterThan(
-            item.x + item.width - 8,
-          );
-        } else {
-          expect(button.width).toBeGreaterThan(item.width - 8);
-        }
-      }
+      const tile = builtIn(page).getByRole("link", { name: /Fixed coding/ });
+      await expect(tile).toHaveAttribute(
+        "href",
+        "/library/built-in/fixed-coding",
+      );
+      await expect(tile).toContainText("Locked");
+      await expect(page.getByRole("button", { name: /Make a copy/ }))
+        .toHaveCount(0);
       await page.mouse.move(700, 700);
       await shot(page, "library-built-in-rows");
-    });
-
-    test("Escape on Make a copy closes it and returns focus to the row's button", async ({ page }) => {
-      await open(page, WORLD, "/library");
-      const button = builtIn(page).locator("[data-library-id=fixed-coding]")
-        .getByRole("button", { name: "Make a copy of Fixed coding" });
-      await button.click();
-      await expect(dialog(page)).toBeVisible();
-      await page.keyboard.press("Escape");
-      await expect(dialog(page)).toHaveCount(0);
-      await expect(button).toBeFocused();
+      await tile.click();
+      await expect(page).toHaveURL(/\/library\/built-in\/fixed-coding$/);
     });
 
     test("a member sees the built-in rows without Make a copy", async ({ page }) => {
       await open(page, { ...WORLD, role: "developer" }, "/library");
-      await expect(builtIn(page).getByRole("link", { name: "Fixed coding" }))
+      await expect(builtIn(page).getByRole("link", { name: /Fixed coding/ }))
         .toBeVisible();
       await expect(builtIn(page).getByRole("button", { name: /Make a copy/ }))
         .toHaveCount(0);
@@ -219,13 +182,15 @@ for (
       );
     });
 
-    test("Make a copy from the list does the same from a built-in row", async ({ page }) => {
+    test("New workflow asks for a name and a starting point, then creates the draft and opens it", async ({ page }) => {
       const seen = await open(page, WORLD, "/library");
-      await builtIn(page).locator("[data-library-id=fixed-coding]").getByRole(
-        "button",
-        { name: "Make a copy of Fixed coding" },
-      ).click();
-      await dialog(page).getByRole("button", { name: "Make a copy" }).click();
+      await page.getByRole("button", { name: "New workflow" }).click();
+      const form = page.getByRole("dialog", { name: "New workflow" });
+      await form.getByRole("textbox", { name: "Name" }).fill(
+        "Fixed coding copy",
+      );
+      await form.getByRole("radio", { name: /Fixed coding/ }).first().check();
+      await form.getByRole("button", { name: "Create workflow" }).click();
       await expect(page).toHaveURL(/\/library\/workflows\/[0-9a-f-]{36}$/);
       expect(seen.created.map((row) => row.slug)).toEqual([
         "fixed-coding-copy",
@@ -405,7 +370,7 @@ for (
       await page.mouse.move(700, 700);
       await shot(page, "copy-half-made-row");
       // Its page says it has no versions yet.
-      await row.getByRole("button", { name: /Open Fixed coding \(copy\)/ })
+      await row.getByRole("link", { name: /Open Fixed coding \(copy\)/ })
         .click();
       await expect(page.getByTestId("workflow-page")).toContainText(
         "This workflow has no versions yet.",

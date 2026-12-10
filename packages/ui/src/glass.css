@@ -10,6 +10,12 @@
   flex-direction: column;
   min-inline-size: 0;
 }
+.ui-panel:has(.ui-help-tip) {
+  backdrop-filter: none;
+}
+.ui-panel > .ui-description-list:last-child > .ui-description-item:last-child {
+  border-block-end: var(--border-none);
+}
 .ui-panel[data-state="padded"] {
   gap: var(--space-3);
   padding: var(--space-4) var(--space-5) var(--space-5);
@@ -73,6 +79,15 @@
   > [role="listitem"]:last-child
   > .ui-list-row
   > .ui-list-row__control {
+  border-block-end: var(--border-none);
+  border-end-end-radius: var(--corner-lg);
+  border-end-start-radius: var(--corner-lg);
+}
+.ui-panel[data-state="flush"] > .ui-settings-index-row:first-child {
+  border-start-end-radius: var(--corner-lg);
+  border-start-start-radius: var(--corner-lg);
+}
+.ui-panel[data-state="flush"] > .ui-settings-index-row:last-child {
   border-block-end: var(--border-none);
   border-end-end-radius: var(--corner-lg);
   border-end-start-radius: var(--corner-lg);
