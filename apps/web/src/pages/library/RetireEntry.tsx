@@ -73,7 +73,7 @@ export function RetireEntry(
         <UI.Button
           autoFocus={kept.current}
           type="button"
-          variant="quiet"
+          variant="text"
           onClick={() => setAsking(true)}
         >
           {translate("library.seatMemory.retire")}
