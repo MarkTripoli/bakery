@@ -136,6 +136,33 @@ function errorCode(message: string): string | undefined {
     : undefined;
 }
 
+const FAULT_SITE_FRAME =
+  /^\s+at (?:(\S+) \()?(?:.*[\\/])?([\w.-]+:\d+):\d+\)?$/;
+const SAFE_NAME = /^[A-Za-z][\w$.]{0,63}$/;
+const SAFE_SYSTEM_CODE = /^E[A-Z0-9_]{1,31}$/;
+
+function failureSite(error: unknown): Record<string, string> {
+  if (!(error instanceof Error)) return {};
+  const site: Record<string, string> = {};
+  if (SAFE_NAME.test(error.name)) site.errorName = error.name;
+  const system = error as { code?: unknown; syscall?: unknown };
+  if (
+    typeof system.code === "string" && SAFE_SYSTEM_CODE.test(system.code)
+  ) site.errorSystemCode = system.code;
+  if (typeof system.syscall === "string" && SAFE_NAME.test(system.syscall)) {
+    site.errorSyscall = system.syscall;
+  }
+  const frame = (error.stack ?? "").split("\n")
+    .map((line) => FAULT_SITE_FRAME.exec(line))
+    .find((match) => match !== null);
+  if (frame) {
+    site.errorSite = frame[1] !== undefined && SAFE_NAME.test(frame[1])
+      ? `${frame[1]} ${frame[2]}`
+      : frame[2]!;
+  }
+  return site;
+}
+
 function boundedSupervisorFault(error: unknown): string {
   const text = error instanceof WorkerRequestError
     ? error.diagnostic ?? `${error.code}:${error.status ?? "unknown"}`
@@ -951,11 +978,13 @@ export async function executeAssignment(
       const code = error instanceof Error
         ? errorCode(error.message)
         : undefined;
-      if (!signal.aborted && code !== undefined) {
+      if (!signal.aborted) {
         console.warn(JSON.stringify({
           component: "worker-supervisor",
           event: "executor_failed",
-          code,
+          action: assignment.action,
+          ...(code === undefined ? {} : { code }),
+          ...failureSite(error),
         }));
       }
       outcome = signal.aborted
