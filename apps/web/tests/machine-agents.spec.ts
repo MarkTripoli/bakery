@@ -1632,7 +1632,7 @@ test.describe("the Accounts tab", () => {
     await still(page, "machine-accounts-mine-signed-in");
   });
 
-  test("a signed-out account is said once, by its row, which offers the one Sign in again and opens on the who-can-read step", async ({ page }) => {
+  test("a signed-out account is named by the banner and by its row, which offers the one Sign in again and opens on the who-can-read step", async ({ page }) => {
     const w = signedInWorld({
       bindings: [
         binding({
@@ -1645,7 +1645,8 @@ test.describe("the Accounts tab", () => {
     await open(page, w, accountsPath);
     await expect(sectionEntry(page, "Accounts")).toBeAttached();
     await expect(page.getByRole("tab", { name: /signed out/ })).toHaveCount(0);
-    await expect(banner(page)).toHaveCount(0);
+    await expect(banner(page)).toBeVisible();
+    await expect(banner(page).getByRole("button")).toHaveCount(0);
     await expect(page.getByRole("button", { name: /^Sign in/ })).toHaveCount(1);
     const line = accountRow(page, "claude");
     await expect(line.getByText("Signed out", { exact: true })).toBeVisible();
@@ -1702,7 +1703,7 @@ test.describe("the Accounts tab", () => {
     await still(page, "machine-accounts-not-signed-in");
   });
 
-  test("on another tab the banner points to Accounts, and an account never checked says so", async ({ page }) => {
+  test("on another tab the banner points to Accounts; on Accounts it stays and the button goes", async ({ page }) => {
     const w = world();
     await open(page, w);
     await expect(banner(page)).toBeVisible();
@@ -1715,7 +1716,8 @@ test.describe("the Accounts tab", () => {
     await expect(page).toHaveURL(
       new RegExp(`/machines/${MACHINE_ID}/accounts$`),
     );
-    await expect(banner(page)).toHaveCount(0);
+    await expect(banner(page)).toBeVisible();
+    await expect(banner(page).getByRole("button")).toHaveCount(0);
     if (page.viewportSize()!.width > 743) {
       await expect(accountRow(page, "claude")).toContainText("Not checked yet");
     }

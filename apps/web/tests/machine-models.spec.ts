@@ -478,7 +478,7 @@ test.describe("machine page: Models tab", () => {
     } else {
       // The model column takes the spare width, so a note does not wrap to three lines.
       const cell = row(page, "wobbly").locator("td").first();
-      expect((await cell.boundingBox())!.width).toBeGreaterThan(280);
+      expect((await cell.boundingBox())!.width).toBeGreaterThan(300);
       // A turned-off row is quiet.
       await expect(row(page, "off")).toHaveAttribute("data-muted", "true");
     }

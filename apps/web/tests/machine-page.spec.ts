@@ -425,6 +425,10 @@ function worker(f: Fixture) {
 }
 
 const banner = (page: Page) => page.getByTestId("machine-problem-banner");
+const setUpAgain = (page: Page) =>
+  page.getByTestId("machine-detail-page").getByRole("button", {
+    name: "Set up again",
+  });
 const openChecks = async (page: Page) => {
   await openMachineSection(page, "Checks and software");
 };
@@ -524,6 +528,32 @@ test.describe("machine page: states", () => {
     await expect(loading).toHaveCount(0);
   });
 
+  test("a person without access to machines is told so, with no page behind it", async ({ page }) => {
+    await open(page, fixture());
+    await expect(page.getByTestId("machine-about")).toBeVisible();
+    await page.route(
+      (url) => url.pathname === `/v1/workers/${MACHINE_ID}`,
+      (route) =>
+        route.fulfill({
+          status: 403,
+          contentType: "application/problem+json",
+          body: JSON.stringify({
+            type: "about:blank",
+            title: "Forbidden",
+            status: 403,
+            code: "AUTH_FORBIDDEN",
+            detail: "Refused.",
+          }),
+        }),
+    );
+    await page.reload();
+    await expect(page.getByTestId("no-access")).toContainText(
+      "You don’t have access to Machines",
+    );
+    await expect(page.getByTestId("machine-about")).toHaveCount(0);
+    await shot(page, "machine-page-no-access");
+  });
+
   test("a long check reason is clamped and can be shown whole", async ({ page }) => {
     const reason = Array.from(
       { length: 40 },
@@ -594,14 +624,6 @@ test.describe("machine page: the one banner", () => {
       title: "It takes no new work and stops once its current work is done.",
       body: null,
       fix: "Take work again",
-      tone: "information",
-    },
-    {
-      name: "retired",
-      facts: { status: "revoked", desiredMode: "revoked" },
-      title: "It no longer takes work.",
-      body: "Set it up again to use it.",
-      fix: "Set up again",
       tone: "information",
     },
   ];
@@ -1068,9 +1090,8 @@ test.describe("machine page: mode and Retire", () => {
     await page.getByRole("alertdialog").getByRole("button", {
       name: "Retire now",
     }).click();
-    await expect(banner(page)).toContainText(
-      "It no longer takes work.",
-    );
+    await expect(setUpAgain(page)).toBeVisible();
+    await expect(banner(page)).toHaveCount(0);
     expect(f.revokes).toHaveLength(1);
     expect(f.revokes[0]!.headers()["idempotency-key"]).toBeTruthy();
     await expect(page.getByTestId("machine-mode")).toHaveCount(0);
@@ -1102,10 +1123,10 @@ test.describe("machine page: mode and Retire", () => {
     const f = fixture({ status: "revoked", desiredMode: "revoked" });
     await page.clock.install();
     await open(page, f);
-    // One action: the banner's. No second button in the header, no word "enrollment".
+    await expect(banner(page)).toHaveCount(0);
     await expect(page.getByRole("button", { name: /Repair|enrollment/i }))
       .toHaveCount(0);
-    await banner(page).getByRole("button", { name: "Set up again" }).click();
+    await setUpAgain(page).click();
     expect(f.repairs).toHaveLength(1);
     expect(f.repairs[0]!.headers()["idempotency-key"]).toBeTruthy();
     const setup = page.getByTestId("machine-repair");
@@ -1125,13 +1146,13 @@ test.describe("machine page: mode and Retire", () => {
       "Waiting for the machine · this page updates by itself",
     );
     await expect(setup.getByText(REPAIR_CODE)).toHaveCount(0);
-    await expect(banner(page).getByRole("button", { name: "Set up again" }))
-      .toHaveCount(0);
+    await expect(setUpAgain(page)).toHaveCount(0);
     await expect(page.getByText(/setup key|worker host|Run the worker/i))
       .toHaveCount(0);
-    const bannerBox = await banner(page).boundingBox();
+    const headingBox = await page.getByTestId("machine-detail-page")
+      .getByRole("heading", { level: 1 }).boundingBox();
     const setupBox = await setup.boundingBox();
-    expect(bannerBox!.y).toBeLessThan(setupBox!.y);
+    expect(headingBox!.y).toBeLessThan(setupBox!.y);
     await shot(page, "machine-page-set-up-again");
     await page.clock.fastForward(2 * 60_000 + 1_000);
     await expect(setup.getByTestId("machine-add-status")).toHaveText(
@@ -1166,7 +1187,7 @@ test.describe("machine page: mode and Retire", () => {
       pendingRepair: true,
     });
     await open(page, f);
-    await banner(page).getByRole("button", { name: "Set up again" }).click();
+    await setUpAgain(page).click();
     await expect(
       page.getByTestId("machine-repair").locator(
         "[data-ui-component=codeBlock]",
@@ -1182,7 +1203,7 @@ test.describe("machine page: mode and Retire", () => {
     const f = fixture({ status: "revoked", desiredMode: "revoked" });
     await page.clock.install();
     await open(page, f);
-    await banner(page).getByRole("button", { name: "Set up again" }).click();
+    await setUpAgain(page).click();
     const setup = page.getByTestId("machine-repair");
     await expect(setup.locator("[data-ui-component=codeBlock]")).toBeVisible();
     f.repairState = "expired";
@@ -1282,15 +1303,13 @@ test.describe("machine page: mode and Retire", () => {
     await shot(page, "machine-page-retire-running", [], { windowOnly: true });
   });
 
-  test("a retired machine shows its header, one banner and About, with no empty Checks or Coding agents", async ({ page }) => {
+  test("a retired machine shows its header and About, with no banner and no empty Checks or Coding agents", async ({ page }) => {
     const f = fixture({ status: "revoked", desiredMode: "revoked" }, {
       system: { os: "macos", architecture: "arm64" },
     });
     await open(page, f);
     const detail = page.getByTestId("machine-detail-page");
-    await expect(banner(page)).toContainText(
-      "It no longer takes work.",
-    );
+    await expect(banner(page)).toHaveCount(0);
     await expect(
       detail.locator('[data-ui-component="badge"]').filter({
         hasText: /^Retired$/,
@@ -1304,13 +1323,13 @@ test.describe("machine page: mode and Retire", () => {
       .toHaveCount(0);
   });
 
-  test("a retired Linux machine on an unlisted processor has one banner, with the warning as a plain line under the heading", async ({ page }) => {
+  test("a retired Linux machine on an unlisted processor shows the warning as a plain line under the heading", async ({ page }) => {
     const f = fixture({ status: "revoked", desiredMode: "revoked" }, {
       system: { os: "linux", architecture: "riscv64" },
     });
     await page.clock.install();
     await open(page, f);
-    await banner(page).getByRole("button", { name: "Set up again" }).click();
+    await setUpAgain(page).click();
     const setup = page.getByTestId("machine-repair");
     const warning = setup.getByText(
       "Linux riscv64 is not a supported system yet. These are the same steps this machine was set up with.",
@@ -1330,7 +1349,7 @@ test.describe("machine page: mode and Retire", () => {
     });
     await page.clock.install();
     await open(page, f);
-    await banner(page).getByRole("button", { name: "Set up again" }).click();
+    await setUpAgain(page).click();
     const setup = page.getByTestId("machine-repair");
     await expect(setup.locator("[data-ui-component=codeBlock]")).toContainText(
       "link --server",
@@ -1345,7 +1364,7 @@ test.describe("machine page: mode and Retire", () => {
     });
     await page.clock.install();
     await open(page, f);
-    await banner(page).getByRole("button", { name: "Set up again" }).click();
+    await setUpAgain(page).click();
     const setup = page.getByTestId("machine-repair");
     await expect(setup.getByText(REPAIR_CODE)).toBeVisible();
     await expect(setup).toContainText("BAKERY_WORKER_NAME=fixture-host");
@@ -1361,12 +1380,11 @@ test.describe("machine page: mode and Retire", () => {
       system: { os: "macos", architecture: "arm64" },
     });
     await open(page, f);
-    await expect(banner(page)).toContainText(
+    await expect(page.getByTestId("machine-detail-page")).toContainText(
       "Bakery has no installer for this system yet, so this machine cannot be set up again.",
     );
-    await expect(banner(page).getByRole("button")).toHaveCount(0);
-    await expect(page.getByRole("button", { name: "Set up again" }))
-      .toHaveCount(0);
+    await expect(banner(page)).toHaveCount(0);
+    await expect(setUpAgain(page)).toHaveCount(0);
     await expect(page.getByTestId("machine-repair")).toHaveCount(0);
     expect(f.repairs).toHaveLength(0);
     await shot(page, "machine-page-retired-mac");

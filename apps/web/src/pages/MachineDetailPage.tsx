@@ -43,6 +43,8 @@ import { formatMachineDate } from "./MachinesPage.tsx";
 import { NoAccess, useAccessRefusal } from "../app/no-access.tsx";
 import { ShellActiveNavigation, ShellSlot } from "../shell/shell-slots.tsx";
 import { MachineLoading } from "./MachineLoading.tsx";
+import { useShellViewport } from "../app/responsive.ts";
+import { useNow } from "../app/use-now.ts";
 import { timeAgo } from "./batches/batch-display.ts";
 import {
   bannerBodyKey,
@@ -109,9 +111,10 @@ const BANNER_BODY: ReadonlySet<string> = new Set([
   "offline",
   "stale",
   "paused",
-  "retired",
   "needsAttention",
 ]);
+
+const CHECK_IN_REFRESH_MS = 30_000;
 
 function dateLabel(
   value: string | null | undefined,
@@ -552,7 +555,7 @@ export function MachineDetailPage(
       });
     }
   };
-  const currentMode = workerData
+  const currentMode = workerData && !isRetired
     ? controlMode(requestedMode(workerData))
     : null;
   const modeControl = isAdmin && workerData && currentMode !== null
@@ -600,6 +603,38 @@ export function MachineDetailPage(
       </UI.InlineNotice>
     )
     : null;
+  const connectivityBanner = Boolean(asyncKindForConnectivity(connectivity)) &&
+    !(browserOffline && worker.isPending);
+  const phone = useShellViewport() === "phone";
+  const now = useNow(CHECK_IN_REFRESH_MS);
+  const setUpAgain = isRetired && fix === "setUpAgain"
+    ? (
+      <UI.Button
+        variant="secondary"
+        disabled={offline}
+        onClick={() => runFix("setUpAgain")}
+      >
+        {message(translate, "machines.banner.fix.setUpAgain")}
+      </UI.Button>
+    )
+    : null;
+  const headerControl = modeControl ?? setUpAgain;
+  const workNote = needsLook === 0 ? undefined : message(
+    translate,
+    needsLookHasMore
+      ? "machines.tabs.workNeedsLookMore"
+      : "machines.tabs.workNeedsLook",
+    { count: needsLook },
+  );
+  const checksNote = blocking.failed + blocking.unchecked === 0
+    ? undefined
+    : message(
+      translate,
+      blocking.failed > 0
+        ? "machines.tabs.checksFailed"
+        : "machines.tabs.checksUnchecked",
+      { count: blocking.failed || blocking.unchecked },
+    );
   const readouts = workerData && !missing
     ? (
       <UI.Inline gap="spacious" data-ui-region="machine-readouts">
@@ -615,7 +650,7 @@ export function MachineDetailPage(
         <UI.StatTile
           label={message(translate, "machines.readout.checkIn")}
           value={workerData.lastHeartbeatAt
-            ? timeAgo(workerData.lastHeartbeatAt, Date.now(), locale)
+            ? timeAgo(workerData.lastHeartbeatAt, now, locale)
             : message(translate, "machines.never")}
         />
         {!isAdmin && currentMode !== null
@@ -687,13 +722,20 @@ export function MachineDetailPage(
                 </UI.Badge>
               )
               : null}
-            actions={modeControl}
+            actions={phone ? undefined : headerControl}
           />
         )}
         {readouts}
+        {phone ? headerControl : null}
+        {isRetired && !canSetUpAgain
+          ? (
+            <UI.Text variant="muted">
+              {message(translate, "machines.retired.noInstaller")}
+            </UI.Text>
+          )
+          : null}
         {modeNoticeLine}
-        {asyncKindForConnectivity(connectivity) &&
-            !(browserOffline && worker.isPending)
+        {connectivityBanner
           ? (
             <UI.AlertBanner
               tone={connectivity === "offline" ? "warning" : "information"}
@@ -763,7 +805,7 @@ export function MachineDetailPage(
           : workerData
           ? (
             <>
-              {reason && !signInBanner && !emptyAgentsSaysIt
+              {reason && !isRetired && !signInBanner && !emptyAgentsSaysIt
                 ? (
                   <UI.AlertBanner
                     tone={reason.kind === "checkFailed" ||
@@ -798,7 +840,6 @@ export function MachineDetailPage(
                               bannerBodyKey(
                                 reason,
                                 workerData.unsettledAttemptCount,
-                                canSetUpAgain,
                               ),
                               {
                                 count: workerData.unsettledAttemptCount ?? 0,
@@ -834,17 +875,19 @@ export function MachineDetailPage(
                   </UI.AlertBanner>
                 )
                 : null}
-              {tab !== "accounts" && ((!reason && bannerAgent) || signInBanner)
+              {!connectivityBanner && ((!reason && bannerAgent) || signInBanner)
                 ? (
                   <CodingAgentBanner
                     row={signInBanner ?? bannerAgent!}
                     translate={translate}
-                    onGoToAccounts={isRetired ? null : () =>
-                      void navigate({
-                        to: "/machines/$machineId/accounts",
-                        params: { machineId },
-                        search: {},
-                      })}
+                    onGoToAccounts={isRetired || tab === "accounts"
+                      ? null
+                      : () =>
+                        void navigate({
+                          to: "/machines/$machineId/accounts",
+                          params: { machineId },
+                          search: {},
+                        })}
                     otherAgentReady={agents.some((entry) =>
                       entry.agent !== (signInBanner ?? bannerAgent!).agent &&
                       canTakeWork(entry)
@@ -1126,32 +1169,14 @@ export function MachineDetailPage(
                   {
                     id: "work",
                     label: message(translate, "machines.tabs.work"),
-                    note: needsLook === 0 ? undefined : message(
-                      translate,
-                      needsLookHasMore
-                        ? "machines.tabs.workNeedsLookMore"
-                        : "machines.tabs.workNeedsLook",
-                      { count: needsLook },
-                    ),
-                    badge: needsLook === 0
+                    note: workNote,
+                    badge: workNote === undefined
                       ? undefined
-                      : (
-                        <UI.Badge tone="warning">
-                          {message(
-                            translate,
-                            needsLookHasMore
-                              ? "machines.tabs.workNeedsLookMore"
-                              : "machines.tabs.workNeedsLook",
-                            { count: needsLook },
-                          )}
-                        </UI.Badge>
-                      ),
+                      : <UI.Badge tone="warning">{workNote}</UI.Badge>,
                     content: tab === "work"
                       ? (
                         <MachineWork
                           machineId={machineId}
-                          slots={workerData.slots}
-                          occupied={workerData.activeAttemptCount}
                           connectivity={workerData.connectivity ?? "stale"}
                           lastHeartbeatAt={workerData.lastHeartbeatAt}
                         />
@@ -1161,30 +1186,14 @@ export function MachineDetailPage(
                   {
                     id: "checks",
                     label: message(translate, "machines.tabs.checks"),
-                    note: blocking.failed + blocking.unchecked === 0
-                      ? undefined
-                      : message(
-                        translate,
-                        blocking.failed > 0
-                          ? "machines.tabs.checksFailed"
-                          : "machines.tabs.checksUnchecked",
-                        { count: blocking.failed || blocking.unchecked },
-                      ),
-                    badge: blocking.failed + blocking.unchecked === 0
-                      ? undefined
-                      : (
-                        <UI.Badge
-                          tone={blocking.failed > 0 ? "danger" : "warning"}
-                        >
-                          {message(
-                            translate,
-                            blocking.failed > 0
-                              ? "machines.tabs.checksFailed"
-                              : "machines.tabs.checksUnchecked",
-                            { count: blocking.failed || blocking.unchecked },
-                          )}
-                        </UI.Badge>
-                      ),
+                    note: checksNote,
+                    badge: checksNote === undefined ? undefined : (
+                      <UI.Badge
+                        tone={blocking.failed > 0 ? "danger" : "warning"}
+                      >
+                        {checksNote}
+                      </UI.Badge>
+                    ),
                     content: tab === "checks"
                       ? (
                         <MachineChecks

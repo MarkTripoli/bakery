@@ -22,11 +22,7 @@ export function bannerTitle(
 export function bannerBodyKey(
   reason: MachineReason,
   unfinished: number | undefined,
-  canSetUpAgain: boolean,
 ): string {
-  if (reason.kind === "retired" && !canSetUpAgain) {
-    return "machines.banner.body.retiredNoSteps";
-  }
   if (reason.kind === "paused" && (unfinished ?? 0) > 0) {
     return "machines.banner.body.pausedWithWork";
   }

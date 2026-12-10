@@ -255,13 +255,13 @@ async function fixture(page: Page, options: Options = {}) {
 const rowsOf = (page: Page) => page.locator("[data-attempt]");
 
 test.describe("machine page: Work", () => {
-  test("shows the three numbers and the work the server says is current", async ({ page }) => {
+  test("shows the work the server says is current, and the tasks running in the header", async ({ page }) => {
     const { asked } = await fixture(page);
     await page.goto(WORK);
     await expectSectionOpen(page, "Work");
-    await expect(page.getByTestId("machine-slots")).toHaveText(
-      /Tasks at once\s*3\s*Running now\s*2\s*Free\s*1/,
-    );
+    await expect(page.getByTestId("machine-slots")).toHaveCount(0);
+    await expect(page.locator('[data-ui-region="machine-readouts"]'))
+      .toContainText(/Tasks running\s*2 of 3/);
     await expect(rowsOf(page)).toHaveCount(2);
     expect(
       asked.filter((entry) => entry.state === "now").every((entry) =>
@@ -287,12 +287,10 @@ test.describe("machine page: Work", () => {
     await still(page, "machine-work-now");
   });
 
-  test("Free never goes below zero, and does not come from the rows", async ({ page }) => {
+  test("the rows come from the list of work, not from how many slots are taken", async ({ page }) => {
     await fixture(page, { slots: 1, occupied: 3 });
     await page.goto(WORK);
-    await expect(page.getByTestId("machine-slots")).toHaveText(
-      /Tasks at once\s*1\s*Running now\s*3\s*Free\s*0/,
-    );
+    await expect(page.getByTestId("machine-slots")).toHaveCount(0);
     await expect(rowsOf(page)).toHaveCount(2);
   });
 

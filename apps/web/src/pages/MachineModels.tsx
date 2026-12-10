@@ -439,13 +439,13 @@ export function MachineModels(
                     },
                     {
                       id: "payment",
-                      width: "17%",
+                      width: "15%",
                       header: say("machines.models.col.payment"),
                       cell: (row) => quiet(row, paymentName(row)),
                     },
                     {
                       id: "state",
-                      width: "17%",
+                      width: "15%",
                       header: say("machines.models.col.state"),
                       cell: (row) => stateBadge(row),
                     },
