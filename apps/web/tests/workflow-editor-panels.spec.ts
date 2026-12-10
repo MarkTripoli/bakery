@@ -122,6 +122,48 @@ test("a phone shows a Step bar that opens the sheet and keeps the bar when close
   await expect(bar).toBeFocused();
 });
 
+test("History at 1024 opens in the side sheet", async ({ page }) => {
+  test.skip(
+    isPhone(page),
+    "the side sheet is for windows from 744px to 1279px",
+  );
+  await open(page, { width: 1024, height: 768 });
+  await page.getByRole("button", { name: "More", exact: true }).click();
+  await page.getByRole("button", { name: "History", exact: true }).click();
+  await expect(page.getByRole("dialog", { name: "Draft history" }))
+    .toBeVisible();
+  await windowStill(page, "editor-panel-history-1024");
+});
+
+test("a step with problems says so when the panel is hidden", async ({ page }) => {
+  test.skip(isPhone(page), "the hide control is for windows 1280px and wider");
+  await open(page, { width: 1440, height: 900 }, { validation: "warnings" });
+  await page.getByTestId("editor-problems").click();
+  await page.getByTestId("editor-problem-list").getByRole("button", {
+    name: "Show me",
+  }).click();
+  const panel = page.getByRole("complementary", { name: "The selected step" });
+  await expect(panel).toBeVisible();
+  await windowStill(page, "editor-panel-problems");
+  await panel.getByRole("button", { name: "Hide panel" }).click();
+  await expect(page.getByRole("button", { name: /This step has problems/ }))
+    .toBeVisible();
+  await windowStill(page, "editor-panel-problems-hidden");
+});
+
+test("a member reads a step's rows without edit controls", async ({ page }) => {
+  await open(page, isPhone(page) ? null : { width: 1440, height: 900 }, {
+    role: "developer",
+  });
+  await card(page, "start").click();
+  if (isPhone(page)) {
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    await page.getByTestId("editor-step-bar").click();
+  }
+  await expect(page.getByRole("button", { name: "Delete" })).toHaveCount(0);
+  await windowStill(page, "editor-panel-member");
+});
+
 test("history opens in the same place, straight away on a phone", async ({ page }) => {
   await open(page, isPhone(page) ? null : { width: 1440, height: 900 });
   await page.getByRole("button", { name: "More", exact: true }).click();

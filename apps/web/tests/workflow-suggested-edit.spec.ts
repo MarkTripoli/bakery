@@ -1,7 +1,7 @@
 import { expect, type Page, type Route, test } from "@playwright/test";
 import { definition, libraryFixture, uuid } from "./helpers/library-fixture.ts";
 import { registerPageHealth } from "./helpers/page-health.ts";
-import { still } from "./helpers/stills.ts";
+import { still, windowStill } from "./helpers/stills.ts";
 
 registerPageHealth(test);
 
@@ -593,4 +593,26 @@ test("on a phone History and View as code sit in More and no toolbar label wraps
     page.getByRole("button", { name: "View as code", exact: true }),
   ).toBeVisible();
   await still(page, "suggested-edit-more-menu");
+});
+
+for (const width of [1440, 1024]) {
+  test(`a suggestion is read in the panel at ${width}px`, async ({ page }) => {
+    test.skip(phone(), "the phone shows the sheet in the test above");
+    await page.setViewportSize({ width, height: 900 });
+    await editor(page);
+    await review(page).click();
+    await expect(card(page, "brief")).toContainText("New");
+    await expect(panel(page).getByRole("button", { name: "Hide panel" }))
+      .toHaveCount(0);
+    await windowStill(page, `editor-suggested-${width}`);
+  });
+}
+
+test("a suggestion is read in the sheet on a phone", async ({ page }) => {
+  test.skip(!phone(), "the panel and side sheet are covered at 1440 and 1024");
+  await editor(page);
+  await review(page).click();
+  await expect(page.getByRole("dialog", { name: "Suggested change" }))
+    .toBeVisible();
+  await windowStill(page, "editor-suggested");
 });
