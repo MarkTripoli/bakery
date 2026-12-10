@@ -260,8 +260,6 @@
 }
 .ui-toast__content {
   flex: 1 1 auto;
-  max-block-size: calc(var(--space-6) * 3);
-  overflow: hidden;
 }
 .ui-toast--success {
   background-image: linear-gradient(

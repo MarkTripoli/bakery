@@ -180,7 +180,7 @@
 .ui-command__shortcut {
   background: var(--muted);
   border-radius: var(--radius-sm);
-  color: var(--muted-foreground);
+  color: var(--ink-primary);
   font: var(--text-caption);
   font-family: var(--font-code);
   padding: var(--space-0-5) var(--space-1-5);

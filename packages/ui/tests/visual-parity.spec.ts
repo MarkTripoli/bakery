@@ -2540,7 +2540,7 @@ test.describe("dark disabled primary keeps its label readable", () => {
       /\[data-theme="dark"\] \.ui-button--primary:disabled,\s*\[data-theme="dark"\] \.ui-button--primary\[aria-disabled="true"\] \{([^}]*)\}/,
     );
     const secondary = body(/\.ui-button--secondary \{([^}]*)\}/);
-    expect(secondary).toContain("background: var(--bg-subtle);");
+    expect(secondary).toContain("background: var(--muted);");
     expect(disabled.trim()).toBe(secondary.trim());
   });
 });
