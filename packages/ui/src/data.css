@@ -3003,6 +3003,7 @@
 .ui-expandable-text .ui-text {
   inline-size: 100%;
   overflow-wrap: anywhere;
+  white-space: normal;
 }
 /* The control is 24px tall on a fine pointer and keeps no space of its own. */
 .ui-expandable-text .ui-button--text.ui-button--text {
