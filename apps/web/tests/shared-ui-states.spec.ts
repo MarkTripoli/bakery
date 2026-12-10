@@ -21,6 +21,18 @@ const luminance = (color: string) => {
   return 0.2126 * r + 0.7152 * g + 0.0722 * b;
 };
 
+const channels = (color: string) =>
+  (color.match(/[\d.]+/g) ?? ["0", "0", "0"]).map(Number);
+
+const flatten = (layers: readonly string[]) =>
+  layers.reduceRight((below, layer) => {
+    const [r, g, b, a = 1] = channels(layer);
+    const mixed = [r, g, b].map((value, index) =>
+      Math.round(value * a + below[index] * (1 - a))
+    );
+    return mixed;
+  }, [0, 0, 0]);
+
 test.describe("shared states", () => {
   test("the information notice draws an information glyph, not a document", async ({ page }) => {
     // The shell's reconnecting state is an information-tone notice.
@@ -71,11 +83,15 @@ test.describe("shared states", () => {
     // Nothing changed yet, so Save is disabled.
     const save = page.getByRole("button", { name: "Save profile" });
     await expect(save).toBeDisabled();
-    const [fill, text] = await save.evaluate((node) => [
-      getComputedStyle(node).backgroundColor,
-      getComputedStyle(document.body).color,
-    ]);
-    expect(luminance(fill), `${fill} against text ${text}`).toBeLessThan(
+    const [layers, text] = await save.evaluate((node) => {
+      const stack: string[] = [];
+      for (let el: Element | null = node; el; el = el.parentElement) {
+        stack.push(getComputedStyle(el).backgroundColor);
+      }
+      return [stack, getComputedStyle(document.body).color] as const;
+    });
+    const shown = `rgb(${flatten(layers).join(", ")})`;
+    expect(luminance(shown), `${shown} against text ${text}`).toBeLessThan(
       luminance(text),
     );
     await shot(page, "disabled-primary");
