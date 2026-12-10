@@ -6,6 +6,7 @@ import {
   Navigate,
   redirect,
   useLocation,
+  useParams,
   useNavigate,
 } from "@tanstack/react-router";
 import { isUuid } from "@bakery/contracts/contracts";
@@ -2062,9 +2063,9 @@ const machineNewByHandRoute = createRoute({
   errorComponent: ProtectedRouteError,
 });
 
-const machineDetailRoute = createRoute({
+const machineLayoutRoute = createRoute({
   getParentRoute: () => rootRoute,
-  path: "/machines/$machineId",
+  id: "machine-detail-layout",
   validateSearch: (
     search: Record<string, unknown>,
   ): {
@@ -2090,8 +2091,8 @@ const machineDetailRoute = createRoute({
 const MACHINE_TABS = ["checks", "accounts", "work", "models"] as const;
 
 function MachineDetailRoute() {
-  const { machineId } = machineDetailRoute.useParams();
-  const search = machineDetailRoute.useSearch();
+  const { machineId } = useParams({ strict: false }) as { machineId: string };
+  const search = machineLayoutRoute.useSearch();
   const section = useLocation({
     select: (location) => location.pathname.split("/")[3],
   });
@@ -2108,24 +2109,29 @@ function MachineDetailRoute() {
   );
 }
 
+const machineDetailRoute = createRoute({
+  getParentRoute: () => machineLayoutRoute,
+  path: "/machines/$machineId",
+});
+
 const machineChecksRoute = createRoute({
-  getParentRoute: () => machineDetailRoute,
-  path: "/checks",
+  getParentRoute: () => machineLayoutRoute,
+  path: "/machines/$machineId/checks",
 });
 
 const machineAccountsRoute = createRoute({
-  getParentRoute: () => machineDetailRoute,
-  path: "/accounts",
+  getParentRoute: () => machineLayoutRoute,
+  path: "/machines/$machineId/accounts",
 });
 
 const machineWorkRoute = createRoute({
-  getParentRoute: () => machineDetailRoute,
-  path: "/work",
+  getParentRoute: () => machineLayoutRoute,
+  path: "/machines/$machineId/work",
 });
 
 const machineModelsRoute = createRoute({
-  getParentRoute: () => machineDetailRoute,
-  path: "/models",
+  getParentRoute: () => machineLayoutRoute,
+  path: "/machines/$machineId/models",
 });
 
 const machineModelNewRoute = createRoute({
@@ -3522,7 +3528,8 @@ const routeTree = rootRoute.addChildren([
   machineNewRoute,
   machineNewByHandRoute,
   machineLinkRoute,
-  machineDetailRoute.addChildren([
+  machineLayoutRoute.addChildren([
+    machineDetailRoute,
     machineChecksRoute,
     machineAccountsRoute,
     machineWorkRoute,
