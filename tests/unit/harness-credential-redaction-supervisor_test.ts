@@ -228,7 +228,7 @@ test("a credential value from the executor hook is stored as [REDACTED] (#430)",
 });
 
 async function failureReport(
-  message: string,
+  failure: string | Error,
 ): Promise<{ detail: unknown; logged: string[] }> {
   const logged: string[] = [];
   const warn = console.warn;
@@ -238,7 +238,8 @@ async function failureReport(
   let detail: unknown;
   try {
     await supervised(
-      () => Promise.reject(new Error(message)),
+      () =>
+        Promise.reject(failure instanceof Error ? failure : new Error(failure)),
       (fault) => {
         detail = (fault as { detail?: unknown }).detail;
       },
@@ -259,20 +260,15 @@ test("an executor failure reports and logs only an upper case error code", async
     "The worker executor failed: HARNESS_CREDENTIAL_SECRETS_TOO_LARGE.",
   );
   assertEquals(coded.logged.length, 1);
-  assertEquals(
-    {
-      ...JSON.parse(coded.logged[0]!),
-      errorSite: undefined,
-    },
-    {
-      component: "worker-supervisor",
-      event: "executor_failed",
-      action: "harness.implement",
-      code: "HARNESS_CREDENTIAL_SECRETS_TOO_LARGE",
-      errorName: "Error",
-      errorSite: undefined,
-    },
-  );
+  const { errorSite, ...codedLine } = JSON.parse(coded.logged[0]!);
+  assertEquals(codedLine, {
+    component: "worker-supervisor",
+    event: "executor_failed",
+    action: "harness.implement",
+    code: "HARNESS_CREDENTIAL_SECRETS_TOO_LARGE",
+    errorName: "Error",
+  });
+  assertMatch(errorSite, /^[\w.$ -]*[\w.-]+:\d+$/);
 
   for (
     const message of [
@@ -290,6 +286,37 @@ test("an executor failure reports and logs only an upper case error code", async
     assertMatch(line.errorSite, /^[\w.$ -]*[\w.-]+:\d+$/);
     assertFalse(withheld.logged[0]!.includes(TOKEN));
     assertFalse(withheld.logged[0]!.includes(message));
+  }
+});
+
+function systemError(code: string, syscall: string): Error {
+  return Object.assign(new Error(`${code}: ${TOKEN}`), { code, syscall });
+}
+
+test("an executor failure logs a system error code and syscall only when they are plain", async () => {
+  const system = await failureReport(systemError("ENOENT", "open"));
+  assertEquals(system.logged.length, 1);
+  const line = JSON.parse(system.logged[0]!);
+  assertEquals(line.errorSystemCode, "ENOENT");
+  assertEquals(line.errorSyscall, "open");
+  assertFalse(system.logged[0]!.includes(TOKEN));
+
+  for (
+    const [code, syscall] of [
+      ["enoent", "open"],
+      [`E_${TOKEN}`, "open"],
+      ["ENOENT", `open ${TOKEN}`],
+    ] as const
+  ) {
+    const withheld = await failureReport(systemError(code, syscall));
+    assertEquals(withheld.logged.length, 1);
+    const logged = JSON.parse(withheld.logged[0]!);
+    assertEquals(
+      logged.errorSystemCode,
+      code === "ENOENT" ? "ENOENT" : undefined,
+    );
+    assertEquals(logged.errorSyscall, syscall === "open" ? "open" : undefined);
+    assertFalse(withheld.logged[0]!.includes(TOKEN));
   }
 });
 
