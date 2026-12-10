@@ -483,10 +483,8 @@ for (
         "Source: Runbook, version 3 · corrected 2 times",
       );
       await expect(row(page, 1)).toContainText("Repository: api-service");
-      await expect(row(page, 2)).toContainText("Suggested");
-      // A suggestion waits on a person: its button says Review.
-      await expect(row(page, 2).getByRole("button")).toHaveText("Review");
-      await expect(row(page, 1).getByRole("button")).toHaveText("Open");
+      await expect(row(page, 2)).toContainText("Needs review");
+      await expect(row(page, 1)).not.toContainText("Needs review");
       await expect(row(page, 2)).toContainText("Source: Runbook, version 3");
       await expect(row(page, 2)).not.toContainText("corrected");
       await expect(row(page, 3)).toContainText("Source missing");
@@ -518,7 +516,7 @@ for (
     test("opening a fact shows its wording, source, confidence, expiry and every wording it has had", async ({ page }) => {
       const seen = await memoryFixture(page);
       await page.goto("/library?tab=memory");
-      await row(page, 1).getByRole("button", { name: /^Open fact:/ }).click();
+      await row(page, 1).getByRole("link", { name: /^Open fact:/ }).click();
       await expect(page).toHaveURL(new RegExp(`fact=${uuid(1)}`));
       const sheet = page.getByTestId("memory-fact");
       await expect(sheet.getByTestId("memory-fact-body")).toHaveText(
@@ -527,9 +525,10 @@ for (
       await expect(sheet.getByTestId("memory-source")).toContainText(
         "Runbook, version 3",
       );
-      await expect(sheet).toContainText("How sure: High");
+      await expect(sheet).toContainText("How sure");
+      await expect(sheet).toContainText("High");
       await expect(sheet).toContainText("It is a guide, not a measurement.");
-      await expect(sheet).toContainText("Expires:");
+      await expect(sheet).toContainText("Expires");
       await expect(sheet).toContainText("2027");
       const history = sheet.getByTestId("memory-history");
       await expect(history.getByRole("listitem")).toHaveCount(3);
@@ -546,7 +545,10 @@ for (
       // Only the opened fact's history is read.
       expect([...new Set(seen.revisionReads)]).toEqual([uuid(1)]);
       await shot(page, "library-memory-fact", [], { windowOnly: true });
-      await sheet.getByRole("button", { name: "Close" }).click();
+      await page.getByRole(viewport.name === "phone" ? "link" : "button", {
+        name: "Back to remembered facts",
+      })
+        .click();
       await expect(sheet).toHaveCount(0);
       await expect(page).not.toHaveURL(/fact=/);
       await expect(row(page, 1)).toBeVisible();
@@ -558,7 +560,7 @@ for (
       await page.goto("/library?tab=memory");
       await expect(row(page, 1)).toBeVisible();
       await goOffline(page);
-      await row(page, 1).getByRole("button", { name: /^Open fact:/ }).click();
+      await row(page, 1).getByRole("link", { name: /^Open fact:/ }).click();
       const sheet = page.getByTestId("memory-fact");
       await expect(
         sheet.getByRole("status").filter({
@@ -577,7 +579,7 @@ for (
       await page.goto("/library?tab=memory");
       await expect(row(page, 1)).toBeVisible();
       await goOffline(page);
-      await row(page, 1).getByRole("button", { name: /^Open fact:/ }).click();
+      await row(page, 1).getByRole("link", { name: /^Open fact:/ }).click();
       const sheet = page.getByTestId("memory-fact");
       await expect(
         sheet.getByRole("status").filter({
@@ -593,7 +595,7 @@ for (
     test("a fact with a deleted source says so and what to do; no access names nothing", async ({ page }) => {
       await memoryFixture(page);
       await page.goto("/library?tab=memory");
-      await row(page, 3).getByRole("button", { name: /^Open fact:/ }).click();
+      await row(page, 3).getByRole("link", { name: /^Open fact:/ }).click();
       const sheet = page.getByTestId("memory-fact");
       await expect(sheet).toContainText("Source missing");
       await expect(sheet.getByTestId("memory-source")).toContainText(
@@ -602,13 +604,17 @@ for (
       await expect(sheet.getByTestId("memory-source")).toContainText(
         "Bakery still gives agents this fact.",
       );
-      await expect(sheet).toContainText("How sure: Low");
-      await expect(sheet).toContainText("Expires: Never");
+      await expect(sheet).toContainText("How sure");
+      await expect(sheet).toContainText("Low");
+      await expect(sheet).toContainText("Never");
       await shot(page, "library-memory-source-missing", [], {
         windowOnly: true,
       });
-      await sheet.getByRole("button", { name: "Close" }).click();
-      await row(page, 4).getByRole("button", { name: /^Open fact:/ }).click();
+      await page.getByRole(viewport.name === "phone" ? "link" : "button", {
+        name: "Back to remembered facts",
+      })
+        .click();
+      await row(page, 4).getByRole("link", { name: /^Open fact:/ }).click();
       const denied = page.getByTestId("memory-fact");
       await expect(denied.getByTestId("memory-source")).toContainText(
         "You do not have access to this source.",
@@ -621,7 +627,7 @@ for (
 
     const open = async (page: Page, n: number) => {
       await page.goto("/library?tab=memory");
-      await row(page, n).getByRole("button", { name: /^Open fact:/ }).click();
+      await row(page, n).getByRole("link", { name: /^Open fact:/ }).click();
       return page.getByTestId("memory-fact");
     };
 
@@ -634,7 +640,7 @@ for (
       // The wording is the fact's own state, not "In use".
       const first = sheet.getByTestId("memory-history").getByRole("listitem")
         .first();
-      await expect(first).toContainText("Suggested");
+      await expect(first).toContainText("Needs review");
       await expect(first).not.toContainText("In use");
       await expect(sheet.getByRole("button", { name: "Approve", exact: true }))
         .toBeVisible();
@@ -648,10 +654,10 @@ for (
       );
       await shot(page, "library-memory-review", [], { windowOnly: true });
       await sheet.getByRole("button", { name: "Approve", exact: true }).click();
-      await expect(sheet.getByTestId("memory-toast")).toContainText(
+      await expect(page.getByTestId("memory-toast")).toContainText(
         "Approved. Agents are given this fact from their next run.",
       );
-      await expect(row(page, 2)).toContainText("In use");
+      await expect(sheet).toContainText("In use");
       expect(seen.updates).toHaveLength(1);
       expect(seen.updates[0]).toMatchObject({
         id: uuid(2),
@@ -703,7 +709,7 @@ for (
         only: viewport.name === "desktop" ? "desktop" : "mobile",
       });
       await form.getByRole("button", { name: "Save and approve" }).click();
-      await expect(sheet.getByTestId("memory-toast")).toContainText(
+      await expect(page.getByTestId("memory-toast")).toContainText(
         "Correction saved and approved.",
       );
       await expect(form).toHaveCount(0);
@@ -720,8 +726,13 @@ for (
         ifMatch: '"v2"',
         body: { status: "active" },
       });
-      await expect(row(page, 2)).toContainText("In use");
+      await expect(sheet).toContainText("In use");
+      await page.getByRole(viewport.name === "phone" ? "link" : "button", {
+        name: "Back to remembered facts",
+      })
+        .click();
       await expect(row(page, 2)).toContainText("corrected once");
+      await row(page, 2).getByRole("link", { name: /^Open fact:/ }).click();
       // The page's own correction is not announced as someone else's.
       await expect(sheet.getByTestId("memory-changed-by-other")).toHaveCount(0);
       await expect(sheet.getByTestId("memory-fact-body")).toHaveText(
@@ -738,12 +749,12 @@ for (
       await expect(dialog).toContainText("you can use it again");
       expect(seen.updates).toEqual([]);
       await dialog.getByRole("button", { name: "Stop using" }).click();
-      await expect(sheet.getByTestId("memory-toast")).toContainText(
+      await expect(page.getByTestId("memory-toast")).toContainText(
         "Stopped using this fact.",
       );
-      await expect(row(page, 1)).toContainText("No longer used");
-      await sheet.getByRole("button", { name: "Undo" }).click();
-      await expect(row(page, 1)).toContainText("In use");
+      await expect(sheet).toContainText("No longer used");
+      await page.getByRole("button", { name: "Undo" }).click();
+      await expect(sheet).toContainText("In use");
       expect(seen.updates.map((update) => [update.ifMatch, update.body]))
         .toEqual([
           ['"v1"', { status: "retired" }],
@@ -755,11 +766,11 @@ for (
       const seen = await memoryFixture(page);
       const sheet = await open(page, 2);
       await sheet.getByRole("button", { name: "Don't use" }).click();
-      await expect(sheet.getByTestId("memory-toast")).toContainText(
+      await expect(page.getByTestId("memory-toast")).toContainText(
         "Not used. It stays in the list as No longer used.",
       );
       expect(seen.updates[0].body).toEqual({ status: "retired" });
-      await expect(row(page, 2)).toContainText("No longer used");
+      await expect(sheet).toContainText("No longer used");
       await expect(sheet.getByRole("button", { name: "Use again" }))
         .toBeVisible();
       await expect(sheet.getByRole("button", { name: "Correct" })).toHaveCount(
@@ -770,7 +781,7 @@ for (
           0,
         );
       await sheet.getByRole("button", { name: "Use again" }).click();
-      await expect(row(page, 2)).toContainText("In use");
+      await expect(sheet).toContainText("In use");
     });
 
     test("a refusal is said in plain words and nothing is claimed as done", async ({ page }) => {
@@ -782,8 +793,8 @@ for (
       await expect(sheet.getByTestId("memory-failure")).toContainText(
         "Another fact on the same topic is already in use. Stop using that one first.",
       );
-      await expect(sheet.getByTestId("memory-toast")).toHaveCount(0);
-      await expect(row(page, 2)).toContainText("Suggested");
+      await expect(page.getByTestId("memory-toast")).toHaveCount(0);
+      await expect(sheet).toContainText("Needs review");
       expect(seen.updates).toHaveLength(1);
     });
 
@@ -810,7 +821,7 @@ for (
         "Review is new.",
       );
       expect(seen.revisions).toHaveLength(1);
-      await expect(sheet.getByTestId("memory-toast")).toHaveCount(0);
+      await expect(page.getByTestId("memory-toast")).toHaveCount(0);
     });
 
     test("only an administrator is offered changes; a developer is told so", async ({ page }) => {
@@ -854,7 +865,6 @@ for (
       await expect(newest).toContainText("Deploys run from main after review.");
       await expect(newest).toContainText("by Grace Hopper");
       await expect(newest).toContainText("Correction 3");
-      await expect(row(page, 1)).toContainText("corrected 3 times");
       await shot(page, "library-memory-changed", [], {
         windowOnly: true,
         only: viewport.name === "desktop" ? "desktop" : "mobile",
@@ -872,14 +882,17 @@ for (
       // Another fact is corrected: its row updates, the open fact says nothing.
       seen.correct(2, "The staging database is reset on Tuesdays.");
       events.revised(2);
-      await expect(row(page, 2)).toContainText("corrected once");
       await expect(sheet.getByTestId("memory-changed-by-other")).toHaveCount(0);
       // The open fact is corrected, then the panel closes and opens again.
       seen.correct(1, "Deploys run from main after review.");
       events.revised(1);
       await expect(sheet.getByTestId("memory-changed-by-other")).toBeVisible();
-      await sheet.getByRole("button", { name: "Close" }).click();
-      await row(page, 1).getByRole("button", { name: /^Open fact:/ }).click();
+      await page.getByRole(viewport.name === "phone" ? "link" : "button", {
+        name: "Back to remembered facts",
+      })
+        .click();
+      await expect(row(page, 2)).toContainText("corrected once");
+      await row(page, 1).getByRole("link", { name: /^Open fact:/ }).click();
       await expect(
         page.getByTestId("memory-fact").getByTestId("memory-changed-by-other"),
       ).toHaveCount(0);
@@ -905,7 +918,7 @@ for (
       await expect.poll(() => events.subscribes.length).toBeGreaterThan(0);
       seen.deleteSource(1);
       events.sourceChanged(1);
-      await expect(row(page, 1)).toContainText("Source missing");
+      await expect(sheet).toContainText("Source missing");
       await expect(sheet.getByTestId("memory-source")).toContainText(
         "This source was deleted.",
       );
@@ -928,7 +941,6 @@ for (
         "Someone else changed this fact. Their wording is shown; make your change again.",
       );
       await expect(wording).toHaveValue("My own new wording.");
-      await expect(row(page, 1)).toContainText("corrected 3 times");
     });
 
     test("a dropped connection says updates are paused, then clears when it is back", async ({ page }) => {
@@ -1088,7 +1100,8 @@ for (
             only: viewport.name === "desktop" ? "desktop" : "mobile",
           });
         }
-        await missing.getByRole("button", { name: "Close" }).click();
+        await missing.getByRole("button", { name: "Back to remembered facts" })
+          .click();
         await expect(missing).toHaveCount(0);
         await expect(page).not.toHaveURL(/fact=/);
       });
@@ -1098,7 +1111,7 @@ for (
       test("arrow keys move between facts and Enter opens the one in focus", async ({ page }) => {
         await memoryFixture(page);
         await page.goto("/library?tab=memory");
-        const buttons = page.locator("[data-arrow-row] button");
+        const buttons = page.locator("[data-arrow-row] a");
         await expect(buttons.nth(1)).toBeVisible();
         await buttons.nth(0).focus();
         await page.keyboard.press("ArrowUp");
@@ -1116,7 +1129,7 @@ for (
       test("Enter moves into the fact, and Escape closes it back to its row", async ({ page }) => {
         await memoryFixture(page);
         await page.goto("/library?tab=memory");
-        const button = page.locator("[data-arrow-row] button").nth(1);
+        const button = page.locator("[data-arrow-row] a").nth(1);
         await button.focus();
         await page.keyboard.press("Enter");
         await expect(page.getByTestId("memory-fact")).toBeFocused();
@@ -1128,7 +1141,7 @@ for (
       test("modified arrows, and arrows past the ends, are left to the browser", async ({ page }) => {
         await memoryFixture(page);
         await page.goto("/library?tab=memory");
-        const buttons = page.locator("[data-arrow-row] button");
+        const buttons = page.locator("[data-arrow-row] a");
         await buttons.nth(0).focus();
         await page.evaluate(() => {
           addEventListener("keydown", (event) => {
@@ -1150,30 +1163,18 @@ for (
         );
       });
 
-      test("on a wide screen the list stays beside the fact; Escape closes it and returns to the row", async ({ page }) => {
+      test("a fact is its own page with no list beside it; Back and Escape return to its row", async ({ page }) => {
         await memoryFixture(page);
-        const sheet = await open(page, 1);
-        // No backdrop: another row can be opened while this one is.
-        await row(page, 3).getByRole("button", { name: /^Open fact:/ }).click();
+        const sheet = await open(page, 3);
         await expect(page).toHaveURL(new RegExp(`fact=${uuid(3)}`));
         await expect(sheet.getByTestId("memory-fact-body")).toHaveText(
           "Releases are tagged by the on-call engineer.",
         );
-        await expect(row(page, 3)).toHaveAttribute("aria-current", "true");
-        // Marked on the row itself too, not only for assistive technology.
-        await expect(row(page, 3).locator('[data-selected="true"]'))
-          .toHaveCount(
-            1,
-          );
-        await expect(row(page, 1).locator('[data-selected="true"]'))
-          .toHaveCount(
-            0,
-          );
-        await expect(row(page, 1)).not.toHaveAttribute("aria-current", "true");
+        await expect(page.getByTestId("library-memory")).toHaveCount(0);
         await page.keyboard.press("Escape");
         await expect(sheet).toHaveCount(0);
         await expect(page).not.toHaveURL(/fact=/);
-        await expect(row(page, 3).getByRole("button")).toBeFocused();
+        await expect(row(page, 3).getByRole("link")).toBeFocused();
       });
     }
   });

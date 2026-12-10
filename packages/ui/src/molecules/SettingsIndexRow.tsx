@@ -14,6 +14,7 @@ export type SettingsIndexRowProps =
     href?: string;
     title: ReactNode;
     description?: ReactNode;
+    meta?: ReactNode;
     icon?: ReactNode;
     summary?: ReactNode;
     action?: ReactNode;
@@ -22,8 +23,18 @@ export type SettingsIndexRowProps =
   };
 
 export function SettingsIndexRow(
-  { action, actions, description, href, icon, summary, title, tone, ...props }:
-    SettingsIndexRowProps,
+  {
+    action,
+    actions,
+    description,
+    href,
+    icon,
+    meta,
+    summary,
+    title,
+    tone,
+    ...props
+  }: SettingsIndexRowProps,
 ) {
   const content = (
     <>
@@ -42,6 +53,9 @@ export function SettingsIndexRow(
               {description}
             </span>
           )
+          : null}
+        {meta
+          ? <span className="ui-settings-index-row__meta">{meta}</span>
           : null}
       </span>
       {summary

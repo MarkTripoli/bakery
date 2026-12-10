@@ -131,7 +131,7 @@ test.describe("the Library against the real API", () => {
   test("the copy is listed with the organization's workflows after a reload", async ({ page, baseURL }) => {
     await open(page, baseURL, "/library");
     await expect(
-      page.getByTestId("library-organization").getByRole("button", {
+      page.getByTestId("library-organization").getByRole("link", {
         name: "Open Our release flow",
       }),
     ).toBeVisible();
@@ -182,7 +182,7 @@ test.describe("the Library against the real API", () => {
 
     await page.goto("/library");
     await expect(
-      page.getByTestId("library-organization").getByRole("button", {
+      page.getByTestId("library-organization").getByRole("link", {
         name: "Open Our release flow",
       }),
     ).toHaveCount(2);
