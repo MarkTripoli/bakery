@@ -68,6 +68,14 @@ export function payloadOf(
   };
 }
 
+export function resetsToDefault(
+  payload: PreviewCommandPayload,
+  saved: RepositoryPreviewCommandResponse,
+): boolean {
+  return saved.commandSource === "custom" && payload.command === null &&
+    saved.defaultCommand !== null;
+}
+
 export function isChanged(
   draft: PreviewCommandDraft,
   saved: RepositoryPreviewCommandResponse,
