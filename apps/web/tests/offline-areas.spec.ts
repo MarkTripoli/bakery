@@ -136,16 +136,12 @@ async function emptyInstallation(page: Page) {
 }
 
 async function openShell(page: Page, path: string) {
-  const read = [
-    `/v1/organizations/${MOCK_ORGANIZATION_ID}`,
-    `/v1/organizations/${MOCK_ORGANIZATION_ID}/effective-access`,
-  ].map((wanted) =>
-    page.waitForResponse((response) =>
-      new URL(response.url()).pathname === wanted
-    )
+  const read = page.waitForResponse((response) =>
+    new URL(response.url()).pathname ===
+      `/v1/organizations/${MOCK_ORGANIZATION_ID}`
   );
   await page.goto(path);
-  await Promise.all(read);
+  await read;
   await page.waitForLoadState("networkidle");
 }
 
@@ -189,13 +185,6 @@ const AREAS = [
     path: "/projects",
     read: "/v1/applications",
     said: "Repositories load",
-    from: "/settings",
-  },
-  {
-    name: "Results",
-    path: "/delivery",
-    read: "/v1/metrics",
-    said: "Results load",
     from: "/settings",
   },
   {
@@ -260,6 +249,70 @@ test.describe("desktop: a sidebar area never read, opened offline", () => {
       await expect(line).toHaveCount(0);
     });
   }
+});
+
+test.describe("desktop: Delivery opened offline from the Tasks menu", () => {
+  test.use({ viewport: { width: 1440, height: 900 } });
+
+  test("keeps its frame, says it loads later, then loads", async ({ page, context }) => {
+    await emptyInstallation(page);
+    const stamp = new Date(Date.now() - 120_000).toISOString();
+    await page.route("**/v1/tasks?*", (route) =>
+      route.fulfill({
+        json: {
+          items: [{
+            id: "00000000-0000-4000-8000-000000000701",
+            applicationId: "00000000-0000-4000-8000-000000000004",
+            repositoryId: "00000000-0000-4000-8000-000000000005",
+            conversationId: "00000000-0000-4000-8000-000000000006",
+            parentTaskId: null,
+            title: "Add repository onboarding",
+            description: "Persisted description",
+            taskType: "feature",
+            status: "active",
+            priority: 50,
+            createdBy: "00000000-0000-4000-8000-000000000099",
+            createdByName: "Sam Rivera",
+            currentRunId: null,
+            archivedAt: null,
+            createdAt: stamp,
+            updatedAt: stamp,
+            version: 1,
+            repositoryProfileId: null,
+            repositoryProfileRevision: null,
+            repositoryProfileDigest: null,
+            observationId: null,
+            observationDigest: null,
+            baseSha: null,
+          }],
+          nextCursor: null,
+        },
+      }));
+    await openShell(page, "/tasks");
+    const more = page.getByRole("button", { name: "More", exact: true });
+    await expect(more).toBeVisible();
+    await goOffline(page);
+    await more.click();
+    await page.getByRole("button", { name: "Delivery report" }).click();
+    await expect(page).toHaveURL(/\/delivery$/);
+    const main = page.locator("main");
+    const line = main.getByTestId("offline-read");
+    await expect(line).toHaveText(
+      "You’re offline. Delivery loads when the connection is back.",
+    );
+    await expectScene(main, "offline");
+    await expect(main.getByRole("heading", { level: 1 })).toBeVisible();
+    await expect(main.locator("[data-ui-component=skeleton]")).toHaveCount(0);
+    await expect(main.locator("[data-ui-component=emptyState]")).toHaveCount(0);
+    await page.mouse.move(1000, 800);
+    await still(page, "offline-area-delivery");
+    const asked = page.waitForRequest((request) =>
+      new URL(request.url()).pathname.startsWith("/v1/metrics")
+    );
+    await context.setOffline(false);
+    await asked;
+    await expect(line).toHaveCount(0);
+  });
 });
 
 const PAGES = [

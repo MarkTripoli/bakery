@@ -725,6 +725,20 @@ export const routeCoverage = [
     path: "/status",
     classification: "production",
     states: [
+      "redirect",
+      "loading",
+      "ready",
+      "unavailable",
+      "error",
+      "offline",
+      "reconnecting",
+    ],
+  },
+  {
+    id: "installation-status",
+    path: "/installation/status",
+    classification: "production",
+    states: [
       "loading",
       "ready",
       "unavailable",
@@ -2173,11 +2187,22 @@ const homeRoute = createRoute({
 });
 const statusRoute = createRoute({
   getParentRoute: () => rootRoute,
-  path: "/status",
+  path: "/installation/status",
   beforeLoad: ({ context, location }) =>
     requireSession(context.session, location),
-  component: HealthPage,
+  component: () => (
+    <InstallationBreadcrumbs section="shell.health.title">
+      <HealthPage />
+    </InstallationBreadcrumbs>
+  ),
   errorComponent: ProtectedRouteError,
+});
+const legacyStatusRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/status",
+  beforeLoad: () => {
+    throw redirect({ to: "/installation/status" });
+  },
 });
 
 const settingsIndexRoute = createRoute({
@@ -3586,6 +3611,7 @@ const routeTree = rootRoute.addChildren([
   machineModelNewRoute,
   homeRoute,
   statusRoute,
+  legacyStatusRoute,
   settingsIndexRoute,
   profileRoute,
   appearanceRoute,

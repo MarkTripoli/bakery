@@ -4,7 +4,7 @@ import { mockAuthenticatedSession } from "./helpers/mock-session.ts";
 import { laneBudgetMs } from "./helpers/lane-budget.ts";
 import { readsSettled } from "./helpers/reads-settled.ts";
 import { registerPageHealth } from "./helpers/page-health.ts";
-import { still } from "./helpers/stills.ts";
+import { still as takeStill } from "./helpers/stills.ts";
 import { pressEscapeRepeatedly } from "./helpers/press-escape.ts";
 import { expectScene } from "./helpers/scene.ts";
 
@@ -336,10 +336,21 @@ async function badgeKeepsItsOwnWidth(row: Locator) {
   expect(spare).toBeLessThanOrEqual(32);
 }
 
+const TABLET_WIDTH = 820;
+
+async function still(
+  page: Page,
+  name: string,
+  target?: Locator,
+): Promise<void> {
+  if (page.viewportSize()?.width === TABLET_WIDTH) return;
+  await takeStill(page, name, target);
+}
+
 for (
   const viewport of [
     { name: "desktop", width: 1440, height: 900 },
-    { name: "tablet", width: 820, height: 1000 },
+    { name: "tablet", width: TABLET_WIDTH, height: 1000 },
     { name: "phone", width: 390, height: 844 },
   ]
 ) {

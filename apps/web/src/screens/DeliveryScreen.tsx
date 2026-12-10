@@ -195,7 +195,6 @@ export function DeliveryScreen(props: DeliveryScreenProps) {
         <UI.PageHeader
           description={translate("delivery.description")}
           flush
-          phoneTitle="hidden"
           title={translate("delivery.title")}
           variant="list"
         />
@@ -209,11 +208,10 @@ export function DeliveryScreen(props: DeliveryScreenProps) {
       <UI.PageHeader
         description={translate("delivery.description")}
         flush
-        phoneTitle="hidden"
         title={translate("delivery.title")}
         variant="list"
       />
-      <Filters {...props} />
+      {state === "noRepository" ? null : <Filters {...props} />}
       {props.periodProblem !== null
         ? (
           <UI.InlineNotice id={PERIOD_NOTICE_ID} tone="warning">
@@ -234,23 +232,26 @@ export function DeliveryScreen(props: DeliveryScreenProps) {
         )
         : state === "noRepository"
         ? (
-          <UI.EmptyState
-            layout="centered"
-            action={
-              <UI.Link
-                href={props.connectHref}
-                onClick={(event) => {
-                  event.preventDefault();
-                  props.onNavigate(props.connectHref);
-                }}
-                variant="button"
-              >
-                {translate("delivery.empty.none.action")}
-              </UI.Link>
-            }
-            description={translate("delivery.empty.none.body")}
-            title={translate("delivery.empty.none.title")}
-          />
+          <UI.Panel>
+            <UI.EmptyState
+              layout="centered"
+              action={
+                <UI.Link
+                  href={props.connectHref}
+                  onClick={(event) => {
+                    event.preventDefault();
+                    props.onNavigate(props.connectHref);
+                  }}
+                  variant="button"
+                >
+                  {translate("delivery.empty.none.action")}
+                </UI.Link>
+              }
+              description={translate("delivery.empty.none.body")}
+              title={translate("delivery.empty.none.title")}
+              titleStyle="heading"
+            />
+          </UI.Panel>
         )
         : <Ready {...props} />}
     </UI.Stack>
@@ -404,67 +405,74 @@ function Ready(props: DeliveryScreenProps) {
     <UI.Stack gap="spacious">
       <FreshnessNotice {...props} />
       <OfflineLine {...props} />
-      {props.regions.counts === "loading"
-        ? (
-          <LoadingArea>
-            <UI.Inline
-              aria-busy="true"
-              aria-label={translate("delivery.figures.loading")}
-              data-testid="delivery-figures-loading"
-              gap="standard"
-              role="status"
-              variant="quarters"
-            >
-              {FIGURES.map((figure) => (
-                <UI.Skeleton key={figure.show} shape="surface" />
-              ))}
-            </UI.Inline>
-          </LoadingArea>
-        )
-        : (
-          <UI.Inline gap="standard" variant="quarters">
-            {FIGURES.map((figure) => {
-              const value = figureText(props.figures[figure.show]);
-              const label = translate(figure.label);
-              return (
-                <UI.StatTile
-                  action={{
-                    label: translate("delivery.figure.show", { label, value }),
-                    onSelect: () => {
-                      const next = props.show === figure.show
-                        ? null
-                        : figure.show;
-                      props.onShow(next);
-                      if (next !== null) showRecordsHeading();
-                    },
-                    selected: props.show === figure.show,
-                  }}
-                  detail={props.figures[figure.show].kind === "unknown"
-                    ? translate("delivery.figure.unknown.detail")
-                    : translate(figure.detail)}
-                  help={{ label, text: translate(figure.help) }}
-                  key={figure.show}
-                  label={label}
-                  value={value}
-                />
-              );
-            })}
-          </UI.Inline>
-        )}
-      {props.hiddenCount > 0
-        ? (
-          <UI.Text variant="muted">
-            {translate("delivery.hidden", { count: props.hiddenCount })}
-          </UI.Text>
-        )
-        : null}
+      <UI.Panel data-testid="delivery-figures">
+        <UI.Stack gap="standard">
+          {props.regions.counts === "loading"
+            ? (
+              <LoadingArea>
+                <UI.Inline
+                  aria-busy="true"
+                  aria-label={translate("delivery.figures.loading")}
+                  data-testid="delivery-figures-loading"
+                  gap="standard"
+                  role="status"
+                  variant="quarters"
+                >
+                  {FIGURES.map((figure) => (
+                    <UI.Skeleton key={figure.show} shape="surface" />
+                  ))}
+                </UI.Inline>
+              </LoadingArea>
+            )
+            : (
+              <UI.Inline gap="standard" variant="quarters">
+                {FIGURES.map((figure) => {
+                  const value = figureText(props.figures[figure.show]);
+                  const label = translate(figure.label);
+                  return (
+                    <UI.StatTile
+                      action={{
+                        label: translate("delivery.figure.show", {
+                          label,
+                          value,
+                        }),
+                        onSelect: () => {
+                          const next = props.show === figure.show
+                            ? null
+                            : figure.show;
+                          props.onShow(next);
+                          if (next !== null) showRecordsHeading();
+                        },
+                        selected: props.show === figure.show,
+                      }}
+                      detail={props.figures[figure.show].kind === "unknown"
+                        ? translate("delivery.figure.unknown.detail")
+                        : translate(figure.detail)}
+                      help={{ label, text: translate(figure.help) }}
+                      key={figure.show}
+                      label={label}
+                      value={value}
+                    />
+                  );
+                })}
+              </UI.Inline>
+            )}
+          {props.hiddenCount > 0
+            ? (
+              <UI.Text variant="muted">
+                {translate("delivery.hidden", { count: props.hiddenCount })}
+              </UI.Text>
+            )
+            : null}
+        </UI.Stack>
+      </UI.Panel>
+      <OverTime {...props} />
       <SizeAndQualitySection {...props} />
       {props.regions.time === "loading"
         ? <TimeLoading />
         : props.leadTime === null
         ? null
         : <TimeWent lead={props.leadTime} />}
-      <OverTime {...props} />
       <RecordsSection {...props} figureText={figureText} />
     </UI.Stack>
   );
@@ -489,27 +497,31 @@ function RegionLoading(
   },
 ) {
   const offline = useOffline();
-  const title = <UI.Heading level="subsection" rank={2}>{heading}</UI.Heading>;
+  const title = <UI.PanelHead title={heading} />;
   if (offline) {
     return (
-      <UI.Stack gap="standard">
-        {title}
-        <OfflineRead />
-      </UI.Stack>
+      <UI.Panel>
+        <UI.Stack gap="standard">
+          {title}
+          <OfflineRead />
+        </UI.Stack>
+      </UI.Panel>
     );
   }
   return (
-    <UI.Stack
-      aria-busy="true"
-      aria-label={label}
-      data-testid={testId}
-      gap="standard"
-      role="status"
-    >
-      {title}
-      <UI.Skeleton shape="row" />
-      <UI.Skeleton shape="row" />
-    </UI.Stack>
+    <UI.Panel>
+      <UI.Stack
+        aria-busy="true"
+        aria-label={label}
+        data-testid={testId}
+        gap="standard"
+        role="status"
+      >
+        {title}
+        <UI.Skeleton shape="row" />
+        <UI.Skeleton shape="row" />
+      </UI.Stack>
+    </UI.Panel>
   );
 }
 
@@ -537,67 +549,69 @@ function SizeAndQualitySection(props: DeliveryScreenProps) {
     );
   }
   return (
-    <UI.Stack data-testid="delivery-quality" gap="standard">
-      <UI.Heading level="subsection" rank={2}>
-        {translate("delivery.quality.heading")}
-      </UI.Heading>
-      <UI.DescriptionList>
-        <UI.DetailRow
-          stackOnPhone
-          label={
-            <UI.Inline gap="compact">
-              {translate("delivery.quality.lines.label")}
-              <UI.HelpTip label={translate("delivery.quality.lines.helpLabel")}>
-                {translate("delivery.quality.lines.help")}
-              </UI.HelpTip>
-            </UI.Inline>
-          }
-          labelWidth="wide"
-        >
-          <UI.Text>
-            {lines === null
-              ? translate("delivery.figure.unknown")
-              : translate("delivery.quality.lines.value", {
-                lines: lines.total,
-                count: lines.pullRequests,
-              })}
-          </UI.Text>
-        </UI.DetailRow>
-        {uncounted > 0
-          ? (
-            <UI.DetailRow
-              stackOnPhone
-              label={translate("delivery.quality.uncounted.label")}
-              labelWidth="wide"
-            >
-              <UI.Button
-                aria-label={translate("delivery.quality.uncounted.action", {
-                  count: uncounted,
+    <UI.Panel data-testid="delivery-quality">
+      <UI.Stack gap="standard">
+        <UI.PanelHead title={translate("delivery.quality.heading")} />
+        <UI.DescriptionList>
+          <UI.DetailRow
+            stackOnPhone
+            label={
+              <UI.Inline gap="compact">
+                {translate("delivery.quality.lines.label")}
+                <UI.HelpTip
+                  label={translate("delivery.quality.lines.helpLabel")}
+                >
+                  {translate("delivery.quality.lines.help")}
+                </UI.HelpTip>
+              </UI.Inline>
+            }
+            labelWidth="wide"
+          >
+            <UI.Text>
+              {lines === null
+                ? translate("delivery.figure.unknown")
+                : translate("delivery.quality.lines.value", {
+                  lines: lines.total,
+                  count: lines.pullRequests,
                 })}
-                onClick={() => {
-                  props.onShowUncounted();
-                  showRecordsHeading();
-                }}
-                variant="text"
+            </UI.Text>
+          </UI.DetailRow>
+          {uncounted > 0
+            ? (
+              <UI.DetailRow
+                stackOnPhone
+                label={translate("delivery.quality.uncounted.label")}
+                labelWidth="wide"
               >
-                {translate("delivery.quality.uncounted.value", {
-                  count: uncounted,
-                })}
-              </UI.Button>
-            </UI.DetailRow>
-          )
-          : null}
-        <UI.DetailRow
-          stackOnPhone
-          label={translate("delivery.quality.openToMerge.label")}
-          labelWidth="wide"
-        >
-          <UI.Text>
-            {translate("delivery.quality.openToMerge.unknown")}
-          </UI.Text>
-        </UI.DetailRow>
-      </UI.DescriptionList>
-    </UI.Stack>
+                <UI.Button
+                  aria-label={translate("delivery.quality.uncounted.action", {
+                    count: uncounted,
+                  })}
+                  onClick={() => {
+                    props.onShowUncounted();
+                    showRecordsHeading();
+                  }}
+                  variant="text"
+                >
+                  {translate("delivery.quality.uncounted.value", {
+                    count: uncounted,
+                  })}
+                </UI.Button>
+              </UI.DetailRow>
+            )
+            : null}
+          <UI.DetailRow
+            stackOnPhone
+            label={translate("delivery.quality.openToMerge.label")}
+            labelWidth="wide"
+          >
+            <UI.Text>
+              {translate("delivery.quality.openToMerge.unknown")}
+            </UI.Text>
+          </UI.DetailRow>
+        </UI.DescriptionList>
+      </UI.Stack>
+    </UI.Panel>
   );
 }
 
@@ -717,76 +731,81 @@ function TimeWent({ lead }: { readonly lead: LeadTime }) {
   }));
   const hasUnaccounted = lead.parts.some((part) => part.id === "unaccounted");
   return (
-    <UI.Stack gap="standard" data-testid="delivery-time">
-      <UI.Inline gap="compact">
-        <UI.Heading level="subsection" rank={2}>
-          {translate("delivery.time.heading")}
-        </UI.Heading>
-        <UI.HelpTip label={translate("delivery.time.helpLabel")}>
-          {translate("delivery.time.help")}
-        </UI.HelpTip>
-      </UI.Inline>
-      {tooFew
-        ? (
-          <UI.Text>
-            {translate("delivery.time.tooFew", { count: lead.count })}
-          </UI.Text>
-        )
-        : (
-          <UI.Inline gap="standard">
-            {lead.median === null ? null : (
-              <UI.Text>
-                {translate("delivery.time.typical", {
-                  time: words(lead.median),
-                })}
-              </UI.Text>
-            )}
-            {lead.p90 === null ? null : (
-              <UI.Text>
-                {translate("delivery.time.p90", { time: words(lead.p90) })}
-              </UI.Text>
-            )}
-          </UI.Inline>
-        )}
-      <UI.Text variant="muted">{sentence}</UI.Text>
-      {tooFew || parts.length === 0
-        ? null
-        : (
-          <UI.Heading level="subsection" rank={3}>
-            {translate("delivery.time.bar.heading")}
-          </UI.Heading>
-        )}
-      {tooFew || parts.length === 0 ? null : (
-        <UI.Text variant="muted">
-          {translate("delivery.time.measure", { count: lead.count })}
-          {lead.leftOut > 0
-            ? ` ${translate("delivery.time.leftOut", { count: lead.leftOut })}`
-            : ""}
-        </UI.Text>
-      )}
-      {tooFew || parts.length === 0 ? null : (
-        <UI.SegmentedBar
-          label={translate("delivery.time.bar.label", {
-            parts: parts.map((part) => `${part.label} ${part.detail}`).join(
-              ", ",
-            ),
-          })}
-          parts={parts}
+    <UI.Panel data-testid="delivery-time">
+      <UI.Stack gap="standard">
+        <UI.PanelHead
+          title={translate("delivery.time.heading")}
+          action={
+            <UI.HelpTip label={translate("delivery.time.helpLabel")}>
+              {translate("delivery.time.help")}
+            </UI.HelpTip>
+          }
         />
-      )}
-      {tooFew || !hasUnaccounted ? null : (
-        <UI.Text variant="muted">
-          <strong>{translate("delivery.time.unaccounted.name")}</strong>{" "}
-          {translate("delivery.time.unaccounted.text")}
-        </UI.Text>
-      )}
-      {tooFew || lead.blockedKnown ? null : (
-        <UI.Text variant="muted">
-          <strong>{translate("delivery.time.blockedUnknown.name")}</strong>{" "}
-          {translate("delivery.time.blockedUnknown.text")}
-        </UI.Text>
-      )}
-    </UI.Stack>
+        {tooFew
+          ? (
+            <UI.Text>
+              {translate("delivery.time.tooFew", { count: lead.count })}
+            </UI.Text>
+          )
+          : (
+            <UI.Inline gap="standard">
+              {lead.median === null ? null : (
+                <UI.Text>
+                  {translate("delivery.time.typical", {
+                    time: words(lead.median),
+                  })}
+                </UI.Text>
+              )}
+              {lead.p90 === null ? null : (
+                <UI.Text>
+                  {translate("delivery.time.p90", { time: words(lead.p90) })}
+                </UI.Text>
+              )}
+            </UI.Inline>
+          )}
+        <UI.Text variant="muted">{sentence}</UI.Text>
+        {tooFew || parts.length === 0
+          ? null
+          : (
+            <UI.Heading level="subsection" rank={3}>
+              {translate("delivery.time.bar.heading")}
+            </UI.Heading>
+          )}
+        {tooFew || parts.length === 0 ? null : (
+          <UI.Text variant="muted">
+            {translate("delivery.time.measure", { count: lead.count })}
+            {lead.leftOut > 0
+              ? ` ${
+                translate("delivery.time.leftOut", { count: lead.leftOut })
+              }`
+              : ""}
+          </UI.Text>
+        )}
+        {tooFew || parts.length === 0 ? null : (
+          <UI.SegmentedBar
+            label={translate("delivery.time.bar.label", {
+              parts: parts.map((part) => `${part.label} ${part.detail}`).join(
+                ", ",
+              ),
+            })}
+            parts={parts}
+          />
+        )}
+        {tooFew || !hasUnaccounted ? null : (
+          <UI.Text variant="muted">
+            <strong>{translate("delivery.time.unaccounted.name")}</strong>{" "}
+            {translate("delivery.time.unaccounted.text")}
+          </UI.Text>
+        )}
+        {tooFew || lead.blockedKnown ? null : (
+          <UI.Text variant="muted">
+            <strong>{translate("delivery.time.blockedUnknown.name")}</strong>
+            {" "}
+            {translate("delivery.time.blockedUnknown.text")}
+          </UI.Text>
+        )}
+      </UI.Stack>
+    </UI.Panel>
   );
 }
 
@@ -1110,144 +1129,141 @@ function RecordsSection(
   ];
 
   return (
-    <UI.Stack gap="standard" data-testid="delivery-records">
-      <UI.Inline gap="compact" variant="between">
-        <UI.Heading
-          id="delivery-records-heading"
-          level="subsection"
-          rank={2}
-          tabIndex={-1}
-        >
-          {heading}
-        </UI.Heading>
-        <UI.Inline gap="compact">
-          {chosen
-            ? (
-              <UI.Button onClick={() => props.onShow(null)} variant="secondary">
-                {translate("delivery.records.clear")}
-              </UI.Button>
-            )
-            : null}
-          {missing.length === 0 && !props.missingOnly ? null : (
-            <UI.Button
-              aria-pressed={props.missingOnly}
-              onClick={() => props.onMissingOnly(!props.missingOnly)}
-              variant="secondary"
-            >
-              {translate("delivery.records.missingOnly", {
-                count: formatNumber(missing.length, locale),
-              })}
-            </UI.Button>
-          )}
-        </UI.Inline>
-      </UI.Inline>
-      {records.status === "loading"
-        ? (
-          <LoadingArea>
-            <UI.Skeleton aria-label={translate("delivery.records.loading")} />
-          </LoadingArea>
-        )
-        : records.status === "error"
-        ? (
-          <UI.ErrorState
-            action={
-              <UI.Button onClick={props.onRetryRecords} variant="secondary">
-                {translate("delivery.retry")}
-              </UI.Button>
-            }
-            title={translate("delivery.records.error")}
-          />
-        )
-        : (
-          <>
-            {phone
-              ? (
-                // A phone has no room for a table: each record is a stacked
-                // row with every value labelled.
-                rows.length === 0
-                  ? (
-                    <UI.Text variant="muted">
-                      {translate("delivery.records.empty")}
-                    </UI.Text>
-                  )
-                  : (
-                    <UI.Stack
-                      aria-label={translate("delivery.records.caption")}
-                      gap="none"
-                      role="list"
-                    >
-                      {rows.map((row) => (
-                        <div key={row.key} role="listitem">
-                          <UI.StackedRow title={title(row)}>
-                            {columns.slice(1).map((column) =>
-                              column.id === "delivered"
-                                ? (
-                                  // The time on the label's line, the delivery
-                                  // point under it in the caption style.
-                                  <UI.Stack gap="none" key={column.id}>
-                                    <UI.Text variant="caption">
-                                      {column.header}:{" "}
-                                      {dayAndTime(row.deliveredAt)}
-                                    </UI.Text>
-                                    {row.deliveryPoint === null
-                                      ? null
-                                      : (
-                                        <UI.Text variant="caption">
-                                          {translate(
-                                            `delivery.point.${row.deliveryPoint}` as never,
-                                          )}
-                                        </UI.Text>
-                                      )}
-                                  </UI.Stack>
-                                )
-                                : (
-                                  <UI.Text key={column.id} variant="caption">
-                                    {column.header}: {column.cell(row)}
-                                  </UI.Text>
-                                )
-                            )}
-                          </UI.StackedRow>
-                        </div>
-                      ))}
-                    </UI.Stack>
-                  )
-              )
-              : (
-                <UI.DataTable<RecordRow>
-                  caption={translate("delivery.records.caption")}
-                  captionHidden
-                  columns={columns}
-                  emptyMessage={translate("delivery.records.empty")}
-                  getRowKey={(row) => row.key}
-                  rows={[...rows]}
-                />
+    <UI.Panel data-testid="delivery-records">
+      <UI.Stack gap="standard">
+        <UI.PanelHead
+          headingProps={{ id: "delivery-records-heading", tabIndex: -1 }}
+          title={heading}
+          action={
+            <UI.Inline gap="compact">
+              {chosen
+                ? (
+                  <UI.Button
+                    onClick={() => props.onShow(null)}
+                    variant="secondary"
+                  >
+                    {translate("delivery.records.clear")}
+                  </UI.Button>
+                )
+                : null}
+              {missing.length === 0 && !props.missingOnly ? null : (
+                <UI.Button
+                  aria-pressed={props.missingOnly}
+                  onClick={() => props.onMissingOnly(!props.missingOnly)}
+                  variant="secondary"
+                >
+                  {translate("delivery.records.missingOnly", {
+                    count: formatNumber(missing.length, locale),
+                  })}
+                </UI.Button>
               )}
-            {records.hasMore
-              ? (
-                <UI.CursorControls
-                  labels={{
-                    controls: translate("delivery.records.caption"),
-                    end: "",
-                    loadMore: translate("delivery.records.loadMore"),
-                    loading: translate("delivery.records.loading"),
-                    next: translate("delivery.records.loadMore"),
-                    previous: "",
-                    retry: translate("delivery.retry"),
-                  }}
-                  name="delivery-records"
-                  onNext={props.onLoadMore}
-                  state={records.loadingMore ? "loading" : "ready"}
-                  variant="loadMore"
-                />
-              )
-              : null}
-          </>
-        )}
-      <UI.Text variant="muted">
-        {version === null
-          ? translate(ruleKey(shown, null), { zone: timeZone })
-          : translate(ruleKey(shown, version), { zone: timeZone, version })}
-      </UI.Text>
-    </UI.Stack>
+            </UI.Inline>
+          }
+        />
+        {records.status === "loading"
+          ? (
+            <LoadingArea>
+              <UI.Skeleton aria-label={translate("delivery.records.loading")} />
+            </LoadingArea>
+          )
+          : records.status === "error"
+          ? (
+            <UI.ErrorState
+              action={
+                <UI.Button onClick={props.onRetryRecords} variant="secondary">
+                  {translate("delivery.retry")}
+                </UI.Button>
+              }
+              title={translate("delivery.records.error")}
+            />
+          )
+          : (
+            <>
+              {phone
+                ? (
+                  rows.length === 0
+                    ? (
+                      <UI.Text variant="muted">
+                        {translate("delivery.records.empty")}
+                      </UI.Text>
+                    )
+                    : (
+                      <UI.Stack
+                        aria-label={translate("delivery.records.caption")}
+                        gap="none"
+                        role="list"
+                      >
+                        {rows.map((row) => (
+                          <div key={row.key} role="listitem">
+                            <UI.StackedRow title={title(row)}>
+                              {columns.slice(1).map((column) =>
+                                column.id === "delivered"
+                                  ? (
+                                    <UI.Stack gap="none" key={column.id}>
+                                      <UI.Text variant="caption">
+                                        {column.header}:{" "}
+                                        {dayAndTime(row.deliveredAt)}
+                                      </UI.Text>
+                                      {row.deliveryPoint === null
+                                        ? null
+                                        : (
+                                          <UI.Text variant="caption">
+                                            {translate(
+                                              `delivery.point.${row.deliveryPoint}` as never,
+                                            )}
+                                          </UI.Text>
+                                        )}
+                                    </UI.Stack>
+                                  )
+                                  : (
+                                    <UI.Text key={column.id} variant="caption">
+                                      {column.header}: {column.cell(row)}
+                                    </UI.Text>
+                                  )
+                              )}
+                            </UI.StackedRow>
+                          </div>
+                        ))}
+                      </UI.Stack>
+                    )
+                )
+                : (
+                  <UI.DataTable<RecordRow>
+                    caption={translate("delivery.records.caption")}
+                    captionHidden
+                    columns={columns}
+                    emptyMessage={translate("delivery.records.empty")}
+                    getRowKey={(row) => row.key}
+                    rows={[...rows]}
+                  />
+                )}
+              {records.hasMore
+                ? (
+                  <UI.CursorControls
+                    labels={{
+                      controls: translate("delivery.records.caption"),
+                      end: "",
+                      loadMore: translate("delivery.records.loadMore"),
+                      loading: translate("delivery.records.loading"),
+                      next: translate("delivery.records.loadMore"),
+                      previous: "",
+                      retry: translate("delivery.retry"),
+                    }}
+                    name="delivery-records"
+                    onNext={props.onLoadMore}
+                    state={records.loadingMore ? "loading" : "ready"}
+                    variant="loadMore"
+                  />
+                )
+                : null}
+            </>
+          )}
+        <UI.Text variant="muted">
+          {version === null
+            ? translate(ruleKey(shown, null), { zone: timeZone })
+            : translate(ruleKey(shown, version), { zone: timeZone, version })}
+        </UI.Text>
+      </UI.Stack>
+    </UI.Panel>
   );
 }

@@ -54,6 +54,11 @@
   text-decoration: none;
 }
 
+.bakery-section-navigation__placeholder {
+  padding-block: var(--space-1-5);
+  padding-inline: var(--space-3);
+}
+
 .bakery-section-navigation__link {
   align-items: center;
   border-radius: var(--radius-md);
