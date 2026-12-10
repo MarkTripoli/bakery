@@ -446,9 +446,12 @@ test("asks before removing the change, and Keep it returns to the actions", asyn
 test("Start fresh opens the run form and the run asks for a fresh start", async ({ page }) => {
   await open(page, failedRun(COMMITTED), RUN_WRITE);
   const started: unknown[] = [];
-  await page.route(`**/v1/tasks/${RUN.taskId}/runs`, (route) => {
+  let release!: () => void;
+  const held = new Promise<void>((resolve) => release = resolve);
+  await page.route(`**/v1/tasks/${RUN.taskId}/runs`, async (route) => {
     if (route.request().method() !== "POST") return route.fallback();
     started.push(route.request().postDataJSON());
+    await held;
     return route.fulfill({
       status: 201,
       json: {
@@ -472,6 +475,10 @@ test("Start fresh opens the run form and the run asks for a fresh start", async 
   });
   await page.getByRole("button", { name: "Start run", exact: true }).click();
   await expect.poll(() => started.length).toBe(1);
+  await expect(page.getByRole("button", { name: "Starting run…" }))
+    .toBeVisible();
+  await still(page, "start-fresh-starting");
+  release();
   expect(started[0]).toMatchObject({
     executionMode: "repository",
     startFresh: true,

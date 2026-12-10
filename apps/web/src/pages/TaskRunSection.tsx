@@ -647,7 +647,7 @@ export function TaskRunSection(
           : null}
         {fresh === "idle" || !offersFresh
           ? (
-            <UI.Inline>
+            <UI.Inline variant={offersFresh ? "stack" : "flow"}>
               <UI.Button
                 variant={offersFresh ? "primary" : "secondary"}
                 disabled={restarting}
@@ -680,7 +680,7 @@ export function TaskRunSection(
               tabIndex={-1}
             >
               <UI.Text>{t("tasks.run.fresh.confirm")}</UI.Text>
-              <UI.Inline>
+              <UI.Inline variant="stack">
                 <UI.Button variant="primary" onClick={() => setFresh("form")}>
                   {t("tasks.run.fresh.confirmAction")}
                 </UI.Button>
