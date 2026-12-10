@@ -92,6 +92,13 @@ const MCP_ANSWER_CODES: readonly string[] = [
 const WORKER_INPUT_FAULT =
   /^(?:(?:CLAUDE|CODEX|PI)_HARNESS|CHECK)_CONTEXT_(READER_MISSING|UNREADABLE|UNMATERIALIZABLE)$/;
 
+const WORKER_START_FRESH_FAULT =
+  /^(?:CLAUDE|CODEX|PI)_HARNESS_START_FRESH_(NO_BASE|BASE_MISSING|NOT_KEPT|FAILED)$/;
+
+export function isStartFreshRefusal(code: string) {
+  return WORKER_START_FRESH_FAULT.test(code);
+}
+
 const SETUP_CODES: readonly string[] = [
   "DELIVERY_STEP_INPUT_INVALID",
   "DELIVERY_ACTION_UNKNOWN",
@@ -151,6 +158,20 @@ function workerReasonKey(code: string) {
     : "tasks.run.stepReason.inputsUnreadable" as const;
 }
 
+const START_FRESH_REASON_KEYS = {
+  NO_BASE: "tasks.run.stepReason.startFreshNoBase",
+  BASE_MISSING: "tasks.run.stepReason.startFreshBaseMissing",
+  NOT_KEPT: "tasks.run.stepReason.startFreshNotKept",
+  FAILED: "tasks.run.stepReason.startFreshFailed",
+} as const;
+
+function startFreshReasonKey(code: string) {
+  const fault = WORKER_START_FRESH_FAULT.exec(code)?.[1];
+  return fault === undefined
+    ? undefined
+    : START_FRESH_REASON_KEYS[fault as keyof typeof START_FRESH_REASON_KEYS];
+}
+
 export function bakeryReasonKey(code: string, fixesSetup: boolean) {
   if (code.startsWith(PREPARE_PREFIX)) {
     return "tasks.run.stepReason.prepareFailed" as const;
@@ -164,5 +185,5 @@ export function bakeryReasonKey(code: string, fixesSetup: boolean) {
     return "tasks.run.stepReason.mcpUnusableAnswer" as const;
   }
   return exactReasonKey(code) ?? detailedReasonKey(code) ??
-    workerReasonKey(code);
+    workerReasonKey(code) ?? startFreshReasonKey(code);
 }

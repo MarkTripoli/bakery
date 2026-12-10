@@ -39,7 +39,8 @@ export function useEditorNotice(edit: unknown) {
 }
 
 export function EditorToast(
-  { notice, usable, onUndoDelete, onUse, onClose }: {
+  { inline = false, notice, usable, onUndoDelete, onUse, onClose }: {
+    inline?: boolean;
     notice: EditorNotice;
     usable: boolean;
     onUndoDelete: () => void;
@@ -63,15 +64,26 @@ export function EditorToast(
     tone: "success" | "warning",
     message: string,
     action?: React.ReactNode,
-  ) => (
-    <UI.Toast
-      tone={tone}
-      onDismiss={onClose}
-      {...(action === undefined ? {} : { action })}
-    >
-      {message}
-    </UI.Toast>
-  );
+  ) =>
+    inline
+      ? (
+        <UI.InlineNotice
+          tone={tone}
+          onDismiss={onClose}
+          {...(action === undefined ? {} : { action })}
+        >
+          {message}
+        </UI.InlineNotice>
+      )
+      : (
+        <UI.Toast
+          tone={tone}
+          onDismiss={onClose}
+          {...(action === undefined ? {} : { action })}
+        >
+          {message}
+        </UI.Toast>
+      );
   switch (notice.kind) {
     case "deleted":
       return toast(

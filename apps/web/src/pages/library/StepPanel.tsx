@@ -1,5 +1,6 @@
 import * as UI from "@bakery/ui";
 import { useEffect, useState } from "react";
+import type { Translator } from "@bakery/i18n";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
 import { LoadingArea } from "../../shell/offline-read.tsx";
 import { ACTION_LINES } from "./workflow-state.ts";
@@ -11,6 +12,7 @@ import {
 import { NotifyPanelBody, type NotifyPanelProps } from "./NotifyPanel.tsx";
 import { StartPanelBody, type StartPanelProps } from "./StartPanel.tsx";
 import { TaskPanelBody, type TaskPanelProps } from "./TaskPanel.tsx";
+import { EditorPanel } from "./EditorPanel.tsx";
 import { SeatEditor } from "./SeatEditor.tsx";
 import type { SeatCatalog } from "./seat-catalog.ts";
 import type { SeatFill, SeatProblem } from "./seat-call.ts";
@@ -183,6 +185,15 @@ function MoveButton(
   );
 }
 
+export function panelTitleOf(
+  target: PanelTarget,
+  translate: Translator,
+): string {
+  return target.kind === "start"
+    ? translate("library.editor.start.title")
+    : target.name;
+}
+
 export function StepPanel(
   { target, onViewAsCode }: {
     readonly target: PanelTarget;
@@ -194,18 +205,13 @@ export function StepPanel(
 
   if (target.kind === "start") {
     return (
-      <UI.InspectorPanel
+      <EditorPanel
         id="editor-step-panel"
         label={label}
-        variant="column"
-        header={
-          <UI.Text variant="strong">
-            {translate("library.editor.start.title")}
-          </UI.Text>
-        }
+        title={translate("library.editor.start.title")}
       >
         <StartPanelBody {...target.starts} />
-      </UI.InspectorPanel>
+      </EditorPanel>
     );
   }
 
@@ -221,11 +227,10 @@ export function StepPanel(
 
   if (target.kind === "team") {
     return (
-      <UI.InspectorPanel
+      <EditorPanel
         id="editor-step-panel"
         label={label}
-        variant="column"
-        header={<UI.Text variant="strong">{target.name}</UI.Text>}
+        title={target.name}
         {...(onViewAsCode === null ? {} : {
           footer: (
             <UI.Button variant="secondary" onClick={onViewAsCode}>
@@ -235,17 +240,16 @@ export function StepPanel(
         })}
       >
         <TeamPanelBody target={target} canViewCode={onViewAsCode !== null} />
-      </UI.InspectorPanel>
+      </EditorPanel>
     );
   }
 
   if (target.kind === "codeOnly") {
     return (
-      <UI.InspectorPanel
+      <EditorPanel
         id="editor-step-panel"
         label={label}
-        variant="column"
-        header={<UI.Text variant="strong">{target.name}</UI.Text>}
+        title={target.name}
         {...(onViewAsCode === null ? {} : {
           footer: (
             <UI.Button variant="secondary" onClick={onViewAsCode}>
@@ -281,7 +285,7 @@ export function StepPanel(
             )
             : null}
         </UI.Stack>
-      </UI.InspectorPanel>
+      </EditorPanel>
     );
   }
 
@@ -294,11 +298,10 @@ export function StepPanel(
 
   const locked = target.disabled && !target.deletable;
   return (
-    <UI.InspectorPanel
+    <EditorPanel
       id="editor-step-panel"
       label={label}
-      variant="column"
-      header={<UI.Text variant="strong">{target.name}</UI.Text>}
+      title={target.name}
       footer={locked ? undefined : (
         <UI.Inline gap="compact">
           <MoveButton
@@ -374,7 +377,7 @@ export function StepPanel(
           ? null
           : <Skills attach={target.attach} skills={target.skills} />}
       </UI.Stack>
-    </UI.InspectorPanel>
+    </EditorPanel>
   );
 }
 
@@ -482,11 +485,10 @@ function LoopPanel(
     { field: "allow", label: t("ask") },
   ];
   return (
-    <UI.InspectorPanel
+    <EditorPanel
       id="editor-step-panel"
       label={translate("library.editor.panel.label" as never)}
-      variant="column"
-      header={<UI.Text variant="strong">{target.name}</UI.Text>}
+      title={target.name}
       {...(onViewAsCode === null ? {} : {
         footer: (
           <UI.Button variant="secondary" onClick={onViewAsCode}>
@@ -530,7 +532,7 @@ function LoopPanel(
         ))}
         <UI.Text variant="muted">{t("codeUntil")}</UI.Text>
       </UI.Stack>
-    </UI.InspectorPanel>
+    </EditorPanel>
   );
 }
 

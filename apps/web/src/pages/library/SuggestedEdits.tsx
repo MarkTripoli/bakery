@@ -20,6 +20,7 @@ import { focusAfterPaint } from "../../app/focus.ts";
 import { useProtectedScope } from "../../app/query-scope-context.tsx";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
 import { LoadingArea } from "../../shell/offline-read.tsx";
+import { EditorPanel, panelTitleElement } from "./EditorPanel.tsx";
 import { timeAgo } from "../batches/batch-display.ts";
 import {
   type ChangeKind,
@@ -139,7 +140,7 @@ export function useSuggestedEdits(options: {
     setView("suggested");
     setRefusal(null);
     setOutcome(null);
-    focusAfterPaint(() => document.querySelector("[data-suggested-heading]"));
+    focusAfterPaint(() => panelTitleElement("editor-step-panel"));
   }, []);
 
   const decideNow = useMutation({
@@ -467,44 +468,38 @@ export function SuggestedEditPanel(
     }` as never,
   );
   return (
-    <UI.InspectorPanel
-      data-testid="suggested-edit-panel"
+    <EditorPanel
+      hideable={false}
+      testId="suggested-edit-panel"
       id="editor-step-panel"
       label={translate("library.suggested.title")}
-      variant="column"
-      header={
-        <UI.Stack gap="compact">
-          <UI.Heading level="section" tabIndex={-1} data-suggested-heading>
-            {translate("library.suggested.title")}
-          </UI.Heading>
-          {edits.pending.length > 1 && edits.position >= 0
-            ? (
-              <UI.Inline gap="compact">
-                <UI.Text variant="muted">
-                  {translate("library.suggested.position", {
-                    position: edits.position + 1,
-                    total: edits.pending.length,
-                  })}
-                </UI.Text>
-                <UI.Button
-                  variant="quiet"
-                  disabled={edits.position === 0}
-                  onClick={() => edits.step(-1)}
-                >
-                  {translate("library.suggested.previous")}
-                </UI.Button>
-                <UI.Button
-                  variant="quiet"
-                  disabled={edits.position === edits.pending.length - 1}
-                  onClick={() => edits.step(1)}
-                >
-                  {translate("library.suggested.next")}
-                </UI.Button>
-              </UI.Inline>
-            )
-            : null}
-        </UI.Stack>
-      }
+      title={translate("library.suggested.title")}
+      lead={edits.pending.length > 1 && edits.position >= 0
+        ? (
+          <UI.Inline gap="compact">
+            <UI.Text variant="muted">
+              {translate("library.suggested.position", {
+                position: edits.position + 1,
+                total: edits.pending.length,
+              })}
+            </UI.Text>
+            <UI.Button
+              variant="quiet"
+              disabled={edits.position === 0}
+              onClick={() => edits.step(-1)}
+            >
+              {translate("library.suggested.previous")}
+            </UI.Button>
+            <UI.Button
+              variant="quiet"
+              disabled={edits.position === edits.pending.length - 1}
+              onClick={() => edits.step(1)}
+            >
+              {translate("library.suggested.next")}
+            </UI.Button>
+          </UI.Inline>
+        )
+        : undefined}
       footer={
         <UI.Stack gap="compact">
           {canManage
@@ -572,7 +567,7 @@ export function SuggestedEditPanel(
       }
     >
       {body()}
-    </UI.InspectorPanel>
+    </EditorPanel>
   );
 }
 

@@ -27,11 +27,10 @@ const PNG_SIZES: Readonly<Record<string, number>> = {
   "icon-maskable-512.png": 512,
 };
 
-// The first `--color-canvas` after the selector opens its rule block.
 function canvasToken(css: string, selector: string): string {
   const block = css.slice(css.indexOf(selector));
-  const match = block.match(/--color-canvas:\s*(#[0-9A-Fa-f]{6})/);
-  if (match === null) throw new Error(`no --color-canvas under ${selector}`);
+  const match = block.match(/--background:\s*(#[0-9A-Fa-f]{6})/);
+  if (match === null) throw new Error(`no --background under ${selector}`);
   return match[1].toLowerCase();
 }
 

@@ -1,13 +1,33 @@
 {
   "id": "v1-unreleased-principal-organization-contracts",
   "fromBaseRefs": [
-    "48f973efc6e6e6f11343cb7cc53dfaa288463ffe"
+    "12e8f20dafe78a9ce3bd3dd9f7dc791fed9b7ee6"
   ],
   "status": "approved",
   "allowBreaking": true,
-  "targetCompatibilityDigest": "sha256:a6f09977619a8ddfb870db4176df5444571be46a908f0b30bf72c9744d7101f3",
-  "reason": "A repository's preview command now says when Bakery last read its files for a default, so RepositoryPreviewCommand.defaultObservedAt is required (#1423), onto main 48f973ef. The earlier approval for 159be931 is displaced.",
+  "targetCompatibilityDigest": "sha256:e208eec732d8c5fad58d82ab933fe109d0ff5b3ee9d844fafcce9533c18a8765",
+  "reason": "Starting a run fresh is an explicit choice on the implement action, so ImplementInput accepts an optional startFresh flag (#1423), onto main 12e8f20d. The earlier approval for ec4ded1c is displaced.",
   "priorApprovals": [
+    {
+      "id": "v1-unreleased-principal-organization-contracts",
+      "fromBaseRefs": [
+        "ec4ded1c83c13ea6c33b4e23e3eb3691be5bdfa5"
+      ],
+      "status": "displaced",
+      "allowBreaking": true,
+      "targetCompatibilityDigest": "sha256:e208eec732d8c5fad58d82ab933fe109d0ff5b3ee9d844fafcce9533c18a8765",
+      "reason": "Starting a run fresh is an explicit choice on the implement action, so ImplementInput accepts an optional startFresh flag (#1423), onto main ec4ded1c. The earlier approval for 48f973ef is displaced."
+    },
+    {
+      "id": "v1-unreleased-principal-organization-contracts",
+      "fromBaseRefs": [
+        "48f973efc6e6e6f11343cb7cc53dfaa288463ffe"
+      ],
+      "status": "displaced",
+      "allowBreaking": true,
+      "targetCompatibilityDigest": "sha256:a6f09977619a8ddfb870db4176df5444571be46a908f0b30bf72c9744d7101f3",
+      "reason": "A repository's preview command now says when Bakery last read its files for a default, so RepositoryPreviewCommand.defaultObservedAt is required (#1423), onto main 48f973ef. The earlier approval for 159be931 is displaced."
+    },
     {
       "id": "v1-unreleased-principal-organization-contracts",
       "fromBaseRefs": [

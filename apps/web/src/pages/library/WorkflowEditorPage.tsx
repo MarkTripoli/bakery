@@ -68,8 +68,10 @@ import { RouterLink } from "../../app/router-link.tsx";
 import { useShellViewport } from "../../app/responsive.ts";
 import { ShellSlot } from "../../shell/shell-slots.tsx";
 import { NoAccess, useAccessRefusal } from "../../app/no-access.tsx";
+import { EditorPanelContext } from "./EditorPanel.tsx";
 import {
   type PanelTarget,
+  panelTitleOf,
   type SkillChoice,
   type SlotReplaces,
   type StepAttach,
@@ -324,7 +326,8 @@ export function WorkflowEditorPage(
   const queryClient = useQueryClient();
   const { translate, locale } = useI18n();
   const [diagramView, setDiagramView] = useDiagramView();
-  const phone = useShellViewport() === "phone";
+  const viewport = useShellViewport();
+  const phone = viewport === "phone";
 
   const workflow = useQuery(workflowQueryOptions(api, scope, workflowId));
   const versions = useQuery(
@@ -431,6 +434,11 @@ export function WorkflowEditorPage(
     editorStateOf,
   );
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [panelSize, setPanelSize] = useState<UI.PaneSize | undefined>(
+    undefined,
+  );
+  const [stepSheetOpen, setStepSheetOpen] = useState(false);
+  const selectedFromCard = useRef(true);
   const [pickerAfter, setPickerAfter] = useState<string | null | undefined>(
     undefined,
   );
@@ -1062,7 +1070,10 @@ export function WorkflowEditorPage(
     return () => globalThis.removeEventListener("beforeunload", warn);
   }, [saveState.kind, changed, loopPending, badBudget]);
 
-  const closePanel = useCallback(() => setSelectedId(null), []);
+  const closePanel = useCallback(() => {
+    setStepSheetOpen(false);
+    setSelectedId(null);
+  }, []);
   useEscapeClosesPanel(selectedId !== null, closePanel);
   const closeHistory = useCallback(() => setHistoryOpen(false), []);
   useEscapeClosesPanel(historyOpen, closeHistory);
@@ -2036,6 +2047,8 @@ export function WorkflowEditorPage(
                   onClick={() => {
                     setProblemsOpen(false);
                     setPublishOpen(false);
+                    selectedFromCard.current = false;
+                    setStepSheetOpen(true);
                     setSelectedId(row.stepId);
                     if (row.field !== undefined && row.stepId !== null) {
                       const request = Date.now();
@@ -2061,6 +2074,45 @@ export function WorkflowEditorPage(
 
   const showsSteps = !forbidden && !missing && !offline && !loading &&
     draft !== null;
+  const panelName = panelTarget === null
+    ? null
+    : panelTitleOf(panelTarget, translate);
+  const noticeNode = (inline: boolean) =>
+    notice === null ||
+      (notice.kind === "refused" &&
+        !(notice.why === "away" ? away : saveState.kind === "conflict"))
+      ? null
+      : (
+        <EditorToast
+          inline={inline}
+          notice={notice}
+          usable={!unlisted}
+          onUndoDelete={() => dispatch({ kind: "undo" })}
+          onUse={(version) =>
+            away
+              ? setNotice({ ...version, refused: true })
+              : activateNamed.mutate(version)}
+          onClose={() => setNotice(null)}
+        />
+      );
+  const panelHost = {
+    viewport,
+    size: panelSize,
+    onSizeChange: setPanelSize,
+    sheetOpen: reading || (historyOpen && draft !== null)
+      ? true
+      : stepSheetOpen && selectedId !== null,
+    onDismiss: reading
+      ? suggested.close
+      : historyOpen
+      ? closeHistory
+      : () => setStepSheetOpen(false),
+    needsYou: selectedId !== null && problemsByStep.has(selectedId)
+      ? translate("library.editor.panel.problems")
+      : undefined,
+    focusTitle: () => !selectedFromCard.current,
+    toast: noticeNode(true),
+  };
   const body = forbidden
     ? <NoAccess page={translate("library.title" as never)} />
     : missing
@@ -2099,94 +2151,121 @@ export function WorkflowEditorPage(
       />
     )
     : (
-      <UI.Inline gap="standard" data-ui-region="editor-work-surface">
-        <UI.Stack gap="standard">
-          <WorkflowDiagram
-            workflowOf={seatCatalog.workflowOf}
-            tree={showsSuggestion ? previewTree : tree}
-            selectedId={reading ? null : selectedId}
-            {...(showsSuggestion && suggested.preview !== null
-              ? { marks: suggested.preview.marks }
-              : {})}
-            problems={problemsByStep}
-            lines={cardLines}
-            {...(startCard === undefined ? {} : { start: startCard })}
-            canManage={canManage}
-            editable={editable && !reading}
-            {...(addAfter === undefined || reading
-              ? {}
-              : { addAfter, addBefore, offer: GROUP_STEP_TYPES })}
-            onAdd={(afterId) => setPickerAfter(afterId)}
-            onSelect={reading ? () => undefined : (id) => {
-              setHistoryOpen(false);
-              setSelectedId(id);
-            }}
-            onViewAsCode={() => setCodeOpen(true)}
-            pickerAt={pickerAfter}
-            onPick={(uses) => {
-              const afterId = pickerAfter ?? null;
-              const id = freeStepId(editor, uses, nodeIds(rawSteps));
-              const opening = grouped ? groupStarts.get(afterId) : undefined;
-              const list = grouped
-                ? opening?.list ??
-                  steps.find((one) => one.id === afterId)?.list
-                : undefined;
-              const step = {
-                id,
-                uses,
-                agentVersionId: null,
-                skills: [],
-                ...(uses === APPROVAL_ACTION ? { approval: NEW_APPROVAL } : {}),
-                ...(uses === NOTIFY_ACTION ? { notify: NEW_NOTIFY } : {}),
-                ...(uses === TASK_ACTION ? { task: NEW_TASK } : {}),
-                ...(list === undefined ? {} : { list }),
-              };
-              dispatch({ kind: "add", step });
-              if (opening !== undefined) {
-                const first = steps.findIndex((one) => one.list === list);
-                dispatch({ kind: "move", id, index: first });
-              } else if (afterId !== null) {
-                const at = steps.findIndex((one) => one.id === afterId);
-                dispatch({ kind: "move", id, index: at + 1 });
-              }
-              setPickerAfter(undefined);
-              setSelectedId(id);
-            }}
-            onPickClose={() => setPickerAfter(undefined)}
-            view={diagramView}
-          />
-        </UI.Stack>
-        {reading
-          ? (
-            <SuggestedEditPanel
+      <EditorPanelContext.Provider value={panelHost}>
+        <UI.Inline gap="standard" data-ui-region="editor-work-surface">
+          <UI.Stack gap="standard">
+            <WorkflowDiagram
+              workflowOf={seatCatalog.workflowOf}
+              tree={showsSuggestion ? previewTree : tree}
+              selectedId={reading ? null : selectedId}
+              {...(showsSuggestion && suggested.preview !== null
+                ? { marks: suggested.preview.marks }
+                : {})}
+              problems={problemsByStep}
+              lines={cardLines}
+              {...(startCard === undefined ? {} : { start: startCard })}
               canManage={canManage}
-              edits={suggested}
-              nameOf={suggestedName}
-              onClose={suggested.close}
-            />
-          )
-          : historyOpen && draft !== null
-          ? (
-            <DraftHistoryPanel
-              draft={draft}
-              onClose={closeHistory}
-              onUndone={() => {
-                setHistoryOpen(true);
-                void reloadDraft();
+              editable={editable && !reading}
+              {...(addAfter === undefined || reading
+                ? {}
+                : { addAfter, addBefore, offer: GROUP_STEP_TYPES })}
+              onAdd={(afterId) => setPickerAfter(afterId)}
+              onSelect={reading ? () => undefined : (id) => {
+                setHistoryOpen(false);
+                selectedFromCard.current = true;
+                setStepSheetOpen(viewport === "tablet");
+                setSelectedId(id);
               }}
-              saved={unsaved === 0}
-              workflowId={workflowId}
+              {...(reading ? {} : { onClear: closePanel })}
+              onViewAsCode={() => setCodeOpen(true)}
+              pickerAt={pickerAfter}
+              onPick={(uses) => {
+                const afterId = pickerAfter ?? null;
+                const id = freeStepId(editor, uses, nodeIds(rawSteps));
+                const opening = grouped ? groupStarts.get(afterId) : undefined;
+                const list = grouped
+                  ? opening?.list ??
+                    steps.find((one) => one.id === afterId)?.list
+                  : undefined;
+                const step = {
+                  id,
+                  uses,
+                  agentVersionId: null,
+                  skills: [],
+                  ...(uses === APPROVAL_ACTION
+                    ? { approval: NEW_APPROVAL }
+                    : {}),
+                  ...(uses === NOTIFY_ACTION ? { notify: NEW_NOTIFY } : {}),
+                  ...(uses === TASK_ACTION ? { task: NEW_TASK } : {}),
+                  ...(list === undefined ? {} : { list }),
+                };
+                dispatch({ kind: "add", step });
+                if (opening !== undefined) {
+                  const first = steps.findIndex((one) => one.list === list);
+                  dispatch({ kind: "move", id, index: first });
+                } else if (afterId !== null) {
+                  const at = steps.findIndex((one) => one.id === afterId);
+                  dispatch({ kind: "move", id, index: at + 1 });
+                }
+                setPickerAfter(undefined);
+                selectedFromCard.current = true;
+                setStepSheetOpen(viewport === "tablet");
+                setSelectedId(id);
+              }}
+              onPickClose={() => setPickerAfter(undefined)}
+              view={diagramView}
             />
-          )
-          : panelTarget === null
-          ? null
-          : (
-            <StepPanel
-              target={panelTarget}
-              onViewAsCode={phone ? null : () => setCodeOpen(true)}
-            />
-          )}
-      </UI.Inline>
+            {phone && !reading && !historyOpen && panelName !== null
+              ? (
+                <UI.Button
+                  aria-haspopup="dialog"
+                  data-testid="editor-step-bar"
+                  data-ui-region="workflow-step-bar"
+                  onClick={() => setStepSheetOpen(true)}
+                  variant="secondary"
+                >
+                  <span>
+                    {translate("library.editor.panel.bar", {
+                      name: panelName,
+                    })}
+                  </span>
+                  <UI.IconGlyph name="chevron-up" />
+                </UI.Button>
+              )
+              : null}
+          </UI.Stack>
+          {reading
+            ? (
+              <SuggestedEditPanel
+                canManage={canManage}
+                edits={suggested}
+                nameOf={suggestedName}
+                onClose={suggested.close}
+              />
+            )
+            : historyOpen && draft !== null
+            ? (
+              <DraftHistoryPanel
+                draft={draft}
+                onClose={closeHistory}
+                onUndone={() => {
+                  setHistoryOpen(true);
+                  void reloadDraft();
+                }}
+                saved={unsaved === 0}
+                workflowId={workflowId}
+              />
+            )
+            : panelTarget === null
+            ? null
+            : (
+              <StepPanel
+                target={panelTarget}
+                onViewAsCode={phone ? null : () => setCodeOpen(true)}
+              />
+            )}
+        </UI.Inline>
+      </EditorPanelContext.Provider>
     );
 
   const editing = canManage && draft !== null;
@@ -2296,6 +2375,7 @@ export function WorkflowEditorPage(
           if (id === "library") {
             setSavingToLibrary(library.savable?.id ?? null);
           } else if (id === "history") {
+            selectedFromCard.current = false;
             setSelectedId(null);
             setHistoryOpen(true);
           } else setCodeOpen(true);
@@ -2460,22 +2540,7 @@ export function WorkflowEditorPage(
         safest
       />
       {body}
-      {notice === null ||
-          (notice.kind === "refused" &&
-            !(notice.why === "away" ? away : saveState.kind === "conflict"))
-        ? null
-        : (
-          <EditorToast
-            notice={notice}
-            usable={!unlisted}
-            onUndoDelete={() => dispatch({ kind: "undo" })}
-            onUse={(version) =>
-              away
-                ? setNotice({ ...version, refused: true })
-                : activateNamed.mutate(version)}
-            onClose={() => setNotice(null)}
-          />
-        )}
+      {panelHost.sheetOpen && viewport !== "desktop" ? null : noticeNode(false)}
       {attaching === null ? null : (
         <UI.AlertDialog
           open
