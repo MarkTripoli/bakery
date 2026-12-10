@@ -224,23 +224,22 @@ export async function lockConversationScope(
   };
 }
 
-/** Slug of the organization agent definition that runs coordinator turns. */
 export const COORDINATOR_AGENT_SLUG = "coordinator";
-
-/**
- * Pins the active version of the organization's coordinator agent definition
- * at admission. None configured pins null: the turn still queues and fails at
- * execution with `coordinator_unconfigured` instead of blocking the transcript.
- */
 export async function resolveCoordinatorAgentVersion(
   transaction: PgTransactionClient,
   organizationId: string,
 ): Promise<string | null> {
   const result = await transaction.query<{ active_version_id: string }>(
-    `select active_version_id
-       from bakery.agent_definitions
-      where organization_id = $1 and slug = $2 and enabled
-        and active_version_id is not null`,
+    `select definition.active_version_id
+       from bakery.agent_definitions definition
+       left join bakery.organization_agent_defaults defaults
+         on defaults.organization_id = definition.organization_id
+        and defaults.answering_agent_id = definition.id
+      where definition.organization_id = $1 and definition.enabled
+        and definition.active_version_id is not null
+        and (defaults.organization_id is not null or definition.slug = $2)
+      order by (defaults.organization_id is not null) desc
+      limit 1`,
     [organizationId, COORDINATOR_AGENT_SLUG],
   );
   return result.rows[0]?.active_version_id ?? null;

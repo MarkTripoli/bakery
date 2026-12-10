@@ -883,8 +883,12 @@ test("CheckOutput field descriptions say what each field means before they state
 
 test("compatibility migration approves only its exact generated delta", () => {
   const approvedBases = [
-    "48f973efc6e6e6f11343cb7cc53dfaa288463ffe",
+    "d2c6c52552c55e42ebe8a9441a89c579cb065795",
   ];
+  const previewDefaultObservedOn48f9Base =
+    "48f973efc6e6e6f11343cb7cc53dfaa288463ffe";
+  const previewDefaultObservedOn48f9Digest =
+    "sha256:a6f09977619a8ddfb870db4176df5444571be46a908f0b30bf72c9744d7101f3";
   const previewKindOn159bBase = "159be931cb42318b517b5745b326855d624f3dc3";
   const previewKindOn159bDigest =
     "sha256:67352c3f332c23d22ca45356cd0c71706a805b7d8c446ad884f9dd38ecd143ed";
@@ -1110,7 +1114,7 @@ test("compatibility migration approves only its exact generated delta", () => {
   const olderRebindDigest =
     "sha256:003fab5f1bd5116cf33a43e1256cad240c87f6604bfcca13ef921887c86759ea";
   const approvedDigest =
-    "sha256:a6f09977619a8ddfb870db4176df5444571be46a908f0b30bf72c9744d7101f3";
+    "sha256:c22bedab08aed96edf7b87326a6ed5cf550599222406505ce8a6abb84496a086";
   const rejectedPriorDigests = [
     olderRebindDigest,
     "sha256:309dcdf280769132dddc36873b29c72898a8d69619508d60bcd03c68d4ef70b7",
@@ -1558,6 +1562,7 @@ test("compatibility migration approves only its exact generated delta", () => {
   assertEquals(migration.targetCompatibilityDigest, approvedDigest);
   assert(alteredDigest !== approvedDigest);
   const [
+    previewDefaultObservedOn48f9,
     previewKindOn159b,
     storageThumbnailsOn208f,
     spendLimitsOn6631,
@@ -1637,6 +1642,7 @@ test("compatibility migration approves only its exact generated delta", () => {
   ] = migration.priorApprovals;
   assertEquals(
     [
+      previewDefaultObservedOn48f9,
       previewKindOn159b,
       storageThumbnailsOn208f,
       spendLimitsOn6631,
@@ -1719,6 +1725,10 @@ test("compatibility migration approves only its exact generated delta", () => {
       approval.targetCompatibilityDigest,
     ]),
     [
+      [
+        [previewDefaultObservedOn48f9Base],
+        previewDefaultObservedOn48f9Digest,
+      ],
       [[previewKindOn159bBase], previewKindOn159bDigest],
       [[storageThumbnailsOn208fBase], storageThumbnailsOn208fDigest],
       [[spendLimitsOn6631Base], spendLimitsOn6631Digest],

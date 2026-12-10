@@ -40270,6 +40270,21 @@ export const clientManifest = {
             }
           ],
           "description": "AgentDefaultsPut.reviewerAgentId may be null in this transport value."
+        },
+        "answeringAgentId": {
+          "description": "AgentDefaultsPut.answeringAgentId may be null in this transport value.",
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+              "description": "Agent that answers questions in task chat and side chat, or null to leave it unchosen; left out, the saved choice is kept."
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that the value is unavailable."
+            }
+          ]
         }
       },
       "required": [
@@ -144883,6 +144898,61 @@ export const clientManifest = {
           ],
           "description": "AgentDefaults.reviewer may be null in this transport value."
         },
+        "answering": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "agentId": {
+                  "type": "string",
+                  "format": "uuid",
+                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                  "description": "Chosen agent definition."
+                },
+                "name": {
+                  "type": "string",
+                  "maxLength": 65536,
+                  "description": "The agent's display name."
+                },
+                "state": {
+                  "type": "string",
+                  "enum": [
+                    "ready",
+                    "turned_off",
+                    "cannot_run_model"
+                  ],
+                  "description": "ready when runs can use it; turned_off when the agent is disabled; cannot_run_model when it has no active version, no priced way to pay for a model, or may not use one."
+                },
+                "model": {
+                  "description": "AgentDefaultChoice.model may be null in this transport value.",
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "maxLength": 65536,
+                      "description": "Model the agent's active version runs on; null while the agent is turned off or cannot run a model."
+                    },
+                    {
+                      "type": "null",
+                      "description": "Null indicates that the value is unavailable."
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "agentId",
+                "name",
+                "state"
+              ],
+              "additionalProperties": false,
+              "description": "Chosen answering agent, or null when none is chosen."
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that the value is unavailable."
+            }
+          ],
+          "description": "AgentDefaults.answering may be null in this transport value."
+        },
         "version": {
           "type": "integer",
           "minimum": -9007199254740991,
@@ -144893,10 +144963,11 @@ export const clientManifest = {
       "required": [
         "writer",
         "reviewer",
+        "answering",
         "version"
       ],
       "additionalProperties": false,
-      "description": "The agents that write and review in work that has no repository."
+      "description": "The agents that write and review in work that has no repository, and the agent that answers questions in task chat and side chat."
     },
     "SpendSettings": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",

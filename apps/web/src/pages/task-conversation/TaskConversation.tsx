@@ -105,6 +105,7 @@ import { ToolContent } from "../task-tools/ToolContent.tsx";
 import { TaskPreviewTool } from "../task-tools/TaskPreviewTool.tsx";
 import { TaskArtifactsTool } from "../task-tools/TaskArtifactsTool.tsx";
 import { TaskChatTool } from "../task-tools/TaskChatTool.tsx";
+import { NO_ANSWERING_AGENT } from "../task-tools/side-chat-model.ts";
 import { TaskSimulatorTool } from "../task-tools/TaskSimulatorTool.tsx";
 import { OpenArtifactInPanel } from "../task-tools/open-artifact.ts";
 import { TaskChanges } from "../task-tools/TaskChanges.tsx";
@@ -291,6 +292,7 @@ export function TaskConversation(
   });
   // The link to the people a mention added is for someone who may share the conversation.
   const access = useQuery(effectiveAccessQueryOptions(api, scope));
+  const canChooseAnsweringAgent = access.data?.role === "admin";
   const canShare = access.data?.capabilities.includes("conversation:share") ===
     true;
   const canWrite = access.data?.capabilities.includes("task:write") === true;
@@ -978,12 +980,24 @@ export function TaskConversation(
                   />
                 )}
                 {!liveTurn && lastTurn?.status === "failed" && (
-                  <UI.InlineNotice layout="bar" tone="error">
-                    {t("tasks.conversation.turn.failed", {
-                      detail: lastTurn.failure?.detail ??
-                        lastTurn.failure?.title ?? "",
-                    })}
-                  </UI.InlineNotice>
+                  lastTurn.failure?.code === NO_ANSWERING_AGENT
+                    ? (
+                      <UI.InlineNotice layout="bar" tone="warning">
+                        {t("tasks.chat.unconfigured.title")} {t(
+                          canChooseAnsweringAgent
+                            ? "tasks.chat.unconfigured.admin"
+                            : "tasks.chat.unconfigured.member",
+                        )}
+                      </UI.InlineNotice>
+                    )
+                    : (
+                      <UI.InlineNotice layout="bar" tone="error">
+                        {t("tasks.conversation.turn.failed", {
+                          detail: lastTurn.failure?.detail ??
+                            lastTurn.failure?.title ?? "",
+                        })}
+                      </UI.InlineNotice>
+                    )
                 )}
                 {!liveTurn && lastTurn?.status === "canceled" && (
                   <UI.InlineNotice layout="bar" tone="neutral">

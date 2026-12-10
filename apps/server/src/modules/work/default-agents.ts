@@ -28,6 +28,7 @@ export type TurnedOffAgent = Readonly<{ id: string; name: string }>;
 export type StoredDefaultAgents = Readonly<{
   writerAgentId: string | null;
   reviewerAgentId: string | null;
+  answeringAgentId: string | null;
   version: number;
 }>;
 
@@ -38,7 +39,8 @@ export async function readDefaultAgents(
 ): Promise<StoredDefaultAgents | null> {
   const found = await transaction.query<StoredDefaultAgents>(
     `select writer_agent_id as "writerAgentId",
-            reviewer_agent_id as "reviewerAgentId", version
+            reviewer_agent_id as "reviewerAgentId",
+            answering_agent_id as "answeringAgentId", version
        from bakery.organization_agent_defaults
       where organization_id = $1${options.lock ? " for update" : ""}`,
     [organizationId],
@@ -51,6 +53,12 @@ export function defaultAgentId(
   role: DefaultAgentRole,
 ): string | null {
   return stored?.[`${role}AgentId`] ?? null;
+}
+
+export function answeringAgentId(
+  stored: StoredDefaultAgents | null,
+): string | null {
+  return stored?.answeringAgentId ?? null;
 }
 
 export type DefaultAgentVerdict = Readonly<

@@ -6,6 +6,7 @@ import { useBakeryApi } from "../../api/context.tsx";
 import {
   conversationMessagesQueryOptions,
   conversationTurnsQueryOptions,
+  effectiveAccessQueryOptions,
   sideChatQueryOptions,
 } from "../../api/query.ts";
 import { useLiveEvents } from "../../api/use-live-events.ts";
@@ -21,6 +22,7 @@ import {
   ChatEmpty,
   ChatLoadFailed,
   ChatLoading,
+  ChatNoAnsweringAgent,
   ChatNotSent,
   ChatPending,
   ChatStopped,
@@ -101,6 +103,8 @@ function SideChat(
   const messages = useInfiniteQuery(
     conversationMessagesQueryOptions(api, scope, conversationId),
   );
+  const access = useQuery(effectiveAccessQueryOptions(api, scope));
+  const admin = access.data?.role === "admin";
   const turnsQuery = conversationTurnsQueryOptions(api, scope, conversationId);
   const turns = useQuery(turnsQuery);
   const refresh = async () => {
@@ -284,6 +288,15 @@ function SideChat(
                       />
                     );
                   case "failed":
+                    if (row.unconfigured) {
+                      return (
+                        <ChatNoAnsweringAgent
+                          key={row.id}
+                          turn={row.turn}
+                          admin={admin}
+                        />
+                      );
+                    }
                     return (
                       <ChatAnswerFailed
                         key={row.id}

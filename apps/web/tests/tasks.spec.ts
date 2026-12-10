@@ -4,6 +4,7 @@ import { createHash } from "node:crypto";
 import { crc32, deflateSync } from "node:zlib";
 import { readFile } from "node:fs/promises";
 import {
+  MOCK_ORGANIZATION_ID,
   mockAuthenticatedSession,
   mockUserPreferences,
 } from "./helpers/mock-session.ts";
@@ -4094,6 +4095,22 @@ function sideChatWorld() {
         retryable: true,
       };
     },
+    failWithoutAnsweringAgent() {
+      const turn = turns.at(-1)!;
+      turn.status = "failed";
+      turn.finishedAt = stamp();
+      turn.version = (turn.version as number) + 1;
+      turn.failure = {
+        type: "about:blank",
+        title: "Conversation agent is not configured",
+        status: 409,
+        code: "coordinator_unconfigured",
+        detail: "No enabled coordinator agent version is available.",
+        requestId: "00000000-0000-4000-8000-000000000112",
+        traceId: "00000000-0000-4000-8000-000000000113",
+        retryable: false,
+      };
+    },
   };
   return world;
 }
@@ -4104,6 +4121,7 @@ async function openChatTab(
     mainSendStatus?: number;
     mainDraft?: string;
     holdOpen?: boolean;
+    role?: "admin" | "member";
   } = {},
 ) {
   const phone = (page.viewportSize()?.width ?? 1280) <= 743;
@@ -4116,6 +4134,17 @@ async function openChatTab(
     (route) => route.fulfill({ json: { ...task, currentRunId: runId } }),
   );
   await quietTaskReads(page);
+  await page.route(
+    `**/v1/organizations/${MOCK_ORGANIZATION_ID}/effective-access`,
+    (route) =>
+      route.fulfill({
+        json: {
+          organizationId: MOCK_ORGANIZATION_ID,
+          role: options.role ?? "admin",
+          capabilities: [],
+        },
+      }),
+  );
   const world = sideChatWorld();
   if (options.holdOpen) {
     world.hold = new Promise<void>((resolve) => {
@@ -4392,6 +4421,36 @@ test("the side chat says an answer failed and retries it", async ({ page }) => {
   await panel.getByRole("button", { name: "Ask again" }).click();
   await expect.poll(() => world.seen.retries).toBe(1);
 });
+
+for (const role of ["admin", "member"] as const) {
+  test(`the side chat tells a ${role} no agent answers questions yet`, async ({ page }) => {
+    const { world, panel, field } = await openChatTab(page, { role });
+    await field.fill("Why did the build fail?");
+    await field.press("Enter");
+    await expect(panel.getByText("Reading the task")).toBeVisible();
+    world.failWithoutAnsweringAgent();
+    await expect(panel.getByText("No agent answers questions here yet"))
+      .toBeVisible({ timeout: 20_000 });
+    await expect(panel.getByRole("button", { name: "Ask again" }))
+      .toHaveCount(0);
+    const open = panel.getByRole("link", { name: "Open Default agents" });
+    if (role === "admin") {
+      await expect(panel).toContainText(
+        "Choose one in Settings, Default agents.",
+      );
+      await expect(open).toHaveAttribute(
+        "href",
+        "/settings/organization/default-agents",
+      );
+    } else {
+      await expect(panel).toContainText(
+        "Ask an organization administrator to choose one in Settings, Default agents.",
+      );
+      await expect(open).toHaveCount(0);
+    }
+    await windowStill(page, `task-chat-no-answerer-${role}`);
+  });
+}
 
 test("a side chat that cannot open says so and keeps its box off", async ({ page }) => {
   const phone = (page.viewportSize()?.width ?? 1280) <= 743;

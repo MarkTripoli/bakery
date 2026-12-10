@@ -1,13 +1,23 @@
 {
   "id": "v1-unreleased-principal-organization-contracts",
   "fromBaseRefs": [
-    "48f973efc6e6e6f11343cb7cc53dfaa288463ffe"
+    "d2c6c52552c55e42ebe8a9441a89c579cb065795"
   ],
   "status": "approved",
   "allowBreaking": true,
-  "targetCompatibilityDigest": "sha256:a6f09977619a8ddfb870db4176df5444571be46a908f0b30bf72c9744d7101f3",
-  "reason": "A repository's preview command now says when Bakery last read its files for a default, so RepositoryPreviewCommand.defaultObservedAt is required (#1423), onto main 48f973ef. The earlier approval for 159be931 is displaced.",
+  "targetCompatibilityDigest": "sha256:c22bedab08aed96edf7b87326a6ed5cf550599222406505ce8a6abb84496a086",
+  "reason": "The organization's default agents now include the agent that answers chat questions, so AgentDefaults.answering is required (#1423), onto main d2c6c525. The earlier approval for 48f973ef is displaced.",
   "priorApprovals": [
+    {
+      "id": "v1-unreleased-principal-organization-contracts",
+      "fromBaseRefs": [
+        "48f973efc6e6e6f11343cb7cc53dfaa288463ffe"
+      ],
+      "status": "displaced",
+      "allowBreaking": true,
+      "targetCompatibilityDigest": "sha256:a6f09977619a8ddfb870db4176df5444571be46a908f0b30bf72c9744d7101f3",
+      "reason": "A repository's preview command now says when Bakery last read its files for a default, so RepositoryPreviewCommand.defaultObservedAt is required (#1423), onto main 48f973ef. The earlier approval for 159be931 is displaced."
+    },
     {
       "id": "v1-unreleased-principal-organization-contracts",
       "fromBaseRefs": [

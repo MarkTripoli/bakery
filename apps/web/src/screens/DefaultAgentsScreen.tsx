@@ -13,7 +13,7 @@ import {
   type DefaultAgentRole,
   nothingToChoose,
   UNUSABLE_OPTION,
-  UNUSABLE_WARNING,
+  unusableWarning,
 } from "../pages/default-agents/model.ts";
 import {
   isDisconnected,
@@ -29,6 +29,10 @@ const ROLE_COPY = {
   reviewer: {
     label: "settings.defaultAgents.reviewer.label",
     help: "settings.defaultAgents.reviewer.help",
+  },
+  answering: {
+    label: "settings.defaultAgents.answering.label",
+    help: "settings.defaultAgents.answering.help",
   },
 } as const;
 
@@ -149,7 +153,7 @@ function DefaultAgentsBody(
                   <>
                     {chosen?.name ??
                       translate("settings.defaultAgents.notChosen")}
-                    <AgentWarning agent={chosen} />
+                    <AgentWarning agent={chosen} role={role} />
                   </>
                 }
                 icon={<UI.IconGlyph name="document" size="large" />}
@@ -240,22 +244,23 @@ function AgentField(
       <UI.Text id={helpId} variant="hint">
         {translate(ROLE_COPY[role].help)}
       </UI.Text>
-      <AgentWarning agent={chosen} id={warningId} />
+      <AgentWarning agent={chosen} id={warningId} role={role} />
     </UI.Stack>
   );
 }
 
 function AgentWarning(
-  { agent, id }: {
+  { agent, id, role }: {
     readonly agent: AgentDefaultChoice | null;
     readonly id?: string;
+    readonly role: DefaultAgentRole;
   },
 ) {
   const { translate } = useI18n();
   if (agent === null || agent.state === "ready") return null;
   return (
     <UI.InlineNotice id={id} tone="warning">
-      {translate(UNUSABLE_WARNING[agent.state], { agent: agent.name })}
+      {translate(unusableWarning(role, agent.state), { agent: agent.name })}
     </UI.InlineNotice>
   );
 }

@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import * as UI from "@bakery/ui";
 import type { ConversationTurnResponse } from "../../api/client.ts";
+import { RouterLink } from "../../app/router-link.tsx";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
 import { MESSAGE_MAX } from "../task-conversation/Composer.tsx";
 
@@ -145,6 +146,44 @@ export function ChatAnswerFailed(
         <UI.Text variant="strong">{t("tasks.chat.failed.title")}</UI.Text>
         <UI.Text>
           {reason === "" ? t("tasks.chat.failed.fallback") : reason}
+        </UI.Text>
+      </UI.Stack>
+    </UI.InlineNotice>
+  );
+}
+
+export function ChatNoAnsweringAgent(
+  { turn, admin }: Readonly<{
+    turn: ConversationTurnResponse;
+    admin: boolean;
+  }>,
+) {
+  const { translate: t } = useI18n();
+  return (
+    <UI.InlineNotice
+      tone="warning"
+      data-ui-region="tool-chat-unconfigured"
+      data-turn-id={turn.id}
+      actionLayout="below"
+      action={admin
+        ? (
+          <RouterLink
+            to="/settings/organization/default-agents"
+            variant="button"
+          >
+            {t("tasks.chat.unconfigured.open")}
+          </RouterLink>
+        )
+        : undefined}
+    >
+      <UI.Stack gap="none">
+        <UI.Text variant="strong">{t("tasks.chat.unconfigured.title")}</UI.Text>
+        <UI.Text>
+          {t(
+            admin
+              ? "tasks.chat.unconfigured.admin"
+              : "tasks.chat.unconfigured.member",
+          )}
         </UI.Text>
       </UI.Stack>
     </UI.InlineNotice>

@@ -31,7 +31,12 @@ type Choice = {
   state: string;
   model: string | null;
 } | null;
-type Defaults = { writer: Choice; reviewer: Choice; version: number };
+type Defaults = {
+  writer: Choice;
+  reviewer: Choice;
+  answering: Choice;
+  version: number;
+};
 type Preset = {
   id: string;
   availability: { status: string; reasons: string[] } | null;
@@ -115,9 +120,12 @@ const save = (
   writerAgentId: string | null,
   reviewerAgentId: string | null,
   version?: number,
+  answeringAgentId?: string | null,
 ) =>
   apiCall(fixture, fixture, "PUT", "/v1/agent-defaults", {
-    body: { writerAgentId, reviewerAgentId },
+    body: answeringAgentId === undefined
+      ? { writerAgentId, reviewerAgentId }
+      : { writerAgentId, reviewerAgentId, answeringAgentId },
     headers: version === undefined ? {} : { "if-match": `"${version}"` },
   });
 
@@ -241,6 +249,7 @@ Deno.test("a repository-free content run is admitted with the organization's def
     assertEquals(await defaults(fixture), {
       writer: null,
       reviewer: null,
+      answering: null,
       version: 0,
     });
     assertEquals((await contentAvailability(fixture)).reasons, [
@@ -513,6 +522,43 @@ async function storagePathOf(fixture: WorkerFixture, versionId: string) {
   );
   return found.file.path;
 }
+
+Deno.test("the answering agent is chosen apart from the writer and reviewer, kept when a save leaves it out, and refused when unusable", () =>
+  withWorkerFixture(async (fixture) => {
+    const answerer = await activeAgent(fixture, "answerer");
+    const writer = await activeAgent(fixture, "answer-writer");
+    const first = await expectJson<Defaults>(
+      await save(fixture, writer.agentId, null, undefined, answerer.agentId),
+      200,
+    );
+    assertEquals(
+      [first.writer?.agentId, first.answering?.agentId, first.answering?.state],
+      [writer.agentId, answerer.agentId, "ready"],
+    );
+    const kept = await expectJson<Defaults>(
+      await save(fixture, writer.agentId, null, first.version),
+      200,
+    );
+    assertEquals(kept.answering?.agentId, answerer.agentId);
+    assert(
+      (await refusal(
+        await save(
+          fixture,
+          writer.agentId,
+          null,
+          kept.version,
+          crypto.randomUUID(),
+        ),
+        422,
+      )).includes("agent_unknown"),
+    );
+    const cleared = await expectJson<Defaults>(
+      await save(fixture, writer.agentId, null, kept.version, null),
+      200,
+    );
+    assertEquals(cleared.answering, null);
+    assertEquals((await defaults(fixture)).answering, null);
+  }));
 
 Deno.test("a content run of a task with no project files its documents under the No project folder and runs to publish", () =>
   withWorkerFixture(async (fixture) => {
