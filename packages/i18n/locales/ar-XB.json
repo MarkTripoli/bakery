@@ -10318,5 +10318,5 @@
   "tasks.run.artifact.shownAbove": "⟪Shown above⟫",
   "tasks.conversation.plan.none": "⟪No plan yet⟫",
   "tasks.changes.summary": "⟪{files, plural, one {# file} other {# files}} changed · {added} lines added, {removed} removed⟫",
-  "tasks.preview.command.failure.stopFailed": "⟪The preview could not be stopped. Try again.⟫"
+  "tasks.preview.command.failure.stopFailed": "⟪Bakery couldn't stop the preview. Press Stop to try again.⟫"
 }

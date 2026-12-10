@@ -3575,7 +3575,7 @@ test("a stop that fails says so, keeps the preview running and can be tried agai
   await panel.getByRole("button", { name: "Stop" }).click();
   await expect(panel.getByRole("alert")).toHaveCount(1);
   await expect(panel.getByRole("alert")).toContainText(
-    "The preview could not be stopped. Try again.",
+    "Bakery couldn't stop the preview. Press Stop to try again.",
   );
   await expect(panel).toContainText("localhost:5173");
   await expect(panel.getByRole("button", { name: "Stop" })).toBeEnabled();
@@ -3584,6 +3584,25 @@ test("a stop that fails says so, keeps the preview running and can be tried agai
   seen.stopStatus = 200;
   await panel.getByRole("button", { name: "Stop" }).click();
   await expect(panel).toContainText("No dev server is running for this task");
+  await expect(panel.getByRole("alert")).toHaveCount(0);
+  expect(seen.stops).toBe(2);
+});
+
+test("a stop that fails while the preview is starting says so and can be tried again", async ({ page }) => {
+  const { panel, seen } = await openPreviewTab(page, { stopStatus: 409 });
+  await panel.getByRole("button", { name: "Start dev server" }).click();
+  await expect(panel).toContainText("Starting pnpm dev on build-box");
+  await panel.getByRole("button", { name: "Stop" }).click();
+  await expect(panel.getByRole("alert")).toHaveCount(1);
+  await expect(panel.getByRole("alert")).toContainText(
+    "Bakery couldn't stop the preview. Press Stop to try again.",
+  );
+  await expect(panel).toContainText("Starting pnpm dev on build-box");
+  await expect(panel.getByRole("button", { name: "Stop" })).toBeEnabled();
+  expect(seen.stops).toBe(1);
+  await windowStill(page, "task-preview-starting-stop-failed");
+  seen.stopStatus = 200;
+  await panel.getByRole("button", { name: "Stop" }).click();
   await expect(panel.getByRole("alert")).toHaveCount(0);
   expect(seen.stops).toBe(2);
 });

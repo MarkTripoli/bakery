@@ -49,7 +49,7 @@ export function PreviewLoadFailed(
       title={message("loadFailed.title")}
       description={message("loadFailed.body")}
       action={
-        <UI.Button variant="outline" onClick={onRetry}>
+        <UI.Button variant="secondary" onClick={onRetry}>
           {translate("tasks.tools.retry")}
         </UI.Button>
       }
@@ -220,7 +220,7 @@ export function PreviewStarting(
           />
           <StartFailureNotice failure={failure} machine={null} />
           <UI.Button
-            variant="outline"
+            variant="secondary"
             state={pending ? "loading" : "default"}
             onClick={onStop}
           >
@@ -408,7 +408,7 @@ export function PreviewReady(
             {message("ready.openTab")}
           </UI.Button>
           <UI.Button
-            variant="outline"
+            variant="secondary"
             state={pending ? "loading" : "default"}
             onClick={onStop}
           >

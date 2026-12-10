@@ -10318,5 +10318,5 @@
   "tasks.run.artifact.shownAbove": "⟦Šĥôŵñ àƀôṽë ŧ⟧",
   "tasks.conversation.plan.none": "⟦Ñô þļàñ ÿëŧ ŧ⟧",
   "tasks.changes.summary": "⟦{files, plural, one {# file} other {# files}} çĥàñĝëð · {added} ļïñëš àððëð, {removed} ŕëɱôṽëð ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿŧ⟧",
-  "tasks.preview.command.failure.stopFailed": "⟦Ŧĥë þŕëṽïëŵ çôûļð ñôŧ ƀë šŧôþþëð. Ŧŕÿ àĝàïñ. ŧëšŧ çôþÿ ŧëš⟧"
+  "tasks.preview.command.failure.stopFailed": "⟦Ɓàķëŕÿ çôûļðñ'ŧ šŧôþ ŧĥë þŕëṽïëŵ. Þŕëšš Šŧôþ ŧô ŧŕÿ àĝàïñ. ŧëšŧ çôþÿ ŧëšŧ çôþ⟧"
 }

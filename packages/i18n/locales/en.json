@@ -7471,7 +7471,7 @@
   "tasks.preview.command.failure.forbidden": "You can't start a preview for this task.",
   "tasks.preview.command.failure.offline": "You are offline. Nothing was started.",
   "tasks.preview.command.failure.failed": "The preview could not be started. Try again.",
-  "tasks.preview.command.failure.stopFailed": "The preview could not be stopped. Try again.",
+  "tasks.preview.command.failure.stopFailed": "Bakery couldn't stop the preview. Press Stop to try again.",
   "tasks.preview.command.ready.reload": "Reload the preview",
   "tasks.preview.command.ready.address": "Address of the dev server",
   "tasks.preview.command.ready.width": "Preview width",
