@@ -2103,13 +2103,14 @@ const machineLayoutRoute = createRoute({
 const MACHINE_TABS = ["checks", "accounts", "work", "models"] as const;
 
 function MachineDetailRoute() {
-  const { machineId } = useParams({ strict: false }) as { machineId: string };
+  const { machineId } = useParams({ strict: false });
   const search = machineLayoutRoute.useSearch();
   const section = useLocation({
     select: (location) => location.pathname.split("/")[3],
   });
   const tab = MACHINE_TABS.find((candidate) => candidate === section) ??
     "overview";
+  if (machineId === undefined) return null;
   return (
     <MachineDetailPage
       machineId={machineId}
