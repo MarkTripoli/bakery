@@ -38,8 +38,8 @@ export type SectionNavigationProps = {
   heading?: ReactNode;
   narrowMode: "index" | "menu";
   state?: "default" | "selected" | "returning";
-  /** Shows placeholder rows until the links the reader may see are known. */
   loading?: boolean;
+  loadingLabel?: string;
   variant?: "sidebar" | "index" | "menu";
   onNavigate?: (
     event: MouseEvent<HTMLAnchorElement>,
@@ -72,22 +72,26 @@ function SectionLinks(
     items = [],
     groups,
     loading = false,
+    loadingLabel,
     onClick,
   }: Pick<SectionNavigationProps, "items" | "groups" | "currentPath"> & {
     loading?: boolean;
+    loadingLabel?: string;
     onClick?: SectionLinkClick;
   },
 ) {
   const headingPrefix = useId();
   if (loading) {
     return (
-      <ul aria-busy="true" className="bakery-section-navigation__list">
-        {[0, 1, 2, 3, 4].map((row) => (
-          <li className="bakery-section-navigation__placeholder" key={row}>
-            <Skeleton shape="text" />
-          </li>
-        ))}
-      </ul>
+      <div aria-busy="true" aria-label={loadingLabel} role="status">
+        <ul aria-hidden="true" className="bakery-section-navigation__list">
+          {[0, 1, 2, 3, 4].map((row) => (
+            <li className="bakery-section-navigation__placeholder" key={row}>
+              <Skeleton shape="text" />
+            </li>
+          ))}
+        </ul>
+      </div>
     );
   }
   if (groups) {
@@ -160,6 +164,7 @@ export function SectionNavigation(
     onNavigate,
     state = "default",
     loading = false,
+    loadingLabel,
     variant,
   }: SectionNavigationProps,
 ) {
@@ -224,6 +229,7 @@ export function SectionNavigation(
         <SectionLinks
           currentPath={currentPath}
           loading={loading}
+          loadingLabel={loadingLabel}
           groups={groups}
           items={items}
           onClick={onNavigate}
@@ -241,6 +247,7 @@ export function SectionNavigation(
             <SectionLinks
               currentPath={currentPath}
               loading={loading}
+              loadingLabel={loadingLabel}
               groups={groups}
               items={items}
               onClick={onNavigate}
@@ -275,6 +282,7 @@ export function SectionNavigation(
               <SectionLinks
                 currentPath={currentPath}
                 loading={loading}
+                loadingLabel={loadingLabel}
                 groups={groups}
                 items={items}
                 onClick={handleMenuNavigate}

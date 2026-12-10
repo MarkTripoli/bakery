@@ -373,11 +373,9 @@ for (
     ).toBe(true);
     if (viewport.width === 390) {
       for (const name of ["Save settings", "Discard"]) {
-        const button = page.getByRole("button", { name });
-        await button.scrollIntoViewIfNeeded();
-        const box = await button.boundingBox();
+        const box = await page.getByRole("button", { name }).boundingBox();
         expect(box, name).not.toBeNull();
-        expect(box!.width, name).toBeGreaterThan(viewport.width / 2);
+        expect(box!.y + box!.height, name).toBeLessThanOrEqual(viewport.height);
         expect(box!.height, name).toBeGreaterThanOrEqual(44);
       }
     }

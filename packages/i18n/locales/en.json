@@ -2516,6 +2516,7 @@
   "artifact.view.previewUnavailable": "Preview unavailable",
   "artifact.view.loadingDescription": "Retrieving metadata and verifying the bounded preview…",
   "shell.navigation.installation": "Server",
+  "shell.navigation.installationLoading": "Loading installation sections…",
   "installation.monitoring.add": "Add destination",
   "installation.monitoring.description": "Send what Bakery measures to the tools you already use, and be told when something breaks.",
   "installation.monitoring.empty.body": "Add one to see timings and health in Grafana or any OpenTelemetry tool.",

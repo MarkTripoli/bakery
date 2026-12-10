@@ -46,6 +46,7 @@ export function InstallationSettingsNavigation(
   return (
     <UI.SectionNavigation
       loading={resolving}
+      loadingLabel={translate("shell.navigation.installationLoading")}
       heading={viewport === "desktop"
         ? translate("shell.navigation.installation")
         : undefined}

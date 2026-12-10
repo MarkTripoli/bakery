@@ -271,7 +271,6 @@ function Steps(
                 data-restore-state={state}
                 data-restore-step={step.id}
                 key={step.id}
-                // A done step is the tick; the others carry their number.
                 number={state === "done" ? undefined : index + 1}
                 status={state === "done"
                   ? "done"
