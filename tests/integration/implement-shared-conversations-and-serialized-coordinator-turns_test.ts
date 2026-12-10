@@ -19,6 +19,10 @@ import {
   executeClaimedTurn,
   processNextConversationTurn,
 } from "../../apps/server/src/modules/conversation/turn-runtime.ts";
+import {
+  resolveAnsweringAgent,
+  resolveCoordinatorAgentVersion,
+} from "../../apps/server/src/modules/conversation/postgres.ts";
 
 type Turn = {
   id: string;
@@ -373,6 +377,91 @@ Deno.test("explicit unavailable executor fails coordinator_unavailable and an un
       "coordinator_unconfigured",
     );
     assertEquals(probe.inputs.length, 0);
+  }));
+
+Deno.test("the answering agent chosen in Default agents answers chat ahead of the coordinator slug, which answers when it is turned off, then the writing agent", () =>
+  withFixture(async (fixture) => {
+    const seed = await seedOrganization(fixture, "answering", {
+      agent: false,
+    });
+    const db = fixture.pgDatabase;
+    assertEquals(
+      await resolveCoordinatorAgentVersion(db, seed.organizationId),
+      null,
+    );
+    const agentId = crypto.randomUUID();
+    const versionId = crypto.randomUUID();
+    await db.query(
+      `insert into bakery.agent_definitions (id, organization_id, slug, name)
+       values ($1, $2, 'chat-answerer', 'Chat answerer')`,
+      [agentId, seed.organizationId],
+    );
+    await db.query(
+      `insert into bakery.agent_versions (id, organization_id, agent_id, revision, config, digest, created_by)
+       values ($1, $2, $3, 1, '{}'::jsonb, $4, $5)`,
+      [
+        versionId,
+        seed.organizationId,
+        agentId,
+        `digest-${versionId}`,
+        seed.principalId,
+      ],
+    );
+    await db.query(
+      `update bakery.agent_definitions set active_version_id = $3 where organization_id = $1 and id = $2`,
+      [seed.organizationId, agentId, versionId],
+    );
+    assertEquals(
+      await resolveCoordinatorAgentVersion(db, seed.organizationId),
+      null,
+    );
+    await db.query(
+      `insert into bakery.organization_agent_defaults (organization_id, answering_agent_id, updated_by_principal_id)
+       values ($1, $2, $3)`,
+      [seed.organizationId, agentId, seed.principalId],
+    );
+    assertEquals(
+      await resolveCoordinatorAgentVersion(db, seed.organizationId),
+      versionId,
+    );
+    const slugVersionId = await publishCoordinatorVersion(
+      fixture,
+      seed.organizationId,
+      seed.principalId,
+      1,
+    );
+    assertEquals(
+      await resolveCoordinatorAgentVersion(db, seed.organizationId),
+      versionId,
+    );
+    await db.query(
+      `update bakery.agent_definitions set enabled = false where organization_id = $1 and id = $2`,
+      [seed.organizationId, agentId],
+    );
+    assertEquals(
+      await resolveCoordinatorAgentVersion(db, seed.organizationId),
+      slugVersionId,
+    );
+    await db.query(
+      `update bakery.agent_definitions set enabled = true where organization_id = $1 and id = $2`,
+      [seed.organizationId, agentId],
+    );
+    await db.query(
+      `update bakery.organization_agent_defaults set answering_agent_id = null, writer_agent_id = $2 where organization_id = $1`,
+      [seed.organizationId, agentId],
+    );
+    assertEquals(
+      await resolveCoordinatorAgentVersion(db, seed.organizationId),
+      slugVersionId,
+    );
+    await db.query(
+      `update bakery.agent_definitions set enabled = false where organization_id = $1 and slug = 'coordinator'`,
+      [seed.organizationId],
+    );
+    assertEquals(
+      await resolveAnsweringAgent(db, seed.organizationId),
+      { agentId, versionId },
+    );
   }));
 
 Deno.test("planRevision effects need a task: a taskless conversation fails the turn with nothing applied", () =>

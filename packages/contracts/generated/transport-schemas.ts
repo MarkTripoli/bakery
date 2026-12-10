@@ -17344,10 +17344,16 @@ const transportSchemas = {
           "type": "uuid|null",
           "required": true,
           "description": "Agent that reviews in work that has no repository, or null to leave it unchosen."
+        },
+        {
+          "name": "answeringAgentId",
+          "type": "uuid|null",
+          "required": false,
+          "description": "Agent that answers questions in task chat and side chat, or null to leave it unchosen; left out, the saved choice is kept."
         }
       ],
       "rules": [
-        "Replaces both choices. Admin only. Idempotency-Key required; If-Match with the current version once defaults were saved. A newly chosen agent must be turned on, with an active version that can pay for a model, otherwise UNPROCESSABLE at that field; an unchanged choice is kept even if the agent has since been turned off. The change is audited as agentDefaults.put."
+        "Replaces the writer and reviewer choices, and the answering choice when it is sent. Admin only. Idempotency-Key required; If-Match with the current version once defaults were saved. A newly chosen agent must be turned on, with an active version that can pay for a model, otherwise UNPROCESSABLE at that field; an unchanged choice is kept even if the agent has since been turned off. The change is audited as agentDefaults.put."
       ],
       "description": "The organization's default agents for work that has no repository."
     },
@@ -44302,21 +44308,29 @@ const transportSchemas = {
       "fields": [
         "writer",
         "reviewer",
+        "answering",
+        "answerer",
         "version"
       ],
       "fieldTypes": {
         "writer": "AgentDefaultChoice|null",
         "reviewer": "AgentDefaultChoice|null",
+        "answering": "AgentDefaultChoice|null",
+        "answerer": "AgentDefaultChoice|null",
         "version": "integer"
       },
       "nullableFields": [
         "writer",
-        "reviewer"
+        "reviewer",
+        "answering",
+        "answerer"
       ],
-      "description": "The agents that write and review in work that has no repository.",
+      "description": "The agents that write and review in work that has no repository, and the agent that answers questions in task chat and side chat.",
       "fieldDescriptions": {
         "writer": "Chosen writing agent, or null when none is chosen.",
         "reviewer": "Chosen reviewing agent, or null when none is chosen.",
+        "answering": "Chosen answering agent, or null when none is chosen.",
+        "answerer": "Agent that answers chat questions now: the chosen answering agent, else the coordinator agent, else the writing agent, each only while it is turned on; null when none can answer.",
         "version": "Version to send as If-Match when saving; 0 when the defaults were never saved."
       }
     },
