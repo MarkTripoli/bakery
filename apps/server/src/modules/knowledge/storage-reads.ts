@@ -18,6 +18,7 @@ import {
 } from "./folder-access-store.ts";
 import type { FolderNode } from "./folder-access.ts";
 import { Buffer } from "node:buffer";
+import { createHash } from "node:crypto";
 import type { ActionContext } from "@bakery/contracts/action-registry";
 import { StandardError } from "@bakery/contracts/http";
 import type { PgTransactionClient } from "@bakery/persistence";
@@ -37,7 +38,11 @@ import {
   totalsOfFolders,
 } from "./storage-folder-totals.ts";
 import { assertStoredBytes } from "./stored-bytes.ts";
-import { type ProbeSubject, readBlobProbe } from "./blob-probes.ts";
+import {
+  type ProbeSubject,
+  readBlobProbe,
+  readBlobThumbnail,
+} from "./blob-probes.ts";
 import {
   ifNoneMatchMatches,
   ifRangeMatches,
@@ -309,6 +314,8 @@ type ListedRow = EntryRow & {
   pinned: boolean;
   version: string;
   duration_ms?: string | null;
+  probe_status?: string | null;
+  thumbnail_status?: string | null;
   made_by_step_key?: string | null;
   run_folder: "runs" | "run" | "step" | null;
   run_number: number | null;
@@ -330,6 +337,7 @@ const LISTED_SELECT = "select " + ENTRY_COLUMNS + "," +
   " (e.purged_at is not null or av.purged_at is not null) as content_removed," +
   " (a.pinned_at is not null) as pinned, e.version::text as version," +
   " probe.duration_ms::text as duration_ms," +
+  " tprobe.probe_status, tprobe.thumbnail_status," +
   " made.step_key as made_by_step_key," +
   RUN_PLACE_COLUMNS +
   " e.restricted" +
@@ -347,8 +355,23 @@ const LISTED_SELECT = "select " + ENTRY_COLUMNS + "," +
   " left join bakery.blob_probes probe" +
   " on probe.organization_id = av.organization_id" +
   " and probe.artifact_version_id = av.id" +
+  " left join lateral (select p.status as probe_status, p.thumbnail_status" +
+  " from bakery.blob_probes p where p.organization_id = e.organization_id" +
+  " and (p.blob_id = coalesce(wv.blob_id, av.blob_id)" +
+  " or (p.entry_id = e.id and p.revision = wv.revision)" +
+  " or p.artifact_version_id = av.id)" +
+  " order by (p.thumbnail_status = 'ready') desc nulls last limit 1) tprobe on true" +
   " left join bakery.run_steps made" +
   " on made.organization_id = av.organization_id and made.id = av.run_step_id";
+
+function thumbnailStateOf(row: ListedRow): "ready" | "pending" | "none" {
+  if (row.kind !== "file" || row.content_removed) return "none";
+  if (row.thumbnail_status === "ready") return "ready";
+  if (row.thumbnail_status === "none" || row.probe_status === "refused") {
+    return "none";
+  }
+  return row.media_type?.startsWith("image/") === true ? "pending" : "none";
+}
 
 async function foldersTakingUploads(
   context: ActionContext,
@@ -415,6 +438,7 @@ function listed(
     durationMs: row.kind === "file" && row.duration_ms
       ? Number(row.duration_ms)
       : null,
+    thumbnailState: thumbnailStateOf(row),
     madeByStepKey: row.kind === "file" ? row.made_by_step_key ?? null : null,
     canAddFiles: takingFiles.has(row.id),
     ...runFolderOf(row, stepPlaces),
@@ -1286,6 +1310,94 @@ export function parseRevision(value: string | undefined): number | null {
   return Number(value);
 }
 
+async function versionProbeSubject(
+  tx: PgTransactionClient,
+  organizationId: string,
+  file: EntryRow,
+  revision: number | null,
+): Promise<ProbeSubject> {
+  // The subject is whichever of the three the version resolves to: a blob when
+  // the bytes live in one, an artifact version, or an inline entry and revision.
+  // Reading only the blob left every inline file and every store-less artifact
+  // version with no answer at all, however the runner had recorded it.
+  const found = file.artifact_id !== null
+    ? await tx.query<{
+      id: string;
+      blob_id: string | null;
+      entry_id: null;
+      revision: null;
+    }>(
+      "select v.id, v.blob_id, null::text as entry_id," +
+        " null::int as revision from bakery.artifact_versions v" +
+        " join bakery.artifacts a" +
+        " on a.organization_id = v.organization_id and a.id = v.artifact_id" +
+        " where v.organization_id = $1 and v.artifact_id = $2" +
+        " and (($3::int is null and v.id = a.current_version_id)" +
+        // A revision names a published version; a staged or refused one is not.
+        " or (v.revision = $3 and v.publication_status = 'current'))",
+      [organizationId, file.artifact_id, revision],
+    )
+    : await tx.query<{
+      id: string;
+      blob_id: string | null;
+      entry_id: string;
+      revision: number;
+    }>(
+      "select id, blob_id, entry_id, revision from bakery.storage_file_versions" +
+        " where organization_id = $1 and entry_id = $2" +
+        " and (($3::int is null and id = $4) or revision = $3)",
+      [organizationId, file.id, revision, file.current_version_id],
+    );
+  const row = found.rows[0];
+  if (!row) notFound();
+  const subject: ProbeSubject = row.blob_id !== null
+    ? { blobId: row.blob_id }
+    : row.entry_id === null
+    ? { artifactVersionId: row.id }
+    : { entryId: row.entry_id, revision: Number(row.revision) };
+  return subject;
+}
+
+export type FileThumbnail = Readonly<{
+  mediaType: string;
+  bytes: Uint8Array;
+  etag: string;
+}>;
+
+export function createFileThumbnailReader() {
+  return async (
+    context: ActionContext,
+    reader: StorageReader,
+    input: Readonly<{ revision: number | null }>,
+  ): Promise<FileThumbnail> => {
+    const { transaction: tx, organizationId, principalId } =
+      requireWorkTransaction(context);
+    const file = await readableEntry(
+      context,
+      tx,
+      organizationId,
+      principalId,
+      reader,
+      context.params.id,
+    );
+    if (file.kind !== "file") notFound();
+    if (file.purged_at !== null) notFound();
+    const subject = await versionProbeSubject(
+      tx,
+      organizationId,
+      file,
+      input.revision,
+    );
+    const stored = await readBlobThumbnail(tx, { organizationId, ...subject });
+    if (stored === null || stored.status !== "ready") notFound();
+    return {
+      mediaType: stored.mediaType,
+      bytes: stored.bytes,
+      etag: createHash("sha256").update(stored.bytes).digest("hex"),
+    };
+  };
+}
+
 /**
  * What the probe measured about a storage file's version (the current one unless
  * a revision is named).
@@ -1319,45 +1431,12 @@ export function createFileProbeReader() {
     );
     if (file.kind !== "file") notFound();
     if (file.purged_at !== null) notFound();
-    // The subject is whichever of the three the version resolves to: a blob when
-    // the bytes live in one, an artifact version, or an inline entry and revision.
-    // Reading only the blob left every inline file and every store-less artifact
-    // version with no answer at all, however the runner had recorded it.
-    const found = file.artifact_id !== null
-      ? await tx.query<{
-        id: string;
-        blob_id: string | null;
-        entry_id: null;
-        revision: null;
-      }>(
-        "select v.id, v.blob_id, null::text as entry_id," +
-          " null::int as revision from bakery.artifact_versions v" +
-          " join bakery.artifacts a" +
-          " on a.organization_id = v.organization_id and a.id = v.artifact_id" +
-          " where v.organization_id = $1 and v.artifact_id = $2" +
-          " and (($3::int is null and v.id = a.current_version_id)" +
-          // A revision names a published version; a staged or refused one is not.
-          " or (v.revision = $3 and v.publication_status = 'current'))",
-        [organizationId, file.artifact_id, input.revision],
-      )
-      : await tx.query<{
-        id: string;
-        blob_id: string | null;
-        entry_id: string;
-        revision: number;
-      }>(
-        "select id, blob_id, entry_id, revision from bakery.storage_file_versions" +
-          " where organization_id = $1 and entry_id = $2" +
-          " and (($3::int is null and id = $4) or revision = $3)",
-        [organizationId, file.id, input.revision, file.current_version_id],
-      );
-    const row = found.rows[0];
-    if (!row) notFound();
-    const subject: ProbeSubject = row.blob_id !== null
-      ? { blobId: row.blob_id }
-      : row.entry_id === null
-      ? { artifactVersionId: row.id }
-      : { entryId: row.entry_id, revision: Number(row.revision) };
+    const subject = await versionProbeSubject(
+      tx,
+      organizationId,
+      file,
+      input.revision,
+    );
     const stored = await readBlobProbe(tx, { organizationId, ...subject });
     if (stored === null) return neverProbed();
     const { result, probedAt } = stored;

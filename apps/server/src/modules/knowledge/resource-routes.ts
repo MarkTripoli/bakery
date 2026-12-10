@@ -1,3 +1,4 @@
+import { Buffer } from "node:buffer";
 import {
   getArtifactStorage,
   updateArtifactPin,
@@ -62,6 +63,8 @@ import {
   assertStepReadsMoved,
   createFileContentReader,
   createFileProbeReader,
+  createFileThumbnailReader,
+  type FileThumbnail,
   createFileUseLister,
   createFileVersionLister,
   createFolderLister,
@@ -1154,6 +1157,7 @@ function registerStorageActions(
   const listVersions = createFileVersionLister(secret);
   const listUses = createFileUseLister(secret);
   const readProbe = createFileProbeReader();
+  const readThumbnail = createFileThumbnailReader();
   const A = StorageImplementedAction;
   registry
     .register({
@@ -1276,6 +1280,22 @@ function registerStorageActions(
             { revision: (input as { revision?: number }).revision ?? null },
           ),
         ),
+    })
+    .register({
+      name: A.StorageFilesThumbnail,
+      method: HttpMethod.Get,
+      path: "/v1/storage/files/:id/thumbnail",
+      input: contractSchemas.StorageFileThumbnailQuery,
+      output: contractSchemas.BinaryArtifact,
+      policy: { ...readPolicy, organizationIdQuery: "organizationId" },
+      handler: async (context, input) => {
+        const thumbnail = await readThumbnail(
+          context,
+          storageReader(context, A.StorageFilesThumbnail),
+          { revision: (input as { revision?: number }).revision ?? null },
+        );
+        return Buffer.from(thumbnail.bytes).toString("base64");
+      },
     })
     .register({
       name: A.StorageFilesPut,
@@ -1606,6 +1626,43 @@ export function createArtifactResourceRoutes(
         ),
     );
     return result as Response;
+  });
+  const readStorageThumbnail = createFileThumbnailReader();
+  app.get("/v1/storage/files/:id/thumbnail", async (context) => {
+    const { id } = contractSchemas.IdPath.parse(context.req.param());
+    const revisionText = context.req.query("revision");
+    const input = contractSchemas.StorageFileThumbnailQuery.parse({
+      revision: revisionText === undefined ? undefined : Number(revisionText),
+    });
+    const revision = parseRevision(revisionText);
+    const action = StorageImplementedAction.StorageFilesThumbnail;
+    const thumbnail = await authority.run(
+      registry.get(action),
+      { ...actionContext(context), params: { id } },
+      input,
+      (authorizedContext) =>
+        readStorageThumbnail(
+          authorizedContext,
+          storageReader(authorizedContext, action),
+          { revision },
+        ),
+    ) as FileThumbnail;
+    const headers = new Headers({
+      "Content-Type": thumbnail.mediaType,
+      "Content-Length": String(thumbnail.bytes.byteLength),
+      "Content-Security-Policy": "sandbox",
+      "Cache-Control": "private, no-cache",
+      "ETag": `"${thumbnail.etag}"`,
+      "X-Content-Type-Options": "nosniff",
+    });
+    const sent = context.req.header("If-None-Match");
+    if (sent !== undefined && sent.includes(thumbnail.etag)) {
+      return new Response(null, { status: 304, headers });
+    }
+    return new Response(thumbnail.bytes as unknown as BodyInit, {
+      status: 200,
+      headers,
+    });
   });
   app.get("/v1/artifact-versions/:id/content", async (context) => {
     const { id } = contractSchemas.IdPath.parse(context.req.param());

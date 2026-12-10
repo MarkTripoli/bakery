@@ -12800,6 +12800,28 @@
     {
       "group": "Storage",
       "method": "GET",
+      "path": "/v1/storage/files/{id}/thumbnail",
+      "action": "storageFiles.thumbnail",
+      "access": "Developer",
+      "permission": "artifactVersion:read",
+      "organizationContext": "required_authenticated_context",
+      "organizationIdQuery": "organizationId",
+      "input": "StorageFileThumbnailQuery",
+      "output": "BinaryArtifact",
+      "event": "",
+      "mcp": null,
+      "idempotency": "read",
+      "errors": [
+        "AUTH_REQUIRED",
+        "AUTH_FORBIDDEN",
+        "SCOPE_REQUIRED",
+        "MALFORMED_REQUEST",
+        "RESOURCE_NOT_FOUND"
+      ]
+    },
+    {
+      "group": "Storage",
+      "method": "GET",
       "path": "/v1/storage/files/{id}/probe",
       "action": "storageFiles.probe",
       "access": "Developer",

@@ -20,10 +20,12 @@
  * for it is the same answer.
  */
 import type { PgTransactionClient } from "../../platform/database.ts";
+import { Buffer } from "node:buffer";
 import type {
   ArtifactProbeFailureCode,
   ArtifactProbeKind,
   ArtifactProbeResult,
+  ArtifactThumbnail,
 } from "@bakery/contracts/artifact-probe";
 
 /** A stored probe: its result, plus when the probe ran. */
@@ -170,6 +172,7 @@ export async function writeBlobProbe(
   input: {
     organizationId: string;
     result: ArtifactProbeResult;
+    thumbnail?: ArtifactThumbnail;
   } & ProbeSubject,
 ): Promise<void> {
   if (!isStorableProbe(input.result)) return;
@@ -211,6 +214,7 @@ export async function writeBlobProbe(
     "utf8",
     "failure_code",
     "failure_limit",
+    ...THUMBNAIL_COLUMNS,
   ].join(", ");
   const numbers = columns.split(", ").map((_, index) => `$${first + index}`);
   await database.query(
@@ -231,6 +235,7 @@ export async function writeBlobProbe(
        utf8 = excluded.utf8,
        failure_code = excluded.failure_code,
        failure_limit = excluded.failure_limit,
+       ${THUMBNAIL_COLUMNS.map(keepUnlessAnswered).join(", ")},
        probed_at = now()`,
     [
       organizationId,
@@ -246,6 +251,80 @@ export async function writeBlobProbe(
       described ? result.utf8 ?? null : null,
       described ? null : result.code,
       described ? null : result.limit ?? null,
+      ...thumbnailValues(input.thumbnail),
     ],
   );
+}
+
+const THUMBNAIL_COLUMNS = [
+  "thumbnail_status",
+  "thumbnail_media_type",
+  "thumbnail_width",
+  "thumbnail_height",
+  "thumbnail_bytes",
+] as const;
+
+function keepUnlessAnswered(column: string): string {
+  return `${column} = case when excluded.thumbnail_status is null then bakery.blob_probes.${column} else excluded.${column} end`;
+}
+
+function thumbnailValues(
+  thumbnail: ArtifactThumbnail | undefined,
+): readonly unknown[] {
+  if (thumbnail === undefined) return [null, null, null, null, null];
+  if (thumbnail.status === "none") return ["none", null, null, null, null];
+  return [
+    "ready",
+    thumbnail.mediaType,
+    thumbnail.width,
+    thumbnail.height,
+    Buffer.from(thumbnail.base64, "base64"),
+  ];
+}
+
+export type StoredThumbnail =
+  | Readonly<{ status: "none" }>
+  | Readonly<{
+    status: "ready";
+    mediaType: string;
+    width: number;
+    height: number;
+    bytes: Uint8Array;
+  }>;
+
+export async function readBlobThumbnail(
+  database: Pick<PgTransactionClient, "query">,
+  input: { organizationId: string } & ProbeSubject,
+): Promise<StoredThumbnail | null> {
+  const clause = subjectClause(input);
+  const { rows } = await database.query<{
+    status: string;
+    thumbnail_status: string | null;
+    thumbnail_media_type: string | null;
+    thumbnail_width: number | null;
+    thumbnail_height: number | null;
+    thumbnail_bytes: Uint8Array | null;
+  }>(
+    `select status, thumbnail_status, thumbnail_media_type, thumbnail_width,
+            thumbnail_height, thumbnail_bytes
+       from bakery.blob_probes
+      where organization_id = $1 and ${clause.match}`,
+    [input.organizationId, ...clause.values],
+  );
+  const row = rows[0];
+  if (row === undefined) return null;
+  if (row.status === "refused") return { status: "none" };
+  if (row.thumbnail_status === "none") return { status: "none" };
+  if (
+    row.thumbnail_status !== "ready" || row.thumbnail_bytes === null ||
+    row.thumbnail_media_type === null || row.thumbnail_width === null ||
+    row.thumbnail_height === null
+  ) return null;
+  return {
+    status: "ready",
+    mediaType: row.thumbnail_media_type,
+    width: row.thumbnail_width,
+    height: row.thumbnail_height,
+    bytes: row.thumbnail_bytes,
+  };
 }
