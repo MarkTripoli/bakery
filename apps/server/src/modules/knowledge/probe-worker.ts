@@ -37,6 +37,11 @@ import { classifyArtifactMedia } from "../knowledge/media.ts";
 import { describeImage } from "./probe-image.ts";
 import { describeMedia } from "./probe-media.ts";
 import { describeText } from "./probe-text.ts";
+import {
+  ARTIFACT_VIDEO_POSTER_MAX_BYTES,
+  isPosterMediaType,
+  makePoster,
+} from "./probe-poster.ts";
 import { makeThumbnail } from "./probe-thumbnail.ts";
 
 function write(frame: ArtifactProbeFrame | ArtifactProbeSelfTestFrame): void {
@@ -119,7 +124,12 @@ async function selfTest(question: "network" | "filesystem"): Promise<void> {
  * could drift from the one being checked.
  */
 async function readRequest(): Promise<
-  | { path: string; sizeBytes: number; thumbnail: boolean }
+  | {
+    path: string;
+    sizeBytes: number;
+    thumbnail: boolean;
+    posterOnly: boolean;
+  }
   | { selfTest: "network" | "filesystem" }
   | undefined
 > {
@@ -149,6 +159,7 @@ async function readRequest(): Promise<
     sizeBytes: (request as { sizeBytes: number }).sizeBytes,
     thumbnail: askedThumbnail !== undefined && askedThumbnail !== null &&
       askedThumbnail.edge === ARTIFACT_THUMBNAIL_EDGE_PIXELS,
+    posterOnly: (request as { posterOnly?: unknown }).posterOnly === true,
   };
 }
 
@@ -156,6 +167,7 @@ async function probe(): Promise<void> {
   const request = await readRequest();
   if (request === undefined) return refuse("unreadable");
   if ("selfTest" in request) return await selfTest(request.selfTest);
+  if (request.posterOnly) return await posterOnly(request);
   if (request.sizeBytes > ARTIFACT_PROBE_MAX_BYTES) {
     return refuse("too-large", ARTIFACT_PROBE_MAX_BYTES);
   }
@@ -190,12 +202,46 @@ async function probe(): Promise<void> {
   if (!request.thumbnail) return write({ result: report });
   write({
     result: report,
-    thumbnail: await makeThumbnail({
-      path: request.path,
-      mediaType: report.mediaType,
-      width: report.width,
-      height: report.height,
-    }),
+    thumbnail: report.kind === "video"
+      ? await makePoster({
+        path: request.path,
+        mediaType: report.mediaType,
+        durationMs: report.durationMs,
+      })
+      : await makeThumbnail({
+        path: request.path,
+        mediaType: report.mediaType,
+        width: report.width,
+        height: report.height,
+      }),
+  });
+}
+
+const SNIFF_BYTES = 64 * 1024;
+
+async function posterOnly(
+  request: { path: string; sizeBytes: number; thumbnail: boolean },
+): Promise<void> {
+  if (!request.thumbnail) return refuse("unreadable");
+  if (request.sizeBytes > ARTIFACT_VIDEO_POSTER_MAX_BYTES) {
+    return refuse("too-large", ARTIFACT_VIDEO_POSTER_MAX_BYTES);
+  }
+  const handle = await open(request.path, "r").catch(() => undefined);
+  if (handle === undefined) return refuse("unreadable");
+  const head = new Uint8Array(SNIFF_BYTES);
+  const { bytesRead } = await handle.read(head, 0, head.byteLength, 0)
+    .finally(() => handle.close());
+  const media = classifyArtifactMedia({ content: head.subarray(0, bytesRead) });
+  const mediaType = media?.mediaType ?? "";
+  write({
+    result: {
+      status: "refused",
+      code: "too-large",
+      limit: ARTIFACT_PROBE_MAX_BYTES,
+    },
+    thumbnail: isPosterMediaType(mediaType)
+      ? await makePoster({ path: request.path, mediaType })
+      : { status: "none", reason: "not-an-image" },
   });
 }
 

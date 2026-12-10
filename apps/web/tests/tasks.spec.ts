@@ -3533,6 +3533,8 @@ async function openPreviewTab(
     start?: () => Record<string, unknown> | null;
     onStart?: (status: number) => Record<string, unknown> | null;
     startRefusal?: { status: number; code: string; reason: string };
+    accessStatus?: number;
+    stopStatus?: number;
   } = {},
 ) {
   const phone = (page.viewportSize()?.width ?? 1280) <= 743;
@@ -3552,7 +3554,14 @@ async function openPreviewTab(
         },
       }),
   );
-  const seen = { starts: 0, stops: 0, accesses: 0, startKeys: [] as string[] };
+  const seen = {
+    starts: 0,
+    stops: 0,
+    accesses: 0,
+    startKeys: [] as string[],
+    accessStatus: options.accessStatus ?? 201,
+    stopStatus: options.stopStatus ?? 200,
+  };
   let current = options.start?.() ?? null;
   await page.route(
     `**/v1/tasks/${id}/preview`,
@@ -3580,11 +3589,17 @@ async function openPreviewTab(
   });
   await page.route(`**/v1/tasks/${id}/preview/stop`, (route) => {
     seen.stops += 1;
+    if (seen.stopStatus !== 200) {
+      return route.fulfill(problem(seen.stopStatus, "STATE_CONFLICT"));
+    }
     current = previewStart({ status: "stopped" });
     return route.fulfill({ json: current });
   });
   await page.route(`**/v1/previews/${PREVIEW_ID}/access`, (route) => {
     seen.accesses += 1;
+    if (seen.accessStatus !== 201) {
+      return route.fulfill(problem(seen.accessStatus, "STATE_CONFLICT"));
+    }
     return route.fulfill({
       status: 201,
       json: {
@@ -3671,7 +3686,7 @@ test("Preview offers the command in force and starts it, then follows the start 
   } else {
     const stage = page.locator('[data-ui-component="previewFrame"]');
     await panel.getByRole("radio", { name: "Laptop" }).check();
-    await expect(stage).toHaveAttribute("data-variant", "device");
+    await expect(stage).toHaveAttribute("data-device", "");
     await expect(panel.getByRole("button", { name: "Open in a new tab" }))
       .toBeInViewport();
     await expect(panel.getByRole("button", { name: "Stop" })).toBeInViewport();
@@ -3764,6 +3779,104 @@ test("Preview reads a refused start from the server's reason", async ({ page }) 
   await panel.getByRole("button", { name: "Start dev server" }).click();
   expect(seen.starts).toBe(2);
   expect(new Set(seen.startKeys).size).toBeGreaterThanOrEqual(1);
+});
+
+const previewFrameOf = (page: Page) =>
+  page.frameLocator('iframe[title="Preview of Authoritative task"]');
+
+test("Open in a new tab posts the grant in a form body to the preview's own origin", async ({ page }) => {
+  const { panel, seen } = await openPreviewTab(page, { start: readyStart });
+  await expect(
+    previewFrameOf(page).getByRole("heading", { name: "Checkout page" }),
+  ).toBeVisible();
+  const posted = page.context().waitForEvent(
+    "request",
+    (request) => request.url().startsWith(`${PREVIEW_ORIGIN}/exchange`),
+  );
+  await panel.getByRole("button", { name: "Open in a new tab" }).click();
+  const request = await posted;
+  expect(request.method()).toBe("POST");
+  expect(request.url()).toBe(`${PREVIEW_ORIGIN}/exchange`);
+  expect(request.postData()).toBe(`grant=${"g".repeat(43)}`);
+  expect(seen.accesses).toBeGreaterThan(1);
+});
+
+test("Preview says once when the new tab could not be opened and a second try can", async ({ page }) => {
+  const { panel, seen } = await openPreviewTab(page, { start: readyStart });
+  await expect(
+    previewFrameOf(page).getByRole("heading", { name: "Checkout page" }),
+  ).toBeVisible();
+  seen.accessStatus = 409;
+  await panel.getByRole("button", { name: "Open in a new tab" }).click();
+  await expect(panel.getByRole("alert")).toHaveCount(1);
+  await expect(panel.getByRole("alert")).toContainText(
+    "Bakery couldn't open the preview.",
+  );
+  await windowStill(page, "task-preview-open-tab-failed");
+  seen.accessStatus = 201;
+  await panel.getByRole("button", { name: "Try again" }).click();
+  await expect(panel.getByRole("alert")).toHaveCount(0);
+  await expect(
+    previewFrameOf(page).getByRole("heading", { name: "Checkout page" }),
+  ).toBeVisible();
+});
+
+test("Preview says so when the frame could not be opened and loads it on Try again", async ({ page }) => {
+  const { panel, seen } = await openPreviewTab(page, {
+    start: readyStart,
+    accessStatus: 409,
+  });
+  await expect(panel.getByRole("alert")).toContainText(
+    "Bakery couldn't open the preview.",
+  );
+  const failedAccesses = seen.accesses;
+  seen.accessStatus = 201;
+  await panel.getByRole("button", { name: "Try again" }).click();
+  await expect(panel.getByRole("alert")).toHaveCount(0);
+  await expect(
+    previewFrameOf(page).getByRole("heading", { name: "Checkout page" }),
+  ).toBeVisible();
+  expect(seen.accesses).toBeGreaterThan(failedAccesses);
+});
+
+test("a stop that fails says so, keeps the preview running and can be tried again", async ({ page }) => {
+  const { panel, seen } = await openPreviewTab(page, {
+    start: readyStart,
+    stopStatus: 409,
+  });
+  await panel.getByRole("button", { name: "Stop" }).click();
+  await expect(panel.getByRole("alert")).toHaveCount(1);
+  await expect(panel.getByRole("alert")).toContainText(
+    "Bakery couldn't stop the preview. Press Stop to try again.",
+  );
+  await expect(panel).toContainText("localhost:5173");
+  await expect(panel.getByRole("button", { name: "Stop" })).toBeEnabled();
+  expect(seen.stops).toBe(1);
+  await windowStill(page, "task-preview-stop-failed");
+  seen.stopStatus = 200;
+  await panel.getByRole("button", { name: "Stop" }).click();
+  await expect(panel).toContainText("No dev server is running for this task");
+  await expect(panel.getByRole("alert")).toHaveCount(0);
+  expect(seen.stops).toBe(2);
+});
+
+test("a stop that fails while the preview is starting says so and can be tried again", async ({ page }) => {
+  const { panel, seen } = await openPreviewTab(page, { stopStatus: 409 });
+  await panel.getByRole("button", { name: "Start dev server" }).click();
+  await expect(panel).toContainText("Starting pnpm dev on build-box");
+  await panel.getByRole("button", { name: "Stop" }).click();
+  await expect(panel.getByRole("alert")).toHaveCount(1);
+  await expect(panel.getByRole("alert")).toContainText(
+    "Bakery couldn't stop the preview. Press Stop to try again.",
+  );
+  await expect(panel).toContainText("Starting pnpm dev on build-box");
+  await expect(panel.getByRole("button", { name: "Stop" })).toBeEnabled();
+  expect(seen.stops).toBe(1);
+  await windowStill(page, "task-preview-starting-stop-failed");
+  seen.stopStatus = 200;
+  await panel.getByRole("button", { name: "Stop" }).click();
+  await expect(panel.getByRole("alert")).toHaveCount(0);
+  expect(seen.stops).toBe(2);
 });
 
 const SIDE_CHAT_ID = "00000000-0000-4000-8000-0000000007d0";
