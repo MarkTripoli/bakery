@@ -9793,8 +9793,6 @@
   "tasks.tools.preview.hint": "⟪The web page this task serves from its machine⟫",
   "tasks.tools.simulator.label": "⟪Simulator⟫",
   "tasks.tools.simulator.hint": "⟪The phone app this task builds, on an emulator⟫",
-  "tasks.tools.simulator.empty.title": "⟪No simulator is running for this task⟫",
-  "tasks.tools.simulator.empty.body": "⟪Simulator will run the phone app this task builds on an emulator on its machine. Starting one from here is not available yet.⟫",
   "tasks.tools.changes.label": "⟪Changes⟫",
   "tasks.tools.changes.hint": "⟪The files this task changed, file by file⟫",
   "tasks.tools.changes.loading": "⟪Reading the changes⟫",
