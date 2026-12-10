@@ -1,7 +1,16 @@
-import { type FormEvent, useEffect, useId, useRef, useState } from "react";
+import {
+  type FormEvent,
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
+import { useQuery } from "@tanstack/react-query";
 import * as UI from "@bakery/ui";
-import type { TaskResponse } from "../../api/client.ts";
+import type { TaskReferenceItem, TaskResponse } from "../../api/client.ts";
 import { useBakeryApi } from "../../api/context.tsx";
+import { taskReferencesQueryOptions } from "../../api/query.ts";
 import { useProtectedScope } from "../../app/query-scope-context.tsx";
 import {
   formatTaskCount,
@@ -9,6 +18,13 @@ import {
   TASK_DESCRIPTION_LIMIT,
 } from "../../app/task-limits.ts";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
+import {
+  briefChips,
+  briefText,
+  hasMarkers,
+  sourceBrief,
+  storedText,
+} from "./brief-chips.ts";
 
 const TITLE_LIMIT = 500;
 
@@ -24,14 +40,24 @@ type TaskBriefProps = {
 export function TaskBrief(props: TaskBriefProps) {
   const { editable, task } = props;
   const { translate: t } = useI18n();
+  const api = useBakeryApi();
+  const scope = useProtectedScope();
   const [editing, setEditing] = useState(false);
+  const tagged = hasMarkers(task.description);
+  const read = useQuery({
+    ...taskReferencesQueryOptions(api, scope, task.id),
+    enabled: tagged && Boolean(scope.organizationId),
+  });
+  const references = tagged ? read.data?.items : [];
+  const waiting = references === undefined;
   const runStarted = task.status !== "draft" && task.currentRunId !== null;
-  if (editing && (editable || runStarted)) {
+  if (editing && (editable || runStarted) && references !== undefined) {
     return (
       <TaskBriefForm
         {...props}
         locked={runStarted}
         onClose={() => setEditing(false)}
+        references={references}
       />
     );
   }
@@ -46,14 +72,103 @@ export function TaskBrief(props: TaskBriefProps) {
           </UI.Text>
         )}
         {editable && (
-          <UI.Button variant="text" onClick={() => setEditing(true)}>
+          <UI.Button
+            disabled={waiting}
+            variant="text"
+            onClick={() => setEditing(true)}
+          >
             {t("tasks.conversation.brief.edit")}
           </UI.Button>
         )}
       </UI.Inline>
-      {task.description && <UI.Text>{task.description}</UI.Text>}
+      {editable && read.isError && (
+        <UI.InlineNotice
+          action={
+            <UI.Button onClick={() => void read.refetch()} variant="text">
+              {t("core.actions.retry")}
+            </UI.Button>
+          }
+          tone="warning"
+        >
+          {t("tasks.conversation.brief.referencesFailed")}
+        </UI.InlineNotice>
+      )}
+      {task.description && (references !== undefined && tagged
+        ? (
+          <BriefReferences
+            description={task.description}
+            items={read.data?.items ?? []}
+            readAt={read.dataUpdatedAt}
+          />
+        )
+        : (
+          <UI.Text>
+            {tagged
+              ? briefText(
+                task.description,
+                [],
+                read.isError
+                  ? t("tasks.conversation.brief.referenceMissing")
+                  : "",
+              )
+              : task.description}
+          </UI.Text>
+        ))}
     </UI.Stack>
   );
+}
+
+function useBriefPrompt(
+  items: readonly TaskReferenceItem[],
+  readAt: number,
+  onChange: (text: string, shown: readonly UI.PromptChip[]) => void,
+): UI.TaskComposerPrompt {
+  const { translate: t, locale } = useI18n();
+  return useMemo(() => ({
+    chips: briefChips(items, readAt, locale, t),
+    menu: () => null,
+    triggers: [],
+    fixed: true,
+    card: {
+      gets: t("tasks.conversation.brief.cardGot"),
+      open: t("tasks.composer.prompt.cardOpen"),
+      keep: "",
+      remove: "",
+    },
+    onChange,
+  }), [items, readAt, locale, t, onChange]);
+}
+
+function BriefReferences(
+  { description, items, readAt }: {
+    readonly description: string;
+    readonly items: readonly TaskReferenceItem[];
+    readonly readAt: number;
+  },
+) {
+  const { translate: t } = useI18n();
+  const id = useId();
+  const prompt = useBriefPrompt(items, readAt, noChange);
+  return (
+    <UI.PromptEditor
+      id={id}
+      label={t("tasks.conversation.brief")}
+      onSubmit={noSubmit}
+      placeholder=""
+      prompt={prompt}
+      readOnly
+      surface="text"
+      value={briefText(description, items, "")}
+    />
+  );
+}
+
+function noChange(): undefined {
+  return undefined;
+}
+
+function noSubmit(): undefined {
+  return undefined;
 }
 
 function briefHint(
@@ -81,9 +196,11 @@ function TaskBriefForm(
     online,
     onSaved,
     task,
+    references,
   }: TaskBriefProps & {
     readonly locked: boolean;
     readonly onClose: () => void;
+    readonly references: readonly TaskReferenceItem[];
   },
 ) {
   const api = useBakeryApi();
@@ -91,8 +208,23 @@ function TaskBriefForm(
   const { translate: t, locale } = useI18n();
   const id = useId();
   const [opened] = useState(task);
+  const tagged = references.length > 0;
+  const [readAt] = useState(() => Date.now());
+  const [shown, setShown] = useState<readonly UI.PromptChip[] | null>(null);
   const [title, setTitle] = useState(task.title);
-  const [brief, setBrief] = useState(task.description);
+  const [brief, setBrief] = useState(
+    tagged ? briefText(task.description, references, "") : task.description,
+  );
+  const onBriefChange = useMemo(() =>
+  (
+    text: string,
+    chips: readonly UI.PromptChip[],
+  ) => {
+    setShown(chips);
+    setBrief(text);
+  }, []);
+  const prompt = useBriefPrompt(references, readAt, onBriefChange);
+  const stored = tagged ? storedText(brief, shown ?? prompt.chips) : brief;
   const [submitted, setSubmitted] = useState(false);
   const [saving, setSaving] = useState(false);
   const [problem, setProblem] = useState<"changed" | "failed" | null>(null);
@@ -118,7 +250,7 @@ function TaskBriefForm(
   useEffect(() => {
     if (locked) form.current?.scrollIntoView({ block: "start" });
   }, [locked]);
-  const unsavedBrief = brief.trim() !== "" && brief !== task.description;
+  const unsavedBrief = brief.trim() !== "" && stored !== task.description;
   const titleMissing = submitted && title.trim() === "";
   const sameWords = task.title === opened.title &&
     task.description === opened.description;
@@ -137,7 +269,7 @@ function TaskBriefForm(
       id: task.id,
       version: replacing || sameWords ? task.version : opened.version,
       idempotencyKey: crypto.randomUUID(),
-      input: { title: title.trim(), description: brief },
+      input: { title: title.trim(), description: stored },
     });
     if (result.ok) {
       await onSaved();
@@ -171,7 +303,9 @@ function TaskBriefForm(
                     disabled={!canMoveToMessage}
                     onClick={() => {
                       onClose();
-                      onMoveToMessage(brief);
+                      onMoveToMessage(
+                        tagged ? sourceBrief(stored, references) : brief,
+                      );
                     }}
                     variant="secondary"
                   >
@@ -209,21 +343,44 @@ function TaskBriefForm(
             value={title}
           />
         </UI.Field>
-        <UI.Field
-          hint={briefHint(t, locale, locked, brief.length)}
-          htmlFor={`${id}-brief`}
-          label={t("tasks.conversation.brief.field")}
-          variant="textarea"
-        >
-          <textarea
-            id={`${id}-brief`}
-            maxLength={TASK_DESCRIPTION_LIMIT}
-            onChange={(event) => setBrief(event.target.value)}
-            readOnly={locked}
-            rows={4}
-            value={brief}
-          />
-        </UI.Field>
+        {tagged
+          ? (
+            <UI.Field
+              hint={locked
+                ? undefined
+                : t("tasks.conversation.brief.fixedHint")}
+              htmlFor={`${id}-brief`}
+              label={t("tasks.conversation.brief.field")}
+            >
+              <UI.PromptEditor
+                id={`${id}-brief`}
+                label={t("tasks.conversation.brief.field")}
+                onSubmit={noSubmit}
+                placeholder=""
+                prompt={prompt}
+                readOnly={locked}
+                surface="field"
+                value={brief}
+              />
+            </UI.Field>
+          )
+          : (
+            <UI.Field
+              hint={briefHint(t, locale, locked, brief.length)}
+              htmlFor={`${id}-brief`}
+              label={t("tasks.conversation.brief.field")}
+              variant="textarea"
+            >
+              <textarea
+                id={`${id}-brief`}
+                maxLength={TASK_DESCRIPTION_LIMIT}
+                onChange={(event) => setBrief(event.target.value)}
+                readOnly={locked}
+                rows={4}
+                value={brief}
+              />
+            </UI.Field>
+          )}
         {!locked && problem !== null && (
           <UI.InlineNotice tone={problem === "changed" ? "warning" : "error"}>
             {t(

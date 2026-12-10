@@ -27,6 +27,31 @@ export async function settleForShot(page: Page): Promise<void> {
   }
 }
 
+export async function fitWindow(page: Page): Promise<void> {
+  const hidden = await page.evaluate(() => {
+    let extra = document.documentElement.scrollHeight -
+      document.documentElement.clientHeight;
+    for (const element of document.querySelectorAll("*")) {
+      const overflow = getComputedStyle(element).overflowY;
+      if (overflow !== "auto" && overflow !== "scroll") continue;
+      extra = Math.max(extra, element.scrollHeight - element.clientHeight);
+    }
+    return extra;
+  });
+  const size = page.viewportSize();
+  if (hidden > 0 && size !== null) {
+    await page.setViewportSize({
+      width: size.width,
+      height: Math.min(size.height + hidden, 6000),
+    });
+  }
+}
+
+export async function wideWindow(page: Page): Promise<void> {
+  const width = page.viewportSize()?.width ?? 0;
+  if (width > 743) await page.setViewportSize({ width: 1440, height: 1500 });
+}
+
 export async function scrollTallestPane(page: Page): Promise<boolean> {
   return await page.evaluate(() => {
     let tallest: Element | null = null;
@@ -76,29 +101,12 @@ export async function still(
   if (!phone && !windowed) {
     await page.setViewportSize({ width, height: target ? 3200 : 1500 });
   }
-  // The shell is as tall as the window and scrolls inside: grow the window by
-  // what its scrolling panes hide, so the sidebar and the page end together.
-  if (target === undefined && options.scrollTo === undefined && !windowed) {
-    const hidden = await page.evaluate(() => {
-      // A page that scrolls as a whole hides what is below the window too.
-      let extra = document.documentElement.scrollHeight -
-        document.documentElement.clientHeight;
-      for (const element of document.querySelectorAll("*")) {
-        const overflow = getComputedStyle(element).overflowY;
-        if (overflow !== "auto" && overflow !== "scroll") continue;
-        extra = Math.max(extra, element.scrollHeight - element.clientHeight);
-      }
-      return extra;
-    });
-    if (hidden > 0) {
-      const size = page.viewportSize();
-      if (size !== null) {
-        await page.setViewportSize({
-          width: size.width,
-          height: Math.min(size.height + hidden, 6000),
-        });
-      }
-    }
+  const cardOpen = await page.getByRole("dialog").count() > 0;
+  if (
+    target === undefined && options.scrollTo === undefined && !windowed &&
+    !cardOpen
+  ) {
+    await fitWindow(page);
   }
   if (options.scrollTo === undefined) {
     await page.evaluate(() => {
