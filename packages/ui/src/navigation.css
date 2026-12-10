@@ -1488,7 +1488,9 @@ a.bakery-application-rail__link:hover {
   padding: var(--gutter);
 }
 
-.bakery-app-shell__main h1[tabindex="-1"]:focus-visible {
+.bakery-app-shell__main h1[tabindex="-1"]:focus-visible,
+.bakery-app-shell__main
+  div[tabindex="-1"]:not(.ui-inline-notice):focus-visible {
   outline-width: var(--border-none);
 }
 
@@ -2237,26 +2239,6 @@ a.bakery-application-rail__link:hover {
 }
 .ui-settings-section__card > .ui-settings-index-row {
   border-block-end-color: var(--line);
-}
-.ui-settings-content[data-variant="landing"] {
-  gap: var(--space-8);
-  inline-size: 100%;
-  margin-inline: auto;
-  max-inline-size: calc(var(--layout-form) - var(--space-5));
-  padding-block: var(--space-0) var(--space-10);
-}
-.ui-settings-content[data-variant="landing"]
-  > .ui-auth-heading
-  .ui-heading--page {
-  font: var(--step-weight-semibold) var(--step-display) / var(
-    --step-display-leading
-  ) var(--font-ui);
-}
-.ui-settings-content[data-variant="landing"]
-  > .ui-auth-heading
-  .ui-auth-heading__description {
-  color: var(--subtle);
-  font: var(--step-body) / var(--step-body-leading) var(--font-ui);
 }
 .ui-settings-section dd code {
   overflow-wrap: anywhere;

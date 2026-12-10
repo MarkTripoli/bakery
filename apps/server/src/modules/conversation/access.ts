@@ -62,13 +62,16 @@ function conversationIdOf(context: ActionContext): string {
 /** `conversations.mentionCandidates`: the picker's people for one chat. */
 export function createConversationMentionCandidatesHandler(secret: string) {
   return async (context: ActionContext, input: unknown) => {
-    const { transaction, organizationId } = requireWorkTransaction(context);
+    const { transaction, organizationId, principalId } = requireWorkTransaction(
+      context,
+    );
     const conversationId = conversationIdOf(context);
     await lockConversationScope(
       transaction,
       organizationId,
       conversationId,
       "share",
+      principalId,
     );
     return await searchMentionCandidates(context, transaction, {
       action: "conversations.mentionCandidates",
@@ -87,13 +90,16 @@ export function createConversationMentionCandidatesHandler(secret: string) {
  */
 export function createConversationAccessSharersHandler() {
   return async (context: ActionContext) => {
-    const { transaction, organizationId } = requireWorkTransaction(context);
+    const { transaction, organizationId, principalId } = requireWorkTransaction(
+      context,
+    );
     const conversationId = conversationIdOf(context);
     await lockConversationScope(
       transaction,
       organizationId,
       conversationId,
       "share",
+      principalId,
     );
     const author = await transaction.query<{ created_by: string }>(
       `select created_by from bakery.conversations
@@ -123,6 +129,7 @@ export function createConversationAccessListHandler(secret: string) {
       organizationId,
       conversationId,
       "share",
+      principalId,
     );
     const query = input as z.output<
       typeof contractSchemas.ConversationAccessQuery
@@ -190,6 +197,7 @@ export async function revokeConversationAccess(
     organizationId,
     conversationId,
     "update",
+    principalId,
   );
   const expected = parseStrongIfMatch(context.request.headers.get("if-match"));
   const locked = await transaction.query<{ version: number; revoked: boolean }>(

@@ -35,9 +35,8 @@ function createConversationCommandRunner(): CommandRunner {
   const commands = createPostgresCommandRunner();
   return {
     async run(request) {
-      const { transaction, organizationId } = requireWorkTransaction(
-        request.context,
-      );
+      const { transaction, organizationId, principalId } =
+        requireWorkTransaction(request.context);
       // Only message admission is bound to an unarchived conversation scope;
       // conversation edits may unarchive and turn commands carry a turn id.
       if (request.action.name !== "messages.create") {
@@ -54,6 +53,7 @@ function createConversationCommandRunner(): CommandRunner {
         organizationId,
         conversationId,
         "update",
+        principalId,
       );
       return await commands.run(request);
     },

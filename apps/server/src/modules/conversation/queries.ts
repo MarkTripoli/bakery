@@ -91,7 +91,13 @@ export function createConversationQueryHandlers(secret: string) {
       const { transaction, organizationId, principalId } =
         requireWorkTransaction(context);
       const id = conversationId(context);
-      await lockConversationScope(transaction, organizationId, id, "share");
+      await lockConversationScope(
+        transaction,
+        organizationId,
+        id,
+        "share",
+        principalId,
+      );
       const input = rawInput as PageInput;
       const cursorBinding = binding(
         "messages.list",
@@ -144,7 +150,13 @@ export function createConversationQueryHandlers(secret: string) {
       const { transaction, organizationId, principalId } =
         requireWorkTransaction(context);
       const id = conversationId(context);
-      await lockConversationScope(transaction, organizationId, id, "share");
+      await lockConversationScope(
+        transaction,
+        organizationId,
+        id,
+        "share",
+        principalId,
+      );
       const input = rawInput as PageInput;
       const cursorBinding = binding(
         "conversationTurns.list",
@@ -207,9 +219,16 @@ export function createConversationQueryHandlers(secret: string) {
      * Read-only: names only, no role or capability. Bounded, never paged.
      */
     async participantsList(context: ActionContext) {
-      const { transaction, organizationId } = requireWorkTransaction(context);
+      const { transaction, organizationId, principalId } =
+        requireWorkTransaction(context);
       const id = conversationId(context);
-      await lockConversationScope(transaction, organizationId, id, "share");
+      await lockConversationScope(
+        transaction,
+        organizationId,
+        id,
+        "share",
+        principalId,
+      );
       const result = await transaction.query<{
         id: string;
         principal_type: string;

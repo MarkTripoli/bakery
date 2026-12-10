@@ -59,7 +59,8 @@ export const EVENT_SCOPES: Readonly<
     eventColumn: "conversation_id",
     taskColumn: "conversation_id",
     assertQuery: `select 1 from bakery.conversations
-        where organization_id = $1 and id = $2`,
+        where organization_id = $1 and id = $2
+          and (side_principal_id is null or side_principal_id = $3::uuid)`,
   }),
   worker_enrollment: Object.freeze({
     eventColumn: "worker_enrollment_id",
@@ -186,7 +187,9 @@ export async function assertScope(
   // The memory scope is the organization's own: its id is the organization.
   const result = await transaction.query(
     EVENT_SCOPES[scope.type].assertQuery,
-    [organizationId, scope.id],
+    scope.type === "conversation"
+      ? [organizationId, scope.id, subscriberId ?? null]
+      : [organizationId, scope.id],
   );
   if (result.rows.length !== 1) {
     throw new StandardError({ code: "RESOURCE_NOT_FOUND" });
