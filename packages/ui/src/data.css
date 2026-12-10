@@ -3053,11 +3053,13 @@
 }
 
 .ui-stat-tile__label {
-  display: flex;
-  align-items: center;
-  gap: var(--space-1);
+  display: block;
   color: var(--ink-secondary);
   font: var(--text-body);
+}
+.ui-stat-tile__label .ui-help-tip {
+  margin-block: calc((1lh - var(--target-min)) / 2);
+  margin-inline: calc(var(--space-1) * -1) calc(var(--space-3) * -1);
 }
 
 .ui-stat-tile__value {
