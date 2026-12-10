@@ -763,7 +763,11 @@ for (
       await page.getByRole("searchbox", { name: "Search issues" }).fill("zzzz");
       await expect(page.getByRole("button", { name: "Clear filters" }))
         .toBeVisible();
-      await expect(page.getByRole("button", { name: "Clear search" }))
+      await expect(
+        page.locator('[data-ui-component="emptyState"]').getByRole("button", {
+          name: "Clear search",
+        }),
+      )
         .toHaveCount(0);
     });
 
@@ -777,7 +781,10 @@ for (
         .toBeVisible();
       await expectScene(page.getByTestId("issues-page"), "empty-search");
       await still(page, "issues-no-match");
-      await page.getByRole("button", { name: "Clear search" }).click();
+      await page.locator('[data-ui-component="emptyState"]').getByRole(
+        "button",
+        { name: "Clear search" },
+      ).click();
       await expect(search).toHaveValue("");
       await expect(row(page, 202)).toBeVisible();
       await expect(page.getByRole("radio", { name: "All open" }))

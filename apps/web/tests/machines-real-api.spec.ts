@@ -124,9 +124,11 @@ test.describe("real API machines authenticated projections", () => {
     ).toHaveCount(0);
     await expect(page.getByTestId("machines-finishing-setup")).toHaveCount(0);
     await page.goto("/machines/new/by-hand");
-    await expect(page.getByText("Only administrators can add machines"))
-      .toBeVisible();
-    await expect(page.getByRole("button", { name: "Continue" })).toHaveCount(0);
+    await expect(
+      page.getByText("Only organization administrators can add machines."),
+    ).toBeVisible();
+    await expect(page.getByRole("button", { name: "Show the steps" }))
+      .toHaveCount(0);
   });
   test("Admin enrollment uses idempotency and reveals setup once", async ({ page }) => {
     test.skip(
@@ -134,14 +136,14 @@ test.describe("real API machines authenticated projections", () => {
       "set BAKERY_MACHINE_RUN_MUTATIONS=1 for isolated real enrollment evidence",
     );
     await signIn(page);
-    await page.goto("/machines/new");
+    await page.goto("/machines/new/by-hand");
     const name = `browser-machine-${crypto.randomUUID().slice(0, 8)}`;
     const requestPromise = page.waitForRequest((request) =>
       request.url().endsWith("/v1/worker-enrollments") &&
       request.method() === "POST"
     );
     await page.getByLabel("Name").fill(name);
-    await page.getByRole("button", { name: "Continue" }).click();
+    await page.getByRole("button", { name: "Show the steps" }).click();
     const request = await requestPromise;
     expect(request.headers()["idempotency-key"]).toBeTruthy();
     await expect(page.locator('[data-ui-component="setupKey"]')).toBeVisible();

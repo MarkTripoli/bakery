@@ -13,6 +13,7 @@ import {
 import {
   compileWorkflowDocumentDetailed,
 } from "../../../packages/contracts/src/workflow-compiler/mod.ts";
+import { catalogs as i18nCatalogs } from "../../../packages/i18n/src/catalog.ts";
 import { defaultWorkflowCompilerCatalog } from "../../../packages/contracts/src/workflow-compiler/default-catalog.ts";
 import {
   type JsonValue,
@@ -1169,17 +1170,11 @@ function registerProfileAndCopyCases(): void {
     );
     assertEquals([...webReasons].sort(), [...reasons].sort());
 
-    const catalogs: Record<string, Record<string, string>> = {};
-    for (const locale of ["en", "en-XA", "ar-XB"]) {
-      catalogs[locale] = JSON.parse(
-        await Deno.readTextFile(
-          new URL(
-            `../../../packages/i18n/locales/${locale}.json`,
-            import.meta.url,
-          ),
-        ),
-      );
-    }
+    const catalogs: Record<string, Record<string, string>> = {
+      en: i18nCatalogs.en,
+      "en-XA": i18nCatalogs["en-XA"],
+      "ar-XB": i18nCatalogs["ar-XB"],
+    };
     for (const [locale, catalog] of Object.entries(catalogs)) {
       for (const reason of reasons) {
         const key = `tasks.composer.setup.${reason}`;
