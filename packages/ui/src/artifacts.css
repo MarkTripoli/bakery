@@ -543,6 +543,9 @@ p.ui-diff-review__status {
 .ui-diff-review__sign {
   white-space: nowrap;
 }
+.ui-diff-review__indent {
+  white-space: pre;
+}
 .ui-diff-review__sign,
 .ui-diff-review__line .bakery-visually-hidden {
   user-select: none;

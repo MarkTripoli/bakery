@@ -9945,7 +9945,6 @@
   "tasks.fileViewer.diff.renamed": "⟪Renamed from {path}⟫",
   "tasks.fileViewer.diff.copied": "⟪Copied from {path}⟫",
   "tasks.fileViewer.diff.binary": "⟪Binary file⟫",
-  "tasks.fileViewer.diff.binaryHint": "⟪There are no lines to show.⟫",
   "tasks.fileViewer.diff.noLines": "⟪No lines changed.⟫",
   "tasks.fileViewer.diff.oldLine": "⟪Old line⟫",
   "tasks.fileViewer.diff.newLine": "⟪New line⟫",
@@ -10167,5 +10166,8 @@
   "batches.finish.spendLimitMissing": "⟪spend limits were turned on and it has no spend limit⟫",
   "batches.limit.spendMissing": "⟪Spend limits are on and this batch has no spend limit⟫",
   "batches.meter.spend.noLimit": "⟪No spend limit⟫",
-  "batches.start.limits.noteWithoutSpend": "⟪Bakery checks these before it starts each issue. An issue that has already started is not cut short, so the last one can run past the time.⟫"
+  "batches.start.limits.noteWithoutSpend": "⟪Bakery checks these before it starts each issue. An issue that has already started is not cut short, so the last one can run past the time.⟫",
+  "tasks.fileViewer.diff.binaryHint": "⟪This is a binary file, so there are no lines to show.⟫",
+  "tasks.fileViewer.diff.emptyNew": "⟪This new file is empty.⟫",
+  "tasks.tools.artifacts.fileActions": "⟪File actions⟫"
 }

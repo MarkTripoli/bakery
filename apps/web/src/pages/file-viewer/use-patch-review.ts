@@ -34,6 +34,9 @@ export function usePatchReview() {
         to: file.newMode,
       });
     }
+    if (file.status === "added" && file.lines.length === 0) {
+      return t("tasks.fileViewer.diff.emptyNew");
+    }
     const mode = file.newMode ?? file.oldMode;
     return mode !== undefined && file.lines.length === 0
       ? t("tasks.fileViewer.diff.mode", { mode })

@@ -9945,7 +9945,6 @@
   "tasks.fileViewer.diff.renamed": "⟦Ŕëñàɱëð ƒŕôɱ {path} ŧëšŧ⟧",
   "tasks.fileViewer.diff.copied": "⟦Çôþïëð ƒŕôɱ {path} ŧëšŧ⟧",
   "tasks.fileViewer.diff.binary": "⟦Ɓïñàŕÿ ƒïļë ŧ⟧",
-  "tasks.fileViewer.diff.binaryHint": "⟦Ŧĥëŕë àŕë ñô ļïñëš ŧô šĥôŵ. ŧëšŧ çô⟧",
   "tasks.fileViewer.diff.noLines": "⟦Ñô ļïñëš çĥàñĝëð. ŧëš⟧",
   "tasks.fileViewer.diff.oldLine": "⟦Ôļð ļïñë…⟧",
   "tasks.fileViewer.diff.newLine": "⟦Ñëŵ ļïñë…⟧",
@@ -10167,5 +10166,8 @@
   "batches.finish.spendLimitMissing": "⟦šþëñð ļïɱïŧš ŵëŕë ŧûŕñëð ôñ àñð ïŧ ĥàš ñô šþëñð ļïɱïŧ ŧëšŧ çôþÿ ŧëšŧ ç⟧",
   "batches.limit.spendMissing": "⟦Šþëñð ļïɱïŧš àŕë ôñ àñð ŧĥïš ƀàŧçĥ ĥàš ñô šþëñð ļïɱïŧ ŧëšŧ çôþÿ ŧëšŧ ç⟧",
   "batches.meter.spend.noLimit": "⟦Ñô šþëñð ļïɱïŧ ŧë⟧",
-  "batches.start.limits.noteWithoutSpend": "⟦Ɓàķëŕÿ çĥëçķš ŧĥëšë ƀëƒôŕë ïŧ šŧàŕŧš ëàçĥ ïššûë. Àñ ïššûë ŧĥàŧ ĥàš àļŕëàðÿ šŧàŕŧëð ïš ñôŧ çûŧ šĥôŕŧ, šô ŧĥë ļàšŧ ôñë çàñ ŕûñ þàšŧ ŧĥë ŧïɱë. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ ç⟧"
+  "batches.start.limits.noteWithoutSpend": "⟦Ɓàķëŕÿ çĥëçķš ŧĥëšë ƀëƒôŕë ïŧ šŧàŕŧš ëàçĥ ïššûë. Àñ ïššûë ŧĥàŧ ĥàš àļŕëàðÿ šŧàŕŧëð ïš ñôŧ çûŧ šĥôŕŧ, šô ŧĥë ļàšŧ ôñë çàñ ŕûñ þàšŧ ŧĥë ŧïɱë. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ ç⟧",
+  "tasks.fileViewer.diff.binaryHint": "⟦Ŧĥïš ïš à ƀïñàŕÿ ƒïļë, šô ŧĥëŕë àŕë ñô ļïñëš ŧô šĥôŵ. ŧëšŧ çôþÿ ŧëšŧ ç⟧",
+  "tasks.fileViewer.diff.emptyNew": "⟦Ŧĥïš ñëŵ ƒïļë ïš ëɱþŧÿ. ŧëšŧ ç⟧",
+  "tasks.tools.artifacts.fileActions": "⟦Ƒïļë àçŧïôñš ŧë⟧"
 }

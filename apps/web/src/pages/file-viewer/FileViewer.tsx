@@ -25,6 +25,7 @@ import { kindText } from "../files/files-state.ts";
 import { type FileView, fileViewOf, formattedJson } from "./file-view.ts";
 import { isPatchFile } from "./patch-file.ts";
 import { usePatchReview } from "./use-patch-review.ts";
+import { useShellViewport } from "../../app/responsive.ts";
 import { useArtifactDownload } from "./use-artifact-download.ts";
 import { useBlobUrl, useFileContent } from "./use-file-content.ts";
 
@@ -107,7 +108,7 @@ export function FileViewer({
   ) => string;
   const typeLabel = kindText(artifact.artifactType, t);
   const icon = artifact.artifactType === "patch"
-    ? "branch"
+    ? "code"
     : artifact.artifactType === "plan"
     ? "plan"
     : "file";
@@ -209,19 +210,24 @@ export function FileViewer({
     addEventListener("keydown", page);
     return () => removeEventListener("keydown", page);
   });
+  const downloadLabel = t(
+    downloadState === "loading"
+      ? "tasks.run.artifact.downloading"
+      : "tasks.fileViewer.download",
+  );
+  const downloadDisabled = !version || tooLarge || downloadState === "loading";
   const downloadButton = (
     <UI.Button
-      aria-disabled={!version || tooLarge || downloadState === "loading"}
+      aria-disabled={downloadDisabled}
       onClick={() => void download()}
       variant="secondary"
     >
-      {t(
-        downloadState === "loading"
-          ? "tasks.run.artifact.downloading"
-          : "tasks.fileViewer.download",
-      )}
+      {downloadLabel}
     </UI.Button>
   );
+  const metaInToolbar = frame === "panel" && textual &&
+    shownText !== undefined && current.state === "ready" &&
+    downloadState !== "error" && !content.isError;
   const body = () => {
     if (current.state === "unpublished") {
       return (
@@ -358,7 +364,14 @@ export function FileViewer({
       frame="bare"
       label={heading}
       size="fill"
-      toolbar={<UI.Inline>{viewToggle}</UI.Inline>}
+      toolbar={metaInToolbar
+        ? (
+          <UI.Inline variant="between">
+            <UI.Text variant="muted">{meta}</UI.Text>
+            <UI.Inline>{viewToggle}</UI.Inline>
+          </UI.Inline>
+        )
+        : <UI.Inline>{viewToggle}</UI.Inline>}
     />
   );
   const textBody = (shown: string) => (
@@ -383,7 +396,8 @@ export function FileViewer({
       label={heading}
       size="fill"
       toolbar={
-        <UI.Inline>
+        <UI.Inline variant={metaInToolbar ? "between" : undefined}>
+          {metaInToolbar && <UI.Text variant="muted">{meta}</UI.Text>}
           {viewToggle}
           {!rendered && (
             <UI.Switch
@@ -468,29 +482,31 @@ export function FileViewer({
   if (frame === "panel") {
     return (
       <FilePanel
-        actions={
-          <>
-            {textual && (
-              <UI.Button
-                aria-disabled={shownText === undefined}
-                onClick={() => void copy()}
-                variant="quiet"
-              >
-                {copyOutcome ?? t("tasks.fileViewer.copy")}
-              </UI.Button>
-            )}
-            {textual && (
-              <UI.VisuallyHidden role="status">{copyOutcome}</UI.VisuallyHidden>
-            )}
-            {!tooLarge && current.state !== "unpublished" && downloadButton}
-          </>
-        }
+        actions={[
+          ...(textual
+            ? [{
+              id: "copy",
+              label: copyOutcome ?? t("tasks.fileViewer.copy"),
+              disabled: shownText === undefined,
+              run: () => void copy(),
+            }]
+            : []),
+          ...(!tooLarge && current.state !== "unpublished"
+            ? [{
+              id: "download",
+              label: downloadLabel,
+              disabled: downloadDisabled,
+              run: () => void download(),
+            }]
+            : []),
+        ]}
+        announcement={textual ? copyOutcome : null}
         artifactId={artifact.id}
         versionId={pinned?.id}
         body={body()}
         heading={heading}
         icon={icon}
-        meta={meta}
+        meta={metaInToolbar ? "" : meta}
         onBack={onClose}
         taskId={taskId}
         versionControl={versionControl}
@@ -536,9 +552,17 @@ export function FileViewer({
   );
 }
 
+type PanelAction = Readonly<{
+  id: string;
+  label: string;
+  disabled?: boolean;
+  run: () => void;
+}>;
+
 function FilePanel(
   {
     actions,
+    announcement,
     artifactId,
     body,
     heading,
@@ -549,7 +573,8 @@ function FilePanel(
     versionControl,
     versionId,
   }: Readonly<{
-    actions: ReactNode;
+    actions: readonly PanelAction[];
+    announcement: string | null;
     artifactId: string;
     body: ReactNode;
     heading: string;
@@ -562,6 +587,8 @@ function FilePanel(
   }>,
 ) {
   const { translate: t } = useI18n();
+  const phone = useShellViewport() === "phone";
+  const [menuOpen, setMenuOpen] = useState(false);
   const [linkCopied, setLinkCopied] = useState<boolean | null>(null);
   const path = `/tasks/${taskId}/artifacts/${artifactId}${
     versionId === undefined ? "" : `?version=${encodeURIComponent(versionId)}`
@@ -580,6 +607,15 @@ function FilePanel(
       ? "tasks.tools.artifacts.linkCopied"
       : "tasks.fileViewer.copyFailed",
   );
+  const all: readonly PanelAction[] = [
+    ...actions,
+    {
+      id: "link",
+      label: linkOutcome ?? t("tasks.tools.artifacts.copyLink"),
+      run: () => void copyLink(),
+    },
+  ];
+  const openLabel = t("tasks.tools.artifacts.openFullPage");
   return (
     <UI.PaneSection data-ui-region="tool-artifacts-viewer">
       <UI.Stack gap="compact">
@@ -595,19 +631,62 @@ function FilePanel(
             <UI.IconGlyph name={icon} />
             <UI.Heading level="section">{heading}</UI.Heading>
           </UI.Inline>
-          <UI.Link href={path} variant="button">
-            {t("tasks.tools.artifacts.openFullPage")}
-          </UI.Link>
+          {phone
+            ? (
+              <UI.Popover
+                align="end"
+                floating
+                label={t("tasks.tools.artifacts.fileActions")}
+                open={menuOpen}
+                onOpenChange={setMenuOpen}
+                trigger={<UI.IconGlyph name="menu" />}
+                triggerAppearance="toolbar"
+                triggerLabel={t("tasks.tools.artifacts.fileActions")}
+                triggerTitle={t("tasks.tools.artifacts.fileActions")}
+                variant="interactive"
+              >
+                <UI.Menu
+                  aria-label={t("tasks.tools.artifacts.fileActions")}
+                  items={[
+                    { id: "open", label: openLabel, href: path },
+                    ...all.map((action) => ({
+                      id: action.id,
+                      label: action.label,
+                      disabled: action.disabled,
+                    })),
+                  ]}
+                  onSelect={(id) => {
+                    setMenuOpen(false);
+                    all.find((action) => action.id === id)?.run();
+                  }}
+                />
+              </UI.Popover>
+            )
+            : (
+              <UI.Inline gap="compact">
+                {all.map((action) => (
+                  <UI.Button
+                    aria-disabled={action.disabled}
+                    key={action.id}
+                    onClick={action.run}
+                    variant="quiet"
+                  >
+                    {action.label}
+                  </UI.Button>
+                ))}
+                <UI.Link href={path} variant="button">{openLabel}</UI.Link>
+              </UI.Inline>
+            )}
         </UI.Inline>
-        <UI.Inline gap="compact">
-          {versionControl}
-          {actions}
-          <UI.Button onClick={() => void copyLink()} variant="quiet">
-            {linkOutcome ?? t("tasks.tools.artifacts.copyLink")}
-          </UI.Button>
-          <UI.VisuallyHidden role="status">{linkOutcome}</UI.VisuallyHidden>
-        </UI.Inline>
-        {meta && <UI.Text variant="muted">{meta}</UI.Text>}
+        {(versionControl || meta) && (
+          <UI.Inline gap="compact">
+            {versionControl}
+            {meta && <UI.Text variant="muted">{meta}</UI.Text>}
+          </UI.Inline>
+        )}
+        <UI.VisuallyHidden role="status">
+          {linkOutcome ?? announcement}
+        </UI.VisuallyHidden>
         {body}
       </UI.Stack>
     </UI.PaneSection>

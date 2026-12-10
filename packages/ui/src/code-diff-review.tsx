@@ -114,7 +114,7 @@ const Lines = memo(function Lines(
                       {line.kind === "context"
                         ? null
                         : <VisuallyHidden>{labels[line.kind]}</VisuallyHidden>}
-                      <code>{markedNodes(line.text)}</code>
+                      <code>{indented(line.text)}</code>
                     </span>
                   </td>
                 </>
@@ -125,6 +125,17 @@ const Lines = memo(function Lines(
     </table>
   );
 });
+
+function indented(text: string) {
+  const indent = /^[ \t]*/.exec(text)?.[0] ?? "";
+  return (
+    <>
+      {indent !== "" && <span className="ui-diff-review__indent">{indent}
+      </span>}
+      {markedNodes(text.slice(indent.length))}
+    </>
+  );
+}
 
 function PagedLines({ lines, labels }: LinesProps) {
   const [shown, setShown] = useState(LINE_PAGE);
@@ -197,7 +208,7 @@ export function DiffReview(
   };
   const moreFiles = (container: FocusAfterReveal["container"]) =>
     listed.length < files.length && (
-      <Button onClick={() => revealMore(container)} variant="secondary">
+      <Button onClick={() => revealMore(container)} variant="quiet">
         {labels.moreFiles}
       </Button>
     );

@@ -2280,6 +2280,15 @@ function storedEntry(
   };
 }
 
+async function fileActions(page: Page) {
+  const trigger = page.getByRole("button", { name: "File actions" });
+  if ((await trigger.count()) === 0) {
+    return page.locator('[data-ui-region="tool-artifacts-viewer"]');
+  }
+  await trigger.click();
+  return page.locator(".ui-popover__content");
+}
+
 test("a task artifact opens in the viewer and pages through the file list", async ({ page }) => {
   const entries = [
     storedEntry(
@@ -2301,7 +2310,10 @@ test("a task artifact opens in the viewer and pages through the file list", asyn
     .toBeVisible();
   await expect(dialog.locator(".cm-content")).toContainText("0".repeat(32));
   const downloading = page.waitForEvent("download");
-  await dialog.getByRole("button", { name: "Download" }).first().click();
+  await (await fileActions(page)).getByRole("button", {
+    name: "Download",
+    exact: true,
+  }).click();
   expect((await downloading).suggestedFilename()).toMatch(/^codex-patch-/);
   await showFile(page, "notes.bin");
   await expect(dialog.getByRole("heading", { name: "notes.bin" }))
@@ -2342,14 +2354,18 @@ test("a download in flight is dropped when you page to another file", async ({ p
   await page.getByLabel("Task artifacts", { exact: true })
     .getByRole("link", { name: "Open artifact" }).first().click();
   const dialog = page.locator('[data-ui-region="tool-panel"]');
-  const download = dialog.getByRole("button", { name: "Download" }).first();
-  await download.click();
+  const download = async () =>
+    (await fileActions(page)).getByRole("button", {
+      name: "Download",
+      exact: true,
+    });
+  await (await download()).click();
   await showFile(page, "second.bin");
   await expect(dialog.getByRole("heading", { name: "second.bin" }))
     .toBeVisible();
   release.resolve();
   const second = page.waitForEvent("download");
-  await dialog.getByRole("button", { name: "Download" }).first().click();
+  await (await download()).click();
   await second;
   expect(downloads).toEqual(["second.bin"]);
 });
@@ -2500,8 +2516,12 @@ test("the viewer shows source with line numbers, wraps it and copies it", async 
   await expect(dialog.locator(".cm-lineWrapping")).toHaveCount(1);
   await dialog.getByRole("switch", { name: "Wrap" }).click();
   await expect(dialog.locator(".cm-lineWrapping")).toHaveCount(0);
-  await dialog.getByRole("button", { name: "Copy", exact: true }).click();
-  await expect(dialog.getByRole("button", { name: "Copied" })).toBeVisible();
+  await (await fileActions(page)).getByRole("button", {
+    name: "Copy",
+    exact: true,
+  }).click();
+  await expect(dialog.getByRole("status").filter({ hasText: /^Copied$/ }))
+    .toHaveCount(1);
   await expect(page.locator("html")).toHaveAttribute(
     "data-copied",
     "def main():\n    return 1\n",
@@ -2560,7 +2580,11 @@ test("the viewer shows SVG and HTML as text and never renders them", async ({ pa
   const note = dialog.getByText("Shown as text so it cannot run code.");
   await expect(note).toBeVisible();
   await expect(dialog.locator(".cm-content")).toContainText("<svg");
-  for (const name of ["Copy", "Download"]) {
+  for (
+    const name of test.info().project.name === "mobile"
+      ? []
+      : ["Copy", "Download"]
+  ) {
     const lines = await dialog.getByRole("button", { name, exact: true })
       .evaluate((button) => {
         const text = document.createRange();
@@ -2765,6 +2789,29 @@ test("the viewer reviews a patch file by file", async ({ page }) => {
     );
   await expect(file).toContainText("+2");
   await expect(file).toContainText("\u22121");
+  const firstLineOffsets = await file.locator(".ui-diff-review__line")
+    .evaluateAll((rows) =>
+      rows.map((row) => {
+        const sign = row.querySelector(".ui-diff-review__sign");
+        const code = row.querySelector("code");
+        const walker = document.createTreeWalker(code!, NodeFilter.SHOW_TEXT);
+        while (walker.nextNode()) {
+          const node = walker.currentNode as Text;
+          if (
+            node.parentElement?.classList.contains("ui-diff-review__indent")
+          ) {
+            continue;
+          }
+          const range = document.createRange();
+          range.selectNodeContents(node);
+          const first = range.getClientRects()[0];
+          return Math.abs(first.top - sign!.getBoundingClientRect().top);
+        }
+        return 0;
+      })
+    );
+  expect(firstLineOffsets.length).toBeGreaterThan(0);
+  expect(Math.max(...firstLineOffsets)).toBeLessThan(4);
   const { select, choose } = patchFiles(dialog);
   await expect(select.getByRole("option").first()).toHaveText(
     /window\.ts.*src\/retention.*\+2 \u22121/,
@@ -2784,7 +2831,9 @@ test("the viewer reviews a patch file by file", async ({ page }) => {
   await choose("public/diagram.png");
   const binary = dialog.getByRole("group", { name: "public/diagram.png" });
   await expect(binary).toContainText("Binary file");
-  await expect(binary).toContainText("There are no lines to show.");
+  await expect(binary).toContainText(
+    "This is a binary file, so there are no lines to show.",
+  );
   await expect(binary.getByRole("table")).toHaveCount(0);
   await expect(binary).not.toContainText("+0");
   await windowStill(page, "viewer-diff-binary");
@@ -2810,7 +2859,7 @@ test("the viewer says what a mode change or an empty new file did", async ({ pag
   await choose("empty.txt");
   const empty = dialog.getByRole("group", { name: "empty.txt" });
   await expect(empty).toContainText("New file");
-  await expect(empty).toContainText("File mode 100644.");
+  await expect(empty).toContainText("This new file is empty.");
   await expect(empty).not.toContainText("No lines changed.");
 });
 
@@ -3003,7 +3052,10 @@ test("the viewer gives a patch back as raw text and copies all of it", async ({ 
   const dialog = await openPatch(page, reviewPatch);
   await expect(dialog.getByRole("group", { name: "src/retention/window.ts" }))
     .toBeVisible();
-  await dialog.getByRole("button", { name: "Copy", exact: true }).click();
+  await (await fileActions(page)).getByRole("button", {
+    name: "Copy",
+    exact: true,
+  }).click();
   await expect.poll(() =>
     page.evaluate(() => document.documentElement.dataset.copied)
   ).toBe(reviewPatch);
@@ -3738,10 +3790,11 @@ test("the Artifacts tab shows an older version of a file and downloads that vers
   await expect(viewer).toContainText(
     "Ship the webhook change behind the checkout flag.",
   );
-  await expect(viewer.getByRole("link", { name: "Open full page" }))
+  const actions = await fileActions(page);
+  await expect(actions.getByRole("link", { name: "Open full page" }))
     .toHaveAttribute("href", /\?version=00000000-0000-4000-8000-000000000c08$/);
   const download = page.waitForEvent("download");
-  await viewer.getByRole("button", { name: "Download" }).click();
+  await actions.getByRole("button", { name: "Download", exact: true }).click();
   const saved = await (await download).path();
   const text = await readFile(saved, "utf8");
   expect(text).toBe(
