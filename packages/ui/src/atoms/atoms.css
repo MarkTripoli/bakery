@@ -394,7 +394,7 @@
 }
 .ui-divider--labelled::before,
 .ui-divider--labelled::after {
-  border-block-start: var(--border-default) solid var(--border-hairline);
+  border-block-start: var(--border-default) solid var(--border);
   content: "";
   flex: 1;
 }

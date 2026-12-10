@@ -1734,7 +1734,7 @@ a.bakery-application-rail__link:hover {
   font: var(--type-auth-body);
 }
 .ui-auth-entry__context {
-  border-block-end: var(--border-default) solid var(--border-hairline);
+  border-block-end: var(--border-default) solid var(--border);
   color: var(--ink-secondary);
   display: flex;
   flex-direction: column;
