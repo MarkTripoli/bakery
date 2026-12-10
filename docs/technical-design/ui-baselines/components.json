@@ -1,5 +1,5 @@
 {
-  "revision": "f4c8e7d58d831b76e43d6db6afc71f8a80f1f6e7eb3384b8608383e1953eff74",
+  "revision": "5d89c319958a3a9492f3a123aa6252aa3a6f687c005be2b8a8107f91107100e2",
   "schemaVersion": 1,
   "owner": "Mark Tripoli",
   "rules": [
@@ -23244,6 +23244,120 @@
         ]
       },
       "paperAbsentReason": "Designed in the UX design comment on issue 76 (revision 5), not in Paper; the Paper manifests have no plugin page frame."
+    },
+    {
+      "id": "ui.previewFrame",
+      "name": "PreviewFrame",
+      "description": "The frame a task's running app is shown in, on the app's own separate origin; it fills its parent and can lay the page out at a device width, shrunk to fit.",
+      "level": "organism",
+      "owner": "Mark Tripoli",
+      "storyTitle": "Bakery/Organisms/PreviewFrame",
+      "usage": {
+        "whenToUse": "Show the running app of a task inside the task's Preview tab, once a one-use grant has been posted into it by name.",
+        "whenNotToUse": "Do not show a page that Bakery or a plugin made, or an address the person typed: the frame trusts its content as an app of its own, and its origin must be the separate preview origin.",
+        "ruleIds": [
+          "ui.semantic-import",
+          "ui.layout-containment",
+          "ui.accessible-control",
+          "ui.translated-copy"
+        ],
+        "alternatives": [],
+        "replacesElements": [
+          "iframe"
+        ],
+        "allowedLevels": [
+          "organism",
+          "template",
+          "page",
+          "app"
+        ]
+      },
+      "paper": [],
+      "a11y": {
+        "role": "none",
+        "accessibleName": "aria-label",
+        "keyboard": [
+          "Tab moves into the page and out of it in order."
+        ],
+        "notes": "The frame's accessible name is supplied by the caller (as its title). The page inside cannot change it, and it has no sign-in or storage of Bakery's."
+      },
+      "tokens": [
+        "--border-none",
+        "--color-canvas"
+      ],
+      "variants": [
+        "default"
+      ],
+      "states": [
+        "default"
+      ],
+      "themes": [
+        "light",
+        "dark"
+      ],
+      "layoutProfiles": [
+        "sheet",
+        "pane",
+        "rail"
+      ],
+      "pointerProfiles": [
+        "coarse",
+        "fine"
+      ],
+      "requirementIds": [
+        "theme.paired",
+        "layout.reflow",
+        "pointer.independent",
+        "a11y.semantic-focus",
+        "i18n.translated-logical"
+      ],
+      "requiredCases": [
+        {
+          "id": "contract",
+          "description": "A running app shown fit to the space and again laid out at a laptop width.",
+          "variants": [
+            "default"
+          ],
+          "states": [
+            "default"
+          ],
+          "baselineIds": []
+        }
+      ],
+      "evidenceRefs": [
+        "design.components"
+      ],
+      "status": "implemented",
+      "coverage": {
+        "automated": {
+          "theme:light": [
+            "runtime:ui.previewFrame.contract.desktop-light-fine"
+          ],
+          "theme:dark": [
+            "suite:storybook.canonical-dark-axe"
+          ],
+          "layout:sheet": [
+            "suite:storybook.canonical-reflow"
+          ],
+          "layout:pane": [
+            "suite:storybook.canonical-reflow"
+          ],
+          "layout:rail": [
+            "runtime:ui.previewFrame.contract.desktop-light-fine"
+          ],
+          "pointer:fine": [
+            "runtime:ui.previewFrame.contract.desktop-light-fine"
+          ],
+          "pointer:coarse": [
+            "suite:storybook.coarse-targets"
+          ]
+        },
+        "notApplicable": {},
+        "visualContexts": [
+          "desktop-light-fine"
+        ]
+      },
+      "paperAbsentReason": "Designed in the UX design comment on issue 1423, not in Paper; the Paper manifests have no preview frame."
     },
     {
       "id": "ui.paneSection",
