@@ -3363,7 +3363,7 @@ test("the Artifacts tab shows an older version of a file and downloads that vers
 
 test(
   "the artifact pane previews the current version as inert text with a safe link",
-  async ({ page }) => {
+  async ({ page, isMobile }) => {
     const { contents } = await mockArtifact(page);
     await page.goto(`/tasks/${id}`);
     await page.getByRole("button", { name: "Artifacts" }).first().click();
@@ -3376,15 +3376,23 @@ test(
     await expect(viewer).toContainText("Brief v2");
     await expect(viewer).toContainText("<script>alert(1)</script>");
     await expect(viewer.locator("script")).toHaveCount(0);
-    const open = viewer.getByRole("link", { name: "Open full page" });
-    await expect(open).toHaveAttribute(
-      "href",
-      new RegExp(`/tasks/${id}/artifacts/${artifactId}`),
-    );
-    const download = viewer.getByRole("button", { name: "Download" });
-    expect((await open.boundingBox())!.height).toBe(
-      (await download.boundingBox())!.height,
-    );
+    const fullPage = new RegExp(`/tasks/${id}/artifacts/${artifactId}`);
+    const fileActions = viewer.getByRole("button", { name: "File actions" });
+    if (isMobile) {
+      await fileActions.click();
+      const menu = page.getByRole("dialog", { name: "File actions" });
+      await expect(menu.getByRole("link", { name: "Open full page" }))
+        .toHaveAttribute("href", fullPage);
+      await page.keyboard.press("Escape");
+      await expect(menu).toHaveCount(0);
+    } else {
+      const open = viewer.getByRole("link", { name: "Open full page" });
+      await expect(open).toHaveAttribute("href", fullPage);
+      const download = viewer.getByRole("button", { name: "Download" });
+      expect((await open.boundingBox())!.height).toBe(
+        (await download.boundingBox())!.height,
+      );
+    }
     await viewer.getByRole("combobox", { name: "Version" }).selectOption(
       versionIds[0],
     );
@@ -3396,7 +3404,13 @@ test(
       ).analyze()).violations,
     ).toEqual([]);
     const saving = page.waitForEvent("download");
-    await download.click();
+    if (isMobile) {
+      await fileActions.click();
+      await page.getByRole("dialog", { name: "File actions" })
+        .getByRole("button", { name: "Download" }).click();
+    } else {
+      await viewer.getByRole("button", { name: "Download" }).click();
+    }
     expect(await readFile(await (await saving).path(), "utf8")).toBe(
       briefText(0),
     );

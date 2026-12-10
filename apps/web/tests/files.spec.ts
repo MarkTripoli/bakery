@@ -1934,7 +1934,7 @@ for (const width of [800, 1024, 1200]) {
 }
 
 test.describe("a video in Files", () => {
-  test("its row shows its kind with a leading icon, and no poster, length or step columns (#442)", async ({ page }) => {
+  test("its row shows its kind with a leading poster, and no length or step columns (#442)", async ({ page }) => {
     await filesFixture(page, {
       tree: TREE.map((entry) =>
         entry.id === 41
@@ -1947,7 +1947,7 @@ test.describe("a video in Files", () => {
     await expect(row).toBeVisible();
     await expect(row).toContainText("Video");
     await expect(row.locator('[data-ui-component="mediaPoster"]'))
-      .toHaveCount(page.viewportSize()!.width < 600 ? 1 : 0);
+      .toHaveCount(1);
     await expect(page.getByRole("columnheader", { name: "Duration" }))
       .toHaveCount(0);
     await expect(page.getByRole("columnheader", { name: "Made by" }))
