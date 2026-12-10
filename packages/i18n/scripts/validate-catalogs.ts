@@ -64,11 +64,6 @@ const namespacePrefixes = [
   "integrations.",
 ] as const;
 
-/**
- * Namespaces whose pseudo rows must be the generated ones or overrides that still match them:
- * en-XA at least 35% longer than English, ar-XB RTL-wrapped. Older
- * namespaces predate the generator and are not held to the expansion rule.
- */
 const pseudoExpansionPrefixes = [
   "tasks.run.",
   "tasks.conversation.",
@@ -222,7 +217,7 @@ export function validateCatalogSources(
           // English says: it must still begin with the current source.
           else if (!unaccent(message.slice(1, -1)).startsWith(source)) {
             errors.push(
-              `${locale}: ${key} is stale: it no longer starts with the English text (regenerate it with pnpm --dir packages/i18n pseudo after deleting the row)`,
+              `${locale}: ${key} is stale: it no longer starts with the English text (delete the override row; the derived row then follows English)`,
             );
           }
         } else if (
@@ -232,7 +227,7 @@ export function validateCatalogSources(
           errors.push(`${locale}: ${key} must be wrapped in ⟪…⟫`);
         } else if (locale === "ar-XB" && message.slice(1, -1) !== source) {
           errors.push(
-            `${locale}: ${key} is stale: it differs from the English text (regenerate it with pnpm --dir packages/i18n pseudo after deleting the row)`,
+            `${locale}: ${key} is stale: it differs from the English text (delete the override row; the derived row then follows English)`,
           );
         }
       }
