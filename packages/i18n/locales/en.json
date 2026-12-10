@@ -8553,6 +8553,7 @@
   "projects.repository.preview.save": "Save",
   "projects.repository.preview.cancel": "Cancel",
   "projects.repository.preview.reload": "Reload",
+  "projects.repository.preview.toast.reset": "Preview command reset to the default, {command}.",
   "projects.repository.preview.failure.forbidden": "Only organization administrators can change the preview command.",
   "projects.repository.preview.failure.conflict": "Someone else changed the command. Reload it, then try again.",
   "projects.repository.preview.failure.offline": "You are offline. Nothing was saved.",

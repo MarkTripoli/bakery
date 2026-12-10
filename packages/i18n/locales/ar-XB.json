@@ -10342,5 +10342,6 @@
   "tasks.chat.loadFailed.body": "⟪Check your connection, then try again.⟫",
   "tasks.chat.sendToTask": "⟪Send to task⟫",
   "tasks.chat.sendToTask.added": "⟪Added to your message⟫",
-  "tasks.chat.sendToTask.blocked": "⟪You can't send messages to this task.⟫"
+  "tasks.chat.sendToTask.blocked": "⟪You can't send messages to this task.⟫",
+  "projects.repository.preview.toast.reset": "⟪Preview command reset to the default, {command}.⟫"
 }

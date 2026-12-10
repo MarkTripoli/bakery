@@ -15,6 +15,7 @@ import {
   useOffline,
 } from "../../shell/offline-read.tsx";
 import { PreviewCommandSheet } from "./PreviewCommandSheet.tsx";
+import { PreviewCommandToast } from "./PreviewCommandToast.tsx";
 import { effectiveCommandOf, loadStateOf } from "./preview-command-state.ts";
 import { useRepositoryPreviewCommand } from "./use-repository-preview-command.ts";
 
@@ -243,6 +244,7 @@ export function PreviewCommandCard(
           />
         )
         : null}
+      <PreviewCommandToast />
     </>
   );
 }

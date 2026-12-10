@@ -16,7 +16,9 @@ import {
   type PreviewCommandDraft,
   payloadOf,
   portProblem,
+  resetsToDefault,
 } from "./preview-command-state.ts";
+import { previewCommandNotice } from "./preview-command-notice.ts";
 import { useRepositoryPreviewCommand } from "./use-repository-preview-command.ts";
 
 export type PreviewCommandFormProps = Readonly<{
@@ -68,9 +70,24 @@ export function PreviewCommandForm(
   const submit = async () => {
     if (disabled) return;
     setSubmitted(true);
-    if (problem !== null || badPort) return;
-    if (!changed) return;
-    if (await writes.save(payloadOf(draft, current), current.version)) {
+    if (problem !== null) {
+      focusAfterPaint(() => document.getElementById(commandId));
+      return;
+    }
+    if (badPort) return;
+    if (!changed) {
+      onSaved();
+      return;
+    }
+    const payload = payloadOf(draft, current);
+    if (await writes.save(payload, current.version)) {
+      if (resetsToDefault(payload, current)) {
+        previewCommandNotice.set(
+          translate("projects.repository.preview.toast.reset" as never, {
+            command: current.defaultCommand ?? "",
+          }),
+        );
+      }
       onSaved();
     }
   };
@@ -86,7 +103,8 @@ export function PreviewCommandForm(
 
   const showProblem = problem !== null &&
     (submitted || writes.refusal !== null);
-  const commandHint = current.defaultCommand === null
+  const commandHint = current.defaultCommand === null ||
+      draft.command.trim() !== ""
     ? translate("projects.repository.preview.form.command.help" as never, {
       repository: repositoryLabel,
     })

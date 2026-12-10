@@ -10342,5 +10342,6 @@
   "tasks.chat.loadFailed.body": "⟦Çĥëçķ ÿôûŕ çôññëçŧïôñ, ŧĥëñ ŧŕÿ àĝàïñ. ŧëšŧ çôþÿ ŧ⟧",
   "tasks.chat.sendToTask": "⟦Šëñð ŧô ŧàšķ ŧë⟧",
   "tasks.chat.sendToTask.added": "⟦Àððëð ŧô ÿôûŕ ɱëššàĝë ŧëšŧŧ⟧",
-  "tasks.chat.sendToTask.blocked": "⟦Ÿôû çàñ'ŧ šëñð ɱëššàĝëš ŧô ŧĥïš ŧàšķ. ŧëšŧ çôþÿŧ⟧"
+  "tasks.chat.sendToTask.blocked": "⟦Ÿôû çàñ'ŧ šëñð ɱëššàĝëš ŧô ŧĥïš ŧàšķ. ŧëšŧ çôþÿŧ⟧",
+  "projects.repository.preview.toast.reset": "⟦Þŕëṽïëŵ çôɱɱàñð ŕëšëŧ ŧô ŧĥë ðëƒàûļŧ, {command}. ŧëšŧ çôþÿ ŧëšŧ⟧"
 }

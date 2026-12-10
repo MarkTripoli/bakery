@@ -11,6 +11,7 @@ import { useProtectedScope } from "../../app/query-scope-context.tsx";
 import { RouterLink } from "../../app/router-link.tsx";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
 import { PreviewCommandForm } from "../projects/PreviewCommandForm.tsx";
+import { PreviewCommandToast } from "../projects/PreviewCommandToast.tsx";
 import {
   PreviewIdle,
   PreviewLoadFailed,
@@ -71,6 +72,7 @@ export function TaskPreviewTool(props: TaskPreviewToolProps) {
   return (
     <UI.Stack gap="none" data-ui-region="tool-preview">
       <TaskPreviewPanel {...props} />
+      <PreviewCommandToast />
     </UI.Stack>
   );
 }
