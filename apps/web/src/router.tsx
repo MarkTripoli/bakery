@@ -1414,6 +1414,7 @@ export const routeCoverage = [
     states: [
       "accepted",
       "authenticated",
+      "joined",
       "blocked",
       "canceled",
       "conflict",
@@ -1436,6 +1437,8 @@ export const routeCoverage = [
       "no-access",
       "no-codes",
       "offline",
+      "passkey-failed",
+      "passkey-pending",
       "prompt",
       "protected",
       "rate-limited",

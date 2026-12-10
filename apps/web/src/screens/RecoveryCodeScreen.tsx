@@ -2,7 +2,7 @@ import { type MouseEventHandler, useEffect } from "react";
 import * as UI from "@bakery/ui";
 import { SIGN_IN_PATH, TWO_FACTOR_PATH } from "../app/auth-paths.ts";
 import { useI18n } from "../i18n/I18nProvider.tsx";
-import { useAuthBrandProps } from "./auth-brand.tsx";
+import { useAuthEntryProps } from "./auth-brand.tsx";
 
 export type RecoveryCodeFailure =
   | "invalid"
@@ -50,7 +50,7 @@ export function RecoveryCodeScreen(
   }: RecoveryCodeScreenProps,
 ) {
   const { translate } = useI18n();
-  const brand = useAuthBrandProps();
+  const entry = useAuthEntryProps();
 
   useEffect(() => {
     if (!focusRecoveryHeading) return;
@@ -64,7 +64,7 @@ export function RecoveryCodeScreen(
 
   if (failure === "no-access") {
     return (
-      <UI.AuthEntry variant="brand" {...brand}>
+      <UI.AuthEntry {...entry}>
         <UI.AuthHeading
           data-testid="recovery-code-no-access"
           description={translate("auth.twoFactor.backup.noAccessDescription")}
@@ -81,7 +81,7 @@ export function RecoveryCodeScreen(
   }
   if (failure === "continuation-failed") {
     return (
-      <UI.AuthEntry variant="brand" {...brand}>
+      <UI.AuthEntry {...entry}>
         <UI.AuthHeading
           data-testid="recovery-code-continuation-failed"
           description={translate("auth.signIn.continuationDescription")}
@@ -110,7 +110,7 @@ export function RecoveryCodeScreen(
 
   const invalid = failure === "invalid";
   return (
-    <UI.AuthEntry variant="brand" {...brand}>
+    <UI.AuthEntry {...entry}>
       <UI.AuthHeading
         data-testid="recovery-code"
         description={translate("auth.twoFactor.backup.description")}

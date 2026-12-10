@@ -215,7 +215,7 @@ export function InvitationPage() {
 
   if (preview.isPending) {
     return (
-      <UI.AuthEntry variant="context">
+      <UI.AuthEntry>
         <UI.Stack data-testid="invitation-loading" gap="spacious">
           <LoadingArea>
             <UI.Heading level="page" tabIndex={-1}>
@@ -230,7 +230,7 @@ export function InvitationPage() {
 
   if (invitation === null) {
     return (
-      <UI.AuthEntry variant="context">
+      <UI.AuthEntry>
         <UI.ErrorState
           action={
             <UI.Button onClick={() => void preview.refetch()}>
@@ -254,7 +254,7 @@ export function InvitationPage() {
   } as const;
 
   if (outcome === "accepted") {
-    return <InvitationScreen {...actions} {...subject} state="accepted" />;
+    return <InvitationScreen {...actions} {...subject} state="joined" />;
   }
 
   if (wrongAccount) {
@@ -289,7 +289,6 @@ export function InvitationPage() {
         : decline.isPending
         ? "decline"
         : null}
-      signedInName={session.identity?.displayName ?? invitation.email}
       state="authenticated"
     />
   );

@@ -1,6 +1,6 @@
 import * as UI from "@bakery/ui";
 import { useI18n } from "../i18n/I18nProvider.tsx";
-import { useAuthBrandProps } from "./auth-brand.tsx";
+import { useAuthEntryProps } from "./auth-brand.tsx";
 
 export type ForgotPasswordScreenProps = {
   /** Leave for `/sign-in`. */
@@ -16,9 +16,9 @@ export function ForgotPasswordScreen(
   { onBackToSignIn }: ForgotPasswordScreenProps,
 ) {
   const { translate } = useI18n();
-  const brand = useAuthBrandProps();
+  const entry = useAuthEntryProps();
   return (
-    <UI.AuthEntry variant="brand" {...brand}>
+    <UI.AuthEntry {...entry}>
       <UI.AuthHeading
         data-testid="forgot-password"
         description={translate("auth.forgotPassword.description")}

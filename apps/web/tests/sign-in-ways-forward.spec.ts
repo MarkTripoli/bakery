@@ -315,11 +315,11 @@ for (
   });
 }
 
-test("the theme switch sits at the top end of the form panel, away from the form", async ({ page }) => {
+test("the theme switch sits at the end of the header row, away from the form", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/__fixtures__/auth/login-github-disabled");
   const toggle = page.getByRole("button", { name: /theme/i }).first();
-  const pane = page.locator(".ui-auth-entry__form-pane");
+  const pane = page.locator(".ui-auth-entry__header");
   await expect(toggle).toBeVisible();
   const [toggleBox, paneBox] = await Promise.all([
     toggle.boundingBox(),
@@ -344,3 +344,129 @@ test("change password asks for the new password twice and says the rule before t
   await expect(page.getByText("The two passwords do not match.")).toBeVisible();
   await expect(page.getByLabel("Confirm new password")).toBeFocused();
 });
+
+test("the passkey button comes first, above the divider and the password form", async ({ page }) => {
+  await anonymous(page);
+  await page.goto("/sign-in");
+  const passkey = page.getByTestId("sign-in-passkey");
+  const divider = page.getByTestId("sign-in-password-divider");
+  const email = page.getByLabel("Email");
+  await expect(passkey).toHaveText("Sign in with a passkey");
+  await expect(divider).toHaveAccessibleName("or with your password");
+  const [passkeyBox, dividerBox, emailBox] = await Promise.all([
+    passkey.boundingBox(),
+    divider.boundingBox(),
+    email.boundingBox(),
+  ]);
+  expect(passkeyBox).not.toBeNull();
+  expect(dividerBox).not.toBeNull();
+  expect(emailBox).not.toBeNull();
+  expect(passkeyBox!.y + passkeyBox!.height).toBeLessThanOrEqual(dividerBox!.y);
+  expect(dividerBox!.y + dividerBox!.height).toBeLessThanOrEqual(emailBox!.y);
+  const firstButton = page.locator("main button").first();
+  await expect(firstButton).toHaveAttribute("data-testid", "sign-in-passkey");
+});
+
+test("a passkey sign-in the server cannot start says so under the form", async ({ page }) => {
+  await anonymous(page);
+  await page.route("**/api/auth/passkey/generate-authenticate-options", (
+    route,
+  ) =>
+    route.fulfill({
+      status: 500,
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ code: "INTERNAL_SERVER_ERROR" }),
+    }));
+  await page.goto("/sign-in");
+  await page.getByTestId("sign-in-passkey").click();
+  await expect(page.getByTestId("sign-in-failure")).toHaveText(
+    "That passkey didn’t sign you in. Try again or use your password.",
+  );
+  await expect(page.getByLabel("Email")).toBeVisible();
+});
+
+for (
+  const viewport of [{ width: 1440, height: 900 }, { width: 390, height: 844 }]
+) {
+  const size = `${viewport.width}x${viewport.height}`;
+
+  test(`the invitation names organization, role and email once each at ${size}`, async ({ page }) => {
+    await page.setViewportSize(viewport);
+    await page.goto("/__fixtures__/auth/invite-default");
+    const column = page.locator(".ui-auth-entry__column");
+    await expect(column.getByRole("heading", { level: 1 })).toHaveText(
+      "Join Northstar",
+    );
+    await expect(
+      column.getByText(
+        "Jordan Lee invited alex@example.com as a Developer. Developers start and run tasks.",
+      ),
+    ).toBeVisible();
+    const text = await column.innerText();
+    expect(text.split("Northstar").length - 1).toBe(1);
+    expect(text.match(/\bDeveloper\b/g)?.length).toBe(1);
+    expect(text.split("alex@example.com").length - 1).toBe(1);
+    await expect(page.locator(".ui-auth-entry__context")).toHaveCount(0);
+    await expect(page.getByTestId("invitation-create-account"))
+      .toBeInViewport({ ratio: 1 });
+  });
+
+  test(`register for an invitation keeps its primary button in view at ${size}`, async ({ page }) => {
+    await page.setViewportSize(viewport);
+    await page.goto("/__fixtures__/auth/register-default");
+    const column = page.locator(".ui-auth-entry__column");
+    await expect(column.getByRole("heading", { level: 1 })).toHaveText(
+      "Join Northstar",
+    );
+    const text = await column.innerText();
+    expect(text.split("Northstar").length - 1).toBe(1);
+    expect(text.split("alex@example.com").length - 1).toBe(1);
+    await expect(page.getByTestId("register-submit"))
+      .toBeInViewport({ ratio: 1 });
+  });
+}
+
+test("the mark and name sit centred above the card at 390px", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 900 });
+  await page.goto("/__fixtures__/auth/login-default");
+  const brand = await page.locator(".ui-auth-entry__brand").boundingBox();
+  const card = await page.locator(".ui-auth-entry__column .ui-panel")
+    .boundingBox();
+  expect(brand).not.toBeNull();
+  expect(card).not.toBeNull();
+  expect(card!.x).toBe(16);
+  expect(card!.width).toBe(358);
+  expect(brand!.y + brand!.height).toBeLessThanOrEqual(card!.y);
+  expect(
+    Math.abs(brand!.x + brand!.width / 2 - (card!.x + card!.width / 2)),
+  ).toBeLessThanOrEqual(1);
+});
+
+for (
+  const [state, present, absent] of [
+    ["setup-ready", ["Continue to sign in"], ["Back to sign in"]],
+    ["setup-default", ["Back to sign in"], ["Continue to sign in"]],
+    ["setup-unavailable", ["Try again", "Back to sign in"], [
+      "Continue to sign in",
+    ]],
+  ] as const
+) {
+  test(`the ${state} screen offers ${present.join(" and ")} and not ${absent.join(" or ")}`, async ({ page }) => {
+    await page.goto(`/__fixtures__/auth/${state}`);
+    await expect(page.getByRole("heading").first()).toBeVisible();
+    for (const name of present) {
+      await expect(
+        page.getByRole("button", { name, exact: true }).or(
+          page.getByRole("link", { name, exact: true }),
+        ),
+      ).toBeVisible();
+    }
+    for (const name of absent) {
+      await expect(
+        page.getByRole("button", { name, exact: true }).or(
+          page.getByRole("link", { name, exact: true }),
+        ),
+      ).toHaveCount(0);
+    }
+  });
+}

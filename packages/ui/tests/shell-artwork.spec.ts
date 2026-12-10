@@ -203,7 +203,7 @@ for (const theme of ["light", "dark"] as const) {
   });
 }
 
-test("dark AuthEntry wordmark has transparent art without a plate", async ({ page }) => {
+test("dark AuthEntry mark has transparent art without a plate", async ({ page }) => {
   await openRuntimeFixture(
     page,
     "bakery-templates-authentry--contract",
@@ -211,37 +211,16 @@ test("dark AuthEntry wordmark has transparent art without a plate", async ({ pag
     [],
   );
   const image = page.locator(
-    ".ui-auth-entry__brand-content .ui-logo-mark--wordmark img:visible",
-  );
+    ".ui-auth-entry__brand .ui-logo-mark--rail img:visible",
+  ).first();
   await expect(image).toHaveAttribute("data-logo-variant", "color-dark");
-  await expect(image).toHaveAttribute("data-logo-art", "lockup");
+  await expect(image).toHaveAttribute("data-logo-art", "mark");
   await expect(image).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
   await expect(image).toHaveCSS("padding", "0px");
 });
 
 for (const theme of ["light", "dark"] as const) {
-  for (
-    const [width, selector, expectedWidth, expectedHeight] of [
-      [
-        1440,
-        ".ui-auth-entry__brand-content",
-        320,
-        127.953125,
-      ],
-      [
-        960,
-        ".ui-auth-entry__brand-content",
-        260,
-        103.96875,
-      ],
-      [
-        390,
-        ".ui-auth-entry__mobile-logo",
-        180,
-        71.96875,
-      ],
-    ] as const
-  ) {
+  for (const width of [1440, 960, 390]) {
     test(`AuthEntry ${theme} logo preserves its base box at ${width}px`, async ({ page }) => {
       await openRuntimeFixture(
         page,
@@ -251,14 +230,13 @@ for (const theme of ["light", "dark"] as const) {
       );
       await page.setViewportSize({ width, height: 960 });
       const image = page.locator(
-        `${selector} .ui-logo-mark--wordmark img:visible`,
-      );
+        ".ui-auth-entry__brand .ui-logo-mark--rail img:visible",
+      ).first();
       await expect(image).toBeVisible();
       const box = await image.boundingBox();
-      expect(box?.width).toBe(expectedWidth);
-      expect(box?.height).toBe(expectedHeight);
+      expect(box?.width).toBe(28);
+      expect(box?.height).toBe(28);
       await expect(image).toHaveCSS("object-fit", "contain");
-      await expect(image).toHaveCSS("object-position", "50% 50%");
       await expect(image).toHaveCSS("padding", "0px");
     });
   }

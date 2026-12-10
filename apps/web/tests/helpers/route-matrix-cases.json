@@ -596,8 +596,20 @@
     "path": "/__fixtures__/auth/setup-ready"
   },
   {
+    "id": "fixture-auth:login-default",
+    "path": "/__fixtures__/auth/login-default"
+  },
+  {
     "id": "fixture-auth:login-github-disabled",
     "path": "/__fixtures__/auth/login-github-disabled"
+  },
+  {
+    "id": "fixture-auth:login-passkey-pending",
+    "path": "/__fixtures__/auth/login-passkey-pending"
+  },
+  {
+    "id": "fixture-auth:login-passkey-failed",
+    "path": "/__fixtures__/auth/login-passkey-failed"
   },
   {
     "id": "fixture-auth:login-invalid",
@@ -670,6 +682,14 @@
   {
     "id": "fixture-auth:invite-accepted",
     "path": "/__fixtures__/auth/invite-accepted"
+  },
+  {
+    "id": "fixture-auth:setup-unavailable",
+    "path": "/__fixtures__/auth/setup-unavailable"
+  },
+  {
+    "id": "fixture-auth:invite-joined",
+    "path": "/__fixtures__/auth/invite-joined"
   },
   {
     "id": "fixture-auth:invite-declined",
