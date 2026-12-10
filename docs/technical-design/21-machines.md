@@ -1335,6 +1335,32 @@ status, a failure code and detail, and the last 8 KiB of the command's output.
 - A preview job needs no budget reservation and no capability. Its claim is
   filtered to the pinned machine and to a start still queued.
 
+### Simulator on a task's machine
+
+A person can open the Android emulator of the machine that ran the task. The
+job is the same standalone shape as a preview (action `preview.run`,
+`bakery.preview_starts` with `kind = 'simulator'`, migration 0447), plus a
+`step` (the boot stage the worker last reported) and a `device` label.
+
+- A machine advertises the `android-emulator` capability when KVM, the
+  emulator, adb and an AVD are all present; otherwise it reports the first
+  missing piece as `kvm_missing`, `emulator_missing`, `adb_missing` or
+  `avd_missing`, and the task shows setup instead of a Start button.
+- `GET /v1/tasks/{id}/simulator` (`taskSimulator.get`) returns
+  `SimulatorOverview`: `availability` is `ready`, `needs_setup`, `offline`,
+  `other_task`, `no_repository`, `no_run` or `archived`, with the machine, the
+  setup reason and the task holding the emulator when there is one.
+  `POST .../simulator/start` and `.../simulator/stop` mirror the preview
+  routes. One live simulator is allowed per machine and one per task, so a
+  a start that cannot proceed answers 409 `simulator_<availability>`, for
+  example `simulator_other_task`.
+- The worker (`apps/worker/src/simulator-job.ts`) boots the AVD headless,
+  waits for `sys.boot_completed`, serves screenshots from a loopback server,
+  opens a tunnel to it first and registers the preview only after the tunnel
+  is open. Progress carries the current step. A stop, a lost lease or the time
+  limit kills the emulator process group. This slice shows screenshots only;
+  live frames and tap or key forwarding follow in a later change.
+
 ## Data-model additions
 
 All records inherit Bakery IDs, timestamps and optimistic versions. New
