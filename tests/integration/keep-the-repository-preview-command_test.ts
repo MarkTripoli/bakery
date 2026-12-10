@@ -63,6 +63,7 @@ Deno.test("admins set a repository's preview command and each start reads the cu
       defaultCommand: null,
       defaultSource: null,
       defaultReadable: false,
+      defaultObservedAt: null,
       port: null,
       updatedAt: null,
       updatedByName: null,
@@ -89,6 +90,8 @@ Deno.test("admins set a repository's preview command and each start reads the cu
       defaultCommand: "pnpm dev",
       defaultSource: "package.json",
       defaultReadable: true,
+      defaultObservedAt:
+        (defaulted.json as { defaultObservedAt: string }).defaultObservedAt,
       port: null,
       updatedAt: null,
       updatedByName: null,
@@ -133,6 +136,8 @@ Deno.test("admins set a repository's preview command and each start reads the cu
       defaultCommand: "pnpm dev",
       defaultSource: "package.json",
       defaultReadable: true,
+      defaultObservedAt:
+        (defaulted.json as { defaultObservedAt: string }).defaultObservedAt,
       port: 5173,
       updatedAt: (saved.json as { updatedAt: string }).updatedAt,
       updatedByName: fx.admin.displayName,

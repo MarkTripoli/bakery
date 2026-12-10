@@ -30,6 +30,7 @@ export const DefaultCommand = card("default");
 export const CustomCommand = card("custom");
 export const NoCommand = card("none");
 export const Unreadable = card("unreadable");
+export const NotReadYet = card("unseen");
 export const LoadError = card("error");
 export const Offline = card("offline");
 export const Archived = card("default", { archived: true });

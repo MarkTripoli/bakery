@@ -883,8 +883,11 @@ test("CheckOutput field descriptions say what each field means before they state
 
 test("compatibility migration approves only its exact generated delta", () => {
   const approvedBases = [
-    "159be931cb42318b517b5745b326855d624f3dc3",
+    "48f973efc6e6e6f11343cb7cc53dfaa288463ffe",
   ];
+  const previewKindOn159bBase = "159be931cb42318b517b5745b326855d624f3dc3";
+  const previewKindOn159bDigest =
+    "sha256:67352c3f332c23d22ca45356cd0c71706a805b7d8c446ad884f9dd38ecd143ed";
   const storageThumbnailsOn208fBase =
     "208f338f5f7b33bfa9738fcb31a74b4b3d7f73cd";
   const storageThumbnailsOn208fDigest =
@@ -1107,7 +1110,7 @@ test("compatibility migration approves only its exact generated delta", () => {
   const olderRebindDigest =
     "sha256:003fab5f1bd5116cf33a43e1256cad240c87f6604bfcca13ef921887c86759ea";
   const approvedDigest =
-    "sha256:67352c3f332c23d22ca45356cd0c71706a805b7d8c446ad884f9dd38ecd143ed";
+    "sha256:a6f09977619a8ddfb870db4176df5444571be46a908f0b30bf72c9744d7101f3";
   const rejectedPriorDigests = [
     olderRebindDigest,
     "sha256:309dcdf280769132dddc36873b29c72898a8d69619508d60bcd03c68d4ef70b7",
@@ -1555,6 +1558,7 @@ test("compatibility migration approves only its exact generated delta", () => {
   assertEquals(migration.targetCompatibilityDigest, approvedDigest);
   assert(alteredDigest !== approvedDigest);
   const [
+    previewKindOn159b,
     storageThumbnailsOn208f,
     spendLimitsOn6631,
     spendLimitsOn5c44,
@@ -1633,6 +1637,7 @@ test("compatibility migration approves only its exact generated delta", () => {
   ] = migration.priorApprovals;
   assertEquals(
     [
+      previewKindOn159b,
       storageThumbnailsOn208f,
       spendLimitsOn6631,
       spendLimitsOn5c44,
@@ -1714,6 +1719,7 @@ test("compatibility migration approves only its exact generated delta", () => {
       approval.targetCompatibilityDigest,
     ]),
     [
+      [[previewKindOn159bBase], previewKindOn159bDigest],
       [[storageThumbnailsOn208fBase], storageThumbnailsOn208fDigest],
       [[spendLimitsOn6631Base], spendLimitsOn6631Digest],
       [[spendLimitsOn5c44Base], spendLimitsOn5c44Digest],
