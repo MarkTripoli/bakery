@@ -9852,8 +9852,6 @@
   "tasks.tools.retry": "⟪Try again⟫",
   "tasks.tools.chat.label": "⟪Chat⟫",
   "tasks.tools.chat.hint": "⟪Ask the agent a side question. The task does not change.⟫",
-  "tasks.tools.chat.empty.title": "⟪Ask the agent on the side⟫",
-  "tasks.tools.chat.empty.body": "⟪Side questions are not available yet. To give the agent new instructions, use the box under the task.⟫",
   "tasks.tools.preview.label": "⟪Preview⟫",
   "tasks.tools.preview.hint": "⟪The web page this task serves from its machine⟫",
   "tasks.tools.simulator.label": "⟪Simulator⟫",

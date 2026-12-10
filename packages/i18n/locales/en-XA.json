@@ -9852,8 +9852,6 @@
   "tasks.tools.retry": "⟦Ŧŕÿ àĝàïñ ŧ⟧",
   "tasks.tools.chat.label": "⟦Çĥàŧ⟧",
   "tasks.tools.chat.hint": "⟦Àšķ ŧĥë àĝëñŧ à šïðë ǫûëšŧïôñ. Ŧĥë ŧàšķ ðôëš ñôŧ çĥàñĝë. ŧëšŧ çôþÿ ŧëšŧ çô⟧",
-  "tasks.tools.chat.empty.title": "⟦Àšķ ŧĥë àĝëñŧ ôñ ŧĥë šïðë ŧëšŧ ç⟧",
-  "tasks.tools.chat.empty.body": "⟦Šïðë ǫûëšŧïôñš àŕë ñôŧ àṽàïļàƀļë ÿëŧ. Ŧô ĝïṽë ŧĥë àĝëñŧ ñëŵ ïñšŧŕûçŧïôñš, ûšë ŧĥë ƀôẋ ûñðëŕ ŧĥë ŧàšķ. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëš⟧",
   "tasks.tools.preview.label": "⟦Þŕëṽïëŵ…⟧",
   "tasks.tools.preview.hint": "⟦Ŧĥë ŵëƀ þàĝë ŧĥïš ŧàšķ šëŕṽëš ƒŕôɱ ïŧš ɱàçĥïñë ŧëšŧ çôþÿ ŧëšŧ⟧",
   "tasks.tools.simulator.label": "⟦Šïɱûļàŧôŕ ŧ⟧",
