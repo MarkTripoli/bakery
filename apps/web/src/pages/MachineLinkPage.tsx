@@ -13,20 +13,15 @@ import {
 import { useProtectedScope } from "../app/query-scope-context.tsx";
 import { useRestoreOrganizationScope } from "../app/restore-organization.ts";
 import { useI18n } from "../i18n/I18nProvider.tsx";
-import { settingsCrumb } from "../shell/settings-crumb.tsx";
-import { MACHINES_HOME } from "../shell/breadcrumb-paths.ts";
-import { ShellActiveNavigation, ShellSlot } from "../shell/shell-slots.tsx";
 import { timeAgo } from "./batches/batch-display.ts";
 import {
   type AddAnswers,
   commandInput,
   initialAddAnswers,
 } from "./machine-add.ts";
-import {
-  MachineArrived,
-  MachineStatusLine,
-  useMachineArrival,
-} from "./machine-arrival.tsx";
+import { useMachineArrival } from "./machine-arrival.tsx";
+import { addChecks, canFinish } from "./machine-add-checks.ts";
+import { AddChecks, AddFooter, AddFrame } from "./MachineAddParts.tsx";
 import { MachineSettingsFields } from "./MachineSettingsFields.tsx";
 import {
   LoadFailed,
@@ -184,37 +179,30 @@ export function MachineLinkPage() {
   };
 
   const frame = (lead: string | null, content: ReactNode) => (
-    <>
-      <ShellActiveNavigation id="machines" />
-      <ShellSlot name="breadcrumbs">
-        <UI.Breadcrumbs
-          aria-label={translate("shell.navigation.breadcrumb")}
-          items={[
-            settingsCrumb(translate("shell.states.settingsTitle")),
-            {
-              href: MACHINES_HOME,
-              label: translate("shell.navigation.machines"),
-            },
-            { label: say("title") },
-          ]}
-        />
-      </ShellSlot>
-      <UI.SettingsContent data-testid="machine-link">
-        <UI.PageHeader
-          flush
-          variant="list"
-          title={say("title")}
-          {...(lead === null ? {} : { subtitle: lead })}
-        />
-        {content}
-      </UI.SettingsContent>
-    </>
+    <AddFrame
+      testId="machine-link"
+      title={say("title")}
+      {...(lead === null ? {} : { subtitle: lead })}
+    >
+      {content}
+    </AddFrame>
   );
   const backButton = (variant: "primary" | "secondary") => (
     <UI.Button variant={variant} onClick={toList}>
-      {translate("machines.wizard.toList" as never)}
+      {translate("machines.add.back" as never)}
     </UI.Button>
   );
+  const openMachine = (
+    machineId: string | null,
+    search: { signIn?: "claude" | "codex" | "pi" } = {},
+  ) => {
+    if (machineId === null) return;
+    void navigate({
+      to: "/machines/$machineId",
+      params: { machineId },
+      search,
+    });
+  };
 
   if (access.isPending) {
     return frame(
@@ -271,63 +259,84 @@ export function MachineLinkPage() {
 
   if (approved !== null) {
     const { progress } = arrival;
-    if (progress?.kind === "ready" || progress?.kind === "attention") {
-      return frame(
-        null,
-        <MachineArrived
-          arrival={arrival}
-          name={arrival.worker.data?.name ??
-            (answers.name || approved.hostname)}
-          translate={translate}
-          onAnother={() =>
-            void navigate({
-              to: "/machines/new",
-              search: { finish: undefined },
-            })}
-        />,
-      );
-    }
+    const machineName = arrival.worker.data?.name ??
+      (answers.name || approved.hostname);
+    const stopped = progress?.kind === "expired" ||
+      progress?.kind === "canceled";
+    const followFailed = arrival.status.isError &&
+      arrival.status.data === undefined;
+    const connected = progress?.kind === "checking" || canFinish(progress);
     return frame(
       null,
       <UI.Stack gap="standard">
-        {progress?.kind === "expired" || progress?.kind === "canceled"
+        {stopped || followFailed
           ? (
-            <>
-              <UI.AlertBanner tone="warning" role="status">
-                {say("ranOut")}
+            <UI.Panel>
+              <UI.AlertBanner
+                tone={stopped ? "warning" : "error"}
+                role={stopped ? "status" : "alert"}
+              >
+                {say(stopped ? "ranOut" : "followFailed")}
               </UI.AlertBanner>
               <UI.Inline gap="compact">
-                <UI.Button variant="primary" onClick={reset}>
-                  {say("newCode")}
-                </UI.Button>
+                {stopped
+                  ? (
+                    <UI.Button variant="primary" onClick={reset}>
+                      {say("newCode")}
+                    </UI.Button>
+                  )
+                  : (
+                    <UI.Button
+                      variant="primary"
+                      disabled={arrival.status.isFetching}
+                      onClick={() => void arrival.status.refetch()}
+                    >
+                      {translate("machines.retry" as never)}
+                    </UI.Button>
+                  )}
                 {backButton("secondary")}
               </UI.Inline>
-            </>
-          )
-          : arrival.status.isError && arrival.status.data === undefined
-          ? (
-            <>
-              <UI.AlertBanner tone="error" role="alert">
-                {say("followFailed")}
-              </UI.AlertBanner>
-              <UI.Inline gap="compact">
-                <UI.Button
-                  variant="primary"
-                  disabled={arrival.status.isFetching}
-                  onClick={() => void arrival.status.refetch()}
-                >
-                  {translate("machines.retry" as never)}
-                </UI.Button>
-              </UI.Inline>
-            </>
+            </UI.Panel>
           )
           : offline && progress === null
           ? <OfflineRead />
           : (
-            <MachineStatusLine
-              progress={progress ?? { kind: "waiting", stillWaiting: false }}
-              translate={translate}
-            />
+            <>
+              <UI.Panel padding="flush">
+                <UI.StepList label={translate("machines.add.step3" as never)}>
+                  <UI.StepItem
+                    number={1}
+                    status="upcoming"
+                    statusLabel={translate(
+                      "machines.add.stepNumber" as never,
+                      { n: 1 },
+                    )}
+                    title={translate("machines.add.step3" as never)}
+                  >
+                    <AddChecks
+                      checks={addChecks({
+                        progress,
+                        agents: arrival.agents,
+                        agentsUnreadable: arrival.agentsUnreadable,
+                      })}
+                      onSignIn={(agent) =>
+                        openMachine(arrival.hostId, { signIn: agent })}
+                      translate={translate}
+                    />
+                  </UI.StepItem>
+                </UI.StepList>
+              </UI.Panel>
+              <AddFooter
+                expiresAt={null}
+                name={machineName}
+                now={now}
+                progress={progress}
+                translate={translate}
+                doneEnabled={canFinish(progress) && arrival.hostId !== null}
+                onDone={() => openMachine(arrival.hostId)}
+                onCancel={connected ? null : toList}
+              />
+            </>
           )}
       </UI.Stack>,
     );
@@ -340,7 +349,7 @@ export function MachineLinkPage() {
   if (found === null || expired) {
     return frame(
       say("lead"),
-      <UI.Stack gap="standard">
+      <UI.Panel>
         {expired
           ? (
             <UI.AlertBanner tone="warning" role="status">
@@ -383,19 +392,19 @@ export function MachineLinkPage() {
           </UI.Button>
           {backButton("secondary")}
         </UI.Inline>
-      </UI.Stack>,
+      </UI.Panel>,
     );
   }
 
   if (found.state === "declined") {
     return frame(
       null,
-      <UI.Stack gap="standard">
+      <UI.Panel>
         <UI.AlertBanner tone="information" role="status">
           {say("declined")}
         </UI.AlertBanner>
         <UI.Inline gap="compact">{backButton("primary")}</UI.Inline>
-      </UI.Stack>,
+      </UI.Panel>,
     );
   }
 
@@ -407,7 +416,7 @@ export function MachineLinkPage() {
     const hostId = found.workerHostId;
     return frame(
       null,
-      <UI.Stack gap="standard">
+      <UI.Panel>
         <UI.AlertBanner tone="information" role="status">
           {approver === undefined
             ? say("approvedBySomeone", { ago })
@@ -417,12 +426,7 @@ export function MachineLinkPage() {
           {hostId === null ? null : (
             <UI.Button
               variant="primary"
-              onClick={() =>
-                void navigate({
-                  to: "/machines/$machineId",
-                  params: { machineId: hostId },
-                  search: {},
-                })}
+              onClick={() => openMachine(hostId)}
             >
               {translate("machines.add.open" as never, {
                 name: joined.data?.name ?? found.hostname,
@@ -431,7 +435,7 @@ export function MachineLinkPage() {
           )}
           {backButton(hostId === null ? "primary" : "secondary")}
         </UI.Inline>
-      </UI.Stack>,
+      </UI.Panel>,
     );
   }
 
@@ -442,21 +446,25 @@ export function MachineLinkPage() {
   } ${found.architecture === "x64" ? "x86_64" : found.architecture}`;
   return frame(
     say("foundLead", { organization: organizationName }),
-    <UI.Stack gap="standard">
+    <UI.Panel>
       <UI.Stack gap="compact">
         <UI.Text variant="muted">{say("checkCode")}</UI.Text>
         <UI.SetupKey variant="pairing">
           {found.userCode ?? code}
         </UI.SetupKey>
-        <UI.Text variant="muted" data-testid="machine-link-says">
+        <UI.Stack gap="compact" data-testid="machine-link-says">
+          <UI.DetailRow label={say("computer")}>{found.hostname}</UI.DetailRow>
+          <UI.DetailRow label={say("system")}>{system}</UI.DetailRow>
           {found.supported
-            ? say("says", {
-              host: found.hostname,
-              system,
-              minutes: minutesLeft(found.expiresAt, now),
-            })
-            : say("saysUnsupported", { host: found.hostname, system })}
-        </UI.Text>
+            ? (
+              <UI.DetailRow label={say("timeLeft")}>
+                {say("minutesLeft", {
+                  minutes: minutesLeft(found.expiresAt, now),
+                })}
+              </UI.DetailRow>
+            )
+            : null}
+        </UI.Stack>
       </UI.Stack>
       {found.supported
         ? (
@@ -515,6 +523,6 @@ export function MachineLinkPage() {
             </>
           )}
       </UI.Inline>
-    </UI.Stack>,
+    </UI.Panel>,
   );
 }

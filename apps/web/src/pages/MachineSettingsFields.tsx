@@ -37,13 +37,12 @@ export function MachineSettingsFields(
         />
       </UI.Field>
       <UI.Field
-        label={translate("machines.wizard.slots" as never)}
+        label={translate("machines.add.slots" as never)}
         htmlFor="machine-add-slots"
-        hint={translate("machines.wizard.slotsHint" as never)}
+        hint={translate("machines.add.slotsHint" as never)}
         error={problems.includes("slotsInvalid")
           ? translate("machines.wizard.slotsInvalid" as never)
           : undefined}
-        required
       >
         <UI.TextInput
           id="machine-add-slots"
@@ -58,9 +57,6 @@ export function MachineSettingsFields(
           onChange={(slots) => onChange({ ...answers, slots })}
         />
       </UI.Field>
-      <UI.Text variant="muted">
-        {translate("machines.add.finds" as never)}
-      </UI.Text>
     </UI.Stack>
   );
 }

@@ -239,8 +239,8 @@ const button = (page: Page, name: string) =>
   page.getByRole("button", { name, exact: true });
 
 async function find(page: Page, code = "k7qm2xpd") {
-  await page.getByLabel("Code from the terminal").fill(code);
-  await button(page, "Find the machine").click();
+  await page.getByLabel("Code from the machine").fill(code);
+  await button(page, "Find").click();
 }
 
 async function accessible(page: Page) {
@@ -264,25 +264,31 @@ test.describe("approve a machine", () => {
       "A computer is asking to join Fixture Org.",
     );
     await expect(page.locator("[data-ui-component=setupKey]")).toHaveText(CODE);
-    await expect(page.getByTestId("machine-link-says")).toHaveText(
-      "The computer says it is build-box-01, Linux arm64 · 8 minutes left",
+    await expect(page.getByTestId("machine-link-says")).toContainText(
+      "Computerbuild-box-01",
+    );
+    await expect(page.getByTestId("machine-link-says")).toContainText(
+      "SystemLinux arm64",
+    );
+    await expect(page.getByTestId("machine-link-says")).toContainText(
+      "Code works for8 more minutes",
     );
     expect(f.lookups[0]!.postDataJSON()).toEqual({ userCode: "k7qm2xpd" });
     await expect(page.getByLabel("Name")).toHaveValue("build-box-01");
     await expect(page.getByRole("radio")).toHaveCount(0);
     await expect(panel(page)).not.toContainText("Coding agent");
     await accessible(page);
-    await page.getByLabel("How many tasks at once").fill("0");
+    await page.getByLabel("Tasks at once").fill("0");
     await button(page, "Approve").click();
     await expect(page.getByText("Enter a whole number from 1 to 100."))
       .toBeVisible();
     expect(f.approvals).toHaveLength(0);
     await page.getByLabel("Name").fill("release-box");
-    await page.getByLabel("How many tasks at once").fill("2");
+    await page.getByLabel("Tasks at once").fill("2");
     await still(page, "link-found");
     await button(page, "Approve").click();
     await expect(page.getByTestId("machine-add-status")).toHaveText(
-      "Waiting for the machine · this page updates by itself",
+      "Listening for the machine…",
     );
     await expect(button(page, "Approve")).toHaveCount(0);
     await expect(page.getByLabel("Name")).toHaveCount(0);
@@ -294,9 +300,10 @@ test.describe("approve a machine", () => {
     expect(f.approvals[0]!.headers()["idempotency-key"]).toBeTruthy();
     await still(page, "link-waiting");
     f.enrollment = { state: "consumed", workerHostId: MACHINE_ID };
-    await expect(
-      page.getByText("release-box is connected. It found Codex."),
-    ).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByTestId("machine-add-status")).toHaveText(
+      "release-box is ready.",
+      { timeout: 15_000 },
+    );
     await expect(
       page.getByText("Codex needs you to sign in before it takes work."),
     ).toBeVisible();
@@ -309,7 +316,7 @@ test.describe("approve a machine", () => {
       lookupRefusal: problem(404, "RESOURCE_NOT_FOUND", "not_found"),
     });
     await open(page, f);
-    await button(page, "Find the machine").click();
+    await button(page, "Find").click();
     await expect(page.getByText("Enter the code from the terminal."))
       .toBeVisible();
     expect(f.lookups).toHaveLength(0);
@@ -319,11 +326,11 @@ test.describe("approve a machine", () => {
     )).toBeVisible();
     await still(page, "link-unknown");
     f.lookupRefusal = problem(429, "RATE_LIMITED");
-    await page.getByLabel("Code from the terminal").press("Enter");
+    await page.getByLabel("Code from the machine").press("Enter");
     await expect(
       page.getByText("Too many tries. Wait 10 minutes, then try again."),
     ).toBeVisible();
-    await expect(page.getByLabel("Code from the terminal")).toBeVisible();
+    await expect(page.getByLabel("Code from the machine")).toBeVisible();
   });
 
   test("an expired code says so and keeps the field", async ({ page }) => {
@@ -337,7 +344,7 @@ test.describe("approve a machine", () => {
     await expect(panel(page)).toContainText(
       `The code ${CODE} expired. Codes work for 10 minutes. Nothing was installed.`,
     );
-    await expect(page.getByLabel("Code from the terminal")).toBeVisible();
+    await expect(page.getByLabel("Code from the machine")).toBeVisible();
     await expect(button(page, "Approve")).toHaveCount(0);
     await still(page, "link-expired");
   });
@@ -353,12 +360,12 @@ test.describe("approve a machine", () => {
     );
     await expect(button(page, "Approve")).toHaveCount(0);
     await expect(page.getByLabel("Name")).toHaveCount(0);
-    await expect(button(page, "Back to machines")).toBeVisible();
+    await expect(button(page, "Back to Machines")).toBeVisible();
     await accessible(page);
     await still(page, "link-unsupported");
     await button(page, "Decline").click();
     await expect(panel(page)).toContainText(
-      "Declined. Nothing was installed on that computer.",
+      "Declined. The machine was told no.",
     );
     expect(f.declines).toHaveLength(1);
     await still(page, "link-declined");
@@ -399,7 +406,7 @@ test.describe("approve a machine", () => {
     });
     await button(page, "Approve").click();
     await expect(panel(page)).toContainText(
-      "Declined. Nothing was installed on that computer.",
+      "Declined. The machine was told no.",
     );
     expect(f.lookups).toHaveLength(2);
   });
@@ -414,7 +421,7 @@ test.describe("approve a machine", () => {
     );
     await expect(panel(page).getByText("Only administrators")).toHaveCount(1);
     await expect(panel(page)).not.toContainText("add machines");
-    await expect(page.getByLabel("Code from the terminal")).toHaveCount(0);
+    await expect(page.getByLabel("Code from the machine")).toHaveCount(0);
     await expect(button(page, "Copy the address")).toBeVisible();
     await still(page, "link-not-admin");
   });
