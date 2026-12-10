@@ -6,9 +6,15 @@ import { readinessQueryOptions } from "../api/query.ts";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 import { LoadFailed, LoadingArea, useOffline } from "../shell/offline-read.tsx";
 
-function plainName(name: string): string {
-  const words = name.replace(/[-_]+/g, " ").trim();
-  return words.charAt(0).toUpperCase() + words.slice(1);
+const DEPENDENCY_NAMES = {
+  database: "shell.health.dependency.database",
+  postgres: "shell.health.dependency.postgres",
+} as const;
+
+function isKnownDependency(
+  name: string,
+): name is keyof typeof DEPENDENCY_NAMES {
+  return name in DEPENDENCY_NAMES;
 }
 
 const TONE = {
@@ -177,7 +183,9 @@ export function HealthPage() {
                   {stateLabel(dependency.state)}
                 </UI.StatusDot>
               }
-              title={plainName(dependency.name)}
+              title={isKnownDependency(dependency.name)
+                ? translate(DEPENDENCY_NAMES[dependency.name])
+                : dependency.name}
               titleLines="wrap"
             >
               <UI.Text>{dependency.reason}</UI.Text>

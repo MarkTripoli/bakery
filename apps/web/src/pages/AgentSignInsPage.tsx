@@ -5,7 +5,6 @@ import {
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query";
-import { useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { useBakeryApi } from "../api/context.tsx";
 import { RouterLink } from "../app/router-link.tsx";
@@ -41,7 +40,6 @@ export function AgentSignInsPage() {
   const api = useBakeryApi();
   const scope = useProtectedScope();
   const queryClient = useQueryClient();
-  const navigate = useNavigate();
   const { translate } = useI18n();
   const phone = useShellViewport() === "phone";
   const me = useSession().identity?.principalId ?? null;
@@ -179,13 +177,9 @@ export function AgentSignInsPage() {
                   id: "openAccounts",
                   label: say("settings.signIns.openAccounts"),
                   disabled: false,
+                  href: `/machines/${row.workerHostId}/accounts`,
                 }]}
-                onSelect={() =>
-                  void navigate({
-                    to: "/machines/$machineId/accounts",
-                    params: { machineId: row.workerHostId },
-                    search: {},
-                  })}
+                onSelect={() => undefined}
               />
             );
           }}

@@ -765,7 +765,7 @@ function DrillList(props: InstallationBackupsScreenProps) {
           <UI.EmptyState
             data-result="no-drills"
             description={translate("installation.backups.drills.emptyBody")}
-            layout="centered"
+            span="column"
             title={translate("installation.backups.drills.empty")}
             variant="firstUse"
           />

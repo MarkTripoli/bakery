@@ -162,6 +162,8 @@
   "shell.health.checking": "Checking service readiness",
   "shell.health.degraded": "Degraded",
   "shell.health.dependencies": "Dependencies",
+  "shell.health.dependency.database": "Database",
+  "shell.health.dependency.postgres": "Postgres",
   "shell.health.description": "Current readiness of the Bakery service and its dependencies.",
   "shell.health.invalidResponse": "The service returned an unexpected response.",
   "shell.health.noDependencies": "The service reports no separate parts to check.",

@@ -578,9 +578,14 @@ export function ScimConnectionPage() {
                     state="ready"
                     variant="table"
                   />
-                  <UI.Text variant="muted">
-                    {translate("settings.scim.roles.default")}
-                  </UI.Text>
+                  <UI.StackedRow
+                    title={
+                      <UI.Text variant="muted">
+                        {translate("settings.scim.roles.default")}
+                      </UI.Text>
+                    }
+                    titleLines="wrap"
+                  />
                 </UI.Panel>
               </>
             )

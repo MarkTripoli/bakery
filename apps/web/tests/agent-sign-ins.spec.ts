@@ -288,9 +288,10 @@ for (
       const mine = page.locator("[data-sign-in]").first();
       await mine.getByRole("button", { name: /More for your/ }).click();
       const menu = page.getByRole("navigation", { name: /^More for your/ });
-      await expect(menu.getByRole("button", { name: "Open Accounts" }))
-        .toBeVisible();
-      await expect(menu.getByRole("button")).toHaveCount(1);
+      await expect(menu.getByRole("link", { name: "Open Accounts" }))
+        .toHaveAttribute("href", /\/machines\/[^/]+\/accounts$/);
+      await expect(menu.getByRole("link")).toHaveCount(1);
+      await expect(menu.getByRole("button")).toHaveCount(0);
     });
 
     test("Turn off asks first, says what happens, then turns the sign-in off", async ({ page }) => {
