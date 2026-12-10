@@ -1,13 +1,33 @@
 {
   "id": "v1-unreleased-principal-organization-contracts",
   "fromBaseRefs": [
-    "ec4ded1c83c13ea6c33b4e23e3eb3691be5bdfa5"
+    "f8621ae7e83be625c31916e1942ff25d4bf4b4a8"
   ],
   "status": "approved",
   "allowBreaking": true,
-  "targetCompatibilityDigest": "sha256:020ad271d468e3a6867521c3199d68fc849e35c0621ca68f54631b22d685bcf1",
-  "reason": "The organization's default agents now include the agent that answers chat questions, so AgentDefaults.answering is required (#1423), onto main ec4ded1c. The earlier approval for 48f973ef is displaced.",
+  "targetCompatibilityDigest": "sha256:9b17dac143858606874b58557cc61e42953b0792abbe2b7a2df2fc3159dd1f8c",
+  "reason": "The organization's default agents now include the agent that answers chat questions, so AgentDefaults.answering is required (#1423), onto main f8621ae7. The earlier approval for 12e8f20d is displaced.",
   "priorApprovals": [
+    {
+      "id": "v1-unreleased-principal-organization-contracts",
+      "fromBaseRefs": [
+        "12e8f20dafe78a9ce3bd3dd9f7dc791fed9b7ee6"
+      ],
+      "status": "displaced",
+      "allowBreaking": true,
+      "targetCompatibilityDigest": "sha256:e208eec732d8c5fad58d82ab933fe109d0ff5b3ee9d844fafcce9533c18a8765",
+      "reason": "Starting a run fresh is an explicit choice on the implement action, so ImplementInput accepts an optional startFresh flag (#1423), onto main 12e8f20d. The earlier approval for ec4ded1c is displaced."
+    },
+    {
+      "id": "v1-unreleased-principal-organization-contracts",
+      "fromBaseRefs": [
+        "ec4ded1c83c13ea6c33b4e23e3eb3691be5bdfa5"
+      ],
+      "status": "displaced",
+      "allowBreaking": true,
+      "targetCompatibilityDigest": "sha256:e208eec732d8c5fad58d82ab933fe109d0ff5b3ee9d844fafcce9533c18a8765",
+      "reason": "Starting a run fresh is an explicit choice on the implement action, so ImplementInput accepts an optional startFresh flag (#1423), onto main ec4ded1c. The earlier approval for 48f973ef is displaced."
+    },
     {
       "id": "v1-unreleased-principal-organization-contracts",
       "fromBaseRefs": [

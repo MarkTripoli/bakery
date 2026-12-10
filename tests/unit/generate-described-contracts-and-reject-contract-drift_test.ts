@@ -883,11 +883,16 @@ test("CheckOutput field descriptions say what each field means before they state
 
 test("compatibility migration approves only its exact generated delta", () => {
   const approvedBases = [
-    "ec4ded1c83c13ea6c33b4e23e3eb3691be5bdfa5",
+    "f8621ae7e83be625c31916e1942ff25d4bf4b4a8",
   ];
-  const previewDefaultObservedOn48f9Base =
-    "48f973efc6e6e6f11343cb7cc53dfaa288463ffe";
-  const previewDefaultObservedOn48f9Digest =
+  const startFreshOn12e8Base = "12e8f20dafe78a9ce3bd3dd9f7dc791fed9b7ee6";
+  const startFreshOn12e8Digest =
+    "sha256:e208eec732d8c5fad58d82ab933fe109d0ff5b3ee9d844fafcce9533c18a8765";
+  const startFreshOnEc4dBase = "ec4ded1c83c13ea6c33b4e23e3eb3691be5bdfa5";
+  const startFreshOnEc4dDigest =
+    "sha256:e208eec732d8c5fad58d82ab933fe109d0ff5b3ee9d844fafcce9533c18a8765";
+  const previewDefaultOn48f9Base = "48f973efc6e6e6f11343cb7cc53dfaa288463ffe";
+  const previewDefaultOn48f9Digest =
     "sha256:a6f09977619a8ddfb870db4176df5444571be46a908f0b30bf72c9744d7101f3";
   const previewKindOn159bBase = "159be931cb42318b517b5745b326855d624f3dc3";
   const previewKindOn159bDigest =
@@ -1114,7 +1119,7 @@ test("compatibility migration approves only its exact generated delta", () => {
   const olderRebindDigest =
     "sha256:003fab5f1bd5116cf33a43e1256cad240c87f6604bfcca13ef921887c86759ea";
   const approvedDigest =
-    "sha256:020ad271d468e3a6867521c3199d68fc849e35c0621ca68f54631b22d685bcf1";
+    "sha256:9b17dac143858606874b58557cc61e42953b0792abbe2b7a2df2fc3159dd1f8c";
   const rejectedPriorDigests = [
     olderRebindDigest,
     "sha256:309dcdf280769132dddc36873b29c72898a8d69619508d60bcd03c68d4ef70b7",
@@ -1562,7 +1567,9 @@ test("compatibility migration approves only its exact generated delta", () => {
   assertEquals(migration.targetCompatibilityDigest, approvedDigest);
   assert(alteredDigest !== approvedDigest);
   const [
-    previewDefaultObservedOn48f9,
+    startFreshOn12e8,
+    startFreshOnEc4d,
+    previewDefaultOn48f9,
     previewKindOn159b,
     storageThumbnailsOn208f,
     spendLimitsOn6631,
@@ -1642,7 +1649,9 @@ test("compatibility migration approves only its exact generated delta", () => {
   ] = migration.priorApprovals;
   assertEquals(
     [
-      previewDefaultObservedOn48f9,
+      startFreshOn12e8,
+      startFreshOnEc4d,
+      previewDefaultOn48f9,
       previewKindOn159b,
       storageThumbnailsOn208f,
       spendLimitsOn6631,
@@ -1725,10 +1734,9 @@ test("compatibility migration approves only its exact generated delta", () => {
       approval.targetCompatibilityDigest,
     ]),
     [
-      [
-        [previewDefaultObservedOn48f9Base],
-        previewDefaultObservedOn48f9Digest,
-      ],
+      [[startFreshOn12e8Base], startFreshOn12e8Digest],
+      [[startFreshOnEc4dBase], startFreshOnEc4dDigest],
+      [[previewDefaultOn48f9Base], previewDefaultOn48f9Digest],
       [[previewKindOn159bBase], previewKindOn159bDigest],
       [[storageThumbnailsOn208fBase], storageThumbnailsOn208fDigest],
       [[spendLimitsOn6631Base], spendLimitsOn6631Digest],

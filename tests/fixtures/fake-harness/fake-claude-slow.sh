@@ -12,8 +12,7 @@
 # Environment variables of the same names win when the harness passes them.
 #
 # It emits one valid system/init record, one assistant stream-json line per
-# second, then a valid success result. It never edits a file, so the harness
-# repository stays clean and no patch is published.
+# second, then a valid success result.
 set -eu
 # The harness probes `<exe> --version` (2 s deadline, stdin open) before every
 # run; answer it before anything that reads stdin or sources the conf file.
@@ -29,6 +28,9 @@ fi
 seconds=${FS06_FAKE_SECONDS:-90}
 if [ -n "${FS06_FAKE_COUNTER:-}" ]; then
   printf '%s pid=%s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$$" >> "$FS06_FAKE_COUNTER"
+fi
+if [ -n "${FS06_FAKE_EDIT_FILE:-}" ]; then
+  printf 'fake edit %s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$FS06_FAKE_EDIT_FILE"
 fi
 session=$(cat /proc/sys/kernel/random/uuid)
 printf '%s\n' "{\"type\":\"system\",\"subtype\":\"init\",\"session_id\":\"$session\",\"claude_code_version\":\"2.1.0\",\"model\":\"fs06-fake\"}"

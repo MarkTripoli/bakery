@@ -88,6 +88,7 @@ import {
   repairDisputeResult,
   repairRevisionMismatch,
   requireCleanHarnessWorktree,
+  startFreshFromPinnedBase,
   sha256Hex,
   spawnHarnessProcess,
   traceEnvironment,
@@ -1830,6 +1831,13 @@ async function executePiHarness(
   const worktree = await options.repositoryFor(assignment);
   const dirty = await requireCleanHarnessWorktree(worktree, "PI_HARNESS");
   if (dirty) return dirty;
+  const fresh = await startFreshFromPinnedBase(
+    worktree,
+    assignment.input,
+    assignment.attemptId,
+    "PI_HARNESS",
+  );
+  if (fresh) return fresh;
   const baseSha = await harnessHeadRevision(worktree, "PI_HARNESS");
   if (repair !== undefined) {
     // Before the restore target is recorded: nothing was changed to restore.

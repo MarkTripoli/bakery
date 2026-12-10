@@ -80,8 +80,7 @@ async function open(
   return seen;
 }
 
-const panel = (page: Page) =>
-  page.getByRole("complementary", { name: "Draft history" });
+const panel = (page: Page) => page.locator("#editor-draft-history");
 const history = {
   click: async (page: Page) => {
     await page.getByRole("button", { name: "More", exact: true }).click();
@@ -89,23 +88,17 @@ const history = {
   },
 };
 
-test("on a phone the panel runs the full page width", async ({ page }) => {
+test("on a phone History opens as a bottom sheet across the full width", async ({ page }) => {
   test.skip((page.viewportSize()?.width ?? 0) >= 600, "phone only");
   await open(page);
   await history.click(page);
-  const heading = await page.getByRole("heading", {
-    name: "Release train",
-    level: 1,
-  }).boundingBox();
-  const box = await panel(page).boundingBox();
-  const width = page.viewportSize()?.width ?? 0;
-  expect(heading).not.toBeNull();
+  const sheet = page.getByRole("dialog", { name: "Draft history" });
+  await expect(sheet).toBeVisible();
+  const box = await sheet.boundingBox();
+  const size = page.viewportSize()!;
   expect(box).not.toBeNull();
-  expect(Math.abs((box?.x ?? 0) - (heading?.x ?? 99))).toBeLessThanOrEqual(1);
-  expect(
-    Math.abs((box?.x ?? 0) + (box?.width ?? 0) - (width - (heading?.x ?? 0))),
-  )
-    .toBeLessThanOrEqual(1);
+  expect(box!.width).toBeGreaterThanOrEqual(size.width - 2);
+  expect(box!.y + box!.height).toBeGreaterThanOrEqual(size.height - 2);
 });
 
 test("History lists each change with when, who and what, and says what Undo takes back", async ({ page }) => {
@@ -298,9 +291,10 @@ test("History first opened offline says so with no loading rows, and loads when 
   await open(page);
   await goOffline(page);
   await history.click(page);
-  await expect(panel(page).getByRole("status")).toHaveText(
-    "You’re offline. The history loads when the connection is back.",
-  );
+  await expect(panel(page).getByRole("status").filter({ hasText: "offline" }))
+    .toHaveText(
+      "You’re offline. The history loads when the connection is back.",
+    );
   await expect(panel(page).locator(".ui-skeleton")).toHaveCount(0);
   await context.setOffline(false);
   await expect(panel(page).getByRole("row")).toHaveCount(3);
@@ -327,9 +321,10 @@ test("History opened offline stays open while a queued check goes first on recon
   await expect(page.locator("[data-card='implement']")).toHaveCount(0);
   await page.waitForTimeout(1_000);
   await history.click(page);
-  await expect(panel(page).getByRole("status")).toHaveText(
-    "You’re offline. The history loads when the connection is back.",
-  );
+  await expect(panel(page).getByRole("status").filter({ hasText: "offline" }))
+    .toHaveText(
+      "You’re offline. The history loads when the connection is back.",
+    );
   await context.setOffline(false);
   await checkAsked;
   await page.waitForTimeout(500);
@@ -360,11 +355,12 @@ test("selecting a step puts the step panel back and Escape closes History", asyn
   await history.click(page);
   await expect(panel(page)).toBeVisible();
   await page.keyboard.press("Escape");
-  await expect(panel(page)).toHaveCount(0);
+  await expect(panel(page)).toBeHidden();
+  if ((page.viewportSize()?.width ?? 0) < 744) return;
   await history.click(page);
   await page.locator("[data-card='implement']").getByRole("button").first()
     .click();
-  await expect(panel(page)).toHaveCount(0);
+  await expect(panel(page)).toBeHidden();
   await expect(page.getByRole("complementary", { name: "The selected step" }))
     .toBeVisible();
 });

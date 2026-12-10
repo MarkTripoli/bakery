@@ -83,6 +83,7 @@ import {
   repairDisputeResult,
   repairRevisionMismatch,
   requireCleanHarnessWorktree,
+  startFreshFromPinnedBase,
   runBoundedHarness,
   traceEnvironment,
   withHarnessRestore,
@@ -332,6 +333,13 @@ async function executeCodexHarness(
   const worktree = await options.repositoryFor(assignment);
   const dirty = await requireCleanHarnessWorktree(worktree, "CODEX_HARNESS");
   if (dirty) return dirty;
+  const fresh = await startFreshFromPinnedBase(
+    worktree,
+    assignment.input,
+    assignment.attemptId,
+    "CODEX_HARNESS",
+  );
+  if (fresh) return fresh;
   const baseSha = await harnessHeadRevision(worktree, "CODEX_HARNESS");
   if (repair !== undefined) {
     // Before the restore target is recorded: nothing was changed to restore.
