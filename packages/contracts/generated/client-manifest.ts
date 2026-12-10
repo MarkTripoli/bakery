@@ -19737,6 +19737,12 @@ export const clientManifest = {
           "minLength": 1,
           "maxLength": 300,
           "description": "Display title shown for this conversation in conversation lists. ConversationCreate.title must contain at least 1 characters. ConversationCreate.title must contain at most 300 characters."
+        },
+        "sideOfTaskId": {
+          "description": "Task this conversation is the caller's private side chat about. The caller's side chat for the task is returned when it already exists; applicationId, repositoryId and title are then ignored.",
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
         }
       },
       "required": [

@@ -122,6 +122,7 @@ export const COORDINATOR_TURN_ACTION = "coordinator.turn";
 export const COORDINATOR_INPUT_MAX_BYTES = 100_000;
 /** `buildCoordinatorTurnJobInput` trims the transcript to this many bytes. */
 export const COORDINATOR_INPUT_TARGET_BYTES = 90_000;
+export const COORDINATOR_SIDE_TASK_TARGET_BYTES = 40_000;
 export const COORDINATOR_WORKFLOW_DRAFTS_MAX = 20;
 export const COORDINATOR_DRAFT_DEFINITIONS_MAX_BYTES = 24_000;
 /**
@@ -305,6 +306,15 @@ export const CoordinatorTurnJobInputSchema = z.object({
     .describe(
       "Workflows this conversation may refine; omitted when it has none.",
     ),
+  sideChat: z.object({
+    taskMessages: z.array(CoordinatorTurnMessageSchema).max(1000).describe(
+      "The task's own conversation, ascending by sequence, possibly trimmed at the front; read-only context for the question in `messages`.",
+    ),
+  }).strict().describe(
+    "Present when the turn answers one person's private side question about a task: the agent replies to that person only and never acts on the task.",
+  ).optional().describe(
+    "Side-chat marker and the task conversation the question is about; omitted for a task's own conversation.",
+  ),
   limits: z.object({
     maxEffects: z.number().int().describe("Most effects the answer may hold."),
     maxReplyBytes: z.number().int().describe("Largest reply body in bytes."),
@@ -351,6 +361,9 @@ export type CoordinatorTurnSource = Readonly<{
   openQuestions: readonly unknown[];
   currentPlanRevision: unknown | null;
   workflowDrafts?: readonly CoordinatorWorkflowDraft[];
+  sideChat?: Readonly<{
+    taskMessages: CoordinatorTurnSource["messages"];
+  }>;
 }>;
 
 /** Build the job input, dropping oldest messages until it fits 90000 bytes. */
@@ -364,6 +377,19 @@ export function buildCoordinatorTurnJobInput(
     intent: message.intent,
     body: message.body,
   }));
+  const taskMessages = (source.sideChat?.taskMessages ?? []).map((message) => ({
+    sequence: message.sequence,
+    role: message.authorId === null ? "agent" as const : "participant" as const,
+    messageType: message.messageType,
+    intent: message.intent,
+    body: message.body,
+  }));
+  let keptTaskMessages = taskMessages;
+  while (
+    keptTaskMessages.length > 0 &&
+    encoder.encode(canonicalJson(keptTaskMessages)).length >
+      COORDINATOR_SIDE_TASK_TARGET_BYTES
+  ) keptTaskMessages = keptTaskMessages.slice(1);
   const make = (drop: number): CoordinatorTurnJobInput => {
     const messages = all.slice(drop);
     return {
@@ -391,6 +417,9 @@ export function buildCoordinatorTurnJobInput(
             COORDINATOR_WORKFLOW_DRAFTS_MAX,
           ),
         }
+        : {}),
+      ...(source.sideChat
+        ? { sideChat: { taskMessages: keptTaskMessages } }
         : {}),
       limits: {
         maxEffects: 20,
