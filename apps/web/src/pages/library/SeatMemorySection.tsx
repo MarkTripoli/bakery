@@ -202,6 +202,7 @@ function Entries(
       getRowKey={(entry) => entry.id}
       rowSize="auto"
       rows={[...rows]}
+      textRows
     />
   );
 }
