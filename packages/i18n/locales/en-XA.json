@@ -9685,7 +9685,6 @@
   "settings.landing.agents.about": "⟦Ŵĥïçĥ ÀÏ ðôëš ŧĥë ŵôŕķ ƀÿ ðëƒàûļŧ, àñð ŧĥë àççôûñŧš ïŧ šïĝñš ïñ ŵïŧĥ. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧë⟧",
   "settings.landing.agents.default": "⟦{name}…⟧",
   "settings.landing.agents.none": "⟦Ñô ðëƒàûļŧ ŧ⟧",
-  "settings.landing.connections.about": "⟦ĜïŧĤûƀ, Ļïñëàŕ àñð Šļàçķ: ŵĥëŕë ïššûëš çôɱë ƒŕôɱ àñð ŵĥëŕë ûþðàŧëš ĝô. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧë⟧",
   "settings.landing.connections.connected": "⟦{count} çôññëçŧëð ŧëš⟧",
   "settings.landing.connections.attention": "⟦{count, plural, one {# needs} other {# need}} àŧŧëñŧïôñ ŧëšŧ çôþÿ ŧëšŧ çô⟧",
   "settings.landing.people.about": "⟦Ŵĥô ïš ïñ {organization} àñð ŵĥàŧ ëàçĥ þëŕšôñ çàñ ðô. ŧëšŧ çôþÿ ŧëšŧ ç⟧",
@@ -10342,5 +10341,7 @@
   "tasks.chat.loadFailed.body": "⟦Çĥëçķ ÿôûŕ çôññëçŧïôñ, ŧĥëñ ŧŕÿ àĝàïñ. ŧëšŧ çôþÿ ŧ⟧",
   "tasks.chat.sendToTask": "⟦Šëñð ŧô ŧàšķ ŧë⟧",
   "tasks.chat.sendToTask.added": "⟦Àððëð ŧô ÿôûŕ ɱëššàĝë ŧëšŧŧ⟧",
-  "tasks.chat.sendToTask.blocked": "⟦Ÿôû çàñ'ŧ šëñð ɱëššàĝëš ŧô ŧĥïš ŧàšķ. ŧëšŧ çôþÿŧ⟧"
+  "tasks.chat.sendToTask.blocked": "⟦Ÿôû çàñ'ŧ šëñð ɱëššàĝëš ŧô ŧĥïš ŧàšķ. ŧëšŧ çôþÿŧ⟧",
+  "settings.landing.groupHeading": "⟦{title} · {note} ŧëš⟧",
+  "settings.landing.connections.about": "⟦ĜïŧĤûƀ, Ļïñëàŕ, Šļàçķ àñð Ĵïŕà: ŵĥëŕë ïššûëš çôɱë ƒŕôɱ àñð ŵĥëŕë ûþðàŧëš ĝô. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ⟧"
 }
