@@ -94,6 +94,7 @@ export type DiagramProps = {
   /** Open the picker after the step with this id, or at the start when null. */
   readonly onAdd: (afterId: string | null) => void;
   readonly onSelect: (id: string) => void;
+  readonly onClear?: (() => void) | undefined;
   /** The connector whose picker is open: a step id, `null` for the start, or absent. */
   readonly pickerAt?: string | null;
   readonly onPick: (uses: string) => void;
@@ -160,6 +161,7 @@ export function WorkflowDiagram(
     onAdd,
     onPick,
     onPickClose,
+    onClear,
     onSelect,
     onViewAsCode,
     pickerAt,
@@ -1081,6 +1083,7 @@ export function WorkflowDiagram(
             mode={mode}
             renderAdd={renderAdd}
             renderBlock={renderBlock}
+            onClear={onClear}
             selectedId={selectedId}
           />
         </Suspense>

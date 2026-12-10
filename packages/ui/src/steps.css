@@ -322,7 +322,8 @@
   outline: var(--border-emphasis) solid var(--accent);
   outline-offset: var(--space-1);
 }
-.ui-step-card--selected {
+.ui-step-card--selected,
+.ui-step-card--selected:hover {
   border-color: var(--foreground);
   box-shadow:
     var(--shadow-card),
@@ -490,15 +491,23 @@
 [data-ui-region="editor-work-surface"] {
   align-items: flex-start;
 }
-[data-ui-region="editor-work-surface"] > *:last-child:not(:first-child) {
-  flex: 0 0 auto;
-  inline-size: var(--layout-step-panel);
-  max-inline-size: 100%;
+[data-ui-region="editor-work-surface"] > .ui-side-panel {
+  align-self: stretch;
+  position: sticky;
+  inset-block-start: var(--space-0);
 }
-.bakery-app-shell--sheet
-  [data-ui-region="editor-work-surface"]
-  > #editor-draft-history {
+[data-ui-region="workflow-step-bar"] {
+  background: var(--background);
+  border: var(--border-default) solid var(--border);
   inline-size: 100%;
+  inset-block-end: var(--space-3);
+  justify-content: space-between;
+  min-block-size: var(--target-coarse);
+  margin-block-start: var(--space-5);
+  position: sticky;
+}
+.ui-side-panel[data-hideable="false"] .ui-side-panel__toggle {
+  display: none;
 }
 [data-ui-region="editor-work-surface"] > *:first-child {
   flex: 1 1 var(--layout-section-rail);

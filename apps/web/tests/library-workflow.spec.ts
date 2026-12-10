@@ -41,6 +41,22 @@ const saveStatus = (page: Page) =>
 
 registerPageHealth(test);
 
+const stepPanel = (page: Page) => page.locator("#editor-step-panel");
+
+async function closeStepSheet(page: Page) {
+  const phone = (page.viewportSize()?.width ?? 0) < 744;
+  if (!phone || !(await stepPanel(page).isVisible())) return;
+  await page.keyboard.press("Escape");
+  await expect(stepPanel(page)).toBeHidden();
+}
+
+async function openStepSheet(page: Page) {
+  const phone = (page.viewportSize()?.width ?? 0) < 744;
+  if (!phone || await stepPanel(page).isVisible()) return;
+  await page.getByTestId("editor-step-bar").click();
+  await expect(stepPanel(page)).toBeVisible();
+}
+
 /**
  * One workflow of the library (design-ux, #66, slice 2): the steps of the
  * version being viewed, the versions with the one in use, and an
@@ -1122,9 +1138,8 @@ for (
         .getByRole("button")
         .first()
         .click();
-      const panel = page.getByRole("complementary", {
-        name: "The selected step",
-      });
+      await openStepSheet(page);
+      const panel = stepPanel(page);
       await expect(panel).toBeVisible();
       await expect(panel.getByRole("button", { name: "Move up" }))
         .toBeEnabled();
@@ -1153,9 +1168,8 @@ for (
       const block = page.locator("[data-card]").filter({ hasText: "Review" })
         .getByRole("button").first();
       await block.click();
-      const panel = page.getByRole("complementary", {
-        name: "The selected step",
-      });
+      await openStepSheet(page);
+      const panel = stepPanel(page);
       const up = panel.getByRole("button", { name: "Move up" });
       const down = panel.getByRole("button", { name: "Move down" });
       await expect(down).toBeDisabled();
@@ -1180,8 +1194,13 @@ for (
         .toBeHidden();
       await expect(panel).toBeVisible();
       await page.keyboard.press("Escape");
-      await expect(panel).toHaveCount(0);
-      await expect(block).toBeFocused();
+      if (viewport.width < 744) {
+        await expect(panel).toBeHidden();
+        await expect(page.getByTestId("editor-step-bar")).toBeFocused();
+      } else {
+        await expect(panel).toHaveCount(0);
+        await expect(block).toBeFocused();
+      }
     });
 
     test("publish offers both forms when the draft differs from the version in use", async ({ page }) => {
@@ -1418,9 +1437,8 @@ test.describe("the workflow canvas on a wide window", () => {
     await expect(canvas).toHaveAttribute("data-layout", "ready");
     const repeat = page.locator("[data-group='repeat']");
     await repeat.getByRole("button", { name: /Repeat/ }).first().click();
-    await expect(
-      page.getByRole("complementary", { name: "The selected step" }),
-    ).toBeVisible();
+    await openStepSheet(page);
+    await expect(stepPanel(page)).toBeVisible();
     await expect.poll(async () => {
       const frame = (await canvas.boundingBox())!;
       const box = (await repeat.boundingBox())!;
@@ -1953,9 +1971,8 @@ test("an agent not chosen yet is advice: the editor opens ready and the panel sa
   const card = page.locator("[data-card]").nth(1);
   await expect(card).not.toContainText("Needs setup");
   await card.click();
-  const panel = page.getByRole("complementary", {
-    name: "The selected step",
-  });
+  await openStepSheet(page);
+  const panel = stepPanel(page);
   await expect(panel).toContainText(
     "Uses the agent chosen in the repository's setup.",
   );
@@ -1984,9 +2001,7 @@ test("a step with a problem keeps its card and shows the sentence", async ({ pag
   const list = page.getByTestId("editor-problem-list");
   await expect(list).toContainText(sentence);
   await list.getByRole("button", { name: "Show me" }).click();
-  const panel = page.getByRole("complementary", {
-    name: "The selected step",
-  });
+  const panel = stepPanel(page);
   await expect(panel).toBeVisible();
   await expect(panel).toContainText(sentence);
   await page.mouse.move(600, 700);
@@ -2101,9 +2116,8 @@ for (
       );
       // Selecting a code-only step offers the code, never Move or Remove.
       await brief.getByRole("button").first().click();
-      const panel = page.getByRole("complementary", {
-        name: "The selected step",
-      });
+      await openStepSheet(page);
+      const panel = stepPanel(page);
       await expect(panel).toContainText(
         "This part of the workflow is written in code.",
       );
@@ -2153,7 +2167,7 @@ for (
       await expect(list).toContainText("Bakery cannot read this step.");
       await list.getByRole("button", { name: "Show me" }).click();
       await expect(
-        page.getByRole("complementary", { name: "The selected step" }),
+        stepPanel(page),
       ).toContainText("Bakery cannot read this step.");
       await page.mouse.move(600, 700);
       await shot(page, "workflow-editor-unreadable-step");
@@ -2246,9 +2260,8 @@ for (
       });
       await page.locator("[data-card]").filter({ hasText: "Implement" })
         .getByRole("button").first().click();
-      const panel = page.getByRole("complementary", {
-        name: "The selected step",
-      });
+      await openStepSheet(page);
+      const panel = stepPanel(page);
       await expect(panel).toBeVisible();
       return { seen, skills: panel.getByTestId("step-skills") };
     };
@@ -2435,11 +2448,13 @@ for (
       await expect(chip).toHaveText("1 problem to fix before publishing");
       await expect(page.locator("[data-card]").filter({ hasText: "Implement" }))
         .toContainText("Needs setup");
+      await closeStepSheet(page);
       await chip.click();
       await expect(page.getByTestId("editor-problem-list")).toContainText(
         "A skill on this step needs a choice.",
       );
       await page.keyboard.press("Escape");
+      await openStepSheet(page);
       const slot = skills.locator("[data-skill-status='missing']");
       await expect(slot.getByRole("button", { name: "Remove" })).toBeVisible();
       await slot.getByRole("button", { name: "Choose a skill…" }).click();
@@ -2504,9 +2519,7 @@ for (
         ],
         versions: writtenInCode(items).versions,
       });
-      const panel = page.getByRole("complementary", {
-        name: "The selected step",
-      });
+      const panel = stepPanel(page);
       // The slot is the step's one problem, counted and on its card, and the notice above it is not drawn.
       await expect(page.getByTestId("editor-problems")).toHaveText(
         "1 problem to fix before publishing",
@@ -2785,7 +2798,7 @@ for (
       }).click();
       await expect(skills).toContainText("Code style");
       await expect(skills).toContainText("Version 2 · your organization");
-      await expect(page.getByRole("dialog")).toHaveCount(0);
+      await expect(page.getByRole("alertdialog")).toHaveCount(0);
       await expect.poll(() => savedSkills(seen).skills).toEqual([uuid(8100)]);
       expect(savedSkills(seen).confirmed).toBeUndefined();
       // It is no longer offered for this step.
@@ -3145,9 +3158,8 @@ for (
         hasText: "Write the task brief",
       })
         .getByRole("button").first().click();
-      const panel = page.getByRole("complementary", {
-        name: "The selected step",
-      });
+      await openStepSheet(page);
+      const panel = stepPanel(page);
       await expect(panel).toBeVisible();
       await expect(panel.getByTestId("step-skills")).toHaveCount(0);
       await expect(page.getByText("Not for this step")).toHaveCount(0);
@@ -3172,8 +3184,8 @@ for (
       await expect(page.locator("[data-card='start']")).toBeVisible();
       await page.locator("[data-card]").filter({ hasText: "Implement" })
         .getByRole("button").first().click();
-      const skills = page
-        .getByRole("complementary", { name: "The selected step" })
+      await openStepSheet(page);
+      const skills = stepPanel(page)
         .getByTestId("step-skills");
       await expect(skills.locator("[aria-busy='true']")).toBeVisible();
       await expect(skills).not.toContainText("No skills attached");
@@ -3280,6 +3292,7 @@ for (
       await fix.getByRole("button", { name: "Fix until it passes" }).click();
       await expect(fix.getByRole("img", { name: "Edited in code" }))
         .toBeVisible();
+      await openStepSheet(page);
       const panel = page.locator("#editor-step-panel");
       await expect(panel).toContainText("Fix until it passes");
       await expect(panel.getByRole("spinbutton", { name: "Fewest tries" }))
@@ -3341,6 +3354,7 @@ for (
       await page.goto(`/library/workflows/${WORKFLOW.id}/edit`);
       const block = page.locator("[data-group=repeat]");
       await block.getByRole("button", { name: /Repeat/ }).first().click();
+      await openStepSheet(page);
       const most = page.locator("#editor-step-panel").getByRole("spinbutton", {
         name: "Most tries",
       });
@@ -3365,6 +3379,7 @@ for (
       await page.goto(`/library/workflows/${WORKFLOW.id}/edit`);
       const block = page.locator("[data-group=repeat]");
       await block.getByRole("button", { name: /Repeat/ }).first().click();
+      await openStepSheet(page);
       const most = page.locator("#editor-step-panel").getByRole("spinbutton", {
         name: "Most tries",
       });
@@ -3437,6 +3452,7 @@ for (
       await expect(page).toHaveURL(/\/edit$/);
       const block = page.locator("[data-group=repeat]");
       await block.getByRole("button", { name: /Repeat/ }).first().click();
+      await openStepSheet(page);
       const most = page.locator("#editor-step-panel").getByRole("spinbutton", {
         name: "Most tries",
       });
@@ -3457,6 +3473,7 @@ for (
       await page.goto(`/library/workflows/${WORKFLOW.id}/edit`);
       const fix = page.locator("[data-group=fix]");
       await fix.getByRole("button", { name: "Fix until it passes" }).click();
+      await openStepSheet(page);
       const fewest = page.locator("#editor-step-panel").getByRole(
         "spinbutton",
         { name: "Fewest tries" },
@@ -3471,6 +3488,7 @@ for (
       await page.goto(`/library/workflows/${WORKFLOW.id}/edit`);
       const fix = page.locator("[data-group=fix]");
       await fix.getByRole("button", { name: "Fix until it passes" }).click();
+      await openStepSheet(page);
       const panel = page.locator("#editor-step-panel");
       const most = panel.getByRole("spinbutton", { name: "Most tries" });
       await most.fill("0");
@@ -3604,6 +3622,7 @@ for (
       await expect(fix).toContainText("Fix until it passes");
       await expect(fix).toContainText("At most 2 tries");
       await fix.getByRole("button", { name: "Fix until it passes" }).click();
+      await openStepSheet(page);
       const panel = page.locator("#editor-step-panel");
       await expect(panel).toContainText(
         "Fixes what the checks and the review found, then checks and reviews again.",
@@ -3614,7 +3633,9 @@ for (
       await expect(panel.getByRole("spinbutton")).toHaveCount(3);
       await expect(panel).not.toContainText("At most");
       const repeat = page.locator("[data-group=repeat]");
+      if (viewport.width < 744) await page.keyboard.press("Escape");
       await repeat.getByRole("button", { name: "Repeat" }).click();
+      await openStepSheet(page);
       await expect(panel).toContainText("Repeat");
       await expect(panel).not.toContainText("Rounds");
       await expect(panel.getByRole("spinbutton", { name: "Most tries" }))
@@ -3805,9 +3826,8 @@ for (
         .toHaveCount(1);
       const plain = await ringOf(page.locator("[data-group=each]").nth(1));
       expect(await ringOf(each)).not.toBe(plain);
-      const panel = page.getByRole("complementary", {
-        name: "The selected step",
-      });
+      await openStepSheet(page);
+      const panel = stepPanel(page);
       await expect(panel).toContainText("For each item");
       await expect(panel).toContainText(
         "Runs these steps once for each item in a list, one item at a time.",
