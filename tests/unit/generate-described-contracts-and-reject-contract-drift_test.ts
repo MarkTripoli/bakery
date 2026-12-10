@@ -883,7 +883,7 @@ test("CheckOutput field descriptions say what each field means before they state
 
 test("compatibility migration approves only its exact generated delta", () => {
   const approvedBases = [
-    "f8621ae7e83be625c31916e1942ff25d4bf4b4a8",
+    "3d4ad249603924c4c5fc666144f0daea97cad2c6",
   ];
   const startFreshOn12e8Base = "12e8f20dafe78a9ce3bd3dd9f7dc791fed9b7ee6";
   const startFreshOn12e8Digest =

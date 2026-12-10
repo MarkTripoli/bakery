@@ -1,12 +1,12 @@
 {
   "id": "v1-unreleased-principal-organization-contracts",
   "fromBaseRefs": [
-    "f8621ae7e83be625c31916e1942ff25d4bf4b4a8"
+    "3d4ad249603924c4c5fc666144f0daea97cad2c6"
   ],
   "status": "approved",
   "allowBreaking": true,
   "targetCompatibilityDigest": "sha256:9b17dac143858606874b58557cc61e42953b0792abbe2b7a2df2fc3159dd1f8c",
-  "reason": "The organization's default agents now include the agent that answers chat questions, so AgentDefaults.answering is required (#1423), onto main f8621ae7. The earlier approval for 12e8f20d is displaced.",
+  "reason": "The organization's default agents now include the agent that answers chat questions, so AgentDefaults.answering is required (#1423), onto main 3d4ad249. The earlier approval for 12e8f20d is displaced.",
   "priorApprovals": [
     {
       "id": "v1-unreleased-principal-organization-contracts",
