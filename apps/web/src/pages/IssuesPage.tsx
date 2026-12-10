@@ -323,8 +323,8 @@ export function IssuesPage() {
   // Until it is read, an administrator is shown the choice, not a wrong dead end.
   const connected = !connection.isSuccess ||
     connection.data.connections.length > 0;
-  const noGithub = noSources && (!isAdmin || !connected);
-  const actions = noGithub ? null : headerActions;
+  const notConnected = noSources && (!isAdmin || !connected);
+  const actions = notConnected ? null : headerActions;
   if (refused) {
     return (
       <>
@@ -394,17 +394,17 @@ export function IssuesPage() {
             </UI.InlineNotice>
           )
           : null}
-        {noGithub
+        {notConnected
           ? (
             <UI.Panel>
               <UI.EmptyState
                 scene="welcome"
-                title={translate("issues.noGithub.title")}
+                title={translate("issues.notConnected.title")}
                 description={isAdmin
-                  ? translate("issues.noGithub.description")
+                  ? translate("issues.notConnected.description")
                   : [
-                    translate("issues.noGithub.description"),
-                    translate("issues.noGithub.askAdmin"),
+                    translate("issues.notConnected.description"),
+                    translate("issues.notConnected.askAdmin"),
                   ].join(" ")}
                 action={isAdmin
                   ? (
@@ -415,7 +415,7 @@ export function IssuesPage() {
                           to: "/settings/organization/integrations",
                         })}
                     >
-                      {translate("issues.noGithub.connect")}
+                      {translate("issues.notConnected.connect")}
                     </UI.Button>
                   )
                   : undefined}
