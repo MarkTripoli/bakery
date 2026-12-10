@@ -310,7 +310,7 @@ test.describe("machines list layout", () => {
         .toBeVisible();
       const ready = await childRoles();
       expect(ready.map((list) => list.name)).toEqual(
-        expect.arrayContaining(["Finishing setup"]),
+        expect.arrayContaining(["Machines", "Finishing setup"]),
       );
       for (const list of ready) {
         expect(list.roles.length).toBeGreaterThan(0);

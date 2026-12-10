@@ -1468,6 +1468,10 @@
 .ui-settings-index-row[data-variant="tile"]:last-child {
   border-block-end: var(--space-0);
 }
+[role="listitem"]:not(:last-child)
+  > .ui-settings-index-row[data-variant="tile"]:last-child {
+  border-block-end: var(--border-default) solid var(--border);
+}
 .ui-settings-index-row[data-variant="tile"]:focus-visible {
   outline-offset: var(--focus-offset-inset);
 }

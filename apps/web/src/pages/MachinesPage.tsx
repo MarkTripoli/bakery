@@ -135,9 +135,6 @@ export function MachinesPage() {
   const forbidden = workers.isError && refuses(workers.error);
   // The add action is for an administrator who can read the list at all.
   const canAdd = isAdmin && !forbidden;
-  // The empty card carries its own Add machine; everywhere else the page's
-  // action is in the page header, on a failed read too, and nowhere when the
-  // read is refused.
   const emptyCardShown = !forbidden && !workers.isError &&
     retryingFirst === null && rows.length === 0 && !workers.isPending;
   const connectivityKind = asyncKindForConnectivity(connectivity);
