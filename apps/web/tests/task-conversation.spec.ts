@@ -2012,6 +2012,7 @@ test("a turn that no agent could answer lets an administrator choose one in the 
       .toBeInViewport({ ratio: 1 });
     await expect(page.getByRole("link", { name: "More in Default agents" }))
       .toBeInViewport({ ratio: 1 });
+    await windowStill(page, "task-conversation-no-answerer-popover");
   }
   await still(page, "task-conversation-no-answerer-picker");
   await page.getByRole("button", { name: "Save", exact: true }).click();
