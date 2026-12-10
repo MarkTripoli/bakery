@@ -1,6 +1,35 @@
 import type { Locator, Page } from "@playwright/test";
 import { canvasSettled } from "./canvas-settled.ts";
 
+async function growWindow(page: Page): Promise<void> {
+  const hidden = await page.evaluate(() => {
+    let extra = document.documentElement.scrollHeight -
+      document.documentElement.clientHeight;
+    for (const element of document.querySelectorAll("*")) {
+      const overflow = getComputedStyle(element).overflowY;
+      if (overflow !== "auto" && overflow !== "scroll") continue;
+      extra = Math.max(extra, element.scrollHeight - element.clientHeight);
+    }
+    return extra;
+  });
+  const size = page.viewportSize();
+  if (hidden > 0 && size !== null) {
+    await page.setViewportSize({
+      width: size.width,
+      height: Math.min(size.height + hidden, 6000),
+    });
+  }
+}
+
+export async function wideWindow(page: Page): Promise<void> {
+  const width = page.viewportSize()?.width ?? 0;
+  if (width > 743) await page.setViewportSize({ width: 1440, height: 1500 });
+}
+
+export async function fitWindow(page: Page): Promise<void> {
+  await growWindow(page);
+}
+
 /**
  * Evidence stills for a pull request: when BAKERY_STILLS_DIR is set, the page
  * (or `target`, when the change is one card) is written there twice, as
@@ -30,29 +59,9 @@ export async function still(
   if (!phone) {
     await page.setViewportSize({ width, height: target ? 3200 : 1500 });
   }
-  // The shell is as tall as the window and scrolls inside: grow the window by
-  // what its scrolling panes hide, so the sidebar and the page end together.
-  if (target === undefined && options.scrollTo === undefined) {
-    const hidden = await page.evaluate(() => {
-      // A page that scrolls as a whole hides what is below the window too.
-      let extra = document.documentElement.scrollHeight -
-        document.documentElement.clientHeight;
-      for (const element of document.querySelectorAll("*")) {
-        const overflow = getComputedStyle(element).overflowY;
-        if (overflow !== "auto" && overflow !== "scroll") continue;
-        extra = Math.max(extra, element.scrollHeight - element.clientHeight);
-      }
-      return extra;
-    });
-    if (hidden > 0) {
-      const size = page.viewportSize();
-      if (size !== null) {
-        await page.setViewportSize({
-          width: size.width,
-          height: Math.min(size.height + hidden, 6000),
-        });
-      }
-    }
+  const cardOpen = await page.getByRole("dialog").count() > 0;
+  if (target === undefined && options.scrollTo === undefined && !cardOpen) {
+    await growWindow(page);
   }
   if (options.scrollTo === undefined) {
     await page.evaluate(() => {

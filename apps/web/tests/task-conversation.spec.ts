@@ -16,7 +16,7 @@ import { registerPageHealth } from "./helpers/page-health.ts";
 import { firstRender } from "./helpers/first-render.ts";
 import { createHash } from "node:crypto";
 import { shot } from "./helpers/real-api.ts";
-import { still, windowStill } from "./helpers/stills.ts";
+import { fitWindow, still, wideWindow, windowStill } from "./helpers/stills.ts";
 import { DEMO_WEBM } from "./helpers/media-fixtures.ts";
 
 const UNEXPLAINED =
@@ -968,11 +968,6 @@ const sentReference = (
   ...extra,
 });
 
-const wide = async (page: Page) => {
-  const width = page.viewportSize()?.width ?? 0;
-  if (width > 743) await page.setViewportSize({ width: 1440, height: 1500 });
-};
-
 const everyKindBrief = () =>
   world({
     canWrite: true,
@@ -1085,7 +1080,7 @@ const taggedBrief = () =>
   });
 
 test("the brief shows what was tagged as chips, never as markers", async ({ page }) => {
-  await wide(page);
+  await wideWindow(page);
   await open(page, taggedBrief());
   await expect(brief(page).getByRole("button")).toHaveCount(6);
   await expect(page.getByText("[ref:")).toHaveCount(0);
@@ -1124,8 +1119,9 @@ test("when the tags did not load, Edit says why and Try again brings the chips b
 });
 
 test("a chip opens a card with what the agent got, and Escape closes it", async ({ page }) => {
-  await wide(page);
+  await wideWindow(page);
   await open(page, taggedBrief());
+  await fitWindow(page);
   await brief(page).getByRole("button", { name: /GitHub issue #88/ }).click();
   const card = page.getByRole("dialog");
   await expect(card).toContainText("What the agent got");
@@ -1146,14 +1142,18 @@ test("a chip opens a card with what the agent got, and Escape closes it", async 
 });
 
 test("a reference Bakery could not read says why, and the card says the agent got only the link", async ({ page }) => {
-  await wide(page);
+  await wideWindow(page);
   await open(page, taggedBrief());
+  await fitWindow(page);
   await brief(page).getByRole("button", { name: /Jira issue SHOP-381/ })
     .click();
   await expect(page.getByRole("dialog")).toContainText(
     "Bakery couldn't read this: no connected Jira account can see it.",
   );
   await expect(page.getByRole("dialog")).toContainText("Only the link.");
+  await expect(page.getByRole("dialog")).toContainText(
+    "Checked when you sent the message, 9 minutes ago",
+  );
   await expect(page.getByRole("dialog")).not.toContainText(
     "The agent got only the link",
   );
@@ -1167,8 +1167,9 @@ test("a reference Bakery could not read says why, and the card says the agent go
 });
 
 test("every kind of reference, readable or not, opens a card that says what the agent got", async ({ page }) => {
-  await wide(page);
+  await wideWindow(page);
   await open(page, everyKindBrief());
+  await fitWindow(page);
   await expect(brief(page).getByRole("button")).toHaveCount(8);
   await expect(page.getByText("[ref:")).toHaveCount(0);
   await still(page, "task-brief-kinds");
@@ -1229,6 +1230,11 @@ test("every kind of reference, readable or not, opens a card that says what the 
     const dialog = page.getByRole("dialog");
     await expect(dialog).toContainText(noun);
     await expect(dialog).toContainText(text);
+    await expect(dialog).toContainText(
+      index < 4
+        ? "Read when you sent the message, 9 minutes ago"
+        : "Checked when you sent the message, 9 minutes ago",
+    );
     await expect(dialog.getByRole("link", { name: action })).toHaveAttribute(
       "href",
       href,
@@ -1249,7 +1255,7 @@ test("every kind of reference, readable or not, opens a card that says what the 
 });
 
 test("moving a locked tagged brief to the message box carries each reference as its link, skill or name", async ({ page }) => {
-  await wide(page);
+  await wideWindow(page);
   const state = await open(page, taggedBrief());
   const message = page.getByRole("textbox", { name: "Message this task" });
   await editBrief(page).click();
@@ -1280,6 +1286,7 @@ test("a skill or a connected server opens a card with no action", async ({ page 
 });
 
 test("editing a tagged brief keeps its chips and the text around them", async ({ page }) => {
+  await wideWindow(page);
   const state = await open(page, taggedBrief());
   await editBrief(page).click();
   const editor = brief(page).getByRole("textbox", { name: "Brief" });
@@ -1348,6 +1355,7 @@ const tenReferences = () =>
   });
 
 test("ten references wrap as whole chips and the long title is cut, not the number", async ({ page }) => {
+  await wideWindow(page);
   await open(page, tenReferences());
   const chips = brief(page).getByRole("button").filter({
     hasNotText: "Edit title and brief",
@@ -1369,8 +1377,9 @@ test("ten references wrap as whole chips and the long title is cut, not the numb
 });
 
 test("a chip is reached with Tab and opens its card with Enter", async ({ page }) => {
-  await wide(page);
+  await wideWindow(page);
   await open(page, taggedBrief());
+  await fitWindow(page);
   const first = brief(page).getByRole("button", { name: /GitHub issue #88/ });
   await expect(async () => {
     await first.focus();
@@ -1389,8 +1398,9 @@ test("a chip is reached with Tab and opens its card with Enter", async ({ page }
 });
 
 test("every kind of chip opens its own card", async ({ page }) => {
-  await wide(page);
+  await wideWindow(page);
   await open(page, taggedBrief());
+  await fitWindow(page);
   for (
     const [name, kind] of [
       [/GitHub issue #88/, "github-issue"],
@@ -1409,7 +1419,7 @@ test("every kind of chip opens its own card", async ({ page }) => {
 });
 
 test("a tagged brief locked by a run keeps its chips and says why", async ({ page }) => {
-  await wide(page);
+  await wideWindow(page);
   const state = await open(page, taggedBrief());
   await editBrief(page).click();
   await startRunElsewhere(page, state);

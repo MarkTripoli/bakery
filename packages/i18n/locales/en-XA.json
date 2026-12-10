@@ -10295,5 +10295,6 @@
   "tasks.conversation.brief.gotLink": "⟦Ôñļÿ ŧĥë ļïñķ. ŧë⟧",
   "tasks.conversation.brief.reasonNoAccess": "⟦Ɓàķëŕÿ çôûļðñ'ŧ ŕëàð ŧĥïš: ñô çôññëçŧëð {provider} àççôûñŧ çàñ šëë ïŧ. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧë⟧",
   "tasks.conversation.brief.reasonNotFound": "⟦{provider} šàÿš ŧĥïš ðôëšñ'ŧ ëẋïšŧ. ŧëšŧ çôþÿŧ⟧",
-  "tasks.conversation.brief.reasonUnavailable": "⟦{provider} ðïðñ'ŧ àñšŵëŕ ŵĥëñ ÿôû šëñŧ ŧĥë ɱëššàĝë. ŧëšŧ çôþÿ ŧëšŧŧ⟧"
+  "tasks.conversation.brief.reasonUnavailable": "⟦{provider} ðïðñ'ŧ àñšŵëŕ ŵĥëñ ÿôû šëñŧ ŧĥë ɱëššàĝë. ŧëšŧ çôþÿ ŧëšŧŧ⟧",
+  "tasks.conversation.brief.checkedAt": "⟦Çĥëçķëð ŵĥëñ ÿôû šëñŧ ŧĥë ɱëššàĝë, {when} ŧëšŧ çôþÿ ŧë⟧"
 }

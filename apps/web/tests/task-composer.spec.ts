@@ -11,7 +11,7 @@ import {
   mockAuthenticatedSession,
   mockUserPreferences,
 } from "./helpers/mock-session.ts";
-import { still } from "./helpers/stills.ts";
+import { still, wideWindow } from "./helpers/stills.ts";
 import { quietTaskReads } from "./helpers/quiet-task-reads.ts";
 import { expectScene } from "./helpers/scene.ts";
 import { goOffline } from "./helpers/go-offline.ts";
@@ -3823,6 +3823,7 @@ test("a pasted GitHub link becomes a chip that resolves to its title and is sent
 });
 
 test("a pasted repository link becomes a chip with the repository name and its service icon", async ({ page }) => {
+  await wideWindow(page);
   const resolving = await mockResolve(page);
   await startSkillPrompt(page);
   const editor = field.description(page);

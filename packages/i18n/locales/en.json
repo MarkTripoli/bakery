@@ -4173,6 +4173,7 @@
   "tasks.conversation.brief.kindSkill": "Skill · {version}",
   "tasks.conversation.brief.nameUnavailable": "{noun} {key}, unavailable",
   "tasks.conversation.brief.readAt": "Read when you sent the message, {when}",
+  "tasks.conversation.brief.checkedAt": "Checked when you sent the message, {when}",
   "tasks.conversation.brief.reasonNoAccess": "Bakery couldn't read this: no connected {provider} account can see it.",
   "tasks.conversation.brief.reasonNotFound": "{provider} says this doesn't exist.",
   "tasks.conversation.brief.reasonUnavailable": "{provider} didn't answer when you sent the message.",

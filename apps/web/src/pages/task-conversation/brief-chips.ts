@@ -129,7 +129,12 @@ function readNoter(
   return (item) => {
     const fetched = new Date(item.fetchedAt);
     return {
-      text: t("tasks.conversation.brief.readAt", { when: ago(fetched) }),
+      text: t(
+        item.status === "read"
+          ? "tasks.conversation.brief.readAt"
+          : "tasks.conversation.brief.checkedAt",
+        { when: ago(fetched) },
+      ),
       title: absolute.format(fetched),
     };
   };
