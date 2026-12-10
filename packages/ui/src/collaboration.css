@@ -156,6 +156,33 @@
     > div:has(.ui-inline--stack) {
     flex-basis: 100%;
   }
+  .ui-run-timeline--detailed .ui-run-timeline__event:has([data-transcript]) {
+    align-items: start;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .ui-run-timeline--detailed
+    .ui-run-timeline__event:has([data-transcript])
+    > div {
+    display: contents;
+  }
+  .ui-run-timeline--detailed
+    .ui-run-timeline__event:has([data-transcript])
+    > div > * {
+    grid-column: 1 / -1;
+  }
+  .ui-run-timeline--detailed
+    .ui-run-timeline__event:has([data-transcript])
+    > div > strong {
+    grid-column: 1;
+    grid-row: 1;
+  }
+  .ui-run-timeline--detailed
+    .ui-run-timeline__event:has([data-transcript])
+    > time {
+    grid-column: 2;
+    grid-row: 1;
+  }
 }
 .ui-run-timeline__connectivity:not(:empty) {
   background: var(--bg-amber-soft);
@@ -3191,6 +3218,66 @@ button.ui-activity-line__row:hover {
 }
 [data-ui-region="tool-preview"] .ui-code-block {
   text-align: start;
+}
+[data-ui-region="tool-simulator"] {
+  flex: 1 1 auto;
+  min-block-size: var(--space-0);
+  padding: var(--space-3) var(--space-4);
+}
+[data-ui-region="tool-panel"].ui-sheet [data-ui-region="tool-simulator"] {
+  padding-inline: var(--space-0);
+}
+[data-ui-region="tool-simulator"] .ui-code-block,
+[data-ui-region="tool-simulator-howto"] {
+  text-align: start;
+}
+[data-ui-region="tool-simulator-howto"] {
+  justify-self: center;
+}
+[data-ui-region="tool-simulator-starting"] .ui-empty-state__icon .ui-spinner {
+  block-size: var(--space-8);
+  border-color: var(--ink-ghost);
+  border-block-start-color: var(--ink-primary);
+  inline-size: var(--space-8);
+}
+[data-ui-region="tool-simulator-ready"] {
+  flex: 1 1 auto;
+  min-block-size: var(--space-0);
+}
+[data-ui-region="tool-simulator-ready"] > .ui-inline {
+  align-items: center;
+  flex-direction: row;
+  flex-wrap: nowrap;
+  min-inline-size: var(--space-0);
+}
+[data-ui-region="tool-simulator-ready"] > .ui-inline > .ui-inline:first-child {
+  min-inline-size: var(--space-0);
+}
+[data-ui-region="tool-simulator"]
+  .ui-empty-state--centered
+  .ui-empty-state__icon {
+  background: var(--muted);
+  border-radius: var(--radius-lg);
+  padding: var(--space-3);
+}
+[data-ui-region="tool-simulator"]
+  [data-ui-region="tool-simulator-failed"]
+  .ui-empty-state__icon,
+[data-ui-region="tool-simulator"]
+  [data-ui-region="tool-simulator-error"]
+  .ui-empty-state__icon {
+  background: var(--bg-danger-soft);
+  color: var(--status-red);
+}
+[data-ui-region="tool-simulator"] .ui-feedback-action .ui-inline {
+  justify-content: center;
+}
+[data-ui-region="tool-simulator"] .ui-code-block {
+  background: transparent;
+  border: var(--border-default) solid var(--border);
+  border-radius: var(--radius-lg);
+  color: var(--ink-secondary);
+  font: var(--type-data);
 }
 [data-ui-region="tool-preview-starting"] .ui-spinner {
   block-size: var(--space-6);

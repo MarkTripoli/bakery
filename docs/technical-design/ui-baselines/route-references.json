@@ -3743,6 +3743,20 @@
       ]
     },
     {
+      "routeId": "issues-redirect",
+      "path": "/issues",
+      "status": "no-mock",
+      "rationale": "Redirect to the same address under /tasks/issues, kept so an existing bookmark or link to the old Issues address does not dead-end (#1424). It renders no UI of its own, so there is no artboard to match.",
+      "frames": []
+    },
+    {
+      "routeId": "issues-redirect-deep",
+      "path": "/issues/$",
+      "status": "no-mock",
+      "rationale": "Redirect to the same address under /tasks/issues, kept so an existing bookmark or link to the old Issues address does not dead-end (#1424). It renders no UI of its own, so there is no artboard to match.",
+      "frames": []
+    },
+    {
       "routeId": "clients-redirect",
       "path": "/settings/clients",
       "status": "no-mock",
@@ -5209,49 +5223,49 @@
     },
     {
       "routeId": "issues",
-      "path": "/issues",
+      "path": "/tasks/issues",
       "status": "no-mock",
       "rationale": "The Issues list is the organization's saved copy of GitHub issues with their readiness, organization-scoped API data. Paper has no mock for an issue list; design-ux's UX design on #56 is the reference.",
       "frames": []
     },
     {
       "routeId": "batches",
-      "path": "/issues/batches",
+      "path": "/tasks/issues/batches",
       "status": "no-mock",
       "rationale": "The list of batches, one row per batch, is designed with mocks in design-ux's UX design, revision 2, on #58; the mocks are PNGs on the pr-evidence branch, and Paper has no frame for it.",
       "frames": []
     },
     {
       "routeId": "batch-new",
-      "path": "/issues/batches/new",
+      "path": "/tasks/issues/batches/new",
       "status": "no-mock",
       "rationale": "The start page, with its plain summary beside the form, is designed with a mock in design-ux's UX design, revision 2, on #58; Paper has no frame for it.",
       "frames": []
     },
     {
       "routeId": "batch-detail",
-      "path": "/issues/batches/$batchId",
+      "path": "/tasks/issues/batches/$batchId",
       "status": "no-mock",
       "rationale": "A batch's page, with its banner, three meters and issues table, is designed with mocks in design-ux's UX design, revision 2, on #58; Paper has no frame for it.",
       "frames": []
     },
     {
       "routeId": "issue-detail",
-      "path": "/issues/$issueId",
+      "path": "/tasks/issues/$issueId",
       "status": "no-mock",
       "rationale": "One issue's saved copy with its Can Bakery start this? card, dependencies and Start work confirmation is designed in the part 2 design comment on #56 (design-ux); no Paper frame exists for it.",
       "frames": []
     },
     {
       "routeId": "issue-settings",
-      "path": "/issues/settings",
+      "path": "/tasks/issues/settings",
       "status": "no-mock",
       "rationale": "The list of connected repositories and their issue settings is designed in words in design-ux's UX design on #69 (the settings page itself is mocked; the list is not); Paper has no frame for it.",
       "frames": []
     },
     {
       "routeId": "issue-settings-detail",
-      "path": "/issues/settings/$sourceId",
+      "path": "/tasks/issues/settings/$sourceId",
       "status": "no-mock",
       "rationale": "One repository's issue settings follow design-ux's mocked page in the UX design on #69 (light theme, example data); the mock is a design reference, not a Paper frame, so no golden is invented here.",
       "frames": []

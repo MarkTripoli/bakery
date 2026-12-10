@@ -17754,13 +17754,19 @@ const transportSchemas = {
           "type": "enum",
           "required": true,
           "nullable": true,
-          "description": "Why the preview could not start; null while phase is starting.",
+          "description": "Why the preview or emulator could not start; null while phase is starting.",
           "enum": [
             "checkout_failed",
             "port_not_found",
             "command_exited",
             "tunnel_failed",
-            "register_failed"
+            "register_failed",
+            "kvm_missing",
+            "emulator_missing",
+            "adb_missing",
+            "avd_missing",
+            "boot_timeout",
+            "emulator_exited"
           ]
         },
         {
@@ -17792,6 +17798,28 @@ const transportSchemas = {
             "max": 65535
           },
           "description": "The local port found for the dev server so far, or null while none is found."
+        },
+        {
+          "name": "step",
+          "type": "enum",
+          "required": false,
+          "nullable": true,
+          "description": "For an emulator start, the step the worker is on: boot, install or open; omitted or null for a web preview.",
+          "enum": [
+            "boot",
+            "install",
+            "open"
+          ]
+        },
+        {
+          "name": "device",
+          "type": "string",
+          "required": false,
+          "nullable": true,
+          "bounds": {
+            "maxLength": 100
+          },
+          "description": "For an emulator start, the name of the virtual device the worker booted, such as Pixel 9 Android 16; omitted or null for a web preview."
         },
         {
           "name": "workerSessionId",
@@ -44188,6 +44216,7 @@ const transportSchemas = {
         "defaultCommand",
         "defaultSource",
         "defaultReadable",
+        "defaultObservedAt",
         "port",
         "updatedAt",
         "updatedByName"
@@ -44200,6 +44229,7 @@ const transportSchemas = {
         "defaultCommand": "string|null",
         "defaultSource": "enum(package.json|deno.json)|null",
         "defaultReadable": "boolean",
+        "defaultObservedAt": "timestamp|null",
         "port": "integer|null",
         "updatedAt": "timestamp|null",
         "updatedByName": "string|null"
@@ -44208,6 +44238,7 @@ const transportSchemas = {
         "command",
         "defaultCommand",
         "defaultSource",
+        "defaultObservedAt",
         "port",
         "updatedAt",
         "updatedByName"
@@ -44221,6 +44252,7 @@ const transportSchemas = {
         "defaultCommand": "The command read from the repository files, such as pnpm dev, or null when the files have no dev script or could not be read.",
         "defaultSource": "The file the default came from, package.json or deno.json, or null when there is no default.",
         "defaultReadable": "False when package.json could not be read at the latest inspection, so a default may exist that Bakery could not see.",
+        "defaultObservedAt": "When Bakery last read the repository files for a default, or null when it never has, so nothing is known about a default yet.",
         "port": "The port an admin set, or null when Bakery finds it automatically.",
         "updatedAt": "When an admin last saved the setting, or null when none has.",
         "updatedByName": "Display name of the admin who last saved the setting; null when none has or the name is unknown."
@@ -45111,6 +45143,9 @@ const transportSchemas = {
         "taskId",
         "runId",
         "status",
+        "kind",
+        "step",
+        "device",
         "failureCode",
         "failureDetail",
         "logTail",
@@ -45129,7 +45164,7 @@ const transportSchemas = {
         "taskId": "uuid",
         "runId": "uuid",
         "status": "enum(starting|ready|failed|stopped)",
-        "failureCode": "enum(checkout_failed|port_not_found|command_exited|tunnel_failed|register_failed|job_failed|machine_offline)|null",
+        "failureCode": "enum(checkout_failed|port_not_found|command_exited|tunnel_failed|register_failed|job_failed|machine_offline|kvm_missing|emulator_missing|adb_missing|avd_missing|boot_timeout|emulator_exited)|null",
         "failureDetail": "string|null",
         "logTail": "string",
         "command": "string",
@@ -45140,21 +45175,26 @@ const transportSchemas = {
         "machineName": "string",
         "createdAt": "timestamp",
         "updatedAt": "timestamp",
-        "version": "integer"
+        "version": "integer",
+        "kind": "enum(web|simulator)",
+        "step": "enum(boot|install|open)|null",
+        "device": "string|null"
       },
       "nullableFields": [
         "failureCode",
         "failureDetail",
         "port",
-        "previewId"
+        "previewId",
+        "step",
+        "device"
       ],
-      "description": "One start of a task's live preview: the command Bakery ran on the task's machine, how far it has got and, once it is up, the preview to open. It is private to people who can read the task.",
+      "description": "One start of a task's live preview or Android emulator: the command Bakery ran on the task's machine, how far it has got and, once it is up, the preview to open. It is private to people who can read the task.",
       "fieldDescriptions": {
         "id": "Stable UUID identifying this start.",
         "taskId": "The task whose preview this is.",
         "runId": "The task's run that the preview shows the work of.",
         "status": "starting while the machine checks out the commit, runs the command and finds the port; ready once the preview is registered and open; failed with a failureCode when it could not come up or the machine went away; stopped when a person or the time limit ended it.",
-        "failureCode": "Why it failed: the checkout failed, no port was found within 60 seconds, the command exited, the tunnel or the registration failed, the job failed for another reason, or the machine is offline. Null unless status is failed.",
+        "failureCode": "Why it failed: the checkout failed, no port was found within 60 seconds, the command exited, the tunnel or the registration failed, the job failed for another reason, or the machine is offline. Null unless status is failed. For a simulator start the code can also name the missing piece: KVM, the Android emulator, adb or the virtual device, a boot that did not finish, or an emulator that exited.",
         "failureDetail": "One plain sentence about the failure, such as the exit code of the command; null unless status is failed.",
         "logTail": "The last output of the dev command, at most 8 KiB, so a person can see why it is slow or why it failed.",
         "command": "The command that was run, as stored when the start was requested.",
@@ -45165,7 +45205,44 @@ const transportSchemas = {
         "machineName": "That machine's name as the organization knows it now.",
         "createdAt": "UTC timestamp when the start was requested.",
         "updatedAt": "UTC timestamp of the latest change.",
-        "version": "Optimistic-concurrency version of the start."
+        "version": "Optimistic-concurrency version of the start.",
+        "kind": "web for a task's dev-server preview, simulator for the Android emulator started from the Simulator tab.",
+        "step": "For a simulator start that is starting, the step it is on: boot, install or open; null otherwise.",
+        "device": "The virtual device a simulator start booted, such as Pixel 9 Android 16; null for a web preview or before the emulator is chosen."
+      }
+    },
+    "SimulatorOverview": {
+      "fields": [
+        "availability",
+        "setupReason",
+        "machineId",
+        "machineName",
+        "busyTaskId",
+        "start"
+      ],
+      "fieldTypes": {
+        "availability": "enum(ready|needs_setup|offline|other_task|no_repository|no_run|archived)",
+        "setupReason": "enum(kvm_missing|emulator_missing|adb_missing|avd_missing|unreported)|null",
+        "machineId": "uuid|null",
+        "machineName": "string|null",
+        "busyTaskId": "uuid|null",
+        "start": "PreviewStart|null"
+      },
+      "nullableFields": [
+        "setupReason",
+        "machineId",
+        "machineName",
+        "busyTaskId",
+        "start"
+      ],
+      "description": "What a person can do with the Simulator tab of one task: whether its machine can start an Android emulator now, why not, and the latest emulator start. It is private to people who can read the task.",
+      "fieldDescriptions": {
+        "availability": "ready when the task's machine can start an emulator now; needs_setup when it has not reported a working emulator; offline when it is not answering; other_task when another task's emulator is running on it; no_repository, no_run or archived when the task has nothing to build an app from.",
+        "setupReason": "When availability is needs_setup, what the machine is missing: KVM, the Android emulator, adb or a virtual device; unreported when the machine has not said. Null otherwise.",
+        "machineId": "The machine that ran the task's latest run, which the emulator would run on; null when the task has none.",
+        "machineName": "That machine's name as the organization knows it now; null when machineId is null.",
+        "busyTaskId": "When availability is other_task, the task whose emulator is running there, so the page can link to it when the viewer can read it; null otherwise.",
+        "start": "The task's latest emulator start, or null when none was ever requested."
       }
     }
   },
@@ -46938,13 +47015,15 @@ const transportSchemas = {
         "repositoryId": "uuid",
         "revision": "string<=64bytes",
         "command": "string<=500bytes",
-        "port": "integer|null"
+        "port": "integer|null",
+        "kind": "enum(web|simulator)",
+        "device": "string<=100bytes|null"
       },
       "outputFields": {
         "reason": "enum(time_limit|stopped)"
       },
       "capabilities": [],
-      "description": "Runs the dev command of a task's preview on the machine that ran the task. The worker checks out the commit, starts the command, finds the port, opens the preview tunnel first and registers the preview only after the tunnel is open, then holds the lease until a person stops it or four hours pass. Standalone job pinned to one machine, never a workflow step."
+      "description": "Runs the dev command of a task's preview on the machine that ran the task. The worker checks out the commit, starts the command, finds the port, opens the preview tunnel first and registers the preview only after the tunnel is open, then holds the lease until a person stops it or four hours pass. Standalone job pinned to one machine, never a workflow step. With kind simulator the worker boots an Android emulator instead of running a command, reports the boot, install and open steps, opens the preview tunnel to a local screenshot server and registers it, then holds the lease until a person stops it or four hours pass; only one emulator runs on a machine at a time."
     }
   },
   "workerEvents": {

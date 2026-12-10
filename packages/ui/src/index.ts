@@ -236,6 +236,7 @@ export * from "./molecules/PresenceRow.tsx";
 export * from "./molecules/SuggestionCard.tsx";
 export * from "./molecules/HelpTip.tsx";
 export * from "./molecules/Disclosure.tsx";
+export * from "./molecules/DeviceScreen.tsx";
 export * from "./molecules/Tooltip.tsx";
 export * from "./molecules/UserMenu.tsx";
 export * from "./molecules/WorkspaceSwitcher.tsx";

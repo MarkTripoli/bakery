@@ -12,7 +12,7 @@ import { useShellViewport } from "../app/responsive.ts";
 import { useProtectedScope } from "../app/query-scope-context.tsx";
 import { useSession } from "../app/session-context.tsx";
 import { useI18n } from "../i18n/I18nProvider.tsx";
-import { ShellActiveNavigation, ShellSlot } from "../shell/shell-slots.tsx";
+import { ShellActiveNavigation } from "../shell/shell-slots.tsx";
 import {
   currentIssue,
   dollars,
@@ -28,13 +28,9 @@ import { LoadFailed, LoadingArea } from "../shell/offline-read.tsx";
 
 /** Batches are read 25 at a time. */
 const PAGE_SIZE = 25;
-const BATCHES_PATH = "/issues/batches";
-const NEW_BATCH_PATH = "/issues/batches/new";
+const BATCHES_PATH = "/tasks/issues/batches";
+const NEW_BATCH_PATH = "/tasks/issues/batches/new";
 
-/**
- * `/issues/batches`: one row per batch, newest first, for the whole
- * organization or one repository kept in the address.
- */
 export function BatchesListPage() {
   const api = useBakeryApi();
   const scope = useProtectedScope();
@@ -79,7 +75,10 @@ export function BatchesListPage() {
   };
 
   const open = (id: string) =>
-    void navigate({ to: "/issues/batches/$batchId", params: { batchId: id } });
+    void navigate({
+      to: "/tasks/issues/batches/$batchId",
+      params: { batchId: id },
+    });
   const startBatch = () =>
     void navigate({
       to: NEW_BATCH_PATH,
@@ -345,39 +344,16 @@ export function BatchesListPage() {
 
   return (
     <>
-      <ShellActiveNavigation id="issues" />
+      <ShellActiveNavigation id="work" />
       <BatchBreadcrumbs />
-      {startButton !== null && !phone
-        ? <ShellSlot name="actions">{startButton}</ShellSlot>
-        : null}
       <UI.Stack gap="spacious" data-testid="batches-page">
         <UI.PageHeader
           variant="list"
           flush
-          actionsLayout="inline"
+          heroActions
           title={translate("batches.title" as never)}
           subtitle={translate("batches.description" as never)}
-          actions={startButton !== null && phone ? startButton : null}
-        />
-        <UI.Tabs
-          aria-label={translate("issues.tabs.label" as never)}
-          variant="route"
-          selectedId="batches"
-          onSelect={(id) => {
-            if (id === "issues") void navigate({ to: "/issues" });
-          }}
-          tabs={[
-            {
-              id: "issues",
-              label: translate("issues.tabs.issues" as never),
-              content: null,
-            },
-            {
-              id: "batches",
-              label: translate("batches.link" as never),
-              content: null,
-            },
-          ]}
+          actions={startButton}
         />
         {forbidden ? null : toolbar}
         {body}

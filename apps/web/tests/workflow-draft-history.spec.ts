@@ -84,9 +84,7 @@ const panel = (page: Page) =>
   page.getByRole("complementary", { name: "Draft history" });
 const history = {
   click: async (page: Page) => {
-    if ((page.viewportSize()?.width ?? 0) < 600) {
-      await page.getByRole("button", { name: "More", exact: true }).click();
-    }
+    await page.getByRole("button", { name: "More", exact: true }).click();
     await page.getByRole("button", { name: "History", exact: true }).click();
   },
 };

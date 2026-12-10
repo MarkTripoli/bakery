@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import { assertEquals } from "../helpers/assert.ts";
 import {
+  exitCodeOf,
   lastLines,
   pollsWhileStarting,
   previewPanelOf,
@@ -16,6 +17,7 @@ const command = (over: Record<string, unknown> = {}) =>
     commandSource: "default",
     defaultCommand: "pnpm dev",
     defaultReadable: true,
+    defaultObservedAt: "2026-12-01T12:00:00.000Z",
     port: null,
     ...over,
   }) as never;
@@ -57,7 +59,7 @@ test("with no preview yet the panel offers the command in force", () => {
         command: command({ commandSource: "none", defaultCommand: null }),
       }),
     ),
-    { kind: "noCommand", readable: true },
+    { kind: "noCommand", defaultRead: "read" },
   );
   assertEquals(
     previewPanelOf(
@@ -69,7 +71,20 @@ test("with no preview yet the panel offers the command in force", () => {
         }),
       }),
     ),
-    { kind: "noCommand", readable: false },
+    { kind: "noCommand", defaultRead: "unreadable" },
+  );
+  assertEquals(
+    previewPanelOf(
+      reads({
+        command: command({
+          commandSource: "none",
+          defaultCommand: null,
+          defaultReadable: false,
+          defaultObservedAt: null,
+        }),
+      }),
+    ),
+    { kind: "noCommand", defaultRead: "unseen" },
   );
 });
 
@@ -125,4 +140,10 @@ test("the log shows its last lines without trailing blanks", () => {
   assertEquals(lastLines("a\nb\nc\n\n", 2), "b\nc");
   assertEquals(lastLines("a\r\nb", 5), "a\nb");
   assertEquals(lastLines("", 3), "");
+});
+
+test("the exit code is read from the worker's detail and is absent when unknown", () => {
+  assertEquals(exitCodeOf("The command exited with code 137."), 137);
+  assertEquals(exitCodeOf("The command stopped before it was ready."), null);
+  assertEquals(exitCodeOf(null), null);
 });

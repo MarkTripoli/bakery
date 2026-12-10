@@ -2350,15 +2350,17 @@ test("the viewer shows SVG and HTML as text and never renders them", async ({ pa
   expect(await page.evaluate(() => "ran" in window)).toBe(false);
 });
 
+function pngChunk(type: string, data: Buffer): Buffer {
+  const body = Buffer.concat([Buffer.from(type), data]);
+  const frame = Buffer.alloc(body.length + 8);
+  frame.writeUInt32BE(data.length, 0);
+  body.copy(frame, 4);
+  frame.writeUInt32BE(crc32(body), body.length + 4);
+  return frame;
+}
+
 function blankPng(width: number, height: number): Buffer {
-  const chunk = (type: string, data: Buffer) => {
-    const body = Buffer.concat([Buffer.from(type), data]);
-    const frame = Buffer.alloc(body.length + 8);
-    frame.writeUInt32BE(data.length, 0);
-    body.copy(frame, 4);
-    frame.writeUInt32BE(crc32(body), body.length + 4);
-    return frame;
-  };
+  const chunk = pngChunk;
   const header = Buffer.alloc(13);
   header.writeUInt32BE(width, 0);
   header.writeUInt32BE(height, 4);
@@ -3502,6 +3504,9 @@ function previewStart(over: Record<string, unknown> = {}) {
     taskId: id,
     runId,
     status: "starting",
+    kind: "web",
+    step: null,
+    device: null,
     failureCode: null,
     failureDetail: null,
     logTail: "",
@@ -3529,11 +3534,13 @@ const readyStart = () =>
 async function openPreviewTab(
   page: Page,
   options: {
-    command?: "default" | "none" | "unreadable" | "custom";
+    command?: "default" | "none" | "unreadable" | "unseen" | "custom";
     start?: () => Record<string, unknown> | null;
     onStart?: (status: number) => Record<string, unknown> | null;
     startRefusal?: { status: number; code: string; reason: string };
     accessStatus?: number;
+    accessReason?: string;
+    role?: "admin" | "member";
     stopStatus?: number;
   } = {},
 ) {
@@ -3541,7 +3548,10 @@ async function openPreviewTab(
   await page.setViewportSize(
     phone ? { width: 390, height: 844 } : { width: 1440, height: 900 },
   );
-  await repositoryFixture(page, { previewCommand: options.command });
+  await repositoryFixture(page, {
+    previewCommand: options.command,
+    role: options.role,
+  });
   await mockSession(page, { runStatus: "completed", steps: [] });
   await page.route(
     `**/v1/tasks/${id}`,
@@ -3598,7 +3608,16 @@ async function openPreviewTab(
   await page.route(`**/v1/previews/${PREVIEW_ID}/access`, (route) => {
     seen.accesses += 1;
     if (seen.accessStatus !== 201) {
-      return route.fulfill(problem(seen.accessStatus, "STATE_CONFLICT"));
+      const refusal = problem(seen.accessStatus, "STATE_CONFLICT");
+      return route.fulfill(
+        options.accessReason === undefined ? refusal : {
+          ...refusal,
+          body: JSON.stringify({
+            ...JSON.parse(refusal.body),
+            reason: options.accessReason,
+          }),
+        },
+      );
     }
     return route.fulfill({
       status: 201,
@@ -3733,25 +3752,87 @@ test("Preview names an exited command and an offline machine", async ({ page }) 
       previewStart({
         status: "failed",
         failureCode: "command_exited",
-        failureDetail: "exit code 1",
+        failureDetail: "The command exited with code 1.",
         logTail: "error: cannot find module 'vite'",
       }),
   });
   await expect(exited.panel).toContainText("The dev server stopped");
+  await expect(exited.panel).toContainText(
+    "stopped on build-box with exit code 1.",
+  );
+  await expect(exited.panel).toContainText(
+    "Find the cause in the last lines, fix it, then start it again.",
+  );
   await expect(exited.panel).toContainText("cannot find module 'vite'");
   await windowStill(page, "task-preview-exited");
 });
 
-test("Preview says the machine is offline", async ({ page }) => {
-  const { panel } = await openPreviewTab(page, {
+test("Preview says the machine is offline and Start again asks once more", async ({ page }) => {
+  const { panel, seen } = await openPreviewTab(page, {
     start: () =>
+      previewStart({ status: "failed", failureCode: "machine_offline" }),
+    onStart: () =>
       previewStart({ status: "failed", failureCode: "machine_offline" }),
   });
   await expect(panel).toContainText(
     "build-box is offline, so the preview can't start.",
   );
-  await expect(panel.getByRole("button")).toHaveCount(0);
+  await expect(panel).toContainText(
+    "When it's back online, start the preview again.",
+  );
+  await expect(panel.getByRole("button")).toHaveCount(1);
   await windowStill(page, "task-preview-offline");
+  await panel.getByRole("button", { name: "Start again" }).click();
+  await expect.poll(() => seen.starts).toBe(1);
+  await expect(panel).toContainText(
+    "build-box is offline, so the preview can't start.",
+  );
+  await expect(panel).toContainText(
+    "Bakery checked again, and it's still offline. When it's back online, start the preview again.",
+  );
+  await expect(panel.locator('[data-ui-region="tool-preview-start-failure"]'))
+    .toHaveCount(0);
+  await windowStill(page, "task-preview-offline-after-start-again");
+});
+
+test("Preview reads a failed start with no command without an empty name", async ({ page }) => {
+  const { panel } = await openPreviewTab(page, {
+    start: () =>
+      previewStart({
+        status: "failed",
+        failureCode: "job_failed",
+        command: "",
+      }),
+  });
+  await expect(panel).toContainText(
+    "Something went wrong while starting the dev server on build-box.",
+  );
+  await windowStill(page, "task-preview-failed-no-command");
+});
+
+test("Preview with a repository Bakery has not read yet claims neither a missing script nor a failed read", async ({ page }) => {
+  const { panel } = await openPreviewTab(page, { command: "unseen" });
+  await expect(panel).toContainText(
+    "Bakery hasn't read this repository's package.json yet, so it doesn't know what to run.",
+  );
+  await expect(panel).not.toContainText("has no dev script");
+  await expect(panel).not.toContainText("could not read");
+  await windowStill(page, "task-preview-not-read-yet");
+  await panel.getByRole("button", { name: "Set the command" }).click();
+  await expect(page.getByRole("textbox", { name: "Command" })).toBeVisible();
+});
+
+test("the command form keeps Port under a disclosure of that name and says when to set it", async ({ page }) => {
+  const { panel } = await openPreviewTab(page, { command: "none" });
+  await panel.getByRole("button", { name: "Set the command" }).click();
+  const help =
+    "Bakery finds the port from what the dev server prints and the ports it opens. Set one only if Bakery can't find it. Bakery also passes it to the command as PORT.";
+  await expect(page.getByText("Advanced", { exact: true })).toHaveCount(0);
+  await expect(page.getByText(help)).toBeHidden();
+  await windowStill(page, "task-preview-command-form-port-closed");
+  await page.locator("summary", { hasText: "Port" }).click();
+  await expect(page.getByText(help)).toBeVisible();
+  await windowStill(page, "task-preview-command-form-port-open");
 });
 
 test("Preview with no command asks an administrator to set one and opens the form", async ({ page }) => {
@@ -3838,6 +3919,34 @@ test("Preview says so when the frame could not be opened and loads it on Try aga
   ).toBeVisible();
   expect(seen.accesses).toBeGreaterThan(failedAccesses);
 });
+
+for (const role of ["admin", "member"] as const) {
+  test(`Preview tells a ${role} the deployment has no preview address, with nothing to retry`, async ({ page }) => {
+    const { panel, seen } = await openPreviewTab(page, {
+      start: readyStart,
+      accessStatus: 409,
+      accessReason: "preview_origin_not_configured",
+      role,
+    });
+    const expected = role === "admin"
+      ? "Previews need a preview address on this Bakery server. Whoever runs the server sets BAKERY_ARTIFACT_PREVIEW_ORIGIN and restarts it."
+      : "Previews aren't turned on for this Bakery yet. Ask an administrator to turn them on.";
+    await expect(panel.getByRole("alert")).toHaveText(expected);
+    await expect(panel.getByRole("button", { name: "Try again" })).toHaveCount(
+      0,
+    );
+    await expect(panel.getByRole("button", { name: "Open in a new tab" }))
+      .toHaveCount(0);
+    await expect(panel.getByRole("alert")).toHaveCount(1);
+    await expect(panel.getByRole("button", { name: "Reload the preview" }))
+      .toHaveCount(0);
+    await expect(panel.getByLabel("Preview width")).toHaveCount(0);
+    await expect(panel.getByText("localhost:5173")).toHaveCount(0);
+    await expect(panel.getByRole("button", { name: "Stop" })).toBeVisible();
+    expect(seen.accesses).toBeGreaterThan(0);
+    await windowStill(page, `task-preview-no-origin-${role}`);
+  });
+}
 
 test("a stop that fails says so, keeps the preview running and can be tried again", async ({ page }) => {
   const { panel, seen } = await openPreviewTab(page, {
@@ -4349,4 +4458,484 @@ test("Send to task is off while the task's own message box refuses messages", as
   await expect(panel.getByText("You can't send messages to this task."))
     .toBeVisible();
   await windowStill(page, "task-chat-send-disabled");
+});
+
+const SIMULATOR_MACHINE_ID = "00000000-0000-4000-8000-0000000007d0";
+const SIMULATOR_PREVIEW_ID = "00000000-0000-4000-8000-0000000007d2";
+const SIMULATOR_OTHER_TASK_ID = "00000000-0000-4000-8000-0000000007d3";
+const SIMULATOR_DEVICE = "Pixel 9 · Android 16";
+
+function phoneScreenPng(width: number, height: number): Buffer {
+  const rows = Buffer.alloc((width * 3 + 1) * height, 255);
+  for (let y = 0; y < height; y += 1) rows[y * (width * 3 + 1)] = 0;
+  const paint = (
+    left: number,
+    top: number,
+    wide: number,
+    tall: number,
+    color: readonly [number, number, number],
+  ) => {
+    for (let y = top; y < Math.min(top + tall, height); y += 1) {
+      for (let x = left; x < Math.min(left + wide, width); x += 1) {
+        const at = y * (width * 3 + 1) + 1 + x * 3;
+        rows[at] = color[0];
+        rows[at + 1] = color[1];
+        rows[at + 2] = color[2];
+      }
+    }
+  };
+  paint(0, 0, width, 24, [255, 255, 255]);
+  paint(16, 40, 120, 18, [30, 41, 59]);
+  paint(16, 68, 90, 8, [148, 163, 184]);
+  paint(16, 96, width - 32, 46, [220, 252, 231]);
+  for (let row = 0; row < 5; row += 1) {
+    paint(16, 160 + row * 52, width - 32, 44, [241, 245, 249]);
+    paint(28, 172 + row * 52, 110, 8, [51, 65, 85]);
+    paint(28, 188 + row * 52, 70, 6, [148, 163, 184]);
+  }
+  const header = Buffer.alloc(13);
+  header.writeUInt32BE(width, 0);
+  header.writeUInt32BE(height, 4);
+  header.writeUInt8(8, 8);
+  header.writeUInt8(2, 9);
+  return Buffer.concat([
+    Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]),
+    pngChunk("IHDR", header),
+    pngChunk("IDAT", deflateSync(rows)),
+    pngChunk("IEND", Buffer.alloc(0)),
+  ]);
+}
+
+function simulatorStart(over: Record<string, unknown> = {}) {
+  return previewStart({
+    kind: "simulator",
+    step: "boot",
+    device: SIMULATOR_DEVICE,
+    command: "android-emulator",
+    machineId: SIMULATOR_MACHINE_ID,
+    machineName: "dev-laptop",
+    ...over,
+  });
+}
+
+function simulatorOverview(over: Record<string, unknown> = {}) {
+  return {
+    availability: "ready",
+    setupReason: null,
+    machineId: SIMULATOR_MACHINE_ID,
+    machineName: "dev-laptop",
+    busyTaskId: null,
+    start: null,
+    ...over,
+  };
+}
+
+const simulatorReady = () =>
+  simulatorOverview({
+    start: simulatorStart({
+      status: "ready",
+      step: null,
+      previewId: SIMULATOR_PREVIEW_ID,
+    }),
+  });
+
+async function openSimulatorTab(
+  page: Page,
+  options: {
+    overview?: () => Record<string, unknown>;
+    onStart?: (count: number) => Record<string, unknown>;
+    startRefusal?: { status: number; code: string; reason: string };
+    holdStop?: Promise<void>;
+    loadFails?: boolean;
+    screenStatus?: number;
+  } = {},
+) {
+  const phone = (page.viewportSize()?.width ?? 1280) <= 743;
+  await page.setViewportSize(
+    phone ? { width: 390, height: 844 } : { width: 1440, height: 900 },
+  );
+  await mockSession(page, { runStatus: "completed", steps: [] });
+  await page.route(
+    `**/v1/tasks/${id}`,
+    (route) => route.fulfill({ json: { ...task, currentRunId: runId } }),
+  );
+  const seen = {
+    starts: 0,
+    stops: 0,
+    accesses: 0,
+    screens: [] as string[],
+    startKeys: [] as string[],
+  };
+  let current = options.overview?.() ?? simulatorOverview();
+  await page.route(
+    `**/v1/tasks/${id}/simulator`,
+    (route) =>
+      options.loadFails
+        ? route.fulfill({
+          status: 503,
+          contentType: "application/problem+json",
+          json: {
+            ...controlProblem(409),
+            status: 503,
+            title: "Unavailable",
+            code: "SERVICE_UNAVAILABLE",
+          },
+        })
+        : route.fulfill({ json: current }),
+  );
+  await page.route(`**/v1/tasks/${id}/simulator/start`, (route) => {
+    seen.starts += 1;
+    seen.startKeys.push(route.request().headers()["idempotency-key"] ?? "");
+    if (options.startRefusal) {
+      return route.fulfill({
+        status: options.startRefusal.status,
+        contentType: "application/problem+json",
+        json: {
+          ...controlProblem(options.startRefusal.status),
+          code: options.startRefusal.code,
+          reason: options.startRefusal.reason,
+        },
+      });
+    }
+    current = options.onStart?.(seen.starts) ??
+      simulatorOverview({ start: simulatorStart() });
+    return route.fulfill({ status: 202, json: current });
+  });
+  await page.route(`**/v1/tasks/${id}/simulator/stop`, async (route) => {
+    seen.stops += 1;
+    await options.holdStop;
+    current = simulatorOverview({
+      start: simulatorStart({ status: "stopped", step: null }),
+    });
+    return route.fulfill({ json: current });
+  });
+  await page.route(`**/v1/previews/${SIMULATOR_PREVIEW_ID}/access`, (route) => {
+    seen.accesses += 1;
+    return route.fulfill({
+      status: 201,
+      json: {
+        grantId: `00000000-0000-4000-8000-0000000008${
+          String(seen.accesses).padStart(2, "0")
+        }`,
+        grant: "g".repeat(43),
+        exchangeUrl: `${PREVIEW_ORIGIN}/exchange`,
+        previewUrl: `${PREVIEW_ORIGIN}/`,
+        expiresAt: new Date(Date.now() + 30_000).toISOString(),
+        sessionSeconds: 3600,
+      },
+    });
+  });
+  const screen = phoneScreenPng(270, 585);
+  await page.context().route(`${PREVIEW_ORIGIN}/**`, (route) => {
+    const url = new URL(route.request().url());
+    if (url.pathname === "/screen.png") {
+      seen.screens.push(url.search);
+      return options.screenStatus
+        ? route.fulfill({ status: options.screenStatus, body: "" })
+        : route.fulfill({
+          status: 200,
+          contentType: "image/png",
+          body: screen,
+        });
+    }
+    return route.fulfill({
+      status: 200,
+      contentType: "text/html",
+      body: "<!doctype html><title>Emulator</title>",
+    });
+  });
+  await quietTaskReads(page);
+  await page.goto(`/tasks/${id}`);
+  await page.getByRole("button", { name: "Simulator" }).first().click();
+  return {
+    seen,
+    panel: page.getByRole("tabpanel", { name: "Simulator" }),
+    setCurrent: (value: Record<string, unknown>) => {
+      current = value;
+    },
+  };
+}
+
+test("Simulator starts the emulator, follows each step to a screenshot, refreshes it and stops", async ({ page }) => {
+  const { seen, panel, setCurrent } = await openSimulatorTab(page);
+  await expect(panel).toContainText("No simulator is running for this task");
+  await expect(panel).toContainText("An iPhone simulator needs a Mac.");
+  await windowStill(page, "task-simulator-empty");
+  await panel.getByRole("button", { name: "Start the Android emulator" })
+    .click();
+  expect(seen.starts).toBe(1);
+  expect(seen.startKeys[0]).not.toBe("");
+  await expect(panel).toContainText(
+    `Starting the ${SIMULATOR_DEVICE} emulator`,
+  );
+  await expect(panel.locator('[data-step="boot"]')).toHaveAttribute(
+    "data-step-state",
+    "running",
+  );
+  await expect(panel.locator('[data-step="install"]')).toHaveAttribute(
+    "data-step-state",
+    "pending",
+  );
+  await windowStill(page, "task-simulator-starting-boot");
+  setCurrent(simulatorOverview({ start: simulatorStart({ step: "install" }) }));
+  await expect(panel.locator('[data-step="boot"]')).toHaveAttribute(
+    "data-step-state",
+    "done",
+    { timeout: 20_000 },
+  );
+  await expect(panel).toContainText("No app from this task yet");
+  await expect(panel.locator('[data-step="open"]')).toHaveAttribute(
+    "data-step-state",
+    "skipped",
+  );
+  await windowStill(page, "task-simulator-starting-install");
+  setCurrent(simulatorReady());
+  await expect(panel).toContainText(
+    /Screenshot from .+\. Refresh to see the latest\./,
+    {
+      timeout: 20_000,
+    },
+  );
+  await expect(panel).toContainText(SIMULATOR_DEVICE);
+  const screenshot = panel.getByRole("img", {
+    name: `Screen of the ${SIMULATOR_DEVICE} emulator`,
+  });
+  await expect(screenshot).toBeVisible();
+  expect(
+    await screenshot.evaluate((image) =>
+      (image as HTMLImageElement).naturalWidth
+    ),
+  ).toBe(270);
+  expect(seen.accesses).toBeGreaterThan(0);
+  expect(seen.screens.length).toBeGreaterThan(0);
+  const screensBefore = seen.screens.length;
+  await expect(panel.getByRole("button", { name: "Rotate" })).toHaveCount(0);
+  await windowStill(page, "task-simulator-ready");
+  await panel.getByRole("button", { name: "Refresh screenshot" }).click();
+  await expect.poll(() => seen.screens.length).toBeGreaterThan(screensBefore);
+  expect(seen.screens.at(-1)).toContain("refresh=");
+  await panel.getByRole("button", { name: "Stop", exact: true }).click();
+  await expect(panel).toContainText("Emulator stopped");
+  await expect(panel).toContainText("Start it again to try the app.");
+  expect(seen.stops).toBe(1);
+  await windowStill(page, "task-simulator-stopped");
+});
+
+test("Simulator dims the screenshot and says Stopping while the stop is in flight", async ({ page }) => {
+  let release!: () => void;
+  const hold = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const { panel } = await openSimulatorTab(page, {
+    overview: simulatorReady,
+    holdStop: hold,
+  });
+  await expect(panel).toContainText("Screenshot from");
+  await panel.getByRole("button", { name: "Stop", exact: true }).click();
+  const stopping = panel.getByRole("button", { name: "Stopping" });
+  await expect(stopping).toBeDisabled();
+  await expect(panel).toContainText("Stopping the emulator.");
+  await expect(panel.locator('[data-ui-component="deviceScreen"]'))
+    .toHaveAttribute("data-state", "dimmed");
+  await windowStill(page, "task-simulator-stopping");
+  release();
+  await expect(panel).toContainText("Emulator stopped");
+});
+
+test("Simulator names why the emulator did not start and starts again", async ({ page }) => {
+  const { seen, panel } = await openSimulatorTab(page, {
+    overview: () =>
+      simulatorOverview({
+        start: simulatorStart({
+          status: "failed",
+          step: null,
+          failureCode: "emulator_missing",
+          logTail: "emulator: command not found",
+        }),
+      }),
+  });
+  await expect(panel).toContainText("The emulator didn't start");
+  await expect(panel).toContainText(
+    "dev-laptop doesn't have the Android emulator installed.",
+  );
+  await expect(panel).toContainText("emulator: command not found");
+  await windowStill(page, "task-simulator-failed");
+  await panel.getByRole("button", { name: "How to install" }).click();
+  await expect(panel).toContainText(
+    "The Android SDK emulator and adb on the PATH",
+  );
+  await windowStill(page, "task-simulator-failed-howto");
+  await panel.getByRole("button", { name: "Try again" }).click();
+  await expect(panel).toContainText(
+    `Starting the ${SIMULATOR_DEVICE} emulator`,
+  );
+  expect(seen.starts).toBe(1);
+});
+
+test("Simulator says a boot that timed out has no install help", async ({ page }) => {
+  const { panel } = await openSimulatorTab(page, {
+    overview: () =>
+      simulatorOverview({
+        start: simulatorStart({
+          status: "failed",
+          step: null,
+          failureCode: "boot_timeout",
+        }),
+      }),
+  });
+  await expect(panel).toContainText(
+    "The emulator didn't finish starting in time.",
+  );
+  await expect(panel.getByRole("button", { name: "Try again" })).toBeVisible();
+  await expect(panel.getByRole("button", { name: "How to install" }))
+    .toHaveCount(0);
+});
+
+const SETUP_REASONS = [
+  ["kvm_missing", "KVM isn't turned on."],
+  ["emulator_missing", "The Android emulator isn't installed."],
+  ["adb_missing", "adb isn't installed."],
+  ["avd_missing", "No virtual device is set up."],
+  ["unreported", "The machine hasn't said what it can run yet."],
+] as const;
+
+for (const [reason, line] of SETUP_REASONS) {
+  test(`Simulator says what a machine is missing: ${reason}`, async ({ page }) => {
+    const { panel } = await openSimulatorTab(page, {
+      overview: () =>
+        simulatorOverview({ availability: "needs_setup", setupReason: reason }),
+    });
+    await expect(panel).toContainText(
+      "dev-laptop can't run the Android emulator yet",
+    );
+    await expect(panel).toContainText(line);
+    await expect(panel.getByRole("button", { name: "Try again" }))
+      .toHaveCount(0);
+    await expect(
+      panel.getByRole("button", { name: "Start the Android emulator" }),
+    )
+      .toHaveCount(0);
+    if (reason === "kvm_missing") {
+      await windowStill(page, "task-simulator-needs-setup");
+      await panel.getByRole("button", { name: "How to set it up" }).click();
+      await expect(panel).toContainText("KVM turned on");
+      await expect(panel).toContainText("One virtual device");
+      await windowStill(page, "task-simulator-needs-setup-howto");
+    }
+  });
+}
+
+test("Simulator blocks Start while another task holds the emulator and links to it when it can", async ({ page }) => {
+  const { panel } = await openSimulatorTab(page, {
+    overview: () =>
+      simulatorOverview({
+        availability: "other_task",
+        busyTaskId: SIMULATOR_OTHER_TASK_ID,
+      }),
+  });
+  await expect(panel).toContainText(
+    "Another task is using the emulator on dev-laptop. You can start yours when it stops.",
+  );
+  await expect(
+    panel.getByRole("button", { name: "Start the Android emulator" }),
+  )
+    .toBeDisabled();
+  await expect(panel.getByRole("link", { name: "Open that task" }))
+    .toHaveAttribute("href", `/tasks/${SIMULATOR_OTHER_TASK_ID}`);
+  await windowStill(page, "task-simulator-other-task");
+});
+
+test("Simulator names the other task's machine but offers no link when that task is out of reach", async ({ page }) => {
+  const { panel } = await openSimulatorTab(page, {
+    overview: () => simulatorOverview({ availability: "other_task" }),
+  });
+  await expect(panel).toContainText(
+    "Another task is using the emulator on dev-laptop.",
+  );
+  await expect(panel.getByRole("link", { name: "Open that task" }))
+    .toHaveCount(0);
+  await expect(
+    panel.getByRole("button", { name: "Start the Android emulator" }),
+  )
+    .toBeDisabled();
+  await windowStill(page, "task-simulator-other-task-hidden");
+});
+
+test("Simulator says an offline machine is offline and blocks Start", async ({ page }) => {
+  const { panel } = await openSimulatorTab(page, {
+    overview: () => simulatorOverview({ availability: "offline" }),
+  });
+  await expect(panel).toContainText("dev-laptop is offline.");
+  await expect(
+    panel.getByRole("button", { name: "Start the Android emulator" }),
+  )
+    .toBeDisabled();
+  await windowStill(page, "task-simulator-offline");
+});
+
+const UNAVAILABLE = [
+  ["no_repository", "This task has no repository, so there is no app to run."],
+  [
+    "no_run",
+    "This task hasn't run yet. Start the emulator after its first run.",
+  ],
+  ["archived", "This task is archived, so the emulator can't start."],
+] as const;
+
+for (const [availability, line] of UNAVAILABLE) {
+  test(`Simulator gives the one reason and no Start when ${availability}`, async ({ page }) => {
+    const { panel } = await openSimulatorTab(page, {
+      overview: () =>
+        simulatorOverview({ availability, machineId: null, machineName: null }),
+    });
+    await expect(panel).toContainText("No simulator is running for this task");
+    await expect(panel).toContainText(line);
+    await expect(
+      panel.getByRole("button", { name: "Start the Android emulator" }),
+    )
+      .toHaveCount(0);
+    if (availability === "no_run") {
+      await windowStill(page, "task-simulator-no-run");
+    }
+  });
+}
+
+test("Simulator follows a refused start to the state the server now reports", async ({ page }) => {
+  const { panel, setCurrent } = await openSimulatorTab(page, {
+    startRefusal: {
+      status: 409,
+      code: "STATE_CONFLICT",
+      reason: "simulator_other_task",
+    },
+  });
+  setCurrent(
+    simulatorOverview({
+      availability: "other_task",
+      busyTaskId: SIMULATOR_OTHER_TASK_ID,
+    }),
+  );
+  await panel.getByRole("button", { name: "Start the Android emulator" })
+    .click();
+  await expect(panel).toContainText("Another task is using the emulator", {
+    timeout: 20_000,
+  });
+});
+
+test("Simulator offers a retry when the overview cannot load", async ({ page }) => {
+  const { panel } = await openSimulatorTab(page, { loadFails: true });
+  await expect(panel).toContainText("Can't load the simulator");
+  await expect(panel.getByRole("button", { name: "Try again" })).toBeVisible();
+  await windowStill(page, "task-simulator-load-failed");
+});
+
+test("Simulator asks for a new grant when the screenshot cannot load", async ({ page }) => {
+  const { seen, panel } = await openSimulatorTab(page, {
+    overview: simulatorReady,
+    screenStatus: 401,
+  });
+  await expect(panel).toContainText("Bakery couldn't load the screenshot.");
+  await windowStill(page, "task-simulator-screenshot-failed");
+  const accessesBefore = seen.accesses;
+  await panel.getByRole("button", { name: "Try again" }).click();
+  await expect.poll(() => seen.accesses).toBeGreaterThan(accessesBefore);
 });

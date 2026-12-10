@@ -150,7 +150,7 @@ test.describe("workflow editor: the draft check", () => {
     await editor(page, async (route, call) => {
       await route.fulfill(call === 1 ? ONE_PROBLEM : TIMED_OUT);
     });
-    await expect(badge(page)).toHaveText("1 problem");
+    await expect(badge(page)).toHaveText("1 problem to fix before publishing");
     await page.locator("[data-card='review']").getByRole("button").first()
       .focus();
     await page.keyboard.press("Delete");

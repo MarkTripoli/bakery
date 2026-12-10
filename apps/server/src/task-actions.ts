@@ -87,6 +87,24 @@ export type TaskActionHandlers = {
   ) =>
     | z.output<typeof contractSchemas.PreviewStart>
     | Promise<z.output<typeof contractSchemas.PreviewStart>>;
+  simulatorGet: (
+    context: ActionContext,
+    input: z.output<typeof contractSchemas.IdPath>,
+  ) =>
+    | z.output<typeof contractSchemas.SimulatorOverview>
+    | Promise<z.output<typeof contractSchemas.SimulatorOverview>>;
+  simulatorStart: (
+    context: ActionContext,
+    input: z.output<typeof contractSchemas.IdPath>,
+  ) =>
+    | z.output<typeof contractSchemas.SimulatorOverview>
+    | Promise<z.output<typeof contractSchemas.SimulatorOverview>>;
+  simulatorStop: (
+    context: ActionContext,
+    input: z.output<typeof contractSchemas.IdPath>,
+  ) =>
+    | z.output<typeof contractSchemas.SimulatorOverview>
+    | Promise<z.output<typeof contractSchemas.SimulatorOverview>>;
   referencesResolve: (
     context: ActionContext,
     input: z.output<typeof contractSchemas.ReferenceResolve>,
@@ -284,6 +302,35 @@ export function createTaskActionRegistry(
     successStatus: 200,
     policy: commandPolicy,
     handler: handlers.previewStop,
+  });
+  registry.register({
+    name: TaskImplementedAction.TaskSimulatorGet,
+    method: HttpMethod.Get,
+    path: "/v1/tasks/:id/simulator",
+    input: contractSchemas.IdPath,
+    output: contractSchemas.SimulatorOverview,
+    policy,
+    handler: handlers.simulatorGet,
+  });
+  registry.register({
+    name: TaskImplementedAction.TaskSimulatorStart,
+    method: HttpMethod.Post,
+    path: "/v1/tasks/:id/simulator/start",
+    input: contractSchemas.IdPath,
+    output: contractSchemas.SimulatorOverview,
+    successStatus: 200,
+    policy: commandPolicy,
+    handler: handlers.simulatorStart,
+  });
+  registry.register({
+    name: TaskImplementedAction.TaskSimulatorStop,
+    method: HttpMethod.Post,
+    path: "/v1/tasks/:id/simulator/stop",
+    input: contractSchemas.IdPath,
+    output: contractSchemas.SimulatorOverview,
+    successStatus: 200,
+    policy: commandPolicy,
+    handler: handlers.simulatorStop,
   });
   registry.register({
     name: TaskImplementedAction.ReferencesResolve,

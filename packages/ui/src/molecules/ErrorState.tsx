@@ -11,6 +11,7 @@ export type ErrorStateProps =
     description?: ReactNode;
     /** The title's heading level. Defaults to 1 for a `page` and 2 for a `region`; a boxed error that is the page's only content passes 1. */
     headingLevel?: 1 | 2;
+    layout?: "block" | "centered";
     scene?: SceneId;
     state?: "default" | "retrying";
     title: ReactNode;
@@ -23,6 +24,7 @@ export function ErrorState(
     action,
     description,
     headingLevel,
+    layout = "block",
     scene,
     state = "default",
     title,
@@ -41,6 +43,7 @@ export function ErrorState(
       ).join(" ")}
       role="alert"
       {...props}
+      data-layout={layout === "centered" ? "centered" : undefined}
       data-ui-component="errorState"
       data-state={state}
       data-variant={variant}

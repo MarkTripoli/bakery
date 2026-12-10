@@ -471,7 +471,7 @@ export const routeCoverage = [
   },
   {
     id: "issues",
-    path: "/issues",
+    path: "/tasks/issues",
     classification: "production",
     states: [
       "loading",
@@ -484,7 +484,7 @@ export const routeCoverage = [
   },
   {
     id: "batches",
-    path: "/issues/batches",
+    path: "/tasks/issues/batches",
     classification: "production",
     states: [
       "loading",
@@ -497,7 +497,7 @@ export const routeCoverage = [
   },
   {
     id: "batch-new",
-    path: "/issues/batches/new",
+    path: "/tasks/issues/batches/new",
     classification: "production",
     states: [
       "ready",
@@ -508,7 +508,7 @@ export const routeCoverage = [
   },
   {
     id: "batch-detail",
-    path: "/issues/batches/$batchId",
+    path: "/tasks/issues/batches/$batchId",
     classification: "production",
     states: [
       "loading",
@@ -521,7 +521,7 @@ export const routeCoverage = [
   },
   {
     id: "issue-detail",
-    path: "/issues/$issueId",
+    path: "/tasks/issues/$issueId",
     classification: "production",
     states: [
       "loading",
@@ -534,7 +534,7 @@ export const routeCoverage = [
   },
   {
     id: "issue-settings",
-    path: "/issues/settings",
+    path: "/tasks/issues/settings",
     classification: "production",
     states: [
       "loading",
@@ -547,7 +547,7 @@ export const routeCoverage = [
   },
   {
     id: "issue-settings-detail",
-    path: "/issues/settings/$sourceId",
+    path: "/tasks/issues/settings/$sourceId",
     classification: "production",
     states: [
       "loading",
@@ -1268,6 +1268,18 @@ export const routeCoverage = [
     states: ["default", "invalid", "loading"],
   },
   {
+    id: "issues-redirect",
+    path: "/issues",
+    classification: "production",
+    states: ["redirect"],
+  },
+  {
+    id: "issues-redirect-deep",
+    path: "/issues/$",
+    classification: "production",
+    states: ["redirect"],
+  },
+  {
     id: "clients-redirect",
     path: "/settings/clients",
     classification: "production",
@@ -1680,7 +1692,7 @@ const taskCoordinationRoute = createRoute({
 
 const issuesRoute = createRoute({
   getParentRoute: () => rootRoute,
-  path: "/issues",
+  path: "/tasks/issues",
   // `?choose=true` opens the Choose repositories sheet (an issue whose
   // repository is off sends an administrator there).
   validateSearch: (
@@ -1702,7 +1714,7 @@ const issuesRoute = createRoute({
 
 const batchesRoute = createRoute({
   getParentRoute: () => rootRoute,
-  path: "/issues/batches",
+  path: "/tasks/issues/batches",
   // `?repository=<id>` narrows the list to one repository.
   validateSearch: (search: Record<string, unknown>) => ({
     repository:
@@ -1718,7 +1730,7 @@ const batchesRoute = createRoute({
 
 const batchNewRoute = createRoute({
   getParentRoute: () => rootRoute,
-  path: "/issues/batches/new",
+  path: "/tasks/issues/batches/new",
   // `?repository=<id>` preselects the repository.
   validateSearch: (search: Record<string, unknown>) => ({
     repository:
@@ -1734,7 +1746,7 @@ const batchNewRoute = createRoute({
 
 const batchDetailRoute = createRoute({
   getParentRoute: () => rootRoute,
-  path: "/issues/batches/$batchId",
+  path: "/tasks/issues/batches/$batchId",
   beforeLoad: ({ context, location }) =>
     requireSession(context.session, location),
   component: () => <BatchPage batchId={batchDetailRoute.useParams().batchId} />,
@@ -1743,7 +1755,7 @@ const batchDetailRoute = createRoute({
 
 const issueDetailRoute = createRoute({
   getParentRoute: () => rootRoute,
-  path: "/issues/$issueId",
+  path: "/tasks/issues/$issueId",
   beforeLoad: ({ context, location }) =>
     requireSession(context.session, location),
   component: () => <IssuePage issueId={issueDetailRoute.useParams().issueId} />,
@@ -1752,7 +1764,7 @@ const issueDetailRoute = createRoute({
 
 const issueSettingsRoute = createRoute({
   getParentRoute: () => rootRoute,
-  path: "/issues/settings",
+  path: "/tasks/issues/settings",
   beforeLoad: ({ context, location }) =>
     requireSession(context.session, location),
   component: IssueSettingsListPage,
@@ -1761,7 +1773,7 @@ const issueSettingsRoute = createRoute({
 
 const issueSettingsDetailRoute = createRoute({
   getParentRoute: () => rootRoute,
-  path: "/issues/settings/$sourceId",
+  path: "/tasks/issues/settings/$sourceId",
   beforeLoad: ({ context, location }) =>
     requireSession(context.session, location),
   component: () => (
@@ -3183,6 +3195,36 @@ const clientsRedirectRoute = createRoute({
   errorComponent: ProtectedRouteError,
 });
 
+function redirectIssuesToTasks(
+  context: { session: Parameters<typeof requireSession>[0] },
+  location: Parameters<typeof requireSession>[1] & {
+    pathname: string;
+    searchStr: string;
+    hash: string;
+  },
+): never {
+  requireSession(context.session, location);
+  throw redirect({
+    href: `/tasks${location.pathname}${location.searchStr}${location.hash}`,
+  });
+}
+
+const issuesRedirectRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/issues",
+  beforeLoad: ({ context, location }) =>
+    redirectIssuesToTasks(context, location),
+  errorComponent: ProtectedRouteError,
+});
+
+const issuesDeepRedirectRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/issues/$",
+  beforeLoad: ({ context, location }) =>
+    redirectIssuesToTasks(context, location),
+  errorComponent: ProtectedRouteError,
+});
+
 const NOTIFICATIONS_PATH = "/notifications";
 
 const notificationsRoute = createRoute({
@@ -3540,6 +3582,8 @@ const routeTree = rootRoute.addChildren([
   taskNewRoute,
   taskDetailRoute,
   taskCoordinationRoute,
+  issuesRedirectRoute,
+  issuesDeepRedirectRoute,
   issuesRoute,
   issueDetailRoute,
   issueSettingsRoute,
