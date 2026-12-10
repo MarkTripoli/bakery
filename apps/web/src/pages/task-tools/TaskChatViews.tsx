@@ -237,9 +237,11 @@ export function ChatComposer(props: ChatComposerProps) {
   );
 }
 
+export type SendToTaskState = "ready" | "pending" | "refused";
+
 export function SendToTask(
-  { blockedReason, onSend }: Readonly<{
-    blockedReason: string | null;
+  { state, onSend }: Readonly<{
+    state: SendToTaskState;
     onSend: () => void;
   }>,
 ) {
@@ -250,7 +252,7 @@ export function SendToTask(
     const timer = setTimeout(() => setAdded(false), ADDED_VISIBLE_MS);
     return () => clearTimeout(timer);
   }, [added]);
-  const blocked = blockedReason !== null;
+  const blocked = state !== "ready";
   const button = (
     <UI.Button
       variant="quiet"
@@ -271,7 +273,13 @@ export function SendToTask(
   return (
     <UI.Stack gap="none">
       {button}
-      <UI.Text variant="muted">{blockedReason}</UI.Text>
+      {state === "refused"
+        ? (
+          <UI.Text variant="muted">
+            {t("tasks.chat.sendToTask.blocked")}
+          </UI.Text>
+        )
+        : null}
     </UI.Stack>
   );
 }

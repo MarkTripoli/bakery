@@ -25,6 +25,7 @@ import {
   ChatPending,
   ChatStopped,
   SendToTask,
+  type SendToTaskState,
 } from "./TaskChatViews.tsx";
 import {
   livePendingTurn,
@@ -43,7 +44,7 @@ type Outbox = Readonly<{
 export type TaskChatToolProps = Readonly<{
   taskId: string;
   taskTitle: string;
-  sendBlockedReason: string | null;
+  sendState: SendToTaskState;
   onSendToTask: (text: string) => void;
 }>;
 
@@ -88,7 +89,7 @@ export function TaskChatTool(props: TaskChatToolProps) {
 }
 
 function SideChat(
-  { conversationId, sendBlockedReason, onSendToTask }: TaskChatToolProps & {
+  { conversationId, sendState, onSendToTask }: TaskChatToolProps & {
     conversationId: string;
   },
 ) {
@@ -262,7 +263,7 @@ function SideChat(
                         appearance="plain"
                         actions={
                           <SendToTask
-                            blockedReason={sendBlockedReason}
+                            state={sendState}
                             onSend={() =>
                               onSendToTask(
                                 sendToTaskText(row.question, row.message.body),

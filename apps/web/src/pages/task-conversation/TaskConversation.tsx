@@ -268,11 +268,11 @@ export function TaskConversation(
       field.scrollIntoView({ block: "nearest" });
     }, 0);
   };
-  const sendToTaskBlockedReason =
-    sendPhase === "forbidden" || sendPhase === "sending" ||
-      sendPhase === "unknown"
-      ? t("tasks.chat.sendToTask.blocked")
-      : null;
+  const sendToTaskState = sendPhase === "forbidden"
+    ? "refused"
+    : sendPhase === "sending" || sendPhase === "unknown"
+    ? "pending"
+    : "ready";
   const mentionField = useMentionField({
     source: { kind: "conversation", id: conversationId },
     value: draft.body,
@@ -836,7 +836,7 @@ export function TaskConversation(
                   <TaskChatTool
                     taskId={task.id}
                     taskTitle={task.title}
-                    sendBlockedReason={sendToTaskBlockedReason}
+                    sendState={sendToTaskState}
                     onSendToTask={addToMessage}
                   />
                 )
