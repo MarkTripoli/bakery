@@ -257,11 +257,6 @@ async function prepare(page: Page, initial: Partial<World> = {}) {
 }
 
 const card = (page: Page) => page.getByTestId("run-preview");
-async function openPreview(page: Page) {
-  await page.goto(`/tasks/${taskId}`);
-  await page.getByRole("group", { name: "Tools" })
-    .getByRole("button", { name: "Preview" }).click();
-}
 
 /**
  * A still of the card alone. On a phone the run pane keeps a sticky header at
@@ -300,11 +295,11 @@ const actions = (page: Page) =>
 
 test("a running preview says one thing and offers one button; its facts wait in Details", async ({ page }) => {
   await prepare(page);
-  await openPreview(page);
+  await page.goto(`/tasks/${taskId}`);
   await expect(card(page)).toBeVisible({ timeout: 20_000 });
   await expect(
     card(page).getByRole("heading", { name: "Preview of this change" }),
-  ).toBeAttached();
+  ).toBeVisible();
   await expect(card(page).getByText("Running", { exact: true })).toBeVisible();
   await expect(card(page).getByTestId("run-preview-body")).toHaveText(
     "The app the agent is working on, as it runs now.",
@@ -340,7 +335,7 @@ test("a running preview says one thing and offers one button; its facts wait in 
 
 test("opening is two steps and the grant travels in a form body to the preview's own origin", async ({ page }) => {
   await prepare(page);
-  await openPreview(page);
+  await page.goto(`/tasks/${taskId}`);
   await card(page).getByRole("button", { name: "Prepare preview" }).click();
   const open = card(page).getByRole("button", { name: "Open preview" });
   await expect(open).toBeVisible();
@@ -383,7 +378,7 @@ test("opening is two steps and the grant travels in a form body to the preview's
 
 test("stopping from Details ends it for everyone, says who, and moves focus to the heading", async ({ page }) => {
   const world = await prepare(page);
-  await openPreview(page);
+  await page.goto(`/tasks/${taskId}`);
   await openDetails(page);
   await card(page).getByRole("button", { name: "Stop preview" }).click();
   await expect(card(page).getByText("Stopped", { exact: true })).toBeVisible();
@@ -399,7 +394,7 @@ test("stopping from Details ends it for everyone, says who, and moves focus to t
   await expect(card(page)).toBeFocused();
   await expect(
     card(page).getByRole("heading", { name: "Preview of this change" }),
-  ).toBeAttached();
+  ).toBeVisible();
   expect(world.stopped).toBe(1);
   await cardStill(page, "run-preview-stopped");
 });
@@ -495,7 +490,7 @@ const REASONS: {
 for (const reason of REASONS) {
   test(`a preview that is not live never looks like one: ${reason.name}`, async ({ page }) => {
     await prepare(page, { current: preview(reason.change) });
-    await openPreview(page);
+    await page.goto(`/tasks/${taskId}`);
     await expect(card(page)).toBeVisible({ timeout: 20_000 });
     await expect(card(page).getByText(reason.badge, { exact: true }))
       .toBeVisible();
@@ -537,7 +532,7 @@ for (const reason of REASONS) {
 
 test("a deployment with no preview address says Not set up in one sentence and offers nothing", async ({ page }) => {
   await prepare(page, { available: false });
-  await openPreview(page);
+  await page.goto(`/tasks/${taskId}`);
   await expect(card(page).getByText("Not set up", { exact: true })).toBeVisible(
     {
       timeout: 20_000,
@@ -553,83 +548,16 @@ test("a deployment with no preview address says Not set up in one sentence and o
 
 test("a run with no preview shows no card", async ({ page }) => {
   await prepare(page, { current: null });
-  await openPreview(page);
+  await page.goto(`/tasks/${taskId}`);
   await expect(page.getByText("Authoritative task").first()).toBeVisible({
     timeout: 20_000,
   });
   await expect(card(page)).toHaveCount(0);
 });
 
-test("a slow preview read shows the loading state, not the empty one", async ({ page }) => {
-  const world = await prepare(page, { current: null });
-  let release: () => void = () => {};
-  const held = new Promise<void>((resolve) => {
-    release = resolve;
-  });
-  await page.route(
-    (url) =>
-      url.pathname === "/v1/previews" &&
-      url.searchParams.get("runId") === runId,
-    async (route) => {
-      await held;
-      await route.fulfill({
-        json: {
-          items: world.current === null ? [] : [world.current],
-          nextCursor: null,
-        },
-      });
-    },
-  );
-  await openPreview(page);
-  await expect(page.locator('[data-ui-region="tool-preview-loading"]'))
-    .toBeVisible();
-  await expect(page.locator('[data-ui-region="tool-preview-empty"]'))
-    .toHaveCount(0);
-  await still(page, "run-preview-tool-loading");
-  release();
-  await expect(page.locator('[data-ui-region="tool-preview-empty"]'))
-    .toBeVisible();
-  await still(page, "run-preview-tool-empty");
-});
-
-test("a preview read that fails says so and tries again", async ({ page }) => {
-  const world = await prepare(page, {});
-  let failing = true;
-  await page.route(
-    (url) =>
-      url.pathname === "/v1/previews" &&
-      url.searchParams.get("runId") === runId,
-    (route) =>
-      failing
-        ? route.fulfill({
-          status: 500,
-          contentType: "application/problem+json",
-          body: JSON.stringify({
-            type: "about:blank",
-            title: "Internal Server Error",
-            status: 500,
-          }),
-        })
-        : route.fulfill({
-          json: { items: [world.current], nextCursor: null },
-        }),
-  );
-  await openPreview(page);
-  const failure = page.locator('[data-ui-region="tool-preview-error"]');
-  await expect(failure).toContainText("Can't load the preview for this task.", {
-    timeout: 20_000,
-  });
-  await expect(page.locator('[data-ui-region="tool-preview-empty"]'))
-    .toHaveCount(0);
-  await still(page, "run-preview-tool-error");
-  failing = false;
-  await failure.getByRole("button", { name: "Try again" }).click();
-  await expect(card(page)).toBeVisible();
-});
-
 test("a preview that could not be opened says so once and can be tried again", async ({ page }) => {
   const world = await prepare(page, { accessStatus: 409 });
-  await openPreview(page);
+  await page.goto(`/tasks/${taskId}`);
   await card(page).getByRole("button", { name: "Prepare preview" }).click();
   await expect(
     card(page).getByText("The preview could not be opened. Try again."),
@@ -649,7 +577,7 @@ test("a preview that could not be opened says so once and can be tried again", a
 
 test("a stop that fails says so, keeps the preview running and can be tried again", async ({ page }) => {
   const world = await prepare(page, { stopStatus: 409 });
-  await openPreview(page);
+  await page.goto(`/tasks/${taskId}`);
   await openDetails(page);
   await card(page).getByRole("button", { name: "Stop preview" }).click();
   await expect(
@@ -677,7 +605,7 @@ test("while a stop is out the face says so and offers nothing, and Details keeps
       answer = resolve;
     }),
   });
-  await openPreview(page);
+  await page.goto(`/tasks/${taskId}`);
   await openDetails(page);
   await card(page).getByRole("button", { name: "Stop preview" }).click();
   await expect(card(page).getByRole("button", { name: "Stopping preview" }))
@@ -700,7 +628,7 @@ test("while a stop is out the face says so and offers nothing, and Details keeps
 
 test("a grant that is not used in its 30 seconds is dropped and the card says to prepare again", async ({ page }) => {
   await prepare(page, { grantSeconds: 2 });
-  await openPreview(page);
+  await page.goto(`/tasks/${taskId}`);
   await card(page).getByRole("button", { name: "Prepare preview" }).click();
   await expect(card(page).getByRole("button", { name: "Open preview" }))
     .toBeVisible();
@@ -723,7 +651,7 @@ test("a preview that reaches its time limit while the page is open changes witho
       expiresAt: new Date(start + 60_000).toISOString(),
     }),
   });
-  await openPreview(page);
+  await page.goto(`/tasks/${taskId}`);
   await expect(card(page).getByText("Running", { exact: true })).toBeVisible({
     timeout: 20_000,
   });
@@ -742,7 +670,7 @@ test("a preview that reaches its time limit while the page is open changes witho
 
 test("when the live reads drop the card says it is checking, offers nothing, and recovers when read again", async ({ page }) => {
   await prepare(page);
-  await openPreview(page);
+  await page.goto(`/tasks/${taskId}`);
   await expect(card(page).getByRole("button", { name: "Prepare preview" }))
     .toBeEnabled({ timeout: 20_000 });
   await page.context().setOffline(true);
@@ -800,7 +728,7 @@ test("a preview behind the change says so once, and still opens when the person 
   await prepare(page);
   const rows = { current: [pullRequestRow()] };
   await servePullRequests(page, rows);
-  await openPreview(page);
+  await page.goto(`/tasks/${taskId}`);
   await expect(card(page).getByText("Behind", { exact: true })).toBeVisible({
     timeout: 20_000,
   });
@@ -865,7 +793,7 @@ for (
     await servePullRequests(page, {
       current: rows.map((over) => pullRequestRow(over)),
     });
-    await openPreview(page);
+    await page.goto(`/tasks/${taskId}`);
     await expect(card(page).getByText("Running", { exact: true })).toBeVisible({
       timeout: 20_000,
     });
@@ -888,7 +816,7 @@ test("a preview that is not live shows its own state, never the behind state", a
     }),
   });
   await servePullRequests(page, { current: [pullRequestRow()] });
-  await openPreview(page);
+  await page.goto(`/tasks/${taskId}`);
   await expect(card(page).getByText("Stopped", { exact: true })).toBeVisible({
     timeout: 20_000,
   });

@@ -102,6 +102,7 @@ import { stoppedAtRecutLimit } from "../task-media/recut-limit.ts";
 import { TurnStatus } from "./TurnStatus.tsx";
 import { ToolButtons, ToolPanel } from "../task-tools/ToolPanel.tsx";
 import { ToolContent } from "../task-tools/ToolContent.tsx";
+import { TaskPreviewTool } from "../task-tools/TaskPreviewTool.tsx";
 import { TaskArtifactsTool } from "../task-tools/TaskArtifactsTool.tsx";
 import { OpenArtifactInPanel } from "../task-tools/open-artifact.ts";
 import { TaskChanges } from "../task-tools/TaskChanges.tsx";
@@ -823,19 +824,21 @@ export function TaskConversation(
                     onOpen={setArtifactAt}
                   />
                 )
+                : id === "preview"
+                ? (
+                  <TaskPreviewTool
+                    taskId={task.id}
+                    taskTitle={task.title}
+                    repositoryId={task.repositoryId}
+                    repository={repository.data}
+                  />
+                )
                 : (
                   <ToolContent
                     tool={id}
                     patch={patch}
                     at={changesAt}
                     running={runActive}
-                    taskId={task.id}
-                    runId={task.currentRunId}
-                    connectivity={state === "reconnecting"
-                      ? "reconnecting"
-                      : online
-                      ? "online"
-                      : "offline"}
                   />
                 )}
           />
