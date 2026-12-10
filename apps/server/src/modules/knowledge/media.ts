@@ -264,6 +264,15 @@ function containsActiveMarkup(document: string): boolean {
   return false;
 }
 
+const STILL_IMAGE_BRANDS: ReadonlySet<string> = new Set([
+  "heic",
+  "heix",
+  "hevc",
+  "hevx",
+  "mif1",
+  "msf1",
+]);
+
 function sniffMediaType(content: Uint8Array): string | null {
   if (hasBytes(content, 0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a)) {
     return "image/png";
@@ -285,6 +294,15 @@ function sniffMediaType(content: Uint8Array): string | null {
     (new TextDecoder().decode(content.subarray(8, 12)) === "avif" ||
       new TextDecoder().decode(content.subarray(8, 12)) === "avis")
   ) return "image/avif";
+  if (
+    content.byteLength >= 12 &&
+    new TextDecoder().decode(content.subarray(4, 8)) === "ftyp"
+  ) {
+    const brand = new TextDecoder().decode(content.subarray(8, 12));
+    if (brand === "qt  ") return "video/quicktime";
+    if (!STILL_IMAGE_BRANDS.has(brand)) return "video/mp4";
+  }
+  if (hasBytes(content, 0x1a, 0x45, 0xdf, 0xa3)) return "video/webm";
   if (hasBytes(content, 0x42, 0x4d)) return "image/bmp";
   if (hasBytes(content, 0x25, 0x50, 0x44, 0x46, 0x2d)) {
     return "application/pdf";

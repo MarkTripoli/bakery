@@ -564,6 +564,26 @@ export async function probeArtifactAttempt(
 }
 
 /**
+ * A poster for a video too large to describe, from a file the sandbox can read.
+ *
+ * Nothing is described: the answer is the same "too-large" refusal the size
+ * alone would have given, with the poster beside it. The same seals gate it, so
+ * the file is never opened by a process that could reach the network.
+ */
+export async function probeVideoPoster(
+  input: Readonly<{ path: string; sizeBytes: number }>,
+  options: ArtifactProbeOptions = {},
+): Promise<ProbeAttempt> {
+  if (!(await sandboxHoldsNetwork(options))) {
+    return { result: refused("sandbox-unavailable"), about: "host" };
+  }
+  if (!(await sandboxHoldsFilesystem(options))) {
+    return { result: refused("sandbox-unavailable"), about: "host" };
+  }
+  return await readFrame(input.path, input.sizeBytes, options, true, true);
+}
+
+/**
  * What a probe attempt answered, and what the answer is about.
  *
  * `about` is the difference between a fact worth keeping and an afternoon worth
@@ -573,7 +593,7 @@ export async function probeArtifactAttempt(
  * could not be asked -- says nothing about the bytes, and storing it would turn
  * one bad minute into a permanent verdict on a healthy file.
  */
-type ProbeAttempt = {
+export type ProbeAttempt = {
   readonly result: ArtifactProbeResult;
   readonly about: "file" | "host";
   readonly thumbnail?: ArtifactThumbnail;
@@ -584,6 +604,7 @@ async function readFrame(
   sizeBytes: number,
   options: ArtifactProbeOptions,
   thumbnail: boolean,
+  posterOnly = false,
 ): Promise<ProbeAttempt> {
   const exchange = await runLauncher(
     {
@@ -592,6 +613,7 @@ async function readFrame(
       ...(thumbnail
         ? { thumbnail: { edge: ARTIFACT_THUMBNAIL_EDGE_PIXELS } }
         : {}),
+      ...(posterOnly ? { posterOnly: true } : {}),
     },
     options.launcherPath ?? SERVER_ARTIFACT_PROBE_LAUNCHER,
     options.timeoutMs ?? ARTIFACT_PROBE_TIMEOUT_MS,

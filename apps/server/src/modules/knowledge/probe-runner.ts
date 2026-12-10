@@ -42,9 +42,10 @@
  * with its attempt counted, and the next tick tries again.
  */
 import type { PgDatabase, PgTransactionClient } from "@bakery/persistence";
-import type {
-  ArtifactProbeResult,
-  ArtifactThumbnail,
+import {
+  ARTIFACT_PROBE_MAX_BYTES,
+  type ArtifactProbeResult,
+  type ArtifactThumbnail,
 } from "@bakery/contracts/artifact-probe";
 import type { OrganizationBlobStore } from "../catalog/storage-port.ts";
 import {
@@ -108,6 +109,14 @@ export type ProbeRunnerDeps = Readonly<{
     organizationId: string,
     artifactVersionId: string,
   ) => Promise<{ bytes: Uint8Array; sizeBytes: number } | null>;
+  /**
+   * A poster for a blob too large to describe, or `"host-gone"` when the host
+   * could not make one right now. Absent means no poster for such a blob.
+   */
+  readLargePoster?: (
+    organizationId: string,
+    blobId: string,
+  ) => Promise<ArtifactThumbnail | "host-gone">;
   probeOptions?: ArtifactProbeOptions;
   /** Where a discarded failure's class is reported; stderr in the task. */
   log?: (line: string) => void;
@@ -639,9 +648,18 @@ async function probeOne(
   // The only unstorable answer is a refusal about the host: the sandbox is not
   // there. That is not this request's fault and must not count against it.
   if (!isStorable(attempt.result)) return "host-gone";
+  const thumbnail = await thumbnailFor(
+    asked,
+    attempt,
+    deps.probeOptions,
+    "blobId" in subject && deps.readLargePoster !== undefined
+      ? () => deps.readLargePoster!(request.organization_id, subject.blobId)
+      : undefined,
+  );
+  if (thumbnail === "host-gone") return "host-gone";
   await storeSettleAndClear(database, request, subject, {
     result: attempt.result,
-    thumbnail: await thumbnailFor(asked, attempt, deps.probeOptions),
+    thumbnail,
     store: true,
     // A host-side answer (a launcher that failed, a timeout) or a memory cap is
     // a limit of this host's probe, not a verdict on the file.
@@ -655,11 +673,16 @@ async function thumbnailFor(
   asked: Parameters<typeof probeArtifactAttempt>[0],
   attempt: Awaited<ReturnType<typeof probeArtifactAttempt>>,
   options: ArtifactProbeOptions | undefined,
-): Promise<ArtifactThumbnail> {
+  largePoster?: () => Promise<ArtifactThumbnail | "host-gone">,
+): Promise<ArtifactThumbnail | "host-gone"> {
   const { result } = attempt;
   if (
+    largePoster !== undefined && attempt.about === "file" &&
+    result.status === "refused" && result.code === "too-large"
+  ) return await largePoster();
+  if (
     attempt.about !== "file" || result.status !== "described" ||
-    result.kind !== "image"
+    (result.kind !== "image" && result.kind !== "video")
   ) return { status: "none", reason: "not-an-image" };
   const second = await probeArtifactAttempt(
     { ...asked, thumbnail: true },
@@ -799,6 +822,9 @@ export async function readBlobProbeSubjectBytes(
   // as "the bytes are gone" and the subject given up on; this is its own answer.
   if (store === undefined) return "unavailable";
   const sizeBytes = Number(row.size_bytes);
+  if (sizeBytes > ARTIFACT_PROBE_MAX_BYTES) {
+    return { bytes: new Uint8Array(), sizeBytes };
+  }
   const bytes = await store.read(organizationId, row.sha256, sizeBytes);
   await assertStoredBytes(
     { sha256: row.sha256, size_bytes: sizeBytes },

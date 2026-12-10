@@ -23,13 +23,13 @@
  *   some other way.
  */
 
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { lstat, mkdir, open, rm } from "node:fs/promises";
 
 /** The spool could not be used; the caller reports `sandbox-unavailable`. */
 export class SpoolUnavailableError extends Error {
-  readonly reason: "missing" | "unwritable" | "no-space";
-  constructor(reason: "missing" | "unwritable" | "no-space") {
+  readonly reason: "missing" | "unwritable" | "no-space" | "mismatch";
+  constructor(reason: "missing" | "unwritable" | "no-space" | "mismatch") {
     super(`PROBE_SPOOL_${reason.toUpperCase()}`);
     this.reason = reason;
 
@@ -89,6 +89,74 @@ export async function spoolBlob(options: {
   };
   try {
     await file.writeFile(options.bytes);
+    return { path, release };
+  } catch (error) {
+    await release();
+    throw error;
+  } finally {
+    await file.close();
+  }
+}
+
+export const SPOOL_CHUNK_BYTES = 8 * 1024 * 1024;
+
+/**
+ * Writes a blob that is too large to hold in memory, one chunk at a time.
+ *
+ * The same four rules as `spoolBlob` apply: nothing is written for a size over
+ * `maxBytes`, the file has a random name, it is removed on every path, and a
+ * missing directory fails closed. The digest is checked over what was written,
+ * so a store that answered with other bytes leaves no copy behind.
+ */
+export async function spoolBlobStream(options: {
+  dir: string;
+  sizeBytes: number;
+  maxBytes: number;
+  sha256: string;
+  readChunk: (offset: number, length: number) => Promise<Uint8Array>;
+}): Promise<SpooledBlob> {
+  if (options.sizeBytes > options.maxBytes) {
+    throw new SpoolUnavailableError("no-space");
+  }
+  const before = await lstatOrNull(options.dir);
+  if (before === null || !before.isDirectory) {
+    throw new SpoolUnavailableError("missing");
+  }
+  const path = `${options.dir.replace(/\/+$/, "")}/probe-${randomUUID()}.blob`;
+  let file: Awaited<ReturnType<typeof open>>;
+  try {
+    file = await open(path, "wx", 0o600);
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "EACCES") {
+      throw new SpoolUnavailableError("unwritable");
+    }
+    throw error;
+  }
+  let released = false;
+  const release = async () => {
+    if (released) return;
+    released = true;
+    try {
+      await rm(path);
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
+    }
+  };
+  try {
+    const digest = createHash("sha256");
+    for (let offset = 0; offset < options.sizeBytes;) {
+      const length = Math.min(SPOOL_CHUNK_BYTES, options.sizeBytes - offset);
+      const chunk = await options.readChunk(offset, length);
+      if (chunk.byteLength !== length) {
+        throw new SpoolUnavailableError("mismatch");
+      }
+      digest.update(chunk);
+      await file.write(chunk);
+      offset += length;
+    }
+    if (digest.digest("hex") !== options.sha256) {
+      throw new SpoolUnavailableError("mismatch");
+    }
     return { path, release };
   } catch (error) {
     await release();
