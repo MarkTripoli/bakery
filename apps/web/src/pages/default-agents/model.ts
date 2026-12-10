@@ -1,7 +1,7 @@
-import type { MessageKey } from "@bakery/i18n";
+import type { MessageKey, Translator } from "@bakery/i18n";
 import type { AgentDefaultChoice, AgentDefaults } from "../../api/client.ts";
 
-export const DEFAULT_AGENT_ROLES = ["writer", "reviewer"] as const;
+export const DEFAULT_AGENT_ROLES = ["writer", "reviewer", "answering"] as const;
 export type DefaultAgentRole = typeof DEFAULT_AGENT_ROLES[number];
 export type DefaultAgentDraft = Readonly<Record<DefaultAgentRole, string>>;
 
@@ -12,15 +12,43 @@ export const UNUSABLE_OPTION = {
   cannot_run_model: "settings.defaultAgents.option.cannotPay",
 } as const satisfies Record<UnusableState, MessageKey>;
 
-export const UNUSABLE_WARNING = {
+const WORK_WARNING = {
   turned_off: "settings.defaultAgents.warning.turnedOff",
   cannot_run_model: "settings.defaultAgents.warning.cannotPay",
 } as const satisfies Record<UnusableState, MessageKey>;
+
+const ANSWERING_WARNING = {
+  turned_off: "settings.defaultAgents.warning.turnedOff.answering",
+  cannot_run_model: "settings.defaultAgents.warning.cannotPay.answering",
+} as const satisfies Record<UnusableState, MessageKey>;
+
+export function unusableWarning(
+  role: DefaultAgentRole,
+  state: UnusableState,
+): MessageKey {
+  return (role === "answering" ? ANSWERING_WARNING : WORK_WARNING)[state];
+}
+
+export function agentOptionLabel(
+  agent: AgentDefaultChoice,
+  say: Translator,
+): string {
+  if (agent.state !== "ready") {
+    return say(UNUSABLE_OPTION[agent.state], { agent: agent.name });
+  }
+  return !agent.model
+    ? agent.name
+    : say("settings.defaultAgents.option.model", {
+      agent: agent.name,
+      model: agent.model,
+    });
+}
 
 export function savedDraft(defaults: AgentDefaults): DefaultAgentDraft {
   return {
     writer: defaults.writer?.agentId ?? "",
     reviewer: defaults.reviewer?.agentId ?? "",
+    answering: defaults.answering?.agentId ?? "",
   };
 }
 
@@ -42,6 +70,6 @@ export function nothingToChoose(
   agents: readonly AgentDefaultChoice[],
   defaults: AgentDefaults,
 ): boolean {
-  return defaults.writer === null && defaults.reviewer === null &&
+  return DEFAULT_AGENT_ROLES.every((role) => defaults[role] === null) &&
     agents.every((agent) => agent.state === "turned_off");
 }
