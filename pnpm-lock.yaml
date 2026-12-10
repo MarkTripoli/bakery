@@ -368,6 +368,9 @@ importers:
       '@bakery/i18n':
         specifier: workspace:*
         version: link:../../packages/i18n
+      '@bakery/integration-jira':
+        specifier: workspace:*
+        version: link:../../packages/integration-jira
       '@bakery/integration-linear':
         specifier: workspace:*
         version: link:../../packages/integration-linear
@@ -492,6 +495,9 @@ importers:
 
   packages/integration-jira:
     dependencies:
+      '@bakery/i18n':
+        specifier: workspace:*
+        version: link:../i18n
       '@bakery/integration-sdk':
         specifier: workspace:*
         version: link:../integration-sdk
