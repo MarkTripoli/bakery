@@ -3229,7 +3229,7 @@ button.ui-activity-line__row:hover {
 [data-ui-region="tool-simulator"]
   .ui-empty-state--centered
   .ui-empty-state__icon {
-  background: var(--bg-subtle);
+  background: var(--muted);
   border-radius: var(--radius-lg);
   padding: var(--space-3);
 }
@@ -3247,7 +3247,7 @@ button.ui-activity-line__row:hover {
 }
 [data-ui-region="tool-simulator"] .ui-code-block {
   background: transparent;
-  border: var(--border-default) solid var(--border-hairline);
+  border: var(--border-default) solid var(--border);
   border-radius: var(--radius-lg);
   color: var(--ink-secondary);
   font: var(--type-data);
