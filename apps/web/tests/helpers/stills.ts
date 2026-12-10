@@ -1,35 +1,6 @@
 import type { Locator, Page } from "@playwright/test";
 import { canvasSettled } from "./canvas-settled.ts";
 
-/**
- * Evidence stills for a pull request: when BAKERY_STILLS_DIR is set, the page
- * (or `target`, when the change is one card) is written there twice, as
- * `<name>-<desktop|phone>-light.png` and `<name>-<desktop|phone>-dark.png`. It
- * does nothing otherwise, so a normal run never writes a file.
- *
- * The app shell is as tall as the window and scrolls inside, so on a wide
- * screen the window is made tall first and every pane is scrolled to its top,
- * which shows each whole.
- */
-export async function scrollTallestPane(page: Page): Promise<boolean> {
-  return await page.evaluate(() => {
-    let tallest: Element | null = null;
-    let hidden = 0;
-    for (const element of document.querySelectorAll("*")) {
-      const overflow = getComputedStyle(element).overflowY;
-      if (overflow !== "auto" && overflow !== "scroll") continue;
-      const extra = element.scrollHeight - element.clientHeight;
-      if (extra > hidden) {
-        hidden = extra;
-        tallest = element;
-      }
-    }
-    if (tallest === null) return false;
-    tallest.scrollTop = tallest.scrollHeight;
-    return true;
-  });
-}
-
 export async function settleForShot(page: Page): Promise<void> {
   const width = page.viewportSize()?.width ?? 1280;
   await page.mouse.move(width - 1, 0);
@@ -56,6 +27,35 @@ export async function settleForShot(page: Page): Promise<void> {
   }
 }
 
+export async function scrollTallestPane(page: Page): Promise<boolean> {
+  return await page.evaluate(() => {
+    let tallest: Element | null = null;
+    let hidden = 0;
+    for (const element of document.querySelectorAll("*")) {
+      const overflow = getComputedStyle(element).overflowY;
+      if (overflow !== "auto" && overflow !== "scroll") continue;
+      const extra = element.scrollHeight - element.clientHeight;
+      if (extra > hidden) {
+        hidden = extra;
+        tallest = element;
+      }
+    }
+    if (tallest === null) return false;
+    tallest.scrollTop = tallest.scrollHeight;
+    return true;
+  });
+}
+
+/**
+ * Evidence stills for a pull request: when BAKERY_STILLS_DIR is set, the page
+ * (or `target`, when the change is one card) is written there twice, as
+ * `<name>-<desktop|phone>-light.png` and `<name>-<desktop|phone>-dark.png`. It
+ * does nothing otherwise, so a normal run never writes a file.
+ *
+ * The app shell is as tall as the window and scrolls inside, so on a wide
+ * screen the window is made tall first and every pane is scrolled to its top,
+ * which shows each whole.
+ */
 export async function still(
   page: Page,
   name: string,
