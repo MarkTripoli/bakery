@@ -1481,6 +1481,13 @@
       "context": "desktop-light-fine"
     },
     {
+      "id": "ui.deviceScreen.contract.desktop-light-fine",
+      "catalogId": "ui.deviceScreen",
+      "requiredCaseId": "contract",
+      "storyId": "bakery-molecules-devicescreen--contract",
+      "context": "desktop-light-fine"
+    },
+    {
       "id": "ui.previewFrame.contract.desktop-light-fine",
       "catalogId": "ui.previewFrame",
       "requiredCaseId": "contract",

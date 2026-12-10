@@ -14,6 +14,13 @@ import {
 } from "./stdio-mcp.ts";
 import { endpointKey, parseEgressList } from "./egress.ts";
 import { EGRESS_GATEWAY_KEY } from "./egress-gateway.ts";
+import {
+  ANDROID_EMULATOR_CAPABILITY,
+  ANDROID_EMULATOR_TOOLCHAIN,
+  type AndroidEmulatorSetup,
+  androidLaunchGrants,
+  probeAndroidEmulator,
+} from "./android-emulator.ts";
 import { DF_EXECUTABLE } from "./machine-checks.ts";
 import { assertAbsolutePath } from "./storage.ts";
 import {
@@ -92,6 +99,7 @@ export type WorkerConfig = {
   /** Steering capabilities the harness adapters advertise; empty accepts only cancel. */
   adapterCapabilities?: string[];
   toolchainVersions: Record<string, string>;
+  androidEmulator?: AndroidEmulatorSetup;
   slots: number;
   enrollmentToken?: string;
   enrollmentTokenPath?: string;
@@ -618,6 +626,8 @@ export const WORKER_RUNTIME_ENVIRONMENT_NAMES = [
   "BAKERY_WORKER_CAPABILITIES",
   "BAKERY_WORKER_ADAPTER_CAPABILITIES",
   "BAKERY_WORKER_TOOLCHAINS",
+  "BAKERY_WORKER_ANDROID_SDK",
+  "BAKERY_WORKER_ANDROID_AVD",
   "BAKERY_WORKER_SLOTS",
   "BAKERY_WORKER_HEARTBEAT_MS",
   "BAKERY_WORKER_CLAIM_BACKOFF_MS",
@@ -905,7 +915,11 @@ export function readWorkerLaunchPermissions(
       }_HARNESS_REPOSITORY`,
     )
   );
+  const android = process.platform === "linux"
+    ? androidLaunchGrants(env)
+    : { read: [], run: [], net: [] };
   const readPaths = new Set([
+    ...android.read,
     pathUnder(root, "apps/worker"),
     pathUnder(root, "packages/config"),
     pathUnder(root, "packages/contracts"),
@@ -978,7 +992,8 @@ export function readWorkerLaunchPermissions(
     ],
     net: [
       ...egress.slice(0, 1),
-      ...(enablesHarness(codingHarnesses, "claude")
+      ...(enablesHarness(codingHarnesses, "claude") ||
+          android.net.length > 0
         ? [TOOL_GATEWAY_LISTEN_GRANT]
         : []),
       ...egress.slice(1),
@@ -988,6 +1003,7 @@ export function readWorkerLaunchPermissions(
         process.execPath,
         ...codingHarnesses.map((harness) => harness.executable),
       ),
+      ...android.run,
       ...stdio.allowlist.map((digest) =>
         stdioInstalledCopy(stdio.workDir, digest)
       ),
@@ -1138,6 +1154,17 @@ export function readWorkerConfig(
     const advertised = harnessCapability(jobHarness);
     if (!capabilities.includes(advertised)) capabilities.push(advertised);
   }
+  const toolchainVersions = parseToolchains(env.BAKERY_WORKER_TOOLCHAINS);
+  const androidEmulator = os === "linux"
+    ? probeAndroidEmulator(env)
+    : undefined;
+  if (androidEmulator) {
+    toolchainVersions[ANDROID_EMULATOR_TOOLCHAIN] = androidEmulator.state;
+    if (
+      androidEmulator.state === "ready" &&
+      !capabilities.includes(ANDROID_EMULATOR_CAPABILITY)
+    ) capabilities.push(ANDROID_EMULATOR_CAPABILITY);
+  }
   const coordinatorEffort = env.BAKERY_CLAUDE_COORDINATOR_EFFORT?.trim();
   if (coordinatorEffort && !/^[a-z]{1,20}$/.test(coordinatorEffort)) {
     throw new Error("BAKERY_CLAUDE_COORDINATOR_EFFORT_INVALID");
@@ -1168,7 +1195,8 @@ export function readWorkerConfig(
     adapterCapabilities: parseAdapterCapabilities(
       env.BAKERY_WORKER_ADAPTER_CAPABILITIES,
     ),
-    toolchainVersions: parseToolchains(env.BAKERY_WORKER_TOOLCHAINS),
+    toolchainVersions,
+    ...(androidEmulator ? { androidEmulator } : {}),
     slots,
     ...(enrollmentInput
       ? {

@@ -96,7 +96,7 @@ async function scimFixture(
 
 for (
   const viewport of [
-    { name: "desktop", width: 1280, height: 800 },
+    { name: "desktop", width: 1440, height: 900 },
     { name: "phone", width: 390, height: 844 },
   ]
 ) {

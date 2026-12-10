@@ -508,7 +508,7 @@ for (
       await expect(steps.locator("[data-card=review]")).toHaveCount(0);
       // The version being shown is the address, and says so instead of View.
       await expect(page).toHaveURL(new RegExp(`\\?version=${uuid(1002)}$`));
-      await expect(versionRow(page, 2)).toContainText("Shown above");
+      await expect(versionRow(page, 2)).toContainText("Shown on this page");
       await expect(page.getByRole("link", { name: "View version 2" }))
         .toHaveCount(0);
       await expect(page.getByRole("link", { name: "View version 3" }))

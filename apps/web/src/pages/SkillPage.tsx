@@ -26,7 +26,6 @@ import {
 import { leaveDeadEnd } from "../app/dead-end.ts";
 import { useProtectedScope } from "../app/query-scope-context.tsx";
 import { useRestoreOrganizationScope } from "../app/restore-organization.ts";
-import { useShellViewport } from "../app/responsive.ts";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 import { ShellSlot } from "../shell/shell-slots.tsx";
 import { SkillToast, useSkillActions } from "./library/SkillActions.tsx";
@@ -109,9 +108,10 @@ function Card(
   },
 ) {
   return (
-    <UI.SettingsSection data-testid={id} title={title} variant="stack">
+    <UI.Panel data-testid={id}>
+      <UI.PanelHead title={title} />
       {children}
-    </UI.SettingsSection>
+    </UI.Panel>
   );
 }
 
@@ -219,7 +219,7 @@ function FilesCard(
             : "library.skill.files.versionsKept",
         )}
       </UI.Text>
-      <UI.DescriptionList>
+      <UI.DescriptionList labels="quiet">
         <UI.DescriptionItem
           title={translate("library.skill.files.instructions")}
           description={files.entry === null
@@ -586,7 +586,7 @@ function UsedByCard(
           </UI.Text>
         )
         : (
-          <UI.DescriptionList>
+          <UI.DescriptionList labels="quiet">
             {group("agents", groups.agents)}
             {group("workflows", groups.workflows)}
           </UI.DescriptionList>
@@ -799,7 +799,7 @@ function SourceDetails(
       <UI.Stack gap="compact">
         <UI.Text>{translate("library.skill.origin.written")}</UI.Text>
         {data.license === null ? null : (
-          <UI.DescriptionList>
+          <UI.DescriptionList labels="quiet">
             <UI.DescriptionItem
               title={translate("library.skill.origin.license")}
               description={data.license}
@@ -813,7 +813,7 @@ function SourceDetails(
   const checkable = canChange && versionId !== null &&
     data.sourceType !== "local_bundle";
   const details = (
-    <UI.DescriptionList>
+    <UI.DescriptionList labels="quiet">
       <UI.DescriptionItem
         title={translate("library.skill.origin.kind")}
         description={data.name === null
@@ -897,26 +897,21 @@ function SkillBody(
 ) {
   const state = useVersions(skill);
   return (
-    <UI.FormWithSummary
-      aside={
-        <UI.Stack gap="spacious">
-          <VersionsCard skill={skill} state={state} />
-          <UsedByCard skill={skill} versions={state.items} />
-          {skill.scope === "personal"
-            ? (
-              <AccessCard
-                skill={skill}
-                versions={state.items}
-                shareCopy={shareCopy}
-              />
-            )
-            : null}
-          <OriginCard skill={skill} />
-        </UI.Stack>
-      }
-    >
+    <UI.Stack gap="standard">
       <FilesCard skill={skill} state={state} />
-    </UI.FormWithSummary>
+      <VersionsCard skill={skill} state={state} />
+      <UsedByCard skill={skill} versions={state.items} />
+      {skill.scope === "personal"
+        ? (
+          <AccessCard
+            skill={skill}
+            versions={state.items}
+            shareCopy={shareCopy}
+          />
+        )
+        : null}
+      <OriginCard skill={skill} />
+    </UI.Stack>
   );
 }
 
@@ -931,17 +926,28 @@ function SkillHeader(
   const organizationName = useOrganizationInSentence();
   const canChange = useCanChangeSkill(skill);
   const words = (entry: Words) => translate(entry.key, entry.values);
-  const phone = useShellViewport() === "phone";
+  const { locale, timeZone } = useI18n();
   return (
     <>
-      {!phone ? <ShellSlot name="actions">{actions}</ShellSlot> : null}
       <UI.PageHeader
         variant="list"
         flush
+        heroActions
         title={skill.name}
-        actions={phone ? actions : null}
+        actions={actions}
         subtitle={
           <UI.Stack gap="compact">
+            {skill.activeRevision === null ? null : (
+              <UI.Text variant="muted">
+                {translate("library.skill.lead", {
+                  number: skill.activeRevision,
+                  date: new Intl.DateTimeFormat(locale, {
+                    dateStyle: "medium",
+                    timeZone,
+                  }).format(new Date(skill.updatedAt)),
+                })}
+              </UI.Text>
+            )}
             {skill.description === null || skill.description === ""
               ? null
               : <UI.Text variant="muted">{skill.description}</UI.Text>}

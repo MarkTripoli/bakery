@@ -1076,8 +1076,9 @@ button.ui-outline__main:focus-visible {
   );
   background-size: var(--space-6) var(--space-6);
 }
-.ui-canvas-frame[data-variant="fill"][data-ui-region="workflow-canvas"] {
-  --xy-background-color: transparent;
+.ui-canvas-frame[data-variant="fill"][data-ui-region="workflow-canvas"]
+  .react-flow {
+  background: transparent;
 }
 .ui-canvas-frame[data-variant="page"] {
   border: var(--border-default) solid var(--border-hairline);

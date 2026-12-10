@@ -684,23 +684,34 @@ export function LibraryPage() {
       </UI.Button>
     )
     : null;
-  const addSkillButton = mayAddSkills(access.data?.role)
-    ? (
+  const addSkillButtons = (
+    <UI.Inline gap="compact">
       <UI.Button
         variant="primary"
         disabled={offlineNow}
-        onClick={() => void navigate({ to: "/library/skills/add" })}
+        onClick={openNewSkill}
       >
-        {translate("library.skills.addSkill")}
+        {translate("library.skills.new")}
       </UI.Button>
-    )
-    : null;
+      {mayAddSkills(access.data?.role)
+        ? (
+          <UI.Button
+            variant="secondary"
+            disabled={offlineNow}
+            onClick={() => void navigate({ to: "/library/skills/add" })}
+          >
+            {translate("library.skills.add.button")}
+          </UI.Button>
+        )
+        : null}
+    </UI.Inline>
+  );
   const heroActions = refused
     ? null
     : tab === "workflows"
     ? (canManage ? newWorkflowButton("primary") : null)
     : tab === "skills"
-    ? addSkillButton
+    ? addSkillButtons
     : tab === "evaluations"
     ? startRunButton
     : null;
