@@ -102,7 +102,6 @@ export type Options = {
   /** A read that answers 500 INTERNAL_ERROR, or 403 AUTH_FORBIDDEN. */
   failing?: "workflows" | "agents" | "presets";
   forbidden?: boolean;
-  /** The built-in set a real server lists: eight starting points, not two. */
   fullPresets?: boolean;
   /** The workflows read waits until `seen.release()`: the page is loading meanwhile. */
   hold?: boolean;

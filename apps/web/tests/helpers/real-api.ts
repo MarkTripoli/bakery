@@ -9,7 +9,7 @@ import {
   type Route,
 } from "@playwright/test";
 import { canvasSettled } from "./canvas-settled.ts";
-import { settleForShot } from "./stills.ts";
+import { scrollTallestPane, settleForShot } from "./stills.ts";
 import { spawnServerScript } from "./script-runner.ts";
 
 /**
@@ -191,22 +191,7 @@ export async function shot(
       !options.windowOnly && viewport === "desktop" &&
       process.env.BAKERY_STILLS_WINDOW === "1"
     ) {
-      const scrolled = await page.evaluate(() => {
-        let tallest: Element | null = null;
-        let hidden = 0;
-        for (const element of document.querySelectorAll("*")) {
-          const overflow = getComputedStyle(element).overflowY;
-          if (overflow !== "auto" && overflow !== "scroll") continue;
-          const extra = element.scrollHeight - element.clientHeight;
-          if (extra > hidden) {
-            hidden = extra;
-            tallest = element;
-          }
-        }
-        if (tallest === null) return false;
-        tallest.scrollTop = tallest.scrollHeight;
-        return true;
-      });
+      const scrolled = await scrollTallestPane(page);
       if (scrolled) {
         await canvasSettled(page);
         await page.screenshot({

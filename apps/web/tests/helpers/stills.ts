@@ -11,6 +11,25 @@ import { canvasSettled } from "./canvas-settled.ts";
  * screen the window is made tall first and every pane is scrolled to its top,
  * which shows each whole.
  */
+export async function scrollTallestPane(page: Page): Promise<boolean> {
+  return await page.evaluate(() => {
+    let tallest: Element | null = null;
+    let hidden = 0;
+    for (const element of document.querySelectorAll("*")) {
+      const overflow = getComputedStyle(element).overflowY;
+      if (overflow !== "auto" && overflow !== "scroll") continue;
+      const extra = element.scrollHeight - element.clientHeight;
+      if (extra > hidden) {
+        hidden = extra;
+        tallest = element;
+      }
+    }
+    if (tallest === null) return false;
+    tallest.scrollTop = tallest.scrollHeight;
+    return true;
+  });
+}
+
 export async function settleForShot(page: Page): Promise<void> {
   const width = page.viewportSize()?.width ?? 1280;
   await page.mouse.move(width - 1, 0);
@@ -119,22 +138,7 @@ export async function still(
         path,
       });
       if (windowed) {
-        const scrolled = await page.evaluate(() => {
-          let tallest: Element | null = null;
-          let hidden = 0;
-          for (const element of document.querySelectorAll("*")) {
-            const overflow = getComputedStyle(element).overflowY;
-            if (overflow !== "auto" && overflow !== "scroll") continue;
-            const extra = element.scrollHeight - element.clientHeight;
-            if (extra > hidden) {
-              hidden = extra;
-              tallest = element;
-            }
-          }
-          if (tallest === null) return false;
-          tallest.scrollTop = tallest.scrollHeight;
-          return true;
-        });
+        const scrolled = await scrollTallestPane(page);
         if (scrolled) {
           await canvasSettled(page);
           await page.screenshot({
