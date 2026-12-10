@@ -63,6 +63,7 @@ import {
   type TimelineRow,
   unexplainedFailureKey,
 } from "./task-timeline.ts";
+import { holdsEarlierChange } from "./machine-copy.ts";
 import { seatWaitLine } from "./seat-wait-line.ts";
 import { focusAfterPaint } from "../app/focus.ts";
 import { GivenPanel } from "./task-given/GivenPanel.tsx";
@@ -283,9 +284,11 @@ export function TaskRunSection(
     onReviewStep,
     content = false,
     startRun,
+    startFresh,
   }: {
     content?: boolean;
     startRun?: ReactNode;
+    startFresh?: { branch: string | undefined; form: ReactNode };
     onReviewStep?: () => void;
     taskId: string;
     runId: string;
@@ -324,6 +327,12 @@ export function TaskRunSection(
     access.data?.capabilities.includes("workflow:manage") === true;
   const [outputStepId, setOutputStepId] = useState<string | null>(null);
   const [restarting, setRestarting] = useState(false);
+  const [fresh, setFresh] = useState<"idle" | "confirming" | "form">("idle");
+  useEffect(() => {
+    if (fresh === "confirming") {
+      document.getElementById("start-fresh-confirm")?.focus();
+    }
+  }, [fresh]);
   const [changed, setChanged] = useState<
     { readonly runId: string; readonly files: number } | null
   >(null);
@@ -620,20 +629,69 @@ export function TaskRunSection(
     });
   let seatWaitSentence: ReactNode = null;
   let saidUnderHeading: string | undefined;
+  const offersFresh = startFresh !== undefined && mayStartRuns &&
+    holdsEarlierChange(steps.data?.items ?? []);
+  const freshLabel = startFresh?.branch === undefined
+    ? t("tasks.run.fresh.actionDefault")
+    : t("tasks.run.fresh.action", { branch: startFresh.branch });
   const restartOffer = startRun === undefined || runOfferingTries === runId
     ? null
     : (
       <>
-        <UI.Inline>
-          <UI.Button
-            variant="secondary"
-            disabled={restarting}
-            onClick={() => setRestarting(true)}
-          >
-            {t("tasks.run.startNew")}
-          </UI.Button>
-        </UI.Inline>
+        {offersFresh && fresh === "idle" && !restarting
+          ? (
+            <UI.Text variant="muted" data-fresh="reason">
+              {t("tasks.run.fresh.reason")}
+            </UI.Text>
+          )
+          : null}
+        {fresh === "idle" || !offersFresh
+          ? (
+            <UI.Inline>
+              <UI.Button
+                variant={offersFresh ? "primary" : "secondary"}
+                disabled={restarting}
+                onClick={() => setRestarting(true)}
+              >
+                {t("tasks.run.startNew")}
+              </UI.Button>
+              {offersFresh
+                ? (
+                  <UI.Button
+                    variant="secondary"
+                    data-fresh="offer"
+                    disabled={restarting}
+                    onClick={() => setFresh("confirming")}
+                  >
+                    {freshLabel}
+                  </UI.Button>
+                )
+                : null}
+            </UI.Inline>
+          )
+          : null}
         {restarting ? startRun : null}
+        {offersFresh && fresh === "confirming"
+          ? (
+            <UI.Stack
+              data-fresh="confirm"
+              gap="compact"
+              id="start-fresh-confirm"
+              tabIndex={-1}
+            >
+              <UI.Text>{t("tasks.run.fresh.confirm")}</UI.Text>
+              <UI.Inline>
+                <UI.Button variant="primary" onClick={() => setFresh("form")}>
+                  {t("tasks.run.fresh.confirmAction")}
+                </UI.Button>
+                <UI.Button variant="secondary" onClick={() => setFresh("idle")}>
+                  {t("tasks.run.fresh.keep")}
+                </UI.Button>
+              </UI.Inline>
+            </UI.Stack>
+          )
+          : null}
+        {offersFresh && fresh === "form" ? startFresh.form : null}
       </>
     );
   const runLine = (() => {

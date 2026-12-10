@@ -25058,6 +25058,10 @@ export const clientManifest = {
             "description": "Versions of files attached to this task that the run's first job step and every model step are given, up to 10. Each must be a published version of an `attachment` artifact of this task that the caller can read; the run pins it, so a later version never changes what the step reads. Otherwise 422 `attachment_unavailable`. A file over 8 MiB is refused with 422 `attachment_too_large`, and attachments that take the run's pinned inputs past 32 MiB with 422 `attachments_too_large`: that is the most a step can be handed. Each array item follows this format."
           }
         },
+        "startFresh": {
+          "description": "When true, the run's coding steps first reset the machine's repository copy to the commit the repository profile pinned, removing any earlier Bakery-built commits there so the run builds on the pinned commit and not on top of them. Nothing in the remote repository changes. Accepted only for a repository run, otherwise 422 start_fresh_needs_repository.",
+          "type": "boolean"
+        },
         "approvalId": {
           "description": "Approval that authorizes this run when the task's stage policy requires human approval of the plan. It is consumed once, inside the admission transaction, only when it is approved, unexpired, unrevoked and bound to this task, the current approved plan revision digest, the plan stage and the task's policy digest; otherwise admission fails with STATE_CONFLICT approval_unavailable and creates no run.",
           "type": "string",

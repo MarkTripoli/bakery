@@ -7,6 +7,7 @@ import { useBakeryApi } from "../api/context.tsx";
 import {
   artifactsListQueryOptions,
   conversationMessagesQueryOptions,
+  repositoriesListQueryOptions,
   taskQueryOptions,
 } from "../api/query.ts";
 import type { DurableSyncConnectivity } from "../api/durable-sync.ts";
@@ -469,6 +470,15 @@ function TaskLiveReads(
   },
 ) {
   const runId = task.currentRunId;
+  const api = useBakeryApi();
+  const scope = useProtectedScope();
+  const repositories = useQuery({
+    ...repositoriesListQueryOptions(api, scope, { limit: 100 }),
+    enabled: enabled && runId !== null && task.repositoryId !== null,
+  });
+  const defaultBranch = repositories.data?.items.find((item) =>
+    item.id === task.repositoryId
+  )?.defaultBranch;
   const observed = useTaskReadSync(task.id, runId);
   useEffect(() => {
     onConnectivity(observed);
@@ -479,6 +489,17 @@ function TaskLiveReads(
         key={runId}
         content={isContentTask(task)}
         startRun={<TaskStartRun key={task.id} task={task} previousRun />}
+        startFresh={task.repositoryId === null ? undefined : {
+          branch: defaultBranch,
+          form: (
+            <TaskStartRun
+              key={task.id}
+              task={task}
+              previousRun
+              startFresh={{ branch: defaultBranch }}
+            />
+          ),
+        }}
         taskId={task.id}
         runId={runId}
         enabled={enabled}
