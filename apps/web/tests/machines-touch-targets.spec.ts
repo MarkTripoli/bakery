@@ -102,22 +102,18 @@ test.describe("machines touch targets on a coarse phone", () => {
     expect(undersized(targets)).toEqual([]);
   });
 
-  test("every add-a-machine wizard target is at least 44 by 44, on each step", async ({ page }) => {
+  test("every add-a-machine by-hand target is at least 44 by 44, on each step", async ({ page }) => {
     await page.goto("/machines/new/by-hand");
-    await expect(page.getByText("Step 1 of 2 · Name and system")).toBeVisible();
+    await expect(page.getByRole("button", { name: "Show the steps" }))
+      .toBeVisible();
+    expect(undersized(await measureTargets(page))).toEqual([]);
+    await page.getByRole("button", { name: "Show the steps" }).click();
+    await expect(page.getByText("Enter a name for this machine."))
+      .toBeVisible();
     expect(undersized(await measureTargets(page))).toEqual([]);
     await page.getByLabel("Name").fill("touch-target-new");
-    // Nothing is chosen for the person: Continue says so, then a system is chosen.
-    await page.getByRole("button", { name: "Continue" }).click();
-    await expect(
-      page.getByText("Choose the system of the computer you are adding."),
-    ).toBeVisible();
     expect(undersized(await measureTargets(page))).toEqual([]);
-    await page.getByRole("radio", { name: /Linux.*arm64/ }).check({
-      force: true,
-    });
-    expect(undersized(await measureTargets(page))).toEqual([]);
-    await page.getByRole("button", { name: "Continue" }).click();
+    await page.getByRole("button", { name: "Show the steps" }).click();
     await expect(page.getByText("touch-target-enrollment-token-0001"))
       .toBeVisible();
     expect(undersized(await measureTargets(page))).toEqual([]);

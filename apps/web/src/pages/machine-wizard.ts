@@ -126,7 +126,7 @@ export function environmentValue(value: string): string {
 
 export function workerEnvironment(options: {
   serverUrl: string;
-  input: EnrollmentInput;
+  input: Pick<EnrollmentInput, "name" | "slots" | "capabilities">;
 }): string {
   const { input } = options;
   return [

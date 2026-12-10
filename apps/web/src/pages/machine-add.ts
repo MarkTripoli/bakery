@@ -29,12 +29,13 @@ export function addProblems(answers: AddAnswers): AddProblem[] {
   return problems;
 }
 
-export function refusesName(failure: ApiFailure): boolean {
-  return failure.kind === "problem" &&
-    failure.problem.code === "VALIDATION_FAILED" &&
-    (failure.problem.issues ?? []).some((issue) =>
-      issue.path === "/name" || issue.path === "name"
-    );
+export function nameRefusal(failure: ApiFailure): string | null {
+  if (failure.kind !== "problem") return null;
+  if (failure.problem.code !== "VALIDATION_FAILED") return null;
+  const issue = (failure.problem.issues ?? []).find((candidate) =>
+    candidate.path === "/name" || candidate.path === "name"
+  );
+  return issue === undefined ? null : issue.message;
 }
 
 export type CommandInput = Readonly<{
