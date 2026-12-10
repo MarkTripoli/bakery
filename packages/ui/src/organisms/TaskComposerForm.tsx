@@ -52,7 +52,7 @@ import {
   type TaskComposerTaskType,
 } from "../atoms/task-composer-task-types.ts";
 
-export { isTaskComposerTaskType, TASK_COMPOSER_TASK_TYPES };
+export { isTaskComposerTaskType, PromptEditor, TASK_COMPOSER_TASK_TYPES };
 export type { TaskComposerTaskType };
 
 export type TaskComposerOption = {

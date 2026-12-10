@@ -1960,7 +1960,8 @@
   box-sizing: border-box;
   inline-size: calc(var(--space-5) + var(--space-0-5));
 }
-.ui-stage-strip__summary .ui-avatar:not([data-you]) {
+.ui-stage-strip__summary .ui-avatar:not([data-you]),
+[data-ui-region="participants"] .ui-avatar:not([data-you]) {
   background: var(--bg-subtle);
   color: var(--ink-primary);
 }

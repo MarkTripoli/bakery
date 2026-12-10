@@ -26,6 +26,21 @@ function recordingPublisher() {
   return { published, publish };
 }
 
+async function untilPublished(
+  published: readonly Published[],
+  count: number,
+): Promise<void> {
+  const deadline = Date.now() + 30_000;
+  while (published.length < count) {
+    if (Date.now() > deadline) {
+      throw new Error(
+        `only ${published.length} of ${count} checkpoints published`,
+      );
+    }
+    await new Promise((resolve) => setTimeout(resolve, 10));
+  }
+}
+
 test("each edit step publishes a new version of one live patch, chained to the last", async () => {
   const repo = await prepareScratchRepository("harness-checkpoints-");
   const assignment = localAssignment();
@@ -90,9 +105,9 @@ test("a second step chains to the first version and an unchanged tree publishes 
     checkpoints.request();
     await checkpointWhile(checkpoints, 60_000, async () => {
       checkpoints.request();
-      await new Promise((resolve) => setTimeout(resolve, 50));
+      await untilPublished(published, 1);
       checkpoints.request();
-      await new Promise((resolve) => setTimeout(resolve, 50));
+      checkpoints.request();
       await writeFile(repo.notesPath, "two\n");
       checkpoints.request();
     });
