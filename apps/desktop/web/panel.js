@@ -294,6 +294,12 @@ async function press(button) {
   await tauri.core.invoke("press_button", { button: button.id });
 }
 
+function columnNode(panel) {
+  const column = el("div", "column");
+  column.append(el("span", "brand", "Bakery"), panel);
+  return column;
+}
+
 function panelNode(panel, window) {
   const node = el("section", "panel");
   node.setAttribute("aria-labelledby", "panel-heading");
@@ -381,7 +387,7 @@ export function render(view, { keepFocus = false } = {}) {
     // The app itself: the web app's own pages arrive in a later slice.
     const node = el("section", "panel");
     node.append(el("h1", "panel__heading", "You are signed in"));
-    root.append(node);
+    root.append(columnNode(node));
     drawLinkDialog(view, true);
     return;
   }
@@ -393,7 +399,7 @@ export function render(view, { keepFocus = false } = {}) {
     scrim.append(node);
     root.append(scrim);
   } else {
-    root.append(node);
+    root.append(columnNode(node));
   }
   if (drawLinkDialog(view, false)) return;
   const key = JSON.stringify([view.window, view.dialog]);

@@ -588,6 +588,10 @@
     "path": "/__fixtures__/shell/long-copy"
   },
   {
+    "id": "fixture-auth:setup-loading",
+    "path": "/__fixtures__/auth/setup-loading"
+  },
+  {
     "id": "fixture-auth:setup-default",
     "path": "/__fixtures__/auth/setup-default"
   },
@@ -610,6 +614,10 @@
   {
     "id": "fixture-auth:login-passkey-failed",
     "path": "/__fixtures__/auth/login-passkey-failed"
+  },
+  {
+    "id": "fixture-auth:login-no-passkey",
+    "path": "/__fixtures__/auth/login-no-passkey"
   },
   {
     "id": "fixture-auth:login-invalid",

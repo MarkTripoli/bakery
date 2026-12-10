@@ -41,6 +41,7 @@ import { useI18n } from "../i18n/I18nProvider.tsx";
 import { useAuthEntryProps } from "../screens/auth-brand.tsx";
 import { useInvitationSignInProps } from "../screens/invitation-sign-in.tsx";
 import { signInWithPasskey } from "../app/passkey-sign-in.ts";
+import { browserCredentials } from "../app/webauthn.ts";
 import { InvitationScreen } from "../screens/InvitationScreen.tsx";
 import {
   SIGN_IN_EMAIL_FIELD_ID,
@@ -537,15 +538,19 @@ export function SignInPage(
     );
   }
 
-  const failureText = passkeyFailure === null
-    ? failureMessage(failureCode, retryAfterSeconds)
-    : {
-      key: passkeyFailure === "unsupported"
-        ? "auth.signIn.passkeyUnsupported" as const
-        : "auth.signIn.passkeyFailed" as const,
-      tone: "error" as const,
-      waitSeconds: null,
-    };
+  const failureText = failureMessage(failureCode, retryAfterSeconds) ??
+    (offline
+      ? {
+        key: "auth.signIn.offlineNotice" as const,
+        tone: "warning" as const,
+        waitSeconds: null,
+      }
+      : null);
+  const passkeyFailureKey = passkeyFailure === null
+    ? null
+    : passkeyFailure === "unsupported"
+    ? "auth.signIn.passkeyUnsupported" as const
+    : "auth.signIn.passkeyFailed" as const;
   const state = postAuthenticationFailure
     ? "continuation-failed"
     : reason === "expired" && !dismissedExpired
@@ -609,7 +614,11 @@ export function SignInPage(
         setEmail(value);
         setEmailProblem(null);
       }}
-      onPasskeySignIn={invited === null ? () => void runPasskey() : undefined}
+      offline={offline}
+      onPasskeySignIn={invited === null && browserCredentials() !== null
+        ? () => void runPasskey()
+        : undefined}
+      passkeyFailure={passkeyFailureKey}
       passkeyPending={passkeyPending}
       onPasswordChange={(value) => {
         setPassword(value);

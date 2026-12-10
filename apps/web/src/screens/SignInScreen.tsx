@@ -54,6 +54,8 @@ export type SignInScreenProps = {
   readonly descriptionText?: string;
   readonly onPasskeySignIn?: () => void;
   readonly passkeyPending?: boolean;
+  readonly passkeyFailure?: MessageKey | null;
+  readonly offline?: boolean;
   readonly submitLabel?: MessageKey;
   /** Replaces the "No account?" line (the invitation variant's own link). */
   readonly footer?: ReactNode;
@@ -102,6 +104,7 @@ export function SignInScreen(
     forgotPasswordHref = "/sign-in/forgot-password",
     footer,
     notice = null,
+    offline = false,
     onBackToSignIn,
     onEmailChange,
     onForgotPassword,
@@ -116,6 +119,7 @@ export function SignInScreen(
     passwordError = "auth.signIn.passwordRequired",
     passwordErrorParams,
     passwordInvalid = false,
+    passkeyFailure = null,
     passkeyPending = false,
     pending = false,
     registerHref,
@@ -212,9 +216,19 @@ export function SignInScreen(
       {onPasskeySignIn
         ? (
           <>
+            {passkeyFailure
+              ? (
+                <UI.InlineNotice
+                  data-testid="sign-in-passkey-failure"
+                  tone="error"
+                >
+                  {translate(passkeyFailure)}
+                </UI.InlineNotice>
+              )
+              : null}
             <UI.Button
               data-testid="sign-in-passkey"
-              disabled={pending}
+              disabled={pending || offline}
               loading={passkeyPending}
               onClick={onPasskeySignIn}
               variant="secondary"
@@ -293,7 +307,7 @@ export function SignInScreen(
             : null}
           <UI.Button
             data-testid="sign-in-submit"
-            disabled={passkeyPending}
+            disabled={passkeyPending || offline}
             loading={pending}
             type="submit"
           >

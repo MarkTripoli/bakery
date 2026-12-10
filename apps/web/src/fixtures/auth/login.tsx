@@ -34,7 +34,8 @@ export const loginSpecimens: Readonly<Record<string, () => JSX.Element>> = {
   default: specimen({}),
   "github-disabled": specimen({}),
   "passkey-pending": specimen({ passkeyPending: true }),
-  "passkey-failed": specimen({ failure: "auth.signIn.passkeyFailed" }),
+  "passkey-failed": specimen({ passkeyFailure: "auth.signIn.passkeyFailed" }),
+  "no-passkey": specimen({ onPasskeySignIn: undefined }),
   // The artboard marks only the notice: `auth.js` L151 builds `invalid`'s
   // fields with no `error` option, so they keep the default border. The
   // presenter's `aria-invalid` path belongs to empty-field validation, which
@@ -49,6 +50,7 @@ export const loginSpecimens: Readonly<Record<string, () => JSX.Element>> = {
   offline: specimen({
     failure: "auth.signIn.offlineNotice",
     failureTone: "warning",
+    offline: true,
   }),
   unavailable: specimen({
     failure: "auth.signIn.unreachable",

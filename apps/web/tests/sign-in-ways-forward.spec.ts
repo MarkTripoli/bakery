@@ -209,13 +209,15 @@ test("sign-in offers Forgot password?, and it leads to a page that says what can
   await expect(page).toHaveURL(/\/sign-in$/);
 });
 
-test("Forgot password? follows the password field in tab order", async ({ page }) => {
+test("Forgot password? follows Sign in in tab order", async ({ page }) => {
   await anonymous(page);
   await page.goto("/sign-in");
   await page.getByLabel("Email").focus();
   await page.keyboard.press("Tab");
   await expect(page.getByLabel("Password", { exact: true })).toBeFocused();
   await page.keyboard.press("Tab");
+  await page.keyboard.press("Tab");
+  await expect(page.getByTestId("sign-in-submit")).toBeFocused();
   await page.keyboard.press("Tab");
   await expect(page.getByRole("link", { name: "Forgot password?" }))
     .toBeFocused();
@@ -367,7 +369,7 @@ test("the passkey button comes first, above the divider and the password form", 
   await expect(firstButton).toHaveAttribute("data-testid", "sign-in-passkey");
 });
 
-test("a passkey sign-in the server cannot start says so under the form", async ({ page }) => {
+test("a passkey sign-in the server cannot start says so above the passkey button", async ({ page }) => {
   await anonymous(page);
   await page.route("**/api/auth/passkey/generate-authenticate-options", (
     route,
@@ -379,10 +381,37 @@ test("a passkey sign-in the server cannot start says so under the form", async (
     }));
   await page.goto("/sign-in");
   await page.getByTestId("sign-in-passkey").click();
-  await expect(page.getByTestId("sign-in-failure")).toHaveText(
+  const notice = page.getByTestId("sign-in-passkey-failure");
+  await expect(notice).toHaveText(
     "That passkey didn’t sign you in. Try again or use your password.",
   );
+  await expect(page.getByTestId("sign-in-failure")).toHaveCount(0);
+  const [noticeBox, buttonBox] = await Promise.all([
+    notice.boundingBox(),
+    page.getByTestId("sign-in-passkey").boundingBox(),
+  ]);
+  expect(noticeBox!.y + noticeBox!.height).toBeLessThanOrEqual(buttonBox!.y);
   await expect(page.getByLabel("Email")).toBeVisible();
+});
+
+test("a browser without WebAuthn shows no passkey button and no divider", async ({ page }) => {
+  await anonymous(page);
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, "credentials", { value: undefined });
+  });
+  await page.goto("/sign-in");
+  await expect(page.getByLabel("Email")).toBeVisible();
+  await expect(page.getByTestId("sign-in-passkey")).toHaveCount(0);
+  await expect(page.getByTestId("sign-in-password-divider")).toHaveCount(0);
+});
+
+test("offline disables both sign-in buttons and says why", async ({ page }) => {
+  await page.goto("/__fixtures__/auth/login-offline");
+  await expect(page.getByTestId("sign-in-failure")).toHaveText(
+    "You are offline. Reconnect, then sign in.",
+  );
+  await expect(page.getByTestId("sign-in-passkey")).toBeDisabled();
+  await expect(page.getByTestId("sign-in-submit")).toBeDisabled();
 });
 
 for (
