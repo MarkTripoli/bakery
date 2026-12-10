@@ -439,6 +439,7 @@ for (
         "Only organization administrators can manage SCIM provisioning.";
       await expect(page.getByText(refusal)).toBeVisible();
       await expect(page.getByTestId("scim-forbidden")).toContainText(refusal);
+      await shot(page, "scim-forbidden");
       await expect(page.getByRole("alert").filter({ hasText: refusal }))
         .toHaveCount(0);
     });

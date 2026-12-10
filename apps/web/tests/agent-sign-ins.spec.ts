@@ -410,6 +410,7 @@ for (
       const fixture = await signInsFixture(page, { listStatus: 500 });
       await page.goto("/settings/agent-sign-ins");
       await expect(page.getByText("could not load the sign-ins")).toBeVisible();
+      await shot(page, "agent-sign-ins-error");
       fixture.listStatus = 200;
       await page.getByRole("button", { name: "Try again" }).click();
       await expect(page.locator("[data-sign-in]")).toHaveCount(4);
@@ -421,6 +422,7 @@ for (
       await expect(page.getByTestId("agent-sign-ins-forbidden")).toContainText(
         "Only administrators",
       );
+      await shot(page, "agent-sign-ins-forbidden");
       expect(fixture.reads).toEqual([]);
     });
   });

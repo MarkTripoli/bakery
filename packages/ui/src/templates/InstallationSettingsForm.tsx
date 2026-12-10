@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { Button } from "../atoms/Button.tsx";
 import { Radio } from "../atoms/Radio.tsx";
 import { Skeleton } from "../atoms/Skeleton.tsx";
+import { Stack } from "../atoms/Stack.tsx";
 import { EmptyState } from "../molecules/EmptyState.tsx";
 import { ErrorState } from "../molecules/ErrorState.tsx";
 import { InlineNotice } from "../molecules/InlineNotice.tsx";
@@ -207,8 +208,10 @@ export function InstallationSettingsForm({
                   role="alert"
                   tone="warning"
                 >
-                  <strong>{noticeTitle}</strong>
-                  <span>{notice}</span>
+                  <Stack gap="tight">
+                    <strong>{noticeTitle}</strong>
+                    <span>{notice}</span>
+                  </Stack>
                 </InlineNotice>
               )
               : null}
@@ -235,8 +238,10 @@ export function InstallationSettingsForm({
                   role="alert"
                   tone="error"
                 >
-                  <strong>{noticeTitle}</strong>
-                  <span>{notice}</span>
+                  <Stack gap="tight">
+                    <strong>{noticeTitle}</strong>
+                    <span>{notice}</span>
+                  </Stack>
                 </InlineNotice>
               )
               : null}
