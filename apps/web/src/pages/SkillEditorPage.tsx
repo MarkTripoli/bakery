@@ -483,17 +483,25 @@ function SkillEditor({ skill }: { readonly skill: SkillResponse }) {
       {translate("library.skills.editor.publish")}
     </UI.Button>
   );
-  const actions = (
-    <UI.Inline gap="compact" data-testid="skill-editor-actions">
-      <UI.Button
-        variant="secondary"
-        disabled={working}
-        onClick={() => open("discard")}
-      >
-        {translate("library.skills.editor.discard")}
-      </UI.Button>
-      {publishButton}
-    </UI.Inline>
+  const draftBar = (
+    <UI.DraftBar
+      data-testid="skill-editor-actions"
+      summary={draft.baseRevision === null
+        ? translate("library.skills.editor.draftNew")
+        : translate("library.skills.editor.draftBased", {
+          number: draft.baseRevision,
+        })}
+      secondaryAction={
+        <UI.Button
+          variant="secondary"
+          disabled={working}
+          onClick={() => open("discard")}
+        >
+          {translate("library.skills.editor.discard")}
+        </UI.Button>
+      }
+      primaryAction={publishButton}
+    />
   );
 
   const fileRow = (file: DraftFile) => (
@@ -1101,22 +1109,13 @@ function SkillEditor({ skill }: { readonly skill: SkillResponse }) {
 
   const header = (
     <>
-      {!phone ? <ShellSlot name="actions">{actions}</ShellSlot> : null}
       <UI.PageHeader
         variant="list"
         flush
         title={skill.name}
-        actions={phone ? actions : null}
         subtitle={
           <UI.Stack gap="compact">
             <UI.Text variant="muted">
-              {draft.baseRevision === null
-                ? translate("library.skills.editor.draftNew")
-                : translate("library.skills.editor.draftBased", {
-                  number: draft.baseRevision,
-                })}
-            </UI.Text>
-            <UI.Text variant="caption">
               {translate(
                 skill.scope === "personal"
                   ? "library.skills.editor.untilPublishPrivate"
@@ -1144,22 +1143,15 @@ function SkillEditor({ skill }: { readonly skill: SkillResponse }) {
       </UI.Stack>
     )
     : (
-      <UI.FormWithSummary
-        asideAt="start"
-        fill
-        aside={
-          <UI.Stack gap="spacious">
-            {fileList}
-            {settings}
-          </UI.Stack>
-        }
-      >
-        <UI.Stack gap="spacious">
-          {notices}
-          {problemsPanel}
-          {editorPane}
-        </UI.Stack>
-      </UI.FormWithSummary>
+      <UI.Stack gap="standard">
+        {notices}
+        {problemsPanel}
+        {editorPane === null ? null : <UI.Panel>{editorPane}</UI.Panel>}
+        <UI.Panel>
+          {fileList}
+          {settings}
+        </UI.Panel>
+      </UI.Stack>
     );
 
   return (
@@ -1204,6 +1196,7 @@ function SkillEditor({ skill }: { readonly skill: SkillResponse }) {
       )}
       {header}
       {body}
+      {draftBar}
       {dialog === "add"
         ? (
           <AddFileDialog

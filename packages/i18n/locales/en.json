@@ -6260,6 +6260,7 @@
   "library.skills.scope.organization": "Organization",
   "library.skills.scope.personal": "Private",
   "library.skills.version": "Version {number}",
+  "library.skill.lead": "Version {number} · edited {date}",
   "library.skills.noVersion": "No version yet",
   "library.skills.rowLine": "{belongsTo} · {version} · changed {changed}",
   "library.skills.openLabel": "Open {name}",

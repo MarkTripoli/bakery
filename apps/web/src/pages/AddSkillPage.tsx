@@ -399,7 +399,7 @@ export function AddSkillPage() {
   const noSource = mayAdd && !admin && sources.isSuccess && saved.length === 0;
   if (access.isPending || !mayAdd || noSource) {
     return (
-      <UI.Stack gap="spacious" data-testid="skill-add-page">
+      <UI.SettingsContent data-testid="skill-add-page">
         {header}
         {access.isPending
           ? (
@@ -419,7 +419,7 @@ export function AddSkillPage() {
               variant="firstUse"
             />
           )}
-      </UI.Stack>
+      </UI.SettingsContent>
     );
   }
 
@@ -430,7 +430,7 @@ export function AddSkillPage() {
   };
 
   return (
-    <UI.Stack gap="spacious" data-testid="skill-add-page">
+    <UI.SettingsContent data-testid="skill-add-page">
       {header}
       {waitsForConnection(sources) ? <OfflineRead /> : null}
       {failedKind === null ? null : (
@@ -446,8 +446,166 @@ export function AddSkillPage() {
           </UI.InlineNotice>
         </UI.Stack>
       )}
-      <UI.FormWithSummary
-        aside={
+      <UI.Stack gap="standard">
+        <form
+          noValidate
+          onSubmit={(event) => {
+            event.preventDefault();
+            submit();
+          }}
+        >
+          <UI.Panel>
+            <UI.Stack gap="spacious">
+              <UI.Stack gap="standard">
+                <UI.Heading level="section">{copy("from")}</UI.Heading>
+                {!admin ? null : (
+                  <UI.Stack
+                    gap="tight"
+                    role="radiogroup"
+                    aria-label={copy("from")}
+                  >
+                    <UI.PresetOption
+                      checked={from === "git"}
+                      disabled={reading}
+                      name="skill-add-from"
+                      onChange={() => pickNew("git")}
+                      title={copy("newRepository")}
+                      value="git"
+                    />
+                    <UI.PresetOption
+                      checked={from === "url"}
+                      description={copy("webAddressHint")}
+                      disabled={reading}
+                      name="skill-add-from"
+                      onChange={() => pickNew("url")}
+                      title={copy("webAddress")}
+                      value="url"
+                    />
+                    {saved.length === 0 ? null : (
+                      <UI.PresetOption
+                        checked={fromSaved}
+                        description={copy("savedCount", {
+                          count: saved.length,
+                        })}
+                        disabled={reading}
+                        name="skill-add-from"
+                        onChange={() => setFrom("saved")}
+                        title={copy("savedSource")}
+                        value="saved"
+                      />
+                    )}
+                  </UI.Stack>
+                )}
+                {fromSaved
+                  ? (
+                    <>
+                      <UI.Combobox
+                        id="skill-add-sourceId"
+                        disabled={reading}
+                        error={problem("sourceId")}
+                        label={copy("field.source")}
+                        onChange={(event) =>
+                          change({ sourceId: event.target.value })}
+                        options={[
+                          { value: "", label: copy("chooseSource") },
+                          ...saved.map((source) => ({
+                            value: source.id,
+                            label: source.name ?? source.locator,
+                          })),
+                        ]}
+                        value={form.sourceId}
+                      />
+                      {chosen === undefined ? null : (
+                        <UI.DescriptionList>
+                          {chosen.name === null ? null : (
+                            <UI.DescriptionItem
+                              title={copy(
+                                archive ? "field.webAddress" : "field.address",
+                              )}
+                              description={chosen.locator}
+                            />
+                          )}
+                          {chosen.license
+                            ? (
+                              <UI.DescriptionItem
+                                title={copy("field.licence")}
+                                description={chosen.license}
+                              />
+                            )
+                            : null}
+                        </UI.DescriptionList>
+                      )}
+                    </>
+                  )
+                  : (
+                    <>
+                      {text(
+                        "address",
+                        true,
+                        copy(archive ? "hint.webAddress" : "hint.address"),
+                        copy(archive ? "field.webAddress" : "field.address"),
+                      )}
+                      {text("name", true, copy("hint.name"))}
+                      {text("licence", true, copy("hint.licence"))}
+                    </>
+                  )}
+              </UI.Stack>
+              <UI.Stack gap="standard">
+                <UI.Heading level="section">{copy("take")}</UI.Heading>
+                {archive
+                  ? text("label", false, copy("hint.label"))
+                  : text("revision", true, copy("hint.revision"))}
+                {text(
+                  "folder",
+                  false,
+                  copy(archive ? "hint.archiveFolder" : "hint.folder"),
+                )}
+              </UI.Stack>
+              <UI.Stack
+                gap="tight"
+                role="radiogroup"
+                aria-label={translate("library.skills.new.who")}
+              >
+                <UI.Heading level="section">
+                  {translate("library.skills.new.who")}
+                </UI.Heading>
+                <UI.PresetOption
+                  checked={who === "organization"}
+                  {...(!admin
+                    ? {
+                      description: translate(
+                        "library.skill.copy.organizationOnlyAdmins",
+                      ),
+                    }
+                    : organizationName === ""
+                    ? {}
+                    : {
+                      description: translate(
+                        "library.skill.copy.organizationHint",
+                        { organization: organizationName },
+                      ),
+                    })}
+                  disabled={reading || !admin}
+                  name="skill-add-who"
+                  onChange={() => setWho("organization")}
+                  title={translate("library.skill.scope.organization")}
+                  value="organization"
+                />
+                <UI.PresetOption
+                  checked={who === "personal"}
+                  description={translate("library.skill.copy.personalHint")}
+                  disabled={reading}
+                  name="skill-add-who"
+                  onChange={() => setWho("personal")}
+                  title={translate("library.skill.scope.personal")}
+                  value="personal"
+                />
+              </UI.Stack>
+            </UI.Stack>
+          </UI.Panel>
+        </form>
+
+        <UI.Panel>
           <UI.Stack gap="compact">
             <UI.Heading level="section">{copy("happens.title")}</UI.Heading>
             {who === "organization" && organizationName === ""
@@ -472,182 +630,26 @@ export function AddSkillPage() {
             <UI.Text>{copy("happens.notRun")}</UI.Text>
             <UI.Text>{copy("happens.updates")}</UI.Text>
           </UI.Stack>
-        }
-        actions={
-          <>
-            <UI.Button variant="secondary" onClick={leave}>
-              {reading ? copy("back") : translate("core.actions.cancel")}
-            </UI.Button>
-            <UI.Button
-              variant="primary"
-              aria-busy={reading || undefined}
-              disabled={reading}
-              onClick={submit}
-            >
-              {copy(
-                reading ? "reading" : failedKind === null ? "submit" : "again",
-              )}
-            </UI.Button>
-          </>
-        }
-      >
-        <form
-          noValidate
-          onSubmit={(event) => {
-            event.preventDefault();
-            submit();
-          }}
-        >
-          <UI.Stack gap="spacious">
-            <UI.Stack gap="standard">
-              <UI.Heading level="section">{copy("from")}</UI.Heading>
-              {!admin ? null : (
-                <UI.Stack
-                  gap="tight"
-                  role="radiogroup"
-                  aria-label={copy("from")}
-                >
-                  <UI.PresetOption
-                    checked={from === "git"}
-                    disabled={reading}
-                    name="skill-add-from"
-                    onChange={() => pickNew("git")}
-                    title={copy("newRepository")}
-                    value="git"
-                  />
-                  <UI.PresetOption
-                    checked={from === "url"}
-                    description={copy("webAddressHint")}
-                    disabled={reading}
-                    name="skill-add-from"
-                    onChange={() => pickNew("url")}
-                    title={copy("webAddress")}
-                    value="url"
-                  />
-                  {saved.length === 0 ? null : (
-                    <UI.PresetOption
-                      checked={fromSaved}
-                      description={copy("savedCount", { count: saved.length })}
-                      disabled={reading}
-                      name="skill-add-from"
-                      onChange={() => setFrom("saved")}
-                      title={copy("savedSource")}
-                      value="saved"
-                    />
-                  )}
-                </UI.Stack>
-              )}
-              {fromSaved
-                ? (
-                  <>
-                    <UI.Combobox
-                      id="skill-add-sourceId"
-                      disabled={reading}
-                      error={problem("sourceId")}
-                      label={copy("field.source")}
-                      onChange={(event) =>
-                        change({ sourceId: event.target.value })}
-                      options={[
-                        { value: "", label: copy("chooseSource") },
-                        ...saved.map((source) => ({
-                          value: source.id,
-                          label: source.name ?? source.locator,
-                        })),
-                      ]}
-                      value={form.sourceId}
-                    />
-                    {chosen === undefined ? null : (
-                      <UI.DescriptionList>
-                        {chosen.name === null ? null : (
-                          <UI.DescriptionItem
-                            title={copy(
-                              archive ? "field.webAddress" : "field.address",
-                            )}
-                            description={chosen.locator}
-                          />
-                        )}
-                        {chosen.license
-                          ? (
-                            <UI.DescriptionItem
-                              title={copy("field.licence")}
-                              description={chosen.license}
-                            />
-                          )
-                          : null}
-                      </UI.DescriptionList>
-                    )}
-                  </>
-                )
-                : (
-                  <>
-                    {text(
-                      "address",
-                      true,
-                      copy(archive ? "hint.webAddress" : "hint.address"),
-                      copy(archive ? "field.webAddress" : "field.address"),
-                    )}
-                    {text("name", true, copy("hint.name"))}
-                    {text("licence", true, copy("hint.licence"))}
-                  </>
-                )}
-            </UI.Stack>
-            <UI.Stack gap="standard">
-              <UI.Heading level="section">{copy("take")}</UI.Heading>
-              {archive
-                ? text("label", false, copy("hint.label"))
-                : text("revision", true, copy("hint.revision"))}
-              {text(
-                "folder",
-                false,
-                copy(archive ? "hint.archiveFolder" : "hint.folder"),
-              )}
-            </UI.Stack>
-            <UI.Stack
-              gap="tight"
-              role="radiogroup"
-              aria-label={translate("library.skills.new.who")}
-            >
-              <UI.Heading level="section">
-                {translate("library.skills.new.who")}
-              </UI.Heading>
-              <UI.PresetOption
-                checked={who === "organization"}
-                {...(!admin
-                  ? {
-                    description: translate(
-                      "library.skill.copy.organizationOnlyAdmins",
-                    ),
-                  }
-                  : organizationName === ""
-                  ? {}
-                  : {
-                    description: translate(
-                      "library.skill.copy.organizationHint",
-                      { organization: organizationName },
-                    ),
-                  })}
-                disabled={reading || !admin}
-                name="skill-add-who"
-                onChange={() => setWho("organization")}
-                title={translate("library.skill.scope.organization")}
-                value="organization"
-              />
-              <UI.PresetOption
-                checked={who === "personal"}
-                description={translate("library.skill.copy.personalHint")}
-                disabled={reading}
-                name="skill-add-who"
-                onChange={() => setWho("personal")}
-                title={translate("library.skill.scope.personal")}
-                value="personal"
-              />
-            </UI.Stack>
-          </UI.Stack>
-        </form>
-      </UI.FormWithSummary>
+        </UI.Panel>
+        <UI.Inline variant="end">
+          <UI.Button variant="secondary" onClick={leave}>
+            {reading ? copy("back") : translate("core.actions.cancel")}
+          </UI.Button>
+          <UI.Button
+            variant="primary"
+            aria-busy={reading || undefined}
+            disabled={reading}
+            onClick={submit}
+          >
+            {copy(
+              reading ? "reading" : failedKind === null ? "submit" : "again",
+            )}
+          </UI.Button>
+        </UI.Inline>
+      </UI.Stack>
       {reading
         ? <UI.Text variant="muted" role="status">{copy("canLeave")}</UI.Text>
         : null}
-    </UI.Stack>
+    </UI.SettingsContent>
   );
 }

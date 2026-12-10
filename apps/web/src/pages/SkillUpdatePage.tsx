@@ -320,70 +320,68 @@ function Review(
     : null;
   const changes = fileChanges(check.changes);
   return (
-    <UI.FormWithSummary
-      actions={
-        <>
-          <UI.Button disabled={taking} onClick={back} variant="secondary">
-            {translate("library.skills.update.notNow")}
-          </UI.Button>
-          <UI.Button
-            disabled={!skill.enabled || versions.isPending}
-            loading={taking}
-            onClick={() => {
-              if (taking) return;
-              setUnchanged(false);
-              if (existing === null) take.mutate();
-              else switchTo.mutate(existing.id);
-            }}
-            variant="primary"
-          >
-            {translate("library.skills.update.take")}
-          </UI.Button>
-        </>
-      }
-      aside={
+    <UI.Stack gap="standard" data-testid="skill-update-review">
+      <UI.Panel>
+        <UI.Stack gap="standard">
+          {failed === null ? null : (
+            <UI.InlineNotice role="alert" tone="error">
+              {failed}
+            </UI.InlineNotice>
+          )}
+          <UI.Text variant="strong">
+            {check.changesTruncated
+              ? translate("library.skills.update.truncated", {
+                count: changes.length,
+              })
+              : translate("library.skills.update.files", {
+                count: changes.length,
+              })}
+          </UI.Text>
+          <UI.Stack gap="compact" role="list">
+            {changes.map((file, index) => (
+              <FileChange file={file} first={index === 0} key={file.path} />
+            ))}
+          </UI.Stack>
+          {skill.enabled ? null : (
+            <UI.InlineNotice tone="warning">
+              {translate("library.skills.update.turnedOff")}
+            </UI.InlineNotice>
+          )}
+          {taking
+            ? (
+              <UI.Text role="status" variant="muted">
+                {translate("library.skills.update.taking")}
+              </UI.Text>
+            )
+            : null}
+        </UI.Stack>
+      </UI.Panel>
+      <UI.Panel>
         <Consequences
           existing={existing?.revision ?? null}
           next={next}
           skill={skill}
         />
-      }
-      data-testid="skill-update-review"
-    >
-      <UI.Stack gap="standard">
-        {failed === null ? null : (
-          <UI.InlineNotice role="alert" tone="error">
-            {failed}
-          </UI.InlineNotice>
-        )}
-        <UI.Text variant="strong">
-          {check.changesTruncated
-            ? translate("library.skills.update.truncated", {
-              count: changes.length,
-            })
-            : translate("library.skills.update.files", {
-              count: changes.length,
-            })}
-        </UI.Text>
-        <UI.Stack gap="compact" role="list">
-          {changes.map((file, index) => (
-            <FileChange file={file} first={index === 0} key={file.path} />
-          ))}
-        </UI.Stack>
-        {skill.enabled ? null : (
-          <UI.InlineNotice tone="warning">
-            {translate("library.skills.update.turnedOff")}
-          </UI.InlineNotice>
-        )}
-        {taking
-          ? (
-            <UI.Text role="status" variant="muted">
-              {translate("library.skills.update.taking")}
-            </UI.Text>
-          )
-          : null}
-      </UI.Stack>
-    </UI.FormWithSummary>
+      </UI.Panel>
+      <UI.Inline variant="end">
+        <UI.Button disabled={taking} onClick={back} variant="secondary">
+          {translate("library.skills.update.notNow")}
+        </UI.Button>
+        <UI.Button
+          disabled={!skill.enabled || versions.isPending}
+          loading={taking}
+          onClick={() => {
+            if (taking) return;
+            setUnchanged(false);
+            if (existing === null) take.mutate();
+            else switchTo.mutate(existing.id);
+          }}
+          variant="primary"
+        >
+          {translate("library.skills.update.take")}
+        </UI.Button>
+      </UI.Inline>
+    </UI.Stack>
   );
 }
 
@@ -594,7 +592,7 @@ export function SkillUpdatePage({ skillId }: { readonly skillId: string }) {
   return (
     <>
       {breadcrumbs}
-      <UI.SettingsContent data-testid="skill-update-page" variant="wide">
+      <UI.SettingsContent data-testid="skill-update-page">
         {skill !== undefined && canChange === true ? null : heading}
         {body}
       </UI.SettingsContent>
