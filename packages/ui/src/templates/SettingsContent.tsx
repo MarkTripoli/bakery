@@ -13,8 +13,7 @@ export type SettingsContentProps =
       | "preferences"
       | "access"
       | "wide"
-      | "form"
-      | "landing";
+      | "form";
   };
 
 export function SettingsContent(

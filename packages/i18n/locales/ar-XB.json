@@ -9685,7 +9685,6 @@
   "settings.landing.agents.about": "⟪Which AI does the work by default, and the accounts it signs in with.⟫",
   "settings.landing.agents.default": "⟪{name}⟫",
   "settings.landing.agents.none": "⟪No default⟫",
-  "settings.landing.connections.about": "⟪GitHub, Linear and Slack: where issues come from and where updates go.⟫",
   "settings.landing.connections.connected": "⟪{count} connected⟫",
   "settings.landing.connections.attention": "⟪{count, plural, one {# needs} other {# need}} attention⟫",
   "settings.landing.people.about": "⟪Who is in {organization} and what each person can do.⟫",
@@ -10342,5 +10341,7 @@
   "tasks.chat.loadFailed.body": "⟪Check your connection, then try again.⟫",
   "tasks.chat.sendToTask": "⟪Send to task⟫",
   "tasks.chat.sendToTask.added": "⟪Added to your message⟫",
-  "tasks.chat.sendToTask.blocked": "⟪You can't send messages to this task.⟫"
+  "tasks.chat.sendToTask.blocked": "⟪You can't send messages to this task.⟫",
+  "settings.landing.groupHeading": "⟪{title} · {note}⟫",
+  "settings.landing.connections.about": "⟪GitHub, Linear, Slack and Jira: where issues come from and where updates go.⟫"
 }
