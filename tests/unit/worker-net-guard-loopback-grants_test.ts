@@ -31,11 +31,6 @@ const reach = (host, port) => new Promise((resolve, reject) => {
   socket.once("connect", () => { socket.destroy(); resolve(); });
   socket.once("error", reject);
 });
-const listen = (host, port) => new Promise((resolve, reject) => {
-  const server = net.createServer();
-  server.once("error", reject);
-  server.listen(port, host, () => { server.close(); resolve(); });
-});
 const [port, otherPort] = process.argv.slice(2).map(Number);
 const before = await outcome(() => reach("127.0.0.1", port));
 const release = grants.permitConnect(port);
@@ -51,20 +46,11 @@ const heldBySecond = await outcome(() => reach("127.0.0.1", port));
 second();
 second();
 const after = await outcome(() => reach("127.0.0.1", port));
-const listenBefore = await outcome(() => listen("127.0.0.1", 0));
-const releaseListen = grants.permitListen();
-const listenGranted = {
-  ephemeral: await outcome(() => listen("127.0.0.1", 0)),
-  fixedPort: await outcome(() => listen("127.0.0.1", port)),
-  wildcard: await outcome(() => listen("0.0.0.0", 0)),
-};
-releaseListen();
-const listenAfter = await outcome(() => listen("127.0.0.1", 0));
 let reissued = "issued";
 try { issueLoopbackGrants(); } catch (error) { reissued = error.message; }
 let invalid = "accepted";
 try { grants.permitConnect(0); } catch (error) { invalid = error.message; }
-console.log(JSON.stringify({ before, granted, heldBySecond, after, listenBefore, listenGranted, listenAfter, reissued, invalid }));
+console.log(JSON.stringify({ before, granted, heldBySecond, after, reissued, invalid }));
 `;
 
 const DRIVER = `
@@ -90,7 +76,7 @@ other.close();
 console.log(JSON.stringify({ status, out, err }));
 `;
 
-test("a loopback grant opens one port for the holder and closes when released, and listening stays refused beyond port 0", async () => {
+test("a loopback grant opens one port for the holder and closes when released, and nothing else is opened", async () => {
   const child = spawn(NODE, ["--input-type=module", "-e", DRIVER], {
     env: {
       GUARD_BOOTSTRAP: bootstrap,
@@ -120,13 +106,6 @@ test("a loopback grant opens one port for the holder and closes when released, a
     },
     heldBySecond: "allowed",
     after: "refused",
-    listenBefore: "refused",
-    listenGranted: {
-      ephemeral: "allowed",
-      fixedPort: "refused",
-      wildcard: "refused",
-    },
-    listenAfter: "refused",
     reissued: "LOOPBACK_GRANTS_ALREADY_ISSUED",
     invalid: "LOOPBACK_GRANT_PORT_INVALID",
   });

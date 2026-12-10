@@ -121,6 +121,7 @@ async function fixture(
     limits?: Partial<typeof LIMITS>;
     listening?: number;
     loopback?: LoopbackGrants;
+    sessionPorts?: number[];
   } = {},
 ) {
   const scratch = await committedScratch({ "README.md": "preview\n" });
@@ -145,7 +146,7 @@ async function fixture(
     client,
     redactionSecrets: ["super-secret-token"],
     limits: { ...LIMITS, ...options.limits },
-    findPorts: () => Promise.resolve([]),
+    findPorts: () => Promise.resolve(options.sessionPorts ?? []),
     acceptsConnections: (port) => Promise.resolve(port === listening),
     ...(options.loopback === undefined ? {} : { loopback: options.loopback }),
   });
@@ -219,11 +220,10 @@ test("the dev server port is permitted through the net guard while the preview r
       everPermitted.push(port);
       return () => void held.delete(port);
     },
-    permitListen: () => () => undefined,
   };
   const { assignment, executor, recorded } = await fixture(
     (file) => longRunning(true, file),
-    { loopback },
+    { loopback, sessionPorts: [ANNOUNCED_PORT] },
   );
   const stop = new AbortController();
   let heldWhileRegistered: number[] = [];
@@ -237,6 +237,34 @@ test("the dev server port is permitted through the net guard while the preview r
   assertEquals([...held], []);
 });
 
+test("a port the command names or is configured with but its session does not listen on is never permitted", async () => {
+  const requested: number[] = [];
+  const loopback: LoopbackGrants = {
+    permitConnect(port) {
+      requested.push(port);
+      return () => undefined;
+    },
+  };
+  for (const port of [null, ANNOUNCED_PORT]) {
+    const { assignment, executor } = await fixture(
+      (file) => longRunning(true, file),
+      {
+        loopback,
+        port,
+        listening: ANNOUNCED_PORT,
+        sessionPorts: [],
+        limits: { portSearchMs: 600 },
+      },
+    );
+    const outcome = await executor.execute(
+      assignment,
+      new AbortController().signal,
+    );
+    assertEquals(outcome.status, "failed");
+  }
+  assertEquals(requested, []);
+});
+
 test("a port that does not answer is not left permitted", async () => {
   const held = new Set<number>();
   const loopback: LoopbackGrants = {
@@ -244,11 +272,15 @@ test("a port that does not answer is not left permitted", async () => {
       held.add(port);
       return () => void held.delete(port);
     },
-    permitListen: () => () => undefined,
   };
   const { assignment, executor } = await fixture(
     (file) => longRunning(true, file),
-    { loopback, listening: 1, limits: { portSearchMs: 600 } },
+    {
+      loopback,
+      listening: 1,
+      sessionPorts: [ANNOUNCED_PORT],
+      limits: { portSearchMs: 600 },
+    },
   );
   const outcome = await executor.execute(
     assignment,

@@ -323,6 +323,12 @@ async function runPreview(context: RunContext): Promise<ExecutionOutcome> {
       if (!Number.isInteger(candidate) || candidate < 1 || candidate > 65535) {
         return false;
       }
+      if (
+        options.loopback !== undefined &&
+        !(await findPorts(child.pid)).includes(candidate)
+      ) {
+        return false;
+      }
       const release = options.loopback?.permitConnect(candidate);
       const reachable = await probe(candidate).catch(() => false);
       if (release === undefined) return reachable;
