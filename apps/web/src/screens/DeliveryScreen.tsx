@@ -1181,8 +1181,6 @@ function RecordsSection(
             <>
               {phone
                 ? (
-                  // A phone has no room for a table: each record is a stacked
-                  // row with every value labelled.
                   rows.length === 0
                     ? (
                       <UI.Text variant="muted">
@@ -1201,8 +1199,6 @@ function RecordsSection(
                               {columns.slice(1).map((column) =>
                                 column.id === "delivered"
                                   ? (
-                                    // The time on the label's line, the delivery
-                                    // point under it in the caption style.
                                     <UI.Stack gap="none" key={column.id}>
                                       <UI.Text variant="caption">
                                         {column.header}:{" "}

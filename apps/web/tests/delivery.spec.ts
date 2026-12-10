@@ -1,5 +1,6 @@
 import {
   expect as baseExpect,
+  type Locator,
   type Page,
   type Route,
   test,
@@ -368,7 +369,20 @@ for (
         name: /^Tasks delivered, 8\./,
         pressed: false,
       });
-      const before = await tile.boundingBox();
+      const figures = page.getByTestId("delivery-figures");
+      const place = async (target: Locator) => {
+        const [box, frame] = await Promise.all([
+          target.boundingBox(),
+          figures.boundingBox(),
+        ]);
+        return {
+          x: box!.x - frame!.x,
+          y: box!.y - frame!.y,
+          width: box!.width,
+          height: box!.height,
+        };
+      };
+      const before = await place(tile);
       await tile.click();
       const chosen = page.getByRole("button", {
         name: /^Tasks delivered, 8\./,
@@ -379,11 +393,7 @@ for (
       await expect(records.getByText("Tidy the settings page")).toBeVisible();
       await expect(records.getByText("The records could not be loaded."))
         .toHaveCount(0);
-      const after = await chosen.boundingBox();
-      expect({ width: after?.width, height: after?.height }).toEqual({
-        width: before?.width,
-        height: before?.height,
-      });
+      expect(await place(chosen)).toEqual(before);
       expect(
         await page.evaluate(() => document.activeElement?.id),
       ).toBe("delivery-records-heading");
@@ -457,11 +467,7 @@ for (
         name: "About lines changed",
       });
       await about.scrollIntoViewIfNeeded();
-      await page.evaluate(() =>
-        new Promise((settled) =>
-          requestAnimationFrame(() => requestAnimationFrame(settled))
-        )
-      );
+      await expect(about).toBeInViewport();
       await about.click();
       await expect(
         page.getByText("Counted once for each merged pull request."),
