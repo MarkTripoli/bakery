@@ -16,8 +16,13 @@ type Defaults = {
   writer: Choice | null;
   reviewer: Choice | null;
   answering: Choice | null;
+  answerer?: Choice | null;
   version: number;
 };
+const withAnswerer = (defaults: Defaults): Defaults => ({
+  answerer: defaults.answering ?? defaults.writer,
+  ...defaults,
+});
 
 const agent = (suffix: string, name: string, state = "ready"): Choice => ({
   agentId: `00000000-0000-4000-8000-0000000004${suffix}`,
@@ -58,7 +63,7 @@ async function mockDefaults(
   );
   await page.route("**/v1/agent-defaults", (route) => {
     if (route.request().method() !== "PUT") {
-      return route.fulfill({ json: saved });
+      return route.fulfill({ json: withAnswerer(saved) });
     }
     const body = route.request().postDataJSON() as {
       writerAgentId: string | null;
@@ -75,7 +80,7 @@ async function mockDefaults(
       answering: find(body.answeringAgentId),
       version: saved.version + 1,
     };
-    return route.fulfill({ json: saved });
+    return route.fulfill({ json: withAnswerer(saved) });
   });
   return puts;
 }
@@ -215,6 +220,24 @@ test("a new organization shows the answering agent as not chosen", async ({ page
   await expect(answering(page).getByRole("option", { name: "Not chosen" }))
     .toBeAttached();
   await still(page, "default-agents-new-organization");
+});
+
+test("while none is chosen the page says which agent answers meanwhile", async ({ page }) => {
+  await mockDefaults(page, {
+    saved: { writer, reviewer: null, answering: null, version: 1 },
+  });
+  await open(page);
+  await expect(answering(page)).toHaveValue("");
+  await expect(answering(page)).toHaveAccessibleDescription(
+    /Until you choose one, Drafting agent answers\./,
+  );
+  await expect(
+    answering(page).getByRole("option", {
+      name: "Editing agent · gpt-6.2-sol",
+    }),
+  )
+    .toBeAttached();
+  await still(page, "default-agents-answering-meanwhile");
 });
 
 test("a developer reads the defaults and cannot change them (#442)", async ({ page }) => {

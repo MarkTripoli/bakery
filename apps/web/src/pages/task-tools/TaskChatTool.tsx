@@ -15,6 +15,7 @@ import { useProtectedScope } from "../../app/query-scope-context.tsx";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
 import { chronological, commandFailure } from "../task-conversation/model.ts";
 import { MESSAGE_MAX } from "../task-conversation/Composer.tsx";
+import { AnswererHint } from "./AnsweringAgent.tsx";
 import {
   ChatActionFailed,
   ChatAnswerFailed,
@@ -294,6 +295,10 @@ function SideChat(
                           key={row.id}
                           turnId={row.turn.id}
                           admin={admin}
+                          onAskAgain={() =>
+                            row.retryable
+                              ? void retryFailed(row.turn.id, row.turn.version)
+                              : void ask(row.question)}
                         />
                       );
                     }
@@ -342,6 +347,7 @@ function SideChat(
         stopDisabled={liveTurn === undefined || stopping}
         onStop={() => void stop()}
         unavailable={false}
+        hint={<AnswererHint admin={admin} />}
       />
     </>
   );

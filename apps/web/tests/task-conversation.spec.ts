@@ -1938,16 +1938,80 @@ const noAnsweringAgentTurn = () =>
     },
   });
 
-test("a turn that no agent could answer tells an administrator where to choose one", async ({ page }) => {
+const BAR_AGENTS = [
+  {
+    agentId: "00000000-0000-4000-8000-000000000401",
+    name: "Drafting agent",
+    state: "ready",
+    model: "gpt-6.2-sol",
+  },
+  {
+    agentId: "00000000-0000-4000-8000-000000000402",
+    name: "Old drafter",
+    state: "turned_off",
+    model: null,
+  },
+];
+
+async function mockAnsweringDefaults(page: Page) {
+  const puts: Record<string, unknown>[] = [];
+  await page.route(
+    "**/v1/agent-defaults/options*",
+    (route) => route.fulfill({ json: { items: BAR_AGENTS, nextCursor: null } }),
+  );
+  await page.route("**/v1/agent-defaults", (route) => {
+    if (route.request().method() === "PUT") {
+      puts.push(route.request().postDataJSON() as Record<string, unknown>);
+      return route.fulfill({
+        json: {
+          writer: null,
+          reviewer: null,
+          answering: BAR_AGENTS[0],
+          answerer: BAR_AGENTS[0],
+          version: 2,
+        },
+      });
+    }
+    return route.fulfill({
+      json: {
+        writer: null,
+        reviewer: null,
+        answering: null,
+        answerer: null,
+        version: 1,
+      },
+    });
+  });
+  return puts;
+}
+
+test("a turn that no agent could answer lets an administrator choose one in the bar", async ({ page }) => {
+  const puts = await mockAnsweringDefaults(page);
   await open(page, world({ turns: [noAnsweringAgentTurn()], role: "admin" }));
   await expect(page.getByText("No agent answers questions here yet"))
     .toBeVisible();
-  await expect(page.getByText("Choose one in Settings, Default agents."))
-    .toBeVisible();
-  await expect(page.getByRole("link", { name: "Open Default agents" }))
-    .toHaveAttribute("href", "/settings/organization/default-agents");
+  await expect(
+    page.getByText(
+      "Choose the agent that answers chat questions. It reads the task and doesn't change code.",
+    ),
+  ).toBeVisible();
   await expect(page.getByText("The last agent turn failed")).toHaveCount(0);
   await still(page, "task-conversation-no-answerer-admin");
+  await page.getByRole("button", { name: "Choose an agent" }).click();
+  const choice = page.getByRole("combobox", { name: "Answering agent" });
+  await expect(
+    choice.getByRole("option", { name: "Drafting agent · gpt-6.2-sol" }),
+  )
+    .toBeAttached();
+  await choice.selectOption(BAR_AGENTS[0].agentId);
+  await still(page, "task-conversation-no-answerer-picker");
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect.poll(() => puts.length).toBe(1);
+  expect(puts[0]).toEqual({
+    writerAgentId: null,
+    reviewerAgentId: null,
+    answeringAgentId: BAR_AGENTS[0].agentId,
+  });
 });
 
 test("a turn that no agent could answer tells a member to ask an administrator", async ({ page }) => {
@@ -1962,7 +2026,7 @@ test("a turn that no agent could answer tells a member to ask an administrator",
       "Ask an organization administrator to choose one in Settings, Default agents.",
     ),
   ).toBeVisible();
-  await expect(page.getByRole("link", { name: "Open Default agents" }))
+  await expect(page.getByRole("button", { name: "Choose an agent" }))
     .toHaveCount(0);
   await still(page, "task-conversation-no-answerer-member");
 });

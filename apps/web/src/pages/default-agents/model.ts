@@ -1,4 +1,4 @@
-import type { MessageKey } from "@bakery/i18n";
+import type { MessageKey, Translator } from "@bakery/i18n";
 import type { AgentDefaultChoice, AgentDefaults } from "../../api/client.ts";
 
 export const DEFAULT_AGENT_ROLES = ["writer", "reviewer", "answering"] as const;
@@ -27,6 +27,21 @@ export function unusableWarning(
   state: UnusableState,
 ): MessageKey {
   return (role === "answering" ? ANSWERING_WARNING : WORK_WARNING)[state];
+}
+
+export function agentOptionLabel(
+  agent: AgentDefaultChoice,
+  say: Translator,
+): string {
+  if (agent.state !== "ready") {
+    return say(UNUSABLE_OPTION[agent.state], { agent: agent.name });
+  }
+  return !agent.model
+    ? agent.name
+    : say("settings.defaultAgents.option.model", {
+      agent: agent.name,
+      model: agent.model,
+    });
 }
 
 export function savedDraft(defaults: AgentDefaults): DefaultAgentDraft {

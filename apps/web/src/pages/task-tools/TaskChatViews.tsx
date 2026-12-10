@@ -1,8 +1,11 @@
-import { useEffect, useState } from "react";
+import { type ReactNode, useEffect, useState } from "react";
 import * as UI from "@bakery/ui";
 import type { ConversationTurnResponse } from "../../api/client.ts";
-import { RouterLink } from "../../app/router-link.tsx";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
+import {
+  AnsweringAgentChooser,
+  AnsweringAgentForm,
+} from "./AnsweringAgent.tsx";
 import { MESSAGE_MAX } from "../task-conversation/Composer.tsx";
 
 const ADDED_VISIBLE_MS = 3000;
@@ -153,13 +156,15 @@ export function ChatAnswerFailed(
 }
 
 export function NoAnsweringAgentNotice(
-  { admin, layout = "block", turnId }: Readonly<{
+  { admin, layout = "block", turnId, onAskAgain }: Readonly<{
     admin: boolean;
     layout?: "block" | "bar";
     turnId?: string;
+    onAskAgain?: () => void;
   }>,
 ) {
   const { translate: t } = useI18n();
+  const bar = layout === "bar";
   return (
     <UI.InlineNotice
       tone="warning"
@@ -167,26 +172,36 @@ export function NoAnsweringAgentNotice(
       data-ui-region="tool-chat-unconfigured"
       data-turn-id={turnId}
       actionLayout="below"
-      action={admin
+      action={admin && bar
         ? (
-          <RouterLink
-            to="/settings/organization/default-agents"
-            variant="button"
-          >
-            {t("tasks.chat.unconfigured.open")}
-          </RouterLink>
+          <AnsweringAgentChooser
+            appearance="secondary"
+            trigger={t("tasks.chat.unconfigured.pick")}
+          />
         )
         : undefined}
     >
-      <UI.Stack gap="none">
-        <UI.Text variant="strong">{t("tasks.chat.unconfigured.title")}</UI.Text>
-        <UI.Text>
-          {t(
-            admin
-              ? "tasks.chat.unconfigured.admin"
-              : "tasks.chat.unconfigured.member",
-          )}
-        </UI.Text>
+      <UI.Stack gap="compact">
+        <UI.Stack gap="none">
+          <UI.Text variant="strong">
+            {t("tasks.chat.unconfigured.title")}
+          </UI.Text>
+          <UI.Text>
+            {t(
+              admin
+                ? "tasks.chat.unconfigured.choose"
+                : "tasks.chat.unconfigured.member",
+            )}
+          </UI.Text>
+        </UI.Stack>
+        {admin && !bar
+          ? (
+            <AnsweringAgentForm
+              saveLabel="tasks.chat.unconfigured.save"
+              onSaved={() => onAskAgain?.()}
+            />
+          )
+          : null}
       </UI.Stack>
     </UI.InlineNotice>
   );
@@ -215,6 +230,7 @@ export type ChatComposerProps = Readonly<{
   stopDisabled: boolean;
   onStop: () => void;
   unavailable: boolean;
+  hint?: ReactNode;
 }>;
 
 export function ChatComposer(props: ChatComposerProps) {
@@ -273,7 +289,7 @@ export function ChatComposer(props: ChatComposerProps) {
             })}
           </span>
         )
-        : t("tasks.chat.composer.footnote")}
+        : props.hint ?? t("tasks.chat.composer.footnote")}
     />
   );
 }

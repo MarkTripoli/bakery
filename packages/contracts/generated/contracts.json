@@ -330554,6 +330554,61 @@
               ],
               "description": "AgentDefaults.answering may be null in this transport value."
             },
+            "answerer": {
+              "anyOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "agentId": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                      "description": "Chosen agent definition."
+                    },
+                    "name": {
+                      "type": "string",
+                      "maxLength": 65536,
+                      "description": "The agent's display name."
+                    },
+                    "state": {
+                      "type": "string",
+                      "enum": [
+                        "ready",
+                        "turned_off",
+                        "cannot_run_model"
+                      ],
+                      "description": "ready when runs can use it; turned_off when the agent is disabled; cannot_run_model when it has no active version, no priced way to pay for a model, or may not use one."
+                    },
+                    "model": {
+                      "description": "AgentDefaultChoice.model may be null in this transport value.",
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "maxLength": 65536,
+                          "description": "Model the agent's active version runs on; null while the agent is turned off or cannot run a model."
+                        },
+                        {
+                          "type": "null",
+                          "description": "Null indicates that the value is unavailable."
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "agentId",
+                    "name",
+                    "state"
+                  ],
+                  "additionalProperties": false,
+                  "description": "Agent that answers chat questions now: the chosen answering agent, else the coordinator agent, else the writing agent, each only while it is turned on; null when none can answer."
+                },
+                {
+                  "type": "null",
+                  "description": "Null indicates that the value is unavailable."
+                }
+              ],
+              "description": "AgentDefaults.answerer may be null in this transport value."
+            },
             "version": {
               "type": "integer",
               "minimum": -9007199254740991,
@@ -330565,6 +330620,7 @@
             "writer",
             "reviewer",
             "answering",
+            "answerer",
             "version"
           ],
           "additionalProperties": false,
@@ -602406,6 +602462,61 @@
           ],
           "description": "AgentDefaults.answering may be null in this transport value."
         },
+        "answerer": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "agentId": {
+                  "type": "string",
+                  "format": "uuid",
+                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                  "description": "Chosen agent definition."
+                },
+                "name": {
+                  "type": "string",
+                  "maxLength": 65536,
+                  "description": "The agent's display name."
+                },
+                "state": {
+                  "type": "string",
+                  "enum": [
+                    "ready",
+                    "turned_off",
+                    "cannot_run_model"
+                  ],
+                  "description": "ready when runs can use it; turned_off when the agent is disabled; cannot_run_model when it has no active version, no priced way to pay for a model, or may not use one."
+                },
+                "model": {
+                  "description": "AgentDefaultChoice.model may be null in this transport value.",
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "maxLength": 65536,
+                      "description": "Model the agent's active version runs on; null while the agent is turned off or cannot run a model."
+                    },
+                    {
+                      "type": "null",
+                      "description": "Null indicates that the value is unavailable."
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "agentId",
+                "name",
+                "state"
+              ],
+              "additionalProperties": false,
+              "description": "Agent that answers chat questions now: the chosen answering agent, else the coordinator agent, else the writing agent, each only while it is turned on; null when none can answer."
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that the value is unavailable."
+            }
+          ],
+          "description": "AgentDefaults.answerer may be null in this transport value."
+        },
         "version": {
           "type": "integer",
           "minimum": -9007199254740991,
@@ -602417,6 +602528,7 @@
         "writer",
         "reviewer",
         "answering",
+        "answerer",
         "version"
       ],
       "additionalProperties": false,

@@ -35,6 +35,7 @@ type Defaults = {
   writer: Choice;
   reviewer: Choice;
   answering: Choice;
+  answerer: Choice;
   version: number;
 };
 type Preset = {
@@ -250,6 +251,7 @@ Deno.test("a repository-free content run is admitted with the organization's def
       writer: null,
       reviewer: null,
       answering: null,
+      answerer: null,
       version: 0,
     });
     assertEquals((await contentAvailability(fixture)).reasons, [
@@ -540,6 +542,7 @@ Deno.test("the answering agent is chosen apart from the writer and reviewer, kep
       200,
     );
     assertEquals(kept.answering?.agentId, answerer.agentId);
+    assertEquals(kept.answerer?.agentId, answerer.agentId);
     assert(
       (await refusal(
         await save(
@@ -557,6 +560,7 @@ Deno.test("the answering agent is chosen apart from the writer and reviewer, kep
       200,
     );
     assertEquals(cleared.answering, null);
+    assertEquals(cleared.answerer?.agentId, writer.agentId);
     assertEquals((await defaults(fixture)).answering, null);
   }));
 

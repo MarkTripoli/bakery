@@ -10,9 +10,9 @@ import { useI18n } from "../i18n/I18nProvider.tsx";
 import {
   DEFAULT_AGENT_ROLES,
   type DefaultAgentDraft,
+  agentOptionLabel,
   type DefaultAgentRole,
   nothingToChoose,
-  UNUSABLE_OPTION,
   unusableWarning,
 } from "../pages/default-agents/model.ts";
 import {
@@ -210,9 +210,12 @@ function DefaultAgentsBody(
 }
 
 function AgentField(
-  { agents, draft, onChange, pending, role }: DefaultAgentsScreenProps & {
-    readonly role: DefaultAgentRole;
-  },
+  { agents, defaults, draft, onChange, pending, role }:
+    & DefaultAgentsScreenProps
+    & {
+      readonly defaults: AgentDefaults;
+      readonly role: DefaultAgentRole;
+    },
 ) {
   const { translate } = useI18n();
   const id = useId();
@@ -233,9 +236,7 @@ function AgentField(
           { label: translate("settings.defaultAgents.notChosen"), value: "" },
           ...agents.map((agent) => ({
             disabled: agent.state !== "ready",
-            label: agent.state === "ready"
-              ? agent.name
-              : translate(UNUSABLE_OPTION[agent.state], { agent: agent.name }),
+            label: agentOptionLabel(agent, translate),
             value: agent.agentId,
           })),
         ]}
@@ -243,6 +244,14 @@ function AgentField(
       />
       <UI.Text id={helpId} variant="hint">
         {translate(ROLE_COPY[role].help)}
+        {role === "answering" && draft.answering === "" &&
+            defaults.answerer !== null
+          ? ` ${
+            translate("settings.defaultAgents.answering.until", {
+              agent: defaults.answerer.name,
+            })
+          }`
+          : ""}
       </UI.Text>
       <AgentWarning agent={chosen} id={warningId} role={role} />
     </UI.Stack>

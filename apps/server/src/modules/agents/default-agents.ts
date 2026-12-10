@@ -17,6 +17,7 @@ import {
   type StoredDefaultAgents,
 } from "../work/default-agents.ts";
 import { requireWorkTransaction } from "../work/work-transaction.ts";
+import { resolveAnsweringAgent } from "../conversation/postgres.ts";
 
 async function choice(
   transaction: PgTransactionClient,
@@ -74,6 +75,12 @@ async function projection(
       transaction,
       organizationId,
       answeringAgentId(stored),
+    ),
+    answerer: await choice(
+      transaction,
+      organizationId,
+      (await resolveAnsweringAgent(transaction, organizationId))?.agentId ??
+        null,
     ),
     version: stored?.version ?? 0,
   };

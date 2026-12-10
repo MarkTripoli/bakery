@@ -5,6 +5,7 @@ import type {
   AgentDefaults,
 } from "../../apps/web/src/api/client.ts";
 import {
+  agentOptionLabel,
   agentsByName,
   nothingToChoose,
   sameDraft,
@@ -21,6 +22,7 @@ const unset: AgentDefaults = {
   writer: null,
   reviewer: null,
   answering: null,
+  answerer: null,
   version: 0,
 };
 
@@ -59,5 +61,22 @@ test("an unset default reads as not chosen and compares with the draft", () => {
   assertEquals(
     sameDraft(saved, { writer: "", reviewer: "2", answering: "3" }),
     false,
+  );
+});
+
+test("an option names the model of a ready agent and flags one that cannot run", () => {
+  const say = (key: string, values?: Record<string, string>) =>
+    `${key}|${values?.agent}|${values?.model ?? ""}`;
+  assertEquals(
+    agentOptionLabel({ ...agent("1", "Drafter"), model: "gpt-6.2-sol" }, say),
+    "settings.defaultAgents.option.model|Drafter|gpt-6.2-sol",
+  );
+  assertEquals(
+    agentOptionLabel({ ...agent("1", "Drafter"), model: null }, say),
+    "Drafter",
+  );
+  assertEquals(
+    agentOptionLabel(agent("2", "Old", "turned_off"), say),
+    "settings.defaultAgents.option.turnedOff|Old|",
   );
 });

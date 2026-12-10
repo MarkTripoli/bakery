@@ -225,24 +225,44 @@ export async function lockConversationScope(
 }
 
 export const COORDINATOR_AGENT_SLUG = "coordinator";
+export type AnsweringAgent = Readonly<{ agentId: string; versionId: string }>;
+
+export async function resolveAnsweringAgent(
+  transaction: PgTransactionClient,
+  organizationId: string,
+): Promise<AnsweringAgent | null> {
+  const result = await transaction.query<
+    { agent_id: string; active_version_id: string }
+  >(
+    `select definition.id as agent_id, definition.active_version_id
+       from bakery.agent_definitions definition
+       left join bakery.organization_agent_defaults defaults
+         on defaults.organization_id = definition.organization_id
+      where definition.organization_id = $1 and definition.enabled
+        and definition.active_version_id is not null
+        and (defaults.answering_agent_id = definition.id
+          or definition.slug = $2
+          or defaults.writer_agent_id = definition.id)
+      order by case
+          when defaults.answering_agent_id = definition.id then 0
+          when definition.slug = $2 then 1
+          else 2
+        end
+      limit 1`,
+    [organizationId, COORDINATOR_AGENT_SLUG],
+  );
+  const row = result.rows[0];
+  return row === undefined
+    ? null
+    : { agentId: row.agent_id, versionId: row.active_version_id };
+}
+
 export async function resolveCoordinatorAgentVersion(
   transaction: PgTransactionClient,
   organizationId: string,
 ): Promise<string | null> {
-  const result = await transaction.query<{ active_version_id: string }>(
-    `select definition.active_version_id
-       from bakery.agent_definitions definition
-       left join bakery.organization_agent_defaults defaults
-         on defaults.organization_id = definition.organization_id
-        and defaults.answering_agent_id = definition.id
-      where definition.organization_id = $1 and definition.enabled
-        and definition.active_version_id is not null
-        and (defaults.organization_id is not null or definition.slug = $2)
-      order by (defaults.organization_id is not null) desc
-      limit 1`,
-    [organizationId, COORDINATOR_AGENT_SLUG],
-  );
-  return result.rows[0]?.active_version_id ?? null;
+  return (await resolveAnsweringAgent(transaction, organizationId))
+    ?.versionId ?? null;
 }
 
 export async function admitQueuedTurn(

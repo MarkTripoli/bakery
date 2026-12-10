@@ -19,7 +19,10 @@ import {
   executeClaimedTurn,
   processNextConversationTurn,
 } from "../../apps/server/src/modules/conversation/turn-runtime.ts";
-import { resolveCoordinatorAgentVersion } from "../../apps/server/src/modules/conversation/postgres.ts";
+import {
+  resolveAnsweringAgent,
+  resolveCoordinatorAgentVersion,
+} from "../../apps/server/src/modules/conversation/postgres.ts";
 
 type Turn = {
   id: string;
@@ -376,7 +379,7 @@ Deno.test("explicit unavailable executor fails coordinator_unavailable and an un
     assertEquals(probe.inputs.length, 0);
   }));
 
-Deno.test("the answering agent chosen in Default agents answers chat ahead of the coordinator slug, which answers when it is turned off", () =>
+Deno.test("the answering agent chosen in Default agents answers chat ahead of the coordinator slug, which answers when it is turned off, then the writing agent", () =>
   withFixture(async (fixture) => {
     const seed = await seedOrganization(fixture, "answering", {
       agent: false,
@@ -438,6 +441,26 @@ Deno.test("the answering agent chosen in Default agents answers chat ahead of th
     assertEquals(
       await resolveCoordinatorAgentVersion(db, seed.organizationId),
       slugVersionId,
+    );
+    await db.query(
+      `update bakery.agent_definitions set enabled = true where organization_id = $1 and id = $2`,
+      [seed.organizationId, agentId],
+    );
+    await db.query(
+      `update bakery.organization_agent_defaults set answering_agent_id = null, writer_agent_id = $2 where organization_id = $1`,
+      [seed.organizationId, agentId],
+    );
+    assertEquals(
+      await resolveCoordinatorAgentVersion(db, seed.organizationId),
+      slugVersionId,
+    );
+    await db.query(
+      `update bakery.agent_definitions set enabled = false where organization_id = $1 and slug = 'coordinator'`,
+      [seed.organizationId],
+    );
+    assertEquals(
+      await resolveAnsweringAgent(db, seed.organizationId),
+      { agentId, versionId },
     );
   }));
 
