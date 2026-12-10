@@ -101,7 +101,9 @@ for (
         ),
       ).toBeVisible();
       await expect(page.getByText("Only mine")).toHaveCount(0);
-      await expect(page.getByRole("button", { name: "Add skill" }))
+      await expect(page.getByRole("button", { name: "New skill" }))
+        .toBeVisible();
+      await expect(page.getByRole("button", { name: "Add from a source" }))
         .toBeVisible();
       await expect(page.getByRole("button", { name: "Make a copy" }))
         .toHaveCount(0);
