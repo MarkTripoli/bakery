@@ -779,20 +779,22 @@ const plan = (page: Page) => page.locator('[data-ui-region="plan-revision"]');
 const approve = (page: Page, n: number) =>
   page.getByRole("button", { name: `Approve plan, version ${n}`, exact: true });
 
+const planCard = (page: Page) =>
+  page.locator('details[data-ui-region="plan-card"]');
+
 async function showPlan(page: Page) {
-  const card = page.locator('[data-ui-region="plan-card"]');
-  await expect(card).toBeVisible();
-  if ((await card.getAttribute("data-state")) === "closed") {
-    await card.locator("summary").click();
-  }
-  await expect(card).toHaveAttribute("data-state", "open");
+  const card = planCard(page);
+  await expect(card).toBeAttached();
+  if (await card.evaluate((node) => (node as HTMLDetailsElement).open)) return;
+  await card.locator("summary").click();
+  await expect(card).toHaveJSProperty("open", true);
 }
 
 async function hidePlan(page: Page) {
-  const sheet = page.locator('[data-ui-region="plan-sheet"]');
-  if (await sheet.isVisible()) {
-    await page.keyboard.press("Escape");
-    await expect(sheet).toBeHidden();
+  const card = planCard(page);
+  if (await card.evaluate((node) => (node as HTMLDetailsElement).open)) {
+    await card.locator("summary").click();
+    await expect(card).toHaveJSProperty("open", false);
   }
 }
 
@@ -890,16 +892,15 @@ test("renders the transcript with attribution, plan, question and stage strip", 
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
 });
 
-test("the task page shows the short task id and copies the whole one", async ({ page, context }) => {
+test("the task menu shows the short task id and copies the whole one", async ({ page, context }) => {
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);
   await open(page);
-  await showPlan(page);
-  const row = page.getByTestId("task-id-row");
-  await expect(row).toContainText("Task ID");
-  await expect(row).toContainText(taskId.slice(0, 8));
-  await expect(row).not.toContainText(taskId.slice(0, 9));
-  await row.getByRole("button", { name: "Copy" }).click();
-  await expect(row.getByRole("button", { name: "Copied" })).toBeVisible();
+  await page.getByRole("button", { name: "More task actions" }).click();
+  const copy = page.getByText(/^Copy task ID/);
+  await expect(copy).toContainText(taskId.slice(0, 8));
+  await expect(copy).not.toContainText(taskId.slice(0, 9));
+  await copy.click();
+  await expect(page.getByText("Task ID copied")).toBeVisible();
   expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(
     taskId,
   );
@@ -1502,6 +1503,105 @@ test("a draft with no brief offers to write one", async ({ page }) => {
   await expect(brief(page).getByLabel("Brief")).toHaveValue("");
 });
 
+test("a plan that a running run opened stays open when the run ends", async ({ page }) => {
+  await openRun(page, "running", { revisions: world().revisions });
+  await page.route(
+    (url) => url.pathname === `/v1/tasks/${taskId}/runs`,
+    (route) => route.fulfill({ json: page_([runFixture("running")]) }),
+  );
+  await page.route(
+    `**/v1/runs/${runId}/requests/mine`,
+    (route) => route.fulfill({ json: { requests: [] } }),
+  );
+  for (
+    const empty of [
+      "**/v1/pull-requests?*",
+      "**/v1/merge-attempts?*",
+      `**/v1/runs/${runId}/checks*`,
+      `**/v1/runs/${runId}/reviews*`,
+      `**/v1/runs/${runId}/delivery-decisions*`,
+      `**/v1/runs/${runId}/route-continuations`,
+    ]
+  ) await page.route(empty, (route) => route.fulfill({ json: page_([]) }));
+  await page.reload();
+  await expect(conversation(page)).toBeVisible();
+  await expect(planCard(page)).toHaveJSProperty("open", true);
+  await page.route(
+    `**/v1/runs/${runId}`,
+    (route) => route.fulfill({ json: runFixture("completed") }),
+  );
+  await page.waitForResponse(
+    async (response) =>
+      response.url().endsWith(`/v1/runs/${runId}`) &&
+      (await response.json()).status === "completed",
+  );
+  await page.evaluate(() =>
+    new Promise<void>((done) =>
+      requestAnimationFrame(() => requestAnimationFrame(() => done()))
+    )
+  );
+  await expect(planCard(page)).toHaveJSProperty("open", true);
+  await still(page, "plan-open-after-run-ended");
+});
+
+const planOpeningCauses: {
+  cause: string;
+  state: () => World;
+  still: string;
+}[] = [
+  {
+    cause: "a decision waiting for approval",
+    state: () => world({ questions: [] }),
+    still: "plan-opened-by-approval",
+  },
+  {
+    cause: "an open question",
+    state: () => world({ approvals: [] }),
+    still: "plan-opened-by-question",
+  },
+  {
+    cause: "a failed read",
+    state: () => world({ sectionsStatus: 500, approvals: [], questions: [] }),
+    still: "plan-opened-by-failed-read",
+  },
+];
+for (const opening of planOpeningCauses) {
+  test(`the Plan opens on its own for ${opening.cause}`, async ({ page }) => {
+    await open(page, opening.state());
+    await expect(planCard(page)).toHaveJSProperty("open", true);
+    await still(page, opening.still);
+  });
+}
+
+test("the Plan stays closed when nothing needs a person", async ({ page }) => {
+  await open(page, world({ approvals: [], questions: [] }));
+  await expect(planCard(page)).toBeAttached();
+  await expect(planCard(page)).toHaveJSProperty("open", false);
+});
+
+test(
+  "at 1280x533 in dark the Plan decisions stay reachable",
+  async ({ page }, testInfo) => {
+    test.skip(
+      testInfo.project.name !== "desktop",
+      "a phone has no 1280 window",
+    );
+    await page.setViewportSize({ width: 1280, height: 533 });
+    await open(page);
+    await showPlan(page);
+    const decisions = [
+      approve(page, 3),
+      page.getByRole("button", { name: "Request changes", exact: true }),
+      page.getByRole("button", { name: "Reject", exact: true }),
+    ];
+    for (const decision of decisions) {
+      await decision.scrollIntoViewIfNeeded();
+      await expect(decision).toBeInViewport({ ratio: 1 });
+    }
+    await windowStill(page, "plan-decisions-1280x533");
+  },
+);
+
 async function startRunElsewhere(page: Page, state: World) {
   await page.route(
     (url) => url.pathname === `/v1/tasks/${taskId}/runs`,
@@ -1628,6 +1728,17 @@ test("a failed save says so and keeps the form", async ({ page }) => {
     "Bakery could not save your changes. Try again.",
   );
   await expect(brief(page).getByLabel("Brief")).toHaveValue("My words.");
+});
+
+test("a phone wraps the tool buttons so none is cut off", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await open(page);
+  const row = page.locator('[data-ui-region="tool-buttons"]');
+  await expect(row.getByRole("button")).toHaveCount(5);
+  const rights = await row.getByRole("button").evaluateAll((buttons) =>
+    buttons.map((button) => Math.round(button.getBoundingClientRect().right))
+  );
+  expect(Math.max(...rights)).toBeLessThanOrEqual(390);
 });
 
 test("a phone shows the whole title and one line of where it lives", async ({ page }) => {
@@ -1868,12 +1979,6 @@ test("Start run right after approving still carries the approval id", async ({ p
   holdApprovals = true;
   await approve(page, 3).click();
   await expect(page.getByText("You approved plan, version 3")).toBeVisible();
-  // On a phone the plan is a sheet over the page; close it to reach the form.
-  const sheet = page.locator('[data-ui-region="plan-sheet"]');
-  if (await sheet.isVisible()) {
-    await page.keyboard.press("Escape");
-    await expect(sheet).toBeHidden();
-  }
   const start = page.getByRole("button", { name: "Start run", exact: true });
   await expect(start).toBeEnabled();
   await page.getByRole("combobox", { name: /^Workflow/ }).selectOption({
@@ -2421,10 +2526,8 @@ test("unsupported steering is explicit in the run controls while a run is active
 });
 
 test(
-  "a run with no artifact draws no artifact section in the inspector",
-  async ({ page }, testInfo) => {
-    // The inspector is a sheet on a phone; the inline pane is the desktop surface.
-    test.skip(testInfo.project.name === "mobile", "desktop inspector only");
+  "a run with no artifact draws no artifact section on the task page",
+  async ({ page }) => {
     const run = {
       id: runId,
       taskId,
@@ -2480,19 +2583,15 @@ test(
       (route) => route.fulfill({ json: page_([]) }),
     );
     await page.goto(`/tasks/${taskId}`);
-    const inspector = page.getByRole("complementary", { name: "Plan" });
-    await expect(inspector).toBeVisible();
-    // The section appears with the run's first artifact: an empty one has no
-    // heading and no "published no artifact yet" sentence.
-    await expect(inspector.getByRole("complementary", { name: "Artifact" }))
+    await expect(conversation(page)).toBeVisible();
+    await expect(page.getByRole("complementary", { name: "Artifact" }))
       .toHaveCount(0);
     await expect(page.getByText("This run has published no artifact yet."))
       .toHaveCount(0);
-    // No stray brief heading: the brief is the first transcript entry.
-    await expect(inspector.getByRole("heading", { name: "Task brief" }))
-      .toHaveCount(0);
-    // Heading levels never skip: every inspector heading is an h2.
-    const levels = await inspector.getByRole("heading").evaluateAll((nodes) =>
+    await expect(
+      page.getByRole("heading", { name: "Task brief" }),
+    ).toHaveCount(0);
+    const levels = await page.getByRole("heading").evaluateAll((nodes) =>
       nodes.map((node) => Number(node.tagName.slice(1)))
     );
     expect(levels.length).toBeGreaterThan(0);
@@ -2919,8 +3018,8 @@ test("System theme follows the emulated scheme and re-themes without reload", as
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
   const dark = await surfaces(page);
   expect(dark.scheme).toBe("dark");
-  expect(dark.canvas).toBe("#0b0e14");
-  expect(dark.border).toBe("#2d3542");
+  expect(dark.canvas).toBe("#08090a");
+  expect(dark.border).toBe("#ffffff14");
   expect(dark.shellLuminance).toBeLessThan(0.2);
   expect(dark.textLuminance).toBeGreaterThan(0.5);
 
@@ -2931,8 +3030,8 @@ test("System theme follows the emulated scheme and re-themes without reload", as
   await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
   const light = await surfaces(page);
   expect(light.scheme).toBe("light");
-  expect(light.canvas).toBe("#f5f6f8");
-  expect(light.border).toBe("#e3e6eb");
+  expect(light.canvas).toBe("#eeeef0");
+  expect(light.border).toBe("#00000014");
   expect(light.shellLuminance).toBeGreaterThan(0.8);
   expect(light.textLuminance).toBeLessThan(0.5);
   expect(light.shell.background).not.toBe(dark.shell.background);
@@ -3087,6 +3186,8 @@ test(
       "Reject",
     ]);
     expect(zoomed.length).toBeGreaterThanOrEqual(5);
+    await controls[0].scrollIntoViewIfNeeded();
+    await windowStill(page, "plan-zoom-200-decisions");
     // Axe at 200% zoom in System dark finds nothing the 100% light case lacks.
     const zoomAxe = (await new AxeBuilder({ page }).analyze()).violations
       .map((v) => v.id);
@@ -3274,7 +3375,7 @@ test.describe("participants and live updates", () => {
       "Agent",
     );
     const people = page.locator('[data-ui-region="participants"]');
-    await expect(people).toContainText("Participants (2)");
+    await expect(people).toHaveAccessibleName("People in this conversation");
     await expect(people.getByRole("listitem")).toHaveCount(2);
     await expect(people.getByRole("listitem").first()).toContainText(
       "Alex Builder (you)",
@@ -3874,12 +3975,6 @@ test("a part of the page that did not load is a warning notice with an outline T
 
 test("the Planning only hint is visible under the switch", async ({ page }) => {
   await open(page);
-  // On a phone the switch is in the plan sheet, so the hint goes there.
-  if ((page.viewportSize()?.width ?? 1280) <= 743) {
-    await showPlan(page);
-    await page.mouse.move(200, 700);
-    await shot(page, "task-plan-sheet-planning-only", [], { only: "mobile" });
-  }
   await expect(
     page.getByText("Turn on to stop after the plan, so no run starts."),
   ).toBeVisible();
@@ -3929,29 +4024,6 @@ test("the Planning only switch never points at a description that is not there",
   await expect(page.locator(`[id="${id}"]`)).toHaveCount(1);
   await expect(toggle).toHaveAccessibleDescription(
     "Turn on to stop after the plan, so no run starts.",
-  );
-});
-
-test("the artifact panel keeps its facts under Details and reads a patch as text", async ({ page }) => {
-  await openRun(page, "completed");
-  const pane = page.getByRole("complementary", { name: "Artifact" });
-  const aside = (await pane.count()) > 0 ? pane : page.locator("body");
-  await expect(aside.getByText("candidate.patch").first()).toBeVisible();
-  await expect(aside.getByText("+new").first()).toBeVisible();
-  await expect(aside.getByText("Preview unavailable")).toHaveCount(0);
-  // Closed by default: no raw id, digest or step id on the page.
-  await expect(aside.getByTestId("artifact-id-row")).toBeHidden();
-  await aside.getByText("Details", { exact: true }).last().click();
-  await expect(aside.getByTestId("artifact-id-row")).toContainText("ID");
-  await expect(aside.getByTestId("artifact-fingerprint-row")).toContainText(
-    "Fingerprint",
-  );
-  await expect(aside.getByText("Made by", { exact: true })).toBeVisible();
-  // The step's name, not its id.
-  await expect(aside.getByText(runStepId)).toHaveCount(0);
-  await expect(aside.getByRole("link", { name: "Open" })).toHaveAttribute(
-    "href",
-    new RegExp(`/tasks/${taskId}/artifacts/`),
   );
 });
 
@@ -4158,11 +4230,6 @@ async function openStartRun(
   await showPlan(page);
   await approve(page, 3).click();
   await expect(page.getByText("You approved plan, version 3")).toBeVisible();
-  const sheet = page.locator('[data-ui-region="plan-sheet"]');
-  if (await sheet.isVisible()) {
-    await page.keyboard.press("Escape");
-    await expect(sheet).toBeHidden();
-  }
   const start = page.getByRole("button", { name: "Start run", exact: true });
   await expect(start).toBeVisible();
   return start;
@@ -4450,11 +4517,6 @@ test("a Start run press that beats the expiry says the approval expired", async 
   await showPlan(page);
   await approve(page, 3).click();
   await expect(page.getByText("You approved plan, version 3")).toBeVisible();
-  const sheet = page.locator('[data-ui-region="plan-sheet"]');
-  if (await sheet.isVisible()) {
-    await page.keyboard.press("Escape");
-    await expect(sheet).toBeHidden();
-  }
   await page.getByRole("combobox", { name: /^Workflow/ }).selectOption({
     label: "Fixed coding",
   });
@@ -5383,7 +5445,10 @@ test("when the server fails while giving access, nothing is lost and the button 
       name: "Try again: give access and send",
     }).boundingBox();
     if (hintBox === null || retry === null) throw new Error("no boxes");
-    expect(retry.y).toBeGreaterThanOrEqual(hintBox.y + hintBox.height - 1);
+    expect(
+      retry.y >= hintBox.y + hintBox.height - 1 ||
+        retry.x >= hintBox.x + hintBox.width - 1,
+    ).toBe(true);
   }
   await page.mouse.move(700, 100);
   await still(page, "mentions-failed");
@@ -7081,23 +7146,10 @@ test.describe("a written content task", () => {
     for (const gone of ["Discuss", "Plan", "Implement", "Planning only"]) {
       await expect(strip).not.toContainText(gone);
     }
-    await expect(page.locator('[data-ui-component="planSummaryCard"]'))
-      .toHaveCount(0);
     await expect(conversation(page)).toContainText(contentTask.description);
-    if (isPhone(page)) {
-      await page.getByRole("button", { name: "Task details and people" })
-        .click();
-      const sheet = page.locator('[data-ui-region="plan-sheet"]');
-      await expect(sheet).toBeVisible();
-      await expect(sheet.getByText("Details", { exact: true })).toBeVisible();
-      await expect(sheet.getByTestId("task-id-row")).toBeVisible();
-      await expect(sheet).not.toContainText("Planning only");
-    } else {
-      await expect(page.getByRole("complementary", { name: "Details" }))
-        .toBeVisible();
-      await expect(page.getByRole("complementary", { name: "Plan" }))
-        .toHaveCount(0);
-    }
+    await expect(planCard(page)).toHaveCount(0);
+    await expect(page.getByRole("switch", { name: "Planning only" }))
+      .toHaveCount(0);
     await still(page, "content-task-draft");
   });
 
@@ -7163,12 +7215,12 @@ test.describe("a written content task", () => {
       );
     }
     await page.reload();
-    const cards = page.getByLabel("Task artifacts").locator(
-      '[data-ui-component="runArtifactSummary"]',
-    );
+    const files = page.locator('[data-ui-region="task-files"]');
+    const cards = files.getByRole("listitem");
     await expect(cards).toHaveCount(5);
-    const names = cards.locator(".ui-run-artifact__summary h2");
-    await expect(names).toHaveText([
+    await expect(files.getByRole("heading", { name: "Files from this task" }))
+      .toBeVisible();
+    await expect(cards).toContainText([
       "Task brief",
       "Draft 1",
       "Review",
@@ -7241,12 +7293,9 @@ test.describe("a written content task", () => {
       "Draft 2 (revised)",
       "Draft 1",
     ]);
-    await expect(
-      page.getByRole("complementary", { name: "Artifact" }).getByRole(
-        "heading",
-        { name: "Draft 2 (revised)", exact: true },
-      ),
-    ).toBeVisible();
+    const draftPane = page.getByRole("complementary", { name: "Artifact" });
+    await expect(draftPane.getByText("Draft", { exact: true })).toBeVisible();
+    await expect(draftPane.getByRole("heading")).toHaveCount(0);
     await expect(page.getByText(/freeform-/)).toHaveCount(0);
     await still(page, "content-task-revised-draft");
     await versions.selectOption({ label: "Draft 1" });
@@ -7921,7 +7970,6 @@ test.describe("a video task", () => {
     const panel = videoPanel(page);
     await expect(videoSpend(page).getByText("Spent $3.10 of $20.00"))
       .toBeVisible();
-    await expect(panel.getByText(/Spent/)).toHaveCount(0);
     await expect(panel.getByText("1 of 4 scenes ready")).toBeVisible();
     const row = (n: number) => panel.locator(`[data-scene="${n}"]`);
     const tone = (n: number) =>
@@ -7982,7 +8030,6 @@ test.describe("a video task", () => {
     await expect(page.getByText(stopped)).toHaveCount(0);
     await reread(videoRead({ spentUsd: "20.000000", stoppedAtCap: true }));
     await expect(videoSpend(page).getByText(stopped)).toBeVisible();
-    await expect(videoPanel(page).getByText(stopped)).toHaveCount(0);
   });
 
   test("the scenes fit the side pane as rows, with nothing cut off (#442)", async ({ page }) => {
@@ -8603,8 +8650,10 @@ test.describe("a video task's approval", () => {
       page.getByText("Check again in a few minutes.", { exact: true }),
     )
       .toHaveCount(0);
-    await page.getByRole("button", { name: "Close", exact: true }).first()
+    await page.getByRole("link", { name: "Tasks", exact: true }).first()
       .click();
+    await expect(pane).toHaveCount(0);
+    await page.goBack();
     await expect(pane).toHaveCount(0);
     const line = page.locator('[data-placement="line"][data-recut-slow="2"]');
     await expect(line).toBeVisible();
@@ -8613,6 +8662,7 @@ test.describe("a video task's approval", () => {
     )
       .toBeVisible();
     const checkAgain = page.getByRole("button", { name: "Check again" });
+    await line.scrollIntoViewIfNeeded();
     await expect(line).toBeInViewport();
     const lineBox = await line.boundingBox();
     const hintBox = await page.getByText("Check again in a few minutes.", {

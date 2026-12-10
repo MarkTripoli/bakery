@@ -311,7 +311,18 @@ test.describe("Linear credentials on installation settings", () => {
     await expect(section(page)).toContainText(
       "The Linear details could not be loaded.",
     );
-    state.current = unregistered;
+    await page.exposeFunction("restoreLinearDetails", () => {
+      state.current = unregistered;
+    });
+    await page.evaluate(() => {
+      const restore = (globalThis as unknown as {
+        restoreLinearDetails: () => void;
+      }).restoreLinearDetails;
+      document.addEventListener("pointerdown", () => restore(), {
+        capture: true,
+        once: true,
+      });
+    });
     await section(page).getByRole("button", { name: "Try again" }).click();
     await expect(form(page)).toBeVisible();
   });

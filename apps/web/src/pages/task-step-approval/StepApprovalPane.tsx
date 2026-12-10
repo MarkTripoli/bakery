@@ -34,6 +34,8 @@ import {
   recuttingCut,
 } from "../task-media/recut-limit.ts";
 import { mediaUnreadable, useRunCut } from "../task-media/use-run-media.ts";
+import { VideoScenes } from "../task-media/RunMediaPanel.tsx";
+import { VideoSpend } from "../task-media/VideoSpend.tsx";
 import { useTargetChoice } from "../task-targets/use-target-choice.ts";
 
 type Asking = "request_changes" | "reject" | null;
@@ -341,6 +343,15 @@ export function StepApprovalPane(
             />
           )
           : null}
+        {content && videoRead !== undefined && videoRead.scenes.length > 0
+          ? shownCut === undefined
+            ? <VideoScenes video={videoRead} />
+            : (
+              <UI.Disclosure summary={t("tasks.video.scenesCaption")}>
+                <VideoScenes video={videoRead} />
+              </UI.Disclosure>
+            )
+          : null}
         <RunArtifactsLink
           label={t("tasks.stepApproval.seeWrote")}
         />
@@ -503,11 +514,20 @@ export function StepApprovalPane(
       <UI.Panel data-ui-region="step-approval-inline">
         <UI.Stack gap="standard">
           <UI.Inline variant="between">
-            <UI.Heading level="section">{title}</UI.Heading>
-            {closeButton}
+            <UI.Heading
+              id="step-approval-heading"
+              level="section"
+              tabIndex={-1}
+            >
+              {title}
+            </UI.Heading>
+            {content ? null : closeButton}
           </UI.Inline>
           {body}
           {footer}
+          {content && videoRead !== undefined
+            ? <VideoSpend read={videoRead} />
+            : null}
         </UI.Stack>
       </UI.Panel>
       {dialog}

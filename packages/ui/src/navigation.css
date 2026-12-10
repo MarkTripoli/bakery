@@ -3,7 +3,7 @@
    `--color-canvas`; Paper `--color-accent` is `--color-selection-surface`. */
 
 .bakery-visually-hidden,
-.ui-diff-review__lines thead,
+.ui-diff-review__lines thead th,
 .bakery-application-rail--compact
   .bakery-application-rail__link[data-icon-only="true"]
   .bakery-application-rail__label,

@@ -199,7 +199,7 @@ test("a node under a hidden folder still brings its package tools along", () => 
 });
 
 test("a script that calls pnpm finds it through corepack beside node", () => {
-  const scratch = mkdtempSync(join(tmpdir(), "bakery-nested-pnpm-"));
+  const scratch = mkdtempSync("/tmp/bakery-nested-pnpm-");
   try {
     const bin = nodeUnderHiddenFolder(scratch);
     const run = runInside(

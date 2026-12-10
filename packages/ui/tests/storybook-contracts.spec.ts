@@ -1,5 +1,7 @@
 import { expect, type Page, test } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
+import { readFile } from "node:fs/promises";
+import { join } from "node:path";
 import {
   canonicalStories,
   catalog,
@@ -453,10 +455,28 @@ test.describe("Storybook assertion contracts", () => {
     if (!expected.light || !expected.dark) {
       throw new Error("canvas token role is missing a light or dark value");
     }
+    const themeCss = await readFile(
+      join(import.meta.dirname, "..", "src", "foundations", "theme.css"),
+      "utf8",
+    );
+    const declared = (theme: "light" | "dark", value: string): string => {
+      const alias = /^var\(--([\w-]+)\)$/.exec(value.trim());
+      if (!alias) return value;
+      const marker = theme === "light"
+        ? ':root,\n[data-theme="light"] {'
+        : '\n[data-theme="dark"] {';
+      const start = themeCss.indexOf(marker);
+      const block = themeCss.slice(start, themeCss.indexOf("\n}\n", start));
+      const match = new RegExp(`--${alias[1]}:\\s*([^;]+);`).exec(block);
+      if (!match) {
+        throw new Error(`${theme} theme does not declare --${alias[1]}`);
+      }
+      return declared(theme, match[1]!);
+    };
     expect(cards.find((card) => card.theme === "light")?.canvas.toLowerCase())
-      .toBe(expected.light.toLowerCase());
+      .toBe(declared("light", expected.light).toLowerCase());
     expect(cards.find((card) => card.theme === "dark")?.canvas.toLowerCase())
-      .toBe(expected.dark.toLowerCase());
+      .toBe(declared("dark", expected.dark).toLowerCase());
   });
 });
 

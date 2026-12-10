@@ -182,6 +182,7 @@ const AREAS = [
     path: "/issues",
     read: "/v1/ticket-sources",
     said: "Issues load",
+    from: "/settings",
   },
   {
     name: "Repositories",
