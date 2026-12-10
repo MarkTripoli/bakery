@@ -1206,7 +1206,7 @@ export function NewTaskComposer(
             : t("tasks.composer.issues.noMatch"),
           footer: withLink(
             t("tasks.composer.issues.footer", { settings: LINK_SLOT }),
-            <RouterLink to="/issues/settings">
+            <RouterLink to="/tasks/issues/settings">
               {t("tasks.composer.issues.footerLink")}
             </RouterLink>,
           ),

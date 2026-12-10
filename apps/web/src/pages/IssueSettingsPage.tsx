@@ -48,7 +48,7 @@ import { LINK_SLOT, withLink } from "./with-link.tsx";
 import { LoadFailed, LoadingArea } from "../shell/offline-read.tsx";
 
 /** The pages that share one repository's draft. */
-const SETTINGS_PATH = "/issues/settings";
+const SETTINGS_PATH = "/tasks/issues/settings";
 
 const emptyPerson = (login: string): string => login.trim();
 
@@ -986,7 +986,7 @@ export function IssueSettingsPage({ sourceId }: { sourceId: string }) {
                       <UI.Button
                         onClick={() =>
                           void navigate({
-                            to: "/issues",
+                            to: "/tasks/issues",
                             search: { choose: undefined },
                           })}
                         type="button"

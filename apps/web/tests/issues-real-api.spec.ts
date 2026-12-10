@@ -161,7 +161,7 @@ test.describe("Issues against the real API and the fake GitHub App", () => {
       timeout: 30_000,
     });
 
-    await page.goto("/issues");
+    await page.goto("/tasks/issues");
     await expect(
       page.getByText("Bakery isn't taking issues from any repository"),
     ).toBeVisible();
@@ -192,7 +192,7 @@ test.describe("Issues against the real API and the fake GitHub App", () => {
     test.setTimeout(laneBudgetMs(120_000));
     expect(await sourcesOnServer()).toEqual([]);
     await open(page, baseURL);
-    await page.goto("/issues");
+    await page.goto("/tasks/issues");
     await page.getByRole("button", { name: "Choose repositories" }).first()
       .click();
     await expect(chooseSheet(page).getByText("acme-org/bakery")).toBeVisible();
@@ -214,7 +214,7 @@ test.describe("Issues against the real API and the fake GitHub App", () => {
   test("Refresh reads GitHub and says so only until the read is done, then the repository is turned off", async ({ page, baseURL }) => {
     test.setTimeout(laneBudgetMs(120_000));
     await open(page, baseURL);
-    await page.goto("/issues");
+    await page.goto("/tasks/issues");
     await expect(page.getByText("Bakery hasn't read your repositories yet"))
       .toBeVisible();
     await page.getByRole("button", { name: "Refresh" }).click();

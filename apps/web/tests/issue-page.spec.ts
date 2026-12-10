@@ -149,7 +149,7 @@ for (
 
     const open = async (page: Page, seed: Seed, options: Options = {}) => {
       const seen = await issuesFixture(page, { open: SEEDS, ...options });
-      await page.goto(`/issues/${uuid(seed.number)}`);
+      await page.goto(`/tasks/issues/${uuid(seed.number)}`);
       await expect(
         page.getByRole("heading", {
           name: `#${seed.number} ${seed.title}`,
@@ -173,7 +173,7 @@ for (
             body: JSON.stringify({ error: { code: "INTERNAL" } }),
           }),
       );
-      await page.goto(`/issues/${uuid(READY.number)}`);
+      await page.goto(`/tasks/issues/${uuid(READY.number)}`);
       await expect(page.getByText(
         "Bakery could not read your repository settings",
         { exact: false },
@@ -229,8 +229,8 @@ for (
       // The trail names the issue, and every crumb but the last is a link.
       const trail = page.getByRole("navigation", { name: "Breadcrumb" });
       if (viewport.name === "desktop") {
-        await expect(trail.getByRole("link", { name: "Issues" }))
-          .toHaveAttribute("href", "/issues");
+        await expect(trail.getByRole("link", { name: "From issues" }))
+          .toHaveAttribute("href", "/tasks/issues");
         await expect(trail.getByText("#201")).toHaveAttribute(
           "aria-current",
           "page",
@@ -466,7 +466,7 @@ for (
           "**/v1/workflow-presets*",
           () => new Promise<void>(() => {}),
         );
-        await page.goto(`/issues/${uuid(READY.number)}`);
+        await page.goto(`/tasks/issues/${uuid(READY.number)}`);
         await card(page).first().getByRole("button", { name: "Start work" })
           .click();
         const dialog = page.getByRole("alertdialog");
@@ -500,7 +500,7 @@ for (
             })
             : route.fallback();
         });
-        await page.goto(`/issues/${uuid(READY.number)}`);
+        await page.goto(`/tasks/issues/${uuid(READY.number)}`);
         await card(page).first().getByRole("button", { name: "Start work" })
           .click();
         const dialog = page.getByRole("alertdialog");
@@ -546,7 +546,7 @@ for (
             },
           });
         });
-        await page.goto(`/issues/${uuid(READY.number)}`);
+        await page.goto(`/tasks/issues/${uuid(READY.number)}`);
         await card(page).first().getByRole("button", { name: "Start work" })
           .click();
         const dialog = page.getByRole("alertdialog");
@@ -655,7 +655,7 @@ for (
               },
             });
           });
-          await page.goto(`/issues/${uuid(READY.number)}`);
+          await page.goto(`/tasks/issues/${uuid(READY.number)}`);
           await card(page).first().getByRole("button", { name: "Start work" })
             .click();
           const dialog = page.getByRole("alertdialog");
@@ -991,7 +991,7 @@ for (
             return route.fallback();
           },
         );
-        await page.goto(`/issues/${address}`);
+        await page.goto(`/tasks/issues/${address}`);
         await expect(page.getByText(
           "This issue was not found, or you do not have access to it.",
         )).toBeVisible();
@@ -1098,7 +1098,7 @@ for (
       );
       await shot(page, "issue-repository-off-reason");
       await side.getByRole("button", { name: "Choose repositories" }).click();
-      await expect(page).toHaveURL(/\/issues\?choose=true$/);
+      await expect(page).toHaveURL(/\/tasks\/issues\?choose=true$/);
       await expect(page.getByRole("dialog", { name: "Choose repositories" }))
         .toBeVisible();
     });
@@ -1231,18 +1231,18 @@ for (
 
     test("an unknown issue says it was not found and offers Back to issues", async ({ page }) => {
       await issuesFixture(page, { open: SEEDS });
-      await page.goto(`/issues/${uuid(999)}`);
+      await page.goto(`/tasks/issues/${uuid(999)}`);
       await expect(page.getByText(
         "This issue was not found, or you do not have access to it.",
       )).toBeVisible();
       await page.getByRole("button", { name: "Back to issues" }).click();
-      await expect(page).toHaveURL(/\/issues$/);
+      await expect(page).toHaveURL(/\/tasks\/issues$/);
       await expectBackSkipsDeadEnd(page, new RegExp(uuid(999)));
     });
 
     test("from the list, closing the confirmation returns focus to that row's Start work", async ({ page }) => {
       await issuesFixture(page, { open: SEEDS });
-      await page.goto("/issues");
+      await page.goto("/tasks/issues");
       const start = page.getByRole("button", {
         name: "Start work on #201 Add invoice export",
       });
@@ -1254,9 +1254,9 @@ for (
       await expect(start).toBeFocused();
     });
 
-    test("from the list, a Can start row opens the same confirmation and an Open row opens the issue", async ({ page }) => {
+    test("from the list, a Can start row opens the same confirmation and a title opens the issue", async ({ page }) => {
       const seen = await issuesFixture(page, { open: SEEDS });
-      await page.goto("/issues");
+      await page.goto("/tasks/issues");
       await page.getByRole("button", {
         name: "Start work on #201 Add invoice export",
       }).click();
@@ -1269,11 +1269,9 @@ for (
       await expect(page.getByRole("alertdialog")).toHaveCount(0);
       expect(seen.starts).toEqual([]);
       await chooseFilter(page, "All open");
-      await (viewport.name === "phone"
-        ? page.getByRole("link", { name: /^#203 Archive old invoices/ })
-        : page.getByRole("button", { name: "Open #203 Archive old invoices" }))
+      await page.getByRole("link", { name: /^#203 Archive old invoices/ })
         .click();
-      await expect(page).toHaveURL(new RegExp(`/issues/${uuid(203)}$`));
+      await expect(page).toHaveURL(new RegExp(`/tasks/issues/${uuid(203)}$`));
     });
 
     test("the issue shows at once while the card waits for the source", async ({ page }) => {
@@ -1289,7 +1287,7 @@ for (
           await route.fallback();
         },
       );
-      await page.goto(`/issues/${uuid(READY.number)}`);
+      await page.goto(`/tasks/issues/${uuid(READY.number)}`);
       await expect(
         page.getByRole("heading", {
           name: `#${READY.number} ${READY.title}`,

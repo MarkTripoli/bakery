@@ -66,25 +66,20 @@ const AT_WORK: IssueSeed[] = [
 
 const t = createTranslator({ locale: "en", surface: "test" });
 
-/** The sentence the notice reads as, as the component asks for it. */
 function say(notice: BatchNotice, repository: string | null = null): string {
-  const where = repository === null ? "none" : "named";
-  return notice.state === "waiting"
-    ? t("issues.batch.noticeWaiting" as never, {
-      where,
-      repository: repository ?? "",
-      done: notice.done,
-      max: notice.max,
-    })
-    : t("issues.batch.notice" as never, {
-      batch: notice.state,
-      where,
-      repository: repository ?? "",
-      done: notice.done,
-      max: notice.max,
-      tail: notice.tail,
-      number: notice.number,
-    });
+  const detail = t("issues.rail.batch.detail", {
+    done: notice.done,
+    max: notice.max,
+    tail: notice.tail,
+    number: notice.number,
+  });
+  const asks = notice.state === "waiting"
+    ? `. ${t("issues.rail.batch.asks")}`
+    : "";
+  const where = repository === null ? "" : `${repository}: `;
+  return `${where}${
+    t("issues.rail.batch.state", { state: notice.state })
+  }: ${detail}${asks}`;
 }
 
 const noticeFor = (seed: Parameters<typeof batch>[0]) =>
@@ -118,7 +113,7 @@ test("a running batch names the issue it is working on, and counts merged agains
   );
   assertEquals(
     say(notice),
-    "A batch is running: 1 of 5 merged, working on #409.",
+    "Running: 1 of 5 merged, working on #409",
   );
   assertEquals(notice.tone, "information");
 });
@@ -128,13 +123,13 @@ test("a running batch that waits on a person says for what, in the warning tone"
   const approval = noticeFor({ issues, waitingOn: "approval" });
   assertEquals(
     say(approval),
-    "A batch is running: 0 of 5 merged, #421 is waiting for approval.",
+    "Running: 0 of 5 merged, #421 is waiting for approval",
   );
   assertEquals(approval.tone, "warning");
   const question = noticeFor({ issues, waitingOn: "question" });
   assertEquals(
     say(question),
-    "A batch is running: 0 of 5 merged, #421 is waiting for an answer.",
+    "Running: 0 of 5 merged, #421 is waiting for an answer",
   );
   assertEquals(question.tone, "warning");
 });
@@ -144,12 +139,11 @@ test("only a running batch with no issue started is choosing the next one", () =
     say(
       noticeFor({ issuesDone: 1, issues: [{ number: 412, state: "merged" }] }),
     ),
-    "A batch is running: 1 of 5 merged, choosing the next issue.",
+    "Running: 1 of 5 merged, choosing the next issue",
   );
-  // An issue with no number cannot be named, so the line does not pretend to.
   assertEquals(
     say(noticeFor({ issues: [{ number: null, state: "started" }] })),
-    "A batch is running: 0 of 5 merged, choosing the next issue.",
+    "Running: 0 of 5 merged, choosing the next issue",
   );
   for (const state of ["paused", "finishing", "stopping"] as const) {
     assertEquals(noticeFor({ state, issues: [] }).tail, "none");
@@ -164,7 +158,7 @@ test("a batch that asks before the next issue says so, in the warning tone", () 
   });
   assertEquals(
     say(notice),
-    "A batch is waiting: 2 of 5 merged. It asks before starting the next issue.",
+    "Waiting: 2 of 5 merged. It asks before starting the next issue.",
   );
   assertEquals(notice.tone, "warning");
 });
@@ -174,32 +168,37 @@ test("a paused, finishing or stopping batch says its state, and the issue it is 
     const withIssue = noticeFor({ state, issuesDone: 1, issues: AT_WORK });
     assertEquals(
       say(withIssue),
-      `A batch is ${state}: 1 of 5 merged, working on #409.`,
+      `${state[0]!.toUpperCase()}${
+        state.slice(1)
+      }: 1 of 5 merged, working on #409`,
     );
     assertEquals(withIssue.tone, "information");
     const without = noticeFor({ state, issuesDone: 1, issues: [AT_WORK[0]!] });
-    assertEquals(say(without), `A batch is ${state}: 1 of 5 merged.`);
+    assertEquals(
+      say(without),
+      `${state[0]!.toUpperCase()}${state.slice(1)}: 1 of 5 merged`,
+    );
   }
 });
 
-test("the repository is named after the state word, and in the Open button, only when the list shows more than one", () => {
+test("the repository is named above the row, and in the Open button, only when the list shows more than one", () => {
   assertEquals(
     say(noticeFor({ issuesDone: 1, issues: AT_WORK }), "acme/web"),
-    "A batch is running in acme/web: 1 of 5 merged, working on #409.",
+    "acme/web: Running: 1 of 5 merged, working on #409",
   );
   assertEquals(
     say(noticeFor({ state: "waiting", issuesDone: 1 }), "acme/web"),
-    "A batch is waiting in acme/web: 1 of 5 merged. It asks before starting the next issue.",
+    "acme/web: Waiting: 1 of 5 merged. It asks before starting the next issue.",
   );
   assertEquals(
-    t("issues.batch.openNamed" as never, {
+    t("issues.rail.batch.open", {
       named: "yes",
       repository: "acme/web",
     }),
     "Open the batch in acme/web",
   );
   assertEquals(
-    t("issues.batch.openNamed" as never, { named: "no", repository: "" }),
+    t("issues.rail.batch.open", { named: "no", repository: "" }),
     "Open the batch",
   );
 });

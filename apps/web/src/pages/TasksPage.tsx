@@ -62,6 +62,7 @@ import {
 } from "./task-list/use-task-list.ts";
 import { WORK_VIEWS, type WorkView } from "./work-address.ts";
 import { ShellSlot } from "../shell/shell-slots.tsx";
+import { WorkTabs } from "./WorkTabs.tsx";
 import { type LandingSearch, parseLanding } from "../notifications/landing.ts";
 import { useLandingArrival } from "../notifications/useLandingArrival.ts";
 import { useTaskLanding } from "../notifications/useTaskLanding.ts";
@@ -494,8 +495,9 @@ function TaskLiveReads(
 }
 
 export function TaskListScreen(
-  { busy, children, groups, older, onOpen, shown, toolbar }: {
+  { busy, children, groups, older, onOpen, shown, tabs, toolbar }: {
     busy?: boolean;
+    tabs?: ReactNode;
     shown?: number;
     toolbar?: TaskListToolbar;
     groups?: readonly UI.TaskListGroup[];
@@ -528,6 +530,7 @@ export function TaskListScreen(
         : undefined}
       groups={groups}
       onOpen={onOpen}
+      tabs={tabs}
       summary={shown === undefined
         ? undefined
         : t("tasks.list.shown", { count: shown })}
@@ -667,6 +670,7 @@ function TaskListPage(
     <>
       {bare || phone ? null : <ShellSlot name="actions">{newTask}</ShellSlot>}
       <TaskListScreen
+        tabs={<WorkTabs selected="tasks" />}
         busy={list.refreshing}
         groups={list.groups}
         older={list.older}

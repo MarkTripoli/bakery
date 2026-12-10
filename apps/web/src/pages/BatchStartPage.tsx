@@ -42,7 +42,7 @@ import { WorkflowChoice } from "./WorkflowChoice.tsx";
 import { useSpendLimits } from "./use-spend-limits.ts";
 import { LoadingArea, OfflineRead } from "../shell/offline-read.tsx";
 
-const BATCHES_PATH = "/issues/batches";
+const BATCHES_PATH = "/tasks/issues/batches";
 
 const STOP_KEYS: Readonly<Record<string, string>> = {
   IHS: "batches.start.summary.stop",
@@ -54,7 +54,7 @@ const STOP_KEYS: Readonly<Record<string, string>> = {
   S: "batches.start.summary.stopSpend",
   "": "batches.start.summary.stopNone",
 };
-const NEW_BATCH_PATH = "/issues/batches/new";
+const NEW_BATCH_PATH = "/tasks/issues/batches/new";
 
 /** The words the leave question uses; the guard is the repository rules' own. */
 const LEAVE_COPY = {
@@ -64,7 +64,6 @@ const LEAVE_COPY = {
   confirm: "batches.start.leave.confirm",
 } as const;
 
-/** `/issues/batches/new`: set three limits and a choice for one repository, then start the batch. */
 export function BatchStartPage() {
   const api = useBakeryApi();
   const scope = useProtectedScope();
@@ -113,7 +112,7 @@ export function BatchStartPage() {
     if (moveOn === null || !left) return;
     void ("batchId" in moveOn
       ? navigate({
-        to: "/issues/batches/$batchId",
+        to: "/tasks/issues/batches/$batchId",
         params: { batchId: moveOn.batchId },
       })
       : navigate({
@@ -375,10 +374,13 @@ export function BatchStartPage() {
               {translate("batches.start.startable.nothing.body" as never)}
             </UI.Text>
             <UI.Link
-              href="/issues"
+              href="/tasks/issues"
               onClick={(event) => {
                 event.preventDefault();
-                void navigate({ to: "/issues", search: { choose: undefined } });
+                void navigate({
+                  to: "/tasks/issues",
+                  search: { choose: undefined },
+                });
               }}
             >
               {translate("batches.start.startable.nothing.link" as never, {
@@ -411,11 +413,11 @@ export function BatchStartPage() {
               <UI.Text variant="muted">{index + 1}.</UI.Text>
               <UI.Text truncate>
                 <UI.Link
-                  href={`/issues/${issue.externalTicketId}`}
+                  href={`/tasks/issues/${issue.externalTicketId}`}
                   onClick={(event) => {
                     event.preventDefault();
                     void navigate({
-                      to: "/issues/$issueId",
+                      to: "/tasks/issues/$issueId",
                       params: { issueId: issue.externalTicketId },
                     });
                   }}
@@ -497,10 +499,10 @@ export function BatchStartPage() {
             action={lookups.isAdmin
               ? (
                 <UI.Link
-                  href="/issues/settings"
+                  href="/tasks/issues/settings"
                   onClick={(event) => {
                     event.preventDefault();
-                    void navigate({ to: "/issues/settings" });
+                    void navigate({ to: "/tasks/issues/settings" });
                   }}
                 >
                   {translate("batches.start.spend.blocked.link" as never)}
@@ -682,10 +684,10 @@ export function BatchStartPage() {
                         )}
                       </UI.Text>
                       <UI.Link
-                        href="/issues/settings"
+                        href="/tasks/issues/settings"
                         onClick={(event) => {
                           event.preventDefault();
-                          void navigate({ to: "/issues/settings" });
+                          void navigate({ to: "/tasks/issues/settings" });
                         }}
                       >
                         {translate(

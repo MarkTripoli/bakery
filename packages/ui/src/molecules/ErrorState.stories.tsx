@@ -24,6 +24,11 @@ export const Contract: StoryObj = {
         action={<Button loading>Retrying page</Button>}
       />
       <ErrorState
+        title="Could not load the list"
+        layout="centered"
+        action={<Button variant="secondary">Try again</Button>}
+      />
+      <ErrorState
         title="Could not load this batch"
         variant="region"
         headingLevel={1}

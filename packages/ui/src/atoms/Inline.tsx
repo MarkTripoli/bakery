@@ -22,6 +22,7 @@ export type InlineProps =
       | "between"
       | "trailing"
       | "aside"
+      | "rail"
       | "stack";
   };
 
@@ -41,6 +42,7 @@ export function Inline(
         variant === "between" && "ui-inline--between",
         variant === "trailing" && "ui-inline--trailing",
         variant === "aside" && "ui-inline--aside",
+        variant === "rail" && "ui-inline--rail",
         variant === "stack" && "ui-inline--stack",
       ].filter(Boolean).join(" ")}
       {...props}
