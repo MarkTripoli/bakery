@@ -172,6 +172,7 @@ import type {
   SkillVersionResponse,
   SpendSettings,
   StepGivenResponse,
+  FolderOrder,
   StorageFileAtVersion,
   StorageFileUsePage,
   StorageFileVersionPage,
@@ -5620,6 +5621,7 @@ export function storageFolderEntriesQueryOptions(
   client: Pick<BakeryApiClient, "files">,
   scope: ApiScope,
   folderId: string,
+  order: FolderOrder = { sort: "name", direction: "asc" },
 ) {
   return infiniteQueryOptions<
     StorageFolderPage,
@@ -5630,6 +5632,8 @@ export function storageFolderEntriesQueryOptions(
   >({
     queryKey: protectedQueryKey(scope, "storageFolderEntries.list", {
       folderId,
+      sort: order.sort,
+      direction: order.direction,
     }),
     initialPageParam: null,
     getNextPageParam: (last) => last.nextCursor,
@@ -5640,6 +5644,7 @@ export function storageFolderEntriesQueryOptions(
           folderId,
           pageParam ?? undefined,
           signal,
+          order,
         ),
       ),
     enabled: Boolean(scope.organizationId),

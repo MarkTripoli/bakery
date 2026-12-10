@@ -87,6 +87,10 @@ export function versionOfAnchor(anchor: string | null): string | null {
   return match === null ? null : match[1];
 }
 
+export function isWaitingKind(kind: NotificationKind): boolean {
+  return kind === "approval_requested" || kind === "question_asked";
+}
+
 /** Whether the row belongs in the Mentions view. */
 export function isMentionKind(kind: NotificationKind): boolean {
   return kind === "mention" || kind === "comment_mention";

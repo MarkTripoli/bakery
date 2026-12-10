@@ -13,6 +13,7 @@ export type InboxOptions = {
   failRead?: boolean;
   failList?: boolean;
   failMarkAll?: boolean;
+  failReadMany?: boolean;
   unavailable?: readonly number[];
   targetGone?: boolean;
   targetMissing?: boolean;
@@ -116,9 +117,11 @@ export async function inboxFixture(page: Page, options: InboxOptions = {}) {
     patches: [] as unknown[],
     undo: [] as unknown[],
     markAll: [] as unknown[],
+    readMany: [] as { ids: string[]; read: boolean }[],
   };
   const control = { failList: options.failList ?? false };
   let lastBatch: string[] = [];
+  let lastBatchRestoresTo = false;
   const unreadCount = () => rows.filter((row) => !row.read).length;
   const json = (route: import("@playwright/test").Route, body: unknown) =>
     route.fulfill(
@@ -168,13 +171,37 @@ export async function inboxFixture(page: Page, options: InboxOptions = {}) {
     calls.undo.push(route.request().postDataJSON());
     const restore = rows.filter((row) => lastBatch.includes(row.id));
     for (const row of restore) {
-      row.read = false;
+      row.read = lastBatchRestoresTo;
       row.revision += 1;
     }
+    lastBatchRestoresTo = false;
     return json(route, {
       restored: restore.length,
       unread: unreadCount(),
       revision: 2,
+    });
+  });
+  await page.route("**/v1/notifications/read-many", (route) => {
+    const body = route.request().postDataJSON() as {
+      ids: string[];
+      read: boolean;
+    };
+    calls.readMany.push(body);
+    if (options.failReadMany) return fail(route);
+    const changed = rows.filter((row) =>
+      body.ids.includes(row.id) && row.read !== body.read
+    );
+    lastBatch = changed.map((row) => row.id);
+    lastBatchRestoresTo = !body.read;
+    for (const row of changed) {
+      row.read = body.read;
+      row.revision += 1;
+    }
+    return json(route, {
+      changed: changed.length,
+      unread: unreadCount(),
+      revision: 2,
+      batchId: changed.length === 0 ? null : uuid(7001),
     });
   });
   await page.route("**/v1/notifications/read-all", (route) => {

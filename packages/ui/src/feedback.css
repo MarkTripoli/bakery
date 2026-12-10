@@ -69,6 +69,9 @@
   .ui-alert-banner__action {
     flex-basis: 100%;
   }
+  .ui-alert-banner > .ui-feedback-dismiss {
+    margin-block: calc((var(--space-5) - var(--target-min)) / 2);
+  }
 }
 
 /* A banner whose buttons are its next step: on a phone they sit under the text, full width. */

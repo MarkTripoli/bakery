@@ -1,7 +1,11 @@
 import type { ReactNode } from "react";
 import "../data.css";
 
-export type Breadcrumb = { href?: string; label: ReactNode };
+export type Breadcrumb = {
+  href?: string;
+  label: ReactNode;
+  menu?: ReactNode;
+};
 export type BreadcrumbsProps = {
   "aria-label"?: string;
   items: Breadcrumb[];
@@ -37,6 +41,7 @@ export function Breadcrumbs(
                 </span>
               )
               : <a href={item.href}>{item.label}</a>}
+            {item.menu}
           </li>
         ))}
       </ol>

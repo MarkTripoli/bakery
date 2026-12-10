@@ -21,13 +21,14 @@ import {
   OfflineRead,
   useOffline,
 } from "../../shell/offline-read.tsx";
-import { kindText, sizeParts } from "./files-state.ts";
-import { FilePreview, previewKind } from "./FilePreview.tsx";
+import { itemKindText, sizeParts } from "./files-state.ts";
+import { copyFileLink, downloadStoredFile } from "./file-actions.ts";
+import { FilePreview } from "./FilePreview.tsx";
 import { durationText } from "../media-format.ts";
 import { mismatchSubject } from "./mismatch-selection.ts";
-import { refusedDownload } from "./media-failure.ts";
 import { offersDownload } from "../preview-actions.ts";
 import { type ReactNode, useState } from "react";
+import { useShellViewport } from "../../app/responsive.ts";
 
 export type FileTab = "details" | "versions" | "uses";
 
@@ -42,9 +43,7 @@ export function FileDetails(
     onRevision,
     phone,
     backLabel,
-    opened,
-    onOpenView,
-    onCloseView,
+    pager,
     onNewVersion,
     uploadRows,
     location,
@@ -62,10 +61,12 @@ export function FileDetails(
     /** The version number being shown; undefined for the current version. */
     readonly revision: number | undefined;
     readonly onRevision: (revision: number | undefined) => void;
-    /** The file is opened full size: in the page column, or on a phone in this page. */
-    readonly opened: boolean;
-    readonly onOpenView: () => void;
-    readonly onCloseView: () => void;
+    readonly pager?: {
+      readonly index: number;
+      readonly count: number;
+      readonly onPrevious: (() => void) | undefined;
+      readonly onNext: (() => void) | undefined;
+    } | undefined;
   },
 ) {
   const api = useBakeryApi();
@@ -89,10 +90,12 @@ export function FileDetails(
   const canStartTasks = access.data?.role === "admin" ||
     access.data?.role === "developer";
   const [downloadFailed, setDownloadFailed] = useState(false);
-  // Whether the file has anything to open, as its preview reports it.
-  const [openable, setOpenable] = useState(true);
-  const [copy, setCopy] = useState<"idle" | "copied" | "failed">("idle");
   const [moreOpen, setMoreOpen] = useState(false);
+  const onPhone = useShellViewport() === "phone";
+  const [copy, setCopy] = useState<"idle" | "copied" | "failed">("idle");
+  const [linkCopy, setLinkCopy] = useState<"idle" | "copied" | "failed">(
+    "idle",
+  );
   const copyPath = async () => {
     try {
       await navigator.clipboard.writeText(file.path);
@@ -100,41 +103,22 @@ export function FileDetails(
     } catch {
       setCopy("failed");
     }
-    setMoreOpen(false);
+  };
+  const copyLink = async () => {
+    setLinkCopy((await copyFileLink(file.id)) ? "copied" : "failed");
   };
   const download = async () => {
     setDownloadFailed(false);
     if (scope.organizationId === null) return;
-    const result = await api.files.content(
+    const outcome = await downloadStoredFile(
+      api,
       scope.organizationId,
-      file.id,
+      file,
       shown?.revision,
+      shown?.mediaType,
     );
-    if (!result.ok) {
-      // A refused read is not a download that failed: the bytes and the record
-      // disagree, and that is the same refusal the preview shows. Keeping it here
-      // means the panel says one thing, and stops offering to save the bytes.
-      if (refusedDownload(result.error) === "mismatch") {
-        setBytesMismatch(true);
-        return;
-      }
-      setDownloadFailed(true);
-      return;
-    }
-    if (result.data.status !== 200 || result.data.content === null) {
-      setDownloadFailed(true);
-      return;
-    }
-    const url = URL.createObjectURL(
-      new Blob([new Uint8Array(result.data.content)], {
-        type: shown?.mediaType ?? file.mediaType ?? "application/octet-stream",
-      }),
-    );
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = file.name;
-    link.click();
-    URL.revokeObjectURL(url);
+    if (outcome === "mismatch") setBytesMismatch(true);
+    else if (outcome === "failed") setDownloadFailed(true);
   };
   const versionRows = versions.data?.pages.flatMap((page) => page.items) ?? [];
   const useRows = uses.data?.pages.flatMap((page) => page.items) ?? [];
@@ -152,7 +136,7 @@ export function FileDetails(
     setMismatchFor(subject);
     setBytesMismatch(false);
     setDownloadFailed(false);
-    setMoreOpen(false);
+    setLinkCopy("idle");
   }
 
   const shown = revision === undefined || revision === current?.revision
@@ -172,8 +156,6 @@ export function FileDetails(
   const changeFrom = changeable && !file.contentRemoved
     ? shown ?? current
     : null;
-  const moreShown = onNewVersion !== undefined ||
-    (phone && !downloadWithheld);
 
   const day = (value: string) =>
     formatDate(new Date(value), locale, { dateStyle: "medium", timeZone });
@@ -309,16 +291,6 @@ export function FileDetails(
   const artifactTarget = file.artifactId !== null && current?.workItemId
     ? { taskId: current.workItemId, artifactId: file.artifactId }
     : null;
-  // Open is offered only where there is something to open: not for a file with
-  // no preview, one too large or unreadable, or a video that cannot be played.
-  // A phone's file page already shows a picture or a player at full width, so
-  // only text, which it cuts to its first lines, has more to open there.
-  const showOpen = !(shown?.contentRemoved ?? file.contentRemoved) &&
-    openable &&
-    (phone
-      ? previewKind(shown?.mediaType ?? file.mediaType) === "text"
-      : !opened);
-
   const more = (
     query: {
       hasNextPage: boolean;
@@ -356,7 +328,7 @@ export function FileDetails(
         />
         <UI.DescriptionItem
           title={translate("files.detail.kind")}
-          description={file.kindName ? kindText(file.kindName, translate) : "—"}
+          description={itemKindText(file, translate)}
         />
         <UI.DescriptionItem
           title={translate("files.detail.type")}
@@ -551,8 +523,135 @@ export function FileDetails(
       </UI.Stack>
     );
 
+  const downloadButton = (shown?.contentRemoved ?? file.contentRemoved) ||
+      downloadWithheld
+    ? null
+    : (
+      <UI.Button variant="primary" onClick={() => void download()}>
+        {shown === null
+          ? translate("files.action.download")
+          : translate("files.action.downloadVersion")}
+      </UI.Button>
+    );
+  const openArtifact = () => {
+    if (artifactTarget === null) return;
+    void navigate({
+      to: "/tasks/$taskId/artifacts/$artifactId",
+      params: artifactTarget,
+    });
+  };
+  const changeThis = () => {
+    if (changeFrom === null) return;
+    void navigate({
+      to: "/tasks/new",
+      search: { file: file.id, version: changeFrom.id },
+    });
+  };
+  const deskToolbar = (
+    <UI.Inline gap="compact" data-toolbar="file">
+      {downloadButton}
+      {artifactTarget !== null
+        ? (
+          <UI.Button
+            variant="secondary"
+            onClick={openArtifact}
+          >
+            {translate("files.action.open")}
+          </UI.Button>
+        )
+        : null}
+      <UI.Button variant="secondary" onClick={() => void copyLink()}>
+        {linkCopy === "copied"
+          ? translate("files.viewer.linkCopied")
+          : translate("files.viewer.copyLink")}
+      </UI.Button>
+      <UI.Tooltip
+        variant="description"
+        align="end"
+        content={translate("files.action.copyPathHelp")}
+      >
+        <UI.Button
+          variant="secondary"
+          aria-label={translate("files.action.copyPathLabel", {
+            name: file.name,
+          })}
+          onClick={() => void copyPath()}
+        >
+          {copy === "copied"
+            ? translate("files.action.copied")
+            : translate("files.action.copyPath")}
+        </UI.Button>
+      </UI.Tooltip>
+      {onNewVersion === undefined
+        ? null
+        : (
+          <UI.Button variant="secondary" onClick={onNewVersion}>
+            {translate("files.upload.newVersion")}
+          </UI.Button>
+        )}
+      {canStartTasks && changeFrom !== null
+        ? (
+          <UI.Button
+            variant="secondary"
+            onClick={changeThis}
+          >
+            {translate("files.action.changeThis")}
+          </UI.Button>
+        )
+        : null}
+    </UI.Inline>
+  );
+  const moreActions = [
+    ...(artifactTarget === null
+      ? []
+      : [{ id: "open", label: translate("files.action.open") }]),
+    { id: "link", label: translate("files.viewer.copyLink") },
+    { id: "path", label: translate("files.action.copyPath") },
+    ...(onNewVersion === undefined
+      ? []
+      : [{ id: "version", label: translate("files.upload.newVersion") }]),
+    ...(canStartTasks && changeFrom !== null
+      ? [{ id: "change", label: translate("files.action.changeThis") }]
+      : []),
+  ];
+  const phoneToolbar = (
+    <UI.Inline gap="compact" data-toolbar="file">
+      {downloadButton}
+      <UI.Popover
+        label={translate("files.action.moreLabel")}
+        variant="interactive"
+        floating
+        open={moreOpen}
+        onOpenChange={setMoreOpen}
+        trigger={<UI.IconGlyph name="ellipsis" size="small" />}
+        triggerLabel={translate("files.action.moreLabel")}
+      >
+        <UI.Menu
+          aria-label={translate("files.action.moreLabel")}
+          items={moreActions}
+          onSelect={(id) => {
+            setMoreOpen(false);
+            if (id === "open") openArtifact();
+            else if (id === "link") void copyLink();
+            else if (id === "path") void copyPath();
+            else if (id === "version") onNewVersion?.();
+            else if (id === "change") changeThis();
+          }}
+        />
+      </UI.Popover>
+    </UI.Inline>
+  );
+
   return (
-    <UI.Stack gap="standard" data-testid="file-details">
+    <UI.Stack
+      gap="standard"
+      data-testid="file-details"
+      onKeyDown={(event) => {
+        if (event.key === "Escape" && !event.defaultPrevented && !phone) {
+          onClose();
+        }
+      }}
+    >
       {phone
         ? (
           <UI.Link
@@ -563,6 +662,7 @@ export function FileDetails(
               onClose();
             }}
           >
+            <UI.IconGlyph name="chevron-left" size="small" />
             {backLabel}
           </UI.Link>
         )
@@ -571,11 +671,47 @@ export function FileDetails(
         <UI.Heading level="section">
           {file.displayName ?? file.name}
         </UI.Heading>
-        {phone ? null : (
-          <UI.Button variant="secondary" onClick={onClose}>
-            {translate("files.details.close")}
-          </UI.Button>
-        )}
+        <UI.Inline gap="compact">
+          {pager === undefined
+            ? null
+            : (
+              <UI.Inline gap="compact" data-pager="true">
+                <UI.IconButton
+                  label={translate("files.viewer.previous")}
+                  aria-disabled={pager.onPrevious === undefined}
+                  onClick={pager.onPrevious}
+                >
+                  <UI.IconGlyph name="chevron-left" size="small" />
+                </UI.IconButton>
+                <UI.Text variant="muted">
+                  {translate("files.viewer.position", {
+                    index: pager.index,
+                    count: pager.count,
+                  })}
+                </UI.Text>
+                <UI.IconButton
+                  label={translate("files.viewer.next")}
+                  aria-disabled={pager.onNext === undefined}
+                  onClick={pager.onNext}
+                >
+                  <UI.IconGlyph name="chevron-right" size="small" />
+                </UI.IconButton>
+              </UI.Inline>
+            )}
+          {phone ? null : (
+            <UI.Tooltip
+              variant="label"
+              content={translate("files.details.close")}
+            >
+              <UI.IconButton
+                label={translate("files.details.close")}
+                onClick={onClose}
+              >
+                <UI.IconGlyph name="close" size="small" />
+              </UI.IconButton>
+            </UI.Tooltip>
+          )}
+        </UI.Inline>
       </UI.Inline>
       {shown !== null
         ? (
@@ -598,142 +734,37 @@ export function FileDetails(
           </UI.Stack>
         )
         : null}
-      {opened && !phone ? null : (
-        <FilePreview
-          file={file}
-          version={shown}
-          full={opened && phone}
-          onOpenable={setOpenable}
-          onMismatch={setBytesMismatch}
-          downloadRefused={bytesMismatch}
-        />
-      )}
-      <UI.Inline gap="compact">
-        {artifactTarget !== null
-          ? (
-            <UI.Button
-              variant="primary"
-              onClick={() =>
-                void navigate({
-                  to: "/tasks/$taskId/artifacts/$artifactId",
-                  params: artifactTarget,
-                })}
-            >
-              {translate("files.action.open")}
-            </UI.Button>
-          )
-          : showOpen
-          ? (
-            <UI.Button
-              variant="primary"
-              aria-pressed={phone ? opened : undefined}
-              onClick={phone && opened ? onCloseView : onOpenView}
-            >
-              {phone && opened
-                ? translate("files.action.showLess")
-                : translate("files.action.open")}
-            </UI.Button>
-          )
-          : null}
-        {(shown?.contentRemoved ?? file.contentRemoved) || downloadWithheld
-          ? null
-          : (
-            <UI.Button
-              // The first button in the row is the primary one: Download, when
-              // there is nothing to open (or the file is already open).
-              variant={artifactTarget !== null || showOpen
-                ? "secondary"
-                : "primary"}
-              onClick={() => void download()}
-            >
-              {shown === null
-                ? translate("files.action.download")
-                : translate("files.action.downloadVersion")}
-            </UI.Button>
-          )}
-        {moreShown
-          ? (
-            <UI.Button
-              variant="secondary"
-              aria-expanded={moreOpen}
-              onClick={() => setMoreOpen(!moreOpen)}
-            >
-              {translate("files.action.more")}
-            </UI.Button>
-          )
-          : (
-            <UI.Tooltip
-              variant="description"
-              align="end"
-              content={translate("files.action.copyPathHelp")}
-            >
-              <UI.Button
-                variant="secondary"
-                aria-label={translate("files.action.copyPathLabel", {
-                  name: file.name,
-                })}
-                onClick={() => void copyPath()}
-              >
-                {copy === "copied"
-                  ? translate("files.action.copied")
-                  : translate("files.action.copyPath")}
-              </UI.Button>
-            </UI.Tooltip>
-          )}
-        {canStartTasks && changeFrom !== null
-          ? (
-            <UI.Button
-              variant="secondary"
-              onClick={() =>
-                void navigate({
-                  to: "/tasks/new",
-                  search: { file: file.id, version: changeFrom.id },
-                })}
-            >
-              {translate("files.action.changeThis")}
-            </UI.Button>
-          )
-          : null}
-      </UI.Inline>
-      {moreShown && moreOpen
+      {onPhone ? phoneToolbar : deskToolbar}
+      <FilePreview
+        file={file}
+        version={shown}
+        full
+        onMismatch={setBytesMismatch}
+        downloadRefused={bytesMismatch}
+      />
+      {uploadRows}
+      {onPhone && (linkCopy === "copied" || copy === "copied")
         ? (
-          <UI.Stack gap="compact">
-            <UI.Menu
-              aria-label={translate("files.action.moreLabel")}
-              items={[
-                { id: "copy", label: translate("files.action.copyPath") },
-                ...(onNewVersion === undefined ? [] : [{
-                  id: "newVersion",
-                  label: translate("files.upload.newVersion"),
-                }]),
-              ]}
-              onSelect={(id) => {
-                if (id !== "newVersion") {
-                  void copyPath();
-                  return;
-                }
-                setMoreOpen(false);
-                onNewVersion?.();
-              }}
-            />
-            <UI.Text variant="caption">
-              {translate("files.action.copyPathHelp")}
-            </UI.Text>
-          </UI.Stack>
+          <UI.Text variant="muted" role="status">
+            {translate(
+              linkCopy === "copied"
+                ? "files.viewer.linkCopied"
+                : "files.action.copied",
+            )}
+          </UI.Text>
         )
         : null}
-      {uploadRows}
+      {linkCopy === "failed"
+        ? (
+          <UI.Text variant="muted" role="status">
+            {translate("files.viewer.linkFailed")}
+          </UI.Text>
+        )
+        : null}
       {copy === "failed"
         ? (
           <UI.Text variant="muted" role="status">
             {translate("files.action.copyFailed")}
-          </UI.Text>
-        )
-        : null}
-      {copy === "copied" && moreShown
-        ? (
-          <UI.Text variant="muted" role="status">
-            {translate("files.action.copied")}
           </UI.Text>
         )
         : null}

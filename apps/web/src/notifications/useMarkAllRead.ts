@@ -9,6 +9,7 @@ export type MarkAllReadToast = {
   readonly tone: "success" | "error";
   readonly message: string;
   readonly undoBatchId: string | null;
+  readonly restoresTo: "read" | "unread";
 };
 
 type MarkAllReadState = {
@@ -94,13 +95,60 @@ export function useMarkAllRead() {
         : translate("notifications.markAllRead.done", { count: marked }),
       tone: "success",
       undoBatchId: marked > 0 ? result.data.batchId ?? null : null,
+      restoresTo: "unread",
     });
     await invalidateNotificationQueries(queryClient);
     return true;
   }, [client, queryClient, scope.organizationId, showToast, translate]);
 
+  const markMany = useCallback(
+    async (ids: readonly string[], read: boolean): Promise<boolean> => {
+      if (state.marking || ids.length === 0) return false;
+      clearDismissTimer();
+      write({ failed: false, marking: true, toast: null });
+      const result = await client.setNotificationsReadMany({
+        organizationId: scope.organizationId!,
+        ids,
+        read,
+        idempotencyKey: `read-many-${globalThis.crypto.randomUUID()}`,
+      }).catch(() => null);
+      if (result === null || !result.ok) {
+        write({ failed: false, marking: false, toast: null });
+        showToast({
+          message: translate(
+            read
+              ? "notifications.bulk.failedRead"
+              : "notifications.bulk.failedUnread",
+            { count: ids.length },
+          ),
+          restoresTo: read ? "unread" : "read",
+          tone: "error",
+          undoBatchId: null,
+        });
+        return false;
+      }
+      const changed = result.data.changed;
+      write({ failed: false, marking: false, toast: null });
+      showToast({
+        message: translate(
+          read
+            ? "notifications.markAllRead.done"
+            : "notifications.bulk.doneUnread",
+          { count: changed },
+        ),
+        restoresTo: read ? "unread" : "read",
+        tone: "success",
+        undoBatchId: changed > 0 ? result.data.batchId ?? null : null,
+      });
+      await invalidateNotificationQueries(queryClient);
+      return true;
+    },
+    [client, queryClient, scope.organizationId, showToast, translate],
+  );
+
   const undo = useCallback(async () => {
     const batchId = state.toast?.undoBatchId ?? null;
+    const restoresTo = state.toast?.restoresTo ?? "unread";
     if (batchId === null) return;
     clearDismissTimer();
     write({ ...state, toast: null });
@@ -112,15 +160,20 @@ export function useMarkAllRead() {
     if (!result.ok) {
       showToast({
         message: translate("notifications.undo.failed"),
+        restoresTo,
         tone: "error",
         undoBatchId: null,
       });
       return;
     }
     showToast({
-      message: translate("notifications.undo.done", {
-        count: result.data.restored,
-      }),
+      message: translate(
+        restoresTo === "read"
+          ? "notifications.undo.doneRead"
+          : "notifications.undo.done",
+        { count: result.data.restored },
+      ),
+      restoresTo,
       tone: "success",
       undoBatchId: null,
     });
@@ -137,6 +190,7 @@ export function useMarkAllRead() {
     dismissToast,
     failed: current.failed,
     markAllRead,
+    markMany,
     marking: current.marking,
     toast: current.toast,
     undo,

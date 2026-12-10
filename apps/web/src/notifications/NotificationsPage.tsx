@@ -17,6 +17,7 @@ import type { NotificationResponse } from "../api/client.ts";
 import { useProtectedScope } from "../app/query-scope-context.tsx";
 import { NoAccess, useAccessRefusal } from "../app/no-access.tsx";
 import { useI18n } from "../i18n/I18nProvider.tsx";
+import { useShellViewport } from "../app/responsive.ts";
 import { MarkAllReadToast } from "./MarkAllReadToast.tsx";
 import { NotificationsList } from "./NotificationsList.tsx";
 import { useMarkAllRead } from "./useMarkAllRead.ts";
@@ -51,6 +52,7 @@ export function NotificationsPage(
   }: NotificationsPageProps,
 ) {
   const { translate } = useI18n();
+  const phone = useShellViewport() === "phone";
   const client = useBakeryApi();
   const scope = useProtectedScope();
   const queryClient = useQueryClient();
@@ -63,12 +65,14 @@ export function NotificationsPage(
   const {
     failed: markAllFailed,
     markAllRead,
+    markMany,
     marking,
     toast: markAllToast,
   } = useMarkAllRead();
   const [pendingReadIds, setPendingReadIds] = useState<ReadonlySet<string>>(
     new Set(),
   );
+  const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
   const [toast, setToast] = useState<
     { tone: "success" | "error"; message: string } | null
   >(null);
@@ -87,6 +91,34 @@ export function NotificationsPage(
   );
   const unreadCount = count.data?.unread ?? null;
   const hasUnread = unreadCount !== null && unreadCount > 0;
+
+  const clearSelection = useCallback(() => setSelected(new Set()), []);
+
+  useEffect(() => {
+    clearSelection();
+  }, [clearSelection, view]);
+
+  useEffect(() => {
+    if (list.isPending) return;
+    setSelected((current) => {
+      const present = new Set(rows.map((row) => row.id));
+      const kept = [...current].filter((id) => present.has(id));
+      return kept.length === current.size ? current : new Set(kept);
+    });
+  }, [list.isPending, rows]);
+
+  useEffect(() => {
+    if (selected.size === 0) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") clearSelection();
+    };
+    globalThis.addEventListener("keydown", onKeyDown);
+    return () => globalThis.removeEventListener("keydown", onKeyDown);
+  }, [clearSelection, selected.size]);
+
+  const markSelected = useCallback(async (read: boolean) => {
+    if (await markMany([...selected], read)) clearSelection();
+  }, [clearSelection, markMany, selected]);
 
   const refresh = useCallback(
     () => invalidateNotificationQueries(queryClient),
@@ -206,37 +238,50 @@ export function NotificationsPage(
     };
   };
 
+  const loadedIds = rows.map((row) => row.id);
+  const selectedRows = rows.filter((row) => selected.has(row.id));
+  const everySelected = rows.length > 0 && selectedRows.length === rows.length;
+  const canMarkRead = selectedRows.some((row) => !row.read);
+  const canMarkUnread = selectedRows.some((row) => row.read);
+
+  const markAllButton = hasUnread
+    ? (
+      <UI.Button
+        disabled={marking || list.isPending}
+        onClick={() => void markAllRead()}
+        variant={phone ? "quiet" : "secondary"}
+      >
+        {marking
+          ? translate("notifications.markAllRead.running")
+          : translate("notifications.markAllRead")}
+      </UI.Button>
+    )
+    : null;
+
+  const heading = (
+    <UI.NotificationPageHeader>
+      <UI.Heading level="page">{translate("notifications.title")}</UI.Heading>
+      {phone ? markAllButton : null}
+    </UI.NotificationPageHeader>
+  );
+
   if (refused) {
     return (
       <UI.Stack gap="spacious">
-        <UI.NotificationPageHeader>
-          <UI.Heading level="page">
-            {translate("notifications.title")}
-          </UI.Heading>
-        </UI.NotificationPageHeader>
+        {heading}
         <NoAccess page={translate("notifications.title")} />
       </UI.Stack>
     );
   }
 
-  return (
-    <UI.Stack gap="spacious">
-      <UI.NotificationPageHeader>
-        <UI.Heading level="page">{translate("notifications.title")}</UI.Heading>
-        {hasUnread
-          ? (
-            <UI.Button
-              disabled={marking}
-              onClick={() => void markAllRead()}
-              variant="secondary"
-            >
-              {marking
-                ? translate("notifications.markAllRead.running")
-                : translate("notifications.markAllRead")}
-            </UI.Button>
-          )
-          : null}
-      </UI.NotificationPageHeader>
+  const retry = (
+    <UI.Button onClick={() => void refresh()} variant="quiet">
+      {translate("notifications.tryAgain")}
+    </UI.Button>
+  );
+
+  const lead = (
+    <>
       <UI.Tabs
         aria-label={translate("notifications.title")}
         onSelect={(id) => {
@@ -245,15 +290,153 @@ export function NotificationsPage(
         selectedId={view}
         tabs={tabs}
       />
-      <MarkAllReadToast />
-      {markAllToast !== null || toast === null ? null : (
-        <UI.Toast
-          onDismiss={() => setToast(null)}
-          tone={toast.tone}
-        >
-          {toast.message}
-        </UI.Toast>
+      {phone ? null : markAllButton}
+    </>
+  );
+
+  const bulkButton = (
+    label: string,
+    allowed: boolean,
+    read: boolean,
+    reason: string,
+  ) => {
+    const button = (
+      <UI.Button
+        disabled={marking || offline || !allowed}
+        onClick={() => void markSelected(read)}
+        data-mark={read ? "read" : "unread"}
+        variant="secondary"
+      >
+        {label}
+      </UI.Button>
+    );
+    const why = offline
+      ? translate("notifications.bulk.offline")
+      : allowed
+      ? null
+      : reason;
+    return why === null
+      ? button
+      : <UI.Tooltip content={why}>{button}</UI.Tooltip>;
+  };
+
+  const selection = selected.size === 0 ? undefined : (
+    <>
+      <UI.Text>
+        {translate("notifications.bulk.selected", { count: selected.size })}
+      </UI.Text>
+      {bulkButton(
+        translate("notifications.row.markRead"),
+        canMarkRead,
+        true,
+        translate("notifications.bulk.noneUnread"),
       )}
+      {bulkButton(
+        translate("notifications.row.markUnread"),
+        canMarkUnread,
+        false,
+        translate("notifications.bulk.noneRead"),
+      )}
+      <UI.Tooltip content={translate("notifications.bulk.clear")}>
+        <UI.IconButton
+          label={translate("notifications.bulk.clear")}
+          onClick={clearSelection}
+        >
+          <UI.IconGlyph name="close" size="small" />
+        </UI.IconButton>
+      </UI.Tooltip>
+    </>
+  );
+
+  const selectAll = (disabled: boolean) => (
+    <UI.Checkbox
+      checked={everySelected}
+      disabled={disabled}
+      mixed={selectedRows.length > 0 && !everySelected}
+      onChange={() =>
+        setSelected(everySelected ? new Set() : new Set(loadedIds))}
+    >
+      <UI.VisuallyHidden>
+        {translate("notifications.bulk.selectAll")}
+      </UI.VisuallyHidden>
+    </UI.Checkbox>
+  );
+
+  const body = list.isPending
+    ? (
+      <LoadingArea page>
+        <UI.Stack gap="compact">
+          {Array.from({ length: 6 }).map((_, index) => (
+            <UI.Inline key={index}>
+              <UI.Skeleton shape="control" />
+              <UI.Skeleton shape="text" />
+            </UI.Inline>
+          ))}
+        </UI.Stack>
+      </LoadingArea>
+    )
+    : list.isError && rows.length === 0
+    ? (
+      <UI.InlineNotice tone="error" action={retry}>
+        {translate("notifications.failed")}
+      </UI.InlineNotice>
+    )
+    : empty
+    ? (
+      <UI.EmptyState
+        title={emptyKey().title}
+        description={emptyKey().sentence}
+        variant="filtered"
+      />
+    )
+    : (
+      <>
+        <NotificationsList
+          rows={rows}
+          highlightId={outlined}
+          unreadLabel={translate("notifications.row.unread")}
+          untitledLabel={translate("notifications.row.untitled")}
+          someoneLabel={translate("notifications.row.someone")}
+          unavailableLabel={translate("notifications.row.unavailable")}
+          onOpenRow={onOpenRow === undefined ? undefined : openRow}
+          onToggleRead={(row) => void toggleRead(row)}
+          pendingReadIds={pendingReadIds}
+          selectedIds={selected}
+          onSelectedChange={(row, checked) =>
+            setSelected((current) => {
+              const next = new Set(current);
+              if (checked) next.add(row.id);
+              else next.delete(row.id);
+              return next;
+            })}
+        />
+        {list.hasNextPage
+          ? (
+            <UI.Button
+              loading={list.isFetchingNextPage}
+              onClick={() => void list.fetchNextPage()}
+              variant="secondary"
+            >
+              {translate("notifications.showMore")}
+            </UI.Button>
+          )
+          : null}
+      </>
+    );
+
+  const selectable = list.isPending || rows.length > 0;
+
+  return (
+    <UI.Stack gap="spacious">
+      {heading}
+      <MarkAllReadToast />
+      {markAllToast !== null || toast === null
+        ? null
+        : (
+          <UI.Toast onDismiss={() => setToast(null)} tone={toast.tone}>
+            {toast.message}
+          </UI.Toast>
+        )}
       {missingNotice
         ? (
           <UI.InlineNotice tone="information">
@@ -284,76 +467,21 @@ export function NotificationsPage(
         : null}
       {list.isError && rows.length > 0
         ? (
-          <UI.InlineNotice
-            tone="error"
-            action={
-              <UI.Button onClick={() => void refresh()} variant="quiet">
-                {translate("notifications.tryAgain")}
-              </UI.Button>
-            }
-          >
+          <UI.InlineNotice tone="error" action={retry}>
             {translate("notifications.failed")}
           </UI.InlineNotice>
         )
         : null}
-      {list.isPending
-        ? (
-          <LoadingArea page>
-            <UI.Stack gap="compact">
-              {Array.from({ length: 6 }).map((_, index) => (
-                <UI.Skeleton key={index} shape="text" />
-              ))}
-            </UI.Stack>
-          </LoadingArea>
-        )
-        : list.isError && rows.length === 0
-        ? (
-          <UI.InlineNotice
-            tone="error"
-            action={
-              <UI.Button onClick={() => void refresh()} variant="quiet">
-                {translate("notifications.tryAgain")}
-              </UI.Button>
-            }
-          >
-            {translate("notifications.failed")}
-          </UI.InlineNotice>
-        )
-        : empty
-        ? (
-          <UI.EmptyState
-            title={emptyKey().title}
-            description={emptyKey().sentence}
-            variant="filtered"
-          />
-        )
-        : (
-          <>
-            <NotificationsList
-              rows={rows}
-              highlightId={outlined}
-              unreadLabel={translate("notifications.row.unread")}
-              menuLabel={translate("notifications.row.menu")}
-              untitledLabel={translate("notifications.row.untitled")}
-              someoneLabel={translate("notifications.row.someone")}
-              unavailableLabel={translate("notifications.row.unavailable")}
-              onOpenRow={onOpenRow === undefined ? undefined : openRow}
-              onToggleRead={(row) => void toggleRead(row)}
-              pendingReadIds={pendingReadIds}
-            />
-            {list.hasNextPage
-              ? (
-                <UI.Button
-                  loading={list.isFetchingNextPage}
-                  onClick={() => void list.fetchNextPage()}
-                  variant="secondary"
-                >
-                  {translate("notifications.showMore")}
-                </UI.Button>
-              )
-              : null}
-          </>
-        )}
+      <UI.Panel padding="flush">
+        <UI.NotificationListFrame
+          lead={lead}
+          select={selectable ? selectAll(list.isPending) : undefined}
+          selection={selection}
+          selectionLabel={translate("notifications.bulk.label")}
+        >
+          {body}
+        </UI.NotificationListFrame>
+      </UI.Panel>
     </UI.Stack>
   );
 }
