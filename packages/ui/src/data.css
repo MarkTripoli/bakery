@@ -3526,3 +3526,65 @@
 .ui-menu button[data-tone="danger"] {
   color: var(--destructive);
 }
+
+.ui-data-table[data-row-links="true"] tbody tr {
+  position: relative;
+}
+.ui-data-table[data-row-links="true"]
+  tbody td:first-child
+  a:first-of-type::after {
+  content: "";
+  inset: var(--space-0);
+  position: absolute;
+}
+.ui-data-table[data-row-links="true"]
+  tbody td:first-child
+  a:first-of-type:focus-visible {
+  outline-width: var(--border-none);
+}
+.ui-data-table[data-row-links="true"]
+  tbody td:first-child
+  a:first-of-type:focus-visible::after {
+  outline: var(--focus-width) solid var(--ring);
+  outline-offset: var(--focus-offset-inset);
+}
+.ui-data-table[data-row-links="true"] tbody td:first-child .ui-inline {
+  flex-wrap: nowrap;
+  min-inline-size: 0;
+}
+.ui-data-table[data-row-links="true"] tbody td:first-child a:first-of-type {
+  min-inline-size: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ui-data-table[data-row-links="true"] tbody td {
+  block-size: var(--size-row);
+  padding-block: var(--space-0);
+  vertical-align: middle;
+}
+.ui-data-table[data-row-links="true"] tbody td button,
+.ui-data-table[data-row-links="true"] tbody td .ui-popover {
+  position: relative;
+}
+.ui-data-table[data-row-links="true"] tbody .ui-popover__trigger {
+  background: transparent;
+  min-block-size: var(--size-icon-button);
+  min-inline-size: var(--size-icon-button);
+}
+.ui-data-table[data-row-links="true"] tbody .ui-popover__trigger:hover,
+.ui-data-table[data-row-links="true"] tbody .ui-popover__trigger:focus-visible,
+.ui-data-table[data-row-links="true"]
+  tbody .ui-popover__trigger[aria-expanded="true"] {
+  background: var(--muted);
+}
+.ui-data-table thead th[aria-sort="ascending"] button::after {
+  content: " \2191" / "";
+}
+.ui-data-table thead th[aria-sort="descending"] button::after {
+  content: " \2193" / "";
+}
+
+[role="list"] > [role="listitem"][data-entry-id] > .ui-stacked-row {
+  padding-inline: var(--space-0);
+}

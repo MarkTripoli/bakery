@@ -62,6 +62,7 @@ export type DataTableProps<Row> = {
    */
   onSelectRow?: (row: Row) => void;
   selectedRowKey?: string | null;
+  rowLinks?: boolean;
 };
 
 export function DataTable<Row>(
@@ -78,6 +79,7 @@ export function DataTable<Row>(
     rows,
     inset = "none",
     onSelectRow,
+    rowLinks = false,
     rowSize = "single",
     selectedRowKey = null,
     sort,
@@ -104,6 +106,7 @@ export function DataTable<Row>(
       data-caption={captionHidden ? "hidden" : undefined}
       data-headings={headingsHidden ? "hidden" : undefined}
       data-inset={variant === "ruled" ? inset : undefined}
+      data-row-links={rowLinks ? "true" : undefined}
       data-rows={variant === "ruled" ? rowSize : undefined}
       data-state={state}
       data-variant={variant}

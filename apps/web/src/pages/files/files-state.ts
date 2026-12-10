@@ -51,7 +51,7 @@ export function rootNameKey(item: StorageFolderItem) {
   );
 }
 
-function topNameKey(top: string) {
+export function topNameKey(top: string) {
   switch (top) {
     case "projects":
       return "files.root.name.projects" as const;
@@ -160,4 +160,31 @@ export function kindText(
   const library = LIBRARY_KINDS.find((known) => known === kind);
   if (library !== undefined) return translate(`files.library.kind.${library}`);
   return sentenceCased(kind);
+}
+
+export type ItemKindKey =
+  | KindNameKey
+  | "files.kind.folder"
+  | "files.preview.facts.image"
+  | "files.preview.facts.video"
+  | "files.preview.facts.audio"
+  | "files.preview.facts.text"
+  | "files.preview.facts.pdf"
+  | "files.preview.facts.unknown";
+
+export function itemKindText(
+  item: Pick<StorageFolderItem, "kind" | "kindName" | "mediaType">,
+  translate: (key: ItemKindKey) => string,
+): string {
+  if (item.kind === "folder") return translate("files.kind.folder");
+  if (item.kindName) return kindText(item.kindName, translate);
+  const type = (item.mediaType ?? "").split(";", 1)[0]!.trim().toLowerCase();
+  if (type.startsWith("image/")) return translate("files.preview.facts.image");
+  if (type.startsWith("video/")) return translate("files.preview.facts.video");
+  if (type.startsWith("audio/")) return translate("files.preview.facts.audio");
+  if (type === "application/pdf") return translate("files.preview.facts.pdf");
+  if (type.startsWith("text/") || type.endsWith("json")) {
+    return translate("files.preview.facts.text");
+  }
+  return translate("files.preview.facts.unknown");
 }

@@ -301,15 +301,24 @@ test("files dropped on the list upload into the folder (#446)", async ({ page })
   ]);
 });
 
-test("a file's More menu uploads its next version without asking (#446)", async ({ page }) => {
+test("a file's toolbar uploads its next version without asking (#446)", async ({ page }) => {
   const server = await uploadServer(page, writable());
   await page.goto(`${FOLDER}?file=${uuid(41)}`);
   const details = page.getByTestId("file-details");
-  await details.getByRole("button", { name: "More" }).click();
-  await still(page, "files-upload-more-menu");
+  await still(page, "files-upload-new-version");
+  const onPhone = page.viewportSize()!.width < 600;
   await pick(
     page,
-    () => page.getByRole("button", { name: "Upload a new version" }).click(),
+    async () => {
+      if (onPhone) {
+        await details.getByRole("button", { name: "More actions" }).click();
+        await page.getByRole("button", { name: "Upload a new version" })
+          .click();
+      } else {
+        await details.getByRole("button", { name: "Upload a new version" })
+          .click();
+      }
+    },
     text("anything.webm"),
   );
   await expect.poll(() => server.seen.saves).toEqual([
@@ -375,13 +384,17 @@ test("on a phone a folder page names the folder Upload saves into (#446)", async
   test.skip(page.viewportSize()!.width >= 600);
   await uploadServer(page, writable());
   await page.goto(FOLDER);
-  const back = page.getByRole("link", { name: "Back to Projects" });
+  const back = page.getByRole("link", { name: "Projects", exact: true });
   const title = page.getByRole("heading", { name: "web-app", level: 1 });
   const button = page.getByRole("button", { name: "Upload", exact: true });
   await expect(button).toBeVisible();
   const top = async (target: typeof title) => (await target.boundingBox())!.y;
   expect(await top(back)).toBeLessThan(await top(title));
   expect(await top(title)).toBeLessThan(await top(button));
+  const buttonWidth = (await button.boundingBox())!.width;
+  const titleBox = (await title.boundingBox())!;
+  expect(buttonWidth).toBeGreaterThan(page.viewportSize()!.width * 0.8);
+  expect(titleBox.x).toBeLessThan((await button.boundingBox())!.x + 1);
   await expect(page.getByText("Walk to any stored file")).toHaveCount(0);
   await still(page, "files-upload-folder-title");
 });
