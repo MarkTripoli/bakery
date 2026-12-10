@@ -17,6 +17,7 @@ import {
   portsNamedInLog,
   sessionOfStat,
 } from "../../apps/worker/src/preview-port.ts";
+import type { LoopbackGrants } from "../../apps/worker/src/net-guard.ts";
 import type { JobAssignment } from "../../apps/worker/src/types.ts";
 
 const ANNOUNCED_PORT = 40_000 + Math.floor(Math.random() * 20_000);
@@ -119,6 +120,7 @@ async function fixture(
     port?: number | null;
     limits?: Partial<typeof LIMITS>;
     listening?: number;
+    loopback?: LoopbackGrants;
   } = {},
 ) {
   const scratch = await committedScratch({ "README.md": "preview\n" });
@@ -145,6 +147,7 @@ async function fixture(
     limits: { ...LIMITS, ...options.limits },
     findPorts: () => Promise.resolve([]),
     acceptsConnections: (port) => Promise.resolve(port === listening),
+    ...(options.loopback === undefined ? {} : { loopback: options.loopback }),
   });
   return { assignment, executor, recorded, scratch, state, pidFile };
 }
@@ -205,6 +208,54 @@ test("the tunnel opens before the preview registers, and a stop ends the command
   assert(/^[a-z0-9][a-z0-9-]{6,62}[a-z0-9]$/.test(String(registered.routeKey)));
   assertEquals(recorded.progress[0]!.phase, "starting");
   assertEquals(alive(await pidOf(pidFile)), false);
+});
+
+test("the dev server port is permitted through the net guard while the preview runs and released after", async () => {
+  const held = new Set<number>();
+  const everPermitted: number[] = [];
+  const loopback: LoopbackGrants = {
+    permitConnect(port) {
+      held.add(port);
+      everPermitted.push(port);
+      return () => void held.delete(port);
+    },
+    permitListen: () => () => undefined,
+  };
+  const { assignment, executor, recorded } = await fixture(
+    (file) => longRunning(true, file),
+    { loopback },
+  );
+  const stop = new AbortController();
+  let heldWhileRegistered: number[] = [];
+  recorded.onRegistered = () => {
+    heldWhileRegistered = [...held];
+    stop.abort();
+  };
+  await executor.execute(assignment, stop.signal);
+  assertEquals(heldWhileRegistered, [ANNOUNCED_PORT]);
+  assertEquals(everPermitted, [ANNOUNCED_PORT]);
+  assertEquals([...held], []);
+});
+
+test("a port that does not answer is not left permitted", async () => {
+  const held = new Set<number>();
+  const loopback: LoopbackGrants = {
+    permitConnect(port) {
+      held.add(port);
+      return () => void held.delete(port);
+    },
+    permitListen: () => () => undefined,
+  };
+  const { assignment, executor } = await fixture(
+    (file) => longRunning(true, file),
+    { loopback, listening: 1, limits: { portSearchMs: 600 } },
+  );
+  const outcome = await executor.execute(
+    assignment,
+    new AbortController().signal,
+  );
+  assertEquals(outcome.status, "failed");
+  assertEquals([...held], []);
 });
 
 test("a port given in the command's settings is the one that is tunneled", async () => {

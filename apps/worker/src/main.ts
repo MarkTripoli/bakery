@@ -30,7 +30,7 @@ import {
   readWorkerConfig,
   type WorkerConfig,
 } from "./config.ts";
-import { netGuardInstalled } from "./net-guard.ts";
+import { issueLoopbackGrants, netGuardInstalled } from "./net-guard.ts";
 import { createCheckExecutor } from "./check-runner.ts";
 import { createPreviewExecutor } from "./preview-job.ts";
 import {
@@ -481,6 +481,7 @@ export async function main(
         stateDir: config.stateDir,
         client,
         redactionSecrets: config.outputRedactionSecrets,
+        loopback: issueLoopbackGrants(),
       });
     // A coding harness writes a step's pinned inputs into its attempt root
     // before it starts, from the same route the check executor reads.
