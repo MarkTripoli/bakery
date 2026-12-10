@@ -807,8 +807,10 @@
 
   .ui-dialog[data-full-on-phone] .ui-dialog__content {
     flex: 1 1 auto;
+    margin-inline: calc(-1 * var(--space-1));
     min-block-size: 0;
     overflow: auto;
+    padding-inline: var(--space-1);
   }
 
   .ui-dialog[data-full-on-phone] .ui-dialog__footer {

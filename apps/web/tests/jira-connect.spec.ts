@@ -198,7 +198,7 @@ test("Connect Jira sends the site, email and token once, then says who it is", a
     );
   await still(page, "jira-connect-filled");
   await dialog.getByRole("button", { name: "Connect", exact: true }).click();
-  await expect(page.getByTestId("jira-announcement")).toContainText(
+  await expect(page.getByTestId("connection-announcement")).toContainText(
     "Jira is connected as Ada Lovelace.",
   );
   expect(state.sent).toEqual([
@@ -333,7 +333,7 @@ test("Checking shows while Jira answers, and Cancel discards the result", async 
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await expect.poll(() => state.answered).toBe(1);
   await expect.poll(() => state.listed).toBeGreaterThan(listedBeforeCancel);
-  await expect(page.getByTestId("jira-announcement")).toHaveCount(0);
+  await expect(page.getByTestId("connection-announcement")).toHaveCount(0);
   expect(state.sent).toHaveLength(1);
   await page.getByRole("button", { name: "Connect Jira" }).click();
   await fillForm(page);
@@ -341,7 +341,7 @@ test("Checking shows while Jira answers, and Cancel discards the result", async 
     name: "Connect",
     exact: true,
   }).click();
-  await expect(page.getByTestId("jira-announcement")).toContainText(
+  await expect(page.getByTestId("connection-announcement")).toContainText(
     "Jira is connected as Ada Lovelace.",
   );
   await expect(
@@ -384,7 +384,7 @@ test("a removed Jira connection can be connected again", async ({ page }) => {
   await page.getByRole("button", { name: "Connect Jira" }).click();
   const dialog = await fillForm(page);
   await dialog.getByRole("button", { name: "Connect", exact: true }).click();
-  await expect(page.getByTestId("jira-announcement")).toContainText(
+  await expect(page.getByTestId("connection-announcement")).toContainText(
     "Jira is connected as Ada Lovelace.",
   );
 });
@@ -458,7 +458,7 @@ test("a Jira connection whose token stopped working is replaced from its page", 
   await dialog.getByLabel("Atlassian account email").fill("ada@example.com");
   await dialog.getByRole("textbox", { name: /^API token/ }).fill(TOKEN);
   await dialog.getByRole("button", { name: "Save token" }).click();
-  await expect(page.getByTestId("jira-announcement")).toContainText(
+  await expect(page.getByTestId("connection-announcement")).toContainText(
     "The new token works. Jira is connected as Ada Lovelace.",
   );
   await expect(page.getByTestId("connection-problem")).toHaveCount(0);

@@ -62,7 +62,7 @@ export function JiraConnectionView(props: JiraConnectionViewProps) {
       />
       {props.announcement === null ? null : (
         <UI.AlertBanner
-          data-testid="jira-announcement"
+          data-testid="connection-announcement"
           onDismiss={props.onDismissAnnouncement}
           tone="success"
         >

@@ -186,7 +186,7 @@ export function IntegrationsHomeView(props: IntegrationsHomeViewProps) {
               : null}
             {announcement === null ? null : (
               <UI.AlertBanner
-                data-testid="jira-announcement"
+                data-testid="connection-announcement"
                 onDismiss={() => setAnnouncement(null)}
                 tone="success"
               >
