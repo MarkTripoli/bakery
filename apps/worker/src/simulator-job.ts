@@ -233,7 +233,7 @@ function screenshotHandler(
     if (png === null || png.byteLength === 0) {
       return new Response(null, { status: 503, headers: NO_STORE });
     }
-    return new Response(png, {
+    return new Response(new Uint8Array(png), {
       status: 200,
       headers: { ...NO_STORE, "content-type": "image/png" },
     });
