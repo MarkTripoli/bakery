@@ -5,9 +5,11 @@
   "type": "module",
   "exports": {
     "./manifest": "./src/manifest.ts",
-    "./server": "./src/server/mod.ts"
+    "./server": "./src/server/mod.ts",
+    "./web": "./src/web/mod.ts"
   },
   "dependencies": {
+    "@bakery/i18n": "workspace:*",
     "@bakery/integration-sdk": "workspace:*",
     "zod": "4.6.7"
   }

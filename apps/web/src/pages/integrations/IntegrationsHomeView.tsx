@@ -6,15 +6,21 @@ import { RouterLink } from "../../app/router-link.tsx";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
 import { LoadFailed, LoadingArea } from "../../shell/offline-read.tsx";
 import { focusAfterPaint } from "../../app/focus.ts";
+import type { IntegrationConnection } from "../../api/client.ts";
 import type { Health } from "./model.ts";
 import type { ConnectionOutcome } from "./outcomes.ts";
 import type { ConnectStatus } from "./connect.ts";
 import {
   hasSetupPages,
+  hasTokenConnect,
   healthBadge,
   PROVIDER_IDENTITY,
   providerLook,
   providerOutcomeCopy,
+  TokenAvailableRow,
+  tokenRowLine,
+  TokenReplaceButton,
+  tokenStateOf,
 } from "./providers/index.ts";
 import { WEB_PROVIDERS } from "../../integrations/registry.ts";
 
@@ -29,6 +35,7 @@ export type ConnectionRow = {
   readonly health: Health;
   /** An ISO time, or `null` when it was never checked. */
   readonly lastCheckedAt: string | null;
+  readonly connection?: IntegrationConnection;
 };
 
 export type IntegrationsHomeViewProps = {
@@ -75,6 +82,7 @@ export function IntegrationsHomeView(props: IntegrationsHomeViewProps) {
   const returned = useRef<HTMLDivElement>(null);
   const unregisteredBox = useRef<HTMLDivElement>(null);
   const [pressedSlug, setPressedSlug] = useState<string | null>(null);
+  const [announcement, setAnnouncement] = useState<string | null>(null);
   const unregistered = connectStatus === "unregistered"
     ? {
       message: "settings.connections.connect.unregistered" as MessageKey,
@@ -93,7 +101,8 @@ export function IntegrationsHomeView(props: IntegrationsHomeViewProps) {
       focusAfterPaint(() => unregisteredBox.current);
     }
   }, [unregistered?.message, connectStatus, props.providerConnectStatus]);
-  const announced = copy !== null || (props.removedName ?? null) !== null;
+  const announced = copy !== null || (props.removedName ?? null) !== null ||
+    announcement !== null;
   useEffect(() => {
     if (announced) focusAfterPaint(() => returned.current);
   }, [announced]);
@@ -175,6 +184,15 @@ export function IntegrationsHomeView(props: IntegrationsHomeViewProps) {
                 </UI.AlertBanner>
               )
               : null}
+            {announcement === null ? null : (
+              <UI.AlertBanner
+                data-testid="connection-announcement"
+                onDismiss={() => setAnnouncement(null)}
+                tone="success"
+              >
+                {announcement}
+              </UI.AlertBanner>
+            )}
             {copy
               ? (
                 <UI.AlertBanner
@@ -295,6 +313,7 @@ export function IntegrationsHomeView(props: IntegrationsHomeViewProps) {
                         <ConnectedRow
                           canManage={canManage}
                           formatTime={props.formatTime}
+                          onAnnounce={setAnnouncement}
                           onOpen={props.onOpen}
                           onReconnect={props.onReconnect}
                           row={row}
@@ -348,9 +367,21 @@ export function IntegrationsHomeView(props: IntegrationsHomeViewProps) {
                   )}
                 />
                 {WEB_PROVIDERS.filter((module) =>
-                  !rows.some((row) => row.provider === module.manifest.slug)
+                  !rows.some((row) => row.provider === module.manifest.slug &&
+                    (!hasTokenConnect(row.provider) ||
+                      row.health.kind !== "removed")
+                  )
                 ).map((module) =>
-                  module.connectAvailable === false
+                  hasTokenConnect(module.manifest.slug)
+                    ? (
+                      <TokenAvailableRow
+                        canManage={canManage}
+                        key={module.manifest.slug}
+                        onConnected={setAnnouncement}
+                        providerId={module.manifest.providerUuid}
+                      />
+                    )
+                    : module.connectAvailable === false
                     ? (
                       <ProviderNotYetConnectable
                         canManage={canManage}
@@ -387,17 +418,22 @@ export function IntegrationsHomeView(props: IntegrationsHomeViewProps) {
 }
 
 function ConnectedRow(
-  { row, canManage, busy, onOpen, onReconnect, formatTime }: {
+  { row, canManage, busy, onOpen, onReconnect, onAnnounce, formatTime }: {
     readonly row: ConnectionRow;
     readonly canManage: boolean;
     readonly busy: boolean;
     readonly onOpen: (id: string) => void;
     readonly onReconnect: (id: string) => void;
+    readonly onAnnounce: (message: string) => void;
     readonly formatTime: (iso: string) => string;
   },
 ) {
   const { translate } = useI18n();
   const { health } = row;
+  const token = hasTokenConnect(row.provider) && row.connection !== undefined
+    ? row.connection
+    : null;
+  const needsToken = token !== null && tokenStateOf(token) === "needsToken";
   const guided = hasSetupPages(row.provider);
   const look = providerLook(row.provider, translate);
   const label = translate(
@@ -425,13 +461,21 @@ function ConnectedRow(
   return (
     <UI.ObjectRow
       aligned
-      actions={canManage || !leaves
+      actions={needsToken && canManage
+        ? (
+          <TokenReplaceButton
+            connection={token}
+            onReplaced={onAnnounce}
+            variant="secondary"
+          />
+        )
+        : canManage || !leaves
         ? (
           <UI.Button
             disabled={busy && leaves}
             onClick={() => leaves ? onReconnect(row.id) : onOpen(row.id)}
             type="button"
-            variant="outline"
+            variant="secondary"
           >
             {label}
           </UI.Button>
@@ -443,7 +487,9 @@ function ConnectedRow(
           <UI.Text variant="strong">{open}</UI.Text>
         </UI.Inline>
       }
-      metadata={guided
+      metadata={token !== null
+        ? tokenRowLine(token, translate, formatTime)
+        : guided
         ? rowLine(row, translate, formatTime)
         : otherRowLine(row, look.name, translate)}
       status={
