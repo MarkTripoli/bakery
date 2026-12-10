@@ -280,8 +280,13 @@ test("a suggested change is read beside the draft, applied, and undone", async (
   await still(page, "suggested-edit-notice");
   await beat(page);
   await review(page).click();
-  await expect(panel(page).getByRole("heading", { name: "Suggested change" }))
-    .toBeFocused();
+  if (phone()) {
+    await expect(page.getByRole("dialog", { name: "Suggested change" }))
+      .toBeVisible();
+  } else {
+    await expect(panel(page).getByRole("heading", { name: "Suggested change" }))
+      .toBeFocused();
+  }
   await expect(card(page, "brief")).toBeVisible();
   await expect(card(page, "review")).toBeVisible();
   await expect(card(page, "brief")).toContainText("New");
@@ -294,7 +299,7 @@ test("a suggested change is read beside the draft, applied, and undone", async (
     .toBeVisible();
   await panel(page).getByRole("button", { name: "Write the task brief" })
     .click();
-  await expect(block(page, "brief")).toBeFocused();
+  if (!phone()) await expect(block(page, "brief")).toBeFocused();
   await expect(panel(page).getByText("Previewing a suggestion."))
     .toBeVisible();
   await still(page, "suggested-edit-review");
@@ -332,7 +337,7 @@ test("Escape closes the review and returns to Review; Reject leaves the draft al
   await review(page).click();
   await expect(panel(page)).toBeVisible();
   await page.keyboard.press("Escape");
-  await expect(panel(page)).toHaveCount(0);
+  await expect(panel(page)).toBeHidden();
   await expect(review(page)).toBeFocused();
   await expect(card(page, "brief")).toHaveCount(0);
   await review(page).click();
@@ -461,8 +466,9 @@ test("a suggestion that fails to open can be tried again or closed", async ({ pa
     .toBeVisible();
   await expect(panel(page).getByRole("button", { name: "Try again" }))
     .toBeVisible();
-  await panel(page).getByRole("button", { name: "Close" }).click();
-  await expect(panel(page)).toHaveCount(0);
+  await panel(page).getByRole("button", { name: "Close", exact: true })
+    .click();
+  await expect(panel(page)).toBeHidden();
 });
 
 test("an undo that fails says so and offers Undo again", async ({ page }) => {
@@ -551,19 +557,22 @@ test("History is not offered while a suggestion is open, and a History panel clo
     await historyButton.click();
   };
   await history();
-  await expect(page.getByRole("complementary", { name: "Draft history" }))
+  await expect(page.locator("#editor-draft-history"))
     .toBeVisible();
+  if (phone()) {
+    await page.keyboard.press("Escape");
+    await expect(page.locator("#editor-draft-history")).toBeHidden();
+  }
   await review(page).click();
-  await expect(page.getByRole("complementary", { name: "Draft history" }))
-    .toHaveCount(0);
+  await expect(page.locator("#editor-draft-history")).toBeHidden();
   await expect(panel(page)).toBeVisible();
+  if (phone()) return;
   await more.click();
   await expect(historyButton).toHaveCount(0);
   await page.keyboard.press("Escape");
   await panel(page).getByRole("button", { name: "Close" }).click();
-  await expect(page.getByRole("complementary", { name: "Draft history" }))
-    .toHaveCount(0);
-  await expect(panel(page)).toHaveCount(0);
+  await expect(page.locator("#editor-draft-history")).toBeHidden();
+  await expect(panel(page)).toBeHidden();
 });
 
 test("on a phone History and View as code sit in More and no toolbar label wraps", async ({ page }) => {

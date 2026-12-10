@@ -490,15 +490,19 @@
 [data-ui-region="editor-work-surface"] {
   align-items: flex-start;
 }
-[data-ui-region="editor-work-surface"] > *:last-child:not(:first-child) {
-  flex: 0 0 auto;
-  inline-size: var(--layout-step-panel);
-  max-inline-size: 100%;
+[data-ui-region="editor-work-surface"] > .ui-side-panel {
+  align-self: stretch;
+  position: sticky;
+  inset-block-start: var(--space-0);
 }
-.bakery-app-shell--sheet
-  [data-ui-region="editor-work-surface"]
-  > #editor-draft-history {
+[data-ui-region="workflow-step-bar"] {
+  background: var(--card);
+  border: var(--border-default) solid var(--border);
   inline-size: 100%;
+  inset-block-end: var(--space-3);
+  justify-content: flex-start;
+  margin-block-start: var(--space-5);
+  position: sticky;
 }
 [data-ui-region="editor-work-surface"] > *:first-child {
   flex: 1 1 var(--layout-section-rail);
