@@ -1,9 +1,5 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, type Page, type Route, test } from "@playwright/test";
-import {
-  type RowActionGeometry,
-  rowActionGeometry,
-} from "./helpers/row-action-overlap.ts";
 import { shot } from "./helpers/real-api.ts";
 import { expectScene } from "./helpers/scene.ts";
 import { still } from "./helpers/stills.ts";
@@ -135,27 +131,24 @@ async function open(
 }
 
 const rowOf = (page: Page, name: string) =>
-  page.getByRole("row").filter({ hasText: name }).or(
-    page.locator("[data-machine-id]").filter({ hasText: name }),
-  ).first();
+  page.locator("[data-machine-id]").filter({ hasText: name }).first();
 
 test.describe("machines list states", () => {
   test(
     "every state is one badge, one line and one button",
-    async ({ page }, testInfo) => {
-      const desktop = testInfo.project.name === "desktop";
+    async ({ page }) => {
       await open(page);
       const expectations: [string, string, string, string][] = [
         [
           "build-linux-01",
           "Ready",
-          "Linux · Claude Code, Codex · 0 of 2 tasks",
+          "Linux · Claude Code, Codex · Free",
           "Open",
         ],
         [
           "build-mac-01",
           "Ready",
-          "macOS · Claude Code, Pi · 0 of 1 tasks",
+          "macOS · Claude Code, Pi · Free",
           "Open",
         ],
         ["ci-linux-02", "Needs attention", "2 checks failed.", "Fix"],
@@ -181,56 +174,29 @@ test.describe("machines list states", () => {
         [
           "new-linux-07",
           "Checking",
-          "Linux · Claude Code, Codex · 0 of 2 tasks",
+          "Linux · Claude Code, Codex · Free",
           "Open",
         ],
         ["old-mac-08", "Retired", "It no longer takes work.", "Open"],
       ];
-      const geometries: RowActionGeometry[] = [];
       for (const [name, badge, line, action] of expectations) {
         const row = rowOf(page, name);
         await expect(row, name).toContainText(badge);
-        if (desktop && line.includes(" · ")) {
-          const [system, agents, slots] = line.split(" · ");
-          await expect(row, name).toContainText(system!);
-          await expect(row, name).toContainText(agents!);
-          await expect(row, name).toContainText(slots!.replace(/ tasks$/, ""));
+        await expect(row, name).toContainText(line);
+        await expect(row, name).toHaveAttribute("href", /\/machines\/[^/]+$/);
+        await expect(row.locator(".ui-settings-index-row__summary"), name)
+          .toHaveText(badge);
+        if (action === "Fix") {
+          await expect(row.locator(".ui-settings-index-row__action"), name)
+            .toHaveText("Fix");
         } else {
-          await expect(row, name).toContainText(line);
+          await expect(row.locator(".ui-settings-index-row__action"), name)
+            .toHaveCount(0);
         }
-        const control = row.getByRole("link").or(row.getByRole("button"));
-        await expect(control, name).toHaveCount(1);
-        await expect(
-          row.getByRole("link", { name: `${action} ${name}` }).or(
-            row.getByRole("button", { name: `${action} ${name}` }),
-          ),
-          name,
-        ).toBeVisible();
-        await expect(row.locator("[data-ui-component=badge]"), name)
-          .toHaveCount(
-            1,
-          );
-        const geometry = await rowActionGeometry(row);
-        expect(
-          geometry.overlaps,
-          `${name}: the ${geometry.label} control covers text`,
-        )
-          .toEqual([]);
-        geometries.push(geometry);
       }
-      expect(
-        new Set(
-          geometries.map((geometry) => `${geometry.width}x${geometry.height}`),
-        ).size,
-        `control sizes: ${
-          geometries.map((g) => `${g.label} ${g.width}x${g.height}`).join(", ")
-        }`,
-      ).toBe(1);
       await expect(page.getByRole("group", { name: "Show machines" }))
         .toHaveCount(0);
-      const list = page.getByRole("table", { name: "Machines" }).or(
-        page.getByRole("list", { name: "Machines" }),
-      );
+      const list = page.getByTestId("machines-page");
       for (
         const word of [
           "Connectivity",
@@ -242,6 +208,10 @@ test.describe("machines list states", () => {
         await expect(list).not.toContainText(word);
       }
       await shot(page, "machines-list");
+      await shot(page, "machines-list-window", [], {
+        windowOnly: true,
+        only: "mobile",
+      });
       const axe = await new AxeBuilder({ page }).analyze();
       expect(axe.violations).toEqual([]);
     },
@@ -296,19 +266,39 @@ test.describe("machines list states", () => {
     await expect(page.getByTestId("machines-page")).not.toContainText(
       "ci-linux-04",
     );
+    await filter.getByRole("radio", { name: "Paused" }).click();
+    await expect(page.getByTestId("machines-page")).toContainText(
+      "spare-linux-05",
+    );
+    await expect(page.getByTestId("machines-page")).toContainText(
+      "spare-linux-06",
+    );
+    await expect(page.getByTestId("machines-page")).not.toContainText(
+      "ci-linux-02",
+    );
+    await filter.getByRole("radio", { name: "Needs attention" }).click();
+    await page.mouse.move(1300, 700);
     await shot(page, "machines-list-filter");
   });
 
   test("offline says when the list was read and does not offer Add machine", async ({ page, context }) => {
     await open(page, {});
-    await expect(page.getByRole("button", { name: "Add machine", exact: true }))
+    await expect(
+      page.getByRole("button", { name: "Add a machine", exact: true }),
+    )
       .toBeEnabled();
     await context.setOffline(true);
     await expect(page.getByText(/You are offline\. Last updated /))
       .toBeVisible();
-    await expect(page.getByRole("button", { name: "Add machine", exact: true }))
+    await expect(
+      page.getByRole("button", { name: "Add a machine", exact: true }),
+    )
       .toBeDisabled();
     await shot(page, "machines-list-offline-last-updated");
+    await shot(page, "machines-list-offline-last-updated-window", [], {
+      windowOnly: true,
+      only: "mobile",
+    });
   });
 
   test("an administrator with no machines is invited to add one; anyone else is told whom to ask", async ({ page }) => {
@@ -316,13 +306,13 @@ test.describe("machines list states", () => {
     await expect(page.getByText("No machines yet")).toBeVisible();
     await expect(
       page.getByText(
-        "Agents run on your own computers. Add one to start work.",
+        "Tasks wait until a machine is online. Add one to start work.",
       ),
     ).toBeVisible();
     // The invitation carries the action itself, in the card.
     await expect(
       page.locator("[data-ui-component=emptyState]").getByRole("button", {
-        name: "Add machine",
+        name: "Add a machine",
         exact: true,
       }),
     ).toBeVisible();
@@ -338,7 +328,9 @@ test.describe("machines list states", () => {
     await expect(
       page.getByText("Ask an organization administrator to add one."),
     ).toBeVisible();
-    await expect(page.getByRole("button", { name: "Add machine", exact: true }))
+    await expect(
+      page.getByRole("button", { name: "Add a machine", exact: true }),
+    )
       .toHaveCount(0);
     await expect(page.getByText("Enrollment controls are available"))
       .toHaveCount(0);
@@ -352,7 +344,9 @@ test.describe("machines list states", () => {
     await expect(
       page.getByText("Your role in this organization doesn’t include it."),
     ).toBeVisible();
-    await expect(page.getByRole("button", { name: "Add machine", exact: true }))
+    await expect(
+      page.getByRole("button", { name: "Add a machine", exact: true }),
+    )
       .toHaveCount(0);
     await shot(page, "machines-list-forbidden");
     await page.unrouteAll({ behavior: "ignoreErrors" });
@@ -363,9 +357,13 @@ test.describe("machines list states", () => {
       .toBeVisible();
     // A failed read is not a refused one: Add machine stays, at both widths
     // (top bar on a wide screen, under the title on a phone), once.
-    await expect(page.getByRole("button", { name: "Add machine", exact: true }))
+    await expect(
+      page.getByRole("button", { name: "Add a machine", exact: true }),
+    )
       .toHaveCount(1);
-    await expect(page.getByRole("button", { name: "Add machine", exact: true }))
+    await expect(
+      page.getByRole("button", { name: "Add a machine", exact: true }),
+    )
       .toBeVisible();
     await expectScene(
       page.locator("[data-ui-component=errorState]"),
@@ -451,6 +449,10 @@ test.describe("machines list states", () => {
     const machinesBox = await rowOf(page, "build-linux-01").boundingBox();
     expect(groupBox!.y).toBeLessThan(machinesBox!.y);
     await shot(page, "machines-list-finishing");
+    await shot(page, "machines-list-finishing-window", [], {
+      windowOnly: true,
+      only: "mobile",
+    });
     await group.getByRole("button", { name: "Continue setup of late-box" })
       .click();
     await expect(page).toHaveURL(

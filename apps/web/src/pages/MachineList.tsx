@@ -4,9 +4,8 @@ import type { WorkerResponse } from "../api/client.ts";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 import {
   codingAgents,
-  formatMachineDate,
   machineBadge,
-  machineBadgeTone,
+  machineLastSeen,
   type MachineReason,
   machineReason,
   machineRowAction,
@@ -33,10 +32,12 @@ export function machineLine(
   return [
     translate(`machines.os.${row.os}` as never),
     ...(agents.length > 0 ? [agents.join(", ")] : []),
-    translate("machines.row.tasks" as never, {
-      running: row.activeAttemptCount,
-      slots: row.slots,
-    }),
+    row.activeAttemptCount === 0
+      ? translate("machines.row.free" as never)
+      : translate("machines.row.running" as never, {
+        running: row.activeAttemptCount,
+        slots: row.slots,
+      }),
   ].join(" · ");
 }
 
@@ -55,14 +56,6 @@ function atRiskLine(
   return count === 0
     ? undefined
     : translate("machines.row.mayBeLost" as never, { count });
-}
-
-function machineReasonLine(
-  row: MachineRow,
-  translate: Translator,
-): string | undefined {
-  const reason = machineReason(row);
-  return reason === null ? undefined : reasonText(reason, translate);
 }
 
 function reasonText(reason: MachineReason, translate: Translator): string {
@@ -84,77 +77,55 @@ function reasonText(reason: MachineReason, translate: Translator): string {
     });
 }
 
-function MachineBadge(
-  { row, translate }: { row: MachineRow; translate: Translator },
+const TONE = {
+  ready: "ok",
+  needsAttention: "warn",
+  offline: "warn",
+  notResponding: "warn",
+} as const;
+
+function lastSeenLine(
+  row: MachineRow,
+  translate: Translator,
+  locale: string,
+  timeZone: string,
 ) {
   const badge = machineBadge(row);
+  if (badge !== "offline" && badge !== "notResponding") return null;
+  if (!row.lastHeartbeatAt) return null;
+  const seen = machineLastSeen(
+    row.lastHeartbeatAt,
+    locale,
+    timeZone,
+    Date.now(),
+  );
   return (
-    <UI.Badge tone={machineBadgeTone(badge)}>
-      {translate(`machines.badge.${badge}` as never)}
-    </UI.Badge>
+    <span title={seen.exact}>
+      {translate("machines.row.lastSeen" as never, { time: seen.label })}
+    </span>
   );
 }
 
-/**
- * The row's one control, to the machine's page. On a wide screen it is a link
- * given a button's frame: inside a table the stylesheet flattens every `button`
- * to one neutral look, which would hide which row needs a fix. On a phone the
- * rows are not a table, so it is the real button, full width under the line.
- */
-function RowAction(
-  { row, phone, onOpen, translate }: {
-    row: MachineRow;
-    phone: boolean;
-    onOpen: (row: MachineRow) => void;
-    translate: Translator;
-  },
+function describe(
+  row: MachineRow,
+  translate: Translator,
+  locale: string,
+  timeZone: string,
 ) {
-  const fix = machineRowAction(row) === "fix";
-  const named = translate(
-    (fix ? "machines.row.fixNamed" : "machines.row.openNamed") as never,
-    { name: row.name },
-  );
-  const label = translate(
-    (fix ? "machines.row.fix" : "machines.row.open") as never,
-  );
-  if (phone) {
-    return (
-      <UI.Button
-        variant={fix ? "primary" : "secondary"}
-        aria-label={named}
-        onClick={() => onOpen(row)}
-      >
-        {label}
-      </UI.Button>
-    );
-  }
-  return (
-    <UI.Link
-      href={`/machines/${row.id}`}
-      variant={fix ? "primaryButton" : "button"}
-      aria-label={named}
-      onClick={(event) => {
-        event.preventDefault();
-        onOpen(row);
-      }}
-    >
-      {label}
-    </UI.Link>
-  );
+  const text = [
+    machineLine(row, translate),
+    atRiskLine(row, translate),
+    workerVersionLine(row, translate),
+  ].filter(Boolean).join(" · ");
+  const seen = lastSeenLine(row, translate, locale, timeZone);
+  return seen ? <>{text} · {seen}</> : text;
 }
 
-/**
- * One row per machine: its name, one line, ONE badge and ONE button. A table
- * on a wide screen, stacked rows on a phone. Nothing here reads the machine's
- * other dimensions (connectivity, mode, readiness): `machineBadge` has already
- * chosen the one that matters.
- */
 export function MachineList(
-  { rows, loading, stale, phone, onOpen, translate }: {
+  { rows, loading, stale, onOpen, translate }: {
     rows: readonly MachineRow[];
     loading: boolean;
     stale: boolean;
-    phone: boolean;
     onOpen: (row: MachineRow) => void;
     translate: Translator;
   },
@@ -185,124 +156,38 @@ export function MachineList(
       </LoadingArea>
     );
   }
-  if (phone) {
-    return (
-      <UI.Stack
-        gap="none"
-        role="list"
-        aria-label={translate("machines.table" as never)}
-        data-list-state={stale ? "stale" : "ready"}
-      >
-        {rows.map((row) => (
-          <div key={row.id} role="listitem" data-machine-id={row.id}>
-            <UI.StackedRow
-              title={row.name}
-              status={<MachineBadge row={row} translate={translate} />}
-            >
-              <UI.Text variant="caption">
-                {[
-                  machineLine(row, translate),
-                  atRiskLine(row, translate),
-                  workerVersionLine(row, translate),
-                ].filter(Boolean).join(" · ")}
-              </UI.Text>
-              <RowAction
-                row={row}
-                phone
-                onOpen={onOpen}
-                translate={translate}
-              />
-            </UI.StackedRow>
-          </div>
-        ))}
-      </UI.Stack>
-    );
-  }
   return (
-    <UI.DataTable<MachineRow>
-      caption={translate("machines.table" as never)}
-      captionHidden
-      variant="ruled"
-      inset="edge"
-      rowSize="double"
-      rows={[...rows]}
-      state={stale ? "stale" : "ready"}
-      emptyMessage={translate("machines.filter.empty" as never)}
-      getRowKey={(row) => row.id}
-      getRowAttributes={(row) => ({ "data-machine-id": row.id })}
-      columns={[
-        {
-          id: "machine",
-          width: "28%",
-          header: translate("machines.column.machine" as never),
-          cell: (row) => (
-            <UI.CellStack
-              title={row.name}
-              detail={[
-                machineReasonLine(row, translate),
-                atRiskLine(row, translate),
-                workerVersionLine(row, translate),
-              ].filter(Boolean).join(" · ") || undefined}
-            />
-          ),
-        },
-        {
-          id: "system",
-          header: translate("machines.column.system" as never),
-          cell: (row) => translate(`machines.os.${row.os}` as never),
-        },
-        {
-          id: "agents",
-          header: translate("machines.column.agents" as never),
-          cell: (row) => {
-            const agents = codingAgents(row.capabilities).map((agent) =>
-              translate(`machines.agent.${agent}` as never)
-            );
-            return agents.length > 0
-              ? agents.join(", ")
-              : translate("machines.agents.none" as never);
-          },
-        },
-        {
-          id: "slots",
-          align: "end",
-          header: translate("machines.column.slots" as never),
-          cell: (row) =>
-            translate("machines.row.tasksShort" as never, {
-              running: row.activeAttemptCount,
-              slots: row.slots,
-            }),
-        },
-        {
-          id: "lastSeen",
-          header: translate("machines.column.lastSeen" as never),
-          cell: (row) =>
-            formatMachineDate(
-              row.lastHeartbeatAt,
-              locale,
-              timeZone,
-              translate("machines.never" as never),
-            ),
-        },
-        {
-          id: "status",
-          header: translate("machines.column.status" as never),
-          cell: (row) => <MachineBadge row={row} translate={translate} />,
-        },
-        {
-          id: "action",
-          align: "end",
-          header: translate("machines.column.action" as never),
-          cell: (row) => (
-            <RowAction
-              row={row}
-              phone={false}
-              onOpen={onOpen}
-              translate={translate}
-            />
-          ),
-        },
-      ]}
-    />
+    <UI.Panel padding="flush" data-list-state={stale ? "stale" : "ready"}>
+      <div role="list" aria-label={translate("machines.table" as never)}>
+        {rows.map((row) => {
+          const badge = machineBadge(row);
+          const tone = badge in TONE ? TONE[badge as keyof typeof TONE] : "off";
+          return (
+            <div key={row.id} role="listitem">
+              <UI.SettingsIndexRow
+                action={machineRowAction(row) === "fix"
+                  ? translate("machines.row.fix" as never)
+                  : undefined}
+                data-machine-id={row.id}
+                description={describe(row, translate, locale, timeZone)}
+                href={`/machines/${row.id}`}
+                icon={<UI.IconGlyph name="server" size="medium" />}
+                onClick={(event) => {
+                  if (
+                    event.defaultPrevented || event.metaKey || event.ctrlKey ||
+                    event.shiftKey || event.button !== 0
+                  ) return;
+                  event.preventDefault();
+                  onOpen(row);
+                }}
+                summary={translate(`machines.badge.${badge}` as never)}
+                title={row.name}
+                tone={tone}
+              />
+            </div>
+          );
+        })}
+      </div>
+    </UI.Panel>
   );
 }
