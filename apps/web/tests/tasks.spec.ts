@@ -2566,8 +2566,29 @@ test("the viewer reviews a patch file by file", async ({ page }) => {
     /window\.ts.*src\/retention.*\+2 \u22121/,
   );
   await windowStill(page, "viewer-diff");
+  const patchMeta = dialog.getByText(/^Patch · /);
+  const patchToggle = dialog.getByText("Raw", { exact: true });
+  const metaBox = (await patchMeta.boundingBox())!;
+  const toggleBox = (await patchToggle.boundingBox())!;
+  expect(
+    Math.abs(
+      metaBox.y + metaBox.height / 2 - toggleBox.y - toggleBox.height / 2,
+    ),
+  )
+    .toBeLessThan(metaBox.height);
   const actionsTrigger = page.getByRole("button", { name: "File actions" });
   if ((await actionsTrigger.count()) > 0) {
+    const nameBox =
+      (await dialog.getByRole("heading", { name: "retention.patch" })
+        .boundingBox())!;
+    const triggerBox = (await actionsTrigger.boundingBox())!;
+    expect(
+      Math.abs(
+        nameBox.y + nameBox.height / 2 - triggerBox.y - triggerBox.height / 2,
+      ),
+    )
+      .toBeLessThan(triggerBox.height);
+    expect(triggerBox.x).toBeGreaterThan(nameBox.x + nameBox.width);
     await actionsTrigger.click();
     const rows = page.locator(".ui-popover__content li");
     const shown = await rows.evaluateAll((items) =>
@@ -2871,6 +2892,9 @@ test("the viewer pages a long list of changed files", async ({ page }) => {
   const more = dialog.getByRole("button", { name: "Show more files" });
   const entries = select.getByRole("option");
   await expect(entries).toHaveCount(100);
+  await expect(
+    dialog.getByText("Showing 100 of 130 files").locator("visible=true"),
+  ).toHaveCount(1);
   await more.click();
   await expect(entries).toHaveCount(130);
   await expect(more).toHaveCount(0);

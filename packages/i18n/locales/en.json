@@ -2306,6 +2306,7 @@
   "tasks.fileViewer.diff.change": "Change",
   "tasks.fileViewer.diff.moreLines": "Show more lines",
   "tasks.fileViewer.diff.moreFiles": "Show more files",
+  "tasks.fileViewer.diff.filesShown": "Showing {shown} of {total} files ·",
   "tasks.fileViewer.diff.added": "Added",
   "tasks.fileViewer.diff.removed": "Removed",
   "tasks.fileViewer.diff.showing": "Showing {path}",

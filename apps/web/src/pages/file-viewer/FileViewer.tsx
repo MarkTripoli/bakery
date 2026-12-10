@@ -322,7 +322,7 @@ export function FileViewer({
       size="fill"
       toolbar={metaInToolbar
         ? (
-          <UI.Inline variant="between">
+          <UI.Inline variant="between" data-file-row="">
             <UI.Text variant="muted">{meta}</UI.Text>
             <UI.Inline>{viewToggle}</UI.Inline>
           </UI.Inline>
@@ -352,22 +352,27 @@ export function FileViewer({
       label={heading}
       size="fill"
       toolbar={
-        <UI.Inline variant={metaInToolbar ? "between" : undefined}>
+        <UI.Inline
+          variant={metaInToolbar ? "between" : undefined}
+          data-file-row={metaInToolbar ? "" : undefined}
+        >
           {metaInToolbar && <UI.Text variant="muted">{meta}</UI.Text>}
-          {viewToggle}
-          {!rendered && (
-            <UI.Switch
-              checked={wrap}
-              onChange={(event) => setWrap(event.currentTarget.checked)}
-            >
-              {t("tasks.fileViewer.wrap")}
-            </UI.Switch>
-          )}
-          {fileView.kind === "active" && (
-            <UI.Text variant="muted">
-              {t("tasks.fileViewer.activeAsText")}
-            </UI.Text>
-          )}
+          <UI.Inline>
+            {viewToggle}
+            {!rendered && (
+              <UI.Switch
+                checked={wrap}
+                onChange={(event) => setWrap(event.currentTarget.checked)}
+              >
+                {t("tasks.fileViewer.wrap")}
+              </UI.Switch>
+            )}
+            {fileView.kind === "active" && (
+              <UI.Text variant="muted">
+                {t("tasks.fileViewer.activeAsText")}
+              </UI.Text>
+            )}
+          </UI.Inline>
         </UI.Inline>
       }
     />
@@ -509,7 +514,7 @@ function FilePanel(
   return (
     <UI.PaneSection data-ui-region="tool-artifacts-viewer">
       <UI.Stack gap="compact">
-        <UI.Inline variant="between">
+        <UI.Inline variant="between" data-file-header="">
           <UI.Inline gap="compact">
             <UI.IconButton
               label={t("tasks.tools.artifacts.back")}
@@ -530,7 +535,7 @@ function FilePanel(
                   label={t("tasks.tools.artifacts.fileActions")}
                   open={menuOpen}
                   onOpenChange={setMenuOpen}
-                  trigger={<UI.IconGlyph name="menu" />}
+                  trigger={<UI.IconGlyph name="ellipsis" />}
                   triggerAppearance="toolbar"
                   triggerLabel={t("tasks.tools.artifacts.fileActions")}
                   triggerTitle={t("tasks.tools.artifacts.fileActions")}

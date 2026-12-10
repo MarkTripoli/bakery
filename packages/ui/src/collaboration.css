@@ -3150,6 +3150,16 @@ button.ui-activity-line__row:hover {
   flex: 1 1 auto;
   min-block-size: var(--space-0);
 }
+[data-ui-region="tool-artifacts-viewer"] .ui-inline--between[data-file-header] {
+  align-items: center;
+  flex-direction: row;
+  flex-wrap: nowrap;
+}
+[data-ui-region="tool-artifacts-viewer"] .ui-inline--between[data-file-row] {
+  align-items: center;
+  flex-direction: row;
+  flex-wrap: wrap;
+}
 [data-ui-region="tool-artifacts-viewer"] > .ui-stack {
   flex: 1 1 auto;
   min-block-size: var(--space-0);

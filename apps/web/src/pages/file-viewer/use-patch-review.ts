@@ -75,6 +75,8 @@ export function usePatchReview() {
     change: t("tasks.fileViewer.diff.change"),
     moreLines: t("tasks.fileViewer.diff.moreLines"),
     moreFiles: t("tasks.fileViewer.diff.moreFiles"),
+    filesShown: (shown: string, total: string) =>
+      t("tasks.fileViewer.diff.filesShown", { shown, total }),
     added: t("tasks.fileViewer.diff.added"),
     removed: t("tasks.fileViewer.diff.removed"),
   };

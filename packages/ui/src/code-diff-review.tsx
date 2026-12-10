@@ -1,5 +1,6 @@
 import { memo, useEffect, useRef, useState } from "react";
 import { Button } from "./atoms/Button.tsx";
+import { Text } from "./atoms/Text.tsx";
 import { VisuallyHidden } from "./atoms/VisuallyHidden.tsx";
 import {
   DIFF_SIGNS,
@@ -27,6 +28,7 @@ export type DiffReviewLabels = {
   readonly change: string;
   readonly moreLines: string;
   readonly moreFiles: string;
+  readonly filesShown: (shown: string, total: string) => string;
   readonly added: string;
   readonly removed: string;
 };
@@ -208,9 +210,17 @@ export function DiffReview(
   };
   const moreFiles = (container: FocusAfterReveal["container"]) =>
     listed.length < files.length && (
-      <Button onClick={() => revealMore(container)} variant="quiet">
-        {labels.moreFiles}
-      </Button>
+      <div className="ui-diff-review__more">
+        <Text variant="muted">
+          {labels.filesShown(
+            formatCount(listed.length),
+            formatCount(files.length),
+          )}
+        </Text>
+        <Button onClick={() => revealMore(container)} variant="quiet">
+          {labels.moreFiles}
+        </Button>
+      </div>
     );
   return (
     <div className="ui-diff-review">

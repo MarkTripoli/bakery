@@ -10357,5 +10357,6 @@
   "tasks.conversation.plan.none": "⟪No plan yet⟫",
   "tasks.changes.summary": "⟪{files, plural, one {# file} other {# files}} changed · {added} lines added, {removed} removed⟫",
   "tasks.fileViewer.diff.emptyNew": "⟪This new file is empty.⟫",
-  "tasks.tools.artifacts.fileActions": "⟪File actions⟫"
+  "tasks.tools.artifacts.fileActions": "⟪File actions⟫",
+  "tasks.fileViewer.diff.filesShown": "⟪Showing {shown} of {total} files ·⟫"
 }
