@@ -217,7 +217,10 @@ async function runHead(
   try {
     return await loadRunHeadSha(transaction, { organizationId, runId });
   } catch (error) {
-    if (error instanceof StandardError) refuse("preview_no_commit");
+    if (
+      error instanceof StandardError ||
+      (error instanceof Error && error.message === "WORKFLOW_INPUT_UNRESOLVED")
+    ) refuse("preview_no_commit");
     throw error;
   }
 }
