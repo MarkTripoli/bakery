@@ -4370,7 +4370,6 @@
   "files.root.system": "⟪Files Bakery could not place, and quarantined files.⟫",
   "files.root.yoursName": "⟪Your files⟫",
   "files.loading": "⟪Loading this folder…⟫",
-  "files.error": "⟪This folder did not load.⟫",
   "files.retry": "⟪Try again⟫",
   "files.empty.title": "⟪This folder is empty⟫",
   "files.empty.description": "⟪Files saved here will appear in this list.⟫",
@@ -4410,7 +4409,6 @@
   "files.gone": "⟪This file is no longer here. It may have been moved or deleted.⟫",
   "shell.navigation.files": "⟪Files⟫",
   "files.preview.title": "⟪Preview⟫",
-  "files.preview.error": "⟪The preview did not load.⟫",
   "files.preview.unsupported": "⟪No preview for this kind of file.⟫",
   "files.preview.image": "⟪Image: {name}⟫",
   "files.action.download": "⟪Download⟫",
@@ -4454,7 +4452,6 @@
   "files.root.name.system": "⟪System⟫",
   "files.action.copied": "⟪Copied⟫",
   "files.action.copyFailed": "⟪The path could not be copied. Select it instead.⟫",
-  "files.action.more": "⟪More⟫",
   "files.action.moreLabel": "⟪More actions⟫",
   "files.version.viewing": "⟪Viewing⟫",
   "files.madeBy.openItem": "⟪Open {item}⟫",
@@ -10193,5 +10190,8 @@
   "files.viewer.linkFailed": "⟪The link could not be copied.⟫",
   "files.preview.cantShow": "⟪Can't show a preview of this file. Use Download to open it elsewhere.⟫",
   "files.action.open": "⟪Open in task⟫",
-  "files.back": "⟪{name}⟫"
+  "files.back": "⟪{name}⟫",
+  "files.error": "⟪Can't load this folder⟫",
+  "files.preview.error": "⟪Can't load the preview⟫",
+  "files.action.more": "⟪More⟫"
 }

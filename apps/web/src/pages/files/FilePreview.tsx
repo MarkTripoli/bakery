@@ -403,14 +403,19 @@ export function FilePreview(
   }
   if (content.isError) {
     return (
-      <UI.Stack gap="compact">
-        <UI.InlineNotice tone="error">
-          {translate("files.preview.error")}
-        </UI.InlineNotice>
-        <UI.Button variant="secondary" onClick={() => void content.refetch()}>
-          {translate("files.retry")}
-        </UI.Button>
-      </UI.Stack>
+      <UI.InlineNotice
+        tone="error"
+        action={
+          <UI.Button
+            variant="secondary"
+            onClick={() => void content.refetch()}
+          >
+            {translate("files.retry")}
+          </UI.Button>
+        }
+      >
+        {translate("files.preview.error")}
+      </UI.InlineNotice>
     );
   }
   if (content.data === undefined) {
@@ -426,6 +431,7 @@ export function FilePreview(
       size={full ? "full" : "panel"}
       state="content"
       footer={footer}
+      frame={textMode === "text" ? "bare" : undefined}
       label={translate("files.preview.title")}
       content={image && imageUrl !== null
         ? {
@@ -447,9 +453,22 @@ export function FilePreview(
           const all = new TextDecoder().decode(content.data);
           const lines = all.split("\n");
           const cut = !full && lines.length > PANEL_LINES;
+          const shown = cut ? lines.slice(0, PANEL_LINES).join("\n") : all;
+          if (textMode === "text") {
+            return {
+              kind: "source" as const,
+              text: shown,
+              cut,
+              wrap: false,
+              documentKey: version === undefined || version === null
+                ? file.id
+                : file.id + ":" + version.revision,
+              language: UI.codeLanguage(mediaType, file.name),
+            };
+          }
           return textContent(
             textMode ?? "text",
-            cut ? lines.slice(0, PANEL_LINES).join("\n") : all,
+            shown,
             markdownLabels,
             cut,
             UI.codeLanguage(mediaType, file.name),

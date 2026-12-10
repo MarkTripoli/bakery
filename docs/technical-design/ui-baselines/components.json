@@ -1,5 +1,5 @@
 {
-  "revision": "c79ccae812affc96f2dad2975fed322b3b3746960d5bf727ea055fa4ff5d103c",
+  "revision": "f4c8e7d58d831b76e43d6db6afc71f8a80f1f6e7eb3384b8608383e1953eff74",
   "schemaVersion": 1,
   "owner": "Mark Tripoli",
   "rules": [
@@ -1553,6 +1553,7 @@
         "gear",
         "chevrons-up-down",
         "ellipsis",
+        "image",
         "sun",
         "moon",
         "circle-dot",
@@ -1638,6 +1639,7 @@
             "gear",
             "chevrons-up-down",
             "ellipsis",
+            "image",
             "sun",
             "moon",
             "circle-dot",

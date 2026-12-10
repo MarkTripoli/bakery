@@ -3261,12 +3261,23 @@
   position: relative;
 }
 .ui-data-table[data-row-links="true"] tbody .ui-popover__trigger {
+  background: transparent;
   min-block-size: var(--size-icon-button);
   min-inline-size: var(--size-icon-button);
+}
+.ui-data-table[data-row-links="true"] tbody .ui-popover__trigger:hover,
+.ui-data-table[data-row-links="true"] tbody .ui-popover__trigger:focus-visible,
+.ui-data-table[data-row-links="true"]
+  tbody .ui-popover__trigger[aria-expanded="true"] {
+  background: var(--muted);
 }
 .ui-data-table thead th[aria-sort="ascending"] button::after {
   content: " \2191" / "";
 }
 .ui-data-table thead th[aria-sort="descending"] button::after {
   content: " \2193" / "";
+}
+
+[role="list"] > [role="listitem"][data-entry-id] > .ui-stacked-row {
+  padding-inline: var(--space-0);
 }

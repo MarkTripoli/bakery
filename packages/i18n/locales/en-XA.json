@@ -4371,7 +4371,6 @@
   "files.root.system": "⟦Ƒïļëš Ɓàķëŕÿ çôûļð ñôŧ þļàçë, àñð ǫûàŕàñŧïñëð ƒïļëš. ŧëšŧ çôþÿ ŧëšŧ ç⟧",
   "files.root.yoursName": "⟦Ÿôûŕ ƒïļëš ŧ⟧",
   "files.loading": "⟦Ļôàðïñĝ ŧĥïš ƒôļðëŕ… ŧëšŧ⟧",
-  "files.error": "⟦Ŧĥïš ƒôļðëŕ ðïð ñôŧ ļôàð. ŧëšŧ ç⟧",
   "files.retry": "⟦Ŧŕÿ àĝàïñ ŧ⟧",
   "files.empty.title": "⟦Ŧĥïš ƒôļðëŕ ïš ëɱþŧÿ ŧëšŧ⟧",
   "files.empty.description": "⟦Ƒïļëš šàṽëð ĥëŕë ŵïļļ àþþëàŕ ïñ ŧĥïš ļïšŧ. ŧëšŧ çôþÿ ŧë⟧",
@@ -4411,7 +4410,6 @@
   "files.gone": "⟦Ŧĥïš ƒïļë ïš ñô ļôñĝëŕ ĥëŕë. Ïŧ ɱàÿ ĥàṽë ƀëëñ ɱôṽëð ôŕ ðëļëŧëð. ŧëšŧ çôþÿ ŧëšŧ çôþÿŧ⟧",
   "shell.navigation.files": "⟦Ƒïļëš⟧",
   "files.preview.title": "⟦Þŕëṽïëŵ…⟧",
-  "files.preview.error": "⟦Ŧĥë þŕëṽïëŵ ðïð ñôŧ ļôàð. ŧëšŧ ç⟧",
   "files.preview.unsupported": "⟦Ñô þŕëṽïëŵ ƒôŕ ŧĥïš ķïñð ôƒ ƒïļë. ŧëšŧ çôþÿ⟧",
   "files.preview.image": "⟦Ïɱàĝë: {name} ŧë⟧",
   "files.action.download": "⟦Ðôŵñļôàð…⟧",
@@ -4455,7 +4453,6 @@
   "files.root.name.system": "⟦Šÿšŧëɱ…⟧",
   "files.action.copied": "⟦Çôþïëð…⟧",
   "files.action.copyFailed": "⟦Ŧĥë þàŧĥ çôûļð ñôŧ ƀë çôþïëð. Šëļëçŧ ïŧ ïñšŧëàð. ŧëšŧ çôþÿ ŧëšŧ⟧",
-  "files.action.more": "⟦Ṁôŕë⟧",
   "files.action.moreLabel": "⟦Ṁôŕë àçŧïôñš ŧë⟧",
   "files.version.viewing": "⟦Ṽïëŵïñĝ…⟧",
   "files.madeBy.openItem": "⟦Ôþëñ {item} ŧ⟧",
@@ -10193,5 +10190,8 @@
   "files.viewer.linkFailed": "⟦Ŧĥë ļïñķ çôûļð ñôŧ ƀë çôþïëð. ŧëšŧ çôþ⟧",
   "files.preview.cantShow": "⟦Çàñ'ŧ šĥôŵ à þŕëṽïëŵ ôƒ ŧĥïš ƒïļë. Ûšë Ðôŵñļôàð ŧô ôþëñ ïŧ ëļšëŵĥëŕë. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧë⟧",
   "files.action.open": "⟦Ôþëñ ïñ ŧàšķ ŧë⟧",
-  "files.back": "⟦{name}…⟧"
+  "files.back": "⟦{name}…⟧",
+  "files.error": "⟦Çàñ'ŧ ļôàð ŧĥïš ƒôļðëŕ ŧëšŧŧ⟧",
+  "files.preview.error": "⟦Çàñ'ŧ ļôàð ŧĥë þŕëṽïëŵ ŧëšŧŧ⟧",
+  "files.action.more": "⟦Ṁôŕë⟧"
 }

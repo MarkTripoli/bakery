@@ -9,7 +9,7 @@
 }
 
 .ui-split-pane[data-state="split"] {
-  min-block-size: 55dvh;
+  min-block-size: 78dvh;
 }
 
 .ui-split-pane__list {

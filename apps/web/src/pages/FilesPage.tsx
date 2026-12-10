@@ -292,6 +292,8 @@ function StorageFilesPage({ path }: { readonly path: string }) {
 
   const isVideo = (item: StorageFolderItem) =>
     item.kind === "file" && item.mediaType?.startsWith("video/") === true;
+  const isPicture = (item: StorageFolderItem) =>
+    item.kind === "file" && item.mediaType?.startsWith("image/") === true;
   const poster = (item: StorageFolderItem) => (
     <UI.MediaPoster
       kind={isVideo(item)
@@ -303,7 +305,13 @@ function StorageFilesPage({ path }: { readonly path: string }) {
   );
   const rowIcon = (item: StorageFolderItem) => (
     <UI.IconGlyph
-      name={isVideo(item) ? "film" : item.kind === "folder" ? "folder" : "file"}
+      name={isVideo(item)
+        ? "film"
+        : isPicture(item)
+        ? "image"
+        : item.kind === "folder"
+        ? "folder"
+        : "file"}
     />
   );
   const named = (item: StorageFolderItem) => (
@@ -389,6 +397,15 @@ function StorageFilesPage({ path }: { readonly path: string }) {
   ];
 
   const folderItem = !atTop ? chain.data?.at(-1) : undefined;
+  const segments = path.split("/").filter((part) => part !== "");
+  const folderTitle = folderItem === undefined
+    ? segments.at(-1) ?? translate("files.title")
+    : nameOf(folderItem);
+  const parentLabel = chainItems.length > 1
+    ? crumbs.at(-2)?.label
+    : segments.length > 1
+    ? segments.at(-2)
+    : undefined;
 
   const failed = atTop ? roots.isError : chain.isError || entries.isError;
   const refuses = useAccessRefusal();
@@ -556,9 +573,9 @@ function StorageFilesPage({ path }: { readonly path: string }) {
             }
           }}
         >
+          <UI.IconGlyph name="chevron-left" size="small" />
           {translate("files.back", {
-            name: crumbs.at(-2)?.label ??
-              translate("files.breadcrumb.root"),
+            name: parentLabel ?? translate("files.breadcrumb.root"),
           })}
         </UI.Link>
       )}
@@ -566,16 +583,14 @@ function StorageFilesPage({ path }: { readonly path: string }) {
         <UI.PageHeader
           variant="list"
           flush
-          phoneTitle={folderItem === undefined ? "hidden" : undefined}
+          phoneTitle={atTop ? "hidden" : undefined}
           actionsLayout="inline"
-          title={folderItem === undefined
-            ? translate("files.title")
-            : nameOf(folderItem)}
+          title={atTop ? translate("files.title") : folderTitle}
           subtitle={atTop ? translate("files.description") : undefined}
           actions={phone ? uploadButton("files-upload") : undefined}
         />
       )}
-      {filePage ? null : (
+      {filePage || missing ? null : (
         <FileSearchControls
           state={searchState}
           atTop={atTop}
@@ -644,6 +659,7 @@ function StorageFilesPage({ path }: { readonly path: string }) {
         ? (
           <UI.EmptyState
             layout="centered"
+            scene="not-found"
             title={translate("files.notFound.title")}
             description={translate("files.notFound.description")}
             action={
@@ -689,6 +705,7 @@ function StorageFilesPage({ path }: { readonly path: string }) {
         ? waiting.length > 0 ? null : (
           <UI.EmptyState
             layout="centered"
+            scene="empty-search"
             title={translate("files.empty.title")}
             description={translate(
               dropFiles === null

@@ -72,6 +72,7 @@ export type IconGlyphName =
   | "gear"
   | "chevrons-up-down"
   | "ellipsis"
+  | "image"
   | "sun"
   | "moon"
   | "circle-dot"
@@ -335,6 +336,18 @@ const GLYPH_PATHS: Record<IconGlyphName, ReactNode> = {
         stroke="currentColor"
         strokeLinecap="round"
         strokeWidth="3"
+      />
+    </>
+  ),
+  "image": (
+    <>
+      <path
+        d="M5 4.5h14a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1v-13a1 1 0 0 1 1-1zM4 16l4.5-4.5 3.5 3.5 2.5-2.5L20 17M9 9.2h.01"
+        fill="none"
+        stroke="currentColor"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        strokeWidth="1.8"
       />
     </>
   ),

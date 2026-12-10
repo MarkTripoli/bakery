@@ -28,6 +28,7 @@ import { durationText } from "../media-format.ts";
 import { mismatchSubject } from "./mismatch-selection.ts";
 import { offersDownload } from "../preview-actions.ts";
 import { type ReactNode, useState } from "react";
+import { useShellViewport } from "../../app/responsive.ts";
 
 export type FileTab = "details" | "versions" | "uses";
 
@@ -89,6 +90,8 @@ export function FileDetails(
   const canStartTasks = access.data?.role === "admin" ||
     access.data?.role === "developer";
   const [downloadFailed, setDownloadFailed] = useState(false);
+  const [moreOpen, setMoreOpen] = useState(false);
+  const onPhone = useShellViewport() === "phone";
   const [copy, setCopy] = useState<"idle" | "copied" | "failed">("idle");
   const [linkCopy, setLinkCopy] = useState<"idle" | "copied" | "failed">(
     "idle",
@@ -520,6 +523,140 @@ export function FileDetails(
       </UI.Stack>
     );
 
+  const deskToolbar = (
+    <UI.Inline gap="compact" data-toolbar="file">
+      {(shown?.contentRemoved ?? file.contentRemoved) || downloadWithheld
+        ? null
+        : (
+          <UI.Button
+            variant="primary"
+            onClick={() => void download()}
+          >
+            {shown === null
+              ? translate("files.action.download")
+              : translate("files.action.downloadVersion")}
+          </UI.Button>
+        )}
+      {artifactTarget !== null
+        ? (
+          <UI.Button
+            variant="secondary"
+            onClick={() =>
+              void navigate({
+                to: "/tasks/$taskId/artifacts/$artifactId",
+                params: artifactTarget,
+              })}
+          >
+            {translate("files.action.open")}
+          </UI.Button>
+        )
+        : null}
+      <UI.Button variant="secondary" onClick={() => void copyLink()}>
+        {linkCopy === "copied"
+          ? translate("files.viewer.linkCopied")
+          : translate("files.viewer.copyLink")}
+      </UI.Button>
+      <UI.Tooltip
+        variant="description"
+        align="end"
+        content={translate("files.action.copyPathHelp")}
+      >
+        <UI.Button
+          variant="secondary"
+          aria-label={translate("files.action.copyPathLabel", {
+            name: file.name,
+          })}
+          onClick={() => void copyPath()}
+        >
+          {copy === "copied"
+            ? translate("files.action.copied")
+            : translate("files.action.copyPath")}
+        </UI.Button>
+      </UI.Tooltip>
+      {onNewVersion === undefined
+        ? null
+        : (
+          <UI.Button variant="secondary" onClick={onNewVersion}>
+            {translate("files.upload.newVersion")}
+          </UI.Button>
+        )}
+      {canStartTasks && changeFrom !== null
+        ? (
+          <UI.Button
+            variant="secondary"
+            onClick={() =>
+              void navigate({
+                to: "/tasks/new",
+                search: { file: file.id, version: changeFrom.id },
+              })}
+          >
+            {translate("files.action.changeThis")}
+          </UI.Button>
+        )
+        : null}
+    </UI.Inline>
+  );
+  const moreActions = [
+    ...(artifactTarget === null
+      ? []
+      : [{ id: "open", label: translate("files.action.open") }]),
+    { id: "link", label: translate("files.viewer.copyLink") },
+    { id: "path", label: translate("files.action.copyPath") },
+    ...(onNewVersion === undefined
+      ? []
+      : [{ id: "version", label: translate("files.upload.newVersion") }]),
+    ...(canStartTasks && changeFrom !== null
+      ? [{ id: "change", label: translate("files.action.changeThis") }]
+      : []),
+  ];
+  const phoneToolbar = (
+    <UI.Inline gap="compact" data-toolbar="file">
+      {(shown?.contentRemoved ?? file.contentRemoved) || downloadWithheld
+        ? null
+        : (
+          <UI.Button
+            variant="primary"
+            onClick={() => void download()}
+          >
+            {shown === null
+              ? translate("files.action.download")
+              : translate("files.action.downloadVersion")}
+          </UI.Button>
+        )}
+      <UI.Popover
+        label={translate("files.action.moreLabel")}
+        variant="interactive"
+        floating
+        open={moreOpen}
+        onOpenChange={setMoreOpen}
+        trigger={<UI.IconGlyph name="ellipsis" size="small" />}
+        triggerLabel={translate("files.action.moreLabel")}
+      >
+        <UI.Menu
+          aria-label={translate("files.action.moreLabel")}
+          items={moreActions}
+          onSelect={(id) => {
+            setMoreOpen(false);
+            if (id === "open" && artifactTarget !== null) {
+              void navigate({
+                to: "/tasks/$taskId/artifacts/$artifactId",
+                params: artifactTarget,
+              });
+            } else if (id === "link") void copyLink();
+            else if (id === "path") void copyPath();
+            else if (id === "version") onNewVersion?.();
+            else if (id === "change" && changeFrom !== null) {
+              void navigate({
+                to: "/tasks/new",
+                search: { file: file.id, version: changeFrom.id },
+              });
+            }
+          }}
+        />
+      </UI.Popover>
+    </UI.Inline>
+  );
+
   return (
     <UI.Stack
       gap="standard"
@@ -540,6 +677,7 @@ export function FileDetails(
               onClose();
             }}
           >
+            <UI.IconGlyph name="chevron-left" size="small" />
             {backLabel}
           </UI.Link>
         )
@@ -611,6 +749,7 @@ export function FileDetails(
           </UI.Stack>
         )
         : null}
+      {onPhone ? phoneToolbar : deskToolbar}
       <FilePreview
         file={file}
         version={shown}
@@ -618,78 +757,18 @@ export function FileDetails(
         onMismatch={setBytesMismatch}
         downloadRefused={bytesMismatch}
       />
-      <UI.Inline gap="compact" data-toolbar="file">
-        {(shown?.contentRemoved ?? file.contentRemoved) || downloadWithheld
-          ? null
-          : (
-            <UI.Button
-              variant="primary"
-              onClick={() => void download()}
-            >
-              {shown === null
-                ? translate("files.action.download")
-                : translate("files.action.downloadVersion")}
-            </UI.Button>
-          )}
-        {artifactTarget !== null
-          ? (
-            <UI.Button
-              variant="secondary"
-              onClick={() =>
-                void navigate({
-                  to: "/tasks/$taskId/artifacts/$artifactId",
-                  params: artifactTarget,
-                })}
-            >
-              {translate("files.action.open")}
-            </UI.Button>
-          )
-          : null}
-        <UI.Button variant="secondary" onClick={() => void copyLink()}>
-          {linkCopy === "copied"
-            ? translate("files.viewer.linkCopied")
-            : translate("files.viewer.copyLink")}
-        </UI.Button>
-        <UI.Tooltip
-          variant="description"
-          align="end"
-          content={translate("files.action.copyPathHelp")}
-        >
-          <UI.Button
-            variant="secondary"
-            aria-label={translate("files.action.copyPathLabel", {
-              name: file.name,
-            })}
-            onClick={() => void copyPath()}
-          >
-            {copy === "copied"
-              ? translate("files.action.copied")
-              : translate("files.action.copyPath")}
-          </UI.Button>
-        </UI.Tooltip>
-        {onNewVersion === undefined
-          ? null
-          : (
-            <UI.Button variant="secondary" onClick={onNewVersion}>
-              {translate("files.upload.newVersion")}
-            </UI.Button>
-          )}
-        {canStartTasks && changeFrom !== null
-          ? (
-            <UI.Button
-              variant="secondary"
-              onClick={() =>
-                void navigate({
-                  to: "/tasks/new",
-                  search: { file: file.id, version: changeFrom.id },
-                })}
-            >
-              {translate("files.action.changeThis")}
-            </UI.Button>
-          )
-          : null}
-      </UI.Inline>
       {uploadRows}
+      {onPhone && (linkCopy === "copied" || copy === "copied")
+        ? (
+          <UI.Text variant="muted" role="status">
+            {translate(
+              linkCopy === "copied"
+                ? "files.viewer.linkCopied"
+                : "files.action.copied",
+            )}
+          </UI.Text>
+        )
+        : null}
       {linkCopy === "failed"
         ? (
           <UI.Text variant="muted" role="status">
