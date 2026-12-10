@@ -1,6 +1,32 @@
 import type { Locator, Page } from "@playwright/test";
 import { canvasSettled } from "./canvas-settled.ts";
 
+export async function settleForShot(page: Page): Promise<void> {
+  const width = page.viewportSize()?.width ?? 1280;
+  await page.mouse.move(width - 1, 0);
+  if (width > 743) return;
+  const size = page.viewportSize();
+  if (size === null) return;
+  const height = await page.evaluate(() =>
+    Math.max(
+      document.documentElement.scrollHeight,
+      document.body.scrollHeight,
+      ...Array.from(document.querySelectorAll("*")).map((element) =>
+        getComputedStyle(element).overflowY === "auto" ||
+          getComputedStyle(element).overflowY === "scroll"
+          ? element.scrollHeight + element.getBoundingClientRect().top
+          : 0
+      ),
+    )
+  );
+  if (height > size.height) {
+    await page.setViewportSize({
+      width: size.width,
+      height: Math.min(height, 6000),
+    });
+  }
+}
+
 export async function fitWindow(page: Page): Promise<void> {
   const hidden = await page.evaluate(() => {
     let extra = document.documentElement.scrollHeight -
@@ -24,6 +50,25 @@ export async function fitWindow(page: Page): Promise<void> {
 export async function wideWindow(page: Page): Promise<void> {
   const width = page.viewportSize()?.width ?? 0;
   if (width > 743) await page.setViewportSize({ width: 1440, height: 1500 });
+}
+
+export async function scrollTallestPane(page: Page): Promise<boolean> {
+  return await page.evaluate(() => {
+    let tallest: Element | null = null;
+    let hidden = 0;
+    for (const element of document.querySelectorAll("*")) {
+      const overflow = getComputedStyle(element).overflowY;
+      if (overflow !== "auto" && overflow !== "scroll") continue;
+      const extra = element.scrollHeight - element.clientHeight;
+      if (extra > hidden) {
+        hidden = extra;
+        tallest = element;
+      }
+    }
+    if (tallest === null) return false;
+    tallest.scrollTop = tallest.scrollHeight;
+    return true;
+  });
 }
 
 /**
@@ -52,11 +97,15 @@ export async function still(
   const phone = width <= 743;
   // A card can be taller than a window-high pane that scrolls it, so a target
   // gets a window tall enough for the longest card.
-  if (!phone) {
+  const windowed = !phone && process.env.BAKERY_STILLS_WINDOW === "1";
+  if (!phone && !windowed) {
     await page.setViewportSize({ width, height: target ? 3200 : 1500 });
   }
   const cardOpen = await page.getByRole("dialog").count() > 0;
-  if (target === undefined && options.scrollTo === undefined && !cardOpen) {
+  if (
+    target === undefined && options.scrollTo === undefined && !windowed &&
+    !cardOpen
+  ) {
     await fitWindow(page);
   }
   if (options.scrollTo === undefined) {
@@ -71,6 +120,7 @@ export async function still(
     // the window is not scrolled as a whole, the app shell is.
     await options.scrollTo.scrollIntoViewIfNeeded();
   }
+  await settleForShot(page);
   await canvasSettled(page);
   for (const scheme of ["light", "dark"] as const) {
     await page.emulateMedia({ colorScheme: scheme });
@@ -92,9 +142,23 @@ export async function still(
     if (target) await target.screenshot({ path });
     else {
       await page.screenshot({
-        fullPage: options.scrollTo === undefined,
+        fullPage: options.scrollTo === undefined && !windowed,
         path,
       });
+      if (windowed) {
+        const scrolled = await scrollTallestPane(page);
+        if (scrolled) {
+          await canvasSettled(page);
+          await page.screenshot({
+            path: path.replace(".png", "-scrolled.png"),
+          });
+          await page.evaluate(() => {
+            for (const element of document.querySelectorAll("*")) {
+              if (element.scrollTop > 0) element.scrollTop = 0;
+            }
+          });
+        }
+      }
     }
   }
 }

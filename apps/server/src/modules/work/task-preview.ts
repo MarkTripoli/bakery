@@ -217,9 +217,31 @@ async function runHead(
   try {
     return await loadRunHeadSha(transaction, { organizationId, runId });
   } catch (error) {
-    if (error instanceof StandardError) refuse("preview_no_commit");
-    throw error;
+    if (
+      !(error instanceof StandardError) &&
+      !(error instanceof Error && error.message === "WORKFLOW_INPUT_UNRESOLVED")
+    ) throw error;
+    return await latestReportedHead(transaction, organizationId, runId);
   }
+}
+
+async function latestReportedHead(
+  transaction: PgTransactionClient,
+  organizationId: string,
+  runId: string,
+): Promise<string> {
+  const reported = await transaction.query<{ head: string }>(
+    `select step.output->>'headSha' as head
+       from bakery.run_steps step
+      where step.organization_id = $1 and step.run_id = $2
+        and step.output->>'headSha' ~ '^[0-9a-f]{40}$'
+      order by step.iteration desc, step.position desc, step.id desc
+      limit 1`,
+    [organizationId, runId],
+  );
+  const head = reported.rows[0]?.head;
+  if (head === undefined) refuse("preview_no_commit");
+  return head;
 }
 
 async function runMachine(

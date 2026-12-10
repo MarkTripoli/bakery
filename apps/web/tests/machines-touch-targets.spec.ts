@@ -83,7 +83,8 @@ test.describe("machines touch targets on a coarse phone", () => {
 
   test("every /machines target is at least 44 by 44", async ({ page }) => {
     await page.goto("/machines");
-    await expect(page.getByRole("list", { name: "Machines" })).toBeVisible();
+    await expect(page.getByRole("link", { name: /^touch-target-host/ }))
+      .toBeVisible();
     // A setup that was left, with its two buttons.
     await expect(page.getByTestId("machines-finishing-setup")).toBeVisible();
     await expect(
@@ -91,7 +92,7 @@ test.describe("machines touch targets on a coarse phone", () => {
         name: "Continue setup of touch-target-pending",
       }),
     ).toBeVisible();
-    const toggle = page.getByRole("button", { name: "Open navigation" });
+    const toggle = page.getByRole("button", { name: "Menu", exact: true });
     await expect(toggle).toBeVisible();
 
     const targets = await measureTargets(page);

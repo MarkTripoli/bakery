@@ -2608,6 +2608,7 @@ async function mockTargetFile(
     artifactId: null,
     pinned: false,
     contentRemoved: false,
+    thumbnailState: "none",
     canAddFiles: false,
     version: 1,
     updatedAt: "2026-01-04T13:00:00.000Z",

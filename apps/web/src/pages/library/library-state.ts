@@ -1,9 +1,7 @@
 import type {
   AgentDefinitionResponse,
   WorkflowDefinitionResponse,
-  WorkflowPresetResponse,
 } from "../../api/client.ts";
-import { treeOf } from "./workflow-tree.ts";
 
 /** The lists the Library offers. */
 export type LibraryTab =
@@ -47,15 +45,38 @@ export function byName<
   );
 }
 
-/** The built-in presets in the order the server gives them, with how many steps each runs. */
-export function presetSteps(preset: WorkflowPresetResponse): number {
-  return treeOf(preset.definition).stepCount;
-}
-
 export function presetDeclaresGates(definition: unknown): boolean {
   const inputs = typeof definition === "object" && definition !== null
     ? (definition as { readonly inputs?: unknown }).inputs
     : undefined;
   return typeof inputs === "object" && inputs !== null &&
     Object.hasOwn(inputs, "gates");
+}
+
+export function presetTileGlyph(
+  id: string,
+): "code" | "shield" | "lanes" | "plan" {
+  switch (id) {
+    case "fixed-coding":
+      return "code";
+    case "fixed-coding-reviewed":
+      return "shield";
+    case "deliver-oneshot":
+      return "plan";
+    default:
+      return "lanes";
+  }
+}
+
+export function workflowsMatching<
+  Row extends { readonly name: string; readonly description?: string | null },
+>(rows: readonly Row[], text: string): Row[] {
+  const words = text.trim().toLowerCase().split(/\s+/).filter((word) =>
+    word !== ""
+  );
+  if (words.length === 0) return [...rows];
+  return rows.filter((row) => {
+    const haystack = `${row.name} ${row.description ?? ""}`.toLowerCase();
+    return words.every((word) => haystack.includes(word));
+  });
 }

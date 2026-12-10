@@ -42,7 +42,10 @@
  * with its attempt counted, and the next tick tries again.
  */
 import type { PgDatabase, PgTransactionClient } from "@bakery/persistence";
-import type { ArtifactProbeResult } from "@bakery/contracts/artifact-probe";
+import type {
+  ArtifactProbeResult,
+  ArtifactThumbnail,
+} from "@bakery/contracts/artifact-probe";
 import type { OrganizationBlobStore } from "../catalog/storage-port.ts";
 import {
   type ProbeSubject,
@@ -628,15 +631,17 @@ async function probeOne(
     });
     if (cleared) return "cleared";
   }
-  const attempt = await probeArtifactAttempt({
+  const asked = {
     readBytes: () => Promise.resolve(bytes.bytes),
     sizeBytes: bytes.sizeBytes,
-  }, deps.probeOptions);
+  };
+  const attempt = await probeArtifactAttempt(asked, deps.probeOptions);
   // The only unstorable answer is a refusal about the host: the sandbox is not
   // there. That is not this request's fault and must not count against it.
   if (!isStorable(attempt.result)) return "host-gone";
   await storeSettleAndClear(database, request, subject, {
     result: attempt.result,
+    thumbnail: await thumbnailFor(asked, attempt, deps.probeOptions),
     store: true,
     // A host-side answer (a launcher that failed, a timeout) or a memory cap is
     // a limit of this host's probe, not a verdict on the file.
@@ -644,6 +649,23 @@ async function probeOne(
       !settlesStagedVersion(attempt.result),
   });
   return "cleared";
+}
+
+async function thumbnailFor(
+  asked: Parameters<typeof probeArtifactAttempt>[0],
+  attempt: Awaited<ReturnType<typeof probeArtifactAttempt>>,
+  options: ArtifactProbeOptions | undefined,
+): Promise<ArtifactThumbnail> {
+  const { result } = attempt;
+  if (
+    attempt.about !== "file" || result.status !== "described" ||
+    result.kind !== "image"
+  ) return { status: "none", reason: "not-an-image" };
+  const second = await probeArtifactAttempt(
+    { ...asked, thumbnail: true },
+    options,
+  );
+  return second.thumbnail ?? { status: "none", reason: "unavailable" };
 }
 
 /**
@@ -669,6 +691,7 @@ async function storeSettleAndClear(
   subject: ProbeSubject,
   input: {
     readonly result: ArtifactProbeResult;
+    readonly thumbnail?: ArtifactThumbnail;
     readonly store: boolean;
     readonly hostLimit: boolean;
     /**
@@ -699,6 +722,7 @@ async function storeSettleAndClear(
         organizationId: request.organization_id,
         ...subject,
         result: input.result,
+        thumbnail: input.thumbnail,
       });
     }
     if (waiting) {

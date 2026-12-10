@@ -7,10 +7,15 @@ export type MediaPosterProps =
   & SemanticNativeProps<Omit<HTMLAttributes<HTMLSpanElement>, "children">>
   & {
     label?: string;
-    kind?: "video" | "folder" | "file";
+    kind?: "video" | "folder" | "file" | "image";
   };
 
-const glyphs = { video: "film", folder: "folder", file: "file" } as const;
+const glyphs = {
+  video: "film",
+  folder: "folder",
+  file: "file",
+  image: "image",
+} as const;
 
 export function MediaPoster(
   { kind = "video", label, ...props }: MediaPosterProps,

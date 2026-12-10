@@ -12,6 +12,7 @@ import { useI18n } from "../../i18n/I18nProvider.tsx";
 import { LoadFailed, LoadingArea } from "../../shell/offline-read.tsx";
 import { useBuiltInNames } from "./built-in-names.ts";
 import { gateLine, pinTitle, runBadge } from "./evaluations-state.ts";
+import { LibraryRows } from "./LibraryRows.tsx";
 
 export function EvaluationsTab() {
   const api = useBakeryApi();
@@ -38,11 +39,6 @@ export function EvaluationsTab() {
       set: run.datasetName,
       cases: run.caseCount,
       started: when(run.createdAt),
-    });
-  const open = (run: EvaluationBatch) =>
-    void navigate({
-      to: "/library/evaluations/$batchId",
-      params: { batchId: run.id },
     });
 
   if (runs.isError && refuses(runs.error)) {
@@ -101,120 +97,33 @@ export function EvaluationsTab() {
     );
   }
 
-  const columns: UI.DataTableColumn<EvaluationBatch>[] = [
-    {
-      id: "run",
-      header: translate("library.evaluations.column.run"),
-      cell: (run) => (
-        <UI.Stack gap="none">
-          <UI.Text>{title(run)}</UI.Text>
-          <UI.Text variant="caption">{line(run)}</UI.Text>
-        </UI.Stack>
-      ),
-    },
-    {
-      id: "state",
-      header: translate("library.evaluations.column.state"),
-      width: "320px",
-      cell: (run) => {
-        const badge = runBadge(run);
-        return (
-          <UI.Badge tone={badge.tone}>
-            {translate(badge.words.key, badge.words.values)}
-          </UI.Badge>
-        );
-      },
-    },
-    {
-      id: "gate",
-      header: translate("library.evaluations.column.gate"),
-      width: "260px",
-      cell: (run) => {
-        const words = gateLine(run);
-        return translate(words.key, words.values);
-      },
-    },
-    {
-      id: "action",
-      header: (
-        <UI.VisuallyHidden>
-          {translate("library.evaluations.column.action")}
-        </UI.VisuallyHidden>
-      ),
-      width: "96px",
-      cell: (run) => (
-        <UI.Button
-          aria-label={translate("library.evaluations.openLabel", {
-            title: title(run),
-          })}
-          onClick={() => open(run)}
-          type="button"
-          variant="secondary"
-        >
-          {translate("library.evaluations.open")}
-        </UI.Button>
-      ),
-    },
-  ];
-
   return (
     <UI.Stack gap="spacious" data-testid="library-evaluations">
       <UI.Text variant="muted">
         {translate("library.evaluations.intro")}
       </UI.Text>
-      {phone
-        ? (
-          <UI.Stack
-            aria-label={translate("library.evaluations.listLabel")}
-            gap="none"
-            role="list"
-          >
-            {rows.map((run) => {
-              const badge = runBadge(run);
-              const gate = gateLine(run);
-              return (
-                <div data-run={run.id} key={run.id} role="listitem">
-                  <UI.StackedRow
-                    title={title(run)}
-                  >
-                    <UI.Stack gap="compact">
-                      <UI.Inline gap="compact">
-                        <UI.Badge tone={badge.tone}>
-                          {translate(badge.words.key, badge.words.values)}
-                        </UI.Badge>
-                      </UI.Inline>
-                      <UI.Text variant="caption">{line(run)}</UI.Text>
-                      <UI.Text variant="caption">
-                        {translate(gate.key, gate.values)}
-                      </UI.Text>
-                      <UI.Button
-                        aria-label={translate("library.evaluations.openLabel", {
-                          title: title(run),
-                        })}
-                        onClick={() => open(run)}
-                        type="button"
-                        variant="secondary"
-                      >
-                        {translate("library.evaluations.open")}
-                      </UI.Button>
-                    </UI.Stack>
-                  </UI.StackedRow>
-                </div>
-              );
-            })}
-          </UI.Stack>
-        )
-        : (
-          <UI.DataTable
-            caption={translate("library.evaluations.listLabel")}
-            captionHidden
-            columns={columns}
-            getRowAttributes={(run) => ({ "data-run": run.id })}
-            getRowKey={(run) => run.id}
-            rows={rows}
-            variant="ruled"
-          />
-        )}
+      <LibraryRows
+        idAttribute="data-run"
+        label={translate("library.evaluations.listLabel")}
+        onNavigate={(row) => void navigate({ to: row.href })}
+        phone={phone}
+        rows={rows.map((run) => {
+          const badge = runBadge(run);
+          const gate = gateLine(run);
+          return {
+            id: run.id,
+            name: title(run),
+            line: line(run),
+            badge: translate(badge.words.key, badge.words.values),
+            tone: badge.tone,
+            note: translate(gate.key, gate.values),
+            href: `/library/evaluations/${run.id}`,
+            openLabel: translate("library.evaluations.openLabel", {
+              title: title(run),
+            }),
+          };
+        })}
+      />
       {runs.hasNextPage
         ? (
           <UI.Button

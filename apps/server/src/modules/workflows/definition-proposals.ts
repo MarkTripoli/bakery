@@ -445,17 +445,21 @@ async function requireProposalConversation(
   transaction: PgTransactionClient,
   organizationId: string,
   row: ProposalRow,
+  principalId: string,
 ): Promise<void> {
   await lockConversationScope(
     transaction,
     organizationId,
     row.conversation_id,
     "share",
+    principalId,
   );
 }
 
 export async function getWorkflowDefinitionProposal(context: ActionContext) {
-  const { transaction, organizationId } = requireWorkTransaction(context);
+  const { transaction, organizationId, principalId } = requireWorkTransaction(
+    context,
+  );
   const proposalId = context.params.id;
   if (!proposalId) throw new StandardError({ code: "RESOURCE_NOT_FOUND" });
   const row = await readProposal(
@@ -464,7 +468,12 @@ export async function getWorkflowDefinitionProposal(context: ActionContext) {
     proposalId,
     false,
   );
-  await requireProposalConversation(transaction, organizationId, row);
+  await requireProposalConversation(
+    transaction,
+    organizationId,
+    row,
+    principalId,
+  );
   return toProposal(row);
 }
 
@@ -489,6 +498,7 @@ export function createConversationProposalsListHandler(secret: string) {
       organizationId,
       conversationId,
       "share",
+      principalId,
     );
     const input = rawInput as { cursor?: string; limit?: number };
     const binding: CursorBinding = {
@@ -571,7 +581,12 @@ export async function decideWorkflowDefinitionProposal(
     proposalId,
     false,
   );
-  await requireProposalConversation(transaction, organizationId, observed);
+  await requireProposalConversation(
+    transaction,
+    organizationId,
+    observed,
+    principalId,
+  );
   const target = observed.workflow_id;
   if (target !== null) {
     await transaction.query(

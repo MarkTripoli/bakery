@@ -24,6 +24,7 @@ import { connect } from "node:net";
 import process from "node:process";
 import {
   ARTIFACT_PROBE_MAX_BYTES,
+  ARTIFACT_THUMBNAIL_EDGE_PIXELS,
   ARTIFACT_PROBE_SELF_TEST_CANARY,
   ARTIFACT_PROBE_SELF_TEST_HOST,
   ARTIFACT_PROBE_SELF_TEST_PORT,
@@ -36,6 +37,7 @@ import { classifyArtifactMedia } from "../knowledge/media.ts";
 import { describeImage } from "./probe-image.ts";
 import { describeMedia } from "./probe-media.ts";
 import { describeText } from "./probe-text.ts";
+import { makeThumbnail } from "./probe-thumbnail.ts";
 
 function write(frame: ArtifactProbeFrame | ArtifactProbeSelfTestFrame): void {
   writeSync(1, JSON.stringify(frame));
@@ -117,7 +119,7 @@ async function selfTest(question: "network" | "filesystem"): Promise<void> {
  * could drift from the one being checked.
  */
 async function readRequest(): Promise<
-  | { path: string; sizeBytes: number }
+  | { path: string; sizeBytes: number; thumbnail: boolean }
   | { selfTest: "network" | "filesystem" }
   | undefined
 > {
@@ -140,7 +142,14 @@ async function readRequest(): Promise<
     typeof (request as { sizeBytes?: unknown }).sizeBytes !== "number" ||
     !Number.isFinite((request as { sizeBytes: number }).sizeBytes)
   ) return undefined;
-  return request as { path: string; sizeBytes: number };
+  const askedThumbnail = (request as { thumbnail?: { edge?: unknown } })
+    .thumbnail;
+  return {
+    path: (request as { path: string }).path,
+    sizeBytes: (request as { sizeBytes: number }).sizeBytes,
+    thumbnail: askedThumbnail !== undefined && askedThumbnail !== null &&
+      askedThumbnail.edge === ARTIFACT_THUMBNAIL_EDGE_PIXELS,
+  };
 }
 
 async function probe(): Promise<void> {
@@ -178,7 +187,16 @@ async function probe(): Promise<void> {
 
   const report = describe(bytes, media.mediaType);
   if (report === undefined) return refuse("malformed");
-  write({ result: report });
+  if (!request.thumbnail) return write({ result: report });
+  write({
+    result: report,
+    thumbnail: await makeThumbnail({
+      path: request.path,
+      mediaType: report.mediaType,
+      width: report.width,
+      height: report.height,
+    }),
+  });
 }
 
 /**

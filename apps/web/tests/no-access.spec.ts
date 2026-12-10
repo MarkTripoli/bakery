@@ -184,7 +184,7 @@ for (const { path, name } of MORE) {
     await expect(
       page.getByRole("button", {
         name:
-          /^(Try again|Retry|Start batch|New skill|Add skill|Add machine|Invite)/,
+          /^(Try again|Retry|Start batch|New skill|Add skill|Add a machine|Invite)/,
       }),
     ).toHaveCount(0);
     await expect(page.getByRole("heading", { level: 1 }).first()).toBeVisible();

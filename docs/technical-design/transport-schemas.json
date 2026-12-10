@@ -1873,10 +1873,17 @@
             "maxLength": 300
           },
           "description": "Display title shown for this conversation in conversation lists."
+        },
+        {
+          "name": "sideOfTaskId",
+          "type": "uuid",
+          "required": false,
+          "nullable": false,
+          "description": "Task this conversation is the caller's private side chat about. The caller's side chat for the task is returned when it already exists; applicationId, repositoryId and title are then ignored."
         }
       ],
       "rules": [
-        "Creation is independent of task creation; taskId and channel are not persisted conversation fields. A later task references this conversation; channel_links owns external routing. Repository implies its application; mismatched application is rejected. NULL repository is installation-wide and requires installation access, never a fallback for a denied repository. Scope is immutable."
+        "A side chat is a private conversation of one person about one task: only its owner can read it, it never appears in conversation lists, and its agent turns only reply and never change the task or its run. Creation is independent of task creation; taskId and channel are not persisted conversation fields. A later task references this conversation; channel_links owns external routing. Repository implies its application; mismatched application is rejected. NULL repository is installation-wide and requires installation access, never a fallback for a denied repository. Scope is immutable."
       ],
       "description": "Starts a new conversation with an immutable access boundary: a repository conversation inherits that repository's application, while omitting repository/application creates an application-only or fully organization-wide conversation. Creating a conversation does not itself create a task."
     },
@@ -15273,6 +15280,31 @@
         "Contents removed by retention or an Admin purge are 410 ARTIFACT_CONTENT_EXPIRED; the version still lists, with contentRemoved."
       ],
       "description": "Reads the bytes of a storage-tree file at its current version or a named older one, whole (200) or by one HTTP byte range (206), for previews, media playback and downloads of any version."
+    },
+    "StorageFileThumbnailQuery": {
+      "fields": [
+        {
+          "name": "revision",
+          "type": "integer",
+          "required": false,
+          "bounds": {
+            "min": 1,
+            "max": 999999999
+          },
+          "description": "Which version's thumbnail to read, by its revision number from storageFileVersions.list; omit it for the file's current version. A revision the file does not have is 404."
+        },
+        {
+          "name": "organizationId",
+          "type": "uuid",
+          "required": false,
+          "description": "Organization that owns the file, as a query parameter for an image src, which cannot send the Bakery-Organization-Id header. Parsed and membership-checked exactly like the header; the header wins when present, and a header and query that differ are refused. Omitting both is SCOPE_REQUIRED."
+        }
+      ],
+      "rules": [
+        "The response is a small JPEG picture of the stored image, served with nosniff and a Content-Security-Policy sandbox. It is 404 for a file the caller cannot read, for a file that does not exist and for a version whose thumbnail is not ready, with the same body in every case.",
+        "A thumbnail is made by the same sandboxed probe that measures the file, so it exists only for images the probe could decode within its size limits."
+      ],
+      "description": "Reads the thumbnail of a storage-tree image at its current version or a named older one, for lists and previews that show a picture without fetching the whole file."
     },
     "MergeAttemptQuery": {
       "fields": [
@@ -40315,6 +40347,7 @@
         "version",
         "updatedAt",
         "durationMs",
+        "thumbnailState",
         "madeByStepKey",
         "canAddFiles",
         "runFolder",
@@ -40344,6 +40377,7 @@
         "version": "integer",
         "updatedAt": "timestamp",
         "durationMs": "integer|null",
+        "thumbnailState": "enum(ready|pending|none)",
         "madeByStepKey": "string|null",
         "canAddFiles": "boolean",
         "runFolder": "enum(runs|run|step)|null",
@@ -40400,6 +40434,7 @@
         "version": "The entry's optimistic concurrency version; send it as If-Match (bakery_files_write's version) to replace, move, delete or restore it.",
         "updatedAt": "When the entry or its current version last changed.",
         "durationMs": "How long the current version plays, in milliseconds, when the probe measured it; null for anything without a duration.",
+        "thumbnailState": "Whether a thumbnail of the file's current version can be fetched with storageFiles.thumbnail: ready when it exists, pending while the probe has not made it yet, none for folders, for anything that is not a picture the probe can decode, and when the probe gave up.",
         "madeByStepKey": "The key of the run step that made the current version; null when no run step made it.",
         "runFolder": "Which folder of a work item's run output this is: runs holds every run, run holds one run's steps, step holds what one step saved. Null for every other entry.",
         "runNumber": "For a run folder, the run's place among the work item's runs, counted from 1 in the order they started. Null for every other entry.",

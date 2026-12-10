@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { formatNumber } from "@bakery/i18n";
 import * as UI from "@bakery/ui";
@@ -69,10 +69,11 @@ export function splitFact(
 
 /** The search field and its filters, one row; typing is settled for 250 ms. */
 export function FileSearchControls(
-  { state, atTop, onChange }: {
+  { state, atTop, onChange, trailing }: {
     readonly state: SearchState;
     readonly atTop: boolean;
     readonly onChange: (next: SearchState) => void;
+    readonly trailing?: ReactNode;
   },
 ) {
   const { translate } = useI18n();
@@ -329,6 +330,7 @@ export function FileSearchControls(
                   ? translate("files.filters.buttonCount", { count: active })
                   : translate("files.filters.button")}
               </UI.Button>
+              {trailing}
               {clearSearch}
             </UI.Inline>
             <UI.Sheet

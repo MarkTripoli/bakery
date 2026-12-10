@@ -35,6 +35,8 @@ import {
   ArtifactProbeFrameSchema,
   type ArtifactProbeResult,
   ArtifactProbeSelfTestFrameSchema,
+  type ArtifactThumbnail,
+  ARTIFACT_THUMBNAIL_EDGE_PIXELS,
 } from "@bakery/contracts/artifact-probe";
 import { readBlobProbe, writeBlobProbe } from "./blob-probes.ts";
 import { spoolBlob, type SpooledBlob, SpoolUnavailableError } from "./spool.ts";
@@ -81,7 +83,7 @@ export const ARTIFACT_PROBE_UNIT_PROPERTIES: readonly string[] = Object.freeze([
 export const SERVER_ARTIFACT_PROBE_LAUNCHER =
   SERVER_ARTIFACT_PROBE_LAUNCHER_PATH;
 
-const FRAME_LIMIT = 4_096;
+const FRAME_LIMIT = 96 * 1_024;
 
 export type ArtifactProbeInput = Readonly<{
   /** Absolute path to the bytes, already resolved from an owned blob. */
@@ -93,6 +95,7 @@ export type ArtifactProbeInput = Readonly<{
   readBytes?: () => Promise<Uint8Array>;
   /** The size the blob row records, checked before the child starts. */
   sizeBytes: number;
+  thumbnail?: boolean;
 }>;
 
 export type ArtifactProbeOptions = Readonly<{
@@ -547,7 +550,12 @@ export async function probeArtifactAttempt(
     };
   }
   try {
-    return await readFrame(resolved.path, input.sizeBytes, options);
+    return await readFrame(
+      resolved.path,
+      input.sizeBytes,
+      options,
+      input.thumbnail === true,
+    );
   } finally {
     // Every path through this function -- a refusal, a crash, a timeout, a
     // cancelled request -- releases the copy before the caller sees an answer.
@@ -568,15 +576,23 @@ export async function probeArtifactAttempt(
 type ProbeAttempt = {
   readonly result: ArtifactProbeResult;
   readonly about: "file" | "host";
+  readonly thumbnail?: ArtifactThumbnail;
 };
 
 async function readFrame(
   path: string,
   sizeBytes: number,
   options: ArtifactProbeOptions,
+  thumbnail: boolean,
 ): Promise<ProbeAttempt> {
   const exchange = await runLauncher(
-    { path, sizeBytes },
+    {
+      path,
+      sizeBytes,
+      ...(thumbnail
+        ? { thumbnail: { edge: ARTIFACT_THUMBNAIL_EDGE_PIXELS } }
+        : {}),
+    },
     options.launcherPath ?? SERVER_ARTIFACT_PROBE_LAUNCHER,
     options.timeoutMs ?? ARTIFACT_PROBE_TIMEOUT_MS,
     // A spooled copy is only readable because the launcher was told about the
@@ -634,7 +650,13 @@ async function readFrame(
     // A frame that does not match the schema is this code's defect, not the
     // file's, and saying so is more useful than a confident wrong answer.
     if (!parsed.success) return { result: refused("malformed"), about: "host" };
-    return { result: parsed.data.result, about: "file" };
+    return {
+      result: parsed.data.result,
+      about: "file",
+      ...(parsed.data.thumbnail === undefined
+        ? {}
+        : { thumbnail: parsed.data.thumbnail }),
+    };
   } catch {
     return { result: refused("unreadable"), about: "host" };
   }
@@ -670,7 +692,11 @@ export async function probeBlob(
   // other host-side answer is this attempt's, not the blob's: storing it would
   // make one bad minute a permanent verdict on a healthy file.
   if (attempt.about === "file") {
-    await writeBlobProbe(database, { ...input, result: attempt.result });
+    await writeBlobProbe(database, {
+      ...input,
+      result: attempt.result,
+      thumbnail: attempt.thumbnail,
+    });
   }
   return attempt.result;
 }

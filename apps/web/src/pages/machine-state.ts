@@ -177,7 +177,12 @@ export function hasReportedInventory(
 }
 
 /** Which rows a filter keeps; "needsAttention" also keeps a machine that has stopped answering. */
-export type MachineFilter = "all" | "needsAttention" | "offline" | "retired";
+export type MachineFilter =
+  | "all"
+  | "needsAttention"
+  | "offline"
+  | "paused"
+  | "retired";
 
 export function machineMatchesFilter(
   machine: MachineFacts,
@@ -187,6 +192,7 @@ export function machineMatchesFilter(
   const badge = machineBadge(machine);
   if (filter === "offline") return badge === "offline";
   if (filter === "retired") return badge === "retired";
+  if (filter === "paused") return badge === "paused" || badge === "finishing";
   return badge === "needsAttention" || badge === "notResponding";
 }
 
@@ -202,4 +208,31 @@ export function formatMachineDate(
     timeStyle: "short",
     timeZone,
   }).format(new Date(value));
+}
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+const RELATIVE_WINDOW_DAYS = 7;
+
+export function machineLastSeen(
+  value: string,
+  locale: string,
+  timeZone: string,
+  now: number,
+): { readonly label: string; readonly exact: string } {
+  const exact = formatMachineDate(value, locale, timeZone, "");
+  const age = now - new Date(value).getTime();
+  if (!(age >= 0) || age > RELATIVE_WINDOW_DAYS * DAY_MS) {
+    return { label: exact, exact };
+  }
+  const format = new Intl.RelativeTimeFormat(locale, {
+    numeric: "auto",
+    style: "short",
+  });
+  const minutes = Math.round(age / 60_000);
+  const label = minutes < 60
+    ? format.format(-minutes, "minute")
+    : minutes < 60 * 24
+    ? format.format(-Math.round(minutes / 60), "hour")
+    : format.format(-Math.round(minutes / (60 * 24)), "day");
+  return { label, exact };
 }

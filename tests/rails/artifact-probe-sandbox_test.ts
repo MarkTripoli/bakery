@@ -170,6 +170,29 @@ Deno.test("the probe launcher refuses anything but one UUID", async () => {
     launcher.workerPermission('{"path":"/blob","sizeBytes":3}', "/checkout"),
     ["--allow-fs-read=/blob"],
   );
+  assertEquals(
+    launcher.workerPermission(
+      '{"path":"/blob","sizeBytes":3,"thumbnail":{"edge":320}}',
+      "/checkout",
+    ),
+    ["--allow-fs-read=/blob", "--allow-child-process"],
+    "only a frame that asks for a thumbnail may start the picture tool",
+  );
+  for (
+    const frame of [
+      '{"path":"/blob","sizeBytes":3,"thumbnail":null}',
+      '{"path":"/blob","sizeBytes":3,"thumbnail":"yes"}',
+      '{"path":"/blob","sizeBytes":3,"thumbnail":{"edge":"320"}}',
+      '{"selfTest":"network","thumbnail":{"edge":320}}',
+    ]
+  ) {
+    assert(
+      !(launcher.workerPermission(frame, "/checkout") ?? []).includes(
+        "--allow-child-process",
+      ),
+      frame,
+    );
+  }
   for (
     const frame of [
       "",
@@ -192,11 +215,15 @@ Deno.test("the probe launcher refuses anything but one UUID", async () => {
   );
   assertEquals(
     source.split("\n").filter((line) => line.includes("--allow-")).length,
-    3,
-    "the module reads plus one permission per question: read a path, write the canary",
+    4,
+    "the module reads plus one permission per question: read a path, write the canary, start the picture tool",
   );
   assert(!source.includes("--allow-net"), "the unit owns the network");
-  assert(!source.includes("--allow-child-process"));
+  assertEquals(
+    source.match(/--allow-child-process/g)?.length,
+    1,
+    "the child-process permission is named once, for the thumbnail frame",
+  );
   assertEquals(source.match(/\bspawn\(/g)?.length, 1);
   assert(source.includes("child.stdin.end(frame)"), "the frame is handed on");
 });

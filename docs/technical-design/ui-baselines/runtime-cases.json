@@ -1681,6 +1681,13 @@
       "context": "desktop-light-fine"
     },
     {
+      "id": "ui.notificationListFrame.contract.desktop-light-fine",
+      "catalogId": "ui.notificationListFrame",
+      "requiredCaseId": "contract",
+      "storyId": "bakery-molecules-notificationlistframe--contract",
+      "context": "desktop-light-fine"
+    },
+    {
       "id": "ui.notificationPageHeader.contract.desktop-light-fine",
       "catalogId": "ui.notificationPageHeader",
       "requiredCaseId": "contract",
@@ -1986,6 +1993,13 @@
       "requiredCaseId": "contract",
       "storyId": "bakery-molecules-presetoption--contract",
       "context": "system-dark"
+    },
+    {
+      "id": "ui.presetTiles.contract.desktop-light-fine",
+      "catalogId": "ui.presetTiles",
+      "requiredCaseId": "contract",
+      "storyId": "bakery-molecules-presettiles--contract",
+      "context": "desktop-light-fine"
     },
     {
       "id": "ui.qrCode.contract.desktop-light-fine",
@@ -2318,6 +2332,13 @@
       "catalogId": "ui.spinner",
       "requiredCaseId": "contract",
       "storyId": "bakery-atoms-spinner--contract",
+      "context": "desktop-light-fine"
+    },
+    {
+      "id": "ui.splitPane.contract.desktop-light-fine",
+      "catalogId": "ui.splitPane",
+      "requiredCaseId": "contract",
+      "storyId": "bakery-organisms-splitpane--contract",
       "context": "desktop-light-fine"
     },
     {

@@ -18,6 +18,8 @@ function Row(
     destination: string;
     minutesAgo?: number;
     state?: "long-text";
+    ticked?: boolean;
+    waiting?: boolean;
   },
 ) {
   return (
@@ -34,6 +36,16 @@ function Row(
           ? { kind: "person", name: "Sam Lee", src: null }
           : { kind: "event", tile: props.kind }}
         href={props.href === undefined ? "#" : props.href}
+        selection={props.ticked === undefined ? undefined : {
+          checked: props.ticked,
+          label: "Select: Repository onboarding",
+          onChange: () => undefined,
+        }}
+        readToggle={props.ticked === undefined ? undefined : {
+          label: props.unread === false ? "Mark unread" : "Mark read",
+          onToggle: () => undefined,
+        }}
+        waitingLabel={props.waiting ? "Waiting for you" : undefined}
         relativeTime={`${props.minutesAgo ?? 5} min ago`}
         exactTime="11 November 2026 at 21:04"
       />
@@ -63,6 +75,22 @@ export const Contract: StoryObj = {
         kind="check"
         highlighted
         headline="Your task finished"
+        destination="Rotate the staging certificates"
+      />
+      <Text>With a tick box and a read switch, ticked:</Text>
+      <Row
+        id="f"
+        ticked
+        headline="Sam Lee mentioned you"
+        destination="Repository onboarding"
+      />
+      <Text>With a tick box, waiting for the person:</Text>
+      <Row
+        id="g"
+        ticked={false}
+        waiting
+        kind="question"
+        headline="Your task is asking a question"
         destination="Rotate the staging certificates"
       />
       <Text>Worst-case long text:</Text>
