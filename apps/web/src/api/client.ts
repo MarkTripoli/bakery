@@ -80,6 +80,8 @@ export type NotificationUndoMarkAllReadResponse =
   ClientOutputMap["NotificationUndoMarkAllReadResult"];
 export type NotificationMarkAllReadResponse =
   ClientOutputMap["NotificationMarkAllReadResult"];
+export type NotificationReadManyResponse =
+  ClientOutputMap["NotificationReadManyResult"];
 export type NotificationCursorQuery = ClientInputMap["NotificationCursorQuery"];
 
 export type WorkerMaintenanceResponse =
@@ -2406,6 +2408,13 @@ export type BakeryApiClient = {
     readonly idempotencyKey?: string;
     readonly signal?: AbortSignal;
   }) => Promise<ApiResult<NotificationMarkAllReadResponse>>;
+  readonly setNotificationsReadMany: (options: {
+    readonly organizationId: string;
+    readonly ids: readonly string[];
+    readonly read: boolean;
+    readonly idempotencyKey?: string;
+    readonly signal?: AbortSignal;
+  }) => Promise<ApiResult<NotificationReadManyResponse>>;
   readonly undoMarkAllNotificationsRead: (options: {
     readonly organizationId: string;
     readonly batchId: string;
@@ -8148,6 +8157,26 @@ export function createBakeryApiClient({
       try {
         const data = await client.actions["notifications.markAllRead"](
           { readBefore: options.readBefore },
+          {
+            signal: options.signal,
+            ...(options.idempotencyKey === undefined
+              ? {}
+              : { idempotencyKey: options.idempotencyKey }),
+          },
+        );
+        return { ok: true, data };
+      } catch (error) {
+        return failed(error);
+      } finally {
+        organizationId = undefined;
+      }
+    },
+
+    async setNotificationsReadMany(options) {
+      organizationId = options.organizationId;
+      try {
+        const data = await client.actions["notifications.setReadMany"](
+          { ids: [...options.ids], read: options.read },
           {
             signal: options.signal,
             ...(options.idempotencyKey === undefined

@@ -1,5 +1,5 @@
 {
-  "revision": "c0a8c4e8616cbd7c73e443884b232b5edef021e303bb2dfe8cc848cc4fdaeedf",
+  "revision": "c265b38db287c9ca69f36e6b185e35ff9a2af046bdcafaea36f579070c019f4b",
   "schemaVersion": 1,
   "owner": "Mark Tripoli",
   "rules": [
@@ -19434,6 +19434,155 @@
       }
     },
     {
+      "id": "ui.presetTiles",
+      "name": "PresetTiles",
+      "description": "Renders a short list of presets as linked tiles in a grid, each with a title, one line, an optional glyph and an optional tag at its foot.",
+      "level": "molecule",
+      "owner": "Mark Tripoli",
+      "storyTitle": "Bakery/Molecules/PresetTiles",
+      "usage": {
+        "whenToUse": "Offer a few built-in presets as tiles that each open their own page, as on the Library Workflows tab.",
+        "whenNotToUse": "Do not use to choose one option of a group; use ui.presetOption. Do not use for a long list or for rows of a table.",
+        "ruleIds": [
+          "ui.semantic-import",
+          "ui.layout-containment",
+          "ui.accessible-control",
+          "ui.translated-copy"
+        ],
+        "alternatives": [
+          {
+            "when": "choosing one preset of a short list",
+            "use": "ui.presetOption"
+          },
+          {
+            "when": "a list of places with a live summary",
+            "use": "ui.settingsIndexRow"
+          }
+        ],
+        "replacesElements": [],
+        "allowedLevels": [
+          "molecule",
+          "organism",
+          "template",
+          "page",
+          "app"
+        ]
+      },
+      "variants": [
+        "grid"
+      ],
+      "states": [
+        "default"
+      ],
+      "themes": [
+        "light",
+        "dark"
+      ],
+      "layoutProfiles": [
+        "sheet",
+        "pane",
+        "rail"
+      ],
+      "pointerProfiles": [
+        "coarse",
+        "fine"
+      ],
+      "requirementIds": [
+        "theme.paired",
+        "layout.reflow",
+        "pointer.independent",
+        "a11y.semantic-focus",
+        "i18n.translated-logical"
+      ],
+      "requiredCases": [
+        {
+          "id": "contract",
+          "description": "Exercises the documented PresetTiles variants and observable states across required contexts.",
+          "variants": [
+            "grid"
+          ],
+          "states": [
+            "default"
+          ],
+          "baselineIds": []
+        }
+      ],
+      "evidenceRefs": [
+        "design.frontend"
+      ],
+      "status": "implemented",
+      "coverage": {
+        "automated": {
+          "theme:light": [
+            "runtime:ui.presetTiles.contract.desktop-light-fine"
+          ],
+          "theme:dark": [
+            "suite:storybook.canonical-dark-axe"
+          ],
+          "layout:sheet": [
+            "suite:storybook.canonical-reflow"
+          ],
+          "layout:pane": [
+            "suite:storybook.canonical-reflow"
+          ],
+          "layout:rail": [
+            "runtime:ui.presetTiles.contract.desktop-light-fine"
+          ],
+          "pointer:fine": [
+            "runtime:ui.presetTiles.contract.desktop-light-fine"
+          ],
+          "pointer:coarse": [
+            "suite:storybook.coarse-targets"
+          ]
+        },
+        "notApplicable": {},
+        "visualContexts": [
+          "desktop-light-fine"
+        ]
+      },
+      "paper": [],
+      "paperAbsentReason": "Designed in the approved 2026-12-07 Library screen and the full-app audit L1, not in Paper; the Paper manifests have no preset tile grid.",
+      "a11y": {
+        "role": "list",
+        "accessibleName": "aria-label",
+        "keyboard": [
+          "Tab moves between tiles",
+          "Enter opens the focused tile"
+        ],
+        "targetSize": "min 44px (coarse pointer)",
+        "notes": "Each tile is one link whose text is its title, line and tag."
+      },
+      "tokens": [
+        "--border",
+        "--border-default",
+        "--card",
+        "--card-foreground",
+        "--card-sheen",
+        "--corner-lg",
+        "--corner-md",
+        "--focus-offset",
+        "--focus-width",
+        "--font-ui",
+        "--frost-card",
+        "--muted-foreground",
+        "--panel-shadow",
+        "--raised",
+        "--space-0",
+        "--space-0-5",
+        "--space-1-5",
+        "--space-2",
+        "--space-3",
+        "--space-4",
+        "--space-5",
+        "--step-body",
+        "--step-body-leading",
+        "--step-weight-medium",
+        "--subtle",
+        "--target-coarse",
+        "--text-small"
+      ]
+    },
+    {
       "id": "ui.taskComposerForm",
       "name": "TaskComposerForm",
       "description": "Asks what the agent should do in one prompt box with files, a repository picker and optional settings, names every server setup reason once, and reports submit, retry and discard intent without owning a request.",
@@ -26497,7 +26646,7 @@
     {
       "id": "ui.notificationRow",
       "name": "NotificationRow",
-      "description": "One notification in the list: who or what it was, what happened, where it happened, and when, with an optional row menu.",
+      "description": "One notification in the list: who or what it was, what happened, where it happened, and when, with an optional tick box, read switch and waiting line.",
       "level": "molecule",
       "owner": "Mark Tripoli",
       "storyTitle": "Bakery/Molecules/NotificationRow",
@@ -26534,11 +26683,12 @@
       "a11y": {
         "accessibleName": "content",
         "keyboard": [
-          "Tab reaches the row link and its menu button; Enter opens the notification"
+          "Tab reaches the tick box, the read switch and the row link; Space ticks, Enter opens the notification"
         ],
         "notes": "Highlighting is a visual outline only; the unread state also carries a hidden word so it is never colour alone."
       },
       "tokens": [
+        "--accent-wash",
         "--border-default",
         "--color-destructive",
         "--color-destructive-surface",
@@ -26550,7 +26700,9 @@
         "--size-avatar-small",
         "--space-1",
         "--space-2",
+        "--target-min",
         "--type-caption",
+        "--warning",
         "--weight-medium"
       ],
       "variants": [
@@ -26562,7 +26714,9 @@
         "unread",
         "highlighted",
         "long-text",
-        "unavailable-destination"
+        "unavailable-destination",
+        "selected",
+        "waiting"
       ],
       "themes": [
         "light",
@@ -26587,7 +26741,7 @@
       "requiredCases": [
         {
           "id": "contract",
-          "description": "Exercises the documented NotificationRow variants and states: a person row and an event row, read and unread, one highlighted after arriving from a link, one with worst-case long text, and one whose destination is unavailable.",
+          "description": "Exercises the documented NotificationRow variants and states: a person row and an event row, read and unread, one highlighted after arriving from a link, one ticked, one waiting for the person, one with worst-case long text, and one whose destination is unavailable.",
           "variants": [
             "person",
             "event"
@@ -26597,7 +26751,9 @@
             "unread",
             "highlighted",
             "long-text",
-            "unavailable-destination"
+            "unavailable-destination",
+            "selected",
+            "waiting"
           ],
           "baselineIds": []
         }
@@ -26980,6 +27136,129 @@
           ],
           "pointer:fine": [
             "runtime:ui.notificationGroups.contract.desktop-light-fine"
+          ],
+          "pointer:coarse": [
+            "suite:storybook.coarse-targets"
+          ]
+        },
+        "notApplicable": {},
+        "visualContexts": [
+          "desktop-light-fine"
+        ]
+      }
+    },
+    {
+      "id": "ui.notificationListFrame",
+      "name": "NotificationListFrame",
+      "description": "The notifications list's frame: a sticky head row with the select-all box and the filter, a selection bar that replaces the filter while rows are ticked, the day groups, and on a phone the same bar docked at the bottom.",
+      "level": "molecule",
+      "owner": "Mark Tripoli",
+      "storyTitle": "Bakery/Molecules/NotificationListFrame",
+      "usage": {
+        "whenToUse": "Wrap a notification list that rows can be ticked in, so the filter, select-all and the bulk actions share one row.",
+        "whenNotToUse": "Use NotificationList for the short list inside the bell popover, where nothing is ticked.",
+        "ruleIds": [
+          "ui.semantic-import",
+          "ui.layout-containment",
+          "ui.accessible-control",
+          "ui.translated-copy"
+        ],
+        "alternatives": [
+          {
+            "when": "The list is the short one inside the bell popover",
+            "use": "ui.notificationList"
+          }
+        ],
+        "replacesElements": [],
+        "allowedLevels": [
+          "molecule",
+          "organism",
+          "template",
+          "page",
+          "app"
+        ]
+      },
+      "paper": [],
+      "paperAbsentReason": "Designed in the #455 UX design comment for the notification surfaces; no Paper frame names it.",
+      "a11y": {
+        "accessibleName": "aria-label",
+        "keyboard": [
+          "Tab reaches the select-all box, the filter and then each row; the selection bar is a toolbar of buttons"
+        ]
+      },
+      "tokens": [
+        "--border-default",
+        "--space-1",
+        "--space-2",
+        "--space-3",
+        "--target-coarse"
+      ],
+      "variants": [
+        "selectable",
+        "plain"
+      ],
+      "states": [
+        "default",
+        "selecting"
+      ],
+      "themes": [
+        "light",
+        "dark"
+      ],
+      "layoutProfiles": [
+        "sheet",
+        "pane",
+        "rail"
+      ],
+      "pointerProfiles": [
+        "coarse",
+        "fine"
+      ],
+      "requirementIds": [
+        "theme.paired",
+        "layout.reflow",
+        "pointer.independent",
+        "a11y.semantic-focus",
+        "i18n.translated-logical"
+      ],
+      "requiredCases": [
+        {
+          "id": "contract",
+          "description": "Exercises the frame idle with a select-all box, with two rows ticked and the selection bar shown, and without a select-all box.",
+          "variants": [
+            "selectable",
+            "plain"
+          ],
+          "states": [
+            "default",
+            "selecting"
+          ],
+          "baselineIds": []
+        }
+      ],
+      "evidenceRefs": [
+        "design.components"
+      ],
+      "status": "implemented",
+      "coverage": {
+        "automated": {
+          "theme:light": [
+            "runtime:ui.notificationListFrame.contract.desktop-light-fine"
+          ],
+          "theme:dark": [
+            "suite:storybook.canonical-dark-axe"
+          ],
+          "layout:sheet": [
+            "suite:storybook.canonical-reflow"
+          ],
+          "layout:pane": [
+            "suite:storybook.canonical-reflow"
+          ],
+          "layout:rail": [
+            "runtime:ui.notificationListFrame.contract.desktop-light-fine"
+          ],
+          "pointer:fine": [
+            "runtime:ui.notificationListFrame.contract.desktop-light-fine"
           ],
           "pointer:coarse": [
             "suite:storybook.coarse-targets"

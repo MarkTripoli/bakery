@@ -79,7 +79,7 @@ export function Checkbox(
           if (inputProps.checked === undefined) {
             setUncontrolledChecked(event.currentTarget.checked);
           }
-          if (mixed) {
+          if (mixed && inputProps.checked === undefined) {
             queueMicrotask(() => {
               if (inputRef.current) inputRef.current.indeterminate = true;
             });
