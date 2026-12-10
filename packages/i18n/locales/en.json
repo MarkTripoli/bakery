@@ -3321,7 +3321,7 @@
   "delivery.duration.daysHours": "{days} d {hours} h",
   "delivery.empty.none.title": "No delivery data yet",
   "delivery.empty.none.body": "Bakery counts merged pull requests once a repository is connected and a task has finished.",
-  "delivery.empty.none.action": "Connect GitHub",
+  "delivery.empty.none.action": "Connect a repository",
   "delivery.empty.period.title": "Nothing was delivered in this period",
   "delivery.empty.period.body": "No pull request was merged and no task was delivered between {from} and {to}.",
   "delivery.empty.period.action": "Show last 30 days",

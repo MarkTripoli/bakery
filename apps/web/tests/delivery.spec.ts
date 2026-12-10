@@ -5,7 +5,7 @@ import {
   test,
 } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
-import { deliveryFixture } from "./helpers/delivery-fixture.ts";
+import { deliveryFixture, series } from "./helpers/delivery-fixture.ts";
 import { registerPageHealth } from "./helpers/page-health.ts";
 import { still } from "./helpers/stills.ts";
 import { MOCK_ORGANIZATION_ID } from "./helpers/mock-session.ts";
@@ -151,6 +151,55 @@ async function accessible(page: Page) {
   const results = await new AxeBuilder({ page }).include("main").analyze();
   expect(results.violations.map((violation) => violation.id)).toEqual([]);
 }
+
+test.describe("desktop: delivery with no repository", () => {
+  test.use({ viewport: { width: 1440, height: 900 } });
+
+  test("says there is no delivery data yet and offers to connect a repository", async ({ page }) => {
+    await deliveryFixture(page);
+    await page.route(
+      (url) => url.pathname === "/v1/metrics",
+      (route) =>
+        route.fulfill({
+          json: series(
+            undefined,
+            new URL(route.request().url()).searchParams.get("metric")!,
+            "count",
+            [],
+            { repositories: [] },
+            true,
+          ),
+        }),
+    );
+    await page.goto("/delivery");
+    await expect(page.getByText("No delivery data yet")).toBeVisible();
+    await expect(
+      page.getByRole("button", { name: "Connect a repository" }),
+    ).toBeVisible();
+    await page.mouse.move(700, 700);
+    await still(page, "delivery-empty");
+    await page.getByRole("button", { name: "Connect a repository" }).click();
+    await expect(page).toHaveURL(/\/projects$/);
+  });
+});
+
+test.describe("wide screen: delivery", () => {
+  test.use({ viewport: { width: 1600, height: 900 } });
+
+  test("the figures sit in a side rail beside the records", async ({ page }) => {
+    await deliveryFixture(page);
+    await page.goto("/delivery");
+    const chart = page.getByTestId("delivery-chart");
+    await expect(chart).toBeVisible();
+    const records = page.getByTestId("delivery-records");
+    await expect(records).toBeVisible();
+    const rail = (await chart.boundingBox())!;
+    const main = (await records.boundingBox())!;
+    expect(rail.x).toBeGreaterThan(main.x + main.width - 1);
+    await page.mouse.move(700, 700);
+    await still(page, "delivery-wide");
+  });
+});
 
 /** The Delivery page (#75): what was delivered, how long a task took, where the time went. */
 for (
