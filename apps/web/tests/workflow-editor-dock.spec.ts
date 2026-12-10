@@ -96,6 +96,7 @@ test("the dock says which version is live, who published it and when", async ({ 
   await open(page, null);
   await expect(dock(page)).toContainText("Version 3 is live");
   await expect(dock(page)).toContainText("Published by Dana Okafor");
+  await dock(page).scrollIntoViewIfNeeded();
   await windowStill(page, "editor-dock-live");
   if (isPhone(page)) {
     await dock(page).getByTestId("editor-dock-card").click();
@@ -131,6 +132,7 @@ test("a dot opens that version read-only and Back to the draft returns", async (
   await expect(page.getByRole("button", { name: "Publish", exact: true }))
     .toHaveCount(0);
   await expect(dot(page, 1)).toHaveAttribute("aria-current", "true");
+  await page.mouse.move(0, 0);
   await windowStill(page, "editor-dock-viewing");
 
   await notice.getByRole("button", { name: "Back to the draft" }).click();
@@ -209,6 +211,7 @@ test("a workflow with only a draft is not live yet", async ({ page }) => {
     "Publish a version to use this workflow.",
   );
   if (!isPhone(page)) await expect(dots(page)).toHaveCount(1);
+  await dock(page).scrollIntoViewIfNeeded();
   await windowStill(page, "editor-dock-not-live");
 });
 
@@ -256,4 +259,27 @@ test("versions that fail to reload say so and offer Try again", async ({ page })
   failing = false;
   await dock(page).getByRole("button", { name: "Try again" }).click();
   await expect(dock(page)).toContainText("Version 1 is live");
+});
+
+test("the dock keeps its dots and actions at 1024 wide", async ({ page }) => {
+  test.skip(isPhone(page), "the tablet width is for windows over 743px");
+  await open(page, { width: 1024, height: 900 });
+  await expect(dock(page)).toContainText("Version 3 is live");
+  await expect(dots(page)).toHaveCount(4);
+  await expect(dock(page).getByRole("button", { name: "History" }))
+    .toBeVisible();
+  await windowStill(page, "editor-dock-1024");
+});
+
+test("a phone opens an older version from the sheet and goes back", async ({ page }) => {
+  test.skip(!isPhone(page), "this is the phone path");
+  await open(page, null);
+  await dock(page).getByTestId("editor-dock-card").click();
+  await page.getByTestId("editor-versions-sheet")
+    .getByRole("link", { name: "View version 1", exact: true }).click();
+  const notice = page.getByTestId("editor-viewing");
+  await expect(notice).toContainText("You're viewing version 1.");
+  await windowStill(page, "editor-dock-viewing");
+  await notice.getByRole("button", { name: "Back to the draft" }).click();
+  await expect(notice).toHaveCount(0);
 });
