@@ -1,4 +1,4 @@
-import type { HTMLAttributes, ReactNode } from "react";
+import { Children, type HTMLAttributes, type ReactNode } from "react";
 import type { SemanticNativeProps } from "../foundations/semantic-native-props.ts";
 import { Icon } from "../atoms/Icon.tsx";
 import { IconGlyph } from "../atoms/IconGlyph.tsx";
@@ -132,7 +132,7 @@ export function StepItem(
           {summary
             ? <div className="ui-step-item__summary">{summary}</div>
             : null}
-          {children
+          {Children.toArray(children).length > 0
             ? <div className="ui-step-item__detail">{children}</div>
             : null}
         </div>
