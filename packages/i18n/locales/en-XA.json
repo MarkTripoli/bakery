@@ -2339,8 +2339,6 @@
   "shell.navigation.group.organization": "⟦Ôŕĝàñïžàŧïôñ ŧë⟧",
   "settings.scim.title": "⟦Ûšëŕ þŕôṽïšïôñïñĝ ŧëš⟧",
   "settings.scim.description": "⟦Àðð àñð ŕëɱôṽë ɱëɱƀëŕš àûŧôɱàŧïçàļļÿ ƒŕôɱ ÿôûŕ ïðëñŧïŧÿ þŕôṽïðëŕ, ûšïñĝ ŠÇÏṀ. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ⟧",
-  "machines.page.subtitle": "⟦{os} · {architecture} · Ļàšŧ šëëñ {time} ŧëšŧ çôþÿ ŧ⟧",
-  "machines.page.subtitleNever": "⟦{os} · {architecture} ŧëšŧŧ⟧",
   "machines.mode.label": "⟦Ŵĥàŧ ŧĥïš ɱàçĥïñë ðôëš ŧëšŧŧ⟧",
   "machines.mode.accepting": "⟦Ŧàķïñĝ ŵôŕķ ŧ⟧",
   "machines.mode.paused": "⟦Þàûšëð…⟧",
@@ -10312,5 +10310,11 @@
   "machines.link.computer": "⟦Çôɱþûŧëŕ…⟧",
   "machines.link.system": "⟦Šÿšŧëɱ…⟧",
   "machines.link.timeLeft": "⟦Çôðë ŵôŕķš ƒôŕ ŧë⟧",
-  "machines.link.minutesLeft": "⟦{minutes, plural, one {# more minute} other {# more minutes}} ŧëšŧ çôþÿ ŧëšŧ çôþÿ⟧"
+  "machines.link.minutesLeft": "⟦{minutes, plural, one {# more minute} other {# more minutes}} ŧëšŧ çôþÿ ŧëšŧ çôþÿ⟧",
+  "machines.page.subtitle": "⟦{os} · {architecture} ŧëšŧŧ⟧",
+  "machines.readout.running": "⟦Ŧàšķš ŕûññïñĝ ŧë⟧",
+  "machines.readout.runningValue": "⟦{running} ôƒ {slots} ŧëšŧ⟧",
+  "machines.readout.checkIn": "⟦Ļàšŧ çĥëçķ-ïñ ŧë⟧",
+  "machines.readout.mode": "⟦Ṁôðë⟧",
+  "machines.tabs.show": "⟦Šĥôŵ: {tab} ŧ⟧"
 }

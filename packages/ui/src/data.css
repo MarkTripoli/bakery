@@ -3112,6 +3112,24 @@
   }
 }
 
+[data-ui-region="machine-readouts"] {
+  padding-block: var(--space-2) var(--space-4);
+}
+[data-ui-region="machine-readouts"] > .ui-stat-tile {
+  flex: 0 0 auto;
+  flex-direction: column-reverse;
+}
+[data-ui-region="machine-readouts"] .ui-stat-tile__value {
+  font: var(--type-heading-hero-compact);
+  font-weight: var(--weight-medium);
+}
+[data-ui-region="machine-readouts"] .ui-stat-tile__label {
+  color: var(--ink-muted);
+  font: var(--text-caption);
+  letter-spacing: var(--tracking-eyebrow);
+  text-transform: uppercase;
+}
+
 /* One bar split into parts, with a key in words. The greys are mixed from the
    foreground token so they follow light and dark; the "not recorded" part is
    hatched, so it reads as absent evidence and not as one more category. */

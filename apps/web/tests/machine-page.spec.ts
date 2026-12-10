@@ -6,6 +6,7 @@ import {
   MOCK_ORGANIZATION_ID,
   mockAuthenticatedSession,
 } from "./helpers/mock-session.ts";
+import { openMachineSection, sectionEntry } from "./helpers/machine-tabs.ts";
 
 // #70 part C1: the machine page says what is wrong in one banner with its one
 // fix, offers the mode control and Retire to administrators, and groups the
@@ -425,8 +426,7 @@ function worker(f: Fixture) {
 
 const banner = (page: Page) => page.getByTestId("machine-problem-banner");
 const openChecks = async (page: Page) => {
-  await page.getByRole("tab", { name: "Checks and software" }).click();
-  await expect(page).toHaveURL(/\/machines\/[^/]+\/checks/);
+  await openMachineSection(page, "Checks and software");
 };
 
 test.describe("machine page: states", () => {
@@ -638,7 +638,7 @@ test.describe("machine page: the one banner", () => {
     await openChecks(page);
     await expect(detail.getByText("No failed checks reported.")).toBeVisible();
     await expect(banner(page)).toHaveCount(0);
-    await page.getByRole("tab", { name: "Overview" }).click();
+    await openMachineSection(page, "Overview");
     // One section about the machine, one line each: no section per fact.
     const about = page.getByTestId("machine-about");
     await expect(about.getByRole("heading", { name: "About this machine" }))
@@ -657,9 +657,9 @@ test.describe("machine page: the one banner", () => {
     await expect(detail.getByRole("heading", { name: "Capacity" })).toHaveCount(
       0,
     );
-    // The line under the name is where it is and when it was last seen, not its status.
-    await expect(detail.getByText(/^Linux · x86_64 · Last seen /))
+    await expect(detail.getByText("Linux · x86_64", { exact: true }))
       .toBeVisible();
+    await expect(detail.getByText("Last check-in")).toBeVisible();
     await expect(detail.getByRole("heading", { name: "Coding agents" }))
       .toBeVisible();
     // The agent banner says why it cannot be signed in yet; the row keeps its badge.
@@ -960,7 +960,7 @@ test.describe("machine page: every check and who retired it", () => {
     await expect(banner(page)).toContainText(
       "1 check failed and 1 could not be run.",
     );
-    await expect(page.getByRole("tab", { name: /Checks and software/ }))
+    await expect(sectionEntry(page, "Checks and software"))
       .toContainText("1 failed");
     await openChecks(page);
     const checks = page.getByTestId("machine-checks");
@@ -999,7 +999,7 @@ test.describe("machine page: mode and Retire", () => {
     // The control shows the server's state, so it changes when the update returns.
     await mode.getByRole("radio", { name: "Paused" }).click({ force: true });
     await expect(banner(page)).toContainText("It keeps the work it has.");
-    await expect(mode.getByRole("status")).toHaveCount(0);
+    await expect(page.getByTestId("machine-mode-note")).toHaveCount(0);
     expect(f.patches).toHaveLength(1);
     expect(f.patches[0]!.postDataJSON()).toEqual({ status: "offline" });
     expect(f.patches[0]!.headers()["if-match"]).toBe('"v1"');
@@ -1012,7 +1012,9 @@ test.describe("machine page: mode and Retire", () => {
     await expect(banner(page)).toHaveCount(0);
     expect(f.patches).toHaveLength(2);
     expect(f.patches[1]!.postDataJSON()).toEqual({ status: "online" });
-    await expect(mode.getByText("Taking work again.")).toBeVisible();
+    await expect(page.getByTestId("machine-mode-note")).toHaveText(
+      "Taking work again.",
+    );
     await expect(mode.getByRole("radio", { name: "Taking work" }))
       .toBeChecked();
   });
@@ -1025,11 +1027,9 @@ test.describe("machine page: mode and Retire", () => {
     await mode.getByRole("radio", { name: "Finish and stop" }).click({
       force: true,
     });
-    await expect(
-      mode.getByText(
-        "Someone else changed this machine. The latest state is shown.",
-      ),
-    ).toBeVisible();
+    await expect(page.getByTestId("machine-mode-note")).toHaveText(
+      "Someone else changed this machine. The latest state is shown.",
+    );
     await expect(mode.getByRole("radio", { name: "Taking work" }))
       .toBeChecked();
   });
@@ -1091,8 +1091,7 @@ test.describe("machine page: mode and Retire", () => {
     );
     await expect(banner(page)).toBeInViewport();
     await expect(banner(page)).toBeFocused();
-    await expect(page.getByTestId("machine-mode").getByRole("status"))
-      .toHaveCount(0);
+    await expect(page.getByTestId("machine-mode-note")).toHaveCount(0);
     expect(f.patches).toHaveLength(1);
     expect(f.patches[0]!.postDataJSON()).toEqual({ status: "draining" });
     expect(f.revokes).toHaveLength(0);

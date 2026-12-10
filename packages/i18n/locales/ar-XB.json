@@ -2336,8 +2336,6 @@
   "shell.navigation.group.organization": "⟪Organization⟫",
   "settings.scim.title": "⟪User provisioning⟫",
   "settings.scim.description": "⟪Add and remove members automatically from your identity provider, using SCIM.⟫",
-  "machines.page.subtitle": "⟪{os} · {architecture} · Last seen {time}⟫",
-  "machines.page.subtitleNever": "⟪{os} · {architecture}⟫",
   "machines.mode.label": "⟪What this machine does⟫",
   "machines.mode.accepting": "⟪Taking work⟫",
   "machines.mode.paused": "⟪Paused⟫",
@@ -10312,5 +10310,11 @@
   "machines.link.computer": "⟪Computer⟫",
   "machines.link.system": "⟪System⟫",
   "machines.link.timeLeft": "⟪Code works for⟫",
-  "machines.link.minutesLeft": "⟪{minutes, plural, one {# more minute} other {# more minutes}}⟫"
+  "machines.link.minutesLeft": "⟪{minutes, plural, one {# more minute} other {# more minutes}}⟫",
+  "machines.page.subtitle": "⟪{os} · {architecture}⟫",
+  "machines.readout.running": "⟪Tasks running⟫",
+  "machines.readout.runningValue": "⟪{running} of {slots}⟫",
+  "machines.readout.checkIn": "⟪Last check-in⟫",
+  "machines.readout.mode": "⟪Mode⟫",
+  "machines.tabs.show": "⟪Show: {tab}⟫"
 }

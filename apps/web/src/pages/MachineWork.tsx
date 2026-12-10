@@ -24,6 +24,7 @@ import {
   workState,
 } from "./machine-work.ts";
 import { LoadingArea } from "../shell/offline-read.tsx";
+import { MachinePanel } from "./MachinePanel.tsx";
 
 export function MachineWork(
   { machineId, slots, occupied, connectivity, lastHeartbeatAt }: {
@@ -271,7 +272,7 @@ export function MachineWork(
   }
 
   return (
-    <UI.Stack gap="spacious" data-testid="machine-work">
+    <MachinePanel title={message("machines.tabs.work")} testId="machine-work">
       <UI.Inline
         gap="spacious"
         data-controls="figures"
@@ -334,6 +335,6 @@ export function MachineWork(
           )
           : null}
       </UI.Stack>
-    </UI.Stack>
+    </MachinePanel>
   );
 }

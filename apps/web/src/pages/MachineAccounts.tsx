@@ -1,7 +1,7 @@
 import type { MessageArguments, MessageKey } from "@bakery/i18n";
 import * as UI from "@bakery/ui";
 import { useNavigate } from "@tanstack/react-router";
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 import { useShellViewport } from "../app/responsive.ts";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 import {
@@ -19,6 +19,7 @@ import { formatMachineDate } from "./machine-state.ts";
 import { AccountMenu } from "./AccountMenu.tsx";
 import { MachineEveryone } from "./MachineEveryone.tsx";
 import { MachineLoading } from "./MachineLoading.tsx";
+import { MachinePanel } from "./MachinePanel.tsx";
 
 export type AccountsRead = "loading" | "failed" | "ready";
 
@@ -56,11 +57,16 @@ export function MachineAccounts(
   const time = (value: string | null) =>
     formatMachineDate(value, locale, timeZone, say("machines.never"));
 
+  const inPanel = (children: ReactNode, testId?: string) => (
+    <MachinePanel title={say("machines.tabs.accounts")} testId={testId}>
+      {children}
+    </MachinePanel>
+  );
   if (read === "loading") {
-    return <MachineLoading label={say("machines.loading")} />;
+    return inPanel(<MachineLoading label={say("machines.loading")} />);
   }
   if (read === "failed") {
-    return (
+    return inPanel(
       <UI.ErrorState
         title={say("machines.accounts.loadFailed")}
         description=""
@@ -69,11 +75,11 @@ export function MachineAccounts(
             {say("machines.accounts.retry")}
           </UI.Button>
         }
-      />
+      />,
     );
   }
   if (lines.length === 0) {
-    return (
+    return inPanel(
       <UI.EmptyState
         span="column"
         title={say("machines.accounts.empty.title")}
@@ -93,7 +99,7 @@ export function MachineAccounts(
             {say("machines.accounts.empty.action")}
           </UI.Button>
         }
-      />
+      />,
     );
   }
 
@@ -192,7 +198,10 @@ export function MachineAccounts(
 
   const everyone = isAdmin && view === "everyone";
   return (
-    <UI.Stack gap="standard" data-testid="machine-accounts">
+    <MachinePanel
+      title={say("machines.tabs.accounts")}
+      testId="machine-accounts"
+    >
       {isAdmin
         ? (
           <UI.SegmentedControl
@@ -424,6 +433,6 @@ export function MachineAccounts(
           </UI.Stack>
         </UI.AlertDialog>
       )}
-    </UI.Stack>
+    </MachinePanel>
   );
 }

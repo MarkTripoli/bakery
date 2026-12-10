@@ -12,6 +12,7 @@ import {
 import { useProtectedScope } from "../app/query-scope-context.tsx";
 import { useShellViewport } from "../app/responsive.ts";
 import { useI18n } from "../i18n/I18nProvider.tsx";
+import { MachinePanel } from "./MachinePanel.tsx";
 import type { AgentRow } from "./machine-agents.ts";
 import { formatMachineDate } from "./MachinesPage.tsx";
 import {
@@ -55,7 +56,9 @@ export function MachineModels(
     retryBindings,
     justAdded,
     signInHref,
+    readOnly = false,
   }: {
+    readonly readOnly?: boolean;
     readonly machineId: string;
     readonly isAdmin: boolean;
     readonly offline: boolean;
@@ -165,11 +168,15 @@ export function MachineModels(
       params: { machineId },
     });
 
+  const canChange = isAdmin && !readOnly;
+  const inPanel = (children: ReactNode) => (
+    <MachinePanel title={say("machines.models.title")}>{children}</MachinePanel>
+  );
   if (read.isPending || isAdmin && bindings.state === "loading") {
-    return <MachineLoading label={say("machines.loading")} />;
+    return inPanel(<MachineLoading label={say("machines.loading")} />);
   }
   if (read.isError || isAdmin && bindings.state === "failed") {
-    return (
+    return inPanel(
       <UI.ErrorState
         title={say("machines.models.loadFailed")}
         description=""
@@ -184,7 +191,7 @@ export function MachineModels(
             {say("machines.models.retry")}
           </UI.Button>
         }
-      />
+      />,
     );
   }
 
@@ -228,17 +235,18 @@ export function MachineModels(
     );
 
   return (
-    <UI.Stack gap="standard" data-testid="machine-models">
-      <UI.Inline variant="trailing">
-        <UI.Text>{say("machines.models.intro")}</UI.Text>
-        {isAdmin && empty === null
-          ? (
-            <UI.Button variant="primary" disabled={offline} onClick={add}>
-              {say("machines.models.add")}
-            </UI.Button>
-          )
-          : null}
-      </UI.Inline>
+    <MachinePanel
+      title={say("machines.models.title")}
+      testId="machine-models"
+      action={canChange && empty === null
+        ? (
+          <UI.Button variant="primary" disabled={offline} onClick={add}>
+            {say("machines.models.add")}
+          </UI.Button>
+        )
+        : undefined}
+    >
+      <UI.Text>{say("machines.models.intro")}</UI.Text>
       {isAdmin ? null : (
         <UI.Text variant="muted">
           {say("machines.models.adminChangeOnly")}
@@ -258,11 +266,13 @@ export function MachineModels(
             span="column"
             title={say("machines.models.empty.title")}
             description={say("machines.models.empty.body")}
-            action={
-              <UI.Button variant="primary" disabled={offline} onClick={add}>
-                {say("machines.models.add")}
-              </UI.Button>
-            }
+            action={canChange
+              ? (
+                <UI.Button variant="primary" disabled={offline} onClick={add}>
+                  {say("machines.models.add")}
+                </UI.Button>
+              )
+              : undefined}
           />
         )
         : empty === "signInFirst"
@@ -271,14 +281,16 @@ export function MachineModels(
             span="column"
             title={say("machines.models.signInFirst.title")}
             description={say("machines.models.signInFirst.body")}
-            action={
-              <UI.Button
-                variant="primary"
-                onClick={() => void navigate({ href: signInHref })}
-              >
-                {say("machines.models.signInFirst.action")}
-              </UI.Button>
-            }
+            action={canChange
+              ? (
+                <UI.Button
+                  variant="primary"
+                  onClick={() => void navigate({ href: signInHref })}
+                >
+                  {say("machines.models.signInFirst.action")}
+                </UI.Button>
+              )
+              : undefined}
           />
         )
         : (
@@ -347,7 +359,7 @@ export function MachineModels(
                             status={
                               <UI.Stack gap="compact">
                                 {stateBadge(row)}
-                                {isAdmin
+                                {canChange
                                   ? (
                                     <UI.Inline variant="end">
                                       {inUse(row)}
@@ -437,7 +449,7 @@ export function MachineModels(
                       header: say("machines.models.col.state"),
                       cell: (row) => stateBadge(row),
                     },
-                    ...(isAdmin
+                    ...(canChange
                       ? [{
                         id: "inUse",
                         width: "8%",
@@ -481,7 +493,7 @@ export function MachineModels(
               : null}
           </>
         )}
-    </UI.Stack>
+    </MachinePanel>
   );
 }
 

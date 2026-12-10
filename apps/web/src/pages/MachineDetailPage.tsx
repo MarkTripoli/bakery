@@ -43,6 +43,7 @@ import { formatMachineDate } from "./MachinesPage.tsx";
 import { NoAccess, useAccessRefusal } from "../app/no-access.tsx";
 import { ShellActiveNavigation, ShellSlot } from "../shell/shell-slots.tsx";
 import { MachineLoading } from "./MachineLoading.tsx";
+import { timeAgo } from "./batches/batch-display.ts";
 import {
   bannerBodyKey,
   bannerTitle,
@@ -54,6 +55,8 @@ import { CodingAgentBanner, useAgentSignIn } from "./CodingAgents.tsx";
 import { MachineAccounts } from "./MachineAccounts.tsx";
 import { MachineModels } from "./MachineModels.tsx";
 import { MachineChecks } from "./MachineChecks.tsx";
+import { MachineTabs } from "./MachineTabs.tsx";
+import { MachinePanel } from "./MachinePanel.tsx";
 import { useSoftwareChange } from "./machine-software-change.ts";
 import { useAgentSettings } from "./machine-agent-settings.ts";
 import { AutoUpdateConfirm } from "./AutoUpdateConfirm.tsx";
@@ -549,6 +552,83 @@ export function MachineDetailPage(
       });
     }
   };
+  const currentMode = workerData
+    ? controlMode(requestedMode(workerData))
+    : null;
+  const modeControl = isAdmin && workerData && currentMode !== null
+    ? (
+      <UI.Stack gap="compact" data-testid="machine-mode">
+        <UI.Inline gap="compact">
+          <UI.Text variant="strong">
+            {message(translate, "machines.mode.label")}
+          </UI.Text>
+          <UI.HelpTip label={message(translate, "machines.mode.helpLabel")}>
+            {message(translate, "machines.mode.help")}
+          </UI.HelpTip>
+        </UI.Inline>
+        <UI.SegmentedControl
+          aria-label={message(translate, "machines.mode.label")}
+          name="machine-mode"
+          variant="inline"
+          state={modeBusy ? "disabled" : undefined}
+          value={currentMode}
+          onChange={(value) => void changeMode(value as MachineMode)}
+          options={MACHINE_MODES.map((mode) => ({
+            value: mode,
+            label: message(translate, `machines.mode.${mode}`),
+            disabled: offline,
+          }))}
+        />
+      </UI.Stack>
+    )
+    : null;
+  const modeNoticeLine = isAdmin && modeNote &&
+      !(modeNote.kind === "saved" && bannerSaysMode)
+    ? (
+      <UI.InlineNotice
+        tone={modeNote.kind === "saved"
+          ? "success"
+          : modeNote.kind === "conflict"
+          ? "warning"
+          : "error"}
+        role="status"
+        data-testid="machine-mode-note"
+      >
+        {modeNote.kind === "saved"
+          ? message(translate, `machines.mode.saved.${modeNote.mode}`)
+          : message(translate, `machines.mode.${modeNote.kind}`)}
+      </UI.InlineNotice>
+    )
+    : null;
+  const readouts = workerData && !missing
+    ? (
+      <UI.Inline gap="spacious" data-ui-region="machine-readouts">
+        {isRetired ? null : (
+          <UI.StatTile
+            label={message(translate, "machines.readout.running")}
+            value={message(translate, "machines.readout.runningValue", {
+              running: workerData.activeAttemptCount,
+              slots: workerData.slots,
+            })}
+          />
+        )}
+        <UI.StatTile
+          label={message(translate, "machines.readout.checkIn")}
+          value={workerData.lastHeartbeatAt
+            ? timeAgo(workerData.lastHeartbeatAt, Date.now(), locale)
+            : message(translate, "machines.never")}
+        />
+        {!isAdmin && currentMode !== null
+          ? (
+            <UI.StatTile
+              label={message(translate, "machines.readout.mode")}
+              value={message(translate, `machines.mode.${currentMode}`)}
+            />
+          )
+          : null}
+      </UI.Inline>
+    )
+    : null;
   return (
     <>
       <ShellActiveNavigation id="machines" />
@@ -569,23 +649,29 @@ export function MachineDetailPage(
         {missing ? null : (
           <UI.PageHeader
             flush
+            heroActions
+            ruled={false}
             variant="list"
             title={machineTitle}
             subtitle={workerData
-              ? message(
-                translate,
-                workerData.lastHeartbeatAt
-                  ? "machines.page.subtitle"
-                  : "machines.page.subtitleNever",
-                {
+              ? isRetired && workerData.retirement
+                ? message(
+                  translate,
+                  workerData.retirement.name
+                    ? "machines.retired.by"
+                    : "machines.retired.on",
+                  {
+                    name: workerData.retirement.name ?? "",
+                    date: formatDate(workerData.retirement.at),
+                  },
+                )
+                : message(translate, "machines.page.subtitle", {
                   os: message(translate, `machines.os.${workerData.os}`),
                   architecture: processorLabel(
                     workerData.os,
                     workerData.architecture,
                   ),
-                  time: formatDate(workerData.lastHeartbeatAt ?? ""),
-                },
-              )
+                })
               : undefined}
             summary={workerData
               ? (
@@ -601,8 +687,11 @@ export function MachineDetailPage(
                 </UI.Badge>
               )
               : null}
+            actions={modeControl}
           />
         )}
+        {readouts}
+        {modeNoticeLine}
         {asyncKindForConnectivity(connectivity) &&
             !(browserOffline && worker.isPending)
           ? (
@@ -745,22 +834,6 @@ export function MachineDetailPage(
                   </UI.AlertBanner>
                 )
                 : null}
-              {isRetired && workerData.retirement
-                ? (
-                  <UI.Text variant="muted">
-                    {message(
-                      translate,
-                      workerData.retirement.name
-                        ? "machines.retired.by"
-                        : "machines.retired.on",
-                      {
-                        name: workerData.retirement.name ?? "",
-                        date: formatDate(workerData.retirement.at),
-                      },
-                    )}
-                  </UI.Text>
-                )
-                : null}
               {tab !== "accounts" && ((!reason && bannerAgent) || signInBanner)
                 ? (
                   <CodingAgentBanner
@@ -801,63 +874,8 @@ export function MachineDetailPage(
                   />
                 )
                 : null}
-              {isAdmin && controlMode(requestedMode(workerData)) !== null
-                ? (
-                  <UI.Stack gap="compact" data-testid="machine-mode">
-                    <UI.Inline gap="compact">
-                      <UI.Text variant="strong">
-                        {message(translate, "machines.mode.label")}
-                      </UI.Text>
-                      <UI.HelpTip
-                        label={message(translate, "machines.mode.helpLabel")}
-                      >
-                        {message(translate, "machines.mode.help")}
-                      </UI.HelpTip>
-                    </UI.Inline>
-                    <UI.SegmentedControl
-                      aria-label={message(translate, "machines.mode.label")}
-                      name="machine-mode"
-                      variant="inline"
-                      state={modeBusy ? "disabled" : undefined}
-                      value={controlMode(requestedMode(workerData)) ??
-                        "accepting"}
-                      onChange={(value) =>
-                        void changeMode(value as MachineMode)}
-                      options={MACHINE_MODES.map((mode) => ({
-                        value: mode,
-                        label: message(translate, `machines.mode.${mode}`),
-                        disabled: offline,
-                      }))}
-                    />
-                    {modeNote &&
-                        !(modeNote.kind === "saved" && bannerSaysMode)
-                      ? (
-                        <UI.InlineNotice
-                          tone={modeNote.kind === "saved"
-                            ? "success"
-                            : modeNote.kind === "conflict"
-                            ? "warning"
-                            : "error"}
-                          role="status"
-                        >
-                          {modeNote.kind === "saved"
-                            ? message(
-                              translate,
-                              `machines.mode.saved.${modeNote.mode}`,
-                            )
-                            : message(
-                              translate,
-                              `machines.mode.${modeNote.kind}`,
-                            )}
-                        </UI.InlineNotice>
-                      )
-                      : null}
-                  </UI.Stack>
-                )
-                : null}
-              <UI.Tabs
+              <MachineTabs
                 aria-label={message(translate, "machines.tabs.label")}
-                variant="route"
                 selectedId={tab}
                 onSelect={(id) =>
                   void navigate(
@@ -924,10 +942,9 @@ export function MachineDetailPage(
                               />
                             )
                             : null}
-                          <UI.SettingsSection
+                          <MachinePanel
                             title={message(translate, "machines.about.title")}
-                            variant="stack"
-                            data-testid="machine-about"
+                            testId="machine-about"
                           >
                             <UI.DescriptionList>
                               <UI.DescriptionItem
@@ -968,16 +985,15 @@ export function MachineDetailPage(
                                 )}
                               />
                             </UI.DescriptionList>
-                          </UI.SettingsSection>
+                          </MachinePanel>
                           {isAdmin && workerData.status !== "revoked"
                             ? (
-                              <UI.SettingsSection
+                              <MachinePanel
                                 title={message(
                                   translate,
                                   "machines.retire.title",
                                 )}
-                                variant="stack"
-                                data-testid="machine-retire"
+                                testId="machine-retire"
                               >
                                 <UI.Text variant="muted">
                                   {message(
@@ -989,7 +1005,7 @@ export function MachineDetailPage(
                                 </UI.Text>
                                 <UI.Inline gap="compact">
                                   <UI.Button
-                                    variant="destructive-outline"
+                                    variant="destructive"
                                     disabled={offline}
                                     onClick={() => {
                                       setRetireFailed(false);
@@ -1100,10 +1116,95 @@ export function MachineDetailPage(
                                       : null}
                                   </UI.Stack>
                                 </UI.AlertDialog>
-                              </UI.SettingsSection>
+                              </MachinePanel>
                             )
                             : null}
                         </UI.Stack>
+                      )
+                      : null,
+                  },
+                  {
+                    id: "work",
+                    label: message(translate, "machines.tabs.work"),
+                    note: needsLook === 0 ? undefined : message(
+                      translate,
+                      needsLookHasMore
+                        ? "machines.tabs.workNeedsLookMore"
+                        : "machines.tabs.workNeedsLook",
+                      { count: needsLook },
+                    ),
+                    badge: needsLook === 0
+                      ? undefined
+                      : (
+                        <UI.Badge tone="warning">
+                          {message(
+                            translate,
+                            needsLookHasMore
+                              ? "machines.tabs.workNeedsLookMore"
+                              : "machines.tabs.workNeedsLook",
+                            { count: needsLook },
+                          )}
+                        </UI.Badge>
+                      ),
+                    content: tab === "work"
+                      ? (
+                        <MachineWork
+                          machineId={machineId}
+                          slots={workerData.slots}
+                          occupied={workerData.activeAttemptCount}
+                          connectivity={workerData.connectivity ?? "stale"}
+                          lastHeartbeatAt={workerData.lastHeartbeatAt}
+                        />
+                      )
+                      : null,
+                  },
+                  {
+                    id: "checks",
+                    label: message(translate, "machines.tabs.checks"),
+                    note: blocking.failed + blocking.unchecked === 0
+                      ? undefined
+                      : message(
+                        translate,
+                        blocking.failed > 0
+                          ? "machines.tabs.checksFailed"
+                          : "machines.tabs.checksUnchecked",
+                        { count: blocking.failed || blocking.unchecked },
+                      ),
+                    badge: blocking.failed + blocking.unchecked === 0
+                      ? undefined
+                      : (
+                        <UI.Badge
+                          tone={blocking.failed > 0 ? "danger" : "warning"}
+                        >
+                          {message(
+                            translate,
+                            blocking.failed > 0
+                              ? "machines.tabs.checksFailed"
+                              : "machines.tabs.checksUnchecked",
+                            { count: blocking.failed || blocking.unchecked },
+                          )}
+                        </UI.Badge>
+                      ),
+                    content: tab === "checks"
+                      ? (
+                        <MachineChecks
+                          blockers={blockers}
+                          noCodingAgent={noCodingAgent}
+                          reported={workerData.checks ?? []}
+                          reachable={workerData.connectivity === "online"}
+                          formatDate={formatDate}
+                          components={components}
+                          componentItems={componentItems}
+                          nextComponentCursor={nextComponentCursor}
+                          componentContinuation={componentContinuation}
+                          onLoadMore={setComponentCursor}
+                          isRetired={isRetired}
+                          focusChecks={focusChecks}
+                          change={softwareChange}
+                          machine={workerData.name}
+                          isAdmin={isAdmin}
+                          offline={machineBadge(workerData) === "offline"}
+                        />
                       )
                       : null,
                   },
@@ -1157,76 +1258,8 @@ export function MachineDetailPage(
                             : { state: "loading" }}
                           retryBindings={() => void providers.refetch()}
                           justAdded={justAdded}
+                          readOnly={isRetired}
                           signInHref={`${MACHINES_HOME}/${machineId}`}
-                        />
-                      )
-                      : null,
-                  },
-                  {
-                    id: "work",
-                    label: message(translate, "machines.tabs.work"),
-                    badge: needsLook === 0
-                      ? undefined
-                      : (
-                        <UI.Badge tone="warning">
-                          {message(
-                            translate,
-                            needsLookHasMore
-                              ? "machines.tabs.workNeedsLookMore"
-                              : "machines.tabs.workNeedsLook",
-                            { count: needsLook },
-                          )}
-                        </UI.Badge>
-                      ),
-                    content: tab === "work"
-                      ? (
-                        <MachineWork
-                          machineId={machineId}
-                          slots={workerData.slots}
-                          occupied={workerData.activeAttemptCount}
-                          connectivity={workerData.connectivity ?? "stale"}
-                          lastHeartbeatAt={workerData.lastHeartbeatAt}
-                        />
-                      )
-                      : null,
-                  },
-                  {
-                    id: "checks",
-                    label: message(translate, "machines.tabs.checks"),
-                    badge: blocking.failed + blocking.unchecked === 0
-                      ? undefined
-                      : (
-                        <UI.Badge
-                          tone={blocking.failed > 0 ? "danger" : "warning"}
-                        >
-                          {message(
-                            translate,
-                            blocking.failed > 0
-                              ? "machines.tabs.checksFailed"
-                              : "machines.tabs.checksUnchecked",
-                            { count: blocking.failed || blocking.unchecked },
-                          )}
-                        </UI.Badge>
-                      ),
-                    content: tab === "checks"
-                      ? (
-                        <MachineChecks
-                          blockers={blockers}
-                          noCodingAgent={noCodingAgent}
-                          reported={workerData.checks ?? []}
-                          reachable={workerData.connectivity === "online"}
-                          formatDate={formatDate}
-                          components={components}
-                          componentItems={componentItems}
-                          nextComponentCursor={nextComponentCursor}
-                          componentContinuation={componentContinuation}
-                          onLoadMore={setComponentCursor}
-                          isRetired={isRetired}
-                          focusChecks={focusChecks}
-                          change={softwareChange}
-                          machine={workerData.name}
-                          isAdmin={isAdmin}
-                          offline={machineBadge(workerData) === "offline"}
                         />
                       )
                       : null,
