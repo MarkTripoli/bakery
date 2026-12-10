@@ -4742,6 +4742,25 @@ export function outputStreamsQueryOptions(
   });
 }
 
+export function stepSessionsQueryOptions(
+  client: Pick<BakeryApiClient, "sessions">,
+  scope: ApiScope,
+  runStepId: string,
+) {
+  return queryOptions({
+    queryKey: protectedQueryKey(scope, "sessions.list", { runStepId }),
+    queryFn: async ({ signal }) => {
+      if (!scope.organizationId) {
+        throw { kind: "invalid-response", status: 0 } satisfies ApiFailure;
+      }
+      return unwrap(
+        await client.sessions.list(scope.organizationId, runStepId, signal),
+      );
+    },
+    retry: retryNetworkOnce,
+  });
+}
+
 export function archivedStepOutputQueryOptions(
   client: Pick<BakeryApiClient, "output">,
   scope: ApiScope,
