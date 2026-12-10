@@ -8214,6 +8214,8 @@
   "notifications.bulk.selected": "{count} selected",
   "notifications.bulk.clear": "Clear selection",
   "notifications.bulk.offline": "You are offline.",
+  "notifications.bulk.noneRead": "None of the selected are read.",
+  "notifications.bulk.noneUnread": "None of the selected are unread.",
   "notifications.bulk.doneUnread": "Marked {count} unread.",
   "notifications.bulk.failedRead": "Couldn't mark {count, plural, one {# notification} other {# notifications}} read. Try again.",
   "notifications.bulk.failedUnread": "Couldn't mark {count, plural, one {# notification} other {# notifications}} unread. Try again.",

@@ -156,12 +156,18 @@ export function NotificationRow(
           {unread ? <VisuallyHidden>{unreadLabel}</VisuallyHidden> : null}
           {headline}
         </span>
-        <span
-          className="ui-notification-row__destination"
-          data-rail="truncation-allowed"
-          data-ui-part="notificationDestination"
-        >
-          {destination}
+        <span className="ui-notification-row__line">
+          <span
+            className="ui-notification-row__destination"
+            data-rail="truncation-allowed"
+            data-ui-part="notificationDestination"
+          >
+            {destination}
+          </span>
+          <span aria-hidden="true" className="ui-notification-row__when">
+            {" · "}
+            {relativeTime}
+          </span>
         </span>
         {waitingLabel === undefined ? null : (
           <span

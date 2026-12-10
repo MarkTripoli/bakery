@@ -368,8 +368,10 @@ for (
     test("times read in words from the translations", async ({ page }) => {
       await inboxFixture(page);
       await page.goto("/notifications");
-      await expect(page.getByText("5 min ago").first()).toBeVisible();
-      await expect(page.getByText("45 min ago").first()).toBeVisible();
+      await expect(page.getByText("5 min ago").locator("visible=true").first())
+        .toBeVisible();
+      await expect(page.getByText("45 min ago").locator("visible=true").first())
+        .toBeVisible();
       await page.mouse.move(700, 700);
       await still(page, "notifications-all");
     });

@@ -10177,5 +10177,7 @@
   "notifications.bulk.offline": "⟦Ÿôû àŕë ôƒƒļïñë. ŧëš⟧",
   "notifications.bulk.doneUnread": "⟦Ṁàŕķëð {count} ûñŕëàð. ŧëšŧŧ⟧",
   "notifications.bulk.failedRead": "⟦Çôûļðñ'ŧ ɱàŕķ {count, plural, one {# notification} other {# notifications}} ŕëàð. Ŧŕÿ àĝàïñ. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿŧ⟧",
-  "notifications.bulk.failedUnread": "⟦Çôûļðñ'ŧ ɱàŕķ {count, plural, one {# notification} other {# notifications}} ûñŕëàð. Ŧŕÿ àĝàïñ. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿŧ⟧"
+  "notifications.bulk.failedUnread": "⟦Çôûļðñ'ŧ ɱàŕķ {count, plural, one {# notification} other {# notifications}} ûñŕëàð. Ŧŕÿ àĝàïñ. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿŧ⟧",
+  "notifications.bulk.noneRead": "⟦Ñôñë ôƒ ŧĥë šëļëçŧëð àŕë ŕëàð. ŧëšŧ çôþ⟧",
+  "notifications.bulk.noneUnread": "⟦Ñôñë ôƒ ŧĥë šëļëçŧëð àŕë ûñŕëàð. ŧëšŧ çôþÿ⟧"
 }

@@ -17,6 +17,7 @@ import type { NotificationResponse } from "../api/client.ts";
 import { useProtectedScope } from "../app/query-scope-context.tsx";
 import { NoAccess, useAccessRefusal } from "../app/no-access.tsx";
 import { useI18n } from "../i18n/I18nProvider.tsx";
+import { useShellViewport } from "../app/responsive.ts";
 import { MarkAllReadToast } from "./MarkAllReadToast.tsx";
 import { NotificationsList } from "./NotificationsList.tsx";
 import { useMarkAllRead } from "./useMarkAllRead.ts";
@@ -51,6 +52,7 @@ export function NotificationsPage(
   }: NotificationsPageProps,
 ) {
   const { translate } = useI18n();
+  const phone = useShellViewport() === "phone";
   const client = useBakeryApi();
   const scope = useProtectedScope();
   const queryClient = useQueryClient();
@@ -242,9 +244,24 @@ export function NotificationsPage(
   const canMarkRead = selectedRows.some((row) => !row.read);
   const canMarkUnread = selectedRows.some((row) => row.read);
 
+  const markAllButton = hasUnread
+    ? (
+      <UI.Button
+        disabled={marking}
+        onClick={() => void markAllRead()}
+        variant={phone ? "quiet" : "secondary"}
+      >
+        {marking
+          ? translate("notifications.markAllRead.running")
+          : translate("notifications.markAllRead")}
+      </UI.Button>
+    )
+    : null;
+
   const heading = (
     <UI.NotificationPageHeader>
       <UI.Heading level="page">{translate("notifications.title")}</UI.Heading>
+      {phone ? markAllButton : null}
     </UI.NotificationPageHeader>
   );
 
@@ -273,19 +290,7 @@ export function NotificationsPage(
         selectedId={view}
         tabs={tabs}
       />
-      {hasUnread
-        ? (
-          <UI.Button
-            disabled={marking}
-            onClick={() => void markAllRead()}
-            variant="secondary"
-          >
-            {marking
-              ? translate("notifications.markAllRead.running")
-              : translate("notifications.markAllRead")}
-          </UI.Button>
-        )
-        : null}
+      {phone ? null : markAllButton}
     </>
   );
 
@@ -293,30 +298,48 @@ export function NotificationsPage(
     label: string,
     allowed: boolean,
     read: boolean,
-  ) => (
-    <UI.Tooltip
-      content={offline ? translate("notifications.bulk.offline") : label}
-    >
+    reason: string,
+  ) => {
+    const button = (
       <UI.Button
         disabled={marking || offline || !allowed}
         onClick={() => void markSelected(read)}
         variant="secondary"
       >
+        <span
+          aria-hidden="true"
+          className="ui-notification-frame__mark"
+          data-open={read ? undefined : "true"}
+        />
         {label}
       </UI.Button>
-    </UI.Tooltip>
-  );
+    );
+    const why = offline
+      ? translate("notifications.bulk.offline")
+      : allowed
+      ? null
+      : reason;
+    return why === null
+      ? button
+      : <UI.Tooltip content={why}>{button}</UI.Tooltip>;
+  };
 
   const selection = selected.size === 0 ? undefined : (
     <>
       <UI.Text>
         {translate("notifications.bulk.selected", { count: selected.size })}
       </UI.Text>
-      {bulkButton(translate("notifications.row.markRead"), canMarkRead, true)}
+      {bulkButton(
+        translate("notifications.row.markRead"),
+        canMarkRead,
+        true,
+        translate("notifications.bulk.noneUnread"),
+      )}
       {bulkButton(
         translate("notifications.row.markUnread"),
         canMarkUnread,
         false,
+        translate("notifications.bulk.noneRead"),
       )}
       <UI.Tooltip content={translate("notifications.bulk.clear")}>
         <UI.IconButton
