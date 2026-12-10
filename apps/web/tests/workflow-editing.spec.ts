@@ -88,7 +88,11 @@ test("on a phone a floating message never hides the last step's +", async ({ pag
     await page.mouse.wheel(0, 4000);
     const add = (await lastAdd.boundingBox())!;
     const shown = (await message.boundingBox())!;
-    return add.y + add.height <= shown.y;
+    const clear = add.y + add.height <= shown.y ||
+      add.y >= shown.y + shown.height;
+    const inView = add.y >= 0 &&
+      add.y + add.height <= page.viewportSize()!.height;
+    return clear && inView;
   }).toBe(true);
   await still(page, "editor-toast-room");
 });
