@@ -20,7 +20,6 @@ import {
 import { rememberReturnTo, safeSessionStorage } from "../app/auth-return.ts";
 import { SIGN_IN_PATH } from "../app/auth-required.tsx";
 import { useI18n } from "../i18n/I18nProvider.tsx";
-import { InvitationContextCard } from "../screens/InvitationContextCard.tsx";
 import { InvitationScreen } from "../screens/InvitationScreen.tsx";
 import {
   REGISTER_NAME_FIELD_ID,
@@ -147,7 +146,7 @@ export function RegisterPage(
 
   if (preview.isPending) {
     return (
-      <UI.AuthEntry variant="context">
+      <UI.AuthEntry>
         <UI.Stack data-testid="register-loading" gap="spacious">
           <LoadingArea>
             <UI.Heading level="page" tabIndex={-1}>
@@ -162,7 +161,7 @@ export function RegisterPage(
 
   if (invitation === null) {
     return (
-      <UI.AuthEntry variant="context">
+      <UI.AuthEntry>
         <UI.ErrorState
           action={
             <UI.Button onClick={() => void preview.refetch()}>
@@ -195,15 +194,9 @@ export function RegisterPage(
 
   return (
     <RegisterScreen
-      context={
-        <InvitationContextCard
-          inviterDisplayName={invitation.inviterDisplayName}
-          organizationName={invitation.organizationName}
-          role={invitation.role}
-        />
-      }
       email={invitation.email}
       failure={conflict ? null : failure}
+      invitation={invitation}
       name={name}
       nameInvalid={nameInvalid}
       notice={conflict ? "auth.signUp.accountExists" : null}

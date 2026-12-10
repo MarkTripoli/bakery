@@ -37,9 +37,10 @@ body {
   /* The panel centres when it fits; taller than the window it starts at the top and the page scrolls. */
   place-items: start center;
   overflow-y: auto;
-  background: var(--color-canvas);
+  background-color: var(--color-canvas);
+  background-image: var(--ambient);
   color: var(--color-fg);
-  font: var(--type-body);
+  font: var(--type-auth-body);
 }
 
 /* The wrapper takes no part in layout: the panel, or the dialog's scrim, is the grid item. */
@@ -56,33 +57,91 @@ body {
   white-space: nowrap;
 }
 
+:root {
+  --panel-inline-size: 400px;
+}
+
+.column {
+  box-sizing: border-box;
+  margin-block: auto;
+  inline-size: var(--panel-inline-size);
+  padding-block: var(--space-6);
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--space-6);
+}
+
+.brand {
+  align-self: center;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--color-fg);
+  font: var(--type-heading-subsection);
+}
+
+.brand__mark {
+  flex: none;
+  inline-size: var(--space-6);
+  block-size: var(--space-6);
+  background: url("./brand/mark-light.svg") center / contain no-repeat;
+}
+
+[data-theme="dark"] .brand__mark {
+  background-image: url("./brand/mark-dark.svg");
+}
+
 .panel {
   box-sizing: border-box;
   margin-block: auto;
-  inline-size: 420px;
+  inline-size: var(--panel-inline-size);
   padding: var(--space-8);
   display: flex;
   flex-direction: column;
-  gap: var(--space-4);
+  gap: var(--space-5);
   background: var(--color-surface);
   border: var(--border-default) solid var(--color-border);
-  border-radius: var(--radius-overlay);
+  border-radius: var(--corner-xl);
+}
+
+.column > .panel {
+  inline-size: 100%;
+  margin-block: 0;
 }
 
 .panel__notice {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
   margin: 0;
-  padding: var(--space-3);
-  background: var(--color-surface-subtle);
-  border-radius: var(--radius-control);
-  font: var(--type-notice);
-  color: var(--color-fg-muted);
+  padding-block: var(--space-2-5);
+  padding-inline: var(--space-3);
+  background: var(--muted);
+  border-radius: var(--radius-md);
+  font: var(--type-body);
+  color: var(--ink-secondary);
+}
+
+.panel__notice-icon {
+  flex: none;
+  inline-size: var(--space-5);
+  block-size: var(--space-5);
+  fill: none;
+  stroke: var(--accent-fill);
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+
+.panel__notice-text {
+  flex: 1;
+  min-inline-size: 0;
   overflow-wrap: anywhere;
 }
 
 .panel__heading {
   margin: 0;
   font: var(--type-heading-page);
-  text-wrap: balance;
   overflow-wrap: anywhere;
 }
 
@@ -165,24 +224,27 @@ body {
 .btn {
   box-sizing: border-box;
   inline-size: 100%;
-  min-block-size: var(--size-control);
+  min-block-size: var(--size-row);
   padding: 0 var(--space-4);
   font: var(--type-auth-button);
-  color: var(--color-fg);
-  background: var(--color-surface);
-  border: var(--border-default) solid var(--color-control-border);
+  color: var(--ink-strong);
+  background: var(--muted);
+  border: none;
   border-radius: var(--radius-control);
   cursor: pointer;
 }
 
-.btn--primary {
-  color: var(--color-primary-foreground);
-  background: var(--color-primary);
-  border-color: var(--color-primary);
+.btn:hover:not(:disabled) {
+  background: var(--accent-wash);
 }
 
-.btn--primary:hover {
-  background: var(--color-primary-hover);
+.btn--primary {
+  color: var(--accent-ink);
+  background: var(--accent-fill);
+}
+
+.btn--primary:hover:not(:disabled) {
+  background: var(--accent-hover);
 }
 
 .btn:disabled {
@@ -190,16 +252,18 @@ body {
   cursor: default;
 }
 
-/* Under 480 wide the panel fills the window and the buttons are 44 high. */
 @media (max-width: 479px) {
+  .column {
+    inline-size: calc(100% - var(--space-8));
+  }
+
   .panel {
-    /* The window's width less 16 on each side. */
     inline-size: calc(100% - var(--space-8));
     padding: var(--space-6);
   }
 
-  .btn {
-    min-block-size: 44px;
+  .column > .panel {
+    inline-size: 100%;
   }
 }
 
@@ -261,7 +325,7 @@ body {
   margin: 0;
   inline-size: var(--size-checkbox);
   block-size: var(--size-checkbox);
-  accent-color: var(--color-primary);
+  accent-color: var(--accent-fill);
 }
 
 .chooser__label {
@@ -304,7 +368,7 @@ body {
 .chooser__box {
   box-sizing: border-box;
   inline-size: 100%;
-  min-block-size: var(--size-control);
+  min-block-size: var(--size-row);
   padding: 0 var(--space-3);
   font: var(--type-body);
   color: var(--color-fg);
@@ -334,10 +398,6 @@ body {
     flex-direction: column;
     align-items: flex-start;
     gap: var(--space-1);
-  }
-
-  .chooser__box {
-    min-block-size: 44px;
   }
 }
 
@@ -369,6 +429,6 @@ body {
 
   .buttons--dialog .btn {
     inline-size: 100%;
-    min-block-size: 44px;
+    min-block-size: var(--size-row);
   }
 }

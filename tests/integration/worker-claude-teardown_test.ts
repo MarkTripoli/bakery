@@ -106,6 +106,7 @@ async function runTeardownScenario(
     let closeRouteResponses = 0;
     const nonOkRoutes: string[] = [];
     let successfulResultPosts = 0;
+    let resultRequested = false;
     const supervisorRef: { current?: WorkerSupervisor } = {};
     const client = new WorkerApiClient({
       baseUrl: fixture.config.publicBaseUrl,
@@ -113,6 +114,7 @@ async function runTeardownScenario(
       requestTimeoutMs: 2_000,
       fetcher: async (input, init) => {
         const path = new URL(String(input)).pathname;
+        if (path.endsWith("/result")) resultRequested = true;
         const request = new Request(
           new URL(String(input), fixture.config.publicBaseUrl),
           {
@@ -163,7 +165,11 @@ async function runTeardownScenario(
             },
           });
         }
-        if (!response.ok) nonOkRoutes.push(`${path}:${response.status}`);
+        const fencedRenewalAfterResult = path.endsWith("/lease-renewals") &&
+          response.status === 409 && resultRequested;
+        if (!response.ok && !fencedRenewalAfterResult) {
+          nonOkRoutes.push(`${path}:${response.status}`);
+        }
         if (path.endsWith("/result") && response.ok) {
           successfulResultPosts++;
           setTimeout(() => {

@@ -182,66 +182,65 @@ test.describe("Storybook coarse controls", () => {
     expect(fontFamily).toContain("Geist Mono");
   });
 
-  test("keeps the brand pane split and context card width bound across breakpoints", async ({ page }) => {
+  test("keeps one centred card under a header row across breakpoints", async ({ page }) => {
     for (const direction of ["ltr", "rtl"] as const) {
       await openByTitle(
         page,
         "Bakery/Templates/AuthEntry",
         `direction:${direction}`,
       );
-      for (const width of [700, 900, 1440]) {
+      for (const width of [390, 900, 1440]) {
         await page.setViewportSize({ width, height: 900 });
-        const brand = await page.locator(".ui-auth-entry--brand").first()
-          .evaluate((entry) => {
+        const entries = await page.locator(".ui-auth-entry").evaluateAll((
+          nodes,
+        ) =>
+          nodes.map((entry) => {
             const rect = entry.getBoundingClientRect();
-            const pane = entry.querySelector(".ui-auth-entry__brand-pane");
-            const formPane = entry.querySelector(".ui-auth-entry__form-pane")!;
-            const content = formPane.querySelector(".ui-auth-entry__content")!;
-            const form = content.lastElementChild!;
-            const formRect = form.getBoundingClientRect();
-            const contentRect = content.getBoundingClientRect();
-            const paneVisible = pane !== null &&
-              getComputedStyle(pane).display !== "none";
+            const header = entry.querySelector(".ui-auth-entry__header")!;
+            const column = entry.querySelector(".ui-auth-entry__column")!;
+            const columnRect = column.getBoundingClientRect();
+            const headerRect = header.getBoundingClientRect();
+            const columnStyle = getComputedStyle(column);
+            const brand = column.querySelector(".ui-auth-entry__brand")!;
+            const card = column.querySelector(".ui-panel")!;
+            const brandRect = brand.getBoundingClientRect();
+            const cardRect = card.getBoundingClientRect();
+            const columnContentWidth = columnRect.width -
+              parseFloat(columnStyle.paddingLeft) -
+              parseFloat(columnStyle.paddingRight);
             return {
-              display: getComputedStyle(entry).display,
-              paneVisible,
-              paneWidth: paneVisible ? pane!.getBoundingClientRect().width : 0,
-              rectWidth: rect.width,
-              formWidth: formRect.width,
-              formCentred: Math.abs(
-                (formRect.left + formRect.right) / 2 -
-                  (contentRect.left + contentRect.right) / 2,
+              brandPanes: entry.querySelectorAll(
+                ".ui-auth-entry__brand-pane, .ui-auth-entry__steps",
+              ).length,
+              columnWidth: columnContentWidth,
+              gutter: parseFloat(columnStyle.paddingLeft),
+              entryWidth: rect.width,
+              columnCentred: Math.abs(
+                (columnRect.left + columnRect.right) / 2 -
+                  (rect.left + rect.right) / 2,
               ),
+              columnBelowHeader: columnRect.top >= headerRect.bottom,
+              headerBorder: getComputedStyle(header).borderBottomWidth,
+              brandAboveCard: brandRect.bottom <= cardRect.top,
+              cardWidth: cardRect.width,
             };
-          });
+          })
+        );
         const label = `${direction}/${width}`;
-        if (width < 744) {
-          // auth.css:13 — the brand pane hides and the layout collapses to
-          // a single column below the phone breakpoint.
-          expect(brand.display, label).toBe("block");
-          expect(brand.paneVisible, label).toBe(false);
-        } else {
-          // auth.css:9 — the 44%/56% split holds unchanged through the
-          // tablet band; only spacing tightens (auth.css:12).
-          expect(brand.display, label).toBe("grid");
-          expect(brand.paneVisible, label).toBe(true);
-          expect(brand.paneWidth, label).toBeCloseTo(brand.rectWidth * 0.44, 0);
+        expect(entries.length, label).toBe(2);
+        for (const entry of entries) {
+          expect(entry.brandPanes, label).toBe(0);
+          expect(entry.brandAboveCard, label).toBe(true);
+          expect(entry.headerBorder, label).toBe("0px");
+          expect(entry.columnBelowHeader, label).toBe(true);
+          expect(entry.columnWidth, label).toBeLessThanOrEqual(416);
+          expect(entry.columnWidth, label).toBeGreaterThanOrEqual(
+            Math.min(entry.entryWidth - 2 * entry.gutter, 416) - 1,
+          );
+          expect(Math.abs(entry.cardWidth - entry.columnWidth), label)
+            .toBeLessThanOrEqual(1);
+          expect(entry.columnCentred, label).toBeLessThan(1);
         }
-        expect(brand.formWidth, label).toBeGreaterThanOrEqual(
-          Math.min(width - 40, 380),
-        );
-        expect(brand.formCentred, label).toBeLessThan(1);
-
-        const context = await page.locator(".ui-auth-entry--context").first()
-          .evaluate((entry) => {
-            const shell = entry.querySelector(".ui-auth-entry__context-shell")!;
-            return { width: shell.getBoundingClientRect().width };
-          });
-        // auth.css:10/13 — the context card never exceeds 740px and shrinks
-        // to the viewport below that, regardless of direction.
-        expect(context.width, `${label}/context`).toBeLessThanOrEqual(
-          Math.min(740, width) + 1,
-        );
       }
     }
   });

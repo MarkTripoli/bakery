@@ -3,7 +3,7 @@ import type { MouseEventHandler, ReactNode } from "react";
 import type { MessageKey } from "@bakery/i18n";
 import * as UI from "@bakery/ui";
 import { useI18n } from "../i18n/I18nProvider.tsx";
-import { useAuthBrandProps } from "./auth-brand.tsx";
+import { useAuthEntryProps } from "./auth-brand.tsx";
 
 /** `focusFirstInvalidField` targets these; the page and the screen agree. */
 export const SIGN_IN_EMAIL_FIELD_ID = "sign-in-email";
@@ -20,13 +20,7 @@ export const SIGN_IN_PASSWORD_FIELD_ID = "sign-in-password";
 export type SignInScreenState = "form" | "continuation-failed" | "expired";
 
 export type SignInScreenProps = {
-  /**
-   * `brand` is `/sign-in`; `context` is the `?invitation=` deep link, whose
-   * left column is supplied through `context`.
-   */
   readonly variant: "brand" | "context";
-  /** Context-variant summary column (the invitation card). */
-  readonly context?: ReactNode;
   readonly state: SignInScreenState;
   /** Interactive pages own recovery focus; standalone presenters leave it alone. */
   readonly focusRecoveryHeading?: boolean;
@@ -55,7 +49,13 @@ export type SignInScreenProps = {
   /** Submit is disabled, `aria-busy`, and reads "Working…". */
   readonly pending?: boolean;
   readonly title?: MessageKey;
+  readonly titleParams?: Readonly<Record<string, string>>;
   readonly description?: MessageKey;
+  readonly descriptionText?: string;
+  readonly onPasskeySignIn?: () => void;
+  readonly passkeyPending?: boolean;
+  readonly passkeyFailure?: MessageKey | null;
+  readonly offline?: boolean;
   readonly submitLabel?: MessageKey;
   /** Replaces the "No account?" line (the invitation variant's own link). */
   readonly footer?: ReactNode;
@@ -91,8 +91,8 @@ const CONTINUATION_COPY = {
  */
 export function SignInScreen(
   {
-    context,
     description = "auth.signIn.description",
+    descriptionText,
     email,
     emailError = "problems.VALIDATION_FAILED.title",
     emailInvalid = false,
@@ -104,9 +104,11 @@ export function SignInScreen(
     forgotPasswordHref = "/sign-in/forgot-password",
     footer,
     notice = null,
+    offline = false,
     onBackToSignIn,
     onEmailChange,
     onForgotPassword,
+    onPasskeySignIn,
     onPasswordChange,
     onRegister,
     onRetry,
@@ -117,17 +119,20 @@ export function SignInScreen(
     passwordError = "auth.signIn.passwordRequired",
     passwordErrorParams,
     passwordInvalid = false,
+    passkeyFailure = null,
+    passkeyPending = false,
     pending = false,
     registerHref,
     returnKept = false,
     state,
     submitLabel = "auth.signIn.submit",
     title = "auth.signIn.title",
+    titleParams,
     variant,
   }: SignInScreenProps,
 ) {
   const { translate } = useI18n();
-  const brand = useAuthBrandProps();
+  const entry = useAuthEntryProps();
 
   useEffect(() => {
     if (!focusRecoveryHeading || state === "form") return;
@@ -138,7 +143,7 @@ export function SignInScreen(
 
   if (state === "expired") {
     return (
-      <UI.AuthEntry {...brand} variant="brand">
+      <UI.AuthEntry {...entry}>
         <UI.AuthHeading
           data-testid="sign-in-expired"
           description={translate("auth.sessionExpired.description")}
@@ -169,7 +174,7 @@ export function SignInScreen(
 
   if (state !== "form") {
     return (
-      <UI.AuthEntry {...brand} variant="brand">
+      <UI.AuthEntry {...entry}>
         <UI.AuthHeading
           data-testid={`sign-in-${state}`}
           description={translate(CONTINUATION_COPY.description)}
@@ -195,21 +200,51 @@ export function SignInScreen(
   }
 
   return (
-    <UI.AuthEntry
-      {...brand}
-      context={variant === "context" ? context : undefined}
-      variant={variant}
-    >
+    <UI.AuthEntry {...entry}>
       <UI.AuthHeading
         data-testid={variant === "context" ? "sign-in-invite" : "sign-in"}
-        description={translate(description)}
-        title={translate(title)}
+        description={descriptionText ?? translate(description)}
+        title={translate(title, titleParams)}
       />
       {notice
         ? (
           <UI.InlineNotice tone="information">
             {translate(notice)}
           </UI.InlineNotice>
+        )
+        : null}
+      {onPasskeySignIn
+        ? (
+          <>
+            {passkeyFailure
+              ? (
+                <UI.InlineNotice
+                  data-testid="sign-in-passkey-failure"
+                  tone="error"
+                >
+                  {translate(passkeyFailure)}
+                </UI.InlineNotice>
+              )
+              : null}
+            <UI.Button
+              data-testid="sign-in-passkey"
+              disabled={pending || offline}
+              loading={passkeyPending}
+              onClick={onPasskeySignIn}
+              variant="secondary"
+            >
+              <UI.IconGlyph name="lock" />
+              {translate(
+                passkeyPending
+                  ? "auth.signIn.passkeyPending"
+                  : "auth.signIn.passkey",
+              )}
+            </UI.Button>
+            <UI.Divider
+              data-testid="sign-in-password-divider"
+              label={translate("auth.signIn.passwordDivider")}
+            />
+          </>
         )
         : null}
       <form
@@ -247,16 +282,6 @@ export function SignInScreen(
               : undefined}
             htmlFor={SIGN_IN_PASSWORD_FIELD_ID}
             label={translate("auth.signIn.password")}
-            labelEnd={
-              <UI.Link
-                data-testid="sign-in-forgot-password"
-                href={forgotPasswordHref}
-                onClick={onForgotPassword}
-                variant="sentence"
-              >
-                {translate("auth.signIn.forgotPassword")}
-              </UI.Link>
-            }
           >
             <UI.PasswordInput
               autoComplete="current-password"
@@ -282,6 +307,7 @@ export function SignInScreen(
             : null}
           <UI.Button
             data-testid="sign-in-submit"
+            disabled={passkeyPending || offline}
             loading={pending}
             type="submit"
           >
@@ -289,14 +315,24 @@ export function SignInScreen(
           </UI.Button>
         </UI.Stack>
       </form>
-      {footer ?? (
-        <UI.Text variant="hint">
-          {translate("auth.signIn.noAccount")}{" "}
-          <UI.Link href={registerHref} onClick={onRegister}>
-            {translate("auth.signIn.howToGetOne")}
-          </UI.Link>
-        </UI.Text>
-      )}
+      <UI.Inline variant="between">
+        <UI.Link
+          data-testid="sign-in-forgot-password"
+          href={forgotPasswordHref}
+          onClick={onForgotPassword}
+          variant="sentence"
+        >
+          {translate("auth.signIn.forgotPassword")}
+        </UI.Link>
+        {footer ?? (
+          <UI.Text variant="hint">
+            {translate("auth.signIn.noAccount")}{" "}
+            <UI.Link href={registerHref} onClick={onRegister}>
+              {translate("auth.signIn.howToGetOne")}
+            </UI.Link>
+          </UI.Text>
+        )}
+      </UI.Inline>
     </UI.AuthEntry>
   );
 }

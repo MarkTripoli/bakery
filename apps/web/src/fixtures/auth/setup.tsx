@@ -1,12 +1,37 @@
 import type { JSX } from "react";
 import { SetupScreen } from "../../screens/SetupScreen.tsx";
 
-/** Paper `setup` — `default` (bootstrap pending) and `ready` (bootstrapped). */
 export const setupSpecimens: Readonly<Record<string, () => JSX.Element>> = {
+  loading: () => (
+    <SetupScreen
+      onBackToSignIn={() => {}}
+      onContinue={() => {}}
+      onRetry={() => {}}
+      state="probing"
+    />
+  ),
   default: () => (
-    <SetupScreen onContinue={() => {}} onRetry={() => {}} state="default" />
+    <SetupScreen
+      onBackToSignIn={() => {}}
+      onContinue={() => {}}
+      onRetry={() => {}}
+      state="default"
+    />
   ),
   ready: () => (
-    <SetupScreen onContinue={() => {}} onRetry={() => {}} state="ready" />
+    <SetupScreen
+      onBackToSignIn={() => {}}
+      onContinue={() => {}}
+      onRetry={() => {}}
+      state="ready"
+    />
+  ),
+  unavailable: () => (
+    <SetupScreen
+      onBackToSignIn={() => {}}
+      onContinue={() => {}}
+      onRetry={() => {}}
+      state="unavailable"
+    />
   ),
 };
