@@ -5,6 +5,12 @@ import {
 } from "./helpers/mock-session.ts";
 import { registerPageHealth } from "./helpers/page-health.ts";
 import { still } from "./helpers/stills.ts";
+import {
+  expectSectionOpen,
+  onPhone,
+  sectionEntry,
+  sectionPicker,
+} from "./helpers/machine-tabs.ts";
 
 registerPageHealth(test);
 
@@ -249,16 +255,13 @@ async function fixture(page: Page, options: Options = {}) {
 const rowsOf = (page: Page) => page.locator("[data-attempt]");
 
 test.describe("machine page: Work", () => {
-  test("shows the three numbers and the work the server says is current", async ({ page }) => {
+  test("shows the work the server says is current, and the tasks running in the header", async ({ page }) => {
     const { asked } = await fixture(page);
     await page.goto(WORK);
-    await expect(page.getByRole("tab", { name: /^Work/ })).toHaveAttribute(
-      "aria-selected",
-      "true",
-    );
-    await expect(page.getByTestId("machine-slots")).toHaveText(
-      /Tasks at once\s*3\s*Running now\s*2\s*Free\s*1/,
-    );
+    await expectSectionOpen(page, "Work");
+    await expect(page.getByTestId("machine-slots")).toHaveCount(0);
+    await expect(page.locator('[data-ui-region="machine-readouts"]'))
+      .toContainText(/Tasks running\s*2 of 3/);
     await expect(rowsOf(page)).toHaveCount(2);
     expect(
       asked.filter((entry) => entry.state === "now").every((entry) =>
@@ -284,19 +287,17 @@ test.describe("machine page: Work", () => {
     await still(page, "machine-work-now");
   });
 
-  test("Free never goes below zero, and does not come from the rows", async ({ page }) => {
+  test("the rows come from the list of work, not from how many slots are taken", async ({ page }) => {
     await fixture(page, { slots: 1, occupied: 3 });
     await page.goto(WORK);
-    await expect(page.getByTestId("machine-slots")).toHaveText(
-      /Tasks at once\s*1\s*Running now\s*3\s*Free\s*0/,
-    );
+    await expect(page.getByTestId("machine-slots")).toHaveCount(0);
     await expect(rowsOf(page)).toHaveCount(2);
   });
 
   test("the tab counts the work that needs a look, and each such row says what happened", async ({ page }) => {
     await fixture(page, { connectivity: "stale" });
     await page.goto(WORK);
-    await expect(page.getByRole("tab", { name: /^Work/ })).toContainText(
+    await expect(sectionEntry(page, "Work")).toContainText(
       "2 need a look",
     );
     await page.getByRole("radio", { name: "Needs a look" }).click();
@@ -322,13 +323,55 @@ test.describe("machine page: Work", () => {
   test("the tabs follow the design's order, with failed checks counted", async ({ page }) => {
     await fixture(page, { failedChecks: ["disk_threshold"] });
     await page.goto(WORK);
-    await expect(page.getByRole("tab")).toHaveText([
+    const names = [
       "Overview",
+      "Work",
+      "Checks and software",
       "Accounts",
       "Models",
-      /^Work/,
-      /^Checks and software\s*1 failed$/,
-    ]);
+    ];
+    await expect(
+      onPhone(page)
+        ? sectionPicker(page).locator("option")
+        : page.getByRole("tab"),
+    ).toHaveText(
+      onPhone(page)
+        ? [
+          "Show: Overview",
+          "Show: Work, 2 need a look",
+          "Show: Checks and software, 1 failed",
+          "Show: Accounts",
+          "Show: Models",
+        ]
+        : [
+          names[0]!,
+          /^Work/,
+          /^Checks and software\s*1 failed$/,
+          names[3]!,
+          names[4]!,
+        ],
+    );
+  });
+
+  test("the arrow keys move between the tabs and focus stays on the tab", async ({ page }) => {
+    test.skip(onPhone(page), "a phone picks a section from a list");
+    await fixture(page, {});
+    await page.goto(WORK);
+    await page.getByRole("tab", { name: /^Work/ }).focus();
+    for (
+      const [key, name] of [
+        ["ArrowRight", "Checks and software"],
+        ["ArrowRight", "Accounts"],
+        ["ArrowRight", "Models"],
+        ["ArrowLeft", "Accounts"],
+        ["Home", "Overview"],
+      ] as const
+    ) {
+      await page.keyboard.press(key);
+      await expectSectionOpen(page, name);
+      await expect(page.getByRole("tab", { name: new RegExp(`^${name}`) }))
+        .toBeFocused();
+    }
   });
 
   test("work being stopped says who is finishing up, and no count shows when nothing needs a look", async ({ page }) => {
@@ -351,7 +394,7 @@ test.describe("machine page: Work", () => {
     await expect(rowsOf(page).nth(1)).toContainText(
       "Someone stopped this work. The machine is finishing up.",
     );
-    await expect(page.getByRole("tab", { name: /^Work/ })).toHaveText("Work");
+    await expect(sectionEntry(page, "Work")).not.toContainText("look");
     await page.mouse.move(700, 700);
     await still(page, "machine-work-stopping");
   });
@@ -532,66 +575,53 @@ test.describe("machine page: Work", () => {
   });
 });
 
-test.describe("machine page: the tab strip on a phone", () => {
+test.describe("machine page: the sections on a phone", () => {
   test.use({ viewport: { width: 390, height: 844 } });
 
-  const strip = (page: Page) =>
-    page.getByRole("tab", { name: /Checks and software/ }).locator("xpath=..");
-  const selectedInView = (page: Page) =>
-    strip(page).evaluate((element) => {
-      const box = element.getBoundingClientRect();
-      const tab = element.querySelector('[role="tab"][aria-selected="true"]')!
-        .getBoundingClientRect();
-      return tab.left >= box.left - 1 && tab.right <= box.right + 1;
-    });
   const late = () => {
     let release = () => {};
     const gate = new Promise<void>((resolve) => release = resolve);
     return { gate, release };
   };
-  const workBadge = (page: Page) =>
-    page.getByRole("tab", { name: /Work.*look/ });
 
-  test("keeps the tab its address names in view when another tab's count arrives late", async ({ page }) => {
+  test("one Show: choice names the open section and picks up a count that arrives late", async ({ page }) => {
     const { gate, release } = late();
     await fixture(page, {
       attentionGate: gate,
       failedChecks: ["capability:git", "capability:model"],
     });
     await page.goto(`/machines/${MACHINE}/checks`);
-    await expect.poll(() => selectedInView(page)).toBe(true);
+    await expect(page.getByRole("tab")).toHaveCount(0);
+    await expectSectionOpen(page, "Checks and software");
+    await expect(sectionPicker(page).locator("option:checked")).toHaveText(
+      "Show: Checks and software, 2 failed",
+    );
+    await expect(sectionEntry(page, "Work")).not.toContainText("look");
     release();
-    await expect(workBadge(page)).toBeAttached();
-    await expect.poll(() => selectedInView(page)).toBe(true);
+    await expect(sectionEntry(page, "Work")).toContainText("need a look");
+    await expectSectionOpen(page, "Checks and software");
     const checks = page.getByTestId("machine-checks");
     await expect(checks.getByText("Git", { exact: true })).toBeVisible();
     await expect(checks.getByText("Model access", { exact: true }))
       .toBeVisible();
     await still(page, "machine-tabs");
     await page.setViewportSize({ width: 320, height: 844 });
-    await expect.poll(() => selectedInView(page)).toBe(true);
     expect(await page.evaluate(() => globalThis.scrollY)).toBe(0);
+    expect(
+      await page.evaluate(() =>
+        document.documentElement.scrollWidth <= innerWidth
+      ),
+    ).toBe(true);
   });
 
-  test("leaves the strip where the person scrolled it", async ({ page }) => {
-    const { gate, release } = late();
-    await fixture(page, {
-      attentionGate: gate,
-      failedChecks: ["capability:git", "capability:model"],
-    });
-    await page.goto(`/machines/${MACHINE}/checks`);
-    await expect.poll(() => selectedInView(page)).toBe(true);
-    await strip(page).hover();
-    await page.mouse.wheel(-2000, 0);
-    await expect.poll(() => strip(page).evaluate((list) => list.scrollLeft))
-      .toBe(0);
-    release();
-    await expect(workBadge(page)).toBeAttached();
-    await page.evaluate(() =>
-      new Promise((done) =>
-        requestAnimationFrame(() => requestAnimationFrame(done))
-      )
-    );
-    expect(await strip(page).evaluate((list) => list.scrollLeft)).toBe(0);
+  test("choosing a section opens its address and shows its content", async ({ page }) => {
+    await fixture(page);
+    await page.goto(`/machines/${MACHINE}`);
+    await sectionPicker(page).selectOption("work");
+    await expect(page).toHaveURL(new RegExp(`/machines/${MACHINE}/work$`));
+    await expect(page.getByTestId("machine-work")).toBeVisible();
+    await sectionPicker(page).selectOption("accounts");
+    await expect(page).toHaveURL(new RegExp(`/machines/${MACHINE}/accounts$`));
+    await expect(page.getByTestId("machine-accounts")).toBeVisible();
   });
 });

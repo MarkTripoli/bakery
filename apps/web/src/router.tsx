@@ -6,6 +6,7 @@ import {
   Navigate,
   redirect,
   useLocation,
+  useParams,
   useNavigate,
 } from "@tanstack/react-router";
 import { isUuid } from "@bakery/contracts/contracts";
@@ -722,6 +723,20 @@ export const routeCoverage = [
   {
     id: "status",
     path: "/status",
+    classification: "production",
+    states: [
+      "redirect",
+      "loading",
+      "ready",
+      "unavailable",
+      "error",
+      "offline",
+      "reconnecting",
+    ],
+  },
+  {
+    id: "installation-status",
+    path: "/installation/status",
     classification: "production",
     states: [
       "loading",
@@ -2074,88 +2089,76 @@ const machineNewByHandRoute = createRoute({
   errorComponent: ProtectedRouteError,
 });
 
-const machineDetailRoute = createRoute({
+const machineLayoutRoute = createRoute({
   getParentRoute: () => rootRoute,
-  path: "/machines/$machineId",
+  id: "machine-detail-layout",
   validateSearch: (
     search: Record<string, unknown>,
-  ): { signIn?: "claude" | "codex" | "pi" } => {
-    const agent = search.signIn;
-    return agent === "claude" || agent === "codex" || agent === "pi"
-      ? { signIn: agent }
-      : {};
-  },
+  ): {
+    signIn?: "claude" | "codex" | "pi";
+    focus?: "checks";
+    added?: true;
+  } => ({
+    ...(search.signIn === "claude" || search.signIn === "codex" ||
+        search.signIn === "pi"
+      ? { signIn: search.signIn }
+      : {}),
+    ...(search.focus === "checks" ? { focus: "checks" as const } : {}),
+    ...(search.added === true || search.added === "true"
+      ? { added: true as const }
+      : {}),
+  }),
   beforeLoad: ({ context, location }) =>
     requireSession(context.session, location),
-  component: () => (
-    <MachineDetailPage
-      machineId={machineDetailRoute.useParams().machineId}
-      signInAgent={machineDetailRoute.useSearch().signIn}
-    />
-  ),
+  component: MachineDetailRoute,
   errorComponent: ProtectedRouteError,
+});
+
+const MACHINE_TABS = ["checks", "accounts", "work", "models"] as const;
+
+function MachineDetailRoute() {
+  const { machineId } = useParams({ strict: false });
+  const search = machineLayoutRoute.useSearch();
+  const section = useLocation({
+    select: (location) => location.pathname.split("/")[3],
+  });
+  const tab = MACHINE_TABS.find((candidate) => candidate === section) ??
+    "overview";
+  if (machineId === undefined) return null;
+  return (
+    <MachineDetailPage
+      machineId={machineId}
+      tab={tab}
+      signInAgent={search.signIn}
+      focusChecks={search.focus === "checks"}
+      justAdded={search.added === true}
+    />
+  );
+}
+
+const machineDetailRoute = createRoute({
+  getParentRoute: () => machineLayoutRoute,
+  path: "/machines/$machineId",
 });
 
 const machineChecksRoute = createRoute({
-  getParentRoute: () => rootRoute,
+  getParentRoute: () => machineLayoutRoute,
   path: "/machines/$machineId/checks",
-  validateSearch: (search: Record<string, unknown>): { focus?: "checks" } =>
-    search.focus === "checks" ? { focus: "checks" } : {},
-  beforeLoad: ({ context, location }) =>
-    requireSession(context.session, location),
-  component: () => (
-    <MachineDetailPage
-      machineId={machineChecksRoute.useParams().machineId}
-      tab="checks"
-      focusChecks={machineChecksRoute.useSearch().focus === "checks"}
-    />
-  ),
-  errorComponent: ProtectedRouteError,
 });
 
 const machineAccountsRoute = createRoute({
-  getParentRoute: () => rootRoute,
+  getParentRoute: () => machineLayoutRoute,
   path: "/machines/$machineId/accounts",
-  beforeLoad: ({ context, location }) =>
-    requireSession(context.session, location),
-  component: () => (
-    <MachineDetailPage
-      machineId={machineAccountsRoute.useParams().machineId}
-      tab="accounts"
-    />
-  ),
-  errorComponent: ProtectedRouteError,
 });
 
 const machineWorkRoute = createRoute({
-  getParentRoute: () => rootRoute,
+  getParentRoute: () => machineLayoutRoute,
   path: "/machines/$machineId/work",
-  beforeLoad: ({ context, location }) =>
-    requireSession(context.session, location),
-  component: () => (
-    <MachineDetailPage
-      machineId={machineWorkRoute.useParams().machineId}
-      tab="work"
-    />
-  ),
-  errorComponent: ProtectedRouteError,
 });
 
 const machineModelsRoute = createRoute({
-  getParentRoute: () => rootRoute,
+  getParentRoute: () => machineLayoutRoute,
   path: "/machines/$machineId/models",
-  validateSearch: (search: Record<string, unknown>): { added?: true } =>
-    search.added === true || search.added === "true" ? { added: true } : {},
-  beforeLoad: ({ context, location }) =>
-    requireSession(context.session, location),
-  component: () => (
-    <MachineDetailPage
-      machineId={machineModelsRoute.useParams().machineId}
-      tab="models"
-      justAdded={machineModelsRoute.useSearch().added === true}
-    />
-  ),
-  errorComponent: ProtectedRouteError,
 });
 
 const machineModelNewRoute = createRoute({
@@ -2181,11 +2184,22 @@ const homeRoute = createRoute({
 });
 const statusRoute = createRoute({
   getParentRoute: () => rootRoute,
-  path: "/status",
+  path: "/installation/status",
   beforeLoad: ({ context, location }) =>
     requireSession(context.session, location),
-  component: HealthPage,
+  component: () => (
+    <InstallationBreadcrumbs section="shell.health.title">
+      <HealthPage />
+    </InstallationBreadcrumbs>
+  ),
   errorComponent: ProtectedRouteError,
+});
+const legacyStatusRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/status",
+  beforeLoad: () => {
+    throw redirect({ to: "/installation/status" });
+  },
 });
 
 const settingsIndexRoute = createRoute({
@@ -3584,14 +3598,17 @@ const routeTree = rootRoute.addChildren([
   machineNewRoute,
   machineNewByHandRoute,
   machineLinkRoute,
-  machineDetailRoute,
-  machineChecksRoute,
-  machineAccountsRoute,
-  machineWorkRoute,
-  machineModelsRoute,
+  machineLayoutRoute.addChildren([
+    machineDetailRoute,
+    machineChecksRoute,
+    machineAccountsRoute,
+    machineWorkRoute,
+    machineModelsRoute,
+  ]),
   machineModelNewRoute,
   homeRoute,
   statusRoute,
+  legacyStatusRoute,
   settingsIndexRoute,
   profileRoute,
   appearanceRoute,

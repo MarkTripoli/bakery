@@ -25134,6 +25134,10 @@ export const clientManifest = {
             "description": "Versions of files attached to this task that the run's first job step and every model step are given, up to 10. Each must be a published version of an `attachment` artifact of this task that the caller can read; the run pins it, so a later version never changes what the step reads. Otherwise 422 `attachment_unavailable`. A file over 8 MiB is refused with 422 `attachment_too_large`, and attachments that take the run's pinned inputs past 32 MiB with 422 `attachments_too_large`: that is the most a step can be handed. Each array item follows this format."
           }
         },
+        "startFresh": {
+          "description": "When true, the run's coding steps first reset the machine's repository copy to the commit the repository profile pinned, removing any earlier Bakery-built commits there so the run builds on the pinned commit and not on top of them. Nothing in the remote repository changes. Accepted only for a repository run, otherwise 422 start_fresh_needs_repository.",
+          "type": "boolean"
+        },
         "approvalId": {
           "description": "Approval that authorizes this run when the task's stage policy requires human approval of the plan. It is consumed once, inside the admission transaction, only when it is approved, unexpired, unrevoked and bound to this task, the current approved plan revision digest, the plan stage and the task's policy digest; otherwise admission fails with STATE_CONFLICT approval_unavailable and creates no run.",
           "type": "string",
@@ -40270,6 +40274,21 @@ export const clientManifest = {
             }
           ],
           "description": "AgentDefaultsPut.reviewerAgentId may be null in this transport value."
+        },
+        "answeringAgentId": {
+          "description": "AgentDefaultsPut.answeringAgentId may be null in this transport value.",
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+              "description": "Agent that answers questions in task chat and side chat, or null to leave it unchosen; left out, the saved choice is kept."
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that the value is unavailable."
+            }
+          ]
         }
       },
       "required": [
@@ -144883,6 +144902,116 @@ export const clientManifest = {
           ],
           "description": "AgentDefaults.reviewer may be null in this transport value."
         },
+        "answering": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "agentId": {
+                  "type": "string",
+                  "format": "uuid",
+                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                  "description": "Chosen agent definition."
+                },
+                "name": {
+                  "type": "string",
+                  "maxLength": 65536,
+                  "description": "The agent's display name."
+                },
+                "state": {
+                  "type": "string",
+                  "enum": [
+                    "ready",
+                    "turned_off",
+                    "cannot_run_model"
+                  ],
+                  "description": "ready when runs can use it; turned_off when the agent is disabled; cannot_run_model when it has no active version, no priced way to pay for a model, or may not use one."
+                },
+                "model": {
+                  "description": "AgentDefaultChoice.model may be null in this transport value.",
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "maxLength": 65536,
+                      "description": "Model the agent's active version runs on; null while the agent is turned off or cannot run a model."
+                    },
+                    {
+                      "type": "null",
+                      "description": "Null indicates that the value is unavailable."
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "agentId",
+                "name",
+                "state"
+              ],
+              "additionalProperties": false,
+              "description": "Chosen answering agent, or null when none is chosen."
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that the value is unavailable."
+            }
+          ],
+          "description": "AgentDefaults.answering may be null in this transport value."
+        },
+        "answerer": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "agentId": {
+                  "type": "string",
+                  "format": "uuid",
+                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                  "description": "Chosen agent definition."
+                },
+                "name": {
+                  "type": "string",
+                  "maxLength": 65536,
+                  "description": "The agent's display name."
+                },
+                "state": {
+                  "type": "string",
+                  "enum": [
+                    "ready",
+                    "turned_off",
+                    "cannot_run_model"
+                  ],
+                  "description": "ready when runs can use it; turned_off when the agent is disabled; cannot_run_model when it has no active version, no priced way to pay for a model, or may not use one."
+                },
+                "model": {
+                  "description": "AgentDefaultChoice.model may be null in this transport value.",
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "maxLength": 65536,
+                      "description": "Model the agent's active version runs on; null while the agent is turned off or cannot run a model."
+                    },
+                    {
+                      "type": "null",
+                      "description": "Null indicates that the value is unavailable."
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "agentId",
+                "name",
+                "state"
+              ],
+              "additionalProperties": false,
+              "description": "Agent that answers chat questions now: the chosen answering agent, else the coordinator agent, else the writing agent, each only while it is turned on; null when none can answer."
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that the value is unavailable."
+            }
+          ],
+          "description": "AgentDefaults.answerer may be null in this transport value."
+        },
         "version": {
           "type": "integer",
           "minimum": -9007199254740991,
@@ -144893,10 +145022,12 @@ export const clientManifest = {
       "required": [
         "writer",
         "reviewer",
+        "answering",
+        "answerer",
         "version"
       ],
       "additionalProperties": false,
-      "description": "The agents that write and review in work that has no repository."
+      "description": "The agents that write and review in work that has no repository, and the agent that answers questions in task chat and side chat."
     },
     "SpendSettings": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",

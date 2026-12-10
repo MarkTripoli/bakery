@@ -64,6 +64,7 @@ import {
   type TimelineRow,
   unexplainedFailureKey,
 } from "./task-timeline.ts";
+import { holdsEarlierChange } from "./machine-copy.ts";
 import { seatWaitLine } from "./seat-wait-line.ts";
 import { focusAfterPaint } from "../app/focus.ts";
 import { GivenPanel } from "./task-given/GivenPanel.tsx";
@@ -284,9 +285,15 @@ export function TaskRunSection(
     onReviewStep,
     content = false,
     startRun,
+    startFresh,
   }: {
     content?: boolean;
-    startRun?: ReactNode;
+    startRun?: (cancel: () => void) => ReactNode;
+    startFresh?: {
+      branch: string | undefined;
+      loading: boolean;
+      form: (cancel: () => void) => ReactNode;
+    };
     onReviewStep?: () => void;
     taskId: string;
     runId: string;
@@ -324,7 +331,19 @@ export function TaskRunSection(
   const fixesSetup = mayStartRuns &&
     access.data?.capabilities.includes("workflow:manage") === true;
   const [outputStepId, setOutputStepId] = useState<string | null>(null);
-  const [restarting, setRestarting] = useState(false);
+  const [opened, setOpened] = useState<"new" | "fresh" | null>(null);
+  const openForm = (kind: "new" | "fresh") => {
+    setOpened(kind);
+    focusAfterPaint(() =>
+      document.querySelector<HTMLElement>('[data-ui-region="start-run"] h2')
+    );
+  };
+  const closeForm = (kind: "new" | "fresh") => {
+    setOpened(null);
+    focusAfterPaint(() =>
+      document.querySelector<HTMLElement>(`[data-start="${kind}"]`)
+    );
+  };
   const [changed, setChanged] = useState<
     { readonly runId: string; readonly files: number } | null
   >(null);
@@ -661,20 +680,54 @@ export function TaskRunSection(
     });
   let seatWaitSentence: ReactNode = null;
   let saidUnderHeading: string | undefined;
+  const offersFresh = startFresh !== undefined && mayStartRuns &&
+    holdsEarlierChange(steps.data?.items ?? []);
+  const freshLabel = startFresh?.branch === undefined
+    ? t("tasks.run.fresh.actionDefault")
+    : t("tasks.run.fresh.action", { branch: startFresh.branch });
+  const actionsUnknown = (activeRun && steps.isPending) ||
+    startFresh?.loading === true;
   const restartOffer = startRun === undefined || runOfferingTries === runId
     ? null
     : (
       <>
-        <UI.Inline>
-          <UI.Button
-            variant="secondary"
-            disabled={restarting}
-            onClick={() => setRestarting(true)}
-          >
-            {t("tasks.run.startNew")}
-          </UI.Button>
-        </UI.Inline>
-        {restarting ? startRun : null}
+        {opened === null
+          ? actionsUnknown ? <UI.Skeleton shape="control" /> : (
+            <>
+              {offersFresh
+                ? (
+                  <UI.Text variant="muted" data-fresh="reason">
+                    {t("tasks.run.fresh.reason")}
+                  </UI.Text>
+                )
+                : null}
+              <UI.Inline variant={offersFresh ? "stack" : "flow"}>
+                <UI.Button
+                  data-start="new"
+                  variant={offersFresh ? "primary" : "secondary"}
+                  onClick={() => openForm("new")}
+                >
+                  {t("tasks.run.startNew")}
+                </UI.Button>
+                {offersFresh
+                  ? (
+                    <UI.Button
+                      variant="secondary"
+                      data-start="fresh"
+                      onClick={() => openForm("fresh")}
+                    >
+                      {freshLabel}
+                    </UI.Button>
+                  )
+                  : null}
+              </UI.Inline>
+            </>
+          )
+          : null}
+        {opened === "new" ? startRun(() => closeForm("new")) : null}
+        {opened === "fresh" && startFresh !== undefined
+          ? startFresh.form(() => closeForm("fresh"))
+          : null}
       </>
     );
   const runLine = (() => {

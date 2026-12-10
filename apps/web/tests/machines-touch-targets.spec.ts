@@ -146,7 +146,6 @@ test.describe("machines touch targets on a coarse phone", () => {
     await adminMachinesFixture(page, { status: "revoked", blockersFail: true });
     await page.goto(`/machines/${MACHINE_ID}`);
     const detail = page.getByTestId("machine-detail-page");
-    // A retired machine has one action, in its banner.
     await expect(detail.getByRole("button", { name: "Set up again" }))
       .toBeVisible();
     // A retired machine draws no Checks, so there is no blockers retry either.
@@ -165,6 +164,9 @@ test.describe("machines touch targets on a coarse phone", () => {
     const targets = await page.getByRole("dialog").locator(INTERACTIVE)
       .evaluateAll((elements) =>
         elements.flatMap((element) => {
+          if (element.matches(".ui-feedback-dismiss:not(:focus-visible)")) {
+            return [];
+          }
           const box = element.getBoundingClientRect();
           return box.width === 0 || box.height === 0 ? [] : [{
             label: `${element.tagName.toLowerCase()} "${

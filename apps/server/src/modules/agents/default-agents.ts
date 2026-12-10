@@ -9,22 +9,21 @@ import {
 import { appendAudit } from "@bakery/persistence";
 import type { PgTransactionClient } from "../../platform/database.ts";
 import {
+  answeringAgentId,
   DEFAULT_AGENT_ROLES,
   defaultAgentId,
-  type DefaultAgentRole,
   judgeDefaultAgent,
   readDefaultAgents,
   type StoredDefaultAgents,
 } from "../work/default-agents.ts";
 import { requireWorkTransaction } from "../work/work-transaction.ts";
+import { resolveAnsweringAgent } from "../conversation/postgres.ts";
 
 async function choice(
   transaction: PgTransactionClient,
   organizationId: string,
-  stored: StoredDefaultAgents | null,
-  role: DefaultAgentRole,
+  agentId: string | null,
 ) {
-  const agentId = defaultAgentId(stored, role);
   if (agentId === null) return null;
   const verdict = await judgeDefaultAgent(transaction, organizationId, agentId);
   if (verdict === null) return null;
@@ -62,8 +61,27 @@ async function projection(
 ) {
   const stored = await readDefaultAgents(transaction, organizationId);
   return {
-    writer: await choice(transaction, organizationId, stored, "writer"),
-    reviewer: await choice(transaction, organizationId, stored, "reviewer"),
+    writer: await choice(
+      transaction,
+      organizationId,
+      defaultAgentId(stored, "writer"),
+    ),
+    reviewer: await choice(
+      transaction,
+      organizationId,
+      defaultAgentId(stored, "reviewer"),
+    ),
+    answering: await choice(
+      transaction,
+      organizationId,
+      answeringAgentId(stored),
+    ),
+    answerer: await choice(
+      transaction,
+      organizationId,
+      (await resolveAnsweringAgent(transaction, organizationId))?.agentId ??
+        null,
+    ),
     version: stored?.version ?? 0,
   };
 }
@@ -76,11 +94,11 @@ export async function getAgentDefaults(context: ActionContext) {
 async function assertNewChoiceUsable(
   transaction: PgTransactionClient,
   organizationId: string,
-  role: DefaultAgentRole,
+  field: string,
   agentId: string,
 ): Promise<void> {
   const verdict = await judgeDefaultAgent(transaction, organizationId, agentId);
-  const path = [`${role}AgentId`];
+  const path = [field];
   if (verdict === null) throw unprocessable(path, "agent_unknown");
   if (verdict.state !== "ready") {
     throw unprocessable(path, `agent_${verdict.state}`);
@@ -116,26 +134,44 @@ export async function putAgentDefaults(
   for (const role of DEFAULT_AGENT_ROLES) {
     const agentId = input[`${role}AgentId`];
     if (agentId !== null && agentId !== defaultAgentId(stored, role)) {
-      await assertNewChoiceUsable(transaction, organizationId, role, agentId);
+      await assertNewChoiceUsable(
+        transaction,
+        organizationId,
+        `${role}AgentId`,
+        agentId,
+      );
     }
+  }
+  const answering = input.answeringAgentId === undefined
+    ? answeringAgentId(stored)
+    : input.answeringAgentId;
+  if (answering !== null && answering !== answeringAgentId(stored)) {
+    await assertNewChoiceUsable(
+      transaction,
+      organizationId,
+      "answeringAgentId",
+      answering,
+    );
   }
   const saved = await transaction.query<{ version: number }>(
     `insert into bakery.organization_agent_defaults as defaults (
        organization_id, writer_agent_id, reviewer_agent_id,
-       updated_by_principal_id
-     ) values ($1, $2, $3, $4)
+       answering_agent_id, updated_by_principal_id
+     ) values ($1, $2, $3, $4, $5)
      on conflict (organization_id) do update
        set writer_agent_id = excluded.writer_agent_id,
            reviewer_agent_id = excluded.reviewer_agent_id,
+           answering_agent_id = excluded.answering_agent_id,
            updated_by_principal_id = excluded.updated_by_principal_id,
            updated_at = now(),
            version = defaults.version + 1
-       where defaults.version = $5
+       where defaults.version = $6
      returning version`,
     [
       organizationId,
       input.writerAgentId,
       input.reviewerAgentId,
+      answering,
       principalId,
       stored?.version ?? 0,
     ],

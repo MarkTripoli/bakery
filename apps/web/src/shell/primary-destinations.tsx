@@ -3,7 +3,6 @@ import { useRouter } from "@tanstack/react-router";
 import * as UI from "@bakery/ui";
 import { useBakeryApi } from "../api/context.tsx";
 import {
-  effectiveAccessQueryOptions,
   installationSettingsQueryOptions,
   notificationCountQueryOptions,
   pluginPagesQueryOptions,
@@ -33,7 +32,6 @@ const SETTINGS_AREAS = [
   SETTINGS_PATH,
   "/projects",
   "/machines",
-  "/delivery",
   "/installation",
   "/organization",
 ] as const;
@@ -70,12 +68,6 @@ export function usePrimaryDestinations(
   const session = useSession();
   const signedIn = !fixture && session.status === "authenticated";
   const inOrganization = signedIn && scope.organizationId !== null;
-  const access = useQuery({
-    ...effectiveAccessQueryOptions(api, scope),
-    enabled: inOrganization,
-  });
-  const canReadMetrics = access.data?.capabilities.includes("metric:read") ??
-    false;
   const pluginPages = useQuery({
     ...pluginPagesQueryOptions(api, scope),
     enabled: inOrganization,
@@ -226,16 +218,6 @@ export function usePrimaryDestinations(
         "/machines",
         "server",
       ),
-      ...(canReadMetrics
-        ? [
-          link(
-            "delivery",
-            translate("shell.navigation.delivery"),
-            "/delivery",
-            "chart",
-          ),
-        ]
-        : []),
       link(
         "organization-settings",
         translate("shell.navigation.organizationSettings"),

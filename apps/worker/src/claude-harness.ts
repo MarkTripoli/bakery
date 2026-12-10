@@ -69,6 +69,7 @@ import {
   repairDisputeResult,
   repairRevisionMismatch,
   requireCleanHarnessWorktree,
+  startFreshFromPinnedBase,
   runBoundedHarness,
   traceEnvironment,
   withHarnessRestore,
@@ -1557,6 +1558,13 @@ async function executeClaudeHarness(
   const worktree = await options.repositoryFor(assignment);
   const dirty = await requireCleanHarnessWorktree(worktree, "CLAUDE_HARNESS");
   if (dirty) return dirty;
+  const fresh = await startFreshFromPinnedBase(
+    worktree,
+    assignment.input,
+    assignment.attemptId,
+    "CLAUDE_HARNESS",
+  );
+  if (fresh) return fresh;
   const baseSha = await harnessHeadRevision(worktree, "CLAUDE_HARNESS");
   if (repair !== undefined) {
     // Before the restore target is recorded: nothing was changed to restore.

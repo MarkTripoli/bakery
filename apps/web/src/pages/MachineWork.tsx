@@ -15,7 +15,6 @@ import {
   placeOf,
   ROW_TONE,
   rowState,
-  slotsOf,
   stateKey,
   stateLineKey,
   stepHref,
@@ -24,12 +23,11 @@ import {
   workState,
 } from "./machine-work.ts";
 import { LoadingArea } from "../shell/offline-read.tsx";
+import { MachinePanel } from "./MachinePanel.tsx";
 
 export function MachineWork(
-  { machineId, slots, occupied, connectivity, lastHeartbeatAt }: {
+  { machineId, connectivity, lastHeartbeatAt }: {
     readonly machineId: string;
-    readonly slots: number;
-    readonly occupied: number;
     readonly connectivity: "online" | "stale" | "offline";
     readonly lastHeartbeatAt: string | null;
   },
@@ -45,7 +43,6 @@ export function MachineWork(
   );
   const rows: WorkerAttemptResponse[] =
     attempts.data?.pages.flatMap((page) => page.items) ?? [];
-  const capacity = slotsOf(slots, occupied);
   const message = (key: string, values?: Record<string, string | number>) =>
     translate(key as never, values as never);
   const when = (iso: string | null) =>
@@ -271,25 +268,7 @@ export function MachineWork(
   }
 
   return (
-    <UI.Stack gap="spacious" data-testid="machine-work">
-      <UI.Inline
-        gap="spacious"
-        data-controls="figures"
-        data-testid="machine-slots"
-      >
-        <UI.StatTile
-          label={message("machines.work.slots.total")}
-          value={String(capacity.slots)}
-        />
-        <UI.StatTile
-          label={message("machines.work.slots.running")}
-          value={String(capacity.running)}
-        />
-        <UI.StatTile
-          label={message("machines.work.slots.free")}
-          value={String(capacity.free)}
-        />
-      </UI.Inline>
+    <MachinePanel title={message("machines.tabs.work")} testId="machine-work">
       <UI.Stack gap="standard" data-testid="machine-attempts">
         <UI.Inline gap="standard">{filter}</UI.Inline>
         {refreshFailed || moreFailed
@@ -334,6 +313,6 @@ export function MachineWork(
           )
           : null}
       </UI.Stack>
-    </UI.Stack>
+    </MachinePanel>
   );
 }

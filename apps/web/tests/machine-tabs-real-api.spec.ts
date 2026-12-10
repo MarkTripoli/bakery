@@ -10,6 +10,10 @@ import {
   stopChild,
 } from "./helpers/real-api.ts";
 import { laneBudgetMs } from "./helpers/lane-budget.ts";
+import {
+  expectSectionOpen,
+  openMachineSection,
+} from "./helpers/machine-tabs.ts";
 
 const enabled = process.env.BAKERY_REAL_API === "1" &&
   process.env.BAKERY_REAL_API_MACHINE_TABS === "1";
@@ -59,8 +63,6 @@ test.describe("Machine tabs against the real API", () => {
       server,
       `/probe?path=${encodeURIComponent(`/v1/workers/${server.workerHostId}`)}`,
     );
-  const tab = (page: Page, name: string) =>
-    page.getByRole("tab", { name, exact: true });
 
   test("the list opens the machine and each tab shows what the server holds", async ({ page, baseURL }) => {
     test.setTimeout(laneBudgetMs(120_000));
@@ -90,16 +92,12 @@ test.describe("Machine tabs against the real API", () => {
         ["Checks and software", "checks", "No software has been reported."],
       ] as const
     ) {
-      await tab(page, name).click();
-      await expect(page).toHaveURL(new RegExp(`/${path}$`));
+      await openMachineSection(page, name);
       await expect(detail.getByText(text)).toBeVisible();
       await shot(page, `machine-real-${path}`);
     }
     await page.reload();
-    await expect(tab(page, "Checks and software")).toHaveAttribute(
-      "aria-selected",
-      "true",
-    );
+    await expectSectionOpen(page, "Checks and software");
     await expect(detail.getByText("No failed checks reported.")).toBeVisible();
   });
 

@@ -16,7 +16,7 @@ import { useRestoreOrganizationScope } from "../app/restore-organization.ts";
 import { OrganizationSwitchGuard } from "./OrganizationSwitchGuard.tsx";
 import { RouteSkeleton } from "./RouteSkeleton.tsx";
 import { StartupGate } from "./StartupGate.tsx";
-import { useBreadcrumbNavigation } from "./breadcrumb-paths.ts";
+import { useBreadcrumbNavigation, WORK_HOME } from "./breadcrumb-paths.ts";
 import { settingsCrumb } from "./settings-crumb.tsx";
 import {
   type Destinations,
@@ -444,7 +444,7 @@ function ShellFrame() {
   const creatingTask = pathname === "/tasks/new" || pathname === "/tasks/new/";
   const selectedId = creatingTask
     ? "new-task"
-    : activeId === "machines" || activeId === "delivery"
+    : activeId === "machines"
     ? "settings"
     : activeId ??
       (isSettingsAreaPath(navigationPath) ? "settings" : undefined);
@@ -504,6 +504,7 @@ function ShellFrame() {
         // A notification's landing put focus on the part it opened: keep it.
         if (document.activeElement?.hasAttribute("data-landing-focus")) return;
         if (isEditing(document.activeElement)) return;
+        if (document.activeElement?.closest('[role="tablist"]')) return;
         const heading = document.querySelector<HTMLElement>("main h1");
         if (!heading || heading === focusedHeading) return;
         if (!heading.hasAttribute("tabindex")) heading.tabIndex = -1;
@@ -564,6 +565,7 @@ function ShellFrame() {
     pathname === "/installation/usage" ||
     pathname === "/installation/restore" ||
     pathname === "/installation/updates" ||
+    pathname === "/installation/status" ||
     pathname === "/installation/backups" ||
     pathname === "/installation/backups/settings" ||
     pathname === INSTALLATION_INTEGRATIONS_PATH ||
@@ -637,9 +639,14 @@ function ShellFrame() {
     ]
     : !pageTitle
     ? []
-    : pathname === "/projects" || pathname === "/delivery"
+    : pathname === "/projects"
     ? [
       settingsCrumb(translate("shell.states.settingsTitle")),
+      { label: pageTitle },
+    ]
+    : pathname === "/delivery"
+    ? [
+      { href: WORK_HOME, label: translate("shell.navigation.work") },
       { label: pageTitle },
     ]
     : [{ label: pageTitle }];
@@ -709,6 +716,7 @@ function ShellFrame() {
                 pathname === "/installation/usage" ||
                 pathname === "/installation/restore" ||
                 pathname === "/installation/updates" ||
+                pathname === "/installation/status" ||
                 pathname === "/installation/backups" ||
                 pathname === INSTALLATION_INTEGRATIONS_PATH
               ? pathname

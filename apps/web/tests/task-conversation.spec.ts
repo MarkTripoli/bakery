@@ -1924,6 +1924,123 @@ test("a failed turn shows its failure", async ({ page }) => {
     .toBeVisible();
 });
 
+const noAnsweringAgentTurn = () =>
+  turn("failed", {
+    failure: {
+      type: "about:blank",
+      title: "Conversation agent is not configured",
+      status: 409,
+      detail: "No enabled coordinator agent version is available.",
+      code: "coordinator_unconfigured",
+      requestId: "00000000-0000-4000-8000-000000000110",
+      traceId: "00000000-0000-4000-8000-000000000111",
+      retryable: false,
+    },
+  });
+
+const BAR_AGENTS = [
+  {
+    agentId: "00000000-0000-4000-8000-000000000401",
+    name: "Drafting agent",
+    state: "ready",
+    model: "gpt-6.2-sol",
+  },
+  {
+    agentId: "00000000-0000-4000-8000-000000000402",
+    name: "Old drafter",
+    state: "turned_off",
+    model: null,
+  },
+];
+
+async function mockAnsweringDefaults(page: Page) {
+  const puts: Record<string, unknown>[] = [];
+  await page.route(
+    "**/v1/agent-defaults/options*",
+    (route) => route.fulfill({ json: { items: BAR_AGENTS, nextCursor: null } }),
+  );
+  await page.route("**/v1/agent-defaults", (route) => {
+    if (route.request().method() === "PUT") {
+      puts.push(route.request().postDataJSON() as Record<string, unknown>);
+      return route.fulfill({
+        json: {
+          writer: null,
+          reviewer: null,
+          answering: BAR_AGENTS[0],
+          answerer: BAR_AGENTS[0],
+          version: 2,
+        },
+      });
+    }
+    return route.fulfill({
+      json: {
+        writer: null,
+        reviewer: null,
+        answering: null,
+        answerer: null,
+        version: 1,
+      },
+    });
+  });
+  return puts;
+}
+
+test("a turn that no agent could answer lets an administrator choose one in the bar", async ({ page }) => {
+  if ((page.viewportSize()?.width ?? 0) > 743) {
+    await page.setViewportSize({ width: 1440, height: 900 });
+  }
+  const puts = await mockAnsweringDefaults(page);
+  await open(page, world({ turns: [noAnsweringAgentTurn()], role: "admin" }));
+  await expect(page.getByText("No agent answers questions here yet"))
+    .toBeVisible();
+  await expect(
+    page.getByText(
+      "Choose the agent that answers chat questions. It reads the task and doesn't change code.",
+    ),
+  ).toBeVisible();
+  await expect(page.getByText("The last agent turn failed")).toHaveCount(0);
+  await still(page, "task-conversation-no-answerer-admin");
+  await page.getByRole("button", { name: "Choose an agent" }).click();
+  const choice = page.getByRole("combobox", { name: "Answering agent" });
+  await expect(
+    choice.getByRole("option", { name: "Drafting agent · gpt-6.2-sol" }),
+  )
+    .toBeAttached();
+  await choice.selectOption(BAR_AGENTS[0].agentId);
+  if ((page.viewportSize()?.width ?? 0) > 743) {
+    await expect(page.getByRole("dialog", { name: "Answering agent" }))
+      .toBeInViewport({ ratio: 1 });
+    await expect(page.getByRole("link", { name: "More in Default agents" }))
+      .toBeInViewport({ ratio: 1 });
+    await windowStill(page, "task-conversation-no-answerer-popover");
+  }
+  await still(page, "task-conversation-no-answerer-picker");
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect.poll(() => puts.length).toBe(1);
+  expect(puts[0]).toEqual({
+    writerAgentId: null,
+    reviewerAgentId: null,
+    answeringAgentId: BAR_AGENTS[0].agentId,
+  });
+});
+
+test("a turn that no agent could answer tells a member to ask an administrator", async ({ page }) => {
+  await open(
+    page,
+    world({ turns: [noAnsweringAgentTurn()], role: "developer" }),
+  );
+  await expect(page.getByText("No agent answers questions here yet"))
+    .toBeVisible();
+  await expect(
+    page.getByText(
+      "Ask an organization administrator to choose one in Settings, Default agents.",
+    ),
+  ).toBeVisible();
+  await expect(page.getByRole("button", { name: "Choose an agent" }))
+    .toHaveCount(0);
+  await still(page, "task-conversation-no-answerer-member");
+});
+
 test("approve sends the exact approval id and version", async ({ page }) => {
   const state = await open(page);
   await showPlan(page);

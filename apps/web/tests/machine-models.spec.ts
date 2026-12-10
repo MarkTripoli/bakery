@@ -7,6 +7,7 @@ import {
 } from "./helpers/mock-session.ts";
 import { goOffline } from "./helpers/go-offline.ts";
 import { expectScene } from "./helpers/scene.ts";
+import { openMachineSection, sectionPicker } from "./helpers/machine-tabs.ts";
 
 // #70 slice 4: the Models tab lists the models this machine may use, with one state each and, for an
 // administrator, a switch; adding a model is a page with three sections. The server is stubbed at the
@@ -401,8 +402,9 @@ test.describe("machine page: Models tab", () => {
   test("a tab bar leads from the overview to the models this machine may use", async ({ page }) => {
     const w = world({ routes: [route()] });
     await open(page, w, `/machines/${MACHINE_ID}`);
-    await expect(page.getByRole("tab", { name: "Overview" })).toBeVisible();
-    await page.getByRole("tab", { name: "Models" }).click();
+    await expect(page.getByRole("tablist").or(sectionPicker(page)))
+      .toBeVisible();
+    await openMachineSection(page, "Models");
     await expect(page).toHaveURL(new RegExp(`/machines/${MACHINE_ID}/models$`));
     await expect(models(page)).toContainText(
       "Work on this machine is sent only to the models listed here. Bakery never picks a different model or a different way to pay by itself.",
@@ -588,7 +590,7 @@ test.describe("machine page: Models tab", () => {
     });
     await open(page, w);
     await expect(
-      page.getByRole("tabpanel").getByRole("status", {
+      page.getByTestId("machine-detail-page").getByRole("status", {
         name: "Loading machine data…",
       }),
     ).toBeVisible();
@@ -599,20 +601,19 @@ test.describe("machine page: Models tab", () => {
     await expect(page.getByText("someone-elses")).toHaveCount(0);
   });
 
-  test("the button to add a model ends the sentence's row on a desktop and sits under it on a phone", async ({ page }) => {
+  test("the button to add a model ends the Models panel's heading row, above the sentence", async ({ page }) => {
     await open(page, world({ routes: [route()] }));
+    const heading = await models(page).getByRole("heading", { name: "Models" })
+      .boundingBox();
     const sentence = await page.getByText(
       "Work on this machine is sent only to",
     )
       .boundingBox();
     const button = await page.getByRole("button", { name: "Add a model" })
       .boundingBox();
-    if (onPhone()) {
-      expect(button!.y).toBeGreaterThan(sentence!.y + sentence!.height);
-    } else {
-      expect(button!.y).toBeLessThan(sentence!.y + sentence!.height);
-      expect(button!.x).toBeGreaterThan(sentence!.x + sentence!.width);
-    }
+    expect(button!.y).toBeLessThan(heading!.y + heading!.height);
+    expect(button!.x).toBeGreaterThan(heading!.x + heading!.width);
+    expect(button!.y + button!.height).toBeLessThan(sentence!.y);
   });
 
   test("offline, no model can be added or turned off", async ({ page, context }) => {

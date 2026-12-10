@@ -34,7 +34,7 @@
     "packages/ui/src/run.css": 6,
     "packages/ui/src/steps.css": 39,
     "packages/ui/src/templates/access-settings.css": 12,
-    "packages/ui/src/templates/installation-settings.css": 7,
+    "packages/ui/src/templates/installation-settings.css": 2,
     "packages/ui/src/templates/sso-settings.css": 4,
     "packages/ui/src/templates/worker-catalog.css": 9,
     "packages/ui/src/templates/worker-detail.css": 11,
