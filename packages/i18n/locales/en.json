@@ -6994,7 +6994,6 @@
   "library.workflow.new.start": "Start from",
   "library.workflow.new.note": "It starts as a draft from the built-in workflow you choose. It is not used until you publish it.",
   "library.workflow.new.submit": "Create workflow",
-  "library.skills.addSkill": "Add skill",
   "library.builtIn.version": "Version {version}",
   "library.badge.inUse": "In use",
   "library.badge.turnedOff": "Turned off",
