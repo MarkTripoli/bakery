@@ -22,8 +22,8 @@ import {
   ChatEmpty,
   ChatLoadFailed,
   ChatLoading,
-  ChatNoAnsweringAgent,
   ChatNotSent,
+  NoAnsweringAgentNotice,
   ChatPending,
   ChatStopped,
   SendToTask,
@@ -290,9 +290,9 @@ function SideChat(
                   case "failed":
                     if (row.unconfigured) {
                       return (
-                        <ChatNoAnsweringAgent
+                        <NoAnsweringAgentNotice
                           key={row.id}
-                          turn={row.turn}
+                          turnId={row.turn.id}
                           admin={admin}
                         />
                       );

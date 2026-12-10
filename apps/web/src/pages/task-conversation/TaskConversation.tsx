@@ -105,6 +105,7 @@ import { ToolContent } from "../task-tools/ToolContent.tsx";
 import { TaskPreviewTool } from "../task-tools/TaskPreviewTool.tsx";
 import { TaskArtifactsTool } from "../task-tools/TaskArtifactsTool.tsx";
 import { TaskChatTool } from "../task-tools/TaskChatTool.tsx";
+import { NoAnsweringAgentNotice } from "../task-tools/TaskChatViews.tsx";
 import { NO_ANSWERING_AGENT } from "../task-tools/side-chat-model.ts";
 import { TaskSimulatorTool } from "../task-tools/TaskSimulatorTool.tsx";
 import { OpenArtifactInPanel } from "../task-tools/open-artifact.ts";
@@ -982,13 +983,10 @@ export function TaskConversation(
                 {!liveTurn && lastTurn?.status === "failed" && (
                   lastTurn.failure?.code === NO_ANSWERING_AGENT
                     ? (
-                      <UI.InlineNotice layout="bar" tone="warning">
-                        {t("tasks.chat.unconfigured.title")} {t(
-                          canChooseAnsweringAgent
-                            ? "tasks.chat.unconfigured.admin"
-                            : "tasks.chat.unconfigured.member",
-                        )}
-                      </UI.InlineNotice>
+                      <NoAnsweringAgentNotice
+                        layout="bar"
+                        admin={canChooseAnsweringAgent}
+                      />
                     )
                     : (
                       <UI.InlineNotice layout="bar" tone="error">

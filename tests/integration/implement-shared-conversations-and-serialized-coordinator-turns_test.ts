@@ -376,7 +376,7 @@ Deno.test("explicit unavailable executor fails coordinator_unavailable and an un
     assertEquals(probe.inputs.length, 0);
   }));
 
-Deno.test("the answering agent chosen in Default agents answers chat, and only while it is turned on", () =>
+Deno.test("the answering agent chosen in Default agents answers chat ahead of the coordinator slug, which answers when it is turned off", () =>
   withFixture(async (fixture) => {
     const seed = await seedOrganization(fixture, "answering", {
       agent: false,
@@ -421,13 +421,23 @@ Deno.test("the answering agent chosen in Default agents answers chat, and only w
       await resolveCoordinatorAgentVersion(db, seed.organizationId),
       versionId,
     );
+    const slugVersionId = await publishCoordinatorVersion(
+      fixture,
+      seed.organizationId,
+      seed.principalId,
+      1,
+    );
+    assertEquals(
+      await resolveCoordinatorAgentVersion(db, seed.organizationId),
+      versionId,
+    );
     await db.query(
       `update bakery.agent_definitions set enabled = false where organization_id = $1 and id = $2`,
       [seed.organizationId, agentId],
     );
     assertEquals(
       await resolveCoordinatorAgentVersion(db, seed.organizationId),
-      null,
+      slugVersionId,
     );
   }));
 

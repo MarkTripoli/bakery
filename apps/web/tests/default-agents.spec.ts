@@ -188,7 +188,12 @@ test("a change made by someone else shows their values and says so (#442)", asyn
 
 test("a chosen agent that cannot be used says why (#442)", async ({ page }) => {
   await mockDefaults(page, {
-    saved: { writer: unpaid, reviewer: turnedOff, answering: null, version: 3 },
+    saved: {
+      writer: unpaid,
+      reviewer: turnedOff,
+      answering: turnedOff,
+      version: 3,
+    },
   });
   await open(page);
   await expect(writing(page)).toHaveAccessibleDescription(
@@ -197,7 +202,19 @@ test("a chosen agent that cannot be used says why (#442)", async ({ page }) => {
   await expect(reviewing(page)).toHaveAccessibleDescription(
     /Old drafter is turned off/,
   );
+  await expect(answering(page)).toHaveAccessibleDescription(
+    /Old drafter is turned off, so chat questions can't be answered\./,
+  );
   await still(page, "default-agents-unusable");
+});
+
+test("a new organization shows the answering agent as not chosen", async ({ page }) => {
+  await mockDefaults(page);
+  await open(page);
+  await expect(answering(page)).toHaveValue("");
+  await expect(answering(page).getByRole("option", { name: "Not chosen" }))
+    .toBeAttached();
+  await still(page, "default-agents-new-organization");
 });
 
 test("a developer reads the defaults and cannot change them (#442)", async ({ page }) => {

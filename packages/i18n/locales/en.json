@@ -3836,7 +3836,7 @@
   "shell.navigation.repositoryRules": "Repository rules",
   "shell.navigation.defaultAgents": "Default agents",
   "settings.defaultAgents.title": "Default agents",
-  "settings.defaultAgents.intro": "These agents write and review work that has no repository, such as Written content, and answer questions in chat. A repository's own setup still decides for work in that repository.",
+  "settings.defaultAgents.intro": "The writing and reviewing agents do work that has no repository, such as Written content. A repository's own setup still decides for work in that repository. The answering agent answers chat questions on every task.",
   "settings.defaultAgents.writer.label": "Writing agent",
   "settings.defaultAgents.writer.help": "Drafts the piece from the task's description.",
   "settings.defaultAgents.reviewer.label": "Reviewing agent",

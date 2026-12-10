@@ -152,18 +152,20 @@ export function ChatAnswerFailed(
   );
 }
 
-export function ChatNoAnsweringAgent(
-  { turn, admin }: Readonly<{
-    turn: ConversationTurnResponse;
+export function NoAnsweringAgentNotice(
+  { admin, layout = "block", turnId }: Readonly<{
     admin: boolean;
+    layout?: "block" | "bar";
+    turnId?: string;
   }>,
 ) {
   const { translate: t } = useI18n();
   return (
     <UI.InlineNotice
       tone="warning"
+      layout={layout}
       data-ui-region="tool-chat-unconfigured"
-      data-turn-id={turn.id}
+      data-turn-id={turnId}
       actionLayout="below"
       action={admin
         ? (

@@ -1924,6 +1924,49 @@ test("a failed turn shows its failure", async ({ page }) => {
     .toBeVisible();
 });
 
+const noAnsweringAgentTurn = () =>
+  turn("failed", {
+    failure: {
+      type: "about:blank",
+      title: "Conversation agent is not configured",
+      status: 409,
+      detail: "No enabled coordinator agent version is available.",
+      code: "coordinator_unconfigured",
+      requestId: "00000000-0000-4000-8000-000000000110",
+      traceId: "00000000-0000-4000-8000-000000000111",
+      retryable: false,
+    },
+  });
+
+test("a turn that no agent could answer tells an administrator where to choose one", async ({ page }) => {
+  await open(page, world({ turns: [noAnsweringAgentTurn()], role: "admin" }));
+  await expect(page.getByText("No agent answers questions here yet"))
+    .toBeVisible();
+  await expect(page.getByText("Choose one in Settings, Default agents."))
+    .toBeVisible();
+  await expect(page.getByRole("link", { name: "Open Default agents" }))
+    .toHaveAttribute("href", "/settings/organization/default-agents");
+  await expect(page.getByText("The last agent turn failed")).toHaveCount(0);
+  await still(page, "task-conversation-no-answerer-admin");
+});
+
+test("a turn that no agent could answer tells a member to ask an administrator", async ({ page }) => {
+  await open(
+    page,
+    world({ turns: [noAnsweringAgentTurn()], role: "developer" }),
+  );
+  await expect(page.getByText("No agent answers questions here yet"))
+    .toBeVisible();
+  await expect(
+    page.getByText(
+      "Ask an organization administrator to choose one in Settings, Default agents.",
+    ),
+  ).toBeVisible();
+  await expect(page.getByRole("link", { name: "Open Default agents" }))
+    .toHaveCount(0);
+  await still(page, "task-conversation-no-answerer-member");
+});
+
 test("approve sends the exact approval id and version", async ({ page }) => {
   const state = await open(page);
   await showPlan(page);
