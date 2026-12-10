@@ -1827,7 +1827,7 @@ test.describe("a video in Files", () => {
     await expect(row).toBeVisible();
     await expect(row).toContainText("Video");
     await expect(row.locator('[data-ui-component="mediaPoster"]'))
-      .toHaveCount(0);
+      .toHaveCount(page.viewportSize()!.width < 600 ? 1 : 0);
     await expect(page.getByRole("columnheader", { name: "Duration" }))
       .toHaveCount(0);
     await expect(page.getByRole("columnheader", { name: "Made by" }))

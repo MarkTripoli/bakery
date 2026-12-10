@@ -306,9 +306,19 @@ test("a file's toolbar uploads its next version without asking (#446)", async ({
   await page.goto(`${FOLDER}?file=${uuid(41)}`);
   const details = page.getByTestId("file-details");
   await still(page, "files-upload-new-version");
+  const onPhone = page.viewportSize()!.width < 600;
   await pick(
     page,
-    () => details.getByRole("button", { name: "Upload a new version" }).click(),
+    async () => {
+      if (onPhone) {
+        await details.getByRole("button", { name: "More actions" }).click();
+        await page.getByRole("button", { name: "Upload a new version" })
+          .click();
+      } else {
+        await details.getByRole("button", { name: "Upload a new version" })
+          .click();
+      }
+    },
     text("anything.webm"),
   );
   await expect.poll(() => server.seen.saves).toEqual([
@@ -381,6 +391,10 @@ test("on a phone a folder page names the folder Upload saves into (#446)", async
   const top = async (target: typeof title) => (await target.boundingBox())!.y;
   expect(await top(back)).toBeLessThan(await top(title));
   expect(await top(title)).toBeLessThan(await top(button));
+  const buttonWidth = (await button.boundingBox())!.width;
+  const titleBox = (await title.boundingBox())!;
+  expect(buttonWidth).toBeGreaterThan(page.viewportSize()!.width * 0.8);
+  expect(titleBox.x).toBeLessThan((await button.boundingBox())!.x + 1);
   await expect(page.getByText("Walk to any stored file")).toHaveCount(0);
   await still(page, "files-upload-folder-title");
 });

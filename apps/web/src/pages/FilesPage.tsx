@@ -593,7 +593,6 @@ function StorageFilesPage({ path }: { readonly path: string }) {
           variant="list"
           flush
           phoneTitle={atTop ? "hidden" : undefined}
-          actionsLayout="inline"
           title={atTop ? translate("files.title") : folderTitle}
           subtitle={atTop ? translate("files.description") : undefined}
           actions={phone ? uploadButton("files-upload") : undefined}
