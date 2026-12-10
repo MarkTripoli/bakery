@@ -1462,7 +1462,7 @@
   padding-block: var(--space-3);
   padding-inline: var(--space-3-5);
 }
-.ui-settings-index-row[data-variant="tile"]:hover {
+.ui-settings-index-row[data-variant="tile"][href]:hover {
   background: var(--raised);
 }
 .ui-settings-index-row[data-variant="tile"]:last-child {
@@ -1519,15 +1519,22 @@
 }
 .ui-settings-index-row__action {
   align-items: center;
-  background: var(--accent-fill);
+  background: transparent;
+  border: var(--border-default) solid var(--input);
   border-radius: var(--corner-md);
-  color: var(--accent-ink);
+  color: var(--ink-strong);
   display: inline-flex;
   flex: none;
   font: var(--step-ui) / var(--step-ui-leading) var(--font-ui);
   font-weight: var(--step-weight-medium);
   min-block-size: var(--target-min);
   padding-inline: var(--space-3);
+}
+.ui-settings-index-row__actions {
+  align-items: center;
+  display: inline-flex;
+  flex: none;
+  gap: var(--space-2);
 }
 .ui-settings-index-row__summary[data-tone="warn"] {
   color: var(--status-amber);
@@ -1557,7 +1564,8 @@
     grid-column: 3;
     grid-row: 1 / span 2;
   }
-  .ui-settings-index-row[data-variant="tile"] .ui-settings-index-row__action {
+  .ui-settings-index-row[data-variant="tile"] .ui-settings-index-row__action,
+  .ui-settings-index-row[data-variant="tile"] .ui-settings-index-row__actions {
     grid-column: 2;
     grid-row: 3;
     justify-self: start;

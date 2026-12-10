@@ -4,8 +4,8 @@ import type { WorkerResponse } from "../api/client.ts";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 import {
   codingAgents,
-  formatMachineDate,
   machineBadge,
+  machineLastSeen,
   type MachineReason,
   machineReason,
   machineRowAction,
@@ -32,10 +32,12 @@ export function machineLine(
   return [
     translate(`machines.os.${row.os}` as never),
     ...(agents.length > 0 ? [agents.join(", ")] : []),
-    translate("machines.row.tasks" as never, {
-      running: row.activeAttemptCount,
-      slots: row.slots,
-    }),
+    row.activeAttemptCount === 0
+      ? translate("machines.row.free" as never)
+      : translate("machines.row.running" as never, {
+        running: row.activeAttemptCount,
+        slots: row.slots,
+      }),
   ].join(" · ");
 }
 
@@ -87,13 +89,36 @@ function lastSeenLine(
   translate: Translator,
   locale: string,
   timeZone: string,
-): string | undefined {
+) {
   const badge = machineBadge(row);
-  if (badge !== "offline" && badge !== "notResponding") return undefined;
-  if (!row.lastHeartbeatAt) return undefined;
-  return translate("machines.row.lastSeen" as never, {
-    time: formatMachineDate(row.lastHeartbeatAt, locale, timeZone, ""),
-  });
+  if (badge !== "offline" && badge !== "notResponding") return null;
+  if (!row.lastHeartbeatAt) return null;
+  const seen = machineLastSeen(
+    row.lastHeartbeatAt,
+    locale,
+    timeZone,
+    Date.now(),
+  );
+  return (
+    <span title={seen.exact}>
+      {translate("machines.row.lastSeen" as never, { time: seen.label })}
+    </span>
+  );
+}
+
+function describe(
+  row: MachineRow,
+  translate: Translator,
+  locale: string,
+  timeZone: string,
+) {
+  const text = [
+    machineLine(row, translate),
+    atRiskLine(row, translate),
+    workerVersionLine(row, translate),
+  ].filter(Boolean).join(" · ");
+  const seen = lastSeenLine(row, translate, locale, timeZone);
+  return seen ? <>{text} · {seen}</> : text;
 }
 
 export function MachineList(
@@ -146,12 +171,7 @@ export function MachineList(
               ? translate("machines.row.fix" as never)
               : undefined}
             data-machine-id={row.id}
-            description={[
-              machineLine(row, translate),
-              atRiskLine(row, translate),
-              workerVersionLine(row, translate),
-              lastSeenLine(row, translate, locale, timeZone),
-            ].filter(Boolean).join(" · ")}
+            description={describe(row, translate, locale, timeZone)}
             href={`/machines/${row.id}`}
             icon={<UI.IconGlyph name="server" size="medium" />}
             key={row.id}

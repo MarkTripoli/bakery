@@ -148,7 +148,7 @@ test.describe("machines list layout", () => {
       }
       const first = rows.first();
       await expect(first).toContainText(
-        "macOS · Claude Code, Codex · 0 of 1 tasks",
+        "macOS · Claude Code, Codex · Free",
       );
       await expect(first).toContainText("Ready");
       await expect(first.locator(".ui-settings-index-row__action"))
@@ -207,7 +207,7 @@ test.describe("machines list layout", () => {
       await expect(list).toBeVisible();
       await expect(page.getByRole("table", { name: "Worker enrollments" }))
         .toHaveCount(0);
-      await expect(list.locator('[data-ui-component="stackedRow"]'))
+      await expect(list.locator("[data-enrollment-id]"))
         .toHaveCount(ENROLLMENTS.length);
 
       const pending = page.locator(`[data-enrollment-id="${PENDING_ID}"]`);

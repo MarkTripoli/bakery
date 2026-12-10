@@ -2218,8 +2218,6 @@
   "repository.rules.details.copyFailed": "⟪Could not copy the fingerprint. Select it and copy it yourself.⟫",
   "machines.description": "⟪The computers that run your agents.⟫",
   "machines.empty.title": "⟪No machines yet⟫",
-  "machines.empty.description": "⟪Agents run on your own computers. Add one to start work.⟫",
-  "machines.add": "⟪Add machine⟫",
   "machines.badge.retired": "⟪Retired⟫",
   "machines.badge.offline": "⟪Offline⟫",
   "machines.badge.notResponding": "⟪Not responding⟫",
@@ -6973,7 +6971,6 @@
   "machines.missing.title": "⟪This machine was not found⟫",
   "machines.missing.description": "⟪It may have been removed.⟫",
   "machines.missing.back": "⟪Back to machines⟫",
-  "machines.row.tasks": "⟪{running} of {slots} tasks⟫",
   "machines.row.mayBeLost": "⟪{count, plural, one {# task may be lost.} other {# tasks may be lost.}}⟫",
   "machines.work.slots.total": "⟪Tasks at once⟫",
   "machines.work.slots.running": "⟪Running now⟫",
@@ -10159,5 +10156,10 @@
   "machines.filter.clear": "⟪Show all machines⟫",
   "machines.search": "⟪Search machines⟫",
   "machines.lead.counts": "⟪{online} of {total} online · {used} of {slots} task slots in use⟫",
-  "machines.row.lastSeen": "⟪Last seen {time}⟫"
+  "machines.row.lastSeen": "⟪Last seen {time}⟫",
+  "machines.empty.description": "⟪Tasks wait until a machine is online. Add one to start work.⟫",
+  "machines.add": "⟪Add a machine⟫",
+  "machines.filter.paused": "⟪Paused⟫",
+  "machines.row.free": "⟪Free⟫",
+  "machines.row.running": "⟪Running {running} of {slots} tasks⟫"
 }

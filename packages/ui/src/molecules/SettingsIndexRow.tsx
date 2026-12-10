@@ -1,4 +1,4 @@
-import type { AnchorHTMLAttributes, ReactNode } from "react";
+import type { AnchorHTMLAttributes, HTMLAttributes, ReactNode } from "react";
 import { IconGlyph } from "../atoms/IconGlyph.tsx";
 import type { SemanticNativeProps } from "../foundations/semantic-native-props.ts";
 import "../data.css";
@@ -11,27 +11,22 @@ export type SettingsIndexRowProps =
     "children" | "title"
   >
   & {
-    href: string;
+    href?: string;
     title: ReactNode;
     description?: ReactNode;
     icon?: ReactNode;
     summary?: ReactNode;
     action?: ReactNode;
+    actions?: ReactNode;
     tone?: SettingsIndexRowTone;
   };
 
 export function SettingsIndexRow(
-  { action, description, icon, summary, title, tone, ...props }:
+  { action, actions, description, href, icon, summary, title, tone, ...props }:
     SettingsIndexRowProps,
 ) {
-  return (
-    <a
-      className="ui-settings-index-row"
-      {...props}
-      data-state="default"
-      data-ui-component="settingsIndexRow"
-      data-variant={icon ? "tile" : "default"}
-    >
+  const content = (
+    <>
       {icon
         ? (
           <span aria-hidden="true" className="ui-settings-index-row__icon">
@@ -59,9 +54,37 @@ export function SettingsIndexRow(
       {action
         ? <span className="ui-settings-index-row__action">{action}</span>
         : null}
-      <span aria-hidden="true" className="ui-settings-index-row__chevron">
-        <IconGlyph name="chevron-right" size="medium" />
-      </span>
+      {actions
+        ? <span className="ui-settings-index-row__actions">{actions}</span>
+        : null}
+      {href === undefined
+        ? null
+        : (
+          <span aria-hidden="true" className="ui-settings-index-row__chevron">
+            <IconGlyph name="chevron-right" size="medium" />
+          </span>
+        )}
+    </>
+  );
+  const marks = {
+    "data-state": "default",
+    "data-ui-component": "settingsIndexRow",
+    "data-variant": icon ? "tile" : "default",
+  } as const;
+  if (href === undefined) {
+    return (
+      <div
+        className="ui-settings-index-row"
+        {...(props as HTMLAttributes<HTMLDivElement>)}
+        {...marks}
+      >
+        {content}
+      </div>
+    );
+  }
+  return (
+    <a className="ui-settings-index-row" {...props} href={href} {...marks}>
+      {content}
     </a>
   );
 }

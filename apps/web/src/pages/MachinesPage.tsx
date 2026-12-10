@@ -52,6 +52,7 @@ function StateError({
 }) {
   return (
     <UI.ErrorState
+      data-span="column"
       scene={kind === "offline" ? "offline" : "server-error"}
       state={busy ? "retrying" : "default"}
       title={translate(`machines.${kind}.title` as never)}
@@ -283,23 +284,28 @@ export function MachinesPage() {
                 : null}
               {rows.length > FILTER_MIN_MACHINES
                 ? (
-                  <UI.SegmentedControl
-                    aria-label={translate("machines.filter.label" as never)}
-                    name="machine-filter"
-                    variant="inline"
-                    value={filter}
-                    onChange={(value) => setFilter(value as MachineFilter)}
-                    options={([
-                      "all",
-                      "needsAttention",
-                      "offline",
-                      "retired",
-                    ] as const)
-                      .map((value) => ({
-                        value,
-                        label: translate(`machines.filter.${value}` as never),
-                      }))}
-                  />
+                  <UI.Inline gap="compact">
+                    <UI.SegmentedControl
+                      aria-label={translate("machines.filter.label" as never)}
+                      name="machine-filter"
+                      variant="inline"
+                      value={filter}
+                      onChange={(value) => setFilter(value as MachineFilter)}
+                      options={([
+                        "all",
+                        "needsAttention",
+                        "offline",
+                        "paused",
+                        "retired",
+                      ] as const)
+                        .map((value) => ({
+                          value,
+                          label: translate(
+                            `machines.filter.${value}` as never,
+                          ),
+                        }))}
+                    />
+                  </UI.Inline>
                 )
                 : null}
               {rows.length > 0 && visible.length === 0
