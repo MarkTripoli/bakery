@@ -62,10 +62,6 @@ export const Contract: StoryObj = {
         <Text>Content</Text>
         <Text>Side panels</Text>
       </Inline>
-      <Inline variant="railLead">
-        <Text>Side panels first when stacked</Text>
-        <Text>Content</Text>
-      </Inline>
       <Inline variant="actions">
         <Button variant="secondary">Cancel</Button>
         <Button>Confirm</Button>

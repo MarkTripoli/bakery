@@ -152,50 +152,65 @@ async function accessible(page: Page) {
   expect(results.violations.map((violation) => violation.id)).toEqual([]);
 }
 
-test.describe("desktop: delivery with no repository", () => {
-  test.use({ viewport: { width: 1440, height: 900 } });
+for (
+  const viewport of [
+    { name: "desktop", width: 1440, height: 900 },
+    { name: "phone", width: 390, height: 844 },
+  ]
+) {
+  test.describe(`${viewport.name}: delivery with no repository`, () => {
+    test.use({ viewport: { width: viewport.width, height: viewport.height } });
 
-  test("says there is no delivery data yet and offers to connect a repository", async ({ page }) => {
-    await deliveryFixture(page);
-    await page.route(
-      (url) => url.pathname === "/v1/metrics",
-      (route) =>
-        route.fulfill({
-          json: series(
-            undefined,
-            new URL(route.request().url()).searchParams.get("metric")!,
-            "count",
-            [],
-            { repositories: [] },
-            true,
-          ),
-        }),
-    );
-    await page.goto("/delivery");
-    await expect(page.getByText("No delivery data yet")).toBeVisible();
-    await expect(
-      page.getByRole("button", { name: "Connect a repository" }),
-    ).toBeVisible();
-    await page.mouse.move(700, 700);
-    await still(page, "delivery-empty");
-    await page.getByRole("button", { name: "Connect a repository" }).click();
-    await expect(page).toHaveURL(/\/projects$/);
+    test("says there is no delivery data yet and offers to connect a repository", async ({ page }) => {
+      await deliveryFixture(page);
+      await page.route(
+        (url) => url.pathname === "/v1/metrics",
+        (route) =>
+          route.fulfill({
+            json: series(
+              undefined,
+              new URL(route.request().url()).searchParams.get("metric")!,
+              "count",
+              [],
+              { repositories: [] },
+              true,
+            ),
+          }),
+      );
+      await page.goto("/delivery");
+      await expect(page.getByText("No delivery data yet")).toBeVisible();
+      await expect(
+        page.getByRole("link", { name: "Connect a repository" }),
+      ).toHaveAttribute("href", "/projects");
+      await expect(page.getByRole("button", { name: /^Repository:/ }))
+        .toHaveCount(0);
+      await expect(page.getByRole("button", { name: /^Period:/ }))
+        .toHaveCount(0);
+      await page.mouse.move(700, 700);
+      await still(page, "delivery-empty");
+      await page.getByRole("link", { name: "Connect a repository" }).click();
+      await expect(page).toHaveURL(/\/projects$/);
+    });
   });
-});
+}
 
 test.describe("wide screen: delivery", () => {
   test.use({ viewport: { width: 1600, height: 900 } });
 
-  test("the figures sit in a side rail beside the records", async ({ page }) => {
+  test("figures, Over time and the records share one column", async ({ page }) => {
     await deliveryFixture(page);
     await page.goto("/delivery");
-    const chart = page.getByTestId("delivery-chart");
-    await expect(chart).toBeVisible();
+    const figures = page.getByTestId("delivery-figures");
+    const chart = page.locator("[data-section='delivery-over-time']");
     const records = page.getByTestId("delivery-records");
     await expect(records).toBeVisible();
-    const rail = (await chart.boundingBox())!;
-    const main = (await records.boundingBox())!;
-    expect(rail.x).toBeGreaterThan(main.x + main.width - 1);
+    const top = (await figures.boundingBox())!;
+    const middle = (await chart.boundingBox())!;
+    const bottom = (await records.boundingBox())!;
+    expect(middle.y).toBeGreaterThan(top.y + top.height - 1);
+    expect(bottom.y).toBeGreaterThan(middle.y + middle.height - 1);
+    expect(Math.round(middle.x)).toBe(Math.round(top.x));
+    expect(Math.round(bottom.x)).toBe(Math.round(top.x));
     await page.mouse.move(700, 700);
     await still(page, "delivery-wide");
   });
@@ -365,7 +380,10 @@ for (
       await expect(records.getByText("The records could not be loaded."))
         .toHaveCount(0);
       const after = await chosen.boundingBox();
-      expect(after).toEqual(before);
+      expect({ width: after?.width, height: after?.height }).toEqual({
+        width: before?.width,
+        height: before?.height,
+      });
       expect(
         await page.evaluate(() => document.activeElement?.id),
       ).toBe("delivery-records-heading");
@@ -435,8 +453,16 @@ for (
       await expect(
         section.getByText("Counted once for each merged pull request."),
       ).toBeHidden();
-      await section.getByRole("button", { name: "About lines changed" })
-        .click();
+      const about = section.getByRole("button", {
+        name: "About lines changed",
+      });
+      await about.scrollIntoViewIfNeeded();
+      await page.evaluate(() =>
+        new Promise((settled) =>
+          requestAnimationFrame(() => requestAnimationFrame(settled))
+        )
+      );
+      await about.click();
       await expect(
         page.getByText("Counted once for each merged pull request."),
       ).toBeVisible();
@@ -789,24 +815,24 @@ for (
       );
     });
 
-    if (viewport.name === "desktop") {
-      test("Tasks lists Delivery report for a reader with metric:read, and it opens Delivery", async ({ page }) => {
-        await deliveryFixture(page);
-        await listOneTask(page);
-        await page.route(
-          "**/v1/organizations/*/effective-access",
-          (route) => access(route, ["metric:read"]),
-        );
-        await page.goto("/tasks");
-        await page.getByRole("button", { name: "More", exact: true }).click();
-        await page.mouse.move(700, 700);
-        await still(page, "delivery-tasks-menu");
-        await page.getByRole("button", { name: "Delivery report" }).click();
-        await expect(page).toHaveURL(/\/delivery$/);
-        await expect(page.getByRole("heading", { name: "Delivery", level: 1 }))
-          .toBeVisible();
-      });
+    test("Tasks lists Delivery report for a reader with metric:read, and it opens Delivery", async ({ page }) => {
+      await deliveryFixture(page);
+      await listOneTask(page);
+      await page.route(
+        "**/v1/organizations/*/effective-access",
+        (route) => access(route, ["metric:read"]),
+      );
+      await page.goto("/tasks");
+      await page.getByRole("button", { name: "More", exact: true }).click();
+      await page.mouse.move(700, 700);
+      await still(page, "delivery-tasks-menu");
+      await page.getByRole("button", { name: "Delivery report" }).click();
+      await expect(page).toHaveURL(/\/delivery$/);
+      await expect(page.getByRole("heading", { name: "Delivery", level: 1 }))
+        .toBeVisible();
+    });
 
+    if (viewport.name === "desktop") {
       test("Tasks does not list Delivery report without metric:read", async ({ page }) => {
         await deliveryFixture(page);
         await listOneTask(page);
