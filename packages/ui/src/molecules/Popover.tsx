@@ -300,7 +300,12 @@ export function Popover(
       >
         {trigger}
       </button>
-      {floating && panel !== null ? createPortal(panel, document.body) : panel}
+      {floating && panel !== null
+        ? createPortal(
+          panel,
+          triggerRef.current?.closest("dialog") ?? document.body,
+        )
+        : panel}
     </span>
   );
 }

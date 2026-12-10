@@ -6,6 +6,7 @@ import {
   markInvisible,
   parseDiff,
   splitMarks,
+  withoutTransportReturns,
 } from "../../packages/ui/src/code-diff.ts";
 import { markedNodes } from "../../packages/ui/src/invisible-marks.ts";
 
@@ -91,13 +92,7 @@ test("the diff view uses the shared signs, with the real minus for removals", ()
 });
 
 const HIDDEN_CLASSES: Readonly<Record<string, readonly string[]>> = {
-  "zero width and direction marks": [
-    "\u200b",
-    "\u200c",
-    "\u200d",
-    "\u200e",
-    "\u200f",
-  ],
+  "zero width and direction marks": ["\u200b", "\u200e", "\u200f"],
   "word joiner and invisible operators": [
     "\u2060",
     "\u2061",
@@ -128,6 +123,48 @@ const HIDDEN_CLASSES: Readonly<Record<string, readonly string[]>> = {
     "\u009f",
   ],
   "soft hyphen": ["\u00ad"],
+  "deprecated format controls": [
+    "\u206a",
+    "\u206b",
+    "\u206c",
+    "\u206d",
+    "\u206e",
+    "\u206f",
+  ],
+  "interlinear annotation and arabic number signs": [
+    "\ufff9",
+    "\ufffa",
+    "\ufffb",
+    "\u0600",
+    "\u0605",
+  ],
+  "invisible fillers and joiners": [
+    "\u034f",
+    "\u115f",
+    "\u1160",
+    "\u17b4",
+    "\u17b5",
+    "\u3164",
+    "\uffa0",
+  ],
+  "tag characters": ["\u{e0000}", "\u{e0001}", "\u{e0041}", "\u{e007f}"],
+  "supplementary variation selectors": ["\u{e0100}", "\u{e01ef}"],
+  "mongolian free variation selectors": [
+    "\u180b",
+    "\u180c",
+    "\u180d",
+    "\u180e",
+    "\u180f",
+  ],
+  "invisible operators, marks and unassigned ignorables": [
+    "\u061c",
+    "\u2060",
+    "\u2061",
+    "\u2064",
+    "\ufeff",
+    "\u{1d173}",
+    "\u{e0fff}",
+  ],
 };
 
 for (const [name, characters] of Object.entries(HIDDEN_CLASSES)) {
@@ -149,6 +186,93 @@ test("tab, newline and ordinary text are never marked", () => {
   assertEquals(markInvisible("a\tb\nc \u00e9\u4e2d"), "a\tb\nc \u00e9\u4e2d");
   assertEquals(splitMarks("plain"), [{ text: "plain", mark: false }]);
   assertEquals(splitMarks(""), []);
+});
+
+test("a joiner between letters or emoji is part of the text, anywhere else it is a mark", () => {
+  const family = "\u{1f468}\u200d\u{1f469}\u200d\u{1f467}";
+  assertEquals(splitMarks(family), [{ text: family, mark: false }]);
+  const heart = "\u2764\ufe0f\u200d\u{1f525}";
+  assertEquals(splitMarks(heart), [{ text: heart, mark: false }]);
+  const persian = "\u0645\u06cc\u200c\u062e\u0648\u0627\u0647\u0645";
+  assertEquals(splitMarks(persian), [{ text: persian, mark: false }]);
+  for (const joiner of ["\u200c", "\u200d"]) {
+    const code = joiner === "\u200c" ? "U+200C" : "U+200D";
+    assertEquals(markInvisible(`a ${joiner} b`), `a <${code}> b`);
+    assertEquals(markInvisible(`${joiner}a`), `<${code}>a`);
+    assertEquals(markInvisible(`a${joiner}`), `a<${code}>`);
+    assertEquals(markInvisible(`a${joiner}1`), `a<${code}>1`);
+  }
+});
+
+test("a joiner between letters of a script that joins is text, between other letters it is a mark", () => {
+  const plain = [
+    "\u0628\u200d\u0628",
+    "\u0915\u094d\u200d\u0937",
+    "\u0d15\u0d4d\u200d\u0d37",
+    "\u0645\u06cc\u200c\u062e\u0648\u0627\u0647\u0645",
+  ];
+  for (const word of plain) {
+    assertEquals(splitMarks(word), [{ text: word, mark: false }]);
+  }
+  for (const joiner of ["\u200c", "\u200d"]) {
+    const code = joiner === "\u200c" ? "U+200C" : "U+200D";
+    assertEquals(
+      markInvisible(`const fo${joiner}o = 1;`),
+      `const fo<${code}>o = 1;`,
+    );
+    assertEquals(markInvisible(`src/ut${joiner}il.ts`), `src/ut<${code}>il.ts`);
+    assertEquals(
+      markInvisible(`\u043f${joiner}\u043f`),
+      `\u043f<${code}>\u043f`,
+    );
+    assertEquals(
+      markInvisible(`\u03b1${joiner}\u03b2`),
+      `\u03b1<${code}>\u03b2`,
+    );
+    assertEquals(markInvisible(`a${joiner}\u0628`), `a<${code}>\u0628`);
+    assertEquals(markInvisible(`\u0628${joiner}a`), `\u0628<${code}>a`);
+  }
+});
+
+test("a variation selector is plain after an emoji, a keycap digit or a CJK ideograph", () => {
+  const plain = [
+    "\u263a\ufe0f",
+    "\u2764\ufe0f",
+    "\u263a\ufe0e",
+    "1\ufe0f\u20e3",
+    "\u{1f469}\u{1f3fd}\u200d\u{1f680}",
+    "\u2764\ufe0f\u200d\u{1f525}",
+    "\u8fba\ufe00",
+    "\u8fba\ufe02",
+  ];
+  for (const text of plain) {
+    assertEquals(splitMarks(text), [{ text, mark: false }]);
+  }
+});
+
+test("a variation selector inside a word or path is a mark", () => {
+  assertEquals(markInvisible("fo\ufe0fo"), "fo<U+FE0F>o");
+  assertEquals(markInvisible("fo\ufe0eo"), "fo<U+FE0E>o");
+  assertEquals(markInvisible("src/ut\ufe0fil.ts"), "src/ut<U+FE0F>il.ts");
+  assertEquals(markInvisible("1\ufe0f"), "1<U+FE0F>");
+  assertEquals(markInvisible("\u8fba\ufe0f"), "\u8fba<U+FE0F>");
+  assertEquals(
+    markInvisible("a\ufe0f\u200d\u{1f600}"),
+    "a<U+FE0F><U+200D>\u{1f600}",
+  );
+});
+
+test("a return that ends every line is transport, a lone one is content", () => {
+  assertEquals(withoutTransportReturns("a\r\nb\r\n"), "a\nb\n");
+  assertEquals(withoutTransportReturns("a\r\nb"), "a\nb");
+  assertEquals(withoutTransportReturns("a\nb\r\n"), "a\nb\r\n");
+  assertEquals(withoutTransportReturns("x\r"), "x\r");
+  assertEquals(withoutTransportReturns("a\n\nb\r\n"), "a\n\nb\r\n");
+});
+
+test("a marked node carries the key it is given", () => {
+  const node = markedNodes("a\u202eb", 7) as { key: string | null };
+  assertEquals(node.key, "7");
 });
 
 test("a carriage return is one mark", () => {

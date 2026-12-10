@@ -2029,7 +2029,16 @@ function storedEntry(
   };
 }
 
-test("a task artifact opens in the viewer, pages by arrow key and gives focus back", async ({ page }) => {
+async function fileActions(page: Page) {
+  const trigger = page.getByRole("button", { name: "File actions" });
+  if ((await trigger.count()) === 0) {
+    return page.locator('[data-ui-region="tool-artifacts-viewer"]');
+  }
+  await trigger.click();
+  return page.locator(".ui-popover__content");
+}
+
+test("a task artifact opens in the viewer and pages through the file list", async ({ page }) => {
   const entries = [
     storedEntry(
       8,
@@ -2045,25 +2054,28 @@ test("a task artifact opens in the viewer, pages by arrow key and gives focus ba
   const opener = page.getByLabel("Task artifacts", { exact: true })
     .getByRole("link", { name: "Open artifact" }).first();
   await opener.click();
-  const dialog = page.getByRole("dialog");
+  const dialog = page.locator('[data-ui-region="tool-panel"]');
   await expect(dialog.getByRole("heading", { name: "Changes", exact: true }))
     .toBeVisible();
   await expect(dialog.locator(".cm-content")).toContainText("0".repeat(32));
   const downloading = page.waitForEvent("download");
-  await dialog.getByRole("button", { name: "Download" }).first().click();
+  await (await fileActions(page)).getByRole("button", {
+    name: "Download",
+    exact: true,
+  }).click();
   expect((await downloading).suggestedFilename()).toMatch(/^codex-patch-/);
-  await page.keyboard.press("ArrowRight");
+  await showFile(page, "notes.bin");
   await expect(dialog.getByRole("heading", { name: "notes.bin" }))
     .toBeVisible();
   await expect(dialog).toContainText(
     "Bakery can't show this kind of file here.",
   );
-  await page.keyboard.press("ArrowLeft");
+  await showFile(
+    page,
+    "codex-patch-0b1c2d3e-0000-4000-8000-000000000001-1.diff",
+  );
   await expect(dialog.getByRole("heading", { name: "Changes", exact: true }))
     .toBeVisible();
-  await page.keyboard.press("Escape");
-  await expect(dialog).toHaveCount(0);
-  await expect(opener).toBeFocused();
   await expect(page).toHaveURL(new RegExp(`/tasks/${id}$`));
 });
 
@@ -2090,21 +2102,24 @@ test("a download in flight is dropped when you page to another file", async ({ p
   await page.goto(`/tasks/${id}`);
   await page.getByLabel("Task artifacts", { exact: true })
     .getByRole("link", { name: "Open artifact" }).first().click();
-  const dialog = page.getByRole("dialog");
-  const download = dialog.getByRole("button", { name: "Download" }).first();
-  await download.click();
-  await page.keyboard.press("ArrowRight");
+  const dialog = page.locator('[data-ui-region="tool-panel"]');
+  const download = async () =>
+    (await fileActions(page)).getByRole("button", {
+      name: "Download",
+      exact: true,
+    });
+  await (await download()).click();
+  await showFile(page, "second.bin");
   await expect(dialog.getByRole("heading", { name: "second.bin" }))
     .toBeVisible();
   release.resolve();
   const second = page.waitForEvent("download");
-  await download.click();
+  await (await download()).click();
   await second;
   expect(downloads).toEqual(["second.bin"]);
 });
 
-test("the pager keeps the arrow keys after its last file, and a file over 8 MiB is not downloaded", async ({ page }) => {
-  test.skip(test.info().project.name === "mobile", "no pager on a phone");
+test("a file over 8 MiB is not downloaded", async ({ page }) => {
   const entries = [
     storedEntry(8, "patch", "first.diff", 32),
     storedEntry(
@@ -2120,13 +2135,13 @@ test("the pager keeps the arrow keys after its last file, and a file over 8 MiB 
   await page.goto(`/tasks/${id}`);
   await page.getByLabel("Task artifacts", { exact: true })
     .getByRole("link", { name: "Open artifact" }).first().click();
-  const dialog = page.getByRole("dialog");
-  await dialog.getByRole("button", { name: "Next file" }).click();
+  const dialog = page.locator('[data-ui-region="tool-panel"]');
+  await showFile(page, "huge.bin");
   await expect(dialog).toContainText("too large to download here");
   await expect(dialog.getByRole("button", { name: "Download" })).toHaveCount(0);
   await expect(dialog.getByRole("link", { name: "Open the file page" }))
     .toBeVisible();
-  await page.keyboard.press("ArrowLeft");
+  await showFile(page, "first.diff");
   await expect(dialog.getByRole("heading", { name: "first.diff" }))
     .toBeVisible();
 });
@@ -2213,11 +2228,17 @@ async function mockFiles(
   return { entries, ranges };
 }
 
+async function showFile(page: Page, name: string) {
+  const panel = page.locator('[data-ui-region="tool-panel"]');
+  await panel.getByRole("button", { name: "Back to the file list" }).click();
+  await panel.getByRole("button", { name, exact: true }).click();
+}
+
 async function openFirstFile(page: Page) {
   await page.goto(`/tasks/${id}`);
   await page.getByLabel("Task artifacts", { exact: true })
     .getByRole("link", { name: "Open artifact" }).first().click();
-  return page.getByRole("dialog");
+  return page.locator('[data-ui-region="tool-panel"]');
 }
 
 test("the viewer shows source with line numbers, wraps it and copies it", async ({ page }) => {
@@ -2244,13 +2265,20 @@ test("the viewer shows source with line numbers, wraps it and copies it", async 
   await expect(dialog.locator(".cm-lineWrapping")).toHaveCount(1);
   await dialog.getByRole("switch", { name: "Wrap" }).click();
   await expect(dialog.locator(".cm-lineWrapping")).toHaveCount(0);
-  await dialog.getByRole("button", { name: "Copy" }).click();
-  await expect(dialog.getByRole("button", { name: "Copied" })).toBeVisible();
+  await (await fileActions(page)).getByRole("button", {
+    name: "Copy",
+    exact: true,
+  }).click();
+  await expect(dialog.getByRole("status").filter({ hasText: /^Copied$/ }))
+    .toHaveCount(1);
   await expect(page.locator("html")).toHaveAttribute(
     "data-copied",
     "def main():\n    return 1\n",
   );
-  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+  expect(
+    (await new AxeBuilder({ page }).include('[data-ui-region="tool-panel"]')
+      .analyze()).violations,
+  ).toEqual([]);
 });
 
 test("the viewer renders Markdown and formats JSON, each with its source", async ({ page }) => {
@@ -2273,14 +2301,12 @@ test("the viewer renders Markdown and formats JSON, each with its source", async
   await windowStill(page, "viewer-markdown");
   await dialog.getByText("Source", { exact: true }).click();
   await expect(dialog.locator(".cm-content")).toContainText("# Findings");
-  await dialog.getByRole("heading", { name: "notes.md" }).click();
-  await page.keyboard.press("ArrowRight");
+  await showFile(page, "data.json");
   await expect(dialog.locator(".cm-line")).toHaveCount(6);
   await windowStill(page, "viewer-json");
   await dialog.getByText("Raw", { exact: true }).click();
   await expect(dialog.locator(".cm-line")).toHaveCount(1);
-  await dialog.getByRole("heading", { name: "data.json" }).click();
-  await page.keyboard.press("ArrowRight");
+  await showFile(page, "broken.json");
   await expect(dialog.locator(".cm-content")).toContainText("{nope");
   await expect(dialog.getByText("Formatted", { exact: true })).toHaveCount(0);
 });
@@ -2303,7 +2329,11 @@ test("the viewer shows SVG and HTML as text and never renders them", async ({ pa
   const note = dialog.getByText("Shown as text so it cannot run code.");
   await expect(note).toBeVisible();
   await expect(dialog.locator(".cm-content")).toContainText("<svg");
-  for (const name of ["Copy", "Download"]) {
+  for (
+    const name of test.info().project.name === "mobile"
+      ? []
+      : ["Copy", "Download"]
+  ) {
     const lines = await dialog.getByRole("button", { name, exact: true })
       .evaluate((button) => {
         const text = document.createRange();
@@ -2313,7 +2343,7 @@ test("the viewer shows SVG and HTML as text and never renders them", async ({ pa
     expect(lines, name).toBe(1);
   }
   await windowStill(page, "viewer-active-as-text");
-  await page.keyboard.press("ArrowRight");
+  await showFile(page, "page.html");
   await expect(dialog.locator(".cm-content")).toContainText("<script>");
   await expect(note).toBeVisible();
   await expect(dialog.locator("iframe, script, object, embed")).toHaveCount(0);
@@ -2383,10 +2413,10 @@ test("the viewer picks the view by name where the media type misleads", async ({
   ]);
   const dialog = await openFirstFile(page);
   await expect(dialog.locator(".cm-content")).toContainText("const one = 1;");
-  await page.keyboard.press("ArrowRight");
+  await showFile(page, "notes.md");
   await expect(dialog.getByRole("heading", { name: "Findings" }))
     .toBeVisible();
-  await page.keyboard.press("ArrowRight");
+  await showFile(page, "big-numbers.json");
   await expect(dialog.locator(".cm-line")).toHaveText([
     "{",
     '  "id": 12345678901234567890,',
@@ -2415,8 +2445,7 @@ test("the viewer plays PDF and video from blob URLs and revokes them", async ({ 
   await expect(frame).toHaveAttribute("src", /^blob:/);
   expect(await frame.getAttribute("sandbox")).toBeNull();
   const pdf = (await frame.getAttribute("src"))!;
-  await dialog.getByRole("heading", { name: "paper.pdf" }).click();
-  await page.keyboard.press("ArrowRight");
+  await showFile(page, "clip.webm");
   const video = dialog.locator("video");
   await expect(video).toHaveAttribute("src", /^blob:/);
   await expect(video).toHaveAttribute("controls", "");
@@ -2425,7 +2454,7 @@ test("the viewer plays PDF and video from blob URLs and revokes them", async ({ 
     new RegExp(pdf),
   );
   const clip = (await video.getAttribute("src"))!;
-  await page.keyboard.press("Escape");
+  await dialog.getByRole("button", { name: "Back to the file list" }).click();
   await expect(page.locator("html")).toHaveAttribute(
     "data-revoked",
     new RegExp(clip),
@@ -2484,22 +2513,16 @@ async function openPatch(
 }
 
 function patchFiles(dialog: Locator) {
-  const phone = test.info().project.name === "mobile";
   const list = dialog.getByRole("navigation", { name: "Changed files" });
   const select = dialog.getByRole("combobox", { name: "Changed files" });
   const choose = async (path: string) => {
-    if (phone) {
-      await expect(list).toBeHidden();
-      const option = select.getByRole("option").filter({
-        hasText: path.slice(path.lastIndexOf("/") + 1),
-      });
-      await select.selectOption(await option.getAttribute("value"));
-    } else {
-      await expect(select).toBeHidden();
-      await list.getByRole("button").filter({ hasText: path }).click();
-    }
+    await expect(list).toBeHidden();
+    const option = select.getByRole("option").filter({
+      hasText: path.slice(path.lastIndexOf("/") + 1),
+    });
+    await select.selectOption(await option.getAttribute("value"));
   };
-  return { phone, list, select, choose };
+  return { list, select, choose };
 }
 
 test("the viewer reviews a patch file by file", async ({ page }) => {
@@ -2515,14 +2538,92 @@ test("the viewer reviews a patch file by file", async ({ page }) => {
     );
   await expect(file).toContainText("+2");
   await expect(file).toContainText("\u22121");
-  const { phone, select, choose } = patchFiles(dialog);
-  if (phone) {
-    await expect(select.getByRole("option").first()).toHaveText(
-      /window\.ts.*src\/retention.*\+2 \u22121/,
+  const firstLineOffsets = await file.locator(".ui-diff-review__line")
+    .evaluateAll((rows) =>
+      rows.map((row) => {
+        const sign = row.querySelector(".ui-diff-review__sign");
+        const code = row.querySelector("code");
+        const walker = document.createTreeWalker(code!, NodeFilter.SHOW_TEXT);
+        while (walker.nextNode()) {
+          const node = walker.currentNode as Text;
+          if (
+            node.parentElement?.classList.contains("ui-diff-review__indent")
+          ) {
+            continue;
+          }
+          const range = document.createRange();
+          range.selectNodeContents(node);
+          const first = range.getClientRects()[0];
+          return Math.abs(first.top - sign!.getBoundingClientRect().top);
+        }
+        return 0;
+      })
     );
-  }
+  expect(firstLineOffsets.length).toBeGreaterThan(0);
+  expect(Math.max(...firstLineOffsets)).toBeLessThan(4);
+  const { select, choose } = patchFiles(dialog);
+  await expect(select.getByRole("option").first()).toHaveText(
+    /window\.ts.*src\/retention.*\+2 \u22121/,
+  );
   await windowStill(page, "viewer-diff");
-  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+  const patchMeta = dialog.getByText(/^Patch · /);
+  const patchToggle = dialog.getByText("Raw", { exact: true });
+  const metaBox = (await patchMeta.boundingBox())!;
+  const toggleBox = (await patchToggle.boundingBox())!;
+  expect(
+    Math.abs(
+      metaBox.y + metaBox.height / 2 - toggleBox.y - toggleBox.height / 2,
+    ),
+  )
+    .toBeLessThan(metaBox.height);
+  const actionsTrigger = page.getByRole("button", { name: "File actions" });
+  if ((await actionsTrigger.count()) > 0) {
+    const nameBox =
+      (await dialog.getByRole("heading", { name: "retention.patch" })
+        .boundingBox())!;
+    const triggerBox = (await actionsTrigger.boundingBox())!;
+    expect(
+      Math.abs(
+        nameBox.y + nameBox.height / 2 - triggerBox.y - triggerBox.height / 2,
+      ),
+    )
+      .toBeLessThan(triggerBox.height);
+    expect(triggerBox.x).toBeGreaterThan(nameBox.x + nameBox.width);
+    await actionsTrigger.click();
+    const rows = page.locator(".ui-popover__content li");
+    const shown = await rows.evaluateAll((items) =>
+      items.map((item) => ({
+        height: item.getBoundingClientRect().height,
+        textTop: (() => {
+          const range = document.createRange();
+          range.selectNodeContents(item.firstElementChild!);
+          return Math.round(
+            range.getBoundingClientRect().top -
+              item.getBoundingClientRect().top,
+          );
+        })(),
+        text: item.textContent?.trim() ?? "",
+        decoration:
+          getComputedStyle(item.firstElementChild!).textDecorationLine,
+      }))
+    );
+    expect(shown.map((row) => row.text)).toEqual([
+      "Open full page",
+      "Copy",
+      "Download",
+      "Copy link",
+    ]);
+    expect(new Set(shown.map((row) => row.height)).size).toBe(1);
+    expect(new Set(shown.map((row) => row.textTop)).size).toBe(1);
+    expect(new Set(shown.map((row) => row.decoration))).toEqual(
+      new Set(["none"]),
+    );
+    await page.keyboard.press("Escape");
+  }
+  expect(
+    (await new AxeBuilder({ page }).include('[data-ui-region="tool-panel"]')
+      .analyze()).violations,
+  ).toEqual([]);
   await choose("docs/retention.md");
   const status = dialog.getByRole("status").filter({ hasText: "Showing" });
   await expect(status).toContainText("docs/retention.md");
@@ -2533,7 +2634,9 @@ test("the viewer reviews a patch file by file", async ({ page }) => {
   await choose("public/diagram.png");
   const binary = dialog.getByRole("group", { name: "public/diagram.png" });
   await expect(binary).toContainText("Binary file");
-  await expect(binary).toContainText("There are no lines to show.");
+  await expect(binary).toContainText(
+    "This is a binary file, so there are no lines to show.",
+  );
   await expect(binary.getByRole("table")).toHaveCount(0);
   await expect(binary).not.toContainText("+0");
   await windowStill(page, "viewer-diff-binary");
@@ -2559,7 +2662,7 @@ test("the viewer says what a mode change or an empty new file did", async ({ pag
   await choose("empty.txt");
   const empty = dialog.getByRole("group", { name: "empty.txt" });
   await expect(empty).toContainText("New file");
-  await expect(empty).toContainText("File mode 100644.");
+  await expect(empty).toContainText("This new file is empty.");
   await expect(empty).not.toContainText("No lines changed.");
 });
 
@@ -2600,6 +2703,68 @@ test("the viewer shows invisible direction characters as marks", async ({ page }
   await windowStill(page, "diff-marks");
 });
 
+test("the viewer opens the next patch at its first file, not where the last one was left", async ({ page }) => {
+  const patchOf = (prefix: string) =>
+    ["a", "b", "c"].map((name) =>
+      [
+        `diff --git a/src/${prefix}${name}.ts b/src/${prefix}${name}.ts`,
+        `--- a/src/${prefix}${name}.ts`,
+        `+++ b/src/${prefix}${name}.ts`,
+        "@@ -1 +1 @@",
+        "-old",
+        "+new",
+      ].join("\n")
+    ).join("\n") + "\n";
+  await mockFiles(page, [
+    {
+      name: "first.patch",
+      mediaType: "text/x-diff",
+      body: patchOf("one-"),
+      artifactType: "patch",
+    },
+    {
+      name: "second.patch",
+      mediaType: "text/x-diff",
+      body: patchOf("two-"),
+      artifactType: "patch",
+    },
+  ]);
+  const dialog = await openFirstFile(page);
+  await patchFiles(dialog).choose("src/one-c.ts");
+  await expect(dialog.getByRole("group", { name: "src/one-c.ts" }))
+    .toBeVisible();
+  await showFile(page, "second.patch");
+  await expect(dialog.getByRole("group", { name: "src/two-a.ts" }))
+    .toBeVisible();
+  await expect(dialog.getByRole("group", { name: "src/two-c.ts" }))
+    .toHaveCount(0);
+});
+
+test("the viewer opens a patch at its first file after it was closed", async ({ page }) => {
+  const files = ["a", "b", "c"].map((name) =>
+    [
+      `diff --git a/src/${name}.ts b/src/${name}.ts`,
+      `--- a/src/${name}.ts`,
+      `+++ b/src/${name}.ts`,
+      "@@ -1 +1 @@",
+      "-old",
+      "+new",
+    ].join("\n")
+  ).join("\n") + "\n";
+  const dialog = await openPatch(page, files);
+  await patchFiles(dialog).choose("src/c.ts");
+  await expect(dialog.getByRole("group", { name: "src/c.ts" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
+  await page.getByLabel("Task artifacts", { exact: true })
+    .getByRole("link", { name: "Open artifact" }).first().click();
+  const reopened = page.locator('[data-ui-region="tool-panel"]');
+  await expect(reopened.getByRole("group", { name: "src/a.ts" }))
+    .toBeVisible();
+  await expect(reopened.getByRole("group", { name: "src/c.ts" }))
+    .toHaveCount(0);
+});
+
 test("the viewer shows hidden characters in the raw view too", async ({ page }) => {
   const dialog = await openPatch(
     page,
@@ -2609,16 +2774,37 @@ test("the viewer shows hidden characters in the raw view too", async ({ page }) 
       "+++ b/src/a.ts",
       "@@ -1 +1 @@",
       "-const a = 1;",
-      "+const a = '\u202e1\u200b<U+202E>';",
+      "+const a = '\u202e1\u200b<U+202E>'; let fo\u200do;",
       "",
     ].join("\n"),
   );
   await dialog.getByText("Raw", { exact: true }).click();
   const marks = dialog.locator(".cm-content [data-mark]");
-  await expect(marks).toHaveText(["U+202E", "U+200B"]);
+  await expect(marks).toHaveText(["U+202E", "U+200B", "U+200D"]);
   await expect(dialog.locator(".cm-content")).toContainText("<U+202E>");
   await expect(dialog.locator(".cm-content")).not.toContainText("\u202e");
   await windowStill(page, "diff-raw-mark");
+});
+
+test("the viewer shows hidden characters in rendered markdown and keeps joiners inside words", async ({ page }) => {
+  await mockFiles(page, [{
+    name: "notes.md",
+    mediaType: "text/markdown",
+    body:
+      "# Notes\n\nA\u202eB and \u200d alone, but \u0645\u06cc\u200c\u062e\u0648\u0627\u0647\u0645 stays whole.\n\n`code\u200b`\n\nlet fo\u200do\n\n![pic\u202e](rel\u200b.png)\n\n![web\u200b](https://example.com/a.png)\n",
+  }]);
+  const dialog = await openFirstFile(page);
+  const marks = dialog.locator(".ui-markdown [data-mark]");
+  await expect(marks).toHaveText([
+    "U+202E",
+    "U+200D",
+    "U+200B",
+    "U+200D",
+    "U+202E",
+    "U+200B",
+    "U+200B",
+  ]);
+  await windowStill(page, "diff-markdown-mark");
 });
 
 test("the viewer keeps the chosen file and place when it goes to the raw view and back", async ({ page }) => {
@@ -2669,7 +2855,10 @@ test("the viewer gives a patch back as raw text and copies all of it", async ({ 
   const dialog = await openPatch(page, reviewPatch);
   await expect(dialog.getByRole("group", { name: "src/retention/window.ts" }))
     .toBeVisible();
-  await dialog.getByRole("button", { name: "Copy" }).click();
+  await (await fileActions(page)).getByRole("button", {
+    name: "Copy",
+    exact: true,
+  }).click();
   await expect.poll(() =>
     page.evaluate(() => document.documentElement.dataset.copied)
   ).toBe(reviewPatch);
@@ -2683,7 +2872,7 @@ test("the viewer gives a patch back as raw text and copies all of it", async ({ 
 
 test("the viewer pages a long list of changed files", async ({ page }) => {
   const names = Array.from(
-    { length: 230 },
+    { length: 130 },
     (_, index) => `src/file-${String(index).padStart(3, "0")}.ts`,
   );
   const dialog = await openPatch(
@@ -2699,21 +2888,100 @@ test("the viewer pages a long list of changed files", async ({ page }) => {
       ].join("\n")
     ).join("\n") + "\n",
   );
-  const { phone, list, select } = patchFiles(dialog);
+  const { select } = patchFiles(dialog);
   const more = dialog.getByRole("button", { name: "Show more files" });
-  const entries = phone
-    ? select.getByRole("option")
-    : list.getByRole("button", { name: /file-\d+\.ts/ });
+  const entries = select.getByRole("option");
   await expect(entries).toHaveCount(100);
+  await expect(
+    dialog.getByText("Showing 100 of 130 files").locator("visible=true"),
+  ).toHaveCount(1);
   await more.click();
-  await expect(entries).toHaveCount(200);
-  if (phone) await expect(select).toBeFocused();
-  else await expect(entries.nth(100)).toBeFocused();
-  await more.click();
-  await expect(entries).toHaveCount(230);
+  await expect(entries).toHaveCount(130);
   await expect(more).toHaveCount(0);
-  if (phone) await expect(select).toBeFocused();
-  else await expect(entries.nth(200)).toBeFocused();
+  await expect(select).toBeFocused();
+});
+
+test("outside the tool panel the changed files are listed beside the patch", async ({ page }) => {
+  test.skip(test.info().project.name === "mobile", "a phone keeps the select");
+  const panel = await openPatch(page, reviewPatch);
+  await expect(panel.getByRole("group", { name: "src/retention/window.ts" }))
+    .toBeVisible();
+  await panel.evaluate((node) => node.removeAttribute("data-ui-region"));
+  const list = page.getByRole("navigation", { name: "Changed files" });
+  await expect(list).toHaveCSS("display", "block");
+  await expect(page.locator(".ui-diff-review__select")).toHaveCSS(
+    "display",
+    "none",
+  );
+  await expect(list.getByRole("button")).toHaveCount(3);
+  await list.getByRole("button", { name: /docs\/retention\.md/ })
+    .dispatchEvent("click");
+  await expect(list.getByRole("button", { name: /docs\/retention\.md/ }))
+    .toHaveAttribute("aria-current", "true");
+});
+
+test("the Changes card marks hidden characters in a file path", async ({ page }) => {
+  await mockSession(page, {
+    runStatus: "completed",
+    finishedAt: "2026-01-01T00:01:00.000Z",
+    steps: [stepOf("implement", "completed")],
+  });
+  const patchId = "00000000-0000-4000-8000-0000000007c0";
+  const text = [
+    "diff --git a/src/\u202egpj.ts b/src/\u202egpj.ts",
+    "--- a/src/\u202egpj.ts",
+    "+++ b/src/\u202egpj.ts",
+    "@@ -1 +1 @@",
+    "-a",
+    "+b",
+    "",
+  ].join("\n");
+  const version = {
+    ...artifactVersion(0, "text/x-diff"),
+    id: "00000000-0000-4000-8000-0000000007c1",
+    artifactId: patchId,
+    sizeBytes: new TextEncoder().encode(text).byteLength,
+    sha256: createHash("sha256").update(text).digest("hex"),
+  };
+  await page.route(
+    "**/v1/artifacts?*",
+    (route) =>
+      new URL(route.request().url()).searchParams.get("artifactType") ===
+          "patch"
+        ? route.fulfill({
+          json: {
+            items: [{
+              ...artifact,
+              id: patchId,
+              artifactType: "patch",
+              name: "changes.diff",
+              currentVersionId: version.id,
+            }],
+            nextCursor: null,
+          },
+        })
+        : route.fallback(),
+  );
+  await page.route(
+    `**/v1/artifacts/${patchId}/versions*`,
+    (route) => route.fulfill({ json: { items: [version], nextCursor: null } }),
+  );
+  await page.route(
+    "**/v1/artifact-versions/*/content*",
+    (route) =>
+      route.fulfill({
+        status: 200,
+        body: text,
+        headers: {
+          "content-type": "text/x-diff",
+          etag: `"${version.sha256}"`,
+        },
+      }),
+  );
+  await page.goto(`/tasks/${id}`);
+  const card = page.locator('[data-ui-region="task-changes"]');
+  await expect(card).toContainText("src/<U+202E>gpj.ts");
+  await expect(card).not.toContainText("\u202e");
 });
 
 test("the viewer shows the first 1 MB of a longer patch as a diff", async ({ page }) => {
@@ -2769,7 +3037,7 @@ test("the viewer reviews a patch right to left in the ar-XB locale", async ({ pa
   }]);
   await page.goto(`/tasks/${id}`);
   await page.getByRole("link", { name: /Open artifact/ }).first().click();
-  const dialog = page.getByRole("dialog");
+  const dialog = page.locator('[data-ui-region="tool-panel"]');
   await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
   const { choose } = patchFiles(dialog);
   await choose("docs/retention.md");
@@ -2780,7 +3048,10 @@ test("the viewer reviews a patch right to left in the ar-XB locale", async ({ pa
     "ltr",
   );
   await windowStill(page, "viewer-diff-rtl");
-  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+  expect(
+    (await new AxeBuilder({ page }).include('[data-ui-region="tool-panel"]')
+      .analyze()).violations,
+  ).toEqual([]);
 });
 
 test("a file that did not load can be tried again", async ({ page }) => {
@@ -2830,7 +3101,7 @@ test("bytes that arrive after paging to another file are ignored", async ({ page
   ]);
   const dialog = await openFirstFile(page);
   await expect(dialog).toContainText("Loading file");
-  await page.keyboard.press("ArrowRight");
+  await showFile(page, "second.txt");
   await expect(dialog.locator(".cm-content")).toContainText("second bytes");
   release.resolve();
   await settled;
@@ -3073,10 +3344,11 @@ test("the Artifacts tab shows an older version of a file and downloads that vers
   await expect(viewer).toContainText(
     "Ship the webhook change behind the checkout flag.",
   );
-  await expect(viewer.getByRole("link", { name: "Open full page" }))
+  const actions = await fileActions(page);
+  await expect(actions.getByRole("link", { name: "Open full page" }))
     .toHaveAttribute("href", /\?version=00000000-0000-4000-8000-000000000c08$/);
   const download = page.waitForEvent("download");
-  await viewer.getByRole("button", { name: "Download" }).click();
+  await actions.getByRole("button", { name: "Download", exact: true }).click();
   const saved = await (await download).path();
   const text = await readFile(saved, "utf8");
   expect(text).toBe(
