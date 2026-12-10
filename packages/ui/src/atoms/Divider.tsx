@@ -6,10 +6,11 @@ export type DividerProps =
   & SemanticNativeProps<HTMLAttributes<HTMLElement>>
   & {
     orientation?: "horizontal" | "vertical";
+    label?: string;
   };
 
 export function Divider(
-  { orientation = "horizontal", ...props }: DividerProps,
+  { label, orientation = "horizontal", ...props }: DividerProps,
 ) {
   if (orientation === "vertical") {
     return (
@@ -22,6 +23,22 @@ export function Divider(
         data-ui-component="divider"
         data-variant="vertical"
       />
+    );
+  }
+  if (label !== undefined) {
+    return (
+      <div
+        aria-label={label}
+        aria-orientation="horizontal"
+        className="ui-divider ui-divider--labelled"
+        role="separator"
+        {...props}
+        data-state="default"
+        data-ui-component="divider"
+        data-variant="horizontal"
+      >
+        <span aria-hidden="true">{label}</span>
+      </div>
     );
   }
   return (

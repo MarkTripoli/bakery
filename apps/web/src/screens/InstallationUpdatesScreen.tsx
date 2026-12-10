@@ -164,32 +164,32 @@ export function InstallationUpdatesScreen(
         {state === "loading"
           ? (
             <LoadingArea page>
-              <UI.Stack
-                aria-busy="true"
-                aria-label={translate("installation.updates.loading")}
-                gap="standard"
-              >
-                <UI.Skeleton shape="row" />
-                <UI.Skeleton shape="row" />
-                <UI.Skeleton shape="row" />
-                <UI.Skeleton shape="row" />
-                <UI.Skeleton shape="row" />
-                <UI.Skeleton shape="row" />
-                <UI.Skeleton shape="row" />
-                <UI.Skeleton shape="row" />
-              </UI.Stack>
+              <UI.Panel>
+                <UI.Stack
+                  aria-busy="true"
+                  aria-label={translate("installation.updates.loading")}
+                  gap="standard"
+                >
+                  <UI.Skeleton shape="row" />
+                  <UI.Skeleton shape="row" />
+                  <UI.Skeleton shape="row" />
+                  <UI.Skeleton shape="row" />
+                </UI.Stack>
+              </UI.Panel>
             </LoadingArea>
           )
           : state === "error" || status === null
           ? (
-            <LoadFailed
-              action={
-                <UI.Button onClick={props.onRetry} variant="secondary">
-                  {translate("core.actions.retry")}
-                </UI.Button>
-              }
-              title={translate("installation.updates.error")}
-            />
+            <UI.Panel>
+              <LoadFailed
+                action={
+                  <UI.Button onClick={props.onRetry} variant="secondary">
+                    {translate("core.actions.retry")}
+                  </UI.Button>
+                }
+                title={translate("installation.updates.error")}
+              />
+            </UI.Panel>
           )
           : (
             <>
@@ -359,7 +359,8 @@ function Facts(
   const running = runningFact(status);
   const previous = previousFact(status);
   return (
-    <UI.Stack gap="standard">
+    <UI.Panel data-section="facts">
+      <UI.PanelHead title={translate("installation.updates.facts.title")} />
       <UI.DescriptionList labels="quiet">
         <UI.DescriptionItem
           action={
@@ -425,7 +426,7 @@ function Facts(
           title={translate("installation.updates.facts.started")}
         />
       </UI.DescriptionList>
-    </UI.Stack>
+    </UI.Panel>
   );
 }
 
@@ -450,11 +451,8 @@ function Policy(props: InstallationUpdatesScreenProps) {
   const saved = choices.find((choice) => choice.value === policy.value) ??
     choices[0]!;
   return (
-    <UI.SettingsSection
-      data-section="policy"
-      title={translate("installation.updates.policy.title")}
-      variant="stack"
-    >
+    <UI.Panel data-section="policy">
+      <UI.PanelHead title={translate("installation.updates.policy.title")} />
       {locked
         ? (
           <>
@@ -551,7 +549,7 @@ function Policy(props: InstallationUpdatesScreenProps) {
           )}
         </UI.InlineNotice>
       )}
-    </UI.SettingsSection>
+    </UI.Panel>
   );
 }
 
@@ -589,11 +587,8 @@ function History(
     <UI.Badge tone={row.tone}>{translate(row.result)}</UI.Badge>
   );
   return (
-    <UI.SettingsSection
-      data-section="history"
-      title={translate("installation.updates.history.title")}
-      variant="stack"
-    >
+    <UI.Panel data-section="history">
+      <UI.PanelHead title={translate("installation.updates.history.title")} />
       {history.state === "loading"
         ? (
           <LoadingArea>
@@ -714,14 +709,14 @@ function History(
               loading={history.loadingMore}
               onClick={props.onLoadMore}
               type="button"
-              variant="outline"
+              variant="secondary"
             >
               {translate("installation.updates.history.loadMore")}
             </UI.Button>
           </UI.Inline>
         )
         : null}
-    </UI.SettingsSection>
+    </UI.Panel>
   );
 }
 
@@ -735,15 +730,10 @@ function Held(
 ) {
   const { translate } = useI18n();
   const phone = useShellViewport() === "phone";
-  // A read that failed is not "nothing held": say so, with a way to try again.
   if (failed) {
     return (
-      <UI.SettingsSection
-        data-section="held"
-        id={HELD_SECTION}
-        title={translate("installation.updates.held.title")}
-        variant="stack"
-      >
+      <UI.Panel data-section="held" id={HELD_SECTION}>
+        <UI.PanelHead title={translate("installation.updates.held.title")} />
         <UI.InlineNotice
           action={
             <UI.Button onClick={onRetry} variant="secondary">
@@ -756,17 +746,13 @@ function Held(
         >
           {translate("installation.updates.held.error")}
         </UI.InlineNotice>
-      </UI.SettingsSection>
+      </UI.Panel>
     );
   }
   if (uncertain === null || uncertain.total === 0) return null;
   return (
-    <UI.SettingsSection
-      data-section="held"
-      id={HELD_SECTION}
-      title={translate("installation.updates.held.title")}
-      variant="stack"
-    >
+    <UI.Panel data-section="held" id={HELD_SECTION}>
+      <UI.PanelHead title={translate("installation.updates.held.title")} />
       <UI.Text variant="muted">
         {translate("installation.updates.held.body", {
           count: uncertain.total,
@@ -823,6 +809,6 @@ function Held(
             state="ready"
           />
         )}
-    </UI.SettingsSection>
+    </UI.Panel>
   );
 }

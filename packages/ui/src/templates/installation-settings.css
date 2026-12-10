@@ -2,37 +2,27 @@
   display: flex;
   flex-direction: column;
   gap: var(--space-6);
-  max-inline-size: 760px; /* one settings column width: SettingsContent's measure */
   min-inline-size: 0;
   color: var(--ink-primary);
 }
-.ui-installation-settings[data-state="error"],
-.ui-installation-settings[data-state="conflict"] {
-  gap: calc(var(--space-6) + var(--space-1));
-}
-.ui-installation-settings__heading {
+.ui-installation-settings__form {
   display: flex;
   flex-direction: column;
-  gap: var(--space-1);
+  gap: var(--space-4);
 }
-.ui-installation-settings__heading h1 {
-  margin: var(--space-0);
-  font: var(--type-heading-auth);
-  letter-spacing: var(--tracking-heading-page);
-}
-.ui-installation-settings__heading p {
-  margin: var(--space-0);
-  color: var(--ink-secondary);
-  font: var(--text-body);
+.ui-installation-settings__loading {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
 }
 .ui-installation-settings__group {
   display: flex;
-  gap: var(--space-6);
+  flex-direction: column;
+  gap: var(--space-3);
   min-inline-size: 0;
   margin: var(--space-0);
-  padding: var(--space-6) var(--space-0);
+  padding: var(--space-0);
   border: var(--border-none);
-  border-block-start: var(--border-default) solid var(--border-hairline);
 }
 .ui-installation-settings__legend {
   position: absolute;
@@ -41,14 +31,10 @@
   overflow: hidden;
   clip-path: inset(50%);
 }
-.ui-installation-settings__label {
-  display: flex;
-  flex: 0 0 12.5rem;
-  flex-direction: column;
-  gap: var(--space-1);
-}
-.ui-installation-settings__label strong {
-  font: var(--text-list);
+.ui-installation-settings__lead {
+  margin: var(--space-0);
+  color: var(--ink-secondary);
+  font: var(--text-small);
 }
 .ui-installation-settings__choice-copy strong {
   font: var(--text-body);
@@ -60,7 +46,6 @@
   strong {
   font: var(--text-list);
 }
-.ui-installation-settings__label span,
 .ui-installation-settings__choice-copy > span,
 .ui-installation-settings__footer > span {
   color: var(--ink-secondary);
@@ -68,7 +53,6 @@
 }
 .ui-installation-settings__choices {
   display: flex;
-  flex: 1;
   flex-direction: column;
   gap: var(--space-2);
   min-inline-size: 0;
@@ -128,43 +112,6 @@
   + .ui-installation-settings__radio-glyph {
   border-color: var(--border-input);
 }
-
-.ui-installation-settings__failure {
-  padding: var(--space-4);
-  border: var(--border-default) solid var(--border-hairline);
-  border-radius: var(--radius-lg);
-  background: var(--bg-danger-soft);
-}
-.ui-installation-settings__failure[data-tone="warning"] {
-  background: var(--bg-amber-soft);
-}
-.ui-installation-settings__failure h2 {
-  margin: var(--space-0) var(--space-0) var(--space-2);
-  color: var(--status-red);
-  font: var(--text-list);
-}
-.ui-installation-settings__failure[data-tone="warning"] h2 {
-  color: var(--status-amber);
-}
-.ui-installation-settings__failure p {
-  margin: var(--space-0) var(--space-0) var(--space-3);
-  font: var(--text-small);
-}
-.ui-installation-settings__summary {
-  margin: var(--space-0);
-  font: var(--text-list);
-}
-.ui-installation-settings__summary > div {
-  display: grid;
-  grid-template-columns: 12.5rem minmax(0, 1fr);
-  gap: var(--space-6);
-  padding-block: var(--space-5);
-  border-block-start: var(--border-default) solid var(--border-hairline);
-}
-.ui-installation-settings__summary dd {
-  margin: var(--space-0);
-  overflow-wrap: anywhere;
-}
 .ui-installation-settings__choice-copy {
   display: flex;
   flex-direction: column;
@@ -177,73 +124,23 @@
   align-items: center;
   justify-content: space-between;
   gap: var(--space-4);
-  padding-block: var(--space-5);
-  border-block-start: var(--border-default) solid var(--border-hairline);
-}
-.ui-installation-settings__footer > span {
-  max-inline-size: 420px;
 }
 .ui-installation-settings__actions {
   display: flex;
   flex-shrink: 0;
   gap: var(--space-2);
 }
-.ui-installation-settings__actions .ui-button {
-  min-block-size: var(--target-coarse);
-  padding: calc(var(--space-3) - var(--border-default)) var(--space-4);
-  font: var(--text-list);
-}
-.ui-installation-settings__actions .ui-button--outline {
-  border-color: var(--border-input);
-  background: transparent;
-}
-.ui-installation-settings__actions .ui-button:disabled {
-  opacity: 0.5;
-}
 @media (max-width: 743px) {
-  .ui-installation-settings__heading h1 {
-    font: var(--text-heading);
-  }
-  .ui-installation-settings__group {
-    flex-direction: column;
+  .ui-installation-settings {
     gap: var(--space-4);
-    padding-block: var(--space-4) var(--space-5);
-  }
-  .ui-installation-settings__label {
-    flex-basis: auto;
-  }
-  .ui-installation-settings__choice-copy > span,
-  .ui-installation-settings__footer > span {
-    position: absolute;
-    inline-size: 1px;
-    block-size: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-  }
-  .ui-installation-settings__choice-copy {
-    align-self: center;
-    padding-block: var(--space-0);
-  }
-  .ui-installation-settings__choices {
-    gap: var(--space-3);
-  }
-  .ui-installation-settings__summary > div {
-    grid-template-columns: minmax(0, 1fr);
-    gap: var(--space-2);
   }
   .ui-installation-settings__footer {
-    align-items: flex-start;
+    align-items: stretch;
     flex-direction: column;
+    gap: var(--space-2);
   }
   .ui-installation-settings__actions {
     inline-size: 100%;
-    flex-wrap: wrap;
-  }
-  .ui-installation-settings__failure .ui-installation-settings__actions {
-    flex-direction: column;
-  }
-  .ui-installation-settings__footer .ui-installation-settings__actions {
-    flex-direction: column-reverse;
   }
   .ui-installation-settings__actions .ui-button {
     flex: 1;

@@ -1,4 +1,5 @@
 import { assert, assertEquals, assertMatch } from "@std/assert";
+import { DEFAULT_LEASE_SECONDS } from "@bakery/persistence";
 import {
   contractSchemas,
   workerActionCapabilities,
@@ -159,7 +160,7 @@ Deno.test("real authenticated quality.check claim leases NULL-billing work with 
       traceparent: assignment.traceparent,
       action: "quality.check",
       requirements: stored.requirements,
-      input: stored.input,
+      input: { ...(stored.input as Record<string, unknown>), checkHosts: [] },
       currentCheckpoints: stored.currentCheckpoints,
       agentConfig: stored.agentConfig,
       skillRefs: stored.skillRefs,
@@ -168,7 +169,7 @@ Deno.test("real authenticated quality.check claim leases NULL-billing work with 
       installationReservationId: null,
       workerSessionId: worker.registration.workerSessionId,
       workerSessionGeneration: worker.registration.workerSessionGeneration,
-      leaseDurationSeconds: 45,
+      leaseDurationSeconds: DEFAULT_LEASE_SECONDS,
       serverTime: assignment.serverTime,
       sealedCredentialOperation: null,
     });

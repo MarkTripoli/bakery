@@ -1,6 +1,6 @@
 import type { MessageArguments, MessageKey } from "@bakery/i18n";
 import * as UI from "@bakery/ui";
-import { Link } from "@tanstack/react-router";
+import { RouterLink } from "../app/router-link.tsx";
 import { type ReactNode, useState } from "react";
 import { useBakeryApi } from "../api/context.tsx";
 import type { ProviderSignIn } from "../api/client.ts";
@@ -136,13 +136,14 @@ export function SignInRows(
     </UI.Badge>
   );
   const machineLink = (row: ProviderSignIn) => (
-    <Link
+    <RouterLink
       to="/machines/$machineId/accounts"
       params={{ machineId: row.workerHostId }}
       search={{}}
+      variant="sentence"
     >
       {row.machineName}
-    </Link>
+    </RouterLink>
   );
   const lineOf = (row: ProviderSignIn) => {
     const words = changeLine(row, me, time);
@@ -197,7 +198,7 @@ export function SignInRows(
               status={badge(row)}
             >
               <UI.Text variant="caption">
-                {showMachine ? <>{machineLink(row)} ·</> : null}
+                {showMachine ? <>{machineLink(row)}{" · "}</> : null}
                 {planOf(row)}
               </UI.Text>
               {lineOf(row) === null

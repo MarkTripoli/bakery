@@ -1,5 +1,10 @@
 import { test } from "node:test";
-import { assert, assertEquals, assertRejects } from "../helpers/assert.ts";
+import {
+  assert,
+  assertEquals,
+  assertRejects,
+  assertThrows,
+} from "../helpers/assert.ts";
 import {
   base64urlToBuffer,
   bufferToBase64url,
@@ -9,6 +14,7 @@ import {
   decodeCreationOptions,
   decodeRequestOptions,
   getPasskeyAssertion,
+  requestOptionsFrom,
   WebAuthnCeremonyError,
 } from "../../apps/web/src/app/webauthn.ts";
 
@@ -252,5 +258,37 @@ test("aborting the signal cancels the pending create and get ceremonies", async 
     controller.abort();
     const failure = await assertRejects(() => ceremony, WebAuthnCeremonyError);
     assertEquals(failure.kind, "canceled");
+  }
+});
+
+test("request options without allowCredentials come back unchanged", () => {
+  const options = { challenge: "AQID", userVerification: "preferred" };
+  assert(requestOptionsFrom(options) === options, "the same object");
+});
+
+test("request options keep a valid allowCredentials list", () => {
+  const options = {
+    challenge: "AQID",
+    allowCredentials: [{ id: "BAUG", type: "public-key" }, { id: "BwgJ" }],
+  };
+  assertEquals(requestOptionsFrom(options), options);
+});
+
+test("request options reject an allowCredentials that is not a list", () => {
+  assertThrows(
+    () => requestOptionsFrom({ challenge: "AQID", allowCredentials: "BAUG" }),
+    TypeError,
+    "PASSKEY_ALLOW_CREDENTIALS_MALFORMED",
+  );
+});
+
+test("request options reject an allowCredentials entry with no string id", () => {
+  for (const entry of [{ type: "public-key" }, { id: 7 }, null, "BAUG"]) {
+    assertThrows(
+      () =>
+        requestOptionsFrom({ challenge: "AQID", allowCredentials: [entry] }),
+      TypeError,
+      "PASSKEY_ALLOW_CREDENTIALS_MALFORMED",
+    );
   }
 });

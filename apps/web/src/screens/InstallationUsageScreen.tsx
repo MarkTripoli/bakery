@@ -73,7 +73,6 @@ export function InstallationUsageScreen(
   const { translate, locale, timeZone } = useI18n();
   const money = useMoney();
   const phone = useShellViewport() === "phone";
-  const [periodOpen, setPeriodOpen] = useState(false);
   const [providerOpen, setProviderOpen] = useState(false);
   // Formatted here, so the count is an argument the catalogue can inflect on.
   const records = (count: number) =>
@@ -100,24 +99,13 @@ export function InstallationUsageScreen(
   const budgets = summary?.budgetAccounts ?? [];
   const confirmed = confirmedFigure(summary);
 
-  // Two filter buttons beside the title, each a compact trigger whose panel is
-  // the menu of choices: the period and the provider are settings on the
-  // figures below, not part of reading them. Each button says its own word and
-  // its current value ("Period: Last 30 days"), so the page never needs a
-  // caption above a pair of open lists.
   const periodWord = translate("installation.usage.period");
   const providerWord = translate("installation.usage.provider");
-  const periodLabel = `${periodWord}: ${translate(PERIOD_MESSAGES[period])}`;
   const providerLabel = `${providerWord}: ${
     provider === null
       ? translate("installation.usage.provider.all")
       : providerName(provider)
   }`;
-  const periodItems: UI.MenuItem[] = USAGE_PERIODS.map((choice) => ({
-    id: choice,
-    label: translate(PERIOD_MESSAGES[choice]),
-    selected: choice === period,
-  }));
   const providerItems: UI.MenuItem[] = [
     {
       id: "all",
@@ -179,263 +167,240 @@ export function InstallationUsageScreen(
     )
     : null;
   const filters = (
-    <UI.Stack gap="compact">
-      <UI.Inline gap="compact">
-        <UI.Popover
-          align="end"
-          floating={phone}
-          label={periodWord}
-          onOpenChange={setPeriodOpen}
-          open={periodOpen}
-          trigger={
-            <>
-              {periodLabel}
-              <UI.IconGlyph name="chevron-down" size="small" />
-            </>
-          }
-          triggerAppearance="toolbar"
-          triggerLabel={periodLabel}
-          variant="interactive"
-        >
-          <UI.Menu
-            aria-label={periodWord}
-            items={periodItems}
-            onSelect={(id) => {
-              if (isUsagePeriod(id)) {
-                onPeriodChange(id);
-                setPeriodOpen(false);
-              }
-            }}
-            variant="selection"
-          />
-        </UI.Popover>
-        <UI.Popover
-          align="end"
-          floating={phone}
-          label={providerWord}
-          onOpenChange={setProviderOpen}
-          open={providerOpen}
-          trigger={
-            <>
-              {providerLabel}
-              <UI.IconGlyph name="chevron-down" size="small" />
-            </>
-          }
-          triggerAppearance="toolbar"
-          triggerLabel={providerLabel}
-          variant="interactive"
-        >
-          <UI.Menu
-            aria-label={providerWord}
-            items={providerItems}
-            onSelect={(id) => {
-              onProviderChange(id === "all" ? null : id);
-              setProviderOpen(false);
-            }}
-            variant="selection"
-          />
-        </UI.Popover>
-      </UI.Inline>
-      {customRow}
-    </UI.Stack>
+    <UI.Inline gap="compact">
+      <UI.SegmentedControl
+        aria-label={periodWord}
+        name="usage-period"
+        onChange={(value) => {
+          if (isUsagePeriod(value)) onPeriodChange(value);
+        }}
+        options={USAGE_PERIODS.map((choice) => ({
+          label: translate(PERIOD_MESSAGES[choice]),
+          value: choice,
+        }))}
+        value={period}
+      />
+      <UI.Popover
+        align="end"
+        floating={phone}
+        label={providerWord}
+        onOpenChange={setProviderOpen}
+        open={providerOpen}
+        trigger={
+          <>
+            {providerLabel}
+            <UI.IconGlyph name="chevron-down" size="small" />
+          </>
+        }
+        triggerAppearance="toolbar"
+        triggerLabel={providerLabel}
+        variant="interactive"
+      >
+        <UI.Menu
+          aria-label={providerWord}
+          items={providerItems}
+          onSelect={(id) => {
+            onProviderChange(id === "all" ? null : id);
+            setProviderOpen(false);
+          }}
+          variant="selection"
+        />
+      </UI.Popover>
+    </UI.Inline>
   );
 
-  // Loading is its own state, not an empty table: a table of zeros while the
-  // first answer is in flight says the period had nothing in it, which is a
-  // claim the page has not earned yet.
-  const pageState = state === "empty" ? "empty" : "default";
+  const notice = completeness === "partial" && summary
+    ? (
+      <UI.InlineNotice tone="warning">
+        <UI.Stack gap="tight">
+          <strong>{translate("installation.usage.partial.title")}</strong>
+          <span>
+            {translate(
+              summary.unverifiedCount > 0 && summary.unknownCount > 0
+                ? "installation.usage.partial.body"
+                : summary.unverifiedCount > 0
+                ? "installation.usage.partial.unverifiedOnly"
+                : "installation.usage.partial.unknownOnly",
+              {
+                unverified: summary.unverifiedCount,
+                unknown: summary.unknownCount,
+              },
+            )}
+          </span>
+        </UI.Stack>
+      </UI.InlineNotice>
+    )
+    : completeness === "unknown"
+    ? (
+      <UI.InlineNotice tone="information">
+        <UI.Stack gap="tight">
+          <strong>{translate("installation.usage.unknown.title")}</strong>
+          <span>{translate("installation.usage.unknown.body")}</span>
+        </UI.Stack>
+      </UI.InlineNotice>
+    )
+    : null;
+  const emptyDescription = translate("installation.usage.empty.body", {
+    from: summary
+      ? formatDate(new Date(summary.from), locale, {
+        dateStyle: "medium",
+        timeZone,
+      })
+      : "",
+    to: summary
+      ? formatDate(new Date(summary.to), locale, {
+        dateStyle: "medium",
+        timeZone,
+      })
+      : "",
+  });
 
   return (
-    <UI.SettingsContent data-page="installation-usage">
-      <UI.AccessSettings
+    <UI.SettingsContent data-page="installation-usage" variant="wide">
+      <UI.PageHeader
         actions={filters}
+        actionsLayout="inline"
         description={translate("installation.usage.description")}
-        notice={completeness === "partial" && summary
-          ? (
-            <UI.AlertBanner tone="warning">
-              {
-                /* The title stands on its own line: run together with the
-                    sentence it reads as one long heading. */
-              }
-              <UI.Stack gap="tight">
-                <strong>{translate("installation.usage.partial.title")}</strong>
-                <span>
-                  {translate(
-                    summary.unverifiedCount > 0 && summary.unknownCount > 0
-                      ? "installation.usage.partial.body"
-                      : summary.unverifiedCount > 0
-                      ? "installation.usage.partial.unverifiedOnly"
-                      : "installation.usage.partial.unknownOnly",
-                    {
-                      unverified: summary.unverifiedCount,
-                      unknown: summary.unknownCount,
-                    },
-                  )}
-                </span>
-              </UI.Stack>
-            </UI.AlertBanner>
-          )
-          : completeness === "unknown"
-          ? (
-            <UI.AlertBanner tone="information">
-              <UI.Stack gap="tight">
-                <strong>{translate("installation.usage.unknown.title")}</strong>
-                <span>{translate("installation.usage.unknown.body")}</span>
-              </UI.Stack>
-            </UI.AlertBanner>
-          )
-          : undefined}
-        state={pageState}
-        status={{
-          title: state === "error"
-            ? translate("installation.usage.title")
-            : translate("installation.usage.empty.title"),
-          description: state === "error"
-            ? translate("installation.usage.error")
-            : translate("installation.usage.empty.body", {
-              from: summary
-                ? formatDate(new Date(summary.from), locale, {
-                  dateStyle: "medium",
-                  timeZone,
-                })
-                : "",
-              to: summary
-                ? formatDate(new Date(summary.to), locale, {
-                  dateStyle: "medium",
-                  timeZone,
-                })
-                : "",
-            }),
-          // The way back to 30 days is offered only when the period is not already 30 days.
-          action: state !== "error" && period === "last30"
-            ? undefined
-            : (
-              <UI.Button
-                onClick={state === "error" ? onRetry : onShowLast30Days}
-              >
-                {state === "error"
-                  ? translate("installation.usage.retry")
-                  : translate("installation.usage.empty.action")}
-              </UI.Button>
-            ),
-          label: translate("installation.usage.loading"),
-        }}
+        flush
+        heroActions
         title={translate("installation.usage.title")}
-      >
-        {state === "ready"
-          ? (
-            <>
-              {offline && lastUpdated !== null
-                ? (
-                  <UI.Text variant="muted">
-                    {translate("installation.usage.lastUpdated", {
-                      time: lastUpdated,
-                    })}
-                  </UI.Text>
-                )
-                : null}
-              <UI.Inline gap="standard" variant="thirds">
-                <UI.StatTile
-                  detail={confirmed.noReceipts
-                    ? translate("installation.usage.confirmed.noReceipts")
-                    : translate("installation.usage.confirmed.detail")}
-                  help={{
-                    label: translate("installation.usage.confirmed.label"),
-                    text: translate("installation.usage.confirmed.help"),
-                  }}
-                  aria-label={translate("installation.usage.confirmed.label")}
-                  label={translate("installation.usage.confirmed.label")}
-                  value={confirmed.noReceipts || summary === null
-                    ? "\u2014"
-                    : money(confirmed.value)}
-                />
-                <UI.StatTile
-                  detail={translate("installation.usage.unverified.detail", {
-                    records: records(summary?.unverifiedCount ?? 0),
-                  })}
-                  help={{
-                    label: translate("installation.usage.unverified.label"),
-                    text: translate("installation.usage.unverified.help"),
-                  }}
-                  aria-label={translate("installation.usage.unverified.label")}
-                  label={translate("installation.usage.unverified.label")}
-                  value={summary ? money(summary.unverifiedCostUsd) : "\u2014"}
-                />
-                <UI.StatTile
-                  detail={translate("installation.usage.unknownCount.detail")}
-                  help={{
-                    label: translate("installation.usage.unknownCount.label"),
-                    text: translate("installation.usage.unknownCount.help"),
-                  }}
-                  aria-label={translate(
-                    "installation.usage.unknownCount.label",
-                  )}
-                  label={translate("installation.usage.unknownCount.label")}
-                  value={summary ? records(summary.unknownCount) : "\u2014"}
-                />
-              </UI.Inline>
-
-              <UI.SettingsSection
-                title={translate(
-                  "installation.usage.byProvider.heading",
+        variant="list"
+      />
+      {customRow}
+      {state === "ready" ? notice : null}
+      {state === "empty"
+        ? (
+          <UI.Panel>
+            <UI.EmptyState
+              action={period === "last30"
+                ? undefined
+                : (
+                  <UI.Button onClick={onShowLast30Days} variant="secondary">
+                    {translate("installation.usage.empty.action")}
+                  </UI.Button>
                 )}
-              >
-                <UsageProviderTable rows={providerRows(rows)} />
-              </UI.SettingsSection>
-
-              {budgets.length > 0
-                ? (
-                  <UI.SettingsSection
-                    title={translate(
-                      "installation.usage.budgets.heading",
-                    )}
-                  >
-                    {provider === null ? null : (
-                      <UI.Text variant="caption">
-                        {translate("installation.usage.budgets.allProviders", {
-                          provider: providerName(provider),
-                        })}
-                      </UI.Text>
-                    )}
-                    <UsageBudgetTable accounts={budgets} />
-                  </UI.SettingsSection>
-                )
-                : null}
-            </>
-          )
-          : state === "loading"
-          ? (
-            <LoadingArea page>
-              <UI.Stack
-                aria-label={translate("installation.usage.loading")}
-                role="status"
-              >
-                <UI.Inline gap="standard" variant="thirds">
-                  <UI.Skeleton shape="surface" />
-                  <UI.Skeleton shape="surface" />
-                  <UI.Skeleton shape="surface" />
-                </UI.Inline>
-                <UI.Skeleton shape="row" />
-                <UI.Skeleton shape="row" />
-                <UI.Skeleton shape="row" />
-                <UI.Skeleton shape="row" />
-              </UI.Stack>
-            </LoadingArea>
-          )
-          : state === "error"
-          ? (
+              description={emptyDescription}
+              layout="centered"
+              title={translate("installation.usage.empty.title")}
+              variant="filtered"
+            />
+          </UI.Panel>
+        )
+        : null}
+      {state === "error"
+        ? (
+          <UI.Panel>
             <LoadFailed
               action={
-                <UI.Button onClick={onRetry}>
+                <UI.Button onClick={onRetry} variant="secondary">
                   {translate("installation.usage.retry")}
                 </UI.Button>
               }
               title={translate("installation.usage.error")}
-              variant="region"
             />
-          )
-          : null}
-      </UI.AccessSettings>
+          </UI.Panel>
+        )
+        : null}
+      {state === "loading"
+        ? (
+          <LoadingArea page>
+            <UI.Stack
+              aria-label={translate("installation.usage.loading")}
+              role="status"
+            >
+              <UI.Inline gap="standard" variant="thirds">
+                <UI.Skeleton shape="surface" />
+                <UI.Skeleton shape="surface" />
+                <UI.Skeleton shape="surface" />
+              </UI.Inline>
+              <UI.Panel>
+                <UI.Skeleton shape="row" />
+                <UI.Skeleton shape="row" />
+                <UI.Skeleton shape="row" />
+                <UI.Skeleton shape="row" />
+              </UI.Panel>
+            </UI.Stack>
+          </LoadingArea>
+        )
+        : null}
+      {state === "ready"
+        ? (
+          <>
+            {offline && lastUpdated !== null
+              ? (
+                <UI.Text variant="muted">
+                  {translate("installation.usage.lastUpdated", {
+                    time: lastUpdated,
+                  })}
+                </UI.Text>
+              )
+              : null}
+            <UI.Inline gap="standard" variant="thirds">
+              <UI.StatTile
+                detail={confirmed.noReceipts
+                  ? translate("installation.usage.confirmed.noReceipts")
+                  : translate("installation.usage.confirmed.detail")}
+                help={{
+                  label: translate("installation.usage.confirmed.label"),
+                  text: translate("installation.usage.confirmed.help"),
+                }}
+                aria-label={translate("installation.usage.confirmed.label")}
+                label={translate("installation.usage.confirmed.label")}
+                value={confirmed.noReceipts || summary === null
+                  ? "\u2014"
+                  : money(confirmed.value)}
+              />
+              <UI.StatTile
+                detail={translate("installation.usage.unverified.detail", {
+                  records: records(summary?.unverifiedCount ?? 0),
+                })}
+                help={{
+                  label: translate("installation.usage.unverified.label"),
+                  text: translate("installation.usage.unverified.help"),
+                }}
+                aria-label={translate("installation.usage.unverified.label")}
+                label={translate("installation.usage.unverified.label")}
+                value={summary ? money(summary.unverifiedCostUsd) : "\u2014"}
+              />
+              <UI.StatTile
+                detail={translate("installation.usage.unknownCount.detail")}
+                help={{
+                  label: translate("installation.usage.unknownCount.label"),
+                  text: translate("installation.usage.unknownCount.help"),
+                }}
+                aria-label={translate("installation.usage.unknownCount.label")}
+                label={translate("installation.usage.unknownCount.label")}
+                value={summary ? records(summary.unknownCount) : "\u2014"}
+              />
+            </UI.Inline>
+            <UI.Panel padding="flush">
+              <UI.PanelHead
+                divided
+                title={translate("installation.usage.byProvider.heading")}
+              />
+              <UsageProviderTable rows={providerRows(rows)} />
+            </UI.Panel>
+            {budgets.length > 0
+              ? (
+                <UI.Panel padding="flush">
+                  <UI.PanelHead
+                    divided
+                    title={translate("installation.usage.budgets.heading")}
+                  />
+                  {provider === null ? null : (
+                    <UI.Text variant="caption">
+                      {translate("installation.usage.budgets.allProviders", {
+                        provider: providerName(provider),
+                      })}
+                    </UI.Text>
+                  )}
+                  <UsageBudgetTable accounts={budgets} />
+                </UI.Panel>
+              )
+              : null}
+          </>
+        )
+        : null}
     </UI.SettingsContent>
   );
 }

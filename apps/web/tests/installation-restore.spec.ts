@@ -9,6 +9,13 @@ import { laneBudgetMs } from "./helpers/lane-budget.ts";
 import { still } from "./helpers/stills.ts";
 import { expectScene } from "./helpers/scene.ts";
 
+async function stillAtBothSizes(page: Page, name: string): Promise<void> {
+  await still(page, name);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await still(page, name);
+  await page.setViewportSize({ width: 1440, height: 900 });
+}
+
 const expect = baseExpect.configure({ timeout: 15_000 });
 test.describe.configure({ timeout: laneBudgetMs(60_000) });
 
@@ -159,7 +166,7 @@ test("held: the record says what the restore did and only the first step can be 
   await expect(confirmField(page, "dispatch")).toHaveCount(0);
   await expect(confirmField(page, "workers")).toHaveCount(0);
   await page.mouse.move(700, 100);
-  await still(page, "restore-held");
+  await stillAtBothSizes(page, "restore-held");
 });
 
 test("the button turns on only when the typed name matches, and a step sends the name and a key", async ({ page }) => {
@@ -212,7 +219,7 @@ test("steps 2 and 3 say what to run on the server first, and the name waits for 
     .check();
   await expect(field).toBeEnabled();
   await page.mouse.move(700, 100);
-  await still(page, "restore-step2");
+  await stillAtBothSizes(page, "restore-step2");
   await field.fill(BACKUP);
   await expect(page.getByRole("button", { name: "Start background work" }))
     .toBeEnabled();
@@ -246,7 +253,7 @@ test("a name the server refuses says so under the field and changes nothing", as
     ),
   ).toBeVisible();
   await page.mouse.move(700, 100);
-  await still(page, "restore-mismatch");
+  await stillAtBothSizes(page, "restore-mismatch");
 });
 
 test("a step someone else already took says so and the page is up to date", async ({ page }) => {
@@ -325,7 +332,7 @@ test("after the last step the hold has ended and the page says what to do next",
     .toBeEnabled();
   await expect(page.getByRole("button", { name: "Open Audit" })).toBeEnabled();
   await page.mouse.move(700, 100);
-  await still(page, "restore-finished");
+  await stillAtBothSizes(page, "restore-finished");
 });
 
 test("one confirmation covers one step: each next step starts unticked, empty and off", async ({ page }) => {
@@ -379,7 +386,7 @@ test("opened when nothing is held: no restore is waiting, with a way to the audi
   await open(page);
   await expect(page.getByText("No restore is waiting")).toBeVisible();
   await page.mouse.move(700, 100);
-  await still(page, "restore-not-held");
+  await stillAtBothSizes(page, "restore-not-held");
   await page.getByRole("button", { name: "Open Audit" }).click();
   await expect(page).toHaveURL(/\/installation\/audit$/);
 });
@@ -392,7 +399,7 @@ test("only an installation administrator can finish a restore", async ({ page })
   ).toBeVisible();
   await expect(page.getByText("You can still read everything.")).toBeVisible();
   await page.mouse.move(700, 100);
-  await still(page, "restore-forbidden");
+  await stillAtBothSizes(page, "restore-forbidden");
 });
 
 test("a read that failed says so and can be tried again", async ({ page }) => {
@@ -404,7 +411,7 @@ test("a read that failed says so and can be tried again", async ({ page }) => {
     page.locator('[data-ui-component="errorState"]'),
     "server-error",
   );
-  await still(page, "restore-load-failed");
+  await stillAtBothSizes(page, "restore-load-failed");
   state.readStatus = 200;
   await page.getByRole("button", { name: "Try again" }).click();
   await expect(page.getByTestId("restore-record")).toBeVisible();
@@ -448,7 +455,7 @@ test("every page carries the held banner, with the way to finish the restore for
     ),
   ).toBeVisible();
   await page.mouse.move(700, 100);
-  await still(page, "restore-banner-admin");
+  await stillAtBothSizes(page, "restore-banner-admin");
   // The way out is a link to the page, not a button that happens to navigate.
   const finish = banner(page).getByRole("link", { name: "Finish the restore" });
   await expect(finish).toHaveAttribute("href", "/installation/restore");
@@ -488,7 +495,7 @@ test("everyone else sees the banner without a button, and who can finish the res
   await expect(banner(page).getByRole("button")).toHaveCount(0);
   await expect(banner(page).getByRole("link")).toHaveCount(0);
   await page.mouse.move(700, 100);
-  await still(page, "restore-banner-member");
+  await stillAtBothSizes(page, "restore-banner-member");
 });
 
 test("no banner when no restore holds Bakery, or once the last step is taken", async ({ page }) => {
@@ -514,11 +521,11 @@ test("no banner when no restore holds Bakery, or once the last step is taken", a
 });
 
 test(
-  "the record sits beside the steps from 1280, and nothing clips at 1280 or 1440",
+  "the record sits above the steps in one column, and nothing clips at 1280 or 1440",
   async ({ page }, info) => {
     test.skip(
       info.project.name !== "desktop",
-      "the two columns are a desktop layout",
+      "the column width is a desktop layout",
     );
     await restoreWorld(page, { taken: 1 });
     for (const width of [1280, 1440]) {
@@ -530,9 +537,8 @@ test(
       const left = await steps.boundingBox();
       const right = await record.boundingBox();
       if (left === null || right === null) throw new Error("no boxes");
-      // Beside, not below: the record starts to the right of the steps and near their top.
-      expect(right.x).toBeGreaterThanOrEqual(left.x + left.width - 1);
-      expect(Math.abs(right.y - left.y)).toBeLessThan(120);
+      expect(left.y).toBeGreaterThanOrEqual(right.y + right.height - 1);
+      expect(Math.abs(right.x - left.x)).toBeLessThan(2);
       // Nothing runs past the window: the page does not scroll sideways and the
       // record's column and the long backup name stay inside it.
       const overflow = await page.evaluate(() => ({
@@ -549,3 +555,17 @@ test(
     }
   },
 );
+
+test("on a phone the record and the steps stack with nothing clipped", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await restoreWorld(page, { taken: 1 });
+  await open(page);
+  const record = page.getByTestId("restore-record");
+  await expect(record.getByText(BACKUP)).toBeVisible();
+  const overflow = await page.evaluate(() => ({
+    scroll: document.documentElement.scrollWidth,
+    client: document.documentElement.clientWidth,
+  }));
+  expect(overflow.scroll).toBeLessThanOrEqual(overflow.client);
+  await still(page, "restore-held-phone-check");
+});

@@ -85,6 +85,13 @@ export type PasskeyRegistrationOptions =
     unknown
   >;
 
+export type PasskeyAuthenticationOptions =
+  & { challenge: string }
+  & Record<
+    string,
+    unknown
+  >;
+
 export type AuthProviderClient = {
   signInEmail(
     input: { email: string; password: string },
@@ -150,6 +157,13 @@ export type AuthProviderClient = {
       input: { response: Record<string, unknown>; name?: string },
       signal?: AbortSignal,
     ): Promise<PasskeySummary>;
+    generateAuthenticateOptions(
+      signal?: AbortSignal,
+    ): Promise<PasskeyAuthenticationOptions>;
+    verifyAuthentication(
+      input: { response: Record<string, unknown> },
+      signal?: AbortSignal,
+    ): Promise<SignInResult>;
     listUserPasskeys(
       signal?: AbortSignal,
     ): Promise<readonly PasskeySummary[]>;
@@ -328,6 +342,13 @@ const registrationOptionsSchema = z.looseObject({
   ),
 }).describe(
   "Better Auth passkey/generate-register-options response: WebAuthn creation options.",
+);
+const authenticationOptionsSchema = z.looseObject({
+  challenge: z.string().describe(
+    "Base64url WebAuthn challenge the authenticator must sign to sign in.",
+  ),
+}).describe(
+  "Better Auth passkey/generate-authenticate-options response: WebAuthn request options.",
 );
 const passkeyRecordSchema = z.looseObject({
   id: z.string().describe("Provider identifier of the passkey."),
@@ -630,6 +651,35 @@ export function createAuthProviderClient(options: {
             requestId,
           ),
         );
+      },
+
+      async generateAuthenticateOptions(signal) {
+        const { response, requestId } = await get(
+          "/api/auth/passkey/generate-authenticate-options",
+          signal,
+        );
+        return await parseOrThrow(
+          (body) => authenticationOptionsSchema.safeParse(body),
+          response,
+          requestId,
+        );
+      },
+
+      async verifyAuthentication(input, signal) {
+        const { response, requestId } = await post(
+          "/api/auth/passkey/verify-authentication",
+          { response: input.response },
+          signal,
+          SIGN_IN_CODE_MAP,
+        );
+        const body = await parseOrThrow(
+          (value) => signInResponseSchema.safeParse(value),
+          response,
+          requestId,
+        );
+        return body.twoFactorRedirect === true
+          ? { kind: "two-factor-required" }
+          : { kind: "signed-in" };
       },
 
       async listUserPasskeys(signal) {

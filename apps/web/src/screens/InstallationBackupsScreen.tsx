@@ -262,31 +262,33 @@ export function InstallationBackupsScreen(
         {state === "loading"
           ? (
             <LoadingArea page>
-              <UI.Stack
-                aria-busy="true"
-                aria-label={translate("installation.backups.loading")}
-                gap="standard"
-              >
-                <UI.Skeleton shape="row" />
-                <UI.Skeleton shape="row" />
-                <UI.Skeleton shape="row" />
-                <UI.Skeleton shape="row" />
-                <UI.Skeleton shape="row" />
-                <UI.Skeleton shape="row" />
-              </UI.Stack>
+              <UI.Panel>
+                <UI.Stack
+                  aria-busy="true"
+                  aria-label={translate("installation.backups.loading")}
+                  gap="standard"
+                >
+                  <UI.Skeleton shape="row" />
+                  <UI.Skeleton shape="row" />
+                  <UI.Skeleton shape="row" />
+                  <UI.Skeleton shape="row" />
+                </UI.Stack>
+              </UI.Panel>
             </LoadingArea>
           )
           : state === "error" || status === null
           ? (
-            <LoadFailed
-              action={
-                <UI.Button onClick={props.onRetry} variant="secondary">
-                  {translate("core.actions.retry")}
-                </UI.Button>
-              }
-              data-result="load-failed"
-              title={translate("installation.backups.error")}
-            />
+            <UI.Panel>
+              <LoadFailed
+                action={
+                  <UI.Button onClick={props.onRetry} variant="secondary">
+                    {translate("core.actions.retry")}
+                  </UI.Button>
+                }
+                data-result="load-failed"
+                title={translate("installation.backups.error")}
+              />
+            </UI.Panel>
           )
           : noRunner
           ? <NoRunner {...props} />
@@ -301,27 +303,30 @@ function NoRunner(props: InstallationBackupsScreenProps) {
   const { translate } = useI18n();
   return (
     <>
-      <UI.EmptyState
-        action={
-          <UI.Inline gap="compact" variant="actions">
-            <UI.Button
-              loading={props.runnerKey.phase === "issuing"}
-              onClick={props.onMakeKey}
-              type="button"
-              variant="primary"
-            >
-              {translate("installation.backups.empty.makeKey")}
-            </UI.Button>
-            <GuideLink href={BACKUPS_RUNNER_GUIDE_HREF} newTabHint="spoken">
-              {translate("installation.backups.empty.guide")}
-            </GuideLink>
-          </UI.Inline>
-        }
-        data-state-name="no-runner"
-        description={translate("installation.backups.empty.body")}
-        title={translate("installation.backups.empty.title")}
-        variant="firstUse"
-      />
+      <UI.Panel>
+        <UI.EmptyState
+          layout="centered"
+          action={
+            <UI.Inline gap="compact" variant="actions">
+              <UI.Button
+                loading={props.runnerKey.phase === "issuing"}
+                onClick={props.onMakeKey}
+                type="button"
+                variant="primary"
+              >
+                {translate("installation.backups.empty.makeKey")}
+              </UI.Button>
+              <GuideLink href={BACKUPS_RUNNER_GUIDE_HREF} newTabHint="spoken">
+                {translate("installation.backups.empty.guide")}
+              </GuideLink>
+            </UI.Inline>
+          }
+          data-state-name="no-runner"
+          description={translate("installation.backups.empty.body")}
+          title={translate("installation.backups.empty.title")}
+          variant="firstUse"
+        />
+      </UI.Panel>
       {props.runnerKey.phase === "failed"
         ? (
           <UI.InlineNotice data-result="key-failed" role="alert" tone="error">
@@ -530,7 +535,7 @@ function MoreButton(
               loading={list.loadingMore}
               onClick={onMore}
               type="button"
-              variant="outline"
+              variant="secondary"
             >
               {translate("installation.backups.showOlder")}
             </UI.Button>
@@ -570,11 +575,11 @@ function RunList(props: InstallationBackupsScreenProps) {
     run.sizeBytes === null ? missing(run) : format.size(run.sizeBytes);
   if (runs.state === "ready" && runs.rows.length === 0) return null;
   return (
-    <UI.SettingsSection
-      data-section="backups"
-      title={translate("installation.backups.list.title")}
-      variant="stack"
-    >
+    <UI.Panel padding="flush" data-section="backups">
+      <UI.PanelHead
+        divided
+        title={translate("installation.backups.list.title")}
+      />
       {runs.state === "loading"
         ? (
           <LoadingArea>
@@ -690,7 +695,7 @@ function RunList(props: InstallationBackupsScreenProps) {
         onMore={props.onMoreRuns}
         onRetry={props.onRetryRuns}
       />
-    </UI.SettingsSection>
+    </UI.Panel>
   );
 }
 
@@ -739,11 +744,16 @@ function DrillList(props: InstallationBackupsScreenProps) {
       span: format.span(spanOfSeconds(drill.rtoSeconds)),
     });
   return (
-    <UI.SettingsSection
-      data-section="restore-checks"
-      title={translate("installation.backups.drills.title")}
-      variant="stack"
-    >
+    <UI.Panel padding="flush" data-section="restore-checks">
+      <UI.PanelHead
+        action={
+          <GuideLink href={BACKUPS_DRILL_GUIDE_HREF}>
+            {translate("installation.backups.drills.guide")}
+          </GuideLink>
+        }
+        divided
+        title={translate("installation.backups.drills.title")}
+      />
       {drills.state === "loading"
         ? (
           <LoadingArea>
@@ -752,9 +762,13 @@ function DrillList(props: InstallationBackupsScreenProps) {
         )
         : drills.rows.length === 0 && drills.state === "ready"
         ? (
-          <UI.Text data-result="no-drills" variant="muted">
-            {translate("installation.backups.drills.empty")}
-          </UI.Text>
+          <UI.EmptyState
+            data-result="no-drills"
+            description={translate("installation.backups.drills.emptyBody")}
+            span="column"
+            title={translate("installation.backups.drills.empty")}
+            variant="firstUse"
+          />
         )
         : phone
         ? (
@@ -826,16 +840,13 @@ function DrillList(props: InstallationBackupsScreenProps) {
             state="ready"
           />
         )}
-      <GuideLink href={BACKUPS_DRILL_GUIDE_HREF}>
-        {translate("installation.backups.drills.guide")}
-      </GuideLink>
       <MoreButton
         list={drills}
         name="drills"
         onMore={props.onMoreDrills}
         onRetry={props.onRetryDrills}
       />
-    </UI.SettingsSection>
+    </UI.Panel>
   );
 }
 
@@ -845,11 +856,8 @@ function SettingsCard(props: InstallationBackupsScreenProps) {
   const unavailable = translate("installation.backups.settings.unavailable");
   const { schedule, offsite, pointInTime } = props;
   return (
-    <UI.SettingsSection
-      data-section="settings"
-      title={translate("installation.backups.settings.title")}
-      variant="stack"
-    >
+    <UI.Panel data-section="settings">
+      <UI.PanelHead title={translate("installation.backups.settings.title")} />
       <UI.DescriptionList labels="quiet">
         <UI.DescriptionItem
           data-fact="schedule"
@@ -876,7 +884,7 @@ function SettingsCard(props: InstallationBackupsScreenProps) {
           title={translate("installation.backups.settings.pitr")}
         />
       </UI.DescriptionList>
-    </UI.SettingsSection>
+    </UI.Panel>
   );
 }
 
@@ -905,11 +913,8 @@ function ServiceCard(
         value: "installation.backups.service.running",
       };
   return (
-    <UI.SettingsSection
-      data-section="service"
-      title={translate("installation.backups.service.title")}
-      variant="stack"
-    >
+    <UI.Panel data-section="service">
+      <UI.PanelHead title={translate("installation.backups.service.title")} />
       <UI.DescriptionList labels="quiet">
         <UI.DescriptionItem
           data-fact="service"
@@ -922,18 +927,15 @@ function ServiceCard(
           title={translate(state.label)}
         />
       </UI.DescriptionList>
-    </UI.SettingsSection>
+    </UI.Panel>
   );
 }
 
 function RestoringCard(props: InstallationBackupsScreenProps) {
   const { translate } = useI18n();
   return (
-    <UI.SettingsSection
-      data-section="restoring"
-      title={translate("installation.backups.restoring.title")}
-      variant="stack"
-    >
+    <UI.Panel data-section="restoring">
+      <UI.PanelHead title={translate("installation.backups.restoring.title")} />
       <UI.Text variant="muted">
         {translate("installation.backups.restoring.body")}
       </UI.Text>
@@ -953,6 +955,6 @@ function RestoringCard(props: InstallationBackupsScreenProps) {
           )
           : null}
       </UI.Inline>
-    </UI.SettingsSection>
+    </UI.Panel>
   );
 }

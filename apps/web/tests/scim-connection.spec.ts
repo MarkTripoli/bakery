@@ -265,13 +265,19 @@ for (
       const detail = await rows.nth(0).locator("[class*='detail']").first()
         .boundingBox();
       if (detail) expect(detail.height).toBeLessThan(28);
-      // Rotate and Revoke are still the page's own buttons, below the list.
       const revoke = page.getByRole("button", {
         name: "Revoke token",
         exact: true,
       });
-      const last = (await rows.nth(3).boundingBox())!;
-      expect((await revoke.boundingBox())!.y).toBeGreaterThan(last.y);
+      await expect(revoke).toBeVisible();
+      const heading = await page.getByRole("heading", {
+        name: "Your SCIM token",
+      })
+        .boundingBox();
+      expect((await revoke.boundingBox())!.y).toBeLessThan(
+        (await rows.nth(0).boundingBox())!.y,
+      );
+      expect(heading).not.toBeNull();
     });
 
     test("the lifetime select and Set up provisioning have a gap between them", async ({ page }) => {
@@ -432,9 +438,8 @@ for (
       const refusal =
         "Only organization administrators can manage SCIM provisioning.";
       await expect(page.getByText(refusal)).toBeVisible();
-      await expect(
-        page.getByRole("status").filter({ hasText: refusal }),
-      ).toHaveCount(1);
+      await expect(page.getByTestId("scim-forbidden")).toContainText(refusal);
+      await shot(page, "scim-forbidden");
       await expect(page.getByRole("alert").filter({ hasText: refusal }))
         .toHaveCount(0);
     });
