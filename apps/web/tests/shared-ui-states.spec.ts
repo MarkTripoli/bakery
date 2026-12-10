@@ -21,8 +21,13 @@ const luminance = (color: string) => {
   return 0.2126 * r + 0.7152 * g + 0.0722 * b;
 };
 
-const channels = (color: string) =>
-  (color.match(/[\d.]+/g) ?? ["0", "0", "0"]).map(Number);
+const channels = (color: string) => {
+  const found = color.match(/[\d.]+/g);
+  if (!found || found.length < 3) {
+    throw new Error(`cannot read the colour "${color}"`);
+  }
+  return found.map(Number);
+};
 
 const flatten = (layers: readonly string[]) =>
   layers.reduceRight((below, layer) => {
@@ -31,7 +36,7 @@ const flatten = (layers: readonly string[]) =>
       Math.round(value * a + below[index] * (1 - a))
     );
     return mixed;
-  }, [0, 0, 0]);
+  }, [255, 255, 255]);
 
 test.describe("shared states", () => {
   test("the information notice draws an information glyph, not a document", async ({ page }) => {
