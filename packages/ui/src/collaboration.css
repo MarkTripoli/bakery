@@ -3185,7 +3185,7 @@ button.ui-activity-line__row:hover {
 [data-ui-region="tool-simulator-howto"] {
   justify-self: center;
 }
-[data-ui-region="tool-simulator-starting"] .ui-spinner {
+[data-ui-region="tool-simulator-starting"] .ui-empty-state__icon .ui-spinner {
   block-size: var(--space-8);
   border-color: var(--ink-ghost);
   border-block-start-color: var(--ink-primary);
