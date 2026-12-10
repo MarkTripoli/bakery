@@ -25,6 +25,7 @@ import { kindText } from "../files/files-state.ts";
 import { type FileView, fileViewOf, formattedJson } from "./file-view.ts";
 import { isPatchFile } from "./patch-file.ts";
 import { usePatchReview } from "./use-patch-review.ts";
+import { useShellViewport } from "../../app/responsive.ts";
 import { useArtifactDownload } from "./use-artifact-download.ts";
 import { useBlobUrl, useFileContent } from "./use-file-content.ts";
 
@@ -37,32 +38,15 @@ function friendlyArtifactName(name: string, changesLabel: string): string {
     : name;
 }
 
-function scrollsSideways(from: Element): boolean {
-  for (
-    let element: Element | null = from;
-    element;
-    element = element.parentElement
-  ) {
-    if (
-      element.scrollWidth > element.clientWidth &&
-      /auto|scroll/.test(getComputedStyle(element).overflowX)
-    ) return true;
-  }
-  return false;
-}
-
 export function FileViewer({
   artifacts,
   viewing,
   pinned,
   taskId,
   titleOf,
-  onView,
   onClose,
-  frame = "dialog",
   versionControl,
 }: {
-  frame?: "dialog" | "panel";
   versionControl?: ReactNode;
   artifacts: readonly ArtifactResponse[];
   viewing: ArtifactResponse | null;
@@ -72,7 +56,6 @@ export function FileViewer({
     artifact: ArtifactResponse,
     version: Version | undefined,
   ) => string | undefined;
-  onView?: (artifact: ArtifactResponse) => void;
   onClose: () => void;
 }) {
   const api = useBakeryApi();
@@ -80,11 +63,13 @@ export function FileViewer({
   const { translate: t, locale } = useI18n();
   const patchReview = usePatchReview();
   const formatCount = patchReview.formatCount;
-  const diffPosition = useRef<UI.DiffPosition | undefined>(undefined);
+  const diffPosition = useRef<
+    | Readonly<{ versionId: string | undefined; position: UI.DiffPosition }>
+    | undefined
+  >(undefined);
   const open = viewing !== null;
   const artifact = artifacts.find((item) => item.id === viewing?.id) ??
     viewing ?? artifacts[0]!;
-  const index = artifacts.findIndex((item) => item.id === artifact.id);
   const versions = useQuery({
     ...currentVersionQueryOptions(api, scope, taskId, artifact),
     enabled: open && pinned === undefined && scope.organizationId !== null &&
@@ -104,7 +89,7 @@ export function FileViewer({
   ) => string;
   const typeLabel = kindText(artifact.artifactType, t);
   const icon = artifact.artifactType === "patch"
-    ? "branch"
+    ? "code"
     : artifact.artifactType === "plan"
     ? "plan"
     : "file";
@@ -159,11 +144,13 @@ export function FileViewer({
     Readonly<{ url: string; width: number; height: number }> | null
   >(null);
   useEffect(() => {
-    diffPosition.current = undefined;
     setAsSource(false);
     setActualSize(false);
     setCopied(null);
   }, [open, version?.id]);
+  useEffect(() => {
+    if (!open) diffPosition.current = undefined;
+  }, [open]);
   const rendered = fileView.kind === "markdown" && !asSource;
   const shownText = formatted !== null && !asSource ? formatted : text;
   const documentKey = `${version?.id}:${asSource}`;
@@ -179,44 +166,24 @@ export function FileViewer({
   const copyOutcome = copied?.key !== documentKey ? null : t(
     copied.ok ? "tasks.fileViewer.copied" : "tasks.fileViewer.copyFailed",
   );
-  const previous = index > 0 ? artifacts[index - 1] : undefined;
-  const next = index >= 0 ? artifacts[index + 1] : undefined;
-  const view = (target: ArtifactResponse | undefined) => {
-    if (target) onView?.(target);
-  };
-  useEffect(() => {
-    if (!open || frame === "panel") return;
-    const page = (event: KeyboardEvent) => {
-      if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) {
-        return;
-      }
-      if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
-      if (
-        event.defaultPrevented ||
-        (event.target instanceof Element &&
-          (event.target.closest(
-                "input[type=radio], textarea, select, video, [contenteditable=true]",
-              ) !== null || scrollsSideways(event.target)))
-      ) return;
-      event.preventDefault();
-      view(event.key === "ArrowLeft" ? previous : next);
-    };
-    addEventListener("keydown", page);
-    return () => removeEventListener("keydown", page);
-  });
+  const downloadLabel = t(
+    downloadState === "loading"
+      ? "tasks.run.artifact.downloading"
+      : "tasks.fileViewer.download",
+  );
+  const downloadDisabled = !version || tooLarge || downloadState === "loading";
   const downloadButton = (
     <UI.Button
-      aria-disabled={!version || tooLarge || downloadState === "loading"}
+      aria-disabled={downloadDisabled}
       onClick={() => void download()}
       variant="secondary"
     >
-      {t(
-        downloadState === "loading"
-          ? "tasks.run.artifact.downloading"
-          : "tasks.fileViewer.download",
-      )}
+      {downloadLabel}
     </UI.Button>
   );
+  const metaInToolbar = textual &&
+    shownText !== undefined && current.state === "ready" &&
+    downloadState !== "error" && !content.isError;
   const body = () => {
     if (current.state === "unpublished") {
       return (
@@ -340,9 +307,11 @@ export function FileViewer({
         kind: "diff",
         documentKey,
         formatCount,
-        initialPosition: diffPosition.current,
+        initialPosition: diffPosition.current?.versionId === version?.id
+          ? diffPosition.current?.position
+          : undefined,
         onPositionChange: (position) => {
-          diffPosition.current = position;
+          diffPosition.current = { versionId: version?.id, position };
         },
         files: patchReview.reviewFiles(files),
         labels: patchReview.labels,
@@ -351,7 +320,14 @@ export function FileViewer({
       frame="bare"
       label={heading}
       size="fill"
-      toolbar={<UI.Inline>{viewToggle}</UI.Inline>}
+      toolbar={metaInToolbar
+        ? (
+          <UI.Inline variant="between" data-file-row="">
+            <UI.Text variant="muted">{meta}</UI.Text>
+            <UI.Inline>{viewToggle}</UI.Inline>
+          </UI.Inline>
+        )
+        : <UI.Inline>{viewToggle}</UI.Inline>}
     />
   );
   const textBody = (shown: string) => (
@@ -376,21 +352,27 @@ export function FileViewer({
       label={heading}
       size="fill"
       toolbar={
-        <UI.Inline>
-          {viewToggle}
-          {!rendered && (
-            <UI.Switch
-              checked={wrap}
-              onChange={(event) => setWrap(event.currentTarget.checked)}
-            >
-              {t("tasks.fileViewer.wrap")}
-            </UI.Switch>
-          )}
-          {fileView.kind === "active" && (
-            <UI.Text variant="muted">
-              {t("tasks.fileViewer.activeAsText")}
-            </UI.Text>
-          )}
+        <UI.Inline
+          variant={metaInToolbar ? "between" : undefined}
+          data-file-row={metaInToolbar ? "" : undefined}
+        >
+          {metaInToolbar && <UI.Text variant="muted">{meta}</UI.Text>}
+          <UI.Inline>
+            {viewToggle}
+            {!rendered && (
+              <UI.Switch
+                checked={wrap}
+                onChange={(event) => setWrap(event.currentTarget.checked)}
+              >
+                {t("tasks.fileViewer.wrap")}
+              </UI.Switch>
+            )}
+            {fileView.kind === "active" && (
+              <UI.Text variant="muted">
+                {t("tasks.fileViewer.activeAsText")}
+              </UI.Text>
+            )}
+          </UI.Inline>
         </UI.Inline>
       }
     />
@@ -431,107 +413,51 @@ export function FileViewer({
       height: String(dimensions.height),
     }),
   ].filter(Boolean).join(" · ");
-  const pager = (
-    <>
-      <UI.Button
-        aria-disabled={!previous}
-        aria-label={t("tasks.fileViewer.previous")}
-        onClick={() => view(previous)}
-        variant="quiet"
-      >
-        ‹
-      </UI.Button>
-      <UI.Text>
-        {t("tasks.fileViewer.position", {
-          index: index + 1,
-          count: artifacts.length,
-        })}
-      </UI.Text>
-      <UI.Button
-        aria-disabled={!next}
-        aria-label={t("tasks.fileViewer.next")}
-        onClick={() => view(next)}
-        variant="quiet"
-      >
-        ›
-      </UI.Button>
-    </>
-  );
-
-  if (frame === "panel") {
-    return (
-      <FilePanel
-        actions={
-          <>
-            {textual && (
-              <UI.Button
-                aria-disabled={shownText === undefined}
-                onClick={() => void copy()}
-                variant="quiet"
-              >
-                {copyOutcome ?? t("tasks.fileViewer.copy")}
-              </UI.Button>
-            )}
-            {textual && (
-              <UI.VisuallyHidden role="status">{copyOutcome}</UI.VisuallyHidden>
-            )}
-            {!tooLarge && current.state !== "unpublished" && downloadButton}
-          </>
-        }
-        artifactId={artifact.id}
-        versionId={pinned?.id}
-        body={body()}
-        heading={heading}
-        icon={icon}
-        meta={meta}
-        onBack={onClose}
-        taskId={taskId}
-        versionControl={versionControl}
-      />
-    );
-  }
   return (
-    <UI.Dialog
-      dismissLabel={t("tasks.fileViewer.close")}
-      footer={open && index >= 0 && artifacts.length > 1 && pager}
-      headerActions={open && (
-        <>
-          {textual && (
-            <UI.Button
-              aria-disabled={shownText === undefined}
-              onClick={() => void copy()}
-              variant="secondary"
-            >
-              {copyOutcome ?? t("tasks.fileViewer.copy")}
-            </UI.Button>
-          )}
-          {textual && (
-            <UI.VisuallyHidden role="status">{copyOutcome}</UI.VisuallyHidden>
-          )}
-          {!tooLarge && current.state !== "unpublished" && downloadButton}
-        </>
-      )}
-      meta={open && meta}
-      onOpenChange={(opening) => {
-        if (!opening) onClose();
-      }}
-      open={open}
-      title={open && (
-        <>
-          <UI.IconGlyph name={icon} />
-          {heading}
-        </>
-      )}
-      variant="viewer"
-    >
-      {open && body()}
-    </UI.Dialog>
+    <FilePanel
+      actions={[
+        ...(textual
+          ? [{
+            id: "copy",
+            label: copyOutcome ?? t("tasks.fileViewer.copy"),
+            disabled: shownText === undefined,
+            run: () => void copy(),
+          }]
+          : []),
+        ...(!tooLarge && current.state !== "unpublished"
+          ? [{
+            id: "download",
+            label: downloadLabel,
+            disabled: downloadDisabled,
+            run: () => void download(),
+          }]
+          : []),
+      ]}
+      announcement={textual ? copyOutcome : null}
+      artifactId={artifact.id}
+      versionId={pinned?.id}
+      body={body()}
+      heading={heading}
+      icon={icon}
+      meta={metaInToolbar ? "" : meta}
+      onBack={onClose}
+      taskId={taskId}
+      versionControl={versionControl}
+    />
   );
 }
+
+type PanelAction = Readonly<{
+  id: string;
+  label: string;
+  disabled?: boolean;
+  run: () => void;
+}>;
 
 function FilePanel(
   {
     actions,
+    announcement,
     artifactId,
     body,
     heading,
@@ -542,7 +468,8 @@ function FilePanel(
     versionControl,
     versionId,
   }: Readonly<{
-    actions: ReactNode;
+    actions: readonly PanelAction[];
+    announcement: string | null;
     artifactId: string;
     body: ReactNode;
     heading: string;
@@ -555,6 +482,8 @@ function FilePanel(
   }>,
 ) {
   const { translate: t } = useI18n();
+  const phone = useShellViewport() === "phone";
+  const [menuOpen, setMenuOpen] = useState(false);
   const [linkCopied, setLinkCopied] = useState<boolean | null>(null);
   const path = `/tasks/${taskId}/artifacts/${artifactId}${
     versionId === undefined ? "" : `?version=${encodeURIComponent(versionId)}`
@@ -573,10 +502,19 @@ function FilePanel(
       ? "tasks.tools.artifacts.linkCopied"
       : "tasks.fileViewer.copyFailed",
   );
+  const all: readonly PanelAction[] = [
+    ...actions,
+    {
+      id: "link",
+      label: linkOutcome ?? t("tasks.tools.artifacts.copyLink"),
+      run: () => void copyLink(),
+    },
+  ];
+  const openLabel = t("tasks.tools.artifacts.openFullPage");
   return (
     <UI.PaneSection data-ui-region="tool-artifacts-viewer">
       <UI.Stack gap="compact">
-        <UI.Inline variant="between">
+        <UI.Inline variant="between" data-file-header="">
           <UI.Inline gap="compact">
             <UI.IconButton
               label={t("tasks.tools.artifacts.back")}
@@ -588,19 +526,64 @@ function FilePanel(
             <UI.IconGlyph name={icon} />
             <UI.Heading level="section">{heading}</UI.Heading>
           </UI.Inline>
-          <UI.Link href={path} variant="button">
-            {t("tasks.tools.artifacts.openFullPage")}
-          </UI.Link>
+          {phone
+            ? (
+              <UI.Inline>
+                <UI.Popover
+                  align="end"
+                  floating
+                  label={t("tasks.tools.artifacts.fileActions")}
+                  open={menuOpen}
+                  onOpenChange={setMenuOpen}
+                  trigger={<UI.IconGlyph name="ellipsis" />}
+                  triggerAppearance="toolbar"
+                  triggerLabel={t("tasks.tools.artifacts.fileActions")}
+                  triggerTitle={t("tasks.tools.artifacts.fileActions")}
+                  variant="interactive"
+                >
+                  <UI.Menu
+                    aria-label={t("tasks.tools.artifacts.fileActions")}
+                    items={[
+                      { id: "open", label: openLabel, href: path },
+                      ...all.map((action) => ({
+                        id: action.id,
+                        label: action.label,
+                        disabled: action.disabled,
+                      })),
+                    ]}
+                    onSelect={(id) => {
+                      setMenuOpen(false);
+                      all.find((action) => action.id === id)?.run();
+                    }}
+                  />
+                </UI.Popover>
+              </UI.Inline>
+            )
+            : (
+              <UI.Inline gap="compact">
+                {all.map((action) => (
+                  <UI.Button
+                    aria-disabled={action.disabled}
+                    key={action.id}
+                    onClick={action.run}
+                    variant="quiet"
+                  >
+                    {action.label}
+                  </UI.Button>
+                ))}
+                <UI.Link href={path} variant="button">{openLabel}</UI.Link>
+              </UI.Inline>
+            )}
         </UI.Inline>
-        <UI.Inline gap="compact">
-          {versionControl}
-          {actions}
-          <UI.Button onClick={() => void copyLink()} variant="quiet">
-            {linkOutcome ?? t("tasks.tools.artifacts.copyLink")}
-          </UI.Button>
-          <UI.VisuallyHidden role="status">{linkOutcome}</UI.VisuallyHidden>
-        </UI.Inline>
-        {meta && <UI.Text variant="muted">{meta}</UI.Text>}
+        {(versionControl || meta) && (
+          <UI.Inline gap="compact">
+            {versionControl}
+            {meta && <UI.Text variant="muted">{meta}</UI.Text>}
+          </UI.Inline>
+        )}
+        <UI.VisuallyHidden role="status">
+          {linkOutcome ?? announcement}
+        </UI.VisuallyHidden>
         {body}
       </UI.Stack>
     </UI.PaneSection>

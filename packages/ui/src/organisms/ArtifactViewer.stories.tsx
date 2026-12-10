@@ -58,6 +58,8 @@ export const Contract: StoryObj = {
               change: "Change",
               moreLines: "Show more lines",
               moreFiles: "Show more files",
+              filesShown: (shown, total) =>
+                `Showing ${shown} of ${total} files`,
               added: "Added",
               removed: "Removed",
             },

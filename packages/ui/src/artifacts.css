@@ -431,6 +431,12 @@
 .ui-diff-review__select {
   display: none;
 }
+.ui-diff-review__more {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
 .ui-diff-review__select .ui-version-picker__control,
 .ui-diff-review__select .ui-version-picker select {
   inline-size: 100%;
@@ -536,6 +542,15 @@ p.ui-diff-review__status {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
   gap: var(--space-2);
+}
+.ui-diff-review__line code {
+  overflow-wrap: anywhere;
+}
+.ui-diff-review__sign {
+  white-space: nowrap;
+}
+.ui-diff-review__indent {
+  white-space: pre;
 }
 .ui-diff-review__sign,
 .ui-diff-review__line .bakery-visually-hidden {
