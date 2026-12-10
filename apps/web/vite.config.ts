@@ -108,6 +108,15 @@ export default defineConfig(({ mode, command }) => {
           ),
         },
         {
+          find: "@bakery/integration-jira/web",
+          replacement: fileURLToPath(
+            new URL(
+              "../../packages/integration-jira/src/web/mod.ts",
+              import.meta.url,
+            ),
+          ),
+        },
+        {
           find: "@bakery/integration-slack/web",
           replacement: fileURLToPath(
             new URL(
