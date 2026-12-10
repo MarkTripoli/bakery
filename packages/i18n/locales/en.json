@@ -5500,7 +5500,7 @@
   "tasks.delivery.fixing.tried.limit": "Bakery stops after {max, plural, one {# try} other {# tries}} or {minutes, plural, one {# minute} other {# minutes}}, whichever comes first.",
   "tasks.delivery.fixing.tried.limitTries": "Bakery stops after {max, plural, one {# try} other {# tries}}.",
   "machines.wizard.title": "Add a machine",
-  "machines.add.lead": "Run one command on a Linux computer (x86_64 or arm64). It links itself to {organization}. macOS isn't supported yet.",
+  "machines.add.lead": "Run one command on a Linux computer. It links itself to {organization}. macOS isn't supported yet.",
   "machines.add.nameHint": "Leave it empty to use the computer's own name.",
   "machines.add.stepsLabel": "Add a machine",
   "machines.add.step2": "Run this on the machine",

@@ -56,6 +56,13 @@ function alreadyDecided(error: ApiFailure): boolean {
       error.problem.code === "RESOURCE_NOT_FOUND");
 }
 
+function displayCode(typed: string): string {
+  const letters = typed.replace(/[^a-z0-9]/gi, "").toUpperCase();
+  return letters.length === 8
+    ? `${letters.slice(0, 4)}-${letters.slice(4)}`
+    : typed.trim().toUpperCase();
+}
+
 function minutesLeft(expiresAt: string, now: number): number {
   return Math.max(0, Math.ceil((Date.parse(expiresAt) - now) / 60_000));
 }
@@ -109,6 +116,7 @@ export function MachineLinkPage() {
     translate("machines.link.yourOrganization" as never);
   const say = (key: string, values?: Record<string, string | number>) =>
     translate(`machines.link.${key}` as never, values as never);
+  const shownCode = found?.userCode ?? displayCode(code);
   const toList = () => void navigate({ to: "/machines" });
   const reset = () => {
     setCode("");
@@ -300,7 +308,7 @@ export function MachineLinkPage() {
           status="upcoming"
           statusLabel={stepStatusLabel(translate, 1, parts.phases[0])}
           title={say("step.code")}
-          summary={codeShown ? found.userCode ?? code : undefined}
+          summary={codeShown ? shownCode : undefined}
         >
           {parts.codeBody}
         </UI.StepItem>
@@ -339,7 +347,7 @@ export function MachineLinkPage() {
       })
     }`;
     return frame(
-      say("lead"),
+      say("foundLead", { organization: organizationName }),
       <UI.Stack gap="standard">
         {stopped || followFailed
           ? (
@@ -414,7 +422,7 @@ export function MachineLinkPage() {
       {expired
         ? (
           <UI.AlertBanner tone="warning" role="status">
-            {say("expired", { code: found.userCode ?? code })}
+            {say("expired", { code: shownCode })}
           </UI.AlertBanner>
         )
         : null}
@@ -469,7 +477,7 @@ export function MachineLinkPage() {
 
   if (found.state === "declined") {
     return frame(
-      say("lead"),
+      say("foundLead", { organization: organizationName }),
       steps({
         codeBody: null,
         approveBody: (
@@ -492,7 +500,7 @@ export function MachineLinkPage() {
     const ago = timeAgo(found.decidedAt ?? found.createdAt, now, locale);
     const hostId = found.workerHostId;
     return frame(
-      say("lead"),
+      say("foundLead", { organization: organizationName }),
       steps({
         codeBody: null,
         approveBody: (
@@ -531,7 +539,7 @@ export function MachineLinkPage() {
           <UI.Stack gap="compact">
             <UI.Text variant="muted">{say("checkCode")}</UI.Text>
             <UI.SetupKey variant="pairing">
-              {found.userCode ?? code}
+              {shownCode}
             </UI.SetupKey>
             <UI.Stack gap="compact" data-testid="machine-link-says">
               <UI.DetailRow label={say("computer")}>

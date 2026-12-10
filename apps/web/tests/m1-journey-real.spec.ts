@@ -717,7 +717,7 @@ test("P3 worker: Machines UI enrollment, token reveal, worker start, truthful re
 
   await startWorker();
   await expect(page.getByTestId("machine-add-status")).toHaveText(
-    "m1-claude-worker is ready.",
+    "Needs attention. Open m1-claude-worker",
     { timeout: 5 * MINUTE },
   );
   await page.getByRole("button", { name: "Sign in to Claude Code" }).click();

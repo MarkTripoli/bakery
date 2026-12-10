@@ -299,6 +299,9 @@ test.describe("approve a machine", () => {
       capabilities: ["git", "shell", "web", "model", "reviewer"],
     });
     expect(f.approvals[0]!.headers()["idempotency-key"]).toBeTruthy();
+    await expect(page.getByText("Enter the code a terminal shows")).toHaveCount(
+      0,
+    );
     await still(page, "link-waiting");
     f.enrollment = { state: "consumed", workerHostId: MACHINE_ID };
     await expect(page.getByTestId("machine-add-status")).toHaveText(
@@ -369,6 +372,11 @@ test.describe("approve a machine", () => {
       "Declined. The machine was told no.",
     );
     expect(f.declines).toHaveLength(1);
+    await expect(page.locator("[data-ui-component=stepItem]").first())
+      .toContainText("K7QM-2XPD");
+    await expect(page.getByText("Enter the code a terminal shows")).toHaveCount(
+      0,
+    );
     await still(page, "link-declined");
   });
 

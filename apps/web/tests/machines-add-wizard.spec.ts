@@ -1,5 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, type Page, type Request, test } from "@playwright/test";
+import { laneBudgetMs } from "./helpers/lane-budget.ts";
 import { shot } from "./helpers/real-api.ts";
 import { still } from "./helpers/stills.ts";
 import {
@@ -211,7 +212,7 @@ async function fillAndShow(page: Page, name: string) {
 
 test.describe("add a machine by hand", () => {
   test("one form creates one setup and the page waits for the machine to connect", async ({ page, context }) => {
-    test.setTimeout(90_000);
+    test.setTimeout(laneBudgetMs(90_000));
     await context.grantPermissions(["clipboard-read", "clipboard-write"])
       .catch(() => undefined);
     const setup = newSetup();

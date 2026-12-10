@@ -10255,7 +10255,6 @@
   "tasks.conversation.plan.none": "⟦Ñô þļàñ ÿëŧ ŧ⟧",
   "tasks.changes.summary": "⟦{files, plural, one {# file} other {# files}} çĥàñĝëð · {added} ļïñëš àððëð, {removed} ŕëɱôṽëð ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿŧ⟧",
   "tasks.preview.command.failure.stopFailed": "⟦Ɓàķëŕÿ çôûļðñ'ŧ šŧôþ ŧĥë þŕëṽïëŵ. Þŕëšš Šŧôþ ŧô ŧŕÿ àĝàïñ. ŧëšŧ çôþÿ ŧëšŧ çôþ⟧",
-  "machines.add.lead": "⟦Ŕûñ ôñë çôɱɱàñð ôñ à Ļïñûẋ çôɱþûŧëŕ (ẋ86_64 ôŕ àŕɱ64). Ïŧ ļïñķš ïŧšëļƒ ŧô {organization}. ɱàçÔŠ ïšñ'ŧ šûþþôŕŧëð ÿëŧ. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþ⟧",
   "machines.add.found.gitShellHelp": "⟦Ĝïŧ ôŕ à šĥëļļ ðïð ñôŧ ŵôŕķ ôñ ŧĥïš ɱàçĥïñë. Ôþëñ ŧĥë ɱàçĥïñë ŧô šëë ŵĥàŧ ïŧ šàïð. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ ç⟧",
   "machines.link.step.code": "⟦Çôðë⟧",
   "machines.link.step.approve": "⟦Àþþŕôṽë…⟧",
@@ -10314,5 +10313,6 @@
   "machines.link.computer": "⟦Çôɱþûŧëŕ…⟧",
   "machines.link.system": "⟦Šÿšŧëɱ…⟧",
   "machines.link.timeLeft": "⟦Çôðë ŵôŕķš ƒôŕ ŧë⟧",
-  "machines.link.minutesLeft": "⟦{minutes, plural, one {# more minute} other {# more minutes}} ŧëšŧ çôþÿ ŧëšŧ çôþÿ⟧"
+  "machines.link.minutesLeft": "⟦{minutes, plural, one {# more minute} other {# more minutes}} ŧëšŧ çôþÿ ŧëšŧ çôþÿ⟧",
+  "machines.add.lead": "⟦Ŕûñ ôñë çôɱɱàñð ôñ à Ļïñûẋ çôɱþûŧëŕ. Ïŧ ļïñķš ïŧšëļƒ ŧô {organization}. ɱàçÔŠ ïšñ'ŧ šûþþôŕŧëð ÿëŧ. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧë⟧"
 }

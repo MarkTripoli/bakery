@@ -344,7 +344,7 @@ test.describe("add a machine with one command", () => {
       page.getByRole("heading", { name: "Add a machine", level: 1 }),
     ).toBeVisible();
     await expect(page.getByText(
-      "Run one command on a Linux computer (x86_64 or arm64). It links itself to",
+      "Run one command on a Linux computer. It links itself to",
       { exact: false },
     )).toBeVisible();
     await expect(steps(page)).toHaveCount(3);
