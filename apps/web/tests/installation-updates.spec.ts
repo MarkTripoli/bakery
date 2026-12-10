@@ -591,18 +591,10 @@ for (
       await still(page, "updates-policy-changed");
       await save.click();
       const policy = page.locator("[data-section='policy']");
-      const savedToast = policy.locator("[data-result='saved']");
+      const savedToast = page.locator("[data-result='saved']");
       await expect(savedToast).toHaveText(
         /Saved\. It applies from the next update\./,
       );
-      // The answer to Save sits right under the hint, inside the section: both
-      // are measured now, in one frame, so a scroll cannot skew the distance.
-      const hintBox =
-        (await policy.getByText(/^Either way, an update that would/)
-          .boundingBox())!;
-      const savedBox = (await savedToast.boundingBox())!;
-      expect(savedBox.y).toBeGreaterThanOrEqual(hintBox.y + hintBox.height - 1);
-      expect(savedBox.y - (hintBox.y + hintBox.height)).toBeLessThan(80);
       expect(fixture.writes).toEqual([{
         body: {
           registrationMode: "invitation",

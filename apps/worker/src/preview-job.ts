@@ -18,6 +18,7 @@ import {
   portsNamedInLog,
 } from "./preview-port.ts";
 import type { OpenPreviewTunnel } from "./preview-tunnel.ts";
+import { runSimulator, type SimulatorOptions } from "./simulator-job.ts";
 import {
   type HarnessGroupTeardown,
   killHarnessProcessGroup,
@@ -69,6 +70,7 @@ export type PreviewClient = {
     attemptId: string,
     proof: AttemptProof,
     port: number,
+    upstreamHeaders?: Readonly<Record<string, string>>,
   ): Promise<OpenPreviewTunnel>;
 };
 
@@ -82,6 +84,10 @@ export type PreviewExecutorOptions = {
   readonly acceptsConnections?: (port: number) => Promise<boolean>;
   readonly loopback?: LoopbackGrants;
   readonly commandShell?: string;
+  readonly simulator?: Omit<
+    SimulatorOptions,
+    "client" | "stateDir" | "redactionSecrets"
+  >;
 };
 
 type PreviewInput = Readonly<{
@@ -89,6 +95,7 @@ type PreviewInput = Readonly<{
   revision: string;
   command: string;
   port: number | null;
+  kind: "web" | "simulator";
 }>;
 
 const ESCAPE = String.fromCharCode(27);
@@ -100,7 +107,7 @@ function readInput(value: unknown): PreviewInput | undefined {
   if (value === null || typeof value !== "object" || Array.isArray(value)) {
     return undefined;
   }
-  const { startId, revision, command, port } = value as Record<
+  const { startId, revision, command, port, kind } = value as Record<
     string,
     unknown
   >;
@@ -111,7 +118,16 @@ function readInput(value: unknown): PreviewInput | undefined {
   if (port !== null && port !== undefined && typeof port !== "number") {
     return undefined;
   }
-  return { startId, revision, command, port: port ?? null };
+  if (kind !== undefined && kind !== "web" && kind !== "simulator") {
+    return undefined;
+  }
+  return {
+    startId,
+    revision,
+    command,
+    port: port ?? null,
+    kind: kind ?? "web",
+  };
 }
 
 function redactSecrets(value: string, secrets: readonly string[]): string {
@@ -487,6 +503,24 @@ export async function executePreview(
       false,
       FAILURE_TITLE,
     );
+  }
+  if (input.kind === "simulator") {
+    if (options.simulator === undefined) {
+      return harnessFault(
+        "SIMULATOR_NOT_AVAILABLE",
+        "This machine is not set up to run the Android emulator.",
+        422,
+        false,
+        "The Android emulator could not start",
+      );
+    }
+    return await runSimulator(assignment, proof, signal, output, {
+      ...options.simulator,
+      ...(options.loopback === undefined ? {} : { loopback: options.loopback }),
+      client: options.client,
+      stateDir,
+      redactionSecrets: options.redactionSecrets,
+    });
   }
   const limits = { ...PREVIEW_LIMITS, ...options.limits };
   let started = false;

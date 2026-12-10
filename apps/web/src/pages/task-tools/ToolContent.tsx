@@ -7,7 +7,7 @@ import { usePatchReview } from "../file-viewer/use-patch-review.ts";
 export function ToolContent(
   { patch, tool, at, running = false }: Readonly<
     {
-      tool: Exclude<TaskTool, "preview" | "chat">;
+      tool: Exclude<TaskTool, "preview" | "chat" | "simulator">;
       patch: TaskPatch;
       at: number;
       running?: boolean;

@@ -189,18 +189,17 @@ function CostSection({ batch }: { readonly batch: EvaluationBatch }) {
       ),
     });
   return (
-    <UI.SettingsSection
-      data-testid="evaluation-cost"
-      title={
-        <>
-          {translate("library.evaluation.cost.title")}
-          <UI.HelpTip label={translate("library.evaluation.cost.helpLabel")}>
-            {translate("library.evaluation.cost.help")}
-          </UI.HelpTip>
-        </>
-      }
-      variant="stack"
-    >
+    <UI.Panel data-testid="evaluation-cost">
+      <UI.PanelHead
+        title={
+          <>
+            {translate("library.evaluation.cost.title")}
+            <UI.HelpTip label={translate("library.evaluation.cost.helpLabel")}>
+              {translate("library.evaluation.cost.help")}
+            </UI.HelpTip>
+          </>
+        }
+      />
       <UI.Inline gap="standard" variant="thirds">
         <UI.StatTile
           detail={spentDetail}
@@ -276,7 +275,7 @@ function CostSection({ batch }: { readonly batch: EvaluationBatch }) {
           </UI.InlineNotice>
         )
         : null}
-    </UI.SettingsSection>
+    </UI.Panel>
   );
 }
 
@@ -315,18 +314,19 @@ function SampledSection(
     read.data?.pages.flatMap((page) => page.items) ?? [],
   );
   return (
-    <UI.SettingsSection
-      data-testid="evaluation-sampled"
-      title={
-        <>
-          {translate("library.evaluation.sampled.title")}
-          <UI.HelpTip label={translate("library.evaluation.sampled.helpLabel")}>
-            {translate("library.evaluation.sampled.help")}
-          </UI.HelpTip>
-        </>
-      }
-      variant="stack"
-    >
+    <UI.Panel data-testid="evaluation-sampled">
+      <UI.PanelHead
+        title={
+          <>
+            {translate("library.evaluation.sampled.title")}
+            <UI.HelpTip
+              label={translate("library.evaluation.sampled.helpLabel")}
+            >
+              {translate("library.evaluation.sampled.help")}
+            </UI.HelpTip>
+          </>
+        }
+      />
       <UI.Inline gap="standard">
         {(["passed", "failed", "unknown", "unrun"] as const).map((id) => (
           <UI.Text key={id}>
@@ -399,7 +399,7 @@ function SampledSection(
           </UI.Disclosure>
         )
         : null}
-    </UI.SettingsSection>
+    </UI.Panel>
   );
 }
 
@@ -642,6 +642,48 @@ export function EvaluationRunPage({ batchId }: { readonly batchId: string }) {
   const lines = countLines(batch.counts);
   const chips = stateChips(batch.counts);
   const groups = groupByCase(results.items);
+  const filterLabel = translate("library.evaluation.filter.label");
+  const filterOptions = [
+    {
+      label: translate("library.evaluation.filter.all"),
+      value: "",
+    },
+    ...chips.map((chip) => ({
+      label: translate("library.evaluation.filter.chip", {
+        state: translate(`library.evaluation.state.${chip.state}` as const),
+        count: chip.count,
+      }),
+      value: chip.state,
+    })),
+  ];
+  const chooseFilter = (value: string) =>
+    setFilter(chips.find((chip) => chip.state === value)?.state ?? null);
+  const filterControl = phone
+    ? (
+      <UI.Combobox
+        appearance="filter"
+        label={filterLabel}
+        name="evaluation-filter"
+        onChange={(event) => chooseFilter(event.target.value)}
+        options={filterOptions.map((option) => ({
+          label: translate("library.evaluation.filter.show", {
+            choice: option.label,
+          }),
+          value: option.value,
+        }))}
+        value={filter ?? ""}
+      />
+    )
+    : (
+      <UI.SegmentedControl
+        aria-label={filterLabel}
+        name="evaluation-filter"
+        onChange={chooseFilter}
+        options={filterOptions}
+        value={filter ?? ""}
+        variant="inline"
+      />
+    );
   const repeatsByCase = new Map(
     groups.map((group) => [group.caseId, repeatSummaries(group.results)]),
   );
@@ -861,7 +903,6 @@ export function EvaluationRunPage({ batchId }: { readonly batchId: string }) {
   return (
     <>
       {breadcrumbs}
-      {!phone ? <ShellSlot name="actions">{headerActions}</ShellSlot> : null}
       {againFor === batch.id
         ? (
           <EvaluationStartDialog
@@ -895,7 +936,8 @@ export function EvaluationRunPage({ batchId }: { readonly batchId: string }) {
               </UI.Inline>
             </UI.Stack>
           }
-          actions={phone ? headerActions : null}
+          actions={headerActions}
+          heroActions
         />
         {stopFailure === "changed"
           ? (
@@ -921,11 +963,10 @@ export function EvaluationRunPage({ batchId }: { readonly batchId: string }) {
             </UI.Stack>
           </UI.InlineNotice>
 
-          <UI.SettingsSection
-            data-testid="evaluation-results"
-            title={translate("library.evaluation.results.title")}
-            variant="stack"
-          >
+          <UI.Panel data-testid="evaluation-results">
+            <UI.PanelHead
+              title={translate("library.evaluation.results.title")}
+            />
             <UI.Inline gap="standard">
               {lines.map((line) => (
                 <UI.Text key={line.id}>
@@ -965,35 +1006,7 @@ export function EvaluationRunPage({ batchId }: { readonly batchId: string }) {
                 </UI.Text>
               )
               : null}
-            {chips.length > 0
-              ? (
-                <UI.SegmentedControl
-                  aria-label={translate("library.evaluation.filter.label")}
-                  name="evaluation-filter"
-                  onChange={(value) =>
-                    setFilter(
-                      chips.find((chip) => chip.state === value)?.state ?? null,
-                    )}
-                  options={[
-                    {
-                      label: translate("library.evaluation.filter.all"),
-                      value: "",
-                    },
-                    ...chips.map((chip) => ({
-                      label: translate("library.evaluation.filter.chip", {
-                        state: translate(
-                          `library.evaluation.state.${chip.state}` as const,
-                        ),
-                        count: chip.count,
-                      }),
-                      value: chip.state,
-                    })),
-                  ]}
-                  value={filter ?? ""}
-                  variant="inline"
-                />
-              )
-              : null}
+            {chips.length > 0 ? filterControl : null}
             {results.isError
               ? (
                 <UI.InlineNotice tone="error">
@@ -1114,18 +1127,15 @@ export function EvaluationRunPage({ batchId }: { readonly batchId: string }) {
                 </UI.Button>
               )
               : null}
-          </UI.SettingsSection>
+          </UI.Panel>
 
           <CostSection batch={batch} />
 
           <SampledSection batch={batch} live={live} scorerLine={scorerLine} />
 
-          <UI.SettingsSection
-            data-testid="evaluation-used"
-            title={translate("library.evaluation.used.title")}
-            variant="stack"
-          >
-            <UI.DescriptionList>
+          <UI.Panel data-testid="evaluation-used">
+            <UI.PanelHead title={translate("library.evaluation.used.title")} />
+            <UI.DescriptionList labels="quiet">
               <UI.DescriptionItem
                 title={translate("library.evaluation.used.measured")}
                 description={candidateTo === null
@@ -1192,7 +1202,7 @@ export function EvaluationRunPage({ batchId }: { readonly batchId: string }) {
                 description={batch.gate.rule}
               />
             </UI.DescriptionList>
-          </UI.SettingsSection>
+          </UI.Panel>
         </UI.Stack>
       </UI.SettingsContent>
       {stopDialog}

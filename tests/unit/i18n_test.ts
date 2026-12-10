@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import {
   assert,
@@ -10,6 +11,7 @@ import {
   catalogVersion,
   createTranslator,
   directionForLocale,
+  englishCatalog,
   formatDate,
   formatList,
   formatNumber,
@@ -18,11 +20,11 @@ import {
   resolveLocale,
 } from "../../packages/i18n/src/index.ts";
 import {
-  fillMissingRows,
+  completePseudoRows,
   minimumPseudoLength,
   pseudoAccented,
   pseudoBidi,
-} from "../../packages/i18n/scripts/pseudo.ts";
+} from "../../packages/i18n/src/pseudo.ts";
 import { validateCatalogSources } from "../../packages/i18n/scripts/validate-catalogs.ts";
 
 test("locale negotiation normalizes supported locales and falls back", () => {
@@ -176,13 +178,49 @@ test("pseudo generator expands en-XA by 35% and keeps ICU arguments", () => {
   assertEquals(pseudoBidi("Save"), "⟪Save⟫");
 });
 
-test("pseudo generator fills only missing rows", () => {
-  const filled = fillMissingRows(
+test("a pseudo catalog is derived from English and an override wins", () => {
+  const filled = completePseudoRows(
     { "settings.a": "Alpha", "settings.b": "Beta" },
     { "settings.a": "kept as is" },
     pseudoBidi,
   );
   assertEquals(filled, { "settings.a": "kept as is", "settings.b": "⟪Beta⟫" });
+});
+
+test("a new English key gets pseudo rows without any pseudo file changing", () => {
+  const before = { "settings.a": "Alpha" };
+  const after = { ...before, "settings.b": "Beta {count}" };
+  for (const generate of [pseudoAccented, pseudoBidi]) {
+    const rows = completePseudoRows(after, {}, generate);
+    assertEquals(rows["settings.b"], generate("Beta {count}"));
+    assertEquals(
+      rows["settings.a"],
+      completePseudoRows(before, {}, generate)["settings.a"],
+    );
+  }
+});
+
+test("a committed pseudo override differs from the generated row", () => {
+  for (
+    const [locale, generate] of [
+      ["en-XA", pseudoAccented],
+      ["ar-XB", pseudoBidi],
+    ] as const
+  ) {
+    const overrides = JSON.parse(
+      readFileSync(
+        new URL(`../../packages/i18n/locales/${locale}.json`, import.meta.url),
+        "utf8",
+      ),
+    ) as Record<string, string>;
+    for (const [key, row] of Object.entries(overrides)) {
+      assert(key in englishCatalog, `${locale}: ${key} is not an English key`);
+      assert(
+        row !== generate(englishCatalog[key as MessageKey]),
+        `${locale}: ${key} repeats the generated row; delete it`,
+      );
+    }
+  }
 });
 
 test("a pseudo row made from an earlier English text fails as stale", () => {

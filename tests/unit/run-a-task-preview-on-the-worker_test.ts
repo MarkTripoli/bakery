@@ -293,6 +293,19 @@ test("a port that does not answer is not left permitted", async () => {
   assertEquals([...held], []);
 });
 
+test("a job of an unknown kind is refused and starts nothing", async () => {
+  const { assignment, executor, recorded } = await fixture((file) =>
+    longRunning(false, file)
+  );
+  (assignment.input as Record<string, unknown>).kind = "desktop";
+  const outcome = await executor.execute(
+    assignment,
+    new AbortController().signal,
+  );
+  assertEquals(outcome.status, "failed");
+  assertEquals(recorded.events, []);
+});
+
 test("a port given in the command's settings is the one that is tunneled", async () => {
   const { assignment, executor, recorded } = await fixture(
     (file) => longRunning(false, file),
