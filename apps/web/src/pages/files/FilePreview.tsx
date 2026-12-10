@@ -431,6 +431,7 @@ export function FilePreview(
       content={{
         kind: "image",
         src: thumbnailSrc,
+        provisional: true,
         alt: translate("files.preview.image", { name: file.name }),
         unavailableLabel: translate("files.preview.error"),
       }}

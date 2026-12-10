@@ -1262,6 +1262,30 @@ for (
       await still(page, "files-thumbnails");
     });
 
+    test("the viewer shows the thumbnail while the full picture loads, then the full picture", async ({ page }) => {
+      const tree = TREE.map((entry) =>
+        entry.id === 43 ? { ...entry, thumbnailState: "ready" as const } : entry
+      );
+      await filesFixture(page, { tree });
+      let release = () => {};
+      const held = new Promise<void>((resolve) => (release = resolve));
+      await page.route(
+        (url) => /^\/v1\/storage\/files\/[^/]+\/content$/.test(url.pathname),
+        async (route) => {
+          await held;
+          await route.fallback();
+        },
+      );
+      await page.goto(`/files/projects/web-app/media?file=${uuid(43)}`);
+      const picture = page.getByRole("img", { name: "Image: diagram.png" });
+      await expect(picture).toHaveAttribute("src", /\/thumbnail\?/);
+      await page.mouse.move(700, 700);
+      await still(page, "files-viewer-thumbnail");
+      release();
+      await expect(picture).not.toHaveAttribute("src", /\/thumbnail\?/);
+      await expect(picture).toBeVisible();
+    });
+
     test("a text file shows all of its lines in the viewer", async ({ page }) => {
       const long = {
         ...TREE.find((entry) => entry.id === 43)!,

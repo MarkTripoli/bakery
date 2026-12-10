@@ -592,6 +592,10 @@
   block-size: var(--space-8);
   inline-size: var(--space-8);
 }
+.ui-media-poster[data-thumbnail="true"] {
+  border: var(--border-default) solid var(--border);
+  box-sizing: border-box;
+}
 .ui-media-poster img {
   block-size: 100%;
   inline-size: 100%;
