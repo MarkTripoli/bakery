@@ -55,7 +55,6 @@ const NEW_BATCH_PATH = "/tasks/issues/batches/new";
 
 type Control = "pause" | "resume" | "startNext" | "finish";
 
-/** `/tasks/issues/batches/{id}`: where a batch stands, what it is waiting for and the issues it has considered. */
 export function BatchPage({ batchId }: { batchId: string }) {
   const api = useBakeryApi();
   const scope = useProtectedScope();

@@ -396,6 +396,7 @@ for (
       await expect(row(page, 201)).toHaveCount(0);
       await expect(refreshButtons(page)).toHaveCount(0);
       await expect(banners(page)).toHaveCount(0);
+      await expect(page.getByTestId("issues-missing-hint")).toHaveCount(0);
       expect(seen.syncs).toBe(0);
       await shot(page, "issues-all-off");
     });
@@ -710,7 +711,7 @@ for (
     });
 
     if (viewport.name === "phone") {
-      test("on a phone the header holds the title, the actions share one line and a tap anywhere on a row opens it", async ({ page }) => {
+      test("on a phone the title shows, the actions sit below it and a tap anywhere on a row opens it", async ({ page }) => {
         await issuesFixture(page);
         await page.goto("/tasks/issues");
         await chooseFilter(page, "All open");
@@ -718,16 +719,15 @@ for (
           name: "From issues",
           level: 1,
         }).boundingBox();
-        expect(title!.height).toBeLessThanOrEqual(1);
+        expect(title!.height).toBeGreaterThan(1);
         const [refresh, choose] = await Promise.all([
           page.getByRole("button", { name: "Refresh" }).boundingBox(),
           page.getByRole("button", { name: "Choose repositories" })
             .boundingBox(),
         ]);
-        expect(refresh!.y).toBe(choose!.y);
-        expect(refresh!.width + choose!.width).toBeLessThan(
-          viewport.width - 32,
-        );
+        expect(refresh!.y).toBeGreaterThan(title!.y);
+        expect(choose!.y).toBeGreaterThan(refresh!.y);
+        expect(choose!.width).toBe(refresh!.width);
         const box = (await row(page, 202).boundingBox())!;
         await page.mouse.click(
           box.x + box.width - 24,

@@ -189,6 +189,20 @@ for (
       );
     });
 
+    test("the bare /issues address lands on /tasks/issues", async ({ page }) => {
+      await batchesFixture(page);
+      await page.goto("/issues");
+      await expect(page).toHaveURL(/\/tasks\/issues$/);
+    });
+
+    test("an issue's address under /issues lands on its twin under From issues", async ({ page }) => {
+      await batchesFixture(page);
+      await page.goto(`/issues/${batchId(7)}`);
+      await expect(page).toHaveURL(
+        new RegExp(`/tasks/issues/${batchId(7)}$`),
+      );
+    });
+
     test("the start page begins with five issues, eight hours, no spend and no choice, and the summary follows the fields", async ({ page }) => {
       await batchesFixture(page);
       await page.goto(`/tasks/issues/batches/new?repository=${WEB.id}`);

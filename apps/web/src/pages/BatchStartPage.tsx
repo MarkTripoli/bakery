@@ -64,7 +64,6 @@ const LEAVE_COPY = {
   confirm: "batches.start.leave.confirm",
 } as const;
 
-/** `/tasks/issues/batches/new`: set three limits and a choice for one repository, then start the batch. */
 export function BatchStartPage() {
   const api = useBakeryApi();
   const scope = useProtectedScope();

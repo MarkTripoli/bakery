@@ -118,7 +118,6 @@ test("an issue's page leads back to Issues, with the issue as the current page",
     windowOnly: true,
     only: "desktop",
   });
-  // A click on From issues moves to the list without a page load.
   await page.evaluate(() => {
     (globalThis as unknown as { __kept: number }).__kept = 1;
   });

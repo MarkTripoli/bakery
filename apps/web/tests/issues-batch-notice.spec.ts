@@ -12,14 +12,6 @@ async function snap(page: Page, name: string) {
   await shot(page, name);
 }
 
-/**
- * The Issues page and batches (design-ux, #58 slice 2b and its rulings): a
- * batch that is still live in a repository is said in the Batches panel, in
- * the wording and tone of its state, and the issues it has taken wear "In the
- * batch". The fixture's repositories are uuid(903) (acme/web) and uuid(913)
- * (acme/api, only with secondSource).
- */
-
 const WEB = uuid(903);
 const API = uuid(913);
 

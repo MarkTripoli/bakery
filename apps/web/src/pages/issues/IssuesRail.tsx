@@ -59,9 +59,10 @@ function BatchRow(
 }
 
 export function IssuesRail(
-  { admin, batches, notices, repositories }: {
+  { admin, batches, missingHint, notices, repositories }: {
     readonly admin: boolean;
     readonly batches: boolean;
+    readonly missingHint: boolean;
     readonly notices: readonly BatchNotice[];
     readonly repositories: ReadonlyMap<string, string> | null;
   },
@@ -120,29 +121,35 @@ export function IssuesRail(
           </UI.Panel>
         )
         : null}
-      <UI.Panel data-testid="issues-missing-hint">
-        <UI.PanelHead
-          title={translate("issues.rail.missing.title" as never)}
-        />
-        <UI.Stack gap="tight">
-          <UI.Text variant="muted">
-            {translate("issues.hint.text" as never)}
-          </UI.Text>
-          {admin
-            ? (
-              <UI.Link
-                href="/settings/organization/integrations"
-                onClick={(event) => {
-                  event.preventDefault();
-                  void navigate({ to: "/settings/organization/integrations" });
-                }}
-              >
-                {translate("issues.hint.link" as never)}
-              </UI.Link>
-            )
-            : null}
-        </UI.Stack>
-      </UI.Panel>
+      {missingHint
+        ? (
+          <UI.Panel data-testid="issues-missing-hint">
+            <UI.PanelHead
+              title={translate("issues.rail.missing.title" as never)}
+            />
+            <UI.Stack gap="tight">
+              <UI.Text variant="muted">
+                {translate("issues.hint.text" as never)}
+              </UI.Text>
+              {admin
+                ? (
+                  <UI.Link
+                    href="/settings/organization/integrations"
+                    onClick={(event) => {
+                      event.preventDefault();
+                      void navigate({
+                        to: "/settings/organization/integrations",
+                      });
+                    }}
+                  >
+                    {translate("issues.hint.link" as never)}
+                  </UI.Link>
+                )
+                : null}
+            </UI.Stack>
+          </UI.Panel>
+        )
+        : null}
     </UI.Stack>
   );
 }

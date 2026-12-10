@@ -12,7 +12,7 @@ import { useShellViewport } from "../app/responsive.ts";
 import { useProtectedScope } from "../app/query-scope-context.tsx";
 import { useSession } from "../app/session-context.tsx";
 import { useI18n } from "../i18n/I18nProvider.tsx";
-import { ShellActiveNavigation, ShellSlot } from "../shell/shell-slots.tsx";
+import { ShellActiveNavigation } from "../shell/shell-slots.tsx";
 import {
   currentIssue,
   dollars,
@@ -350,17 +350,14 @@ export function BatchesListPage() {
     <>
       <ShellActiveNavigation id="work" />
       <BatchBreadcrumbs />
-      {startButton !== null && !phone
-        ? <ShellSlot name="actions">{startButton}</ShellSlot>
-        : null}
       <UI.Stack gap="spacious" data-testid="batches-page">
         <UI.PageHeader
           variant="list"
           flush
-          actionsLayout="inline"
+          heroActions
           title={translate("batches.title" as never)}
           subtitle={translate("batches.description" as never)}
-          actions={startButton !== null && phone ? startButton : null}
+          actions={startButton}
         />
         {forbidden ? null : toolbar}
         {body}

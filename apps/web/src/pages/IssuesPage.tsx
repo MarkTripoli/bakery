@@ -24,7 +24,7 @@ import { focusAfterPaint } from "../app/focus.ts";
 import { useRestoreOrganizationScope } from "../app/restore-organization.ts";
 import { useShellViewport } from "../app/responsive.ts";
 import { useI18n } from "../i18n/I18nProvider.tsx";
-import { ShellActiveNavigation, ShellSlot } from "../shell/shell-slots.tsx";
+import { ShellActiveNavigation } from "../shell/shell-slots.tsx";
 import { IssuesList } from "./IssuesList.tsx";
 import { IssuesRail } from "./issues/IssuesRail.tsx";
 import { WorkTabs } from "./WorkTabs.tsx";
@@ -257,8 +257,6 @@ export function IssuesPage() {
       : []),
   ].join(" ");
 
-  // The page's one action: in the top bar on a wide screen, under the title on a
-  // phone (the page header hides its actions on a wide one).
   const refreshButton = (
     <UI.Button
       variant="secondary"
@@ -322,14 +320,15 @@ export function IssuesPage() {
       <>
         <ShellActiveNavigation id="work" />
         <UI.Stack gap="spacious" data-testid="issues-page">
-          <WorkTabs selected="issues" />
-          <UI.PageHeader
-            variant="list"
-            flush
-            phoneTitle="hidden"
-            title={translate("issues.title" as never)}
-            subtitle={translate("issues.description" as never)}
-          />
+          <UI.Stack gap="none">
+            <WorkTabs selected="issues" />
+            <UI.PageHeader
+              variant="list"
+              flush
+              title={translate("issues.title" as never)}
+              subtitle={translate("issues.description" as never)}
+            />
+          </UI.Stack>
           <NoAccess page={translate("issues.title" as never)} />
         </UI.Stack>
       </>
@@ -339,20 +338,18 @@ export function IssuesPage() {
   return (
     <>
       <ShellActiveNavigation id="work" />
-      {actions !== null && !phone
-        ? <ShellSlot name="actions">{actions}</ShellSlot>
-        : null}
       <UI.Stack gap="spacious" data-testid="issues-page">
-        <WorkTabs selected="issues" />
-        <UI.PageHeader
-          variant="list"
-          flush
-          phoneTitle="hidden"
-          actionsLayout="inline"
-          title={translate("issues.title" as never)}
-          subtitle={translate("issues.description" as never)}
-          actions={actions !== null && phone ? actions : null}
-        />
+        <UI.Stack gap="none">
+          <WorkTabs selected="issues" />
+          <UI.PageHeader
+            variant="list"
+            flush
+            heroActions
+            title={translate("issues.title" as never)}
+            subtitle={translate("issues.description" as never)}
+            actions={actions}
+          />
+        </UI.Stack>
         <StartWorkNotices
           number={workStarted === false ? null : workStarted}
           started={workStarted !== false}
@@ -389,70 +386,79 @@ export function IssuesPage() {
           : null}
         {noGithub
           ? (
-            <UI.EmptyState
-              layout="centered"
-              title={translate("issues.noGithub.title" as never)}
-              description={isAdmin
-                ? translate("issues.noGithub.description" as never)
-                : [
-                  translate("issues.noGithub.description" as never),
-                  translate("issues.noGithub.askAdmin" as never),
-                ].join(" ")}
-              action={isAdmin
-                ? (
-                  <UI.Button
-                    variant="primary"
-                    onClick={() =>
-                      void navigate({
-                        to: "/settings/organization/integrations",
-                      })}
-                  >
-                    {translate("issues.noGithub.connect" as never)}
-                  </UI.Button>
-                )
-                : undefined}
-              variant="firstUse"
-            />
+            <UI.Panel>
+              <UI.EmptyState
+                layout="centered"
+                scene="welcome"
+                title={translate("issues.noGithub.title" as never)}
+                description={isAdmin
+                  ? translate("issues.noGithub.description" as never)
+                  : [
+                    translate("issues.noGithub.description" as never),
+                    translate("issues.noGithub.askAdmin" as never),
+                  ].join(" ")}
+                action={isAdmin
+                  ? (
+                    <UI.Button
+                      variant="primary"
+                      onClick={() =>
+                        void navigate({
+                          to: "/settings/organization/integrations",
+                        })}
+                    >
+                      {translate("issues.noGithub.connect" as never)}
+                    </UI.Button>
+                  )
+                  : undefined}
+                variant="firstUse"
+              />
+            </UI.Panel>
           )
           : (
             <UI.Inline variant="rail" gap="spacious">
               <UI.Stack gap="standard">
                 {sources.isSuccess && enabledSources.length === 0
                   ? (
-                    <UI.EmptyState
-                      layout="centered"
-                      title={translate("issues.notTaking.title" as never)}
-                      description={translate(
-                        (isAdmin
-                          ? "issues.notTaking.description"
-                          : "issues.notTaking.askAdmin") as never,
-                      )}
-                      variant="firstUse"
-                    />
+                    <UI.Panel>
+                      <UI.EmptyState
+                        layout="centered"
+                        scene="empty-workers"
+                        title={translate("issues.notTaking.title" as never)}
+                        description={translate(
+                          (isAdmin
+                            ? "issues.notTaking.description"
+                            : "issues.notTaking.askAdmin") as never,
+                        )}
+                        variant="firstUse"
+                      />
+                    </UI.Panel>
                   )
                   : issues.isError && rows.length === 0
                   ? (
-                    <UI.ErrorState
-                      scene={loadOffline ? "offline" : "server-error"}
-                      title={translate(
-                        (loadOffline
-                          ? "issues.offline.title"
-                          : "issues.error.title") as never,
-                      )}
-                      description={translate(
-                        (loadOffline
-                          ? "issues.offline.description"
-                          : "issues.error.description") as never,
-                      )}
-                      action={
-                        <UI.Button
-                          variant="secondary"
-                          onClick={() => void issues.refetch()}
-                        >
-                          {translate("issues.retry" as never)}
-                        </UI.Button>
-                      }
-                    />
+                    <UI.Panel>
+                      <UI.ErrorState
+                        layout="centered"
+                        scene={loadOffline ? "offline" : "server-error"}
+                        title={translate(
+                          (loadOffline
+                            ? "issues.offline.title"
+                            : "issues.error.title") as never,
+                        )}
+                        description={translate(
+                          (loadOffline
+                            ? "issues.offline.description"
+                            : "issues.error.description") as never,
+                        )}
+                        action={
+                          <UI.Button
+                            variant="secondary"
+                            onClick={() => void issues.refetch()}
+                          >
+                            {translate("issues.retry" as never)}
+                          </UI.Button>
+                        }
+                      />
+                    </UI.Panel>
                   )
                   : (
                     <UI.Stack gap="standard">
@@ -522,7 +528,11 @@ export function IssuesPage() {
                           </UI.Text>
                         )
                         : null}
-                      <UI.Panel padding="flush">
+                      <UI.Panel
+                        padding={visible.length === 0 && !loading
+                          ? "padded"
+                          : "flush"}
+                      >
                         {visible.length === 0 && !loading && searching
                           ? (
                             <UI.Text variant="muted" role="status">
@@ -671,6 +681,7 @@ export function IssuesPage() {
                 batches={canReadBatches}
                 notices={batchNotices}
                 repositories={nameBatchRepository ? batchRepositories : null}
+                missingHint={enabledSources.length > 0}
               />
             </UI.Inline>
           )}

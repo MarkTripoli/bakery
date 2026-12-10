@@ -428,6 +428,12 @@
 .ui-error-state[data-span="column"] {
   max-inline-size: none;
 }
+.ui-error-state[data-layout="centered"] {
+  background: none;
+  justify-items: center;
+  max-inline-size: none;
+  text-align: center;
+}
 
 .ui-empty-state--page,
 .ui-error-state--page {
