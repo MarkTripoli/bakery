@@ -4545,6 +4545,21 @@ test("the side chat says an answer failed and retries it", async ({ page }) => {
   await expect.poll(() => world.seen.retries).toBe(1);
 });
 
+test.describe("with a touch screen", () => {
+  test.use({ hasTouch: true });
+
+  test("the Change control in the hint is a full touch target", async ({ page }) => {
+    const { panel } = await openChatTab(page, { role: "admin" });
+    const change = panel.locator(".ui-message-composer__footnote").getByRole(
+      "button",
+      { name: "Change" },
+    );
+    await expect(change).toBeVisible();
+    const box = await change.boundingBox();
+    expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
+  });
+});
+
 test("the side chat names the agent that answers and lets an administrator change it", async ({ page }) => {
   const { world, panel } = await openChatTab(page, { role: "admin" });
   const footnote = panel.locator(".ui-message-composer__footnote");
