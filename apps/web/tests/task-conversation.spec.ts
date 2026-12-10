@@ -292,6 +292,7 @@ type World = {
   }[];
   cancels: { id: string; ifMatch: string | undefined }[];
   patches: { ifMatch: string | undefined; body: Record<string, unknown> }[];
+  references: Record<string, unknown>[];
   decideReply?: (route: Route) => Promise<void> | void;
   answerReply?: (route: Route) => Promise<void> | void;
   sendReply?: (route: Route, attempt: number) => Promise<void> | void;
@@ -364,6 +365,7 @@ function world(overrides: Partial<World> = {}): World {
     answers: [],
     cancels: [],
     patches: [],
+    references: [],
     capabilities: ["pause", "resume", "cancel", "interrupt"].map((action) => ({
       action,
       canRequest: action === "cancel",
@@ -516,6 +518,10 @@ async function mockWorld(page: Page, state: World) {
       );
       return route.fulfill({ json: { ...grant, revokedAt: stamp(59) } });
     },
+  );
+  await page.route(
+    `**/v1/tasks/${taskId}/references`,
+    (route) => route.fulfill({ json: { items: state.references } }),
   );
   await page.route(`**/v1/tasks/${taskId}`, (route) => {
     const request = route.request();
@@ -934,6 +940,191 @@ test("a writer renames a draft task and rewrites its brief", async ({ page }) =>
       description: "Show every missing check.",
     },
   }]);
+});
+
+const readNineMinutesAgo = () =>
+  new Date(Date.now() - 9 * 60_000).toISOString();
+
+const sentReference = (
+  position: number,
+  extra: Record<string, unknown>,
+) => ({
+  position,
+  href: null,
+  status: "read",
+  title: null,
+  state: null,
+  fetchedAt: readNineMinutesAgo(),
+  artifactId: null,
+  versionId: null,
+  ...extra,
+});
+
+const taggedBrief = () =>
+  world({
+    canWrite: true,
+    task: {
+      ...baseTask,
+      description:
+        "Fix [ref:1] first, then [ref:2] and [ref:3]. Use [ref:4] and [ref:5].",
+    },
+    references: [
+      sentReference(1, {
+        type: "github.issue",
+        key: "acme/storefront#88",
+        label: "Issue #88",
+        href: "https://github.com/acme/storefront/issues/88",
+        title: "Checkout fails on Safari",
+        state: "open",
+      }),
+      sentReference(2, {
+        type: "jira.issue",
+        key: "SHOP-381",
+        label: "Issue SHOP-381",
+        status: "no_access",
+      }),
+      sentReference(3, {
+        type: "linear.issue",
+        key: "NW-163",
+        label: "Issue NW-163",
+        status: "unavailable",
+        href: null,
+      }),
+      sentReference(4, {
+        type: "skill",
+        key:
+          "11111111-1111-4111-8111-111111111111@22222222-2222-4222-8222-222222222222",
+        label: "review-checklist",
+        title: "review-checklist",
+        state: "v3",
+      }),
+      sentReference(5, {
+        type: "mcp.connection",
+        key: "33333333-3333-4333-8333-333333333333",
+        label: "Docs search",
+        title: "Docs search",
+      }),
+    ],
+  });
+
+test("the brief shows what was tagged as chips, never as markers", async ({ page }) => {
+  await open(page, taggedBrief());
+  await expect(brief(page).getByRole("button")).toHaveCount(6);
+  await expect(page.getByText("[ref:")).toHaveCount(0);
+  await expect(
+    brief(page).getByRole("button", {
+      name: "GitHub issue #88, Checkout fails on Safari",
+    }),
+  ).toContainText("Issue #88 · Checkout fails on Safari");
+  await expect(
+    brief(page).getByRole("button", { name: "Jira issue SHOP-381, no access" }),
+  ).toContainText("Issue SHOP-381 · No access");
+  await expect(
+    brief(page).getByRole("button", {
+      name: "Linear issue NW-163, unavailable",
+    }),
+  ).toContainText("Issue NW-163 · Unavailable");
+  await still(page, "task-brief-chips");
+});
+
+test("a chip opens a card with what the agent got, and Escape closes it", async ({ page }) => {
+  await open(page, taggedBrief());
+  await brief(page).getByRole("button", { name: /GitHub issue #88/ }).click();
+  const card = page.getByRole("dialog");
+  await expect(card).toContainText("What the agent got");
+  await expect(card).toContainText("Checkout fails on Safari");
+  await expect(card).toContainText("Open · acme/storefront");
+  await expect(card).toContainText(
+    "Read when you sent the message, 9 minutes ago",
+  );
+  await expect(card.getByRole("link", { name: "Open in GitHub" }))
+    .toHaveAttribute(
+      "href",
+      "https://github.com/acme/storefront/issues/88",
+    );
+  await expect(card.getByRole("button")).toHaveCount(0);
+  await still(page, "task-brief-chip-card");
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+});
+
+test("a reference Bakery could not read says why and the agent got only the link", async ({ page }) => {
+  await open(page, taggedBrief());
+  await brief(page).getByRole("button", { name: /Jira issue SHOP-381/ })
+    .click();
+  await expect(page.getByRole("dialog")).toContainText(
+    "Bakery couldn't read this: no connected Jira account can see it. The agent got only the link.",
+  );
+  await expect(page.getByRole("dialog")).toContainText(
+    "Only the link. The agent could not read this one.",
+  );
+  await still(page, "task-brief-chip-no-access");
+  await page.keyboard.press("Escape");
+  await brief(page).getByRole("button", { name: /Linear issue NW-163/ })
+    .click();
+  await expect(page.getByRole("dialog")).toContainText(
+    "Linear didn't answer when you sent the message.",
+  );
+});
+
+test("a skill or a connected server opens a card with no action", async ({ page }) => {
+  await open(page, taggedBrief());
+  await brief(page).getByRole("button", { name: /Skill review-checklist/ })
+    .click();
+  const card = page.getByRole("dialog");
+  await expect(card).toContainText("Skill · v3");
+  await expect(card).toContainText(
+    "This skill at version 3, loaded for this task.",
+  );
+  await expect(card.getByRole("link")).toHaveCount(0);
+  await expect(card.getByRole("button")).toHaveCount(0);
+});
+
+test("editing a tagged brief keeps its chips and the text around them", async ({ page }) => {
+  const state = await open(page, taggedBrief());
+  await editBrief(page).click();
+  const editor = brief(page).getByRole("textbox", { name: "Brief" });
+  await expect(editor.getByRole("button")).toHaveCount(5);
+  await expect(page.getByText("[ref:")).toHaveCount(0);
+  await expect(brief(page)).toContainText(
+    "Links and tags stay as they were sent. To add one, send it in a message.",
+  );
+  await expect(brief(page)).not.toContainText(
+    "What you want done. The agent reads this when a run starts.",
+  );
+  await still(page, "task-brief-chips-editing");
+  await editor.click();
+  await page.keyboard.press("Control+A");
+  await page.keyboard.press("Delete");
+  await expect(editor.getByRole("button")).toHaveCount(5);
+  await page.keyboard.type("Look at ");
+  await page.keyboard.press("Backspace");
+  await expect(editor.getByRole("button")).toHaveCount(5);
+  await saveBrief(page).click();
+  await expect(brief(page).getByRole("textbox", { name: "Task brief" }))
+    .toBeVisible();
+  expect(state.patches).toHaveLength(1);
+  const sent = String(state.patches[0].body.description);
+  expect(sent).toContain("Look at");
+  expect(sent).not.toContain("Fix");
+  expect(sent).not.toContain("first");
+  expect(sent.match(/\[ref:\d\]/g)).toEqual([
+    "[ref:1]",
+    "[ref:2]",
+    "[ref:3]",
+    "[ref:4]",
+    "[ref:5]",
+  ]);
+});
+
+test("a chip card in the brief editor has no Remove", async ({ page }) => {
+  await open(page, taggedBrief());
+  await editBrief(page).click();
+  await brief(page).getByRole("button", { name: /GitHub issue #88/ }).click();
+  const card = page.getByRole("dialog");
+  await expect(card.getByRole("link", { name: "Open in GitHub" }))
+    .toBeVisible();
+  await expect(card.getByRole("button")).toHaveCount(0);
 });
 
 test("a long brief counts its characters from 18,000 and stops at 20,000", async ({ page }) => {

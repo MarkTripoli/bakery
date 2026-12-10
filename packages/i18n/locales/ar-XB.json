@@ -10280,5 +10280,19 @@
   "integrations.jira.remove.action": "⟪Remove⟫",
   "integrations.jira.remove.title": "⟪Remove {name}?⟫",
   "integrations.jira.remove.body": "⟪Bakery stops reading Jira at once. Jira links in tasks stay as plain links. To finish, also revoke the token in your Atlassian account.⟫",
-  "integrations.jira.remove.failed": "⟪The connection could not be removed. Nothing changed. Try again.⟫"
+  "integrations.jira.remove.failed": "⟪The connection could not be removed. Nothing changed. Try again.⟫",
+  "tasks.conversation.brief.cardGot": "⟪What the agent got⟫",
+  "tasks.conversation.brief.fixedHint": "⟪Links and tags stay as they were sent. To add one, send it in a message.⟫",
+  "tasks.conversation.brief.gotIssue": "⟪The title, description and comments, as they were when you sent the message.⟫",
+  "tasks.conversation.brief.gotLink": "⟪Only the link. The agent could not read this one.⟫",
+  "tasks.conversation.brief.gotRepository": "⟪A summary, the README and top-level file names. It does not change the repository the task works in.⟫",
+  "tasks.conversation.brief.gotSkill": "⟪This skill at version {version}, loaded for this task.⟫",
+  "tasks.conversation.brief.kindSkill": "⟪Skill · {version}⟫",
+  "tasks.conversation.brief.nameUnavailable": "⟪{noun} {key}, unavailable⟫",
+  "tasks.conversation.brief.readAt": "⟪Read when you sent the message, {when}⟫",
+  "tasks.conversation.brief.reasonNoAccess": "⟪Bakery couldn't read this: no connected {provider} account can see it. The agent got only the link.⟫",
+  "tasks.conversation.brief.reasonNotFound": "⟪{provider} says this doesn't exist. The agent got only the link.⟫",
+  "tasks.conversation.brief.reasonUnavailable": "⟪{provider} didn't answer when you sent the message. The agent got only the link.⟫",
+  "tasks.conversation.brief.referenceMissing": "⟪(reference)⟫",
+  "tasks.conversation.brief.unavailable": "⟪Unavailable⟫"
 }

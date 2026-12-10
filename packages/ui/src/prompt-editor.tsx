@@ -19,7 +19,8 @@ export type PromptChipState =
   | "looking"
   | "resolved"
   | "no_access"
-  | "not_found";
+  | "not_found"
+  | "unavailable";
 
 export type PromptChipDetail = Readonly<{
   kind: string;
@@ -28,6 +29,7 @@ export type PromptChipDetail = Readonly<{
   gets: string;
   href?: string;
   open?: string;
+  read?: Readonly<{ text: string; title: string }>;
 }>;
 
 export type PromptChip = Readonly<{
@@ -97,6 +99,7 @@ export type TaskComposerPrompt = Readonly<{
   onQuery?: (trigger: PromptTrigger | null, query: string) => void;
   paste?: (text: string) => readonly PromptSegment[] | null;
   card?: PromptChipCardLabels;
+  fixed?: boolean;
   notices?: readonly PromptNotice[];
   hint?: ReactNode;
   onChange: (description: string, chips: readonly PromptChip[]) => void;
@@ -228,6 +231,36 @@ function neighbour(box: HTMLElement, forward: boolean): Node | null {
   return node;
 }
 
+function rangeHasChip(box: HTMLElement, range: Range): boolean {
+  return chipsOf(box).some((host) => range.intersectsNode(host));
+}
+
+function deleteTextIn(box: HTMLElement, range: Range): void {
+  const walker = globalThis.document.createTreeWalker(
+    box,
+    NodeFilter.SHOW_TEXT,
+  );
+  const hit: Text[] = [];
+  for (let node = walker.nextNode(); node !== null; node = walker.nextNode()) {
+    if (
+      node instanceof Text && range.intersectsNode(node) &&
+      node.parentElement?.closest("[data-chip-key]") === null
+    ) {
+      hit.push(node);
+    }
+  }
+  const { startContainer, startOffset, endContainer, endOffset } = range;
+  for (const node of hit) {
+    const from = node === startContainer ? startOffset : 0;
+    const to = node === endContainer ? endOffset : node.length;
+    if (to > from) node.deleteData(from, to - from);
+  }
+  range.collapse(true);
+  const selection = globalThis.getSelection();
+  selection?.removeAllRanges();
+  selection?.addRange(range);
+}
+
 function placeMenu(
   menu: HTMLElement,
   anchor: DOMRect,
@@ -300,9 +333,10 @@ function ChipBody(
 }
 
 function ChipCard(
-  { chip, anchor, labels, onClose, onKeep, onRemove }: {
+  { chip, anchor, labels, fixed, onClose, onKeep, onRemove }: {
     chip: PromptChip;
     anchor: DOMRect;
+    fixed: boolean;
     labels: PromptChipCardLabels;
     onClose: () => void;
     onKeep: () => void;
@@ -362,6 +396,13 @@ function ChipCard(
       <div className="ui-prompt-card__gets">
         <span className="ui-prompt-card__gets-label">{labels.gets}</span>
         <span>{detail.gets}</span>
+        {detail.read === undefined
+          ? null
+          : (
+            <span className="ui-prompt-card__read" title={detail.read.title}>
+              {detail.read.text}
+            </span>
+          )}
       </div>
       <div className="ui-prompt-card__actions">
         {detail.href === undefined ? null : (
@@ -374,7 +415,7 @@ function ChipCard(
             {detail.open ?? labels.open}
           </a>
         )}
-        {chip.source === undefined ? null : (
+        {fixed || chip.source === undefined ? null : (
           <button
             className="ui-prompt-card__action"
             onClick={onKeep}
@@ -383,13 +424,15 @@ function ChipCard(
             {labels.keep}
           </button>
         )}
-        <button
-          className="ui-prompt-card__action"
-          onClick={onRemove}
-          type="button"
-        >
-          {labels.remove}
-        </button>
+        {fixed ? null : (
+          <button
+            className="ui-prompt-card__action"
+            onClick={onRemove}
+            type="button"
+          >
+            {labels.remove}
+          </button>
+        )}
       </div>
     </div>,
     globalThis.document.body,
@@ -518,6 +561,7 @@ export function PromptEditor(
     invalid,
     onSubmit,
     onFiles,
+    surface = "composer",
   }: {
     id: string;
     label: string;
@@ -529,10 +573,18 @@ export function PromptEditor(
     invalid?: boolean;
     onSubmit: () => void;
     onFiles?: (files: readonly File[]) => void;
+    surface?: "composer" | "text" | "field";
   },
 ) {
-  const { chips, menu: menuFor, triggers, onChange, onQuery, card: labels } =
-    prompt;
+  const {
+    chips,
+    menu: menuFor,
+    triggers,
+    onChange,
+    onQuery,
+    card: labels,
+    fixed = false,
+  } = prompt;
   const box = useRef<HTMLDivElement>(null);
   const emitted = useRef<{ value: string; keys: string } | null>(null);
   const known = useRef(new Map<string, PromptChip>());
@@ -679,12 +731,17 @@ export function PromptEditor(
     emit();
   };
 
+  const clearRange = (el: HTMLElement, range: Range) => {
+    if (fixed) deleteTextIn(el, range);
+    else range.deleteContents();
+  };
+
   const insertText = (text: string) => {
     const selection = globalThis.getSelection();
     const el = box.current;
     if (!selection?.rangeCount || el === null) return;
     const range = selection.getRangeAt(0);
-    range.deleteContents();
+    clearRange(el, range);
     const node = globalThis.document.createTextNode(text);
     range.insertNode(node);
     caretAfter(node);
@@ -696,7 +753,7 @@ export function PromptEditor(
     const selection = globalThis.getSelection();
     if (!selection?.rangeCount || box.current === null) return;
     const range = selection.getRangeAt(0);
-    range.deleteContents();
+    clearRange(box.current, range);
     const fragment = globalThis.document.createDocumentFragment();
     for (const segment of segments) {
       if (typeof segment === "string") {
@@ -769,6 +826,12 @@ export function PromptEditor(
         return;
       }
     }
+    if (
+      event.target instanceof HTMLElement &&
+      event.target.closest("[data-chip-key]") !== null
+    ) {
+      return;
+    }
     const selected = box.current?.querySelector<HTMLElement>("[data-selected]");
     if (
       event.key === "Enter" && selected && labels !== undefined &&
@@ -789,6 +852,7 @@ export function PromptEditor(
       );
       if (target instanceof HTMLElement && target.dataset.chipKey) {
         event.preventDefault();
+        if (fixed) return;
         if (target.dataset.selected) {
           target.remove();
           emit();
@@ -801,6 +865,38 @@ export function PromptEditor(
     }
     clearSelected();
   };
+
+  useEffect(() => {
+    const el = box.current;
+    if (el === null || !fixed || readOnly) return;
+    const guard = (event: InputEvent) => {
+      const selection = globalThis.getSelection();
+      if (!selection?.rangeCount) return;
+      const range = selection.getRangeAt(0);
+      if (!el.contains(range.commonAncestorContainer)) return;
+      const type = event.inputType;
+      if (range.collapsed) {
+        if (!type.startsWith("delete")) return;
+        const target = neighbour(el, type.endsWith("Forward"));
+        if (target instanceof HTMLElement && target.dataset.chipKey) {
+          event.preventDefault();
+        }
+        return;
+      }
+      if (
+        !(type.startsWith("delete") || type.startsWith("insert")) ||
+        !rangeHasChip(el, range)
+      ) {
+        return;
+      }
+      event.preventDefault();
+      deleteTextIn(el, range);
+      if (event.data) insertText(event.data);
+      else emit();
+    };
+    el.addEventListener("beforeinput", guard);
+    return () => el.removeEventListener("beforeinput", guard);
+  });
 
   const onPaste = (event: ClipboardEvent<HTMLDivElement>) => {
     event.preventDefault();
@@ -827,10 +923,13 @@ export function PromptEditor(
         aria-multiline="true"
         aria-placeholder={placeholder}
         aria-readonly={readOnly ? true : undefined}
-        className="ui-task-composer__text ui-prompt-editor"
+        className={surface === "composer"
+          ? "ui-task-composer__text ui-prompt-editor"
+          : "ui-prompt-editor"}
         contentEditable={!readOnly}
         data-empty={empty ? "true" : undefined}
         data-placeholder={placeholder}
+        data-surface={surface}
         id={id}
         onBlur={() => setOpen(null)}
         onInput={() => {
@@ -838,6 +937,7 @@ export function PromptEditor(
           emit();
           detect();
         }}
+        onDrop={fixed ? (event) => event.preventDefault() : undefined}
         onKeyDown={onKeyDown}
         onPaste={onPaste}
         ref={box}
@@ -865,6 +965,7 @@ export function PromptEditor(
           <ChipCard
             anchor={card.anchor}
             chip={cardChip}
+            fixed={fixed}
             labels={labels}
             onClose={closeCard}
             onKeep={keepAsLink}

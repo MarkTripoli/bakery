@@ -3822,6 +3822,26 @@ test("a pasted GitHub link becomes a chip that resolves to its title and is sent
   });
 });
 
+test("a pasted repository link becomes a chip with the repository name and its service icon", async ({ page }) => {
+  const resolving = await mockResolve(page);
+  await startSkillPrompt(page);
+  const editor = field.description(page);
+  await pasteText(page, apiUrl);
+  resolving.release();
+  const chip = editor.getByRole("button", {
+    name: "GitHub repository example/api",
+  });
+  await expect(chip).toContainText("example/api");
+  await expect(chip.locator("svg")).toHaveCount(1);
+  await chip.click();
+  const card = page.getByRole("dialog", {
+    name: "GitHub repository example/api",
+  });
+  await expect(card.getByRole("link", { name: "Open in GitHub" }))
+    .toHaveAttribute("href", apiUrl);
+  await still(page, "composer-link-repository");
+});
+
 test("a link that cannot be read stays a link and does not block Start task", async ({ page }) => {
   const resolving = await mockResolve(page);
   const seen = await startSkillPrompt(page);
