@@ -3222,3 +3222,15 @@ a.bakery-application-rail__link:hover {
   box-sizing: border-box;
   flex: 0 0 var(--layout-inspector);
 }
+
+@media (max-width: 743px) {
+  .ui-notification-frame__dock {
+    inset-block-end: calc(
+      var(--border-default) + var(--space-1) +
+        max(var(--space-1), env(safe-area-inset-bottom)) +
+        var(--space-10) +
+        var(--space-2) +
+        var(--space-0-5)
+    );
+  }
+}
