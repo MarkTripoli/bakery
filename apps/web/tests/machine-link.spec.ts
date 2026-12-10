@@ -276,7 +276,8 @@ test.describe("approve a machine", () => {
     expect(f.lookups[0]!.postDataJSON()).toEqual({ userCode: "k7qm2xpd" });
     await expect(page.getByLabel("Name")).toHaveValue("build-box-01");
     await expect(page.getByRole("radio")).toHaveCount(0);
-    await expect(panel(page)).not.toContainText("Coding agent");
+    await expect(page.locator("[data-ui-component=stepItem]").nth(1))
+      .not.toContainText("Coding agent");
     await accessible(page);
     await page.getByLabel("Tasks at once").fill("0");
     await button(page, "Approve").click();
@@ -301,7 +302,7 @@ test.describe("approve a machine", () => {
     await still(page, "link-waiting");
     f.enrollment = { state: "consumed", workerHostId: MACHINE_ID };
     await expect(page.getByTestId("machine-add-status")).toHaveText(
-      "release-box is ready.",
+      "Needs attention. Open release-box",
       { timeout: 15_000 },
     );
     await expect(

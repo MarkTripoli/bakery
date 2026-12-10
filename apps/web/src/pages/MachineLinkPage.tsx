@@ -247,7 +247,7 @@ export function MachineLinkPage() {
       say("lead"),
       <UI.Panel>
         <UI.AlertBanner tone="information" role="status">
-          {say("adminOnly")}
+          {say("adminOnlyTitle")} {say("adminOnly")}
         </UI.AlertBanner>
         <UI.Inline gap="compact">
           <UI.Button

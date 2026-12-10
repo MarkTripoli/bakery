@@ -7528,7 +7528,6 @@
   "machines.link.approvedBy": "⟦{name} àþþŕôṽëð ŧĥïš çôðë {ago}. ŧëšŧ çôþÿ⟧",
   "machines.link.approvedBySomeone": "⟦Ŧĥïš çôðë ŵàš àþþŕôṽëð {ago}. ŧëšŧ çôþ⟧",
   "machines.link.adminOnly": "⟦Šëñð àñ àðɱïñïšŧŕàŧôŕ ŧĥïš þàĝë. ŧëšŧ çôþÿ⟧",
-  "machines.link.adminOnlyTitle": "⟦Ôñļÿ àðɱïñïšŧŕàŧôŕš çàñ àþþŕôṽë à ɱàçĥïñë ŧëšŧ çôþÿ ŧë⟧",
   "machines.link.copyAddress": "⟦Çôþÿ ŧĥë àððŕëšš ŧëš⟧",
   "machines.link.ranOut": "⟦Ŧĥïš àþþŕôṽàļ ŕàñ ôûŧ ƀëƒôŕë ŧĥë çôɱþûŧëŕ ƒïñïšĥëð. Ŕûñ ŧĥë çôɱɱàñð ôñ ŧĥë ɱàçĥïñë àĝàïñ, ŧĥëñ ëñŧëŕ ïŧš ñëŵ çôðë. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çô⟧",
   "machines.link.newCode": "⟦Ëñŧëŕ à ñëŵ çôðë ŧëš⟧",
@@ -10356,5 +10355,6 @@
   "machines.link.computer": "⟦Çôɱþûŧëŕ…⟧",
   "machines.link.system": "⟦Šÿšŧëɱ…⟧",
   "machines.link.timeLeft": "⟦Çôðë ŵôŕķš ƒôŕ ŧë⟧",
-  "machines.link.minutesLeft": "⟦{minutes, plural, one {# more minute} other {# more minutes}} ŧëšŧ çôþÿ ŧëšŧ çôþÿ⟧"
+  "machines.link.minutesLeft": "⟦{minutes, plural, one {# more minute} other {# more minutes}} ŧëšŧ çôþÿ ŧëšŧ çôþÿ⟧",
+  "machines.link.adminOnlyTitle": "⟦Ôñļÿ àðɱïñïšŧŕàŧôŕš çàñ àþþŕôṽë à ɱàçĥïñë. ŧëšŧ çôþÿ ŧë⟧"
 }

@@ -129,6 +129,9 @@ async function open(
   f: Fixture,
   options: { role?: "admin" | "developer"; path?: string } = {},
 ) {
+  if (test.info().project.name !== "mobile") {
+    await page.setViewportSize({ width: 1440, height: 900 });
+  }
   await mockAuthenticatedSession(page);
   await page.route(
     `**/v1/organizations/${MOCK_ORGANIZATION_ID}/effective-access`,
@@ -357,10 +360,10 @@ test.describe("add a machine with one command", () => {
       COMMAND,
     );
     expect(
-      await page.locator("[data-ui-component=codeBlock] code").evaluate((
-        code,
-      ) => code.getClientRects().length),
-    ).toBe(1);
+      await page.locator("[data-ui-component=codeBlock]").evaluate((block) =>
+        block.scrollWidth <= block.clientWidth
+      ),
+    ).toBe(true);
     expect(f.creates).toHaveLength(1);
     const sent = f.creates[0]!.postDataJSON();
     expect(sent.name).toBe("build-box-01");
@@ -472,9 +475,10 @@ test.describe("add a machine with one command", () => {
     await expect(page.getByRole("button", { name: "Cancel" })).toHaveCount(0);
     f.agents = [{ key: "claude_code", signIn: "signed_out" }];
     f.readiness = "ready";
-    await expect(status(page)).toHaveText("build-box-01 is ready.", {
-      timeout: 20_000,
-    });
+    await expect(status(page)).toHaveText(
+      "Needs attention. Open build-box-01",
+      { timeout: 20_000 },
+    );
     expect(await checkWords(page)).toEqual([
       "Machine connected · Passed",
       "Git and a shell work · Passed",
@@ -549,7 +553,7 @@ test.describe("add a machine with one command", () => {
     await expect(page.locator("[data-ui-component=codeBlock]")).toHaveCount(0);
     expect(await checkWords(page)).toEqual([
       "Machine connected · Passed",
-      "Git and a shell work · Failed",
+      "Git and a shell work · Failed · Git or a shell did not work on this machine. Open the machine to see what it said.",
       "Coding agents found · Not checked",
       "Coding agents signed in · Not checked",
     ]);

@@ -5550,7 +5550,7 @@
   "machines.link.approvedBy": "{name} approved this code {ago}.",
   "machines.link.approvedBySomeone": "This code was approved {ago}.",
   "machines.link.adminOnly": "Send an administrator this page.",
-  "machines.link.adminOnlyTitle": "Only administrators can approve a machine",
+  "machines.link.adminOnlyTitle": "Only administrators can approve a machine.",
   "machines.link.copyAddress": "Copy the address",
   "machines.link.ranOut": "This approval ran out before the computer finished. Run the command on the machine again, then enter its new code.",
   "machines.link.newCode": "Enter a new code",

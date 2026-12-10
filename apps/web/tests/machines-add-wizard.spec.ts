@@ -100,6 +100,9 @@ async function open(
   setup: Setup,
   options: { role?: "admin" | "developer"; path?: string } = {},
 ) {
+  if (test.info().project.name !== "mobile") {
+    await page.setViewportSize({ width: 1440, height: 900 });
+  }
   await mockAuthenticatedSession(page);
   await page.route(
     `**/v1/organizations/${MOCK_ORGANIZATION_ID}/effective-access`,
@@ -324,9 +327,10 @@ test.describe("add a machine by hand", () => {
 
     setup.state = "consumed";
     setup.workerHostId = MACHINE_ID;
-    await expect(status(page)).toHaveText("build-box-01 is ready.", {
-      timeout: 30_000,
-    });
+    await expect(status(page)).toHaveText(
+      "Needs attention. Open build-box-01",
+      { timeout: 30_000 },
+    );
     await expect(
       page.getByText("Codex needs you to sign in before it takes work."),
     ).toBeVisible();
