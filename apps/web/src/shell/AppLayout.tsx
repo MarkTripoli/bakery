@@ -143,6 +143,7 @@ function ShellSidebar(
   const memberships = useQuery({
     ...organizationsListQueryOptions(api, scope),
     enabled: inOrganization && organizationsWanted,
+    staleTime: 0,
   });
   const recentTasks = useRecentTasks(inOrganization);
   const sessionIdentity = session.status === "authenticated"

@@ -300,6 +300,7 @@ function ChipBody(
         : <IconGlyph name={chip.glyph} size="small" />}
       <span
         className="ui-prompt-chip__label"
+        data-rail="truncation-allowed"
         data-mono={chip.mono ? "true" : undefined}
       >
         {chip.label}

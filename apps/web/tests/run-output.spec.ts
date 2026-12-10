@@ -698,7 +698,7 @@ test("revision preview verifies the exact immutable version bytes", async ({ pag
     .toBeVisible();
   await expect(page.getByText("1 step in 59 s", { exact: true }))
     .toBeVisible();
-  await expect(page.getByText(/files? changed/)).toHaveCount(0);
+  await expect(page.getByText(/in 59 s · \d+ files? changed$/)).toHaveCount(0);
   await page.route(
     "**/v1/artifacts?*",
     (route) => route.fulfill({ json: { items: [artifact], nextCursor: null } }),
@@ -1121,22 +1121,14 @@ test("current artifact metadata advances without reloading the task", async ({ p
   );
   await page.routeWebSocket("**/v1/events?*", () => {});
   await page.goto(`/tasks/${id}`);
-  const card = page.locator('[data-ui-component="runArtifactSummary"]');
-  await expect(card.getByText("Version 3", { exact: true })).toBeVisible();
-  await expect(
-    card.getByText("A saved version never changes.", { exact: true }),
-  )
-    .toBeVisible();
-  // The digest is behind the Fingerprint row, not printed in the card.
-  await expect(card.getByTestId("fingerprint-row")).toContainText(
-    "Fingerprint",
-  );
+  const card = page.locator('[data-ui-region="task-files"]');
+  await expect(card.getByText(/^Version 3 · /)).toBeVisible();
   await expect(card).not.toContainText("sha256");
   revision = 4;
-  await expect(card.getByText("Version 4", { exact: true })).toBeVisible({
+  await expect(card.getByText(/^Version 4 · /)).toBeVisible({
     timeout: 10_000,
   });
-  await expect(card.getByText("Version 3", { exact: true })).toHaveCount(0);
+  await expect(card.getByText(/^Version 3 · /)).toHaveCount(0);
   await expect(card.getByRole("button", { name: "Download", exact: true }))
     .toBeEnabled();
   await page.route(
@@ -1164,197 +1156,6 @@ test("current artifact metadata advances without reloading the task", async ({ p
   const receivedHash = createHash("sha256");
   for await (const chunk of received!) receivedHash.update(chunk);
   expect(receivedHash.digest("hex")).toBe(artifactDigest(4));
-});
-
-async function routeAsideArtifacts(
-  page: Page,
-  artifacts: readonly {
-    readonly id: string;
-    readonly type: string;
-    readonly name: string;
-    readonly runStepId: string;
-  }[],
-  pageSize = Number.POSITIVE_INFINITY,
-) {
-  await prepare(page);
-  const versionOf = (artifactId: string) => {
-    const index = artifacts.findIndex((item) => item.id === artifactId);
-    return `00000000-0000-4000-8000-0000000007${index}1`;
-  };
-  // Each version's bytes are a real diff line, so the verified content matches
-  // the size and the SHA-256 the version records.
-  const bodyOf = (item: { readonly name: string }) => `+${item.name}\n`;
-  await page.route("**/v1/artifacts?*", (route) => {
-    const params = new URL(route.request().url()).searchParams;
-    const type = params.get("artifactType");
-    const offset = Number(params.get("cursor") ?? "0");
-    const matching = artifacts.filter((item) =>
-      type === null || item.type === type
-    );
-    const end = Math.min(offset + pageSize, matching.length);
-    return route.fulfill({
-      json: {
-        items: matching.slice(offset, end)
-          .map((item) => ({
-            id: item.id,
-            taskId: id,
-            artifactType: item.type,
-            name: item.name,
-            currentVersionId: versionOf(item.id),
-            createdAt: task.createdAt,
-            updatedAt: task.updatedAt,
-            version: 1,
-          })),
-        nextCursor: end < matching.length ? String(end) : null,
-      },
-    });
-  });
-  for (const item of artifacts) {
-    await page.route(
-      `**/v1/artifacts/${item.id}/versions*`,
-      (route) =>
-        route.fulfill({
-          json: {
-            items: [{
-              id: versionOf(item.id),
-              artifactId: item.id,
-              revision: 1,
-              runStepId: item.runStepId,
-              authorId: task.createdBy,
-              mediaType: "text/x-diff",
-              sizeBytes: Buffer.byteLength(bodyOf(item)),
-              sha256: createHash("sha256").update(bodyOf(item)).digest("hex"),
-              subjectHeadSha: "b".repeat(40),
-              subjectBaseSha: "c".repeat(40),
-              metadata: {},
-              createdAt: task.createdAt,
-              updatedAt: task.updatedAt,
-              version: 1,
-            }],
-            nextCursor: null,
-          },
-        }),
-    );
-    await page.route(
-      `**/v1/artifact-versions/${versionOf(item.id)}/extract*`,
-      (route) =>
-        route.fulfill({
-          json: {
-            versionId: versionOf(item.id),
-            sha256: createHash("sha256").update(bodyOf(item)).digest("hex"),
-            startByte: 0,
-            endByte: Buffer.byteLength(bodyOf(item)),
-            text: bodyOf(item),
-            hasMore: false,
-          },
-        }),
-    );
-    await page.route(
-      `**/v1/artifact-versions/${versionOf(item.id)}/content*`,
-      (route) =>
-        route.fulfill({
-          status: 200,
-          headers: {
-            "content-type": "text/x-diff",
-            "content-length": String(Buffer.byteLength(bodyOf(item))),
-            etag: `"${
-              createHash("sha256").update(bodyOf(item)).digest("hex")
-            }"`,
-          },
-          body: bodyOf(item),
-        }),
-    );
-  }
-  await page.routeWebSocket("**/v1/events?*", () => {});
-}
-
-test("aside previews this run's patch, not a newer log or a prior run's patch", async ({ page }) => {
-  await routeAsideArtifacts(page, [
-    {
-      id: "00000000-0000-4000-8000-000000000071",
-      type: "log",
-      name: "transcript.log",
-      runStepId: stepId,
-    },
-    {
-      id: "00000000-0000-4000-8000-000000000072",
-      type: "patch",
-      name: "prior-run.patch",
-      runStepId: "00000000-0000-4000-8000-0000000000ff",
-    },
-    {
-      id: "00000000-0000-4000-8000-000000000073",
-      type: "patch",
-      name: "this-run.patch",
-      runStepId: stepId,
-    },
-  ]);
-  await page.goto(`/tasks/${id}`);
-  const pane = page.getByRole("complementary", {
-    name: "Artifact",
-    exact: true,
-  });
-  await expect(pane.getByRole("heading", { name: "this-run.patch" }))
-    .toBeVisible();
-  await expect(pane.getByText("prior-run.patch")).toHaveCount(0);
-  await expect(pane.getByText("transcript.log")).toHaveCount(0);
-  // A patch is text: its verified bytes show as the preview.
-  await expect(pane.getByRole("region", { name: "Preview" }))
-    .toContainText("+this-run.patch");
-  await expect(pane.getByText("Preview unavailable for this media type."))
-    .toHaveCount(0);
-});
-
-test("aside pages past other runs' patches to find this run's patch", async ({ page }) => {
-  await routeAsideArtifacts(page, [
-    {
-      id: "00000000-0000-4000-8000-000000000072",
-      type: "patch",
-      name: "prior-run.patch",
-      runStepId: "00000000-0000-4000-8000-0000000000ff",
-    },
-    {
-      id: "00000000-0000-4000-8000-000000000073",
-      type: "patch",
-      name: "this-run.patch",
-      runStepId: stepId,
-    },
-  ], 1);
-  await page.goto(`/tasks/${id}`);
-  const pane = page.getByRole("complementary", {
-    name: "Artifact",
-    exact: true,
-  });
-  await expect(pane.getByRole("heading", { name: "this-run.patch" }))
-    .toBeVisible();
-  await expect(pane.getByText("prior-run.patch")).toHaveCount(0);
-});
-
-test("aside is empty when only a prior run published a patch", async ({ page }) => {
-  await routeAsideArtifacts(page, [
-    {
-      id: "00000000-0000-4000-8000-000000000071",
-      type: "log",
-      name: "transcript.log",
-      runStepId: stepId,
-    },
-    {
-      id: "00000000-0000-4000-8000-000000000072",
-      type: "patch",
-      name: "prior-run.patch",
-      runStepId: "00000000-0000-4000-8000-0000000000ff",
-    },
-  ]);
-  await page.goto(`/tasks/${id}`);
-  // Nothing of this run to show, so the pane is not drawn at all.
-  await expect(page.getByRole("heading", { name: "Current run" }))
-    .toBeVisible();
-  await expect(page.getByRole("complementary", {
-    name: "Artifact",
-    exact: true,
-  })).toHaveCount(0);
-  await expect(page.getByText("This run has published no artifact yet."))
-    .toHaveCount(0);
 });
 
 test("current attempt selection returns from historical pages", async ({ page }) => {

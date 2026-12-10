@@ -705,7 +705,7 @@ export function TaskRunSection(
           <UI.Text data-placement="line">
             {t("tasks.video.recutAnnounce", { next: recutting })}
           </UI.Text>
-          <UI.Button onClick={onReviewStep}>
+          <UI.Button variant="text" onClick={onReviewStep}>
             {copy.review}
           </UI.Button>
         </>
@@ -733,7 +733,7 @@ export function TaskRunSection(
           <UI.Text data-placement="line">
             {copy.line}
           </UI.Text>
-          <UI.Button onClick={onReviewStep}>
+          <UI.Button variant="text" onClick={onReviewStep}>
             {copy.review}
           </UI.Button>
         </>

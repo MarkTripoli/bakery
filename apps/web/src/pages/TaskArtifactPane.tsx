@@ -53,7 +53,8 @@ function isForbidden(error: unknown): boolean {
 }
 
 export function TaskArtifactPane(
-  { taskId, runId, drafts, connectivity = "online" }: {
+  { taskId, runId, drafts, connectivity = "online", onShown }: {
+    onShown?: (artifactId: string | null) => void;
     taskId: string;
     runId: string;
     drafts?: readonly Readonly<{ stepKey: string; label: string }>[];
@@ -323,6 +324,10 @@ export function TaskArtifactPane(
     ? "reconnecting"
     : "ready";
 
+  const shownArtifactId = state === "empty" ? null : artifact?.id ?? null;
+  useEffect(() => {
+    onShown?.(shownArtifactId);
+  }, [onShown, shownArtifactId]);
   // A run that has published nothing draws no pane: the section appears with its
   // first artifact (the run section design, "Removed").
   if (state === "empty") return null;
@@ -336,7 +341,9 @@ export function TaskArtifactPane(
   }
   const unread = areaOffline && state === "loading";
   const labels: UI.ArtifactPaneLabels = {
-    paneTitle: t("tasks.artifactPane.label"),
+    paneTitle: draftEntries === undefined
+      ? t("tasks.artifactPane.label")
+      : t("tasks.artifactPane.draftLabel"),
     versionSelect: t("tasks.artifactPane.versionSelect"),
     preview: t("tasks.artifactPane.preview"),
     truncated: t("tasks.artifactPane.truncated"),
@@ -382,6 +389,7 @@ export function TaskArtifactPane(
     <ArtifactPreviewBody
       version={selected}
       refused={isArtifactContentMismatch(read.error)}
+      frame="bare"
       label={t("tasks.artifactPane.preview")}
       // The pane caps the text and fades the cut, so its Download and Open stay above
       // the fold (#437).
@@ -464,7 +472,7 @@ export function TaskArtifactPane(
           })}
         preview={preview ?? (unread ? <OfflineRead /> : undefined)}
         state={unread ? "ready" : state}
-        title={paneTitle}
+        title={draftEntries === undefined ? paneTitle : undefined}
         version={selected?.id ?? ""}
         versions={draftEntries !== undefined
           ? [...draftEntries].reverse().map((entry) => ({
