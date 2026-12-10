@@ -1,4 +1,5 @@
 import {
+  carriageReturnsAreTransport,
   DIFF_HEADER_LINE,
   DIFF_SIGNS,
   type DiffFile,
@@ -6,6 +7,7 @@ import {
   type DiffReviewLine,
   diffSideName,
   parseDiff,
+  withoutTransportReturns,
 } from "./code-diff.ts";
 
 export type PatchLine = DiffReviewLine;
@@ -40,7 +42,7 @@ type Draft = {
 const HUNK = /^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@/;
 const QUOTED_NAME = /^"(?:[^"\\]|\\.)*"/;
 const MODE_HEADER =
-  /^(old mode|new mode|new file mode|deleted file mode) (\S+)$/;
+  /^(old mode|new mode|new file mode|deleted file mode) ([0-7]+)$/;
 const ESCAPES: Readonly<Record<string, string>> = {
   a: "\x07",
   b: "\b",
@@ -54,16 +56,25 @@ const ESCAPES: Readonly<Record<string, string>> = {
 function unquoted(name: string): string {
   if (!name.startsWith('"') || !name.endsWith('"')) return name;
   const encoder = new TextEncoder();
-  const bytes: number[] = [];
+  const chunks: Uint8Array[] = [];
   for (const match of name.slice(1, -1).matchAll(/\\([0-7]{3}|.)|[^\\]+/g)) {
     const escape = match[1];
-    if (escape?.length === 3) bytes.push(Number.parseInt(escape, 8));
-    else {
+    if (escape?.length === 3) {
+      chunks.push(Uint8Array.of(Number.parseInt(escape, 8)));
+    } else {
       const plain = escape === undefined ? match[0] : ESCAPES[escape] ?? escape;
-      bytes.push(...encoder.encode(plain));
+      chunks.push(encoder.encode(plain));
     }
   }
-  return new TextDecoder().decode(new Uint8Array(bytes));
+  const bytes = new Uint8Array(
+    chunks.reduce((length, chunk) => length + chunk.length, 0),
+  );
+  let offset = 0;
+  for (const chunk of chunks) {
+    bytes.set(chunk, offset);
+    offset += chunk.length;
+  }
+  return new TextDecoder().decode(bytes);
 }
 
 function sideName(name: string, prefixed = true): string {
@@ -216,11 +227,6 @@ function nameFile(file: Draft, before: string | null, after: string | null) {
   if (after === null) file.status = "deleted";
 }
 
-function carriageReturnsAreTransport(lines: readonly string[]): boolean {
-  const filled = lines.slice(0, -1).filter((line) => line !== "");
-  return filled.length > 0 && filled.every((line) => line.endsWith("\r"));
-}
-
 export type PatchSummary = Readonly<
   { files: number; added: number; removed: number }
 >;
@@ -245,7 +251,7 @@ export function diffFiles(
   truncated = false,
 ): readonly DiffFile[] {
   const files = parsePatch(code, truncated);
-  if (files === null) return parseDiff(code);
+  if (files === null) return parseDiff(withoutTransportReturns(code));
   return files.map((file) => ({
     path: file.path,
     added: file.added,

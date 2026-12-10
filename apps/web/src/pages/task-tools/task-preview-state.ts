@@ -81,7 +81,8 @@ export type PreviewStartFailure =
   | "archived"
   | "forbidden"
   | "offline"
-  | "failed";
+  | "failed"
+  | "stopFailed";
 
 export function startFailureOf(
   status: number | null,

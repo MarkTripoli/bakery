@@ -1,10 +1,17 @@
 import { AxeBuilder } from "@axe-core/playwright";
-import { expect, type Page, type Request, test } from "@playwright/test";
+import {
+  expect,
+  type Locator,
+  type Page,
+  type Request,
+  test,
+} from "@playwright/test";
 import {
   MOCK_ORGANIZATION_ID,
   mockAuthenticatedSession,
 } from "./helpers/mock-session.ts";
 import { shot } from "./helpers/real-api.ts";
+import { still } from "./helpers/stills.ts";
 
 const ENROLLMENT_ID = "00000000-0000-4000-8000-0000000000e1";
 const SECOND_ENROLLMENT_ID = "00000000-0000-4000-8000-0000000000e2";
@@ -122,6 +129,9 @@ async function open(
   f: Fixture,
   options: { role?: "admin" | "developer"; path?: string } = {},
 ) {
+  if (test.info().project.name !== "mobile") {
+    await page.setViewportSize({ width: 1440, height: 900 });
+  }
   await mockAuthenticatedSession(page);
   await page.route(
     `**/v1/organizations/${MOCK_ORGANIZATION_ID}/effective-access`,
@@ -153,8 +163,8 @@ async function open(
               traceId: "0123456789abcdef0123456789abcdef",
               issues: [{
                 path: "/name",
-                code: "machine_name_blank",
-                message: "Enter a name for this machine.",
+                code: "machine_name_taken",
+                message: "Another machine already uses this name.",
               }],
             }),
           });
@@ -282,12 +292,33 @@ async function open(
 }
 
 async function getTheCommand(page: Page) {
-  await page.getByRole("button", { name: "Get the command" }).click();
+  await page.getByRole("button", { name: "Show the command" }).click();
 }
 
 const status = (page: Page) => page.getByTestId("machine-add-status");
 
-const steps = (page: Page) => page.locator("[data-ui-component=stepItem]");
+const steps = (page: Page) =>
+  page.getByRole("list", { name: "Add a machine" }).locator(":scope > li");
+
+const checks = (page: Page) =>
+  page.getByRole("list", { name: "What Bakery checks" }).locator(":scope > li");
+
+const checkWords = async (page: Page) => {
+  const text = async (locator: Locator) =>
+    (await locator.count()) === 0
+      ? ""
+      : (await locator.first().innerText()).replace(/\s+/g, " ").trim();
+  return Promise.all(
+    (await checks(page).all()).map(async (row) =>
+      [
+        await text(row.locator(".ui-step-item__title")),
+        await text(row.locator(".ui-step-item__action")),
+        await text(row.locator(".ui-step-item__summary")),
+        await text(row.locator(".ui-step-item__detail")),
+      ].filter((part) => part !== "").join(" · ")
+    ),
+  );
+};
 
 test.describe("add a machine with one command", () => {
   test("with no published release the page says a new computer cannot be set up", async ({ page }) => {
@@ -306,27 +337,33 @@ test.describe("add a machine with one command", () => {
     await shot(page, "add-machine-no-release");
   });
 
-  test("the settings, then the command, then waiting", async ({ page }) => {
+  test("the settings, then the command, then listening", async ({ page }) => {
     const f = fixture();
     await open(page, f);
     await expect(
       page.getByRole("heading", { name: "Add a machine", level: 1 }),
     ).toBeVisible();
-    await expect(steps(page).first()).toHaveAttribute("data-state", "running");
+    await expect(page.getByText(
+      "Run one command on a Linux computer. It links itself to",
+      { exact: false },
+    )).toBeVisible();
+    await expect(steps(page)).toHaveCount(3);
+    await expect(steps(page).nth(0)).toContainText("Settings");
+    await expect(steps(page).nth(1)).toContainText("Run this on the machine");
+    await expect(steps(page).nth(2)).toContainText("What Bakery checks");
+    await still(page, "add-form");
+    await expect(page.getByRole("button", { name: "Done" })).toBeDisabled();
     await page.getByLabel("Name").fill("build-box-01");
-    await page.getByLabel("How many tasks at once").fill("2");
+    await page.getByLabel("Tasks at once").fill("2");
     await getTheCommand(page);
     await expect(page.locator("[data-ui-component=codeBlock]")).toContainText(
       COMMAND,
     );
-    await expect(steps(page).first()).toHaveAttribute("data-state", "done");
     expect(
-      await page.locator("[data-ui-component=codeBlock] code").evaluate((
-        code,
-      ) => code.getClientRects().length),
-    ).toBe(1);
-    await expect(steps(page).nth(1).locator(".ui-step-item__detail"))
-      .toHaveCount(1);
+      await page.locator("[data-ui-component=codeBlock]").evaluate((block) =>
+        block.scrollWidth <= block.clientWidth
+      ),
+    ).toBe(true);
     expect(f.creates).toHaveLength(1);
     const sent = f.creates[0]!.postDataJSON();
     expect(sent.name).toBe("build-box-01");
@@ -340,32 +377,50 @@ test.describe("add a machine with one command", () => {
       "model",
       "reviewer",
     ]);
-    await expect(page.getByText("build-box-01 · 2 tasks at once"))
-      .toBeVisible();
-    await expect(page.getByText("Works once, for 10 minutes", { exact: false }))
-      .toContainText("Linux arm64 or Linux x86_64");
-    await expect(page.getByText("macOS is not supported yet.")).toBeVisible();
-    await expect(
-      page.getByText(
-        "A computer without the Bakery worker gets version 0.1.0-rc.1, the newest published release.",
-      ),
-    ).toBeVisible();
-    await expect(
-      page.getByText("There is no worker release this command can install"),
-    )
+    await expect(steps(page).first()).toContainText(
+      "build-box-01 · 2 tasks at once",
+    );
+    await expect(page.getByRole("button", { name: "Show the command" }))
       .toHaveCount(0);
-    await expect(status(page)).toHaveText(
-      "Waiting for the machine · this page updates by itself",
+    await expect(page.getByRole("button", { name: "Change" })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Copy command" }))
+      .toBeVisible();
+    await expect(page.getByText("Copy it now. Bakery shows it only once."))
+      .toBeVisible();
+    await expect(status(page)).toHaveText("Listening for the machine…");
+    await expect(page.getByTestId("machine-add-left")).toHaveText(
+      "Works for 10 more minutes",
     );
-    await expect(page.getByTestId("machine-add-other")).toHaveText(
-      "Someone else is at the machine? Enter their code. Or set up by hand.",
-    );
-    await expect(page.getByRole("link", { name: "Enter their code" }))
-      .toHaveAttribute("href", "/machines/link");
+    expect(await checkWords(page)).toEqual([
+      "Machine connected · Waiting",
+      "Git and a shell work · Waiting",
+      "Coding agents found · Waiting",
+      "Coding agents signed in · Waiting",
+    ]);
+    await expect(page.getByRole("link", {
+      name: "Machine shows a code? Link it with the code",
+    })).toHaveAttribute("href", "/machines/link");
+    await expect(page.getByRole("link", {
+      name: "Can't run the command? Set it up by hand.",
+    })).toHaveAttribute("href", "/machines/new/by-hand");
+    await expect(page.getByRole("button", { name: "Cancel" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Done" })).toBeDisabled();
+    await still(page, "add-command-waiting");
     const axe = await new AxeBuilder({ page }).include(
       '[data-testid="machine-add"]',
     ).analyze();
     expect(axe.violations.map((v) => v.id)).toEqual([]);
+  });
+
+  test("the countdown reads minutes, then m:ss in the last minute", async ({ page }) => {
+    const f = fixture({
+      expiresAt: new Date(Date.now() + 45_000).toISOString(),
+    });
+    await open(page, f);
+    await getTheCommand(page);
+    await expect(page.getByTestId("machine-add-left")).toHaveText(
+      /^Works for 0:\d\d more$/,
+    );
   });
 
   test("no coding agent is asked, and a name is optional", async ({ page }) => {
@@ -373,14 +428,12 @@ test.describe("add a machine with one command", () => {
     await open(page, f);
     await expect(page.getByRole("radio", { name: /Claude Code|Codex|Pi/ }))
       .toHaveCount(0);
-    await expect(
-      page.getByText(
-        "Bakery finds the coding agents installed on the machine by itself.",
-      ),
-    ).toBeVisible();
     await getTheCommand(page);
     await expect(page.locator("[data-ui-component=codeBlock]")).toBeVisible();
     expect(f.creates[0]!.postDataJSON().name).toBeUndefined();
+    await expect(steps(page).first()).toContainText(
+      "Named after the computer · 1 task at once",
+    );
   });
 
   test("still waiting after two minutes says what to do", async ({ page }) => {
@@ -388,14 +441,18 @@ test.describe("add a machine with one command", () => {
     await page.clock.install({ time: new Date() });
     await open(page, f);
     await getTheCommand(page);
-    await expect(status(page)).toContainText("Waiting for the machine");
+    await expect(status(page)).toHaveText("Listening for the machine…");
     await page.clock.fastForward(125_000);
-    await expect(status(page)).toHaveText(
-      "Still waiting. If the terminal shows an error, it says what to do.",
-    );
+    await expect(
+      page.getByText(
+        "Still listening. Check the command finished without errors and that the machine can reach",
+        { exact: false },
+      ),
+    ).toBeVisible();
+    await still(page, "add-still-listening");
   });
 
-  test("connected, then what it found and the one sign-in left", async ({ page }) => {
+  test("connected, then the checks and the one sign-in left", async ({ page }) => {
     const f = fixture({ agents: [] });
     await open(page, f);
     await getTheCommand(page);
@@ -403,30 +460,40 @@ test.describe("add a machine with one command", () => {
     f.workerHostId = MACHINE_ID;
     f.readiness = "checking";
     await expect(status(page)).toHaveText(
-      "Connected. Looking for coding agents…",
+      "Connected. Checking the machine…",
       { timeout: 20_000 },
     );
     await expect(page.locator("[data-ui-component=codeBlock]")).toHaveCount(0);
-    await expect(steps(page).nth(1).locator(".ui-step-item__detail"))
-      .toHaveCount(0);
+    expect(await checkWords(page)).toEqual([
+      "Machine connected · Passed",
+      "Git and a shell work · Checking",
+      "Coding agents found · Checking",
+      "Coding agents signed in · Checking",
+    ]);
+    await expect(page.getByRole("button", { name: "Done" })).toBeDisabled();
+    await still(page, "add-checking");
+    await expect(page.getByRole("button", { name: "Cancel" })).toHaveCount(0);
     f.agents = [{ key: "claude_code", signIn: "signed_out" }];
     f.readiness = "ready";
-    await expect(
-      page.getByRole("status").filter({
-        hasText: "build-box-01 is connected. It found Claude Code.",
-      }),
-    ).toBeVisible({ timeout: 20_000 });
-    await expect(
-      page.getByText("Claude Code needs you to sign in before it takes work."),
-    ).toBeVisible();
+    await expect(status(page)).toHaveText(
+      "Needs attention. Open build-box-01",
+      { timeout: 20_000 },
+    );
+    expect(await checkWords(page)).toEqual([
+      "Machine connected · Passed",
+      "Git and a shell work · Passed",
+      "Coding agents found · Passed · Claude Code",
+      "Coding agents signed in · Failed · Claude Code needs you to sign in before it takes work. Sign in to Claude Code",
+    ]);
     await expect(page.getByRole("button", { name: "Sign in to Claude Code" }))
       .toBeVisible();
-    await expect(page.getByRole("button", { name: "Add another machine" }))
-      .toBeVisible();
+    await expect(page.getByRole("button", { name: "Done" })).toBeEnabled();
     await expect(page.getByTestId("machine-add-other")).toHaveCount(0);
+    await still(page, "add-signin");
+    await expect(page.getByTestId("machine-add-left")).toHaveCount(0);
   });
 
-  test("every agent signed in reads ready, with Open and Add another", async ({ page }) => {
+  test("every agent signed in passes every check, and Done opens the machine", async ({ page }) => {
     const f = fixture({
       agents: [
         { key: "claude_code", signIn: "signed_in" },
@@ -437,19 +504,22 @@ test.describe("add a machine with one command", () => {
     await getTheCommand(page);
     f.state = "consumed";
     f.workerHostId = MACHINE_ID;
-    await expect(
-      page.getByRole("status").filter({
-        hasText: "build-box-01 is ready. It found Claude Code and Codex.",
-      }),
-    ).toBeVisible({ timeout: 20_000 });
-    await expect(page.getByRole("button", { name: "Open build-box-01" }))
-      .toBeVisible();
+    await expect(status(page)).toHaveText("build-box-01 is ready.", {
+      timeout: 20_000,
+    });
+    expect(await checkWords(page)).toEqual([
+      "Machine connected · Passed",
+      "Git and a shell work · Passed",
+      "Coding agents found · Passed · Claude Code and Codex",
+      "Coding agents signed in · Passed",
+    ]);
     await expect(page.getByRole("button", { name: /Sign in/ })).toHaveCount(0);
-    await expect(page.getByRole("button", { name: "Add another machine" }))
-      .toBeVisible();
+    await still(page, "add-ready");
+    await page.getByRole("button", { name: "Done" }).click();
+    await expect(page).toHaveURL(new RegExp(`/machines/${MACHINE_ID}`));
   });
 
-  test("two agents to sign in are named once, with Open", async ({ page }) => {
+  test("two agents to sign in are named once, with no single sign-in button", async ({ page }) => {
     const f = fixture({
       agents: [
         { key: "claude_code", signIn: "signed_out" },
@@ -465,27 +535,43 @@ test.describe("add a machine with one command", () => {
         "Claude Code and Codex need you to sign in before they take work.",
       ),
     ).toBeVisible({ timeout: 20_000 });
-    await expect(page.getByRole("button", { name: "Open build-box-01" }))
-      .toBeVisible();
     await expect(page.getByRole("button", { name: /Sign in/ })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Done" })).toBeEnabled();
   });
 
-  test("a failed check shows only a warning and Open", async ({ page }) => {
+  test("a failed check says needs attention and Done still opens the machine", async ({ page }) => {
     const f = fixture();
     await open(page, f);
     await getTheCommand(page);
     f.state = "consumed";
     f.workerHostId = MACHINE_ID;
     f.readiness = "needs_attention";
-    await expect(page.getByRole("button", { name: "Open build-box-01" }))
-      .toBeVisible({ timeout: 20_000 });
+    await expect(status(page)).toHaveText(
+      "Needs attention. Open build-box-01",
+      { timeout: 20_000 },
+    );
     await expect(page.locator("[data-ui-component=codeBlock]")).toHaveCount(0);
-    await expect(
-      page.getByRole("status").filter({ hasText: "1 check failed." }),
-    )
+    expect(await checkWords(page)).toEqual([
+      "Machine connected · Passed",
+      "Git and a shell work · Failed · Git or a shell did not work on this machine. Open the machine to see what it said.",
+      "Coding agents found · Not checked",
+      "Coding agents signed in · Not checked",
+    ]);
+    await expect(page.getByRole("button", { name: "Done" })).toBeEnabled();
+    await expect(page.getByText("Git or a shell did not work on this machine."))
       .toBeVisible();
-    await expect(page.getByText("needs attention before it can take work"))
-      .toHaveCount(0);
+    await expect(steps(page).first()).toContainText("Step 1, done");
+    await expect(steps(page).nth(2)).toContainText("Step 3, needs attention");
+    await still(page, "add-attention");
+  });
+
+  test("Cancel cancels the waiting command and returns to Machines", async ({ page }) => {
+    const f = fixture();
+    await open(page, f);
+    await getTheCommand(page);
+    await page.getByRole("button", { name: "Cancel" }).click();
+    await expect(page).toHaveURL(/\/machines$/);
+    expect(f.cancels).toHaveLength(1);
   });
 
   test("a command that expired unused is not drawn; Get a new command makes another", async ({ page }) => {
@@ -496,9 +582,13 @@ test.describe("add a machine with one command", () => {
     await expect(page.getByText("This command expired before it was used."))
       .toBeVisible({ timeout: 20_000 });
     await expect(page.locator("[data-ui-component=codeBlock]")).toHaveCount(0);
-    await expect(page.getByText("Nothing connected.")).toHaveCount(0);
-    await expect(steps(page).nth(1).locator(".ui-step-item__detail"))
-      .toHaveCount(0);
+    expect(await checkWords(page)).toEqual([
+      "Machine connected · Waiting",
+      "Git and a shell work · Waiting",
+      "Coding agents found · Waiting",
+      "Coding agents signed in · Waiting",
+    ]);
+    await still(page, "add-expired");
     await page.getByRole("button", { name: "Get a new command" }).click();
     await expect(page.locator("[data-ui-component=codeBlock]")).toContainText(
       NEW_COMMAND,
@@ -519,67 +609,33 @@ test.describe("add a machine with one command", () => {
   });
 
   for (const state of ["expired", "canceled"] as const) {
-    test(`a ${state} setup removed after 30 days opens a blank form`, async ({ page }) => {
+    test(`a ${state} setup removed after 30 days says so and goes back`, async ({ page }) => {
       const f = fixture({ replacementGone: true });
       await open(page, f);
       await page.getByLabel("Name").fill("build-box-01");
       await getTheCommand(page);
       f.state = state;
       await page.getByRole("button", { name: "Get a new command" }).click();
-      const title = page.getByRole("heading", {
-        name: "This setup is no longer available",
-      });
-      await expect(title).toBeVisible();
-      await expect(title).toBeFocused();
-      await expect(page.getByText(
-        "Bakery removes a setup 30 days after it expires or is canceled. This command can't be replaced.",
-      )).toBeVisible();
+      await expect(
+        page.getByText("This setup was cancelled or finished elsewhere."),
+      ).toBeVisible();
       await expect(page.getByRole("button", { name: "Try again" })).toHaveCount(
         0,
       );
       await expect(page.getByRole("alert")).toHaveCount(0);
+      await expect(page.getByRole("button", { name: "Back to Machines" }))
+        .toBeFocused();
+      await still(page, "add-gone");
       await expect(page.locator("[data-ui-component=codeBlock]")).toHaveCount(
         0,
       );
-      const startAgain = page.getByRole("button", { name: "Start again" });
-      await startAgain.focus();
-      await startAgain.press("Enter");
-      await expect(page).toHaveURL(/\/machines\/new$/);
-      await expect(page.getByRole("button", { name: "Get the command" }))
-        .toBeVisible();
-      await expect(page.getByLabel("Name")).toHaveValue("");
-      await expect(page.getByLabel("Name")).toBeFocused();
+      await page.getByRole("button", { name: "Back to Machines" }).click();
+      await expect(page).toHaveURL(/\/machines$/);
       expect(f.replacements).toHaveLength(1);
     });
   }
 
-  test("Change warns, cancels the old command, and asks again", async ({ page }) => {
-    const f = fixture();
-    await open(page, f);
-    await getTheCommand(page);
-    await expect(page.getByRole("button", { name: "Change" })).toHaveCount(1);
-    await page.getByRole("button", { name: "Change" }).click();
-    await expect(page.getByText(
-      "Changing the settings makes a new command. The old one stops working.",
-    )).toBeVisible();
-    await expect(page.getByRole("button", { name: "Change" })).toHaveCount(1);
-    await expect(
-      page.getByTestId("machine-add-change").getByRole("button", {
-        name: "Change",
-      }),
-    ).toBeVisible();
-    await page.getByRole("button", { name: "Keep" }).click();
-    await expect(page.locator("[data-ui-component=codeBlock]")).toBeVisible();
-    await page.getByRole("button", { name: "Change" }).click();
-    await page.getByTestId("machine-add-change").getByRole("button", {
-      name: "Change",
-    }).click();
-    await expect(page.getByRole("button", { name: "Get the command" }))
-      .toBeVisible();
-    expect(f.cancels).toHaveLength(1);
-  });
-
-  test("came back later: the command is shown once, and a new one can be made", async ({ page }) => {
+  test("came back later: the command is not shown again, and a new one can be made", async ({ page }) => {
     const f = fixture({
       list: [{
         enrollmentId: ENROLLMENT_ID,
@@ -599,40 +655,37 @@ test.describe("add a machine with one command", () => {
       }],
     });
     await open(page, f, { path: `/machines/new?finish=${ENROLLMENT_ID}` });
-    await expect(page.getByText("The command is shown once.")).toBeVisible();
-    await expect(page.getByText("build-box-01 · 2 tasks at once"))
-      .toBeVisible();
-    await expect(steps(page).nth(1).locator(".ui-step-item__detail"))
-      .toHaveCount(0);
+    await expect(
+      page.getByText("The command was shown once and can't be shown again."),
+    ).toBeVisible();
+    await expect(steps(page).first()).toContainText(
+      "build-box-01 · 2 tasks at once",
+    );
+    await still(page, "add-lost");
+    await expect(page.locator("[data-ui-component=codeBlock]")).toHaveCount(0);
     await page.getByRole("button", { name: "Get a new command" }).click();
     await expect(page.locator("[data-ui-component=codeBlock]")).toContainText(
       NEW_COMMAND,
     );
   });
 
-  test("a command that could not be made says so in step 2 and Try again makes it again", async ({ page }) => {
+  test("a command that could not be made says so under Show the command, which makes it again", async ({ page }) => {
     const f = fixture({ failures: 1 });
     await open(page, f);
     await getTheCommand(page);
-    const retry = steps(page).nth(1).getByRole("button", { name: "Try again" });
+    const retry = steps(page).first().getByRole("button", {
+      name: "Show the command",
+    });
     await expect(
-      steps(page).nth(1).getByText("Bakery could not make the command."),
+      steps(page).first().getByText("Bakery could not make the command."),
     ).toBeVisible();
+    await expect(page.getByRole("button", { name: "Try again" })).toHaveCount(
+      0,
+    );
+    await expect(page.getByTestId("machine-add-status")).toHaveCount(0);
+    await still(page, "add-failed");
     await expect(retry).toBeFocused();
     expect(f.creates).toHaveLength(1);
-    await expect(page.locator("button[data-variant=primary]")).toHaveCount(1);
-    await expect(
-      page.locator("button[data-variant=primary]", { hasText: "Try again" }),
-    ).toHaveCount(1);
-    await expect(steps(page).first()).toHaveAttribute("data-state", "done");
-    await expect(steps(page).first()).toContainText(
-      "1 task at once",
-    );
-    await expect(steps(page).first().getByRole("button", { name: "Change" }))
-      .toBeVisible();
-    await expect(page.getByRole("button", { name: "Get the command" }))
-      .toHaveCount(0);
-    await expect(steps(page).nth(1)).toHaveAttribute("data-state", "running");
     await retry.click();
     await expect(page.locator("[data-ui-component=codeBlock]")).toContainText(
       COMMAND,
@@ -645,15 +698,16 @@ test.describe("add a machine with one command", () => {
     await open(page, f);
     await page.getByLabel("Name", { exact: false }).first().fill("build box");
     await getTheCommand(page);
-    await expect(page.getByText("Enter a name for this machine."))
+    await expect(page.getByText("Another machine already uses this name."))
       .toBeVisible();
     await expect(page.locator("#machine-add-name")).toBeFocused();
     await expect(page.locator("#machine-add-name")).toHaveValue("build box");
     await expect(page.getByText("Bakery could not make the command."))
       .toHaveCount(0);
     await shot(page, "machine-name-refused");
+    await still(page, "add-name-refused");
     await page.locator("#machine-add-name").fill("build box 2");
-    await expect(page.getByText("Enter a name for this machine."))
+    await expect(page.getByText("Another machine already uses this name."))
       .toHaveCount(0);
     await getTheCommand(page);
     await expect(page.locator("[data-ui-component=codeBlock]")).toContainText(
@@ -672,9 +726,6 @@ test.describe("add a machine with one command", () => {
     await expect(retry).toBeFocused();
     await expect(page.locator("[data-ui-component=codeBlock]")).toHaveCount(0);
     expect(f.creates).toHaveLength(1);
-    await expect(page.locator("button[data-variant=primary]")).toHaveCount(1);
-    await expect(steps(page).first()).toHaveAttribute("data-state", "done");
-    await expect(steps(page).nth(1)).toHaveAttribute("data-state", "running");
     const readsBefore = f.reads;
     f.readFailures = 0;
     await retry.click();
@@ -688,9 +739,13 @@ test.describe("add a machine with one command", () => {
 
   test("only an administrator can add a machine", async ({ page }) => {
     await open(page, fixture(), { role: "developer" });
-    await expect(page.getByText("Only administrators can add machines"))
-      .toBeVisible();
-    await expect(page.getByRole("button", { name: "Get the command" }))
+    await expect(
+      page.getByText("Only organization administrators can add machines."),
+    ).toBeVisible();
+    await expect(page.getByRole("button", { name: "Show the command" }))
       .toHaveCount(0);
+    await still(page, "add-not-admin");
+    await page.getByRole("button", { name: "Back to Machines" }).click();
+    await expect(page).toHaveURL(/\/machines$/);
   });
 });
