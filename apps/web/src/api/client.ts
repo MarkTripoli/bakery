@@ -266,6 +266,8 @@ export type IntegrationResourcePage =
   ClientOutputMap["Page<IntegrationResource>"];
 export type IntegrationResourceQuery =
   ClientInputMap["IntegrationResourceQuery"];
+export type IntegrationConnectionCreate =
+  ClientInputMap["IntegrationConnectionCreate"];
 export type IntegrationConnectionUpdate =
   ClientInputMap["IntegrationConnectionUpdate"];
 export type IntegrationResourceUpdate =
@@ -2252,7 +2254,12 @@ export type BakeryApiClient = {
       readonly cursor?: string;
       readonly signal?: AbortSignal;
     }) => Promise<ApiResult<IntegrationConnectionPage>>;
-    /** `PATCH /v1/integration-connections/:id`: enable, disable or rename. */
+    readonly create: (options: {
+      readonly organizationId: string;
+      readonly input: IntegrationConnectionCreate;
+      readonly idempotencyKey: string;
+      readonly signal?: AbortSignal;
+    }) => Promise<ApiResult<IntegrationConnection>>;
     readonly update: (options: {
       readonly organizationId: string;
       readonly id: string;
@@ -6873,6 +6880,21 @@ export function createBakeryApiClient({
     },
 
     integrationConnections: {
+      async create(options) {
+        try {
+          return {
+            ok: true,
+            data: await scoped(options.organizationId).actions[
+              "integrationConnections.create"
+            ](options.input, {
+              idempotencyKey: options.idempotencyKey,
+              signal: options.signal,
+            }),
+          };
+        } catch (error) {
+          return failed(error);
+        }
+      },
       async get(options) {
         try {
           return {

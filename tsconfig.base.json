@@ -181,6 +181,9 @@
       "@bakery/integration-jira/server": [
         "./packages/integration-jira/src/server/mod.ts"
       ],
+      "@bakery/integration-jira/web": [
+        "./packages/integration-jira/src/web/mod.ts"
+      ],
       "@bakery/integration-linear/manifest": [
         "./packages/integration-linear/src/manifest.ts"
       ],

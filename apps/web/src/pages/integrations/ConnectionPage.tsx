@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import * as UI from "@bakery/ui";
@@ -36,8 +37,10 @@ import {
   type ConnectOptions,
   hasHealthCheck,
   hasSetupPages,
+  hasTokenConnect,
   PROVIDER_IDENTITY,
   providerLook,
+  TokenConnectionView,
   useOAuthConnect,
   useProviderConnect,
 } from "./providers/index.ts";
@@ -244,6 +247,7 @@ function Loaded(
       },
     );
   const repositories = actions.repositories;
+  const [announcement, setAnnouncement] = useState<string | null>(null);
   const dismissOutcome = () =>
     void navigate({
       to: "/settings/organization/integrations/$connectionId",
@@ -251,6 +255,38 @@ function Loaded(
       search: {},
       replace: true,
     });
+  if (hasTokenConnect(connection.provider)) {
+    return (
+      <>
+        <Crumbs
+          title={translate("settings.connections.other.title", {
+            provider: providerLook(connection.provider, translate).name,
+            account: connection.label,
+          })}
+        />
+        <TokenConnectionView
+          announcement={announcement}
+          canManage={canManage}
+          checkedHealthy={actions.checked?.health === "healthy"}
+          checkStatus={actions.checkStatus}
+          connection={connection}
+          formatTime={connectionTimeFormatter(locale, timeZone)}
+          onCheck={() => void actions.check()}
+          onDismissAnnouncement={() => setAnnouncement(null)}
+          onRemove={() =>
+            void actions.remove().then((removed) => {
+              if (!removed) return;
+              void navigate({
+                to: INTEGRATIONS_PATH,
+                search: { removed: connection.id },
+              });
+            })}
+          onReplaced={setAnnouncement}
+          removeStatus={actions.removeStatus}
+        />
+      </>
+    );
+  }
   return (
     <>
       <Crumbs
