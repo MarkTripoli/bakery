@@ -1093,7 +1093,7 @@ test("editing a tagged brief keeps its chips and the text around them", async ({
     "What you want done. The agent reads this when a run starts.",
   );
   await still(page, "task-brief-chips-editing");
-  await editor.click();
+  await editor.focus();
   await page.keyboard.press("Control+A");
   await page.keyboard.press("Delete");
   await expect(editor.getByRole("button")).toHaveCount(5);
@@ -1125,6 +1125,101 @@ test("a chip card in the brief editor has no Remove", async ({ page }) => {
   await expect(card.getByRole("link", { name: "Open in GitHub" }))
     .toBeVisible();
   await expect(card.getByRole("button")).toHaveCount(0);
+});
+
+const tenReferences = () =>
+  world({
+    canWrite: true,
+    task: {
+      ...baseTask,
+      description: Array.from({ length: 10 }, (_, n) => `Check [ref:${n + 1}]`)
+        .join(", ") + ".",
+    },
+    references: Array.from({ length: 10 }, (_, n) =>
+      sentReference(n + 1, {
+        type: "github.issue",
+        key: `acme/storefront#${100 + n}`,
+        label: `Issue #${100 + n}`,
+        href: `https://github.com/acme/storefront/issues/${100 + n}`,
+        title: n === 4
+          ? "Checkout fails on Safari when the basket holds a discounted gift card and a saved address"
+          : `Fix the sixth step of flow ${n + 1}`,
+        state: "open",
+      })),
+  });
+
+test("ten references wrap as whole chips and the long title is cut, not the number", async ({ page }) => {
+  await open(page, tenReferences());
+  const chips = brief(page).getByRole("button").filter({
+    hasNotText: "Edit title and brief",
+  });
+  await expect(chips).toHaveCount(10);
+  const frame = (await brief(page).boundingBox())!;
+  for (let index = 0; index < 10; index++) {
+    const box = (await chips.nth(index).boundingBox())!;
+    expect(box.x + box.width).toBeLessThanOrEqual(frame.x + frame.width + 1);
+  }
+  expect(
+    await page.evaluate(() =>
+      document.documentElement.scrollWidth <=
+        document.documentElement.clientWidth
+    ),
+  ).toBe(true);
+  await expect(chips.nth(4)).toContainText("Issue #104");
+  await still(page, "task-brief-ten-chips");
+});
+
+test("a chip is reached with Tab and opens its card with Enter", async ({ page }) => {
+  await open(page, taggedBrief());
+  const first = brief(page).getByRole("button", { name: /GitHub issue #88/ });
+  await expect(async () => {
+    await first.focus();
+    await expect(first).toBeFocused({ timeout: 500 });
+  }).toPass();
+  await still(page, "task-brief-chip-focus");
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("dialog")).toContainText("What the agent got");
+  await still(page, "task-brief-chip-card-keyboard");
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await page.keyboard.press("Tab");
+  await expect(
+    brief(page).getByRole("button", { name: /Jira issue SHOP-381/ }),
+  ).toBeFocused();
+});
+
+test("every kind of chip opens its own card", async ({ page }) => {
+  await open(page, taggedBrief());
+  for (
+    const [name, kind] of [
+      [/GitHub issue #88/, "github-issue"],
+      [/Jira issue SHOP-381/, "jira-no-access"],
+      [/Linear issue NW-163/, "linear-unavailable"],
+      [/Skill review-checklist/, "skill"],
+      [/MCP server Docs search/, "mcp"],
+    ] as const
+  ) {
+    await brief(page).getByRole("button", { name }).click();
+    await expect(page.getByRole("dialog")).toBeVisible();
+    await still(page, `task-brief-card-${kind}`);
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+  }
+});
+
+test("a tagged brief locked by a run keeps its chips and says why", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  const state = await open(page, taggedBrief());
+  await editBrief(page).click();
+  await startRunElsewhere(page, state);
+  await expect(brief(page).getByRole("alert")).toBeVisible();
+  const editor = brief(page).getByRole("textbox", { name: "Brief" });
+  await expect(editor.getByRole("button")).toHaveCount(5);
+  await expect(editor).not.toBeEditable();
+  await expect(brief(page)).not.toContainText(
+    "Links and tags stay as they were sent",
+  );
+  await still(page, "task-brief-chips-locked");
 });
 
 test("a long brief counts its characters from 18,000 and stops at 20,000", async ({ page }) => {

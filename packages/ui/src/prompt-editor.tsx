@@ -333,12 +333,13 @@ function ChipBody(
 }
 
 function ChipCard(
-  { chip, anchor, labels, fixed, onClose, onKeep, onRemove }: {
+  { chip, anchor, labels, fixed, onClose, onEscape, onKeep, onRemove }: {
     chip: PromptChip;
     anchor: DOMRect;
     fixed: boolean;
     labels: PromptChipCardLabels;
     onClose: () => void;
+    onEscape: () => void;
     onKeep: () => void;
     onRemove: () => void;
   },
@@ -353,7 +354,9 @@ function ChipCard(
   }, [anchor, chip]);
   const placed = style !== null;
   useEffect(() => {
-    if (placed) panel.current?.querySelector<HTMLElement>("button, a")?.focus();
+    if (!placed) return;
+    (panel.current?.querySelector<HTMLElement>("button, a") ?? panel.current)
+      ?.focus();
   }, [placed]);
   useEffect(() => {
     const outside = (event: MouseEvent) => {
@@ -378,11 +381,12 @@ function ChipCard(
         if (event.key !== "Escape") return;
         event.preventDefault();
         event.stopPropagation();
-        onClose();
+        onEscape();
       }}
       ref={panel}
       role="dialog"
       style={style ?? undefined}
+      tabIndex={-1}
     >
       <div className="ui-prompt-card__head">
         <span className="ui-prompt-card__kind">{detail.kind}</span>
@@ -778,6 +782,11 @@ export function PromptEditor(
 
   const closeCard = useCallback(() => setCard(null), []);
 
+  const dismissCard = () => {
+    card?.host.querySelector<HTMLElement>("button")?.focus();
+    setCard(null);
+  };
+
   const cardChip = card === null
     ? undefined
     : known.current.get(card.host.dataset.chipKey ?? "");
@@ -968,6 +977,7 @@ export function PromptEditor(
             fixed={fixed}
             labels={labels}
             onClose={closeCard}
+            onEscape={dismissCard}
             onKeep={keepAsLink}
             onRemove={removeChip}
           />
