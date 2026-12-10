@@ -233,7 +233,7 @@ test.describe("changing the preview command", () => {
     await shot(page, "preview-sheet-port-error", [], { windowOnly: true });
   });
 
-  test("with no default an empty command is refused", async ({ page }) => {
+  test("with no default an empty command is refused and the field is focused", async ({ page }) => {
     const { seen } = await open(page, { previewCommand: "none" });
     await card(page).getByRole("button", { name: "Set the command" }).click();
     await sheet(page).getByRole("button", { name: "Save", exact: true })
@@ -241,7 +241,56 @@ test.describe("changing the preview command", () => {
     await expect(sheet(page)).toContainText(
       "Enter the command that starts your dev server, for example pnpm dev.",
     );
+    await expect(sheet(page).getByLabel("Command")).toBeFocused();
     expect(seen.previewWrites).toHaveLength(0);
+    await shot(page, "preview-sheet-empty-refused", [], { windowOnly: true });
+  });
+
+  test("clearing a custom command resets it to the default and says so", async ({ page }) => {
+    const { seen } = await open(page, { previewCommand: "custom" });
+    await change(page).click();
+    const command = sheet(page).getByLabel("Command");
+    await command.fill("");
+    await expect(sheet(page)).toContainText(
+      "Empty uses the default: pnpm dev.",
+    );
+    await shot(page, "preview-sheet-cleared", [], { windowOnly: true });
+    await sheet(page).getByRole("button", { name: "Save", exact: true })
+      .click();
+    await expect(sheet(page)).toHaveCount(0);
+    expect(seen.previewWrites[0]).toMatchObject({ command: null });
+    await expect(page.getByTestId("preview-command-toast")).toContainText(
+      "Preview command reset to the default, pnpm dev.",
+    );
+    await expect(card(page).getByTestId("preview-command-row")).toContainText(
+      "Default",
+    );
+    await page.mouse.move(700, 700);
+    await shot(page, "preview-card-reset-toast");
+  });
+
+  test("a reset message does not come back when the person leaves and returns", async ({ page }) => {
+    await open(page, { previewCommand: "custom" });
+    await change(page).click();
+    await sheet(page).getByLabel("Command").fill("");
+    await sheet(page).getByRole("button", { name: "Save", exact: true })
+      .click();
+    await expect(page.getByTestId("preview-command-toast")).toBeVisible();
+    await page.getByRole("link", { name: "Tasks", exact: true }).click();
+    await expect(page).not.toHaveURL(new RegExp(REPOSITORY_ID));
+    await page.goBack();
+    await expect(card(page)).toBeVisible();
+    await expect(page.getByTestId("preview-command-toast")).toHaveCount(0);
+  });
+
+  test("saving without a change closes the sheet and sends nothing", async ({ page }) => {
+    const { seen } = await open(page);
+    await change(page).click();
+    await sheet(page).getByRole("button", { name: "Save", exact: true })
+      .click();
+    await expect(sheet(page)).toHaveCount(0);
+    expect(seen.previewWrites).toHaveLength(0);
+    await expect(page.getByTestId("preview-command-toast")).toHaveCount(0);
   });
 
   test("Use the default clears the custom command and keeps the port", async ({ page }) => {

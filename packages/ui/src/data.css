@@ -3585,6 +3585,14 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+.ui-data-table[data-row-links="true"]
+  tbody td:first-child
+  .ui-inline[data-line="media"]
+  > a:first-of-type {
+  overflow: visible;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
 .ui-data-table[data-row-links="true"] tbody td {
   block-size: var(--size-row);
   padding-block: var(--space-0);

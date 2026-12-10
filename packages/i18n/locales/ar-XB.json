@@ -10352,6 +10352,7 @@
   "tasks.conversation.brief.referenceMissing": "⟪(reference)⟫",
   "tasks.conversation.brief.referencesFailed": "⟪The links and tags in this brief did not load, so it cannot be edited yet.⟫",
   "tasks.conversation.brief.unavailable": "⟪Unavailable⟫",
+  "projects.repository.preview.toast.reset": "⟪Preview command reset to the default, {command}.⟫",
   "tasks.fileViewer.diff.emptyNew": "⟪This new file is empty.⟫",
   "tasks.tools.artifacts.fileActions": "⟪File actions⟫"
 }

@@ -10352,6 +10352,7 @@
   "tasks.conversation.brief.referenceMissing": "⟦(ŕëƒëŕëñçë) ŧ⟧",
   "tasks.conversation.brief.referencesFailed": "⟦Ŧĥë ļïñķš àñð ŧàĝš ïñ ŧĥïš ƀŕïëƒ ðïð ñôŧ ļôàð, šô ïŧ çàññôŧ ƀë ëðïŧëð ÿëŧ. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëš⟧",
   "tasks.conversation.brief.unavailable": "⟦Ûñàṽàïļàƀļë ŧ⟧",
+  "projects.repository.preview.toast.reset": "⟦Þŕëṽïëŵ çôɱɱàñð ŕëšëŧ ŧô ŧĥë ðëƒàûļŧ, {command}. ŧëšŧ çôþÿ ŧëšŧ⟧",
   "tasks.fileViewer.diff.emptyNew": "⟦Ŧĥïš ñëŵ ƒïļë ïš ëɱþŧÿ. ŧëšŧ ç⟧",
   "tasks.tools.artifacts.fileActions": "⟦Ƒïļë àçŧïôñš ŧë⟧"
 }
