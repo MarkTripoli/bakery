@@ -1,5 +1,5 @@
 {
-  "revision": "6b52eda6134a730bc9a553f560a4997fbe5bdf5f58b589b23f5376c0e90dd24c",
+  "revision": "1857b8ed23889d273bf8831d2bbc04a407d1b6464c0e0d1c5cbac68fdf5734bb",
   "schemaVersion": 1,
   "owner": "Mark Tripoli",
   "rules": [
@@ -23534,7 +23534,7 @@
       "paper": [],
       "a11y": {
         "role": "none",
-        "accessibleName": "alt",
+        "accessibleName": "content",
         "keyboard": [],
         "notes": "The image's accessible name is the alt text the caller supplies; the frame around it is decoration."
       },
