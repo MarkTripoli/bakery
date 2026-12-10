@@ -407,7 +407,7 @@ test("an OAuth callback that finds no installation continues to the install page
   expect(world.github).toHaveLength(2);
 });
 
-test("each connection reads as one badge, one line and one button", async ({ page }) => {
+test("each connection reads as one status, one line and one action", async ({ page }) => {
   const world = newWorld({
     connections: [
       connection(1, "enabled"),
@@ -442,17 +442,22 @@ test("each connection reads as one badge, one line and one button", async ({ pag
     const item = row(page, ID(n));
     await expect(item.getByText(badge, { exact: true }).first(), badge)
       .toBeVisible();
-    await expect(item.getByRole("button"), `${badge} has one button`)
-      .toHaveCount(1);
-    await expect(item.getByRole("button", { name: button, exact: true }))
-      .toBeVisible();
+    const leaves = button === "Reconnect" || button === "Connect again";
+    await expect(item.getByRole("button"), `${badge} buttons`)
+      .toHaveCount(leaves ? 1 : 0);
+    if (leaves) {
+      await expect(item.getByRole("button", { name: button, exact: true }))
+        .toBeVisible();
+    } else {
+      await expect(item.getByRole("link")).toHaveCount(1);
+      await expect(item.getByText(button, { exact: true })).toBeVisible();
+    }
     if (line !== null) await expect(item).toContainText(line);
     else await expect(item).not.toContainText("Last checked");
   }
-  // GitHub is the one provider the server can connect, and it says so.
-  await expect(page.getByTestId("available-list")).toContainText("GitHub");
+  await expect(page.getByTestId("available-list")).not.toContainText("GitHub");
   await expect(
-    page.getByTestId("available-list").getByRole("button", {
+    page.getByRole("button", {
       name: "Connect another GitHub account",
       exact: true,
     }),
@@ -465,7 +470,7 @@ test("a row's fix opens the connection's page, and Reconnect leaves for GitHub w
   });
   await fixture(page, world);
   await page.goto(PAGE_PATH);
-  await row(page, ID(3)).getByRole("button", { name: "Finish setup" }).click();
+  await row(page, ID(3)).getByRole("link").click();
   await expect(page).toHaveURL(new RegExp(`${pageFor(ID(3))}$`));
   await page.goto(PAGE_PATH);
   await row(page, ID(5)).getByRole("button", { name: "Reconnect" }).click();
@@ -953,7 +958,7 @@ test("a Developer sees connections but no way to change them", async ({ page }) 
   ).toBeVisible();
   await expect(connectButton(page)).toHaveCount(0);
   // Opening a connection is reading; the fixes that leave for GitHub are not offered.
-  await expect(row(page, ID(1)).getByRole("button", { name: "Manage" }))
+  await expect(row(page, ID(1)).getByText("Manage", { exact: true }))
     .toBeVisible();
   await expect(row(page, ID(5)).getByRole("button")).toHaveCount(0);
   await page.goto(pageFor(ID(1)));
@@ -1230,16 +1235,17 @@ test("with no GitHub account connected the GitHub row says Connect", async ({ pa
   ).toBeVisible();
 });
 
-test("once a GitHub account is connected the GitHub row offers to connect another", async ({ page }) => {
+test("once a GitHub account is connected the header offers to connect another and the GitHub row goes", async ({ page }) => {
   await fixture(page, newWorld({ connections: [connection(1, "enabled")] }));
   await page.goto(PAGE_PATH);
   const available = page.getByTestId("available-list");
   await expect(
-    available.getByRole("button", { name: "Connect another GitHub account" }),
+    page.getByRole("button", { name: "Connect another GitHub account" }),
   ).toBeVisible();
   await expect(
     available.getByRole("button", { name: "Connect", exact: true }),
   ).toHaveCount(0);
+  await expect(available).not.toContainText("GitHub");
 });
 
 test("Add repositories on GitHub leaves through the reconnect start for this connection and says GitHub opens in this tab", async ({ page }) => {

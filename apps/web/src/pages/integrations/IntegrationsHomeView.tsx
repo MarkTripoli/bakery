@@ -23,6 +23,23 @@ import {
   tokenStateOf,
 } from "./providers/index.ts";
 import { WEB_PROVIDERS } from "../../integrations/registry.ts";
+import {
+  ConnectionList,
+  ConnectionListRow,
+  type ConnectionStatus,
+} from "./ConnectionListRow.tsx";
+
+const statusTone = (
+  tone: "success" | "neutral" | "warning" | "danger",
+): UI.SettingsIndexRowTone =>
+  tone === "success" ? "ok" : tone === "neutral" ? "off" : "warn";
+
+const purposeKey = (provider: string): MessageKey | null =>
+  hasSetupPages(provider)
+    ? "settings.connections.home.purpose"
+    : WEB_PROVIDERS.some((module) => module.manifest.slug === provider)
+    ? `integrations.${provider}.purpose` as MessageKey
+    : null;
 
 export type IntegrationsHomeState = "loading" | "error" | "forbidden" | "ready";
 
@@ -130,8 +147,14 @@ export function IntegrationsHomeView(props: IntegrationsHomeViewProps) {
   );
 
   return (
-    <UI.SettingsContent data-testid="organization-integrations">
+    <UI.SettingsContent
+      data-testid="organization-integrations"
+      variant="wide"
+    >
       <UI.PageHeader
+        actions={state === "ready" && canManage && rows.length > 0
+          ? connectButton("secondary", "home.connectAnother")
+          : undefined}
         flush
         subtitle={translate("settings.connections.description")}
         title={translate("settings.connections.title")}
@@ -296,32 +319,23 @@ export function IntegrationsHomeView(props: IntegrationsHomeViewProps) {
                   <UI.Heading level="section">
                     {translate("settings.connections.home.connected")}
                   </UI.Heading>
-                  <UI.Stack
-                    gap="none"
-                    role="list"
-                    aria-label={translate(
-                      "settings.connections.home.connected",
-                    )}
-                    data-testid="connected-list"
+                  <ConnectionList
+                    label={translate("settings.connections.home.connected")}
+                    testId="connected-list"
                   >
                     {rows.map((row) => (
-                      <div
-                        role="listitem"
-                        data-testid={`connection-${row.id}`}
+                      <ConnectedRow
+                        busy={busy}
+                        canManage={canManage}
+                        formatTime={props.formatTime}
                         key={row.id}
-                      >
-                        <ConnectedRow
-                          canManage={canManage}
-                          formatTime={props.formatTime}
-                          onAnnounce={setAnnouncement}
-                          onOpen={props.onOpen}
-                          onReconnect={props.onReconnect}
-                          row={row}
-                          busy={busy}
-                        />
-                      </div>
+                        onAnnounce={setAnnouncement}
+                        onOpen={props.onOpen}
+                        onReconnect={props.onReconnect}
+                        row={row}
+                      />
                     ))}
-                  </UI.Stack>
+                  </ConnectionList>
                 </UI.Stack>
               )
               : (
@@ -337,37 +351,26 @@ export function IntegrationsHomeView(props: IntegrationsHomeViewProps) {
               <UI.Heading level="section">
                 {translate("settings.connections.home.available")}
               </UI.Heading>
-              <div data-testid="available-list">
-                <UI.ObjectRow
-                  aligned
-                  actions={canManage
-                    ? connectButton(
-                      "secondary",
-                      rows.some((row) =>
-                          row.provider === PROVIDER_IDENTITY.slug
-                        )
-                        ? "home.connectAnother"
-                        : "home.connect",
-                    )
-                    : undefined}
-                  identity={
-                    <UI.Inline gap="compact">
-                      <UI.Avatar
-                        alt={PROVIDER_IDENTITY.avatarAlt}
-                        fallback={PROVIDER_IDENTITY.avatarFallback}
-                        size="small"
-                      />
-                      <UI.Text variant="strong">
-                        {translate(PROVIDER_IDENTITY.headingKey)}
-                      </UI.Text>
-                    </UI.Inline>
-                  }
-                  metadata={translate(
-                    "settings.connections.home.purpose",
+              <ConnectionList
+                label={translate("settings.connections.home.available")}
+                testId="available-list"
+              >
+                {rows.some((row) => row.provider === PROVIDER_IDENTITY.slug)
+                  ? null
+                  : (
+                    <ConnectionListRow
+                      actions={canManage
+                        ? connectButton("secondary", "home.connect")
+                        : undefined}
+                      provider={PROVIDER_IDENTITY.slug}
+                      providerName={translate(PROVIDER_IDENTITY.headingKey)}
+                      purpose={translate("settings.connections.home.purpose")}
+                      title={translate(PROVIDER_IDENTITY.headingKey)}
+                    />
                   )}
-                />
                 {WEB_PROVIDERS.filter((module) =>
-                  !rows.some((row) => row.provider === module.manifest.slug &&
+                  !rows.some((row) =>
+                    row.provider === module.manifest.slug &&
                     (!hasTokenConnect(row.provider) ||
                       row.health.kind !== "removed")
                   )
@@ -402,7 +405,7 @@ export function IntegrationsHomeView(props: IntegrationsHomeViewProps) {
                       />
                     )
                 )}
-              </div>
+              </ConnectionList>
               {canManage && connectStatus !== "unregistered"
                 ? (
                   <UI.InlineNotice tone="neutral">
@@ -441,62 +444,76 @@ function ConnectedRow(
       ? `settings.connections.action.${health.action}` as MessageKey
       : "settings.connections.action.manage",
   );
-  // Reconnecting and connecting again leave for the provider; every other fix, and
-  // Manage, opens the connection's own page.
   const leaves = guided &&
     (health.action === "reconnect" || health.action === "connectAgain");
-  const open = (
-    <RouterLink
-      params={{ connectionId: row.id }}
-      to="/settings/organization/integrations/$connectionId"
-    >
-      {guided
-        ? translate("settings.connections.row.title", { account: row.account })
-        : translate("settings.connections.other.title", {
-          provider: look.name,
-          account: row.account,
-        })}
-    </RouterLink>
-  );
-  return (
-    <UI.ObjectRow
-      aligned
-      actions={needsToken && canManage
-        ? (
-          <TokenReplaceButton
-            connection={token}
-            onReplaced={onAnnounce}
-            variant="secondary"
-          />
-        )
-        : canManage || !leaves
-        ? (
-          <UI.Button
-            disabled={busy && leaves}
-            onClick={() => leaves ? onReconnect(row.id) : onOpen(row.id)}
-            type="button"
-            variant="secondary"
+  const badge = healthBadge(row.provider, health);
+  const status: ConnectionStatus = {
+    label: translate(badge.key),
+    tone: statusTone(badge.tone),
+  };
+  const purpose = purposeKey(row.provider);
+  const title = guided
+    ? translate("settings.connections.row.title", { account: row.account })
+    : translate("settings.connections.other.title", {
+      provider: look.name,
+      account: row.account,
+    });
+  const checked = token !== null
+    ? tokenRowLine(token, translate, formatTime)
+    : guided
+    ? rowLine(row, translate, formatTime)
+    : otherRowLine(row, look.name, translate);
+  const shared = {
+    checked,
+    provider: row.provider,
+    providerName: look.name,
+    purpose: purpose === null ? undefined : translate(purpose),
+    status,
+    testId: `connection-${row.id}`,
+  };
+  const fix = needsToken && canManage
+    ? (
+      <TokenReplaceButton
+        connection={token}
+        onReplaced={onAnnounce}
+        variant="secondary"
+      />
+    )
+    : canManage && leaves
+    ? (
+      <UI.Button
+        disabled={busy}
+        onClick={() => onReconnect(row.id)}
+        type="button"
+        variant="secondary"
+      >
+        {label}
+      </UI.Button>
+    )
+    : null;
+  if (fix !== null) {
+    return (
+      <ConnectionListRow
+        {...shared}
+        actions={fix}
+        title={
+          <RouterLink
+            params={{ connectionId: row.id }}
+            to="/settings/organization/integrations/$connectionId"
           >
-            {label}
-          </UI.Button>
-        )
-        : undefined}
-      identity={
-        <UI.Inline gap="compact">
-          <UI.Avatar alt={look.name} fallback={look.fallback} size="small" />
-          <UI.Text variant="strong">{open}</UI.Text>
-        </UI.Inline>
-      }
-      metadata={token !== null
-        ? tokenRowLine(token, translate, formatTime)
-        : guided
-        ? rowLine(row, translate, formatTime)
-        : otherRowLine(row, look.name, translate)}
-      status={
-        <UI.Badge tone={healthBadge(row.provider, health).tone}>
-          {translate(healthBadge(row.provider, health).key)}
-        </UI.Badge>
-      }
+            {title}
+          </RouterLink>
+        }
+      />
+    );
+  }
+  return (
+    <ConnectionListRow
+      {...shared}
+      href={`/settings/organization/integrations/${row.id}`}
+      manage={canManage || !leaves ? label : undefined}
+      onOpen={() => onOpen(row.id)}
+      title={title}
     />
   );
 }
@@ -566,32 +583,22 @@ function ProviderConnectable(
   const name = say("name");
   const busy = status === "starting" || status === "redirecting";
   return (
-    <UI.Stack data-testid={`provider-row-${slug}`} gap="compact">
-      <UI.ObjectRow
-        aligned
-        actions={canManage
-          ? (
-            <UI.Button
-              aria-label={say("connect")}
-              disabled={busy}
-              loading={status === "starting"}
-              onClick={onConnect}
-              type="button"
-              variant="secondary"
-            >
-              {translate("settings.connections.home.connect")}
-            </UI.Button>
-          )
-          : undefined}
-        identity={
-          <UI.Inline gap="compact">
-            <UI.Avatar alt={name} fallback={name.slice(0, 1)} size="small" />
-            <UI.Text variant="strong">{name}</UI.Text>
-          </UI.Inline>
-        }
-        metadata={say("purpose")}
-      />
-      {status === "redirecting"
+    <ConnectionListRow
+      actions={canManage
+        ? (
+          <UI.Button
+            aria-label={say("connect")}
+            disabled={busy}
+            loading={status === "starting"}
+            onClick={onConnect}
+            type="button"
+            variant="secondary"
+          >
+            {translate("settings.connections.home.connect")}
+          </UI.Button>
+        )
+        : undefined}
+      below={status === "redirecting"
         ? (
           <UI.InlineNotice tone="information">
             {say("redirecting")}
@@ -600,14 +607,19 @@ function ProviderConnectable(
         : status === "failed"
         ? <UI.InlineNotice tone="error">{say("failed")}</UI.InlineNotice>
         : null}
-    </UI.Stack>
+      provider={slug}
+      providerName={name}
+      purpose={say("purpose")}
+      testId={`provider-row-${slug}`}
+      title={name}
+    />
   );
 }
 
 /**
  * A provider this server deploys whose connect flow is not built yet.
  *
- * Shown rather than hidden, so nobody wonders where it is: a neutral badge, one
+ * Shown rather than hidden, so nobody wonders where it is: a neutral status, one
  * line saying why, and Connect disabled and pointing at that line. It wins over
  * "Needs setup" because there is nothing for an administrator to do yet. It goes
  * when the provider's web module stops saying `connectAvailable: false`.
@@ -619,8 +631,7 @@ function ProviderNotYetConnectable(
   const reason = useId();
   const name = translate(`integrations.${slug}.name` as MessageKey);
   return (
-    <UI.ObjectRow
-      aligned
+    <ConnectionListRow
       actions={canManage
         ? (
           <UI.Button
@@ -634,18 +645,19 @@ function ProviderNotYetConnectable(
           </UI.Button>
         )
         : undefined}
-      identity={
-        <UI.Inline gap="compact">
-          <UI.Avatar alt={name} fallback={name.slice(0, 1)} size="small" />
-          <UI.Text variant="strong">{name}</UI.Text>
-        </UI.Inline>
-      }
-      metadata={
+      checked={
         <span id={reason}>
           {translate(`integrations.${slug}.soon` as MessageKey)}
         </span>
       }
-      status={<UI.Badge>{translate("shell.navigation.comingSoon")}</UI.Badge>}
+      provider={slug}
+      providerName={name}
+      purpose={translate(`integrations.${slug}.purpose` as MessageKey)}
+      status={{
+        label: translate("shell.navigation.comingSoon"),
+        tone: "off",
+      }}
+      title={name}
     />
   );
 }
