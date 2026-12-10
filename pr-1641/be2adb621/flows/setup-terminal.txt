@@ -1,0 +1,11 @@
+Script started on 2026-12-10 16:43:34-05:00 [COMMAND="echo "$ pnpm createsuperuser (as: owner@bakery.example)"; node --import ./scripts/node-test/register.mjs tests/helpers/web-auth-seed.ts owner@bakery.example; echo "exit=$?"" <not executed on terminal>]
+$ pnpm createsuperuser (as: owner@bakery.example)
+better-auth: AUTH_PROVIDER_WARN
+(node:381561) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///home/marktripoli/Development/bakery-wt/rig-1426-sign-in-setup-2/packages/persistence/src/index.ts is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to /home/marktripoli/Development/bakery-wt/rig-1426-sign-in-setup-2/packages/persistence/package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+{"email":"owner@bakery.example","organizationId":"8503ef8b-5d12-49cc-9139-6aa0b766b5d8","status":"completed"}
+exit=0
+
+Script done on 2026-12-10 16:43:40-05:00 [COMMAND_EXIT_CODE="0"]
