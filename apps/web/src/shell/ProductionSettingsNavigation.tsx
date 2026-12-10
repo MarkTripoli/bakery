@@ -42,6 +42,11 @@ export const productionAccountRoutes = [
   },
 ] satisfies readonly UI.SectionNavigationItem[];
 
+const memberOrganizationItemIds: ReadonlySet<string> = new Set([
+  "settings-organization-service-accounts",
+  "settings-organization-integrations",
+]);
+
 /** Settings that change the organization for everyone in it. */
 export const productionOrganizationRoutes = [
   {
@@ -168,11 +173,6 @@ export function ProductionSettingsNavigation({
   const api = useBakeryApi();
   const scope = useProtectedScope();
   const session = useSession();
-  // Organization settings change things for everyone in the organization, so a
-  // member without administrator rights sees only the items they may open
-  // there: Service accounts & tokens (a member manages the accounts they
-  // created, and the phone index lists it for them too). While the role is not
-  // known (or cannot be read) the whole group stays, as the design allows.
   const access = useQuery({
     ...effectiveAccessQueryOptions(api, scope),
     enabled: session.status === "authenticated" &&
@@ -182,7 +182,7 @@ export function ProductionSettingsNavigation({
       access.data.role === "admin"
     ? productionOrganizationRoutes
     : productionOrganizationRoutes.filter((item) =>
-      item.id === "settings-organization-service-accounts"
+      memberOrganizationItemIds.has(item.id)
     );
   return (
     <UI.SectionNavigation

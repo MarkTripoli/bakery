@@ -52,12 +52,6 @@ export const Contract: StoryObj = {
           title="Appearance"
         />
       </SettingsContent>
-      <SettingsContent variant="landing">
-        <AuthHeading
-          description="Set up where agents work and your own account."
-          title="Settings"
-        />
-      </SettingsContent>
       <SettingsContent variant="wide">
         <AuthHeading
           description="The computers that run your agents."

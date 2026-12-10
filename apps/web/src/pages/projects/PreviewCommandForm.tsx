@@ -16,6 +16,7 @@ import {
   type PreviewCommandDraft,
   payloadOf,
   portProblem,
+  resetsToDefault,
 } from "./preview-command-state.ts";
 import { useRepositoryPreviewCommand } from "./use-repository-preview-command.ts";
 
@@ -24,6 +25,7 @@ export type PreviewCommandFormProps = Readonly<{
   saved: RepositoryPreviewCommandResponse;
   submitLabel: string;
   onSaved: () => void;
+  onReset: (message: string) => void;
   onCancel: () => void;
   onReload: () => Promise<RepositoryPreviewCommandResponse | undefined>;
   focusPort?: boolean;
@@ -36,6 +38,7 @@ export function PreviewCommandForm(
     saved,
     submitLabel,
     onSaved,
+    onReset,
     onCancel,
     onReload,
     focusPort = false,
@@ -68,9 +71,24 @@ export function PreviewCommandForm(
   const submit = async () => {
     if (disabled) return;
     setSubmitted(true);
-    if (problem !== null || badPort) return;
-    if (!changed) return;
-    if (await writes.save(payloadOf(draft, current), current.version)) {
+    if (problem !== null) {
+      focusAfterPaint(() => document.getElementById(commandId));
+      return;
+    }
+    if (badPort) return;
+    if (!changed) {
+      onSaved();
+      return;
+    }
+    const payload = payloadOf(draft, current);
+    if (await writes.save(payload, current.version)) {
+      if (resetsToDefault(payload, current)) {
+        onReset(
+          translate("projects.repository.preview.toast.reset", {
+            command: current.defaultCommand ?? "",
+          }),
+        );
+      }
       onSaved();
     }
   };
@@ -86,7 +104,8 @@ export function PreviewCommandForm(
 
   const showProblem = problem !== null &&
     (submitted || writes.refusal !== null);
-  const commandHint = current.defaultCommand === null
+  const commandHint = current.defaultCommand === null ||
+      draft.command.trim() !== ""
     ? translate("projects.repository.preview.form.command.help" as never, {
       repository: repositoryLabel,
     })

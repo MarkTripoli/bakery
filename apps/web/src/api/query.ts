@@ -129,6 +129,7 @@ import type {
   PullRequestListResponse,
   QuestionListResponse,
   ReferenceSearchResponse,
+  TaskReferenceListResponse,
   RepositoryEffectiveRulesResponse,
   RepositoryListResponse,
   RepositoryBranchListResponse,
@@ -4541,6 +4542,27 @@ export function referenceSearchQueryOptions(
         }),
       ),
     staleTime: 30_000,
+  });
+}
+
+export function taskReferencesQueryOptions(
+  client: Pick<BakeryApiClient, "listTaskReferences">,
+  scope: ApiScope,
+  taskId: string,
+) {
+  return queryOptions<TaskReferenceListResponse, ApiFailure>({
+    queryKey: protectedQueryKey(scope, "taskReferences.list", { taskId }),
+    queryFn: async ({ signal }) =>
+      unwrap(
+        await client.listTaskReferences({
+          organizationId: requireOrganization(scope),
+          taskId,
+          signal,
+        }),
+      ),
+    enabled: Boolean(scope.organizationId),
+    retry: retryNetworkOnce,
+    staleTime: 60_000,
   });
 }
 

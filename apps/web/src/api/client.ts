@@ -511,6 +511,9 @@ export type ReferenceSearchGroup = ReferenceSearchResponse["groups"][number];
 export type ReferenceSearchItem = ReferenceSearchGroup["items"][number];
 export type ReferenceResolution = ClientOutputMap["ReferenceResolution"];
 export type ResolvedReference = ReferenceResolution["items"][number];
+
+export type TaskReferenceListResponse = ClientOutputMap["TaskReferenceList"];
+export type TaskReferenceItem = TaskReferenceListResponse["items"][number];
 /** Who a skill belongs to: comes with Bakery, the organization's, or one person's own. */
 export type SkillScope = SkillResponse["scope"];
 /** One revision of a skill, draft, published or retired, with its file manifest. */
@@ -1011,6 +1014,11 @@ export type BakeryApiClient = {
      * which the server checks against the caller's membership.
      */
     readonly mediaUrl: (
+      organizationId: string,
+      fileId: string,
+      revision?: number,
+    ) => string;
+    readonly thumbnailUrl: (
       organizationId: string,
       fileId: string,
       revision?: number,
@@ -2749,6 +2757,11 @@ export type BakeryApiClient = {
     readonly urls: readonly string[];
     readonly signal?: AbortSignal;
   }) => Promise<ApiResult<ReferenceResolution>>;
+  readonly listTaskReferences: (options: {
+    readonly organizationId: string;
+    readonly taskId: string;
+    readonly signal?: AbortSignal;
+  }) => Promise<ApiResult<TaskReferenceListResponse>>;
   /** One skill the caller can see. */
   readonly getSkill: (options: {
     readonly organizationId: string;
@@ -5416,6 +5429,13 @@ export function createBakeryApiClient({
         return `${baseUrl.replace(/\/$/, "")}/v1/storage/files/${
           encodeURIComponent(fileId)
         }/content?${query.toString()}`;
+      },
+      thumbnailUrl(org, fileId, revision) {
+        const query = new URLSearchParams({ organizationId: org });
+        if (revision !== undefined) query.set("revision", String(revision));
+        return `${baseUrl.replace(/\/$/, "")}/v1/storage/files/${
+          encodeURIComponent(fileId)
+        }/thumbnail?${query.toString()}`;
       },
       async facts(org, kind, signal) {
         const scoped = createBakeryClient({
@@ -9052,6 +9072,20 @@ export function createBakeryApiClient({
       try {
         const data = await client.actions["references.resolve"](
           { urls: [...options.urls] },
+          { signal: options.signal },
+        );
+        return { ok: true, data };
+      } catch (error) {
+        return failed(error);
+      } finally {
+        organizationId = undefined;
+      }
+    },
+    async listTaskReferences(options) {
+      organizationId = options.organizationId;
+      try {
+        const data = await client.actions["taskReferences.list"](
+          { id: options.taskId },
           { signal: options.signal },
         );
         return { ok: true, data };

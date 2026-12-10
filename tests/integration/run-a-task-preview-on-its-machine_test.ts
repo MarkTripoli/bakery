@@ -3,7 +3,11 @@ import { signSessionCookie } from "../helpers/auth.ts";
 import { recordPreviewCommandDefault } from "../../apps/server/src/modules/projects/preview-command.ts";
 import {
   claimAssignment,
+  eventBody,
+  postWorkerEvent,
+  postWorkerResult,
   type RegisteredWorker,
+  resultBody,
   withWorkerFixture,
   type WorkerAssignment,
 } from "../helpers/worker-execution/scenarios.ts";
@@ -305,6 +309,32 @@ Deno.test("a preview of a run that reported no commit is refused as not ready", 
   });
 });
 
+Deno.test("a preview finds the commit of a run whose workflow groups its steps", async () => {
+  await withWorkerFixture(async (fixture) => {
+    const worker = await registeredWorker(fixture, { slots: 3 });
+    const { seed, repositoryId } = await taskWithRun(fixture, worker);
+    await fixture.pgDatabase.query(
+      `update bakery.workflow_runs
+          set snapshot = jsonb_set(
+            snapshot, '{workflow,normalizedSpec,steps}',
+            '[{"id":"flow","steps":[{"id":"implement","uses":"harness.implement"}]}]'::jsonb
+          )
+        where id = $1`,
+      [seed.runId],
+    );
+    await recordPreviewCommandDefault(
+      fixture.pgDatabase,
+      fixture.organizationId,
+      repositoryId,
+      { command: "pnpm dev", source: "package.json", readable: true },
+    );
+    const started = await startBody(
+      await previewRequest(fixture, seed.taskId, "start"),
+    );
+    assertEquals(started.revision, HEAD);
+  });
+});
+
 Deno.test("a preview of a machine that went quiet reads as failed", async () => {
   await withWorkerFixture(async (fixture) => {
     const worker = await registeredWorker(fixture, { slots: 3 });
@@ -365,5 +395,72 @@ Deno.test("a read-only member cannot start or stop a task's preview", async () =
       [seed.taskId],
     );
     assertEquals(queued.rows.length, 0);
+  });
+});
+
+Deno.test("a preview machine reports that it accepted, started and finished its job", async () => {
+  await withWorkerFixture(async (fixture) => {
+    const worker = await registeredWorker(fixture, { slots: 3 });
+    const { seed, repositoryId } = await taskWithRun(fixture, worker);
+    await recordPreviewCommandDefault(
+      fixture.pgDatabase,
+      fixture.organizationId,
+      repositoryId,
+      { command: "pnpm dev", source: "package.json", readable: true },
+    );
+    const started = await startBody(
+      await previewRequest(fixture, seed.taskId, "start"),
+    );
+    const assignment = await claimAssignment(fixture, worker, {
+      supportedActions: ACTIONS,
+    });
+
+    const acceptedId = crypto.randomUUID();
+    const accepted = await postWorkerEvent(
+      fixture,
+      worker,
+      assignment,
+      eventBody(assignment, acceptedId, "1"),
+      acceptedId,
+    );
+    assertEquals(accepted.status, 200, await accepted.clone().text());
+    const startedId = crypto.randomUUID();
+    const running = await postWorkerEvent(
+      fixture,
+      worker,
+      assignment,
+      eventBody(assignment, startedId, "2", undefined, {
+        eventType: "job.started",
+        payload: {
+          startedAt: "2026-09-20T00:00:02.000Z",
+          workspaceId: crypto.randomUUID(),
+        },
+      }),
+      startedId,
+    );
+    assertEquals(running.status, 200, await running.clone().text());
+    const attempt = await fixture.pgDatabase.query<{ status: string }>(
+      "select status from bakery.job_attempts where id = $1",
+      [assignment.attemptId],
+    );
+    assertEquals(attempt.rows[0].status, "running");
+
+    const finished = await postWorkerResult(
+      fixture,
+      worker,
+      assignment,
+      resultBody(assignment, {
+        localSeq: "3",
+        status: "completed",
+        result: { reason: "stopped" },
+      }),
+      crypto.randomUUID(),
+    );
+    assertEquals(finished.status, 200, await finished.clone().text());
+    const after = await startBody(
+      await previewRequest(fixture, seed.taskId, "get"),
+    );
+    assertEquals(after.id, started.id);
+    assertEquals(after.status, "stopped");
   });
 });

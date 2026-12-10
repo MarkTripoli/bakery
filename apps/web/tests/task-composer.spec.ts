@@ -11,7 +11,7 @@ import {
   mockAuthenticatedSession,
   mockUserPreferences,
 } from "./helpers/mock-session.ts";
-import { still } from "./helpers/stills.ts";
+import { still, wideWindow } from "./helpers/stills.ts";
 import { quietTaskReads } from "./helpers/quiet-task-reads.ts";
 import { expectScene } from "./helpers/scene.ts";
 import { goOffline } from "./helpers/go-offline.ts";
@@ -2608,6 +2608,7 @@ async function mockTargetFile(
     artifactId: null,
     pinned: false,
     contentRemoved: false,
+    thumbnailState: "none",
     canAddFiles: false,
     version: 1,
     updatedAt: "2026-01-04T13:00:00.000Z",
@@ -3820,6 +3821,27 @@ test("a pasted GitHub link becomes a chip that resolves to its title and is sent
     description: "See [ref:1] now",
     references: [{ type: "github.issue", key: "example/web#88" }],
   });
+});
+
+test("a pasted repository link becomes a chip with the repository name and its service icon", async ({ page }) => {
+  await wideWindow(page);
+  const resolving = await mockResolve(page);
+  await startSkillPrompt(page);
+  const editor = field.description(page);
+  await pasteText(page, apiUrl);
+  resolving.release();
+  const chip = editor.getByRole("button", {
+    name: "GitHub repository example/api",
+  });
+  await expect(chip).toContainText("example/api");
+  await expect(chip.locator("svg")).toHaveCount(1);
+  await chip.click();
+  const card = page.getByRole("dialog", {
+    name: "GitHub repository example/api",
+  });
+  await expect(card.getByRole("link", { name: "Open in GitHub" }))
+    .toHaveAttribute("href", apiUrl);
+  await still(page, "composer-link-repository");
 });
 
 test("a link that cannot be read stays a link and does not block Start task", async ({ page }) => {

@@ -15292,6 +15292,31 @@ const transportSchemas = {
       ],
       "description": "Reads the bytes of a storage-tree file at its current version or a named older one, whole (200) or by one HTTP byte range (206), for previews, media playback and downloads of any version."
     },
+    "StorageFileThumbnailQuery": {
+      "fields": [
+        {
+          "name": "revision",
+          "type": "integer",
+          "required": false,
+          "bounds": {
+            "min": 1,
+            "max": 999999999
+          },
+          "description": "Which version's thumbnail to read, by its revision number from storageFileVersions.list; omit it for the file's current version. A revision the file does not have is 404."
+        },
+        {
+          "name": "organizationId",
+          "type": "uuid",
+          "required": false,
+          "description": "Organization that owns the file, as a query parameter for an image src, which cannot send the Bakery-Organization-Id header. Parsed and membership-checked exactly like the header; the header wins when present, and a header and query that differ are refused. Omitting both is SCOPE_REQUIRED."
+        }
+      ],
+      "rules": [
+        "The response is a small JPEG picture of the stored image, served with nosniff and a Content-Security-Policy sandbox. It is 404 for a file the caller cannot read, for a file that does not exist and for a version whose thumbnail is not ready, with the same body in every case.",
+        "A thumbnail is made by the same sandboxed probe that measures the file, so it exists only for images the probe could decode within its size limits."
+      ],
+      "description": "Reads the thumbnail of a storage-tree image at its current version or a named older one, for lists and previews that show a picture without fetching the whole file."
+    },
     "MergeAttemptQuery": {
       "fields": [
         {
@@ -40361,6 +40386,7 @@ const transportSchemas = {
         "version",
         "updatedAt",
         "durationMs",
+        "thumbnailState",
         "madeByStepKey",
         "canAddFiles",
         "runFolder",
@@ -40390,6 +40416,7 @@ const transportSchemas = {
         "version": "integer",
         "updatedAt": "timestamp",
         "durationMs": "integer|null",
+        "thumbnailState": "enum(ready|pending|none)",
         "madeByStepKey": "string|null",
         "canAddFiles": "boolean",
         "runFolder": "enum(runs|run|step)|null",
@@ -40446,6 +40473,7 @@ const transportSchemas = {
         "version": "The entry's optimistic concurrency version; send it as If-Match (bakery_files_write's version) to replace, move, delete or restore it.",
         "updatedAt": "When the entry or its current version last changed.",
         "durationMs": "How long the current version plays, in milliseconds, when the probe measured it; null for anything without a duration.",
+        "thumbnailState": "Whether a thumbnail of the file's current version can be fetched with storageFiles.thumbnail: ready when it exists, pending while the probe has not made it yet, none for folders, for anything that is not a picture the probe can decode, and when the probe gave up.",
         "madeByStepKey": "The key of the run step that made the current version; null when no run step made it.",
         "runFolder": "Which folder of a work item's run output this is: runs holds every run, run holds one run's steps, step holds what one step saved. Null for every other entry.",
         "runNumber": "For a run folder, the run's place among the work item's runs, counted from 1 in the order they started. Null for every other entry.",
