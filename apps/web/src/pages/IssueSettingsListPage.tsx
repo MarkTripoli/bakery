@@ -32,12 +32,6 @@ const BADGE_TONE: Record<
   notReadYet: "neutral",
 };
 
-/**
- * `/tasks/issues/settings`: one row per connected repository, each linking to its
- * issue settings. A repository Bakery has never taken issues from offers "Set
- * up" instead of "Open". Administrators change the settings; everyone else
- * reads the list and is told who can change it.
- */
 export function IssueSettingsListPage() {
   const { translate } = useI18n();
   const api = useBakeryApi();

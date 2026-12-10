@@ -31,10 +31,6 @@ const PAGE_SIZE = 25;
 const BATCHES_PATH = "/tasks/issues/batches";
 const NEW_BATCH_PATH = "/tasks/issues/batches/new";
 
-/**
- * `/tasks/issues/batches`: one row per batch, newest first, for the whole
- * organization or one repository kept in the address.
- */
 export function BatchesListPage() {
   const api = useBakeryApi();
   const scope = useProtectedScope();
