@@ -42,6 +42,7 @@ export type TaskListProps =
   & SemanticNativeProps<Omit<HTMLAttributes<HTMLDivElement>, "title">>
   & {
     title: ReactNode;
+    tabs?: ReactNode;
     toolbar?: ReactNode;
     busy?: boolean;
     summary?: string;
@@ -131,6 +132,7 @@ export function TaskList(
     groups = [],
     onOpen,
     summary,
+    tabs,
     title,
     toolbar,
     ...props
@@ -145,6 +147,7 @@ export function TaskList(
       data-ui-component="taskList"
       data-variant="default"
     >
+      {tabs}
       <h1 className="ui-task-list__title" tabIndex={-1}>{title}</h1>
       {toolbar ? <div className="ui-task-list__toolbar">{toolbar}</div> : null}
       {summary

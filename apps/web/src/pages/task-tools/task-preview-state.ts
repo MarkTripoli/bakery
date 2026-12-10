@@ -2,13 +2,17 @@ import type {
   PreviewStartResponse,
   RepositoryPreviewCommandResponse,
 } from "../../api/client.ts";
-import { effectiveCommandOf } from "../projects/preview-command-state.ts";
+import {
+  type DefaultRead,
+  defaultReadOf,
+  effectiveCommandOf,
+} from "../projects/preview-command-state.ts";
 
 export type PreviewPanel =
   | { readonly kind: "loading" }
   | { readonly kind: "loadFailed" }
   | { readonly kind: "noRepository" }
-  | { readonly kind: "noCommand"; readonly readable: boolean }
+  | { readonly kind: "noCommand"; readonly defaultRead: DefaultRead }
   | { readonly kind: "idle"; readonly command: string }
   | { readonly kind: "starting"; readonly start: PreviewStartResponse }
   | { readonly kind: "ready"; readonly start: PreviewStartResponse }
@@ -51,7 +55,7 @@ export function previewPanelOf(reads: PreviewReads): PreviewPanel {
   }
   const command = effectiveCommandOf(reads.command);
   return command === null
-    ? { kind: "noCommand", readable: reads.command.defaultReadable }
+    ? { kind: "noCommand", defaultRead: defaultReadOf(reads.command) }
     : { kind: "idle", command };
 }
 
@@ -59,6 +63,11 @@ export function pollsWhileStarting(
   start: PreviewStartResponse | null | undefined,
 ): boolean {
   return start?.status === "starting";
+}
+
+export function exitCodeOf(detail: string | null): number | null {
+  const match = /\bcode (\d+)\b/.exec(detail ?? "");
+  return match === null ? null : Number(match[1]);
 }
 
 export function lastLines(text: string, count: number): string {

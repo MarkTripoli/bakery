@@ -13,6 +13,7 @@ export type PreviewCommandStoryScenario =
   | "custom"
   | "none"
   | "unreadable"
+  | "unseen"
   | "error"
   | "offline";
 
@@ -29,6 +30,7 @@ export const storyPreviewCommand = (
     defaultCommand: "pnpm dev",
     defaultSource: "package.json" as const,
     defaultReadable: true,
+    defaultObservedAt: STAMP as string | null,
     port: null,
     updatedAt: null,
     updatedByName: null,
@@ -46,12 +48,14 @@ export const storyPreviewCommand = (
       };
     case "none":
     case "unreadable":
+    case "unseen":
       return {
         ...base,
         commandSource: "none",
         defaultCommand: null,
         defaultSource: null,
-        defaultReadable: scenario !== "unreadable",
+        defaultReadable: scenario === "none",
+        defaultObservedAt: scenario === "unseen" ? null : STAMP,
       };
     default:
       return base;

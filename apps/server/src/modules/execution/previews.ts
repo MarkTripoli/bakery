@@ -127,6 +127,8 @@ export async function workerPreviewProgressRoute(
         failureDetail: input.failureDetail,
         logTail: input.logTail,
         port: input.port,
+        step: input.step,
+        device: input.device,
       });
       if (recorded === "missing") {
         throw new StandardError({ code: "RESOURCE_NOT_FOUND" });

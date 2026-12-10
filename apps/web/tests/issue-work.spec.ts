@@ -103,7 +103,7 @@ for (
         work,
         ...more,
       });
-      await page.goto(`/issues/${uuid(ISSUE.number)}`);
+      await page.goto(`/tasks/issues/${uuid(ISSUE.number)}`);
       await expect(
         page.getByRole("heading", {
           name: "#201 Add invoice export",
@@ -183,7 +183,7 @@ for (
         }],
         work: MERGED,
       });
-      await page.goto(`/issues/${uuid(ISSUE.number)}`);
+      await page.goto(`/tasks/issues/${uuid(ISSUE.number)}`);
       const line = section(page).getByTestId("issue-delivery-line");
       await expect(line).toHaveText("Merged into main");
       await expect(line.getByRole("link")).toHaveCount(1);
@@ -219,7 +219,7 @@ for (
         }],
         work: FINISHED,
       });
-      await page.goto(`/issues/${uuid(ISSUE.number)}`);
+      await page.goto(`/tasks/issues/${uuid(ISSUE.number)}`);
       await expect(
         section(page).getByRole("link", {
           name: "Open pull request #214 on GitHub",
@@ -247,7 +247,7 @@ for (
         }],
         work,
       });
-      await page.goto(`/issues/${uuid(ISSUE.number)}`);
+      await page.goto(`/tasks/issues/${uuid(ISSUE.number)}`);
       await expect(section(page).getByTestId("issue-delivery-line")).toHaveText(
         "The fix and the review disagree about a blocking finding.",
       );
@@ -278,7 +278,7 @@ for (
           },
         }],
       });
-      await page.goto(`/issues/${uuid(ISSUE.number)}`);
+      await page.goto(`/tasks/issues/${uuid(ISSUE.number)}`);
       await expect(page.getByText(/acme\/web · Closed/)).toBeVisible();
       await expect(page.getByText("Stopped", { exact: true })).toHaveCount(0);
       await page.mouse.move(700, 700);
@@ -294,7 +294,7 @@ for (
         }],
         work: ONE_REPOSITORY,
       });
-      await page.goto(`/issues/${uuid(ISSUE.number)}`);
+      await page.goto(`/tasks/issues/${uuid(ISSUE.number)}`);
       const line = section(page).getByTestId("issue-delivery-line");
       await expect(line).toHaveText("Starting");
       await expect(line.getByRole("link")).toHaveCount(0);
@@ -751,7 +751,7 @@ for (
         open: [{ ...ISSUE, number: 0, request: { disposition: "active" } }],
         work: { ...WITH_RUN, issue: 0 },
       });
-      await page.goto(`/issues/${uuid(0)}`);
+      await page.goto(`/tasks/issues/${uuid(0)}`);
       await expect(stopButton(page)).toBeVisible();
       await stopButton(page).click();
       const dialog = page.getByRole("alertdialog");

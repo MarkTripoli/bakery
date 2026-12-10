@@ -15888,6 +15888,79 @@ export const clientManifest = {
       ],
       "organizationContext": "required_authenticated_context",
       "implemented": true
+    },
+    {
+      "group": "Work",
+      "method": "GET",
+      "path": "/v1/tasks/{id}/simulator",
+      "action": "taskSimulator.get",
+      "access": "Developer",
+      "permission": "preview:read",
+      "input": "IdPath",
+      "output": "SimulatorOverview",
+      "event": "",
+      "mcp": "",
+      "idempotency": "read",
+      "errors": [
+        "AUTH_REQUIRED",
+        "AUTH_FORBIDDEN",
+        "RESOURCE_NOT_FOUND",
+        "SCOPE_REQUIRED",
+        "MALFORMED_REQUEST"
+      ],
+      "organizationContext": "required_authenticated_context",
+      "implemented": true
+    },
+    {
+      "group": "Work",
+      "method": "POST",
+      "path": "/v1/tasks/{id}/simulator/start",
+      "action": "taskSimulator.start",
+      "access": "Developer",
+      "permission": "run:write",
+      "input": "IdPath",
+      "output": "SimulatorOverview",
+      "event": "",
+      "mcp": "",
+      "idempotency": "Idempotency-Key required",
+      "errors": [
+        "AUTH_REQUIRED",
+        "AUTH_FORBIDDEN",
+        "RESOURCE_NOT_FOUND",
+        "SCOPE_REQUIRED",
+        "MALFORMED_REQUEST",
+        "UNPROCESSABLE",
+        "STATE_CONFLICT",
+        "IDEMPOTENCY_PAYLOAD_MISMATCH",
+        "IDEMPOTENCY_IN_FLIGHT"
+      ],
+      "organizationContext": "required_authenticated_context",
+      "implemented": true
+    },
+    {
+      "group": "Work",
+      "method": "POST",
+      "path": "/v1/tasks/{id}/simulator/stop",
+      "action": "taskSimulator.stop",
+      "access": "Developer",
+      "permission": "run:control",
+      "input": "IdPath",
+      "output": "SimulatorOverview",
+      "event": "",
+      "mcp": "",
+      "idempotency": "Idempotency-Key required",
+      "errors": [
+        "AUTH_REQUIRED",
+        "AUTH_FORBIDDEN",
+        "RESOURCE_NOT_FOUND",
+        "SCOPE_REQUIRED",
+        "MALFORMED_REQUEST",
+        "STATE_CONFLICT",
+        "IDEMPOTENCY_PAYLOAD_MISMATCH",
+        "IDEMPOTENCY_IN_FLIGHT"
+      ],
+      "organizationContext": "required_authenticated_context",
+      "implemented": true
     }
   ],
   "schemas": {
@@ -23640,6 +23713,9 @@ export const clientManifest = {
             "taskPreview.get",
             "taskPreview.start",
             "taskPreview.stop",
+            "taskSimulator.get",
+            "taskSimulator.start",
+            "taskSimulator.stop",
             "worker.previewProgress"
           ],
           "description": "Exact registered Bakery action name to grant within the selected organization; wildcard and prefix matching are forbidden."
@@ -57886,6 +57962,9 @@ export const clientManifest = {
                   "taskPreview.get",
                   "taskPreview.start",
                   "taskPreview.stop",
+                  "taskSimulator.get",
+                  "taskSimulator.start",
+                  "taskSimulator.stop",
                   "worker.previewProgress"
                 ],
                 "description": "Exact Bakery action name granted to the principal; wildcard and prefix meanings are forbidden."
@@ -86154,6 +86233,9 @@ export const clientManifest = {
             "taskPreview.get",
             "taskPreview.start",
             "taskPreview.stop",
+            "taskSimulator.get",
+            "taskSimulator.start",
+            "taskSimulator.stop",
             "worker.previewProgress"
           ],
           "description": "Exact Bakery action name granted to the principal; wildcard and prefix meanings are forbidden."
@@ -144615,6 +144697,21 @@ export const clientManifest = {
           "type": "boolean",
           "description": "False when package.json could not be read at the latest inspection, so a default may exist that Bakery could not see."
         },
+        "defaultObservedAt": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "date-time",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+              "description": "When Bakery last read the repository files for a default, or null when it never has, so nothing is known about a default yet."
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that the value is unavailable."
+            }
+          ],
+          "description": "RepositoryPreviewCommand.defaultObservedAt may be null in this transport value."
+        },
         "port": {
           "anyOf": [
             {
@@ -144668,6 +144765,7 @@ export const clientManifest = {
         "defaultCommand",
         "defaultSource",
         "defaultReadable",
+        "defaultObservedAt",
         "port",
         "updatedAt",
         "updatedByName"
@@ -146408,6 +146506,46 @@ export const clientManifest = {
           ],
           "description": "starting while the machine checks out the commit, runs the command and finds the port; ready once the preview is registered and open; failed with a failureCode when it could not come up or the machine went away; stopped when a person or the time limit ended it."
         },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "web",
+            "simulator"
+          ],
+          "description": "web for a task's dev-server preview, simulator for the Android emulator started from the Simulator tab."
+        },
+        "step": {
+          "anyOf": [
+            {
+              "type": "string",
+              "enum": [
+                "boot",
+                "install",
+                "open"
+              ],
+              "description": "For a simulator start that is starting, the step it is on: boot, install or open; null otherwise."
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that the value is unavailable."
+            }
+          ],
+          "description": "PreviewStart.step may be null in this transport value."
+        },
+        "device": {
+          "anyOf": [
+            {
+              "type": "string",
+              "maxLength": 65536,
+              "description": "The virtual device a simulator start booted, such as Pixel 9 Android 16; null for a web preview or before the emulator is chosen."
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that the value is unavailable."
+            }
+          ],
+          "description": "PreviewStart.device may be null in this transport value."
+        },
         "failureCode": {
           "anyOf": [
             {
@@ -146419,9 +146557,15 @@ export const clientManifest = {
                 "tunnel_failed",
                 "register_failed",
                 "job_failed",
-                "machine_offline"
+                "machine_offline",
+                "kvm_missing",
+                "emulator_missing",
+                "adb_missing",
+                "avd_missing",
+                "boot_timeout",
+                "emulator_exited"
               ],
-              "description": "Why it failed: the checkout failed, no port was found within 60 seconds, the command exited, the tunnel or the registration failed, the job failed for another reason, or the machine is offline. Null unless status is failed."
+              "description": "Why it failed: the checkout failed, no port was found within 60 seconds, the command exited, the tunnel or the registration failed, the job failed for another reason, or the machine is offline. Null unless status is failed. For a simulator start the code can also name the missing piece: KVM, the Android emulator, adb or the virtual device, a boot that did not finish, or an emulator that exited."
             },
             {
               "type": "null",
@@ -146524,6 +146668,9 @@ export const clientManifest = {
         "taskId",
         "runId",
         "status",
+        "kind",
+        "step",
+        "device",
         "failureCode",
         "failureDetail",
         "logTail",
@@ -146538,7 +146685,321 @@ export const clientManifest = {
         "version"
       ],
       "additionalProperties": false,
-      "description": "One start of a task's live preview: the command Bakery ran on the task's machine, how far it has got and, once it is up, the preview to open. It is private to people who can read the task."
+      "description": "One start of a task's live preview or Android emulator: the command Bakery ran on the task's machine, how far it has got and, once it is up, the preview to open. It is private to people who can read the task."
+    },
+    "SimulatorOverview": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "availability": {
+          "type": "string",
+          "enum": [
+            "ready",
+            "needs_setup",
+            "offline",
+            "other_task",
+            "no_repository",
+            "no_run",
+            "archived"
+          ],
+          "description": "ready when the task's machine can start an emulator now; needs_setup when it has not reported a working emulator; offline when it is not answering; other_task when another task's emulator is running on it; no_repository, no_run or archived when the task has nothing to build an app from."
+        },
+        "setupReason": {
+          "anyOf": [
+            {
+              "type": "string",
+              "enum": [
+                "kvm_missing",
+                "emulator_missing",
+                "adb_missing",
+                "avd_missing",
+                "unreported"
+              ],
+              "description": "When availability is needs_setup, what the machine is missing: KVM, the Android emulator, adb or a virtual device; unreported when the machine has not said. Null otherwise."
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that the value is unavailable."
+            }
+          ],
+          "description": "SimulatorOverview.setupReason may be null in this transport value."
+        },
+        "machineId": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+              "description": "The machine that ran the task's latest run, which the emulator would run on; null when the task has none."
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that the value is unavailable."
+            }
+          ],
+          "description": "SimulatorOverview.machineId may be null in this transport value."
+        },
+        "machineName": {
+          "anyOf": [
+            {
+              "type": "string",
+              "maxLength": 65536,
+              "description": "That machine's name as the organization knows it now; null when machineId is null."
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that the value is unavailable."
+            }
+          ],
+          "description": "SimulatorOverview.machineName may be null in this transport value."
+        },
+        "busyTaskId": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+              "description": "When availability is other_task, the task whose emulator is running there, so the page can link to it when the viewer can read it; null otherwise."
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that the value is unavailable."
+            }
+          ],
+          "description": "SimulatorOverview.busyTaskId may be null in this transport value."
+        },
+        "start": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid",
+                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                  "description": "Stable UUID identifying this start."
+                },
+                "taskId": {
+                  "type": "string",
+                  "format": "uuid",
+                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                  "description": "The task whose preview this is."
+                },
+                "runId": {
+                  "type": "string",
+                  "format": "uuid",
+                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                  "description": "The task's run that the preview shows the work of."
+                },
+                "status": {
+                  "type": "string",
+                  "enum": [
+                    "starting",
+                    "ready",
+                    "failed",
+                    "stopped"
+                  ],
+                  "description": "starting while the machine checks out the commit, runs the command and finds the port; ready once the preview is registered and open; failed with a failureCode when it could not come up or the machine went away; stopped when a person or the time limit ended it."
+                },
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "web",
+                    "simulator"
+                  ],
+                  "description": "web for a task's dev-server preview, simulator for the Android emulator started from the Simulator tab."
+                },
+                "step": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "enum": [
+                        "boot",
+                        "install",
+                        "open"
+                      ],
+                      "description": "For a simulator start that is starting, the step it is on: boot, install or open; null otherwise."
+                    },
+                    {
+                      "type": "null",
+                      "description": "Null indicates that the value is unavailable."
+                    }
+                  ],
+                  "description": "PreviewStart.step may be null in this transport value."
+                },
+                "device": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "maxLength": 65536,
+                      "description": "The virtual device a simulator start booted, such as Pixel 9 Android 16; null for a web preview or before the emulator is chosen."
+                    },
+                    {
+                      "type": "null",
+                      "description": "Null indicates that the value is unavailable."
+                    }
+                  ],
+                  "description": "PreviewStart.device may be null in this transport value."
+                },
+                "failureCode": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "enum": [
+                        "checkout_failed",
+                        "port_not_found",
+                        "command_exited",
+                        "tunnel_failed",
+                        "register_failed",
+                        "job_failed",
+                        "machine_offline",
+                        "kvm_missing",
+                        "emulator_missing",
+                        "adb_missing",
+                        "avd_missing",
+                        "boot_timeout",
+                        "emulator_exited"
+                      ],
+                      "description": "Why it failed: the checkout failed, no port was found within 60 seconds, the command exited, the tunnel or the registration failed, the job failed for another reason, or the machine is offline. Null unless status is failed. For a simulator start the code can also name the missing piece: KVM, the Android emulator, adb or the virtual device, a boot that did not finish, or an emulator that exited."
+                    },
+                    {
+                      "type": "null",
+                      "description": "Null indicates that the value is unavailable."
+                    }
+                  ],
+                  "description": "PreviewStart.failureCode may be null in this transport value."
+                },
+                "failureDetail": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "maxLength": 65536,
+                      "description": "One plain sentence about the failure, such as the exit code of the command; null unless status is failed."
+                    },
+                    {
+                      "type": "null",
+                      "description": "Null indicates that the value is unavailable."
+                    }
+                  ],
+                  "description": "PreviewStart.failureDetail may be null in this transport value."
+                },
+                "logTail": {
+                  "type": "string",
+                  "maxLength": 65536,
+                  "description": "The last output of the dev command, at most 8 KiB, so a person can see why it is slow or why it failed."
+                },
+                "command": {
+                  "type": "string",
+                  "maxLength": 65536,
+                  "description": "The command that was run, as stored when the start was requested."
+                },
+                "port": {
+                  "anyOf": [
+                    {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991,
+                      "description": "The local port found for the dev server, or null while none is found. Never used to reach the preview from outside."
+                    },
+                    {
+                      "type": "null",
+                      "description": "Null indicates that the value is unavailable."
+                    }
+                  ],
+                  "description": "PreviewStart.port may be null in this transport value."
+                },
+                "previewId": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                      "description": "The registered preview to open through the preview access route; null until the status is ready."
+                    },
+                    {
+                      "type": "null",
+                      "description": "Null indicates that the value is unavailable."
+                    }
+                  ],
+                  "description": "PreviewStart.previewId may be null in this transport value."
+                },
+                "revision": {
+                  "type": "string",
+                  "maxLength": 65536,
+                  "description": "The commit the preview runs."
+                },
+                "machineId": {
+                  "type": "string",
+                  "format": "uuid",
+                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                  "description": "The machine running the dev server: the one that ran the task."
+                },
+                "machineName": {
+                  "type": "string",
+                  "maxLength": 65536,
+                  "description": "That machine's name as the organization knows it now."
+                },
+                "createdAt": {
+                  "type": "string",
+                  "format": "date-time",
+                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+                  "description": "UTC timestamp when the start was requested."
+                },
+                "updatedAt": {
+                  "type": "string",
+                  "format": "date-time",
+                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+                  "description": "UTC timestamp of the latest change."
+                },
+                "version": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991,
+                  "description": "Optimistic-concurrency version of the start."
+                }
+              },
+              "required": [
+                "id",
+                "taskId",
+                "runId",
+                "status",
+                "kind",
+                "step",
+                "device",
+                "failureCode",
+                "failureDetail",
+                "logTail",
+                "command",
+                "port",
+                "previewId",
+                "revision",
+                "machineId",
+                "machineName",
+                "createdAt",
+                "updatedAt",
+                "version"
+              ],
+              "additionalProperties": false,
+              "description": "The task's latest emulator start, or null when none was ever requested."
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that the value is unavailable."
+            }
+          ],
+          "description": "SimulatorOverview.start may be null in this transport value."
+        }
+      },
+      "required": [
+        "availability",
+        "setupReason",
+        "machineId",
+        "machineName",
+        "busyTaskId",
+        "start"
+      ],
+      "additionalProperties": false,
+      "description": "What a person can do with the Simulator tab of one task: whether its machine can start an Android emulator now, why not, and the latest emulator start. It is private to people who can read the task."
     }
   }
 } as const;

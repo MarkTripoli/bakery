@@ -10915,7 +10915,7 @@
     {
       "group": "Work",
       "name": "preview_starts",
-      "purpose": "One start of a task's live preview: the dev command queued for the task's machine, how far it got and its failure",
+      "purpose": "One start of a task's live preview or Android emulator: the command queued for the task's machine, how far it got and its failure",
       "fields": [
         {
           "name": "organization_id",
@@ -11017,9 +11017,30 @@
           "nullable": true,
           "references": null,
           "description": "When a person asked to stop it."
+        },
+        {
+          "name": "kind",
+          "type": "text",
+          "nullable": false,
+          "references": null,
+          "description": "web for a dev-server preview or simulator for an Android emulator; web by default."
+        },
+        {
+          "name": "step",
+          "type": "text",
+          "nullable": true,
+          "references": null,
+          "description": "For an emulator start, the step it is on: boot, install or open."
+        },
+        {
+          "name": "device",
+          "type": "text",
+          "nullable": true,
+          "references": null,
+          "description": "For an emulator start, the virtual device it booted."
         }
       ],
-      "constraints": "PRIMARY KEY(id). UNIQUE(organization_id,job_id). At most one live start (queued, starting or ready) per task. Status vocabulary and transitions are enforced in TypeScript.",
+      "constraints": "PRIMARY KEY(id). UNIQUE(organization_id,job_id). At most one live start (queued, starting or ready) per task and kind, and at most one live simulator start per machine. Status vocabulary and transitions are enforced in TypeScript.",
       "scopedReferences": [
         {
           "fields": [
