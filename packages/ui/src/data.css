@@ -2869,7 +2869,6 @@
     background-image: linear-gradient(var(--popover), var(--popover));
     border-block-start: var(--border-default) solid var(--line);
     display: flex;
-    inset-block-end: var(--bottom-nav-h);
     margin-inline: calc(-1 * (var(--space-4) + var(--border-default)));
     padding: var(--space-2) var(--space-4);
     position: sticky;

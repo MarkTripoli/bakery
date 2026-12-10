@@ -987,13 +987,6 @@ a.bakery-application-rail__link:hover {
    bottom tab bar, below it. A frame narrower than its profile (200% zoom)
    wraps the work column under the sidebar instead of overflowing. */
 .bakery-app-shell {
-  --bottom-nav-h: calc(
-    var(--border-default) + var(--space-1) +
-      max(var(--space-1), env(safe-area-inset-bottom)) +
-      var(--space-10) +
-      var(--space-2) +
-      var(--space-0-5)
-  );
   /* The work surface is the surface colour and only the sidebar is canvas
      (UI-CONTRACT.md: white work surface, subtle navigation). */
   background: var(--background);
@@ -3228,4 +3221,16 @@ a.bakery-application-rail__link:hover {
 .bakery-app-shell--rail[data-inspector-width] .bakery-app-shell__inspector {
   box-sizing: border-box;
   flex: 0 0 var(--layout-inspector);
+}
+
+@media (max-width: 743px) {
+  .ui-notification-frame__dock {
+    inset-block-end: calc(
+      var(--border-default) + var(--space-1) +
+        max(var(--space-1), env(safe-area-inset-bottom)) +
+        var(--space-10) +
+        var(--space-2) +
+        var(--space-0-5)
+    );
+  }
 }
