@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import * as UI from "@bakery/ui";
-import type { MessageKey } from "@bakery/i18n";
+import type { MessageKey, Translator } from "@bakery/i18n";
 import type { AgentDefaultChoice } from "../../api/client.ts";
 import { useBakeryApi } from "../../api/context.tsx";
 import {
@@ -24,9 +24,11 @@ const DEFAULT_AGENTS_PATH = "/settings/organization/default-agents";
 type Outcome = "idle" | "changed" | "failed";
 
 export function AnsweringAgentForm(
-  { saveLabel, onSaved }: Readonly<{
+  { saveLabel, onSaved, intro, labelHidden = false }: Readonly<{
     saveLabel: MessageKey;
     onSaved: () => void;
+    intro?: MessageKey;
+    labelHidden?: boolean;
   }>,
 ) {
   const { translate: t, locale } = useI18n();
@@ -39,7 +41,13 @@ export function AnsweringAgentForm(
   const [outcome, setOutcome] = useState<Outcome>("idle");
   const [pending, setPending] = useState(false);
   const agents = agentsByName(options.data?.items ?? [], locale);
-  const value = picked ?? defaults.data?.answering?.agentId ?? "";
+  const firstReady = agents.find((agent) => agent.state === "ready");
+  const current = defaults.data?.answering ?? defaults.data?.answerer ?? null;
+  const preselected =
+    agents.find((agent) =>
+      agent.agentId === current?.agentId && agent.state === "ready"
+    ) ?? firstReady;
+  const value = picked ?? preselected?.agentId ?? "";
   const loading = defaults.data === undefined || options.data === undefined;
   const nobody = !loading && agents.every((agent) => agent.state !== "ready");
   const chosen: AgentDefaultChoice | null =
@@ -97,9 +105,11 @@ export function AnsweringAgentForm(
         : null}
       {nobody ? <UI.Text>{t("tasks.chat.unconfigured.none")}</UI.Text> : (
         <>
+          {intro === undefined ? null : <UI.Text>{t(intro)}</UI.Text>}
           <UI.Combobox
             disabled={loading || pending}
             label={t("tasks.chat.answerer.label")}
+            labelHidden={labelHidden}
             name="answering"
             onChange={(event) => {
               setPicked(event.currentTarget.value);
@@ -110,17 +120,11 @@ export function AnsweringAgentForm(
                 label: t("tasks.chat.unconfigured.loading"),
                 value: "",
               }]
-              : [
-                {
-                  label: t("settings.defaultAgents.notChosen"),
-                  value: "",
-                },
-                ...agents.map((agent) => ({
-                  disabled: agent.state !== "ready",
-                  label: agentOptionLabel(agent, t),
-                  value: agent.agentId,
-                })),
-              ]}
+              : agents.map((agent) => ({
+                disabled: agent.state !== "ready",
+                label: agentOptionLabel(agent, t),
+                value: agent.agentId,
+              }))}
             value={value}
           />
           {chosen !== null && chosen.state !== "ready"
@@ -160,20 +164,22 @@ export function AnsweringAgentForm(
 export function AnsweringAgentChooser(
   { trigger, appearance, saveLabel = "tasks.chat.answerer.save" }: Readonly<{
     trigger: string;
-    appearance: "quiet" | "secondary";
+    appearance: "text" | "secondary";
     saveLabel?: MessageKey;
   }>,
 ) {
   const { translate: t } = useI18n();
   const [open, setOpen] = useState(false);
+  const phone = useShellViewport() === "phone";
   const label = t("tasks.chat.answerer.label");
   const form = (
     <AnsweringAgentForm
+      labelHidden={phone}
       saveLabel={saveLabel}
       onSaved={() => setOpen(false)}
     />
   );
-  if (useShellViewport() === "phone") {
+  if (phone) {
     return (
       <>
         <UI.Button
@@ -221,23 +227,36 @@ export function AnswererHint(
   if (answerer === null) return <>{t("tasks.chat.composer.footnote")}</>;
   return (
     <>
-      {!answerer.model
-        ? t("tasks.chat.answerer.hintNoModel", { agent: answerer.name })
-        : t("tasks.chat.answerer.hint", {
-          agent: answerer.name,
-          model: answerer.model,
-        })}
+      {answerer.model
+        ? hintWithModel(t, answerer.name, answerer.model)
+        : t("tasks.chat.answerer.hintNoModel", { agent: answerer.name })}
       {admin
         ? (
           <>
             {" "}
             <AnsweringAgentChooser
-              appearance="quiet"
+              appearance="text"
               trigger={t("tasks.chat.answerer.change")}
             />
           </>
         )
         : null}
+    </>
+  );
+}
+
+const MODEL_SLOT = "\u0000";
+
+function hintWithModel(t: Translator, agent: string, model: string) {
+  const [before = "", after = ""] = t("tasks.chat.answerer.hint", {
+    agent,
+    model: MODEL_SLOT,
+  }).split(MODEL_SLOT);
+  return (
+    <>
+      {before}
+      <UI.DataText fit variant="identifier">{model}</UI.DataText>
+      {after}
     </>
   );
 }

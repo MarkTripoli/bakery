@@ -186,17 +186,20 @@ export function NoAnsweringAgentNotice(
           <UI.Text variant="strong">
             {t("tasks.chat.unconfigured.title")}
           </UI.Text>
-          <UI.Text>
-            {t(
-              admin
-                ? "tasks.chat.unconfigured.choose"
-                : "tasks.chat.unconfigured.member",
-            )}
-          </UI.Text>
+          {admin && !bar ? null : (
+            <UI.Text>
+              {t(
+                admin
+                  ? "tasks.chat.unconfigured.choose"
+                  : "tasks.chat.unconfigured.member",
+              )}
+            </UI.Text>
+          )}
         </UI.Stack>
         {admin && !bar
           ? (
             <AnsweringAgentForm
+              intro="tasks.chat.unconfigured.choose"
               saveLabel="tasks.chat.unconfigured.save"
               onSaved={() => onAskAgain?.()}
             />

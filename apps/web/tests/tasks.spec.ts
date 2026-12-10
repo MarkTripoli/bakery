@@ -4042,6 +4042,8 @@ function sideChatWorld() {
     release: () => {},
     failOpen: false,
     agents: [DRAFTING, EDITING, OLD_DRAFTER] as AgentChoice[],
+    putMode: "ok" as "ok" | "hold" | "error" | "clash",
+    releasePut: (() => {}) as () => void,
     defaults: {
       writer: null,
       reviewer: null,
@@ -4190,7 +4192,7 @@ async function openChatTab(
     (route) =>
       route.fulfill({ json: { items: world.agents, nextCursor: null } }),
   );
-  await page.route("**/v1/agent-defaults", (route) => {
+  await page.route("**/v1/agent-defaults", async (route) => {
     if (route.request().method() !== "PUT") {
       return route.fulfill({ json: world.defaults });
     }
@@ -4199,6 +4201,49 @@ async function openChatTab(
       ifMatch: route.request().headers()["if-match"],
       body,
     });
+    if (world.putMode === "error") {
+      return route.fulfill({
+        status: 500,
+        contentType: "application/problem+json",
+        json: {
+          type: "about:blank",
+          title: "Internal error",
+          status: 500,
+          code: "INTERNAL_ERROR",
+          detail: "The server could not save the change.",
+          requestId: "00000000-0000-4000-8000-000000000110",
+          traceId: "00000000-0000-4000-8000-000000000111",
+          retryable: false,
+        },
+      });
+    }
+    if (world.putMode === "clash") {
+      world.defaults = {
+        ...world.defaults,
+        answering: DRAFTING,
+        answerer: DRAFTING,
+        version: world.defaults.version + 1,
+      };
+      return route.fulfill({
+        status: 412,
+        contentType: "application/problem+json",
+        json: {
+          type: "about:blank",
+          title: "VERSION_CONFLICT",
+          status: 412,
+          code: "VERSION_CONFLICT",
+          detail: "The server refused the request.",
+          requestId: "00000000-0000-4000-8000-000000000110",
+          traceId: "00000000-0000-4000-8000-000000000111",
+          retryable: false,
+        },
+      });
+    }
+    if (world.putMode === "hold") {
+      await new Promise<void>((resolve) => {
+        world.releasePut = resolve;
+      });
+    }
     const chosen = world.agents.find((agent) =>
       agent.agentId === body.answeringAgentId
     ) ?? null;
@@ -4548,7 +4593,10 @@ test("an administrator chooses the answering agent in the card and the question 
     .toHaveAttribute("href", "/settings/organization/default-agents");
   const choice = panel.getByRole("combobox", { name: "Answering agent" });
   await expect(panel.getByRole("button", { name: "Save and ask again" }))
-    .toBeDisabled();
+    .toBeEnabled();
+  await expect(choice).toHaveValue(DRAFTING.agentId);
+  await expect(choice.getByRole("option", { name: "Not chosen" }))
+    .toHaveCount(0);
   await windowStill(page, "task-chat-no-answerer-admin");
   await choice.selectOption(EDITING.agentId);
   await panel.getByRole("button", { name: "Save and ask again" }).click();
@@ -4570,6 +4618,40 @@ test("an administrator chooses the answering agent in the card and the question 
   await windowStill(page, "task-chat-answered-after-choosing");
 });
 
+test("the card shows saving, a failed save and a change made by someone else", async ({ page }) => {
+  const { world, panel, field } = await openChatTab(page, {
+    role: "admin",
+    answerer: null,
+  });
+  await field.fill("Why did the build fail?");
+  await field.press("Enter");
+  await expect(panel.getByText("Reading the task")).toBeVisible();
+  world.failWithoutAnsweringAgent();
+  const save = panel.getByRole("button", { name: "Save and ask again" });
+  await expect(save).toBeVisible({ timeout: 20_000 });
+  world.putMode = "error";
+  await save.click();
+  await expect(panel.getByText("That didn't save. Try again.")).toBeVisible();
+  await windowStill(page, "task-chat-answerer-save-error");
+  world.putMode = "clash";
+  await save.click();
+  await expect(panel).toContainText(
+    "Default agents were changed by someone else.",
+  );
+  await expect(panel.getByRole("combobox", { name: "Answering agent" }))
+    .toHaveValue(DRAFTING.agentId);
+  await windowStill(page, "task-chat-answerer-version-clash");
+  world.putMode = "hold";
+  await save.click();
+  await expect(panel.getByRole("combobox", { name: "Answering agent" }))
+    .toBeDisabled();
+  await expect(save).toHaveAttribute("aria-busy", "true");
+  await windowStill(page, "task-chat-answerer-saving");
+  world.putMode = "ok";
+  world.releasePut();
+  await expect.poll(() => world.seen.retries).toBe(1);
+});
+
 test("the card says when none of the agents can answer", async ({ page }) => {
   const { world, panel, field } = await openChatTab(page, {
     role: "admin",
@@ -4586,6 +4668,7 @@ test("the card says when none of the agents can answer", async ({ page }) => {
   );
   await expect(panel.getByRole("combobox", { name: "Answering agent" }))
     .toHaveCount(0);
+  await expect(panel).not.toContainText("Choose the agent that answers");
   await expect(panel.getByRole("link", { name: "More in Default agents" }))
     .toBeVisible();
   await windowStill(page, "task-chat-no-answerer-none-usable");
