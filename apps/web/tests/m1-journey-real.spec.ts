@@ -647,31 +647,19 @@ test("P3 worker: Machines UI enrollment, token reveal, worker start, truthful re
   phase(3);
   test.setTimeout(BUDGET.P3);
   const { context, page, api } = await open(browser);
-  await page.goto("/machines/new");
+  await page.goto("/machines/new/by-hand");
   await expect(page.getByTestId("machine-wizard")).toBeVisible();
-  await axeClean(page, "/machines/new");
-  // The enrollment's system and processor must be the ones the worker
-  // registers with: the server refuses a mismatch (it treats x86_64 and x64 as
-  // one). The wizard offers Linux arm64 and Linux x86_64 and chooses neither for
-  // the person, so the journey chooses the row that is the host's own.
-  // BAKERY_M1_ENROLL_VIA_API=1 makes the setup through the API instead and
-  // finishes it on the wizard's own page, so the same steps are proved.
+  await axeClean(page, "/machines/new/by-hand");
   const hostProcessor = process.arch === "arm64" ? "arm64" : "x64";
   const viaWizard = process.env.BAKERY_M1_ENROLL_VIA_API !== "1";
   let enrollmentId: string;
   if (viaWizard) {
     await page.getByLabel("Name").fill("m1-claude-worker");
-    // Nothing is chosen for the person: choose the host's own row.
-    const hostRow = page.getByRole("radio", {
-      name: hostProcessor === "arm64" ? /Linux.*arm64/ : /Linux.*x86_64/,
-    });
-    await hostRow.check({ force: true });
-    await expect(hostRow).toBeChecked();
     const created = page.waitForResponse((response) =>
       new URL(response.url()).pathname === "/v1/worker-enrollments" &&
       response.request().method() === "POST"
     );
-    await page.getByRole("button", { name: "Continue" }).click();
+    await page.getByRole("button", { name: "Show the steps" }).click();
     const response = await created;
     expect(response.request().headers()["idempotency-key"]).toBeTruthy();
     expect(response.status()).toBe(201);
@@ -689,7 +677,7 @@ test("P3 worker: Machines UI enrollment, token reveal, worker start, truthful re
     // The setup code is shown once and was not shown here: new settings cancel
     // this setup and make a replacement. The worker registers with the
     // replacement, so every later step follows the replacement's id, not this one.
-    await page.goto(`/machines/new?finish=${first}`);
+    await page.goto(`/machines/new/by-hand?finish=${first}`);
     const replaced = page.waitForResponse((response) =>
       response.request().method() === "POST" &&
       new URL(response.url()).pathname.startsWith(
@@ -714,8 +702,9 @@ test("P3 worker: Machines UI enrollment, token reveal, worker start, truthful re
   const tokenFile = `${stateDirectory()}/enrollment-token`;
   writeFileSync(tokenFile, `${token}\n`, { mode: 0o600 });
   chmodSync(tokenFile, 0o600);
-  await expect(page.getByText("Waiting for the machine to connect…"))
-    .toBeVisible();
+  await expect(page.getByTestId("machine-add-status")).toHaveText(
+    "Listening for the machine…",
+  );
   // The code is a live credential until the worker registers: mask it.
   if (shots()) {
     mkdirSync(shots(), { recursive: true });
@@ -727,11 +716,10 @@ test("P3 worker: Machines UI enrollment, token reveal, worker start, truthful re
   }
 
   await startWorker();
-  await expect(
-    page.getByText("m1-claude-worker is connected. It found Claude Code."),
-  ).toBeVisible({
-    timeout: 5 * MINUTE,
-  });
+  await expect(page.getByTestId("machine-add-status")).toHaveText(
+    "Needs attention. Open m1-claude-worker",
+    { timeout: 5 * MINUTE },
+  );
   await page.getByRole("button", { name: "Sign in to Claude Code" }).click();
   await expect(page).toHaveURL(
     /\/machines\/[0-9a-f]{8}-[0-9a-f-]{27}(\?signIn=claude)?$/,
