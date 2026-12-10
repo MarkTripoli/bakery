@@ -412,6 +412,7 @@ export async function filesFixture(page: Page, options: FilesOptions = {}) {
     uses: 0,
     /** The revision each content read asked for; null for the current one. */
     contents: [] as (string | null)[],
+    thumbnails: [] as string[],
     /** The query string of each search read. */
     searches: [] as string[],
     /** The query string of each facts read. */
@@ -803,6 +804,20 @@ export async function filesFixture(page: Page, options: FilesOptions = {}) {
     },
   );
   await page.route(
+    (url) => /^\/v1\/storage\/files\/[^/]+\/thumbnail$/.test(url.pathname),
+    (route) => {
+      const fileId = new URL(route.request().url()).pathname.split("/")[4]!;
+      seen.thumbnails.push(fileId);
+      if (fileId === uuid(50)) return route.fulfill({ status: 404 });
+      const png = diagramPng();
+      return route.fulfill({
+        status: 200,
+        body: png,
+        headers: { "content-type": "image/png" },
+      });
+    },
+  );
+  await page.route(
     (url) => /^\/v1\/storage\/files\/[^/]+\/content$/.test(url.pathname),
     (route) => {
       const revision = new URL(route.request().url()).searchParams.get(
@@ -916,7 +931,7 @@ export async function filesFixture(page: Page, options: FilesOptions = {}) {
           },
         });
       }
-      if (fileId === uuid(43)) {
+      if (fileId === uuid(43) || fileId === uuid(51)) {
         // A real picture, wide enough that opening it full size is visible.
         const png = diagramPng();
         return route.fulfill({

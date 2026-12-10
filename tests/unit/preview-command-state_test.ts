@@ -9,6 +9,7 @@ import {
   payloadOf,
   portProblem,
   refusedProblem,
+  resetsToDefault,
 } from "../../apps/web/src/pages/projects/preview-command-state.ts";
 
 const saved = (over: Record<string, unknown> = {}) =>
@@ -100,4 +101,32 @@ test("the server's refusal reasons map to the command problems", () => {
   assertEquals(refusedProblem("preview_command_multiline"), "multiline");
   assertEquals(refusedProblem("other"), null);
   assertEquals(refusedProblem(null), null);
+});
+
+test("clearing a custom command with a default on file resets to the default", () => {
+  const custom = saved({ command: "npm run web", commandSource: "custom" });
+  assertEquals(
+    resetsToDefault(payloadOf({ command: "  ", port: "" }, custom), custom),
+    true,
+  );
+  assertEquals(
+    resetsToDefault(
+      payloadOf({ command: "npm run x", port: "" }, custom),
+      custom,
+    ),
+    false,
+  );
+  assertEquals(
+    resetsToDefault(payloadOf({ command: "", port: "" }, saved()), saved()),
+    false,
+  );
+  const noDefault = saved({
+    command: "npm run web",
+    commandSource: "custom",
+    defaultCommand: null,
+  });
+  assertEquals(
+    resetsToDefault(payloadOf({ command: "", port: "" }, noDefault), noDefault),
+    false,
+  );
 });

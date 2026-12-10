@@ -3343,6 +3343,21 @@ async function openPreviewTab(
   };
 }
 
+test("clearing a custom command in the Preview tab resets it and says so there", async ({ page }) => {
+  const { seen, panel } = await openPreviewTab(page, { command: "custom" });
+  await panel.getByRole("button", { name: "Change the command" }).click();
+  await page.getByRole("textbox", { name: "Command" }).fill("");
+  await expect(page.getByText("Empty uses the default: pnpm dev."))
+    .toBeVisible();
+  await page.getByRole("button", { name: "Save and start" }).click();
+  await expect(panel.getByTestId("preview-command-reset-notice")).toContainText(
+    "Preview command reset to the default, pnpm dev.",
+  );
+  expect(seen.starts).toBe(1);
+  await page.mouse.move(700, 700);
+  await windowStill(page, "task-preview-command-reset-toast");
+});
+
 test("Preview offers the command in force and starts it, then follows the start to ready", async ({ page }) => {
   const { seen, panel, setCurrent } = await openPreviewTab(page, {
     onStart: () =>
@@ -3357,7 +3372,7 @@ test("Preview offers the command in force and starts it, then follows the start 
   await panel.getByRole("button", { name: "Change the command" }).click();
   await expect(page.getByRole("textbox", { name: "Command" })).toBeVisible();
   await expect(page.getByText("Empty uses the default: pnpm dev."))
-    .toBeVisible();
+    .toHaveCount(0);
   await expect(page.getByText("every task in acme/api-service"))
     .toBeVisible();
   await windowStill(page, "task-preview-change-command");

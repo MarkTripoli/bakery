@@ -15,6 +15,12 @@ export const Contract: StoryObj = {
       <MediaPoster kind="folder" label="Footage" />
       <MediaPoster kind="file" label="Notes" />
       <MediaPoster kind="image" label="Diagram" />
+      <MediaPoster kind="file" label="Notes" size="compact" />
+      <MediaPoster
+        kind="image"
+        label="Picture"
+        src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='4' height='4'%3E%3Crect width='4' height='4' fill='%23888'/%3E%3C/svg%3E"
+      />
     </Inline>
   ),
 };

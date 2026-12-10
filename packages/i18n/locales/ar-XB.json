@@ -10355,9 +10355,10 @@
   "tasks.conversation.brief.referenceMissing": "⟪(reference)⟫",
   "tasks.conversation.brief.referencesFailed": "⟪The links and tags in this brief did not load, so it cannot be edited yet.⟫",
   "tasks.conversation.brief.unavailable": "⟪Unavailable⟫",
+  "projects.repository.preview.toast.reset": "⟪Preview command reset to the default, {command}.⟫",
+  "tasks.artifactPane.draftLabel": "⟪Draft⟫",
   "tasks.run.artifacts.heading": "⟪Files from this task⟫",
   "tasks.run.artifact.shownAbove": "⟪Shown above⟫",
   "tasks.conversation.plan.none": "⟪No plan yet⟫",
-  "tasks.changes.summary": "⟪{files, plural, one {# file} other {# files}} changed · {added} lines added, {removed} removed⟫",
-  "tasks.artifactPane.draftLabel": "⟪Draft⟫"
+  "tasks.changes.summary": "⟪{files, plural, one {# file} other {# files}} changed · {added} lines added, {removed} removed⟫"
 }
