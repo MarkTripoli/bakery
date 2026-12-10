@@ -8122,7 +8122,6 @@
   "library.workflow.editor.unlisted.failure.failed": "It could not be saved. Try again in a moment.",
   "library.editor.pathLine": "Step of this workflow",
   "library.editor.pathEnd": "End",
-  "library.editor.version.inUse": "Version {version} is in use",
   "library.editor.version.draft": "Nothing is in use yet",
   "library.editor.publish.nothing": "Nothing to publish",
   "library.editor.publish.nothingBody": "The steps have not changed since this draft was saved, so there is nothing to publish.",

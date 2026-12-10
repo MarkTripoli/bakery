@@ -1097,9 +1097,6 @@ button.ui-outline__main:focus-visible {
   letter-spacing: var(--tracking-eyebrow);
   text-transform: uppercase;
 }
-[data-ui-region="workflow-check"] .ui-status-dot--warning .ui-status-dot__dot {
-  background: var(--warning);
-}
 .ui-canvas-frame[data-variant="fill"] {
   background-color: transparent;
   background-image: radial-gradient(
