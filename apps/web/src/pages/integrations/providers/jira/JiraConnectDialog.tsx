@@ -99,12 +99,11 @@ export function JiraConnectDialog(
       >
         <UI.Stack gap="standard">
           <UI.Text variant="muted">
-            {translate(
-              replacing
-                ? "integrations.jira.dialog.replaceLead"
-                : "integrations.jira.dialog.lead",
-              { site: host },
-            )}
+            {replacing
+              ? translate("integrations.jira.dialog.replaceLead", {
+                site: host,
+              })
+              : translate("integrations.jira.dialog.lead")}
           </UI.Text>
           {failure === null ? null : (
             <UI.InlineNotice

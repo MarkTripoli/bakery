@@ -77,6 +77,7 @@ async function fixture(
     failure: options.failure,
     sent: [] as unknown[],
     answered: 0,
+    listed: 0,
   };
   await mockAuthenticatedSession(page);
   await page.route(
@@ -123,6 +124,7 @@ async function fixture(
       return route.fulfill({ json: connectionBody(state.stored) });
     }
     if (path === "/v1/integration-connections") {
+      state.listed += 1;
       return route.fulfill({
         json: {
           items: state.stored === null ? [] : [connectionBody(state.stored)],
@@ -326,10 +328,11 @@ test("Checking shows while Jira answers, and Cancel discards the result", async 
   await expect(checking).toBeDisabled();
   await expect(dialog.getByLabel("Jira site")).toHaveAttribute("readonly", "");
   await still(page, "jira-checking");
+  const listedBeforeCancel = state.listed;
   await dialog.getByRole("button", { name: "Cancel" }).click();
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await expect.poll(() => state.answered).toBe(1);
-  await page.waitForLoadState("networkidle");
+  await expect.poll(() => state.listed).toBeGreaterThan(listedBeforeCancel);
   await expect(page.getByTestId("jira-announcement")).toHaveCount(0);
   expect(state.sent).toHaveLength(1);
   await page.getByRole("button", { name: "Connect Jira" }).click();
@@ -340,6 +343,9 @@ test("Checking shows while Jira answers, and Cancel discards the result", async 
   }).click();
   await expect(page.getByTestId("jira-announcement")).toContainText(
     "Jira is connected as Ada Lovelace.",
+  );
+  await expect(page.getByTestId("provider-row-jira")).toContainText(
+    "Connected",
   );
 });
 

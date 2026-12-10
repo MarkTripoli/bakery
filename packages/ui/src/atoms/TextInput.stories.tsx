@@ -23,6 +23,10 @@ export const Contract: StoryObj = {
     const disabledId = useId();
     const readonlyId = useId();
     const longCopyId = useId();
+    const monospaceId = useId();
+    const [monospaceValue, setMonospaceValue] = useState(
+      "pnpm --filter web dev",
+    );
     const [defaultValue, setDefaultValue] = useState("you@example.com");
     const [invalidValue, setInvalidValue] = useState("not-an-email");
     return (
@@ -103,6 +107,21 @@ export const Contract: StoryObj = {
             required={false}
             type="email"
             value="reference@example.com"
+          />
+        </Field>
+        <Field htmlFor={monospaceId} label="Command">
+          <TextInput
+            autoComplete="off"
+            disabled={false}
+            id={monospaceId}
+            invalid={false}
+            monospace
+            name="monospace-text"
+            onChange={setMonospaceValue}
+            readOnly={false}
+            required={false}
+            type="text"
+            value={monospaceValue}
           />
         </Field>
         <Field htmlFor={longCopyId} label="Long copy text">

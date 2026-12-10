@@ -65,6 +65,10 @@ import {
   workflowActionCapabilities,
 } from "./action-admission.ts";
 import { hasHeldJobBudgetReservation } from "./budget-admission.ts";
+import {
+  agentBillingMissingUnderSpendLimits,
+  spendLimitsEnforced,
+} from "./spend-limits.ts";
 
 export type RepositoryExecutionPins = {
   repositoryProfileId: string;
@@ -1795,6 +1799,23 @@ async function agentConfigMatchesFrozen(
   if (
     typeof billing.provider !== "string" || typeof billing.model !== "string"
   ) return false;
+  return await wasContinuedTo(transaction, {
+    organizationId: input.organizationId,
+    jobId: input.jobId,
+    provider: billing.provider,
+    model: billing.model,
+  });
+}
+
+async function wasContinuedTo(
+  transaction: PgTransactionClient,
+  pin: {
+    organizationId: string;
+    jobId: string;
+    provider: string | null;
+    model: string;
+  },
+): Promise<boolean> {
   const continued = await transaction.query(
     `select 1
        from bakery.route_continuations continuation
@@ -1802,11 +1823,36 @@ async function agentConfigMatchesFrozen(
          on target.organization_id = continuation.organization_id
         and target.id = continuation.target_route_id
       where continuation.organization_id = $1 and continuation.job_id = $2
-        and target.provider = $3 and target.model = $4
+        and ($3::text is null or target.provider = $3) and target.model = $4
       limit 1`,
-    [input.organizationId, input.jobId, billing.provider, billing.model],
+    [pin.organizationId, pin.jobId, pin.provider, pin.model],
   );
   return continued.rows.length > 0;
+}
+
+async function jobInputMatchesFrozen(
+  transaction: PgTransactionClient,
+  input: {
+    organizationId: string;
+    jobId: string;
+    step: Parameters<typeof actionAndInputFromSnapshot>[0];
+    jobInput: object;
+    frozenInput: object;
+  },
+): Promise<boolean> {
+  const matches = (jobInput: object) =>
+    storedInputMatches(input.step, jobInput, ADMISSION_ADDED_ROOT_KEYS);
+  if (matches(input.jobInput)) return true;
+  const { model } = input.jobInput as { model?: unknown };
+  const pinned = (input.frozenInput as { model?: unknown }).model;
+  return typeof model === "string" && typeof pinned === "string" &&
+    matches({ ...input.jobInput, model: pinned }) &&
+    await wasContinuedTo(transaction, {
+      organizationId: input.organizationId,
+      jobId: input.jobId,
+      provider: null,
+      model,
+    });
 }
 
 /** Replays and claims must recheck the immutable job tuple, not trust arbitrary job JSON. */
@@ -1920,7 +1966,13 @@ export async function admitRepositoryExecutionJob(
       authorized.input === null || typeof authorized.input !== "object" ||
       Array.isArray(authorized.input) ||
       Object.hasOwn(authorized.input, "repositoryProfile") ||
-      !storedInputMatches(step, input, ADMISSION_ADDED_ROOT_KEYS) ||
+      !await jobInputMatchesFrozen(transaction, {
+        organizationId,
+        jobId,
+        step,
+        jobInput: input,
+        frozenInput: authorized.input,
+      }) ||
       !await stepNotesMatchDeliveries(
         transaction,
         organizationId,
@@ -2051,10 +2103,17 @@ export async function admitRepositoryExecutionJob(
   assertActionAgentPolicy(
     requiredCapabilities,
     frozenAgent?.config ?? null,
+    await agentBillingMissingUnderSpendLimits(
+      transaction,
+      organizationId,
+      requiredCapabilities,
+      frozenAgent,
+    ),
   );
   if (
     options.enqueue && requiredCapabilities.includes("model") &&
-    !await hasHeldJobBudgetReservation(transaction, organizationId, jobId)
+    !await hasHeldJobBudgetReservation(transaction, organizationId, jobId) &&
+    await spendLimitsEnforced(transaction, organizationId)
   ) {
     throw new StandardError({
       code: "STATE_CONFLICT",

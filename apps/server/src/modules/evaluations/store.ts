@@ -29,6 +29,7 @@ import { ModelScorerConfig } from "@bakery/contracts/model-scorer-config";
 import {
   appendDomainEvent,
   type PgTransactionClient,
+  spendLimitsEnforced,
 } from "@bakery/persistence";
 import { requireWorkTransaction } from "../work/work-transaction.ts";
 import type { RunEnvironment } from "../work/run-environment.ts";
@@ -179,7 +180,12 @@ async function loadScorerAgent(
   if (config.data.harness !== scorer.harness) {
     return { ok: false, reason: "model_scorer_agent_harness_mismatch" };
   }
-  if (config.data.billing?.model !== scorer.model) {
+  const billedModel = config.data.billing?.model;
+  if (
+    billedModel === undefined
+      ? await spendLimitsEnforced(tx, organizationId)
+      : billedModel !== scorer.model
+  ) {
     return { ok: false, reason: "model_scorer_agent_model_mismatch" };
   }
   return { ok: true, config: config.data };
@@ -632,7 +638,8 @@ export async function createBatch(context: ActionContext, input: BatchCreate) {
   if (problem !== null) unprocessable(problem.field, problem.reason);
   if (
     scorerRows.rows.some((s) => s.evaluator_type === "model") &&
-    !(Number(input.budgetLimitUsd ?? 0) > 0)
+    !(Number(input.budgetLimitUsd ?? 0) > 0) &&
+    await spendLimitsEnforced(tx, organizationId)
   ) unprocessable("budgetLimitUsd", "model_scorer_budget_required");
   const scorers: ScorerPin[] = scorerRows.rows
     .map((s) => ({
@@ -1533,13 +1540,18 @@ export async function scoreBatchChunk(
       budgetPolicyUsable(dispatch.budgetPolicy)
     ? dispatch.budgetPolicy
     : undefined;
+  const modelPending = pending.rows.some((r) =>
+    r.role === "candidate" && r.evaluator_type === "model"
+  );
+  const scoresModels = policy !== undefined ||
+    (modelPending && !await spendLimitsEnforced(tx, organizationId));
   for (const result of pending.rows) {
     const step = localRunStep({
       role: result.role,
       evaluatorType: result.evaluator_type,
     });
     if (
-      policy !== undefined && result.role === "candidate" &&
+      scoresModels && result.role === "candidate" &&
       result.evaluator_type === "model"
     ) {
       await dispatchModelScore(tx, {
@@ -1625,7 +1637,7 @@ async function dispatchModelScore(
     batchId: string;
     runId: string;
     result: RunRow;
-    policy: BudgetPolicy;
+    policy: BudgetPolicy | undefined;
   }>,
 ) {
   const { organizationId, runId, result } = options;
@@ -1668,6 +1680,7 @@ async function dispatchModelScore(
     outputArtifactVersionId: outputVersionId,
     rubric: scorer.data.rubric,
     outputSchema: MODEL_SCORE_OUTPUT_SCHEMA,
+    ...(agent.config.billing === undefined ? { model: scorer.data.model } : {}),
   };
   const step = (await tx.query<{ id: string }>(
     `insert into bakery.run_steps (

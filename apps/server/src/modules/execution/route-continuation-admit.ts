@@ -6,72 +6,19 @@ import {
   appendAudit,
   appendDomainEvent,
   nextAggregateVersion,
+  spendLimitsEnforced,
 } from "@bakery/persistence";
+import type { PgTransactionClient } from "../../platform/database.ts";
 import { postgresErrorCode } from "../../platform/postgres-errors.ts";
 import { requireWorkTransaction } from "../work/work-transaction.ts";
 import {
   type CandidateRouteRow,
   ineligibleReason,
   jobBillingRoute,
+  readRouteAccount,
   readRoutePricing,
+  TERMINAL_JOB_STATUSES,
 } from "./route-continuations.ts";
-
-/**
- * `routeContinuations.admit` (#26 slice 6b/6c): continue one stalled step on
- * another route, with exactly one winner however many submissions race.
- *
- * ## What a continuation changes, and why it is one transaction
- *
- * The runtime consumes a job's harness and `billing` (provider, model, billing
- * route, account, pricing snapshot) and nothing about a route's endpoint, so a
- * continuation only does anything when the *pin* changes. Moving the pin has three
- * parts that are wrong apart:
- *
- * - the old producer must stop (the live attempt is fenced: `lost`, and the job's
- *   fence advances, so its next heartbeat, event or result is `LEASE_FENCED`),
- * - the job must be claimable again on the new pin (`queued`, and the pin written),
- * - the step's budget reservation must describe the new pin, or the new attempt's
- *   usage would fail settlement against an intent for a provider it never used.
- *
- * Each is wrong without the others: a requeued job on its old pin runs on the route
- * that is down, and a changed pin under the old reservation cannot be settled. So
- * they happen together, under the same locks, or not at all.
- *
- * ## The reservation is re-priced in place, not replaced
- *
- * The step keeps its one intent and its two reservations; only the identity columns
- * move (provider, model, billing account and route, pricing snapshot). The dedupe
- * key does not change, so claim, settlement and the reconcile sweeps are untouched,
- * and nothing is left held for a release path to find. The amounts do not change
- * either, so no account's `reserved_usd` moves: the invariant a test pins.
- *
- * That is only sound while nothing has been spent, so it is only done then. A call
- * that was bound (dispatched), a usage record, or a live external effect means spend
- * may be in flight: that is `spend_in_flight`, nothing is committed, and the
- * existing provider-receipt reconciliation settles it, after which the choice can be
- * offered again. Unknown usage stays reserved and reconcilable.
- *
- * ## Refusals commit nothing
- *
- * Every refusal below is a thrown error before or instead of a write, and the whole
- * transaction rolls back, so a stale or refused submission leaves no trace. Each is
- * named so a person can be told what changed:
- *
- * - `PRECONDITION_FAILED`: the run changed since the offer,
- * - `run_not_active`, `incident_not_current`, `step_not_pinned_to_route`,
- * - `target_route_not_active`, `target_different_harness`, `target_route_open`,
- *   `target_pin_unchanged`, `target_pricing_unavailable`,
- * - `awaiting_reconciliation`, `cancel_requested`, `attempt_budget_exhausted`,
- * - `job_not_funded`, `spend_in_flight`, `already_continued`.
- *
- * ## Lock order
- *
- * Attempts, then jobs, then the run. The worker cancel path locks an attempt before
- * its job, and the no-attempt cancel locks jobs before the run, so this order
- * agrees with both and cannot deadlock against either. Everything is re-read under
- * its lock: a cancel that won the race is seen as `cancel_requested` or a terminal
- * run, and loses nothing.
- */
 
 type Admit = z.output<typeof contractSchemas.RouteContinuationAdmit>;
 type Admitted = z.output<typeof contractSchemas.RouteContinuation>;
@@ -84,7 +31,6 @@ const TERMINAL_RUN_STATUSES = [
   "blocked",
   "needs_human",
 ];
-const TERMINAL_JOB_STATUSES = ["completed", "failed", "canceled"];
 const LIVE_ATTEMPT_STATUSES = ["leased", "running", "canceling"];
 const LIVE_EFFECT_STATUSES = ["prepared", "submitted", "uncertain"];
 const POSTGRES_UNIQUE_VIOLATION = "23505";
@@ -100,6 +46,7 @@ type JobRow = {
   cancel_requested_at: Date | string | null;
   billing: Record<string, unknown> | null;
   agent_config: Record<string, unknown> | null;
+  input: Record<string, unknown> | null;
   installation_reservation_id: string | null;
 };
 
@@ -117,6 +64,20 @@ function pinOf(billing: Record<string, unknown>): Pin {
     billingRoute: billing.billingRoute as Pin["billingRoute"],
     billingAccountId: String(billing.billingAccountId),
   };
+}
+
+async function billingIdentityOf(
+  transaction: PgTransactionClient,
+  organizationId: string,
+  route: RouteRow,
+): Promise<string> {
+  const account = await readRouteAccount(
+    transaction,
+    organizationId,
+    route.provider_account_id,
+  );
+  if (!account) throw refuse("step_not_pinned_to_route");
+  return account.billing_identity;
 }
 
 export async function admitRouteContinuation(
@@ -148,7 +109,7 @@ export async function admitRouteContinuation(
   )).rows;
   const jobs = (await transaction.query<JobRow>(
     `select j.id, j.status, j.current_fence, j.max_attempts,
-            j.cancel_requested_at, j.billing, j.agent_config,
+            j.cancel_requested_at, j.billing, j.agent_config, j.input,
             j.installation_reservation_id
        from bakery.jobs as j
        join bakery.run_steps as s
@@ -213,11 +174,14 @@ export async function admitRouteContinuation(
   //    offer is stale.
   const moving = jobs.filter((job) => {
     if (TERMINAL_JOB_STATUSES.includes(job.status)) return false;
+    if (job.agent_config?.harness !== source.harness) return false;
     const billing = job.billing;
-    if (billing === null) return false;
+    if (billing === null) {
+      return source.billing_route === "subscription" &&
+        job.input?.model === source.model;
+    }
     return billing.provider === source.provider &&
       billing.model === source.model &&
-      job.agent_config?.harness === source.harness &&
       jobBillingRoute(source.billing_route) === billing.billingRoute;
   });
   if (moving.length === 0) throw refuse("step_not_pinned_to_route");
@@ -237,12 +201,17 @@ export async function admitRouteContinuation(
   const reason = ineligibleReason(target, source.harness);
   if (reason !== null) throw refuse(`target_${reason}`);
 
-  // The target's pin: its provider and model, the billing identity of its account,
-  // and the pricing snapshot an active price exists for. No account, no price, or a
-  // billing route a job cannot carry, and the step has nothing trustworthy to be
-  // priced against.
+  const enforced = await spendLimitsEnforced(transaction, organizationId);
+  const needsPrice = enforced ||
+    moving.some((job) => job.installation_reservation_id !== null);
   const pricing = await readRoutePricing(transaction, organizationId, target);
-  if (pricing === null) throw refuse("target_pricing_unavailable");
+  if (
+    pricing === null || (needsPrice && pricing.snapshot === null) ||
+    (pricing.billingRoute !== "subscription" &&
+      moving.some((job) => job.billing === null))
+  ) {
+    throw refuse("target_pricing_unavailable");
+  }
   const { billingRoute: targetRoute, account, snapshot } = pricing;
 
   // 6. Every job to move, checked before any is touched.
@@ -253,7 +222,7 @@ export async function admitRouteContinuation(
       throw refuse("awaiting_reconciliation");
     }
     if (job.cancel_requested_at !== null) throw refuse("cancel_requested");
-    if (job.installation_reservation_id === null) {
+    if (enforced && job.installation_reservation_id === null) {
       throw refuse("job_not_funded");
     }
     const mine = attempts.filter((attempt) => attempt.job_id === job.id);
@@ -263,6 +232,18 @@ export async function admitRouteContinuation(
     // The live attempt becomes terminal, and the new attempt needs a free one.
     if (mine.length >= job.max_attempts) {
       throw refuse("attempt_budget_exhausted");
+    }
+
+    const effects = await transaction.query(
+      `select 1 from bakery.external_effects
+        where organization_id = $1 and run_step_id = $2 and status = any($3::text[])
+        limit 1`,
+      [organizationId, value.runStepId, LIVE_EFFECT_STATUSES],
+    );
+    if (job.installation_reservation_id === null) {
+      if (effects.rows.length > 0) throw refuse("spend_in_flight");
+      plans.push({ job, live, intentId: null });
+      continue;
     }
 
     const intent = (await transaction.query<{
@@ -294,14 +275,6 @@ export async function admitRouteContinuation(
         where organization_id = $1 and budget_reservation_id = $2 limit 1`,
       [organizationId, job.installation_reservation_id],
     );
-    const effects = await transaction.query(
-      `select 1 from bakery.external_effects
-        where organization_id = $1 and run_step_id = $2 and status = any($3::text[])
-        limit 1`,
-      [organizationId, value.runStepId, LIVE_EFFECT_STATUSES],
-    );
-    // Nothing may have been spent or be in flight: the reservation is held, its call
-    // was never dispatched, no usage was recorded, and no effect is live.
     const unspent = intent.status === "held" && reservations.length > 0 &&
       reservations.every((reservation) => reservation.status === "held") &&
       intent.call_status === "pending" && intent.provider_call_id === null &&
@@ -315,11 +288,24 @@ export async function admitRouteContinuation(
     model: target.model,
     billingRoute: targetRoute,
     billingAccountId: account.billing_identity,
-    pricingMetadataSnapshot: snapshot.pricing_metadata_snapshot,
+    ...(snapshot === null
+      ? {}
+      : { pricingMetadataSnapshot: snapshot.pricing_metadata_snapshot }),
   });
   const firstPlan = plans[0]!;
-  const previousPin = pinOf(firstPlan.job.billing!);
-  const newPin = pinOf(newPinFor(firstPlan.job.billing!));
+  const newPin = pinOf(newPinFor(firstPlan.job.billing ?? {}));
+  const previousPin = firstPlan.job.billing === null
+    ? {
+      provider: source.provider,
+      model: source.model,
+      billingRoute: "subscription" as const,
+      billingAccountId: await billingIdentityOf(
+        transaction,
+        organizationId,
+        source,
+      ),
+    }
+    : pinOf(firstPlan.job.billing);
   if (
     previousPin.provider === newPin.provider &&
     previousPin.model === newPin.model &&
@@ -352,25 +338,36 @@ export async function admitRouteContinuation(
       );
       if (requeued.rowCount !== 1) throw refuse("spend_in_flight");
     }
-    const billing = newPinFor(job.billing!);
-    const intentUpdated = await transaction.query(
-      `update bakery.budget_action_intents
+    if (job.billing === null) {
+      await transaction.query(
+        `update bakery.jobs
+            set input = jsonb_set(input, '{model}', to_jsonb($3::text)),
+                updated_at = clock_timestamp(), version = version + 1
+          where organization_id = $1 and id = $2`,
+        [organizationId, job.id, target.model],
+      );
+      continue;
+    }
+    const billing = newPinFor(job.billing);
+    if (intentId !== null) {
+      const intentUpdated = await transaction.query(
+        `update bakery.budget_action_intents
           set provider = $3, billing_account_id = $4, model = $5,
               billing_route = $6, pricing_metadata_snapshot = $7,
               updated_at = clock_timestamp(), version = version + 1
         where organization_id = $1 and id = $2 and status = 'held'`,
-      [
-        organizationId,
-        intentId,
-        target.provider,
-        account.billing_identity,
-        target.model,
-        targetRoute,
-        snapshot.pricing_metadata_snapshot,
-      ],
-    );
-    const callUpdated = await transaction.query(
-      `update bakery.provider_call_intents
+        [
+          organizationId,
+          intentId,
+          target.provider,
+          account.billing_identity,
+          target.model,
+          targetRoute,
+          snapshot!.pricing_metadata_snapshot,
+        ],
+      );
+      const callUpdated = await transaction.query(
+        `update bakery.provider_call_intents
           set provider = $3, billing_account_id = $4, model = $5,
               billing_type = $6, pricing_snapshot_id = $7,
               pricing_metadata_snapshot = $8,
@@ -380,19 +377,20 @@ export async function admitRouteContinuation(
           and id = (select provider_call_intent_id
                       from bakery.budget_action_intents
                      where organization_id = $1 and id = $2)`,
-      [
-        organizationId,
-        intentId,
-        target.provider,
-        account.billing_identity,
-        target.model,
-        targetRoute,
-        snapshot.id,
-        snapshot.pricing_metadata_snapshot,
-      ],
-    );
-    if (intentUpdated.rowCount !== 1 || callUpdated.rowCount !== 1) {
-      throw refuse("spend_in_flight");
+        [
+          organizationId,
+          intentId,
+          target.provider,
+          account.billing_identity,
+          target.model,
+          targetRoute,
+          snapshot!.id,
+          snapshot!.pricing_metadata_snapshot,
+        ],
+      );
+      if (intentUpdated.rowCount !== 1 || callUpdated.rowCount !== 1) {
+        throw refuse("spend_in_flight");
+      }
     }
     await transaction.query(
       `update bakery.jobs
@@ -470,7 +468,7 @@ export async function admitRouteContinuation(
       newProvider: newPin.provider,
       newModel: newPin.model,
       newBillingAccountId: newPin.billingAccountId,
-      pricingSnapshotId: snapshot.id,
+      pricingSnapshotId: snapshot?.id ?? null,
       jobsMoved: plans.length,
     },
   });

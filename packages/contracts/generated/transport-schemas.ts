@@ -789,7 +789,7 @@ const transportSchemas = {
           "description": "SHA-256 digest that identifies the exact immutable agent version content."
         }
       ],
-      "configSchema": "AgentConfig: bounded immutable JSON with required harness (pi|claude_code|codex|mastra), BillingConfig billing for model actions, allowedCapabilities string[]<=100 and validated prompt/skill bindings. Reject unknown keys.",
+      "configSchema": "AgentConfig: bounded immutable JSON with required harness (pi|claude_code|codex|mastra), BillingConfig billing for model actions while the organization enforces spend limits, allowedCapabilities string[]<=100 and validated prompt/skill bindings. Reject unknown keys.",
       "description": "Publishes a new immutable version of an agent definition, fixed by a monotonic revision number and a content digest; its execution config cannot change once created."
     },
     "AgentVersionActivate": {
@@ -1478,7 +1478,7 @@ const transportSchemas = {
             "min": 0,
             "max": 200
           },
-          "description": "Per-run budget in USD for each run this automation version starts, as on a run; defaults to 0, which a workflow with a model step refuses at start."
+          "description": "Per-run budget in USD for each run this automation version starts, as on a run; defaults to 0, which a workflow with a model step refuses at start while the organization enforces spend limits."
         },
         {
           "name": "brief",
@@ -2215,7 +2215,7 @@ const transportSchemas = {
             "min": 0,
             "max": 200
           },
-          "description": "Ceiling in USD on the single parent budget reservation that covers this run's target execution and every scorer, including provider retries."
+          "description": "Ceiling in USD on the single parent budget reservation that covers this run's target execution and every scorer, including provider retries; the reservation exists while the organization enforces spend limits."
         }
       ],
       "description": "Starts one evaluator run against a pinned dataset/suite manifest; results are recorded under this run's identity so retries and comparisons stay reproducible."
@@ -4165,7 +4165,7 @@ const transportSchemas = {
             "min": 0,
             "max": 200
           },
-          "description": "Maximum execution budget for this run, in US dollars; inclusive cap 200.000000 with up to six decimal places. New spend stops once the cap is reached and admission is refused with `BUDGET_CAP_EXCEEDED` if it cannot be reserved."
+          "description": "Maximum execution budget for this run, in US dollars; inclusive cap 200.000000 with up to six decimal places. While the organization enforces spend limits, new spend stops once the cap is reached and admission is refused with `BUDGET_CAP_EXCEEDED` if it cannot be reserved."
         },
         {
           "name": "inputs",
@@ -14670,7 +14670,7 @@ const transportSchemas = {
             "min": 1,
             "max": 20
           },
-          "description": "Stop after this many issues have been merged. Required: a batch without all three limits is refused."
+          "description": "Stop after this many issues have been merged. Required: a batch without it is refused."
         },
         {
           "name": "maxHours",
@@ -14685,12 +14685,12 @@ const transportSchemas = {
         {
           "name": "maxSpendUsd",
           "type": "decimal",
-          "required": true,
+          "required": false,
           "bounds": {
             "min": 0,
             "max": 4000
           },
-          "description": "Stop starting new issues once this much has been spent across the batch's issues. Checked before each new issue starts, so one running issue can go over it."
+          "description": "Stop starting new issues once this much has been spent across the batch's issues. Checked before each new issue starts, so one running issue can go over it. Required while the organization enforces spend limits; leave it out for a batch with no spend limit."
         },
         {
           "name": "continueMode",
@@ -14704,7 +14704,7 @@ const transportSchemas = {
         }
       ],
       "rules": [
-        "all of maxIssues, maxHours, maxSpendUsd and continueMode are required",
+        "maxIssues, maxHours and continueMode are required; maxSpendUsd is required while the organization enforces spend limits",
         "one live batch per repository"
       ],
       "description": "Starts a bounded run of issues in one repository. It stops at whichever of the three limits it reaches first, and never skips a plan or merge approval the repository requires."
@@ -15840,6 +15840,16 @@ const transportSchemas = {
           "type": "json",
           "required": true,
           "description": "JSON-schema subset (type, required, properties, items) the judge's structured answer must satisfy. The server validates the answer against it and records the attempt as unscored when it does not match."
+        },
+        {
+          "name": "model",
+          "type": "string",
+          "required": false,
+          "bounds": {
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "description": "Model the judge runs when the agent version has no billing policy; the model of a billing policy always wins over it."
         }
       ]
     },
@@ -17296,6 +17306,20 @@ const transportSchemas = {
         "Replaces both choices. Admin only. Idempotency-Key required; If-Match with the current version once defaults were saved. A newly chosen agent must be turned on, with an active version that can pay for a model, otherwise UNPROCESSABLE at that field; an unchanged choice is kept even if the agent has since been turned off. The change is audited as agentDefaults.put."
       ],
       "description": "The organization's default agents for work that has no repository."
+    },
+    "SpendSettingsPut": {
+      "fields": [
+        {
+          "name": "enforceLimits",
+          "type": "boolean",
+          "required": true,
+          "description": "True to require a billing policy, a price and a budget reservation before model work runs; false to run model work without any of them."
+        }
+      ],
+      "rules": [
+        "Admin only. Idempotency-Key required; If-Match with the current version once the setting was saved. The change is audited as spendSettings.put."
+      ],
+      "description": "Turns the organization's spend limits on or off."
     },
     "SandboxProviderListQuery": {
       "fields": [
@@ -29740,7 +29764,7 @@ const transportSchemas = {
         "cancel": "How the action stops: immediately, cooperatively, or cooperatively behind a fence.",
         "retry": "Retry policy of the action.",
         "effectPolicy": "What kind of external effect the action may produce.",
-        "modelBillingRequired": "Whether the action needs an agent version with a billed model; true exactly when capabilities include model. Model and billing come only from the resolved agent version."
+        "modelBillingRequired": "Whether the action needs an agent version with a billed model while the organization enforces spend limits; true exactly when capabilities include model. Model and billing come only from the resolved agent version."
       },
       "fieldBounds": {
         "version": {
@@ -29782,7 +29806,7 @@ const transportSchemas = {
         "revision": "Revision number of the bound agent version, or null when unbound.",
         "digest": "Content digest of the bound agent version as 64 lowercase hexadecimal characters without a prefix, or null when unbound.",
         "requiredCapabilities": "Capabilities the step's action requires of its agent.",
-        "modelBillingRequired": "Whether the step's action needs an agent version with a billed model."
+        "modelBillingRequired": "Whether the step's action needs an agent version with a billed model while the organization enforces spend limits."
       },
       "fieldBounds": {
         "revision": {
@@ -38317,7 +38341,7 @@ const transportSchemas = {
         "harness": "Harness path the target route executes on; always the step's own harness: pi, claude_code, codex or mastra.",
         "billingRoute": "Billing route the target route's spend follows: subscription, api_metered or local.",
         "health": "The target route's current circuit state. Degraded (still serves some work) and unverified (no inference proof yet) routes are listed with their health, so a person sees how much to trust a target before choosing it.",
-        "priced": "True when Bakery has an active price for this route's provider, model, account and billing route. A continuation onto an unpriced route is refused with target_pricing_unavailable, so a page shows it as not choosable.",
+        "priced": "True when a continuation onto this route is not refused with target_pricing_unavailable, so a page shows a false one as not choosable. When the organization enforces spend limits that needs an active price for this route's provider, model, account and billing route; otherwise it needs only an account and a billing route a job can carry.",
         "estimatedIncrementalCost": "Estimated extra spend in USD of continuing the step on this route, or null when unknown. Null is never free: Bakery has no forecast yet of how many tokens a step has left, so no route is estimated today."
       }
     },
@@ -39212,7 +39236,8 @@ const transportSchemas = {
         "finishReason",
         "finishedAt",
         "stoppedBy",
-        "waitingOn"
+        "waitingOn",
+        "maxSpendUsd"
       ],
       "fieldTypes": {
         "id": "uuid",
@@ -39249,7 +39274,7 @@ const transportSchemas = {
         "startedBy": "The person who started it; their authority is re-checked before every issue.",
         "maxIssues": "Limit: issues to merge.",
         "maxHours": "Limit: hours before nothing new starts.",
-        "maxSpendUsd": "Limit: dollars before nothing new starts.",
+        "maxSpendUsd": "Limit: dollars before nothing new starts; null for a batch with no spend limit.",
         "continueMode": "carry_on or ask_first.",
         "state": "running, waiting (for a person), paused, stopping or finishing (the current issue ends, nothing new starts), finished or stopped.",
         "pauseReason": "Why it is paused: paused_by_person or the named finding of the supervisor; null otherwise.",
@@ -39353,7 +39378,8 @@ const transportSchemas = {
       "fields": [
         "items",
         "nextCursor",
-        "smallestSpendUsd"
+        "smallestSpendUsd",
+        "spendRequired"
       ],
       "nullableFields": [
         "nextCursor",
@@ -39362,13 +39388,15 @@ const transportSchemas = {
       "fieldTypes": {
         "items": "BatchStartableIssue[]",
         "nextCursor": "string",
-        "smallestSpendUsd": "decimal"
+        "smallestSpendUsd": "decimal",
+        "spendRequired": "boolean"
       },
       "description": "The issues a batch in one repository would take now, in the order it takes them, and the smallest spend limit that can start one issue. Returned by `GET /v1/batches/startable`. `nextCursor: null` marks the last page; there are no page numbers or offsets.",
       "fieldDescriptions": {
         "items": "The startable issues on this page, lowest issue number first.",
         "nextCursor": "Opaque cursor for the next page, or null on the last page.",
-        "smallestSpendUsd": "The least a batch's spend limit can be and still start one issue: the reservation of one mandatory path plus one repair cycle. Null when the repository cannot run work now, so no amount would start one."
+        "smallestSpendUsd": "The least a batch's spend limit can be and still start one issue: the reservation of one mandatory path plus one repair cycle. Null when the repository cannot run work now, so no amount would start one.",
+        "spendRequired": "True while the organization enforces spend limits, so a batch needs a spend limit to start."
       }
     },
     "AgentFileGrant": {
@@ -44213,6 +44241,22 @@ const transportSchemas = {
         "version": "Version to send as If-Match when saving; 0 when the defaults were never saved."
       }
     },
+    "SpendSettings": {
+      "projection": "organization_spend_settings",
+      "fields": [
+        "enforceLimits",
+        "version"
+      ],
+      "fieldTypes": {
+        "enforceLimits": "boolean",
+        "version": "integer"
+      },
+      "description": "Whether the organization limits what model work may spend.",
+      "fieldDescriptions": {
+        "enforceLimits": "True when model work needs a billing policy, a price and a budget reservation; false, the default, when it needs none of them.",
+        "version": "Version to send as If-Match when saving; 0 when the setting was never saved."
+      }
+    },
     "SandboxProvider": {
       "fields": [
         "id",
@@ -46971,7 +47015,7 @@ const transportSchemas = {
     },
     "schemaSource": "06-workflows-delivery-and-acceptance.md Common action execution and billing resolution",
     "rules": [
-      "model-capability actions require non-null agentVersionId/billing/installationReservationId before dispatch",
+      "model-capability actions require non-null agentVersionId before dispatch, and non-null billing/installationReservationId while the organization enforces spend limits",
       "resolve workflow.agents[actionName], else pinned repositoryProfile.config.agentBindings[actionName]; reject missing/out-of-scope binding",
       "billing is copied from pinned agent_versions.config.billing and narrowed by repository/run policy, never from mutable runtime defaults",
       "tool.call receives connectionId/tool/toolVersion/resourceId/arguments; organization and actor bind through the run, never the input. Read-only tools return a typed ActionResult at once; writes persist external_effects and complete the step only when the effect is confirmed."

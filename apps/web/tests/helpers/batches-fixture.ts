@@ -207,6 +207,7 @@ export type Options = {
   startable?: {
     numbers?: number[];
     smallestSpendUsd?: string | null;
+    spendRequired?: boolean;
     more?: boolean;
     checkedMinutesAgo?: number;
     fails?: number;
@@ -455,7 +456,9 @@ export async function batchesFixture(page: Page, options: Options = {}) {
           presetId: body.presetId as "fixed-coding" | "fixed-coding-reviewed",
           maxIssues: Number(body.maxIssues),
           maxHours: Number(body.maxHours),
-          maxSpendUsd: String(body.maxSpendUsd),
+          maxSpendUsd: body.maxSpendUsd === undefined
+            ? null
+            : String(body.maxSpendUsd),
           continueMode: body.continueMode as "carry_on" | "ask_first",
           state: "running",
         });
@@ -540,6 +543,14 @@ export async function batchesFixture(page: Page, options: Options = {}) {
       return route.fulfill(json(next));
     },
   );
+  await page.route(
+    (url) => url.pathname === "/v1/spend-settings",
+    (route) =>
+      route.fulfill(json({
+        enforceLimits: options.startable?.spendRequired ?? true,
+        version: 1,
+      })),
+  );
   // Registered after the batch-by-id route, so `startable` is not read as an id.
   await page.route(
     (url) => url.pathname === "/v1/batches/startable",
@@ -575,6 +586,7 @@ export async function batchesFixture(page: Page, options: Options = {}) {
           (plan.smallestSpendUsd === undefined
             ? "12.5000"
             : plan.smallestSpendUsd),
+        spendRequired: plan.spendRequired ?? true,
       }));
     },
   );

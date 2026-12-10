@@ -1,6 +1,6 @@
 .ui-code-editor {
-  background: var(--bg-workspace);
-  border: var(--border-default) solid var(--border-hairline);
+  background: var(--background);
+  border: var(--border-default) solid var(--border);
   border-radius: var(--radius-md);
   color: var(--ink-primary);
   inline-size: 100%;
@@ -55,7 +55,7 @@
   place-items: center;
   font-size: var(--space-3);
   line-height: var(--space-4);
-  color: var(--bg-workspace);
+  color: var(--background);
 }
 .ui-code-editor__glyph[data-tone="danger"] {
   background: var(--status-red);
@@ -125,7 +125,7 @@
 .ui-code-editor__tip-fix {
   align-self: start;
   background: transparent;
-  border: var(--border-default) solid var(--border-hairline);
+  border: var(--border-default) solid var(--border);
   border-radius: var(--radius-sm);
   color: var(--ink-primary);
   cursor: pointer;
@@ -187,8 +187,8 @@
 }
 .ui-code-fold {
   align-items: center;
-  background: var(--bg-subtle);
-  border-block-end: var(--border-default) solid var(--border-hairline);
+  background: var(--muted);
+  border-block-end: var(--border-default) solid var(--border);
   color: var(--ink-secondary);
   display: flex;
   flex-wrap: wrap;

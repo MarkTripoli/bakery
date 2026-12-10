@@ -133,6 +133,7 @@ import type {
   RepositoryBranchListResponse,
   RepositoryOnboardingResponse,
   RepositoryCheckHostsResponse,
+  RepositoryPreviewCommandResponse,
   RepositoryProfileListResponse,
   RepositoryProfileObservationResponse,
   RepositoryResponse,
@@ -167,6 +168,7 @@ import type {
   SkillUseGrantListResponse,
   SkillVersionListResponse,
   SkillVersionResponse,
+  SpendSettings,
   StepGivenResponse,
   StorageFileAtVersion,
   StorageFileUsePage,
@@ -2599,6 +2601,24 @@ export function storageSettingsQueryOptions(
   });
 }
 
+export function spendSettingsQueryOptions(
+  client: Pick<BakeryApiClient, "spendSettings">,
+  scope: ApiScope,
+) {
+  return queryOptions<SpendSettings, ApiFailure>({
+    queryKey: protectedQueryKey(scope, "spendSettings.get", {}),
+    queryFn: async ({ signal }) =>
+      unwrap(
+        await client.spendSettings.get({
+          organizationId: requireOrganization(scope),
+          signal,
+        }),
+      ),
+    enabled: Boolean(scope.organizationId),
+    retry: retryNetworkOnce,
+  });
+}
+
 export function integrationConnectionsQueryOptions(
   client: Pick<BakeryApiClient, "integrationConnections">,
   scope: ApiScope,
@@ -3386,6 +3406,35 @@ export function repositoryCheckHostsQueryOptions(
         throw { kind: "invalid-response", status: 200 } satisfies ApiFailure;
       }
       return hosts;
+    },
+    retry: retryNetworkOnce,
+  });
+}
+
+export function repositoryPreviewCommandQueryOptions(
+  client: Pick<BakeryApiClient, "getRepositoryPreviewCommand">,
+  scope: ApiScope,
+  repositoryId: string,
+) {
+  return queryOptions<RepositoryPreviewCommandResponse, ApiFailure>({
+    queryKey: protectedQueryKey(scope, "repositoryPreviewCommand.get", {
+      id: repositoryId,
+    }),
+    queryFn: async ({ signal }) => {
+      if (!scope.organizationId) {
+        throw { kind: "invalid-response", status: 0 } satisfies ApiFailure;
+      }
+      const command = unwrap(
+        await client.getRepositoryPreviewCommand({
+          organizationId: scope.organizationId,
+          repositoryId,
+          signal,
+        }),
+      );
+      if (signal.aborted || command.repositoryId !== repositoryId) {
+        throw { kind: "invalid-response", status: 200 } satisfies ApiFailure;
+      }
+      return command;
     },
     retry: retryNetworkOnce,
   });

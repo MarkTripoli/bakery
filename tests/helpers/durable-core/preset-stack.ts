@@ -20,6 +20,7 @@ import {
 } from "../../../apps/server/src/platform/canonical-json.ts";
 import { agentVersionDigest } from "../../../apps/server/src/modules/agents/postgres.ts";
 import { seedProviderPricingSnapshot } from "../funded-model-job.ts";
+import { enforceSpendLimits } from "../spend-limits.ts";
 import {
   ownedSystemdUnitMainRunning,
   ownedSystemdUnitOutput,
@@ -75,9 +76,13 @@ const presetBilling = {
  * Everything else (applications, agents, versions, repositories, profiles,
  * tasks, runs, controls) goes through the real API.
  */
-async function seedCheapPricing(stack: DurableCoreStack): Promise<void> {
+async function seedCheapPricing(
+  stack: DurableCoreStack,
+  organizationId: string,
+): Promise<void> {
   const database = openPgDatabase(stack.ownerDatabaseUrl);
   try {
+    await enforceSpendLimits(database, organizationId);
     await seedProviderPricingSnapshot(database, { billing: presetBilling });
   } finally {
     await closePgDatabase(database);
@@ -188,7 +193,7 @@ export async function seedPresetWorld(
   );
   const applicationId = application.id;
   assert(typeof applicationId === "string" && UUID.test(applicationId));
-  await seedCheapPricing(stack);
+  await seedCheapPricing(stack, clients.identity.organizationId);
   const agentVersionId = await createCodingAgentVersion({ clients });
   const repository = await createPinnedRepository(
     { clients, applicationId },

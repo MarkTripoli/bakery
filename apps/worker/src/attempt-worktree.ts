@@ -6,6 +6,7 @@ import { GIT_EXECUTABLE } from "./git-executable.ts";
 import {
   defaultGitSpawn,
   GIT_KILL_LIMITS,
+  hooksOffGitArguments,
   type GitKillLimits,
   type GitResult,
   runGit,
@@ -100,7 +101,7 @@ export function git(
     defaultGitSpawn,
     GIT_EXECUTABLE,
     cwd,
-    args,
+    hooksOffGitArguments(GIT_EXECUTABLE, args),
     timeoutMs,
     signal,
     limits,

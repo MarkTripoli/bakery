@@ -390,7 +390,7 @@ Deno.test("enqueue refuses run and repository pins and mismatched input", () =>
       agentVersionId: scope.agentVersionId,
       agentConfig: scope.agentConfig,
       billing: billing as unknown as Record<string, unknown>,
-      installationReservationId: reservation.reservationId,
+      installationReservationId: reservation!.reservationId,
       input: jobInput(scope),
     };
     for (const pin of ["runStepId", "repositoryId", "applicationId"]) {

@@ -1,7 +1,7 @@
 import type { ActionContext } from "@bakery/contracts/action-registry";
 import { StandardError } from "@bakery/contracts/http";
 import type { AgentSpawnConfig } from "@bakery/config";
-import { appendAudit } from "@bakery/persistence";
+import { appendAudit, spendLimitsEnforced } from "@bakery/persistence";
 import type { PgTransactionClient } from "../../platform/database.ts";
 import { attributeAction } from "../auth/application/action-attribution.ts";
 import { AgentActionRefused } from "./agent-refusal.ts";
@@ -57,6 +57,7 @@ export type SpawnFacts = Readonly<{
   /** What the spawning run has left after its own spend and its live children. */
   parentHeadroomMicro: bigint;
   limits: AgentSpawnConfig;
+  spendLimited?: boolean;
 }>;
 
 /**
@@ -72,7 +73,7 @@ export function decideSpawn(facts: SpawnFacts): SpawnRefusal | null {
   if (facts.liveChildren >= facts.limits.maxChildren) {
     return SpawnRefusal.CountExceeded;
   }
-  // An agent's child must carry a limit, so a spawn cannot be unbounded.
+  if (facts.spendLimited === false) return null;
   if (facts.requestedBudgetMicro === null) return SpawnRefusal.BudgetRequired;
   if (facts.requestedBudgetMicro > facts.parentHeadroomMicro) {
     return SpawnRefusal.BudgetExceeded;
@@ -331,6 +332,7 @@ export async function admitAgentSpawn(
       : toMicroUsd(input.requestedBudgetUsd),
     parentHeadroomMicro: headroom,
     limits: input.limits,
+    spendLimited: await spendLimitsEnforced(transaction, input.organizationId),
   });
   if (refused !== null) {
     throw refusal(refused, spawnLimit(refused, input.limits));

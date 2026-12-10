@@ -18,6 +18,7 @@ import {
   OrganizationContextPolicy,
 } from "@bakery/contracts/contracts";
 import { createApiRouter, StandardError } from "@bakery/contracts/http";
+import { spendLimitsEnforced } from "@bakery/persistence";
 import { PostgresAuthorityRunner } from "../auth/adapters/authority-postgres.ts";
 import { createPostgresCommandRunner } from "../../platform/command-replay.ts";
 import type {
@@ -36,15 +37,6 @@ import { admitRouteContinuation } from "./route-continuation-admit.ts";
  * nothing and charges nothing, so reading it twice is harmless and a person can
  * look before choosing. The choice itself is a command of its own (the next
  * slice), and it re-reads everything this read reports before it commits.
- *
- * ## How a step is found to be affected
- *
- * Nothing records which route a run uses: a job carries only the pin it was
- * admitted with, `agent_config.harness` and `billing` (provider, model, billing
- * route). A step is therefore affected when an active route of the organization
- * has the *same* provider, model, harness and billing route and an open incident.
- * That is derived on read, so there is no second source of truth to drift from
- * the job's real pin.
  *
  * The job names its billing route `api` or `subscription`; a route names it
  * `api_metered`, `subscription` or `local`. `api` is `api_metered`; a `local`
@@ -67,6 +59,8 @@ type StalledStepRow = {
   source_model: string;
   source_billing_route: string;
   source_health: string;
+  unbilled: boolean;
+  funded: boolean;
   incident_id: string;
   incident_generation: number;
   incident_reason: string;
@@ -74,16 +68,6 @@ type StalledStepRow = {
   incident_next_probe_at: Date | string | null;
 };
 
-/**
- * The joins that find a step stalled behind an open incident: a live job of the
- * step whose pin (provider, model, harness, billing route and account) matches an active route
- * with an open incident that the step has not already been continued past.
- * Aliases: `r` the run, `s` the step, `j` the job, `pr` the route, `a` its
- * account, `i` the
- * incident. `$1` is the organization and `$3` the waiting job statuses; the
- * caller adds its own run predicate. Shared by the offers and by the runs read's
- * `waitingOnModel`, so the badge and the card can never disagree.
- */
 const STALLED_STEP_JOINS = `
          from bakery.workflow_runs as r
          join bakery.run_steps as s
@@ -93,16 +77,21 @@ const STALLED_STEP_JOINS = `
          join bakery.provider_routes as pr
            on pr.organization_id = r.organization_id
           and pr.status = 'active'
-          and pr.provider = j.billing->>'provider'
-          and pr.model = j.billing->>'model'
           and pr.harness = j.agent_config->>'harness'
-          and pr.billing_route = case j.billing->>'billingRoute'
-                when 'api' then 'api_metered'
-                else j.billing->>'billingRoute' end
+          and case when j.billing->>'model' is null
+                then pr.model = j.input->>'model'
+                  and pr.billing_route = 'subscription'
+                else pr.provider = j.billing->>'provider'
+                  and pr.model = j.billing->>'model'
+                  and pr.billing_route = case j.billing->>'billingRoute'
+                        when 'api' then 'api_metered'
+                        else j.billing->>'billingRoute' end
+              end
          join bakery.model_provider_accounts as a
            on a.organization_id = pr.organization_id
           and a.id = pr.provider_account_id
-          and a.billing_identity = j.billing->>'billingAccountId'
+          and (j.billing->>'model' is null
+               or a.billing_identity = j.billing->>'billingAccountId')
          join bakery.provider_incidents as i
            on i.organization_id = pr.organization_id
           and i.id = pr.incident_id and i.status = 'open'
@@ -159,15 +148,18 @@ export function jobBillingRoute(
   return null;
 }
 
-/**
- * The price Bakery would charge a step on `route` against, or null when it has
- * none: the job-side billing route, the billing identity of the route's account,
- * and the active pricing snapshot for that provider, model, account and billing
- * route. No account, no active price, or a billing route a job cannot carry
- * (`local`) is null. The one lookup both the offers (`priced`) and the admit
- * (`target_pricing_unavailable`) use, so an offer marked priced is never refused
- * for want of a price unless the price changed in between.
- */
+export async function readRouteAccount(
+  transaction: PgTransactionClient,
+  organizationId: string,
+  accountId: string | null,
+): Promise<{ billing_identity: string } | undefined> {
+  return (await transaction.query<{ billing_identity: string }>(
+    `select billing_identity from bakery.model_provider_accounts
+      where organization_id = $1 and id = $2`,
+    [organizationId, accountId],
+  )).rows[0];
+}
+
 export async function readRoutePricing(
   transaction: PgTransactionClient,
   organizationId: string,
@@ -176,16 +168,16 @@ export async function readRoutePricing(
   {
     billingRoute: "api" | "subscription";
     account: { billing_identity: string };
-    snapshot: { id: string; pricing_metadata_snapshot: string };
+    snapshot: { id: string; pricing_metadata_snapshot: string } | null;
   } | null
 > {
   const billingRoute = jobBillingRoute(route.billing_route);
   if (billingRoute === null || route.provider_account_id === null) return null;
-  const account = (await transaction.query<{ billing_identity: string }>(
-    `select billing_identity from bakery.model_provider_accounts
-      where organization_id = $1 and id = $2`,
-    [organizationId, route.provider_account_id],
-  )).rows[0];
+  const account = await readRouteAccount(
+    transaction,
+    organizationId,
+    route.provider_account_id,
+  );
   if (!account) return null;
   // Pricing snapshots are global (a provider's published price), so this one
   // statement has no organization predicate: the account above is the scope.
@@ -202,8 +194,7 @@ export async function readRoutePricing(
       limit 1`,
     [route.provider, account.billing_identity, route.model, billingRoute],
   )).rows[0];
-  if (!snapshot) return null;
-  return { billingRoute, account, snapshot };
+  return { billingRoute, account, snapshot: snapshot ?? null };
 }
 
 /**
@@ -296,7 +287,7 @@ const TERMINAL_RUN_STATUSES = [
   "blocked",
   "needs_human",
 ];
-/** Job statuses after which a job produces nothing more. */
+export const TERMINAL_JOB_STATUSES = ["completed", "failed", "canceled"];
 /**
  * A step waits on a model only while its job sits queued with no attempt in
  * flight. A leased or running attempt is still working, so one probe timeout on
@@ -364,6 +355,17 @@ export async function listRouteContinuations(
               pr.provider as source_provider, pr.model as source_model,
               pr.billing_route as source_billing_route,
               pr.health as source_health,
+              j.billing->>'model' is null as unbilled,
+              exists (
+                select 1 from bakery.jobs as held
+                 where held.organization_id = r.organization_id
+                   and held.run_step_id = s.id
+                   and held.status <> all($4::text[])
+                   and held.installation_reservation_id is not null
+                   and held.agent_config->>'harness' = pr.harness
+                   and held.billing->>'provider' = pr.provider
+                   and held.billing->>'model' = pr.model
+              ) as funded,
               i.id as incident_id, i.generation as incident_generation,
               i.reason as incident_reason, i.opened_at as incident_opened_at,
               i.next_probe_at as incident_next_probe_at${STALLED_STEP_JOINS}
@@ -371,7 +373,7 @@ export async function listRouteContinuations(
         order by s.id, i.opened_at, pr.id, j.id
      ) as stalled
      order by step_key, run_step_id`,
-    [organizationId, runId, WAITING_JOB_STATUSES],
+    [organizationId, runId, WAITING_JOB_STATUSES, TERMINAL_JOB_STATUSES],
   );
   if (stalled.rows.length === 0) return { runId, offers: [] };
 
@@ -386,16 +388,23 @@ export async function listRouteContinuations(
     [organizationId],
   )).rows;
 
-  // Whether each route has a price does not depend on the step, so it is read
-  // once per route an offer could name, not once per step.
-  const priced = new Map<string, boolean>();
-  const isPriced = async (candidate: PricedRouteRow & { id: string }) => {
-    const known = priced.get(candidate.id);
-    if (known !== undefined) return known;
-    const value =
-      (await readRoutePricing(transaction, organizationId, candidate)) !== null;
-    priced.set(candidate.id, value);
-    return value;
+  const enforced = await spendLimitsEnforced(transaction, organizationId);
+  const pricings = new Map<
+    string,
+    Awaited<ReturnType<typeof readRoutePricing>>
+  >();
+  const isPriced = async (
+    candidate: PricedRouteRow & { id: string },
+    step: Pick<StalledStepRow, "unbilled" | "funded">,
+  ) => {
+    let pricing = pricings.get(candidate.id);
+    if (pricing === undefined) {
+      pricing = await readRoutePricing(transaction, organizationId, candidate);
+      pricings.set(candidate.id, pricing);
+    }
+    return pricing !== null &&
+      (!(enforced || step.funded) || pricing.snapshot !== null) &&
+      (!step.unbilled || pricing.billingRoute === "subscription");
   };
 
   const offers: Offer[] = [];
@@ -419,7 +428,7 @@ export async function listRouteContinuations(
         harness: candidate.harness as Target["harness"],
         billingRoute: candidate.billing_route as Target["billingRoute"],
         health: candidate.health as Target["health"],
-        priced: await isPriced(candidate),
+        priced: await isPriced(candidate, step),
         // Bakery has no forecast of how many tokens a step has left to spend, so
         // it cannot price a continuation yet: null is "unknown", never "free".
         estimatedIncrementalCost: null,
