@@ -931,7 +931,7 @@ export async function filesFixture(page: Page, options: FilesOptions = {}) {
           },
         });
       }
-      if (fileId === uuid(43)) {
+      if (fileId === uuid(43) || fileId === uuid(51)) {
         // A real picture, wide enough that opening it full size is visible.
         const png = diagramPng();
         return route.fulfill({

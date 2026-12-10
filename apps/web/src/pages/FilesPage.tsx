@@ -845,7 +845,7 @@ function StorageFilesPage({ path }: { readonly path: string }) {
                       {
                         id: "size",
                         sortable: true,
-                        width: splitOpen ? "30%" : "20%",
+                        width: splitOpen ? "5.5rem" : "20%",
                         align: "end",
                         header: translate("files.table.size"),
                         cell: size,

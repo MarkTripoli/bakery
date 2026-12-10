@@ -1286,6 +1286,32 @@ for (
       await expect(picture).toBeVisible();
     });
 
+    test("with the viewer open a long picture name wraps in the list instead of being cut off", async ({ page }) => {
+      test.skip(viewport.name === "phone", "a phone shows the file as a page");
+      const long = {
+        ...TREE.find((entry) => entry.id === 43)!,
+        id: 51,
+        name: "quarterly-architecture-diagram-final.png",
+        path:
+          "/projects/web-app/media/quarterly-architecture-diagram-final.png",
+        thumbnailState: "ready" as const,
+      };
+      await filesFixture(page, { tree: [...TREE, long] });
+      await page.goto(`/files/projects/web-app/media?file=${uuid(51)}`);
+      const names = page.locator("tbody a.ui-link");
+      await expect(names.first()).toBeVisible();
+      const clipped = await names.evaluateAll((links) =>
+        links
+          .filter((link) => link.scrollWidth > link.clientWidth)
+          .map((link) =>
+            `${link.textContent} ${link.scrollWidth}>${link.clientWidth}`
+          )
+      );
+      expect(clipped).toEqual([]);
+      await page.mouse.move(700, 800);
+      await still(page, "files-viewer-long-name");
+    });
+
     test("a text file shows all of its lines in the viewer", async ({ page }) => {
       const long = {
         ...TREE.find((entry) => entry.id === 43)!,
