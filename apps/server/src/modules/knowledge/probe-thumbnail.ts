@@ -13,6 +13,12 @@ export const THUMBNAIL_TOOL_PATH = "/usr/bin/vips";
 
 export const THUMBNAIL_TIMEOUT_MS = 6_000;
 
+const THUMBNAIL_TOOL_ENV = {
+  VIPS_BLOCK_UNTRUSTED: "1",
+  VIPS_WARNING: "0",
+  LC_ALL: "C",
+};
+
 const DECODED_MEDIA_TYPES: ReadonlySet<string> = new Set([
   "image/jpeg",
   "image/png",
@@ -60,6 +66,22 @@ export function runThumbnailTool(
   outputLimit: number,
   timeoutMs: number,
 ): Promise<ToolRun> {
+  return runTool(
+    THUMBNAIL_TOOL_PATH,
+    THUMBNAIL_TOOL_ENV,
+    args,
+    outputLimit,
+    timeoutMs,
+  );
+}
+
+export function runTool(
+  toolPath: string,
+  env: Readonly<Record<string, string>>,
+  args: readonly string[],
+  outputLimit: number,
+  timeoutMs: number,
+): Promise<ToolRun> {
   return new Promise((resolve) => {
     const chunks: Uint8Array[] = [];
     let size = 0;
@@ -73,9 +95,9 @@ export function runThumbnailTool(
     };
     let child;
     try {
-      child = spawn(THUMBNAIL_TOOL_PATH, [...args], {
+      child = spawn(toolPath, [...args], {
         stdio: ["ignore", "pipe", "ignore"],
-        env: { VIPS_BLOCK_UNTRUSTED: "1", VIPS_WARNING: "0", LC_ALL: "C" },
+        env: { ...env },
       });
     } catch {
       resolve({ code: null, output: new Uint8Array(), overflow: false });

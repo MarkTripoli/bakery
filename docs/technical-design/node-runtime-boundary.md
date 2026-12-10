@@ -110,6 +110,14 @@ over 64 million pixels or 16384 pixels on a side before it starts the tool, and
 the unit's memory, task and time limits bound it. Where the unit cannot run, the
 picture has no thumbnail and the server decodes nothing itself.
 
+A video gets a poster the same way: the worker starts `/usr/bin/ffmpeg` (Debian
+package `ffmpeg`) once, with `-protocol_whitelist file`, one thread and a
+forced input container, to decode one frame into a JPEG of at most 320 pixels on
+a side. A video over 64 MiB is not read into the worker's memory: the server
+copies it in 8 MiB chunks into the probe spool directory, checks its digest, asks
+the sandbox for a poster only, and removes the copy. Videos over 1 GiB get no
+poster.
+
 ## API server exec boundary
 
 The boundary binds read-only every path Node may read and writable every path it
