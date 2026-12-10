@@ -92778,6 +92778,10 @@
                 "title"
               ],
               "additionalProperties": false
+            },
+            "startFresh": {
+              "description": "Present and true when the person starting the run asked to start fresh: before building, the harness clears the machine's copy of the repository back to the commit the run is pinned to, keeping the earlier change on a saved reference.",
+              "type": "boolean"
             }
           },
           "required": [
@@ -227206,6 +227210,10 @@
                         "title"
                       ],
                       "additionalProperties": false
+                    },
+                    "startFresh": {
+                      "description": "Present and true when the person starting the run asked to start fresh: before building, the harness clears the machine's copy of the repository back to the commit the run is pinned to, keeping the earlier change on a saved reference.",
+                      "type": "boolean"
                     },
                     "repositoryProfile": {
                       "description": "Server-admitted immutable execution context; absent for standalone inspection and cloud-only jobs.",
@@ -363642,6 +363650,10 @@
             "title"
           ],
           "additionalProperties": false
+        },
+        "startFresh": {
+          "description": "Present and true when the person starting the run asked to start fresh: before building, the harness clears the machine's copy of the repository back to the commit the run is pinned to, keeping the earlier change on a saved reference.",
+          "type": "boolean"
         }
       },
       "required": [
@@ -498414,6 +498426,10 @@
                     "title"
                   ],
                   "additionalProperties": false
+                },
+                "startFresh": {
+                  "description": "Present and true when the person starting the run asked to start fresh: before building, the harness clears the machine's copy of the repository back to the commit the run is pinned to, keeping the earlier change on a saved reference.",
+                  "type": "boolean"
                 },
                 "repositoryProfile": {
                   "description": "Server-admitted immutable execution context; absent for standalone inspection and cloud-only jobs.",

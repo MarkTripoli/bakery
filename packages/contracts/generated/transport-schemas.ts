@@ -10297,6 +10297,12 @@ const transportSchemas = {
           "type": "DocumentPhase",
           "required": false,
           "description": "The one phase of the plan this step builds; absent when the step builds the whole plan."
+        },
+        {
+          "name": "startFresh",
+          "type": "boolean",
+          "required": false,
+          "description": "Present and true when the person starting the run asked to start fresh: before building, the harness clears the machine's copy of the repository back to the commit the run is pinned to, keeping the earlier change on a saved reference."
         }
       ]
     },
