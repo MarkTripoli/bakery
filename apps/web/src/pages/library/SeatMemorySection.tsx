@@ -53,13 +53,16 @@ function SourceFile({ entry }: { readonly entry: SeatMemoryEntry }) {
     return <UI.Text variant="muted">{say("notAvailable")}</UI.Text>;
   }
   return (
-    <RouterLink
-      to="/tasks/$taskId/artifacts/$artifactId"
-      params={{ taskId, artifactId: entry.sourceArtifactId }}
-      search={{ version: entry.sourceArtifactVersionId }}
-    >
-      {say("source", { name: artifactName, version: versionNumber })}
-    </RouterLink>
+    <UI.Text variant="muted">
+      <RouterLink
+        to="/tasks/$taskId/artifacts/$artifactId"
+        params={{ taskId, artifactId: entry.sourceArtifactId }}
+        search={{ version: entry.sourceArtifactVersionId }}
+        variant="sentence"
+      >
+        {say("source", { name: artifactName, version: versionNumber })}
+      </RouterLink>
+    </UI.Text>
   );
 }
 
@@ -81,6 +84,7 @@ function SourceRun(
         search={entry.run.stepId === null
           ? {}
           : { at: `step:${entry.run.stepId}` }}
+        variant="sentence"
       >
         {say("run", {
           run: entry.run.number,
@@ -132,27 +136,26 @@ function Entries(
   const phone = useShellViewport() === "phone";
   if (phone) {
     return (
-      <UI.Stack gap="standard" role="list">
+      <UI.Stack gap="compact" role="list">
         {rows.map((entry) => (
           <UI.Stack
             data-memory-entry={entry.id}
-            gap="tight"
+            gap="compact"
             key={entry.id}
             role="listitem"
           >
             <EntryText entry={entry} />
             <UI.Inline gap="compact">
-              <UI.Text variant="muted">
-                <SourceFile entry={entry} />
-              </UI.Text>
+              <SourceFile entry={entry} />
               <SourceRun entry={entry} seats={seats} />
               <UI.Text variant="muted">
                 <Recorded at={entry.createdAt} />
               </UI.Text>
-              {retiring === null
-                ? null
-                : <RetireEntry {...retiring} entry={entry} />}
             </UI.Inline>
+            {retiring === null
+              ? null
+              : <RetireEntry {...retiring} entry={entry} />}
+            <UI.Divider />
           </UI.Stack>
         ))}
       </UI.Stack>
@@ -174,7 +177,7 @@ function Entries(
           header: say("from"),
           width: "16rem",
           cell: (entry) => (
-            <UI.Stack gap="none">
+            <UI.Stack gap="tight">
               <SourceFile entry={entry} />
               <SourceRun entry={entry} seats={seats} />
             </UI.Stack>
