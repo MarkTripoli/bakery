@@ -1358,7 +1358,13 @@ job is the same standalone shape as a preview (action `preview.run`,
   waits for `sys.boot_completed`, serves screenshots from a loopback server,
   opens a tunnel to it first and registers the preview only after the tunnel
   is open. Progress carries the current step. A stop, a lost lease or the time
-  limit kills the emulator process group. This slice shows screenshots only;
+  limit kills the emulator process group. The screenshot server answers only
+  requests that carry a random per-session header, which the tunnel adds and
+  no viewer can set; the emulator console keeps its default authentication,
+  with the token in the per-attempt home. The emulator's adb port has no
+  authentication, so a machine runs one emulator for one task at a time (the
+  one-live-simulator-per-machine rule) and offers the capability only when its
+  owner has set the emulator up. This slice shows screenshots only;
   live frames and tap or key forwarding follow in a later change.
 
 ## Data-model additions

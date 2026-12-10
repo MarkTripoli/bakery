@@ -3170,6 +3170,48 @@ button.ui-activity-line__row:hover {
 [data-ui-region="tool-preview"] .ui-code-block {
   text-align: start;
 }
+[data-ui-region="tool-simulator"] {
+  flex: 1 1 auto;
+  min-block-size: var(--space-0);
+  padding: var(--space-3) var(--space-4);
+}
+[data-ui-region="tool-panel"].ui-sheet [data-ui-region="tool-simulator"] {
+  padding-inline: var(--space-0);
+}
+[data-ui-region="tool-simulator"] .ui-code-block,
+[data-ui-region="tool-simulator-howto"] {
+  text-align: start;
+}
+[data-ui-region="tool-simulator-howto"] {
+  justify-self: center;
+}
+[data-ui-region="tool-simulator-starting"] .ui-spinner {
+  block-size: var(--space-8);
+  border-color: var(--ink-ghost);
+  border-block-start-color: var(--ink-primary);
+  inline-size: var(--space-8);
+}
+[data-ui-region="tool-simulator-ready"] {
+  flex: 1 1 auto;
+  min-block-size: var(--space-0);
+}
+[data-ui-region="tool-simulator-ready"] > .ui-inline {
+  align-items: center;
+  flex-direction: row;
+  flex-wrap: nowrap;
+  min-inline-size: var(--space-0);
+}
+[data-ui-region="tool-simulator-ready"] > .ui-inline > .ui-inline:first-child {
+  min-inline-size: var(--space-0);
+}
+@media (max-width: 743px) {
+  [data-ui-region="tool-simulator"]
+    .ui-empty-state
+    .ui-feedback-action
+    .ui-inline--stack {
+    inline-size: 100%;
+  }
+}
 [data-ui-region="tool-preview-starting"] .ui-spinner {
   block-size: var(--space-6);
   border-color: var(--ink-ghost);

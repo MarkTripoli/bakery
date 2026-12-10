@@ -10418,7 +10418,6 @@
   "tasks.simulator.ready.refresh": "⟦Ŕëƒŕëšĥ šçŕëëñšĥôŧ ŧëšŧ⟧",
   "tasks.simulator.ready.status": "⟦Šçŕëëñšĥôŧ ƒŕôɱ {time}. Ŕëƒŕëšĥ ŧô šëë ŧĥë ļàŧëšŧ. ŧëšŧ çôþÿ ŧëšŧŧ⟧",
   "tasks.simulator.ready.loading": "⟦Ļôàðïñĝ ŧĥë šçŕëëñšĥôŧ. ŧëšŧ ç⟧",
-  "tasks.simulator.ready.unavailable": "⟦Ŧĥë šçŕëëñšĥôŧ ïšñ'ŧ àṽàïļàƀļë. ŧëšŧ çôþ⟧",
   "tasks.simulator.ready.stopping": "⟦Šŧôþþïñĝ ŧĥë ëɱûļàŧôŕ. ŧëšŧŧ⟧",
   "tasks.simulator.ready.frame": "⟦Šçŕëëñ ôƒ ŧĥë {device} ëɱûļàŧôŕ ŧëšŧ çôþ⟧",
   "tasks.simulator.ready.exchange": "⟦Ôþëñš ŧĥë ëɱûļàŧôŕ šçŕëëñ ŧëšŧ ç⟧",

@@ -53,18 +53,22 @@ second();
 const after = await outcome(() => reach("127.0.0.1", port));
 const listenBefore = await outcome(() => listen("127.0.0.1", 0));
 const releaseListen = grants.permitListen();
+const secondListen = grants.permitListen();
 const listenGranted = {
   ephemeral: await outcome(() => listen("127.0.0.1", 0)),
   fixedPort: await outcome(() => listen("127.0.0.1", port)),
   wildcard: await outcome(() => listen("0.0.0.0", 0)),
 };
 releaseListen();
+const heldBySecondListen = await outcome(() => listen("127.0.0.1", 0));
+secondListen();
+secondListen();
 const listenAfter = await outcome(() => listen("127.0.0.1", 0));
 let reissued = "issued";
 try { issueLoopbackGrants(); } catch (error) { reissued = error.message; }
 let invalid = "accepted";
 try { grants.permitConnect(0); } catch (error) { invalid = error.message; }
-console.log(JSON.stringify({ before, granted, heldBySecond, after, listenBefore, listenGranted, listenAfter, reissued, invalid }));
+console.log(JSON.stringify({ before, granted, heldBySecond, after, listenBefore, listenGranted, heldBySecondListen, listenAfter, reissued, invalid }));
 `;
 
 const DRIVER = `
@@ -126,6 +130,7 @@ test("a loopback grant opens one port for the holder and closes when released, a
       fixedPort: "refused",
       wildcard: "refused",
     },
+    heldBySecondListen: "allowed",
     listenAfter: "refused",
     reissued: "LOOPBACK_GRANTS_ALREADY_ISSUED",
     invalid: "LOOPBACK_GRANT_PORT_INVALID",

@@ -124,14 +124,13 @@ async function otherTaskOn(
 async function reachOf(
   context: ActionContext,
   task: TaskRow,
-): Promise<Reach & { revision: string | null }> {
+): Promise<Reach> {
   const { transaction, organizationId } = requireWorkTransaction(context);
   const none = {
     setupReason: null,
     machineId: null,
     machineName: null,
     busyTaskId: null,
-    revision: null,
   };
   if (task.archived_at !== null) return { ...none, availability: "archived" };
   if (task.repository_id === null) {
@@ -172,9 +171,8 @@ async function overview(
   context: ActionContext,
   task: TaskRow,
 ): Promise<SimulatorOverviewView> {
-  const { revision: _revision, ...reach } = await reachOf(context, task);
   return contractSchemas.SimulatorOverview.parse({
-    ...reach,
+    ...await reachOf(context, task),
     start: await readLatestStart(context, "simulator"),
   });
 }

@@ -1,5 +1,12 @@
 import { test } from "node:test";
-import { chmod, mkdir, mkdtemp, readdir, writeFile } from "node:fs/promises";
+import {
+  chmod,
+  mkdir,
+  mkdtemp,
+  readdir,
+  readFile,
+  writeFile,
+} from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { assert, assertEquals } from "../helpers/assert.ts";
@@ -35,7 +42,8 @@ const LIMITS = {
 const EMULATOR_STUB = (pidFile: string, exitAfter: boolean) =>
   [
     "#!/bin/sh",
-    `echo $$ > ${pidFile}`,
+    `echo $ > ${pidFile}`,
+    `echo "$HOME|$@" > ${pidFile}.launch`,
     "echo 'emulator: starting super-secret-token'",
     exitAfter ? "exit 4" : "exec sleep 600",
     "",
@@ -61,6 +69,7 @@ type Recorded = {
   readonly progress: Record<string, unknown>[];
   readonly registered: Record<string, unknown>[];
   readonly tunnelPorts: number[];
+  readonly tunnelHeaders: Array<Readonly<Record<string, string>> | undefined>;
   answer: "recorded" | "stopped";
   tunnelFails: boolean;
   onRegistered?: () => void;
@@ -72,6 +81,7 @@ function recordingClient(): { client: PreviewClient; recorded: Recorded } {
     progress: [],
     registered: [],
     tunnelPorts: [],
+    tunnelHeaders: [],
     answer: "recorded",
     tunnelFails: false,
   };
@@ -86,10 +96,11 @@ function recordingClient(): { client: PreviewClient; recorded: Recorded } {
       recorded.onRegistered?.();
       return Promise.resolve();
     },
-    openPreviewTunnel(_attemptId, _proof, port) {
+    openPreviewTunnel(_attemptId, _proof, port, upstreamHeaders) {
       recorded.events.push("tunnel");
       if (recorded.tunnelFails) return Promise.reject(new Error("refused"));
       recorded.tunnelPorts.push(port);
+      recorded.tunnelHeaders.push(upstreamHeaders);
       return Promise.resolve({
         closed: new Promise<void>(() => undefined),
         close() {},
@@ -221,7 +232,11 @@ test("a ready emulator is tunneled with its screenshot and a stop ends it", asyn
     | undefined;
   recorded.onRegistered = () => {
     assertEquals(recorded.tunnelPorts, [SERVED_PORT]);
-    void served.handler!(new Request("http://127.0.0.1/screen.png?x=1")).then(
+    void served.handler!(
+      new Request("http://127.0.0.1/screen.png?x=1", {
+        headers: recorded.tunnelHeaders[0]!,
+      }),
+    ).then(
       async (response) => {
         const bytes = new Uint8Array(await response.arrayBuffer());
         fetched = {
@@ -246,6 +261,11 @@ test("a ready emulator is tunneled with its screenshot and a stop ends it", asyn
   assertEquals(steps.slice(-2), ["install", "open"]);
   assertEquals(recorded.progress.at(-1)!.device, "Pixel 9 · Android 16");
   assertEquals(alive(await pidOf(pidFile)), false);
+  const [launchHome, ...launchArgs] =
+    (await readFile(`${pidFile}.launch`, "utf8"))
+      .trim().split("|");
+  assert(launchHome!.startsWith(join(state.stateDir, "simulator-homes")));
+  assertEquals(launchArgs.join("|").includes("console-auth"), false);
   const homes = await readdir(join(state.stateDir, "simulator-homes"));
   assertEquals(homes.length, 0);
 });
@@ -267,12 +287,48 @@ test("the screenshot server may listen only while it binds and is reachable only
   assertEquals(log.events.at(-1), `release-connect:${SERVED_PORT}`);
 });
 
+test("the screenshot server refuses a request without the session token the tunnel carries", async () => {
+  const { assignment, executor, recorded, served } = await fixture();
+  const stop = new AbortController();
+  const statuses: number[] = [];
+  recorded.onRegistered = () => {
+    const [header] = Object.entries(recorded.tunnelHeaders[0]!);
+    void Promise.all([
+      served.handler!(new Request("http://127.0.0.1/screen.png")),
+      served.handler!(
+        new Request("http://127.0.0.1/screen.png", {
+          headers: { [header![0]]: "not-the-token" },
+        }),
+      ),
+      served.handler!(
+        new Request("http://127.0.0.1/screen.png", {
+          headers: { [header![0]]: header![1] },
+        }),
+      ),
+    ]).then((responses) => {
+      statuses.push(...responses.map((response) => response.status));
+      stop.abort();
+    });
+  };
+  await executor.execute(assignment, stop.signal);
+  assertEquals(statuses.slice(0, 2), [404, 404]);
+  assertEquals(recorded.tunnelHeaders[0] !== undefined, true);
+  assertEquals(
+    Object.values(recorded.tunnelHeaders[0]!)[0]!.length >= 32,
+    true,
+  );
+});
+
 test("the screenshot server answers only the screenshot path", async () => {
   const { assignment, executor, recorded, served } = await fixture();
   const stop = new AbortController();
   let other: number | undefined;
   recorded.onRegistered = () => {
-    void served.handler!(new Request("http://127.0.0.1/anything")).then(
+    void served.handler!(
+      new Request("http://127.0.0.1/anything", {
+        headers: recorded.tunnelHeaders[0]!,
+      }),
+    ).then(
       (response) => {
         other = response.status;
         stop.abort();

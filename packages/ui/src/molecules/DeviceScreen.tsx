@@ -9,6 +9,7 @@ export type DeviceScreenProps =
   >
   & {
     alt: string;
+    fit?: "natural" | "container";
     onError?: ReactEventHandler<HTMLImageElement>;
     onLoad?: ReactEventHandler<HTMLImageElement>;
     src: string | null;
@@ -16,12 +17,14 @@ export type DeviceScreenProps =
   };
 
 export function DeviceScreen(
-  { alt, onError, onLoad, src, state = "default", ...props }: DeviceScreenProps,
+  { alt, fit = "natural", onError, onLoad, src, state = "default", ...props }:
+    DeviceScreenProps,
 ) {
   return (
     <div
       className="ui-device-screen"
       {...props}
+      data-fit={fit}
       data-state={src === null ? "loading" : state}
       data-ui-component="deviceScreen"
       data-variant="phone"

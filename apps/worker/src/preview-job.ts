@@ -70,6 +70,7 @@ export type PreviewClient = {
     attemptId: string,
     proof: AttemptProof,
     port: number,
+    upstreamHeaders?: Readonly<Record<string, string>>,
   ): Promise<OpenPreviewTunnel>;
 };
 
@@ -117,12 +118,15 @@ function readInput(value: unknown): PreviewInput | undefined {
   if (port !== null && port !== undefined && typeof port !== "number") {
     return undefined;
   }
+  if (kind !== undefined && kind !== "web" && kind !== "simulator") {
+    return undefined;
+  }
   return {
     startId,
     revision,
     command,
     port: port ?? null,
-    kind: kind === "simulator" ? "simulator" : "web",
+    kind: kind ?? "web",
   };
 }
 

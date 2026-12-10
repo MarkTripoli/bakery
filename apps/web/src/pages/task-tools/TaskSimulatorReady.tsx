@@ -30,6 +30,7 @@ export function SimulatorReady(
   const [exchanged, setExchanged] = useState(false);
   const [broken, setBroken] = useState(false);
   const [shownAt, setShownAt] = useState<Date | null>(null);
+  const [lastShown, setLastShown] = useState<string | null>(null);
   const grant = useFrameGrant(previewId, attempt);
   const grantId = grant.kind === "ready" ? grant.grant.grantId : null;
   const armed = useRef(false);
@@ -48,7 +49,7 @@ export function SimulatorReady(
     setAttempt(attempt + 1);
   };
   const status = shownAt === null
-    ? message(unavailable ? "ready.unavailable" : "ready.loading")
+    ? message("ready.loading")
     : message("ready.status", {
       time: formatDate(shownAt, locale, { timeZone, timeStyle: "short" }),
     });
@@ -79,13 +80,15 @@ export function SimulatorReady(
           </UI.Button>
         </UI.Inline>
       </UI.Inline>
-      <UI.StatusDot
-        tone={stopping ? "neutral" : unavailable ? "warning" : "success"}
-        size="small"
-        role="status"
-      >
-        {stopping ? message("ready.stopping") : status}
-      </UI.StatusDot>
+      {unavailable && !stopping ? null : (
+        <UI.StatusDot
+          tone={stopping ? "neutral" : "success"}
+          size="small"
+          role="status"
+        >
+          {stopping ? message("ready.stopping") : status}
+        </UI.StatusDot>
+      )}
       <RunFailureNotice failure={failure} action="stop" />
       {unavailable
         ? (
@@ -102,13 +105,19 @@ export function SimulatorReady(
           </UI.InlineNotice>
         )
         : null}
-      <UI.DeviceScreen
-        alt={message("ready.frame", { device })}
-        src={src}
-        state={stopping ? "dimmed" : "default"}
-        onLoad={() => setShownAt(new Date())}
-        onError={() => setBroken(true)}
-      />
+      {unavailable && lastShown === null ? null : (
+        <UI.DeviceScreen
+          fit="container"
+          alt={message("ready.frame", { device })}
+          src={src ?? lastShown}
+          state={stopping || unavailable ? "dimmed" : "default"}
+          onLoad={() => {
+            setShownAt(new Date());
+            setLastShown(src);
+          }}
+          onError={() => setBroken(true)}
+        />
+      )}
       <UI.VisuallyHidden aria-hidden="true">
         <UI.PreviewFrame
           name={frameName}

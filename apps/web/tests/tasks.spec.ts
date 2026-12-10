@@ -4442,7 +4442,6 @@ test("Simulator asks for a new grant when the screenshot cannot load", async ({ 
     screenStatus: 401,
   });
   await expect(panel).toContainText("Bakery couldn't load the screenshot.");
-  await expect(panel).toContainText("The screenshot isn't available.");
   await windowStill(page, "task-simulator-screenshot-failed");
   const accessesBefore = seen.accesses;
   await panel.getByRole("button", { name: "Try again" }).click();

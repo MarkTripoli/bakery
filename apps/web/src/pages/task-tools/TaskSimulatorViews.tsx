@@ -49,12 +49,16 @@ export function SimulatorLoadFailed(
   const message = useSimulatorMessage();
   const { translate } = useI18n();
   return (
-    <UI.ErrorState
+    <UI.EmptyState
+      layout="centered"
+      titleStyle="heading"
+      role="alert"
       data-ui-region="tool-simulator-error"
+      icon={<UI.IconGlyph name="circle-alert" size="large" />}
       title={message("loadFailed.title")}
       description={message("loadFailed.body")}
       action={
-        <UI.Button variant="secondary" onClick={onRetry}>
+        <UI.Button variant="primary" onClick={onRetry}>
           {translate("tasks.tools.retry")}
         </UI.Button>
       }
@@ -111,9 +115,9 @@ function HowToList({ machine }: Readonly<{ machine: string }>) {
         aria-label={message("howto.title", { machine })}
       >
         {(["kvm", "sdk", "avd"] as const).map((item) => (
-          <UI.Text key={item} variant="caption" role="listitem">
+          <UI.StatusDot key={item} tone="neutral" size="small" role="listitem">
             {message(`howto.${item}`)}
-          </UI.Text>
+          </UI.StatusDot>
         ))}
       </UI.Stack>
     </UI.Stack>
@@ -235,9 +239,11 @@ export function SimulatorOtherTask(
       description={message("empty.body", { machine: name })}
       action={
         <UI.Stack gap="standard">
-          <UI.Button variant="primary" disabled>
-            {message("start")}
-          </UI.Button>
+          <UI.Inline gap="compact" variant="stack">
+            <UI.Button variant="primary" disabled>
+              {message("start")}
+            </UI.Button>
+          </UI.Inline>
           <UI.Text variant="caption" role="status">
             {message("otherTask.body", { machine: name })}
           </UI.Text>
@@ -270,9 +276,11 @@ export function SimulatorOffline(
       description={message("empty.body", { machine: name })}
       action={
         <UI.Stack gap="standard">
-          <UI.Button variant="primary" disabled>
-            {message("start")}
-          </UI.Button>
+          <UI.Inline gap="compact" variant="stack">
+            <UI.Button variant="primary" disabled>
+              {message("start")}
+            </UI.Button>
+          </UI.Inline>
           <UI.Text variant="caption" role="status">
             {message("offline.body", { machine: name })}
           </UI.Text>
@@ -411,8 +419,12 @@ export function SimulatorFailed(
   const log = lastLines(start.logTail, LOG_LINES_SHOWN);
   const [howToOpen, setHowToOpen] = useState(false);
   return (
-    <UI.ErrorState
+    <UI.EmptyState
+      layout="centered"
+      titleStyle="heading"
+      role="alert"
       data-ui-region="tool-simulator-failed"
+      icon={<UI.IconGlyph name="circle-alert" size="large" />}
       title={message("failed.title")}
       description={body}
       action={

@@ -7543,7 +7543,6 @@
   "tasks.simulator.ready.refresh": "Refresh screenshot",
   "tasks.simulator.ready.status": "Screenshot from {time}. Refresh to see the latest.",
   "tasks.simulator.ready.loading": "Loading the screenshot.",
-  "tasks.simulator.ready.unavailable": "The screenshot isn't available.",
   "tasks.simulator.ready.stopping": "Stopping the emulator.",
   "tasks.simulator.ready.frame": "Screen of the {device} emulator",
   "tasks.simulator.ready.exchange": "Opens the emulator screen",

@@ -16,9 +16,9 @@ import { useTaskSimulator } from "./use-task-simulator.ts";
 export function TaskSimulatorTool({ taskId }: Readonly<{ taskId: string }>) {
   const simulator = useTaskSimulator(taskId);
   return (
-    <UI.PaneSection data-ui-region="tool-simulator">
+    <UI.Stack gap="none" data-ui-region="tool-simulator">
       <SimulatorPanel simulator={simulator} />
-    </UI.PaneSection>
+    </UI.Stack>
   );
 }
 

@@ -1,3 +1,4 @@
+import { randomBytes } from "node:crypto";
 import { mkdir, rm } from "node:fs/promises";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
@@ -223,13 +224,17 @@ export type ServeScreenshots = (
 
 const NO_STORE = { "cache-control": "no-store" };
 
+export const SCREEN_TOKEN_HEADER = "x-bakery-screen-token";
+
 function screenshotHandler(
+  token: string,
   capture: () => Promise<Uint8Array | null>,
 ): ScreenshotHandler {
   return async (request) => {
     if (
       request.method !== "GET" ||
-      new URL(request.url).pathname !== "/screen.png"
+      new URL(request.url).pathname !== "/screen.png" ||
+      request.headers.get(SCREEN_TOKEN_HEADER) !== token
     ) return new Response(null, { status: 404 });
     const png = await capture().catch(() => null);
     if (png === null || png.byteLength === 0) {
@@ -482,11 +487,12 @@ export async function runSimulator(
       if (answer === "stopped") return await stoppedByPerson();
     }
 
+    const screenToken = randomBytes(32).toString("hex");
     const releaseListen = options.loopback?.permitListen();
     let served: ScreenshotServer;
     try {
       served = await (options.serve ?? serveOnLoopback)(
-        screenshotHandler(async () => {
+        screenshotHandler(screenToken, async () => {
           const shot = await adbRun(
             ["exec-out", "screencap", "-p"],
             limits.screenshotMaxBytes,
@@ -504,6 +510,7 @@ export async function runSimulator(
         attemptId,
         proof,
         served.port,
+        { [SCREEN_TOKEN_HEADER]: screenToken },
       );
     } catch {
       return await failAndStop(
