@@ -1481,6 +1481,13 @@
       "context": "desktop-light-fine"
     },
     {
+      "id": "ui.previewFrame.contract.desktop-light-fine",
+      "catalogId": "ui.previewFrame",
+      "requiredCaseId": "contract",
+      "storyId": "bakery-organisms-previewframe--contract",
+      "context": "desktop-light-fine"
+    },
+    {
       "id": "ui.providerMark.contract.desktop-light-fine",
       "catalogId": "ui.providerMark",
       "requiredCaseId": "contract",
