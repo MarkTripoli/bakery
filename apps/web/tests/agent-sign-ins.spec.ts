@@ -365,7 +365,9 @@ for (
       expect(fixture.reads.at(-1)?.q).toBe("grace");
       await page.getByLabel("Search people and machines").fill("zzz");
       await expect(page.getByText("No sign-ins match.")).toBeVisible();
-      await page.getByRole("button", { name: "Clear search" }).click();
+      await page.locator('[data-ui-component="button"]', {
+        hasText: "Clear search",
+      }).click();
       await expect(page.locator("[data-sign-in]")).toHaveCount(4);
       await page.getByLabel("Status").selectOption("attention");
       await expect(page.locator("[data-sign-in]")).toHaveCount(1);
