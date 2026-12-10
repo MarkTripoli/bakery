@@ -25,7 +25,7 @@ export function transcriptOffer(
   if (streams.data !== undefined && streams.data.items.length > 0) {
     return "output";
   }
-  if (sessions.isError || streams.isError) return "output";
+  if (sessions.isError || streams.isError) return undefined;
   return "nothing";
 }
 

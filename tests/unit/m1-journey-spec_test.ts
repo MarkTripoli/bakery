@@ -258,7 +258,7 @@ test("P3 waits for the machine's id before it reads it (live run, stage A)", asy
     source.indexOf("P3 worker"),
     source.indexOf("P4 plan"),
   );
-  const connected = p3.indexOf("m1-claude-worker is connected.");
+  const connected = p3.indexOf("Needs attention. Open m1-claude-worker");
   const done = p3.indexOf('name: "Sign in to Claude Code"');
   const address = p3.search(/toHaveURL\(\s*\/\\\/machines\\\/\[0-9a-f\]\{8\}-/);
   const read = p3.indexOf("j.hostId =");

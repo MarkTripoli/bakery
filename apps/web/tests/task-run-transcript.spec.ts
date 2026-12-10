@@ -119,6 +119,7 @@ type World = {
   steps: unknown[];
   sessionSteps: string[];
   streamSteps: string[];
+  unreadable: string[];
 };
 
 const sessionOf = (runStepId: string) => ({
@@ -244,6 +245,9 @@ async function open(page: Page, world: World, capabilities: string[]) {
   await page.route("**/v1/output-streams?*", (route) => {
     const runStepId =
       new URL(route.request().url()).searchParams.get("runStepId") ?? "";
+    if (world.unreadable.includes(runStepId)) {
+      return route.fulfill({ status: 500, json: { title: "Unavailable" } });
+    }
     return route.fulfill({
       json: {
         items: world.streamSteps.includes(runStepId)
@@ -257,6 +261,9 @@ async function open(page: Page, world: World, capabilities: string[]) {
   await page.route("**/v1/sessions?*", (route) => {
     const runStepId =
       new URL(route.request().url()).searchParams.get("runStepId") ?? "";
+    if (world.unreadable.includes(runStepId)) {
+      return route.fulfill({ status: 500, json: { title: "Unavailable" } });
+    }
     return route.fulfill({
       json: {
         items: world.sessionSteps.includes(runStepId)
@@ -355,6 +362,7 @@ const failedWorld = (): World => ({
   ],
   sessionSteps: [AGENT_STEP],
   streamSteps: [AGENT_STEP, OUTPUT_STEP],
+  unreadable: [],
 });
 
 const row = (page: Page, name: string) =>
@@ -383,6 +391,21 @@ test("each failed step offers to read what was recorded, by what was recorded", 
   await expect(row(page, "Writer").getByRole("button", { name: /See/ }))
     .toHaveCount(0);
   await still(page, "run-transcript-offered");
+});
+
+test("a step whose records cannot be read offers nothing to read", async ({ page }) => {
+  await open(page, { ...failedWorld(), unreadable: [uuid(24)] }, []);
+  await expect(
+    row(page, "Builder").getByRole("button", {
+      name: /^See what the agent did/,
+    }),
+  ).toHaveCount(1);
+  await expect(row(page, "Reviewer")).toBeVisible();
+  await expect(row(page, "Reviewer").getByRole("button", { name: /See/ }))
+    .toHaveCount(0);
+  await expect(
+    row(page, "Reviewer").getByText("Nothing was recorded for this step."),
+  ).toHaveCount(0);
 });
 
 test("seeing what the agent did selects that step and opens its output", async ({ page }) => {

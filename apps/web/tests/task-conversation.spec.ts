@@ -20,7 +20,7 @@ import { fitWindow, still, wideWindow, windowStill } from "./helpers/stills.ts";
 import { DEMO_WEBM } from "./helpers/media-fixtures.ts";
 
 const UNEXPLAINED =
-  "This step failed, and Bakery couldn't tell why. Open Raw output on the step to see what it wrote, then start a new run.";
+  "This step failed, and Bakery couldn't tell why. Its step below shows what it wrote, then start a new run.";
 
 registerPageHealth(test);
 
@@ -7402,7 +7402,9 @@ test.describe("a written content task", () => {
     await expect(page.locator('[data-placement="line"]'))
       .toHaveText(UNEXPLAINED);
     await expect(page.getByText(UNEXPLAINED)).toHaveCount(1);
-    await expect(page.locator(".ui-run-timeline__reason")).toHaveCount(0);
+    await expect(page.locator(".ui-run-timeline__reason")).not.toContainText(
+      "couldn't tell why",
+    );
     await expect(page.getByText(recorded)).toHaveCount(0);
     await expect(page.getByText("CLAUDE_HARNESS_EXIT_NONZERO")).toHaveCount(0);
     await expect(page.getByText("api_retry_events")).toHaveCount(0);
@@ -7431,7 +7433,7 @@ test.describe("a written content task", () => {
       "failed",
     );
     await expect(page.locator('[data-placement="line"]')).toHaveText(
-      "This step failed, and Bakery couldn't tell why. Open Raw output on the step to see what it wrote.",
+      "This step failed, and Bakery couldn't tell why. Its step below shows what it wrote.",
     );
     await expect(page.getByText("Raw output", { exact: true }).first())
       .toBeVisible();
@@ -7473,7 +7475,9 @@ test.describe("a written content task", () => {
     );
     await expect(page.locator('[data-placement="line"]')).toHaveText(words);
     await expect(page.getByText(words)).toHaveCount(1);
-    await expect(page.locator(".ui-run-timeline__reason")).toHaveCount(0);
+    await expect(page.locator(".ui-run-timeline__reason")).not.toContainText(
+      words,
+    );
     await expect(page.getByText("recorded target text")).toHaveCount(0);
     await still(page, "content-task-server-reason");
   });

@@ -1077,9 +1077,11 @@ export function TaskRunSection(
           {row.reason}
           {offer === "nothing"
             ? (
-              <UI.Text variant="muted">
-                {t("tasks.run.transcript.nothing")}
-              </UI.Text>
+              <UI.Inline>
+                <UI.Text variant="muted">
+                  {t("tasks.run.transcript.nothing")}
+                </UI.Text>
+              </UI.Inline>
             )
             : (
               <UI.Inline>
@@ -1092,6 +1094,10 @@ export function TaskRunSection(
                   onClick={() => readTranscript(row.id)}
                   variant="quiet"
                 >
+                  <UI.IconGlyph
+                    name={offer === "agent" ? "chat" : "terminal"}
+                    size="small"
+                  />
                   {label}
                 </UI.Button>
               </UI.Inline>
@@ -1636,7 +1642,7 @@ export function TaskRunSection(
                           key={selectedStepId}
                           stepId={selectedStepId}
                           taskId={taskId}
-                          rawRequest={transcript?.stepId === selectedStepId
+                          openRawRequest={transcript?.stepId === selectedStepId
                             ? transcript.count
                             : 0}
                           source={selectedThread}

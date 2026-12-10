@@ -35,7 +35,7 @@ export function SessionStepThread(
     failedReason,
     highlightedItemId,
     rawOutput,
-    rawRequest = 0,
+    openRawRequest = 0,
     source,
     stepId,
     stepName,
@@ -43,8 +43,7 @@ export function SessionStepThread(
   }: {
     failedReason?: string;
     highlightedItemId?: string;
-    /** Changes each time someone asks to read this step's output; it opens. */
-    rawRequest?: number;
+    openRawRequest?: number;
     stepId: string;
     /**
      * The step's name, given when no Step select is drawn (a run with one step),
@@ -64,8 +63,8 @@ export function SessionStepThread(
   const failedOffline = useRef(false);
   const [rawOpen, setRawOpen] = useState<boolean | undefined>(undefined);
   useEffect(() => {
-    if (rawRequest > 0) setRawOpen(true);
-  }, [rawRequest]);
+    if (openRawRequest > 0) setRawOpen(true);
+  }, [openRawRequest]);
   const keptNothing = source.phase === "ready" &&
     buildSessionThread(source.items).turns.length === 0;
   const archived = useQuery({
