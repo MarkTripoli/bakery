@@ -5,7 +5,7 @@ import type {
 import {
   classifyWebAuthnError,
   getPasskeyAssertion,
-  type RequestOptionsJson,
+  requestOptionsFrom,
   type WebAuthnFailureKind,
 } from "./webauthn.ts";
 
@@ -35,7 +35,7 @@ export async function signInWithPasskey(
       signal,
     );
     const response = await assert(
-      options as RequestOptionsJson,
+      requestOptionsFrom(options),
       undefined,
       signal,
     );

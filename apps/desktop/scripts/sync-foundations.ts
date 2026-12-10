@@ -23,6 +23,11 @@ const FONTS = [
   "geist-OFL.txt",
 ];
 
+const BRAND = [
+  ["mark-32-color-light.svg", "mark-light.svg"],
+  ["mark-32-color-dark.svg", "mark-dark.svg"],
+] as const;
+
 const source = new URL(
   "../../../packages/ui/src/foundations/",
   import.meta.url,
@@ -33,6 +38,11 @@ const fontSource = new URL(
   import.meta.url,
 );
 const fontTarget = new URL("../web/fonts/", import.meta.url);
+const brandSource = new URL(
+  "../../../assets/brand/logo/mark/",
+  import.meta.url,
+);
+const brandTarget = new URL("../web/brand/", import.meta.url);
 
 await mkdir(target, { recursive: true });
 for (const name of FILES) {
@@ -42,6 +52,10 @@ await mkdir(fontTarget, { recursive: true });
 for (const name of FONTS) {
   await copyFile(new URL(name, fontSource), new URL(name, fontTarget));
 }
+await mkdir(brandTarget, { recursive: true });
+for (const [name, copy] of BRAND) {
+  await copyFile(new URL(name, brandSource), new URL(copy, brandTarget));
+}
 console.log(
-  `copied ${FILES.length} foundation files and ${FONTS.length} font files to apps/desktop/web`,
+  `copied ${FILES.length} foundation files, ${FONTS.length} font files and ${BRAND.length} brand marks to apps/desktop/web`,
 );

@@ -1,5 +1,6 @@
 import * as UI from "@bakery/ui";
 import { useI18n } from "../i18n/I18nProvider.tsx";
+import { SIGN_IN_PATH } from "../app/auth-paths.ts";
 import { useAuthEntryProps } from "./auth-brand.tsx";
 import { LoadingArea } from "../shell/offline-read.tsx";
 
@@ -20,12 +21,23 @@ export function SetupScreen(
     return (
       <UI.AuthEntry {...entry}>
         <LoadingArea>
-          <UI.Stack data-testid="setup-loading" gap="spacious">
-            <UI.AuthHeading
-              description={translate("auth.bootstrap.description")}
-              title={translate("shell.states.loadingTitle")}
-            />
-            <UI.Skeleton shape="surface" />
+          <UI.Stack
+            aria-label={translate("shell.states.loadingTitle")}
+            data-testid="setup-loading"
+            gap="spacious"
+            role="status"
+          >
+            <UI.Stack gap="compact">
+              <UI.Skeleton shape="text" />
+              <UI.Skeleton shape="text" />
+              <UI.Skeleton shape="text" />
+            </UI.Stack>
+            <UI.Stack gap="compact">
+              <UI.Skeleton shape="text" />
+              <UI.Skeleton shape="text" />
+              <UI.Skeleton shape="text" />
+            </UI.Stack>
+            <UI.Skeleton shape="row" />
           </UI.Stack>
         </LoadingArea>
       </UI.AuthEntry>
@@ -46,9 +58,15 @@ export function SetupScreen(
           <UI.Button onClick={onRetry}>
             {translate("auth.signIn.tryAgain")}
           </UI.Button>
-          <UI.Button onClick={onBackToSignIn} variant="secondary">
+          <UI.Link
+            href={SIGN_IN_PATH}
+            onClick={(event) => {
+              event.preventDefault();
+              onBackToSignIn();
+            }}
+          >
             {translate("auth.setup.backToSignIn")}
-          </UI.Button>
+          </UI.Link>
         </UI.Stack>
       </UI.AuthEntry>
     );

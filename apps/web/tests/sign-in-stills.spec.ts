@@ -56,7 +56,9 @@ for (const [name, specimen] of CARD_STATES) {
     const phone = (page.viewportSize()?.width ?? 0) <= 743;
     if (!phone) await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto(`/__fixtures__/auth/${specimen}`);
-    await expect(page.getByRole("heading").first()).toBeVisible();
+    await expect(
+      page.getByRole("heading").or(page.getByRole("status")).first(),
+    ).toBeVisible();
     await still(page, name);
   });
 }

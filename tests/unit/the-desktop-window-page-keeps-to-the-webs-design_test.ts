@@ -25,7 +25,9 @@ test("every token the panel uses is one the web defines", () => {
     [...css.matchAll(/var\((--[a-z0-9-]+)/g)].map((m) => m[1]),
   );
   assert(used.size > 10, "the panel uses the web's tokens");
-  const missing = [...used].filter((name) => !tokens.includes(`${name}:`));
+  const missing = [...used].filter((name) =>
+    !tokens.includes(`${name}:`) && !css.includes(`${name}:`)
+  );
   assertEquals(missing, [], "tokens the web does not define");
 });
 
@@ -100,4 +102,48 @@ test("nothing is inline, so the strict content security policy can hold", () => 
     "no style attribute set from script",
   );
   assert(!/innerHTML\s*=/.test(js), "no markup built from strings");
+});
+
+test("every control is at least 44px tall, from the web's own row size", () => {
+  assert(/--size-row:\s*44px/.test(tokens), "the web's row size is 44px");
+  for (const selector of [".btn", ".chooser__box"]) {
+    assert(
+      /min-block-size:\s*var\(--size-row\)/.test(rule(selector)),
+      `${selector} is a row tall`,
+    );
+  }
+  assert(!/\b44px\b/.test(css), "no height is typed twice");
+});
+
+test("the card is one named width, not a number typed in each rule", () => {
+  assert(/--panel-inline-size:\s*400px/.test(css));
+  assert(/inline-size:\s*var\(--panel-inline-size\)/.test(rule(".column")));
+  assert(/inline-size:\s*var\(--panel-inline-size\)/.test(rule(".panel")));
+  assert(css.match(/400px/g)?.length === 1, "400px is written once");
+});
+
+test("buttons take the web card's colours: indigo primary, gray secondary", () => {
+  assert(/background:\s*var\(--muted\)/.test(rule(".btn")));
+  assert(/background:\s*var\(--accent-fill\)/.test(rule(".btn--primary")));
+  assert(!/border:\s*var/.test(rule(".btn")), "no outlined button");
+});
+
+test("headings use the card width and the mark sits beside the name", async () => {
+  assert(!/text-wrap:\s*balance/.test(rule(".panel__heading")));
+  assert(js.includes('el("span", "brand__mark")'));
+  const sync = await readFile(
+    "apps/desktop/scripts/sync-foundations.ts",
+    "utf8",
+  );
+  for (const name of ["mark-32-color-light.svg", "mark-32-color-dark.svg"]) {
+    assert(sync.includes(name), `the sync script copies ${name}`);
+  }
+});
+
+test("a notice sits below the sentence, after the heading", () => {
+  const panel = js.slice(js.indexOf("function panelNode"));
+  assert(
+    panel.indexOf("panel__text") < panel.indexOf("noticeNode(panel.notice)"),
+    "the notice follows the lead",
+  );
 });
