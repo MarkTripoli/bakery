@@ -86,8 +86,8 @@ test("a second step chains to the first version and an unchanged tree publishes 
       secrets: () => Promise.resolve([]),
       signal: new AbortController().signal,
     });
-    checkpoints.request();
     await writeFile(repo.notesPath, "one\n");
+    checkpoints.request();
     await checkpointWhile(checkpoints, 60_000, async () => {
       checkpoints.request();
       await new Promise((resolve) => setTimeout(resolve, 50));
