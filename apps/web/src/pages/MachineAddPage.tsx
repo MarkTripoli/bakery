@@ -19,11 +19,22 @@ import {
   type AddAnswers,
   commandInput,
   initialAddAnswers,
-  refusesName,
+  nameRefusal as refusalOf,
 } from "./machine-add.ts";
-import { addChecks, canFinish } from "./machine-add-checks.ts";
+import {
+  addChecks,
+  canFinish,
+  checksPhase,
+  type StepPhase,
+} from "./machine-add-checks.ts";
 import { useMachineArrival } from "./machine-arrival.tsx";
-import { AddChecks, AddFooter, AddFrame, CopyBox } from "./MachineAddParts.tsx";
+import {
+  AddChecks,
+  AddFooter,
+  AddFrame,
+  CopyBox,
+  stepStatusLabel,
+} from "./MachineAddParts.tsx";
 import { type CommandRelease } from "./MachineCommand.tsx";
 import { MachineSettingsFields } from "./MachineSettingsFields.tsx";
 import { LoadFailed, LoadingArea } from "../shell/offline-read.tsx";
@@ -68,7 +79,7 @@ export function MachineAddPage({ finishId }: { finishId?: string }) {
     finishId ?? null,
   );
   const [failed, setFailed] = useState(false);
-  const [nameRefused, setNameRefused] = useState(false);
+  const [nameRefusal, setNameRefusal] = useState<string | undefined>();
   const [gone, setGone] = useState(false);
   const [failTick, setFailTick] = useState(0);
   const [busy, setBusy] = useState(false);
@@ -113,7 +124,7 @@ export function MachineAddPage({ finishId }: { finishId?: string }) {
     }
     setBusy(true);
     setFailed(false);
-    setNameRefused(false);
+    setNameRefusal(undefined);
     createKey.current ??= crypto.randomUUID();
     const result = await api.workers.enroll({
       organizationId,
@@ -121,9 +132,10 @@ export function MachineAddPage({ finishId }: { finishId?: string }) {
       idempotencyKey: createKey.current,
     });
     setBusy(false);
-    if (!result.ok && refusesName(result.error)) {
+    const refusedName = result.ok ? null : refusalOf(result.error);
+    if (refusedName !== null) {
       createKey.current = null;
-      setNameRefused(true);
+      setNameRefusal(refusedName);
       focusAfterPaint(() => document.getElementById("machine-add-name"));
       return;
     }
@@ -158,6 +170,7 @@ export function MachineAddPage({ finishId }: { finishId?: string }) {
       result.error.problem.code === "RESOURCE_NOT_FOUND"
     ) {
       setGone(true);
+      focusAfterPaint(() => document.getElementById("machine-add-gone-back"));
       return;
     }
     if (!result.ok) {
@@ -264,7 +277,11 @@ export function MachineAddPage({ finishId }: { finishId?: string }) {
           {translate("machines.add.gone" as never)}
         </UI.AlertBanner>
         <UI.Inline gap="compact">
-          <UI.Button variant="secondary" onClick={toList}>
+          <UI.Button
+            id="machine-add-gone-back"
+            variant="secondary"
+            onClick={toList}
+          >
             {translate("machines.add.back" as never)}
           </UI.Button>
         </UI.Inline>
@@ -290,6 +307,12 @@ export function MachineAddPage({ finishId }: { finishId?: string }) {
     progress?.kind === "canceled" ||
     (issued === null && progress?.kind === "waiting");
 
+  const settingsPhase: StepPhase = showForm ? "current" : "done";
+  const commandPhase: StepPhase = showForm
+    ? "upcoming"
+    : connected
+    ? "done"
+    : "current";
   const commandOpen = !connected || hasCommand || needsNewCommand || failed;
   const commandBody = (
     <UI.Stack gap="standard">
@@ -356,33 +379,22 @@ export function MachineAddPage({ finishId }: { finishId?: string }) {
                   : "machines.add.lost") as never,
               )}
             </UI.AlertBanner>
+            {failed
+              ? (
+                <UI.AlertBanner tone="error" role="alert">
+                  {translate("machines.add.failed" as never)}
+                </UI.AlertBanner>
+              )
+              : null}
             <UI.Inline gap="compact">
               <UI.Button
+                key={`new-${failTick}`}
                 variant="primary"
+                autoFocus={failed}
                 disabled={busy || !status.data}
                 onClick={() => void getNewCommand()}
               >
                 {translate("machines.add.new" as never)}
-              </UI.Button>
-            </UI.Inline>
-          </UI.Stack>
-        )
-        : null}
-      {failed
-        ? (
-          <UI.Stack gap="compact">
-            <UI.AlertBanner tone="error" role="alert">
-              {translate("machines.add.failed" as never)}
-            </UI.AlertBanner>
-            <UI.Inline gap="compact">
-              <UI.Button
-                key={`make-${failTick}`}
-                variant="primary"
-                autoFocus
-                disabled={busy}
-                onClick={() => void (showForm ? getCommand() : getNewCommand())}
-              >
-                {translate("machines.retry" as never)}
               </UI.Button>
             </UI.Inline>
           </UI.Stack>
@@ -410,9 +422,7 @@ export function MachineAddPage({ finishId }: { finishId?: string }) {
           <UI.StepItem
             number={1}
             status="upcoming"
-            statusLabel={translate("machines.add.stepNumber" as never, {
-              n: 1,
-            })}
+            statusLabel={stepStatusLabel(translate, 1, settingsPhase)}
             title={translate("machines.add.settings.title" as never)}
             summary={showForm || settingsFacts === null
               ? undefined
@@ -423,9 +433,9 @@ export function MachineAddPage({ finishId }: { finishId?: string }) {
                 <UI.Stack gap="standard">
                   <MachineSettingsFields
                     answers={answers}
-                    nameRefused={nameRefused}
+                    nameRefusal={nameRefusal}
                     onChange={(next) => {
-                      if (next.name !== answers.name) setNameRefused(false);
+                      if (next.name !== answers.name) setNameRefusal(undefined);
                       setAnswers(next);
                     }}
                     showProblems={showProblems}
@@ -433,13 +443,22 @@ export function MachineAddPage({ finishId }: { finishId?: string }) {
                   />
                   <UI.Inline gap="compact">
                     <UI.Button
+                      key={`show-${failTick}`}
                       variant="primary"
+                      autoFocus={failed}
                       disabled={busy}
                       onClick={() => void getCommand()}
                     >
                       {translate("machines.add.show" as never)}
                     </UI.Button>
                   </UI.Inline>
+                  {failed
+                    ? (
+                      <UI.AlertBanner tone="error" role="alert">
+                        {translate("machines.add.failed" as never)}
+                      </UI.AlertBanner>
+                    )
+                    : null}
                 </UI.Stack>
               )
               : null}
@@ -447,9 +466,7 @@ export function MachineAddPage({ finishId }: { finishId?: string }) {
           <UI.StepItem
             number={2}
             status="upcoming"
-            statusLabel={translate("machines.add.stepNumber" as never, {
-              n: 2,
-            })}
+            statusLabel={stepStatusLabel(translate, 2, commandPhase)}
             title={translate("machines.add.step2" as never)}
           >
             {commandOpen ? commandBody : null}
@@ -457,9 +474,7 @@ export function MachineAddPage({ finishId }: { finishId?: string }) {
           <UI.StepItem
             number={3}
             status="upcoming"
-            statusLabel={translate("machines.add.stepNumber" as never, {
-              n: 3,
-            })}
+            statusLabel={stepStatusLabel(translate, 3, checksPhase(progress))}
             title={translate("machines.add.step3" as never)}
           >
             <AddChecks
@@ -475,6 +490,9 @@ export function MachineAddPage({ finishId }: { finishId?: string }) {
         name={machineName}
         now={now}
         progress={progress}
+        checks={checks}
+        openHref={hostId === null ? null : `/machines/${hostId}`}
+        started={enrollmentId !== null}
         translate={translate}
         doneEnabled={canFinish(progress) && hostId !== null}
         onDone={() => openMachine({})}

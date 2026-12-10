@@ -17,9 +17,20 @@ import {
   commandInput,
   initialAddAnswers,
 } from "./machine-add.ts";
-import { addChecks, canFinish } from "./machine-add-checks.ts";
+import {
+  addChecks,
+  canFinish,
+  checksPhase,
+  type StepPhase,
+} from "./machine-add-checks.ts";
 import { useMachineArrival } from "./machine-arrival.tsx";
-import { AddChecks, AddFooter, AddFrame, CopyBox } from "./MachineAddParts.tsx";
+import {
+  AddChecks,
+  AddFooter,
+  AddFrame,
+  CopyBox,
+  stepStatusLabel,
+} from "./MachineAddParts.tsx";
 import { MachineSettingsFields } from "./MachineSettingsFields.tsx";
 import { hasSetupSteps } from "./machine-systems.ts";
 import {
@@ -266,8 +277,14 @@ export function MachineWizardPage({ finishId }: { finishId?: string }) {
     agents: arrival.agents,
     agentsUnreadable: arrival.agentsUnreadable,
   });
-  const step = (n: number) =>
-    translate("machines.add.stepNumber" as never, { n });
+  const settingsPhase: StepPhase = showForm ? "current" : "done";
+  const installPhase: StepPhase = showForm
+    ? "upcoming"
+    : connected
+    ? "done"
+    : "current";
+  const step = (n: number, phase: StepPhase) =>
+    stepStatusLabel(translate, n, phase);
 
   return frame(
     <UI.Stack gap="standard">
@@ -276,7 +293,7 @@ export function MachineWizardPage({ finishId }: { finishId?: string }) {
           <UI.StepItem
             number={1}
             status="upcoming"
-            statusLabel={step(1)}
+            statusLabel={step(1, settingsPhase)}
             title={translate("machines.add.settings.title" as never)}
             summary={showForm || settings === null
               ? undefined
@@ -294,7 +311,9 @@ export function MachineWizardPage({ finishId }: { finishId?: string }) {
                 <UI.Stack gap="standard">
                   <MachineSettingsFields
                     answers={answers}
-                    nameRefused={nameMissing && answers.name.trim() === ""}
+                    nameRefusal={nameMissing && answers.name.trim() === ""
+                      ? translate("machines.wizard.nameBlank" as never)
+                      : undefined}
                     onChange={(next) => {
                       if (next.name !== answers.name) setNameMissing(false);
                       setAnswers(next);
@@ -325,8 +344,8 @@ export function MachineWizardPage({ finishId }: { finishId?: string }) {
           <UI.StepItem
             number={2}
             status="upcoming"
-            statusLabel={step(2)}
-            title={translate("machines.wizard.install.copyCode" as never)}
+            statusLabel={step(2, installPhase)}
+            title={translate("machines.wizard.install.saveCode" as never)}
           >
             {stepTwoOpen
               ? (
@@ -353,15 +372,39 @@ export function MachineWizardPage({ finishId }: { finishId?: string }) {
                     : null}
                   {hasCode
                     ? (
-                      <CopyBox
-                        secret
-                        code={issued.code}
-                        label={translate(
-                          "machines.wizard.install.copyCode" as never,
-                        )}
-                        copyLabel={translate("machines.add.copy.code" as never)}
-                        translate={translate}
-                      />
+                      <>
+                        <CopyBox
+                          code={saveSetupCodeCommand()}
+                          label={translate(
+                            "machines.wizard.install.saveCode" as never,
+                          )}
+                          copyLabel={translate(
+                            "machines.add.copy.save" as never,
+                          )}
+                          translate={translate}
+                        />
+                        <UI.Text>
+                          {translate(
+                            "machines.wizard.install.copyCode" as never,
+                          )}
+                        </UI.Text>
+                        <CopyBox
+                          secret
+                          code={issued.code}
+                          label={translate(
+                            "machines.wizard.install.copyCode" as never,
+                          )}
+                          copyLabel={translate(
+                            "machines.add.copy.code" as never,
+                          )}
+                          translate={translate}
+                        />
+                        <UI.Text variant="muted">
+                          {translate(
+                            "machines.wizard.install.saveCodeHint" as never,
+                          )}
+                        </UI.Text>
+                      </>
                     )
                     : null}
                   {needsNewSettings && !unsupported
@@ -407,28 +450,12 @@ export function MachineWizardPage({ finishId }: { finishId?: string }) {
           <UI.StepItem
             number={3}
             status="upcoming"
-            statusLabel={step(3)}
-            title={translate("machines.wizard.install.saveCode" as never)}
+            statusLabel={step(3, installPhase)}
+            title={translate("machines.wizard.install.settings.linux" as never)}
           >
             {hasCode
               ? (
                 <UI.Stack gap="standard">
-                  <CopyBox
-                    code={saveSetupCodeCommand()}
-                    label={translate(
-                      "machines.wizard.install.saveCode" as never,
-                    )}
-                    copyLabel={translate("machines.add.copy.save" as never)}
-                    translate={translate}
-                  />
-                  <UI.Text variant="muted">
-                    {translate("machines.wizard.install.saveCodeHint" as never)}
-                  </UI.Text>
-                  <UI.Text>
-                    {translate(
-                      "machines.wizard.install.settings.linux" as never,
-                    )}
-                  </UI.Text>
                   <CopyBox
                     code={workerEnvironment({ serverUrl, input: settings })}
                     label={translate(
@@ -449,7 +476,7 @@ export function MachineWizardPage({ finishId }: { finishId?: string }) {
           <UI.StepItem
             number={4}
             status="upcoming"
-            statusLabel={step(4)}
+            statusLabel={step(4, installPhase)}
             title={translate("machines.wizard.install.start.linux" as never)}
           >
             {hasCode && startCommand
@@ -468,7 +495,7 @@ export function MachineWizardPage({ finishId }: { finishId?: string }) {
           <UI.StepItem
             number={5}
             status="upcoming"
-            statusLabel={step(5)}
+            statusLabel={step(5, checksPhase(progress))}
             title={translate("machines.add.step3" as never)}
           >
             <AddChecks
@@ -484,6 +511,9 @@ export function MachineWizardPage({ finishId }: { finishId?: string }) {
         name={worker.data?.name ?? settings?.name ?? ""}
         now={now}
         progress={progress}
+        checks={checks}
+        openHref={hostId === null ? null : `/machines/${hostId}`}
+        started={enrollmentId !== null}
         translate={translate}
         doneEnabled={canFinish(progress) && hostId !== null}
         onDone={() => openMachine({})}

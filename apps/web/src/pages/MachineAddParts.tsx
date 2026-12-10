@@ -10,9 +10,18 @@ import type { AddProgress } from "./machine-add.ts";
 import {
   type AddCheck,
   type CheckState,
+  type StepPhase,
   timeLeft,
 } from "./machine-add-checks.ts";
 import type { CodingAgent } from "./machine-state.ts";
+
+export function stepStatusLabel(
+  translate: Translator,
+  n: number,
+  phase: StepPhase,
+): string {
+  return translate(`machines.add.stepStatus.${phase}` as never, { n } as never);
+}
 
 export function AddFrame(
   { children, subtitle, testId, title }: {
@@ -69,7 +78,6 @@ export function CopyBox(
           code={code}
           language="bash"
           variant="command"
-          state="overflowing"
           role="region"
           aria-label={label}
         />
@@ -141,6 +149,9 @@ export function AddChecks(
             data-check={check.id}
           >
             {check.noAgents ? say("found.noneHelp") : null}
+            {check.id === "gitShell" && check.state === "failed"
+              ? say("found.gitShellHelp")
+              : null}
             {first
               ? (
                 <UI.Stack gap="compact">
@@ -154,7 +165,7 @@ export function AddChecks(
                     ? (
                       <UI.Inline gap="compact">
                         <UI.Button
-                          variant="quiet"
+                          variant="secondary"
                           onClick={() => onSignIn(first)}
                         >
                           {translate(
@@ -175,31 +186,44 @@ export function AddChecks(
   );
 }
 
-function footerLine(
+function footerKind(
   progress: AddProgress | null,
-  name: string,
-  translate: Translator,
-): string {
-  return translate(
-    `machines.add.footer.${progress?.kind ?? "waiting"}` as never,
-    { name },
-  );
+  checks: readonly AddCheck[],
+): AddProgress["kind"] {
+  const kind = progress?.kind ?? "waiting";
+  return kind === "ready" && checks.some((check) => check.state === "failed")
+    ? "attention"
+    : kind;
 }
 
 export function AddFooter(
-  { expiresAt, name, now, onCancel, onDone, doneEnabled, progress, translate }:
-    {
-      expiresAt: string | null;
-      name: string;
-      now: number;
-      onCancel: (() => void) | null;
-      onDone: () => void;
-      doneEnabled: boolean;
-      progress: AddProgress | null;
-      translate: Translator;
-    },
+  {
+    expiresAt,
+    name,
+    now,
+    onCancel,
+    onDone,
+    doneEnabled,
+    progress,
+    checks,
+    openHref,
+    started,
+    translate,
+  }: {
+    expiresAt: string | null;
+    name: string;
+    now: number;
+    onCancel: (() => void) | null;
+    onDone: () => void;
+    doneEnabled: boolean;
+    progress: AddProgress | null;
+    checks: readonly AddCheck[];
+    openHref: string | null;
+    started: boolean;
+    translate: Translator;
+  },
 ) {
-  const kind = progress?.kind ?? "waiting";
+  const kind = footerKind(progress, checks);
   const left = expiresAt !== null && kind === "waiting"
     ? timeLeft(expiresAt, now)
     : null;
@@ -210,17 +234,33 @@ export function AddFooter(
       data-testid="machine-add-footer"
     >
       <UI.Stack gap="compact">
-        <UI.Inline gap="compact" data-line="status">
-          {kind === "waiting" || kind === "checking" ? <UI.Spinner /> : null}
-          <UI.Text
-            variant="muted"
-            role="status"
-            aria-live="polite"
-            data-testid="machine-add-status"
-          >
-            {footerLine(progress, name, translate)}
-          </UI.Text>
-        </UI.Inline>
+        {started
+          ? (
+            <UI.Inline gap="compact" data-line="status">
+              {kind === "waiting" || kind === "checking"
+                ? <UI.Spinner />
+                : null}
+              <UI.Text
+                variant="muted"
+                role="status"
+                aria-live="polite"
+                data-testid="machine-add-status"
+              >
+                {translate(`machines.add.footer.${kind}` as never, { name })}
+                {kind === "attention" && openHref !== null
+                  ? (
+                    <>
+                      {" "}
+                      <UI.Link href={openHref}>
+                        {translate("machines.add.open" as never, { name })}
+                      </UI.Link>
+                    </>
+                  )
+                  : null}
+              </UI.Text>
+            </UI.Inline>
+          )
+          : null}
         {left === null || left.kind === "none"
           ? null
           : (

@@ -160,8 +160,8 @@ async function open(
               traceId: "0123456789abcdef0123456789abcdef",
               issues: [{
                 path: "/name",
-                code: "machine_name_blank",
-                message: "Enter a name for this machine.",
+                code: "machine_name_taken",
+                message: "Another machine already uses this name.",
               }],
             }),
           });
@@ -543,7 +543,7 @@ test.describe("add a machine with one command", () => {
     f.workerHostId = MACHINE_ID;
     f.readiness = "needs_attention";
     await expect(status(page)).toHaveText(
-      "Needs attention: fix it on the machine page.",
+      "Needs attention. Open build-box-01",
       { timeout: 20_000 },
     );
     await expect(page.locator("[data-ui-component=codeBlock]")).toHaveCount(0);
@@ -554,6 +554,10 @@ test.describe("add a machine with one command", () => {
       "Coding agents signed in · Not checked",
     ]);
     await expect(page.getByRole("button", { name: "Done" })).toBeEnabled();
+    await expect(page.getByText("Git or a shell did not work on this machine."))
+      .toBeVisible();
+    await expect(steps(page).first()).toContainText("Step 1, done");
+    await expect(steps(page).nth(2)).toContainText("Step 3, needs attention");
     await still(page, "add-attention");
   });
 
@@ -615,6 +619,8 @@ test.describe("add a machine with one command", () => {
         0,
       );
       await expect(page.getByRole("alert")).toHaveCount(0);
+      await expect(page.getByRole("button", { name: "Back to Machines" }))
+        .toBeFocused();
       await still(page, "add-gone");
       await expect(page.locator("[data-ui-component=codeBlock]")).toHaveCount(
         0,
@@ -659,22 +665,23 @@ test.describe("add a machine with one command", () => {
     );
   });
 
-  test("a command that could not be made says so in step 2 and Try again makes it again", async ({ page }) => {
+  test("a command that could not be made says so under Show the command, which makes it again", async ({ page }) => {
     const f = fixture({ failures: 1 });
     await open(page, f);
     await getTheCommand(page);
-    const retry = steps(page).nth(1).getByRole("button", { name: "Try again" });
+    const retry = steps(page).first().getByRole("button", {
+      name: "Show the command",
+    });
     await expect(
-      steps(page).nth(1).getByText("Bakery could not make the command."),
+      steps(page).first().getByText("Bakery could not make the command."),
     ).toBeVisible();
+    await expect(page.getByRole("button", { name: "Try again" })).toHaveCount(
+      0,
+    );
+    await expect(page.getByTestId("machine-add-status")).toHaveCount(0);
     await still(page, "add-failed");
     await expect(retry).toBeFocused();
     expect(f.creates).toHaveLength(1);
-    await expect(
-      steps(page).first().getByRole("button", {
-        name: "Show the command",
-      }),
-    ).toBeVisible();
     await retry.click();
     await expect(page.locator("[data-ui-component=codeBlock]")).toContainText(
       COMMAND,
@@ -687,7 +694,7 @@ test.describe("add a machine with one command", () => {
     await open(page, f);
     await page.getByLabel("Name", { exact: false }).first().fill("build box");
     await getTheCommand(page);
-    await expect(page.getByText("Enter a name for this machine."))
+    await expect(page.getByText("Another machine already uses this name."))
       .toBeVisible();
     await expect(page.locator("#machine-add-name")).toBeFocused();
     await expect(page.locator("#machine-add-name")).toHaveValue("build box");
@@ -696,7 +703,7 @@ test.describe("add a machine with one command", () => {
     await shot(page, "machine-name-refused");
     await still(page, "add-name-refused");
     await page.locator("#machine-add-name").fill("build box 2");
-    await expect(page.getByText("Enter a name for this machine."))
+    await expect(page.getByText("Another machine already uses this name."))
       .toHaveCount(0);
     await getTheCommand(page);
     await expect(page.locator("[data-ui-component=codeBlock]")).toContainText(

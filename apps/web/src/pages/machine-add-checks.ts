@@ -9,6 +9,16 @@ export type CheckState =
   | "failed"
   | "notChecked";
 
+export type StepPhase = "done" | "current" | "upcoming" | "attention";
+
+export function checksPhase(progress: AddProgress | null): StepPhase {
+  const kind = progress?.kind;
+  if (kind === "ready") return "done";
+  if (kind === "attention") return "attention";
+  if (kind === "checking") return "current";
+  return "upcoming";
+}
+
 export type AddCheckId =
   | "connected"
   | "gitShell"

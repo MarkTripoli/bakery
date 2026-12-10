@@ -20,8 +20,18 @@ import {
   initialAddAnswers,
 } from "./machine-add.ts";
 import { useMachineArrival } from "./machine-arrival.tsx";
-import { addChecks, canFinish } from "./machine-add-checks.ts";
-import { AddChecks, AddFooter, AddFrame } from "./MachineAddParts.tsx";
+import {
+  addChecks,
+  canFinish,
+  checksPhase,
+  type StepPhase,
+} from "./machine-add-checks.ts";
+import {
+  AddChecks,
+  AddFooter,
+  AddFrame,
+  stepStatusLabel,
+} from "./MachineAddParts.tsx";
 import { MachineSettingsFields } from "./MachineSettingsFields.tsx";
 import {
   LoadFailed,
@@ -234,13 +244,14 @@ export function MachineLinkPage() {
   }
   if (!isAdmin) {
     return frame(
-      null,
-      <UI.EmptyState
-        title={say("adminOnlyTitle")}
-        description={say("adminOnly")}
-        action={
+      say("lead"),
+      <UI.Panel>
+        <UI.AlertBanner tone="information" role="status">
+          {say("adminOnly")}
+        </UI.AlertBanner>
+        <UI.Inline gap="compact">
           <UI.Button
-            variant="primary"
+            variant="secondary"
             onClick={() => {
               void navigator.clipboard.writeText(
                 `${globalThis.location.origin}/machines/link`,
@@ -251,14 +262,70 @@ export function MachineLinkPage() {
               ? translate("machines.wizard.copied" as never)
               : say("copyAddress")}
           </UI.Button>
-        }
-        variant="firstUse"
-      />,
+          {backButton("secondary")}
+        </UI.Inline>
+      </UI.Panel>,
     );
   }
 
+  const { progress } = arrival;
+  const expired = found !== null &&
+    (found.state === "expired" ||
+      (found.state === "pending" && Date.parse(found.expiresAt) <= now));
+  const codeShown = found !== null && !expired;
+  const checkRows = addChecks({
+    progress,
+    agents: arrival.agents,
+    agentsUnreadable: arrival.agentsUnreadable,
+  });
+  const checksList = (
+    <AddChecks
+      checks={checkRows}
+      onSignIn={(agent) => openMachine(arrival.hostId, { signIn: agent })}
+      translate={translate}
+    />
+  );
+  const steps = (
+    parts: {
+      codeBody: ReactNode;
+      approveBody: ReactNode;
+      approveSummary?: string;
+      phases: readonly [StepPhase, StepPhase, StepPhase];
+    },
+  ) => (
+    <UI.Panel padding="flush">
+      <UI.StepList label={say("title")}>
+        <UI.StepItem
+          number={1}
+          status="upcoming"
+          statusLabel={stepStatusLabel(translate, 1, parts.phases[0])}
+          title={say("step.code")}
+          summary={codeShown ? found.userCode ?? code : undefined}
+        >
+          {parts.codeBody}
+        </UI.StepItem>
+        <UI.StepItem
+          number={2}
+          status="upcoming"
+          statusLabel={stepStatusLabel(translate, 2, parts.phases[1])}
+          title={say("step.approve")}
+          summary={parts.approveSummary}
+        >
+          {parts.approveBody}
+        </UI.StepItem>
+        <UI.StepItem
+          number={3}
+          status="upcoming"
+          statusLabel={stepStatusLabel(translate, 3, parts.phases[2])}
+          title={translate("machines.add.step3" as never)}
+        >
+          {checksList}
+        </UI.StepItem>
+      </UI.StepList>
+    </UI.Panel>
+  );
+
   if (approved !== null) {
-    const { progress } = arrival;
     const machineName = arrival.worker.data?.name ??
       (answers.name || approved.hostname);
     const stopped = progress?.kind === "expired" ||
@@ -266,8 +333,13 @@ export function MachineLinkPage() {
     const followFailed = arrival.status.isError &&
       arrival.status.data === undefined;
     const connected = progress?.kind === "checking" || canFinish(progress);
+    const approvedSummary = `${machineName} · ${
+      translate("machines.add.tasksAtOnce" as never, {
+        count: Number(answers.slots),
+      })
+    }`;
     return frame(
-      null,
+      say("lead"),
       <UI.Stack gap="standard">
         {stopped || followFailed
           ? (
@@ -302,35 +374,22 @@ export function MachineLinkPage() {
           ? <OfflineRead />
           : (
             <>
-              <UI.Panel padding="flush">
-                <UI.StepList label={translate("machines.add.step3" as never)}>
-                  <UI.StepItem
-                    number={1}
-                    status="upcoming"
-                    statusLabel={translate(
-                      "machines.add.stepNumber" as never,
-                      { n: 1 },
-                    )}
-                    title={translate("machines.add.step3" as never)}
-                  >
-                    <AddChecks
-                      checks={addChecks({
-                        progress,
-                        agents: arrival.agents,
-                        agentsUnreadable: arrival.agentsUnreadable,
-                      })}
-                      onSignIn={(agent) =>
-                        openMachine(arrival.hostId, { signIn: agent })}
-                      translate={translate}
-                    />
-                  </UI.StepItem>
-                </UI.StepList>
-              </UI.Panel>
+              {steps({
+                codeBody: null,
+                approveBody: null,
+                approveSummary: approvedSummary,
+                phases: ["done", "done", checksPhase(progress)],
+              })}
               <AddFooter
                 expiresAt={null}
                 name={machineName}
                 now={now}
                 progress={progress}
+                checks={checkRows}
+                openHref={arrival.hostId === null
+                  ? null
+                  : `/machines/${arrival.hostId}`}
+                started
                 translate={translate}
                 doneEnabled={canFinish(progress) && arrival.hostId !== null}
                 onDone={() => openMachine(arrival.hostId)}
@@ -342,69 +401,87 @@ export function MachineLinkPage() {
     );
   }
 
-  const expired = found !== null &&
-    (found.state === "expired" ||
-      (found.state === "pending" && Date.parse(found.expiresAt) <= now));
+  const system = found === null
+    ? ""
+    : `${
+      found.os === null
+        ? say("unknownSystem")
+        : translate(`machines.os.${found.os}` as never)
+    } ${found.architecture === "x64" ? "x86_64" : found.architecture}`;
+
+  const codeBody = codeShown ? null : (
+    <UI.Stack gap="standard">
+      {expired
+        ? (
+          <UI.AlertBanner tone="warning" role="status">
+            {say("expired", { code: found.userCode ?? code })}
+          </UI.AlertBanner>
+        )
+        : null}
+      {refusal === "tooMany" || refusal === "findFailed"
+        ? (
+          <UI.AlertBanner tone="error" role="alert">
+            {say(refusal)}
+          </UI.AlertBanner>
+        )
+        : null}
+      <UI.Field
+        label={say("code")}
+        htmlFor="machine-link-code"
+        hint={say("codeHint")}
+        error={refusal === "codeRequired" || refusal === "unknownCode"
+          ? say(refusal)
+          : undefined}
+        required
+      >
+        <UI.TextInput
+          id="machine-link-code"
+          name="code"
+          type="text"
+          autoComplete="off"
+          invalid={refusal === "codeRequired" || refusal === "unknownCode"}
+          value={code}
+          onChange={setCode}
+          onKeyDown={(event) => {
+            if (event.key === "Enter") find();
+          }}
+        />
+      </UI.Field>
+      <UI.Inline gap="compact">
+        <UI.Button variant="primary" disabled={busy} onClick={find}>
+          {say("find")}
+        </UI.Button>
+        {backButton("secondary")}
+      </UI.Inline>
+    </UI.Stack>
+  );
 
   if (found === null || expired) {
     return frame(
       say("lead"),
-      <UI.Panel>
-        {expired
-          ? (
-            <UI.AlertBanner tone="warning" role="status">
-              {say("expired", { code: found.userCode ?? code })}
-            </UI.AlertBanner>
-          )
-          : null}
-        {refusal === "tooMany" || refusal === "findFailed"
-          ? (
-            <UI.AlertBanner tone="error" role="alert">
-              {say(refusal)}
-            </UI.AlertBanner>
-          )
-          : null}
-        <UI.Field
-          label={say("code")}
-          htmlFor="machine-link-code"
-          hint={say("codeHint")}
-          error={refusal === "codeRequired" || refusal === "unknownCode"
-            ? say(refusal)
-            : undefined}
-          required
-        >
-          <UI.TextInput
-            id="machine-link-code"
-            name="code"
-            type="text"
-            autoComplete="off"
-            invalid={refusal === "codeRequired" || refusal === "unknownCode"}
-            value={code}
-            onChange={setCode}
-            onKeyDown={(event) => {
-              if (event.key === "Enter") find();
-            }}
-          />
-        </UI.Field>
-        <UI.Inline gap="compact">
-          <UI.Button variant="primary" disabled={busy} onClick={find}>
-            {say("find")}
-          </UI.Button>
-          {backButton("secondary")}
-        </UI.Inline>
-      </UI.Panel>,
+      steps({
+        codeBody,
+        approveBody: null,
+        phases: ["current", "upcoming", "upcoming"],
+      }),
     );
   }
 
   if (found.state === "declined") {
     return frame(
-      null,
-      <UI.Panel>
-        <UI.AlertBanner tone="information" role="status">
-          {say("declined")}
-        </UI.AlertBanner>
-        <UI.Inline gap="compact">{backButton("primary")}</UI.Inline>
-      </UI.Panel>,
+      say("lead"),
+      steps({
+        codeBody: null,
+        approveBody: (
+          <UI.Stack gap="standard">
+            <UI.AlertBanner tone="information" role="status">
+              {say("declined")}
+            </UI.AlertBanner>
+            <UI.Inline gap="compact">{backButton("primary")}</UI.Inline>
+          </UI.Stack>
+        ),
+        phases: ["done", "done", "upcoming"],
+      }),
     );
   }
 
@@ -415,114 +492,123 @@ export function MachineLinkPage() {
     const ago = timeAgo(found.decidedAt ?? found.createdAt, now, locale);
     const hostId = found.workerHostId;
     return frame(
-      null,
-      <UI.Panel>
-        <UI.AlertBanner tone="information" role="status">
-          {approver === undefined
-            ? say("approvedBySomeone", { ago })
-            : say("approvedBy", { name: approver, ago })}
-        </UI.AlertBanner>
-        <UI.Inline gap="compact">
-          {hostId === null ? null : (
-            <UI.Button
-              variant="primary"
-              onClick={() => openMachine(hostId)}
-            >
-              {translate("machines.add.open" as never, {
-                name: joined.data?.name ?? found.hostname,
-              })}
-            </UI.Button>
-          )}
-          {backButton(hostId === null ? "primary" : "secondary")}
-        </UI.Inline>
-      </UI.Panel>,
+      say("lead"),
+      steps({
+        codeBody: null,
+        approveBody: (
+          <UI.Stack gap="standard">
+            <UI.AlertBanner tone="information" role="status">
+              {approver === undefined
+                ? say("approvedBySomeone", { ago })
+                : say("approvedBy", { name: approver, ago })}
+            </UI.AlertBanner>
+            <UI.Inline gap="compact">
+              {hostId === null ? null : (
+                <UI.Button
+                  variant="primary"
+                  onClick={() => openMachine(hostId)}
+                >
+                  {translate("machines.add.open" as never, {
+                    name: joined.data?.name ?? found.hostname,
+                  })}
+                </UI.Button>
+              )}
+              {backButton(hostId === null ? "primary" : "secondary")}
+            </UI.Inline>
+          </UI.Stack>
+        ),
+        phases: ["done", "done", "upcoming"],
+      }),
     );
   }
 
-  const system = `${
-    found.os === null
-      ? say("unknownSystem")
-      : translate(`machines.os.${found.os}` as never)
-  } ${found.architecture === "x64" ? "x86_64" : found.architecture}`;
   return frame(
     say("foundLead", { organization: organizationName }),
-    <UI.Panel>
-      <UI.Stack gap="compact">
-        <UI.Text variant="muted">{say("checkCode")}</UI.Text>
-        <UI.SetupKey variant="pairing">
-          {found.userCode ?? code}
-        </UI.SetupKey>
-        <UI.Stack gap="compact" data-testid="machine-link-says">
-          <UI.DetailRow label={say("computer")}>{found.hostname}</UI.DetailRow>
-          <UI.DetailRow label={say("system")}>{system}</UI.DetailRow>
+    steps({
+      codeBody: null,
+      approveBody: (
+        <UI.Stack gap="standard">
+          <UI.Stack gap="compact">
+            <UI.Text variant="muted">{say("checkCode")}</UI.Text>
+            <UI.SetupKey variant="pairing">
+              {found.userCode ?? code}
+            </UI.SetupKey>
+            <UI.Stack gap="compact" data-testid="machine-link-says">
+              <UI.DetailRow label={say("computer")}>
+                {found.hostname}
+              </UI.DetailRow>
+              <UI.DetailRow label={say("system")}>{system}</UI.DetailRow>
+              {found.supported
+                ? (
+                  <UI.DetailRow label={say("timeLeft")}>
+                    {say("minutesLeft", {
+                      minutes: minutesLeft(found.expiresAt, now),
+                    })}
+                  </UI.DetailRow>
+                )
+                : null}
+            </UI.Stack>
+          </UI.Stack>
           {found.supported
             ? (
-              <UI.DetailRow label={say("timeLeft")}>
-                {say("minutesLeft", {
-                  minutes: minutesLeft(found.expiresAt, now),
-                })}
-              </UI.DetailRow>
+              <>
+                <MachineSettingsFields
+                  answers={answers}
+                  onChange={setAnswers}
+                  showProblems={showProblems}
+                  translate={translate}
+                />
+                <UI.Text variant="muted">
+                  {say("warning", { organization: organizationName })}
+                </UI.Text>
+              </>
             )
-            : null}
-        </UI.Stack>
-      </UI.Stack>
-      {found.supported
-        ? (
-          <>
-            <MachineSettingsFields
-              answers={answers}
-              onChange={setAnswers}
-              showProblems={showProblems}
-              translate={translate}
-            />
-            <UI.Text variant="muted">
-              {say("warning", { organization: organizationName })}
-            </UI.Text>
-          </>
-        )
-        : (
-          <UI.AlertBanner tone="warning" role="status">
-            {say("unsupported", { system })}
-          </UI.AlertBanner>
-        )}
-      {failed === null ? null : (
-        <UI.AlertBanner tone="error" role="alert">
-          {say(`${failed}Failed`)}
-        </UI.AlertBanner>
-      )}
-      <UI.Inline gap="compact">
-        {found.supported
-          ? (
-            <>
-              <UI.Button
-                variant="primary"
-                disabled={busy}
-                onClick={() => void decide("approve")}
-              >
-                {say("approve")}
-              </UI.Button>
-              <UI.Button
-                variant="secondary"
-                disabled={busy}
-                onClick={() => void decide("decline")}
-              >
-                {say("decline")}
-              </UI.Button>
-            </>
-          )
-          : (
-            <>
-              <UI.Button
-                variant="primary"
-                disabled={busy}
-                onClick={() => void decide("decline")}
-              >
-                {say("decline")}
-              </UI.Button>
-              {backButton("secondary")}
-            </>
+            : (
+              <UI.AlertBanner tone="warning" role="status">
+                {say("unsupported", { system })}
+              </UI.AlertBanner>
+            )}
+          {failed === null ? null : (
+            <UI.AlertBanner tone="error" role="alert">
+              {say(`${failed}Failed`)}
+            </UI.AlertBanner>
           )}
-      </UI.Inline>
-    </UI.Panel>,
+          <UI.Inline gap="compact">
+            {found.supported
+              ? (
+                <>
+                  <UI.Button
+                    variant="primary"
+                    disabled={busy}
+                    onClick={() => void decide("approve")}
+                  >
+                    {say("approve")}
+                  </UI.Button>
+                  <UI.Button
+                    variant="secondary"
+                    disabled={busy}
+                    onClick={() => void decide("decline")}
+                  >
+                    {say("decline")}
+                  </UI.Button>
+                </>
+              )
+              : (
+                <>
+                  <UI.Button
+                    variant="primary"
+                    disabled={busy}
+                    onClick={() => void decide("decline")}
+                  >
+                    {say("decline")}
+                  </UI.Button>
+                  {backButton("secondary")}
+                </>
+              )}
+          </UI.Inline>
+        </UI.Stack>
+      ),
+      phases: ["done", "current", "upcoming"],
+    }),
   );
 }

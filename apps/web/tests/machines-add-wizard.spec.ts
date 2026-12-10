@@ -261,12 +261,9 @@ test.describe("add a machine by hand", () => {
     );
     for (
       const [n, text] of [
-        [2, "Copy the setup code. It is shown once."],
-        [
-          3,
-          "On the machine, save the code in a file that only its owner can read.",
-        ],
-        [4, "Start the Bakery worker."],
+        [2, "Save the setup code on the machine"],
+        [3, "Add these settings to /etc/bakery/worker.env"],
+        [4, "Start the Bakery worker"],
         [5, "What Bakery checks"],
       ] as const
     ) {
