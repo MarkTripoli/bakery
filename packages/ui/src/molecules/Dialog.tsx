@@ -15,6 +15,7 @@ export type DialogProps =
     dismissDisabled?: boolean;
     dismissLabel?: string;
     footer?: ReactNode;
+    fullOnPhone?: boolean;
     headerActions?: ReactNode;
     meta?: ReactNode;
     onOpenChange?: (open: boolean) => void;
@@ -32,6 +33,7 @@ export function Dialog(
     dismissDisabled = false,
     dismissLabel = "Close dialog",
     footer,
+    fullOnPhone = false,
     headerActions,
     meta,
     onClose,
@@ -71,6 +73,7 @@ export function Dialog(
         " ",
       )}
       data-ui-component="dialog"
+      data-full-on-phone={fullOnPhone || undefined}
       data-state={resolvedState}
       data-variant={variant}
       onKeyDown={(event) => {
