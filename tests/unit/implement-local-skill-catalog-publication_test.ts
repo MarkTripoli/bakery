@@ -405,6 +405,7 @@ Deno.test("Bakery migrations follow the globally unique migration sequence", asy
       "0446_probe_thumbnails",
       "0447_probe_video_posters",
       "0448_preview_start_kinds",
+      "0449_answering_agent_default",
     ],
   );
 });

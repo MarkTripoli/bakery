@@ -6,6 +6,7 @@ import { useBakeryApi } from "../../api/context.tsx";
 import {
   conversationMessagesQueryOptions,
   conversationTurnsQueryOptions,
+  effectiveAccessQueryOptions,
   sideChatQueryOptions,
 } from "../../api/query.ts";
 import { useLiveEvents } from "../../api/use-live-events.ts";
@@ -14,6 +15,7 @@ import { useProtectedScope } from "../../app/query-scope-context.tsx";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
 import { chronological, commandFailure } from "../task-conversation/model.ts";
 import { MESSAGE_MAX } from "../task-conversation/Composer.tsx";
+import { AnswererHint } from "./AnsweringAgent.tsx";
 import {
   ChatActionFailed,
   ChatAnswerFailed,
@@ -22,6 +24,7 @@ import {
   ChatLoadFailed,
   ChatLoading,
   ChatNotSent,
+  NoAnsweringAgentNotice,
   ChatPending,
   ChatStopped,
   SendToTask,
@@ -101,6 +104,8 @@ function SideChat(
   const messages = useInfiniteQuery(
     conversationMessagesQueryOptions(api, scope, conversationId),
   );
+  const access = useQuery(effectiveAccessQueryOptions(api, scope));
+  const admin = access.data?.role === "admin";
   const turnsQuery = conversationTurnsQueryOptions(api, scope, conversationId);
   const turns = useQuery(turnsQuery);
   const refresh = async () => {
@@ -284,6 +289,19 @@ function SideChat(
                       />
                     );
                   case "failed":
+                    if (row.unconfigured) {
+                      return (
+                        <NoAnsweringAgentNotice
+                          key={row.id}
+                          turnId={row.turn.id}
+                          admin={admin}
+                          onAskAgain={() =>
+                            row.retryable
+                              ? void retryFailed(row.turn.id, row.turn.version)
+                              : void ask(row.question)}
+                        />
+                      );
+                    }
                     return (
                       <ChatAnswerFailed
                         key={row.id}
@@ -329,6 +347,7 @@ function SideChat(
         stopDisabled={liveTurn === undefined || stopping}
         onStop={() => void stop()}
         unavailable={false}
+        hint={<AnswererHint admin={admin} />}
       />
     </>
   );

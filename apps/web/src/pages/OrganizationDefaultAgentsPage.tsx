@@ -33,7 +33,11 @@ import {
   savedDraft,
 } from "./default-agents/model.ts";
 
-const NOTHING_CHOSEN: DefaultAgentDraft = { writer: "", reviewer: "" };
+const NOTHING_CHOSEN: DefaultAgentDraft = {
+  writer: "",
+  reviewer: "",
+  answering: "",
+};
 
 type Edits = Readonly<{ version: number; draft: DefaultAgentDraft }>;
 
@@ -89,6 +93,7 @@ export function OrganizationDefaultAgentsPage() {
       input: {
         writerAgentId: sent.draft.writer || null,
         reviewerAgentId: sent.draft.reviewer || null,
+        answeringAgentId: sent.draft.answering || null,
       },
       version: sent.version,
       idempotencyKey: intent.current.key,

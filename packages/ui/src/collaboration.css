@@ -1419,6 +1419,35 @@
   font: var(--text-small);
   margin: var(--space-0);
 }
+.ui-message-composer__footnote .ui-button--text,
+.ui-message-composer__footnote .ui-popover__trigger {
+  background: transparent;
+  color: var(--accent);
+  display: inline;
+  font: inherit;
+  margin-block: var(--space-0);
+  min-block-size: 0;
+  min-inline-size: 0;
+  padding: var(--space-0);
+  text-decoration: underline;
+  text-underline-offset: var(--underline-offset);
+}
+.ui-message-composer__footnote .ui-popover {
+  display: inline;
+}
+@media (pointer: coarse) {
+  .ui-message-composer__footnote .ui-button--text,
+  .ui-message-composer__footnote .ui-popover__trigger {
+    padding-block: calc(var(--target-coarse) / 2 - var(--space-2));
+    padding-inline: var(--space-1);
+  }
+}
+.ui-message-composer__footnote .ui-data-text {
+  display: inline;
+  font: inherit;
+  inline-size: auto;
+  white-space: nowrap;
+}
 
 /* Paper p-18-0 inspector sections: each block carries a 20/24 inset and a
    12px rhythm; a ruled one ends in the pane rule. */

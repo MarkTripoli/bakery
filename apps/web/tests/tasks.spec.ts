@@ -4,6 +4,7 @@ import { createHash } from "node:crypto";
 import { crc32, deflateSync } from "node:zlib";
 import { readFile } from "node:fs/promises";
 import {
+  MOCK_ORGANIZATION_ID,
   mockAuthenticatedSession,
   mockUserPreferences,
 } from "./helpers/mock-session.ts";
@@ -4009,6 +4010,27 @@ const SIDE_CHAT_ID = "00000000-0000-4000-8000-0000000007d0";
 const sideUuid = (n: number) =>
   `00000000-0000-4000-8000-${(0x7e0 + n).toString(16).padStart(12, "0")}`;
 
+type AgentChoice = {
+  agentId: string;
+  name: string;
+  state: string;
+  model: string | null;
+};
+
+const answeringAgent = (
+  suffix: string,
+  name: string,
+  state = "ready",
+): AgentChoice => ({
+  agentId: `00000000-0000-4000-8000-0000000004${suffix}`,
+  name,
+  state,
+  model: state === "ready" ? "gpt-6.2-sol" : null,
+});
+const DRAFTING = answeringAgent("01", "Drafting agent");
+const EDITING = answeringAgent("02", "Editing agent");
+const OLD_DRAFTER = answeringAgent("03", "Old drafter", "turned_off");
+
 function sideChatWorld() {
   let sequence = 0;
   let counter = 0;
@@ -4020,6 +4042,10 @@ function sideChatWorld() {
     retries: 0,
     mainPosts: 0,
     mainBodies: [] as string[],
+    puts: [] as {
+      ifMatch: string | undefined;
+      body: Record<string, unknown>;
+    }[],
   };
   const stamp = () =>
     new Date(Date.UTC(2026, 0, 1, 0, 2, counter)).toISOString();
@@ -4032,6 +4058,16 @@ function sideChatWorld() {
     hold: null as Promise<void> | null,
     release: () => {},
     failOpen: false,
+    agents: [DRAFTING, EDITING, OLD_DRAFTER] as AgentChoice[],
+    putMode: "ok" as "ok" | "hold" | "error" | "clash",
+    releasePut: (() => {}) as () => void,
+    defaults: {
+      writer: null,
+      reviewer: null,
+      answering: null,
+      answerer: DRAFTING as AgentChoice | null,
+      version: 1,
+    },
     ask(body: string, clientMessageId: string) {
       sequence += 1;
       counter += 1;
@@ -4111,6 +4147,22 @@ function sideChatWorld() {
         retryable: true,
       };
     },
+    failWithoutAnsweringAgent() {
+      const turn = turns.at(-1)!;
+      turn.status = "failed";
+      turn.finishedAt = stamp();
+      turn.version = (turn.version as number) + 1;
+      turn.failure = {
+        type: "about:blank",
+        title: "Conversation agent is not configured",
+        status: 409,
+        code: "coordinator_unconfigured",
+        detail: "No enabled coordinator agent version is available.",
+        requestId: "00000000-0000-4000-8000-000000000112",
+        traceId: "00000000-0000-4000-8000-000000000113",
+        retryable: false,
+      };
+    },
   };
   return world;
 }
@@ -4121,6 +4173,9 @@ async function openChatTab(
     mainSendStatus?: number;
     mainDraft?: string;
     holdOpen?: boolean;
+    role?: "admin" | "member";
+    answerer?: AgentChoice | null;
+    agents?: AgentChoice[];
   } = {},
 ) {
   const phone = (page.viewportSize()?.width ?? 1280) <= 743;
@@ -4133,7 +4188,90 @@ async function openChatTab(
     (route) => route.fulfill({ json: { ...task, currentRunId: runId } }),
   );
   await quietTaskReads(page);
+  await page.route(
+    `**/v1/organizations/${MOCK_ORGANIZATION_ID}/effective-access`,
+    (route) =>
+      route.fulfill({
+        json: {
+          organizationId: MOCK_ORGANIZATION_ID,
+          role: options.role ?? "admin",
+          capabilities: [],
+        },
+      }),
+  );
   const world = sideChatWorld();
+  if (options.answerer !== undefined) {
+    world.defaults.answerer = options.answerer;
+  }
+  if (options.agents !== undefined) world.agents = options.agents;
+  await page.route(
+    "**/v1/agent-defaults/options*",
+    (route) =>
+      route.fulfill({ json: { items: world.agents, nextCursor: null } }),
+  );
+  await page.route("**/v1/agent-defaults", async (route) => {
+    if (route.request().method() !== "PUT") {
+      return route.fulfill({ json: world.defaults });
+    }
+    const body = route.request().postDataJSON() as Record<string, unknown>;
+    world.seen.puts.push({
+      ifMatch: route.request().headers()["if-match"],
+      body,
+    });
+    if (world.putMode === "error") {
+      return route.fulfill({
+        status: 500,
+        contentType: "application/problem+json",
+        json: {
+          type: "about:blank",
+          title: "Internal error",
+          status: 500,
+          code: "INTERNAL_ERROR",
+          detail: "The server could not save the change.",
+          requestId: "00000000-0000-4000-8000-000000000110",
+          traceId: "00000000-0000-4000-8000-000000000111",
+          retryable: false,
+        },
+      });
+    }
+    if (world.putMode === "clash") {
+      world.defaults = {
+        ...world.defaults,
+        answering: DRAFTING,
+        answerer: DRAFTING,
+        version: world.defaults.version + 1,
+      };
+      return route.fulfill({
+        status: 412,
+        contentType: "application/problem+json",
+        json: {
+          type: "about:blank",
+          title: "VERSION_CONFLICT",
+          status: 412,
+          code: "VERSION_CONFLICT",
+          detail: "The server refused the request.",
+          requestId: "00000000-0000-4000-8000-000000000110",
+          traceId: "00000000-0000-4000-8000-000000000111",
+          retryable: false,
+        },
+      });
+    }
+    if (world.putMode === "hold") {
+      await new Promise<void>((resolve) => {
+        world.releasePut = resolve;
+      });
+    }
+    const chosen = world.agents.find((agent) =>
+      agent.agentId === body.answeringAgentId
+    ) ?? null;
+    world.defaults = {
+      ...world.defaults,
+      answering: chosen,
+      answerer: chosen ?? world.defaults.answerer,
+      version: world.defaults.version + 1,
+    };
+    return route.fulfill({ json: world.defaults });
+  });
   if (options.holdOpen) {
     world.hold = new Promise<void>((resolve) => {
       world.release = resolve;
@@ -4352,7 +4490,7 @@ test("the side chat stops an answer and asks again", async ({ page }) => {
   await expect(panel.getByText("Stopped.")).toBeVisible();
   expect(world.seen.cancels).toBe(1);
   await windowStill(page, "task-chat-stopped");
-  await panel.getByRole("button", { name: "Ask again" }).click();
+  await panel.getByRole("button", { name: "Ask again", exact: true }).click();
   await expect.poll(() => world.seen.posts.length).toBe(2);
   expect(world.seen.posts[1]).toMatchObject({ body: "What changed?" });
 });
@@ -4406,8 +4544,186 @@ test("the side chat says an answer failed and retries it", async ({ page }) => {
     "The agent session ended before it answered.",
   );
   await windowStill(page, "task-chat-answer-failed");
-  await panel.getByRole("button", { name: "Ask again" }).click();
+  await panel.getByRole("button", { name: "Ask again", exact: true }).click();
   await expect.poll(() => world.seen.retries).toBe(1);
+});
+
+test.describe("with a touch screen", () => {
+  test.use({ hasTouch: true });
+
+  test("the Change control in the hint is a full touch target", async ({ page }) => {
+    const { panel } = await openChatTab(page, { role: "admin" });
+    const change = panel.locator(".ui-message-composer__footnote").getByRole(
+      "button",
+      { name: "Change" },
+    );
+    await expect(change).toBeVisible();
+    const box = await change.boundingBox();
+    expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
+  });
+});
+
+test("the side chat names the agent that answers and lets an administrator change it", async ({ page }) => {
+  const { world, panel } = await openChatTab(page, { role: "admin" });
+  const footnote = panel.locator(".ui-message-composer__footnote");
+  await expect(footnote).toContainText(
+    "Only you see this chat. Drafting agent answers, using gpt-6.2-sol.",
+  );
+  await windowStill(page, "task-chat-answerer-hint-admin");
+  await footnote.getByRole("button", { name: "Change" }).click();
+  const choice = page.getByRole("combobox", { name: "Answering agent" });
+  await expect(
+    choice.getByRole("option", { name: "Editing agent · gpt-6.2-sol" }),
+  )
+    .toBeAttached();
+  await expect(choice.getByRole("option", { name: "Old drafter (turned off)" }))
+    .toBeDisabled();
+  await choice.selectOption(EDITING.agentId);
+  await windowStill(page, "task-chat-answerer-picker");
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect.poll(() => world.seen.puts.length).toBe(1);
+  expect(world.seen.puts[0]).toEqual({
+    ifMatch: '"v1"',
+    body: {
+      writerAgentId: null,
+      reviewerAgentId: null,
+      answeringAgentId: EDITING.agentId,
+    },
+  });
+  await expect(footnote).toContainText(
+    "Editing agent answers, using gpt-6.2-sol.",
+  );
+});
+
+test("the side chat shows a member who answers and no way to change it", async ({ page }) => {
+  const { panel } = await openChatTab(page, { role: "member" });
+  const footnote = panel.locator(".ui-message-composer__footnote");
+  await expect(footnote).toContainText(
+    "Drafting agent answers, using gpt-6.2-sol.",
+  );
+  await expect(footnote.getByRole("button", { name: "Change" })).toHaveCount(0);
+  await windowStill(page, "task-chat-answerer-hint-member");
+});
+
+test("an administrator chooses the answering agent in the card and the question is asked again", async ({ page }) => {
+  const { world, panel, field } = await openChatTab(page, {
+    role: "admin",
+    answerer: null,
+  });
+  await field.fill("Why did the build fail?");
+  await field.press("Enter");
+  await expect(panel.getByText("Reading the task")).toBeVisible();
+  world.failWithoutAnsweringAgent();
+  await expect(panel.getByText("No agent answers questions here yet"))
+    .toBeVisible({ timeout: 20_000 });
+  await expect(panel).toContainText(
+    "Choose the agent that answers chat questions. It reads the task and doesn't change code.",
+  );
+  await expect(panel.getByRole("button", { name: "Ask again", exact: true }))
+    .toHaveCount(0);
+  await expect(panel.getByRole("link", { name: "More in Default agents" }))
+    .toHaveAttribute("href", "/settings/organization/default-agents");
+  const choice = panel.getByRole("combobox", { name: "Answering agent" });
+  await expect(panel.getByRole("button", { name: "Save and ask again" }))
+    .toBeEnabled();
+  await expect(choice).toHaveValue(DRAFTING.agentId);
+  await expect(choice.getByRole("option", { name: "Not chosen" }))
+    .toHaveCount(0);
+  await windowStill(page, "task-chat-no-answerer-admin");
+  await choice.selectOption(EDITING.agentId);
+  await panel.getByRole("button", { name: "Save and ask again" }).click();
+  await expect.poll(() => world.seen.puts.length).toBe(1);
+  expect(world.seen.puts[0]?.body).toEqual({
+    writerAgentId: null,
+    reviewerAgentId: null,
+    answeringAgentId: EDITING.agentId,
+  });
+  await expect.poll(() => world.seen.retries).toBe(1);
+  world.answer(
+    "The build failed because the lint step found an unused import.",
+  );
+  await expect(panel.getByText("found an unused import")).toBeVisible({
+    timeout: 20_000,
+  });
+  await expect(panel.getByText("No agent answers questions here yet"))
+    .toHaveCount(0);
+  await windowStill(page, "task-chat-answered-after-choosing");
+});
+
+test("the card shows saving, a failed save and a change made by someone else", async ({ page }) => {
+  const { world, panel, field } = await openChatTab(page, {
+    role: "admin",
+    answerer: null,
+  });
+  await field.fill("Why did the build fail?");
+  await field.press("Enter");
+  await expect(panel.getByText("Reading the task")).toBeVisible();
+  world.failWithoutAnsweringAgent();
+  const save = panel.getByRole("button", { name: "Save and ask again" });
+  await expect(save).toBeVisible({ timeout: 20_000 });
+  world.putMode = "error";
+  await save.click();
+  await expect(panel.getByText("That didn't save. Try again.")).toBeVisible();
+  await windowStill(page, "task-chat-answerer-save-error");
+  world.putMode = "clash";
+  await save.click();
+  await expect(panel).toContainText(
+    "Default agents were changed by someone else.",
+  );
+  await expect(panel.getByRole("combobox", { name: "Answering agent" }))
+    .toHaveValue(DRAFTING.agentId);
+  await windowStill(page, "task-chat-answerer-version-clash");
+  world.putMode = "hold";
+  await save.click();
+  await expect(panel.getByRole("combobox", { name: "Answering agent" }))
+    .toBeDisabled();
+  await expect(save).toHaveAttribute("aria-busy", "true");
+  await windowStill(page, "task-chat-answerer-saving");
+  world.putMode = "ok";
+  world.releasePut();
+  await expect.poll(() => world.seen.retries).toBe(1);
+});
+
+test("the card says when none of the agents can answer", async ({ page }) => {
+  const { world, panel, field } = await openChatTab(page, {
+    role: "admin",
+    answerer: null,
+    agents: [OLD_DRAFTER],
+  });
+  await field.fill("Why did the build fail?");
+  await field.press("Enter");
+  await expect(panel.getByText("Reading the task")).toBeVisible();
+  world.failWithoutAnsweringAgent();
+  await expect(panel).toContainText(
+    "None of your agents can answer now. Each is turned off or can't pay for its model.",
+    { timeout: 20_000 },
+  );
+  await expect(panel.getByRole("combobox", { name: "Answering agent" }))
+    .toHaveCount(0);
+  await expect(panel).not.toContainText("Choose the agent that answers");
+  await expect(panel.getByRole("link", { name: "More in Default agents" }))
+    .toBeVisible();
+  await windowStill(page, "task-chat-no-answerer-none-usable");
+});
+
+test("the side chat tells a member no agent answers and to ask an administrator", async ({ page }) => {
+  const { world, panel, field } = await openChatTab(page, {
+    role: "member",
+    answerer: null,
+  });
+  await field.fill("Why did the build fail?");
+  await field.press("Enter");
+  await expect(panel.getByText("Reading the task")).toBeVisible();
+  world.failWithoutAnsweringAgent();
+  await expect(panel.getByText("No agent answers questions here yet"))
+    .toBeVisible({ timeout: 20_000 });
+  await expect(panel).toContainText(
+    "Ask an organization administrator to choose one in Settings, Default agents.",
+  );
+  await expect(panel.getByRole("button", { name: "Ask again", exact: true }))
+    .toHaveCount(0);
+  await expect(panel.getByRole("combobox")).toHaveCount(0);
+  await windowStill(page, "task-chat-no-answerer-member");
 });
 
 test("a side chat that cannot open says so and keeps its box off", async ({ page }) => {

@@ -5,6 +5,7 @@ import type {
   AgentDefaults,
 } from "../../apps/web/src/api/client.ts";
 import {
+  agentOptionLabel,
   agentsByName,
   nothingToChoose,
   sameDraft,
@@ -17,7 +18,13 @@ const agent = (
   state: AgentDefaultChoice["state"] = "ready",
 ): AgentDefaultChoice => ({ agentId, name, state });
 
-const unset: AgentDefaults = { writer: null, reviewer: null, version: 0 };
+const unset: AgentDefaults = {
+  writer: null,
+  reviewer: null,
+  answering: null,
+  answerer: null,
+  version: 0,
+};
 
 test("the picker lists agents by name", () => {
   assertEquals(
@@ -33,6 +40,7 @@ test("the fields give way to a notice only when no agent is on and none is chose
   assertEquals(nothingToChoose([], unset), true);
   assertEquals(nothingToChoose(off, unset), true);
   assertEquals(nothingToChoose(off, { ...unset, writer: off[0]! }), false);
+  assertEquals(nothingToChoose(off, { ...unset, answering: off[0]! }), false);
   assertEquals(
     nothingToChoose([agent("2", "Unpaid", "cannot_run_model")], unset),
     false,
@@ -41,7 +49,34 @@ test("the fields give way to a notice only when no agent is on and none is chose
 
 test("an unset default reads as not chosen and compares with the draft", () => {
   const saved = savedDraft({ ...unset, reviewer: agent("2", "Reviewer") });
-  assertEquals(saved, { writer: "", reviewer: "2" });
-  assertEquals(sameDraft(saved, { writer: "", reviewer: "2" }), true);
-  assertEquals(sameDraft(saved, { writer: "1", reviewer: "2" }), false);
+  assertEquals(saved, { writer: "", reviewer: "2", answering: "" });
+  assertEquals(
+    sameDraft(saved, { writer: "", reviewer: "2", answering: "" }),
+    true,
+  );
+  assertEquals(
+    sameDraft(saved, { writer: "1", reviewer: "2", answering: "" }),
+    false,
+  );
+  assertEquals(
+    sameDraft(saved, { writer: "", reviewer: "2", answering: "3" }),
+    false,
+  );
+});
+
+test("an option names the model of a ready agent and flags one that cannot run", () => {
+  const say = (key: string, values?: Record<string, string>) =>
+    `${key}|${values?.agent}|${values?.model ?? ""}`;
+  assertEquals(
+    agentOptionLabel({ ...agent("1", "Drafter"), model: "gpt-6.2-sol" }, say),
+    "settings.defaultAgents.option.model|Drafter|gpt-6.2-sol",
+  );
+  assertEquals(
+    agentOptionLabel({ ...agent("1", "Drafter"), model: null }, say),
+    "Drafter",
+  );
+  assertEquals(
+    agentOptionLabel(agent("2", "Old", "turned_off"), say),
+    "settings.defaultAgents.option.turnedOff|Old|",
+  );
 });
