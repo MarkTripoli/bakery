@@ -745,10 +745,11 @@ for (
       await expect(page.getByRole("button", { name: "Clear filters" }))
         .toBeVisible();
       await expect(
-        page.getByRole("button", { name: "Clear search" }).and(
-          page.locator(".ui-button"),
-        ),
-      ).toHaveCount(0);
+        page.locator('[data-ui-component="emptyState"]').getByRole("button", {
+          name: "Clear search",
+        }),
+      )
+        .toHaveCount(0);
     });
 
     test("a search with no match says so, and Clear search brings the list back on the same filter", async ({ page }) => {
@@ -761,8 +762,9 @@ for (
         .toBeVisible();
       await expectScene(page.getByTestId("issues-page"), "empty-search");
       await still(page, "issues-no-match");
-      await page.getByRole("button", { name: "Clear search" }).and(
-        page.locator(".ui-button"),
+      await page.locator('[data-ui-component="emptyState"]').getByRole(
+        "button",
+        { name: "Clear search" },
       ).click();
       await expect(search).toHaveValue("");
       await expect(row(page, 202)).toBeVisible();

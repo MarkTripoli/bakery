@@ -374,7 +374,7 @@ export function AgentSkills(
             >
               <UI.Stack gap="standard">
                 {versionCell(row)}
-                {mainButton(row)}
+                {row.kind === "behind" ? mainButton(row) : null}
               </UI.Stack>
             </UI.StackedRow>
           </div>
@@ -423,33 +423,31 @@ export function AgentSkills(
 
   return (
     <>
-      <UI.ListSection
-        flush
-        data-testid="agent-skills"
-        title={
-          <UI.Inline gap="compact">
-            {translate("library.agent.skills")}
-            <UI.HelpTip
-              closeLabel={translate("core.actions.close")}
-              label={translate("library.agent.skills")}
-            >
-              {translate("library.agent.skills.help")}
-            </UI.HelpTip>
-          </UI.Inline>
-        }
-        variant="list"
-        actions={canManage
-          ? (
-            <UI.Button
-              variant="secondary"
-              disabled={!changeable}
-              onClick={() => open({ kind: "add" })}
-            >
-              {translate("library.agent.skills.add")}
-            </UI.Button>
-          )
-          : undefined}
-      >
+      <UI.Panel data-testid="agent-skills">
+        <UI.PanelHead
+          title={
+            <UI.Inline gap="compact">
+              {translate("library.agent.skills")}
+              <UI.HelpTip
+                closeLabel={translate("core.actions.close")}
+                label={translate("library.agent.skills")}
+              >
+                {translate("library.agent.skills.help")}
+              </UI.HelpTip>
+            </UI.Inline>
+          }
+          action={canManage
+            ? (
+              <UI.Button
+                variant="secondary"
+                disabled={!changeable}
+                onClick={() => open({ kind: "add" })}
+              >
+                {translate("library.agent.skills.add")}
+              </UI.Button>
+            )
+            : undefined}
+        />
         <UI.Stack gap="standard">
           {notInUse === null ? null : (
             <UI.InlineNotice
@@ -480,7 +478,7 @@ export function AgentSkills(
             </UI.Text>
           )}
         </UI.Stack>
-      </UI.ListSection>
+      </UI.Panel>
 
       {useRow !== null && useRow.givenOutVersionId !== null &&
           useRow.givenOutRevision !== null
