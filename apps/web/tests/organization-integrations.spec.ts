@@ -5,7 +5,7 @@ import {
   mockAuthenticatedSession,
 } from "./helpers/mock-session.ts";
 import { laneBudgetMs } from "./helpers/lane-budget.ts";
-import { still, windowStill } from "./helpers/stills.ts";
+import { still } from "./helpers/stills.ts";
 
 /**
  * Mocked proof of the organization Integrations pages: the list that every
@@ -1354,7 +1354,7 @@ test("a problem row offers Reconnect, a long account name ends in an ellipsis, a
         document.documentElement.clientWidth
     ),
   ).toBe(true);
-  await windowStill(page, "connections-problem");
+  await still(page, "connections-problem");
 });
 
 test("an empty list says Connect GitHub once, as the only primary", async ({ page }) => {
@@ -1364,7 +1364,7 @@ test("an empty list says Connect GitHub once, as the only primary", async ({ pag
   await expect(
     page.getByRole("button", { name: "Connect another GitHub account" }),
   ).toHaveCount(0);
-  await windowStill(page, "connections-empty");
+  await still(page, "connections-empty");
 });
 
 test("a list that is loading and one that fails keep the page frame", async ({ page }) => {
@@ -1375,7 +1375,7 @@ test("a list that is loading and one that fails keep the page frame", async ({ p
   );
   await page.goto(PAGE_PATH);
   await expect(page.getByLabel("Loading connections.")).toBeVisible();
-  await windowStill(page, "connections-loading");
+  await still(page, "connections-loading");
   await page.unrouteAll({ behavior: "ignoreErrors" });
   await fixture(page, newWorld());
   await page.route(
@@ -1384,7 +1384,7 @@ test("a list that is loading and one that fails keep the page frame", async ({ p
   );
   await page.goto(PAGE_PATH);
   await expect(page.getByRole("button", { name: "Try again" })).toBeVisible();
-  await windowStill(page, "connections-error");
+  await still(page, "connections-error");
 });
 
 test("a Developer sees the same rows without any fix", async ({ page }) => {
@@ -1397,5 +1397,5 @@ test("a Developer sees the same rows without any fix", async ({ page }) => {
   await expect(row(page, ID(1)).getByText("Manage", { exact: true }))
     .toBeVisible();
   await expect(row(page, ID(5)).getByRole("button")).toHaveCount(0);
-  await windowStill(page, "connections-read-only");
+  await still(page, "connections-read-only");
 });
