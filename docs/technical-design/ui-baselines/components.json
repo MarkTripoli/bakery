@@ -1,5 +1,5 @@
 {
-  "revision": "c265b38db287c9ca69f36e6b185e35ff9a2af046bdcafaea36f579070c019f4b",
+  "revision": "8d82b489139a4f8bf54e5857b09b14bcf96008d837c8aefef478d9b26f362268",
   "schemaVersion": 1,
   "owner": "Mark Tripoli",
   "rules": [
@@ -13369,8 +13369,7 @@
         "personal",
         "preferences",
         "access",
-        "wide",
-        "landing"
+        "wide"
       ],
       "states": [
         "default"
@@ -13404,8 +13403,7 @@
             "personal",
             "preferences",
             "access",
-            "wide",
-            "landing"
+            "wide"
           ],
           "states": [
             "default"

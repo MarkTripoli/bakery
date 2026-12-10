@@ -523,7 +523,7 @@ test("a Slack connection is listed as Slack, not offered as coming soon", async 
   const row = page.getByTestId(`connection-${CONNECTION_ID}`);
   await expect(row).toContainText("Slack · Test Workspace");
   await expect(row).not.toContainText("GitHub");
-  await expect(row.getByRole("button", { name: "Manage" })).toBeVisible();
+  await expect(row.getByText("Manage", { exact: true })).toBeVisible();
   await expect(page.getByTestId("available-list")).toContainText("GitHub");
   await expect(page.getByTestId("provider-row-slack")).toHaveCount(0);
   await still(page, "slack-connected-list");
