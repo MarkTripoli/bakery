@@ -563,13 +563,6 @@ export async function probeArtifactAttempt(
   }
 }
 
-/**
- * A poster for a video too large to describe, from a file the sandbox can read.
- *
- * Nothing is described: the answer is the same "too-large" refusal the size
- * alone would have given, with the poster beside it. The same seals gate it, so
- * the file is never opened by a process that could reach the network.
- */
 export async function probeVideoPoster(
   input: Readonly<{ path: string; sizeBytes: number }>,
   options: ArtifactProbeOptions = {},

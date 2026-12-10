@@ -1,9 +1,3 @@
-/**
- * A video over the probe limit still gets a poster (#1487).
- *
- * These run through a stub launcher, which spawns a process, so they live in the
- * rails lane beside the other probe-runner cases.
- */
 import { readdir, rm } from "node:fs/promises";
 import { createHash } from "node:crypto";
 import { assert, assertEquals } from "@std/assert";

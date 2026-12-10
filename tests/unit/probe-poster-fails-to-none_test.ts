@@ -163,27 +163,52 @@ const ftyp = (brand: string) =>
     ...new Uint8Array(12),
   ]);
 
-test("a video is recognised by its container, and a still image in the same box format is not", () => {
+const ebml = (docType: string) =>
+  new Uint8Array([
+    0x1a,
+    0x45,
+    0xdf,
+    0xa3,
+    0x93,
+    0x42,
+    0x82,
+    0x80 | docType.length,
+    ...new TextEncoder().encode(docType),
+    ...new Uint8Array(12),
+  ]);
+
+const sniffed = (content: Uint8Array) =>
+  classifyArtifactMedia({ content })?.mediaType;
+
+test("only the MP4 brands that mean video are labelled video", () => {
+  for (
+    const brand of [
+      "isom",
+      "iso2",
+      "iso6",
+      "mp41",
+      "mp42",
+      "avc1",
+      "M4V ",
+      "3gp4",
+      "3g2a",
+      "dash",
+    ]
+  ) {
+    assertEquals(sniffed(ftyp(brand)), "video/mp4", brand);
+  }
+  assertEquals(sniffed(ftyp("qt  ")), "video/quicktime");
+  assertEquals(sniffed(ftyp("avif")), "image/avif");
+  for (const brand of ["M4A ", "M4B ", "M4P ", "crx ", "heic", "mif1"]) {
+    assertEquals(sniffed(ftyp(brand)), "application/octet-stream", brand);
+  }
+});
+
+test("a WebM is labelled video only by its DocType, so Matroska and its audio are not", () => {
+  assertEquals(sniffed(ebml("webm")), "video/webm");
+  assertEquals(sniffed(ebml("matroska")), "application/octet-stream");
   assertEquals(
-    classifyArtifactMedia({ content: ftyp("isom") })?.mediaType,
-    "video/mp4",
-  );
-  assertEquals(
-    classifyArtifactMedia({ content: ftyp("qt  ") })?.mediaType,
-    "video/quicktime",
-  );
-  assertEquals(
-    classifyArtifactMedia({ content: ftyp("avif") })?.mediaType,
-    "image/avif",
-  );
-  assertEquals(
-    classifyArtifactMedia({ content: ftyp("heic") })?.mediaType,
+    sniffed(Uint8Array.from([0x1a, 0x45, 0xdf, 0xa3, 0x80, 0, 0, 0])),
     "application/octet-stream",
-  );
-  assertEquals(
-    classifyArtifactMedia({
-      content: Uint8Array.from([0x1a, 0x45, 0xdf, 0xa3, 0, 0, 0, 0]),
-    })?.mediaType,
-    "video/webm",
   );
 });

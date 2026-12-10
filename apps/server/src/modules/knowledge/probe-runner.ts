@@ -109,10 +109,6 @@ export type ProbeRunnerDeps = Readonly<{
     organizationId: string,
     artifactVersionId: string,
   ) => Promise<{ bytes: Uint8Array; sizeBytes: number } | null>;
-  /**
-   * A poster for a blob too large to describe, or `"host-gone"` when the host
-   * could not make one right now. Absent means no poster for such a blob.
-   */
   readLargePoster?: (
     organizationId: string,
     blobId: string,

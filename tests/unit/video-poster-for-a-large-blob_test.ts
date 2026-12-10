@@ -195,3 +195,66 @@ test("a blob over the probe limit is not read into memory by the runner", async 
     sizeBytes: ARTIFACT_PROBE_MAX_BYTES + 1,
   });
 });
+
+test("a full disk while copying is a host condition, and the copy is released", async () => {
+  const spoolDir = await mkdtemp(`${tmpdir()}/poster-spool-`);
+  try {
+    const bytes = new Uint8Array(1024).fill(5);
+    let closed = false;
+    const error = await assertRejects(
+      () =>
+        spoolBlobStream({
+          dir: spoolDir,
+          sizeBytes: bytes.byteLength,
+          maxBytes: bytes.byteLength,
+          sha256: digestOf(bytes),
+          readChunk: () => Promise.resolve(bytes),
+          openFile: (() =>
+            Promise.resolve({
+              write: () =>
+                Promise.reject(
+                  Object.assign(new Error("full"), { code: "ENOSPC" }),
+                ),
+              close: () => {
+                closed = true;
+                return Promise.resolve();
+              },
+            })) as never,
+        }),
+      SpoolUnavailableError,
+    );
+    assertEquals(error.reason, "no-space");
+    assertEquals(closed, true);
+    assertEquals(await readdir(spoolDir), []);
+  } finally {
+    await rm(spoolDir, { recursive: true });
+  }
+});
+
+test("a store too slow to copy within the deadline is no answer yet, and leaves nothing behind", async () => {
+  await withSpool(async (spoolDir) => {
+    const slow = {
+      readRange: (
+        _organizationId: string,
+        _sha256: string,
+        _size: number,
+        offset: number,
+        length: number,
+      ) =>
+        offset === 0 && length <= 64 * 1024
+          ? Promise.resolve(MP4.slice(offset, offset + length))
+          : new Promise<Uint8Array>(() => {}),
+    };
+    assertEquals(
+      await posterForLargeBlob(
+        blobDatabase(MP4) as never,
+        slow,
+        ASKED,
+        { launcherPath: LAUNCHER_NEVER_RUN, spoolDir },
+        20,
+      ),
+      "host-gone",
+    );
+    assertEquals(await readdir(spoolDir), []);
+  });
+});

@@ -28,8 +28,15 @@ import { lstat, mkdir, open, rm } from "node:fs/promises";
 
 /** The spool could not be used; the caller reports `sandbox-unavailable`. */
 export class SpoolUnavailableError extends Error {
-  readonly reason: "missing" | "unwritable" | "no-space" | "mismatch";
-  constructor(reason: "missing" | "unwritable" | "no-space" | "mismatch") {
+  readonly reason:
+    | "missing"
+    | "unwritable"
+    | "no-space"
+    | "mismatch"
+    | "timeout";
+  constructor(
+    reason: "missing" | "unwritable" | "no-space" | "mismatch" | "timeout",
+  ) {
     super(`PROBE_SPOOL_${reason.toUpperCase()}`);
     this.reason = reason;
 
@@ -100,20 +107,13 @@ export async function spoolBlob(options: {
 
 export const SPOOL_CHUNK_BYTES = 8 * 1024 * 1024;
 
-/**
- * Writes a blob that is too large to hold in memory, one chunk at a time.
- *
- * The same four rules as `spoolBlob` apply: nothing is written for a size over
- * `maxBytes`, the file has a random name, it is removed on every path, and a
- * missing directory fails closed. The digest is checked over what was written,
- * so a store that answered with other bytes leaves no copy behind.
- */
 export async function spoolBlobStream(options: {
   dir: string;
   sizeBytes: number;
   maxBytes: number;
   sha256: string;
   readChunk: (offset: number, length: number) => Promise<Uint8Array>;
+  openFile?: typeof open;
 }): Promise<SpooledBlob> {
   if (options.sizeBytes > options.maxBytes) {
     throw new SpoolUnavailableError("no-space");
@@ -125,7 +125,7 @@ export async function spoolBlobStream(options: {
   const path = `${options.dir.replace(/\/+$/, "")}/probe-${randomUUID()}.blob`;
   let file: Awaited<ReturnType<typeof open>>;
   try {
-    file = await open(path, "wx", 0o600);
+    file = await (options.openFile ?? open)(path, "wx", 0o600);
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code === "EACCES") {
       throw new SpoolUnavailableError("unwritable");
@@ -151,7 +151,11 @@ export async function spoolBlobStream(options: {
         throw new SpoolUnavailableError("mismatch");
       }
       digest.update(chunk);
-      await file.write(chunk);
+      await file.write(chunk).catch((error: NodeJS.ErrnoException) => {
+        throw error.code === "ENOSPC" || error.code === "EDQUOT"
+          ? new SpoolUnavailableError("no-space")
+          : error;
+      });
       offset += length;
     }
     if (digest.digest("hex") !== options.sha256) {
