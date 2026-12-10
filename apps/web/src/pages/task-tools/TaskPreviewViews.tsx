@@ -499,11 +499,13 @@ export function PreviewReady(
           </UI.InlineNotice>
         )
         : null}
-      <UI.PreviewFrame
-        name={frameName}
-        title={message("ready.frame", { task: title })}
-        deviceWidth={PREVIEW_WIDTH_PIXELS[width]}
-      />
+      {frame.kind === "notConfigured" ? null : (
+        <UI.PreviewFrame
+          name={frameName}
+          title={message("ready.frame", { task: title })}
+          deviceWidth={PREVIEW_WIDTH_PIXELS[width]}
+        />
+      )}
       {frame.kind === "ready"
         ? (
           <UI.HandoffForm
