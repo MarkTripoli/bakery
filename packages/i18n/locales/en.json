@@ -2080,6 +2080,7 @@
   "tasks.timeline.connectivity.offline": "Offline. Showing the last confirmed record.",
   "tasks.timeline.connectivity.reconnecting": "Reconnecting. Missed events are read again from the server.",
   "tasks.artifactPane.label": "Artifact",
+  "tasks.artifactPane.draftLabel": "Draft",
   "tasks.artifactPane.title": "Task brief",
   "tasks.artifactPane.meta": "Version {version} · {mediaType}",
   "tasks.artifactPane.versionSelect": "Artifact version",

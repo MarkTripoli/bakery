@@ -1504,7 +1504,26 @@ test("a draft with no brief offers to write one", async ({ page }) => {
 });
 
 test("a plan that a running run opened stays open when the run ends", async ({ page }) => {
-  await openRun(page, "running");
+  await openRun(page, "running", { revisions: world().revisions });
+  await page.route(
+    (url) => url.pathname === `/v1/tasks/${taskId}/runs`,
+    (route) => route.fulfill({ json: page_([runFixture("running")]) }),
+  );
+  await page.route(
+    `**/v1/runs/${runId}/requests/mine`,
+    (route) => route.fulfill({ json: { requests: [] } }),
+  );
+  for (
+    const empty of [
+      "**/v1/pull-requests?*",
+      "**/v1/merge-attempts?*",
+      `**/v1/runs/${runId}/checks*`,
+      `**/v1/runs/${runId}/reviews*`,
+      `**/v1/runs/${runId}/delivery-decisions*`,
+      `**/v1/runs/${runId}/route-continuations`,
+    ]
+  ) await page.route(empty, (route) => route.fulfill({ json: page_([]) }));
+  await page.reload();
   await expect(conversation(page)).toBeVisible();
   await expect(planCard(page)).toHaveJSProperty("open", true);
   await page.route(
@@ -7274,12 +7293,9 @@ test.describe("a written content task", () => {
       "Draft 2 (revised)",
       "Draft 1",
     ]);
-    await expect(
-      page.getByRole("complementary", { name: "Artifact" }).getByRole(
-        "heading",
-        { name: "Draft 2 (revised)", exact: true },
-      ),
-    ).toBeVisible();
+    const draftPane = page.getByRole("complementary", { name: "Artifact" });
+    await expect(draftPane.getByText("Draft", { exact: true })).toBeVisible();
+    await expect(draftPane.getByRole("heading")).toHaveCount(0);
     await expect(page.getByText(/freeform-/)).toHaveCount(0);
     await still(page, "content-task-revised-draft");
     await versions.selectOption({ label: "Draft 1" });

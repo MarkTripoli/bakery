@@ -341,7 +341,9 @@ export function TaskArtifactPane(
   }
   const unread = areaOffline && state === "loading";
   const labels: UI.ArtifactPaneLabels = {
-    paneTitle: t("tasks.artifactPane.label"),
+    paneTitle: draftEntries === undefined
+      ? t("tasks.artifactPane.label")
+      : t("tasks.artifactPane.draftLabel"),
     versionSelect: t("tasks.artifactPane.versionSelect"),
     preview: t("tasks.artifactPane.preview"),
     truncated: t("tasks.artifactPane.truncated"),
@@ -470,7 +472,7 @@ export function TaskArtifactPane(
           })}
         preview={preview ?? (unread ? <OfflineRead /> : undefined)}
         state={unread ? "ready" : state}
-        title={paneTitle}
+        title={draftEntries === undefined ? paneTitle : undefined}
         version={selected?.id ?? ""}
         versions={draftEntries !== undefined
           ? [...draftEntries].reverse().map((entry) => ({

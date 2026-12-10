@@ -3302,11 +3302,6 @@ form[data-ui-region="task-brief"] {
 }
 
 [data-ui-region="task-content"] > .ui-session-pane {
-  background-color: var(--card);
-  background-image: var(--card-sheen);
-  border: var(--border-default) solid var(--border);
-  border-radius: var(--corner-lg);
-  box-shadow: var(--panel-shadow);
   gap: var(--space-3);
   min-block-size: var(--space-0);
   padding: var(--space-4) var(--space-5) var(--space-5);
@@ -3324,6 +3319,9 @@ form[data-ui-region="task-brief"] {
 }
 [data-ui-region="task-content"] > .ui-session-pane > .ui-session-pane__body {
   padding-block: var(--space-0);
+}
+[data-ui-region="task-content"] .ui-session-pane__summary {
+  margin-block-end: var(--space-0);
 }
 [data-ui-region="task-content"]
   > .ui-session-pane

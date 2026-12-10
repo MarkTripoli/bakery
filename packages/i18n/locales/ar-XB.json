@@ -10358,5 +10358,6 @@
   "tasks.run.artifacts.heading": "⟪Files from this task⟫",
   "tasks.run.artifact.shownAbove": "⟪Shown above⟫",
   "tasks.conversation.plan.none": "⟪No plan yet⟫",
-  "tasks.changes.summary": "⟪{files, plural, one {# file} other {# files}} changed · {added} lines added, {removed} removed⟫"
+  "tasks.changes.summary": "⟪{files, plural, one {# file} other {# files}} changed · {added} lines added, {removed} removed⟫",
+  "tasks.artifactPane.draftLabel": "⟪Draft⟫"
 }

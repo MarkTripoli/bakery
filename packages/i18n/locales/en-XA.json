@@ -10358,5 +10358,6 @@
   "tasks.run.artifacts.heading": "⟦Ƒïļëš ƒŕôɱ ŧĥïš ŧàšķ ŧëšŧ⟧",
   "tasks.run.artifact.shownAbove": "⟦Šĥôŵñ àƀôṽë ŧ⟧",
   "tasks.conversation.plan.none": "⟦Ñô þļàñ ÿëŧ ŧ⟧",
-  "tasks.changes.summary": "⟦{files, plural, one {# file} other {# files}} çĥàñĝëð · {added} ļïñëš àððëð, {removed} ŕëɱôṽëð ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿŧ⟧"
+  "tasks.changes.summary": "⟦{files, plural, one {# file} other {# files}} çĥàñĝëð · {added} ļïñëš àððëð, {removed} ŕëɱôṽëð ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿŧ⟧",
+  "tasks.artifactPane.draftLabel": "⟦Ðŕàƒŧ⟧"
 }

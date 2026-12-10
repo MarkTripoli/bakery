@@ -50,7 +50,7 @@ export type ArtifactPaneProps = {
   /** Accessible name of the pane region. */
   label: string;
   /** Artifact name, shown as the body heading (Paper HU-0 plan title). */
-  title: ReactNode;
+  title?: ReactNode;
   meta?: ReactNode;
   labels: ArtifactPaneLabels;
   versions: readonly { value: string; label: string }[];
