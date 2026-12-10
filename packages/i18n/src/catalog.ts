@@ -1,6 +1,9 @@
-import arabicPseudo from "../locales/ar-XB.json" with { type: "json" };
-import englishPseudo from "../locales/en-XA.json" with { type: "json" };
+import arabicPseudoOverrides from "../locales/ar-XB.json" with { type: "json" };
+import englishPseudoOverrides from "../locales/en-XA.json" with {
+  type: "json",
+};
 import english from "../locales/en.json" with { type: "json" };
+import { completePseudoRows, pseudoAccented, pseudoBidi } from "./pseudo.ts";
 import type { MessageKey } from "./keys.ts";
 import type { SupportedLocale } from "./locale.ts";
 
@@ -17,10 +20,16 @@ import type { SupportedLocale } from "./locale.ts";
  */
 export const catalogVersion = "20";
 export const englishCatalog: Readonly<Record<MessageKey, string>> = english;
-export const catalogs: Readonly<
-  Record<SupportedLocale, Readonly<Partial<Record<MessageKey, string>>>>
-> = Object.freeze({
-  en: english,
-  "en-XA": englishPseudo,
-  "ar-XB": arabicPseudo,
-});
+
+type Catalog = Readonly<Partial<Record<MessageKey, string>>>;
+
+export const catalogs: Readonly<Record<SupportedLocale, Catalog>> = Object
+  .freeze({
+    en: english,
+    "en-XA": completePseudoRows(
+      english,
+      englishPseudoOverrides,
+      pseudoAccented,
+    ),
+    "ar-XB": completePseudoRows(english, arabicPseudoOverrides, pseudoBidi),
+  });

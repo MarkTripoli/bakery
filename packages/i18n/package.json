@@ -9,8 +9,6 @@
   },
   "scripts": {
     "validate": "node --permission --allow-fs-read=../../ scripts/validate-catalogs.ts",
-    "pseudo": "node --permission --allow-fs-read=../../ --allow-fs-write=locales scripts/pseudo.ts",
-    "pseudo:check": "node --permission --allow-fs-read=../../ scripts/pseudo.ts --check",
     "typecheck": "tsc -p tsconfig.json && pnpm validate",
     "build": "tsc -p tsconfig.json && pnpm validate"
   },

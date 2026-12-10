@@ -1,16 +1,3 @@
-import { readFile, writeFile } from "node:fs/promises";
-import process from "node:process";
-/**
- * Deterministic pseudo-locale generator. Fills only the rows a pseudo catalog
- * is missing, never rewrites an existing key:
- *
- * - `en-XA`: `⟦accented text …padding⟧`, at least ceil(1.35 x source length).
- * - `ar-XB`: `⟪source⟫`, the RTL-marked wrapper newest rows already use.
- *
- * Run `pnpm --dir packages/i18n pseudo` to write missing rows, or add
- * `--check` to fail when any row is missing without writing.
- */
-
 /** Minimum en-XA length as a multiple of the English source length. */
 export const PSEUDO_EXPANSION_RATIO = 1.35;
 
@@ -119,52 +106,14 @@ export function pseudoBidi(message: string): string {
   return `⟪${message}⟫`;
 }
 
-/**
- * Returns `existing` plus a generated row for every English key it lacks.
- * Existing rows keep their text and order; new rows follow in English order.
- */
-export function fillMissingRows(
+export function completePseudoRows(
   english: Readonly<Record<string, string>>,
-  existing: Readonly<Record<string, string>>,
+  overrides: Readonly<Record<string, string>>,
   generate: (message: string) => string,
 ): Record<string, string> {
-  const result: Record<string, string> = { ...existing };
+  const result: Record<string, string> = {};
   for (const [key, message] of Object.entries(english)) {
-    if (!(key in result)) result[key] = generate(message);
+    result[key] = key in overrides ? overrides[key] : generate(message);
   }
   return result;
-}
-
-if (import.meta.main) {
-  const root = decodeURIComponent(new URL("..", import.meta.url).pathname);
-  const checkOnly = process.argv.slice(2).includes("--check");
-  const read = async (locale: string) =>
-    JSON.parse(
-      await readFile(`${root}locales/${locale}.json`, "utf8"),
-    ) as Record<string, string>;
-  const english = await read("en");
-  let missingTotal = 0;
-  for (
-    const [locale, generate] of [
-      ["en-XA", pseudoAccented],
-      ["ar-XB", pseudoBidi],
-    ] as const
-  ) {
-    const existing = await read(locale);
-    const filled = fillMissingRows(english, existing, generate);
-    const missing = Object.keys(filled).length - Object.keys(existing).length;
-    missingTotal += missing;
-    if (missing > 0 && !checkOnly) {
-      await writeFile(
-        `${root}locales/${locale}.json`,
-        `${JSON.stringify(filled, null, 2)}\n`,
-      );
-    }
-    console.log(
-      `${locale}: ${missing} missing row${missing === 1 ? "" : "s"}${
-        missing > 0 && !checkOnly ? " written" : ""
-      }.`,
-    );
-  }
-  if (checkOnly && missingTotal > 0) process.exit(1);
 }

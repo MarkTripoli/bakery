@@ -444,7 +444,7 @@ for (
       await schedule(page).getByLabel("Keep each backup for").fill("45");
       await schedule(page).getByRole("button", { name: "Save schedule" })
         .click();
-      await expect(schedule(page).locator("[data-result='saved']"))
+      await expect(page.locator("[data-result='saved']"))
         .toContainText("Schedule saved.");
       expect(sent.schedule).toHaveLength(1);
       expect(sent.schedule[0].body).toEqual({
@@ -474,7 +474,7 @@ for (
       await schedule(page).getByLabel("Minutes past the hour").fill("15");
       await schedule(page).getByRole("button", { name: "Save schedule" })
         .click();
-      await expect(schedule(page).locator("[data-result='saved']"))
+      await expect(page.locator("[data-result='saved']"))
         .toBeVisible();
       expect(sent.schedule[0].body).toEqual({
         enabled: false,
@@ -556,7 +556,7 @@ for (
       await schedule(page).getByLabel("Keep each backup for").fill("45");
       await schedule(page).getByRole("button", { name: "Save schedule" })
         .click();
-      const toast = schedule(page).locator("[data-result='stale']");
+      const toast = page.locator("[data-result='stale']");
       await expect(toast).toContainText(
         "Schedule was changed by someone else. Their values are shown; make your change again.",
       );
@@ -574,7 +574,7 @@ for (
       await schedule(page).getByLabel("Keep each backup for").fill("60");
       await schedule(page).getByRole("button", { name: "Save schedule" })
         .click();
-      await expect(schedule(page).locator("[data-result='saved']"))
+      await expect(page.locator("[data-result='saved']"))
         .toBeVisible();
       expect(sent.schedule[1].headers["if-match"]).toBe('"v3"');
     });
@@ -631,7 +631,7 @@ for (
       await fillKeys(page);
       await offsite(page).getByRole("button", { name: "Save off-site copy" })
         .click();
-      await expect(offsite(page).locator("[data-result='saved']"))
+      await expect(page.locator("[data-result='saved']"))
         .toContainText("Off-site copy saved.");
       expect(sent.offsite).toHaveLength(1);
       expect(sent.offsite[0].body).toEqual({
@@ -664,7 +664,7 @@ for (
       await offsite(page).getByLabel("Folder (optional)").fill("bakery/prod");
       await offsite(page).getByRole("button", { name: "Save off-site copy" })
         .click();
-      await expect(offsite(page).locator("[data-result='saved']"))
+      await expect(page.locator("[data-result='saved']"))
         .toBeVisible();
       expect(sent.offsite[0].body).toEqual({
         endpoint: "https://s3.example.com",
@@ -698,7 +698,7 @@ for (
       await fillKeys(page);
       await offsite(page).getByRole("button", { name: "Save off-site copy" })
         .click();
-      const toast = offsite(page).locator(
+      const toast = page.locator(
         "[data-result='credentialsRequired']",
       );
       await expect(toast).toContainText(
@@ -731,7 +731,7 @@ for (
         .toContain(
           "Bakery couldn't reach this address. Check it and save again.",
         );
-      await expect(offsite(page).locator("[data-result]")).toHaveCount(0);
+      await expect(page.locator("[data-result]")).toHaveCount(0);
       await expect(offsite(page).getByLabel("Access key ID")).toHaveValue(
         SECRET_ID,
       );
@@ -755,7 +755,7 @@ for (
       await fillKeys(page);
       await offsite(page).getByRole("button", { name: "Save off-site copy" })
         .click();
-      await expect(offsite(page).locator("[data-result='stale']"))
+      await expect(page.locator("[data-result='stale']"))
         .toContainText(
           "Off-site copy was changed by someone else. Their values are shown; make your change again.",
         );
@@ -792,7 +792,7 @@ for (
       await fillKeys(page);
       await offsite(page).getByRole("button", { name: "Save off-site copy" })
         .click();
-      await expect(offsite(page).locator("[data-result='unavailable']"))
+      await expect(page.locator("[data-result='unavailable']"))
         .toContainText(
           "This server cannot store the bucket's keys yet. The guide says how to set that up.",
         );
@@ -824,7 +824,7 @@ for (
       await fillKeys(page);
       await offsite(page).getByRole("button", { name: "Save off-site copy" })
         .click();
-      await expect(offsite(page).locator("[data-result='saved']"))
+      await expect(page.locator("[data-result='saved']"))
         .toBeVisible();
       expect(sent.offsite[0].headers["if-match"]).toBeUndefined();
       expect(sent.offsite[0].body.prefix).toBe("");
@@ -894,7 +894,7 @@ for (
       next.verifyAnswer = problem(409, "STATE_CONFLICT");
       await open(page);
       await offsite(page).getByRole("button", { name: "Send a test" }).click();
-      await expect(offsite(page).locator("[data-result='unavailable']"))
+      await expect(page.locator("[data-result='unavailable']"))
         .toContainText("This server cannot store the bucket's keys yet.");
     });
 
@@ -902,7 +902,7 @@ for (
       const { sent } = await fixture(page);
       await open(page);
       await pitr(page).getByLabel("Keep a running record").click();
-      await expect(pitr(page).locator("[data-result='saved']"))
+      await expect(page.locator("[data-result='saved']"))
         .toContainText("The running record is on.");
       expect(sent.pointInTime[0].body).toEqual({ enabled: true });
       expect(sent.pointInTime[0].headers["if-match"]).toBeUndefined();
@@ -923,7 +923,7 @@ for (
     test("running record: on with nothing reported yet waits", async ({ page }) => {
       await fixture(page, { pointInTime: { enabled: true, version: 1 } });
       await open(page);
-      await expect(pitr(page).locator("[data-result='pitr-waiting']"))
+      await expect(page.locator("[data-result='pitr-waiting']"))
         .toContainText("Waiting for the backup service to report.");
     });
 
@@ -955,7 +955,7 @@ for (
       expect(sent.pointInTime).toHaveLength(0);
       await pitr(page).getByLabel("Keep a running record").click();
       await dialog.getByRole("button", { name: "Turn off" }).click();
-      await expect(pitr(page).locator("[data-result='saved']"))
+      await expect(page.locator("[data-result='saved']"))
         .toContainText("The running record is off.");
       expect(sent.pointInTime).toHaveLength(1);
       expect(sent.pointInTime[0].body).toEqual({ enabled: false });
