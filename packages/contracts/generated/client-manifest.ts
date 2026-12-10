@@ -15961,6 +15961,32 @@ export const clientManifest = {
       ],
       "organizationContext": "required_authenticated_context",
       "implemented": true
+    },
+    {
+      "group": "Work",
+      "method": "POST",
+      "path": "/v1/tasks/{id}/simulator/input",
+      "action": "taskSimulator.input",
+      "access": "Developer",
+      "permission": "run:control",
+      "input": "SimulatorInput",
+      "output": "SimulatorInputResult",
+      "event": "",
+      "mcp": "",
+      "idempotency": "Idempotency-Key required",
+      "errors": [
+        "AUTH_REQUIRED",
+        "AUTH_FORBIDDEN",
+        "RESOURCE_NOT_FOUND",
+        "SCOPE_REQUIRED",
+        "MALFORMED_REQUEST",
+        "UNPROCESSABLE",
+        "STATE_CONFLICT",
+        "IDEMPOTENCY_PAYLOAD_MISMATCH",
+        "IDEMPOTENCY_IN_FLIGHT"
+      ],
+      "organizationContext": "required_authenticated_context",
+      "implemented": true
     }
   ],
   "schemas": {
@@ -23716,6 +23742,7 @@ export const clientManifest = {
             "taskSimulator.get",
             "taskSimulator.start",
             "taskSimulator.stop",
+            "taskSimulator.input",
             "worker.previewProgress"
           ],
           "description": "Exact registered Bakery action name to grant within the selected organization; wildcard and prefix matching are forbidden."
@@ -40516,6 +40543,62 @@ export const clientManifest = {
       },
       "additionalProperties": false,
       "description": "Searches what a person can refer to with @ in a task description: issues, pull requests, repositories, connections, MCP servers and people, grouped by kind."
+    },
+    "SimulatorInput": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "kind": {
+          "type": "string",
+          "enum": [
+            "tap",
+            "key",
+            "text"
+          ],
+          "description": "What the person did on the device screen: tap a point, press one key, or type text. The fields that go with the kind are required and the others are ignored."
+        },
+        "x": {
+          "description": "For a tap, how far across the screen the tap landed, from 0 at the left edge to 1 at the right edge of the device display. SimulatorInput.x must be at least 0. SimulatorInput.x must be at most 1.",
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "y": {
+          "description": "For a tap, how far down the screen the tap landed, from 0 at the top edge to 1 at the bottom edge of the device display. SimulatorInput.y must be at least 0. SimulatorInput.y must be at most 1.",
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "key": {
+          "description": "For a key, which key to press on the device: the Back, Home or Recent apps (overview) buttons, or Enter, Backspace, Delete, Tab, Escape or an arrow key.",
+          "type": "string",
+          "enum": [
+            "back",
+            "home",
+            "overview",
+            "enter",
+            "backspace",
+            "delete",
+            "tab",
+            "escape",
+            "up",
+            "down",
+            "left",
+            "right"
+          ]
+        },
+        "text": {
+          "description": "For text, the characters to type on the device: printable ASCII only, without the percent sign, at most 500 characters. SimulatorInput.text must contain at least 1 characters. SimulatorInput.text must contain at most 500 characters.",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 500
+        }
+      },
+      "required": [
+        "kind"
+      ],
+      "additionalProperties": false,
+      "description": "One input a person sends to the Android emulator of a task from the Simulator tab: a tap, a key press or typed text. The server passes it to the emulator on the task's machine and keeps nothing of it."
     },
     "PluginState": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -57980,6 +58063,7 @@ export const clientManifest = {
                   "taskSimulator.get",
                   "taskSimulator.start",
                   "taskSimulator.stop",
+                  "taskSimulator.input",
                   "worker.previewProgress"
                 ],
                 "description": "Exact Bakery action name granted to the principal; wildcard and prefix meanings are forbidden."
@@ -86251,6 +86335,7 @@ export const clientManifest = {
             "taskSimulator.get",
             "taskSimulator.start",
             "taskSimulator.stop",
+            "taskSimulator.input",
             "worker.previewProgress"
           ],
           "description": "Exact Bakery action name granted to the principal; wildcard and prefix meanings are forbidden."
@@ -147127,6 +147212,21 @@ export const clientManifest = {
       ],
       "additionalProperties": false,
       "description": "What a person can do with the Simulator tab of one task: whether its machine can start an Android emulator now, why not, and the latest emulator start. It is private to people who can read the task."
+    },
+    "SimulatorInputResult": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "accepted": {
+          "type": "boolean",
+          "description": "True once the emulator on the task's machine has taken the input; a failure is an error response instead, so this is always true."
+        }
+      },
+      "required": [
+        "accepted"
+      ],
+      "additionalProperties": false,
+      "description": "The answer to one input sent to a task's emulator: whether the machine delivered it to the device."
     }
   }
 } as const;

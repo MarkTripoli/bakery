@@ -95,6 +95,7 @@ export const TaskImplementedAction = Object.freeze(
     TaskSimulatorGet: "taskSimulator.get",
     TaskSimulatorStart: "taskSimulator.start",
     TaskSimulatorStop: "taskSimulator.stop",
+    TaskSimulatorInput: "taskSimulator.input",
     ReferencesResolve: "references.resolve",
     ReferencesSearch: "references.search",
     TaskReferencesList: "taskReferences.list",

@@ -1,4 +1,6 @@
 import { assert, assertEquals, assertNotEquals } from "@std/assert";
+import { previewTunnels } from "../../apps/server/src/modules/knowledge/previews/tunnel.ts";
+import type { PreviewTunnel } from "../../apps/server/src/modules/knowledge/previews/tunnel.ts";
 import {
   claimAssignment,
   type RegisteredWorker,
@@ -331,5 +333,166 @@ Deno.test("a task with no reported commit still starts the emulator", async () =
       (assignment.input as Record<string, unknown>).revision,
       NO_APP,
     );
+  });
+});
+
+function inputRequest(
+  fixture: WorkerFixture,
+  taskId: string,
+  body: Record<string, unknown>,
+) {
+  return adminRequest(fixture, `/v1/tasks/${taskId}/simulator/input`, body, {
+    idempotencyKey: crypto.randomUUID(),
+  });
+}
+
+async function runningEmulator(
+  fixture: WorkerFixture,
+  worker: RegisteredWorker,
+  taskId: string,
+): Promise<WorkerAssignment> {
+  await setMachine(fixture, worker, EMULATOR);
+  await simulatorRequest(fixture, taskId, "start");
+  const assignment = await claimAssignment(fixture, worker, {
+    supportedActions: ACTIONS,
+  });
+  await fixture.pgDatabase.query(
+    "update bakery.job_attempts set preview_tunnel_at = now() where id = $1",
+    [assignment.attemptId],
+  );
+  const registered = await workerRequest(
+    fixture,
+    worker.credential,
+    `/v1/worker/attempts/${assignment.attemptId}/previews`,
+    {
+      leaseToken: assignment.leaseToken,
+      fence: assignment.fence,
+      routeKey: "preview-0123456789",
+      upstreamPort: 45_000,
+      headSha: NO_APP,
+    },
+    { idempotencyKey: crypto.randomUUID() },
+  );
+  assertEquals(registered.status, 201, await registered.clone().text());
+  return assignment;
+}
+
+type Forwarded = { method: string; path: string; body: string };
+
+function attachTunnel(
+  attemptId: string,
+  answer: () => number,
+): { forwarded: Forwarded[]; detach: () => void } {
+  const forwarded: Forwarded[] = [];
+  const tunnel = {
+    attemptId,
+    closed: false,
+    async fetch(request: {
+      method: string;
+      path: string;
+      body: ReadableStream<Uint8Array> | null;
+    }) {
+      forwarded.push({
+        method: request.method,
+        path: request.path,
+        body: await new Response(request.body).text(),
+      });
+      return new Response(null, { status: answer() });
+    },
+    close() {},
+  } as unknown as PreviewTunnel;
+  previewTunnels.attach(tunnel);
+  return { forwarded, detach: () => previewTunnels.detach(tunnel) };
+}
+
+Deno.test("a person's tap, key and text reach the emulator through its tunnel and nothing else does", async () => {
+  await withWorkerFixture(async (fixture) => {
+    const worker = await registeredWorker(fixture, { slots: 3 });
+    const { seed } = await taskWithRun(fixture, worker);
+
+    await setMachine(fixture, worker, EMULATOR);
+    const idle = await inputRequest(fixture, seed.taskId, {
+      kind: "key",
+      key: "back",
+    });
+    assertEquals(idle.status, 409);
+    assert((await idle.text()).includes("simulator_not_running"));
+
+    const assignment = await runningEmulator(fixture, worker, seed.taskId);
+    const unreachable = await inputRequest(fixture, seed.taskId, {
+      kind: "key",
+      key: "back",
+    });
+    assertEquals(unreachable.status, 409);
+    assert((await unreachable.text()).includes("simulator_unreachable"));
+
+    let status = 204;
+    const { forwarded, detach } = attachTunnel(
+      assignment.attemptId,
+      () => status,
+    );
+    try {
+      for (
+        const body of [
+          { kind: "tap", x: 0.5, y: 0.25 },
+          { kind: "key", key: "home" },
+          { kind: "text", text: "hello world" },
+        ]
+      ) {
+        const sent = await inputRequest(fixture, seed.taskId, body);
+        assertEquals(sent.status, 200, await sent.clone().text());
+        assertEquals(await sent.json(), { accepted: true });
+      }
+      assertEquals(forwarded, [
+        {
+          method: "POST",
+          path: "/input",
+          body: '{"kind":"tap","x":0.5,"y":0.25}',
+        },
+        { method: "POST", path: "/input", body: '{"kind":"key","key":"home"}' },
+        {
+          method: "POST",
+          path: "/input",
+          body: '{"kind":"text","text":"hello world"}',
+        },
+      ]);
+
+      const incomplete = await inputRequest(fixture, seed.taskId, {
+        kind: "tap",
+        x: 0.5,
+      });
+      assertEquals(incomplete.status, 422);
+      const outOfRange = await inputRequest(fixture, seed.taskId, {
+        kind: "tap",
+        x: 2,
+        y: 0,
+      });
+      assertEquals(outOfRange.status, 400);
+      assertEquals(forwarded.length, 3);
+
+      status = 502;
+      const failed = await inputRequest(fixture, seed.taskId, {
+        kind: "key",
+        key: "back",
+      });
+      assertEquals(failed.status, 409);
+      assert((await failed.text()).includes("simulator_input_failed"));
+      status = 400;
+      const refused = await inputRequest(fixture, seed.taskId, {
+        kind: "key",
+        key: "back",
+      });
+      assertEquals(refused.status, 422);
+    } finally {
+      detach();
+    }
+
+    await simulatorRequest(fixture, seed.taskId, "stop");
+    const stopped = await inputRequest(fixture, seed.taskId, {
+      kind: "key",
+      key: "back",
+    });
+    assertEquals(stopped.status, 409);
+    assert((await stopped.text()).includes("simulator_not_running"));
   });
 });

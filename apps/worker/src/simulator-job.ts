@@ -1,6 +1,10 @@
 import { randomBytes } from "node:crypto";
 import { mkdir, rm } from "node:fs/promises";
-import { createServer } from "node:http";
+import {
+  createServer,
+  type IncomingHttpHeaders,
+  type IncomingMessage,
+} from "node:http";
 import type { AddressInfo } from "node:net";
 import { join } from "node:path";
 import { type AttemptProof } from "./client.ts";
@@ -25,6 +29,14 @@ import {
 } from "./process-group.ts";
 import type { JobAssignment, WorkerPreviewProgressRequest } from "./types.ts";
 import type { PreviewClient } from "./preview-job.ts";
+import {
+  adbInputArguments,
+  type FrameSize,
+  parseSimulatorInput,
+  parseWindowSize,
+  pngSize,
+  type SimulatorInput,
+} from "./simulator-input.ts";
 
 export const SIMULATOR_LIMITS = Object.freeze({
   bootTimeoutMs: 240_000,
@@ -35,6 +47,8 @@ export const SIMULATOR_LIMITS = Object.freeze({
   teardownWaitMs: 5000,
   adbTimeoutMs: 15_000,
   screenshotMaxBytes: 16 * 1024 * 1024,
+  frameReuseMs: 100,
+  inputMaxBytes: 2048,
 });
 
 export type SimulatorLimits = {
@@ -226,39 +240,173 @@ const NO_STORE = { "cache-control": "no-store" };
 
 export const SCREEN_TOKEN_HEADER = "x-bakery-screen-token";
 
-function screenshotHandler(
+type ScreenControl = Readonly<{
+  capture: () => Promise<Uint8Array | null>;
+  send: (input: SimulatorInput) => Promise<boolean>;
+}>;
+
+async function serveFrame(screen: ScreenControl): Promise<Response> {
+  const png = await screen.capture().catch(() => null);
+  if (png === null || png.byteLength === 0) {
+    return new Response(null, { status: 503, headers: NO_STORE });
+  }
+  return new Response(new Uint8Array(png), {
+    status: 200,
+    headers: { ...NO_STORE, "content-type": "image/png" },
+  });
+}
+
+async function serveInput(
+  request: Request,
+  screen: ScreenControl,
+  maxBytes: number,
+): Promise<Response> {
+  const declared = Number(request.headers.get("content-length") ?? 0);
+  if (declared > maxBytes) return new Response(null, { status: 413 });
+  const text = await request.text().catch(() => null);
+  if (text === null || text.length > maxBytes) {
+    return new Response(null, { status: 413 });
+  }
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(text);
+  } catch {
+    return new Response(null, { status: 400 });
+  }
+  const input = parseSimulatorInput(parsed);
+  if (input === null) return new Response(null, { status: 400 });
+  const sent = await screen.send(input).catch(() => false);
+  return new Response(null, {
+    status: sent ? 204 : 502,
+    headers: NO_STORE,
+  });
+}
+
+function screenHandler(
   token: string,
-  capture: () => Promise<Uint8Array | null>,
+  screen: ScreenControl,
+  maxInputBytes: number,
 ): ScreenshotHandler {
   return async (request) => {
-    if (
-      request.method !== "GET" ||
-      new URL(request.url).pathname !== "/screen.png" ||
-      request.headers.get(SCREEN_TOKEN_HEADER) !== token
-    ) return new Response(null, { status: 404 });
-    const png = await capture().catch(() => null);
-    if (png === null || png.byteLength === 0) {
-      return new Response(null, { status: 503, headers: NO_STORE });
+    if (request.headers.get(SCREEN_TOKEN_HEADER) !== token) {
+      return new Response(null, { status: 404 });
     }
-    return new Response(new Uint8Array(png), {
-      status: 200,
-      headers: { ...NO_STORE, "content-type": "image/png" },
-    });
+    const path = new URL(request.url).pathname;
+    if (request.method === "GET" && path === "/screen.png") {
+      return await serveFrame(screen);
+    }
+    if (request.method === "POST" && path === "/input") {
+      return await serveInput(request, screen, maxInputBytes);
+    }
+    return new Response(null, { status: 404 });
   };
+}
+
+function screenControl(
+  adbRun: (args: readonly string[], maxBytes?: number) => Promise<ToolRun>,
+  limits: SimulatorLimits,
+): ScreenControl {
+  let size: FrameSize | null = null;
+  let recent: { readonly at: number; readonly png: Uint8Array } | null = null;
+  let capturing: Promise<Uint8Array | null> | null = null;
+  let queue: Promise<unknown> = Promise.resolve();
+
+  const capture = (): Promise<Uint8Array | null> => {
+    if (recent !== null && Date.now() - recent.at < limits.frameReuseMs) {
+      return Promise.resolve(recent.png);
+    }
+    capturing ??= adbRun(
+      ["exec-out", "screencap", "-p"],
+      limits.screenshotMaxBytes,
+    )
+      .then((shot) => {
+        if (shot.code !== 0 || shot.stdout.byteLength === 0) return null;
+        size = pngSize(shot.stdout) ?? size;
+        recent = { at: Date.now(), png: shot.stdout };
+        return shot.stdout;
+      })
+      .finally(() => {
+        capturing = null;
+      });
+    return capturing;
+  };
+
+  const frameSize = async (): Promise<FrameSize | null> => {
+    if (size !== null) return size;
+    await capture();
+    if (size !== null) return size;
+    const reported = await adbRun(["shell", "wm", "size"]);
+    return reported.code === 0
+      ? parseWindowSize(new TextDecoder().decode(reported.stdout))
+      : null;
+  };
+
+  const deliver = async (input: SimulatorInput): Promise<boolean> => {
+    const target = await frameSize();
+    if (target === null) return false;
+    const done = await adbRun(adbInputArguments(input, target));
+    recent = null;
+    return done.code === 0;
+  };
+
+  return {
+    capture,
+    send: (input) => {
+      const delivered = queue.then(() => deliver(input));
+      queue = delivered.catch(() => undefined);
+      return delivered;
+    },
+  };
+}
+
+const REQUEST_BODY_MAX_BYTES = 4096;
+
+function headersOf(incoming: IncomingHttpHeaders): Headers {
+  const headers = new Headers();
+  for (const [name, value] of Object.entries(incoming)) {
+    if (value === undefined) continue;
+    for (const entry of Array.isArray(value) ? value : [value]) {
+      headers.append(name, entry);
+    }
+  }
+  return headers;
+}
+
+async function readBody(incoming: IncomingMessage): Promise<Buffer | null> {
+  const chunks: Buffer[] = [];
+  let total = 0;
+  for await (const chunk of incoming) {
+    const piece = chunk as Buffer;
+    total += piece.byteLength;
+    if (total > REQUEST_BODY_MAX_BYTES) return null;
+    chunks.push(piece);
+  }
+  return Buffer.concat(chunks);
 }
 
 export const serveOnLoopback: ServeScreenshots = (handler) => {
   const server = createServer((incoming, outgoing) => {
-    const request = new Request(`http://127.0.0.1${incoming.url ?? "/"}`, {
-      method: incoming.method,
-    });
-    handler(request).then(async (response) => {
+    readBody(incoming).then(async (body) => {
+      if (body === null) {
+        outgoing.writeHead(413).end();
+        return;
+      }
+      const request = new Request(
+        `http://127.0.0.1${incoming.url ?? "/"}`,
+        {
+          method: incoming.method,
+          headers: headersOf(incoming.headers),
+          ...(body.byteLength === 0 ? {} : { body: new Uint8Array(body) }),
+        },
+      );
+      const response = await handler(request);
       outgoing.writeHead(
         response.status,
         Object.fromEntries(response.headers),
       ).end(new Uint8Array(await response.arrayBuffer()));
-    }, () => {
-      outgoing.writeHead(500).end();
+    }).catch(() => {
+      if (!outgoing.headersSent) outgoing.writeHead(500);
+      outgoing.end();
     });
   });
   return new Promise((resolve, reject) => {
@@ -492,13 +640,11 @@ export async function runSimulator(
     let served: ScreenshotServer;
     try {
       served = await (options.serve ?? serveOnLoopback)(
-        screenshotHandler(screenToken, async () => {
-          const shot = await adbRun(
-            ["exec-out", "screencap", "-p"],
-            limits.screenshotMaxBytes,
-          );
-          return shot.code === 0 ? shot.stdout : null;
-        }),
+        screenHandler(
+          screenToken,
+          screenControl(adbRun, limits),
+          limits.inputMaxBytes,
+        ),
       );
     } finally {
       releaseListen?.();

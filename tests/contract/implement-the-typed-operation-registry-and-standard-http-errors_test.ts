@@ -433,6 +433,7 @@ Deno.test("every task action has one fail-closed HTTP case", async () => {
     simulatorGet: () => null as never,
     simulatorStart: () => null as never,
     simulatorStop: () => null as never,
+    simulatorInput: () => null as never,
     referencesResolve: () => null as never,
     referencesSearch: () => null as never,
     referencesList: () => null as never,
@@ -528,6 +529,14 @@ Deno.test("every task action has one fail-closed HTTP case", async () => {
       new Request(`http://test/v1/tasks/${id}/simulator/stop`, {
         method: "POST",
         body: JSON.stringify({}),
+        headers: { "content-type": "application/json" },
+      }),
+    ],
+    [
+      "taskSimulator.input",
+      new Request(`http://test/v1/tasks/${id}/simulator/input`, {
+        method: "POST",
+        body: JSON.stringify({ kind: "key", key: "back" }),
         headers: { "content-type": "application/json" },
       }),
     ],

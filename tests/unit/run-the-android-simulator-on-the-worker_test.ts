@@ -49,7 +49,10 @@ const EMULATOR_STUB = (pidFile: string, exitAfter: boolean) =>
     "",
   ].join("\n");
 
-const ADB_STUB = (bootAfterCalls: number, counter: string) =>
+const SCREEN_HEADER =
+  "\\211PNG\\r\\n\\032\\n\\000\\000\\000\\015IHDR\\000\\000\\004\\070\\000\\000\\011\\140";
+
+const ADB_STUB = (bootAfterCalls: number, counter: string, log: string) =>
   [
     "#!/bin/sh",
     "shift 2",
@@ -59,7 +62,10 @@ const ADB_STUB = (bootAfterCalls: number, counter: string) =>
     `    if [ "$n" -ge ${bootAfterCalls} ]; then echo 1; else echo; fi;;`,
     '  "shell getprop ro.product.model") echo "Pixel 9";;',
     '  "shell getprop ro.build.version.release") echo 16;;',
-    `  "exec-out screencap -p") printf '\\211PNG\\r\\n\\032\\n';;`,
+    `  "exec-out screencap -p") echo capture >> ${log}; printf '${SCREEN_HEADER}';;`,
+    `  "shell wm size") echo "Physical size: 1080x2400";;`,
+    `  "shell input keyevent 187") exit 1;;`,
+    `  "shell input "*) echo "$*" >> ${log};;`,
     "esac",
     "",
   ].join("\n");
@@ -178,7 +184,11 @@ async function fixture(
   );
   await writeFile(
     adb,
-    ADB_STUB(options.bootAfterCalls ?? 1, join(dir, "count")),
+    ADB_STUB(
+      options.bootAfterCalls ?? 1,
+      join(dir, "count"),
+      join(dir, "adb.log"),
+    ),
   );
   await chmod(emulator, 0o755);
   await chmod(adb, 0o755);
@@ -461,4 +471,136 @@ test("the capability probe names the first thing a machine lacks", async () => {
       .state,
     "avd_missing",
   );
+});
+
+type Fixture = Awaited<ReturnType<typeof fixture>>;
+
+async function whileRunning(
+  act: (running: Fixture) => Promise<void>,
+  options: Parameters<typeof fixture>[0] = {},
+): Promise<Fixture> {
+  const running = await fixture(options);
+  const stop = new AbortController();
+  let failure: unknown;
+  running.recorded.onRegistered = () => {
+    void act(running).catch((error) => {
+      failure = error;
+    }).finally(() => stop.abort());
+  };
+  await running.executor.execute(running.assignment, stop.signal);
+  if (failure !== undefined) throw failure;
+  return running;
+}
+
+function post(running: Fixture, body: string, token = true): Promise<Response> {
+  return running.served.handler!(
+    new Request("http://127.0.0.1/input", {
+      method: "POST",
+      headers: {
+        ...(token ? running.recorded.tunnelHeaders[0]! : {}),
+        "content-type": "application/json",
+      },
+      body,
+    }),
+  );
+}
+
+async function adbLog(running: Fixture): Promise<string[]> {
+  return (await readFile(join(running.dir, "adb.log"), "utf8").catch(() => ""))
+    .split("\n").filter((line) => line !== "");
+}
+
+test("a tap, a key and typed text reach adb as the arguments adb input expects", async () => {
+  const running = await whileRunning(async (run) => {
+    const answers = [
+      await post(run, JSON.stringify({ kind: "tap", x: 0.5, y: 0.25 })),
+      await post(run, JSON.stringify({ kind: "tap", x: 1, y: 1 })),
+      await post(run, JSON.stringify({ kind: "key", key: "back" })),
+      await post(run, JSON.stringify({ kind: "key", key: "home" })),
+      await post(run, JSON.stringify({ kind: "key", key: "enter" })),
+      await post(run, JSON.stringify({ kind: "text", text: "hello world" })),
+      await post(run, JSON.stringify({ kind: "text", text: "it's $HOME;" })),
+    ];
+    assertEquals(answers.map((answer) => answer.status), Array(7).fill(204));
+  });
+  assertEquals(await adbLog(running), [
+    "capture",
+    "shell input tap 540 600",
+    "shell input tap 1079 2399",
+    "shell input keyevent 4",
+    "shell input keyevent 3",
+    "shell input keyevent 66",
+    "shell input text 'hello%sworld'",
+    "shell input text 'it'\\''s%s$HOME;'",
+  ]);
+});
+
+test("input that the device cannot take or that is malformed is refused before adb runs", async () => {
+  const running = await whileRunning(async (run) => {
+    const refused = [
+      "not json",
+      JSON.stringify({ kind: "tap", x: 2, y: 0 }),
+      JSON.stringify({ kind: "tap", x: 0.1 }),
+      JSON.stringify({ kind: "key", key: "power" }),
+      JSON.stringify({ kind: "text", text: "50%" }),
+      JSON.stringify({ kind: "text", text: "caf\u00e9" }),
+      JSON.stringify({ kind: "text", text: "a".repeat(501) }),
+      JSON.stringify({ kind: "swipe" }),
+    ];
+    for (const body of refused) {
+      assertEquals((await post(run, body)).status, 400, body.slice(0, 40));
+    }
+    assertEquals(
+      (await post(
+        run,
+        JSON.stringify({ kind: "text", text: "a".repeat(3000) }),
+      ))
+        .status,
+      413,
+    );
+    assertEquals(
+      (await post(run, JSON.stringify({ kind: "key", key: "back" }), false))
+        .status,
+      404,
+    );
+  });
+  assertEquals(await adbLog(running), []);
+});
+
+test("a failing adb input is answered as a bad gateway and the next input still works", async () => {
+  const running = await whileRunning(async (run) => {
+    assertEquals(
+      (await post(run, JSON.stringify({ kind: "key", key: "overview" })))
+        .status,
+      502,
+    );
+    assertEquals(
+      (await post(run, JSON.stringify({ kind: "key", key: "back" }))).status,
+      204,
+    );
+  });
+  assertEquals((await adbLog(running)).at(-1), "shell input keyevent 4");
+});
+
+test("frames requested together share one capture and a tap makes the next frame fresh", async () => {
+  const running = await whileRunning(async (run) => {
+    const screen = () =>
+      run.served.handler!(
+        new Request("http://127.0.0.1/screen.png", {
+          headers: run.recorded.tunnelHeaders[0]!,
+        }),
+      );
+    const together = await Promise.all([screen(), screen(), screen()]);
+    assertEquals(together.map((answer) => answer.status), [200, 200, 200]);
+    assertEquals((await adbLog(run)).filter((line) => line === "capture"), [
+      "capture",
+    ]);
+    await post(run, JSON.stringify({ kind: "tap", x: 0.5, y: 0.5 }));
+    assertEquals((await screen()).status, 200);
+    assertEquals(
+      (await adbLog(run)).filter((line) => line === "capture").length,
+      2,
+    );
+  });
+  assertEquals(running.recorded.events, ["tunnel", "register"]);
 });

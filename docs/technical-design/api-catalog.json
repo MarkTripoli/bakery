@@ -16297,6 +16297,31 @@
       ]
     },
     {
+      "group": "Work",
+      "access": "Developer",
+      "organizationContext": "required_authenticated_context",
+      "event": "",
+      "mcp": null,
+      "method": "POST",
+      "path": "/v1/tasks/{id}/simulator/input",
+      "action": "taskSimulator.input",
+      "permission": "run:control",
+      "input": "SimulatorInput",
+      "output": "SimulatorInputResult",
+      "idempotency": "Idempotency-Key required",
+      "errors": [
+        "AUTH_REQUIRED",
+        "AUTH_FORBIDDEN",
+        "RESOURCE_NOT_FOUND",
+        "SCOPE_REQUIRED",
+        "MALFORMED_REQUEST",
+        "UNPROCESSABLE",
+        "STATE_CONFLICT",
+        "IDEMPOTENCY_PAYLOAD_MISMATCH",
+        "IDEMPOTENCY_IN_FLIGHT"
+      ]
+    },
+    {
       "group": "Worker protocol",
       "method": "POST",
       "path": "/v1/worker/attempts/{id}/previews/progress",
