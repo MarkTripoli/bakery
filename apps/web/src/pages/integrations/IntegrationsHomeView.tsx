@@ -27,6 +27,7 @@ import {
   ConnectionList,
   ConnectionListRow,
   type ConnectionStatus,
+  connectionTitle,
 } from "./ConnectionListRow.tsx";
 
 const statusTone = (
@@ -124,7 +125,7 @@ export function IntegrationsHomeView(props: IntegrationsHomeViewProps) {
     if (announced) focusAfterPaint(() => returned.current);
   }, [announced]);
   const connectButton = (
-    variant: "primary" | "secondary",
+    variant: "primary" | "secondary" | "outline",
     label: "connect" | "home.connect" | "home.connectAnother",
   ) => (
     <UI.Button
@@ -156,6 +157,7 @@ export function IntegrationsHomeView(props: IntegrationsHomeViewProps) {
           ? connectButton("secondary", "home.connectAnother")
           : undefined}
         flush
+        heroActions
         subtitle={translate("settings.connections.description")}
         title={translate("settings.connections.title")}
         variant="list"
@@ -360,7 +362,7 @@ export function IntegrationsHomeView(props: IntegrationsHomeViewProps) {
                   : (
                     <ConnectionListRow
                       actions={canManage
-                        ? connectButton("secondary", "home.connect")
+                        ? connectButton("outline", "home.connect")
                         : undefined}
                       provider={PROVIDER_IDENTITY.slug}
                       providerName={translate(PROVIDER_IDENTITY.headingKey)}
@@ -476,7 +478,7 @@ function ConnectedRow(
       <TokenReplaceButton
         connection={token}
         onReplaced={onAnnounce}
-        variant="secondary"
+        variant="outline"
       />
     )
     : canManage && leaves
@@ -485,7 +487,7 @@ function ConnectedRow(
         disabled={busy}
         onClick={() => onReconnect(row.id)}
         type="button"
-        variant="secondary"
+        variant="outline"
       >
         {label}
       </UI.Button>
@@ -501,7 +503,7 @@ function ConnectedRow(
             params={{ connectionId: row.id }}
             to="/settings/organization/integrations/$connectionId"
           >
-            {title}
+            {connectionTitle(title)}
           </RouterLink>
         }
       />
@@ -513,7 +515,7 @@ function ConnectedRow(
       href={`/settings/organization/integrations/${row.id}`}
       manage={canManage || !leaves ? label : undefined}
       onOpen={() => onOpen(row.id)}
-      title={title}
+      title={connectionTitle(title)}
     />
   );
 }
@@ -592,7 +594,7 @@ function ProviderConnectable(
             loading={status === "starting"}
             onClick={onConnect}
             type="button"
-            variant="secondary"
+            variant="outline"
           >
             {translate("settings.connections.home.connect")}
           </UI.Button>
@@ -639,7 +641,7 @@ function ProviderNotYetConnectable(
             aria-label={translate(`integrations.${slug}.connect` as MessageKey)}
             disabled
             type="button"
-            variant="secondary"
+            variant="outline"
           >
             {translate("settings.connections.home.connect")}
           </UI.Button>

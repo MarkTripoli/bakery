@@ -28,7 +28,7 @@ export function JiraAvailableRow(
             aria-label={translate("integrations.jira.connect")}
             onClick={() => setOpen(true)}
             type="button"
-            variant="secondary"
+            variant="outline"
           >
             {translate("settings.connections.home.connect")}
           </UI.Button>

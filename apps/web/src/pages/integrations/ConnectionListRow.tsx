@@ -21,6 +21,14 @@ export type ConnectionListRowProps = Readonly<{
   testId?: string;
 }>;
 
+export function connectionTitle(text: string) {
+  return (
+    <UI.DataText title={text} truncate>
+      {text}
+    </UI.DataText>
+  );
+}
+
 export function ConnectionListRow(
   {
     actions,
