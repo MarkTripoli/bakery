@@ -290,6 +290,7 @@ export function MachineAddPage({ finishId }: { finishId?: string }) {
     progress?.kind === "canceled" ||
     (issued === null && progress?.kind === "waiting");
 
+  const commandOpen = !connected || hasCommand || needsNewCommand || failed;
   const commandBody = (
     <UI.Stack gap="standard">
       {status.isError && status.data === undefined && !failed
@@ -451,7 +452,7 @@ export function MachineAddPage({ finishId }: { finishId?: string }) {
             })}
             title={translate("machines.add.step2" as never)}
           >
-            {commandBody}
+            {commandOpen ? commandBody : null}
           </UI.StepItem>
           <UI.StepItem
             number={3}
