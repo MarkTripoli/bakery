@@ -1037,10 +1037,32 @@ button.ui-outline__main:focus-visible {
   > [role="status"] {
   margin-inline-end: auto;
 }
+@media (min-width: 744px) {
+  [data-ui-region="workflow-editor-head"]
+    .bakery-page-header--list
+    .bakery-page-header__actions
+    .ui-popover__trigger--toolbar {
+    min-block-size: auto;
+  }
+}
 @media (max-width: 743px) {
   [data-ui-region="workflow-editor-head"]
+    .bakery-page-header--list
     .bakery-page-header__actions
-    .ui-popover__trigger {
+    .ui-inline
+    .ui-inline
+    > .ui-popover {
+    display: inline-block;
+    inline-size: auto;
+  }
+  [data-ui-region="workflow-editor-head"]
+    .bakery-page-header--list
+    .bakery-page-header__actions
+    .ui-inline
+    .ui-inline
+    > .ui-popover
+    > .ui-popover__trigger {
+    inline-size: auto;
     min-block-size: var(--target-coarse);
     min-inline-size: var(--target-coarse);
   }
