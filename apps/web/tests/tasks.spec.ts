@@ -3843,11 +3843,26 @@ test("Preview offers the command in force and starts it, then follows the start 
   await expect(frame.getByRole("heading", { name: "Checkout page" }))
     .toBeVisible();
   expect(seen.accesses).toBeGreaterThan(0);
-  await panel.getByRole("radio", { name: "Laptop" }).check();
-  await windowStill(page, "task-preview-ready-laptop");
-  await panel.getByRole("radio", { name: "Phone" }).check();
-  await windowStill(page, "task-preview-ready-phone");
-  await panel.getByRole("radio", { name: "Fit" }).check();
+  const phone = (page.viewportSize()?.width ?? 1280) <= 743;
+  if (phone) {
+    await expect(panel.getByRole("radio", { name: "Laptop" })).toHaveCount(0);
+  } else {
+    const stage = page.locator('[data-ui-component="previewFrame"]');
+    await panel.getByRole("radio", { name: "Laptop" }).check();
+    await expect(stage).toHaveAttribute("data-variant", "device");
+    await expect(panel.getByRole("button", { name: "Open in a new tab" }))
+      .toBeInViewport();
+    await expect(panel.getByRole("button", { name: "Stop" })).toBeInViewport();
+    const panelBox = await panel.boundingBox();
+    const stageBox = await stage.boundingBox();
+    expect(stageBox!.x + stageBox!.width).toBeLessThanOrEqual(
+      panelBox!.x + panelBox!.width,
+    );
+    await windowStill(page, "task-preview-ready-laptop");
+    await panel.getByRole("radio", { name: "Phone" }).check();
+    await windowStill(page, "task-preview-ready-phone");
+    await panel.getByRole("radio", { name: "Fit" }).check();
+  }
   await windowStill(page, "task-preview-ready");
   await panel.getByRole("button", { name: "Stop" }).click();
   await expect(panel).toContainText("No dev server is running for this task");

@@ -1,6 +1,7 @@
 import { useEffect, useId, useState } from "react";
 import * as UI from "@bakery/ui";
 import type { PreviewStartResponse } from "../../api/client.ts";
+import { useShellViewport } from "../../app/responsive.ts";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
 import type { PreviewStartFailure } from "./task-preview-state.ts";
 import {
@@ -339,7 +340,9 @@ export function PreviewReady(
   const message = useMessage();
   const frameName = `preview-${useId().replaceAll(":", "")}`;
   const previewId = start.previewId ?? "";
-  const [width, setWidth] = useState<PreviewWidth>("fit");
+  const phone = useShellViewport() === "phone";
+  const [chosenWidth, setWidth] = useState<PreviewWidth>("fit");
+  const width = phone ? "fit" : chosenWidth;
   const [attempt, setAttempt] = useState(0);
   const frame = useFrameGrant(previewId, attempt);
   const requestGrant = usePreviewGrantRequest(previewId);
@@ -375,17 +378,19 @@ export function PreviewReady(
         >
           {address}
         </UI.DataText>
-        <UI.SegmentedControl
-          aria-label={message("ready.width")}
-          name={`${frameName}-width`}
-          value={width}
-          onChange={(value) =>
-            setWidth(widths.find((option) => option === value) ?? "fit")}
-          options={widths.map((option) => ({
-            value: option,
-            label: message(`ready.width.${option}`),
-          }))}
-        />
+        {phone ? null : (
+          <UI.SegmentedControl
+            aria-label={message("ready.width")}
+            name={`${frameName}-width`}
+            value={width}
+            onChange={(value) =>
+              setWidth(widths.find((option) => option === value) ?? "fit")}
+            options={widths.map((option) => ({
+              value: option,
+              label: message(`ready.width.${option}`),
+            }))}
+          />
+        )}
       </UI.Inline>
       <UI.Inline gap="compact" variant="trailing">
         <UI.StatusDot tone="success" size="small" role="status">

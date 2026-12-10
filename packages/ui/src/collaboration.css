@@ -3083,6 +3083,17 @@ button.ui-activity-line__row:hover {
 [data-ui-region="tool-preview"] .ui-code-block {
   text-align: start;
 }
+[data-ui-region="tool-preview-starting"] .ui-spinner {
+  block-size: var(--space-6);
+  border-color: var(--ink-ghost);
+  border-block-start-color: var(--ink-primary);
+  inline-size: var(--space-6);
+}
+@media (max-width: 743px) {
+  [data-ui-region="tool-preview"] .ui-error-state .ui-feedback-action {
+    inline-size: 100%;
+  }
+}
 [data-ui-region="tool-preview-ready"] {
   flex: 1 1 auto;
   min-block-size: var(--space-0);

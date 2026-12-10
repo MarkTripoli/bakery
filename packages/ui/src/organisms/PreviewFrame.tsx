@@ -49,22 +49,25 @@ export function PreviewFrame(
       data-state="default"
       data-ui-component="previewFrame"
       data-variant={deviceWidth === null ? "fit" : "device"}
-      ref={stage}
     >
-      <iframe
-        {...props}
-        className="ui-preview-frame__page"
-        name={name}
-        sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-modals allow-downloads"
-        style={scaled
-          ? {
-            blockSize: size.block / scale,
-            inlineSize: deviceWidth,
-            transform: `scale(${scale})`,
-          }
-          : undefined}
-        title={title}
-      />
+      <div className="ui-preview-frame__stage" ref={stage}>
+        <iframe
+          {...props}
+          className="ui-preview-frame__page"
+          name={name}
+          sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-modals allow-downloads"
+          style={scaled
+            ? {
+              blockSize: size.block / scale,
+              inlineSize: deviceWidth,
+              insetInlineStart: "50%",
+              marginInlineStart: -deviceWidth / 2,
+              transform: `scale(${scale})`,
+            }
+            : undefined}
+          title={title}
+        />
+      </div>
     </div>
   );
 }
