@@ -17,6 +17,7 @@ RUN set -eu; \
     bubblewrap \
     ca-certificates \
     coreutils \
+    ffmpeg \
     git=1:2.47.3-0+deb13u1 \
     libc-bin \
     libvips-tools \
@@ -33,7 +34,7 @@ RUN set -eu; \
   test -x /usr/local/bin/node && test -x /usr/bin/bwrap && test -x /usr/bin/ldd \
     && test -x /usr/bin/env && test -x /usr/bin/readlink && test -x /usr/bin/mktemp \
     && test -x /usr/bin/true && test -x /usr/bin/git && test -x /usr/bin/stat \
-    && test -x /usr/bin/vips && test -x /usr/bin/prlimit && test -x /usr/bin/bash && test -x /tini \
+    && test -x /usr/bin/vips && test -x /usr/bin/ffmpeg && test -x /usr/bin/prlimit && test -x /usr/bin/bash && test -x /tini \
     && ! command -v deno
 
 # ---- build: install dependencies ------------------------------------------

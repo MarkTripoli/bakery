@@ -264,6 +264,57 @@ function containsActiveMarkup(document: string): boolean {
   return false;
 }
 
+const MP4_VIDEO_BRANDS: ReadonlySet<string> = new Set([
+  "isom",
+  "iso2",
+  "iso3",
+  "iso4",
+  "iso5",
+  "iso6",
+  "mp41",
+  "mp42",
+  "avc1",
+  "M4V ",
+  "dash",
+]);
+
+const EBML_MAGIC = [0x1a, 0x45, 0xdf, 0xa3];
+const EBML_DOCTYPE_ID = [0x42, 0x82];
+const EBML_HEADER_SCAN_BYTES = 64;
+
+function isMp4VideoBrand(brand: string): boolean {
+  return MP4_VIDEO_BRANDS.has(brand) || brand.startsWith("3gp") ||
+    brand.startsWith("3g2");
+}
+
+function ebmlDocType(content: Uint8Array): string | null {
+  const scan = content.subarray(0, EBML_HEADER_SCAN_BYTES);
+  for (let index = 0; index + 3 < scan.byteLength; index += 1) {
+    if (scan[index] !== EBML_DOCTYPE_ID[0]) continue;
+    if (scan[index + 1] !== EBML_DOCTYPE_ID[1]) continue;
+    const length = (scan[index + 2] ?? 0) & 0x7f;
+    const start = index + 3;
+    if (start + length > scan.byteLength) return null;
+    return new TextDecoder().decode(scan.subarray(start, start + length));
+  }
+  return null;
+}
+
+function sniffVideoType(content: Uint8Array): string | null {
+  if (
+    content.byteLength >= 12 &&
+    new TextDecoder().decode(content.subarray(4, 8)) === "ftyp"
+  ) {
+    const brand = new TextDecoder().decode(content.subarray(8, 12));
+    if (brand === "qt  ") return "video/quicktime";
+    return isMp4VideoBrand(brand) ? "video/mp4" : null;
+  }
+  if (hasBytes(content, ...EBML_MAGIC) && ebmlDocType(content) === "webm") {
+    return "video/webm";
+  }
+  return null;
+}
+
 function sniffMediaType(content: Uint8Array): string | null {
   if (hasBytes(content, 0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a)) {
     return "image/png";
@@ -285,6 +336,8 @@ function sniffMediaType(content: Uint8Array): string | null {
     (new TextDecoder().decode(content.subarray(8, 12)) === "avif" ||
       new TextDecoder().decode(content.subarray(8, 12)) === "avis")
   ) return "image/avif";
+  const video = sniffVideoType(content);
+  if (video !== null) return video;
   if (hasBytes(content, 0x42, 0x4d)) return "image/bmp";
   if (hasBytes(content, 0x25, 0x50, 0x44, 0x46, 0x2d)) {
     return "application/pdf";

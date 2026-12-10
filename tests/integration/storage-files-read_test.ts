@@ -608,6 +608,43 @@ Deno.test("a file lists its thumbnail state and serves the thumbnail the probe m
     );
   }));
 
+Deno.test("a video is pending until its poster is made, and then serves the poster as its thumbnail", () =>
+  withWorkerFixture(async (fixture) => {
+    const video = await ok(
+      await call(fixture, "PUT", "/v1/storage/files", {
+        body: {
+          path: "/shared/clip.mp4",
+          mediaType: "video/mp4",
+          content: btoa("mp4!"),
+        },
+      }),
+    );
+    assertEquals(await thumbnailState(fixture, video.id), "pending");
+    await writeBlobProbe(fixture.pgDatabase, {
+      organizationId: fixture.organizationId,
+      entryId: video.id as string,
+      revision: 1,
+      result: {
+        status: "described",
+        kind: "video",
+        mediaType: "video/mp4",
+        byteLength: 4,
+        durationMs: 3000,
+      },
+      thumbnail: {
+        status: "made",
+        mediaType: "image/jpeg",
+        width: 2,
+        height: 2,
+        base64: btoa(String.fromCharCode(...THUMBNAIL_BYTES)),
+      },
+    });
+    assertEquals(await thumbnailState(fixture, video.id), "ready");
+    const served = await call(fixture, "GET", thumbnailPath(fixture, video.id));
+    assertEquals(served.status, 200);
+    assertEquals(new Uint8Array(await served.arrayBuffer()), THUMBNAIL_BYTES);
+  }));
+
 Deno.test("a thumbnail the caller may not read is the same 404 as a file that does not exist", () =>
   withWorkerFixture(async (fixture) => {
     const mine = await putImage(
