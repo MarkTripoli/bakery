@@ -76,6 +76,12 @@
 .ui-menu a,
 .ui-menu button {
   border-radius: var(--radius-sm);
+  box-sizing: border-box;
+}
+.ui-menu a {
+  align-items: center;
+  display: flex;
+  text-decoration: none;
 }
 .ui-menu a:hover:not([aria-disabled="true"]),
 .ui-menu button:hover:not(:disabled),
@@ -560,6 +566,9 @@
   color: var(--ink-primary);
   font-style: normal;
   white-space: nowrap;
+}
+.ui-code-block .ui-invisible-mark {
+  color: var(--color-syntax-foreground);
 }
 .ui-code-diff__file {
   display: block;

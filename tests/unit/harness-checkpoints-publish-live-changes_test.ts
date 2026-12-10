@@ -102,6 +102,7 @@ test("a second step chains to the first version and an unchanged tree publishes 
       signal: new AbortController().signal,
     });
     await writeFile(repo.notesPath, "one\n");
+    checkpoints.request();
     await checkpointWhile(checkpoints, 60_000, async () => {
       checkpoints.request();
       await untilPublished(published, 1);

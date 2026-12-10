@@ -1,4 +1,54 @@
 {
   "schemaVersion": 1,
-  "records": []
+  "records": [
+    {
+      "baseSha": "2bd9525abe809d36883885822a595cc10452d4e4",
+      "kind": "app-route",
+      "identity": "apps/web/src/router.tsx|production|issues|/issues",
+      "replacement": "apps/web/src/router.tsx|production|issues|/tasks/issues",
+      "rationale": "Issues moved under Tasks as the From issues tab (#1424); the old address redirects to the new one."
+    },
+    {
+      "baseSha": "2bd9525abe809d36883885822a595cc10452d4e4",
+      "kind": "app-route",
+      "identity": "apps/web/src/router.tsx|production|batches|/issues/batches",
+      "replacement": "apps/web/src/router.tsx|production|batches|/tasks/issues/batches",
+      "rationale": "Issues moved under Tasks as the From issues tab (#1424); the old address redirects to the new one."
+    },
+    {
+      "baseSha": "2bd9525abe809d36883885822a595cc10452d4e4",
+      "kind": "app-route",
+      "identity": "apps/web/src/router.tsx|production|batch-new|/issues/batches/new",
+      "replacement": "apps/web/src/router.tsx|production|batch-new|/tasks/issues/batches/new",
+      "rationale": "Issues moved under Tasks as the From issues tab (#1424); the old address redirects to the new one."
+    },
+    {
+      "baseSha": "2bd9525abe809d36883885822a595cc10452d4e4",
+      "kind": "app-route",
+      "identity": "apps/web/src/router.tsx|production|batch-detail|/issues/batches/$batchId",
+      "replacement": "apps/web/src/router.tsx|production|batch-detail|/tasks/issues/batches/$batchId",
+      "rationale": "Issues moved under Tasks as the From issues tab (#1424); the old address redirects to the new one."
+    },
+    {
+      "baseSha": "2bd9525abe809d36883885822a595cc10452d4e4",
+      "kind": "app-route",
+      "identity": "apps/web/src/router.tsx|production|issue-detail|/issues/$issueId",
+      "replacement": "apps/web/src/router.tsx|production|issue-detail|/tasks/issues/$issueId",
+      "rationale": "Issues moved under Tasks as the From issues tab (#1424); the old address redirects to the new one."
+    },
+    {
+      "baseSha": "2bd9525abe809d36883885822a595cc10452d4e4",
+      "kind": "app-route",
+      "identity": "apps/web/src/router.tsx|production|issue-settings|/issues/settings",
+      "replacement": "apps/web/src/router.tsx|production|issue-settings|/tasks/issues/settings",
+      "rationale": "Issues moved under Tasks as the From issues tab (#1424); the old address redirects to the new one."
+    },
+    {
+      "baseSha": "2bd9525abe809d36883885822a595cc10452d4e4",
+      "kind": "app-route",
+      "identity": "apps/web/src/router.tsx|production|issue-settings-detail|/issues/settings/$sourceId",
+      "replacement": "apps/web/src/router.tsx|production|issue-settings-detail|/tasks/issues/settings/$sourceId",
+      "rationale": "Issues moved under Tasks as the From issues tab (#1424); the old address redirects to the new one."
+    }
+  ]
 }

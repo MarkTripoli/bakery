@@ -35,7 +35,6 @@ import { StepApprovalPane } from "./task-step-approval/StepApprovalPane.tsx";
 import { RunMediaPanel, VideoReadNotice } from "./task-media/RunMediaPanel.tsx";
 import { TaskArtifactPane } from "./TaskArtifactPane.tsx";
 import { TaskRunArtifactCard } from "./TaskRunArtifactCard.tsx";
-import { FileViewer } from "./file-viewer/FileViewer.tsx";
 import { openInViewer } from "./file-viewer/open-in-viewer.ts";
 import { useOpenArtifactInPanel } from "./task-tools/open-artifact.ts";
 import { AttachedFiles } from "./task-attachments/AttachedFiles.tsx";
@@ -756,10 +755,8 @@ function TaskArtifacts(
     version: Parameters<typeof runArtifactCard>[1],
   ) => runArtifactCard(artifact, version, madeBy, stepNames);
   const online = useOnline();
-  const [viewing, setViewing] = useState<ArtifactResponse | null>(null);
   const openInPanel = useOpenArtifactInPanel();
-  const view = (artifact: ArtifactResponse) =>
-    openInPanel ? openInPanel(artifact.id) : setViewing(artifact);
+  const view = (artifact: ArtifactResponse) => openInPanel?.(artifact.id);
   const [cursors, setCursors] = useState<(string | undefined)[]>([undefined]);
   const query = useQuery(
     artifactsListQueryOptions(api, scope, {
@@ -868,18 +865,6 @@ function TaskArtifacts(
               ))}
           </>
         )}
-      {openInPanel === null && (viewing !== null || outputs.length > 0) && (
-        <FileViewer
-          artifacts={outputs}
-          onClose={() => setViewing(null)}
-          onView={setViewing}
-          taskId={taskId}
-          titleOf={presentation === "run"
-            ? (artifact, version) => titleOf(artifact, version).name
-            : undefined}
-          viewing={viewing}
-        />
-      )}
       {(cursors.length > 1 || !!query.data?.nextCursor) && (
         <UI.CursorControls
           variant="previousNext"

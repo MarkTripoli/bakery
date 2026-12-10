@@ -370,7 +370,10 @@ function thumbnailStateOf(row: ListedRow): "ready" | "pending" | "none" {
   if (row.thumbnail_status === "none" || row.probe_status === "refused") {
     return "none";
   }
-  return row.media_type?.startsWith("image/") === true ? "pending" : "none";
+  return row.media_type?.startsWith("image/") === true ||
+      row.media_type?.startsWith("video/") === true
+    ? "pending"
+    : "none";
 }
 
 async function foldersTakingUploads(
