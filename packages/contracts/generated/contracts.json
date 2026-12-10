@@ -69041,6 +69041,12 @@
               "minLength": 1,
               "maxLength": 300,
               "description": "Display title shown for this conversation in conversation lists. ConversationCreate.title must contain at least 1 characters. ConversationCreate.title must contain at most 300 characters."
+            },
+            "sideOfTaskId": {
+              "description": "Task this conversation is the caller's private side chat about. The caller's side chat for the task is returned when it already exists; applicationId, repositoryId and title are then ignored.",
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
             }
           },
           "required": [
@@ -73623,6 +73629,65 @@
                 "additionalProperties": false,
                 "description": "One workflow this conversation may refine, as it stood when the turn started."
               }
+            },
+            "sideChat": {
+              "description": "Side-chat marker and the task conversation the question is about; omitted for a task's own conversation.",
+              "type": "object",
+              "properties": {
+                "taskMessages": {
+                  "maxItems": 1000,
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "sequence": {
+                        "type": "string",
+                        "maxLength": 20,
+                        "pattern": "^(0|[1-9][0-9]*)$",
+                        "description": "Message sequence number as a decimal string."
+                      },
+                      "role": {
+                        "type": "string",
+                        "enum": [
+                          "participant",
+                          "agent"
+                        ],
+                        "description": "Author role; never a principal id."
+                      },
+                      "messageType": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 100,
+                        "description": "Stored message type."
+                      },
+                      "intent": {
+                        "type": "string",
+                        "maxLength": 100,
+                        "description": "Stored message intent."
+                      },
+                      "body": {
+                        "type": "string",
+                        "maxLength": 100000,
+                        "description": "Message body text."
+                      }
+                    },
+                    "required": [
+                      "sequence",
+                      "role",
+                      "messageType",
+                      "intent",
+                      "body"
+                    ],
+                    "additionalProperties": false,
+                    "description": "One transcript message shown to the coordinator agent."
+                  },
+                  "description": "The task's own conversation, ascending by sequence, possibly trimmed at the front; read-only context for the question in `messages`."
+                }
+              },
+              "required": [
+                "taskMessages"
+              ],
+              "additionalProperties": false
             },
             "limits": {
               "type": "object",
@@ -217022,6 +217087,65 @@
                         "description": "One workflow this conversation may refine, as it stood when the turn started."
                       }
                     },
+                    "sideChat": {
+                      "description": "Side-chat marker and the task conversation the question is about; omitted for a task's own conversation.",
+                      "type": "object",
+                      "properties": {
+                        "taskMessages": {
+                          "maxItems": 1000,
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "sequence": {
+                                "type": "string",
+                                "maxLength": 20,
+                                "pattern": "^(0|[1-9][0-9]*)$",
+                                "description": "Message sequence number as a decimal string."
+                              },
+                              "role": {
+                                "type": "string",
+                                "enum": [
+                                  "participant",
+                                  "agent"
+                                ],
+                                "description": "Author role; never a principal id."
+                              },
+                              "messageType": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 100,
+                                "description": "Stored message type."
+                              },
+                              "intent": {
+                                "type": "string",
+                                "maxLength": 100,
+                                "description": "Stored message intent."
+                              },
+                              "body": {
+                                "type": "string",
+                                "maxLength": 100000,
+                                "description": "Message body text."
+                              }
+                            },
+                            "required": [
+                              "sequence",
+                              "role",
+                              "messageType",
+                              "intent",
+                              "body"
+                            ],
+                            "additionalProperties": false,
+                            "description": "One transcript message shown to the coordinator agent."
+                          },
+                          "description": "The task's own conversation, ascending by sequence, possibly trimmed at the front; read-only context for the question in `messages`."
+                        }
+                      },
+                      "required": [
+                        "taskMessages"
+                      ],
+                      "additionalProperties": false
+                    },
                     "limits": {
                       "type": "object",
                       "properties": {
@@ -339632,6 +339756,12 @@
           "minLength": 1,
           "maxLength": 300,
           "description": "Display title shown for this conversation in conversation lists. ConversationCreate.title must contain at least 1 characters. ConversationCreate.title must contain at most 300 characters."
+        },
+        "sideOfTaskId": {
+          "description": "Task this conversation is the caller's private side chat about. The caller's side chat for the task is returned when it already exists; applicationId, repositoryId and title are then ignored.",
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
         }
       },
       "required": [
@@ -344238,6 +344368,65 @@
             "additionalProperties": false,
             "description": "One workflow this conversation may refine, as it stood when the turn started."
           }
+        },
+        "sideChat": {
+          "description": "Side-chat marker and the task conversation the question is about; omitted for a task's own conversation.",
+          "type": "object",
+          "properties": {
+            "taskMessages": {
+              "maxItems": 1000,
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "sequence": {
+                    "type": "string",
+                    "maxLength": 20,
+                    "pattern": "^(0|[1-9][0-9]*)$",
+                    "description": "Message sequence number as a decimal string."
+                  },
+                  "role": {
+                    "type": "string",
+                    "enum": [
+                      "participant",
+                      "agent"
+                    ],
+                    "description": "Author role; never a principal id."
+                  },
+                  "messageType": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 100,
+                    "description": "Stored message type."
+                  },
+                  "intent": {
+                    "type": "string",
+                    "maxLength": 100,
+                    "description": "Stored message intent."
+                  },
+                  "body": {
+                    "type": "string",
+                    "maxLength": 100000,
+                    "description": "Message body text."
+                  }
+                },
+                "required": [
+                  "sequence",
+                  "role",
+                  "messageType",
+                  "intent",
+                  "body"
+                ],
+                "additionalProperties": false,
+                "description": "One transcript message shown to the coordinator agent."
+              },
+              "description": "The task's own conversation, ascending by sequence, possibly trimmed at the front; read-only context for the question in `messages`."
+            }
+          },
+          "required": [
+            "taskMessages"
+          ],
+          "additionalProperties": false
         },
         "limits": {
           "type": "object",
@@ -488046,6 +488235,65 @@
                     "additionalProperties": false,
                     "description": "One workflow this conversation may refine, as it stood when the turn started."
                   }
+                },
+                "sideChat": {
+                  "description": "Side-chat marker and the task conversation the question is about; omitted for a task's own conversation.",
+                  "type": "object",
+                  "properties": {
+                    "taskMessages": {
+                      "maxItems": 1000,
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "sequence": {
+                            "type": "string",
+                            "maxLength": 20,
+                            "pattern": "^(0|[1-9][0-9]*)$",
+                            "description": "Message sequence number as a decimal string."
+                          },
+                          "role": {
+                            "type": "string",
+                            "enum": [
+                              "participant",
+                              "agent"
+                            ],
+                            "description": "Author role; never a principal id."
+                          },
+                          "messageType": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 100,
+                            "description": "Stored message type."
+                          },
+                          "intent": {
+                            "type": "string",
+                            "maxLength": 100,
+                            "description": "Stored message intent."
+                          },
+                          "body": {
+                            "type": "string",
+                            "maxLength": 100000,
+                            "description": "Message body text."
+                          }
+                        },
+                        "required": [
+                          "sequence",
+                          "role",
+                          "messageType",
+                          "intent",
+                          "body"
+                        ],
+                        "additionalProperties": false,
+                        "description": "One transcript message shown to the coordinator agent."
+                      },
+                      "description": "The task's own conversation, ascending by sequence, possibly trimmed at the front; read-only context for the question in `messages`."
+                    }
+                  },
+                  "required": [
+                    "taskMessages"
+                  ],
+                  "additionalProperties": false
                 },
                 "limits": {
                   "type": "object",

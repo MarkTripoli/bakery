@@ -77,6 +77,9 @@ export type CoordinatorTurnInput = Readonly<{
   openQuestions: readonly unknown[];
   currentPlanRevision: unknown | null;
   workflowDrafts: readonly CoordinatorWorkflowDraft[];
+  sideChat?: Readonly<{
+    taskMessages: CoordinatorTurnInput["messages"];
+  }>;
 }>;
 
 export type CoordinatorTurnResult =
