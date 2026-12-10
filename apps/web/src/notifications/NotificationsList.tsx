@@ -1,4 +1,3 @@
-import { useState } from "react";
 import type { NotificationResponse } from "../api/client.ts";
 import * as UI from "@bakery/ui";
 import { useI18n } from "../i18n/I18nProvider.tsx";
@@ -6,6 +5,7 @@ import {
   DAY_GROUP_LABEL,
   firstSentence,
   groupByDay,
+  isWaitingKind,
   NOTIFICATION_COPY,
   versionOfAnchor,
 } from "./presentation.ts";
@@ -13,11 +13,15 @@ import {
 export type NotificationsListProps = {
   readonly rows: readonly NotificationResponse[];
   readonly unreadLabel: string;
-  readonly menuLabel: string;
   readonly untitledLabel: string;
   readonly someoneLabel: string;
   readonly unavailableLabel: string;
   readonly onToggleRead?: (row: NotificationResponse) => void;
+  readonly selectedIds?: ReadonlySet<string>;
+  readonly onSelectedChange?: (
+    row: NotificationResponse,
+    selected: boolean,
+  ) => void;
   readonly onOpenRow?: (row: NotificationResponse) => void;
   readonly pendingReadIds?: ReadonlySet<string>;
   readonly highlightId?: string | null;
@@ -26,11 +30,12 @@ export type NotificationsListProps = {
 export function NotificationsList(
   {
     highlightId = null,
-    menuLabel,
     onOpenRow,
+    onSelectedChange,
     onToggleRead,
     pendingReadIds,
     rows,
+    selectedIds,
     serverNow,
     someoneLabel,
     unavailableLabel,
@@ -39,7 +44,6 @@ export function NotificationsList(
   }: NotificationsListProps & { readonly serverNow?: Date },
 ) {
   const { translate } = useI18n();
-  const [menuOpenId, setMenuOpenId] = useState<string | null>(null);
   const groups = groupByDay(rows, serverNow);
   const relativeTime = (createdAt: string, now: Date = new Date()): string => {
     const minutes = Math.round(
@@ -108,36 +112,24 @@ export function NotificationsList(
           event.preventDefault();
           onOpenRow(row);
         }}
-        menu={onToggleRead
-          ? (
-            <UI.Popover
-              align="end"
-              floating
-              label={menuLabel}
-              onOpenChange={(open) => setMenuOpenId(open ? row.id : null)}
-              open={menuOpenId === row.id}
-              trigger={<UI.IconGlyph name="menu" size="small" />}
-              triggerLabel={menuLabel}
-              variant="interactive"
-            >
-              <UI.Menu
-                aria-label={menuLabel}
-                items={[{
-                  id: "toggle-read",
-                  label: translate(
-                    row.read
-                      ? "notifications.row.markUnread"
-                      : "notifications.row.markRead",
-                  ),
-                  disabled: pendingReadIds?.has(row.id) ?? false,
-                }]}
-                onSelect={() => {
-                  setMenuOpenId(null);
-                  onToggleRead(row);
-                }}
-              />
-            </UI.Popover>
-          )
+        selection={onSelectedChange === undefined ? undefined : {
+          checked: selectedIds?.has(row.id) ?? false,
+          label: translate("notifications.row.select", {
+            title: destinationTitle,
+          }),
+          onChange: (selected) => onSelectedChange(row, selected),
+        }}
+        readToggle={onToggleRead === undefined ? undefined : {
+          disabled: pendingReadIds?.has(row.id) ?? false,
+          label: translate(
+            row.read
+              ? "notifications.row.markUnread"
+              : "notifications.row.markRead",
+          ),
+          onToggle: () => onToggleRead(row),
+        }}
+        waitingLabel={isWaitingKind(row.kind) && row.destination.available
+          ? translate("notifications.row.waiting")
           : undefined}
       />
     );

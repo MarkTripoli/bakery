@@ -404,6 +404,7 @@ function fakeApi(
     publishSkillDraft: rejecting,
     setNotificationRead: rejecting,
     markAllNotificationsRead: rejecting,
+    setNotificationsReadMany: rejecting,
     undoMarkAllNotificationsRead: rejecting,
     createRun: rejecting,
     listRuns: rejecting,
