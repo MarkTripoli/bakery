@@ -35,6 +35,10 @@ export const Contract: StoryObj = {
         <Button variant="secondary">Back</Button>
         <Button>Publish</Button>
       </Inline>
+      <Inline variant="center">
+        <Button variant="secondary">Back</Button>
+        <Button variant="secondary">Home</Button>
+      </Inline>
       <Inline variant="between">
         <Text>Heading block</Text>
         <Button variant="secondary">Add</Button>

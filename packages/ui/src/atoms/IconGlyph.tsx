@@ -86,7 +86,10 @@ export type IconGlyphName =
   | "scroll"
   | "palette"
   | "server-cog"
-  | "half-disc";
+  | "half-disc"
+  | "home"
+  | "recent-apps"
+  | "keyboard";
 
 // Additional shell glyphs: approved K-0 9VJ-0/9ZB-0 exports; listening bars:
 // AR1-0. Exact paths and viewports, theme-aware ink; never a font substitute.
@@ -753,6 +756,14 @@ const GLYPH_PATHS: Record<IconGlyphName, ReactNode> = {
     <>
       <circle cx="12" cy="12" r="10" />
       <path d="M12 5.5a6.5 6.5 0 0 1 0 13z" fill="currentColor" stroke="none" />
+    </>
+  ),
+  home: <path d="m3 11 9-8 9 8M5 9.5V21h5v-6h4v6h5V9.5" />,
+  "recent-apps": <rect height="14" rx="2" width="14" x="5" y="5" />,
+  keyboard: (
+    <>
+      <rect height="12" rx="2" width="20" x="2" y="6" />
+      <path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10" />
     </>
   ),
 };

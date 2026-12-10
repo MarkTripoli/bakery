@@ -5,7 +5,11 @@ import type {
   SimulatorOverviewResponse,
 } from "../../apps/web/src/api/client.ts";
 import {
+  SIMULATOR_TEXT_MAX_CHARACTERS,
   screenshotUrlOf,
+  simulatorEditsOf,
+  simulatorKeystrokeOf,
+  simulatorTextChunks,
   simulatorFailureReasonOf,
   simulatorPanelOf,
   simulatorPollsWhileStarting,
@@ -206,9 +210,59 @@ test("simulatorRunFailureOf picks the one reason a refused start shows", () => {
   assertEquals(simulatorRunFailureOf(500, null, false), "failed");
 });
 
-test("screenshotUrlOf points at the screenshot on the preview origin with a refresh counter", () => {
+test("screenshotUrlOf points at the screenshot on the preview origin with a frame counter", () => {
   assertEquals(
     screenshotUrlOf("https://preview.example.test/some/path?x=1", 3),
-    "https://preview.example.test/screen.png?refresh=3",
+    "https://preview.example.test/screen.png?frame=3",
   );
+});
+
+const pressed = (key: string, held: Partial<Record<string, boolean>> = {}) =>
+  simulatorKeystrokeOf({
+    key,
+    ctrlKey: held.ctrlKey ?? false,
+    metaKey: held.metaKey ?? false,
+    altKey: held.altKey ?? false,
+  });
+
+test("simulatorKeystrokeOf sends named keys and printable characters and lets Esc and Tab leave", () => {
+  assertEquals(pressed("Enter"), { kind: "key", key: "enter" });
+  assertEquals(pressed("Backspace"), { kind: "key", key: "backspace" });
+  assertEquals(pressed("ArrowLeft"), { kind: "key", key: "left" });
+  assertEquals(pressed("a"), { kind: "text", text: "a" });
+  assertEquals(pressed(" "), { kind: "text", text: " " });
+  assertEquals(pressed("Escape"), { kind: "leave" });
+  assertEquals(pressed("Tab"), { kind: "leave" });
+});
+
+test("simulatorKeystrokeOf ignores shortcuts, modifiers and characters the device cannot type", () => {
+  assertEquals(pressed("c", { ctrlKey: true }), { kind: "ignore" });
+  assertEquals(pressed("v", { metaKey: true }), { kind: "ignore" });
+  assertEquals(pressed("Shift"), { kind: "ignore" });
+  assertEquals(pressed("%"), { kind: "ignore" });
+  assertEquals(pressed("é"), { kind: "ignore" });
+});
+
+test("simulatorEditsOf turns a change of the typed field into backspaces and text", () => {
+  assertEquals(simulatorEditsOf("", "ab"), [{ kind: "text", text: "ab" }]);
+  assertEquals(simulatorEditsOf("ab", "a"), [{
+    kind: "key",
+    key: "backspace",
+  }]);
+  assertEquals(simulatorEditsOf("abc", "axy"), [
+    { kind: "key", key: "backspace" },
+    { kind: "key", key: "backspace" },
+    { kind: "text", text: "xy" },
+  ]);
+  assertEquals(simulatorEditsOf("a", "a"), []);
+});
+
+test("simulatorTextChunks drops what the device cannot type and splits at the limit", () => {
+  assertEquals(simulatorTextChunks("a%b\nc é"), ["abc "]);
+  assertEquals(simulatorTextChunks("%é"), []);
+  const long = "x".repeat(SIMULATOR_TEXT_MAX_CHARACTERS + 3);
+  assertEquals(simulatorTextChunks(long).map((chunk) => chunk.length), [
+    SIMULATOR_TEXT_MAX_CHARACTERS,
+    3,
+  ]);
 });

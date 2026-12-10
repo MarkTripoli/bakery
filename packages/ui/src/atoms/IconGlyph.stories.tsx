@@ -70,6 +70,9 @@ const glyphs: readonly IconGlyphName[] = [
   "palette",
   "server-cog",
   "half-disc",
+  "home",
+  "recent-apps",
+  "keyboard",
 ];
 
 const BaseContract: StoryObj = {

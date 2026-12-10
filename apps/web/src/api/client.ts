@@ -570,6 +570,8 @@ export type RepositoryPreviewCommandResponse =
   ClientOutputMap["RepositoryPreviewCommand"];
 export type PreviewStartResponse = ClientOutputMap["PreviewStart"];
 export type SimulatorOverviewResponse = ClientOutputMap["SimulatorOverview"];
+export type SimulatorInput = ClientInputMap["SimulatorInput"];
+export type SimulatorInputResponse = ClientOutputMap["SimulatorInputResult"];
 /** The rules in force for one repository, each with where it came from, and what could check them. */
 export type RepositoryEffectiveRulesResponse =
   ClientOutputMap["RepositoryEffectiveRules"];
@@ -3361,6 +3363,13 @@ export type BakeryApiClient = {
     readonly idempotencyKey: string;
     readonly signal?: AbortSignal;
   }) => Promise<ApiResult<SimulatorOverviewResponse>>;
+  readonly sendTaskSimulatorInput: (options: {
+    readonly organizationId: string;
+    readonly taskId: string;
+    readonly input: SimulatorInput;
+    readonly idempotencyKey: string;
+    readonly signal?: AbortSignal;
+  }) => Promise<ApiResult<SimulatorInputResponse>>;
   readonly createRepositoryProfile: (options: {
     readonly organizationId: string;
     readonly repositoryId: string;
@@ -10857,6 +10866,21 @@ export function createBakeryApiClient({
       try {
         const data = await client.actions["taskSimulator.stop"](
           { id: options.taskId },
+          { idempotencyKey: options.idempotencyKey, signal: options.signal },
+        );
+        return { ok: true, data };
+      } catch (error) {
+        return failed(error);
+      } finally {
+        organizationId = undefined;
+      }
+    },
+
+    async sendTaskSimulatorInput(options) {
+      organizationId = options.organizationId;
+      try {
+        const data = await client.actions["taskSimulator.input"](
+          { id: options.taskId, ...options.input },
           { idempotencyKey: options.idempotencyKey, signal: options.signal },
         );
         return { ok: true, data };

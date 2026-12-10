@@ -1364,8 +1364,26 @@ job is the same standalone shape as a preview (action `preview.run`,
   with the token in the per-attempt home. The emulator's adb port has no
   authentication, so a machine runs one emulator for one task at a time (the
   one-live-simulator-per-machine rule) and offers the capability only when its
-  owner has set the emulator up. This slice shows screenshots only;
-  live frames and tap or key forwarding follow in a later change.
+  owner has set the emulator up.
+- The screen is live. The loopback server answers `GET /screen.png` with one
+  `adb exec-out screencap -p` frame, shares a capture among overlapping
+  requests and reuses a frame for 100 ms. The web page asks for the next frame
+  150 ms after the last one loads, pauses while the tab is hidden, and reports
+  the screen as not answering when no frame arrives within 2 s.
+- Input is forwarded by the server, never by the browser. `POST
+  /v1/tasks/{id}/simulator/input` (`taskSimulator.input`, permission
+  `run:control`, Idempotency-Key required) takes a `SimulatorInput`: a tap at
+  a fraction of the screen (`x`, `y` between 0 and 1), one named key (back,
+  home, overview, enter, backspace, delete, tab, escape and the four arrows)
+  or up to 500 characters of printable ASCII text without `%`. The server
+  posts it to the worker's `POST /input` over the in-process preview tunnel,
+  so the preview origin needs no CORS and its cookie is never used to write.
+  It answers 409 `simulator_not_running` when no emulator runs for the task,
+  `simulator_unreachable` when the tunnel is gone and `simulator_input_failed`
+  when adb refused it. The worker turns a tap into `input tap X Y` on the
+  last frame's pixel size (or `wm size`), a key into `input keyevent N` and
+  text into `input text` with spaces as `%s` and quotes escaped, runs them one
+  at a time in arrival order, and answers 413 above 2048 bytes of body.
 
 ## Data-model additions
 

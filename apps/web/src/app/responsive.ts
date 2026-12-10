@@ -33,6 +33,20 @@ export function useLabelledSidebarFits(): boolean {
   );
 }
 
+function subscribeToCoarsePointer(onChange: () => void): () => void {
+  const coarse = globalThis.matchMedia("(pointer: coarse)");
+  coarse.addEventListener("change", onChange);
+  return () => coarse.removeEventListener("change", onChange);
+}
+
+export function useCoarsePointer(): boolean {
+  return useSyncExternalStore(
+    subscribeToCoarsePointer,
+    () => globalThis.matchMedia("(pointer: coarse)").matches,
+    () => false,
+  );
+}
+
 export function useShellViewport(): ShellViewport {
   return useSyncExternalStore(
     subscribeToViewport,

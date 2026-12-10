@@ -1012,6 +1012,7 @@
         "split",
         "thirds",
         "end",
+        "center",
         "between"
       ],
       "states": [
@@ -1050,6 +1051,7 @@
             "split",
             "thirds",
             "end",
+            "center",
             "between"
           ],
           "states": [
@@ -1567,7 +1569,10 @@
         "scroll",
         "palette",
         "server-cog",
-        "half-disc"
+        "half-disc",
+        "home",
+        "recent-apps",
+        "keyboard"
       ],
       "states": [
         "default"
@@ -1653,7 +1658,10 @@
             "scroll",
             "palette",
             "server-cog",
-            "half-disc"
+            "half-disc",
+            "home",
+            "recent-apps",
+            "keyboard"
           ],
           "states": [
             "default"

@@ -353,6 +353,7 @@ function fakeApi(
     getTaskSimulator: rejecting,
     startTaskSimulator: rejecting,
     stopTaskSimulator: rejecting,
+    sendTaskSimulatorInput: rejecting,
     createMessage: rejecting,
     listMessages: rejecting,
     listConversationTurns: rejecting,
