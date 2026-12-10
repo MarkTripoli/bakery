@@ -412,7 +412,6 @@ export async function filesFixture(page: Page, options: FilesOptions = {}) {
     uses: 0,
     /** The revision each content read asked for; null for the current one. */
     contents: [] as (string | null)[],
-    /** The id of each file whose thumbnail was fetched. */
     thumbnails: [] as string[],
     /** The query string of each search read. */
     searches: [] as string[],
