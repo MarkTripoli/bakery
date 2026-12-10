@@ -259,6 +259,7 @@ export function ScimConnectionPage() {
         : (
           <UI.DataTable<Credential>
             caption={translate("settings.scim.credentials.caption")}
+            captionHidden
             columns={[
               {
                 id: "prefix",
@@ -511,9 +512,7 @@ export function ScimConnectionPage() {
                       : null}
                   </UI.DescriptionList>
                 </UI.Panel>
-                <UI.Panel
-                  padding={data.credentials.length > 0 ? "flush" : "padded"}
-                >
+                <UI.Panel>
                   <UI.PanelHead
                     action={status === "active"
                       ? (
@@ -523,7 +522,6 @@ export function ScimConnectionPage() {
                         </UI.Inline>
                       )
                       : undefined}
-                    divided={data.credentials.length > 0}
                     title={translate("settings.scim.credentials.title")}
                   />
                   {status === "active" && !secret && shownCredential
@@ -539,8 +537,18 @@ export function ScimConnectionPage() {
                     )
                     : null}
                   {status !== "active" ? gated(createForm) : null}
-                  {data.credentials.length > 0 ? credentialsView : null}
                 </UI.Panel>
+                {data.credentials.length > 0
+                  ? (
+                    <UI.Panel padding="flush">
+                      <UI.PanelHead
+                        divided
+                        title={translate("settings.scim.credentials.caption")}
+                      />
+                      {credentialsView}
+                    </UI.Panel>
+                  )
+                  : null}
                 <UI.Panel padding="flush">
                   <UI.PanelHead
                     divided

@@ -5,7 +5,7 @@ import {
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query";
-import { Link } from "@tanstack/react-router";
+import { useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { useBakeryApi } from "../api/context.tsx";
 import { RouterLink } from "../app/router-link.tsx";
@@ -21,7 +21,9 @@ import { useSession } from "../app/session-context.tsx";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 import { SETTINGS_HOME } from "../shell/breadcrumb-paths.ts";
 import { ShellActiveNavigation, ShellSlot } from "../shell/shell-slots.tsx";
+import { AccountMenu } from "./AccountMenu.tsx";
 import {
+  agentNameKey,
   searchText,
   SIGN_IN_PAGE_SIZE,
   type SignInFilter,
@@ -39,6 +41,7 @@ export function AgentSignInsPage() {
   const api = useBakeryApi();
   const scope = useProtectedScope();
   const queryClient = useQueryClient();
+  const navigate = useNavigate();
   const { translate } = useI18n();
   const phone = useShellViewport() === "phone";
   const me = useSession().identity?.principalId ?? null;
@@ -158,18 +161,62 @@ export function AgentSignInsPage() {
           emptyMessage={say("settings.signIns.noMatch")}
           me={me}
           changes={changes}
-          mineAction={(row) => (
-            <Link
-              to="/machines/$machineId/accounts"
-              params={{ machineId: row.workerHostId }}
-              search={{}}
-            >
-              {say("settings.signIns.openAccounts")}
-            </Link>
-          )}
+          mineAction={(row) => {
+            const agentKey = agentNameKey(row.agentKey);
+            const agent = agentKey === null ? row.agentKey : say(agentKey);
+            return (
+              <AccountMenu
+                label={say("settings.signIns.moreMine", { agent })}
+                trigger={
+                  <>
+                    {say("machines.accounts.more")}
+                    <UI.VisuallyHidden>
+                      {say("settings.signIns.moreAboutMine", { agent })}
+                    </UI.VisuallyHidden>
+                  </>
+                }
+                items={[{
+                  id: "openAccounts",
+                  label: say("settings.signIns.openAccounts"),
+                  disabled: false,
+                }]}
+                onSelect={() =>
+                  void navigate({
+                    to: "/machines/$machineId/accounts",
+                    params: { machineId: row.workerHostId },
+                    search: {},
+                  })}
+              />
+            );
+          }}
         />
       </UI.Panel>
     );
+
+  const filters = (
+    <>
+      <UI.SearchField
+        clearLabel={say("core.actions.clearSearch")}
+        id="agent-sign-ins-search"
+        name="agent-sign-ins-search"
+        aria-label={say("settings.signIns.search")}
+        placeholder={say("settings.signIns.searchPlaceholder")}
+        maxLength={200}
+        value={search}
+        onChange={(event) => setSearch(event.currentTarget.value)}
+      />
+      <UI.Combobox
+        appearance="filter"
+        label={say("settings.signIns.filter.label")}
+        value={filter}
+        onChange={(event) => setFilter(event.target.value as SignInFilter)}
+        options={(["all", "attention", "off"] as const).map((id) => ({
+          value: id,
+          label: say(`settings.signIns.filter.${id}`),
+        }))}
+      />
+    </>
+  );
 
   const loadMore = list.hasNextPage
     ? (
@@ -234,29 +281,9 @@ export function AgentSignInsPage() {
           )
           : (
             <UI.Stack gap="standard">
-              <UI.Inline gap="standard">
-                <UI.SearchField
-                  clearLabel={say("core.actions.clearSearch")}
-                  id="agent-sign-ins-search"
-                  name="agent-sign-ins-search"
-                  aria-label={say("settings.signIns.search")}
-                  placeholder={say("settings.signIns.searchPlaceholder")}
-                  maxLength={200}
-                  value={search}
-                  onChange={(event) => setSearch(event.currentTarget.value)}
-                />
-                <UI.Combobox
-                  appearance="filter"
-                  label={say("settings.signIns.filter.label")}
-                  value={filter}
-                  onChange={(event) =>
-                    setFilter(event.target.value as SignInFilter)}
-                  options={(["all", "attention", "off"] as const).map((id) => ({
-                    value: id,
-                    label: say(`settings.signIns.filter.${id}`),
-                  }))}
-                />
-              </UI.Inline>
+              {phone
+                ? <UI.Stack gap="standard">{filters}</UI.Stack>
+                : <UI.Inline gap="standard">{filters}</UI.Inline>}
               {changes.failed && changes.pending === null
                 ? (
                   <UI.InlineNotice tone="error">

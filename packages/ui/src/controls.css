@@ -455,6 +455,11 @@ input:not([type="hidden"], [type="radio"], [type="checkbox"]) {
   padding: var(--space-0) var(--space-3);
   white-space: nowrap;
 }
+@media (max-width: 743px) {
+  .ui-segmented-control--single .ui-segmented-control__item {
+    padding-inline: var(--space-2);
+  }
+}
 .ui-segmented-control__item:hover {
   background: var(--accent-wash);
   color: var(--foreground);

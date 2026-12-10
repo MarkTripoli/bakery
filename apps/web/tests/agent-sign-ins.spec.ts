@@ -282,15 +282,15 @@ for (
       await shot(page, "agent-sign-ins-list");
     });
 
-    test("your own row has no admin actions, only a link to Accounts", async ({ page }) => {
+    test("your own row has no admin actions, only a way to Accounts in its More menu", async ({ page }) => {
       await signInsFixture(page);
       await page.goto("/settings/agent-sign-ins");
       const mine = page.locator("[data-sign-in]").first();
-      await expect(mine.getByRole("link", { name: "Accounts" }))
+      await mine.getByRole("button", { name: /More for your/ }).click();
+      const menu = page.getByRole("navigation", { name: /^More for your/ });
+      await expect(menu.getByRole("button", { name: "Open Accounts" }))
         .toBeVisible();
-      await expect(mine.getByRole("button", { name: /More for/ })).toHaveCount(
-        0,
-      );
+      await expect(menu.getByRole("button")).toHaveCount(1);
     });
 
     test("Turn off asks first, says what happens, then turns the sign-in off", async ({ page }) => {

@@ -746,6 +746,11 @@ function DrillList(props: InstallationBackupsScreenProps) {
   return (
     <UI.Panel padding="flush" data-section="restore-checks">
       <UI.PanelHead
+        action={
+          <GuideLink href={BACKUPS_DRILL_GUIDE_HREF}>
+            {translate("installation.backups.drills.guide")}
+          </GuideLink>
+        }
         divided
         title={translate("installation.backups.drills.title")}
       />
@@ -757,9 +762,13 @@ function DrillList(props: InstallationBackupsScreenProps) {
         )
         : drills.rows.length === 0 && drills.state === "ready"
         ? (
-          <UI.Text data-result="no-drills" variant="muted">
-            {translate("installation.backups.drills.empty")}
-          </UI.Text>
+          <UI.EmptyState
+            data-result="no-drills"
+            description={translate("installation.backups.drills.emptyBody")}
+            layout="centered"
+            title={translate("installation.backups.drills.empty")}
+            variant="firstUse"
+          />
         )
         : phone
         ? (
@@ -831,9 +840,6 @@ function DrillList(props: InstallationBackupsScreenProps) {
             state="ready"
           />
         )}
-      <GuideLink href={BACKUPS_DRILL_GUIDE_HREF}>
-        {translate("installation.backups.drills.guide")}
-      </GuideLink>
       <MoreButton
         list={drills}
         name="drills"

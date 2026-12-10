@@ -6,6 +6,11 @@ import { readinessQueryOptions } from "../api/query.ts";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 import { LoadFailed, LoadingArea, useOffline } from "../shell/offline-read.tsx";
 
+function plainName(name: string): string {
+  const words = name.replace(/[-_]+/g, " ").trim();
+  return words.charAt(0).toUpperCase() + words.slice(1);
+}
+
 const TONE = {
   ok: "success",
   degraded: "warning",
@@ -107,7 +112,7 @@ export function HealthPage() {
 
   const { state, version, dependencies } = readiness.data;
   const checkedAt = new Intl.DateTimeFormat(locale, {
-    timeStyle: "medium",
+    timeStyle: "short",
     timeZone,
   }).format(new Date(readiness.dataUpdatedAt));
   const stateLabel = (value: keyof typeof TONE) =>
@@ -122,11 +127,11 @@ export function HealthPage() {
     <UI.SettingsContent data-testid="health-ready" variant="wide">
       {header({
         subtitle: (
-          <UI.DataText>
+          <UI.Text>
             {translate("shell.health.version", { version })}
             {" · "}
             {translate("shell.health.checkedAt", { time: checkedAt })}
-          </UI.DataText>
+          </UI.Text>
         ),
         actions: (
           <UI.Button
@@ -172,10 +177,10 @@ export function HealthPage() {
                   {stateLabel(dependency.state)}
                 </UI.StatusDot>
               }
-              title={dependency.name}
+              title={plainName(dependency.name)}
               titleLines="wrap"
             >
-              <UI.DataText>{dependency.reason}</UI.DataText>
+              <UI.Text>{dependency.reason}</UI.Text>
             </UI.StackedRow>
           ))}
       </UI.Panel>

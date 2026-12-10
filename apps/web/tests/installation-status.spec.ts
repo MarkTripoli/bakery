@@ -66,7 +66,7 @@ for (
       )
         .toBeVisible();
       await expect(page.getByTestId("health-ready")).toBeVisible();
-      await expect(page.getByText("object-storage")).toBeVisible();
+      await expect(page.getByText("Object storage")).toBeVisible();
       await expect(page.getByRole("button", { name: "Check again" }))
         .toBeVisible();
       await expect(
@@ -81,7 +81,7 @@ for (
       await statusFixture(page, "empty");
       await page.goto("/installation/status");
       await expect(page.getByTestId("health-ready")).toBeVisible();
-      await expect(page.getByText("object-storage")).toHaveCount(0);
+      await expect(page.getByText("Object storage")).toHaveCount(0);
       await page.mouse.move(5, 5);
       await still(page, "status-empty");
     });
