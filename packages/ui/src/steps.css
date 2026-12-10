@@ -1042,7 +1042,7 @@ button.ui-outline__main:focus-visible {
     .bakery-page-header--list
     .bakery-page-header__actions
     .ui-popover__trigger--toolbar {
-    min-block-size: auto;
+    min-block-size: var(--target-min);
   }
 }
 @media (max-width: 743px) {
@@ -1054,6 +1054,16 @@ button.ui-outline__main:focus-visible {
     > .ui-popover {
     display: inline-block;
     inline-size: auto;
+  }
+  [data-ui-region="workflow-editor-head"]
+    .bakery-page-header--list
+    .bakery-page-header__actions
+    .ui-inline
+    .ui-inline
+    > .ui-popover
+    .ui-popover__content {
+    inline-size: max-content;
+    inset-inline: auto var(--space-0);
   }
   [data-ui-region="workflow-editor-head"]
     .bakery-page-header--list

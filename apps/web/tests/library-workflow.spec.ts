@@ -1051,7 +1051,7 @@ for (
           "true",
         );
       } else {
-        await page.setViewportSize({ width: viewport.width, height: 520 });
+        await page.setViewportSize({ width: viewport.width, height: 680 });
         // Just opened: rows are hidden below, so only the bottom edge fades.
         await expect(list).toHaveAttribute("data-picker-fade-bottom", "true");
         await expect(list).not.toHaveAttribute("data-picker-fade-top", "true");
@@ -1072,7 +1072,7 @@ for (
         // `shot` resets the viewport per viewport, which resets the scroll, so
         // capture the end state directly at the evidence viewport instead.
         if (process.env.BAKERY_EVIDENCE_DIR) {
-          await page.setViewportSize({ width: 1440, height: 520 });
+          await page.setViewportSize({ width: 1440, height: 680 });
           await page.evaluate(() =>
             new Promise((resolve) => requestAnimationFrame(resolve))
           );
