@@ -186,7 +186,7 @@
 .ui-command__shortcut {
   background: var(--muted);
   border-radius: var(--radius-sm);
-  color: var(--muted-foreground);
+  color: var(--ink-primary);
   font: var(--text-caption);
   font-family: var(--font-code);
   padding: var(--space-0-5) var(--space-1-5);
@@ -472,7 +472,7 @@
 }
 .ui-badge--information {
   background: var(--accent-wash);
-  color: var(--accent);
+  color: var(--accent-on-tint);
 }
 .ui-data-table {
   overflow-x: auto;
@@ -669,7 +669,7 @@
   align-items: center;
   background: var(--accent-wash);
   border-radius: var(--radius-circle);
-  color: var(--accent);
+  color: var(--accent-wash-foreground);
   display: inline-flex;
   font: var(--type-avatar);
   justify-content: center;
@@ -2047,6 +2047,18 @@
   line-clamp: 2;
   overflow: hidden;
   overflow-wrap: anywhere;
+}
+.ui-stacked-row[data-title-lines] .ui-link--button {
+  margin-block: var(--space-0);
+  min-block-size: var(--target-coarse);
+}
+.ui-stacked-row[data-title-lines] .ui-link--button::before {
+  background: var(--muted);
+  border-color: transparent;
+  inset: var(--space-0);
+}
+.ui-stacked-row[data-title-lines] .ui-link--button:hover::before {
+  background: var(--accent-wash);
 }
 .ui-stacked-row .ui-link,
 .ui-data-table--ruled .ui-link {

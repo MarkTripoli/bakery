@@ -38,6 +38,7 @@
 }
 .ui-prompt-chip__body {
   align-items: center;
+  box-sizing: border-box;
   background: var(--bg-subtle);
   border: var(--border-default) solid var(--border-hairline);
   border-radius: var(--corner-md);
@@ -64,6 +65,7 @@ button.ui-prompt-chip__body {
   border-color: var(--ring);
 }
 .ui-prompt-chip__label {
+  min-inline-size: 0;
   overflow: hidden;
   text-overflow: ellipsis;
 }

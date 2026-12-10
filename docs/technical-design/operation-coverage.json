@@ -1220,6 +1220,12 @@
     }
   },
   "conditionalSkips": {
+    "tests/unit/worker-launch-environment_test.ts": {
+      "reason": "Reads the Linux launcher's environment rules, so it is skipped on other platforms and always runs on Linux."
+    },
+    "tests/unit/worker-sandbox-keeps-the-install-root-out_test.ts": {
+      "reason": "Reads the Linux launcher's permission set, so it is skipped on other platforms and always runs on Linux."
+    },
     "tests/unit/repository-inspection-child_test.ts": {
       "reason": "The real type-check case needs a Deno binary on the host; the other cases use stand-ins and always run."
     },

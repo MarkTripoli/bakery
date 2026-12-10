@@ -311,7 +311,7 @@ export function ArtifactViewer(
       "data-frame": frame,
       "data-state": state,
     },
-    <h2 id={titleId} hidden={size !== "panel"}>{label}</h2>,
+    <h2 id={titleId} hidden={size !== "panel" || frame === "bare"}>{label}</h2>,
     toolbar,
     size === "fill"
       ? (
