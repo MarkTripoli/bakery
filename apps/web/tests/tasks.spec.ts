@@ -3728,6 +3728,10 @@ async function openPreviewTab(
     startRefusal?: { status: number; code: string; reason: string };
   } = {},
 ) {
+  const phone = (page.viewportSize()?.width ?? 1280) <= 743;
+  await page.setViewportSize(
+    phone ? { width: 390, height: 844 } : { width: 1440, height: 900 },
+  );
   await repositoryFixture(page, { previewCommand: options.command });
   await mockSession(page, { runStatus: "completed", steps: [] });
   await page.route(
@@ -3805,14 +3809,28 @@ async function openPreviewTab(
 }
 
 test("Preview offers the command in force and starts it, then follows the start to ready", async ({ page }) => {
-  const { seen, panel, setCurrent } = await openPreviewTab(page);
+  const { seen, panel, setCurrent } = await openPreviewTab(page, {
+    onStart: () =>
+      previewStart({
+        logTail:
+          "> app@0.0.0 dev\n> vite\n\n  VITE v6.0.0  ready in 312 ms\n\n  Local: http://localhost:5173/",
+      }),
+  });
   await expect(panel).toContainText("No dev server is running for this task");
   await expect(panel).toContainText("pnpm dev");
-  await still(page, "task-preview-idle");
+  await windowStill(page, "task-preview-idle");
+  await panel.getByRole("button", { name: "Change the command" }).click();
+  await expect(page.getByRole("textbox", { name: "Command" })).toBeVisible();
+  await expect(page.getByText("Empty uses the default: pnpm dev."))
+    .toBeVisible();
+  await expect(page.getByText("every task in acme/api-service"))
+    .toBeVisible();
+  await windowStill(page, "task-preview-change-command");
+  await page.getByRole("button", { name: "Cancel" }).click();
   await panel.getByRole("button", { name: "Start dev server" }).click();
   await expect(panel).toContainText("Starting pnpm dev on build-box");
   expect(seen.starts).toBe(1);
-  await still(page, "task-preview-starting");
+  await windowStill(page, "task-preview-starting");
   setCurrent(readyStart());
   await expect(panel.getByRole("button", { name: "Stop" })).toBeVisible({
     timeout: 20_000,
@@ -3825,10 +3843,12 @@ test("Preview offers the command in force and starts it, then follows the start 
   await expect(frame.getByRole("heading", { name: "Checkout page" }))
     .toBeVisible();
   expect(seen.accesses).toBeGreaterThan(0);
+  await panel.getByRole("radio", { name: "Laptop" }).check();
+  await windowStill(page, "task-preview-ready-laptop");
   await panel.getByRole("radio", { name: "Phone" }).check();
-  await still(page, "task-preview-ready-phone");
+  await windowStill(page, "task-preview-ready-phone");
   await panel.getByRole("radio", { name: "Fit" }).check();
-  await still(page, "task-preview-ready");
+  await windowStill(page, "task-preview-ready");
   await panel.getByRole("button", { name: "Stop" }).click();
   await expect(panel).toContainText("No dev server is running for this task");
   expect(seen.stops).toBe(1);
@@ -3844,9 +3864,13 @@ test("Preview says why a start failed and offers the next step", async ({ page }
       }),
   });
   await expect(panel).toContainText("Bakery can't find the port pnpm dev uses");
-  await still(page, "task-preview-port-not-found");
+  await windowStill(page, "task-preview-port-not-found");
   await expect(panel.getByRole("button", { name: "Set the port" }))
     .toBeVisible();
+  await panel.getByRole("button", { name: "Set the port" }).click();
+  await expect(page.getByRole("spinbutton", { name: "Port" })).toBeFocused();
+  await windowStill(page, "task-preview-set-port");
+  await page.getByRole("button", { name: "Cancel" }).click();
   await panel.getByRole("button", { name: "Show the log" }).click();
   await expect(panel).toContainText("listening");
 });
@@ -3863,7 +3887,7 @@ test("Preview names an exited command and an offline machine", async ({ page }) 
   });
   await expect(exited.panel).toContainText("The dev server stopped");
   await expect(exited.panel).toContainText("cannot find module 'vite'");
-  await still(page, "task-preview-exited");
+  await windowStill(page, "task-preview-exited");
 });
 
 test("Preview says the machine is offline", async ({ page }) => {
@@ -3875,16 +3899,16 @@ test("Preview says the machine is offline", async ({ page }) => {
     "build-box is offline, so the preview can't start.",
   );
   await expect(panel.getByRole("button")).toHaveCount(0);
-  await still(page, "task-preview-offline");
+  await windowStill(page, "task-preview-offline");
 });
 
 test("Preview with no command asks an administrator to set one and opens the form", async ({ page }) => {
   const { panel } = await openPreviewTab(page, { command: "none" });
   await expect(panel).toContainText("package.json has no dev script");
-  await still(page, "task-preview-no-command");
+  await windowStill(page, "task-preview-no-command");
   await panel.getByRole("button", { name: "Set the command" }).click();
   await expect(page.getByRole("textbox", { name: "Command" })).toBeVisible();
-  await still(page, "task-preview-command-form");
+  await windowStill(page, "task-preview-command-form");
 });
 
 test("Preview reads a refused start from the server's reason", async ({ page }) => {
@@ -3899,7 +3923,7 @@ test("Preview reads a refused start from the server's reason", async ({ page }) 
   await expect(panel).toContainText(
     "The machine that ran this task is offline, so the preview can't start.",
   );
-  await still(page, "task-preview-refused");
+  await windowStill(page, "task-preview-refused");
   await panel.getByRole("button", { name: "Start dev server" }).click();
   expect(seen.starts).toBe(2);
   expect(new Set(seen.startKeys).size).toBeGreaterThanOrEqual(1);

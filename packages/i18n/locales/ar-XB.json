@@ -10217,5 +10217,6 @@
   "tasks.preview.command.ready.status": "⟪{command} on {machine} · port {port}⟫",
   "tasks.preview.command.ready.frame": "⟪Preview of {task}⟫",
   "tasks.preview.command.ready.grantFailed": "⟪Bakery couldn't open the preview.⟫",
-  "tasks.preview.command.ready.tryAgain": "⟪Try again⟫"
+  "tasks.preview.command.ready.tryAgain": "⟪Try again⟫",
+  "tasks.preview.command.failure.machineOfflineNamed": "⟪{machine} is offline, so the preview can't start.⟫"
 }

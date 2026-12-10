@@ -27,6 +27,7 @@ export type PreviewCommandFormProps = Readonly<{
   onCancel: () => void;
   onReload: () => Promise<RepositoryPreviewCommandResponse | undefined>;
   focusPort?: boolean;
+  repositoryLabel?: string;
 }>;
 
 export function PreviewCommandForm(
@@ -38,6 +39,7 @@ export function PreviewCommandForm(
     onCancel,
     onReload,
     focusPort = false,
+    repositoryLabel = repository.name,
   }: PreviewCommandFormProps,
 ) {
   const { translate } = useI18n();
@@ -86,11 +88,11 @@ export function PreviewCommandForm(
     (submitted || writes.refusal !== null);
   const commandHint = current.defaultCommand === null
     ? translate("projects.repository.preview.form.command.help" as never, {
-      repository: repository.name,
+      repository: repositoryLabel,
     })
     : `${
       translate("projects.repository.preview.form.command.help" as never, {
-        repository: repository.name,
+        repository: repositoryLabel,
       })
     } ${
       translate(

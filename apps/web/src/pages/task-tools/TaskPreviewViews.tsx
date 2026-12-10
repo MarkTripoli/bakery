@@ -70,7 +70,9 @@ export function PreviewNoRepository() {
 }
 
 export function StartFailureNotice(
-  { failure }: Readonly<{ failure: PreviewStartFailure | null }>,
+  { failure, machine }: Readonly<
+    { failure: PreviewStartFailure | null; machine: string | null }
+  >,
 ) {
   const message = useMessage();
   return failure === null ? null : (
@@ -79,23 +81,27 @@ export function StartFailureNotice(
       tone="error"
       data-ui-region="tool-preview-start-failure"
     >
-      {message(`failure.${failure}`)}
+      {failure === "machineOffline" && machine !== null
+        ? message("failure.machineOfflineNamed", { machine })
+        : message(`failure.${failure}`)}
     </UI.InlineNotice>
   );
 }
 
 export function PreviewIdle(
-  { command, repository, admin, pending, failure, onStart, onChange }: Readonly<
-    {
-      command: string;
-      repository: string;
-      admin: boolean;
-      pending: boolean;
-      failure: PreviewStartFailure | null;
-      onStart: () => void;
-      onChange: () => void;
-    }
-  >,
+  { command, repository, machine, admin, pending, failure, onStart, onChange }:
+    Readonly<
+      {
+        command: string;
+        repository: string;
+        machine: string | null;
+        admin: boolean;
+        pending: boolean;
+        failure: PreviewStartFailure | null;
+        onStart: () => void;
+        onChange: () => void;
+      }
+    >,
 ) {
   const message = useMessage();
   return (
@@ -114,7 +120,7 @@ export function PreviewIdle(
             </UI.Text>
           </UI.Stack>
           <UI.Text variant="caption">{message("idle.limit")}</UI.Text>
-          <StartFailureNotice failure={failure} />
+          <StartFailureNotice failure={failure} machine={machine} />
           <UI.Inline gap="compact" variant="stack">
             <UI.Button
               variant="primary"
@@ -191,38 +197,35 @@ export function PreviewStarting(
 ) {
   const message = useMessage();
   return (
-    <UI.Stack gap="standard" data-ui-region="tool-preview-starting">
-      <UI.Stack
-        gap="compact"
-        aria-busy="true"
-        role="status"
-        aria-label={message("loading")}
-      >
-        <UI.Skeleton shape="row" />
-        <UI.Skeleton shape="row" />
-      </UI.Stack>
-      <UI.Heading level="section">
-        {message("starting.title", {
-          command: start.command,
-          machine: start.machineName,
-        })}
-      </UI.Heading>
-      <UI.Text>{message("starting.body")}</UI.Text>
-      <Log
-        text={start.logTail}
-        label={message("starting.log")}
-        lines={LOG_LINES_SHOWN}
-      />
-      <UI.Inline gap="compact">
-        <UI.Button
-          variant="outline"
-          state={pending ? "loading" : "default"}
-          onClick={onStop}
-        >
-          {message("stop")}
-        </UI.Button>
-      </UI.Inline>
-    </UI.Stack>
+    <UI.EmptyState
+      layout="centered"
+      data-ui-region="tool-preview-starting"
+      titleStyle="heading"
+      role="status"
+      aria-busy="true"
+      icon={<UI.Spinner />}
+      title={message("starting.title", {
+        command: start.command,
+        machine: start.machineName,
+      })}
+      description={message("starting.body")}
+      action={
+        <UI.Stack gap="standard">
+          <Log
+            text={start.logTail}
+            label={message("starting.log")}
+            lines={LOG_LINES_SHOWN}
+          />
+          <UI.Button
+            variant="outline"
+            state={pending ? "loading" : "default"}
+            onClick={onStop}
+          >
+            {message("stop")}
+          </UI.Button>
+        </UI.Stack>
+      }
+    />
   );
 }
 
@@ -282,22 +285,24 @@ export function PreviewStopped(
               lines={logLines}
             />
           )}
-          <StartFailureNotice failure={failure} />
+          <StartFailureNotice failure={failure} machine={start.machineName} />
           <UI.Inline gap="compact" variant="stack">
+            {admin && kind === "portNotFound"
+              ? (
+                <UI.Button variant="primary" onClick={onSetPort}>
+                  {message("setPort")}
+                </UI.Button>
+              )
+              : null}
             <UI.Button
-              variant="primary"
+              variant={admin && kind === "portNotFound"
+                ? "secondary"
+                : "primary"}
               state={pending ? "loading" : "default"}
               onClick={onStartAgain}
             >
               {message("startAgain")}
             </UI.Button>
-            {admin && kind === "portNotFound"
-              ? (
-                <UI.Button variant="secondary" onClick={onSetPort}>
-                  {message("setPort")}
-                </UI.Button>
-              )
-              : null}
             {admin && kind !== "portNotFound"
               ? (
                 <UI.Button variant="secondary" onClick={onChange}>
@@ -382,7 +387,7 @@ export function PreviewReady(
           }))}
         />
       </UI.Inline>
-      <UI.Inline gap="compact">
+      <UI.Inline gap="compact" variant="trailing">
         <UI.StatusDot tone="success" size="small" role="status">
           {message("ready.status", {
             command: start.command,
@@ -390,16 +395,18 @@ export function PreviewReady(
             port: start.port ?? "",
           })}
         </UI.StatusDot>
-        <UI.Button variant="text" onClick={() => void openTab()}>
-          {message("ready.openTab")}
-        </UI.Button>
-        <UI.Button
-          variant="text"
-          state={pending ? "loading" : "default"}
-          onClick={onStop}
-        >
-          {message("stop")}
-        </UI.Button>
+        <UI.Inline gap="compact">
+          <UI.Button variant="text" onClick={() => void openTab()}>
+            {message("ready.openTab")}
+          </UI.Button>
+          <UI.Button
+            variant="outline"
+            state={pending ? "loading" : "default"}
+            onClick={onStop}
+          >
+            {message("stop")}
+          </UI.Button>
+        </UI.Inline>
       </UI.Inline>
       {frame.kind === "failed" || tabFailed
         ? (

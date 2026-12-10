@@ -10217,5 +10217,6 @@
   "tasks.preview.command.ready.status": "⟦{command} ôñ {machine} · þôŕŧ {port} ŧëšŧ çôþÿŧ⟧",
   "tasks.preview.command.ready.frame": "⟦Þŕëṽïëŵ ôƒ {task} ŧëš⟧",
   "tasks.preview.command.ready.grantFailed": "⟦Ɓàķëŕÿ çôûļðñ'ŧ ôþëñ ŧĥë þŕëṽïëŵ. ŧëšŧ çôþÿ⟧",
-  "tasks.preview.command.ready.tryAgain": "⟦Ŧŕÿ àĝàïñ ŧ⟧"
+  "tasks.preview.command.ready.tryAgain": "⟦Ŧŕÿ àĝàïñ ŧ⟧",
+  "tasks.preview.command.failure.machineOfflineNamed": "⟦{machine} ïš ôƒƒļïñë, šô ŧĥë þŕëṽïëŵ çàñ'ŧ šŧàŕŧ. ŧëšŧ çôþÿ ŧëšŧŧ⟧"
 }

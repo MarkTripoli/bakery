@@ -7417,6 +7417,7 @@
   "tasks.preview.command.form.save": "Save and start",
   "tasks.preview.command.form.settings": "Repository settings",
   "tasks.preview.command.failure.machineOffline": "The machine that ran this task is offline, so the preview can't start.",
+  "tasks.preview.command.failure.machineOfflineNamed": "{machine} is offline, so the preview can't start.",
   "tasks.preview.command.failure.notReady": "This task has no commit to preview yet.",
   "tasks.preview.command.failure.archived": "This task is archived, so the preview can't start.",
   "tasks.preview.command.failure.forbidden": "You can't start a preview for this task.",

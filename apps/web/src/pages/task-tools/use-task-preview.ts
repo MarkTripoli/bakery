@@ -89,6 +89,7 @@ export function useTaskPreview(taskId: string, repositoryId: string | null) {
   return {
     panel,
     command: command.data,
+    machine: start.data?.machineName ?? null,
     failure,
     pending: run.isPending,
     start: () => run.mutateAsync("start").then(() => true, () => false),

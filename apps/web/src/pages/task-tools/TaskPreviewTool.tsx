@@ -48,6 +48,7 @@ function CommandFormView(
       </UI.Heading>
       <PreviewCommandForm
         repository={repository}
+        repositoryLabel={`${repository.owner}/${repository.name}`}
         saved={saved}
         submitLabel={translate("tasks.preview.command.form.save" as never)}
         focusPort={mode.focusPort}
@@ -66,13 +67,23 @@ function CommandFormView(
   );
 }
 
-export function TaskPreviewTool(
-  { taskId, taskTitle, repositoryId, repository }: Readonly<{
-    taskId: string;
-    taskTitle: string;
-    repositoryId: string | null;
-    repository: RepositoryResponse | undefined;
-  }>,
+export function TaskPreviewTool(props: TaskPreviewToolProps) {
+  return (
+    <UI.Stack gap="none" data-ui-region="tool-preview">
+      <TaskPreviewPanel {...props} />
+    </UI.Stack>
+  );
+}
+
+type TaskPreviewToolProps = Readonly<{
+  taskId: string;
+  taskTitle: string;
+  repositoryId: string | null;
+  repository: RepositoryResponse | undefined;
+}>;
+
+function TaskPreviewPanel(
+  { taskId, taskTitle, repositoryId, repository }: TaskPreviewToolProps,
 ) {
   const api = useBakeryApi();
   const scope = useProtectedScope();
@@ -124,6 +135,7 @@ export function TaskPreviewTool(
         <PreviewIdle
           command={panel.command}
           repository={name}
+          machine={preview.machine}
           admin={admin}
           pending={preview.pending}
           failure={preview.failure}

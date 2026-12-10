@@ -534,10 +534,16 @@
 .ui-preview-frame {
   background: var(--card);
   block-size: 100%;
+  border: var(--border-default) solid var(--border);
+  border-radius: var(--radius-md);
   display: block;
+  flex: 1 1 0;
   inline-size: 100%;
   min-block-size: var(--layout-step-card);
   overflow: hidden;
+}
+.ui-preview-frame[data-variant="device"] {
+  background: var(--muted);
 }
 .ui-preview-frame__page {
   background: var(--card);
