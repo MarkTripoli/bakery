@@ -11,6 +11,7 @@ import {
   mockAuthenticatedSession,
 } from "./helpers/mock-session.ts";
 import { shot } from "./helpers/real-api.ts";
+import { still } from "./helpers/stills.ts";
 
 const ENROLLMENT_ID = "00000000-0000-4000-8000-0000000000e1";
 const SECOND_ENROLLMENT_ID = "00000000-0000-4000-8000-0000000000e2";
@@ -347,6 +348,7 @@ test.describe("add a machine with one command", () => {
     await expect(steps(page).nth(0)).toContainText("Settings");
     await expect(steps(page).nth(1)).toContainText("Run this on the machine");
     await expect(steps(page).nth(2)).toContainText("What Bakery checks");
+    await still(page, "add-form");
     await expect(page.getByRole("button", { name: "Done" })).toBeDisabled();
     await page.getByLabel("Name").fill("build-box-01");
     await page.getByLabel("Tasks at once").fill("2");
@@ -400,6 +402,7 @@ test.describe("add a machine with one command", () => {
     })).toHaveAttribute("href", "/machines/new/by-hand");
     await expect(page.getByRole("button", { name: "Cancel" })).toBeVisible();
     await expect(page.getByRole("button", { name: "Done" })).toBeDisabled();
+    await still(page, "add-command-waiting");
     const axe = await new AxeBuilder({ page }).include(
       '[data-testid="machine-add"]',
     ).analyze();
@@ -443,6 +446,7 @@ test.describe("add a machine with one command", () => {
         { exact: false },
       ),
     ).toBeVisible();
+    await still(page, "add-still-listening");
   });
 
   test("connected, then the checks and the one sign-in left", async ({ page }) => {
@@ -464,6 +468,7 @@ test.describe("add a machine with one command", () => {
       "Coding agents signed in · Checking",
     ]);
     await expect(page.getByRole("button", { name: "Done" })).toBeDisabled();
+    await still(page, "add-checking");
     await expect(page.getByRole("button", { name: "Cancel" })).toHaveCount(0);
     f.agents = [{ key: "claude_code", signIn: "signed_out" }];
     f.readiness = "ready";
@@ -480,6 +485,7 @@ test.describe("add a machine with one command", () => {
       .toBeVisible();
     await expect(page.getByRole("button", { name: "Done" })).toBeEnabled();
     await expect(page.getByTestId("machine-add-other")).toHaveCount(0);
+    await still(page, "add-signin");
     await expect(page.getByTestId("machine-add-left")).toHaveCount(0);
   });
 
@@ -504,6 +510,7 @@ test.describe("add a machine with one command", () => {
       "Coding agents signed in · Passed",
     ]);
     await expect(page.getByRole("button", { name: /Sign in/ })).toHaveCount(0);
+    await still(page, "add-ready");
     await page.getByRole("button", { name: "Done" }).click();
     await expect(page).toHaveURL(new RegExp(`/machines/${MACHINE_ID}`));
   });
@@ -547,6 +554,7 @@ test.describe("add a machine with one command", () => {
       "Coding agents signed in · Not checked",
     ]);
     await expect(page.getByRole("button", { name: "Done" })).toBeEnabled();
+    await still(page, "add-attention");
   });
 
   test("Cancel cancels the waiting command and returns to Machines", async ({ page }) => {
@@ -572,6 +580,7 @@ test.describe("add a machine with one command", () => {
       "Coding agents found · Waiting",
       "Coding agents signed in · Waiting",
     ]);
+    await still(page, "add-expired");
     await page.getByRole("button", { name: "Get a new command" }).click();
     await expect(page.locator("[data-ui-component=codeBlock]")).toContainText(
       NEW_COMMAND,
@@ -606,6 +615,7 @@ test.describe("add a machine with one command", () => {
         0,
       );
       await expect(page.getByRole("alert")).toHaveCount(0);
+      await still(page, "add-gone");
       await expect(page.locator("[data-ui-component=codeBlock]")).toHaveCount(
         0,
       );
@@ -641,6 +651,7 @@ test.describe("add a machine with one command", () => {
     await expect(steps(page).first()).toContainText(
       "build-box-01 · 2 tasks at once",
     );
+    await still(page, "add-lost");
     await expect(page.locator("[data-ui-component=codeBlock]")).toHaveCount(0);
     await page.getByRole("button", { name: "Get a new command" }).click();
     await expect(page.locator("[data-ui-component=codeBlock]")).toContainText(
@@ -656,6 +667,7 @@ test.describe("add a machine with one command", () => {
     await expect(
       steps(page).nth(1).getByText("Bakery could not make the command."),
     ).toBeVisible();
+    await still(page, "add-failed");
     await expect(retry).toBeFocused();
     expect(f.creates).toHaveLength(1);
     await expect(
@@ -682,6 +694,7 @@ test.describe("add a machine with one command", () => {
     await expect(page.getByText("Bakery could not make the command."))
       .toHaveCount(0);
     await shot(page, "machine-name-refused");
+    await still(page, "add-name-refused");
     await page.locator("#machine-add-name").fill("build box 2");
     await expect(page.getByText("Enter a name for this machine."))
       .toHaveCount(0);
@@ -720,6 +733,7 @@ test.describe("add a machine with one command", () => {
     ).toBeVisible();
     await expect(page.getByRole("button", { name: "Show the command" }))
       .toHaveCount(0);
+    await still(page, "add-not-admin");
     await page.getByRole("button", { name: "Back to Machines" }).click();
     await expect(page).toHaveURL(/\/machines$/);
   });

@@ -1,6 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, type Page, type Request, test } from "@playwright/test";
 import { shot } from "./helpers/real-api.ts";
+import { still } from "./helpers/stills.ts";
 import {
   MOCK_ORGANIZATION_ID,
   mockAuthenticatedSession,
@@ -207,6 +208,7 @@ async function fillAndShow(page: Page, name: string) {
 
 test.describe("add a machine by hand", () => {
   test("one form creates one setup and the page waits for the machine to connect", async ({ page, context }) => {
+    test.setTimeout(90_000);
     await context.grantPermissions(["clipboard-read", "clipboard-write"])
       .catch(() => undefined);
     const setup = newSetup();
@@ -243,6 +245,7 @@ test.describe("add a machine by hand", () => {
     await shot(page, "machines-wizard-system-error");
     const axeForm = await new AxeBuilder({ page }).analyze();
     expect(axeForm.violations.map((v) => v.id)).toEqual([]);
+    await still(page, "byhand-form");
     await page.getByRole("button", { name: "Show the steps" }).click();
 
     await expect(page.getByText(SETUP_CODE)).toBeVisible();
@@ -320,6 +323,7 @@ test.describe("add a machine by hand", () => {
     await shot(page, "machines-wizard-install");
     const axeInstall = await new AxeBuilder({ page }).analyze();
     expect(axeInstall.violations.map((v) => v.id)).toEqual([]);
+    await still(page, "byhand-install");
 
     setup.state = "consumed";
     setup.workerHostId = MACHINE_ID;
@@ -330,6 +334,7 @@ test.describe("add a machine by hand", () => {
       page.getByText("Codex needs you to sign in before it takes work."),
     ).toBeVisible();
     await shot(page, "machines-wizard-connected-ready");
+    await still(page, "byhand-ready");
     await page.getByRole("button", { name: "Sign in to Codex" }).click();
     await expect(page).toHaveURL(new RegExp(`/machines/${MACHINE_ID}`));
     await expect(page.getByTestId("agent-sign-in")).toContainText("Codex");

@@ -257,6 +257,8 @@ export function MachineWizardPage({ finishId }: { finishId?: string }) {
   const needsNewSettings = !connected &&
     (state === "expired" || state === "canceled" ||
       (issued === null && !showForm && state === "waiting"));
+  const stepTwoOpen = unsupported || hasCode ||
+    (needsNewSettings && !unsupported) || (failed && !showForm);
   const serverUrl = globalThis.location?.origin ?? "";
   const startCommand = startWorkerCommand("linux");
   const checks = addChecks({
@@ -326,77 +328,81 @@ export function MachineWizardPage({ finishId }: { finishId?: string }) {
             statusLabel={step(2)}
             title={translate("machines.wizard.install.copyCode" as never)}
           >
-            <UI.Stack gap="standard">
-              {unsupported
-                ? (
-                  <UI.AlertBanner tone="information" role="status">
-                    {translate("machines.wizard.unsupported" as never)}
-                  </UI.AlertBanner>
-                )
-                : null}
-              {hasCode && finishRow?.os != null &&
-                  isUnprovenWithSteps(
-                    finishRow.os,
-                    finishRow.architecture ?? "",
-                  )
-                ? (
-                  <UnprovenSystemNotice
-                    os={finishRow.os}
-                    architecture={finishRow.architecture ?? ""}
-                    translate={translate}
-                  />
-                )
-                : null}
-              {hasCode
-                ? (
-                  <CopyBox
-                    secret
-                    code={issued.code}
-                    label={translate(
-                      "machines.wizard.install.copyCode" as never,
-                    )}
-                    copyLabel={translate("machines.add.copy.code" as never)}
-                    translate={translate}
-                  />
-                )
-                : null}
-              {needsNewSettings && !unsupported
-                ? (
-                  <UI.Stack gap="compact">
-                    <UI.AlertBanner tone="warning" role="status">
-                      {translate(
-                        (state === "canceled"
-                          ? "machines.wizard.install.canceled"
-                          : issued === null
-                          ? "machines.wizard.install.lost"
-                          : "machines.wizard.install.expired") as never,
-                        { name: settings?.name ?? "" },
-                      )}
-                    </UI.AlertBanner>
-                    {state === "canceled" ? null : (
-                      <UI.Inline gap="compact">
-                        <UI.Button
-                          variant="primary"
-                          disabled={busy || status.data === undefined}
-                          onClick={() => void newSettings()}
-                        >
+            {stepTwoOpen
+              ? (
+                <UI.Stack gap="standard">
+                  {unsupported
+                    ? (
+                      <UI.AlertBanner tone="information" role="status">
+                        {translate("machines.wizard.unsupported" as never)}
+                      </UI.AlertBanner>
+                    )
+                    : null}
+                  {hasCode && finishRow?.os != null &&
+                      isUnprovenWithSteps(
+                        finishRow.os,
+                        finishRow.architecture ?? "",
+                      )
+                    ? (
+                      <UnprovenSystemNotice
+                        os={finishRow.os}
+                        architecture={finishRow.architecture ?? ""}
+                        translate={translate}
+                      />
+                    )
+                    : null}
+                  {hasCode
+                    ? (
+                      <CopyBox
+                        secret
+                        code={issued.code}
+                        label={translate(
+                          "machines.wizard.install.copyCode" as never,
+                        )}
+                        copyLabel={translate("machines.add.copy.code" as never)}
+                        translate={translate}
+                      />
+                    )
+                    : null}
+                  {needsNewSettings && !unsupported
+                    ? (
+                      <UI.Stack gap="compact">
+                        <UI.AlertBanner tone="warning" role="status">
                           {translate(
-                            "machines.wizard.install.newSettings" as never,
+                            (state === "canceled"
+                              ? "machines.wizard.install.canceled"
+                              : issued === null
+                              ? "machines.wizard.install.lost"
+                              : "machines.wizard.install.expired") as never,
+                            { name: settings?.name ?? "" },
                           )}
-                        </UI.Button>
-                      </UI.Inline>
-                    )}
-                  </UI.Stack>
-                )
-                : null}
-              {failed && !showForm
-                ? (
-                  <UI.AlertBanner tone="error" role="alert">
-                    {translate("machines.wizard.install.failed" as never)}
-                  </UI.AlertBanner>
-                )
-                : null}
-            </UI.Stack>
+                        </UI.AlertBanner>
+                        {state === "canceled" ? null : (
+                          <UI.Inline gap="compact">
+                            <UI.Button
+                              variant="primary"
+                              disabled={busy || status.data === undefined}
+                              onClick={() => void newSettings()}
+                            >
+                              {translate(
+                                "machines.wizard.install.newSettings" as never,
+                              )}
+                            </UI.Button>
+                          </UI.Inline>
+                        )}
+                      </UI.Stack>
+                    )
+                    : null}
+                  {failed && !showForm
+                    ? (
+                      <UI.AlertBanner tone="error" role="alert">
+                        {translate("machines.wizard.install.failed" as never)}
+                      </UI.AlertBanner>
+                    )
+                    : null}
+                </UI.Stack>
+              )
+              : null}
           </UI.StepItem>
           <UI.StepItem
             number={3}

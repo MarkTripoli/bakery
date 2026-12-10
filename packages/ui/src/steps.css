@@ -171,6 +171,25 @@
   }
 }
 
+@media (min-width: 744px) {
+  .ui-step-item:has(.ui-step-item__detail) {
+    align-items: start;
+  }
+
+  .ui-step-item:has(.ui-step-item__detail) .ui-step-item__mark {
+    margin-block-start: calc(
+      (var(--target-min, var(--target-coarse)) - var(--space-5)) / 2 +
+        var(--space-0-5)
+    );
+  }
+
+  .ui-step-item:has(.ui-step-item__detail) .ui-step-item__action {
+    margin-block-start: calc(
+      (var(--target-min, var(--target-coarse)) - var(--space-5)) / 2
+    );
+  }
+}
+
 @media (max-width: 743px) {
   .ui-step-item {
     grid-template-columns: calc(var(--space-5) + var(--space-2)) minmax(0, 1fr);
