@@ -1,7 +1,7 @@
 import type { Locator, Page } from "@playwright/test";
 import { canvasSettled } from "./canvas-settled.ts";
 
-async function growWindow(page: Page): Promise<void> {
+export async function fitWindow(page: Page): Promise<void> {
   const hidden = await page.evaluate(() => {
     let extra = document.documentElement.scrollHeight -
       document.documentElement.clientHeight;
@@ -24,10 +24,6 @@ async function growWindow(page: Page): Promise<void> {
 export async function wideWindow(page: Page): Promise<void> {
   const width = page.viewportSize()?.width ?? 0;
   if (width > 743) await page.setViewportSize({ width: 1440, height: 1500 });
-}
-
-export async function fitWindow(page: Page): Promise<void> {
-  await growWindow(page);
 }
 
 /**
@@ -61,7 +57,7 @@ export async function still(
   }
   const cardOpen = await page.getByRole("dialog").count() > 0;
   if (target === undefined && options.scrollTo === undefined && !cardOpen) {
-    await growWindow(page);
+    await fitWindow(page);
   }
   if (options.scrollTo === undefined) {
     await page.evaluate(() => {
