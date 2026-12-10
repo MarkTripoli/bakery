@@ -24,10 +24,15 @@ import { requireWorkTransaction } from "./work-transaction.ts";
 const LOG_TAIL_CHARACTERS = 8192;
 const PRIORITY = 10;
 
-type PreviewStartView = z.output<typeof contractSchemas.PreviewStart>;
+export type PreviewStartView = z.output<typeof contractSchemas.PreviewStart>;
+
+export type StartKind = "web" | "simulator";
 
 type StartRow = Readonly<{
   id: string;
+  kind: StartKind;
+  step: "boot" | "install" | "open" | null;
+  device: string | null;
   task_id: string;
   run_id: string;
   status: string;
@@ -48,7 +53,8 @@ type StartRow = Readonly<{
 }>;
 
 const START_SELECT = `
-  select start.id, start.task_id, start.run_id, start.status,
+  select start.id, start.kind, start.step, start.device, start.task_id,
+         start.run_id, start.status,
          start.failure_code, start.failure_detail, start.log_tail,
          start.command, start.port, start.revision, start.worker_host_id,
          host.name as machine_name, start.created_at, start.updated_at,
@@ -69,7 +75,7 @@ const START_SELECT = `
 const MACHINE_OFFLINE_DETAIL = "The machine that ran this task is offline.";
 const JOB_ENDED_DETAIL = "The preview job ended before the preview was up.";
 
-function requirePerson(context: ActionContext): void {
+export function requirePerson(context: ActionContext): void {
   const { actor } = requireWorkTransaction(context);
   if (
     actor.subject.principalType !== "human" ||
@@ -77,7 +83,7 @@ function requirePerson(context: ActionContext): void {
   ) throw new StandardError({ code: "AUTH_FORBIDDEN" });
 }
 
-function refuse(reason: string): never {
+export function refuse(reason: string): never {
   throw new StandardError({ code: "STATE_CONFLICT", params: { reason } });
 }
 
@@ -88,6 +94,9 @@ async function viewOf(
 ): Promise<PreviewStartView> {
   const shared = {
     id: row.id,
+    kind: row.kind,
+    device: row.device,
+    step: null,
     taskId: row.task_id,
     runId: row.run_id,
     logTail: row.log_tail,
@@ -144,6 +153,7 @@ async function viewOf(
   if (!row.heard) return failed("machine_offline", MACHINE_OFFLINE_DETAIL);
   return {
     ...shared,
+    step: row.step,
     status: "starting",
     failureCode: null,
     failureDetail: null,
@@ -151,7 +161,7 @@ async function viewOf(
   };
 }
 
-async function readStart(
+export async function readStart(
   transaction: PgTransactionClient,
   organizationId: string,
   startId: string,
@@ -168,14 +178,14 @@ async function readStart(
   );
 }
 
-type TaskRow = Readonly<{
+export type TaskRow = Readonly<{
   id: string;
   repository_id: string | null;
   current_run_id: string | null;
   archived_at: Date | string | null;
 }>;
 
-async function readableTask(
+export async function readableTask(
   context: ActionContext,
   lock: boolean,
 ): Promise<TaskRow> {
@@ -195,21 +205,23 @@ async function readableTask(
   return task;
 }
 
-async function liveStartId(
+export async function liveStartId(
   transaction: PgTransactionClient,
   organizationId: string,
   taskId: string,
+  kind: StartKind,
 ): Promise<string | undefined> {
   const live = await transaction.query<{ id: string }>(
     `select id from bakery.preview_starts
-      where organization_id = $1 and task_id = $2 and status = any($3::text[])
+      where organization_id = $1 and task_id = $2 and kind = $4
+        and status = any($3::text[])
       for update`,
-    [organizationId, taskId, [...LIVE_PREVIEW_START_STATUSES]],
+    [organizationId, taskId, [...LIVE_PREVIEW_START_STATUSES], kind],
   );
   return live.rows[0]?.id;
 }
 
-async function runHead(
+export async function runHead(
   transaction: PgTransactionClient,
   organizationId: string,
   runId: string,
@@ -225,7 +237,7 @@ async function runHead(
   }
 }
 
-async function runMachine(
+export async function runMachine(
   transaction: PgTransactionClient,
   organizationId: string,
   runId: string,
@@ -262,7 +274,12 @@ export async function startTaskPreview(
   );
   requirePerson(context);
   const task = await readableTask(context, true);
-  const running = await liveStartId(transaction, organizationId, task.id);
+  const running = await liveStartId(
+    transaction,
+    organizationId,
+    task.id,
+    "web",
+  );
   if (running !== undefined) {
     return await readStart(transaction, organizationId, running);
   }
@@ -302,6 +319,8 @@ export async function startTaskPreview(
         revision,
         command: setting.command,
         port: setting.port,
+        kind: "web",
+        device: null,
       }),
       JSON.stringify({ capabilities: [], workerHostId: machineId }),
       PRIORITY,
@@ -340,32 +359,54 @@ export async function startTaskPreview(
   return await readStart(transaction, organizationId, startId);
 }
 
-export async function readTaskPreview(
+export async function readLatestStart(
   context: ActionContext,
-): Promise<PreviewStartView> {
+  kind: StartKind,
+): Promise<PreviewStartView | null> {
   const { transaction, organizationId } = requireWorkTransaction(context);
   const task = await readableTask(context, false);
   const latest = await transaction.query<{ id: string }>(
     `select id from bakery.preview_starts
-      where organization_id = $1 and task_id = $2
+      where organization_id = $1 and task_id = $2 and kind = $3
       order by created_at desc, id desc limit 1`,
-    [organizationId, task.id],
+    [organizationId, task.id, kind],
   );
   const row = latest.rows[0];
-  if (!row) throw new StandardError({ code: "RESOURCE_NOT_FOUND" });
+  if (!row) return null;
   return await readStart(transaction, organizationId, row.id);
 }
 
-export async function stopTaskPreview(
+export async function readTaskPreview(
   context: ActionContext,
+): Promise<PreviewStartView> {
+  const latest = await readLatestStart(context, "web");
+  if (latest === null) throw new StandardError({ code: "RESOURCE_NOT_FOUND" });
+  return latest;
+}
+
+export function stopTaskPreview(
+  context: ActionContext,
+): Promise<PreviewStartView> {
+  return stopStart(context, "web");
+}
+
+export async function stopStart(
+  context: ActionContext,
+  kind: StartKind,
 ): Promise<PreviewStartView> {
   const { transaction, organizationId, principalId } = requireWorkTransaction(
     context,
   );
   requirePerson(context);
   const task = await readableTask(context, true);
-  const running = await liveStartId(transaction, organizationId, task.id);
-  if (running === undefined) return await readTaskPreview(context);
+  const running = await liveStartId(transaction, organizationId, task.id, kind);
+  if (running === undefined) {
+    const latest = await readLatestStart(context, kind);
+    if (latest === null) {
+      throw new StandardError({ code: "RESOURCE_NOT_FOUND" });
+    }
+    return latest;
+  }
   const job = await transaction.query<{ job_id: string }>(
     `select job_id from bakery.preview_starts
       where organization_id = $1 and id = $2`,
@@ -426,7 +467,7 @@ export async function stopTaskPreview(
   await appendAudit(transaction, {
     organizationId,
     principalId,
-    operation: "previews.stop_start",
+    operation: kind === "web" ? "previews.stop_start" : "simulator.stop_start",
     resourceType: "preview_start",
     resourceId: running,
     requestId: context.requestId,
@@ -444,6 +485,8 @@ export type PreviewProgressInput = Readonly<{
   failureDetail: string | null;
   logTail: string;
   port: number | null;
+  step?: "boot" | "install" | "open" | null;
+  device?: string | null;
 }>;
 
 export async function recordPreviewProgress(
@@ -469,8 +512,9 @@ export async function recordPreviewProgress(
     await transaction.query(
       `update bakery.preview_starts
           set status = 'failed', failure_code = $3, failure_detail = $4,
-              log_tail = $5, port = coalesce($6, port), updated_at = now(),
-              version = version + 1
+              log_tail = $5, port = coalesce($6, port),
+              step = coalesce($7, step), device = coalesce($8, device),
+              updated_at = now(), version = version + 1
         where organization_id = $1 and id = $2`,
       [
         input.organizationId,
@@ -479,6 +523,8 @@ export async function recordPreviewProgress(
         input.failureDetail,
         logTail,
         input.port,
+        input.step ?? null,
+        input.device ?? null,
       ],
     );
     return "recorded";
@@ -486,10 +532,18 @@ export async function recordPreviewProgress(
   await transaction.query(
     `update bakery.preview_starts
         set status = case when status = 'queued' then 'starting' else status end,
-            log_tail = $3, port = coalesce($4, port), updated_at = now(),
-            version = version + 1
+            log_tail = $3, port = coalesce($4, port),
+            step = coalesce($5, step), device = coalesce($6, device),
+            updated_at = now(), version = version + 1
       where organization_id = $1 and id = $2`,
-    [input.organizationId, row.id, logTail, input.port],
+    [
+      input.organizationId,
+      row.id,
+      logTail,
+      input.port,
+      input.step ?? null,
+      input.device ?? null,
+    ],
   );
   return "recorded";
 }

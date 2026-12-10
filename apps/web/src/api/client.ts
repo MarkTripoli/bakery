@@ -566,6 +566,7 @@ export type RepositoryCheckHostEntry =
 export type RepositoryPreviewCommandResponse =
   ClientOutputMap["RepositoryPreviewCommand"];
 export type PreviewStartResponse = ClientOutputMap["PreviewStart"];
+export type SimulatorOverviewResponse = ClientOutputMap["SimulatorOverview"];
 /** The rules in force for one repository, each with where it came from, and what could check them. */
 export type RepositoryEffectiveRulesResponse =
   ClientOutputMap["RepositoryEffectiveRules"];
@@ -3330,6 +3331,23 @@ export type BakeryApiClient = {
     readonly idempotencyKey: string;
     readonly signal?: AbortSignal;
   }) => Promise<ApiResult<PreviewStartResponse>>;
+  readonly getTaskSimulator: (options: {
+    readonly organizationId: string;
+    readonly taskId: string;
+    readonly signal?: AbortSignal;
+  }) => Promise<ApiResult<SimulatorOverviewResponse>>;
+  readonly startTaskSimulator: (options: {
+    readonly organizationId: string;
+    readonly taskId: string;
+    readonly idempotencyKey: string;
+    readonly signal?: AbortSignal;
+  }) => Promise<ApiResult<SimulatorOverviewResponse>>;
+  readonly stopTaskSimulator: (options: {
+    readonly organizationId: string;
+    readonly taskId: string;
+    readonly idempotencyKey: string;
+    readonly signal?: AbortSignal;
+  }) => Promise<ApiResult<SimulatorOverviewResponse>>;
   readonly createRepositoryProfile: (options: {
     readonly organizationId: string;
     readonly repositoryId: string;
@@ -10759,6 +10777,51 @@ export function createBakeryApiClient({
       organizationId = options.organizationId;
       try {
         const data = await client.actions["taskPreview.stop"](
+          { id: options.taskId },
+          { idempotencyKey: options.idempotencyKey, signal: options.signal },
+        );
+        return { ok: true, data };
+      } catch (error) {
+        return failed(error);
+      } finally {
+        organizationId = undefined;
+      }
+    },
+
+    async getTaskSimulator(options) {
+      organizationId = options.organizationId;
+      try {
+        const data = await client.actions["taskSimulator.get"](
+          { id: options.taskId },
+          { signal: options.signal },
+        );
+        return { ok: true, data };
+      } catch (error) {
+        return failed(error);
+      } finally {
+        organizationId = undefined;
+      }
+    },
+
+    async startTaskSimulator(options) {
+      organizationId = options.organizationId;
+      try {
+        const data = await client.actions["taskSimulator.start"](
+          { id: options.taskId },
+          { idempotencyKey: options.idempotencyKey, signal: options.signal },
+        );
+        return { ok: true, data };
+      } catch (error) {
+        return failed(error);
+      } finally {
+        organizationId = undefined;
+      }
+    },
+
+    async stopTaskSimulator(options) {
+      organizationId = options.organizationId;
+      try {
+        const data = await client.actions["taskSimulator.stop"](
           { id: options.taskId },
           { idempotencyKey: options.idempotencyKey, signal: options.signal },
         );

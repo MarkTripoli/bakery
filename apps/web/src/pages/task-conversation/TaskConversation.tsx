@@ -106,6 +106,7 @@ import { ToolContent } from "../task-tools/ToolContent.tsx";
 import { TaskPreviewTool } from "../task-tools/TaskPreviewTool.tsx";
 import { TaskArtifactsTool } from "../task-tools/TaskArtifactsTool.tsx";
 import { TaskChatTool } from "../task-tools/TaskChatTool.tsx";
+import { TaskSimulatorTool } from "../task-tools/TaskSimulatorTool.tsx";
 import { OpenArtifactInPanel } from "../task-tools/open-artifact.ts";
 import { TaskChanges } from "../task-tools/TaskChanges.tsx";
 import { TaskMenu } from "../task-tools/TaskMenu.tsx";
@@ -849,6 +850,8 @@ export function TaskConversation(
                     repository={repository.data}
                   />
                 )
+                : id === "simulator"
+                ? <TaskSimulatorTool taskId={task.id} />
                 : (
                   <ToolContent
                     tool={id}

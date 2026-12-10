@@ -17,6 +17,12 @@ export const PREVIEW_START_FAILURE_CODES = Object.freeze(
     "register_failed",
     "job_failed",
     "machine_offline",
+    "kvm_missing",
+    "emulator_missing",
+    "adb_missing",
+    "avd_missing",
+    "boot_timeout",
+    "emulator_exited",
   ] as const,
 );
 

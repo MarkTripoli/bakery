@@ -28,8 +28,10 @@ import {
   AGENTS_CHANGED_EXIT_CODE,
   type CodingHarnessConfig,
   readWorkerConfig,
+  readWorkerEnvironment,
   type WorkerConfig,
 } from "./config.ts";
+import { probeAndroidEmulator } from "./android-emulator.ts";
 import { netGuardInstalled } from "./net-guard.ts";
 import { createCheckExecutor } from "./check-runner.ts";
 import { createPreviewExecutor } from "./preview-job.ts";
@@ -474,13 +476,24 @@ export async function main(
           return served.value;
         },
       }));
-    const checkedExecutor = codingHarness === undefined
+    const simulatorReady = config.androidEmulator?.state === "ready";
+    const checkedExecutor = codingHarness === undefined && !simulatorReady
       ? executorWithChecks
       : createPreviewExecutor(executorWithChecks, {
-        repository: () => Promise.resolve(codingHarness.repository),
+        repository: () =>
+          codingHarness === undefined
+            ? Promise.reject(new Error("PREVIEW_REPOSITORY_NOT_CONFIGURED"))
+            : Promise.resolve(codingHarness.repository),
         stateDir: config.stateDir,
         client,
         redactionSecrets: config.outputRedactionSecrets,
+        ...(simulatorReady
+          ? {
+            simulator: {
+              setup: () => probeAndroidEmulator(readWorkerEnvironment()),
+            },
+          }
+          : {}),
       });
     // A coding harness writes a step's pinned inputs into its attempt root
     // before it starts, from the same route the check executor reads.

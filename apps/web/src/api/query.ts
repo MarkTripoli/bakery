@@ -136,6 +136,7 @@ import type {
   RepositoryCheckHostsResponse,
   RepositoryPreviewCommandResponse,
   PreviewStartResponse,
+  SimulatorOverviewResponse,
   RepositoryProfileListResponse,
   RepositoryProfileObservationResponse,
   RepositoryResponse,
@@ -3470,6 +3471,36 @@ export function taskPreviewQueryOptions(
         throw { kind: "invalid-response", status: 200 } satisfies ApiFailure;
       }
       return start;
+    },
+    retry: retryNetworkOnce,
+  });
+}
+
+export function taskSimulatorQueryOptions(
+  client: Pick<BakeryApiClient, "getTaskSimulator">,
+  scope: ApiScope,
+  taskId: string,
+) {
+  return queryOptions<SimulatorOverviewResponse, ApiFailure>({
+    queryKey: protectedQueryKey(scope, "taskSimulator.get", { id: taskId }),
+    queryFn: async ({ signal }) => {
+      if (!scope.organizationId) {
+        throw { kind: "invalid-response", status: 0 } satisfies ApiFailure;
+      }
+      const overview = unwrap(
+        await client.getTaskSimulator({
+          organizationId: scope.organizationId,
+          taskId,
+          signal,
+        }),
+      );
+      if (
+        signal.aborted ||
+        (overview.start !== null && overview.start.taskId !== taskId)
+      ) {
+        throw { kind: "invalid-response", status: 200 } satisfies ApiFailure;
+      }
+      return overview;
     },
     retry: retryNetworkOnce,
   });
