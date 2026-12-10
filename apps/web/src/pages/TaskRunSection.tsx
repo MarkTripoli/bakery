@@ -22,6 +22,7 @@ import {
 } from "../api/query.ts";
 import { SessionRunNow, SessionStepThread } from "./SessionStepThread.tsx";
 import { useSessionThread } from "./useSessionThread.ts";
+import { useStepTranscripts } from "./useStepTranscripts.ts";
 import { usePublishNowLine } from "./now-line-slot.tsx";
 import { useProtectedScope } from "../app/query-scope-context.tsx";
 import type { DurableSyncConnectivity } from "../api/durable-sync.ts";
@@ -524,6 +525,32 @@ export function TaskRunSection(
   }, [activeRun, cursor, runId, steps.data, steps.isError, t]);
   const mismatch = !!run.data && run.data.taskId !== taskId;
   const invalidSteps = steps.data?.items.some((step) => step.runId !== runId);
+  const failedStepIds = useMemo(
+    () =>
+      invalidSteps
+        ? []
+        : (steps.data?.items ?? []).filter((step) => step.status === "failed")
+          .map((step) => step.id),
+    [invalidSteps, steps.data],
+  );
+  const transcripts = useStepTranscripts({
+    enabled: activeRun && !outputsRefused && !steps.isError,
+    stepIds: failedStepIds,
+    taskId,
+  });
+  const [transcript, setTranscript] = useState<
+    { readonly stepId: string; readonly count: number } | null
+  >(null);
+  const readTranscript = useCallback(
+    (stepId: string) => {
+      setOutputStepId(stepId);
+      setTranscript((current) => ({
+        stepId,
+        count: (current?.count ?? 0) + 1,
+      }));
+    },
+    [],
+  );
   const fileCheck = invalidSteps
     ? undefined
     : runFileCheckLine(steps.data?.items ?? []);
@@ -551,6 +578,20 @@ export function TaskRunSection(
     ? undefined
     : labels.get(runningStepId);
   const threadShown = selectedThread.phase === "ready";
+  const scrolledRequest = useRef(0);
+  useEffect(() => {
+    if (
+      transcript === null || transcript.count === scrolledRequest.current ||
+      transcript.stepId !== selectedStepId ||
+      selectedThread.phase === "idle" || selectedThread.phase === "loading"
+    ) return;
+    const frame = requestAnimationFrame(() => {
+      scrolledRequest.current = transcript.count;
+      document.querySelector(`[data-landing-step="${transcript.stepId}"]`)
+        ?.scrollIntoView({ block: "end" });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [transcript, selectedStepId, selectedThread.phase]);
   // The line about the running step lives in the footer above the composer, so
   // it stays in view however far the page has scrolled; where the page has no
   // footer for it, it is drawn here.
@@ -1021,6 +1062,50 @@ export function TaskRunSection(
       ),
     };
   };
+  const withTranscript = (row: UI.RunTimelineEvent): UI.RunTimelineEvent => {
+    const offer = transcripts.get(row.id);
+    if (offer === undefined) return row;
+    const label = t(
+      offer === "agent"
+        ? "tasks.run.transcript.agent"
+        : "tasks.run.transcript.output",
+    );
+    return {
+      ...row,
+      reason: (
+        <UI.Stack gap="tight">
+          {row.reason}
+          {offer === "nothing"
+            ? (
+              <UI.Inline data-transcript="nothing">
+                <UI.Text variant="muted">
+                  {t("tasks.run.transcript.nothing")}
+                </UI.Text>
+              </UI.Inline>
+            )
+            : (
+              <UI.Inline data-transcript={offer}>
+                <UI.Button
+                  aria-label={t("tasks.run.transcript.forStep", {
+                    label,
+                    step: labels.get(row.id)!,
+                  })}
+                  data-transcript-step={row.id}
+                  onClick={() => readTranscript(row.id)}
+                  variant="quiet"
+                >
+                  <UI.IconGlyph
+                    name={offer === "agent" ? "chat" : "terminal"}
+                    size="small"
+                  />
+                  {label}
+                </UI.Button>
+              </UI.Inline>
+            )}
+        </UI.Stack>
+      ),
+    };
+  };
   const withGiven = (row: DescribedRow): UI.RunTimelineEvent => {
     const offer = given.get(row.id);
     if (offer === undefined) return row;
@@ -1092,7 +1177,9 @@ export function TaskRunSection(
           ).map(withPhaseTitle).map(withReview).map(withSeatMemory).map(
             withChildRun,
           ).map(withGiven)
-            .map(withSteered).map(withTurnBadge).map(withRetry),
+            .map(withSteered).map(withTurnBadge).map(withRetry).map(
+              withTranscript,
+            ),
           [...handoverEvents, ...activityEvents],
         ),
         ...(receipts.authority === authority ? receipts.events : []),
@@ -1555,6 +1642,9 @@ export function TaskRunSection(
                           key={selectedStepId}
                           stepId={selectedStepId}
                           taskId={taskId}
+                          openRawRequest={transcript?.stepId === selectedStepId
+                            ? transcript.count
+                            : 0}
                           source={selectedThread}
                           failedReason={stepTimelineEvents(
                             steps.data.items.filter((step) =>

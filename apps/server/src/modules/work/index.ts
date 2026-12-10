@@ -32,6 +32,11 @@ import {
   stopTaskPreview,
 } from "./task-preview.ts";
 import {
+  readTaskSimulator,
+  startTaskSimulator,
+  stopTaskSimulator,
+} from "./task-simulator.ts";
+import {
   listTaskReferences,
   resolveReferences,
   withTaskReferences,
@@ -77,6 +82,9 @@ export function createWorkTaskHandlers(
     previewGet: readTaskPreview,
     previewStart: startTaskPreview,
     previewStop: stopTaskPreview,
+    simulatorGet: readTaskSimulator,
+    simulatorStart: startTaskSimulator,
+    simulatorStop: stopTaskSimulator,
     targetGet: readTaskTarget,
     targetSave: (
       context: Parameters<typeof saveTaskTarget>[0],

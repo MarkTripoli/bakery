@@ -1,0 +1,58 @@
+.ui-device-screen {
+  align-items: flex-start;
+  display: flex;
+  inline-size: 100%;
+  justify-content: center;
+  padding-block: var(--space-2);
+}
+
+.ui-device-screen[data-fit="container"] {
+  align-items: center;
+  container-type: size;
+  flex: 1 1 auto;
+  min-block-size: var(--space-0);
+}
+
+.ui-device-screen__bezel {
+  aspect-ratio: 9 / 19.5;
+  background: var(--color-dark-surface);
+  border-radius: var(--corner-2xl);
+  box-sizing: border-box;
+  inline-size: min(var(--layout-step-card), 100%);
+  padding: var(--space-2);
+}
+
+.ui-device-screen[data-fit="container"] .ui-device-screen__bezel {
+  inline-size: min(var(--layout-step-card), 100cqi, calc(100cqb * 9 / 19.5));
+}
+
+.ui-device-screen__glass {
+  background: var(--card);
+  block-size: 100%;
+  border-radius: var(--corner-xl);
+  inline-size: 100%;
+  overflow: hidden;
+}
+
+.ui-device-screen__glass .ui-skeleton {
+  block-size: 100%;
+  border-radius: var(--radius-none);
+}
+
+.ui-device-screen__image {
+  block-size: 100%;
+  display: block;
+  inline-size: 100%;
+  object-fit: contain;
+  transition: opacity var(--duration-transition) var(--ease-standard);
+}
+
+.ui-device-screen[data-state="dimmed"] .ui-device-screen__image {
+  opacity: 0.4;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ui-device-screen__image {
+    transition: none;
+  }
+}

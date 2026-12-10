@@ -2333,6 +2333,7 @@ export class WorkerApiClient {
     attemptId: string,
     proof: AttemptProof,
     port: number,
+    upstreamHeaders?: Readonly<Record<string, string>>,
   ): Promise<OpenPreviewTunnel> {
     if (!this.credential) {
       throw new WorkerRequestError("WORKER_CREDENTIAL_MISSING", null, false);
@@ -2344,6 +2345,7 @@ export class WorkerApiClient {
       attemptId,
       lease: proof,
       port,
+      ...(upstreamHeaders === undefined ? {} : { upstreamHeaders }),
     });
   }
 

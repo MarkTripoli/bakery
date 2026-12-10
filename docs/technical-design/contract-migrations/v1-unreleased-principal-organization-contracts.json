@@ -1,13 +1,23 @@
 {
   "id": "v1-unreleased-principal-organization-contracts",
   "fromBaseRefs": [
-    "208f338f5f7b33bfa9738fcb31a74b4b3d7f73cd"
+    "159be931cb42318b517b5745b326855d624f3dc3"
   ],
   "status": "approved",
   "allowBreaking": true,
-  "targetCompatibilityDigest": "sha256:063528897bcf7b40e8eda9a3874e5484dc1e128c4476929543c17f4a56fb4747",
-  "reason": "Every file entry now carries thumbnailState (ready, pending or none), so StorageFolderItem.thumbnailState is required (#1487), onto main 208f338f. The earlier approval for 6631d238 is displaced.",
+  "targetCompatibilityDigest": "sha256:67352c3f332c23d22ca45356cd0c71706a805b7d8c446ad884f9dd38ecd143ed",
+  "reason": "A preview run's input now says whether it runs a web preview or the Android simulator, so the preview action's JobAssignment input requires its kind (#1423), onto main 159be931. The earlier approval for 208f338f is displaced.",
   "priorApprovals": [
+    {
+      "id": "v1-unreleased-principal-organization-contracts",
+      "fromBaseRefs": [
+        "208f338f5f7b33bfa9738fcb31a74b4b3d7f73cd"
+      ],
+      "status": "displaced",
+      "allowBreaking": true,
+      "targetCompatibilityDigest": "sha256:063528897bcf7b40e8eda9a3874e5484dc1e128c4476929543c17f4a56fb4747",
+      "reason": "Every file entry now carries thumbnailState (ready, pending or none), so StorageFolderItem.thumbnailState is required (#1487), onto main 208f338f. The earlier approval for 6631d238 is displaced."
+    },
     {
       "id": "v1-unreleased-principal-organization-contracts",
       "fromBaseRefs": [

@@ -2,7 +2,10 @@ import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import * as UI from "@bakery/ui";
 import { useBakeryApi } from "../../api/context.tsx";
-import { runControlCapabilitiesQueryOptions } from "../../api/query.ts";
+import {
+  runControlCapabilitiesQueryOptions,
+  runQueryOptions,
+} from "../../api/query.ts";
 import { useProtectedScope } from "../../app/query-scope-context.tsx";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
 import { downloadPatch, type TaskPatch } from "./useTaskPatch.ts";
@@ -26,9 +29,15 @@ export function TaskMenu(
   const [confirmStop, setConfirmStop] = useState(false);
   const [stopping, setStopping] = useState(false);
   const [notice, setNotice] = useState<Notice>(null);
+  const run = useQuery({
+    ...runQueryOptions(api, scope, runId ?? ""),
+    enabled: runId !== null && scope.organizationId !== null,
+  });
+  const runBelongsToTask = !run.isError && run.data?.taskId === taskId;
   const capabilities = useQuery({
     ...runControlCapabilitiesQueryOptions(api, scope, runId ?? ""),
-    enabled: runId !== null && scope.organizationId !== null,
+    enabled: runId !== null && scope.organizationId !== null &&
+      runBelongsToTask,
   });
   const canStop =
     capabilities.data?.actions.some((item) =>
