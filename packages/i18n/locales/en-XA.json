@@ -10315,6 +10315,6 @@
   "tasks.changes.summary": "⟦{files, plural, one {# file} other {# files}} çĥàñĝëð · {added} ļïñëš àððëð, {removed} ŕëɱôṽëð ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿŧ⟧",
   "tasks.preview.command.failure.stopFailed": "⟦Ɓàķëŕÿ çôûļðñ'ŧ šŧôþ ŧĥë þŕëṽïëŵ. Þŕëšš Šŧôþ ŧô ŧŕÿ àĝàïñ. ŧëšŧ çôþÿ ŧëšŧ çôþ⟧",
   "tasks.fileViewer.diff.emptyNew": "⟦Ŧĥïš ñëŵ ƒïļë ïš ëɱþŧÿ. ŧëšŧ ç⟧",
-  "tasks.fileViewer.diff.filesShown": "⟦Šĥôŵïñĝ {shown} ôƒ {total} ƒïļëš · ŧëšŧ çôþÿ⟧",
-  "tasks.tools.artifacts.fileActions": "⟦Ƒïļë àçŧïôñš ŧë⟧"
+  "tasks.tools.artifacts.fileActions": "⟦Ƒïļë àçŧïôñš ŧë⟧",
+  "tasks.fileViewer.diff.filesShown": "⟦Šĥôŵïñĝ {shown} ôƒ {total} ƒïļëš ŧëšŧ çôþÿ⟧"
 }
