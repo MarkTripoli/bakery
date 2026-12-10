@@ -53,7 +53,7 @@ export function hasMarkers(description: string): boolean {
   return /\[ref:\d+\]/.test(description);
 }
 
-export function ordered(
+function ordered(
   items: readonly TaskReferenceItem[],
 ): readonly TaskReferenceItem[] {
   return [...items].sort((a, b) => a.position - b.position);
@@ -73,15 +73,21 @@ export function briefText(
   });
 }
 
-export function plainBrief(
+function sourceOf(item: TaskReferenceItem): string {
+  if (item.type === "skill") return "/" + item.label;
+  if (item.type === "mcp.connection") return "@" + item.label;
+  return item.href ?? item.label;
+}
+
+export function sourceBrief(
   description: string,
   items: readonly TaskReferenceItem[],
 ): string {
   const byPosition = new Map(items.map((item) => [item.position, item]));
-  return description.replace(
-    MARKER,
-    (_, n: string) => byPosition.get(Number(n))?.label ?? "",
-  );
+  return description.replace(MARKER, (_, n: string) => {
+    const item = byPosition.get(Number(n));
+    return item === undefined ? "" : sourceOf(item);
+  });
 }
 
 export function storedText(
@@ -94,44 +100,44 @@ export function storedText(
   });
 }
 
-function ago(from: Date, now: number, locale: string): string {
-  const seconds = Math.round((from.getTime() - now) / 1000);
-  const format = new Intl.RelativeTimeFormat(locale, { numeric: "auto" });
-  for (
-    const [unit, size] of [["day", 86400], ["hour", 3600], [
-      "minute",
-      60,
-    ]] as const
-  ) {
-    if (Math.abs(seconds) >= size) {
-      return format.format(Math.round(seconds / size), unit);
-    }
-  }
-  return format.format(0, "minute");
-}
+type ReadNote = NonNullable<NonNullable<PromptChip["detail"]>["read"]>;
 
-function readNote(
-  item: TaskReferenceItem,
+function readNoter(
   now: number,
   locale: string,
   t: Translator,
-): NonNullable<NonNullable<PromptChip["detail"]>["read"]> {
-  const fetched = new Date(item.fetchedAt);
-  return {
-    text: t("tasks.conversation.brief.readAt", {
-      when: ago(fetched, now, locale),
-    }),
-    title: new Intl.DateTimeFormat(locale, {
-      dateStyle: "medium",
-      timeStyle: "short",
-    }).format(fetched),
+): (item: TaskReferenceItem) => ReadNote {
+  const relative = new Intl.RelativeTimeFormat(locale, { numeric: "auto" });
+  const absolute = new Intl.DateTimeFormat(locale, {
+    dateStyle: "medium",
+    timeStyle: "short",
+  });
+  const ago = (from: Date): string => {
+    const seconds = Math.round((from.getTime() - now) / 1000);
+    for (
+      const [unit, size] of [["day", 86400], ["hour", 3600], [
+        "minute",
+        60,
+      ]] as const
+    ) {
+      if (Math.abs(seconds) >= size) {
+        return relative.format(Math.round(seconds / size), unit);
+      }
+    }
+    return relative.format(0, "minute");
+  };
+  return (item) => {
+    const fetched = new Date(item.fetchedAt);
+    return {
+      text: t("tasks.conversation.brief.readAt", { when: ago(fetched) }),
+      title: absolute.format(fetched),
+    };
   };
 }
 
 function neutralChip(
   item: TaskReferenceItem,
-  now: number,
-  locale: string,
+  note: (item: TaskReferenceItem) => ReadNote,
   t: Translator,
 ): PromptChip {
   const key = String(item.position);
@@ -153,7 +159,7 @@ function neutralChip(
           version: item.state ?? "",
         }),
         gets: t("tasks.conversation.brief.gotSkill", { version }),
-        read: readNote(item, now, locale, t),
+        read: note(item),
       },
     };
   }
@@ -167,24 +173,23 @@ function neutralChip(
     detail: {
       kind: t("tasks.composer.prompt.nounMcpServer"),
       gets: t("tasks.composer.prompt.getsMcpServer"),
-      read: readNote(item, now, locale, t),
+      read: note(item),
     },
   };
 }
 
-export function briefChip(
+function briefChip(
   item: TaskReferenceItem,
-  now: number,
-  locale: string,
+  note: (item: TaskReferenceItem) => ReadNote,
   t: Translator,
 ): PromptChip {
-  if (!isLinked(item.type)) return neutralChip(item, now, locale, t);
+  if (!isLinked(item.type)) return neutralChip(item, note, t);
   const key = String(item.position);
   const provider = providerNameOf(item.type);
   const noun = t(NOUN_KEYS[item.type], { provider });
   const open = t("tasks.composer.prompt.cardOpenIn", { provider });
   const href = item.href ?? undefined;
-  const read = readNote(item, now, locale, t);
+  const read = note(item);
   if (item.status !== "read") {
     const how = UNREADABLE[item.status];
     return {
@@ -238,5 +243,6 @@ export function briefChips(
   locale: string,
   t: Translator,
 ): PromptChip[] {
-  return ordered(items).map((item) => briefChip(item, now, locale, t));
+  const note = readNoter(now, locale, t);
+  return ordered(items).map((item) => briefChip(item, note, t));
 }

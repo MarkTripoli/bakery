@@ -22,7 +22,7 @@ import {
   briefChips,
   briefText,
   hasMarkers,
-  plainBrief,
+  sourceBrief,
   storedText,
 } from "./brief-chips.ts";
 
@@ -73,7 +73,7 @@ export function TaskBrief(props: TaskBriefProps) {
         )}
         {editable && (
           <UI.Button
-            disabled={waiting && !read.isError}
+            disabled={waiting}
             variant="text"
             onClick={() => setEditing(true)}
           >
@@ -81,6 +81,18 @@ export function TaskBrief(props: TaskBriefProps) {
           </UI.Button>
         )}
       </UI.Inline>
+      {editable && read.isError && (
+        <UI.InlineNotice
+          action={
+            <UI.Button onClick={() => void read.refetch()} variant="text">
+              {t("core.actions.retry")}
+            </UI.Button>
+          }
+          tone="warning"
+        >
+          {t("tasks.conversation.brief.referencesFailed")}
+        </UI.InlineNotice>
+      )}
       {task.description && (references !== undefined && tagged
         ? (
           <BriefReferences
@@ -198,7 +210,7 @@ function TaskBriefForm(
   const [opened] = useState(task);
   const tagged = references.length > 0;
   const [readAt] = useState(() => Date.now());
-  const shown = useRef<readonly UI.PromptChip[]>([]);
+  const [shown, setShown] = useState<readonly UI.PromptChip[] | null>(null);
   const [title, setTitle] = useState(task.title);
   const [brief, setBrief] = useState(
     tagged ? briefText(task.description, references, "") : task.description,
@@ -208,13 +220,11 @@ function TaskBriefForm(
     text: string,
     chips: readonly UI.PromptChip[],
   ) => {
-    shown.current = chips;
+    setShown(chips);
     setBrief(text);
   }, []);
   const prompt = useBriefPrompt(references, readAt, onBriefChange);
-  const stored = tagged
-    ? storedText(brief, shown.current.length > 0 ? shown.current : prompt.chips)
-    : brief;
+  const stored = tagged ? storedText(brief, shown ?? prompt.chips) : brief;
   const [submitted, setSubmitted] = useState(false);
   const [saving, setSaving] = useState(false);
   const [problem, setProblem] = useState<"changed" | "failed" | null>(null);
@@ -294,7 +304,7 @@ function TaskBriefForm(
                     onClick={() => {
                       onClose();
                       onMoveToMessage(
-                        tagged ? plainBrief(stored, references) : brief,
+                        tagged ? sourceBrief(stored, references) : brief,
                       );
                     }}
                     variant="secondary"

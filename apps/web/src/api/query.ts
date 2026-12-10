@@ -4528,6 +4528,7 @@ export function taskReferencesQueryOptions(
         }),
       ),
     enabled: Boolean(scope.organizationId),
+    retry: retryNetworkOnce,
     staleTime: 60_000,
   });
 }

@@ -875,6 +875,10 @@ export function PromptEditor(
     clearSelected();
   };
 
+  const guardActions = useRef({ insertText, emit });
+  useEffect(() => {
+    guardActions.current = { insertText, emit };
+  });
   useEffect(() => {
     const el = box.current;
     if (el === null || !fixed || readOnly) return;
@@ -900,12 +904,12 @@ export function PromptEditor(
       }
       event.preventDefault();
       deleteTextIn(el, range);
-      if (event.data) insertText(event.data);
-      else emit();
+      if (event.data) guardActions.current.insertText(event.data);
+      else guardActions.current.emit();
     };
     el.addEventListener("beforeinput", guard);
     return () => el.removeEventListener("beforeinput", guard);
-  });
+  }, [fixed, readOnly]);
 
   const onPaste = (event: ClipboardEvent<HTMLDivElement>) => {
     event.preventDefault();
