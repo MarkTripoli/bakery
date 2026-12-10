@@ -163,6 +163,7 @@ function TaskPreviewPanel(
         <PreviewStarting
           start={panel.start}
           pending={preview.pending}
+          failure={preview.failure}
           onStop={() => void preview.stop()}
         />
       );
@@ -172,6 +173,7 @@ function TaskPreviewPanel(
           start={panel.start}
           title={taskTitle}
           pending={preview.pending}
+          failure={preview.failure}
           onStop={() => void preview.stop()}
         />
       );

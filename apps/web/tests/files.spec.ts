@@ -1262,6 +1262,41 @@ for (
       await still(page, "files-thumbnails");
     });
 
+    test("a video whose poster is ready shows it in its row; a video still pending keeps the glyph", async ({ page }) => {
+      const video = (
+        id: number,
+        name: string,
+        state: "ready" | "pending" | "none",
+      ) => ({
+        ...TREE.find((entry) => entry.id === 43)!,
+        id,
+        name,
+        path: `/projects/web-app/media/${name}`,
+        mediaType: "video/mp4",
+        kindName: null,
+        thumbnailState: state,
+      });
+      const tree = [
+        ...TREE,
+        video(49, "walkthrough.mp4", "ready"),
+        video(50, "recording.mp4", "pending"),
+        video(51, "clip.mp4", "none"),
+      ];
+      const { seen } = await filesFixture(page, { tree });
+      await page.goto("/files/projects/web-app/media");
+      const poster = (id: number) =>
+        page.locator(
+          `[data-entry-id="${uuid(id)}"] [data-ui-component=mediaPoster]`,
+        ).first();
+      await expect(poster(49).locator("img")).toBeVisible();
+      await expect(poster(49)).toHaveAttribute("data-thumbnail", "true");
+      await expect(poster(50).locator("img")).toHaveCount(0);
+      await expect(poster(51).locator("img")).toHaveCount(0);
+      expect(seen.thumbnails).toEqual([uuid(49)]);
+      await page.mouse.move(700, 700);
+      await still(page, "files-video-poster");
+    });
+
     test("the viewer shows the thumbnail while the full picture loads, then the full picture", async ({ page }) => {
       const tree = TREE.map((entry) =>
         entry.id === 43 ? { ...entry, thumbnailState: "ready" as const } : entry

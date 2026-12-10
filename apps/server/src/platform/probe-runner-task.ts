@@ -1,6 +1,7 @@
 import { readRuntimeConfig, type RuntimeConfig } from "@bakery/config";
 import { createSkillObjectStore } from "../modules/catalog/storage-backend.ts";
 import { ScopedOrganizationBlobStore } from "../modules/catalog/blob-store.ts";
+import { posterForLargeBlob } from "../modules/knowledge/probe-large-poster.ts";
 import {
   type ProbeRunnerDeps,
   type ProbeRunnerResult,
@@ -92,6 +93,9 @@ export function probeRunnerDeps(
   const blobs = store === undefined
     ? undefined
     : new ScopedOrganizationBlobStore(store);
+  const probeOptions = config.probeSpoolDir === undefined
+    ? undefined
+    : { spoolDir: config.probeSpoolDir.root };
   return {
     readBlobBytes: (organizationId, blobId) =>
       readBlobProbeSubjectBytes(database, blobs, organizationId, blobId),
@@ -103,11 +107,18 @@ export function probeRunnerDeps(
         organizationId,
         artifactVersionId,
       ),
+    ...(blobs === undefined ? {} : {
+      readLargePoster: (organizationId: string, blobId: string) =>
+        posterForLargeBlob(
+          database,
+          blobs,
+          { organizationId, blobId },
+          probeOptions,
+        ),
+    }),
     // The spool directory is the part that is easy to lose and impossible to
     // notice: without it the probe refuses every subject before reading a byte.
-    ...(config.probeSpoolDir === undefined
-      ? {}
-      : { probeOptions: { spoolDir: config.probeSpoolDir.root } }),
+    ...(probeOptions === undefined ? {} : { probeOptions }),
     log: (line) => console.error(line),
   };
 }
