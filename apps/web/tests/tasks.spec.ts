@@ -2824,6 +2824,14 @@ test("the viewer reviews a patch file by file", async ({ page }) => {
     const shown = await rows.evaluateAll((items) =>
       items.map((item) => ({
         height: item.getBoundingClientRect().height,
+        textTop: (() => {
+          const range = document.createRange();
+          range.selectNodeContents(item.firstElementChild!);
+          return Math.round(
+            range.getBoundingClientRect().top -
+              item.getBoundingClientRect().top,
+          );
+        })(),
         text: item.textContent?.trim() ?? "",
         decoration:
           getComputedStyle(item.firstElementChild!).textDecorationLine,
@@ -2836,6 +2844,7 @@ test("the viewer reviews a patch file by file", async ({ page }) => {
       "Copy link",
     ]);
     expect(new Set(shown.map((row) => row.height)).size).toBe(1);
+    expect(new Set(shown.map((row) => row.textTop)).size).toBe(1);
     expect(new Set(shown.map((row) => row.decoration))).toEqual(
       new Set(["none"]),
     );

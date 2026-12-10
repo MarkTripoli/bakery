@@ -79,6 +79,8 @@
   box-sizing: border-box;
 }
 .ui-menu a {
+  align-items: center;
+  display: flex;
   text-decoration: none;
 }
 .ui-menu a:hover:not([aria-disabled="true"]),
