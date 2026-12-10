@@ -75,6 +75,7 @@ export function MediaCutPlayer(
       {load === "failed" ? failedCut : version
         ? (
           <ArtifactPreviewBody
+            frame="bare"
             version={version}
             label={t("tasks.video.cut", { number: latest.number })}
             factsLine={facts(latest)}

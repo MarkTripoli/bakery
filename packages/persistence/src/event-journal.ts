@@ -1,6 +1,7 @@
 import { StandardError } from "@bakery/contracts/http";
 import type { PgTransactionClient } from "./postgres.ts";
 import { appendAudit, appendDomainEvent } from "./event-audit.ts";
+import { PREVIEW_RUN_ACTION } from "./preview-starts.ts";
 import type {
   AttemptRow,
   ExistingEventRow,
@@ -19,6 +20,9 @@ export type AttemptExecutionScope = {
   jobInput: unknown;
 } | {
   kind: "coordinator-turn";
+  jobInput: unknown;
+} | {
+  kind: "preview";
   jobInput: unknown;
 };
 
@@ -308,7 +312,7 @@ export async function validateWorkerReferences(
     ) throw new StandardError({ code: "RESOURCE_NOT_FOUND" });
     return;
   }
-  if (scope.kind === "repository-inspection") {
+  if (scope.kind === "repository-inspection" || scope.kind === "preview") {
     if (
       artifactReferences.length ||
       eventType === "job.artifact" ||
@@ -404,12 +408,14 @@ async function loadAttemptExecutionScope(
     taskId: string | null;
     jobInput: unknown;
     inspectionId: string | null;
+    previewStartId: string | null;
     conversationTurnId: string | null;
   }>(
     `select job.action, job.run_step_id as "runStepId", job.input as "jobInput",
             job.conversation_turn_id as "conversationTurnId",
             step.run_id as "runId", run.task_id as "taskId",
-            onboarding.id as "inspectionId"
+            onboarding.id as "inspectionId",
+            preview_start.id as "previewStartId"
      from bakery.jobs job
      left join bakery.run_steps step
        on step.organization_id = job.organization_id
@@ -425,6 +431,11 @@ async function loadAttemptExecutionScope(
       and onboarding.repository_id = job.repository_id
       and onboarding.job_id = job.id
       and onboarding.input = job.input
+     left join bakery.preview_starts preview_start
+       on job.action = '${PREVIEW_RUN_ACTION}'
+      and job.run_step_id is null
+      and preview_start.organization_id = job.organization_id
+      and preview_start.job_id = job.id
      where job.organization_id = $1 and job.id = $2`,
     [attempt.organizationId, attempt.jobId],
   );
@@ -441,6 +452,12 @@ async function loadAttemptExecutionScope(
       throw new StandardError({ code: "RESOURCE_NOT_FOUND" });
     }
     return { kind: "repository-inspection", jobInput: scope.jobInput };
+  }
+  if (scope.action === PREVIEW_RUN_ACTION) {
+    if (scope.runStepId !== null || scope.previewStartId === null) {
+      throw new StandardError({ code: "RESOURCE_NOT_FOUND" });
+    }
+    return { kind: "preview", jobInput: scope.jobInput };
   }
   if (
     scope.runStepId === null || scope.runId === null || scope.taskId === null

@@ -53,6 +53,7 @@ export type ArtifactViewerContent =
   | {
     readonly kind: "image";
     readonly src: string;
+    readonly provisional?: boolean;
     readonly alt: string;
     readonly unavailableLabel: string;
     readonly zoom?: {
@@ -189,7 +190,10 @@ function preview(content: ArtifactViewerContent, label: string): ReactNode {
         />
       );
     case "image": {
-      if (!content.src.startsWith("blob:")) {
+      const shown = content.provisional === true
+        ? /^(\/(?!\/)|https?:\/\/|blob:)/.test(content.src)
+        : content.src.startsWith("blob:");
+      if (!shown) {
         return <p role="alert">{content.unavailableLabel}</p>;
       }
       const zoom = content.zoom;
@@ -306,7 +310,7 @@ export function ArtifactViewer(
       "data-frame": frame,
       "data-state": state,
     },
-    <h2 id={titleId} hidden={size !== "panel"}>{label}</h2>,
+    <h2 id={titleId} hidden={size !== "panel" || frame === "bare"}>{label}</h2>,
     toolbar,
     size === "fill"
       ? (

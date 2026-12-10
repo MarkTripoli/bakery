@@ -514,6 +514,7 @@ export function DeliverySectionView(
                 {t("tasks.delivery.error.retry")}
               </UI.Button>
             }
+            data-span="column"
             description={t("tasks.delivery.error.description")}
             title={t("tasks.delivery.error.title")}
             variant="region"
