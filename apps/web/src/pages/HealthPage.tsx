@@ -14,7 +14,7 @@ const DEPENDENCY_NAMES = {
 function isKnownDependency(
   name: string,
 ): name is keyof typeof DEPENDENCY_NAMES {
-  return name in DEPENDENCY_NAMES;
+  return Object.hasOwn(DEPENDENCY_NAMES, name);
 }
 
 const TONE = {
