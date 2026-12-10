@@ -147,8 +147,8 @@ const streamOf = (runStepId: string) => ({
   conversationId: uuid(6),
   logicalActor: "native:harness.implement",
   highwater: "1",
-  closed: true,
-  capture: "complete",
+  closed: false,
+  capture: "capturing",
   reason: null,
   archive: "pending",
   archiveFailure: null,
@@ -156,9 +156,7 @@ const streamOf = (runStepId: string) => ({
   historyExpiresAt: null,
   segments: [],
   producers: [{ writerGeneration: "1", attemptId: uuid(32), attemptNo: 1 }],
-  artifact: null,
-  usage: null,
-  deliveredInput: null,
+  createdAt: stamp(3),
 });
 
 const feedItem = (sequence: number, body: string) => ({
@@ -297,7 +295,32 @@ async function open(page: Page, world: World, capabilities: string[]) {
         documentsUnchecked: 0,
       },
     }));
-  await page.routeWebSocket("**/v1/events?*", () => {});
+  await page.routeWebSocket("**/v1/events?*", (socket) => {
+    socket.onMessage((message) => {
+      const frame = JSON.parse(String(message));
+      if (frame.type !== "output.subscribe") return;
+      socket.send(JSON.stringify({
+        type: "output.batch",
+        requestId: frame.requestId,
+        streamId: STREAM,
+        batch: {
+          sessionId: STREAM,
+          writerGeneration: "1",
+          batchId: crypto.randomUUID(),
+          sequence: "1",
+          parts: [{
+            itemId: crypto.randomUUID(),
+            channel: "stdout",
+            text:
+              "$ pnpm test retention\nretention window: 30 days\nno rows matched the purge rule\nexit 1: nothing to change",
+          }],
+          capture: "capturing",
+          reason: null,
+          digest: "a".repeat(64),
+        },
+      }));
+    });
+  });
   await page.route("**/v1/sync*", (r) =>
     r.fulfill({
       json: {
@@ -373,6 +396,8 @@ test("seeing what the agent did selects that step and opens its output", async (
   const raw = page.locator("details", { hasText: "Raw output" });
   await expect(raw).toHaveAttribute("open", "");
   await expect(raw).toBeInViewport();
+  await expect(page.getByText("exit 1: nothing to change", { exact: false }))
+    .toBeInViewport();
   await still(page, "run-transcript-opened");
 });
 
