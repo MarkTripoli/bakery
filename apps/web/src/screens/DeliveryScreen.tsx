@@ -195,7 +195,6 @@ export function DeliveryScreen(props: DeliveryScreenProps) {
         <UI.PageHeader
           description={translate("delivery.description")}
           flush
-          phoneTitle="hidden"
           title={translate("delivery.title")}
           variant="list"
         />
@@ -209,7 +208,6 @@ export function DeliveryScreen(props: DeliveryScreenProps) {
       <UI.PageHeader
         description={translate("delivery.description")}
         flush
-        phoneTitle="hidden"
         title={translate("delivery.title")}
         variant="list"
       />
@@ -237,16 +235,12 @@ export function DeliveryScreen(props: DeliveryScreenProps) {
           <UI.EmptyState
             layout="centered"
             action={
-              <UI.Link
-                href={props.connectHref}
-                onClick={(event) => {
-                  event.preventDefault();
-                  props.onNavigate(props.connectHref);
-                }}
-                variant="button"
+              <UI.Button
+                onClick={() => props.onNavigate(props.connectHref)}
+                variant="secondary"
               >
                 {translate("delivery.empty.none.action")}
-              </UI.Link>
+              </UI.Button>
             }
             description={translate("delivery.empty.none.body")}
             title={translate("delivery.empty.none.title")}
@@ -404,68 +398,77 @@ function Ready(props: DeliveryScreenProps) {
     <UI.Stack gap="spacious">
       <FreshnessNotice {...props} />
       <OfflineLine {...props} />
-      {props.regions.counts === "loading"
-        ? (
-          <LoadingArea>
-            <UI.Inline
-              aria-busy="true"
-              aria-label={translate("delivery.figures.loading")}
-              data-testid="delivery-figures-loading"
-              gap="standard"
-              role="status"
-              variant="quarters"
-            >
-              {FIGURES.map((figure) => (
-                <UI.Skeleton key={figure.show} shape="surface" />
-              ))}
-            </UI.Inline>
-          </LoadingArea>
-        )
-        : (
-          <UI.Inline gap="standard" variant="quarters">
-            {FIGURES.map((figure) => {
-              const value = figureText(props.figures[figure.show]);
-              const label = translate(figure.label);
-              return (
-                <UI.StatTile
-                  action={{
-                    label: translate("delivery.figure.show", { label, value }),
-                    onSelect: () => {
-                      const next = props.show === figure.show
-                        ? null
-                        : figure.show;
-                      props.onShow(next);
-                      if (next !== null) showRecordsHeading();
-                    },
-                    selected: props.show === figure.show,
-                  }}
-                  detail={props.figures[figure.show].kind === "unknown"
-                    ? translate("delivery.figure.unknown.detail")
-                    : translate(figure.detail)}
-                  help={{ label, text: translate(figure.help) }}
-                  key={figure.show}
-                  label={label}
-                  value={value}
-                />
-              );
-            })}
-          </UI.Inline>
-        )}
-      {props.hiddenCount > 0
-        ? (
-          <UI.Text variant="muted">
-            {translate("delivery.hidden", { count: props.hiddenCount })}
-          </UI.Text>
-        )
-        : null}
-      <SizeAndQualitySection {...props} />
-      {props.regions.time === "loading"
-        ? <TimeLoading />
-        : props.leadTime === null
-        ? null
-        : <TimeWent lead={props.leadTime} />}
-      <OverTime {...props} />
-      <RecordsSection {...props} figureText={figureText} />
+      <UI.Inline gap="spacious" variant="railLead">
+        <UI.Stack gap="spacious">
+          {props.regions.counts === "loading"
+            ? (
+              <LoadingArea>
+                <UI.Inline
+                  aria-busy="true"
+                  aria-label={translate("delivery.figures.loading")}
+                  data-testid="delivery-figures-loading"
+                  gap="standard"
+                  role="status"
+                  variant="quarters"
+                >
+                  {FIGURES.map((figure) => (
+                    <UI.Skeleton key={figure.show} shape="surface" />
+                  ))}
+                </UI.Inline>
+              </LoadingArea>
+            )
+            : (
+              <UI.Inline gap="standard" variant="quarters">
+                {FIGURES.map((figure) => {
+                  const value = figureText(props.figures[figure.show]);
+                  const label = translate(figure.label);
+                  return (
+                    <UI.StatTile
+                      action={{
+                        label: translate("delivery.figure.show", {
+                          label,
+                          value,
+                        }),
+                        onSelect: () => {
+                          const next = props.show === figure.show
+                            ? null
+                            : figure.show;
+                          props.onShow(next);
+                          if (next !== null) showRecordsHeading();
+                        },
+                        selected: props.show === figure.show,
+                      }}
+                      detail={props.figures[figure.show].kind === "unknown"
+                        ? translate("delivery.figure.unknown.detail")
+                        : translate(figure.detail)}
+                      help={{ label, text: translate(figure.help) }}
+                      key={figure.show}
+                      label={label}
+                      value={value}
+                    />
+                  );
+                })}
+              </UI.Inline>
+            )}
+          {props.hiddenCount > 0
+            ? (
+              <UI.Text variant="muted">
+                {translate("delivery.hidden", { count: props.hiddenCount })}
+              </UI.Text>
+            )
+            : null}
+          <OverTime {...props} />
+        </UI.Stack>
+        <UI.Stack gap="spacious">
+          <SizeAndQualitySection {...props} />
+          {props.regions.time === "loading"
+            ? <TimeLoading />
+            : props.leadTime === null
+            ? null
+            : <TimeWent lead={props.leadTime} />}
+          <RecordsSection {...props} figureText={figureText} />
+        </UI.Stack>
+      </UI.Inline>
     </UI.Stack>
   );
 }

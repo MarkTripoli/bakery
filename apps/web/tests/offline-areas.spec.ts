@@ -192,13 +192,6 @@ const AREAS = [
     from: "/settings",
   },
   {
-    name: "Results",
-    path: "/delivery",
-    read: "/v1/metrics",
-    said: "Results load",
-    from: "/settings",
-  },
-  {
     name: "Machines",
     path: "/machines",
     read: "/v1/workers",

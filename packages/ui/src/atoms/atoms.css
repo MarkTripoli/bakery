@@ -343,6 +343,12 @@
   .ui-inline--rail {
     grid-template-columns: minmax(0, 1fr) var(--layout-inspector);
   }
+  .ui-inline--rail-lead > :first-child {
+    order: 2;
+  }
+  .ui-inline--rail-lead > :first-child .ui-inline--quarters {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 .ui-inline--thirds {
   align-items: stretch;

@@ -63,6 +63,7 @@ import {
 import { WORK_VIEWS, type WorkView } from "./work-address.ts";
 import { ShellSlot } from "../shell/shell-slots.tsx";
 import { WorkTabs } from "./WorkTabs.tsx";
+import { DeliveryReportMenu } from "./DeliveryReportMenu.tsx";
 import { type LandingSearch, parseLanding } from "../notifications/landing.ts";
 import { useLandingArrival } from "../notifications/useLandingArrival.ts";
 import { useTaskLanding } from "../notifications/useTaskLanding.ts";
@@ -668,7 +669,14 @@ function TaskListPage(
   const bare = list.broken || list.firstUse;
   return (
     <>
-      {bare || phone ? null : <ShellSlot name="actions">{newTask}</ShellSlot>}
+      {bare ? null : (
+        <ShellSlot name="actions">
+          <UI.Inline gap="compact">
+            {phone ? null : newTask}
+            <DeliveryReportMenu />
+          </UI.Inline>
+        </ShellSlot>
+      )}
       <TaskListScreen
         tabs={<WorkTabs selected="tasks" />}
         busy={list.refreshing}

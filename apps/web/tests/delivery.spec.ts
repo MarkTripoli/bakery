@@ -113,6 +113,40 @@ const access = (route: Route, capabilities: string[]) => {
   });
 };
 
+async function listOneTask(page: Page) {
+  await page.route("**/v1/tasks?*", (route) =>
+    route.fulfill({
+      json: {
+        items: [{
+          id: "00000000-0000-4000-8000-000000000701",
+          applicationId: "00000000-0000-4000-8000-000000000004",
+          repositoryId: "00000000-0000-4000-8000-000000000005",
+          conversationId: "00000000-0000-4000-8000-000000000006",
+          parentTaskId: null,
+          title: "Add repository onboarding",
+          description: "Persisted description",
+          taskType: "feature",
+          status: "active",
+          priority: 50,
+          createdBy: "00000000-0000-4000-8000-000000000099",
+          createdByName: "Sam Rivera",
+          currentRunId: null,
+          archivedAt: null,
+          createdAt: new Date(Date.now() - 120_000).toISOString(),
+          updatedAt: new Date(Date.now() - 120_000).toISOString(),
+          version: 1,
+          repositoryProfileId: null,
+          repositoryProfileRevision: null,
+          repositoryProfileDigest: null,
+          observationId: null,
+          observationDigest: null,
+          baseSha: null,
+        }],
+        nextCursor: null,
+      },
+    }));
+}
+
 async function accessible(page: Page) {
   const results = await new AxeBuilder({ page }).include("main").analyze();
   expect(results.violations.map((violation) => violation.id)).toEqual([]);
@@ -131,7 +165,7 @@ for (
     test("the page says how long a task took and where the time went", async ({ page }) => {
       await deliveryFixture(page);
       await page.goto("/delivery");
-      await expect(page.getByRole("heading", { name: "Results", level: 1 }))
+      await expect(page.getByRole("heading", { name: "Delivery", level: 1 }))
         .toBeVisible();
       // The Repository and Period controls sit right of the title on a desktop, in the header on a phone.
       await expect(page.getByRole("button", { name: /^Repository:/ }))
@@ -444,7 +478,7 @@ for (
         await expect(page.getByText(words, { exact: true })).toBeVisible();
         await expect(page.getByRole("heading", { name: "Over time" }))
           .toHaveCount(0);
-        await expect(page.getByText("Results could not be loaded."))
+        await expect(page.getByText("Delivery could not be loaded."))
           .toHaveCount(0);
       }
       expect(seen.metricReads).toBe(before);
@@ -459,7 +493,7 @@ for (
       await deliveryFixture(page);
       await page.goto(`/delivery?repository=${uuid(999)}`);
       await expect(page.getByText(NOT_FOUND)).toBeVisible();
-      await expect(page.getByText("Results could not be loaded."))
+      await expect(page.getByText("Delivery could not be loaded."))
         .toHaveCount(0);
       await expect(page).not.toHaveURL(/repository=/);
       await expect(page.getByText("Pull requests merged").first())
@@ -470,7 +504,7 @@ for (
       await deliveryFixture(page);
       await page.goto("/delivery?repository=not-an-id");
       await expect(page.getByText(NOT_FOUND)).toBeVisible();
-      await expect(page.getByText("Results could not be loaded."))
+      await expect(page.getByText("Delivery could not be loaded."))
         .toHaveCount(0);
       await expect(page).not.toHaveURL(/repository=/);
     });
@@ -488,7 +522,7 @@ for (
       );
       await page.goto(`/delivery?repository=${uuid(998)}`);
       await expect(page.getByText(NOT_FOUND)).toBeVisible();
-      await expect(page.getByText("Results could not be loaded."))
+      await expect(page.getByText("Delivery could not be loaded."))
         .toHaveCount(0);
       await expect(page).not.toHaveURL(/repository=/);
       const notice = page.locator('[data-ui-component="inlineNotice"]').filter({
@@ -698,7 +732,7 @@ for (
     test("every metrics read is made for the page's organization", async ({ page }) => {
       const seen = await deliveryFixture(page);
       await page.goto("/delivery");
-      await expect(page.getByRole("heading", { name: "Results", level: 1 }))
+      await expect(page.getByRole("heading", { name: "Delivery", level: 1 }))
         .toBeVisible();
       expect(seen.organizationHeaders.length).toBeGreaterThanOrEqual(5);
       expect(new Set(seen.organizationHeaders)).toEqual(
@@ -707,7 +741,38 @@ for (
     });
 
     if (viewport.name === "desktop") {
-      test("Settings lists Results for a reader with metric:read", async ({ page }) => {
+      test("Tasks lists Delivery report for a reader with metric:read, and it opens Delivery", async ({ page }) => {
+        await deliveryFixture(page);
+        await listOneTask(page);
+        await page.route(
+          "**/v1/organizations/*/effective-access",
+          (route) => access(route, ["metric:read"]),
+        );
+        await page.goto("/tasks");
+        await page.getByRole("button", { name: "More", exact: true }).click();
+        await page.mouse.move(700, 700);
+        await still(page, "delivery-tasks-menu");
+        await page.getByRole("button", { name: "Delivery report" }).click();
+        await expect(page).toHaveURL(/\/delivery$/);
+        await expect(page.getByRole("heading", { name: "Delivery", level: 1 }))
+          .toBeVisible();
+      });
+
+      test("Tasks does not list Delivery report without metric:read", async ({ page }) => {
+        await deliveryFixture(page);
+        await listOneTask(page);
+        await page.route(
+          "**/v1/organizations/*/effective-access",
+          (route) => access(route, []),
+        );
+        await page.goto("/tasks");
+        await expect(page.getByRole("button", { name: "New task" }).first())
+          .toBeVisible();
+        await expect(page.getByRole("button", { name: "More", exact: true }))
+          .toHaveCount(0);
+      });
+
+      test("Settings no longer lists Delivery", async ({ page }) => {
         await deliveryFixture(page);
         await page.route(
           "**/v1/organizations/*/effective-access",
@@ -715,24 +780,10 @@ for (
         );
         await page.goto("/settings");
         await expect(
-          page.getByRole("main").getByRole("link", { name: /^Results/ }),
-        ).toBeVisible();
-        await page.mouse.move(700, 700);
-        await still(page, "delivery-settings");
-      });
-
-      test("Settings does not list Results without metric:read", async ({ page }) => {
-        await deliveryFixture(page);
-        await page.route(
-          "**/v1/organizations/*/effective-access",
-          (route) => access(route, []),
-        );
-        await page.goto("/settings");
-        await expect(
           page.getByRole("main").getByRole("link", { name: /^Repositories/ }),
         ).toBeVisible();
         await expect(
-          page.getByRole("main").getByRole("link", { name: /^Results/ }),
+          page.getByRole("main").getByRole("link", { name: /^Delivery/ }),
         ).toHaveCount(0);
       });
     }
