@@ -808,6 +808,7 @@ export async function executeAssignment(
     const capturesNativeOutput =
       active.assignment.action !== "secret.identity.read" &&
       active.assignment.action !== "coordinator.turn" &&
+      active.assignment.action !== "preview.run" &&
       executor.capturesNativeOutput === true;
     // Authority without the heartbeat fence: freshHeartbeatReady is a short
     // pause while a heartbeat's commands apply, not lost authority.
