@@ -65,7 +65,7 @@ export function useTaskPreview(taskId: string, repositoryId: string | null) {
           void command.refetch();
         }
         setFailure(
-          startFailureOf(
+          action === "stop" ? "stopFailed" : startFailureOf(
             status,
             reason,
             asyncKindForError(result.error) === "offline",
