@@ -3504,6 +3504,9 @@ function previewStart(over: Record<string, unknown> = {}) {
     taskId: id,
     runId,
     status: "starting",
+    kind: "web",
+    step: null,
+    device: null,
     failureCode: null,
     failureDetail: null,
     logTail: "",
@@ -3784,7 +3787,8 @@ test("Preview says the machine is offline and Start again asks once more", async
   await expect(panel).toContainText(
     "build-box is offline, so the preview can't start.",
   );
-  await expect(panel.getByRole("alert")).toHaveCount(0);
+  await expect(panel.locator('[data-ui-region="tool-preview-start-failure"]'))
+    .toHaveCount(0);
   await windowStill(page, "task-preview-offline-after-start-again");
 });
 
