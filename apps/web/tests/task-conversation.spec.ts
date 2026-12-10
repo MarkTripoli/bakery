@@ -1986,6 +1986,9 @@ async function mockAnsweringDefaults(page: Page) {
 }
 
 test("a turn that no agent could answer lets an administrator choose one in the bar", async ({ page }) => {
+  if ((page.viewportSize()?.width ?? 0) > 743) {
+    await page.setViewportSize({ width: 1440, height: 900 });
+  }
   const puts = await mockAnsweringDefaults(page);
   await open(page, world({ turns: [noAnsweringAgentTurn()], role: "admin" }));
   await expect(page.getByText("No agent answers questions here yet"))
@@ -2004,6 +2007,12 @@ test("a turn that no agent could answer lets an administrator choose one in the 
   )
     .toBeAttached();
   await choice.selectOption(BAR_AGENTS[0].agentId);
+  if ((page.viewportSize()?.width ?? 0) > 743) {
+    await expect(page.getByRole("dialog", { name: "Answering agent" }))
+      .toBeInViewport({ ratio: 1 });
+    await expect(page.getByRole("link", { name: "More in Default agents" }))
+      .toBeInViewport({ ratio: 1 });
+  }
   await still(page, "task-conversation-no-answerer-picker");
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect.poll(() => puts.length).toBe(1);

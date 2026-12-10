@@ -204,6 +204,7 @@ export function AnsweringAgentChooser(
   }
   return (
     <UI.Popover
+      floating
       label={label}
       onOpenChange={setOpen}
       open={open}
