@@ -1354,7 +1354,7 @@
   resize: none;
 }
 .ui-message-composer__field textarea:focus-visible {
-  outline: none;
+  outline: var(--border-none);
 }
 .ui-message-composer__box:has(textarea:focus-visible) {
   outline: var(--focus-width) solid var(--accent);

@@ -1,9 +1,6 @@
 alter table bakery.conversations
   add column side_task_id uuid,
   add column side_principal_id uuid,
-  add constraint conversations_side_pair check (
-    (side_task_id is null) = (side_principal_id is null)
-  ),
   add constraint conversations_side_task_fk
     foreign key (organization_id, side_task_id)
     references bakery.tasks (organization_id, id) on delete cascade,
