@@ -42,12 +42,12 @@ export const productionAccountRoutes = [
   },
 ] satisfies readonly UI.SectionNavigationItem[];
 
-/** Settings that change the organization for everyone in it. */
 const memberOrganizationItemIds: ReadonlySet<string> = new Set([
   "settings-organization-service-accounts",
   "settings-organization-integrations",
 ]);
 
+/** Settings that change the organization for everyone in it. */
 export const productionOrganizationRoutes = [
   {
     id: "settings-organization-access",

@@ -961,7 +961,11 @@ test("a Developer sees connections but no way to change them", async ({ page }) 
   await expect(connectButton(page)).toHaveCount(0);
   // Opening a connection is reading; the fixes that leave for GitHub are not offered.
   await expect(row(page, ID(1)).getByText("Manage", { exact: true }))
-    .toBeVisible();
+    .toHaveCount(0);
+  await expect(row(page, ID(1)).getByRole("link")).toHaveAttribute(
+    "href",
+    pageFor(ID(1)),
+  );
   await expect(row(page, ID(5)).getByRole("button")).toHaveCount(0);
   await page.goto(pageFor(ID(1)));
   await expect(page.getByRole("button", { name: "Check now" })).toHaveCount(0);
@@ -1395,7 +1399,7 @@ test("a Developer sees the same rows without any fix", async ({ page }) => {
   await fixture(page, world);
   await page.goto(PAGE_PATH);
   await expect(row(page, ID(1)).getByText("Manage", { exact: true }))
-    .toBeVisible();
+    .toHaveCount(0);
   await expect(row(page, ID(5)).getByRole("button")).toHaveCount(0);
   await still(page, "connections-read-only");
 });

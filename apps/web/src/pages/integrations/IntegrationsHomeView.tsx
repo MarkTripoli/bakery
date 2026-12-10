@@ -513,7 +513,7 @@ function ConnectedRow(
     <ConnectionListRow
       {...shared}
       href={`/settings/organization/integrations/${row.id}`}
-      manage={canManage || !leaves ? label : undefined}
+      manage={canManage ? label : undefined}
       onOpen={() => onOpen(row.id)}
       title={connectionTitle(title)}
     />
