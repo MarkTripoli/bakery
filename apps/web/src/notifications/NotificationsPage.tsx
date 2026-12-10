@@ -247,7 +247,7 @@ export function NotificationsPage(
   const markAllButton = hasUnread
     ? (
       <UI.Button
-        disabled={marking}
+        disabled={marking || list.isPending}
         onClick={() => void markAllRead()}
         variant={phone ? "quiet" : "secondary"}
       >
@@ -368,11 +368,7 @@ export function NotificationsPage(
         <UI.Stack gap="compact">
           {Array.from({ length: 6 }).map((_, index) => (
             <UI.Inline key={index}>
-              <UI.Checkbox disabled>
-                <UI.VisuallyHidden>
-                  {translate("notifications.bulk.selectAll")}
-                </UI.VisuallyHidden>
-              </UI.Checkbox>
+              <UI.Skeleton shape="control" />
               <UI.Skeleton shape="text" />
             </UI.Inline>
           ))}

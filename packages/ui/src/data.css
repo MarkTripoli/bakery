@@ -2759,7 +2759,9 @@
 .ui-notification-frame__head {
   align-items: center;
   background-color: var(--background);
-  background-image: linear-gradient(var(--card), var(--card));
+  background-image:
+    var(--card-sheen),
+    linear-gradient(var(--card), var(--card));
   border-block-end: var(--border-default) solid var(--line);
   border-start-end-radius: var(--corner-lg);
   border-start-start-radius: var(--corner-lg);
@@ -2773,9 +2775,24 @@
   position: sticky;
   z-index: var(--layer-sticky);
 }
+[data-theme="dark"] .ui-notification-frame__head {
+  background-image:
+    var(--card-sheen),
+    linear-gradient(var(--card), var(--card)),
+    linear-gradient(var(--card), var(--card)),
+    linear-gradient(var(--accent-wash), var(--accent-wash));
+}
 .ui-notification-frame__select {
   display: inline-flex;
   flex: none;
+}
+.ui-notification-frame__body .ui-inline:has(> .ui-skeleton) {
+  padding-inline: var(--space-3);
+}
+.ui-notification-frame__body .ui-inline > .ui-skeleton--control {
+  block-size: var(--space-5);
+  flex: none;
+  inline-size: var(--space-5);
 }
 .ui-notification-frame__lead .ui-tabs {
   border-block-end: var(--border-none);
