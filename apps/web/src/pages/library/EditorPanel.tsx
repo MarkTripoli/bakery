@@ -20,12 +20,19 @@ export type EditorPanelHost = {
   readonly toast: ReactNode;
 };
 
+export function panelTitleElement(panelId: string): HTMLElement | null {
+  return document.getElementById(panelId)?.querySelector<HTMLElement>(
+    "[data-panel-title]",
+  ) ?? null;
+}
+
 export const EditorPanelContext = createContext<EditorPanelHost | null>(null);
 
 export function EditorPanel(
-  { children, footer, id, label, lead, testId, title }: {
+  { children, footer, hideable = true, id, label, lead, testId, title }: {
     readonly children: ReactNode;
     readonly footer?: ReactNode;
+    readonly hideable?: boolean;
     readonly id: string;
     readonly label: string;
     readonly lead?: ReactNode;
@@ -42,8 +49,8 @@ export function EditorPanel(
 
   useEffect(() => {
     if (!wide || !latest.current?.focusTitle()) return;
-    document.querySelector<HTMLElement>("[data-panel-title]")?.focus();
-  }, [title, wide]);
+    panelTitleElement(id)?.focus();
+  }, [id, title, wide]);
 
   if (host === null) {
     throw new Error("EditorPanel is rendered outside the editor");
@@ -61,6 +68,7 @@ export function EditorPanel(
     return (
       <UI.SidePanel
         id={id}
+        data-hideable={hideable}
         data-testid={testId ?? id}
         heading={
           <UI.Heading
@@ -74,14 +82,16 @@ export function EditorPanel(
         }
         labels={{
           panel: label,
-          resize: translate("library.editor.panel.resize" as never),
-          minimize: translate("library.editor.panel.hide" as never),
-          show: translate("library.editor.panel.show" as never),
+          resize: translate("library.editor.panel.resize"),
+          minimize: translate("library.editor.panel.hide"),
+          show: translate("library.editor.panel.show"),
         }}
         {...(host.needsYou === undefined ? {} : { needsYou: host.needsYou })}
         onSizeChange={host.onSizeChange}
         pane="panels"
-        {...(host.size === undefined ? {} : { size: host.size })}
+        {...(host.size === undefined ? {} : {
+          size: hideable ? host.size : { ...host.size, minimized: false },
+        })}
       >
         {body}
       </UI.SidePanel>

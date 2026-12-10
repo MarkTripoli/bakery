@@ -20,7 +20,7 @@ import { focusAfterPaint } from "../../app/focus.ts";
 import { useProtectedScope } from "../../app/query-scope-context.tsx";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
 import { LoadingArea } from "../../shell/offline-read.tsx";
-import { EditorPanel } from "./EditorPanel.tsx";
+import { EditorPanel, panelTitleElement } from "./EditorPanel.tsx";
 import { timeAgo } from "../batches/batch-display.ts";
 import {
   type ChangeKind,
@@ -140,7 +140,7 @@ export function useSuggestedEdits(options: {
     setView("suggested");
     setRefusal(null);
     setOutcome(null);
-    focusAfterPaint(() => document.querySelector("[data-panel-title]"));
+    focusAfterPaint(() => panelTitleElement("editor-step-panel"));
   }, []);
 
   const decideNow = useMutation({
@@ -469,6 +469,7 @@ export function SuggestedEditPanel(
   );
   return (
     <EditorPanel
+      hideable={false}
       testId="suggested-edit-panel"
       id="editor-step-panel"
       label={translate("library.suggested.title")}

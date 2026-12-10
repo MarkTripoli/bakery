@@ -285,6 +285,7 @@ export function DraftHistoryPanel(
 
   return (
     <EditorPanel
+      hideable={false}
       id="editor-draft-history"
       label={say("title")}
       title={say("title")}

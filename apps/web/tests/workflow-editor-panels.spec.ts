@@ -100,6 +100,7 @@ test("a mid-size window opens the step in a side sheet", async ({ page }) => {
   await sheet.getByRole("button", { name: "Close sheet" }).click();
   await expect(sheet).toBeHidden();
   await expect(selected(page)).toContainText("Implement");
+  await expect(card(page, "implement")).toBeFocused();
 });
 
 test("a phone shows a Step bar that opens the sheet and keeps the bar when closed", async ({ page }) => {
@@ -118,6 +119,7 @@ test("a phone shows a Step bar that opens the sheet and keeps the bar when close
   await sheet.getByRole("button", { name: "Close sheet" }).click();
   await expect(sheet).toBeHidden();
   await expect(bar).toBeVisible();
+  await expect(bar).toBeFocused();
 });
 
 test("history opens in the same place, straight away on a phone", async ({ page }) => {
@@ -131,6 +133,8 @@ test("history opens in the same place, straight away on a phone", async ({ page 
     const panel = page.getByRole("complementary", { name: "Draft history" });
     await expect(panel).toBeVisible();
     await expect(panel.locator("[data-panel-title]")).toBeFocused();
+    await expect(panel.getByRole("button", { name: "Hide panel" }))
+      .toHaveCount(0);
   }
   await windowStill(page, "editor-panel-history");
 });

@@ -1,5 +1,6 @@
 import * as UI from "@bakery/ui";
 import { useEffect, useState } from "react";
+import type { Translator } from "@bakery/i18n";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
 import { LoadingArea } from "../../shell/offline-read.tsx";
 import { ACTION_LINES } from "./workflow-state.ts";
@@ -186,10 +187,10 @@ function MoveButton(
 
 export function panelTitleOf(
   target: PanelTarget,
-  translate: (key: never) => string,
+  translate: Translator,
 ): string {
   return target.kind === "start"
-    ? translate("library.editor.start.title" as never)
+    ? translate("library.editor.start.title")
     : target.name;
 }
 

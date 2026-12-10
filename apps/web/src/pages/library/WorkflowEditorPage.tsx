@@ -2076,7 +2076,7 @@ export function WorkflowEditorPage(
     draft !== null;
   const panelName = panelTarget === null
     ? null
-    : panelTitleOf(panelTarget, translate as never);
+    : panelTitleOf(panelTarget, translate);
   const noticeNode = (inline: boolean) =>
     notice === null ||
       (notice.kind === "refused" &&
@@ -2108,7 +2108,7 @@ export function WorkflowEditorPage(
       ? closeHistory
       : () => setStepSheetOpen(false),
     needsYou: selectedId !== null && problemsByStep.has(selectedId)
-      ? translate("library.editor.panel.problems" as never)
+      ? translate("library.editor.panel.problems")
       : undefined,
     focusTitle: () => !selectedFromCard.current,
     toast: noticeNode(true),
@@ -2224,9 +2224,12 @@ export function WorkflowEditorPage(
                   onClick={() => setStepSheetOpen(true)}
                   variant="secondary"
                 >
-                  {translate("library.editor.panel.bar" as never, {
-                    name: panelName,
-                  })}
+                  <span>
+                    {translate("library.editor.panel.bar", {
+                      name: panelName,
+                    })}
+                  </span>
+                  <UI.IconGlyph name="chevron-up" />
                 </UI.Button>
               )
               : null}
