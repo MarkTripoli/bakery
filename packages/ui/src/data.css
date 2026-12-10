@@ -1983,6 +1983,13 @@
   overflow: hidden;
   overflow-wrap: anywhere;
 }
+.ui-stacked-row[data-title-lines] .ui-link--button {
+  margin-block: var(--space-0);
+  min-block-size: var(--target-coarse);
+}
+.ui-stacked-row[data-title-lines] .ui-link--button::before {
+  inset: var(--space-0);
+}
 .ui-stacked-row .ui-link,
 .ui-data-table--ruled .ui-link {
   text-decoration: none;
