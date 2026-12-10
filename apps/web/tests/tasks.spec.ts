@@ -1780,6 +1780,19 @@ test("offline and reconnecting are announced in the timeline banner, never as ro
   await expect(timeline(page).getByRole("listitem")).toHaveCount(1);
 });
 
+/**
+ * The aside's facts sit under a closed Details control: open it and read the
+ * short fingerprint (the first 12 characters, with Copy) and, when given, the size.
+ */
+async function expectAsideFacts(pane: Locator, sha256: string, size?: string) {
+  // The control by its element, so a pseudo-locale label does not matter.
+  await pane.locator("summary").click();
+  const fingerprint = pane.getByTestId("artifact-fingerprint-row");
+  await expect(fingerprint).toContainText(sha256.slice(0, 12));
+  await expect(fingerprint).not.toContainText(sha256.slice(0, 13));
+  if (size !== undefined) await expect(pane).toContainText(size);
+}
+
 const artifactId = "00000000-0000-4000-8000-000000000030";
 const versionIds = [
   "00000000-0000-4000-8000-000000000031",
@@ -1913,6 +1926,124 @@ async function mockArtifact(
   return { extracts, contents };
 }
 
+test(
+  "the artifact pane previews the current version as inert text with a safe link",
+  async ({ page }) => {
+    const { extracts } = await mockArtifact(page);
+    await page.goto(`/tasks/${id}`);
+    const pane = page.getByRole("complementary", {
+      name: "Artifact",
+      exact: true,
+    });
+    await expect(pane).toBeVisible();
+    await expect(pane.getByRole("heading", { name: "Task brief" }))
+      .toBeVisible();
+    const versions = pane.getByRole("combobox", { name: "Artifact version" });
+    await expect(versions).toHaveValue(versionIds[1]);
+    const preview = pane.getByRole("region", { name: "Preview" });
+    // The markdown is drawn as a document: the heading reads "Brief v2".
+    await expect(preview).toContainText("Brief v2");
+    // The extract is text, never markup.
+    await expect(preview).toContainText("<script>alert(1)</script>");
+    await expect(preview.locator("script")).toHaveCount(0);
+    // The facts sit under a closed Details control, in short form.
+    await expect(pane).toContainText("text/markdown");
+    await expectAsideFacts(pane, briefDigest(1), `${briefSize(1)} B`);
+    const open = pane.getByRole("link", { name: "Open", exact: true });
+    await expect(open).toHaveAttribute(
+      "href",
+      `/tasks/${id}/artifacts/${artifactId}`,
+    );
+    const box = await open.boundingBox();
+    expect(box!.height).toBeGreaterThanOrEqual(44);
+    expect(box!.width).toBeGreaterThanOrEqual(44);
+    await versions.selectOption(versionIds[0]);
+    await expect(preview).toContainText("Brief v1");
+    await expect(pane.getByTestId("artifact-fingerprint-row")).toContainText(
+      briefDigest(0).slice(0, 12),
+    );
+    expect(extracts).toContain(versionIds[0]);
+    expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+    await open.click();
+    const dialog = page.getByRole("dialog");
+    await expect(dialog).toContainText(`${briefSize(0)} B`);
+    const saving = page.waitForEvent("download");
+    await dialog.getByRole("button", { name: "Download" }).first().click();
+    expect(await readFile(await (await saving).path(), "utf8")).toBe(
+      briefText(0),
+    );
+    expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+  },
+);
+
+test("a truncated extract says so", async ({ page }) => {
+  await mockArtifact(page, { hasMore: true });
+  await page.goto(`/tasks/${id}`);
+  const pane = page.getByRole("complementary", {
+    name: "Artifact",
+    exact: true,
+  });
+  await expect(pane.getByRole("status")).toContainText(
+    "Preview truncated. Download the artifact to read all of it.",
+  );
+  await expect(pane.getByRole("region", { name: "Preview" }))
+    .toBeVisible();
+});
+
+test("a brief the server refuses as not matching its record says so in the pane (#446)", async ({ page }) => {
+  await mockArtifact(page);
+  await page.route(
+    /\/v1\/artifact-versions\/[^/]+\/(content|extract)(\?|$)/,
+    (route) =>
+      route.fulfill({
+        status: 409,
+        contentType: "application/problem+json",
+        json: {
+          type: "https://bakery.example/problems/artifact-content-mismatch",
+          title: "ARTIFACT_CONTENT_MISMATCH",
+          detail: "Stubbed ARTIFACT_CONTENT_MISMATCH.",
+          status: 409,
+          code: "ARTIFACT_CONTENT_MISMATCH",
+          requestId: id,
+          traceId: artifactId,
+          retryable: false,
+        },
+      }),
+  );
+  await page.goto(`/tasks/${id}`);
+  const pane = page.getByRole("complementary", {
+    name: "Artifact",
+    exact: true,
+  });
+  await expect(pane.getByText("This file does not match its record"))
+    .toBeVisible();
+  await expect(pane.getByRole("link", { name: "Open", exact: true }))
+    .toBeVisible();
+  await still(page, "task-artifact-pane-refused", pane);
+});
+
+test("an unsupported media type says no preview and never asks for the bytes", async ({ page }) => {
+  const asked: string[] = [];
+  page.on("request", (request) => {
+    if (/\/(extract|content)(\?|$)/.test(request.url())) {
+      asked.push(request.url());
+    }
+  });
+  await mockArtifact(page, { mediaType: "application/zip" });
+  await page.goto(`/tasks/${id}`);
+  const pane = page.getByRole("complementary", {
+    name: "Artifact",
+    exact: true,
+  });
+  // The refusal is the preview's own content: no bytes are shown or asked for.
+  await expect(pane.getByRole("region", { name: "Preview" })).toContainText(
+    "No preview for this kind of file.",
+  );
+  await expect(pane.getByRole("link", { name: "Open", exact: true }))
+    .toBeVisible();
+  expect(asked).toEqual([]);
+});
+
 test("a task with no artifact draws no artifact pane", async ({ page }) => {
   await mockSession(page, { runStatus: "queued", steps: [] });
   await page.goto(`/tasks/${id}`);
@@ -1999,6 +2130,130 @@ async function mockArtifacts(
     },
   );
 }
+
+const briefStepId = stepOf("brief", "completed").id;
+const implementStepId = stepOf("implement", "completed").id;
+
+test("the aside prefers this run's patch over another run-owned artifact type", async ({ page }) => {
+  const patchId = "00000000-0000-4000-8000-000000000040";
+  const brief = {
+    ...artifact,
+    artifactType: "other",
+    currentVersionId: versionIds[1],
+  };
+  const mockPatch = {
+    id: patchId,
+    taskId: id,
+    artifactType: "patch",
+    name: "Implement patch",
+    currentVersionId: "00000000-0000-4000-8000-000000000041",
+    createdAt: "2026-01-01T00:00:04.000Z",
+    updatedAt: "2026-01-01T00:00:05.000Z",
+    version: 1,
+  };
+  await mockArtifacts(page, [
+    {
+      artifact: brief,
+      versions: [artifactVersion(1), artifactVersion(0)],
+    },
+    {
+      artifact: mockPatch,
+      versions: [{
+        id: mockPatch.currentVersionId,
+        artifactId: patchId,
+        revision: 1,
+        runStepId: implementStepId,
+        authorId: "00000000-0000-4000-8000-000000000001",
+        mediaType: "text/x-diff",
+        sizeBytes: 32,
+        sha256: digest("c"),
+        subjectHeadSha: "a".repeat(40),
+        subjectBaseSha: "b".repeat(40),
+        metadata: {},
+        createdAt: "2026-01-01T00:00:04.000Z",
+        updatedAt: "2026-01-01T00:00:04.000Z",
+        version: 1,
+      }],
+    },
+  ]);
+  await page.goto(`/tasks/${id}`);
+  const pane = page.getByRole("complementary", {
+    name: "Artifact",
+    exact: true,
+  });
+  await expect(pane).toBeVisible();
+  await expect(pane.getByRole("heading", { name: "Implement patch" }))
+    .toBeVisible();
+  await expectAsideFacts(pane, digest("c"));
+  await expect(pane.getByRole("heading", { name: "Task brief" }))
+    .toHaveCount(0);
+});
+
+test("the aside shows a run-owned non-patch artifact when the run has no patch", async ({ page }) => {
+  // The progress-phase shape: the brief step published its markdown document,
+  // the implement step has produced nothing yet.
+  const document = {
+    ...artifact,
+    artifactType: "other",
+    currentVersionId: versionIds[1],
+  };
+  await mockArtifacts(page, [
+    {
+      artifact: document,
+      versions: [{
+        id: versionIds[1],
+        artifactId,
+        revision: 1,
+        runStepId: briefStepId,
+        authorId: "00000000-0000-4000-8000-000000000001",
+        mediaType: "text/markdown",
+        sizeBytes: 96,
+        sha256: digest("a"),
+        subjectHeadSha: null,
+        subjectBaseSha: null,
+        metadata: {},
+        createdAt: "2026-01-01T00:00:02.000Z",
+        updatedAt: "2026-01-01T00:00:02.000Z",
+        version: 1,
+      }],
+    },
+  ]);
+  await page.goto(`/tasks/${id}`);
+  const pane = page.getByRole("complementary", {
+    name: "Artifact",
+    exact: true,
+  });
+  await expect(pane.getByRole("heading", { name: "Task brief" })).toBeVisible();
+  await expectAsideFacts(pane, digest("a"));
+});
+
+test("an artifact published outside this run never becomes the aside card", async ({ page }) => {
+  const foreign = {
+    ...artifact,
+    artifactType: "patch",
+    name: "Prior run patch",
+    currentVersionId: versionIds[0],
+  };
+  await mockArtifacts(page, [
+    {
+      artifact: foreign,
+      versions: [{
+        ...artifactVersion(0, "text/x-diff"),
+        // A foreign run's version: no run step of this run published it.
+        runStepId: "00000000-0000-4000-8000-00000000ffff",
+      }],
+    },
+  ]);
+  await page.goto(`/tasks/${id}`);
+  await expect(
+    page.getByLabel("Task artifacts").getByText("Prior run patch"),
+  ).toBeVisible();
+  const pane = page.getByRole("complementary", {
+    name: "Artifact",
+    exact: true,
+  });
+  await expect(pane).toHaveCount(0);
+});
 
 function storedEntry(
   suffix: number,
@@ -3010,6 +3265,211 @@ test("a task with no run still says so when attached files can't be read (#446)"
   ).toBeVisible({ timeout: 20_000 });
 });
 
+test("a transcript log owned by this run never becomes the aside card", async ({ page }) => {
+  const log = {
+    ...artifact,
+    artifactType: "log",
+    name: "output-transcript/session/segment",
+    currentVersionId: versionIds[0],
+  };
+  await mockArtifacts(page, [
+    { artifact: log, versions: [artifactVersion(0, "text/plain")] },
+  ]);
+  await page.goto(`/tasks/${id}`);
+  const pane = page.getByRole("complementary", {
+    name: "Artifact",
+    exact: true,
+  });
+  await expect(pane).toHaveCount(0);
+  await expect(page.getByText("output-transcript/session/segment"))
+    .toHaveCount(0);
+});
+
+test("the aside prefers this run's patch even when it sits on a later page", async ({ page }) => {
+  const patchId = "00000000-0000-4000-8000-000000000040";
+  const brief = {
+    ...artifact,
+    artifactType: "other",
+    currentVersionId: versionIds[1],
+  };
+  const laterPatch = {
+    id: patchId,
+    taskId: id,
+    artifactType: "patch",
+    name: "Implement patch",
+    currentVersionId: "00000000-0000-4000-8000-000000000041",
+    createdAt: "2026-01-01T00:00:04.000Z",
+    updatedAt: "2026-01-01T00:00:05.000Z",
+    version: 1,
+  };
+  await mockArtifacts(page, [
+    {
+      artifact: brief,
+      versions: [artifactVersion(1), artifactVersion(0)],
+    },
+    {
+      artifact: laterPatch,
+      versions: [{
+        id: laterPatch.currentVersionId,
+        artifactId: patchId,
+        revision: 1,
+        runStepId: implementStepId,
+        authorId: "00000000-0000-4000-8000-000000000001",
+        mediaType: "text/x-diff",
+        sizeBytes: 32,
+        sha256: digest("c"),
+        subjectHeadSha: "a".repeat(40),
+        subjectBaseSha: "b".repeat(40),
+        metadata: {},
+        createdAt: "2026-01-01T00:00:04.000Z",
+        updatedAt: "2026-01-01T00:00:04.000Z",
+        version: 1,
+      }],
+    },
+  ], { pageSize: 1 });
+  await page.goto(`/tasks/${id}`);
+  const pane = page.getByRole("complementary", {
+    name: "Artifact",
+    exact: true,
+  });
+  await expect(pane.getByRole("heading", { name: "Implement patch" }))
+    .toBeVisible();
+  await expect(pane.getByRole("heading", { name: "Task brief" }))
+    .toHaveCount(0);
+});
+
+test("the aside prefers this run's patch and never flashes the brief while that page loads", async ({ page }) => {
+  const patchId = "00000000-0000-4000-8000-000000000040";
+  const brief = {
+    ...artifact,
+    artifactType: "other",
+    currentVersionId: versionIds[1],
+  };
+  const laterPatch = {
+    id: patchId,
+    taskId: id,
+    artifactType: "patch",
+    name: "Implement patch",
+    currentVersionId: "00000000-0000-4000-8000-000000000041",
+    createdAt: "2026-01-01T00:00:04.000Z",
+    updatedAt: "2026-01-01T00:00:05.000Z",
+    version: 1,
+  };
+  await mockArtifacts(page, [
+    {
+      artifact: brief,
+      versions: [artifactVersion(1), artifactVersion(0)],
+    },
+    {
+      artifact: laterPatch,
+      versions: [{
+        id: laterPatch.currentVersionId,
+        artifactId: patchId,
+        revision: 1,
+        runStepId: implementStepId,
+        authorId: "00000000-0000-4000-8000-000000000001",
+        mediaType: "text/x-diff",
+        sizeBytes: 32,
+        sha256: digest("c"),
+        subjectHeadSha: "a".repeat(40),
+        subjectBaseSha: "b".repeat(40),
+        metadata: {},
+        createdAt: "2026-01-01T00:00:04.000Z",
+        updatedAt: "2026-01-01T00:00:04.000Z",
+        version: 1,
+      }],
+    },
+  ], { pageSize: 1 });
+  // Registered last, so it runs first: hold the second page back.
+  let requested!: () => void;
+  const secondPageRequested = new Promise<void>((resolve) => {
+    requested = resolve;
+  });
+  await page.route("**/v1/artifacts?*cursor=*", async (route) => {
+    requested();
+    await new Promise((resolve) => setTimeout(resolve, 2500));
+    await route.fallback();
+  });
+  await page.goto(`/tasks/${id}`);
+  const pane = page.getByRole("complementary", {
+    name: "Artifact",
+    exact: true,
+  });
+  await secondPageRequested;
+  // Long enough for the pane to settle on the brief if it wrongly did.
+  await page.waitForTimeout(1000);
+  // One immediate count: `toHaveCount` would retry until the page arrives.
+  expect(await pane.getByText("Task brief", { exact: true }).count()).toBe(0);
+  await expect(pane.getByRole("heading", { name: "Implement patch" }))
+    .toBeVisible();
+  await expect(pane.getByRole("heading", { name: "Task brief" }))
+    .toHaveCount(0);
+});
+
+test("the aside is not empty while a later page may hold this run's patch", async ({ page }) => {
+  const patchId = "00000000-0000-4000-8000-000000000040";
+  const log = {
+    ...artifact,
+    artifactType: "log",
+    name: "output-transcript/session/segment",
+    currentVersionId: versionIds[0],
+  };
+  const laterPatch = {
+    id: patchId,
+    taskId: id,
+    artifactType: "patch",
+    name: "Implement patch",
+    currentVersionId: "00000000-0000-4000-8000-000000000041",
+    createdAt: "2026-01-01T00:00:04.000Z",
+    updatedAt: "2026-01-01T00:00:05.000Z",
+    version: 1,
+  };
+  await mockArtifacts(page, [
+    { artifact: log, versions: [artifactVersion(0, "text/plain")] },
+    {
+      artifact: laterPatch,
+      versions: [{
+        id: laterPatch.currentVersionId,
+        artifactId: patchId,
+        revision: 1,
+        runStepId: implementStepId,
+        authorId: "00000000-0000-4000-8000-000000000001",
+        mediaType: "text/x-diff",
+        sizeBytes: 32,
+        sha256: digest("c"),
+        subjectHeadSha: "a".repeat(40),
+        subjectBaseSha: "b".repeat(40),
+        metadata: {},
+        createdAt: "2026-01-01T00:00:04.000Z",
+        updatedAt: "2026-01-01T00:00:04.000Z",
+        version: 1,
+      }],
+    },
+  ], { pageSize: 1 });
+  let requested!: () => void;
+  const secondPageRequested = new Promise<void>((resolve) => {
+    requested = resolve;
+  });
+  await page.route("**/v1/artifacts?*cursor=*", async (route) => {
+    requested();
+    await new Promise((resolve) => setTimeout(resolve, 2500));
+    await route.fallback();
+  });
+  await page.goto(`/tasks/${id}`);
+  const pane = page.getByRole("complementary", {
+    name: "Artifact",
+    exact: true,
+  });
+  await secondPageRequested;
+  await page.waitForTimeout(1000);
+  // One immediate count: `toHaveCount` would retry until the page arrives.
+  expect(
+    await pane.getByText("This run has published no artifact yet.").count(),
+  ).toBe(0);
+  await expect(pane.getByRole("heading", { name: "Implement patch" }))
+    .toBeVisible();
+});
+
 for (const locale of ["en", "en-XA", "ar-XB"]) {
   test(`session detail supports dark reduced-motion ${locale} at 320px`, async ({ page }) => {
     await page.addInitScript((value) => {
@@ -3041,6 +3501,21 @@ for (const locale of ["en", "en-XA", "ar-XB"]) {
     );
     await expect(page.locator('[data-ui-component="runTimeline"]'))
       .toBeVisible();
+    const pane = page.locator('[data-ui-component="artifactPane"]');
+    await expectAsideFacts(pane, briefDigest(1, "application/json"));
+    // At 320 px the Fingerprint name, its info icon and the value never overlap,
+    // whatever the locale's name is.
+    const fingerprint = pane.getByTestId("artifact-fingerprint-row");
+    const icon = (await fingerprint.locator(".ui-help-tip .ui-icon").first()
+      .boundingBox())!;
+    const value = (await fingerprint.locator('[data-ui-component="dataText"]')
+      .first().boundingBox())!;
+    expect(
+      icon.x < value.x + value.width && value.x < icon.x + icon.width &&
+        icon.y < value.y + value.height && value.y < icon.y + icon.height,
+    ).toBe(false);
+    await expect(pane.locator("pre")).toHaveAttribute("dir", "ltr");
+    await expect(pane.locator("pre")).toHaveCSS("direction", "ltr");
     expect(
       await page.evaluate(() =>
         document.documentElement.scrollWidth <=
@@ -3048,6 +3523,38 @@ for (const locale of ["en", "en-XA", "ar-XB"]) {
       ),
     ).toBe(true);
     expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+  });
+}
+
+// The artifact Details, open, as a still: desktop and phone, light and dark, in a
+// left-to-right and a right-to-left locale. Written only when stills are asked for.
+for (
+  const [locale, narrow] of [["en", null], ["ar-XB", null], [
+    "ar-XB",
+    320,
+  ]] as const
+) {
+  test(`still: the artifact details open, ${locale}${narrow ? ` at ${narrow}` : ""}`, async ({ page }) => {
+    if (narrow) await page.setViewportSize({ width: narrow, height: 800 });
+    await page.addInitScript((value) => {
+      Object.defineProperty(navigator, "languages", {
+        configurable: true,
+        value: [value],
+      });
+    }, locale);
+    await mockUserPreferences(page, {
+      effectiveLocale: locale,
+      direction: locale === "ar-XB" ? "rtl" : "ltr",
+    });
+    await mockArtifact(page, { mediaType: "application/json" });
+    await page.goto(`/tasks/${id}`);
+    const pane = page.locator('[data-ui-component="artifactPane"]');
+    await expectAsideFacts(pane, briefDigest(1, "application/json"));
+    await still(
+      page,
+      `artifact-details-${locale}${narrow ? `-${narrow}` : ""}`,
+      pane,
+    );
   });
 }
 
@@ -3085,48 +3592,6 @@ test("the Artifacts tab shows an older version of a file and downloads that vers
   await viewer.getByRole("button", { name: "Show latest" }).click();
   await expect(viewer.getByRole("heading", { name: "Checks" })).toBeVisible();
 });
-
-test(
-  "the artifact pane previews the current version as inert text with a safe link",
-  async ({ page }) => {
-    const { contents } = await mockArtifact(page);
-    await page.goto(`/tasks/${id}`);
-    await page.getByRole("button", { name: "Artifacts" }).first().click();
-    const list = page.getByRole("list", { name: "Files from this task" });
-    await list.getByRole("button").first().click();
-    const viewer = page.locator('[data-ui-region="tool-artifacts-viewer"]');
-    await expect(viewer).toBeVisible();
-    await expect(viewer.getByRole("combobox", { name: "Version" }))
-      .toHaveValue(versionIds[1]);
-    await expect(viewer).toContainText("Brief v2");
-    await expect(viewer).toContainText("<script>alert(1)</script>");
-    await expect(viewer.locator("script")).toHaveCount(0);
-    const open = viewer.getByRole("link", { name: "Open full page" });
-    await expect(open).toHaveAttribute(
-      "href",
-      new RegExp(`/tasks/${id}/artifacts/${artifactId}`),
-    );
-    const download = viewer.getByRole("button", { name: "Download" });
-    expect((await open.boundingBox())!.height).toBe(
-      (await download.boundingBox())!.height,
-    );
-    await viewer.getByRole("combobox", { name: "Version" }).selectOption(
-      versionIds[0],
-    );
-    await expect(viewer).toContainText("Brief v1");
-    expect(contents).toContain(versionIds[0]);
-    expect(
-      (await new AxeBuilder({ page }).include(
-        '[data-ui-region="tool-artifacts-viewer"]',
-      ).analyze()).violations,
-    ).toEqual([]);
-    const saving = page.waitForEvent("download");
-    await download.click();
-    expect(await readFile(await (await saving).path(), "utf8")).toBe(
-      briefText(0),
-    );
-  },
-);
 
 test("Changes follows the agent's edits while the run works and says so", async ({ page }) => {
   await mockSession(page, {
