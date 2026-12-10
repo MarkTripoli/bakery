@@ -88,7 +88,11 @@ test("on a phone a floating message never hides the last step's +", async ({ pag
     await page.mouse.wheel(0, 4000);
     const add = (await lastAdd.boundingBox())!;
     const shown = (await message.boundingBox())!;
-    return add.y + add.height <= shown.y;
+    const clear = add.y + add.height <= shown.y ||
+      add.y >= shown.y + shown.height;
+    const inView = add.y >= 0 &&
+      add.y + add.height <= page.viewportSize()!.height;
+    return clear && inView;
   }).toBe(true);
   await still(page, "editor-toast-room");
 });
@@ -115,9 +119,7 @@ test("a version's code opens in a read-only editor with its text highlighted", a
     { id: "research", uses: "rpi.research" },
     { id: "brief", uses: "task.brief" },
   ]);
-  if (page.viewportSize()!.width < 744) {
-    await page.getByRole("button", { name: "More", exact: true }).click();
-  }
+  await page.getByRole("button", { name: "More", exact: true }).click();
   await page.getByRole("button", { name: "View as code" }).first().click();
   const code = page.getByTestId("workflow-code");
   await expect(code).toBeVisible();
@@ -242,6 +244,8 @@ test("typing after a delete takes the Undo offer away and keeps the words", asyn
   await page.keyboard.press("Delete");
   await expect(offer).toBeVisible();
   await block(page, "ask").click();
+  const bar = page.getByTestId("editor-step-bar");
+  if (await bar.isVisible()) await bar.click();
   const question = page.getByRole("textbox", { name: /What you are asking/ });
   await question.pressSequentially("Ship it today?");
   await expect(offer).toHaveCount(0);
@@ -264,16 +268,19 @@ test("an undo by key also takes the Undo offer away", async ({ page }) => {
   await expect.poll(saved).toEqual(["research", "implement", "review"]);
 });
 
-test("at 430 wide an open step goes under the list instead of squeezing it", async ({ page }) => {
+test("at 430 wide the step opens from a bar under the list instead of squeezing it", async ({ page }) => {
   await page.setViewportSize({ width: 430, height: 844 });
   await editor(page, [...STEPS, { id: "ask", uses: "human.approval" }]);
   await block(page, "ask").click();
-  const panel = page.getByRole("complementary", { name: "The selected step" });
-  await expect(panel).toBeVisible();
   const card = (await page.locator("[data-card='ask']").boundingBox())!;
-  const open = (await panel.boundingBox())!;
+  const bar = page.getByTestId("editor-step-bar");
+  await expect(bar).toHaveText("Step · Ask a person");
+  const barBox = (await bar.boundingBox())!;
   expect(card.width).toBeGreaterThan(300);
-  expect(open.y).toBeGreaterThan(card.y + card.height);
+  expect(barBox.y).toBeGreaterThan(card.y + card.height);
+  await bar.click();
+  await expect(page.getByRole("dialog", { name: "Ask a person" }))
+    .toBeVisible();
 });
 
 test("offline, the change is kept and saved when the connection returns", async ({ page, context }) => {

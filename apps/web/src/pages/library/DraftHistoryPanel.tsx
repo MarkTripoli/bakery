@@ -10,7 +10,6 @@ import {
 } from "../../api/query.ts";
 import { isConflictFailure } from "../../app/async-state.ts";
 import type { MessageKey } from "@bakery/i18n";
-import { useShellViewport } from "../../app/responsive.ts";
 import { useProtectedScope } from "../../app/query-scope-context.tsx";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
 import { OfflineRead, waitsForConnection } from "../../shell/offline-read.tsx";
@@ -19,6 +18,7 @@ import {
   type HistoryEntry,
   type StepChange,
 } from "./draft-history-state.ts";
+import { EditorPanel } from "./EditorPanel.tsx";
 import { changedWhen } from "./skills-state.ts";
 import { stepName } from "./workflow-state.ts";
 
@@ -39,7 +39,6 @@ export function DraftHistoryPanel(
   const api = useBakeryApi();
   const scope = useProtectedScope();
   const { translate, locale, timeZone } = useI18n();
-  const phone = useShellViewport() === "phone";
   const navigate = useNavigate();
   const say = (name: HistoryName, values?: Record<string, string | number>) =>
     translate(`${KEY}.${name}` as const, values);
@@ -165,7 +164,6 @@ export function DraftHistoryPanel(
       {say("close")}
     </UI.Button>
   );
-  const title = <UI.Text variant="strong">{say("title")}</UI.Text>;
 
   const content = (
     <UI.Stack gap="standard">
@@ -285,29 +283,15 @@ export function DraftHistoryPanel(
     </UI.Stack>
   );
 
-  return phone
-    ? (
-      <UI.InspectorPanel
-        id="editor-draft-history"
-        label={say("title")}
-        variant="sections"
-      >
-        <UI.Stack gap="standard">
-          {title}
-          {content}
-          {closeButton}
-        </UI.Stack>
-      </UI.InspectorPanel>
-    )
-    : (
-      <UI.InspectorPanel
-        id="editor-draft-history"
-        label={say("title")}
-        variant="column"
-        header={title}
-        footer={closeButton}
-      >
-        {content}
-      </UI.InspectorPanel>
-    );
+  return (
+    <EditorPanel
+      hideable={false}
+      id="editor-draft-history"
+      label={say("title")}
+      title={say("title")}
+      footer={closeButton}
+    >
+      {content}
+    </EditorPanel>
+  );
 }

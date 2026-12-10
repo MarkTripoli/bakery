@@ -49,6 +49,7 @@ export type WorkflowCanvasProps = Readonly<{
   renderBlock: (block: CanvasBlock) => ReactNode;
   renderAdd: (block: CanvasBlock) => ReactNode;
   selectedId: string | null;
+  onClear?: (() => void) | undefined;
   labels: Readonly<
     { canvas: string; zoomIn: string; zoomOut: string; fit: string }
   >;
@@ -386,6 +387,7 @@ function Surface(props: WorkflowCanvasProps) {
           nodesDraggable={false}
           nodesFocusable={false}
           onNodeClick={ignoreNodeClick}
+          onPaneClick={props.onClear}
           onMove={(event, moved) => {
             if (event !== null && moved.zoom !== rest.current?.applied) {
               keepZoom();
