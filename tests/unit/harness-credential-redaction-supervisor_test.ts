@@ -1,4 +1,9 @@
-import { assert, assertEquals, assertFalse } from "../helpers/assert.ts";
+import {
+  assert,
+  assertEquals,
+  assertFalse,
+  assertMatch,
+} from "../helpers/assert.ts";
 import { publicationAuthorityForAssignment } from "../../apps/worker/src/supervisor-recovery.ts";
 import { WorkerApiClient } from "../../apps/worker/src/client.ts";
 import { RegistrationStore } from "../../apps/worker/src/registration.ts";
@@ -253,11 +258,21 @@ test("an executor failure reports and logs only an upper case error code", async
     coded.detail,
     "The worker executor failed: HARNESS_CREDENTIAL_SECRETS_TOO_LARGE.",
   );
-  assertEquals(coded.logged.map((line) => JSON.parse(line)), [{
-    component: "worker-supervisor",
-    event: "executor_failed",
-    code: "HARNESS_CREDENTIAL_SECRETS_TOO_LARGE",
-  }]);
+  assertEquals(coded.logged.length, 1);
+  assertEquals(
+    {
+      ...JSON.parse(coded.logged[0]!),
+      errorSite: undefined,
+    },
+    {
+      component: "worker-supervisor",
+      event: "executor_failed",
+      action: "harness.implement",
+      code: "HARNESS_CREDENTIAL_SECRETS_TOO_LARGE",
+      errorName: "Error",
+      errorSite: undefined,
+    },
+  );
 
   for (
     const message of [
@@ -268,7 +283,13 @@ test("an executor failure reports and logs only an upper case error code", async
   ) {
     const withheld = await failureReport(message);
     assertEquals(withheld.detail, "The worker executor failed.");
-    assertEquals(withheld.logged, []);
+    assertEquals(withheld.logged.length, 1);
+    const line = JSON.parse(withheld.logged[0]!);
+    assertEquals(line.code, undefined);
+    assertEquals(line.errorName, "Error");
+    assertMatch(line.errorSite, /^[\w.$ -]*[\w.-]+:\d+$/);
+    assertFalse(withheld.logged[0]!.includes(TOKEN));
+    assertFalse(withheld.logged[0]!.includes(message));
   }
 });
 
