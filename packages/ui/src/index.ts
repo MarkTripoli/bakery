@@ -205,6 +205,7 @@ export * from "./molecules/OneTimeCodeInput.tsx";
 export * from "./molecules/PasswordInput.tsx";
 export * from "./molecules/Popover.tsx";
 export * from "./molecules/PresetOption.tsx";
+export * from "./molecules/PresetTiles.tsx";
 export * from "./molecules/QrCode.tsx";
 export * from "./molecules/QrSetup.tsx";
 export * from "./molecules/RecoveryCodes.tsx";

@@ -9,6 +9,7 @@ import {
   type Route,
 } from "@playwright/test";
 import { canvasSettled } from "./canvas-settled.ts";
+import { scrollTallestPane, settleForShot } from "./stills.ts";
 import { spawnServerScript } from "./script-runner.ts";
 
 /**
@@ -175,13 +176,31 @@ export async function shot(
         }
       });
     }
+    if (!options.windowOnly) await settleForShot(page);
+    else await page.mouse.move(size.width - 1, 0);
     await canvasSettled(page);
+    const wholePage = !options.windowOnly &&
+      (viewport === "mobile" || process.env.BAKERY_STILLS_WINDOW !== "1");
     await page.screenshot({
       path: join(evidenceDirectory, `${name}--${viewport}.png`),
-      fullPage: !options.windowOnly,
+      fullPage: wholePage,
       mask,
       maskColor: "#9ca3af",
     });
+    if (
+      !options.windowOnly && viewport === "desktop" &&
+      process.env.BAKERY_STILLS_WINDOW === "1"
+    ) {
+      const scrolled = await scrollTallestPane(page);
+      if (scrolled) {
+        await canvasSettled(page);
+        await page.screenshot({
+          path: join(evidenceDirectory, `${name}-scrolled--desktop.png`),
+          mask,
+          maskColor: "#9ca3af",
+        });
+      }
+    }
   }
   if (original) await page.setViewportSize(original);
 }
