@@ -10276,7 +10276,6 @@
   "library.workflow.new.start": "⟦Šŧàŕŧ ƒŕôɱ ŧ⟧",
   "library.workflow.new.note": "⟦Ïŧ šŧàŕŧš àš à ðŕàƒŧ ƒŕôɱ ŧĥë ƀûïļŧ-ïñ ŵôŕķƒļôŵ ÿôû çĥôôšë. Ïŧ ïš ñôŧ ûšëð ûñŧïļ ÿôû þûƀļïšĥ ïŧ. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧ⟧",
   "library.workflow.new.submit": "⟦Çŕëàŧë ŵôŕķƒļôŵ ŧëš⟧",
-  "library.skills.addSkill": "⟦Àðð šķïļļ ŧ⟧",
   "notifications.undo.doneRead": "⟦Ŕëšŧôŕëð {count, plural, one {# notification} other {# notifications}} ŧô ŕëàð. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧŧ⟧",
   "notifications.row.select": "⟦Šëļëçŧ: {title} ŧëš⟧",
   "notifications.row.waiting": "⟦Ŵàïŧïñĝ ƒôŕ ÿôû ŧëš⟧",
@@ -10321,5 +10320,6 @@
   "files.error": "⟦Çàñ'ŧ ļôàð ŧĥïš ƒôļðëŕ ŧëšŧŧ⟧",
   "files.preview.error": "⟦Çàñ'ŧ ļôàð ŧĥë þŕëṽïëŵ ŧëšŧŧ⟧",
   "files.action.open": "⟦Ôþëñ ïñ ŧàšķ ŧë⟧",
-  "files.back": "⟦{name}…⟧"
+  "files.back": "⟦{name}…⟧",
+  "library.skill.lead": "⟦Ṽëŕšïôñ {number} · ëðïŧëð {date} ŧëšŧ çôþÿ⟧"
 }
