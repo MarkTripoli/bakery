@@ -14,6 +14,7 @@
 import type { ProviderWebModule } from "@bakery/integration-sdk/web";
 import type { ProviderManifest } from "@bakery/integration-sdk/provider";
 import { linearWebProvider } from "@bakery/integration-linear/web";
+import { jiraWebProvider } from "@bakery/integration-jira/web";
 import { slackWebProvider } from "@bakery/integration-slack/web";
 
 /** Every provider the web tier can render, one entry each. */
@@ -21,6 +22,7 @@ export const WEB_PROVIDERS = Object.freeze(
   [
     linearWebProvider,
     slackWebProvider,
+    jiraWebProvider,
   ] as const satisfies readonly ProviderWebModule<ProviderManifest>[],
 );
 
