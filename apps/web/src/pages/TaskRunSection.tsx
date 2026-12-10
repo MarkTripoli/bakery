@@ -287,8 +287,12 @@ export function TaskRunSection(
     startFresh,
   }: {
     content?: boolean;
-    startRun?: ReactNode;
-    startFresh?: { branch: string | undefined; form: ReactNode };
+    startRun?: (cancel: () => void) => ReactNode;
+    startFresh?: {
+      branch: string | undefined;
+      loading: boolean;
+      form: (cancel: () => void) => ReactNode;
+    };
     onReviewStep?: () => void;
     taskId: string;
     runId: string;
@@ -326,13 +330,19 @@ export function TaskRunSection(
   const fixesSetup = mayStartRuns &&
     access.data?.capabilities.includes("workflow:manage") === true;
   const [outputStepId, setOutputStepId] = useState<string | null>(null);
-  const [restarting, setRestarting] = useState(false);
-  const [fresh, setFresh] = useState<"idle" | "confirming" | "form">("idle");
-  useEffect(() => {
-    if (fresh === "confirming") {
-      document.getElementById("start-fresh-confirm")?.focus();
-    }
-  }, [fresh]);
+  const [opened, setOpened] = useState<"new" | "fresh" | null>(null);
+  const openForm = (kind: "new" | "fresh") => {
+    setOpened(kind);
+    focusAfterPaint(() =>
+      document.querySelector<HTMLElement>('[data-ui-region="start-run"] h2')
+    );
+  };
+  const closeForm = (kind: "new" | "fresh") => {
+    setOpened(null);
+    focusAfterPaint(() =>
+      document.querySelector<HTMLElement>(`[data-start="${kind}"]`)
+    );
+  };
   const [changed, setChanged] = useState<
     { readonly runId: string; readonly files: number } | null
   >(null);
@@ -634,64 +644,49 @@ export function TaskRunSection(
   const freshLabel = startFresh?.branch === undefined
     ? t("tasks.run.fresh.actionDefault")
     : t("tasks.run.fresh.action", { branch: startFresh.branch });
+  const actionsUnknown = (activeRun && steps.isPending) ||
+    startFresh?.loading === true;
   const restartOffer = startRun === undefined || runOfferingTries === runId
     ? null
     : (
       <>
-        {offersFresh && fresh === "idle" && !restarting
-          ? (
-            <UI.Text variant="muted" data-fresh="reason">
-              {t("tasks.run.fresh.reason")}
-            </UI.Text>
-          )
-          : null}
-        {fresh === "idle" || !offersFresh
-          ? (
-            <UI.Inline variant={offersFresh ? "stack" : "flow"}>
-              <UI.Button
-                variant={offersFresh ? "primary" : "secondary"}
-                disabled={restarting}
-                onClick={() => setRestarting(true)}
-              >
-                {t("tasks.run.startNew")}
-              </UI.Button>
+        {opened === null
+          ? actionsUnknown ? <UI.Skeleton shape="control" /> : (
+            <>
               {offersFresh
                 ? (
-                  <UI.Button
-                    variant="secondary"
-                    data-fresh="offer"
-                    disabled={restarting}
-                    onClick={() => setFresh("confirming")}
-                  >
-                    {freshLabel}
-                  </UI.Button>
+                  <UI.Text variant="muted" data-fresh="reason">
+                    {t("tasks.run.fresh.reason")}
+                  </UI.Text>
                 )
                 : null}
-            </UI.Inline>
-          )
-          : null}
-        {restarting ? startRun : null}
-        {offersFresh && fresh === "confirming"
-          ? (
-            <UI.Stack
-              data-fresh="confirm"
-              gap="compact"
-              id="start-fresh-confirm"
-              tabIndex={-1}
-            >
-              <UI.Text>{t("tasks.run.fresh.confirm")}</UI.Text>
-              <UI.Inline variant="stack">
-                <UI.Button variant="primary" onClick={() => setFresh("form")}>
-                  {t("tasks.run.fresh.confirmAction")}
+              <UI.Inline variant={offersFresh ? "stack" : "flow"}>
+                <UI.Button
+                  data-start="new"
+                  variant={offersFresh ? "primary" : "secondary"}
+                  onClick={() => openForm("new")}
+                >
+                  {t("tasks.run.startNew")}
                 </UI.Button>
-                <UI.Button variant="secondary" onClick={() => setFresh("idle")}>
-                  {t("tasks.run.fresh.keep")}
-                </UI.Button>
+                {offersFresh
+                  ? (
+                    <UI.Button
+                      variant="secondary"
+                      data-start="fresh"
+                      onClick={() => openForm("fresh")}
+                    >
+                      {freshLabel}
+                    </UI.Button>
+                  )
+                  : null}
               </UI.Inline>
-            </UI.Stack>
+            </>
           )
           : null}
-        {offersFresh && fresh === "form" ? startFresh.form : null}
+        {opened === "new" ? startRun(() => closeForm("new")) : null}
+        {opened === "fresh" && startFresh !== undefined
+          ? startFresh.form(() => closeForm("fresh"))
+          : null}
       </>
     );
   const runLine = (() => {

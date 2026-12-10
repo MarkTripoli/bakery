@@ -88,23 +88,12 @@ export type AdmittedRepositoryProfile = RepositoryExecutionPins & {
 };
 
 // Identical canonical JSON convention to profile/observation publication.
-/**
- * Root keys a job's stored input carries that the run snapshot does not derive:
- * the repository profile frozen at admission, the notes left for the step
- * before it started (#412), and the start-fresh request a coding step carries
- * from the run (#1423), which the server adds once at admission.
- */
 const ADMISSION_ADDED_ROOT_KEYS: readonly string[] = [
   "repositoryProfile",
   "stepNotes",
   "startFresh",
 ];
 
-/**
- * True when a job asks to start fresh exactly when its run did and the job is
- * a coding step, so an edited job cannot make a worker reset a machine's copy
- * the run never asked to reset.
- */
 function startFreshMatchesRun(
   input: Record<string, unknown>,
   snapshot: { startFresh?: unknown },

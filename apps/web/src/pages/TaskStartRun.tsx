@@ -84,10 +84,11 @@ function isListed<Table extends object>(
  * a retry after an unknown outcome replays the same key and body.
  */
 export function TaskStartRun(
-  { task, previousRun = false, startFresh }: {
+  { task, previousRun = false, startFresh, onCancel }: {
     task: TaskResponse;
     previousRun?: boolean;
     startFresh?: { branch: string | undefined };
+    onCancel?: () => void;
   },
 ) {
   const api = useBakeryApi();
@@ -473,17 +474,28 @@ export function TaskStartRun(
           </UI.Button>
         )
         : (
-          <UI.Button
-            aria-describedby={reasons.length > 0 ? setupId : undefined}
-            disabled={phase === "submitting" || spendPending}
-            loading={phase === "submitting"}
-            onClick={start}
-            variant="primary"
-          >
-            {phase === "submitting"
-              ? t("tasks.startRun.starting")
-              : t("tasks.startRun.action")}
-          </UI.Button>
+          <UI.Inline variant="stack">
+            <UI.Button
+              aria-describedby={reasons.length > 0 ? setupId : undefined}
+              disabled={phase === "submitting" || spendPending}
+              loading={phase === "submitting"}
+              onClick={start}
+              variant="primary"
+            >
+              {phase === "submitting"
+                ? t("tasks.startRun.starting")
+                : t("tasks.startRun.action")}
+            </UI.Button>
+            {onCancel === undefined ? null : (
+              <UI.Button
+                disabled={phase === "submitting"}
+                onClick={onCancel}
+                variant="secondary"
+              >
+                {t("tasks.startRun.cancel")}
+              </UI.Button>
+            )}
+          </UI.Inline>
         )}
     </UI.Stack>
   );

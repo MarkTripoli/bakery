@@ -400,9 +400,10 @@ const failedRun = (
 const offer = (page: Page) =>
   page.getByRole("button", { name: /^Start fresh from/ });
 
-const confirm = (page: Page) => page.locator('[data-fresh="confirm"]');
-
 const RUN_WRITE = ["run:write"];
+
+const FRESH_LINE =
+  "This run starts from main. Bakery first removes the earlier change from the machine's copy. Nothing in the repository changes.";
 
 test("offers to start fresh when the machine's copy holds the last run's change", async ({ page }) => {
   await open(page, failedRun(COMMITTED), RUN_WRITE);
@@ -429,21 +430,43 @@ test("offers nothing to someone who may not start runs", async ({ page }) => {
   await expect(offer(page)).toHaveCount(0);
 });
 
-test("asks before removing the change, and Keep it returns to the actions", async ({ page }) => {
+const formHeading = (page: Page) =>
+  page.getByRole("heading", { name: "Start a run" });
+
+test("Start fresh from main opens the run form with focus on its heading, and Cancel returns to the offer", async ({ page }) => {
   await open(page, failedRun(COMMITTED), RUN_WRITE);
-  await offer(page).click();
-  await expect(confirm(page)).toBeFocused();
-  await expect(confirm(page)).toContainText(
-    "This removes the earlier change from the machine's copy. Nothing in the repository changes.",
-  );
+  await offer(page).focus();
+  await page.keyboard.press("Enter");
+  await expect(formHeading(page)).toBeFocused();
+  await expect(page.getByText(FRESH_LINE)).toBeVisible();
   await expect(offer(page)).toHaveCount(0);
-  await still(page, "start-fresh-confirm");
-  await page.getByRole("button", { name: "Keep it" }).click();
-  await expect(confirm(page)).toHaveCount(0);
-  await expect(offer(page)).toBeVisible();
+  await still(page, "start-fresh-form");
+  await page.getByRole("button", { name: "Cancel" }).click();
+  await expect(offer(page)).toBeFocused();
+  await expect(formHeading(page)).toHaveCount(0);
 });
 
-test("Start fresh opens the run form and the run asks for a fresh start", async ({ page }) => {
+test("the action row waits for the steps instead of flashing", async ({ page }) => {
+  const world = failedRun(COMMITTED);
+  await open(page, world, RUN_WRITE);
+  let release!: () => void;
+  const held = new Promise<void>((resolve) => release = resolve);
+  await page.route(`**/v1/runs/${RUN.runId}/steps*`, async (route) => {
+    await held;
+    return route.fulfill({ json: pageOf(world.steps) });
+  });
+  await page.reload();
+  await expect(page.getByRole("heading", { name: "Current run" }))
+    .toBeVisible();
+  await expect(page.getByRole("button", { name: "Start a new run" }))
+    .toHaveCount(0);
+  release();
+  await expect(offer(page)).toBeVisible();
+  await expect(page.getByRole("button", { name: "Start a new run" }))
+    .toBeVisible();
+});
+
+test("Start fresh from main starts the run asking for a fresh start", async ({ page }) => {
   await open(page, failedRun(COMMITTED), RUN_WRITE);
   const started: unknown[] = [];
   let release!: () => void;
@@ -463,13 +486,6 @@ test("Start fresh opens the run form and the run asks for a fresh start", async 
     });
   });
   await offer(page).click();
-  await page.getByRole("button", { name: "Start fresh", exact: true }).click();
-  await expect(
-    page.getByText("This run starts from main, without the earlier change", {
-      exact: false,
-    }),
-  ).toBeVisible();
-  await still(page, "start-fresh-form");
   await page.getByRole("combobox", { name: /^Workflow/ }).selectOption({
     index: 1,
   });
@@ -501,7 +517,11 @@ test("a plain Start a new run does not ask for a fresh start", async ({ page }) 
       },
     });
   });
-  await page.getByRole("button", { name: "Start a new run" }).click();
+  const startNew = page.getByRole("button", { name: "Start a new run" });
+  await startNew.click();
+  await page.getByRole("button", { name: "Cancel" }).click();
+  await expect(startNew).toBeFocused();
+  await startNew.click();
   await page.getByRole("combobox", { name: /^Workflow/ }).selectOption({
     index: 1,
   });
@@ -517,9 +537,9 @@ test("a refused clear says why and the offer comes back", async ({ page }) => {
     RUN_WRITE,
   );
   await expect(
-    page.getByText("Bakery couldn't clear the machine's copy.", {
-      exact: false,
-    }),
+    page.getByText(
+      "Bakery couldn't clear the machine's copy, because it doesn't have the commit this run starts from. Fetch the repository on that machine, then start fresh again.",
+    ),
   ).toBeVisible();
   await expect(offer(page)).toBeVisible();
   await still(page, "start-fresh-refused");

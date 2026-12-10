@@ -488,14 +488,23 @@ function TaskLiveReads(
       <TaskRunSection
         key={runId}
         content={isContentTask(task)}
-        startRun={<TaskStartRun key={task.id} task={task} previousRun />}
+        startRun={(onCancel) => (
+          <TaskStartRun
+            key={task.id}
+            task={task}
+            previousRun
+            onCancel={onCancel}
+          />
+        )}
         startFresh={task.repositoryId === null ? undefined : {
           branch: defaultBranch,
-          form: (
+          loading: repositories.isLoading,
+          form: (onCancel) => (
             <TaskStartRun
               key={task.id}
               task={task}
               previousRun
+              onCancel={onCancel}
               startFresh={{ branch: defaultBranch }}
             />
           ),
