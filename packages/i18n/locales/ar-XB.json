@@ -2795,7 +2795,6 @@
   "library.workflow.versions.published": "⟪Published⟫",
   "library.workflow.versions.row": "⟪Version {version}⟫",
   "library.workflow.versions.view": "⟪View⟫",
-  "library.workflow.versions.shown": "⟪Shown above⟫",
   "library.workflow.versions.created": "⟪Created {date}⟫",
   "library.workflow.versions.changed": "⟪Changed {date}⟫",
   "library.workflow.versions.viewNamed": "⟪View version {version}⟫",
@@ -10359,5 +10358,7 @@
   "tasks.conversation.brief.referenceMissing": "⟪(reference)⟫",
   "tasks.conversation.brief.referencesFailed": "⟪The links and tags in this brief did not load, so it cannot be edited yet.⟫",
   "tasks.conversation.brief.unavailable": "⟪Unavailable⟫",
-  "library.skill.lead": "⟪Version {number} · edited {date}⟫"
+  "library.skill.lead": "⟪Version {number} · edited {date}⟫",
+  "library.evaluation.filter.show": "⟪Show: {choice}⟫",
+  "library.workflow.versions.shown": "⟪Shown on this page⟫"
 }

@@ -1027,7 +1027,7 @@ export function SkillPage({ skillId }: { readonly skillId: string }) {
     return (
       <>
         {breadcrumbs}
-        <UI.SettingsContent data-testid="skill-page">
+        <UI.SettingsContent data-testid="skill-page" variant="wide">
           {heading}
           <LoadingArea page>
             <UI.Stack gap="standard" aria-busy="true">
@@ -1049,7 +1049,7 @@ export function SkillPage({ skillId }: { readonly skillId: string }) {
     return (
       <>
         {breadcrumbs}
-        <UI.SettingsContent data-testid="skill-page">
+        <UI.SettingsContent data-testid="skill-page" variant="wide">
           {heading}
           {refused
             ? <NoAccess page={translate("library.title")} />
@@ -1095,7 +1095,7 @@ export function SkillPage({ skillId }: { readonly skillId: string }) {
   return (
     <>
       {breadcrumbs}
-      <UI.SettingsContent data-testid="skill-page">
+      <UI.SettingsContent data-testid="skill-page" variant="wide">
         <SkillToast />
         <SkillView key={skill.id} skill={skill} />
       </UI.SettingsContent>

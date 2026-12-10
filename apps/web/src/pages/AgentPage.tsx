@@ -18,7 +18,6 @@ import { leaveDeadEnd } from "../app/dead-end.ts";
 import { focusAfterPaint } from "../app/focus.ts";
 import { useProtectedScope } from "../app/query-scope-context.tsx";
 import { useRestoreOrganizationScope } from "../app/restore-organization.ts";
-import { useShellViewport } from "../app/responsive.ts";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 import { NoAccess, useAccessRefusal } from "../app/no-access.tsx";
 import { ShellSlot } from "../shell/shell-slots.tsx";
@@ -64,7 +63,6 @@ export function AgentPage({ agentId }: { readonly agentId: string }) {
   const queryClient = useQueryClient();
   const { translate, locale, timeZone } = useI18n();
   useRestoreOrganizationScope();
-  const phone = useShellViewport() === "phone";
   const offline = useConnectivity() === "offline";
   const access = useQuery(effectiveAccessQueryOptions(api, scope));
   const canManage = access.data?.role === "admin";
@@ -168,7 +166,8 @@ export function AgentPage({ agentId }: { readonly agentId: string }) {
   const versionsRegion = (id: string, title: string) =>
     versions.isPending
       ? (
-        <UI.ListSection flush data-testid={id} title={title} variant="list">
+        <UI.Panel data-testid={id}>
+          <UI.PanelHead title={title} />
           <LoadingArea>
             <UI.Stack
               aria-busy="true"
@@ -181,11 +180,12 @@ export function AgentPage({ agentId }: { readonly agentId: string }) {
               <UI.Skeleton shape="row" />
             </UI.Stack>
           </LoadingArea>
-        </UI.ListSection>
+        </UI.Panel>
       )
       : versions.isError
       ? (
-        <UI.ListSection flush data-testid={id} title={title} variant="list">
+        <UI.Panel data-testid={id}>
+          <UI.PanelHead title={title} />
           <UI.ErrorState
             title={translate(
               (asyncKindForError(versions.error) === "offline"
@@ -206,7 +206,7 @@ export function AgentPage({ agentId }: { readonly agentId: string }) {
               </UI.Button>
             }
           />
-        </UI.ListSection>
+        </UI.Panel>
       )
       : null;
   const current = agent.data;
@@ -371,7 +371,7 @@ export function AgentPage({ agentId }: { readonly agentId: string }) {
     return (
       <>
         {breadcrumbs}
-        <UI.SettingsContent data-testid="agent-page">
+        <UI.SettingsContent data-testid="agent-page" variant="wide">
           {heading}
           <LoadingArea page>
             <UI.Stack gap="standard" aria-busy="true">
@@ -390,7 +390,7 @@ export function AgentPage({ agentId }: { readonly agentId: string }) {
     return (
       <>
         {breadcrumbs}
-        <UI.SettingsContent data-testid="agent-page">
+        <UI.SettingsContent data-testid="agent-page" variant="wide">
           {heading}
           {notFound
             ? (
@@ -467,62 +467,59 @@ export function AgentPage({ agentId }: { readonly agentId: string }) {
       },
     ]
     : [];
-  const moreMenu = menuItems.length === 0
-    ? null
-    : (
-      <UI.Inline gap="compact" data-trailing-popover={phone ? "start" : ""}>
-        <UI.Popover
-          label={translate("library.workflow.moreNamed" as never, {
+  const moreMenu = menuItems.length === 0 ? null : (
+    <UI.Inline gap="compact">
+      <UI.Popover
+        label={translate("library.workflow.moreNamed" as never, {
+          name: shownAs(current.name),
+        })}
+        variant="interactive"
+        open={menuOpen}
+        onOpenChange={setMenuOpen}
+        triggerAppearance="toolbar"
+        trigger={
+          <>
+            {translate("library.workflow.more" as never)}
+            <UI.VisuallyHidden>
+              {translate("library.workflow.moreAbout" as never, {
+                name: shownAs(current.name),
+              })}
+            </UI.VisuallyHidden>
+          </>
+        }
+      >
+        <UI.Menu
+          aria-label={translate("library.workflow.moreNamed" as never, {
             name: shownAs(current.name),
           })}
-          variant="interactive"
-          open={menuOpen}
-          onOpenChange={setMenuOpen}
-          triggerAppearance="toolbar"
-          trigger={
-            <>
-              {translate("library.workflow.more" as never)}
-              <UI.VisuallyHidden>
-                {translate("library.workflow.moreAbout" as never, {
-                  name: shownAs(current.name),
-                })}
-              </UI.VisuallyHidden>
-            </>
-          }
-        >
-          <UI.Menu
-            aria-label={translate("library.workflow.moreNamed" as never, {
-              name: shownAs(current.name),
-            })}
-            items={menuItems}
-            onSelect={(id: string) => {
-              const trigger = document.querySelector<HTMLElement>(
-                '[data-testid="agent-page"] .ui-popover__trigger, .bakery-top-bar__actions .ui-popover__trigger',
+          items={menuItems}
+          onSelect={(id: string) => {
+            const trigger = document.querySelector<HTMLElement>(
+              '[data-testid="agent-page"] .ui-popover__trigger, .bakery-top-bar__actions .ui-popover__trigger',
+            );
+            setMenuOpen(false);
+            if (id === "rename") {
+              setName(current.name);
+              open({ kind: "rename" });
+            } else if (id === "off") {
+              open({ kind: "off" });
+            } else if (id === "on") {
+              void run(
+                () => update.mutateAsync({ current, input: { enabled: true } }),
+                () => undefined,
               );
-              setMenuOpen(false);
-              if (id === "rename") {
-                setName(current.name);
-                open({ kind: "rename" });
-              } else if (id === "off") {
-                open({ kind: "off" });
-              } else if (id === "on") {
-                void run(
-                  () =>
-                    update.mutateAsync({ current, input: { enabled: true } }),
-                  () => undefined,
-                );
-              }
-              if (trigger !== null && id !== "on") opener.current = trigger;
-            }}
-          />
-        </UI.Popover>
-      </UI.Inline>
-    );
+            }
+            if (trigger !== null && id !== "on") opener.current = trigger;
+          }}
+        />
+      </UI.Popover>
+    </UI.Inline>
+  );
 
   return (
     <>
       {breadcrumbs}
-      <UI.SettingsContent data-testid="agent-page">
+      <UI.SettingsContent data-testid="agent-page" variant="wide">
         <UI.PageHeader
           variant="list"
           flush
@@ -602,46 +599,46 @@ export function AgentPage({ agentId }: { readonly agentId: string }) {
               translate("library.agent.details.heading" as never),
             )
             : shown !== null && (
-              <UI.ListSection
-                flush
-                data-testid="agent-details"
-                title={translate("library.agent.details.title" as never, {
-                  version: shown.revision,
-                })}
-                variant="list"
-              >
+              <UI.Panel data-testid="agent-details">
+                <UI.PanelHead
+                  title={translate("library.agent.details.title" as never, {
+                    version: shown.revision,
+                  })}
+                />
                 {summary === null ? null : (
-                  <UI.Panel>
-                    <UI.DescriptionList>
-                      <UI.DetailRow
-                        labelWidth="wide"
-                        label={translate("library.agent.runsOn" as never)}
-                      >
-                        {harnessLabel(summary.harness)}
-                      </UI.DetailRow>
-                      <UI.DetailRow
-                        labelWidth="wide"
-                        label={translate("library.agent.model" as never)}
-                      >
-                        {summary.model ??
-                          translate("library.agent.notSet" as never)}
-                      </UI.DetailRow>
-                      <UI.DetailRow
-                        labelWidth="wide"
-                        label={helpLabel("tools")}
-                      >
-                        {names(summary.capabilities)}
-                      </UI.DetailRow>
-                      <UI.DetailRow
-                        labelWidth="wide"
-                        label={helpLabel("prompts")}
-                      >
-                        {names(summary.prompts)}
-                      </UI.DetailRow>
-                    </UI.DescriptionList>
-                  </UI.Panel>
+                  <UI.DescriptionList>
+                    <UI.DetailRow
+                      labelWidth="wide"
+                      stackOnPhone
+                      label={translate("library.agent.runsOn" as never)}
+                    >
+                      {harnessLabel(summary.harness)}
+                    </UI.DetailRow>
+                    <UI.DetailRow
+                      labelWidth="wide"
+                      stackOnPhone
+                      label={translate("library.agent.model" as never)}
+                    >
+                      {summary.model ??
+                        translate("library.agent.notSet" as never)}
+                    </UI.DetailRow>
+                    <UI.DetailRow
+                      labelWidth="wide"
+                      stackOnPhone
+                      label={helpLabel("tools")}
+                    >
+                      {names(summary.capabilities)}
+                    </UI.DetailRow>
+                    <UI.DetailRow
+                      labelWidth="wide"
+                      stackOnPhone
+                      label={helpLabel("prompts")}
+                    >
+                      {names(summary.prompts)}
+                    </UI.DetailRow>
+                  </UI.DescriptionList>
                 )}
-              </UI.ListSection>
+              </UI.Panel>
             )}
           {versions.isPending || versions.isError ? null : (
             <AgentSkills
@@ -658,13 +655,13 @@ export function AgentPage({ agentId }: { readonly agentId: string }) {
               translate("library.workflow.versions.title" as never),
             )
             : (
-              <UI.ListSection
-                flush
-                data-testid="agent-versions"
-                title={translate("library.workflow.versions.title" as never)}
-                description={translate("library.agent.versions.note" as never)}
-                variant="list"
-              >
+              <UI.Panel data-testid="agent-versions">
+                <UI.PanelHead
+                  title={translate("library.workflow.versions.title" as never)}
+                />
+                <UI.Text variant="muted">
+                  {translate("library.agent.versions.note" as never)}
+                </UI.Text>
                 {versionsTruncated
                   ? (
                     <UI.InlineNotice tone="warning">
@@ -701,7 +698,7 @@ export function AgentPage({ agentId }: { readonly agentId: string }) {
                     </UI.Button>
                   )
                   : null}
-              </UI.ListSection>
+              </UI.Panel>
             )}
         </UI.Stack>
       </UI.SettingsContent>

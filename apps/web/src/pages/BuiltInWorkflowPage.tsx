@@ -201,18 +201,21 @@ export function BuiltInWorkflowPage(
                 : "library.builtIn.page.memberNotice") as never,
             )}
           </UI.InlineNotice>
-          <UI.ListSection
-            flush
-            actions={
-              <DiagramViewSwitch onChange={setDiagramView} view={diagramView} />
-            }
-            data-testid="workflow-steps"
-            title={translate("library.workflow.steps.title" as never, {
-              version: preset.revision,
-            })}
-            description={translate("library.workflow.steps.never" as never)}
-            variant="list"
-          >
+          <UI.Panel data-testid="workflow-steps">
+            <UI.PanelHead
+              action={
+                <DiagramViewSwitch
+                  onChange={setDiagramView}
+                  view={diagramView}
+                />
+              }
+              title={translate("library.workflow.steps.title" as never, {
+                version: preset.revision,
+              })}
+            />
+            <UI.Text variant="muted">
+              {translate("library.workflow.steps.never" as never)}
+            </UI.Text>
             <WorkflowDiagram
               tree={tree}
               selectedId={null}
@@ -227,7 +230,7 @@ export function BuiltInWorkflowPage(
               onPickClose={() => {}}
               view={diagramView}
             />
-          </UI.ListSection>
+          </UI.Panel>
         </UI.Stack>
       </UI.SettingsContent>
       {copying && labels !== undefined

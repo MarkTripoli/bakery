@@ -28,7 +28,6 @@ import { leaveDeadEnd } from "../app/dead-end.ts";
 import { focusAfterPaint } from "../app/focus.ts";
 import { useProtectedScope } from "../app/query-scope-context.tsx";
 import { useRestoreOrganizationScope } from "../app/restore-organization.ts";
-import { useShellViewport } from "../app/responsive.ts";
 import { RouterLink } from "../app/router-link.tsx";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 import { NoAccess, useAccessRefusal } from "../app/no-access.tsx";
@@ -99,7 +98,6 @@ export function WorkflowPage({ workflowId }: { readonly workflowId: string }) {
   const queryClient = useQueryClient();
   const { translate, locale, timeZone } = useI18n();
   useRestoreOrganizationScope();
-  const phone = useShellViewport() === "phone";
   const offline = useConnectivity() === "offline";
   const access = useQuery(effectiveAccessQueryOptions(api, scope));
   const canManage = access.data?.role === "admin";
@@ -675,7 +673,7 @@ export function WorkflowPage({ workflowId }: { readonly workflowId: string }) {
   ];
 
   const moreMenu = (
-    <UI.Inline gap="compact" data-trailing-popover={phone ? "start" : ""}>
+    <UI.Inline gap="compact">
       <UI.Popover
         label={translate("library.workflow.moreNamed" as never, {
           name: current.name,
@@ -723,10 +721,8 @@ export function WorkflowPage({ workflowId }: { readonly workflowId: string }) {
               open({ kind: "off" });
             } else if (id === "on") {
               void run(
-                () =>
-                  update.mutateAsync({ current, input: { enabled: true } }),
-                () =>
-                  undefined,
+                () => update.mutateAsync({ current, input: { enabled: true } }),
+                () => undefined,
               );
             }
             if (trigger !== null && id !== "on" && id !== "export") {
@@ -756,14 +752,14 @@ export function WorkflowPage({ workflowId }: { readonly workflowId: string }) {
                 : <UI.Inline gap="compact">{badge}</UI.Inline>}
             </UI.Stack>
           }
-          actions={phone ? moreMenu : (
+          actions={
             <UI.Inline gap="compact">
               {canManage && shown !== null
                 ? (
                   <RouterLink
                     to="/library/workflows/$workflowId/edit"
                     params={{ workflowId }}
-                    variant="button"
+                    variant="primaryButton"
                   >
                     {translate("library.workflow.edit" as never)}
                   </RouterLink>
@@ -771,7 +767,7 @@ export function WorkflowPage({ workflowId }: { readonly workflowId: string }) {
                 : null}
               {moreMenu}
             </UI.Inline>
-          )}
+          }
           heroActions
         />
         <UI.Stack gap="spacious">
@@ -844,19 +840,20 @@ export function WorkflowPage({ workflowId }: { readonly workflowId: string }) {
               </UI.Text>
             )
             : null}
-          <UI.ListSection
-            flush
-            actions={
-              <DiagramViewSwitch onChange={setDiagramView} view={diagramView} />
-            }
-            data-testid="workflow-steps"
-            title={shown === null
-              ? translate("library.workflow.versions.none" as never)
-              : translate("library.workflow.steps.title" as never, {
-                version: shown.revision,
-              })}
-            variant="list"
-          >
+          <UI.Panel data-testid="workflow-steps">
+            <UI.PanelHead
+              action={
+                <DiagramViewSwitch
+                  onChange={setDiagramView}
+                  view={diagramView}
+                />
+              }
+              title={shown === null
+                ? translate("library.workflow.versions.none" as never)
+                : translate("library.workflow.steps.title" as never, {
+                  version: shown.revision,
+                })}
+            />
             <WorkflowDiagram
               {...(shownStart === undefined ? {} : { start: shownStart })}
               tree={tree}
@@ -877,7 +874,7 @@ export function WorkflowPage({ workflowId }: { readonly workflowId: string }) {
                 bindings.get(agentVersionId)?.agentName}
               view={diagramView}
             />
-          </UI.ListSection>
+          </UI.Panel>
           {memorySeats.length === 0 ? null : (
             <SeatMemorySection
               asked={askedSeat}
@@ -887,13 +884,13 @@ export function WorkflowPage({ workflowId }: { readonly workflowId: string }) {
               workflowId={workflowId}
             />
           )}
-          <UI.ListSection
-            flush
-            data-testid="workflow-versions"
-            title={translate("library.workflow.versions.title" as never)}
-            description={translate("library.workflow.steps.never" as never)}
-            variant="list"
-          >
+          <UI.Panel data-testid="workflow-versions">
+            <UI.PanelHead
+              title={translate("library.workflow.versions.title" as never)}
+            />
+            <UI.Text variant="muted">
+              {translate("library.workflow.steps.never" as never)}
+            </UI.Text>
             {versionsTruncated
               ? (
                 <UI.InlineNotice tone="warning">
@@ -928,7 +925,7 @@ export function WorkflowPage({ workflowId }: { readonly workflowId: string }) {
                 </UI.Button>
               )
               : null}
-          </UI.ListSection>
+          </UI.Panel>
         </UI.Stack>
       </UI.SettingsContent>
 

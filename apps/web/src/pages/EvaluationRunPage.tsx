@@ -642,6 +642,48 @@ export function EvaluationRunPage({ batchId }: { readonly batchId: string }) {
   const lines = countLines(batch.counts);
   const chips = stateChips(batch.counts);
   const groups = groupByCase(results.items);
+  const filterLabel = translate("library.evaluation.filter.label");
+  const filterOptions = [
+    {
+      label: translate("library.evaluation.filter.all"),
+      value: "",
+    },
+    ...chips.map((chip) => ({
+      label: translate("library.evaluation.filter.chip", {
+        state: translate(`library.evaluation.state.${chip.state}` as const),
+        count: chip.count,
+      }),
+      value: chip.state,
+    })),
+  ];
+  const chooseFilter = (value: string) =>
+    setFilter(chips.find((chip) => chip.state === value)?.state ?? null);
+  const filterControl = phone
+    ? (
+      <UI.Combobox
+        appearance="filter"
+        label={filterLabel}
+        name="evaluation-filter"
+        onChange={(event) => chooseFilter(event.target.value)}
+        options={filterOptions.map((option) => ({
+          label: translate("library.evaluation.filter.show", {
+            choice: option.label,
+          }),
+          value: option.value,
+        }))}
+        value={filter ?? ""}
+      />
+    )
+    : (
+      <UI.SegmentedControl
+        aria-label={filterLabel}
+        name="evaluation-filter"
+        onChange={chooseFilter}
+        options={filterOptions}
+        value={filter ?? ""}
+        variant="inline"
+      />
+    );
   const repeatsByCase = new Map(
     groups.map((group) => [group.caseId, repeatSummaries(group.results)]),
   );
@@ -879,7 +921,7 @@ export function EvaluationRunPage({ batchId }: { readonly batchId: string }) {
         onOpenChange={setPicking}
         open={picking}
       />
-      <UI.SettingsContent data-testid="evaluation-page">
+      <UI.SettingsContent data-testid="evaluation-page" variant="wide">
         <UI.PageHeader
           variant="list"
           flush
@@ -964,35 +1006,7 @@ export function EvaluationRunPage({ batchId }: { readonly batchId: string }) {
                 </UI.Text>
               )
               : null}
-            {chips.length > 0
-              ? (
-                <UI.SegmentedControl
-                  aria-label={translate("library.evaluation.filter.label")}
-                  name="evaluation-filter"
-                  onChange={(value) =>
-                    setFilter(
-                      chips.find((chip) => chip.state === value)?.state ?? null,
-                    )}
-                  options={[
-                    {
-                      label: translate("library.evaluation.filter.all"),
-                      value: "",
-                    },
-                    ...chips.map((chip) => ({
-                      label: translate("library.evaluation.filter.chip", {
-                        state: translate(
-                          `library.evaluation.state.${chip.state}` as const,
-                        ),
-                        count: chip.count,
-                      }),
-                      value: chip.state,
-                    })),
-                  ]}
-                  value={filter ?? ""}
-                  variant="inline"
-                />
-              )
-              : null}
+            {chips.length > 0 ? filterControl : null}
             {results.isError
               ? (
                 <UI.InlineNotice tone="error">

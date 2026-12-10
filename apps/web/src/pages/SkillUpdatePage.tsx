@@ -136,10 +136,8 @@ function Consequences(
   );
   const used = groups.agents.length + groups.workflows.length > 0;
   return (
-    <UI.SettingsSection
-      title={translate("library.skills.update.aside.title")}
-      variant="stack"
-    >
+    <UI.Stack gap="standard">
+      <UI.PanelHead title={translate("library.skills.update.aside.title")} />
       <UI.Text>
         {existing !== null
           ? translate("library.skills.update.aside.existing", {
@@ -165,7 +163,7 @@ function Consequences(
           </UI.Text>
         )
         : null}
-    </UI.SettingsSection>
+    </UI.Stack>
   );
 }
 

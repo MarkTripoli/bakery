@@ -158,7 +158,7 @@ for (
       await expect(details).toContainText("Version 1");
       await expect(details).toContainText("Codex");
       await expect(details).toContainText("Not set");
-      await expect(versionRow(page, 1)).toContainText("Shown above");
+      await expect(versionRow(page, 1)).toContainText("Shown on this page");
     });
 
     test("an address with a version the agent does not have shows the version in use, and says so", async ({ page }) => {

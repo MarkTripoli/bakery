@@ -213,15 +213,26 @@ function SkillEditor({ skill }: { readonly skill: SkillResponse }) {
   });
   useEffect(() => {
     if (!left) return;
-    void navigate({
-      to: "/library/skills/$skillId",
-      params: { skillId: skill.id },
-    }).then(() => {
+    void (async () => {
+      await Promise.all([
+        queryClient.fetchQuery({
+          ...skillQueryOptions(api, scope, skill.id),
+          staleTime: 0,
+        }),
+        queryClient.fetchInfiniteQuery({
+          ...skillVersionsQueryOptions(api, scope, skill.id),
+          staleTime: 0,
+        }),
+      ]).catch(() => undefined);
       queryClient.removeQueries({
         queryKey: skillDraftQueryOptions(api, scope, skill.id).queryKey,
       });
-      return queryClient.invalidateQueries({ queryKey: ["protected"] });
-    });
+      await navigate({
+        to: "/library/skills/$skillId",
+        params: { skillId: skill.id },
+      });
+      await queryClient.invalidateQueries({ queryKey: ["protected"] });
+    })();
   }, [left]);
   const problemsStatus = useRef<HTMLParagraphElement>(null);
   const [listOpen, setListOpen] = useState(true);
