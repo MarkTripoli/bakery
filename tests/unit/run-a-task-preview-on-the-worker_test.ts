@@ -70,6 +70,7 @@ type Recorded = {
   tunnelFails: boolean;
   registerFails: boolean;
   onRegistered?: () => void;
+  closeTunnel?: () => void;
 };
 
 function recordingClient(): { client: PreviewClient; recorded: Recorded } {
@@ -99,7 +100,9 @@ function recordingClient(): { client: PreviewClient; recorded: Recorded } {
       if (recorded.tunnelFails) return Promise.reject(new Error("refused"));
       recorded.tunnelPorts.push(port);
       return Promise.resolve({
-        closed: new Promise<void>(() => undefined),
+        closed: new Promise<void>((resolve) => {
+          recorded.closeTunnel = resolve;
+        }),
         close() {},
       });
     },
@@ -349,6 +352,41 @@ test("a tunnel that will not open fails the preview before anything registers", 
   assertEquals(outcome.status, "failed");
   assertEquals(recorded.progress.at(-1)!.failureCode, "tunnel_failed");
   assertEquals(recorded.events, ["tunnel"]);
+});
+
+test("a tunnel the server closes because a person stopped the preview ends as canceled, not failed", async () => {
+  const { assignment, executor, recorded, pidFile } = await fixture((file) =>
+    longRunning(true, file)
+  );
+  recorded.onRegistered = () => {
+    recorded.answer = "stopped";
+    setTimeout(() => recorded.closeTunnel?.(), 50);
+  };
+  const outcome = await executor.execute(
+    assignment,
+    new AbortController().signal,
+  );
+  assertEquals(outcome.status, "canceled");
+  assert(
+    recorded.progress.every((progress) => progress.phase !== "failed"),
+    "a stop is not recorded as a failure",
+  );
+  assertEquals(alive(await pidOf(pidFile)), false);
+});
+
+test("a tunnel that drops while nobody stopped the preview still fails it", async () => {
+  const { assignment, executor, recorded } = await fixture((file) =>
+    longRunning(true, file)
+  );
+  recorded.onRegistered = () => {
+    setTimeout(() => recorded.closeTunnel?.(), 50);
+  };
+  const outcome = await executor.execute(
+    assignment,
+    new AbortController().signal,
+  );
+  assertEquals(outcome.status, "failed");
+  assertEquals(recorded.progress.at(-1)!.failureCode, "tunnel_failed");
 });
 
 test("a registration the server refuses fails the preview", async () => {

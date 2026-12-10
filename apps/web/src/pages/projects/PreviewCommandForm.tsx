@@ -176,7 +176,7 @@ export function PreviewCommandForm(
         </UI.Field>
         <UI.Disclosure
           summary={translate(
-            "projects.repository.preview.form.advanced" as never,
+            "projects.repository.preview.form.port.label" as never,
           )}
           defaultOpen={focusPort || (draft.port !== "" && !phone)}
         >

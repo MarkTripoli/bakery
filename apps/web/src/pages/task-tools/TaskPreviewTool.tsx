@@ -140,7 +140,7 @@ function TaskPreviewPanel(
       return (
         <PreviewNoCommand
           repository={name}
-          readable={panel.readable}
+          defaultRead={panel.defaultRead}
           admin={admin}
           onSet={() => openForm({ focusPort: false, set: true })}
         />
@@ -172,13 +172,21 @@ function TaskPreviewPanel(
         <PreviewReady
           start={panel.start}
           title={taskTitle}
+          serverAdmin={access.data?.role === "admin"}
           pending={preview.pending}
           failure={preview.failure}
           onStop={() => void preview.stop()}
         />
       );
     case "offline":
-      return <PreviewOffline machine={panel.start.machineName} />;
+      return (
+        <PreviewOffline
+          machine={panel.start.machineName}
+          pending={preview.pending}
+          failure={preview.failure}
+          onStartAgain={() => void preview.start()}
+        />
+      );
     case "portNotFound":
     case "exited":
     case "failed":

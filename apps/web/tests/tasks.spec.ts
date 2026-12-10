@@ -3529,11 +3529,13 @@ const readyStart = () =>
 async function openPreviewTab(
   page: Page,
   options: {
-    command?: "default" | "none" | "unreadable" | "custom";
+    command?: "default" | "none" | "unreadable" | "unseen" | "custom";
     start?: () => Record<string, unknown> | null;
     onStart?: (status: number) => Record<string, unknown> | null;
     startRefusal?: { status: number; code: string; reason: string };
     accessStatus?: number;
+    accessReason?: string;
+    role?: "admin" | "member";
     stopStatus?: number;
   } = {},
 ) {
@@ -3541,7 +3543,10 @@ async function openPreviewTab(
   await page.setViewportSize(
     phone ? { width: 390, height: 844 } : { width: 1440, height: 900 },
   );
-  await repositoryFixture(page, { previewCommand: options.command });
+  await repositoryFixture(page, {
+    previewCommand: options.command,
+    role: options.role,
+  });
   await mockSession(page, { runStatus: "completed", steps: [] });
   await page.route(
     `**/v1/tasks/${id}`,
@@ -3598,7 +3603,16 @@ async function openPreviewTab(
   await page.route(`**/v1/previews/${PREVIEW_ID}/access`, (route) => {
     seen.accesses += 1;
     if (seen.accessStatus !== 201) {
-      return route.fulfill(problem(seen.accessStatus, "STATE_CONFLICT"));
+      const refusal = problem(seen.accessStatus, "STATE_CONFLICT");
+      return route.fulfill(
+        options.accessReason === undefined ? refusal : {
+          ...refusal,
+          body: JSON.stringify({
+            ...JSON.parse(refusal.body),
+            reason: options.accessReason,
+          }),
+        },
+      );
     }
     return route.fulfill({
       status: 201,
@@ -3733,25 +3747,83 @@ test("Preview names an exited command and an offline machine", async ({ page }) 
       previewStart({
         status: "failed",
         failureCode: "command_exited",
-        failureDetail: "exit code 1",
+        failureDetail: "The command exited with code 1.",
         logTail: "error: cannot find module 'vite'",
       }),
   });
   await expect(exited.panel).toContainText("The dev server stopped");
+  await expect(exited.panel).toContainText(
+    "stopped on build-box with exit code 1.",
+  );
+  await expect(exited.panel).toContainText(
+    "Find the cause in the last lines, fix it, then start it again.",
+  );
   await expect(exited.panel).toContainText("cannot find module 'vite'");
   await windowStill(page, "task-preview-exited");
 });
 
-test("Preview says the machine is offline", async ({ page }) => {
-  const { panel } = await openPreviewTab(page, {
+test("Preview says the machine is offline and Start again asks once more", async ({ page }) => {
+  const { panel, seen } = await openPreviewTab(page, {
     start: () =>
+      previewStart({ status: "failed", failureCode: "machine_offline" }),
+    onStart: () =>
       previewStart({ status: "failed", failureCode: "machine_offline" }),
   });
   await expect(panel).toContainText(
     "build-box is offline, so the preview can't start.",
   );
-  await expect(panel.getByRole("button")).toHaveCount(0);
+  await expect(panel).toContainText(
+    "When it's back online, start the preview again.",
+  );
+  await expect(panel.getByRole("button")).toHaveCount(1);
   await windowStill(page, "task-preview-offline");
+  await panel.getByRole("button", { name: "Start again" }).click();
+  await expect.poll(() => seen.starts).toBe(1);
+  await expect(panel).toContainText(
+    "build-box is offline, so the preview can't start.",
+  );
+  await expect(panel.getByRole("alert")).toHaveCount(0);
+  await windowStill(page, "task-preview-offline-after-start-again");
+});
+
+test("Preview reads a failed start with no command without an empty name", async ({ page }) => {
+  const { panel } = await openPreviewTab(page, {
+    start: () =>
+      previewStart({
+        status: "failed",
+        failureCode: "job_failed",
+        command: "",
+      }),
+  });
+  await expect(panel).toContainText(
+    "Something went wrong while starting the dev server on build-box.",
+  );
+  await windowStill(page, "task-preview-failed-no-command");
+});
+
+test("Preview with a repository Bakery has not read yet claims neither a missing script nor a failed read", async ({ page }) => {
+  const { panel } = await openPreviewTab(page, { command: "unseen" });
+  await expect(panel).toContainText(
+    "Bakery hasn't read this repository's package.json yet, so it doesn't know what to run.",
+  );
+  await expect(panel).not.toContainText("has no dev script");
+  await expect(panel).not.toContainText("could not read");
+  await windowStill(page, "task-preview-not-read-yet");
+  await panel.getByRole("button", { name: "Set the command" }).click();
+  await expect(page.getByRole("textbox", { name: "Command" })).toBeVisible();
+});
+
+test("the command form keeps Port under a disclosure of that name and says when to set it", async ({ page }) => {
+  const { panel } = await openPreviewTab(page, { command: "none" });
+  await panel.getByRole("button", { name: "Set the command" }).click();
+  const help =
+    "Bakery finds the port from what the dev server prints and the ports it opens. Set one only if Bakery can't find it. Bakery also passes it to the command as PORT.";
+  await expect(page.getByText("Advanced", { exact: true })).toHaveCount(0);
+  await expect(page.getByText(help)).toBeHidden();
+  await windowStill(page, "task-preview-command-form-port-closed");
+  await page.locator("summary", { hasText: "Port" }).click();
+  await expect(page.getByText(help)).toBeVisible();
+  await windowStill(page, "task-preview-command-form-port-open");
 });
 
 test("Preview with no command asks an administrator to set one and opens the form", async ({ page }) => {
@@ -3838,6 +3910,29 @@ test("Preview says so when the frame could not be opened and loads it on Try aga
   ).toBeVisible();
   expect(seen.accesses).toBeGreaterThan(failedAccesses);
 });
+
+for (const role of ["admin", "member"] as const) {
+  test(`Preview tells a ${role} the deployment has no preview address, with nothing to retry`, async ({ page }) => {
+    const { panel, seen } = await openPreviewTab(page, {
+      start: readyStart,
+      accessStatus: 409,
+      accessReason: "preview_origin_not_configured",
+      role,
+    });
+    const expected = role === "admin"
+      ? "Previews need a preview address on this Bakery server. Whoever runs the server sets BAKERY_ARTIFACT_PREVIEW_ORIGIN and restarts it."
+      : "Previews aren't turned on for this Bakery yet. Ask an administrator to turn them on.";
+    await expect(panel.getByRole("alert")).toHaveText(expected);
+    await expect(panel.getByRole("button", { name: "Try again" })).toHaveCount(
+      0,
+    );
+    await expect(panel.getByRole("button", { name: "Open in a new tab" }))
+      .toHaveCount(0);
+    await expect(panel.getByRole("alert")).toHaveCount(1);
+    expect(seen.accesses).toBeGreaterThan(0);
+    await windowStill(page, `task-preview-no-origin-${role}`);
+  });
+}
 
 test("a stop that fails says so, keeps the preview running and can be tried again", async ({ page }) => {
   const { panel, seen } = await openPreviewTab(page, {
