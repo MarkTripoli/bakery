@@ -190,9 +190,10 @@ function Log(
 }
 
 export function PreviewStarting(
-  { start, pending, onStop }: Readonly<{
+  { start, pending, failure, onStop }: Readonly<{
     start: PreviewStartResponse;
     pending: boolean;
+    failure: PreviewStartFailure | null;
     onStop: () => void;
   }>,
 ) {
@@ -217,6 +218,7 @@ export function PreviewStarting(
             label={message("starting.log")}
             lines={LOG_LINES_SHOWN}
           />
+          <StartFailureNotice failure={failure} machine={null} />
           <UI.Button
             variant="outline"
             state={pending ? "loading" : "default"}
@@ -330,10 +332,11 @@ export function PreviewStopped(
 }
 
 export function PreviewReady(
-  { start, title, pending, onStop }: Readonly<{
+  { start, title, pending, failure, onStop }: Readonly<{
     start: PreviewStartResponse;
     title: string;
     pending: boolean;
+    failure: PreviewStartFailure | null;
     onStop: () => void;
   }>,
 ) {
@@ -413,6 +416,7 @@ export function PreviewReady(
           </UI.Button>
         </UI.Inline>
       </UI.Inline>
+      <StartFailureNotice failure={failure} machine={null} />
       {frame.kind === "failed" || tabFailed
         ? (
           <UI.InlineNotice
