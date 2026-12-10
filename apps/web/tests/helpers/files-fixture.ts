@@ -99,6 +99,7 @@ export type Entry = {
   runStepKey?: string;
   runStepPasses?: { loop: "forEach" | "repeat"; pass: number; max: number }[];
   canAddFiles?: boolean;
+  thumbnailState?: "ready" | "pending" | "none";
   version?: number;
   totalBytes?: number | null;
   fileCount?: number | null;
@@ -374,6 +375,7 @@ const item = (entry: Entry) => ({
   pinned: entry.pinned ?? false,
   contentRemoved: entry.contentRemoved ?? false,
   canAddFiles: entry.canAddFiles ?? false,
+  thumbnailState: entry.thumbnailState ?? "none",
   version: entry.version ?? 1,
   updatedAt: entry.updatedAt ?? STAMP,
   durationMs: entry.durationMs ?? null,

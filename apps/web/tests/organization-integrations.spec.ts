@@ -28,6 +28,7 @@ const AUTHORIZE_URL =
 const STORAGE_KEY = "bakery.githubConnect";
 
 type Connection = {
+  label?: string;
   id: string;
   status: "pending" | "enabled" | "disabled" | "degraded" | "revoked";
   version: number;
@@ -89,7 +90,7 @@ function connectionBody(connection: Connection) {
   return {
     id: connection.id,
     provider: "github",
-    label: "acme-org",
+    label: connection.label ?? "acme-org",
     externalAccountId: "7000001",
     installationSettingsUrl:
       "https://github.com/organizations/acme-org/settings/installations/7000001",
@@ -407,7 +408,7 @@ test("an OAuth callback that finds no installation continues to the install page
   expect(world.github).toHaveLength(2);
 });
 
-test("each connection reads as one badge, one line and one button", async ({ page }) => {
+test("each connection reads as one status, one line and one action", async ({ page }) => {
   const world = newWorld({
     connections: [
       connection(1, "enabled"),
@@ -442,17 +443,23 @@ test("each connection reads as one badge, one line and one button", async ({ pag
     const item = row(page, ID(n));
     await expect(item.getByText(badge, { exact: true }).first(), badge)
       .toBeVisible();
-    await expect(item.getByRole("button"), `${badge} has one button`)
-      .toHaveCount(1);
-    await expect(item.getByRole("button", { name: button, exact: true }))
-      .toBeVisible();
+    const leaves = button === "Reconnect" || button === "Connect again";
+    await expect(item.getByRole("button"), `${badge} buttons`)
+      .toHaveCount(leaves ? 1 : 0);
+    if (leaves) {
+      await expect(item.getByRole("button", { name: button, exact: true }))
+        .toBeVisible();
+    } else {
+      await expect(item.getByRole("link")).toHaveCount(1);
+      await expect(item.getByText(button, { exact: true }).last())
+        .toBeVisible();
+    }
     if (line !== null) await expect(item).toContainText(line);
     else await expect(item).not.toContainText("Last checked");
   }
-  // GitHub is the one provider the server can connect, and it says so.
-  await expect(page.getByTestId("available-list")).toContainText("GitHub");
+  await expect(page.getByTestId("available-list")).not.toContainText("GitHub");
   await expect(
-    page.getByTestId("available-list").getByRole("button", {
+    page.getByRole("button", {
       name: "Connect another GitHub account",
       exact: true,
     }),
@@ -465,7 +472,7 @@ test("a row's fix opens the connection's page, and Reconnect leaves for GitHub w
   });
   await fixture(page, world);
   await page.goto(PAGE_PATH);
-  await row(page, ID(3)).getByRole("button", { name: "Finish setup" }).click();
+  await row(page, ID(3)).getByRole("link").click();
   await expect(page).toHaveURL(new RegExp(`${pageFor(ID(3))}$`));
   await page.goto(PAGE_PATH);
   await row(page, ID(5)).getByRole("button", { name: "Reconnect" }).click();
@@ -953,8 +960,12 @@ test("a Developer sees connections but no way to change them", async ({ page }) 
   ).toBeVisible();
   await expect(connectButton(page)).toHaveCount(0);
   // Opening a connection is reading; the fixes that leave for GitHub are not offered.
-  await expect(row(page, ID(1)).getByRole("button", { name: "Manage" }))
-    .toBeVisible();
+  await expect(row(page, ID(1)).getByText("Manage", { exact: true }))
+    .toHaveCount(0);
+  await expect(row(page, ID(1)).getByRole("link")).toHaveAttribute(
+    "href",
+    pageFor(ID(1)),
+  );
   await expect(row(page, ID(5)).getByRole("button")).toHaveCount(0);
   await page.goto(pageFor(ID(1)));
   await expect(page.getByRole("button", { name: "Check now" })).toHaveCount(0);
@@ -1216,30 +1227,25 @@ test("a workspace another organization holds gets its own plain message", async 
   await expect(outcomeBanner(page)).toContainText(
     "Another organization in Bakery already holds this connection, so nothing was connected. It can be connected here once that organization removes it.",
   );
+  await expect(page.getByTestId("returned-notice")).toBeFocused();
+  await expect(page.getByTestId("returned-notice")).toHaveCSS(
+    "outline-width",
+    "0px",
+  );
   await still(page, "connection-outcome-held-elsewhere");
 });
 
-test("with no GitHub account connected the GitHub row says Connect", async ({ page }) => {
-  await fixture(page, newWorld());
-  await page.goto(PAGE_PATH);
-  await expect(
-    page.getByTestId("available-list").getByRole("button", {
-      name: "Connect",
-      exact: true,
-    }),
-  ).toBeVisible();
-});
-
-test("once a GitHub account is connected the GitHub row offers to connect another", async ({ page }) => {
+test("once a GitHub account is connected the header offers to connect another and the GitHub row goes", async ({ page }) => {
   await fixture(page, newWorld({ connections: [connection(1, "enabled")] }));
   await page.goto(PAGE_PATH);
   const available = page.getByTestId("available-list");
   await expect(
-    available.getByRole("button", { name: "Connect another GitHub account" }),
+    page.getByRole("button", { name: "Connect another GitHub account" }),
   ).toBeVisible();
   await expect(
     available.getByRole("button", { name: "Connect", exact: true }),
   ).toHaveCount(0);
+  await expect(available).not.toContainText("GitHub");
 });
 
 test("Add repositories on GitHub leaves through the reconnect start for this connection and says GitHub opens in this tab", async ({ page }) => {
@@ -1320,4 +1326,80 @@ test("back from GitHub with nothing new, the page says no new administered repos
   await expect(outcomeBanner(page)).toHaveText(
     /No new repositories that you administer came back from GitHub\./,
   );
+});
+
+test("a problem row offers Reconnect, a long account name ends in an ellipsis, and the page does not scroll sideways", async ({ page }) => {
+  const label = "acme-organization-with-a-very-long-name-".repeat(3);
+  const world = newWorld({
+    connections: [
+      connection(1, "enabled"),
+      connection(5, "degraded", { label }),
+    ],
+  });
+  await fixture(page, world);
+  await page.goto(PAGE_PATH);
+  const problem = row(page, ID(5));
+  await expect(problem.getByRole("button", { name: "Reconnect" }))
+    .toBeVisible();
+  await expect(problem).toContainText("Needs attention");
+  const title = problem.locator(".ui-data-text");
+  await expect(title).toHaveAttribute("title", `GitHub · ${label}`);
+  expect(await title.evaluate((node) => node.scrollWidth > node.clientWidth))
+    .toBe(true);
+  expect(
+    await page.evaluate(() =>
+      document.documentElement.scrollWidth <=
+        document.documentElement.clientWidth
+    ),
+  ).toBe(true);
+  await still(page, "connections-problem");
+});
+
+test("an empty list says Connect GitHub once, as the only primary", async ({ page }) => {
+  await fixture(page, newWorld());
+  await page.goto(PAGE_PATH);
+  await expect(connectButton(page)).toHaveCount(1);
+  await expect(
+    page.getByRole("button", { name: "Connect another GitHub account" }),
+  ).toHaveCount(0);
+  const available = page.getByTestId("available-list");
+  await expect(available).not.toContainText("GitHub");
+  await expect(available.getByRole("button", { name: /Linear/ })).toHaveCount(
+    0,
+  );
+  await expect(available).toContainText("Soon");
+  await still(page, "connections-empty");
+});
+
+test("a list that is loading and one that fails keep the page frame", async ({ page }) => {
+  await fixture(page, newWorld());
+  await page.route(
+    "**/v1/integration-connections",
+    () => new Promise(() => {}),
+  );
+  await page.goto(PAGE_PATH);
+  await expect(page.getByLabel("Loading connections.")).toBeVisible();
+  await still(page, "connections-loading");
+  await page.unrouteAll({ behavior: "ignoreErrors" });
+  await fixture(page, newWorld());
+  await page.route(
+    "**/v1/integration-connections",
+    (route) => route.fulfill(problem(500, "INTERNAL_ERROR")),
+  );
+  await page.goto(PAGE_PATH);
+  await expect(page.getByRole("button", { name: "Try again" })).toBeVisible();
+  await still(page, "connections-error");
+});
+
+test("a Developer sees the same rows without any fix", async ({ page }) => {
+  const world = newWorld({
+    role: "developer",
+    connections: [connection(1, "enabled"), connection(5, "degraded")],
+  });
+  await fixture(page, world);
+  await page.goto(PAGE_PATH);
+  await expect(row(page, ID(1)).getByText("Manage", { exact: true }))
+    .toHaveCount(0);
+  await expect(row(page, ID(5)).getByRole("button")).toHaveCount(0);
+  await still(page, "connections-read-only");
 });

@@ -1451,6 +1451,21 @@
 }
 .ui-settings-index-row__title {
   font: var(--type-item-title);
+  min-inline-size: 0;
+}
+.ui-settings-index-row__title .ui-data-text {
+  color: inherit;
+  font: inherit;
+}
+.ui-settings-content .ui-settings-index-row__title > .ui-link {
+  color: inherit;
+  display: block;
+  min-block-size: var(--space-0);
+  min-inline-size: 0;
+  text-decoration: none;
+}
+.ui-settings-content .ui-settings-index-row__title > .ui-link:hover {
+  text-decoration: underline;
 }
 .ui-settings-index-row__description {
   color: var(--ink-secondary);
