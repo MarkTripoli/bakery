@@ -305,6 +305,32 @@ Deno.test("a preview of a run that reported no commit is refused as not ready", 
   });
 });
 
+Deno.test("a preview finds the commit of a run whose workflow groups its steps", async () => {
+  await withWorkerFixture(async (fixture) => {
+    const worker = await registeredWorker(fixture, { slots: 3 });
+    const { seed, repositoryId } = await taskWithRun(fixture, worker);
+    await fixture.pgDatabase.query(
+      `update bakery.workflow_runs
+          set snapshot = jsonb_set(
+            snapshot, '{workflow,normalizedSpec,steps}',
+            '[{"id":"flow","steps":[{"id":"implement","uses":"harness.implement"}]}]'::jsonb
+          )
+        where id = $1`,
+      [seed.runId],
+    );
+    await recordPreviewCommandDefault(
+      fixture.pgDatabase,
+      fixture.organizationId,
+      repositoryId,
+      { command: "pnpm dev", source: "package.json", readable: true },
+    );
+    const started = await startBody(
+      await previewRequest(fixture, seed.taskId, "start"),
+    );
+    assertEquals(started.revision, HEAD);
+  });
+});
+
 Deno.test("a preview of a machine that went quiet reads as failed", async () => {
   await withWorkerFixture(async (fixture) => {
     const worker = await registeredWorker(fixture, { slots: 3 });
