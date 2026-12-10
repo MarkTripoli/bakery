@@ -5,6 +5,7 @@ import {
   codingAgents,
   machineBadge,
   machineBadgeTone,
+  machineLastSeen,
   machineMatchesFilter,
   machineReason,
   machineRowAction,
@@ -212,7 +213,7 @@ test("the filter keeps what it names, and Needs attention also keeps a machine t
     offline: machine({ connectivity: "offline" }),
     paused: machine({ desiredMode: "paused" }),
   };
-  const names = (filter: "all" | "needsAttention" | "offline") =>
+  const names = (filter: "all" | "needsAttention" | "offline" | "paused") =>
     Object.entries(rows).filter(([, facts]) =>
       machineMatchesFilter(facts, filter)
     ).map(([name]) => name);
@@ -225,6 +226,21 @@ test("the filter keeps what it names, and Needs attention also keeps a machine t
   ]);
   assertEquals(names("needsAttention"), ["attention", "stale"]);
   assertEquals(names("offline"), ["offline"]);
+  assertEquals(names("paused"), ["paused"]);
+});
+
+test("last seen is relative for a week, then the date, and always carries the exact time", () => {
+  const now = Date.parse("2026-12-09T12:00:00.000Z");
+  const seen = (iso: string) => machineLastSeen(iso, "en", "UTC", now);
+  assertEquals(seen("2026-12-09T09:59:00.000Z").label, "2 hr. ago");
+  assertEquals(seen("2026-12-06T12:00:00.000Z").label, "3 days ago");
+  assertEquals(seen("2026-12-09T11:30:00.000Z").label, "30 min. ago");
+  const old = seen("2026-11-01T12:00:00.000Z");
+  assertEquals(old.label, old.exact);
+  assertEquals(
+    seen("2026-12-09T09:59:00.000Z").exact,
+    "Dec 9, 2026, 9:59 AM",
+  );
 });
 
 test("a check that could not be run is counted apart from a failed one", () => {
