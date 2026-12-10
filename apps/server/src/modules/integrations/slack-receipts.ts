@@ -495,6 +495,7 @@ async function handoffSlackWork(
     input.installation.organizationId,
     conversationId,
     "update",
+    null,
   );
   await queueAgentRequest(transaction, {
     organizationId: input.installation.organizationId,

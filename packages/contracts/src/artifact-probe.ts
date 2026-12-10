@@ -107,6 +107,51 @@ export const ArtifactProbeResultSchema = z.discriminatedUnion("status", [
 
 export type ArtifactProbeResult = z.infer<typeof ArtifactProbeResultSchema>;
 
+export const ARTIFACT_THUMBNAIL_EDGE_PIXELS = 320;
+
+export const ARTIFACT_THUMBNAIL_MAX_BYTES = 48 * 1024;
+
+export const ARTIFACT_THUMBNAIL_MAX_SOURCE_PIXELS = 64_000_000;
+
+export const ARTIFACT_THUMBNAIL_MAX_SOURCE_SIDE = 16_384;
+
+export const ArtifactThumbnailReasonSchema = z.enum([
+  "not-an-image",
+  "unsupported-format",
+  "too-many-pixels",
+  "output-too-large",
+  "unavailable",
+]).describe(
+  "Why no thumbnail was made: the bytes are not a picture, the format is not one the sandbox decodes, the picture has more pixels than the limit, the result was larger than the limit, or the tool that resizes pictures could not run.",
+);
+
+export type ArtifactThumbnailReason = z.infer<
+  typeof ArtifactThumbnailReasonSchema
+>;
+
+export const ArtifactThumbnailSchema = z.discriminatedUnion("status", [
+  z.object({
+    status: z.literal("made").describe("A thumbnail was made."),
+    mediaType: z.literal("image/jpeg").describe(
+      "The media type of the thumbnail bytes; thumbnails are always JPEG.",
+    ),
+    width: z.number().int().positive().max(ARTIFACT_THUMBNAIL_EDGE_PIXELS)
+      .describe("Thumbnail width in pixels."),
+    height: z.number().int().positive().max(ARTIFACT_THUMBNAIL_EDGE_PIXELS)
+      .describe("Thumbnail height in pixels."),
+    base64: z.string().min(1).max(
+      Math.ceil(ARTIFACT_THUMBNAIL_MAX_BYTES * 4 / 3) + 4,
+    )
+      .describe("The thumbnail's JPEG bytes, base64 encoded."),
+  }).strict().describe("A thumbnail the sandbox made."),
+  z.object({
+    status: z.literal("none").describe("No thumbnail was made."),
+    reason: ArtifactThumbnailReasonSchema,
+  }).strict().describe("The sandbox made no thumbnail, and says why."),
+]).describe("What the sandbox answered when asked for a thumbnail.");
+
+export type ArtifactThumbnail = z.infer<typeof ArtifactThumbnailSchema>;
+
 /**
  * The bytes a sandboxed subprocess writes back. The worker frames its answer
  * this way so the parent can tell "the probe refused the file" from "the
@@ -115,6 +160,9 @@ export type ArtifactProbeResult = z.infer<typeof ArtifactProbeResultSchema>;
  */
 export const ArtifactProbeFrameSchema = z.object({
   result: ArtifactProbeResultSchema,
+  thumbnail: ArtifactThumbnailSchema.optional().describe(
+    "The thumbnail, present only when the request asked for one.",
+  ),
 }).strict().describe("The single frame the probe subprocess writes to stdout.");
 
 export type ArtifactProbeFrame = z.infer<typeof ArtifactProbeFrameSchema>;

@@ -80,6 +80,8 @@ export type NotificationUndoMarkAllReadResponse =
   ClientOutputMap["NotificationUndoMarkAllReadResult"];
 export type NotificationMarkAllReadResponse =
   ClientOutputMap["NotificationMarkAllReadResult"];
+export type NotificationReadManyResponse =
+  ClientOutputMap["NotificationReadManyResult"];
 export type NotificationCursorQuery = ClientInputMap["NotificationCursorQuery"];
 
 export type WorkerMaintenanceResponse =
@@ -634,6 +636,8 @@ export type PreviewAccessResponse = ClientOutputMap["PreviewAccessResult"];
 export type PreviewAvailabilityResponse =
   ClientOutputMap["PreviewAvailability"];
 export type MessageCreate = ClientInputMap["MessageCreate"];
+export type ConversationCreate = ClientInputMap["ConversationCreate"];
+export type ConversationResponse = ClientOutputMap["Conversation"];
 export type MessageResponse = ClientOutputMap["Message"];
 export type MessageListResponse = ClientOutputMap["Page<Message>"];
 export type ConversationTurnResponse = ClientOutputMap["ConversationTurn"];
@@ -811,6 +815,12 @@ export type UpdateArtifactOptions = Readonly<{
   idempotencyKey: string;
   signal?: AbortSignal;
 }>;
+export type CreateConversationOptions = Readonly<{
+  organizationId: string;
+  input: ConversationCreate;
+  idempotencyKey: string;
+  signal?: AbortSignal;
+}>;
 export type CreateMessageOptions = Readonly<{
   organizationId: string;
   conversationId: string;
@@ -865,6 +875,10 @@ export type OutputReadPage = ClientOutputMap["OutputReadPage"];
 
 export type StorageFolderPage = ClientOutputMap["Page<StorageFolderItem>"];
 export type StorageFolderItem = StorageFolderPage["items"][number];
+export type FolderOrder = {
+  readonly sort: "name" | "size" | "modified";
+  readonly direction: "asc" | "desc";
+};
 export type StorageFileVersionPage =
   ClientOutputMap["Page<StorageFileVersion>"];
 export type StorageFileVersion = StorageFileVersionPage["items"][number];
@@ -959,12 +973,12 @@ export type BakeryApiClient = {
       organizationId: string,
       signal?: AbortSignal,
     ) => Promise<ApiResult<StorageFolderPage>>;
-    /** One folder's entries, folders first, by name. */
     readonly entries: (
       organizationId: string,
       folderId: string,
       cursor?: string,
       signal?: AbortSignal,
+      order?: FolderOrder,
     ) => Promise<ApiResult<StorageFolderPage>>;
     readonly versions: (
       organizationId: string,
@@ -2402,6 +2416,13 @@ export type BakeryApiClient = {
     readonly idempotencyKey?: string;
     readonly signal?: AbortSignal;
   }) => Promise<ApiResult<NotificationMarkAllReadResponse>>;
+  readonly setNotificationsReadMany: (options: {
+    readonly organizationId: string;
+    readonly ids: readonly string[];
+    readonly read: boolean;
+    readonly idempotencyKey?: string;
+    readonly signal?: AbortSignal;
+  }) => Promise<ApiResult<NotificationReadManyResponse>>;
   readonly undoMarkAllNotificationsRead: (options: {
     readonly organizationId: string;
     readonly batchId: string;
@@ -3484,6 +3505,9 @@ export type BakeryApiClient = {
   }) => Promise<ApiResult<DraftSuggestionResponse>>;
   /** The collaboration socket for one organization (`/v1/collaboration`). */
   readonly collaborationSocketUrl: (organizationId: string) => string;
+  readonly createConversation: (
+    options: CreateConversationOptions,
+  ) => Promise<ApiResult<ConversationResponse>>;
   readonly createMessage: (
     options: CreateMessageOptions,
   ) => Promise<ApiResult<MessageResponse>>;
@@ -3569,6 +3593,13 @@ export type BakeryApiClient = {
     readonly organizationId: string;
     readonly turnId: string;
     /** Turn version the cancel is bound to (`If-Match`). */
+    readonly version: number;
+    readonly idempotencyKey: string;
+    readonly signal?: AbortSignal;
+  }) => Promise<ApiResult<ConversationTurnResponse>>;
+  readonly retryConversationTurn: (options: {
+    readonly organizationId: string;
+    readonly turnId: string;
     readonly version: number;
     readonly idempotencyKey: string;
     readonly signal?: AbortSignal;
@@ -5284,7 +5315,7 @@ export function createBakeryApiClient({
           return failed(error);
         }
       },
-      async entries(org, folderId, cursor, signal) {
+      async entries(org, folderId, cursor, signal, order) {
         const scoped = createBakeryClient({
           baseUrl,
           fetch: fetchImpl,
@@ -5297,6 +5328,10 @@ export function createBakeryApiClient({
               id: folderId,
               cursor,
               limit: 50,
+              ...(order === undefined ? {} : {
+                sort: order.sort,
+                direction: order.direction,
+              }),
             }, { signal }),
           };
         } catch (error) {
@@ -7571,6 +7606,21 @@ export function createBakeryApiClient({
       return url.href;
     },
 
+    async createConversation(options) {
+      organizationId = options.organizationId;
+      try {
+        const data = await client.actions["conversations.create"](
+          options.input,
+          { idempotencyKey: options.idempotencyKey, signal: options.signal },
+        );
+        return { ok: true, data };
+      } catch (error) {
+        return failed(error);
+      } finally {
+        organizationId = undefined;
+      }
+    },
+
     async createMessage(options) {
       organizationId = options.organizationId;
       try {
@@ -7782,6 +7832,25 @@ export function createBakeryApiClient({
       organizationId = options.organizationId;
       try {
         const data = await client.actions["conversationTurns.cancel"](
+          { id: options.turnId },
+          {
+            idempotencyKey: options.idempotencyKey,
+            ifMatch: versionEtag(options.version),
+            signal: options.signal,
+          },
+        );
+        return { ok: true, data };
+      } catch (error) {
+        return failed(error);
+      } finally {
+        organizationId = undefined;
+      }
+    },
+
+    async retryConversationTurn(options) {
+      organizationId = options.organizationId;
+      try {
+        const data = await client.actions["conversationTurns.retry"](
           { id: options.turnId },
           {
             idempotencyKey: options.idempotencyKey,
@@ -8140,6 +8209,26 @@ export function createBakeryApiClient({
       try {
         const data = await client.actions["notifications.markAllRead"](
           { readBefore: options.readBefore },
+          {
+            signal: options.signal,
+            ...(options.idempotencyKey === undefined
+              ? {}
+              : { idempotencyKey: options.idempotencyKey }),
+          },
+        );
+        return { ok: true, data };
+      } catch (error) {
+        return failed(error);
+      } finally {
+        organizationId = undefined;
+      }
+    },
+
+    async setNotificationsReadMany(options) {
+      organizationId = options.organizationId;
+      try {
+        const data = await client.actions["notifications.setReadMany"](
+          { ids: [...options.ids], read: options.read },
           {
             signal: options.signal,
             ...(options.idempotencyKey === undefined

@@ -49,6 +49,7 @@ import type {
   ConnectedClientList,
   ConversationAccessGrant,
   ConversationParticipantListResponse,
+  ConversationResponse,
   ConversationSharers,
   ConversationTurnListResponse,
   CoordinationPlanListResponse,
@@ -171,6 +172,7 @@ import type {
   SkillVersionResponse,
   SpendSettings,
   StepGivenResponse,
+  FolderOrder,
   StorageFileAtVersion,
   StorageFileUsePage,
   StorageFileVersionPage,
@@ -4897,6 +4899,28 @@ export function conversationMessagesQueryOptions(
   });
 }
 
+export function sideChatQueryOptions(
+  client: Pick<BakeryApiClient, "createConversation">,
+  scope: ApiScope,
+  taskId: string,
+  title: string,
+) {
+  return queryOptions<ConversationResponse, ApiFailure>({
+    queryKey: protectedQueryKey(scope, "conversations.sideChat", { taskId }),
+    queryFn: async ({ signal }) =>
+      unwrap(
+        await client.createConversation({
+          organizationId: requireOrganization(scope),
+          idempotencyKey: crypto.randomUUID(),
+          input: { sideOfTaskId: taskId, title },
+          signal,
+        }),
+      ),
+    staleTime: Infinity,
+    retry: retryNetworkOnce,
+  });
+}
+
 export function conversationTurnsQueryOptions(
   client: Pick<BakeryApiClient, "listConversationTurns">,
   scope: ApiScope,
@@ -5597,6 +5621,7 @@ export function storageFolderEntriesQueryOptions(
   client: Pick<BakeryApiClient, "files">,
   scope: ApiScope,
   folderId: string,
+  order: FolderOrder = { sort: "name", direction: "asc" },
 ) {
   return infiniteQueryOptions<
     StorageFolderPage,
@@ -5607,6 +5632,8 @@ export function storageFolderEntriesQueryOptions(
   >({
     queryKey: protectedQueryKey(scope, "storageFolderEntries.list", {
       folderId,
+      sort: order.sort,
+      direction: order.direction,
     }),
     initialPageParam: null,
     getNextPageParam: (last) => last.nextCursor,
@@ -5617,6 +5644,7 @@ export function storageFolderEntriesQueryOptions(
           folderId,
           pageParam ?? undefined,
           signal,
+          order,
         ),
       ),
     enabled: Boolean(scope.organizationId),

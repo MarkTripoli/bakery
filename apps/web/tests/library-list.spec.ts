@@ -47,25 +47,55 @@ for (
     };
     const section = (page: Page, id: string) => page.getByTestId(id);
 
+    test("Your workflows comes before the built-in tiles", async ({ page }) => {
+      await open(page, { ...WORLD, fullPresets: true });
+      const own = await section(page, "library-organization").boundingBox();
+      const builtIn = await section(page, "library-built-in").boundingBox();
+      expect(own).not.toBeNull();
+      expect(builtIn).not.toBeNull();
+      expect(own!.y).toBeLessThan(builtIn!.y);
+    });
+
+    test("the New workflow dialog keeps its title and buttons in view with every starting point", async ({ page }) => {
+      await open(page, { ...WORLD, fullPresets: true });
+      await page.getByRole("button", { name: "New workflow" }).first().click();
+      const dialog = page.getByRole("dialog", { name: "New workflow" });
+      await expect(dialog.getByRole("radio")).toHaveCount(8);
+      const box = await dialog.boundingBox();
+      const size = page.viewportSize();
+      expect(box).not.toBeNull();
+      expect(box!.y).toBeGreaterThanOrEqual(0);
+      expect(box!.y + box!.height).toBeLessThanOrEqual(size!.height);
+      await expect(dialog.getByRole("button", { name: "Create workflow" }))
+        .toBeInViewport();
+      await expect(dialog.getByRole("button", { name: "Cancel" }))
+        .toBeInViewport();
+      await expect(dialog.getByRole("textbox", { name: "Name" }))
+        .toBeInViewport();
+    });
+
     test("Workflows lists what is built in and what the organization has, one badge each", async ({ page }) => {
       await open(page);
       await expect(page.getByRole("heading", { name: "Library", level: 1 }))
         .toBeVisible();
       await expect(page.getByText(
-        "The workflows, agents, skills and remembered facts Bakery uses to do work.",
+        "Workflows, skills and agents your tasks use.",
       )).toBeVisible();
       const builtIn = section(page, "library-built-in");
       await expect(builtIn).toContainText("Built in");
-      await expect(builtIn).toContainText("Maintained by Bakery.");
-      const fixed = builtIn.locator("[data-library-id=fixed-coding]");
-      await expect(fixed).toContainText("Fixed coding");
-      // The heading says Built in; the rows do not say it again.
-      await expect(fixed).not.toContainText("Built in");
-      await expect(fixed).toContainText("Version 2 · 2 steps");
-      await expect(builtIn.locator("[data-library-id=fixed-coding-reviewed]"))
-        .toContainText("Version 3 · 3 steps");
+      await expect(builtIn).toContainText(
+        "Maintained by Bakery. Make a copy to change one.",
+      );
+      const fixed = builtIn.getByRole("link", { name: /Fixed coding/ });
+      await expect(fixed).toHaveAttribute(
+        "href",
+        "/library/built-in/fixed-coding",
+      );
+      await expect(fixed).toContainText("Locked");
+      await expect(builtIn.getByRole("link", { name: /independent review/ }))
+        .toBeVisible();
       const own = section(page, "library-organization");
-      await expect(own).toContainText("Your organization");
+      await expect(own).toContainText("Your workflows");
       const row = (id: number) =>
         own.locator(
           `[data-library-id="00000000-0000-4000-8000-${
@@ -94,14 +124,12 @@ for (
         page.getByRole("heading", { name: "Built in" }),
       );
       const rowTitle = await left(
-        page.locator("[data-library-id=fixed-coding] .ui-stacked-row__title"),
+        page.getByTestId("library-organization").locator(".ui-panel"),
       );
       const own = await left(page.getByRole("heading", {
-        name: "Your organization",
+        name: "Your workflows",
       }));
       expect([heading, rowTitle, own]).toEqual([title, title, title]);
-      // Tabs that lead to their own content close with no rule of their own;
-      // the last row's rule is the only one.
       expect(
         await page.locator(".ui-tabs").evaluate((element) =>
           getComputedStyle(element).borderBlockEndWidth
@@ -171,7 +199,7 @@ for (
     test("an agent with a blank name reads Unnamed agent and still opens", async ({ page }) => {
       await open(
         page,
-        { agents: [definition(22, "   ")] },
+        { agents: [definition(22, "   ", { description: null })] },
         "/library?tab=agents",
       );
       const name = page.getByRole("tabpanel").getByText("Unnamed agent");
@@ -179,7 +207,7 @@ for (
       await expect(name).toHaveClass(/ui-text--muted/);
       await shot(page, "library-agents-unnamed");
       await expect(
-        page.getByRole("button", { name: "Open Unnamed agent" }),
+        page.getByRole("link", { name: "Open Unnamed agent" }),
       ).toBeVisible();
     });
 
@@ -199,7 +227,7 @@ for (
         section(page, "library-organization").locator("[data-library-id]"),
       ).toHaveCount(0);
       await expect(
-        section(page, "library-built-in").locator("[data-library-id]").first(),
+        section(page, "library-built-in").getByRole("link").first(),
       ).toBeVisible();
       await expect(
         section(page, "library-organization").locator(
@@ -234,7 +262,7 @@ for (
         section(page, "library-organization").locator("[data-library-id]"),
       ).toHaveCount(0);
       await expect(
-        section(page, "library-built-in").locator("[data-library-id]").first(),
+        section(page, "library-built-in").getByRole("link").first(),
       ).toBeVisible();
       seen.release();
       await expect(section(page, "library-organization")).toContainText(

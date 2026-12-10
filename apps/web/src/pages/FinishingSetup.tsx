@@ -94,54 +94,31 @@ export function FinishingSetup(
             </UI.AlertBanner>
           )
           : null}
-        <UI.Stack
-          gap="none"
-          role="list"
-          aria-label={translate("machines.finishing.title" as never)}
-        >
-          {rows.map(({ row, state }) => (
-            <div
-              key={row.enrollmentId}
-              role="listitem"
-              data-enrollment-id={row.enrollmentId}
-            >
-              <UI.StackedRow
-                title={row.name}
-                status={
-                  <UI.Badge tone={state === "expired" ? "warning" : "neutral"}>
-                    {translate(
-                      (state === "expired"
-                        ? "machines.finishing.badge.expired"
-                        : "machines.finishing.badge.waiting") as never,
-                    )}
-                  </UI.Badge>
-                }
-              >
-                <UI.Text variant="caption">
-                  {translate(
-                    (state === "expired"
-                      ? "machines.finishing.expired"
-                      : "machines.finishing.waiting") as never,
-                  )}
-                </UI.Text>
-                <UI.Inline gap="compact">
-                  <UI.Button
-                    variant="secondary"
-                    aria-label={translate(
-                      "machines.finishing.continueNamed" as never,
-                      { name: row.name },
-                    )}
-                    onClick={() =>
-                      void navigate({
-                        to: "/machines/new",
-                        search: { finish: row.enrollmentId },
-                      })}
-                  >
-                    {translate("machines.finishing.continue" as never)}
-                  </UI.Button>
-                  {
+        <UI.Panel padding="flush">
+          <div
+            role="list"
+            aria-label={translate("machines.finishing.title" as never)}
+          >
+            {rows.map(({ row, state }) => (
+              <UI.SettingsIndexRow
+                actions={
+                  <>
                     <UI.Button
-                      variant="destructive-outline"
+                      variant="outline"
+                      aria-label={translate(
+                        "machines.finishing.continueNamed" as never,
+                        { name: row.name },
+                      )}
+                      onClick={() =>
+                        void navigate({
+                          to: "/machines/new",
+                          search: { finish: row.enrollmentId },
+                        })}
+                    >
+                      {translate("machines.finishing.continue" as never)}
+                    </UI.Button>
+                    <UI.Button
+                      variant="destructive-quiet"
                       aria-label={translate(
                         "machines.finishing.cancelNamed" as never,
                         { name: row.name },
@@ -150,12 +127,28 @@ export function FinishingSetup(
                     >
                       {translate("machines.finishing.cancel" as never)}
                     </UI.Button>
-                  }
-                </UI.Inline>
-              </UI.StackedRow>
-            </div>
-          ))}
-        </UI.Stack>
+                  </>
+                }
+                data-enrollment-id={row.enrollmentId}
+                description={translate(
+                  (state === "expired"
+                    ? "machines.finishing.expired"
+                    : "machines.finishing.waiting") as never,
+                )}
+                icon={<UI.IconGlyph name="server" size="medium" />}
+                key={row.enrollmentId}
+                role="listitem"
+                summary={translate(
+                  (state === "expired"
+                    ? "machines.finishing.badge.expired"
+                    : "machines.finishing.badge.waiting") as never,
+                )}
+                title={row.name}
+                tone={state === "expired" ? "warn" : "off"}
+              />
+            ))}
+          </div>
+        </UI.Panel>
       </UI.Stack>
       {/* The machines below the group get their own heading at the same level. */}
       <UI.Heading level="section" rank={2} inset="row">

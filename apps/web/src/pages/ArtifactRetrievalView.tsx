@@ -290,6 +290,7 @@ export function ArtifactPreviewView(props: ArtifactPreviewViewProps) {
       label={props.label}
       content={content}
       footer={props.footer}
+      frame={props.frame}
       size={props.size}
       frame={props.frame}
     />

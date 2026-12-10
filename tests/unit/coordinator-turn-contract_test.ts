@@ -246,6 +246,37 @@ function valid(schema: Record<string, unknown>, value: unknown): boolean {
   return true;
 }
 
+test("a side chat carries the task transcript, newest kept, and only when asked", () => {
+  const base = {
+    turnId: uuid,
+    conversationId: uuid,
+    contextThroughSequence: "1",
+    messages: [],
+    scope: { applicationId: null, repositoryId: null, taskId: null },
+    openQuestions: [],
+    currentPlanRevision: null,
+  };
+  assertFalse("sideChat" in buildCoordinatorTurnJobInput(base));
+  const taskMessages = Array.from({ length: 400 }, (_, i) => ({
+    id: crypto.randomUUID(),
+    sequence: String(i + 1),
+    authorId: crypto.randomUUID(),
+    messageType: "user_message",
+    intent: "discussion",
+    body: "t".repeat(2000),
+  }));
+  const input = buildCoordinatorTurnJobInput({
+    ...base,
+    sideChat: { taskMessages },
+  });
+  const kept = input.sideChat?.taskMessages ?? [];
+  assert(kept.length > 0 && kept.length < taskMessages.length);
+  assertEquals(kept.at(-1)?.sequence, "400");
+  assert(kept.every((m) => !("authorId" in m)));
+  assert(CoordinatorTurnJobInputSchema.safeParse(input).success);
+  assert(executionJobInputFitsTransport(input));
+});
+
 test("JSON schema and Zod agree on fixtures", async () => {
   const json = coordinatorOutputJsonSchema();
   const dir = new URL(

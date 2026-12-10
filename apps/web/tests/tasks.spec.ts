@@ -3478,3 +3478,475 @@ test("Preview reads a refused start from the server's reason", async ({ page }) 
   expect(seen.starts).toBe(2);
   expect(new Set(seen.startKeys).size).toBeGreaterThanOrEqual(1);
 });
+
+const SIDE_CHAT_ID = "00000000-0000-4000-8000-0000000007d0";
+const sideUuid = (n: number) =>
+  `00000000-0000-4000-8000-${(0x7e0 + n).toString(16).padStart(12, "0")}`;
+
+function sideChatWorld() {
+  let sequence = 0;
+  let counter = 0;
+  const messages: Record<string, unknown>[] = [];
+  const turns: Record<string, unknown>[] = [];
+  const seen = {
+    posts: [] as Record<string, unknown>[],
+    cancels: 0,
+    retries: 0,
+    mainPosts: 0,
+    mainBodies: [] as string[],
+  };
+  const stamp = () =>
+    new Date(Date.UTC(2026, 0, 1, 0, 2, counter)).toISOString();
+  const world = {
+    seen,
+    messages,
+    turns,
+    failPostsWith: null as number | null,
+    failCancelWith: null as number | null,
+    hold: null as Promise<void> | null,
+    release: () => {},
+    failOpen: false,
+    ask(body: string, clientMessageId: string) {
+      sequence += 1;
+      counter += 1;
+      const messageId = sideUuid(counter * 2);
+      messages.push({
+        id: messageId,
+        conversationId: SIDE_CHAT_ID,
+        authorId: "00000000-0000-4000-8000-000000000001",
+        agentSessionId: null,
+        messageType: "user",
+        body,
+        clientMessageId,
+        replyToId: null,
+        createdAt: stamp(),
+        updatedAt: stamp(),
+        version: 1,
+        sequence: String(sequence),
+        intent: "agent_request",
+        commentContext: null,
+      });
+      const turn = {
+        id: sideUuid(counter * 2 + 1),
+        conversationId: SIDE_CHAT_ID,
+        triggerMessageId: messageId,
+        agentSessionId: null,
+        status: "queued",
+        contextThroughSequence: null,
+        finishedAt: null,
+        failure: null,
+        createdAt: stamp(),
+        updatedAt: stamp(),
+        version: 1,
+        agentWaitReason: null,
+        agentWaitAgentKey: null,
+        agentWaitMachines: [],
+      };
+      turns.push(turn);
+      return { messageId, turn };
+    },
+    answer(text: string) {
+      const turn = turns.at(-1)!;
+      sequence += 1;
+      counter += 1;
+      messages.push({
+        id: sideUuid(counter * 2 + 100),
+        conversationId: SIDE_CHAT_ID,
+        authorId: null,
+        agentSessionId: null,
+        messageType: "assistant",
+        body: text,
+        clientMessageId: `answer-${counter}`,
+        replyToId: null,
+        createdAt: stamp(),
+        updatedAt: stamp(),
+        version: 1,
+        sequence: String(sequence),
+        intent: "agent_output",
+        commentContext: null,
+      });
+      turn.status = "completed";
+      turn.finishedAt = stamp();
+      turn.version = (turn.version as number) + 1;
+    },
+    fail(detail: string) {
+      const turn = turns.at(-1)!;
+      turn.status = "failed";
+      turn.finishedAt = stamp();
+      turn.version = (turn.version as number) + 1;
+      turn.failure = {
+        type: "about:blank",
+        title: "Agent failed",
+        status: 502,
+        code: "SIDE_CHAT_ANSWER_MISSING",
+        detail,
+        requestId: "00000000-0000-4000-8000-000000000110",
+        traceId: "00000000-0000-4000-8000-000000000111",
+        retryable: true,
+      };
+    },
+  };
+  return world;
+}
+
+async function openChatTab(
+  page: Page,
+  options: {
+    mainSendStatus?: number;
+    mainDraft?: string;
+    holdOpen?: boolean;
+  } = {},
+) {
+  const phone = (page.viewportSize()?.width ?? 1280) <= 743;
+  await page.setViewportSize(
+    phone ? { width: 390, height: 844 } : { width: 1440, height: 900 },
+  );
+  await mockSession(page, { runStatus: "completed", steps: [] });
+  await page.route(
+    `**/v1/tasks/${id}`,
+    (route) => route.fulfill({ json: { ...task, currentRunId: runId } }),
+  );
+  await quietTaskReads(page);
+  const world = sideChatWorld();
+  if (options.holdOpen) {
+    world.hold = new Promise<void>((resolve) => {
+      world.release = resolve;
+    });
+  }
+  await page.route("**/v1/conversations", async (route) => {
+    if (route.request().method() !== "POST") return route.fallback();
+    if (world.hold) await world.hold;
+    if (world.failOpen) {
+      return route.fulfill({
+        status: 503,
+        contentType: "application/problem+json",
+        json: {
+          ...controlProblem(409),
+          status: 503,
+          title: "Unavailable",
+          code: "SERVICE_UNAVAILABLE",
+        },
+      });
+    }
+    return route.fulfill({
+      status: 201,
+      json: {
+        id: SIDE_CHAT_ID,
+        applicationId: null,
+        repositoryId: null,
+        title: "Authoritative task",
+        createdBy: "00000000-0000-4000-8000-000000000001",
+        archivedAt: null,
+        createdAt: "2026-01-01T00:00:00.000Z",
+        updatedAt: "2026-01-01T00:00:00.000Z",
+        version: 1,
+      },
+    });
+  });
+  await page.route(`**/v1/conversations/${SIDE_CHAT_ID}/messages*`, (route) => {
+    if (route.request().method() === "POST") {
+      const body = route.request().postDataJSON() as Record<string, unknown>;
+      world.seen.posts.push(body);
+      if (world.failPostsWith !== null) {
+        return route.fulfill({
+          status: world.failPostsWith,
+          contentType: "application/problem+json",
+          json: {
+            ...controlProblem(409),
+            status: world.failPostsWith,
+            title: "Unavailable",
+            code: "SERVICE_UNAVAILABLE",
+          },
+        });
+      }
+      const { messageId } = world.ask(
+        String(body.body),
+        String(body.clientMessageId),
+      );
+      return route.fulfill({
+        status: 201,
+        json: world.messages.find((message) => message.id === messageId),
+      });
+    }
+    return route.fulfill({
+      json: { items: [...world.messages].reverse(), nextCursor: null },
+    });
+  });
+  await page.route(
+    `**/v1/conversations/${SIDE_CHAT_ID}/turns*`,
+    (route) =>
+      route.fulfill({
+        json: { items: [...world.turns].reverse(), nextCursor: null },
+      }),
+  );
+  await page.route("**/v1/conversation-turns/*/cancel", (route) => {
+    world.seen.cancels += 1;
+    if (world.failCancelWith !== null) {
+      return route.fulfill({
+        status: world.failCancelWith,
+        contentType: "application/problem+json",
+        json: {
+          ...controlProblem(409),
+          status: world.failCancelWith,
+          title: "Unavailable",
+          code: "SERVICE_UNAVAILABLE",
+        },
+      });
+    }
+    const turn = world.turns.at(-1)!;
+    turn.status = "canceled";
+    turn.version = (turn.version as number) + 1;
+    return route.fulfill({ json: turn });
+  });
+  await page.route("**/v1/conversation-turns/*/retry", (route) => {
+    world.seen.retries += 1;
+    const turn = world.turns.at(-1)!;
+    turn.status = "queued";
+    turn.failure = null;
+    turn.version = (turn.version as number) + 1;
+    return route.fulfill({ json: turn });
+  });
+  await page.route(
+    `**/v1/conversations/00000000-0000-4000-8000-000000000006/messages*`,
+    (route) => {
+      if (route.request().method() !== "POST") {
+        return route.fulfill({ json: { items: [], nextCursor: null } });
+      }
+      world.seen.mainPosts += 1;
+      world.seen.mainBodies.push(
+        String((route.request().postDataJSON() as { body: string }).body),
+      );
+      if (options.mainSendStatus === 403) {
+        return route.fulfill({
+          status: 403,
+          contentType: "application/problem+json",
+          json: controlProblem(403),
+        });
+      }
+      const sent = route.request().postDataJSON() as Record<string, unknown>;
+      return route.fulfill({
+        status: 201,
+        json: {
+          id: sideUuid(900),
+          conversationId: "00000000-0000-4000-8000-000000000006",
+          authorId: "00000000-0000-4000-8000-000000000001",
+          agentSessionId: null,
+          messageType: "user",
+          body: sent.body,
+          clientMessageId: sent.clientMessageId,
+          replyToId: null,
+          createdAt: "2026-01-01T00:03:00.000Z",
+          updatedAt: "2026-01-01T00:03:00.000Z",
+          version: 1,
+          sequence: "1",
+          intent: sent.intent,
+          commentContext: null,
+        },
+      });
+    },
+  );
+  await page.goto(`/tasks/${id}`);
+  if (options.mainDraft !== undefined) {
+    await page.getByRole("textbox", { name: "Message this task", exact: true })
+      .fill(options.mainDraft);
+  }
+  await page.getByRole("button", { name: "Chat" }).first().click();
+  const panel = page.getByRole("tabpanel", { name: "Chat" });
+  return {
+    world,
+    panel,
+    phone,
+    field: panel.getByRole("textbox", {
+      name: "Ask the agent about this task",
+    }),
+    mainField: page.getByRole("textbox", {
+      name: "Message this task",
+      exact: true,
+    }),
+  };
+}
+
+test("the side chat answers a question and moves it into the task message", async ({ page }) => {
+  const { world, panel, phone, field, mainField } = await openChatTab(page, {
+    mainDraft: "First, a note.",
+  });
+  await expect(panel).toContainText("Ask the agent on the side");
+  await expect(panel.getByRole("button", { name: "What is left to do?" }))
+    .toBeVisible();
+  await windowStill(page, "task-chat-empty");
+  await field.fill("Which tests cover this?");
+  await panel.getByRole("button", { name: "Ask", exact: true }).click();
+  await expect(panel.getByText("Reading the task")).toBeVisible();
+  await expect(panel.getByRole("button", { name: "Stop" })).toBeVisible();
+  await windowStill(page, "task-chat-pending");
+  expect(world.seen.posts).toHaveLength(1);
+  expect(world.seen.posts[0]).toMatchObject({
+    body: "Which tests cover this?",
+    intent: "agent_request",
+  });
+  world.answer("The unit tests in tests/unit cover the parser.");
+  await expect(panel).toContainText(
+    "The unit tests in tests/unit cover the parser.",
+    { timeout: 20_000 },
+  );
+  await expect(panel.getByRole("button", { name: "Ask", exact: true }))
+    .toBeDisabled();
+  await windowStill(page, "task-chat-ready");
+  await panel.getByRole("button", { name: "Send to task" }).click();
+  if (!phone) {
+    await expect(panel.getByText("Added to your message")).toBeVisible();
+  }
+  await expect(mainField).toHaveValue(
+    "First, a note.\n\nFrom my side chat:\n> Q: Which tests cover this?\n> A: The unit tests in tests/unit cover the parser.\n\n",
+  );
+  await expect(mainField).toBeFocused();
+  expect(world.seen.mainPosts).toBe(0);
+  await windowStill(page, "task-chat-sent-to-task");
+  if (!phone) {
+    await expect(panel.getByText("Added to your message")).toHaveCount(0, {
+      timeout: 6000,
+    });
+  }
+  await page.getByRole("button", { name: "Send", exact: true }).click();
+  await expect.poll(() => world.seen.mainPosts).toBe(1);
+  expect(world.seen.mainBodies[0]).toBe(
+    "First, a note.\n\nFrom my side chat:\n> Q: Which tests cover this?\n> A: The unit tests in tests/unit cover the parser.",
+  );
+  expect(world.seen.posts).toHaveLength(1);
+});
+
+test("the side chat stops an answer and asks again", async ({ page }) => {
+  const { world, panel, field } = await openChatTab(page);
+  await field.fill("What changed?");
+  await field.press("Enter");
+  await expect(panel.getByRole("button", { name: "Stop" })).toBeEnabled({
+    timeout: 10_000,
+  });
+  await panel.getByRole("button", { name: "Stop" }).click();
+  await expect(panel.getByText("Stopped.")).toBeVisible();
+  expect(world.seen.cancels).toBe(1);
+  await windowStill(page, "task-chat-stopped");
+  await panel.getByRole("button", { name: "Ask again" }).click();
+  await expect.poll(() => world.seen.posts.length).toBe(2);
+  expect(world.seen.posts[1]).toMatchObject({ body: "What changed?" });
+});
+
+test("the side chat shows it is loading before it opens", async ({ page }) => {
+  const { world, panel, field } = await openChatTab(page, { holdOpen: true });
+  await expect(panel.getByRole("status", { name: "Loading the chat" }))
+    .toBeVisible();
+  await windowStill(page, "task-chat-loading");
+  world.release();
+  await expect(field).toBeEnabled();
+});
+
+test("the side chat says when Stop did not go through", async ({ page }) => {
+  const { world, panel, field } = await openChatTab(page);
+  world.failCancelWith = 503;
+  await field.fill("What changed?");
+  await field.press("Enter");
+  await expect(panel.getByRole("button", { name: "Stop" })).toBeEnabled({
+    timeout: 10_000,
+  });
+  await panel.getByRole("button", { name: "Stop" }).click();
+  await expect(panel.getByRole("alert")).toContainText("didn't go through");
+  expect(world.seen.cancels).toBe(1);
+  await expect(panel.getByText("Stopped.")).toHaveCount(0);
+});
+
+test("the side chat keeps a question that did not send and sends it again", async ({ page }) => {
+  const { world, panel, field } = await openChatTab(page);
+  world.failPostsWith = 503;
+  await field.fill("What is left to do?");
+  await field.press("Enter");
+  await expect(panel.getByText("Not sent.")).toBeVisible();
+  await expect(panel.getByText("What is left to do?")).toBeVisible();
+  await windowStill(page, "task-chat-not-sent");
+  world.failPostsWith = null;
+  await panel.getByRole("button", { name: "Try again" }).click();
+  await expect(panel.getByText("Reading the task")).toBeVisible();
+  expect(world.seen.posts).toHaveLength(2);
+});
+
+test("the side chat says an answer failed and retries it", async ({ page }) => {
+  const { world, panel, field } = await openChatTab(page);
+  await field.fill("Why did the build fail?");
+  await field.press("Enter");
+  await expect(panel.getByText("Reading the task")).toBeVisible();
+  world.fail("The agent session ended before it answered.");
+  await expect(panel.getByText("The agent can't answer right now"))
+    .toBeVisible({ timeout: 20_000 });
+  await expect(panel).toContainText(
+    "The agent session ended before it answered.",
+  );
+  await windowStill(page, "task-chat-answer-failed");
+  await panel.getByRole("button", { name: "Ask again" }).click();
+  await expect.poll(() => world.seen.retries).toBe(1);
+});
+
+test("a side chat that cannot open says so and keeps its box off", async ({ page }) => {
+  const phone = (page.viewportSize()?.width ?? 1280) <= 743;
+  await page.setViewportSize(
+    phone ? { width: 390, height: 844 } : { width: 1440, height: 900 },
+  );
+  await mockSession(page, { runStatus: "completed", steps: [] });
+  await page.route(
+    `**/v1/tasks/${id}`,
+    (route) => route.fulfill({ json: { ...task, currentRunId: runId } }),
+  );
+  await quietTaskReads(page);
+  await page.route(
+    "**/v1/conversations",
+    (route) =>
+      route.request().method() === "POST"
+        ? route.fulfill({
+          status: 503,
+          contentType: "application/problem+json",
+          json: {
+            ...controlProblem(409),
+            status: 503,
+            title: "Unavailable",
+            code: "SERVICE_UNAVAILABLE",
+          },
+        })
+        : route.fallback(),
+  );
+  await page.goto(`/tasks/${id}`);
+  await page.getByRole("button", { name: "Chat" }).first().click();
+  const panel = page.getByRole("tabpanel", { name: "Chat" });
+  await expect(panel.getByText("Can't load this chat")).toBeVisible({
+    timeout: 20_000,
+  });
+  await expect(panel.getByText("Load the chat to ask a question."))
+    .toBeVisible();
+  await expect(
+    panel.getByRole("textbox", { name: "Ask the agent about this task" }),
+  )
+    .toBeDisabled();
+  await windowStill(page, "task-chat-load-failed");
+});
+
+test("Send to task is off while the task's own message box refuses messages", async ({ page }) => {
+  const { world, panel, field, mainField } = await openChatTab(page, {
+    mainSendStatus: 403,
+  });
+  await field.fill("What is left?");
+  await field.press("Enter");
+  await expect(panel.getByText("Reading the task")).toBeVisible();
+  world.answer("Only the docs.");
+  await expect(panel).toContainText("Only the docs.", { timeout: 20_000 });
+  await panel.getByRole("button", { name: "Send to task" }).click();
+  await page.keyboard.press("Escape");
+  await mainField.press("Control+Enter");
+  await expect(
+    page.getByText(
+      "You are not allowed to send messages in this conversation.",
+    ),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Chat" }).first().click();
+  const send = panel.getByRole("button", { name: "Send to task" });
+  await expect(send).toHaveAttribute("aria-disabled", "true");
+  await expect(panel.getByText("You can't send messages to this task."))
+    .toBeVisible();
+  await windowStill(page, "task-chat-send-disabled");
+});

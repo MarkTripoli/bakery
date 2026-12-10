@@ -169,16 +169,38 @@ async function scopeFacts(
   conversationId: string,
 ): Promise<ScopeFacts> {
   const row = await transaction.query<
-    { application_id: string | null; repository_id: string | null }
+    {
+      application_id: string | null;
+      repository_id: string | null;
+      side_principal_id: string | null;
+    }
   >(
-    `select application_id, repository_id from bakery.conversations
+    `select application_id, repository_id, side_principal_id
+       from bakery.conversations
       where organization_id = $1 and id = $2`,
     [organizationId, conversationId],
   );
+  if (row.rows[0]?.side_principal_id != null) {
+    return { applicationId: null, repositoryId: null };
+  }
   return {
     applicationId: row.rows[0]?.application_id ?? null,
     repositoryId: row.rows[0]?.repository_id ?? null,
   };
+}
+
+async function isSideChat(
+  transaction: PgTransactionClient,
+  organizationId: string,
+  conversationId: string,
+): Promise<boolean> {
+  const row = await transaction.query<{ side: boolean }>(
+    `select side_principal_id is not null as side
+       from bakery.conversations
+      where organization_id = $1 and id = $2`,
+    [organizationId, conversationId],
+  );
+  return row.rows[0]?.side === true;
 }
 
 async function finishTurn(
@@ -260,6 +282,7 @@ async function authorizedRequester(
       organizationId,
       conversationId,
       "update",
+      null,
     );
     if (authorId === null) return null;
     const actor = await resolveOrganizationActor(
@@ -439,6 +462,50 @@ export async function claimNextTurn(
   });
 }
 
+const SIDE_CHAT_TASK_MESSAGES = 40;
+const SIDE_CHAT_TASK_MESSAGE_CHARS = 2_000;
+
+async function readTaskTranscript(
+  database: PgDatabase,
+  organizationId: string,
+  taskId: string,
+): Promise<CoordinatorTurnInput["messages"]> {
+  const recent = await database.query<{
+    id: string;
+    sequence: string;
+    author_id: string | null;
+    message_type: string;
+    intent: string;
+    body: string;
+  }>(
+    `select * from (
+       select message.id, message.sequence::text, message.author_id,
+              message.message_type, message.intent,
+              left(message.body, $3::int) as body
+         from bakery.tasks task
+         join bakery.messages message
+           on message.organization_id = task.organization_id
+          and message.conversation_id = task.conversation_id
+        where task.organization_id = $1 and task.id = $2
+        order by message.sequence desc limit $4
+     ) recent order by sequence::bigint asc`,
+    [
+      organizationId,
+      taskId,
+      SIDE_CHAT_TASK_MESSAGE_CHARS,
+      SIDE_CHAT_TASK_MESSAGES,
+    ],
+  );
+  return recent.rows.map((message) => ({
+    id: message.id,
+    sequence: message.sequence,
+    authorId: message.author_id,
+    messageType: message.message_type,
+    intent: message.intent,
+    body: message.body,
+  }));
+}
+
 async function loadInput(
   database: PgDatabase,
   organizationId: string,
@@ -456,12 +523,13 @@ async function loadInput(
     repository_id: string | null;
     opened_workflow_drafts: readonly OpenedWorkflowDraft[] | null;
     author_id: string | null;
+    side_task_id: string | null;
   }>(
     `select turn.trigger_message_id, trigger.author_id, turn.context_through_sequence::text,
             turn.opened_workflow_drafts,
             turn.agent_version_id, version.agent_id, version.revision,
             version.config, conversation.application_id,
-            conversation.repository_id
+            conversation.repository_id, conversation.side_task_id
        from bakery.conversation_turns turn
        join bakery.agent_versions version
          on version.organization_id = turn.organization_id
@@ -503,11 +571,23 @@ async function loadInput(
     ],
   );
   const task = await database.query<{ id: string }>(
-    `select id from bakery.tasks
-      where organization_id = $1 and conversation_id = $2
-      order by created_at asc, id asc limit 1`,
-    [organizationId, conversationId],
+    row.side_task_id === null
+      ? `select id from bakery.tasks
+          where organization_id = $1 and conversation_id = $2
+          order by created_at asc, id asc limit 1`
+      : `select id from bakery.tasks
+          where organization_id = $1 and id = $2`,
+    row.side_task_id === null
+      ? [organizationId, conversationId]
+      : [organizationId, row.side_task_id],
   );
+  const sideChat = row.side_task_id === null ? undefined : {
+    taskMessages: await readTaskTranscript(
+      database,
+      organizationId,
+      row.side_task_id,
+    ),
+  };
   return {
     turnId,
     organizationId,
@@ -543,6 +623,7 @@ async function loadInput(
       organizationId,
       task.rows[0]?.id ?? null,
     ),
+    ...(sideChat === undefined ? {} : { sideChat }),
     workflowDrafts: maskWorkflowDefinitions(
       row.opened_workflow_drafts ?? [],
       await requesterMayReadWorkflows(
@@ -618,8 +699,33 @@ async function applyOutcome(
       );
       return { kind: "processed", turnId, status: "failed" } as const;
     }
+    const sideChat = await isSideChat(
+      transaction,
+      organizationId,
+      conversationId,
+    );
+    const effects = sideChat
+      ? outcome.effects.filter((effect) => effect.type === "reply")
+      : outcome.effects;
+    if (sideChat && effects.length === 0) {
+      await finishTurn(
+        transaction,
+        turn,
+        organizationId,
+        conversationId,
+        "failed",
+        {
+          failure: problem(
+            "side_chat_answer_missing",
+            "The agent gave no answer to the side question",
+            502,
+          ),
+        },
+      );
+      return { kind: "processed", turnId, status: "failed" } as const;
+    }
     if (
-      outcome.effects.some((effect) =>
+      effects.some((effect) =>
         effect.type === "question" || effect.type === "planRevision"
       ) &&
       await taskIdForConversation(
@@ -648,7 +754,7 @@ async function applyOutcome(
     const proposalProblem = await definitionProposalProblem(transaction, {
       organizationId,
       conversationId,
-      effects: outcome.effects,
+      effects,
     });
     if (proposalProblem) {
       await finishTurn(
@@ -663,9 +769,9 @@ async function applyOutcome(
     }
     await lockProposalTargets(transaction, {
       organizationId,
-      effects: outcome.effects,
+      effects,
     });
-    const replies = outcome.effects.filter((effect) => effect.type === "reply");
+    const replies = effects.filter((effect) => effect.type === "reply");
     let outputMessageId: string | undefined;
     let sessionId: string | undefined;
     if (replies.length > 0) {
@@ -741,19 +847,19 @@ async function applyOutcome(
       organizationId,
       conversationId,
       turnId,
-      effects: outcome.effects,
+      effects,
     });
     await proposePlanRevisions(transaction, {
       organizationId,
       conversationId,
       turnId,
-      effects: outcome.effects,
+      effects,
     });
     await proposeWorkflowDefinitions(transaction, {
       organizationId,
       conversationId,
       turnId,
-      effects: outcome.effects,
+      effects,
     });
     await finishTurn(
       transaction,

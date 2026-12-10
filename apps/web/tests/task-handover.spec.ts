@@ -439,6 +439,7 @@ async function open(page: Page, w: World) {
           artifactId: uuid(92),
           pinned: false,
           contentRemoved: false,
+          thumbnailState: "none",
           canAddFiles: false,
           updatedAt: "2026-01-01T00:00:00.000Z",
         },

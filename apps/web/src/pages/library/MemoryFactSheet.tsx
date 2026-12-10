@@ -5,7 +5,6 @@ import type { MemoryEntryResponse } from "../../api/client.ts";
 import { useBakeryApi } from "../../api/context.tsx";
 import { memoryRevisionsQueryOptions } from "../../api/query.ts";
 import { useProtectedScope } from "../../app/query-scope-context.tsx";
-import { ShellSlot } from "../../shell/shell-slots.tsx";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
 import { OfflineRead, waitsForConnection } from "../../shell/offline-read.tsx";
 import { MemoryFactActions } from "./MemoryFactActions.tsx";
@@ -27,12 +26,6 @@ export function memoryBadgeTone(
     : "neutral";
 }
 
-/**
- * One remembered fact (design-ux, #72): the wording, where it came from, how
- * sure Bakery was, when it expires and every wording it has had. Read-only in
- * this slice; the entry already carries its current revision, so only the
- * history is read here.
- */
 export function MemoryFactSheet(
   { canManage, entry, onClose, onOpenSource, phone, repositoryName }: {
     readonly canManage: boolean;
@@ -65,7 +58,6 @@ export function MemoryFactSheet(
   const takeFocus = useCallback((panel: HTMLDivElement | null) => {
     panel?.focus();
   }, []);
-  const title = translate("library.memory.fact.title" as never);
   const close = translate("library.memory.fact.close" as never);
   const source = sourceLine(entry);
   const date = (iso: string) =>
@@ -157,50 +149,32 @@ export function MemoryFactSheet(
   );
   const content = (
     <UI.Stack gap="standard">
-      <UI.Inline gap="compact">
-        <UI.Badge tone={memoryBadgeTone(badge)}>
-          {translate(`library.memory.badge.${badge}` as never)}
-        </UI.Badge>
-        {repositoryName === null ? null : (
-          <UI.Text variant="muted">
-            {translate("library.memory.repository" as never, {
-              name: repositoryName,
-            })}
-          </UI.Text>
+      <UI.DescriptionList>
+        <UI.DescriptionItem
+          title={translate("library.memory.fact.source" as never)}
+          description={sourceBox}
+        />
+        {current === null ? null : (
+          <>
+            <UI.DescriptionItem
+              title={translate("library.memory.fact.howSure" as never)}
+              description={`${
+                translate(
+                  `library.memory.confidence.${
+                    confidenceBand(current.confidence)
+                  }` as never,
+                )
+              }. ${translate("library.memory.fact.howSureHelp" as never)}`}
+            />
+            <UI.DescriptionItem
+              title={translate("library.memory.fact.expires" as never)}
+              description={current.expiresAt === null
+                ? translate("library.memory.fact.never" as never)
+                : date(current.expiresAt)}
+            />
+          </>
         )}
-      </UI.Inline>
-      <UI.Text data-testid="memory-fact-body">
-        {current?.body ?? ""}
-      </UI.Text>
-      <UI.Heading level="section">
-        {translate("library.memory.fact.source" as never)}
-      </UI.Heading>
-      {sourceBox}
-      {current === null ? null : (
-        <UI.Stack gap="tight">
-          <UI.Text>
-            <strong>
-              {translate("library.memory.fact.howSure" as never)}
-            </strong>{" "}
-            {translate(
-              `library.memory.confidence.${
-                confidenceBand(current.confidence)
-              }` as never,
-            )}
-          </UI.Text>
-          <UI.Text variant="muted">
-            {translate("library.memory.fact.howSureHelp" as never)}
-          </UI.Text>
-          <UI.Text>
-            <strong>
-              {translate("library.memory.fact.expires" as never)}
-            </strong>{" "}
-            {current.expiresAt === null
-              ? translate("library.memory.fact.never" as never)
-              : date(current.expiresAt)}
-          </UI.Text>
-        </UI.Stack>
-      )}
+      </UI.DescriptionList>
       <MemoryFactActions canManage={canManage} entry={entry} phone={phone} />
       <UI.Heading level="section">
         {translate("library.memory.fact.history" as never)}
@@ -258,45 +232,44 @@ export function MemoryFactSheet(
         )}
     </UI.Stack>
   );
-  // A phone gets a bottom sheet; a wider screen keeps the list in view beside
-  // the fact, in the shell's inspector column with no backdrop.
-  if (phone) {
-    return (
-      <UI.Sheet
-        open
-        onOpenChange={(open) => {
-          if (!open) onClose();
-        }}
-        title={title}
-        dismissLabel={close}
-        variant="bottom"
-        data-testid="memory-fact"
-      >
-        {content}
-      </UI.Sheet>
-    );
-  }
   return (
-    <ShellSlot name="inspector" size="medium">
-      <UI.InspectorPanel label={title} variant="column">
-        <div
-          ref={takeFocus}
-          tabIndex={-1}
-          data-testid="memory-fact"
-          onKeyDown={(event) => {
-            if (event.key === "Escape") onClose();
-          }}
-        >
-          <UI.Stack gap="standard">
-            <UI.Inline gap="compact">
-              <UI.Heading level="section">{title}</UI.Heading>
-              <UI.Button variant="quiet" onClick={onClose}>{close}</UI.Button>
-            </UI.Inline>
-            {content}
-          </UI.Stack>
-        </div>
-      </UI.InspectorPanel>
-    </ShellSlot>
+    <div
+      ref={takeFocus}
+      tabIndex={-1}
+      data-testid="memory-fact"
+      onKeyDown={(event) => {
+        if (event.key === "Escape") onClose();
+      }}
+    >
+      <UI.Stack gap="standard">
+        {phone ? null : (
+          <UI.Inline gap="compact">
+            <UI.Button variant="quiet" onClick={onClose}>
+              <UI.IconGlyph name="chevron-left" />
+              {close}
+            </UI.Button>
+          </UI.Inline>
+        )}
+        <UI.Stack gap="tight">
+          <UI.Heading level="page" data-testid="memory-fact-body">
+            {current?.body ?? ""}
+          </UI.Heading>
+          <UI.Inline gap="compact">
+            <UI.Badge tone={memoryBadgeTone(badge)}>
+              {translate(`library.memory.badge.${badge}` as never)}
+            </UI.Badge>
+            {repositoryName === null ? null : (
+              <UI.Text variant="muted">
+                {translate("library.memory.repository" as never, {
+                  name: repositoryName,
+                })}
+              </UI.Text>
+            )}
+          </UI.Inline>
+        </UI.Stack>
+        <UI.Panel>{content}</UI.Panel>
+      </UI.Stack>
+    </div>
   );
 }
 
@@ -308,9 +281,9 @@ export function MemoryFactSheet(
 export function MemoryFactProblem(
   { kind, onClose, onRetry, phone }: {
     readonly kind: "missing" | "failed";
+    readonly phone: boolean;
     readonly onClose: () => void;
     readonly onRetry: () => void;
-    readonly phone: boolean;
   },
 ) {
   const { translate } = useI18n();
@@ -322,7 +295,6 @@ export function MemoryFactProblem(
   const close = translate("library.memory.fact.close" as never);
   const body = (
     <UI.Stack gap="standard" data-testid="memory-fact-missing">
-      {phone ? null : <UI.Heading level="section">{title}</UI.Heading>}
       <UI.Text>
         {translate(
           (kind === "missing"
@@ -342,26 +314,18 @@ export function MemoryFactProblem(
       </UI.Inline>
     </UI.Stack>
   );
-  if (phone) {
-    return (
-      <UI.Sheet
-        open
-        onOpenChange={(open) => {
-          if (!open) onClose();
-        }}
-        title={title}
-        dismissLabel={close}
-        variant="bottom"
-      >
-        {body}
-      </UI.Sheet>
-    );
-  }
   return (
-    <ShellSlot name="inspector" size="medium">
-      <UI.InspectorPanel label={title} variant="column">
-        {body}
-      </UI.InspectorPanel>
-    </ShellSlot>
+    <UI.Stack gap="standard">
+      {phone ? null : (
+        <UI.Inline gap="compact">
+          <UI.Button variant="quiet" onClick={onClose}>
+            <UI.IconGlyph name="chevron-left" />
+            {close}
+          </UI.Button>
+        </UI.Inline>
+      )}
+      <UI.Heading level="page">{title}</UI.Heading>
+      <UI.Panel>{body}</UI.Panel>
+    </UI.Stack>
   );
 }
