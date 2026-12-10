@@ -5,15 +5,27 @@ import { useShellViewport } from "../../app/responsive.ts";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
 import type { PreviewStartFailure } from "./task-preview-state.ts";
 import {
+  exitCodeOf,
   lastLines,
   PREVIEW_PORT_WAIT_SECONDS,
   PREVIEW_WIDTH_PIXELS,
   type PreviewWidth,
 } from "./task-preview-state.ts";
-import { useFrameGrant, usePreviewGrantRequest } from "./use-preview-grant.ts";
+import {
+  type PreviewGrantOutcome,
+  useFrameGrant,
+  usePreviewGrantRequest,
+} from "./use-preview-grant.ts";
 import type { PreviewAccessResponse } from "../../api/client.ts";
+import type { DefaultRead } from "../projects/preview-command-state.ts";
 
 const LOG_LINES_SHOWN = 8;
+
+const NO_COMMAND_BODY: Readonly<Record<DefaultRead, string>> = {
+  read: "noCommand.body",
+  unreadable: "noCommand.unreadable",
+  unseen: "noCommand.unseen",
+};
 
 function useMessage() {
   const { translate } = useI18n();
@@ -148,9 +160,9 @@ export function PreviewIdle(
 }
 
 export function PreviewNoCommand(
-  { repository, readable, admin, onSet }: Readonly<{
+  { repository, defaultRead, admin, onSet }: Readonly<{
     repository: string;
-    readable: boolean;
+    defaultRead: DefaultRead;
     admin: boolean;
     onSet: () => void;
   }>,
@@ -162,9 +174,7 @@ export function PreviewNoCommand(
       data-ui-region="tool-preview-no-command"
       icon={<UI.IconGlyph name="monitor" size="large" />}
       title={message("noCommand.title", { repository })}
-      description={message(
-        readable ? "noCommand.body" : "noCommand.unreadable",
-      )}
+      description={message(NO_COMMAND_BODY[defaultRead])}
       action={admin
         ? (
           <UI.Button variant="primary" onClick={onSet}>
@@ -232,12 +242,41 @@ export function PreviewStarting(
   );
 }
 
-export function PreviewOffline({ machine }: Readonly<{ machine: string }>) {
+export function PreviewOffline(
+  { machine, pending, failure, onStartAgain }: Readonly<{
+    machine: string;
+    pending: boolean;
+    failure: PreviewStartFailure | null;
+    onStartAgain: () => void;
+  }>,
+) {
   const message = useMessage();
+  const [pressed, setPressed] = useState(false);
   return (
     <UI.ErrorState
       data-ui-region="tool-preview-offline"
       title={message("offline", { machine })}
+      description={message(
+        pressed && !pending ? "offline.checkedAgain" : "offline.next",
+      )}
+      action={
+        <UI.Stack gap="standard">
+          <StartFailureNotice
+            failure={failure === "machineOffline" ? null : failure}
+            machine={machine}
+          />
+          <UI.Button
+            variant="primary"
+            state={pending ? "loading" : "default"}
+            onClick={() => {
+              setPressed(true);
+              onStartAgain();
+            }}
+          >
+            {message("startAgain")}
+          </UI.Button>
+        </UI.Stack>
+      }
     />
   );
 }
@@ -258,6 +297,7 @@ export function PreviewStopped(
   const message = useMessage();
   const [full, setFull] = useState(false);
   const values = { command: start.command, machine: start.machineName };
+  const exitCode = exitCodeOf(start.failureDetail);
   const title = kind === "portNotFound"
     ? message("portNotFound.title", values)
     : kind === "exited"
@@ -271,8 +311,13 @@ export function PreviewStopped(
       }),
     ].filter((part) => part !== null && part !== "").join(" ")
     : kind === "exited"
-    ? message("exited.body", values)
-    : start.failureDetail ?? message("failed.generic", values);
+    ? exitCode === null
+      ? message("exited.body", values)
+      : message("exited.bodyWithCode", { ...values, code: exitCode })
+    : start.failureDetail ??
+      (start.command.trim() === ""
+        ? message("failed.genericNoCommand", values)
+        : message("failed.generic", values));
   const logLines = kind === "portNotFound" && full ? null : LOG_LINES_SHOWN;
   return (
     <UI.ErrorState
@@ -288,6 +333,9 @@ export function PreviewStopped(
               lines={logLines}
             />
           )}
+          {kind === "exited"
+            ? <UI.Text variant="caption">{message("exited.next")}</UI.Text>
+            : null}
           <StartFailureNotice failure={failure} machine={start.machineName} />
           <UI.Inline gap="compact" variant="stack">
             {admin && kind === "portNotFound"
@@ -332,9 +380,10 @@ export function PreviewStopped(
 }
 
 export function PreviewReady(
-  { start, title, pending, failure, onStop }: Readonly<{
+  { start, title, pending, failure, serverAdmin, onStop }: Readonly<{
     start: PreviewStartResponse;
     title: string;
+    serverAdmin: boolean;
     pending: boolean;
     failure: PreviewStartFailure | null;
     onStop: () => void;
@@ -350,51 +399,60 @@ export function PreviewReady(
   const frame = useFrameGrant(previewId, attempt);
   const requestGrant = usePreviewGrantRequest(previewId);
   const [tabGrant, setTabGrant] = useState<PreviewAccessResponse | null>(null);
-  const [tabFailed, setTabFailed] = useState(false);
+  const [tabFailed, setTabFailed] = useState<"notConfigured" | "failed" | null>(
+    null,
+  );
   useEffect(() => {
     if (tabGrant === null) return;
     const timer = setTimeout(() => setTabGrant(null), 500);
     return () => clearTimeout(timer);
   }, [tabGrant]);
   const openTab = async () => {
-    setTabFailed(false);
-    const grant = await requestGrant().catch(() => null);
-    if (grant === null) setTabFailed(true);
-    else setTabGrant(grant);
+    setTabFailed(null);
+    const outcome = await requestGrant().catch(
+      (): PreviewGrantOutcome => ({ kind: "failed" }),
+    );
+    if (outcome.kind === "granted") setTabGrant(outcome.grant);
+    else setTabFailed(outcome.kind);
   };
   const address = start.port === null ? "" : `localhost:${start.port}`;
   const widths: readonly PreviewWidth[] = ["fit", "laptop", "phone"];
+  const showsFrame = frame.kind !== "notConfigured";
   return (
     <UI.Stack gap="compact" data-ui-region="tool-preview-ready">
-      <UI.Inline gap="compact">
-        <UI.IconButton
-          label={message("ready.reload")}
-          variant="compact"
-          onClick={() => setAttempt(attempt + 1)}
-        >
-          <UI.IconGlyph name="refresh" />
-        </UI.IconButton>
-        <UI.DataText
-          variant="code"
-          fit
-          aria-label={message("ready.address")}
-        >
-          {address}
-        </UI.DataText>
-        {phone ? null : (
-          <UI.SegmentedControl
-            aria-label={message("ready.width")}
-            name={`${frameName}-width`}
-            value={width}
-            onChange={(value) =>
-              setWidth(widths.find((option) => option === value) ?? "fit")}
-            options={widths.map((option) => ({
-              value: option,
-              label: message(`ready.width.${option}`),
-            }))}
-          />
-        )}
-      </UI.Inline>
+      {showsFrame
+        ? (
+          <UI.Inline gap="compact">
+            <UI.IconButton
+              label={message("ready.reload")}
+              variant="compact"
+              onClick={() => setAttempt(attempt + 1)}
+            >
+              <UI.IconGlyph name="refresh" />
+            </UI.IconButton>
+            <UI.DataText
+              variant="code"
+              fit
+              aria-label={message("ready.address")}
+            >
+              {address}
+            </UI.DataText>
+            {phone ? null : (
+              <UI.SegmentedControl
+                aria-label={message("ready.width")}
+                name={`${frameName}-width`}
+                value={width}
+                onChange={(value) =>
+                  setWidth(widths.find((option) => option === value) ?? "fit")}
+                options={widths.map((option) => ({
+                  value: option,
+                  label: message(`ready.width.${option}`),
+                }))}
+              />
+            )}
+          </UI.Inline>
+        )
+        : null}
       <UI.Inline gap="compact" variant="trailing">
         <UI.StatusDot tone="success" size="small" role="status">
           {message("ready.status", {
@@ -404,9 +462,13 @@ export function PreviewReady(
           })}
         </UI.StatusDot>
         <UI.Inline gap="compact">
-          <UI.Button variant="text" onClick={() => void openTab()}>
-            {message("ready.openTab")}
-          </UI.Button>
+          {showsFrame
+            ? (
+              <UI.Button variant="quiet" onClick={() => void openTab()}>
+                {message("ready.openTab")}
+              </UI.Button>
+            )
+            : null}
           <UI.Button
             variant="secondary"
             state={pending ? "loading" : "default"}
@@ -417,16 +479,26 @@ export function PreviewReady(
         </UI.Inline>
       </UI.Inline>
       <StartFailureNotice failure={failure} machine={null} />
-      {frame.kind === "failed" || tabFailed
+      {frame.kind === "notConfigured" || tabFailed === "notConfigured"
+        ? (
+          <UI.InlineNotice role="alert" tone="warning">
+            {message(
+              serverAdmin
+                ? "ready.notConfigured.admin"
+                : "ready.notConfigured.member",
+            )}
+          </UI.InlineNotice>
+        )
+        : frame.kind === "failed" || tabFailed === "failed"
         ? (
           <UI.InlineNotice
             role="alert"
             tone="error"
             action={
               <UI.Button
-                variant="text"
+                variant="quiet"
                 onClick={() => {
-                  setTabFailed(false);
+                  setTabFailed(null);
                   setAttempt(attempt + 1);
                 }}
               >
@@ -438,11 +510,13 @@ export function PreviewReady(
           </UI.InlineNotice>
         )
         : null}
-      <UI.PreviewFrame
-        name={frameName}
-        title={message("ready.frame", { task: title })}
-        deviceWidth={PREVIEW_WIDTH_PIXELS[width]}
-      />
+      {frame.kind === "notConfigured" ? null : (
+        <UI.PreviewFrame
+          name={frameName}
+          title={message("ready.frame", { task: title })}
+          deviceWidth={PREVIEW_WIDTH_PIXELS[width]}
+        />
+      )}
       {frame.kind === "ready"
         ? (
           <UI.HandoffForm

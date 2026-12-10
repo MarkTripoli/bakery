@@ -50,12 +50,11 @@ import { BatchBreadcrumbs } from "./batches/BatchBreadcrumbs.tsx";
 import { useBatchLookups } from "./batches/use-batch-lookups.ts";
 import { LoadFailed, LoadingArea } from "../shell/offline-read.tsx";
 
-const BATCHES_PATH = "/issues/batches";
-const NEW_BATCH_PATH = "/issues/batches/new";
+const BATCHES_PATH = "/tasks/issues/batches";
+const NEW_BATCH_PATH = "/tasks/issues/batches/new";
 
 type Control = "pause" | "resume" | "startNext" | "finish";
 
-/** `/issues/batches/{id}`: where a batch stands, what it is waiting for and the issues it has considered. */
 export function BatchPage({ batchId }: { batchId: string }) {
   const api = useBakeryApi();
   const scope = useProtectedScope();
@@ -449,11 +448,11 @@ export function BatchPage({ batchId }: { batchId: string }) {
     const title = row === null ? "" : issueSnapshot(row).title;
     const link = (
       <UI.Link
-        href={`/issues/${issue.externalTicketId}`}
+        href={`/tasks/issues/${issue.externalTicketId}`}
         onClick={(event) => {
           event.preventDefault();
           void navigate({
-            to: "/issues/$issueId",
+            to: "/tasks/issues/$issueId",
             params: { issueId: issue.externalTicketId },
           });
         }}
