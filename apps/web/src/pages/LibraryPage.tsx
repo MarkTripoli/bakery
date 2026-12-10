@@ -27,7 +27,7 @@ import { useProtectedScope } from "../app/query-scope-context.tsx";
 import { useRestoreOrganizationScope } from "../app/restore-organization.ts";
 import { useShellViewport } from "../app/responsive.ts";
 import { useI18n } from "../i18n/I18nProvider.tsx";
-import { ShellFlushMain, ShellSlot } from "../shell/shell-slots.tsx";
+import { ShellSlot } from "../shell/shell-slots.tsx";
 import {
   byName,
   definitionBadge,
@@ -724,35 +724,29 @@ export function LibraryPage() {
             : [{ label: translate("library.title" as never) }]}
         />
       </ShellSlot>
-      {factPage && phone
-        ? <ShellFlushMain inset="pageWide" phoneHeader="page" />
+      {factPage
+        ? (
+          <ShellSlot name="back">
+            <UI.Link
+              aria-label={translate("library.memory.fact.close" as never)}
+              variant="quiet"
+              href="/library?tab=memory"
+              onClick={(event) => {
+                event.preventDefault();
+                void navigate({
+                  to: "/library",
+                  search: { tab: "memory" },
+                  replace: true,
+                });
+              }}
+            >
+              <UI.IconGlyph name="chevron-left" />
+              {translate("library.memory.fact.title" as never)}
+            </UI.Link>
+          </ShellSlot>
+        )
         : null}
       <UI.SettingsContent data-testid="library-page" variant="wide">
-        {factPage && phone
-          ? (
-            <UI.TopBar
-              variant="compact"
-              leading={
-                <UI.Link
-                  aria-label={translate("library.memory.fact.close" as never)}
-                  href="/library?tab=memory"
-                  variant="back"
-                  onClick={(event) => {
-                    event.preventDefault();
-                    void navigate({
-                      to: "/library",
-                      search: { tab: "memory" },
-                      replace: true,
-                    });
-                  }}
-                >
-                  <UI.IconGlyph name="chevron-left" size="small" />
-                  {translate("library.memory.fact.title" as never)}
-                </UI.Link>
-              }
-            />
-          )
-          : null}
         {factPage ? content : null}
         {factPage ? null : (
           <>

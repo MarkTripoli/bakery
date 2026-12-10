@@ -1100,9 +1100,7 @@ for (
             only: viewport.name === "desktop" ? "desktop" : "mobile",
           });
         }
-        await page.getByRole(viewport.name === "phone" ? "link" : "button", {
-          name: "Back to remembered facts",
-        })
+        await missing.getByRole("button", { name: "Back to remembered facts" })
           .click();
         await expect(missing).toHaveCount(0);
         await expect(page).not.toHaveURL(/fact=/);

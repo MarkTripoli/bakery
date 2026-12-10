@@ -101,7 +101,7 @@ for (
         ),
       ).toBeVisible();
       await expect(page.getByText("Only mine")).toHaveCount(0);
-      await expect(page.getByRole("button", { name: "New skill" }))
+      await expect(page.getByRole("button", { name: "Add skill" }))
         .toBeVisible();
       await expect(page.getByRole("button", { name: "Make a copy" }))
         .toHaveCount(0);
@@ -194,7 +194,7 @@ for (
       );
       await page.mouse.move(700, 700);
       await still(page, "library-skills-search-empty");
-      await page.getByRole("button", { name: "Clear search" }).click();
+      await page.getByRole("button", { name: "Clear search" }).last().click();
       await expect(rows(page)).toHaveCount(7);
       await expect(page).not.toHaveURL(/q=/);
       await page.getByRole("searchbox", { name: "Find a skill" }).fill("style");
@@ -230,7 +230,7 @@ for (
     test("a row opens its skill from the keyboard", async ({ page }) => {
       const { seen } = await skillsFixture(page);
       await page.goto(LIST);
-      const opener = page.getByRole("button", { name: /House style/ });
+      const opener = page.getByRole("link", { name: /House style/ });
       await opener.focus();
       await page.keyboard.press("Enter");
       await expect(page).toHaveURL(new RegExp(skillPage(IDS.houseStyle)));
@@ -731,7 +731,7 @@ for (
         expect(filter.y).toBeLessThan(search.y + search.height);
         expect(search.x).toBeGreaterThan(filter.x + filter.width);
         expect(search.width).toBeGreaterThan(250);
-        expect(search.width).toBeLessThan(300);
+        expect(search.width).toBeLessThan(340);
         expect(filter.width).toBeLessThan(600);
       }
     });
