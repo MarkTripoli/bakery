@@ -8,16 +8,6 @@ export function workState(value: unknown): WorkState {
   return value === "needs_attention" || value === "finished" ? value : "now";
 }
 
-export type Slots = {
-  readonly slots: number;
-  readonly running: number;
-  readonly free: number;
-};
-
-export function slotsOf(slots: number, running: number): Slots {
-  return { slots, running, free: Math.max(0, slots - running) };
-}
-
 export type RowState =
   | "running"
   | "stopping"

@@ -1242,7 +1242,9 @@ for (const subject of ["plan", "outline"] as const) {
     await expect(startNew).toBeEnabled();
     await still(page, `${subject}-review-stop`);
     await startNew.click();
-    await expect(startNew).toBeDisabled();
+    await expect(page.getByRole("heading", { name: "Start a run" }))
+      .toBeVisible();
+    await expect(startNew).toHaveCount(0);
   });
 }
 
@@ -1421,6 +1423,7 @@ test("a phase review's row says its round and time, and every reviewer's row say
       ...extra,
     });
   const fresh = "Reviewed in a fresh session that didn't see how it was built.";
+  await quietTaskReads(page);
   await mockSession(page, {
     runStatus: "running",
     finishedAt: null,
