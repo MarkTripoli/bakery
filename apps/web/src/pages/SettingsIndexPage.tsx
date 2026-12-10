@@ -133,15 +133,15 @@ export function SettingsIndexPage() {
         translate("settings.landing.agents.about"),
         agents.data && agentsSummary(agents.data),
       ),
-      row(
-        "connections",
-        "/settings/organization/integrations",
-        "plug",
-        "shell.navigation.organizationIntegrations",
-        translate("settings.landing.connections.about"),
-        connections.data && connectionsSummary(connections.data),
-      ),
     ]),
+    row(
+      "connections",
+      "/settings/organization/integrations",
+      "plug",
+      "shell.navigation.organizationIntegrations",
+      translate("settings.landing.connections.about"),
+      connections.data && connectionsSummary(connections.data),
+    ),
   ];
 
   const team: SettingsIndexItem[] = [
