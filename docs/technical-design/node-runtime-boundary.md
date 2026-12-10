@@ -102,6 +102,14 @@ plus the one file it is asked to describe, write access only to the canary for
 the filesystem self-test, and no network grant. Its network is closed by the
 systemd unit.
 
+A probe request that asks for a thumbnail also gets `--allow-child-process`,
+and only that request does. The worker uses it to start `/usr/bin/vips`
+(Debian package `libvips-tools`) once, on the file it is already allowed to
+read, for a JPEG of at most 320 pixels on a side. The worker refuses pictures
+over 64 million pixels or 16384 pixels on a side before it starts the tool, and
+the unit's memory, task and time limits bound it. Where the unit cannot run, the
+picture has no thumbnail and the server decodes nothing itself.
+
 ## API server exec boundary
 
 The boundary binds read-only every path Node may read and writable every path it

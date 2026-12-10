@@ -12550,6 +12550,29 @@ export const clientManifest = {
     {
       "group": "Storage",
       "method": "GET",
+      "path": "/v1/storage/files/{id}/thumbnail",
+      "action": "storageFiles.thumbnail",
+      "access": "Developer",
+      "permission": "artifactVersion:read",
+      "input": "StorageFileThumbnailQuery",
+      "output": "BinaryArtifact",
+      "event": "",
+      "mcp": "",
+      "idempotency": "read",
+      "errors": [
+        "AUTH_REQUIRED",
+        "AUTH_FORBIDDEN",
+        "SCOPE_REQUIRED",
+        "MALFORMED_REQUEST",
+        "RESOURCE_NOT_FOUND"
+      ],
+      "organizationContext": "required_authenticated_context",
+      "organizationIdQuery": "organizationId",
+      "implemented": true
+    },
+    {
+      "group": "Storage",
+      "method": "GET",
       "path": "/v1/storage/files/{id}/probe",
       "action": "storageFiles.probe",
       "access": "Developer",
@@ -23474,6 +23497,7 @@ export const clientManifest = {
             "storageFileUses.list",
             "storageFiles.byVersion",
             "storageFiles.content",
+            "storageFiles.thumbnail",
             "storageFiles.probe",
             "storageTrash.list",
             "storageSettings.get",
@@ -37424,6 +37448,26 @@ export const clientManifest = {
       },
       "additionalProperties": false,
       "description": "Reads the bytes of a storage-tree file at its current version or a named older one, whole (200) or by one HTTP byte range (206), for previews, media playback and downloads of any version."
+    },
+    "StorageFileThumbnailQuery": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "revision": {
+          "description": "Which version's thumbnail to read, by its revision number from storageFileVersions.list; omit it for the file's current version. A revision the file does not have is 404. StorageFileThumbnailQuery.revision must be at least 1. StorageFileThumbnailQuery.revision must be at most 999999999.",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 999999999
+        },
+        "organizationId": {
+          "description": "Organization that owns the file, as a query parameter for an image src, which cannot send the Bakery-Organization-Id header. Parsed and membership-checked exactly like the header; the header wins when present, and a header and query that differ are refused. Omitting both is SCOPE_REQUIRED.",
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+        }
+      },
+      "additionalProperties": false,
+      "description": "Reads the thumbnail of a storage-tree image at its current version or a named older one, for lists and previews that show a picture without fetching the whole file."
     },
     "MergeAttemptQuery": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -57695,6 +57739,7 @@ export const clientManifest = {
                   "storageFileUses.list",
                   "storageFiles.byVersion",
                   "storageFiles.content",
+                  "storageFiles.thumbnail",
                   "storageFiles.probe",
                   "storageTrash.list",
                   "storageSettings.get",
@@ -85962,6 +86007,7 @@ export const clientManifest = {
             "storageFileUses.list",
             "storageFiles.byVersion",
             "storageFiles.content",
+            "storageFiles.thumbnail",
             "storageFiles.probe",
             "storageTrash.list",
             "storageSettings.get",
@@ -130711,6 +130757,15 @@ export const clientManifest = {
                   }
                 ]
               },
+              "thumbnailState": {
+                "type": "string",
+                "enum": [
+                  "ready",
+                  "pending",
+                  "none"
+                ],
+                "description": "Whether a thumbnail of the file's current version can be fetched with storageFiles.thumbnail: ready when it exists, pending while the probe has not made it yet, none for folders, for anything that is not a picture the probe can decode, and when the probe gave up."
+              },
               "madeByStepKey": {
                 "description": "StorageFolderItem.madeByStepKey may be null in this transport value.",
                 "anyOf": [
@@ -130976,6 +131031,7 @@ export const clientManifest = {
               "pinned",
               "contentRemoved",
               "updatedAt",
+              "thumbnailState",
               "canAddFiles"
             ],
             "additionalProperties": false,
@@ -131555,6 +131611,15 @@ export const clientManifest = {
                 }
               ]
             },
+            "thumbnailState": {
+              "type": "string",
+              "enum": [
+                "ready",
+                "pending",
+                "none"
+              ],
+              "description": "Whether a thumbnail of the file's current version can be fetched with storageFiles.thumbnail: ready when it exists, pending while the probe has not made it yet, none for folders, for anything that is not a picture the probe can decode, and when the probe gave up."
+            },
             "madeByStepKey": {
               "description": "StorageFolderItem.madeByStepKey may be null in this transport value.",
               "anyOf": [
@@ -131820,6 +131885,7 @@ export const clientManifest = {
             "pinned",
             "contentRemoved",
             "updatedAt",
+            "thumbnailState",
             "canAddFiles"
           ],
           "additionalProperties": false,

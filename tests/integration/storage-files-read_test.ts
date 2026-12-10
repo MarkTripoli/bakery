@@ -13,6 +13,7 @@ import {
   createWorkerScope,
 } from "../helpers/worker-execution.ts";
 import { signSessionCookie } from "../helpers/auth.ts";
+import { writeBlobProbe } from "../../apps/server/src/modules/knowledge/blob-probes.ts";
 
 /**
  * Another active developer in the fixture's organization, with a live
@@ -478,5 +479,201 @@ Deno.test("a version id opens its file: revision, current flag, and 404 for anyo
       );
     } finally {
       await removeMember(fixture, other);
+    }
+  }));
+
+const THUMBNAIL_BYTES = new Uint8Array([
+  0xff,
+  0xd8,
+  0xff,
+  0xe0,
+  1,
+  2,
+  3,
+  0xff,
+  0xd9,
+]);
+
+const IMAGE_PROBE = {
+  status: "described",
+  kind: "image",
+  mediaType: "image/png",
+  byteLength: 4,
+  width: 2,
+  height: 2,
+} as const;
+
+async function putImage(fixture: Fixture, path: string) {
+  return await ok(
+    await call(fixture, "PUT", "/v1/storage/files", {
+      body: { path, mediaType: "image/png", content: btoa("png!") },
+    }),
+  );
+}
+
+async function thumbnailState(fixture: Fixture, fileId: unknown) {
+  const versions = items(
+    await ok(
+      await call(fixture, "GET", "/v1/storage/files/" + fileId + "/versions"),
+    ),
+  );
+  const shown = await ok(
+    await call(fixture, "GET", "/v1/storage/file-versions/" + versions[0].id),
+  );
+  return (shown.file as Json).thumbnailState;
+}
+
+function thumbnailPath(fixture: Fixture, fileId: unknown, suffix = "") {
+  return "/v1/storage/files/" + fileId + "/thumbnail?organizationId=" +
+    fixture.organizationId + suffix;
+}
+
+Deno.test("a file lists its thumbnail state and serves the thumbnail the probe made", () =>
+  withWorkerFixture(async (fixture) => {
+    const image = await putImage(fixture, "/shared/photo.png");
+    const text = await ok(await put(fixture, "/shared/notes.txt", "words"));
+    const refused = await putImage(fixture, "/shared/odd.png");
+
+    assertEquals(await thumbnailState(fixture, image.id), "pending");
+    assertEquals(await thumbnailState(fixture, text.id), "none");
+    await status(
+      await call(fixture, "GET", thumbnailPath(fixture, image.id)),
+      404,
+    );
+
+    await writeBlobProbe(fixture.pgDatabase, {
+      organizationId: fixture.organizationId,
+      entryId: image.id as string,
+      revision: 1,
+      result: IMAGE_PROBE,
+      thumbnail: {
+        status: "made",
+        mediaType: "image/jpeg",
+        width: 2,
+        height: 2,
+        base64: btoa(String.fromCharCode(...THUMBNAIL_BYTES)),
+      },
+    });
+    await writeBlobProbe(fixture.pgDatabase, {
+      organizationId: fixture.organizationId,
+      entryId: refused.id as string,
+      revision: 1,
+      result: IMAGE_PROBE,
+      thumbnail: { status: "none", reason: "too-many-pixels" },
+    });
+
+    assertEquals(await thumbnailState(fixture, image.id), "ready");
+    assertEquals(await thumbnailState(fixture, refused.id), "none");
+
+    const served = await call(fixture, "GET", thumbnailPath(fixture, image.id));
+    assertEquals(served.status, 200);
+    assertEquals(served.headers.get("content-type"), "image/jpeg");
+    assertEquals(served.headers.get("x-content-type-options"), "nosniff");
+    assertEquals(served.headers.get("content-security-policy"), "sandbox");
+    assertEquals(new Uint8Array(await served.arrayBuffer()), THUMBNAIL_BYTES);
+
+    const etag = served.headers.get("etag");
+    assert(etag !== null);
+    const unchanged = await call(
+      fixture,
+      "GET",
+      thumbnailPath(fixture, image.id),
+      { headers: { "If-None-Match": etag } },
+    );
+    assertEquals(unchanged.status, 304);
+
+    await status(
+      await call(
+        fixture,
+        "GET",
+        thumbnailPath(fixture, image.id, "&revision=1"),
+      ),
+      200,
+    );
+    await status(
+      await call(
+        fixture,
+        "GET",
+        thumbnailPath(fixture, image.id, "&revision=9"),
+      ),
+      404,
+    );
+    await status(
+      await call(fixture, "GET", thumbnailPath(fixture, refused.id)),
+      404,
+    );
+    await status(
+      await call(fixture, "GET", thumbnailPath(fixture, text.id)),
+      404,
+    );
+  }));
+
+Deno.test("a thumbnail the caller may not read is the same 404 as a file that does not exist", () =>
+  withWorkerFixture(async (fixture) => {
+    const mine = await putImage(
+      fixture,
+      "/users/" + fixture.principalId + "/uploads/private.png",
+    );
+    await writeBlobProbe(fixture.pgDatabase, {
+      organizationId: fixture.organizationId,
+      entryId: mine.id as string,
+      revision: 1,
+      result: IMAGE_PROBE,
+      thumbnail: {
+        status: "made",
+        mediaType: "image/jpeg",
+        width: 2,
+        height: 2,
+        base64: btoa(String.fromCharCode(...THUMBNAIL_BYTES)),
+      },
+    });
+    await status(
+      await call(fixture, "GET", thumbnailPath(fixture, mine.id)),
+      200,
+    );
+
+    const missingId = crypto.randomUUID();
+    const missing = await call(
+      fixture,
+      "GET",
+      thumbnailPath(fixture, missingId),
+    );
+    assertEquals(missing.status, 404);
+    const missingBody = await missing.json() as Json;
+
+    const other = await addMember(fixture);
+    try {
+      const denied = await call(
+        fixture,
+        "GET",
+        thumbnailPath(fixture, mine.id),
+        {
+          cookie: other.cookie,
+        },
+      );
+      assertEquals(denied.status, 404);
+      const deniedBody = await denied.json() as Json;
+      assertEquals(deniedBody.code, missingBody.code);
+      assertEquals(deniedBody.title, missingBody.title);
+      assertEquals(deniedBody.detail, missingBody.detail);
+    } finally {
+      await removeMember(fixture, other);
+    }
+
+    const foreign = await createWorkerScope(fixture, "storage-1487", fixture);
+    try {
+      await status(
+        await call(
+          fixture,
+          "GET",
+          "/v1/storage/files/" + mine.id + "/thumbnail",
+          {
+            organizationId: foreign.organizationId,
+          },
+        ),
+        404,
+      );
+    } finally {
+      await closeWorkerOrganization(fixture.pgDatabase, foreign.organizationId);
     }
   }));
