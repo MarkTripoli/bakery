@@ -73,7 +73,7 @@ for (
       await expect(files.getByRole("button", { name: "Open assets/logo.bin" }))
         .toBeVisible();
       await expect(page.getByTestId("skill-editor-size")).toHaveText(
-        "0.0 of 10 MB · 3 of 256 files",
+        "143 bytes of 10 MB · 3 of 256 files",
       );
       await expect(page.getByLabel("Instructions file")).toHaveValue(
         "SKILL.md",

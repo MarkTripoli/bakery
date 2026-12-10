@@ -548,11 +548,8 @@ export function EvaluationComparePage(
         />
         {liveNotices}
         <UI.Stack gap="spacious">
-          <UI.SettingsSection
-            data-testid="evaluation-compare-measures"
-            title={translate("library.compare.measures.title")}
-            variant="stack"
-          >
+          <UI.Panel data-testid="evaluation-compare-measures">
+            <UI.PanelHead title={translate("library.compare.measures.title")} />
             {phone
               ? (
                 <UI.Stack
@@ -607,13 +604,10 @@ export function EvaluationComparePage(
             <UI.Text variant="caption">
               {translate("library.compare.caption")}
             </UI.Text>
-          </UI.SettingsSection>
+          </UI.Panel>
 
-          <UI.SettingsSection
-            data-testid="evaluation-compare-changes"
-            title={translate("library.compare.changes.title")}
-            variant="stack"
-          >
+          <UI.Panel data-testid="evaluation-compare-changes">
+            <UI.PanelHead title={translate("library.compare.changes.title")} />
             {populated.length === 0 && onlyGroups.length === 0
               ? (
                 <UI.Text variant="muted">
@@ -668,7 +662,7 @@ export function EvaluationComparePage(
                 </UI.Stack>
               </div>
             ))}
-          </UI.SettingsSection>
+          </UI.Panel>
         </UI.Stack>
       </UI.SettingsContent>
     </>

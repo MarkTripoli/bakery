@@ -14,6 +14,7 @@ import {
   failureStatus,
   problemReason,
 } from "../../app/async-state.ts";
+import { fileSize } from "./skills-state.ts";
 import type { Words } from "./skills-state.ts";
 
 export const SKILL_BYTES_LIMIT = 10 * 1024 * 1024;
@@ -298,13 +299,12 @@ export function sizeWords(
   draft: Pick<TypedDraft, "files" | "totalBytes">,
   locale: string,
 ): Words {
-  const megabytes = new Intl.NumberFormat(locale, {
-    maximumFractionDigits: 1,
-    minimumFractionDigits: draft.totalBytes === 0 ? 0 : 1,
-  }).format(draft.totalBytes / (1024 * 1024));
   return {
     key: "library.skills.editor.size" as MessageKey,
-    values: { used: megabytes, count: draft.files.length },
+    values: {
+      used: fileSize(draft.totalBytes, locale),
+      count: draft.files.length,
+    },
   };
 }
 export type Said = string | Words;

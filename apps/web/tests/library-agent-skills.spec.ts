@@ -262,6 +262,13 @@ for (
     const section = (page: Page) => page.getByTestId("agent-skills");
     const row = (page: Page, binding: string) =>
       section(page).locator(`[data-skill-binding="${binding}"]`);
+    const removable = (page: Page, binding: string) =>
+      viewport.width < 600
+        ? row(page, binding).getByRole("button", { name: /^More for/ })
+        : row(page, binding).getByRole("button", {
+          name: "Remove",
+          exact: true,
+        });
     const menu = (page: Page, name: string) =>
       section(page).getByRole("button", { name: `More for ${name}` });
 
@@ -290,10 +297,7 @@ for (
         "Reviewer runs are refused while it is turned off.",
       );
       await expect(
-        row(page, "old-checklist").getByRole("button", {
-          name: "Remove",
-          exact: true,
-        }),
+        removable(page, "old-checklist"),
       ).toBeVisible();
       await expect(
         row(page, "house-style").getByRole("link", { name: "House style" }),
@@ -498,10 +502,7 @@ for (
       );
       await expect(row(page, "secret").getByRole("link")).toHaveCount(0);
       await expect(
-        row(page, "secret").getByRole("button", {
-          name: "Remove",
-          exact: true,
-        }),
+        removable(page, "secret"),
       ).toBeVisible();
     });
 
