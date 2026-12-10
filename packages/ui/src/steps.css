@@ -956,16 +956,61 @@ button.ui-outline__main:focus-visible {
   block-size: calc(var(--space-8) * 2);
   inline-size: min(var(--layout-step-card), 100%);
 }
+[data-ui-region="workflow-editor-head"] .bakery-page-header--list {
+  padding-block: var(--space-1) var(--space-2);
+}
+[data-ui-region="workflow-editor-head"]
+  .bakery-page-header__actions
+  > .ui-inline {
+  flex: 1 1 auto;
+}
+[data-ui-region="workflow-editor-head"]
+  .bakery-page-header__actions
+  > .ui-inline
+  > [role="status"] {
+  margin-inline-end: auto;
+}
+@media (max-width: 743px) {
+  [data-ui-region="workflow-editor-head"]
+    .bakery-page-header__actions
+    .ui-popover__trigger {
+    min-block-size: var(--target-coarse);
+    min-inline-size: var(--target-coarse);
+  }
+}
+[data-ui-region="workflow-eyebrow"] {
+  color: var(--ink-muted);
+  font: var(--text-caption);
+  letter-spacing: var(--tracking-eyebrow);
+  text-transform: uppercase;
+}
 [data-ui-region="workflow-readouts"] .ui-stat-tile {
   flex: 0 0 auto;
   flex-direction: column-reverse;
 }
+[data-ui-region="workflow-readouts"] .ui-stat-tile__value {
+  font: var(--type-heading-hero-compact);
+  font-weight: var(--weight-medium);
+}
+[data-ui-region="workflow-readouts"] .ui-stat-tile__label {
+  color: var(--ink-muted);
+  font: var(--text-caption);
+  letter-spacing: var(--tracking-eyebrow);
+  text-transform: uppercase;
+}
+[data-ui-region="workflow-check"] .ui-status-dot--warning .ui-status-dot__dot {
+  background: var(--warning);
+}
 .ui-canvas-frame[data-variant="fill"] {
+  background-color: transparent;
   background-image: radial-gradient(
     var(--dot) var(--border-default),
     transparent var(--border-default)
   );
   background-size: var(--space-6) var(--space-6);
+}
+.ui-canvas-frame[data-variant="fill"][data-ui-region="workflow-canvas"] {
+  --xy-background-color: transparent;
 }
 .ui-canvas-frame[data-variant="page"] {
   border: var(--border-default) solid var(--border-hairline);

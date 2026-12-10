@@ -1785,7 +1785,11 @@ test.describe("the editor header on a phone", () => {
       .boundingBox();
     expect(code).not.toBeNull();
     expect(publish).not.toBeNull();
-    expect(Math.abs(code!.y - publish!.y)).toBeLessThan(2);
+    expect(
+      Math.abs(
+        (code!.y + code!.height / 2) - (publish!.y + publish!.height / 2),
+      ),
+    ).toBeLessThan(2);
     expect(publish!.x).toBeGreaterThan(code!.x + code!.width - 1);
     expect(code!.height).toBeGreaterThanOrEqual(44);
     await page.mouse.move(5, 5);

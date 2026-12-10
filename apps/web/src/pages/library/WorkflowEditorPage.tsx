@@ -2238,6 +2238,7 @@ export function WorkflowEditorPage(
             count: problemCount,
           })}
         </UI.StatusDot>
+        <UI.IconGlyph name="chevron-down" size="small" />
       </UI.Button>
     );
   const pressPublish = () => {
@@ -2264,8 +2265,10 @@ export function WorkflowEditorPage(
       label={translate("library.editor.moreActions" as never)}
       onOpenChange={setMoreOpen}
       open={moreOpen}
-      trigger={translate("library.editor.more" as never)}
+      trigger={<UI.IconGlyph name="ellipsis" />}
       triggerAppearance="toolbar"
+      triggerLabel={translate("library.editor.more" as never)}
+      triggerTitle={translate("library.editor.more" as never)}
       variant="interactive"
     >
       <UI.Menu
@@ -2310,16 +2313,25 @@ export function WorkflowEditorPage(
     </UI.Button>
   );
 
-  const titleActions = (
-    <>
-      <UI.Text variant="muted" role="status">{stateWord}</UI.Text>
+  const titleButtons = (
+    <UI.Inline gap="compact">
       {tryAgain("quiet")}
       {moreMenu}
       {reading ? null : publishButton}
-    </>
+    </UI.Inline>
+  );
+  const titleActions = (
+    <UI.Inline gap="compact">
+      <UI.Text variant="muted" role="status">{stateWord}</UI.Text>
+      {titleButtons}
+    </UI.Inline>
   );
   const eyebrow = (
-    <UI.Text variant="caption" data-testid="editor-eyebrow">
+    <UI.Text
+      variant="caption"
+      data-testid="editor-eyebrow"
+      data-ui-region="workflow-eyebrow"
+    >
       {versions.data === undefined || unlisted
         ? translate("library.editor.eyebrow.plain" as never)
         : inUse === null
@@ -2427,12 +2439,8 @@ export function WorkflowEditorPage(
           variant="list"
           title={workflow.data?.name ??
             translate("library.editor.title" as never)}
-          actions={editing
-            ? phone
-              ? titleActions
-              : <UI.Inline gap="compact">{titleActions}</UI.Inline>
-            : null}
-          actionsLayout="row"
+          actions={editing ? titleActions : null}
+          actionsLayout="inline"
         />
         {readouts}
         {checkRow}
