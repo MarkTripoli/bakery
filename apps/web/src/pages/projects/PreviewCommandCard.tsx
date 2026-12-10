@@ -42,6 +42,7 @@ export function PreviewCommandCard(
   const saved = query.data;
 
   const [open, setOpen] = useState(false);
+  const [notice, setNotice] = useState<string | null>(null);
   const opener = useRef<HTMLElement | null>(null);
   const show = () => {
     opener.current = document.activeElement instanceof HTMLElement
@@ -241,10 +242,14 @@ export function PreviewCommandCard(
             saved={saved}
             onReload={async () => (await query.refetch()).data}
             onClose={close}
+            onReset={setNotice}
           />
         )
         : null}
-      <PreviewCommandToast />
+      <PreviewCommandToast
+        message={notice}
+        onDismiss={() => setNotice(null)}
+      />
     </>
   );
 }

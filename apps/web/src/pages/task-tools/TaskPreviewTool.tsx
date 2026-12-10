@@ -11,7 +11,6 @@ import { useProtectedScope } from "../../app/query-scope-context.tsx";
 import { RouterLink } from "../../app/router-link.tsx";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
 import { PreviewCommandForm } from "../projects/PreviewCommandForm.tsx";
-import { PreviewCommandToast } from "../projects/PreviewCommandToast.tsx";
 import {
   PreviewIdle,
   PreviewLoadFailed,
@@ -28,11 +27,12 @@ import { useTaskPreview } from "./use-task-preview.ts";
 type CommandFormMode = Readonly<{ focusPort: boolean; set: boolean }>;
 
 function CommandFormView(
-  { repository, saved, mode, onSaved, onCancel, onReload }: Readonly<{
+  { repository, saved, mode, onSaved, onReset, onCancel, onReload }: Readonly<{
     repository: RepositoryResponse;
     saved: RepositoryPreviewCommandResponse;
     mode: CommandFormMode;
     onSaved: () => void;
+    onReset: (message: string) => void;
     onCancel: () => void;
     onReload: () => Promise<RepositoryPreviewCommandResponse | undefined>;
   }>,
@@ -54,6 +54,7 @@ function CommandFormView(
         submitLabel={translate("tasks.preview.command.form.save" as never)}
         focusPort={mode.focusPort}
         onSaved={onSaved}
+        onReset={onReset}
         onCancel={onCancel}
         onReload={onReload}
       />
@@ -69,10 +70,19 @@ function CommandFormView(
 }
 
 export function TaskPreviewTool(props: TaskPreviewToolProps) {
+  const [notice, setNotice] = useState<string | null>(null);
   return (
     <UI.Stack gap="none" data-ui-region="tool-preview">
-      <TaskPreviewPanel {...props} />
-      <PreviewCommandToast />
+      {notice === null ? null : (
+        <UI.InlineNotice
+          data-testid="preview-command-reset-notice"
+          tone="success"
+          onDismiss={() => setNotice(null)}
+        >
+          {notice}
+        </UI.InlineNotice>
+      )}
+      <TaskPreviewPanel {...props} onReset={setNotice} />
     </UI.Stack>
   );
 }
@@ -85,7 +95,9 @@ type TaskPreviewToolProps = Readonly<{
 }>;
 
 function TaskPreviewPanel(
-  { taskId, taskTitle, repositoryId, repository }: TaskPreviewToolProps,
+  { taskId, taskTitle, repositoryId, repository, onReset }: Readonly<
+    TaskPreviewToolProps & { onReset: (message: string) => void }
+  >,
 ) {
   const api = useBakeryApi();
   const scope = useProtectedScope();
@@ -111,6 +123,7 @@ function TaskPreviewPanel(
           setForm(null);
           void preview.start();
         }}
+        onReset={onReset}
         onCancel={() => setForm(null)}
         onReload={preview.refreshCommand}
       />

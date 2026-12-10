@@ -269,6 +269,20 @@ test.describe("changing the preview command", () => {
     await shot(page, "preview-card-reset-toast");
   });
 
+  test("a reset message does not come back when the person leaves and returns", async ({ page }) => {
+    await open(page, { previewCommand: "custom" });
+    await change(page).click();
+    await sheet(page).getByLabel("Command").fill("");
+    await sheet(page).getByRole("button", { name: "Save", exact: true })
+      .click();
+    await expect(page.getByTestId("preview-command-toast")).toBeVisible();
+    await page.getByRole("link", { name: "Tasks", exact: true }).click();
+    await expect(page).not.toHaveURL(new RegExp(REPOSITORY_ID));
+    await page.goBack();
+    await expect(card(page)).toBeVisible();
+    await expect(page.getByTestId("preview-command-toast")).toHaveCount(0);
+  });
+
   test("saving without a change closes the sheet and sends nothing", async ({ page }) => {
     const { seen } = await open(page);
     await change(page).click();

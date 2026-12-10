@@ -18,7 +18,6 @@ import {
   portProblem,
   resetsToDefault,
 } from "./preview-command-state.ts";
-import { previewCommandNotice } from "./preview-command-notice.ts";
 import { useRepositoryPreviewCommand } from "./use-repository-preview-command.ts";
 
 export type PreviewCommandFormProps = Readonly<{
@@ -26,6 +25,7 @@ export type PreviewCommandFormProps = Readonly<{
   saved: RepositoryPreviewCommandResponse;
   submitLabel: string;
   onSaved: () => void;
+  onReset: (message: string) => void;
   onCancel: () => void;
   onReload: () => Promise<RepositoryPreviewCommandResponse | undefined>;
   focusPort?: boolean;
@@ -38,6 +38,7 @@ export function PreviewCommandForm(
     saved,
     submitLabel,
     onSaved,
+    onReset,
     onCancel,
     onReload,
     focusPort = false,
@@ -82,8 +83,8 @@ export function PreviewCommandForm(
     const payload = payloadOf(draft, current);
     if (await writes.save(payload, current.version)) {
       if (resetsToDefault(payload, current)) {
-        previewCommandNotice.set(
-          translate("projects.repository.preview.toast.reset" as never, {
+        onReset(
+          translate("projects.repository.preview.toast.reset", {
             command: current.defaultCommand ?? "",
           }),
         );
