@@ -56,6 +56,15 @@ for (
     const dot = (page: Page) =>
       notice(page).locator('[data-ui-component="statusDot"]');
 
+    test("with no batch running the Batches panel says so and links to Start a batch", async ({ page }) => {
+      await issuesFixture(page, { batches: [] });
+      await page.goto("/tasks/issues");
+      const panel = page.getByTestId("issues-rail-batches");
+      await expect(panel).toContainText("No batch is running.");
+      await panel.getByRole("link", { name: "Start a batch" }).click();
+      await expect(page).toHaveURL(/\/tasks\/issues\/batches\/new/);
+    });
+
     test("a running batch is said under the header, and the issues it has taken wear In the batch", async ({ page }) => {
       await issuesFixture(page, { batches: [live(AT_WORK)] });
       await page.goto("/tasks/issues");

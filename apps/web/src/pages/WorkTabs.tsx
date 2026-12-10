@@ -9,7 +9,7 @@ export function WorkTabs({ selected }: { selected: WorkTab }) {
   const navigate = useNavigate();
   return (
     <UI.Tabs
-      aria-label={translate("tasks.tabs.label" as never)}
+      aria-label={translate("tasks.tabs.label")}
       variant="route"
       selectedId={selected}
       onSelect={(id) => {
@@ -19,12 +19,12 @@ export function WorkTabs({ selected }: { selected: WorkTab }) {
       tabs={[
         {
           id: "tasks",
-          label: translate("tasks.tabs.tasks" as never),
+          label: translate("tasks.tabs.tasks"),
           content: null,
         },
         {
           id: "issues",
-          label: translate("issues.title" as never),
+          label: translate("issues.title"),
           content: null,
         },
       ]}

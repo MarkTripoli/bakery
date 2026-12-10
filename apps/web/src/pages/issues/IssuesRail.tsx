@@ -21,18 +21,18 @@ function BatchRow(
         ? null
         : <UI.Text variant="caption">{repository}</UI.Text>}
       <UI.ListRow
-        title={translate("issues.rail.batch.detail" as never, {
+        title={translate("issues.rail.batch.detail", {
           done: notice.done,
           max: notice.max,
           tail: notice.tail,
           number: notice.number,
         })}
         detail={notice.state === "waiting"
-          ? translate("issues.rail.batch.asks" as never)
+          ? translate("issues.rail.batch.asks")
           : undefined}
         badge={
           <UI.StatusDot size="small" tone={notice.tone}>
-            {translate("issues.rail.batch.state" as never, {
+            {translate("issues.rail.batch.state", {
               state: notice.state,
             })}
           </UI.StatusDot>
@@ -40,7 +40,7 @@ function BatchRow(
         trailing={
           <UI.Button
             variant="secondary"
-            aria-label={translate("issues.rail.batch.open" as never, {
+            aria-label={translate("issues.rail.batch.open", {
               repository: repository ?? "",
               named: repository === null ? "no" : "yes",
             })}
@@ -50,7 +50,7 @@ function BatchRow(
                 params: { batchId: notice.batchId },
               })}
           >
-            {translate("issues.batch.open" as never)}
+            {translate("issues.batch.open")}
           </UI.Button>
         }
       />
@@ -75,7 +75,7 @@ export function IssuesRail(
         ? (
           <UI.Panel data-testid="issues-rail-batches">
             <UI.PanelHead
-              title={translate("issues.rail.batches.title" as never)}
+              title={translate("issues.rail.batches.title")}
               action={
                 <UI.Link
                   href="/tasks/issues/batches"
@@ -87,7 +87,7 @@ export function IssuesRail(
                     });
                   }}
                 >
-                  {translate("issues.rail.batches.viewAll" as never)}
+                  {translate("issues.rail.batches.viewAll")}
                 </UI.Link>
               }
             />
@@ -95,7 +95,7 @@ export function IssuesRail(
               ? (
                 <UI.Stack gap="compact">
                   <UI.Text variant="muted">
-                    {translate("issues.rail.batches.none" as never)}
+                    {translate("issues.rail.batches.none")}
                   </UI.Text>
                   <UI.Link
                     href="/tasks/issues/batches/new"
@@ -107,7 +107,7 @@ export function IssuesRail(
                       });
                     }}
                   >
-                    {translate("issues.rail.batches.start" as never)}
+                    {translate("issues.rail.batches.start")}
                   </UI.Link>
                 </UI.Stack>
               )
@@ -125,11 +125,11 @@ export function IssuesRail(
         ? (
           <UI.Panel data-testid="issues-missing-hint">
             <UI.PanelHead
-              title={translate("issues.rail.missing.title" as never)}
+              title={translate("issues.rail.missing.title")}
             />
             <UI.Stack gap="tight">
               <UI.Text variant="muted">
-                {translate("issues.hint.text" as never)}
+                {translate("issues.hint.text")}
               </UI.Text>
               {admin
                 ? (
@@ -142,7 +142,7 @@ export function IssuesRail(
                       });
                     }}
                   >
-                    {translate("issues.hint.link" as never)}
+                    {translate("issues.hint.link")}
                   </UI.Link>
                 )
                 : null}

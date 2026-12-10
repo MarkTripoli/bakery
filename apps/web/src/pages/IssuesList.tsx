@@ -21,7 +21,7 @@ export function reasonSentence(
   translate: Translator,
 ): string {
   const message = reasonMessage(row, code);
-  return translate(message.key as never, message.values);
+  return translate(message.key, message.values);
 }
 
 function issueNote(
@@ -34,9 +34,9 @@ function issueNote(
   const saidByDelivery = shown !== "inProgress" ||
     deliveryWords(row, translate, repositoryOff) !== null;
   const note = shown === "needsAnswer"
-    ? translate("issues.line.needsAnswer" as never)
+    ? translate("issues.line.needsAnswer")
     : status === "inProgress"
-    ? saidByDelivery ? null : translate("issues.line.inProgress" as never)
+    ? saidByDelivery ? null : translate("issues.line.inProgress")
     : reason !== null
     ? reasonSentence(row, reason, translate)
     : null;
@@ -82,7 +82,7 @@ function StatusBadge(
 function InBatchBadge({ translate }: { translate: Translator }) {
   return (
     <UI.Badge tone="neutral" data-in-batch="true">
-      {translate("issues.batch.inBatch" as never)}
+      {translate("issues.batch.inBatch")}
     </UI.Badge>
   );
 }
@@ -163,9 +163,7 @@ function rowName(
   translate: Translator,
 ): string {
   const status = listedStatus(row, repositoryOff);
-  const batch = inBatch
-    ? `, ${translate("issues.batch.inBatch" as never)}`
-    : "";
+  const batch = inBatch ? `, ${translate("issues.batch.inBatch")}` : "";
   const delivery = deliveryWords(row, translate, repositoryOff);
   return [
     `${issueTitle(row)}, ${translate(`issues.status.${status}`)}${batch}`,
@@ -213,12 +211,12 @@ function StartAction(
   return (
     <UI.Button
       variant="secondary"
-      aria-label={translate("issues.row.startNamed" as never, {
+      aria-label={translate("issues.row.startNamed", {
         title: issueTitle(row),
       })}
       onClick={() => onStart(row)}
     >
-      {translate("issues.start.button" as never)}
+      {translate("issues.start.button")}
     </UI.Button>
   );
 }
@@ -244,15 +242,15 @@ export function IssuesList(
     return (
       <LoadingArea
         page
-        offlineMessage={translate("shell.states.areaOfflineIssues" as never)}
+        offlineMessage={translate("shell.states.areaOfflineIssues")}
       >
         <UI.Text variant="muted" role="status">
-          {translate("issues.loading" as never)}
+          {translate("issues.loading")}
         </UI.Text>
         <UI.Stack
           gap="standard"
           role="list"
-          aria-label={translate("issues.list" as never)}
+          aria-label={translate("issues.list")}
           aria-busy="true"
         >
           {[0, 1, 2].map((index) => (
@@ -269,7 +267,7 @@ export function IssuesList(
       <UI.Stack
         gap="none"
         role="list"
-        aria-label={translate("issues.list" as never)}
+        aria-label={translate("issues.list")}
       >
         {rows.map((row) => (
           <div key={row.id} role="listitem" data-issue-id={row.id}>
@@ -323,21 +321,21 @@ export function IssuesList(
   }
   return (
     <UI.DataTable<IssueRow>
-      caption={translate("issues.list" as never)}
+      caption={translate("issues.list")}
       captionHidden
       variant="ruled"
       inset="edge"
       rowSize="auto"
       rows={[...rows]}
       state="ready"
-      emptyMessage={translate("issues.filter.empty" as never)}
+      emptyMessage={translate("issues.filter.empty")}
       getRowKey={(row) => row.id}
       getRowAttributes={(row) => ({ "data-issue-id": row.id })}
       columns={[
         {
           id: "issue",
           width: "38%",
-          header: translate("issues.column.issue" as never),
+          header: translate("issues.column.issue"),
           cell: (row) => (
             <IssueTitle
               row={row}
@@ -350,7 +348,7 @@ export function IssuesList(
         {
           id: "repository",
           width: "21%",
-          header: translate("issues.column.repository" as never),
+          header: translate("issues.column.repository"),
           cell: (row) => (
             <UI.DataText>{issueSnapshot(row).repository}</UI.DataText>
           ),
@@ -358,7 +356,7 @@ export function IssuesList(
         {
           id: "status",
           width: "23%",
-          header: translate("issues.column.status" as never),
+          header: translate("issues.column.status"),
           cell: (row) => (
             <UI.Stack gap="none">
               <IssueBadge
@@ -383,7 +381,7 @@ export function IssuesList(
         {
           id: "action",
           align: "end",
-          header: translate("issues.column.action" as never),
+          header: translate("issues.column.action"),
           cell: (row) =>
             offered(row)
               ? (

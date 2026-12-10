@@ -581,6 +581,7 @@ for (
       const error = page.locator('[data-ui-component="errorState"]');
       await expect(error).toContainText("Issues could not be loaded.");
       await expectScene(error, "server-error");
+      await expect(page.getByTestId("issues-missing-hint")).toHaveCount(0);
       await page.mouse.move(700, 700);
       await still(page, "issues-error");
     });

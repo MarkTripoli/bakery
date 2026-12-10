@@ -3,17 +3,14 @@
   flex-direction: column;
   gap: var(--space-5);
   inline-size: 100%;
-  margin-inline: auto;
   max-inline-size: calc(var(--layout-content) + var(--layout-item-action));
   min-inline-size: 0;
-  padding-block: var(--space-4) var(--space-10);
+  padding-block: var(--space-0) var(--space-10);
 }
 .ui-task-list__title {
   color: var(--ink-primary);
-  font: var(--step-weight-semibold) var(--step-display) / var(
-    --step-display-leading
-  ) var(--font-ui);
-  letter-spacing: var(--step-display-tracking);
+  font: var(--text-heading);
+  letter-spacing: var(--tracking-heading-page);
   margin: var(--space-0);
 }
 .ui-task-list__toolbar {
