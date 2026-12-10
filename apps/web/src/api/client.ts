@@ -1017,6 +1017,11 @@ export type BakeryApiClient = {
       fileId: string,
       revision?: number,
     ) => string;
+    readonly thumbnailUrl: (
+      organizationId: string,
+      fileId: string,
+      revision?: number,
+    ) => string;
     /** The facts the files of one kind record, for the Fact filter. */
     readonly facts: (
       organizationId: string,
@@ -5406,6 +5411,13 @@ export function createBakeryApiClient({
         return `${baseUrl.replace(/\/$/, "")}/v1/storage/files/${
           encodeURIComponent(fileId)
         }/content?${query.toString()}`;
+      },
+      thumbnailUrl(org, fileId, revision) {
+        const query = new URLSearchParams({ organizationId: org });
+        if (revision !== undefined) query.set("revision", String(revision));
+        return `${baseUrl.replace(/\/$/, "")}/v1/storage/files/${
+          encodeURIComponent(fileId)
+        }/thumbnail?${query.toString()}`;
       },
       async facts(org, kind, signal) {
         const scoped = createBakeryClient({

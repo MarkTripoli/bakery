@@ -1,9 +1,10 @@
-/* Generated from Paper 01M1X504XVC45FC0VDK857A37D revision paper:49fea8f7; pages:14-0,15-0,16-0,V-0; accessed:2026-09-17; digest 6ab724bc45c301d2def1e8caf5e51cff912bfd4c04236c5f7e530bec3a3832e3. */
+/* Generated from Paper 01M1X504XVC45FC0VDK857A37D revision paper:49fea8f7; pages:14-0,15-0,16-0,V-0; accessed:2026-09-17; digest 9eb0d7b513b3beef2fbac322c582b8fec679de3eb119395d52f5a08ab1a2411b. */
 export const semanticTokens = {
   "accent": "--accent",
   "accent.fill": "--accent-fill",
   "accent.hover": "--accent-hover",
   "accent.ink": "--accent-ink",
+  "accent.on-tint": "--accent-on-tint",
   "glass.accent-wash": "--accent-wash",
   "glass.accent-wash-foreground": "--accent-wash-foreground",
   "glass.ambient": "--ambient",

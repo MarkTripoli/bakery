@@ -1,4 +1,4 @@
-import type { HTMLAttributes } from "react";
+import { type HTMLAttributes, useEffect, useState } from "react";
 import type { SemanticNativeProps } from "../foundations/semantic-native-props.ts";
 import { IconGlyph } from "./IconGlyph.tsx";
 import "./atoms.css";
@@ -8,6 +8,8 @@ export type MediaPosterProps =
   & {
     label?: string;
     kind?: "video" | "folder" | "file" | "image";
+    size?: "default" | "compact";
+    src?: string;
   };
 
 const glyphs = {
@@ -18,8 +20,11 @@ const glyphs = {
 } as const;
 
 export function MediaPoster(
-  { kind = "video", label, ...props }: MediaPosterProps,
+  { kind = "video", label, size = "default", src, ...props }: MediaPosterProps,
 ) {
+  const [failedSrc, setFailedSrc] = useState<string | null>(null);
+  useEffect(() => setFailedSrc(null), [src]);
+  const picture = src !== undefined && failedSrc !== src;
   return (
     <span
       {...props}
@@ -30,8 +35,25 @@ export function MediaPoster(
       data-ui-component="mediaPoster"
       data-variant={kind === "video" ? "default" : kind}
       data-state="default"
+      data-thumbnail={picture ? "true" : undefined}
+      data-size={size}
     >
-      <IconGlyph name={glyphs[kind]} size="large" />
+      {picture
+        ? (
+          <img
+            alt=""
+            decoding="async"
+            loading="lazy"
+            onError={() => setFailedSrc(src)}
+            src={src}
+          />
+        )
+        : (
+          <IconGlyph
+            name={glyphs[kind]}
+            size={size === "compact" ? "medium" : "large"}
+          />
+        )}
     </span>
   );
 }
