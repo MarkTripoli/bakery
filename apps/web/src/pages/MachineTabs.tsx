@@ -1,7 +1,29 @@
-import type { ReactNode } from "react";
+import { type ReactNode, useEffect } from "react";
 import * as UI from "@bakery/ui";
 import { useShellViewport } from "../app/responsive.ts";
 import { useI18n } from "../i18n/I18nProvider.tsx";
+
+const TAB_KEYS = ["ArrowLeft", "ArrowRight", "Home", "End"];
+const FOCUS_HANDOFF_MS = 5_000;
+let lastTabKeyAt = Number.NEGATIVE_INFINITY;
+
+function useKeepFocusOnTabs(): void {
+  useEffect(() => {
+    if (performance.now() - lastTabKeyAt < FOCUS_HANDOFF_MS) {
+      lastTabKeyAt = Number.NEGATIVE_INFINITY;
+      document.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]')
+        ?.focus();
+    }
+    const remember = (event: KeyboardEvent) => {
+      if (
+        TAB_KEYS.includes(event.key) && event.target instanceof Element &&
+        event.target.closest('[role="tablist"]')
+      ) lastTabKeyAt = performance.now();
+    };
+    document.addEventListener("keydown", remember, true);
+    return () => document.removeEventListener("keydown", remember, true);
+  }, []);
+}
 
 export type MachineTab = {
   readonly badge?: ReactNode | undefined;
@@ -21,6 +43,7 @@ export function MachineTabs(
 ) {
   const { translate } = useI18n();
   const phone = useShellViewport() === "phone";
+  useKeepFocusOnTabs();
   if (!phone) {
     return (
       <UI.Tabs

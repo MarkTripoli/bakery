@@ -355,6 +355,27 @@ test.describe("machine page: Work", () => {
     );
   });
 
+  test("the arrow keys move between the tabs and focus stays on the tab", async ({ page }) => {
+    test.skip(onPhone(page), "a phone picks a section from a list");
+    await fixture(page, {});
+    await page.goto(WORK);
+    await page.getByRole("tab", { name: /^Work/ }).focus();
+    for (
+      const [key, name] of [
+        ["ArrowRight", "Checks and software"],
+        ["ArrowRight", "Accounts"],
+        ["ArrowRight", "Models"],
+        ["ArrowLeft", "Accounts"],
+        ["Home", "Overview"],
+      ] as const
+    ) {
+      await page.keyboard.press(key);
+      await expectSectionOpen(page, name);
+      await expect(page.getByRole("tab", { name: new RegExp(`^${name}`) }))
+        .toBeFocused();
+    }
+  });
+
   test("work being stopped says who is finishing up, and no count shows when nothing needs a look", async ({ page }) => {
     await fixture(page, {
       needsAttention: [],

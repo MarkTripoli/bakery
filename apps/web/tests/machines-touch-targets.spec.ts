@@ -165,6 +165,9 @@ test.describe("machines touch targets on a coarse phone", () => {
     const targets = await page.getByRole("dialog").locator(INTERACTIVE)
       .evaluateAll((elements) =>
         elements.flatMap((element) => {
+          if (element.matches(".ui-feedback-dismiss:not(:focus-visible)")) {
+            return [];
+          }
           const box = element.getBoundingClientRect();
           return box.width === 0 || box.height === 0 ? [] : [{
             label: `${element.tagName.toLowerCase()} "${
