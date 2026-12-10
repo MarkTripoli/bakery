@@ -990,7 +990,9 @@ for (
       await expect(page.locator("[data-card]").nth(1)).toContainText(
         "Write the task brief",
       );
-      await expect(page.getByText("Version 3 is in use")).toBeVisible();
+      await expect(page.getByTestId("editor-eyebrow")).toHaveText(
+        "Workflow · Version 3",
+      );
       // There is no list editor and no tab strip: the design's own shape.
       await expect(page.getByRole("tab")).toHaveCount(0);
       await expect(page.getByRole("button", { name: "Check the steps" }))
