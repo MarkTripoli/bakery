@@ -751,6 +751,88 @@ export async function requireCleanHarnessWorktree(
   );
 }
 
+const START_FRESH_TITLE = "Bakery couldn't clear the machine's copy";
+
+function startFreshFault(
+  failurePrefix: string,
+  code: string,
+  detail: string,
+): ExecutionOutcome {
+  return harnessFault(
+    `${failurePrefix}_START_FRESH_${code}`,
+    detail,
+    409,
+    false,
+    START_FRESH_TITLE,
+  );
+}
+
+function recordValue(value: unknown, key: string): unknown {
+  return value !== null && typeof value === "object" && !Array.isArray(value)
+    ? (value as Record<string, unknown>)[key]
+    : undefined;
+}
+
+export async function startFreshFromPinnedBase(
+  cwd: string,
+  input: unknown,
+  attemptId: string,
+  failurePrefix: string,
+): Promise<ExecutionOutcome | null> {
+  if (recordValue(input, "startFresh") !== true) return null;
+  const pinned = recordValue(
+    recordValue(input, "repositoryProfile"),
+    "baseSha",
+  );
+  if (typeof pinned !== "string" || !/^[0-9a-f]{40,64}$/.test(pinned)) {
+    return startFreshFault(
+      failurePrefix,
+      "NO_BASE",
+      "The run pins no commit to start from, so the machine's copy was left as it is.",
+    );
+  }
+  const known = await runHarnessGit(cwd, [
+    "cat-file",
+    "-e",
+    `${pinned}^{commit}`,
+  ]);
+  if (known.code !== 0) {
+    return startFreshFault(
+      failurePrefix,
+      "BASE_MISSING",
+      `The machine's copy does not have commit ${
+        pinned.slice(0, 12)
+      }. Fetch it there, then start fresh again.`,
+    );
+  }
+  const head = await runHarnessGit(cwd, ["rev-parse", "--verify", "HEAD"]);
+  if (head.code === 0) {
+    const replaced = await runHarnessGit(cwd, [
+      "update-ref",
+      `refs/bakery/replaced/${attemptId}`,
+      new TextDecoder().decode(head.stdout).trim(),
+    ]);
+    if (replaced.code !== 0) {
+      return startFreshFault(
+        failurePrefix,
+        "NOT_KEPT",
+        "The earlier change could not be kept under refs/bakery/replaced, so the machine's copy was left as it is.",
+      );
+    }
+  }
+  for (const args of [["reset", "--hard", pinned], ["clean", "-fd"]]) {
+    const step = await runHarnessGit(cwd, args);
+    if (step.code !== 0) {
+      return startFreshFault(
+        failurePrefix,
+        "FAILED",
+        `git ${args[0]} failed: ${boundedNativeDiagnostic(step.stderr)}`,
+      );
+    }
+  }
+  return null;
+}
+
 /** Repository and base revision a started harness run must be restored to. */
 export type HarnessRestoreTarget = {
   worktree?: string;

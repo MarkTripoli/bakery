@@ -84,7 +84,12 @@ function isListed<Table extends object>(
  * a retry after an unknown outcome replays the same key and body.
  */
 export function TaskStartRun(
-  { task, previousRun = false }: { task: TaskResponse; previousRun?: boolean },
+  { task, previousRun = false, startFresh, onCancel }: {
+    task: TaskResponse;
+    previousRun?: boolean;
+    startFresh?: { branch: string | undefined };
+    onCancel?: () => void;
+  },
 ) {
   const api = useBakeryApi();
   const scope = useProtectedScope();
@@ -258,6 +263,9 @@ export function TaskStartRun(
         : { repositoryProfileId: profileId, executionMode: "repository" }),
       ...(spendLimited ? { budgetLimitUsd: budget.trim() } : {}),
       ...(approvalId === undefined ? {} : { approvalId }),
+      ...(startFresh === undefined || profileId === null
+        ? {}
+        : { startFresh: true }),
     });
   };
 
@@ -342,6 +350,13 @@ export function TaskStartRun(
     <UI.Stack data-ui-region="start-run" gap="compact">
       <UI.Heading level="section">{t("tasks.startRun.heading")}</UI.Heading>
       {intro === null ? null : <UI.Text>{t(intro)}</UI.Text>}
+      {startFresh === undefined ? null : (
+        <UI.Text variant="muted">
+          {startFresh.branch === undefined
+            ? t("tasks.startRun.freshDefault")
+            : t("tasks.startRun.fresh", { branch: startFresh.branch })}
+        </UI.Text>
+      )}
       <WorkflowChoice
         disabled={phase === "submitting"}
         error={workflowError}
@@ -459,17 +474,28 @@ export function TaskStartRun(
           </UI.Button>
         )
         : (
-          <UI.Button
-            aria-describedby={reasons.length > 0 ? setupId : undefined}
-            disabled={phase === "submitting" || spendPending}
-            loading={phase === "submitting"}
-            onClick={start}
-            variant="primary"
-          >
-            {phase === "submitting"
-              ? t("tasks.startRun.starting")
-              : t("tasks.startRun.action")}
-          </UI.Button>
+          <UI.Inline variant="stack">
+            <UI.Button
+              aria-describedby={reasons.length > 0 ? setupId : undefined}
+              disabled={phase === "submitting" || spendPending}
+              loading={phase === "submitting"}
+              onClick={start}
+              variant="primary"
+            >
+              {phase === "submitting"
+                ? t("tasks.startRun.starting")
+                : t("tasks.startRun.action")}
+            </UI.Button>
+            {onCancel === undefined ? null : (
+              <UI.Button
+                disabled={phase === "submitting"}
+                onClick={onCancel}
+                variant="secondary"
+              >
+                {t("tasks.startRun.cancel")}
+              </UI.Button>
+            )}
+          </UI.Inline>
         )}
     </UI.Stack>
   );

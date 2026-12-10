@@ -349,6 +349,7 @@ type RunSnapshot = {
   filesWorkspaces?: FilesWorkspaces;
   filesWriters?: Readonly<Record<string, string>>;
   attachmentVersionIds?: readonly string[];
+  startFresh?: true;
   taskSkills?: readonly TaskSkillPin[];
   stepSkills?: Readonly<Record<string, readonly StepSkillPin[]>>;
   /**
@@ -1304,6 +1305,9 @@ export async function createRunCommand(
     },
   );
   validateRunInputs(inputs);
+  if (input.startFresh === true && input.executionMode !== "repository") {
+    throw unprocessable(["startFresh"], "start_fresh_needs_repository");
+  }
   const uploaded = await resolveRunAttachments(transaction, {
     organizationId,
     principalId,
@@ -1592,6 +1596,7 @@ export async function createRunCommand(
     ...(attachments.length === 0 ? {} : {
       attachmentVersionIds: attachments.map((item) => item.versionId),
     }),
+    ...(input.startFresh === true ? { startFresh: true as const } : {}),
     ...await stepSkillsSection(
       transaction,
       organizationId,
