@@ -481,7 +481,7 @@ export function WorkflowPage({ workflowId }: { readonly workflowId: string }) {
               {sheet
                 ? (
                   <UI.Button
-                    variant="quiet"
+                    variant="text"
                     onClick={() => exportVersion(version)}
                   >
                     {translate("library.workflow.export")}
@@ -673,65 +673,63 @@ export function WorkflowPage({ workflowId }: { readonly workflowId: string }) {
   ];
 
   const moreMenu = (
-    <UI.Inline gap="compact">
-      <UI.Popover
-        label={translate("library.workflow.moreNamed" as never, {
+    <UI.Popover
+      label={translate("library.workflow.moreNamed" as never, {
+        name: current.name,
+      })}
+      variant="interactive"
+      open={menuOpen}
+      onOpenChange={setMenuOpen}
+      triggerAppearance="toolbar"
+      trigger={
+        <>
+          {translate("library.workflow.more" as never)}
+          <UI.VisuallyHidden>
+            {translate("library.workflow.moreAbout" as never, {
+              name: current.name,
+            })}
+          </UI.VisuallyHidden>
+        </>
+      }
+    >
+      <UI.Menu
+        aria-label={translate("library.workflow.moreNamed" as never, {
           name: current.name,
         })}
-        variant="interactive"
-        open={menuOpen}
-        onOpenChange={setMenuOpen}
-        triggerAppearance="toolbar"
-        trigger={
-          <>
-            {translate("library.workflow.more" as never)}
-            <UI.VisuallyHidden>
-              {translate("library.workflow.moreAbout" as never, {
-                name: current.name,
-              })}
-            </UI.VisuallyHidden>
-          </>
-        }
-      >
-        <UI.Menu
-          aria-label={translate("library.workflow.moreNamed" as never, {
-            name: current.name,
-          })}
-          items={menuItems}
-          onSelect={(id) => {
-            const trigger = document.querySelector<HTMLElement>(
-              '[data-testid="workflow-page"] .ui-popover__trigger, .bakery-top-bar__actions .ui-popover__trigger',
+        items={menuItems}
+        onSelect={(id) => {
+          const trigger = document.querySelector<HTMLElement>(
+            '[data-testid="workflow-page"] .ui-popover__trigger, .bakery-top-bar__actions .ui-popover__trigger',
+          );
+          setMenuOpen(false);
+          if (id === "export" && shown !== null) {
+            exportVersion(shown);
+          } else if (id === "edit" && shown !== null) {
+            void navigate({
+              to: "/library/workflows/$workflowId/edit",
+              params: { workflowId },
+            });
+          } else if (id === "rename") {
+            setName(current.name);
+            open({ kind: "rename" });
+          } else if (id === "copy") {
+            open({ kind: "copy" });
+          } else if (id === "library" && library.savable !== undefined) {
+            open({ kind: "library", versionId: library.savable.id });
+          } else if (id === "off") {
+            open({ kind: "off" });
+          } else if (id === "on") {
+            void run(
+              () => update.mutateAsync({ current, input: { enabled: true } }),
+              () => undefined,
             );
-            setMenuOpen(false);
-            if (id === "export" && shown !== null) {
-              exportVersion(shown);
-            } else if (id === "edit" && shown !== null) {
-              void navigate({
-                to: "/library/workflows/$workflowId/edit",
-                params: { workflowId },
-              });
-            } else if (id === "rename") {
-              setName(current.name);
-              open({ kind: "rename" });
-            } else if (id === "copy") {
-              open({ kind: "copy" });
-            } else if (id === "library" && library.savable !== undefined) {
-              open({ kind: "library", versionId: library.savable.id });
-            } else if (id === "off") {
-              open({ kind: "off" });
-            } else if (id === "on") {
-              void run(
-                () => update.mutateAsync({ current, input: { enabled: true } }),
-                () => undefined,
-              );
-            }
-            if (trigger !== null && id !== "on" && id !== "export") {
-              opener.current = trigger;
-            }
-          }}
-        />
-      </UI.Popover>
-    </UI.Inline>
+          }
+          if (trigger !== null && id !== "on" && id !== "export") {
+            opener.current = trigger;
+          }
+        }}
+      />
+    </UI.Popover>
   );
 
   return (

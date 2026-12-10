@@ -1135,7 +1135,7 @@ export function EvaluationRunPage({ batchId }: { readonly batchId: string }) {
 
           <UI.Panel data-testid="evaluation-used">
             <UI.PanelHead title={translate("library.evaluation.used.title")} />
-            <UI.DescriptionList>
+            <UI.DescriptionList labels="quiet">
               <UI.DescriptionItem
                 title={translate("library.evaluation.used.measured")}
                 description={candidateTo === null

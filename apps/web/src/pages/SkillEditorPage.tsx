@@ -1147,8 +1147,10 @@ function SkillEditor({ skill }: { readonly skill: SkillResponse }) {
           <>
             {problemsPanel}
             {draft.files.length === 0 ? editorPane : null}
-            {fileList}
-            {settings}
+            <UI.Panel>
+              {fileList}
+              {settings}
+            </UI.Panel>
           </>
         )}
       </UI.Stack>

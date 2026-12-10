@@ -219,7 +219,7 @@ function FilesCard(
             : "library.skill.files.versionsKept",
         )}
       </UI.Text>
-      <UI.DescriptionList>
+      <UI.DescriptionList labels="quiet">
         <UI.DescriptionItem
           title={translate("library.skill.files.instructions")}
           description={files.entry === null
@@ -586,7 +586,7 @@ function UsedByCard(
           </UI.Text>
         )
         : (
-          <UI.DescriptionList>
+          <UI.DescriptionList labels="quiet">
             {group("agents", groups.agents)}
             {group("workflows", groups.workflows)}
           </UI.DescriptionList>
@@ -799,7 +799,7 @@ function SourceDetails(
       <UI.Stack gap="compact">
         <UI.Text>{translate("library.skill.origin.written")}</UI.Text>
         {data.license === null ? null : (
-          <UI.DescriptionList>
+          <UI.DescriptionList labels="quiet">
             <UI.DescriptionItem
               title={translate("library.skill.origin.license")}
               description={data.license}
@@ -813,7 +813,7 @@ function SourceDetails(
   const checkable = canChange && versionId !== null &&
     data.sourceType !== "local_bundle";
   const details = (
-    <UI.DescriptionList>
+    <UI.DescriptionList labels="quiet">
       <UI.DescriptionItem
         title={translate("library.skill.origin.kind")}
         description={data.name === null

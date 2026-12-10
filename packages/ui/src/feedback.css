@@ -401,6 +401,10 @@
 .ui-popover__trigger--toolbar .ui-icon {
   stroke-width: var(--icon-stroke-compact);
 }
+.bakery-page-header__actions .ui-popover__trigger--toolbar,
+.ui-panel .ui-popover__trigger--toolbar {
+  min-block-size: var(--target-coarse);
+}
 .ui-popover__trigger:hover {
   background: var(--muted);
 }

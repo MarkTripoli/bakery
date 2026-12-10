@@ -326,15 +326,15 @@ function Review(
               {failed}
             </UI.InlineNotice>
           )}
-          <UI.Text variant="strong">
-            {check.changesTruncated
+          <UI.PanelHead
+            title={check.changesTruncated
               ? translate("library.skills.update.truncated", {
                 count: changes.length,
               })
               : translate("library.skills.update.files", {
                 count: changes.length,
               })}
-          </UI.Text>
+          />
           <UI.Stack gap="compact" role="list">
             {changes.map((file, index) => (
               <FileChange file={file} first={index === 0} key={file.path} />
