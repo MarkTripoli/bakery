@@ -466,12 +466,8 @@ export async function expectedWorkerQualification(identity) {
       : identity.direction === "rtl"
       ? "ar-XB"
       : "en";
-  const catalog = JSON.parse(
-    await readFile(
-      new URL(`../../i18n/locales/${locale}.json`, import.meta.url),
-      "utf8",
-    ),
-  );
+  const { catalogs } = await import("../../i18n/src/catalog.ts");
+  const catalog = catalogs[locale];
   return {
     selector: ".ui-worker-detail__boundary",
     role: "region",

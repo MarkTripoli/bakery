@@ -2,7 +2,6 @@
   "extends": "../../tsconfig.base.json",
   "files": [
     "src/index.ts",
-    "scripts/validate-catalogs.ts",
-    "scripts/pseudo.ts"
+    "scripts/validate-catalogs.ts"
   ]
 }
