@@ -1,13 +1,23 @@
 {
   "id": "v1-unreleased-principal-organization-contracts",
   "fromBaseRefs": [
-    "6631d238e2cd18d083114c76e44874fb18fc5075"
+    "208f338f5f7b33bfa9738fcb31a74b4b3d7f73cd"
   ],
   "status": "approved",
   "allowBreaking": true,
-  "targetCompatibilityDigest": "sha256:be0d54b63a504fb878765e35cccca737f44632b2ecaeb070ac8364f6cf81076d",
-  "reason": "Spend limits are an organization setting that is off by default: a batch may have no spend limit and Batch.maxSpendUsd may be null, and every member may read the setting, onto main 6631d238. The earlier approval for 5c44098d is displaced.",
+  "targetCompatibilityDigest": "sha256:063528897bcf7b40e8eda9a3874e5484dc1e128c4476929543c17f4a56fb4747",
+  "reason": "Every file entry now carries thumbnailState (ready, pending or none), so StorageFolderItem.thumbnailState is required (#1487), onto main 208f338f. The earlier approval for 6631d238 is displaced.",
   "priorApprovals": [
+    {
+      "id": "v1-unreleased-principal-organization-contracts",
+      "fromBaseRefs": [
+        "6631d238e2cd18d083114c76e44874fb18fc5075"
+      ],
+      "status": "displaced",
+      "allowBreaking": true,
+      "targetCompatibilityDigest": "sha256:be0d54b63a504fb878765e35cccca737f44632b2ecaeb070ac8364f6cf81076d",
+      "reason": "Spend limits are an organization setting that is off by default: a batch may have no spend limit and Batch.maxSpendUsd may be null, and every member may read the setting, onto main 6631d238. The earlier approval for 5c44098d is displaced."
+    },
     {
       "id": "v1-unreleased-principal-organization-contracts",
       "fromBaseRefs": [

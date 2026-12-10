@@ -338,6 +338,88 @@ Deno.test("a sealed sandbox's answer is stored against the blob and the request 
   }
 });
 
+const TEXT_FRAME =
+  '{"result":{"status":"described","kind":"text","mediaType":"text/plain","byteLength":16,"lineCount":1,"utf8":true}}';
+
+const THUMBNAIL_FRAME =
+  '{"result":{"status":"described","kind":"image","mediaType":"image/png","byteLength":16,"width":2,"height":2},"thumbnail":{"status":"made","mediaType":"image/jpeg","width":2,"height":2,"base64":"/9j/2Q=="}}';
+
+Deno.test("an image is asked for its thumbnail in a second request, and the thumbnail is stored with the answer", async () => {
+  forgetSandboxPreflight();
+  const dir = await Deno.makeTempDir();
+  const spoolDir = await Deno.makeTempDir();
+  try {
+    const launcher = await writeStub(dir, "image", {
+      selfTest: SEALED,
+      filesystem: READ_ONLY,
+      probe: `printf '%s\n' "$request" >> '${dir}/requests'
+case "$request" in
+  *thumbnail*) printf '%s' '${THUMBNAIL_FRAME}' ;;
+  *) printf '%s' '${PNG_FRAME}' ;;
+esac`,
+    });
+    const database = fakeDatabase({ subject: "blob", content: null });
+    const result = await runProbeTick(
+      database as never,
+      runnerFor(database, { launcherPath: launcher, spoolDir }),
+      { limit: 1 },
+    );
+    assertEquals(result.answered, 1);
+    const requests = (await Deno.readTextFile(dir + "/requests")).trim()
+      .split("\n");
+    assertEquals(requests.length, 2);
+    assert(!requests[0].includes("thumbnail"));
+    assertEquals(JSON.parse(requests[1]).thumbnail, { edge: 320 });
+    const insert = stored(database);
+    assert(insert !== undefined, "the answer is stored");
+    assert(insert.values.includes("ready"));
+    assert(
+      insert.values.some((value) =>
+        value instanceof Uint8Array && value.length === 4 &&
+        value[0] === 0xff && value[1] === 0xd8
+      ),
+      "the thumbnail's bytes are stored with the answer",
+    );
+  } finally {
+    forgetSandboxPreflight();
+    await rm(dir, { recursive: true });
+    await rm(spoolDir, { recursive: true });
+  }
+});
+
+Deno.test("a file that is not an image is never asked for a thumbnail", async () => {
+  forgetSandboxPreflight();
+  const dir = await Deno.makeTempDir();
+  const spoolDir = await Deno.makeTempDir();
+  try {
+    const launcher = await writeStub(dir, "text", {
+      selfTest: SEALED,
+      filesystem: READ_ONLY,
+      probe: `printf '%s\n' "$request" >> '${dir}/requests'
+printf '%s' '${TEXT_FRAME}'`,
+    });
+    const database = fakeDatabase({ subject: "blob", content: null });
+    const result = await runProbeTick(
+      database as never,
+      runnerFor(database, { launcherPath: launcher, spoolDir }),
+      { limit: 1 },
+    );
+    assertEquals(result.answered, 1);
+    const requests = (await Deno.readTextFile(dir + "/requests")).trim()
+      .split("\n");
+    assertEquals(requests.length, 1);
+    assert(!requests[0].includes("thumbnail"));
+    const insert = stored(database);
+    assert(insert !== undefined);
+    assert(insert.values.includes("none"));
+    assert(!insert.values.includes("ready"));
+  } finally {
+    forgetSandboxPreflight();
+    await rm(dir, { recursive: true });
+    await rm(spoolDir, { recursive: true });
+  }
+});
+
 Deno.test("an inline version is keyed on itself, because nothing shares its bytes", async () => {
   forgetSandboxPreflight();
   const dir = await Deno.makeTempDir();

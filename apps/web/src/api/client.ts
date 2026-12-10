@@ -636,6 +636,8 @@ export type PreviewAccessResponse = ClientOutputMap["PreviewAccessResult"];
 export type PreviewAvailabilityResponse =
   ClientOutputMap["PreviewAvailability"];
 export type MessageCreate = ClientInputMap["MessageCreate"];
+export type ConversationCreate = ClientInputMap["ConversationCreate"];
+export type ConversationResponse = ClientOutputMap["Conversation"];
 export type MessageResponse = ClientOutputMap["Message"];
 export type MessageListResponse = ClientOutputMap["Page<Message>"];
 export type ConversationTurnResponse = ClientOutputMap["ConversationTurn"];
@@ -810,6 +812,12 @@ export type UpdateArtifactOptions = Readonly<{
   id: string;
   input: ArtifactUpdate;
   ifMatch: string;
+  idempotencyKey: string;
+  signal?: AbortSignal;
+}>;
+export type CreateConversationOptions = Readonly<{
+  organizationId: string;
+  input: ConversationCreate;
   idempotencyKey: string;
   signal?: AbortSignal;
 }>;
@@ -3497,6 +3505,9 @@ export type BakeryApiClient = {
   }) => Promise<ApiResult<DraftSuggestionResponse>>;
   /** The collaboration socket for one organization (`/v1/collaboration`). */
   readonly collaborationSocketUrl: (organizationId: string) => string;
+  readonly createConversation: (
+    options: CreateConversationOptions,
+  ) => Promise<ApiResult<ConversationResponse>>;
   readonly createMessage: (
     options: CreateMessageOptions,
   ) => Promise<ApiResult<MessageResponse>>;
@@ -3582,6 +3593,13 @@ export type BakeryApiClient = {
     readonly organizationId: string;
     readonly turnId: string;
     /** Turn version the cancel is bound to (`If-Match`). */
+    readonly version: number;
+    readonly idempotencyKey: string;
+    readonly signal?: AbortSignal;
+  }) => Promise<ApiResult<ConversationTurnResponse>>;
+  readonly retryConversationTurn: (options: {
+    readonly organizationId: string;
+    readonly turnId: string;
     readonly version: number;
     readonly idempotencyKey: string;
     readonly signal?: AbortSignal;
@@ -7588,6 +7606,21 @@ export function createBakeryApiClient({
       return url.href;
     },
 
+    async createConversation(options) {
+      organizationId = options.organizationId;
+      try {
+        const data = await client.actions["conversations.create"](
+          options.input,
+          { idempotencyKey: options.idempotencyKey, signal: options.signal },
+        );
+        return { ok: true, data };
+      } catch (error) {
+        return failed(error);
+      } finally {
+        organizationId = undefined;
+      }
+    },
+
     async createMessage(options) {
       organizationId = options.organizationId;
       try {
@@ -7799,6 +7832,25 @@ export function createBakeryApiClient({
       organizationId = options.organizationId;
       try {
         const data = await client.actions["conversationTurns.cancel"](
+          { id: options.turnId },
+          {
+            idempotencyKey: options.idempotencyKey,
+            ifMatch: versionEtag(options.version),
+            signal: options.signal,
+          },
+        );
+        return { ok: true, data };
+      } catch (error) {
+        return failed(error);
+      } finally {
+        organizationId = undefined;
+      }
+    },
+
+    async retryConversationTurn(options) {
+      organizationId = options.organizationId;
+      try {
+        const data = await client.actions["conversationTurns.retry"](
           { id: options.turnId },
           {
             idempotencyKey: options.idempotencyKey,

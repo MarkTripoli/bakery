@@ -970,6 +970,7 @@ export const StorageImplementedAction = Object.freeze(
     StorageFileUsesList: "storageFileUses.list",
     StorageFilesContent: "storageFiles.content",
     StorageFilesProbe: "storageFiles.probe",
+    StorageFilesThumbnail: "storageFiles.thumbnail",
     StorageFilesByVersion: "storageFiles.byVersion",
     StorageFilesPin: "storageFiles.pin",
   } as const satisfies Record<string, CatalogActionName>,

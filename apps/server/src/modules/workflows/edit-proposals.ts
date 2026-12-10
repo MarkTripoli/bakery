@@ -117,6 +117,7 @@ export async function proposeWorkflowEdit(
       organizationId,
       input.conversationId,
       "share",
+      principalId,
     );
   }
   await lockAuthoringDefinition(transaction, organizationId, input.workflowId);

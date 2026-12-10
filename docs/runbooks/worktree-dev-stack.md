@@ -105,6 +105,16 @@ files (`0-trace.network`, `1-trace.network`) list every request with its
 status, which shows an endpoint a fixture forgot to stub (it reaches the real API
 with no session cookie and answers 401).
 
+### Image thumbnails
+
+The probe makes a thumbnail for each image it describes, by running
+`/usr/bin/vips` inside the same systemd unit that measures the file. Install it
+once on a host that runs the probe (Debian and Ubuntu: `sudo apt-get install
+libvips-tools`; the server image already has it). Without it, or where
+`systemd-run --user` is unavailable, `GET /v1/storage/files/{id}/thumbnail`
+answers 404 and the file listing reports `thumbnailState` as `pending` until the
+probe answers, then `none`. Nothing decodes an image inside the server process.
+
 ## 6. Tear down
 
 The API is started with `exec`, and `run-main.sh` itself execs the exec boundary

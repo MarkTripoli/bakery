@@ -31,11 +31,14 @@ type ConversationRow = {
   created_at: Date | string;
   updated_at: Date | string;
   version: number;
+  side_principal_id: string | null;
 };
 
 const COLUMNS =
   `id, application_id, repository_id, title, created_by, archived_at,
-   created_at, updated_at, version`;
+   created_at, updated_at, version, side_principal_id`;
+
+const SIDE_CHAT_TITLE_MAX = 300;
 
 function iso(value: Date | string): string {
   return value instanceof Date
@@ -90,8 +93,8 @@ async function emit(
   });
   await appendDomainEvent(transaction, {
     organizationId: facts.organizationId,
-    applicationId: row.application_id,
-    repositoryId: row.repository_id,
+    applicationId: row.side_principal_id === null ? row.application_id : null,
+    repositoryId: row.side_principal_id === null ? row.repository_id : null,
     conversationId: row.id,
     eventType: facts.eventType,
     aggregateId: row.id,
@@ -126,6 +129,7 @@ export function createConversationsListHandler(secret: string) {
          from bakery.conversations
         where organization_id = $1
           and not (repository_id is not null and application_id is null)
+          and side_principal_id is null
           and ($2::timestamptz is null or (created_at, id) < ($2, $3::uuid))
         order by created_at desc, id desc
         limit $4`,
@@ -150,13 +154,31 @@ export function createConversationsListHandler(secret: string) {
   };
 }
 
+export async function assertConversationVisible(
+  transaction: PgTransactionClient,
+  organizationId: string,
+  conversationId: string,
+  principalId: string,
+): Promise<void> {
+  const visible = await transaction.query(
+    `select 1 from bakery.conversations
+      where organization_id = $1 and id = $2
+        and (side_principal_id is null or side_principal_id = $3)`,
+    [organizationId, conversationId, principalId],
+  );
+  if (visible.rows.length !== 1) notFound();
+}
+
 export async function getConversation(context: ActionContext) {
-  const { transaction, organizationId } = requireWorkTransaction(context);
+  const { transaction, organizationId, principalId } = requireWorkTransaction(
+    context,
+  );
   const result = await transaction.query<ConversationRow>(
     `select ${COLUMNS} from bakery.conversations
       where organization_id = $1 and id = $2
-        and not (repository_id is not null and application_id is null)`,
-    [organizationId, pathId(context)],
+        and not (repository_id is not null and application_id is null)
+        and (side_principal_id is null or side_principal_id = $3)`,
+    [organizationId, pathId(context), principalId],
   );
   const row = result.rows[0];
   if (!row) notFound();
@@ -224,6 +246,59 @@ export async function createConversationWithEvents(
   return row;
 }
 
+async function openSideChat(
+  context: Pick<ActionContext, "requestId" | "traceId">,
+  transaction: PgTransactionClient,
+  facts: { organizationId: string; principalId: string; taskId: string },
+): Promise<ConversationRow> {
+  const { organizationId, principalId, taskId } = facts;
+  const existing = await transaction.query<ConversationRow>(
+    `select ${COLUMNS} from bakery.conversations
+      where organization_id = $1 and side_task_id = $2
+        and side_principal_id = $3`,
+    [organizationId, taskId, principalId],
+  );
+  if (existing.rows[0]) return existing.rows[0];
+  const task = await transaction.query<
+    {
+      application_id: string;
+      repository_id: string | null;
+      title: string;
+    }
+  >(
+    `select application_id, repository_id, title from bakery.tasks
+      where organization_id = $1 and id = $2`,
+    [organizationId, taskId],
+  );
+  const owner = task.rows[0];
+  if (!owner) notFound();
+  const inserted = await transaction.query<ConversationRow>(
+    `insert into bakery.conversations (
+       organization_id, application_id, repository_id, title, created_by,
+       side_task_id, side_principal_id
+     ) values ($1, $2, $3, $4, $5, $6, $5)
+     returning ${COLUMNS}`,
+    [
+      organizationId,
+      owner.application_id,
+      owner.repository_id,
+      owner.title.trim().slice(0, SIDE_CHAT_TITLE_MAX),
+      principalId,
+      taskId,
+    ],
+  );
+  const row = inserted.rows[0];
+  if (!row) throw new Error("CONVERSATION_INSERT_FAILED");
+  await emit(transaction, context, {
+    organizationId,
+    principalId,
+    operation: "conversations.create",
+    eventType: "conversations.created",
+    row,
+  });
+  return row;
+}
+
 export async function createConversation(
   context: ActionContext,
   rawInput: unknown,
@@ -234,8 +309,18 @@ export async function createConversation(
   const input = rawInput as {
     applicationId?: string | null;
     repositoryId?: string | null;
+    sideOfTaskId?: string;
     title: string;
   };
+  if (input.sideOfTaskId !== undefined) {
+    return toConversation(
+      await openSideChat(context, transaction, {
+        organizationId,
+        principalId,
+        taskId: input.sideOfTaskId,
+      }),
+    );
+  }
   const row = await createConversationWithEvents(transaction, {
     organizationId,
     principalId,
@@ -271,6 +356,7 @@ export async function updateConversation(
             updated_at = now(), version = version + 1
       where organization_id = $1 and id = $2 and version = $3
         and not (repository_id is not null and application_id is null)
+        and (side_principal_id is null or side_principal_id = $8)
       returning ${COLUMNS}`,
     [
       organizationId,
@@ -280,16 +366,23 @@ export async function updateConversation(
       input.title?.trim() ?? null,
       input.archivedAt !== undefined,
       input.archivedAt !== undefined && input.archivedAt !== null,
+      principalId,
     ],
   );
   const row = updated.rows[0];
   if (!row) {
-    const visible = await transaction.query(
+    await assertConversationVisible(
+      transaction,
+      organizationId,
+      id,
+      principalId,
+    );
+    const exists = await transaction.query(
       `select 1 from bakery.conversations where organization_id = $1 and id = $2`,
       [organizationId, id],
     );
     throw new StandardError({
-      code: visible.rows.length === 1
+      code: exists.rows.length === 1
         ? "PRECONDITION_FAILED"
         : "RESOURCE_NOT_FOUND",
     });
@@ -310,7 +403,9 @@ const TURN_COLUMNS = `turn.id, turn.conversation_id, turn.trigger_message_id,
   turn.version`;
 
 export async function getConversationTurn(context: ActionContext) {
-  const { transaction, organizationId } = requireWorkTransaction(context);
+  const { transaction, organizationId, principalId } = requireWorkTransaction(
+    context,
+  );
   const result = await transaction.query<TurnRow>(
     `select ${TURN_COLUMNS} from bakery.conversation_turns turn
       where turn.organization_id = $1 and turn.id = $2`,
@@ -318,6 +413,12 @@ export async function getConversationTurn(context: ActionContext) {
   );
   const row = result.rows[0];
   if (!row) notFound();
+  await assertConversationVisible(
+    transaction,
+    organizationId,
+    row.conversation_id,
+    principalId,
+  );
   const waiting = await readTurnsWaitingOnAgent(transaction, organizationId, [
     row.id,
   ]);
@@ -342,6 +443,12 @@ export async function cancelConversationTurn(context: ActionContext) {
   );
   const peek = found.rows[0];
   if (!peek) notFound();
+  await assertConversationVisible(
+    transaction,
+    organizationId,
+    peek.conv,
+    principalId,
+  );
   // Same lock order as admission and the runtime: conversation, then turn.
   await transaction.query(
     `select 1 from bakery.conversations
@@ -379,7 +486,9 @@ export async function cancelConversationTurn(context: ActionContext) {
   const scope = await transaction.query<
     { application_id: string | null; repository_id: string | null }
   >(
-    `select application_id, repository_id from bakery.conversations
+    `select case when side_principal_id is null then application_id end as application_id,
+            case when side_principal_id is null then repository_id end as repository_id
+       from bakery.conversations
       where organization_id = $1 and id = $2`,
     [organizationId, row.conversation_id],
   );
@@ -440,6 +549,7 @@ export async function retryConversationTurn(context: ActionContext) {
     organizationId,
     peek.conversation_id,
     "update",
+    principalId,
   );
   const locked = await transaction.query<
     TurnRow & { trigger_sequence: string }

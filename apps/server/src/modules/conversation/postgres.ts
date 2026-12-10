@@ -71,6 +71,7 @@ type ConversationScope = {
   id: string;
   applicationId: string | null;
   repositoryId: string | null;
+  sideChat: boolean;
 };
 
 export type MessageRow = {
@@ -149,20 +150,26 @@ export async function lockConversationScope(
   organizationId: string,
   conversationId: string,
   lock: "share" | "update",
+  viewerId: string | null,
 ): Promise<ConversationScope> {
   const observed = await transaction.query<{
     id: string;
     application_id: string | null;
     repository_id: string | null;
     archived_at: Date | string | null;
+    side_principal_id: string | null;
   }>(
-    `select id, application_id, repository_id, archived_at
+    `select id, application_id, repository_id, archived_at, side_principal_id
        from bakery.conversations
       where organization_id = $1 and id = $2`,
     [organizationId, conversationId],
   );
   const candidate = observed.rows[0];
   if (!candidate) notFound();
+  if (
+    candidate.side_principal_id !== null && viewerId !== null &&
+    candidate.side_principal_id !== viewerId
+  ) notFound();
   if (candidate.archived_at !== null) stateConflict("conversation_archived");
   if (candidate.repository_id !== null && candidate.application_id === null) {
     notFound();
@@ -208,10 +215,12 @@ export async function lockConversationScope(
     current.repository_id !== candidate.repository_id
   ) notFound();
   if (current.archived_at !== null) stateConflict("conversation_archived");
+  const sideChat = candidate.side_principal_id !== null;
   return {
     id: current.id,
-    applicationId: current.application_id,
-    repositoryId: current.repository_id,
+    applicationId: sideChat ? null : current.application_id,
+    repositoryId: sideChat ? null : current.repository_id,
+    sideChat,
   };
 }
 
@@ -315,9 +324,14 @@ export async function createMessage(
     organizationId,
     conversationId,
     "update",
+    principalId,
   );
 
   assertMessageBodySize(input.body);
+  if (
+    scope.sideChat && (input.intent !== "agent_request" ||
+      (input.mentions?.length ?? 0) > 0 || (input.commentRefs?.length ?? 0) > 0)
+  ) throw new StandardError({ code: "UNPROCESSABLE" });
 
   const replay = await transaction.query<MessageRow>(
     `select id, conversation_id, author_id, agent_session_id, message_type,

@@ -981,6 +981,7 @@ export async function decideApproval(
     organizationId,
     peek.conversation_id,
     "update",
+    principalId,
   );
   const locked = await loadApproval(transaction, organizationId, id, true);
   await assertMayDecide(transaction, organizationId, locked, principalId);

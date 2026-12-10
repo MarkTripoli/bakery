@@ -81,7 +81,23 @@ export function workerPermission(frame, repositoryRoot) {
   });
   const path = paths.join("\n").replace(/\n+$/, "");
   if (path === "") return undefined;
-  return [`--allow-fs-read=${path}`];
+  return [
+    `--allow-fs-read=${path}`,
+    ...(asksForThumbnail(frame) ? [CHILD_PROCESS_PERMISSION] : []),
+  ];
+}
+
+export const CHILD_PROCESS_PERMISSION = "--allow-child-process";
+
+function asksForThumbnail(frame) {
+  try {
+    const request = JSON.parse(frame);
+    const asked = request?.thumbnail;
+    return asked !== null && typeof asked === "object" &&
+      typeof asked.edge === "number";
+  } catch {
+    return false;
+  }
 }
 
 export function unitArguments({ unit, repositoryRoot, spoolDirectory }) {
