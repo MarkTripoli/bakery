@@ -565,6 +565,7 @@ function ShellFrame() {
     pathname === "/installation/usage" ||
     pathname === "/installation/restore" ||
     pathname === "/installation/updates" ||
+    pathname === "/installation/status" ||
     pathname === "/installation/backups" ||
     pathname === "/installation/backups/settings" ||
     pathname === INSTALLATION_INTEGRATIONS_PATH ||
@@ -710,6 +711,7 @@ function ShellFrame() {
                 pathname === "/installation/usage" ||
                 pathname === "/installation/restore" ||
                 pathname === "/installation/updates" ||
+                pathname === "/installation/status" ||
                 pathname === "/installation/backups" ||
                 pathname === INSTALLATION_INTEGRATIONS_PATH
               ? pathname

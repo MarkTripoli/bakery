@@ -26,6 +26,7 @@ async function settingsFixture(page: Page) {
   }[] = [];
   let failure: number | null = null;
   let forbidden = false;
+  let readFailing = false;
   let delay = 0;
   await page.route("**/v1/installation/settings", async (route) => {
     const request = route.request();
@@ -38,7 +39,11 @@ async function settingsFixture(page: Page) {
         key: request.headers()["idempotency-key"],
       });
     }
-    const status = forbidden ? 403 : patch
+    const status = forbidden
+      ? 403
+      : readFailing && !patch
+      ? 503
+      : patch
       ? failure ??
         (request.headers()["if-match"] === `"v${record.version}"` ? 200 : 409)
       : 200;
@@ -82,6 +87,9 @@ async function settingsFixture(page: Page) {
     },
     deny: () => {
       forbidden = true;
+    },
+    failRead: () => {
+      readFailing = true;
     },
     wait: (ms: number) => {
       delay = ms;
@@ -211,8 +219,7 @@ test("save error preserves edits and retries identical immutable request", async
   await expect(page.getByText(/Changes couldn’t be saved/)).toBeVisible();
   await expect(page.locator('[data-policy-group="registration"]'))
     .toHaveAttribute("data-policy-value", "closed");
-  await expect(page.locator('[data-policy-group="registration"]'))
-    .toHaveText("Closed");
+  await expect(page.getByRole("radio", { name: /^Closed/ })).toBeChecked();
   expect(f.writes).toHaveLength(1);
   await page.getByRole("button", { name: "Discard", exact: true }).click();
   await expect(page.getByRole("radio", { name: /^Invitation only/ }))
@@ -243,10 +250,9 @@ test("concurrent change requires explicit reload and never silently overwrites",
   await expect(page.getByText(/Someone else updated/)).toBeVisible();
   await expect(page.locator('[data-policy-group="registration"]'))
     .toHaveAttribute("data-policy-value", "closed");
-  await expect(page.locator('[data-policy-group="registration"]'))
-    .toHaveText("Closed");
+  await expect(page.getByRole("radio", { name: /^Closed/ })).toBeChecked();
   await expect(page.getByRole("button", { name: "Save settings" }))
-    .toHaveCount(0);
+    .toBeDisabled();
   await page.getByRole("button", { name: "Keep editing", exact: true }).click();
   await expect(page.getByRole("radio", { name: /^Closed/ })).toBeChecked();
   await page.getByRole("radio", { name: /^Any user/ }).check();
@@ -297,7 +303,10 @@ test("loading and saving disable duplicate submission", async ({ page }) => {
   const f = await settingsFixture(page);
   f.wait(500);
   await page.goto("/installation/settings");
-  await expect(page.getByText("Loading installation settings…")).toBeVisible();
+  await expect(
+    page.getByRole("status", { name: "Loading installation settings…" }),
+  )
+    .toBeVisible();
   await page.getByRole("radio", { name: /^Closed/ }).check();
   await page.getByRole("button", { name: "Save settings" }).click();
   await expect(page.locator('[data-ui-component="installationSettingsForm"]'))
@@ -363,14 +372,11 @@ for (
       ),
     ).toBe(true);
     if (viewport.width === 390) {
-      // On a phone the actions stay on the first screen. The page is not pinned
-      // to the viewport's height: the section picker above the title already
-      // makes the document a few pixels taller, and the buttons are what must
-      // not fall below the fold.
       for (const name of ["Save settings", "Discard"]) {
         const box = await page.getByRole("button", { name }).boundingBox();
         expect(box, name).not.toBeNull();
         expect(box!.y + box!.height, name).toBeLessThanOrEqual(viewport.height);
+        expect(box!.height, name).toBeGreaterThanOrEqual(44);
       }
     }
   });
@@ -397,3 +403,60 @@ test("pseudo RTL uses translated policies and logical layout", async ({ page }) 
     ),
   ).toBe(true);
 });
+
+for (
+  const viewport of [
+    { name: "desktop", width: 1440, height: 900 },
+    { name: "phone", width: 390, height: 844 },
+  ]
+) {
+  test.describe(`${viewport.name}: installation settings states`, () => {
+    test.use({ viewport: { width: viewport.width, height: viewport.height } });
+
+    test("default, edited, save error and conflict", async ({ page }) => {
+      const f = await settingsFixture(page);
+      await page.goto("/installation/settings");
+      await expect(page.getByRole("radio", { name: /^Closed/ })).toBeVisible();
+      await page.mouse.move(5, 5);
+      await still(page, "installation-settings-default");
+      await page.getByRole("radio", { name: /^Closed/ }).check();
+      await page.mouse.move(5, 5);
+      await still(page, "installation-settings-edited");
+      f.fail(503);
+      await page.getByRole("button", { name: "Save settings" }).click();
+      await expect(page.getByText(/Changes couldn’t be saved/)).toBeVisible();
+      await page.mouse.move(5, 5);
+      await still(page, "installation-settings-save-error");
+      f.fail(null);
+      f.record.version++;
+      await page.getByRole("button", { name: "Try again", exact: true })
+        .click();
+      await expect(page.getByText(/Someone else updated/)).toBeVisible();
+      await page.mouse.move(5, 5);
+      await still(page, "installation-settings-conflict");
+    });
+
+    test("loading, forbidden and a read that failed", async ({ page }) => {
+      const f = await settingsFixture(page);
+      f.wait(1500);
+      await page.goto("/installation/settings");
+      await expect(
+        page.getByRole("status", { name: "Loading installation settings…" }),
+      ).toBeVisible();
+      await page.mouse.move(5, 5);
+      await still(page, "installation-settings-loading");
+      f.wait(0);
+      f.failRead();
+      await page.reload();
+      await expect(page.getByText("Settings did not load")).toBeVisible();
+      await page.mouse.move(5, 5);
+      await still(page, "installation-settings-load-error");
+      f.deny();
+      await page.reload();
+      await expect(page.getByText("You can’t open these settings"))
+        .toBeVisible();
+      await page.mouse.move(5, 5);
+      await still(page, "installation-settings-forbidden");
+    });
+  });
+}

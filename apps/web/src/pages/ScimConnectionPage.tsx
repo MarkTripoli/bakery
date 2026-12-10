@@ -165,17 +165,6 @@ export function ScimConnectionPage() {
   const hasSynced = (data?.credentials ?? []).some((row) =>
     row.lastUsedAt !== null
   );
-  const notice = forbidden
-    ? translate("settings.scim.forbidden")
-    : connection.isError
-    ? translate("settings.scim.loadError")
-    : connection.isPending
-    ? translate("settings.scim.loading")
-    : failure === "conflict"
-    ? translate("settings.scim.conflict")
-    : failure === "error"
-    ? translate("settings.scim.error")
-    : undefined;
   const lifetimeField = (
     <UI.Combobox
       id={lifetimeId}
@@ -270,6 +259,7 @@ export function ScimConnectionPage() {
         : (
           <UI.DataTable<Credential>
             caption={translate("settings.scim.credentials.caption")}
+            captionHidden
             columns={[
               {
                 id: "prefix",
@@ -305,62 +295,112 @@ export function ScimConnectionPage() {
         )
     )
     : null;
+  const revokeButton = (
+    <UI.Button
+      type="button"
+      variant="destructive"
+      onClick={() => setPending("revoke")}
+    >
+      {translate("settings.scim.revoke")}
+    </UI.Button>
+  );
+  const failureNotice = failure === "conflict" || failure === "error"
+    ? (
+      <UI.InlineNotice
+        role="alert"
+        tone={failure === "conflict" ? "warning" : "error"}
+      >
+        {translate(
+          failure === "conflict"
+            ? "settings.scim.conflict"
+            : "settings.scim.error",
+        )}
+      </UI.InlineNotice>
+    )
+    : null;
   return (
     <>
       <ShellActiveNavigation id="settings" />
       <UI.SettingsContent data-testid="scim-connection">
-        <UI.Stack gap="tight">
-          <UI.Inline>
-            <UI.Heading level="page">
-              {translate("settings.scim.title")}
-            </UI.Heading>
-            {data && !forbidden
-              ? (
-                <UI.Badge
-                  data-testid="scim-status"
-                  tone={badgeStatus === "active"
-                    ? "success"
-                    : badgeStatus === "expired"
-                    ? "danger"
-                    : "neutral"}
-                >
-                  {translate(`settings.scim.status.${badgeStatus}`)}
-                </UI.Badge>
-              )
-              : null}
-          </UI.Inline>
-          <UI.Text variant="muted">
-            {translate("settings.scim.description")}
-          </UI.Text>
-        </UI.Stack>
+        <UI.PageHeader
+          aside={data && !forbidden
+            ? (
+              <UI.Badge
+                data-testid="scim-status"
+                tone={badgeStatus === "active"
+                  ? "success"
+                  : badgeStatus === "expired"
+                  ? "danger"
+                  : "neutral"}
+              >
+                {translate(`settings.scim.status.${badgeStatus}`)}
+              </UI.Badge>
+            )
+            : undefined}
+          description={translate("settings.scim.description")}
+          flush
+          title={translate("settings.scim.title")}
+          variant="list"
+        />
         {offline && connection.isPending && !forbidden
           ? <OfflineRead page />
-          : notice
+          : forbidden
           ? (
-            <UI.AlertBanner
-              aria-busy={connection.isPending && !forbidden}
-              tone={forbidden || connection.isPending ||
-                  connection.isSuccess && !failure
-                ? "information"
-                : "error"}
-            >
-              {notice}
-            </UI.AlertBanner>
+            <UI.Panel data-testid="scim-forbidden">
+              <UI.EmptyState
+                description={translate("settings.scim.forbidden")}
+                layout="centered"
+                title={translate("settings.scim.forbiddenTitle")}
+                variant="filtered"
+              />
+            </UI.Panel>
+          )
+          : connection.isPending
+          ? (
+            <UI.Panel>
+              <UI.Stack
+                aria-busy="true"
+                aria-label={translate("settings.scim.loading")}
+                gap="standard"
+                role="status"
+              >
+                <UI.Skeleton shape="row" />
+                <UI.Skeleton shape="row" />
+                <UI.Skeleton shape="row" />
+              </UI.Stack>
+            </UI.Panel>
+          )
+          : connection.isError
+          ? (
+            <UI.Panel>
+              <UI.ErrorState
+                action={
+                  <UI.Button
+                    onClick={() => void connection.refetch()}
+                    variant="secondary"
+                  >
+                    {translate("core.actions.retry")}
+                  </UI.Button>
+                }
+                title={translate("settings.scim.loadError")}
+              />
+            </UI.Panel>
           )
           : null}
+        {failureNotice}
         {secret
           ? (
-            <section
+            <UI.Panel
               aria-label={translate("settings.scim.token.title")}
               data-testid="scim-token-once"
             >
               <UI.Stack>
-                <UI.AlertBanner tone="success">
+                <UI.InlineNotice tone="success">
                   <UI.Stack gap="compact">
                     {translate("settings.scim.token.warning")}
                     <UI.SetupKey>{secret}</UI.SetupKey>
                   </UI.Stack>
-                </UI.AlertBanner>
+                </UI.InlineNotice>
                 <UI.Inline>
                   <UI.Button type="button" variant="secondary" onClick={copy}>
                     {copied
@@ -378,17 +418,20 @@ export function ScimConnectionPage() {
                   </UI.Button>
                 </UI.Inline>
               </UI.Stack>
-            </section>
+            </UI.Panel>
           )
           : null}
         {data && !forbidden
           ? status === "none"
             ? (
-              <UI.EmptyState
-                action={createForm}
-                description={translate("settings.scim.empty.description")}
-                title={translate("settings.scim.empty.title")}
-              />
+              <UI.Panel>
+                <UI.EmptyState
+                  action={createForm}
+                  description={translate("settings.scim.empty.description")}
+                  layout="centered"
+                  title={translate("settings.scim.empty.title")}
+                />
+              </UI.Panel>
             )
             : (
               <>
@@ -415,69 +458,102 @@ export function ScimConnectionPage() {
                     </UI.InlineNotice>
                   )
                   : null}
-                {status === "active" && !hasSynced
-                  ? (
-                    <UI.StepList
-                      data-testid="scim-setup-guide"
-                      label={translate("settings.scim.guide.label")}
-                    >
-                      {GUIDE_STEPS.map((step, index) => (
-                        <UI.StepItem
-                          key={step}
-                          number={index + 1}
-                          status="upcoming"
-                          statusLabel={translate("settings.scim.guide.step", {
-                            number: index + 1,
-                          })}
-                          title={translate(step)}
-                        />
-                      ))}
-                    </UI.StepList>
-                  )
-                  : null}
-                <UI.DescriptionList>
-                  {data.baseUrl
+                <UI.Panel>
+                  <UI.PanelHead
+                    title={translate("settings.scim.connection.title")}
+                  />
+                  {status === "active" && !hasSynced
                     ? (
-                      <UI.DescriptionItem
-                        action={
-                          <CopyValueButton
-                            label={translate("settings.scim.baseUrl.copy")}
-                            value={data.baseUrl}
+                      <UI.StepList
+                        data-testid="scim-setup-guide"
+                        label={translate("settings.scim.guide.label")}
+                      >
+                        {GUIDE_STEPS.map((step, index) => (
+                          <UI.StepItem
+                            key={step}
+                            number={index + 1}
+                            status="upcoming"
+                            statusLabel={translate("settings.scim.guide.step", {
+                              number: index + 1,
+                            })}
+                            title={translate(step)}
                           />
-                        }
-                        actionPlacement="below"
-                        description={
-                          <UI.DataText state="wrapped" variant="code">
-                            {data.baseUrl}
-                          </UI.DataText>
-                        }
-                        title={translate("settings.scim.baseUrl")}
-                      />
+                        ))}
+                      </UI.StepList>
                     )
                     : null}
+                  <UI.DescriptionList labels="quiet">
+                    {data.baseUrl
+                      ? (
+                        <UI.DescriptionItem
+                          action={
+                            <CopyValueButton
+                              label={translate("settings.scim.baseUrl.copy")}
+                              value={data.baseUrl}
+                            />
+                          }
+                          actionPlacement="below"
+                          description={
+                            <UI.DataText state="wrapped" variant="code">
+                              {data.baseUrl}
+                            </UI.DataText>
+                          }
+                          title={translate("settings.scim.baseUrl")}
+                        />
+                      )
+                      : null}
+                    {data.createdAt
+                      ? (
+                        <UI.DescriptionItem
+                          title={translate("settings.scim.created")}
+                          description={date(data.createdAt)}
+                        />
+                      )
+                      : null}
+                  </UI.DescriptionList>
+                </UI.Panel>
+                <UI.Panel>
+                  <UI.PanelHead
+                    action={status === "active"
+                      ? (
+                        <UI.Inline gap="compact">
+                          {gated(rotateButton)}
+                          {revokeButton}
+                        </UI.Inline>
+                      )
+                      : undefined}
+                    title={translate("settings.scim.credentials.title")}
+                  />
                   {status === "active" && !secret && shownCredential
                     ? (
-                      <UI.DescriptionItem
-                        description={`${shownCredential.prefix}… ${
-                          translate("settings.scim.token.hidden")
-                        }`}
-                        title={translate("settings.scim.token.label")}
-                      />
+                      <UI.DescriptionList labels="quiet">
+                        <UI.DescriptionItem
+                          description={`${shownCredential.prefix}… ${
+                            translate("settings.scim.token.hidden")
+                          }`}
+                          title={translate("settings.scim.token.label")}
+                        />
+                      </UI.DescriptionList>
                     )
                     : null}
-                  {data.createdAt
-                    ? (
-                      <UI.DescriptionItem
-                        title={translate("settings.scim.created")}
-                        description={date(data.createdAt)}
+                  {status !== "active" ? gated(createForm) : null}
+                </UI.Panel>
+                {data.credentials.length > 0
+                  ? (
+                    <UI.Panel padding="flush">
+                      <UI.PanelHead
+                        divided
+                        title={translate("settings.scim.credentials.caption")}
                       />
-                    )
-                    : null}
-                </UI.DescriptionList>
-                <UI.Stack gap="compact">
-                  <UI.Heading level="section">
-                    {translate("settings.scim.roles.title")}
-                  </UI.Heading>
+                      {credentialsView}
+                    </UI.Panel>
+                  )
+                  : null}
+                <UI.Panel padding="flush">
+                  <UI.PanelHead
+                    divided
+                    title={translate("settings.scim.roles.title")}
+                  />
                   <UI.DataTable<RoleGroup>
                     caption={translate("settings.scim.roles.caption")}
                     captionHidden
@@ -502,26 +578,15 @@ export function ScimConnectionPage() {
                     state="ready"
                     variant="table"
                   />
-                  <UI.Text variant="muted">
-                    {translate("settings.scim.roles.default")}
-                  </UI.Text>
-                </UI.Stack>
-                {status !== "active" ? gated(createForm) : null}
-                {data.credentials.length > 0 ? credentialsView : null}
-                {status === "active"
-                  ? (
-                    <UI.Inline>
-                      {gated(rotateButton)}
-                      <UI.Button
-                        type="button"
-                        variant="destructive-outline"
-                        onClick={() => setPending("revoke")}
-                      >
-                        {translate("settings.scim.revoke")}
-                      </UI.Button>
-                    </UI.Inline>
-                  )
-                  : null}
+                  <UI.StackedRow
+                    title={
+                      <UI.Text variant="muted">
+                        {translate("settings.scim.roles.default")}
+                      </UI.Text>
+                    }
+                    titleLines="wrap"
+                  />
+                </UI.Panel>
               </>
             )
           : null}
