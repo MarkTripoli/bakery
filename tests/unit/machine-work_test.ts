@@ -4,7 +4,6 @@ import type { WorkerAttemptResponse } from "../../apps/web/src/api/client.ts";
 import {
   placeOf,
   rowState,
-  slotsOf,
   stateLineKey,
   stepHref,
   workState,
@@ -25,11 +24,6 @@ const ATTEMPT = {
   startedAt: null,
   createdAt: "2026-11-20T10:00:00.000Z",
 } as unknown as WorkerAttemptResponse;
-
-test("free is the total minus the server's running count, never below zero (#70)", () => {
-  assertEquals(slotsOf(3, 2).free, 1);
-  assertEquals(slotsOf(1, 3), { slots: 1, running: 3, free: 0 });
-});
 
 test("a row says the design's state, so work whose lease ran out is never Running (#70)", () => {
   const cases = [

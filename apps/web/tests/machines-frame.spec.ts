@@ -6,6 +6,7 @@ import {
 import { mockAuthenticatedSession } from "./helpers/mock-session.ts";
 import { registerPageHealth } from "./helpers/page-health.ts";
 import { shot } from "./helpers/real-api.ts";
+import { openMachineSection } from "./helpers/machine-tabs.ts";
 
 registerPageHealth(test);
 
@@ -132,8 +133,8 @@ test.describe("alignment", () => {
       level: 1,
       name: "touch-target-host",
     });
-    await page.getByRole("tab", { name: "Checks and software" }).click();
-    const checks = page.getByRole("heading", { level: 2, name: "Checks" });
+    await openMachineSection(page, "Checks and software");
+    const checks = page.getByTestId("machine-checks");
     await expect(checks).toBeVisible();
     expect((await checks.boundingBox())!.x).toBeCloseTo(
       (await name.boundingBox())!.x,

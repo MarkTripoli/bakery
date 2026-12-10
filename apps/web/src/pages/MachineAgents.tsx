@@ -11,6 +11,7 @@ import {
 import type { AgentRow } from "./machine-agents.ts";
 import type { CodingAgent } from "./machine-state.ts";
 import { MachineLoading } from "./MachineLoading.tsx";
+import { MachinePanel } from "./MachinePanel.tsx";
 import { AgentRowMenu } from "./AgentRowMenu.tsx";
 import type { AgentSettings } from "./machine-agent-settings.ts";
 import {
@@ -371,9 +372,8 @@ export function MachineAgents(
     : list;
 
   return (
-    <UI.ListSection
-      flush
-      data-testid="machine-agents"
+    <MachinePanel
+      testId="machine-agents"
       title={
         <>
           {say("machines.detail.providers")}{" "}
@@ -382,8 +382,7 @@ export function MachineAgents(
           </UI.HelpTip>
         </>
       }
-      description={phone ? checkedAt : null}
-      actions={phone ? headerCheck : (
+      action={phone ? headerCheck : (
         <UI.Inline gap="compact">
           {checkedAt ? <UI.Text variant="muted">{checkedAt}</UI.Text> : null}
           {headerCheck}
@@ -391,6 +390,9 @@ export function MachineAgents(
       )}
     >
       <UI.Stack gap="compact">
+        {phone && checkedAt
+          ? <UI.Text variant="muted">{checkedAt}</UI.Text>
+          : null}
         {offline && lastReportedAt
           ? (
             <UI.Text variant="muted">
@@ -445,6 +447,6 @@ export function MachineAgents(
           )
           : null}
       </UI.Stack>
-    </UI.ListSection>
+    </MachinePanel>
   );
 }
