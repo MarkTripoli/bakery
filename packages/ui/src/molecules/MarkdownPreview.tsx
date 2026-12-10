@@ -10,6 +10,8 @@ import {
   type FrontMatterField,
   splitFrontMatter,
 } from "../markdown-front-matter.ts";
+import { markInvisible } from "../code-diff.ts";
+import { markedNodes } from "../invisible-marks.ts";
 import { useEdgeFade } from "../use-edge-fade.ts";
 import { useOverflowClip } from "../use-overflow-clip.ts";
 import { useHighlightedCode } from "../use-highlighted-code.ts";
@@ -52,9 +54,9 @@ function inline(
   return nodes.map((node, index) => {
     switch (node.kind) {
       case "text":
-        return node.text;
+        return markedNodes(node.text, index);
       case "code":
-        return <code key={index}>{node.text}</code>;
+        return <code key={index}>{markedNodes(node.text)}</code>;
       case "break":
         return <br key={index} />;
       case "strong":
@@ -69,12 +71,13 @@ function inline(
         return anchor(index, node.href, inline(node.content, shown, true));
       case "image":
         if (node.href) {
-          return anchor(index, node.href, labels.image(node.alt));
+          return anchor(index, node.href, markedNodes(labels.image(node.alt)));
         }
-        if (linked) return labels.image(node.alt);
+        if (linked) return markedNodes(labels.image(node.alt), index);
         return (
           <span className="ui-markdown__image" key={index}>
-            {labels.image(node.alt)} <bdi dir="ltr">{node.address}</bdi>
+            {markedNodes(labels.image(node.alt))}{" "}
+            <bdi dir="ltr">{markedNodes(node.address)}</bdi>
           </span>
         );
       default: {
@@ -129,8 +132,8 @@ function Summary(
     <dl className="ui-markdown__fields">
       {fields.map(({ key, value }) => (
         <div data-field={key} key={key}>
-          <dt>{names.get(key) ?? <bdi dir="ltr">{key}</bdi>}</dt>
-          <dd dir="auto">{value}</dd>
+          <dt>{names.get(key) ?? <bdi dir="ltr">{markedNodes(key)}</bdi>}</dt>
+          <dd dir="auto">{markedNodes(value)}</dd>
         </div>
       ))}
     </dl>
@@ -178,7 +181,9 @@ function blocks(
       case "table":
         return (
           <div
-            aria-label={block.header.map((head) => head.text).join(", ")}
+            aria-label={markInvisible(
+              block.header.map((head) => head.text).join(", "),
+            )}
             className="ui-markdown__table"
             key={index}
             role="group"

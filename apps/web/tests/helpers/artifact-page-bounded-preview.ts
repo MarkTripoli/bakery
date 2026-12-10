@@ -102,9 +102,14 @@ test("RTL text and bidi controls render as literal inert text inside the viewer"
   await page.goto(PATH);
   const viewer = page.locator('[data-ui-component="artifactViewer"] pre');
   await expect(viewer).toBeVisible();
-  // Every control character survives byte for byte; none is dropped or applied
-  // to the surrounding page.
-  expect(await viewer.evaluate((node) => node.textContent)).toBe(bidi);
+  const marked = bidi.replace(
+    /\p{Default_Ignorable_Code_Point}/gu,
+    (character) =>
+      `U+${
+        character.codePointAt(0)!.toString(16).toUpperCase().padStart(4, "0")
+      }`,
+  );
+  expect(await viewer.evaluate((node) => node.textContent)).toBe(marked);
   await expect(viewer.locator("script")).toHaveCount(0);
   await expect(page.locator("body")).not.toHaveAttribute(
     "data-compromised",
