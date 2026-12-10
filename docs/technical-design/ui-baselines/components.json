@@ -1,5 +1,5 @@
 {
-  "revision": "363ff90fec984cb101827edcd76c65d046d551893c40940beefa2e5209db850e",
+  "revision": "0d72a309b602ac81c0f33235e5ebbb19480357e0a4eb084b4ec0e459740b22c0",
   "schemaVersion": 1,
   "owner": "Mark Tripoli",
   "rules": [
@@ -19312,6 +19312,155 @@
           "keyboard-focus"
         ]
       }
+    },
+    {
+      "id": "ui.presetTiles",
+      "name": "PresetTiles",
+      "description": "Renders a short list of presets as linked tiles in a grid, each with a title, one line, an optional glyph and an optional tag at its foot.",
+      "level": "molecule",
+      "owner": "Mark Tripoli",
+      "storyTitle": "Bakery/Molecules/PresetTiles",
+      "usage": {
+        "whenToUse": "Offer a few built-in presets as tiles that each open their own page, as on the Library Workflows tab.",
+        "whenNotToUse": "Do not use to choose one option of a group; use ui.presetOption. Do not use for a long list or for rows of a table.",
+        "ruleIds": [
+          "ui.semantic-import",
+          "ui.layout-containment",
+          "ui.accessible-control",
+          "ui.translated-copy"
+        ],
+        "alternatives": [
+          {
+            "when": "choosing one preset of a short list",
+            "use": "ui.presetOption"
+          },
+          {
+            "when": "a list of places with a live summary",
+            "use": "ui.settingsIndexRow"
+          }
+        ],
+        "replacesElements": [],
+        "allowedLevels": [
+          "molecule",
+          "organism",
+          "template",
+          "page",
+          "app"
+        ]
+      },
+      "variants": [
+        "grid"
+      ],
+      "states": [
+        "default"
+      ],
+      "themes": [
+        "light",
+        "dark"
+      ],
+      "layoutProfiles": [
+        "sheet",
+        "pane",
+        "rail"
+      ],
+      "pointerProfiles": [
+        "coarse",
+        "fine"
+      ],
+      "requirementIds": [
+        "theme.paired",
+        "layout.reflow",
+        "pointer.independent",
+        "a11y.semantic-focus",
+        "i18n.translated-logical"
+      ],
+      "requiredCases": [
+        {
+          "id": "contract",
+          "description": "Exercises the documented PresetTiles variants and observable states across required contexts.",
+          "variants": [
+            "grid"
+          ],
+          "states": [
+            "default"
+          ],
+          "baselineIds": []
+        }
+      ],
+      "evidenceRefs": [
+        "design.frontend"
+      ],
+      "status": "implemented",
+      "coverage": {
+        "automated": {
+          "theme:light": [
+            "runtime:ui.presetTiles.contract.desktop-light-fine"
+          ],
+          "theme:dark": [
+            "suite:storybook.canonical-dark-axe"
+          ],
+          "layout:sheet": [
+            "suite:storybook.canonical-reflow"
+          ],
+          "layout:pane": [
+            "suite:storybook.canonical-reflow"
+          ],
+          "layout:rail": [
+            "runtime:ui.presetTiles.contract.desktop-light-fine"
+          ],
+          "pointer:fine": [
+            "runtime:ui.presetTiles.contract.desktop-light-fine"
+          ],
+          "pointer:coarse": [
+            "suite:storybook.coarse-targets"
+          ]
+        },
+        "notApplicable": {},
+        "visualContexts": [
+          "desktop-light-fine"
+        ]
+      },
+      "paper": [],
+      "paperAbsentReason": "Designed in the approved 2026-12-07 Library screen and the full-app audit L1, not in Paper; the Paper manifests have no preset tile grid.",
+      "a11y": {
+        "role": "list",
+        "accessibleName": "aria-label",
+        "keyboard": [
+          "Tab moves between tiles",
+          "Enter opens the focused tile"
+        ],
+        "targetSize": "min 44px (coarse pointer)",
+        "notes": "Each tile is one link whose text is its title, line and tag."
+      },
+      "tokens": [
+        "--border",
+        "--border-default",
+        "--card",
+        "--card-foreground",
+        "--card-sheen",
+        "--corner-lg",
+        "--corner-md",
+        "--focus-offset",
+        "--focus-width",
+        "--font-ui",
+        "--frost-card",
+        "--muted-foreground",
+        "--panel-shadow",
+        "--raised",
+        "--space-0",
+        "--space-0-5",
+        "--space-1-5",
+        "--space-2",
+        "--space-3",
+        "--space-4",
+        "--space-5",
+        "--step-body",
+        "--step-body-leading",
+        "--step-weight-medium",
+        "--subtle",
+        "--target-coarse",
+        "--text-small"
+      ]
     },
     {
       "id": "ui.taskComposerForm",

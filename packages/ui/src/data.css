@@ -1452,6 +1452,35 @@
   display: flex;
   flex: none;
 }
+.ui-settings-index-row__meta {
+  color: var(--faint);
+  font: var(--step-ui) / var(--step-ui-leading) var(--font-ui);
+}
+.ui-panel[data-state="flush"] > [role="list"] {
+  border-radius: var(--corner-lg);
+  overflow: hidden;
+}
+.ui-panel[data-state="flush"] .ui-settings-index-row {
+  border-block-end-color: var(--line);
+  padding-inline: var(--space-5);
+}
+.ui-panel[data-state="flush"] .ui-settings-index-row:hover {
+  background: var(--raised);
+}
+.ui-panel[data-state="flush"]
+  [role="listitem"]:last-child
+  > .ui-settings-index-row {
+  border-block-end: var(--border-none);
+}
+.ui-list-section__header .ui-button,
+.ui-list-section__header .ui-search-field__input {
+  block-size: var(--control-h);
+  box-sizing: border-box;
+  min-block-size: var(--control-h);
+}
+.ui-list-section .ui-error-state {
+  max-inline-size: none;
+}
 [dir="rtl"] .ui-settings-index-row__chevron {
   transform: scaleX(-1);
 }

@@ -14,6 +14,7 @@ import { useProtectedScope } from "../../app/query-scope-context.tsx";
 import { useShellViewport } from "../../app/responsive.ts";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
 import { LoadingArea } from "../../shell/offline-read.tsx";
+import { LibraryRows } from "./LibraryRows.tsx";
 import {
   belongsToWords,
   changedWhen,
@@ -85,23 +86,6 @@ export function SkillsTab(
   const now = new Date();
   const rows: SkillResponse[] =
     skills.data?.pages.flatMap((page) => page.items) ?? [];
-  const open = (skill: SkillResponse) =>
-    void navigate({
-      to: "/library/skills/$skillId",
-      params: { skillId: skill.id },
-    });
-  const badges = (skill: SkillResponse) => {
-    const list = skillBadges(skill);
-    return list.length === 0 ? null : (
-      <UI.Inline gap="compact">
-        {list.map((badge) => (
-          <UI.Badge key={badge} tone="warning">
-            {translate("library.skills.badge.turnedOff")}
-          </UI.Badge>
-        ))}
-      </UI.Inline>
-    );
-  };
   const versionText = (skill: SkillResponse) =>
     words(versionInUseWords(skill).words);
   const changed = (skill: SkillResponse) =>
@@ -242,82 +226,31 @@ export function SkillsTab(
         variant={q === undefined ? "firstUse" : "filtered"}
       />
     );
-  } else if (phone) {
-    body = (
-      <UI.Stack
-        aria-label={translate("library.skills.listLabel")}
-        gap="none"
-        role="list"
-      >
-        {rows.map((skill) => (
-          <UI.ListRow
-            badge={badges(skill) ?? undefined}
-            controlLabel={translate("library.skills.openLabel", {
-              name: skill.name,
-            })}
-            data-skill={skill.id}
-            detail={translate("library.skills.rowLine", {
-              belongsTo: words(belongsToWords(skill.scope)),
-              version: versionText(skill),
-              changed: changed(skill),
-            })}
-            key={skill.id}
-            onSelect={() => open(skill)}
-            role="listitem"
-            title={skill.name}
-          />
-        ))}
-      </UI.Stack>
-    );
   } else {
-    const columns: UI.DataTableColumn<SkillResponse>[] = [
-      {
-        id: "name",
-        header: translate("library.skills.column.name"),
-        // Plain text, as the other cells are, so all four share one text line;
-        // with a badge the pair is centred on that line.
-        cell: (skill) =>
-          badges(skill) === null ? skill.name : (
-            <UI.Inline gap="compact">
-              {skill.name}
-              {badges(skill)}
-            </UI.Inline>
-          ),
-      },
-      {
-        id: "belongsTo",
-        header: translate("library.skills.column.belongsTo"),
-        width: "200px",
-        cell: (skill) => words(belongsToWords(skill.scope)),
-      },
-      {
-        id: "version",
-        header: translate("library.skills.column.version"),
-        width: "180px",
-        cell: (skill) => {
-          const version = versionInUseWords(skill);
-          return version.muted
-            ? <UI.Text variant="muted">{words(version.words)}</UI.Text>
-            : words(version.words);
-        },
-      },
-      {
-        id: "changed",
-        header: translate("library.skills.column.changed"),
-        width: "160px",
-        cell: (skill) => changed(skill),
-      },
-    ];
     body = (
-      <UI.DataTable
-        caption={translate("library.skills.listLabel")}
-        captionHidden
-        columns={columns}
-        getRowAttributes={(skill) => ({ "data-skill": skill.id })}
-        getRowKey={(skill) => skill.id}
-        onSelectRow={open}
-        rows={rows}
-        variant="ruled"
+      <LibraryRows
+        idAttribute="data-skill"
+        label={translate("library.skills.listLabel")}
+        onNavigate={(row) => void navigate({ to: row.href })}
+        phone={phone}
+        rows={rows.map((skill) => ({
+          id: skill.id,
+          name: skill.name,
+          line: translate("library.skills.rowLine", {
+            belongsTo: words(belongsToWords(skill.scope)),
+            version: versionText(skill),
+            changed: changed(skill),
+          }),
+          ...(skillBadges(skill).length === 0 ? {} : {
+            badge: translate("library.skills.badge.turnedOff"),
+            tone: "warning" as const,
+          }),
+          note: "",
+          href: `/library/skills/${skill.id}`,
+          openLabel: translate("library.skills.openLabel", {
+            name: skill.name,
+          }),
+        }))}
       />
     );
   }

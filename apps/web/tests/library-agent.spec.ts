@@ -93,7 +93,7 @@ for (
     test("opens from the Agents list and shows the version in use and every version", async ({ page }) => {
       await libraryFixture(page, WORLD);
       await page.goto("/library?tab=agents");
-      await page.getByRole("button", { name: "Open Code writer" }).click();
+      await page.getByRole("link", { name: "Open Code writer" }).click();
       await expect(page.getByTestId("agent-page")).toBeVisible();
       await expect(page).toHaveURL(`/library/agents/${AGENT.id}`);
       const root = page.getByTestId("agent-page");
