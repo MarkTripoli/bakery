@@ -59,7 +59,9 @@ export function TaskChatTool(props: TaskChatToolProps) {
         : open.isError
         ? (
           <>
-            <ChatLoadFailed onRetry={() => void open.refetch()} />
+            <div data-ui-region="tool-chat-thread">
+              <ChatLoadFailed onRetry={() => void open.refetch()} />
+            </div>
             <UI.MessageComposer
               data-ui-region="tool-chat-composer"
               aria-label={t("tasks.chat.composer.label")}

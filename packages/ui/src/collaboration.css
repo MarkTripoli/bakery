@@ -3224,6 +3224,9 @@ button.ui-activity-line__row:hover {
     animation: none;
   }
 }
+[data-ui-region="tool-chat-send-to-task"] {
+  align-self: flex-start;
+}
 [data-ui-region="tool-chat-send-to-task"][aria-disabled="true"] {
   cursor: not-allowed;
 }
