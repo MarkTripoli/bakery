@@ -823,6 +823,9 @@ for (
       await page.goto("/tasks/issues");
       const hint = page.getByTestId("issues-missing-hint");
       await expect(hint).toContainText("Missing an issue?");
+      await expect(hint).toContainText(
+        "Check that it has the repository's start label",
+      );
       await expect(hint.getByRole("link", { name: "Repository connection" }))
         .toHaveAttribute("href", "/settings/organization/integrations");
 

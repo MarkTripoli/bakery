@@ -336,7 +336,7 @@ export function IssuesList(
       columns={[
         {
           id: "issue",
-          width: "46%",
+          width: "38%",
           header: translate("issues.column.issue" as never),
           cell: (row) => (
             <IssueTitle
@@ -349,7 +349,7 @@ export function IssuesList(
         },
         {
           id: "repository",
-          width: "20%",
+          width: "21%",
           header: translate("issues.column.repository" as never),
           cell: (row) => (
             <UI.DataText>{issueSnapshot(row).repository}</UI.DataText>
@@ -357,7 +357,7 @@ export function IssuesList(
         },
         {
           id: "status",
-          width: "22%",
+          width: "23%",
           header: translate("issues.column.status" as never),
           cell: (row) => (
             <UI.Stack gap="none">
