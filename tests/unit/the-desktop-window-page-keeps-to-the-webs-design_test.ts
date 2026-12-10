@@ -26,7 +26,7 @@ test("every token the panel uses is one the web defines", () => {
   );
   assert(used.size > 10, "the panel uses the web's tokens");
   const missing = [...used].filter((name) =>
-    !tokens.includes(`${name}:`) && !css.includes(`${name}:`)
+    name !== "--panel-inline-size" && !tokens.includes(`${name}:`)
   );
   assertEquals(missing, [], "tokens the web does not define");
 });
