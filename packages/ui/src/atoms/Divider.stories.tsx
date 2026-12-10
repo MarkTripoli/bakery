@@ -14,6 +14,7 @@ export const Contract: StoryObj = {
       <Divider />
       <Text>Activity</Text>
       <Divider orientation="horizontal" />
+      <Divider label="or with your password" />
       <Inline>
         <Text>Left</Text>
         <Divider orientation="vertical" />

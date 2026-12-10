@@ -1,7 +1,7 @@
 import * as UI from "@bakery/ui";
 import { SIGN_OUT_PATH } from "../app/auth-paths.ts";
 import { useI18n } from "../i18n/I18nProvider.tsx";
-import { useAuthBrandProps } from "./auth-brand.tsx";
+import { useAuthEntryProps } from "./auth-brand.tsx";
 import { LoadingArea } from "../shell/offline-read.tsx";
 
 export type OrganizationChoice = {
@@ -60,11 +60,11 @@ export function OrganizationsScreen(
   }: OrganizationsScreenProps,
 ) {
   const { translate } = useI18n();
-  const brand = useAuthBrandProps();
+  const entry = useAuthEntryProps();
 
   if (state === "empty" || state === "removed") {
     return (
-      <UI.AuthEntry variant="brand" {...brand}>
+      <UI.AuthEntry {...entry}>
         <UI.AuthHeading
           data-testid={`organizations-${state}`}
           description={translate("auth.organizations.emptyDescription")}
@@ -88,7 +88,7 @@ export function OrganizationsScreen(
   }
 
   return (
-    <UI.AuthEntry variant="brand" {...brand}>
+    <UI.AuthEntry {...entry}>
       <UI.AuthHeading
         data-paged-heading="organizations"
         data-testid="organizations-page"

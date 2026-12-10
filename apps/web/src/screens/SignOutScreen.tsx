@@ -1,6 +1,6 @@
 import * as UI from "@bakery/ui";
 import { useI18n } from "../i18n/I18nProvider.tsx";
-import { useAuthBrandProps } from "./auth-brand.tsx";
+import { useAuthEntryProps } from "./auth-brand.tsx";
 
 export type SignOutScreenProps = {
   readonly state: "confirm" | "success";
@@ -21,11 +21,11 @@ export function SignOutScreen(
   { onCancel, onConfirm, onSignIn, pending, state }: SignOutScreenProps,
 ) {
   const { translate } = useI18n();
-  const brand = useAuthBrandProps();
+  const entry = useAuthEntryProps();
 
   if (state === "success") {
     return (
-      <UI.AuthEntry variant="brand" {...brand}>
+      <UI.AuthEntry {...entry}>
         <UI.AuthHeading
           data-testid="sign-out-success"
           description={translate("auth.signOut.successDescription")}
@@ -39,7 +39,7 @@ export function SignOutScreen(
   }
 
   return (
-    <UI.AuthEntry variant="brand" {...brand}>
+    <UI.AuthEntry {...entry}>
       <UI.AuthHeading
         data-testid="sign-out-confirm"
         description={translate("auth.sessions.revokeConfirm")}

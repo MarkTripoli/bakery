@@ -13,13 +13,6 @@ const revealLabels = { hide: "Hide password", show: "Show password" };
 const PSEUDO_COPY =
   "[!! Thiiis deterministic pseudo-locale sentence is deliberately expanded so the actual AuthEntry specimen exposes clipping, wrapping, and overflow defects. !!]";
 
-const STEPS: readonly UI.AuthEntryStep[] = [
-  { icon: "idea", label: "Start with an idea" },
-  { icon: "activity", label: "Watch your agents work" },
-  { icon: "batch", label: "Ship the next batch" },
-];
-
-/** Matches the Paper `login--github-disabled--light` artboard (auth.js:142). */
 function BrandSignIn({ pseudo }: { pseudo: boolean }) {
   const emailId = useId();
   const passwordId = useId();
@@ -27,20 +20,10 @@ function BrandSignIn({ pseudo }: { pseudo: boolean }) {
   const [password, setPassword] = useState("");
   return (
     <UI.AuthEntry
-      footer="Your software, made together."
       status={pseudo
         ? <span data-testid="text-specimen-copy">{PSEUDO_COPY}</span>
         : undefined}
-      steps={STEPS}
-      tagline={
-        <>
-          Fresh commits,
-          <br />
-          coming right up.
-        </>
-      }
       themeToggle={<UI.ThemeToggle label="Switch theme" />}
-      variant="brand"
     >
       <UI.Heading level="page">Welcome back</UI.Heading>
       <UI.Text>Sign in to your Bakery account.</UI.Text>
@@ -84,7 +67,6 @@ function BrandSignIn({ pseudo }: { pseudo: boolean }) {
   );
 }
 
-/** Matches the Paper `invite--default--light` context card (auth.js:149). */
 function ContextInvitation() {
   return (
     <UI.AuthEntry
@@ -95,8 +77,6 @@ function ContextInvitation() {
           <UI.Text>Invited by Alex</UI.Text>
         </UI.Stack>
       }
-      tagline="Join the Bakery workspace."
-      variant="context"
     >
       <UI.Heading level="page">Accept the invitation</UI.Heading>
       <UI.Button type="button" variant="primary">Accept invitation</UI.Button>

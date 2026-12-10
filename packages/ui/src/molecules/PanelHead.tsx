@@ -9,10 +9,15 @@ export type PanelHeadProps =
     level?: 2 | 3;
     action?: ReactNode;
     divided?: boolean;
+    headingProps?: Omit<
+      HTMLAttributes<HTMLHeadingElement>,
+      "className" | "children"
+    >;
   };
 
 export function PanelHead(
-  { action, divided = false, level = 2, title, ...props }: PanelHeadProps,
+  { action, divided = false, headingProps, level = 2, title, ...props }:
+    PanelHeadProps,
 ) {
   const Heading = level === 2 ? "h2" : "h3";
   return (
@@ -23,7 +28,9 @@ export function PanelHead(
       data-ui-component="panelHead"
       data-variant="default"
     >
-      <Heading className="ui-panel-head__title">{title}</Heading>
+      <Heading {...headingProps} className="ui-panel-head__title">
+        {title}
+      </Heading>
       {action ? <div className="ui-panel-head__action">{action}</div> : null}
     </div>
   );
