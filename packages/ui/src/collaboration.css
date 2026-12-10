@@ -1354,8 +1354,18 @@
   resize: none;
 }
 .ui-message-composer__field textarea:focus-visible {
+  outline: none;
+}
+.ui-message-composer__box:has(textarea:focus-visible) {
   outline: var(--focus-width) solid var(--accent);
   outline-offset: var(--focus-offset);
+}
+.ui-message-composer[data-state="disabled"] .ui-message-composer__box {
+  background: var(--muted);
+}
+.ui-message-composer[data-state="disabled"] textarea {
+  color: var(--ink-muted);
+  cursor: not-allowed;
 }
 .ui-message-composer__toolbar {
   align-items: center;
@@ -3059,9 +3069,6 @@ button.ui-activity-line__row:hover {
     margin-block-end: calc(var(--space-0) - var(--space-1-5));
     padding-inline: var(--space-1);
   }
-  .ui-message-composer__field textarea:focus-visible {
-    outline-offset: var(--focus-offset-inset);
-  }
 }
 
 .ui-access-offer {
@@ -3229,6 +3236,9 @@ button.ui-activity-line__row:hover {
 }
 [data-ui-region="tool-chat-send-to-task"][aria-disabled="true"] {
   cursor: not-allowed;
+}
+[data-ui-region="tool-chat-not-sent"] {
+  justify-content: flex-end;
 }
 @media (max-width: 743px) {
   [data-ui-region="tool-chat-send-to-task"] {

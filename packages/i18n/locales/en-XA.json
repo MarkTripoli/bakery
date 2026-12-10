@@ -10286,7 +10286,6 @@
   "tasks.chat.loading": "⟦Ļôàðïñĝ ŧĥë çĥàŧ ŧëš⟧",
   "tasks.chat.thread": "⟦Šïðë çĥàŧ ŧ⟧",
   "tasks.chat.empty.title": "⟦Àšķ ŧĥë àĝëñŧ ôñ ŧĥë šïðë ŧëšŧ ç⟧",
-  "tasks.chat.empty.body": "⟦Ŧĥë àĝëñŧ ŕëàðš ŧĥïš ŧàšķ àñð àñšŵëŕš ôñļÿ ÿôû. Ïŧ ñëṽëŕ çĥàñĝëš ŧĥë ŧàšķ. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëš⟧",
   "tasks.chat.suggestion.left": "⟦Ŵĥàŧ ïš ļëƒŧ ŧô ðô? ŧëšŧ⟧",
   "tasks.chat.suggestion.files": "⟦Ŵĥïçĥ ƒïļëš ðïð ÿôû çĥàñĝë, àñð ŵĥÿ? ŧëšŧ çôþÿŧ⟧",
   "tasks.chat.suggestion.try": "⟦Ĥôŵ ðô Ï ŧŕÿ ŧĥïš çĥàñĝë ɱÿšëļƒ? ŧëšŧ çôþÿ⟧",
@@ -10294,12 +10293,10 @@
   "tasks.chat.composer.placeholder": "⟦Àšķ àƀôûŧ ŧĥïš ŧàšķ… ŧëšŧ⟧",
   "tasks.chat.composer.ask": "⟦Àšķ⟧",
   "tasks.chat.composer.stop": "⟦Šŧôþ⟧",
-  "tasks.chat.composer.stopHint": "⟦Šŧôþ ŧĥïš àñšŵëŕ ŧëš⟧",
   "tasks.chat.composer.footnote": "⟦Ôñļÿ ÿôû šëë ŧĥïš çĥàŧ. ŧëšŧ ç⟧",
   "tasks.chat.composer.loadFirst": "⟦Ļôàð ŧĥë çĥàŧ ŧô àšķ à ǫûëšŧïôñ. ŧëšŧ çôþÿ⟧",
   "tasks.chat.author.you": "⟦Ÿôû⟧",
   "tasks.chat.author.agent": "⟦Àĝëñŧ⟧",
-  "tasks.chat.pending": "⟦Ŕëàðïñĝ ŧĥë ŧàšķ… ŧëš⟧",
   "tasks.chat.stopped": "⟦Šŧôþþëð.…⟧",
   "tasks.chat.askAgain": "⟦Àšķ àĝàïñ ŧ⟧",
   "tasks.chat.notSent": "⟦Ñôŧ šëñŧ. ŧ⟧",
@@ -10310,5 +10307,8 @@
   "tasks.chat.loadFailed.body": "⟦Çĥëçķ ÿôûŕ çôññëçŧïôñ, ŧĥëñ ŧŕÿ àĝàïñ. ŧëšŧ çôþÿ ŧ⟧",
   "tasks.chat.sendToTask": "⟦Šëñð ŧô ŧàšķ ŧë⟧",
   "tasks.chat.sendToTask.added": "⟦Àððëð ŧô ÿôûŕ ɱëššàĝë ŧëšŧŧ⟧",
-  "tasks.chat.sendToTask.blocked": "⟦Ŧĥïš ŧàšķ çàñ'ŧ ŧàķë à ɱëššàĝë ñôŵ. ŧëšŧ çôþÿŧ⟧"
+  "tasks.chat.actionFailed": "⟦Ŧĥàŧ ðïðñ'ŧ ĝô ŧĥŕôûĝĥ. Ŧŕÿ àĝàïñ. ŧëšŧ çôþÿ⟧",
+  "tasks.chat.empty.body": "⟦Ǫûëšŧïôñš ĥëŕë ðôñ'ŧ çĥàñĝë ŧĥë ŧàšķ àñð ðôñ'ŧ àþþëàŕ ïñ ïŧš ŧĥŕëàð. Ŧô ĝïṽë ŧĥë àĝëñŧ ñëŵ ïñšŧŕûçŧïôñš, ûšë ŧĥë ƀôẋ ûñðëŕ ŧĥë ŧàšķ. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ⟧",
+  "tasks.chat.pending": "⟦Ŕëàðïñĝ ŧĥë ŧàšķ ŧëš⟧",
+  "tasks.chat.sendToTask.blocked": "⟦Ÿôû çàñ'ŧ šëñð ɱëššàĝëš ŧô ŧĥïš ŧàšķ. ŧëšŧ çôþÿŧ⟧"
 }

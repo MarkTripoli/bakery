@@ -1,8 +1,8 @@
 import { useEffect, useState } from "react";
 import * as UI from "@bakery/ui";
 import type { ConversationTurnResponse } from "../../api/client.ts";
-import { useShellViewport } from "../../app/responsive.ts";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
+import { MESSAGE_MAX } from "../task-conversation/Composer.tsx";
 
 const ADDED_VISIBLE_MS = 3000;
 
@@ -31,7 +31,7 @@ export function ChatLoadFailed({ onRetry }: Readonly<{ onRetry: () => void }>) {
       title={t("tasks.chat.loadFailed.title")}
       description={t("tasks.chat.loadFailed.body")}
       action={
-        <UI.Button variant="outline" onClick={onRetry}>
+        <UI.Button variant="secondary" onClick={onRetry}>
           {t("tasks.tools.retry")}
         </UI.Button>
       }
@@ -60,7 +60,7 @@ export function ChatEmpty(
           {suggestions.map((question) => (
             <UI.Button
               key={question}
-              variant="outline"
+              variant="secondary"
               onClick={() => onSuggest(question)}
             >
               {question}
@@ -100,7 +100,7 @@ export function ChatStopped(
   return (
     <UI.Inline variant="flow" data-ui-region="tool-chat-stopped">
       <UI.Text variant="muted">{t("tasks.chat.stopped")}</UI.Text>
-      <UI.Button variant="text" onClick={onAskAgain}>
+      <UI.Button variant="quiet" onClick={onAskAgain}>
         {t("tasks.chat.askAgain")}
       </UI.Button>
     </UI.Inline>
@@ -114,7 +114,7 @@ export function ChatNotSent(
   return (
     <UI.Inline variant="flow" data-ui-region="tool-chat-not-sent">
       <UI.Text variant="error" role="alert">{t("tasks.chat.notSent")}</UI.Text>
-      <UI.Button variant="text" onClick={onTryAgain}>
+      <UI.Button variant="quiet" onClick={onTryAgain}>
         {t("tasks.chat.tryAgain")}
       </UI.Button>
     </UI.Inline>
@@ -136,15 +136,104 @@ export function ChatAnswerFailed(
       data-turn-id={turn.id}
       actionLayout="below"
       action={
-        <UI.Button variant="outline" onClick={onAskAgain}>
+        <UI.Button variant="secondary" onClick={onAskAgain}>
           {t("tasks.chat.askAgain")}
         </UI.Button>
       }
     >
-      <strong>{t("tasks.chat.failed.title")}</strong>
-      <br />
-      {reason === "" ? t("tasks.chat.failed.fallback") : reason}
+      <UI.Stack gap="none">
+        <UI.Text variant="strong">{t("tasks.chat.failed.title")}</UI.Text>
+        <UI.Text>
+          {reason === "" ? t("tasks.chat.failed.fallback") : reason}
+        </UI.Text>
+      </UI.Stack>
     </UI.InlineNotice>
+  );
+}
+
+export function ChatActionFailed() {
+  const { translate: t } = useI18n();
+  return (
+    <UI.InlineNotice
+      tone="error"
+      role="alert"
+      data-ui-region="tool-chat-action-failed"
+    >
+      {t("tasks.chat.actionFailed")}
+    </UI.InlineNotice>
+  );
+}
+
+export type ChatComposerProps = Readonly<{
+  draft: string;
+  onDraft: (value: string) => void;
+  onSubmit: () => void;
+  canAsk: boolean;
+  tooLong: boolean;
+  busy: boolean;
+  stopDisabled: boolean;
+  onStop: () => void;
+  unavailable: boolean;
+}>;
+
+export function ChatComposer(props: ChatComposerProps) {
+  const { translate: t } = useI18n();
+  const { draft, canAsk, tooLong, busy, unavailable } = props;
+  return (
+    <UI.MessageComposer
+      data-ui-region="tool-chat-composer"
+      aria-label={t("tasks.chat.composer.label")}
+      state={unavailable ? "disabled" : undefined}
+      onSubmit={(event) => {
+        event.preventDefault();
+        props.onSubmit();
+      }}
+      field={
+        <textarea
+          name="side-question"
+          aria-label={t("tasks.chat.composer.label")}
+          rows={1}
+          value={draft}
+          disabled={unavailable}
+          placeholder={t("tasks.chat.composer.placeholder")}
+          aria-invalid={tooLong || undefined}
+          onChange={(event) => props.onDraft(event.target.value)}
+          onKeyDown={(event) => {
+            if (event.key === "Enter" && !event.shiftKey && canAsk) {
+              event.preventDefault();
+              props.onSubmit();
+            }
+          }}
+        />
+      }
+      send={busy
+        ? (
+          <UI.Button
+            variant="secondary"
+            disabled={props.stopDisabled}
+            onClick={props.onStop}
+          >
+            {t("tasks.chat.composer.stop")}
+          </UI.Button>
+        )
+        : (
+          <UI.Button type="submit" disabled={!canAsk}>
+            <UI.IconGlyph name="arrow" size="small" />
+            {t("tasks.chat.composer.ask")}
+          </UI.Button>
+        )}
+      footnote={unavailable
+        ? t("tasks.chat.composer.loadFirst")
+        : tooLong
+        ? (
+          <span role="alert">
+            {t("tasks.conversation.composer.tooLong", {
+              max: String(MESSAGE_MAX),
+            })}
+          </span>
+        )
+        : t("tasks.chat.composer.footnote")}
+    />
   );
 }
 
@@ -155,7 +244,6 @@ export function SendToTask(
   }>,
 ) {
   const { translate: t } = useI18n();
-  const phone = useShellViewport() === "phone";
   const [added, setAdded] = useState(false);
   useEffect(() => {
     if (!added) return;
@@ -180,12 +268,10 @@ export function SendToTask(
     </UI.Button>
   );
   if (!blocked) return <span role="status">{button}</span>;
-  return phone
-    ? (
-      <UI.Stack gap="none">
-        {button}
-        <UI.Text variant="muted">{blockedReason}</UI.Text>
-      </UI.Stack>
-    )
-    : <UI.Tooltip content={blockedReason}>{button}</UI.Tooltip>;
+  return (
+    <UI.Stack gap="none">
+      {button}
+      <UI.Text variant="muted">{blockedReason}</UI.Text>
+    </UI.Stack>
+  );
 }

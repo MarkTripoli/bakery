@@ -3967,6 +3967,9 @@ function sideChatWorld() {
     messages,
     turns,
     failPostsWith: null as number | null,
+    failCancelWith: null as number | null,
+    hold: null as Promise<void> | null,
+    release: () => {},
     failOpen: false,
     ask(body: string, clientMessageId: string) {
       sequence += 1;
@@ -4053,7 +4056,11 @@ function sideChatWorld() {
 
 async function openChatTab(
   page: Page,
-  options: { mainSendStatus?: number; mainDraft?: string } = {},
+  options: {
+    mainSendStatus?: number;
+    mainDraft?: string;
+    holdOpen?: boolean;
+  } = {},
 ) {
   const phone = (page.viewportSize()?.width ?? 1280) <= 743;
   await page.setViewportSize(
@@ -4066,8 +4073,14 @@ async function openChatTab(
   );
   await quietTaskReads(page);
   const world = sideChatWorld();
-  await page.route("**/v1/conversations", (route) => {
+  if (options.holdOpen) {
+    world.hold = new Promise<void>((resolve) => {
+      world.release = resolve;
+    });
+  }
+  await page.route("**/v1/conversations", async (route) => {
     if (route.request().method() !== "POST") return route.fallback();
+    if (world.hold) await world.hold;
     if (world.failOpen) {
       return route.fulfill({
         status: 503,
@@ -4133,6 +4146,18 @@ async function openChatTab(
   );
   await page.route("**/v1/conversation-turns/*/cancel", (route) => {
     world.seen.cancels += 1;
+    if (world.failCancelWith !== null) {
+      return route.fulfill({
+        status: world.failCancelWith,
+        contentType: "application/problem+json",
+        json: {
+          ...controlProblem(409),
+          status: world.failCancelWith,
+          title: "Unavailable",
+          code: "SERVICE_UNAVAILABLE",
+        },
+      });
+    }
     const turn = world.turns.at(-1)!;
     turn.status = "canceled";
     turn.version = (turn.version as number) + 1;
@@ -4216,7 +4241,7 @@ test("the side chat answers a question and moves it into the task message", asyn
   await windowStill(page, "task-chat-empty");
   await field.fill("Which tests cover this?");
   await panel.getByRole("button", { name: "Ask", exact: true }).click();
-  await expect(panel.getByText("Reading the task…")).toBeVisible();
+  await expect(panel.getByText("Reading the task")).toBeVisible();
   await expect(panel.getByRole("button", { name: "Stop" })).toBeVisible();
   await windowStill(page, "task-chat-pending");
   expect(world.seen.posts).toHaveLength(1);
@@ -4241,7 +4266,7 @@ test("the side chat answers a question and moves it into the task message", asyn
   );
   await expect(mainField).toBeFocused();
   expect(world.seen.mainPosts).toBe(0);
-  if (!phone) await windowStill(page, "task-chat-sent-to-task");
+  await windowStill(page, "task-chat-sent-to-task");
   if (!phone) {
     await expect(panel.getByText("Added to your message")).toHaveCount(0, {
       timeout: 6000,
@@ -4271,6 +4296,29 @@ test("the side chat stops an answer and asks again", async ({ page }) => {
   expect(world.seen.posts[1]).toMatchObject({ body: "What changed?" });
 });
 
+test("the side chat shows it is loading before it opens", async ({ page }) => {
+  const { world, panel, field } = await openChatTab(page, { holdOpen: true });
+  await expect(panel.getByRole("status", { name: "Loading the chat" }))
+    .toBeVisible();
+  await windowStill(page, "task-chat-loading");
+  world.release();
+  await expect(field).toBeEnabled();
+});
+
+test("the side chat says when Stop did not go through", async ({ page }) => {
+  const { world, panel, field } = await openChatTab(page);
+  world.failCancelWith = 503;
+  await field.fill("What changed?");
+  await field.press("Enter");
+  await expect(panel.getByRole("button", { name: "Stop" })).toBeEnabled({
+    timeout: 10_000,
+  });
+  await panel.getByRole("button", { name: "Stop" }).click();
+  await expect(panel.getByRole("alert")).toContainText("didn't go through");
+  expect(world.seen.cancels).toBe(1);
+  await expect(panel.getByText("Stopped.")).toHaveCount(0);
+});
+
 test("the side chat keeps a question that did not send and sends it again", async ({ page }) => {
   const { world, panel, field } = await openChatTab(page);
   world.failPostsWith = 503;
@@ -4281,7 +4329,7 @@ test("the side chat keeps a question that did not send and sends it again", asyn
   await windowStill(page, "task-chat-not-sent");
   world.failPostsWith = null;
   await panel.getByRole("button", { name: "Try again" }).click();
-  await expect(panel.getByText("Reading the task…")).toBeVisible();
+  await expect(panel.getByText("Reading the task")).toBeVisible();
   expect(world.seen.posts).toHaveLength(2);
 });
 
@@ -4289,7 +4337,7 @@ test("the side chat says an answer failed and retries it", async ({ page }) => {
   const { world, panel, field } = await openChatTab(page);
   await field.fill("Why did the build fail?");
   await field.press("Enter");
-  await expect(panel.getByText("Reading the task…")).toBeVisible();
+  await expect(panel.getByText("Reading the task")).toBeVisible();
   world.fail("The agent session ended before it answered.");
   await expect(panel.getByText("The agent can't answer right now"))
     .toBeVisible({ timeout: 20_000 });
@@ -4349,7 +4397,7 @@ test("Send to task is off while the task's own message box refuses messages", as
   });
   await field.fill("What is left?");
   await field.press("Enter");
-  await expect(panel.getByText("Reading the task…")).toBeVisible();
+  await expect(panel.getByText("Reading the task")).toBeVisible();
   world.answer("Only the docs.");
   await expect(panel).toContainText("Only the docs.", { timeout: 20_000 });
   await panel.getByRole("button", { name: "Send to task" }).click();
@@ -4363,5 +4411,7 @@ test("Send to task is off while the task's own message box refuses messages", as
   await page.getByRole("button", { name: "Chat" }).first().click();
   const send = panel.getByRole("button", { name: "Send to task" });
   await expect(send).toHaveAttribute("aria-disabled", "true");
+  await expect(panel.getByText("You can't send messages to this task."))
+    .toBeVisible();
   await windowStill(page, "task-chat-send-disabled");
 });

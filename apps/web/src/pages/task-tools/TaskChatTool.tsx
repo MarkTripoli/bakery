@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import * as UI from "@bakery/ui";
+import { formatDate } from "@bakery/i18n";
 import { useBakeryApi } from "../../api/context.tsx";
 import {
   conversationMessagesQueryOptions,
@@ -14,7 +15,9 @@ import { useI18n } from "../../i18n/I18nProvider.tsx";
 import { chronological, commandFailure } from "../task-conversation/model.ts";
 import { MESSAGE_MAX } from "../task-conversation/Composer.tsx";
 import {
+  ChatActionFailed,
   ChatAnswerFailed,
+  ChatComposer,
   ChatEmpty,
   ChatLoadFailed,
   ChatLoading,
@@ -53,7 +56,11 @@ export function TaskChatTool(props: TaskChatToolProps) {
     enabled: scope.organizationId !== null,
   });
   return (
-    <div data-ui-region="tool-chat" aria-label={t("tasks.chat.thread")}>
+    <div
+      data-ui-region="tool-chat"
+      role="region"
+      aria-label={t("tasks.chat.label")}
+    >
       {open.data
         ? <SideChat {...props} conversationId={open.data.id} />
         : open.isError
@@ -62,26 +69,16 @@ export function TaskChatTool(props: TaskChatToolProps) {
             <div data-ui-region="tool-chat-thread">
               <ChatLoadFailed onRetry={() => void open.refetch()} />
             </div>
-            <UI.MessageComposer
-              data-ui-region="tool-chat-composer"
-              aria-label={t("tasks.chat.composer.label")}
-              state="disabled"
-              field={
-                <textarea
-                  name="side-question"
-                  aria-label={t("tasks.chat.composer.label")}
-                  rows={1}
-                  disabled
-                  placeholder={t("tasks.chat.composer.placeholder")}
-                />
-              }
-              send={
-                <UI.Button type="submit" disabled>
-                  <UI.IconGlyph name="arrow" size="small" />
-                  {t("tasks.chat.composer.ask")}
-                </UI.Button>
-              }
-              footnote={t("tasks.chat.composer.loadFirst")}
+            <ChatComposer
+              draft=""
+              onDraft={() => undefined}
+              onSubmit={() => undefined}
+              canAsk={false}
+              tooLong={false}
+              busy={false}
+              stopDisabled
+              onStop={() => undefined}
+              unavailable
             />
           </>
         )
@@ -95,7 +92,7 @@ function SideChat(
     conversationId: string;
   },
 ) {
-  const { translate: t, locale } = useI18n();
+  const { translate: t, locale, timeZone } = useI18n();
   const api = useBakeryApi();
   const scope = useProtectedScope();
   const organizationId = scope.organizationId;
@@ -117,6 +114,7 @@ function SideChat(
   const [draft, setDraft] = useState("");
   const [outbox, setOutbox] = useState<Outbox | null>(null);
   const [stopping, setStopping] = useState(false);
+  const [actionFailed, setActionFailed] = useState(false);
   const alive = useRef(true);
   useEffect(() => {
     alive.current = true;
@@ -185,29 +183,33 @@ function SideChat(
   const stop = async () => {
     if (organizationId === null || liveTurn === undefined || stopping) return;
     setStopping(true);
-    await api.cancelConversationTurn({
+    setActionFailed(false);
+    const result = await api.cancelConversationTurn({
       organizationId,
       turnId: liveTurn.id,
       version: liveTurn.version,
       idempotencyKey: crypto.randomUUID(),
     });
     await refresh();
-    if (alive.current) setStopping(false);
+    if (!alive.current) return;
+    setStopping(false);
+    if (!result.ok) setActionFailed(true);
   };
   const retryFailed = async (turnId: string, version: number) => {
     if (organizationId === null) return;
-    await api.retryConversationTurn({
+    setActionFailed(false);
+    const result = await api.retryConversationTurn({
       organizationId,
       turnId,
       version,
       idempotencyKey: crypto.randomUUID(),
     });
     await refresh();
+    if (alive.current && !result.ok) setActionFailed(true);
   };
 
   const time = (iso: string) =>
-    new Intl.DateTimeFormat(locale, { hour: "2-digit", minute: "2-digit" })
-      .format(new Date(iso));
+    formatDate(new Date(iso), locale, { timeZone, timeStyle: "short" });
   const empty = rows.length === 0 && unsent === null &&
     !messages.isPending;
   return (
@@ -229,7 +231,7 @@ function SideChat(
               {messages.hasNextPage
                 ? (
                   <UI.Button
-                    variant="text"
+                    variant="quiet"
                     loading={messages.isFetchingNextPage}
                     onClick={() => void messages.fetchNextPage()}
                   >
@@ -294,6 +296,7 @@ function SideChat(
                     );
                 }
               })}
+              {actionFailed ? <ChatActionFailed /> : null}
               {unsent
                 ? (
                   <>
@@ -315,57 +318,16 @@ function SideChat(
             </UI.Stack>
           )}
       </div>
-      <UI.MessageComposer
-        data-ui-region="tool-chat-composer"
-        aria-label={t("tasks.chat.composer.label")}
-        onSubmit={(event) => {
-          event.preventDefault();
-          submit();
-        }}
-        field={
-          <textarea
-            name="side-question"
-            aria-label={t("tasks.chat.composer.label")}
-            rows={1}
-            value={draft}
-            placeholder={t("tasks.chat.composer.placeholder")}
-            aria-invalid={tooLong || undefined}
-            onChange={(event) => setDraft(event.target.value)}
-            onKeyDown={(event) => {
-              if (event.key === "Enter" && !event.shiftKey && canAsk) {
-                event.preventDefault();
-                submit();
-              }
-            }}
-          />
-        }
-        send={busy
-          ? (
-            <UI.Tooltip align="end" content={t("tasks.chat.composer.stopHint")}>
-              <UI.Button
-                variant="outline"
-                disabled={liveTurn === undefined || stopping}
-                onClick={() => void stop()}
-              >
-                {t("tasks.chat.composer.stop")}
-              </UI.Button>
-            </UI.Tooltip>
-          )
-          : (
-            <UI.Button type="submit" disabled={!canAsk}>
-              <UI.IconGlyph name="arrow" size="small" />
-              {t("tasks.chat.composer.ask")}
-            </UI.Button>
-          )}
-        footnote={tooLong
-          ? (
-            <span role="alert">
-              {t("tasks.conversation.composer.tooLong", {
-                max: String(MESSAGE_MAX),
-              })}
-            </span>
-          )
-          : t("tasks.chat.composer.footnote")}
+      <ChatComposer
+        draft={draft}
+        onDraft={setDraft}
+        onSubmit={submit}
+        canAsk={canAsk}
+        tooLong={tooLong}
+        busy={busy}
+        stopDisabled={liveTurn === undefined || stopping}
+        onStop={() => void stop()}
+        unavailable={false}
       />
     </>
   );

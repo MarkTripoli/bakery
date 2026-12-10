@@ -268,11 +268,11 @@ export function TaskConversation(
       field.scrollIntoView({ block: "nearest" });
     }, 0);
   };
-  const sendToTaskBlockedReason = sendPhase === "forbidden"
-    ? t("tasks.conversation.composer.forbidden")
-    : sendPhase === "sending" || sendPhase === "unknown"
-    ? t("tasks.chat.sendToTask.blocked")
-    : null;
+  const sendToTaskBlockedReason =
+    sendPhase === "forbidden" || sendPhase === "sending" ||
+      sendPhase === "unknown"
+      ? t("tasks.chat.sendToTask.blocked")
+      : null;
   const mentionField = useMentionField({
     source: { kind: "conversation", id: conversationId },
     value: draft.body,
