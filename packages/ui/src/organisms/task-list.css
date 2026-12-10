@@ -133,6 +133,10 @@
   display: grid;
 }
 @media (max-width: 743px) {
+  .ui-task-list__title {
+    font: var(--text-title);
+    zoom: 1.1;
+  }
   .ui-task-list__toolbar > .ui-segmented-control {
     flex: 1 1 100%;
   }
