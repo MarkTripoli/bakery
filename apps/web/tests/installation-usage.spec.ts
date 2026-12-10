@@ -21,7 +21,7 @@ for (
       await page.goto("/installation/usage");
       await expect(page.getByRole("heading", { name: "Usage", level: 1 }))
         .toBeVisible();
-      await expect(page.getByRole("button", { name: /^Period:/ }))
+      await expect(page.getByRole("group", { name: "Period" }))
         .toBeVisible();
       await expect(page.getByRole("button", { name: /^Provider:/ }))
         .toBeVisible();
@@ -45,11 +45,16 @@ for (
           level: 1,
         })
           .boundingBox();
-        const period = await page.getByRole("button", { name: /^Period:/ })
+        const period = await page.getByRole("group", { name: "Period" })
           .boundingBox();
         const provider = await page.getByRole("button", { name: /^Provider:/ })
           .boundingBox();
-        expect(Math.abs(period!.y - provider!.y)).toBeLessThan(4);
+        expect(
+          Math.abs(
+            period!.y + period!.height / 2 - provider!.y - provider!.height / 2,
+          ),
+        )
+          .toBeLessThan(4);
         expect(period!.y).toBeLessThan(title!.y + title!.height);
       }
       await page.mouse.move(700, 700);
@@ -73,12 +78,12 @@ for (
       await still(page, "usage-provider-menu");
     });
 
-    test("the Period and Provider menus open inside the screen", async ({ page }) => {
+    test("the Provider menu opens inside the screen", async ({ page }) => {
       await usageFixture(page, { twoRoutes: true });
       await page.goto("/installation/usage");
       await expect(page.getByRole("heading", { name: "By provider" }))
         .toBeVisible();
-      for (const name of ["Period", "Provider"]) {
+      for (const name of ["Provider"]) {
         await page.getByRole("button", { name: new RegExp(`^${name}:`) })
           .click();
         const menu = page.getByRole("dialog", { name });
@@ -101,8 +106,7 @@ for (
     test("Custom puts From and To on one row on a wide screen and a full row each on a phone", async ({ page }) => {
       await usageFixture(page);
       await page.goto("/installation/usage");
-      await page.getByRole("button", { name: /^Period:/ }).click();
-      await page.getByRole("dialog", { name: "Period" }).getByText("Custom", {
+      await page.getByRole("group", { name: "Period" }).getByText("Custom", {
         exact: true,
       }).click();
       const from = (await page.getByRole("textbox", {
@@ -235,13 +239,11 @@ for (
       await page.goto("/installation/usage");
       await expect(page.getByRole("heading", { name: "By provider" }))
         .toBeVisible();
-      await page.getByRole("button", { name: /^Period:/ }).click();
-      await page.getByRole("dialog", { name: "Period" }).getByText("Custom", {
+      await page.getByRole("group", { name: "Period" }).getByText("Custom", {
         exact: true,
       }).click();
       const from = page.getByRole("textbox", { name: "From", exact: true });
       const to = page.getByRole("textbox", { name: "To", exact: true });
-      await expect(page.getByRole("dialog", { name: "Period" })).toBeHidden();
       await expect(from).toHaveValue(/^\d{4}-\d{2}-\d{2}$/);
       await expect(to).toHaveValue(/^\d{4}-\d{2}-\d{2}$/);
       await from.fill("2026-10-01");

@@ -7,6 +7,7 @@ import {
   useState,
 } from "react";
 import { IconGlyph } from "../atoms/IconGlyph.tsx";
+import { Skeleton } from "../atoms/Skeleton.tsx";
 import "../navigation.css";
 
 export type SectionNavigationItem = {
@@ -37,6 +38,8 @@ export type SectionNavigationProps = {
   heading?: ReactNode;
   narrowMode: "index" | "menu";
   state?: "default" | "selected" | "returning";
+  /** Shows placeholder rows until the links the reader may see are known. */
+  loading?: boolean;
   variant?: "sidebar" | "index" | "menu";
   onNavigate?: (
     event: MouseEvent<HTMLAnchorElement>,
@@ -68,12 +71,25 @@ function SectionLinks(
     currentPath,
     items = [],
     groups,
+    loading = false,
     onClick,
   }: Pick<SectionNavigationProps, "items" | "groups" | "currentPath"> & {
+    loading?: boolean;
     onClick?: SectionLinkClick;
   },
 ) {
   const headingPrefix = useId();
+  if (loading) {
+    return (
+      <ul aria-busy="true" className="bakery-section-navigation__list">
+        {[0, 1, 2, 3, 4].map((row) => (
+          <li className="bakery-section-navigation__placeholder" key={row}>
+            <Skeleton shape="text" />
+          </li>
+        ))}
+      </ul>
+    );
+  }
   if (groups) {
     return (
       <>
@@ -143,6 +159,7 @@ export function SectionNavigation(
     narrowMode,
     onNavigate,
     state = "default",
+    loading = false,
     variant,
   }: SectionNavigationProps,
 ) {
@@ -206,6 +223,7 @@ export function SectionNavigation(
           : null}
         <SectionLinks
           currentPath={currentPath}
+          loading={loading}
           groups={groups}
           items={items}
           onClick={onNavigate}
@@ -222,6 +240,7 @@ export function SectionNavigation(
           >
             <SectionLinks
               currentPath={currentPath}
+              loading={loading}
               groups={groups}
               items={items}
               onClick={onNavigate}
@@ -255,6 +274,7 @@ export function SectionNavigation(
             <nav aria-label={label}>
               <SectionLinks
                 currentPath={currentPath}
+                loading={loading}
                 groups={groups}
                 items={items}
                 onClick={handleMenuNavigate}

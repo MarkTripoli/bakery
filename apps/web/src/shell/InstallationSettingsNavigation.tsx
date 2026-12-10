@@ -42,8 +42,10 @@ export function InstallationSettingsNavigation(
   const backups = useQuery(backupStatusQueryOptions(api, scope));
   const backupsRefused = backups.isError &&
     isForbiddenFailure(backups.error as never);
+  const resolving = updates.isLoading || backups.isLoading;
   return (
     <UI.SectionNavigation
+      loading={resolving}
       heading={viewport === "desktop"
         ? translate("shell.navigation.installation")
         : undefined}
@@ -81,6 +83,11 @@ export function InstallationSettingsNavigation(
           href: "/installation/updates",
           label: translate("installation.updates.title"),
         }]),
+        {
+          id: "installation-status",
+          href: "/installation/status",
+          label: translate("shell.health.title"),
+        },
         {
           id: "installation-monitoring",
           href: "/installation/monitoring",

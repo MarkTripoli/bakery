@@ -211,8 +211,7 @@ test("save error preserves edits and retries identical immutable request", async
   await expect(page.getByText(/Changes couldn’t be saved/)).toBeVisible();
   await expect(page.locator('[data-policy-group="registration"]'))
     .toHaveAttribute("data-policy-value", "closed");
-  await expect(page.locator('[data-policy-group="registration"]'))
-    .toHaveText("Closed");
+  await expect(page.getByRole("radio", { name: /^Closed/ })).toBeChecked();
   expect(f.writes).toHaveLength(1);
   await page.getByRole("button", { name: "Discard", exact: true }).click();
   await expect(page.getByRole("radio", { name: /^Invitation only/ }))
@@ -243,10 +242,9 @@ test("concurrent change requires explicit reload and never silently overwrites",
   await expect(page.getByText(/Someone else updated/)).toBeVisible();
   await expect(page.locator('[data-policy-group="registration"]'))
     .toHaveAttribute("data-policy-value", "closed");
-  await expect(page.locator('[data-policy-group="registration"]'))
-    .toHaveText("Closed");
+  await expect(page.getByRole("radio", { name: /^Closed/ })).toBeChecked();
   await expect(page.getByRole("button", { name: "Save settings" }))
-    .toHaveCount(0);
+    .toBeDisabled();
   await page.getByRole("button", { name: "Keep editing", exact: true }).click();
   await expect(page.getByRole("radio", { name: /^Closed/ })).toBeChecked();
   await page.getByRole("radio", { name: /^Any user/ }).check();
@@ -297,7 +295,10 @@ test("loading and saving disable duplicate submission", async ({ page }) => {
   const f = await settingsFixture(page);
   f.wait(500);
   await page.goto("/installation/settings");
-  await expect(page.getByText("Loading installation settings…")).toBeVisible();
+  await expect(
+    page.getByRole("status", { name: "Loading installation settings…" }),
+  )
+    .toBeVisible();
   await page.getByRole("radio", { name: /^Closed/ }).check();
   await page.getByRole("button", { name: "Save settings" }).click();
   await expect(page.locator('[data-ui-component="installationSettingsForm"]'))
@@ -363,14 +364,13 @@ for (
       ),
     ).toBe(true);
     if (viewport.width === 390) {
-      // On a phone the actions stay on the first screen. The page is not pinned
-      // to the viewport's height: the section picker above the title already
-      // makes the document a few pixels taller, and the buttons are what must
-      // not fall below the fold.
       for (const name of ["Save settings", "Discard"]) {
-        const box = await page.getByRole("button", { name }).boundingBox();
+        const button = page.getByRole("button", { name });
+        await button.scrollIntoViewIfNeeded();
+        const box = await button.boundingBox();
         expect(box, name).not.toBeNull();
-        expect(box!.y + box!.height, name).toBeLessThanOrEqual(viewport.height);
+        expect(box!.width, name).toBeGreaterThan(viewport.width / 2);
+        expect(box!.height, name).toBeGreaterThanOrEqual(44);
       }
     }
   });

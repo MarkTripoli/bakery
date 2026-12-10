@@ -514,11 +514,11 @@ test("no banner when no restore holds Bakery, or once the last step is taken", a
 });
 
 test(
-  "the record sits beside the steps from 1280, and nothing clips at 1280 or 1440",
+  "the record sits above the steps in one column, and nothing clips at 1280 or 1440",
   async ({ page }, info) => {
     test.skip(
       info.project.name !== "desktop",
-      "the two columns are a desktop layout",
+      "the column width is a desktop layout",
     );
     await restoreWorld(page, { taken: 1 });
     for (const width of [1280, 1440]) {
@@ -530,9 +530,8 @@ test(
       const left = await steps.boundingBox();
       const right = await record.boundingBox();
       if (left === null || right === null) throw new Error("no boxes");
-      // Beside, not below: the record starts to the right of the steps and near their top.
-      expect(right.x).toBeGreaterThanOrEqual(left.x + left.width - 1);
-      expect(Math.abs(right.y - left.y)).toBeLessThan(120);
+      expect(left.y).toBeGreaterThanOrEqual(right.y + right.height - 1);
+      expect(Math.abs(right.x - left.x)).toBeLessThan(2);
       // Nothing runs past the window: the page does not scroll sideways and the
       // record's column and the long backup name stay inside it.
       const overflow = await page.evaluate(() => ({
@@ -549,3 +548,17 @@ test(
     }
   },
 );
+
+test("on a phone the record and the steps stack with nothing clipped", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await restoreWorld(page, { taken: 1 });
+  await open(page);
+  const record = page.getByTestId("restore-record");
+  await expect(record.getByText(BACKUP)).toBeVisible();
+  const overflow = await page.evaluate(() => ({
+    scroll: document.documentElement.scrollWidth,
+    client: document.documentElement.clientWidth,
+  }));
+  expect(overflow.scroll).toBeLessThanOrEqual(overflow.client);
+  await still(page, "restore-held-phone-check");
+});

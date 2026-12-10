@@ -6,27 +6,50 @@ import { readinessQueryOptions } from "../api/query.ts";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 import { LoadFailed, LoadingArea, useOffline } from "../shell/offline-read.tsx";
 
+const TONE = {
+  ok: "success",
+  degraded: "warning",
+  unavailable: "destructive",
+} as const;
+
 export function HealthPage() {
   const client = useBakeryApi();
-  const { translate } = useI18n();
+  const { translate, locale, timeZone } = useI18n();
   const readiness = useQuery(readinessQueryOptions(client));
   const offline = useOffline();
+  const header = (
+    props: Pick<UI.PageHeaderProps, "actions" | "subtitle">,
+  ) => (
+    <UI.PageHeader
+      {...props}
+      description={translate("shell.health.description")}
+      flush
+      heroActions
+      title={translate("shell.health.title")}
+      variant="list"
+    />
+  );
 
   if (readiness.isPending) {
     return (
-      <UI.Stack
-        aria-label={offline ? undefined : translate("shell.health.checking")}
-        data-testid="health-loading"
-        gap="spacious"
-      >
-        <UI.Heading level="page" tabIndex={-1}>
-          {translate("shell.health.title")}
-        </UI.Heading>
+      <UI.SettingsContent data-testid="health-loading" variant="wide">
+        {header({})}
         <LoadingArea page>
-          <UI.Skeleton shape="text" />
-          <UI.Skeleton shape="surface" />
+          <UI.Panel>
+            <UI.Stack
+              aria-busy="true"
+              aria-label={offline
+                ? undefined
+                : translate("shell.health.checking")}
+              gap="standard"
+            >
+              <UI.Skeleton shape="row" />
+              <UI.Skeleton shape="row" />
+              <UI.Skeleton shape="row" />
+            </UI.Stack>
+          </UI.Panel>
         </LoadingArea>
-      </UI.Stack>
+      </UI.SettingsContent>
     );
   }
 
@@ -38,59 +61,83 @@ export function HealthPage() {
       ? translate("shell.health.invalidResponse")
       : translate("problems.UNKNOWN.description");
     return (
-      <LoadFailed
-        error={readiness.error}
-        action={
-          <UI.Button
-            busy={readiness.isFetching}
-            onClick={() => void readiness.refetch()}
-          >
-            {translate("core.actions.checkAgain")}
-          </UI.Button>
-        }
-        data-testid="health-error"
-        description={
-          <UI.Stack gap="compact">
-            <UI.Text>{description}</UI.Text>
-            {failure.kind === "problem"
-              ? (
-                <>
-                  <UI.DataText>
-                    {translate("problems.UNKNOWN.requestId", {
-                      requestId: failure.problem.requestId,
-                    })}
-                  </UI.DataText>
-                  <UI.DataText>
-                    {translate("problems.UNKNOWN.traceId", {
-                      traceId: failure.problem.traceId,
-                    })}
-                  </UI.DataText>
-                </>
-              )
-              : null}
-          </UI.Stack>
-        }
-        state={readiness.isFetching ? "retrying" : "default"}
-        title={failure.kind === "network"
-          ? translate("shell.states.offlineTitle")
-          : translate("shell.states.errorTitle")}
-        variant="page"
-      />
+      <UI.SettingsContent variant="wide">
+        {header({})}
+        <LoadFailed
+          error={readiness.error}
+          action={
+            <UI.Button
+              busy={readiness.isFetching}
+              onClick={() => void readiness.refetch()}
+              variant="secondary"
+            >
+              {translate("core.actions.checkAgain")}
+            </UI.Button>
+          }
+          data-testid="health-error"
+          description={
+            <UI.Stack gap="compact">
+              <UI.Text>{description}</UI.Text>
+              {failure.kind === "problem"
+                ? (
+                  <>
+                    <UI.DataText>
+                      {translate("problems.UNKNOWN.requestId", {
+                        requestId: failure.problem.requestId,
+                      })}
+                    </UI.DataText>
+                    <UI.DataText>
+                      {translate("problems.UNKNOWN.traceId", {
+                        traceId: failure.problem.traceId,
+                      })}
+                    </UI.DataText>
+                  </>
+                )
+                : null}
+            </UI.Stack>
+          }
+          state={readiness.isFetching ? "retrying" : "default"}
+          title={failure.kind === "network"
+            ? translate("shell.states.offlineTitle")
+            : translate("shell.states.errorTitle")}
+        />
+      </UI.SettingsContent>
     );
   }
 
-  const state = readiness.data.state;
-  const status = state === "ok"
-    ? "healthy"
-    : state === "degraded"
-    ? "degraded"
-    : "disconnected";
+  const { state, version, dependencies } = readiness.data;
+  const checkedAt = new Intl.DateTimeFormat(locale, {
+    timeStyle: "medium",
+    timeZone,
+  }).format(new Date(readiness.dataUpdatedAt));
+  const stateLabel = (value: keyof typeof TONE) =>
+    translate(
+      value === "ok"
+        ? "shell.health.ready"
+        : value === "degraded"
+        ? "shell.health.degraded"
+        : "shell.health.unavailable",
+    );
   return (
-    <UI.Stack data-testid="health-ready" gap="spacious">
-      <UI.Heading level="page" tabIndex={-1}>
-        {translate("shell.health.title")}
-      </UI.Heading>
-      <UI.Text>{translate("shell.health.description")}</UI.Text>
+    <UI.SettingsContent data-testid="health-ready" variant="wide">
+      {header({
+        subtitle: (
+          <UI.DataText>
+            {translate("shell.health.version", { version })}
+            {" · "}
+            {translate("shell.health.checkedAt", { time: checkedAt })}
+          </UI.DataText>
+        ),
+        actions: (
+          <UI.Button
+            busy={readiness.isFetching}
+            onClick={() => void readiness.refetch()}
+            variant="secondary"
+          >
+            {translate("core.actions.checkAgain")}
+          </UI.Button>
+        ),
+      })}
       {state === "unavailable"
         ? (
           <UI.AlertBanner tone="error">
@@ -98,49 +145,40 @@ export function HealthPage() {
           </UI.AlertBanner>
         )
         : null}
-      {readiness.isFetching
-        ? (
-          <UI.InlineNotice tone="information">
-            {translate("shell.states.reconnectingDescription")}
-          </UI.InlineNotice>
-        )
-        : null}
-      <UI.StatusLabel status={status}>
-        {translate(
-          state === "ok"
-            ? "shell.health.ready"
-            : state === "degraded"
-            ? "shell.health.degraded"
-            : "shell.health.unavailable",
-        )}
-      </UI.StatusLabel>
-      <UI.DataText>
-        {translate("shell.health.version", { version: readiness.data.version })}
-      </UI.DataText>
-      {readiness.data.dependencies.length
-        ? (
-          <UI.Stack gap="compact">
-            <UI.Heading level="section">
-              {translate("shell.health.dependencies")}
-            </UI.Heading>
-            {readiness.data.dependencies.map((dependency) => (
-              <UI.Inline key={dependency.name}>
-                <UI.DataText>{dependency.name}</UI.DataText>
-                <UI.StatusLabel
-                  status={dependency.state === "ok"
-                    ? "healthy"
-                    : dependency.state === "degraded"
-                    ? "degraded"
-                    : "disconnected"}
-                >
-                  {dependency.state}
-                </UI.StatusLabel>
-                <UI.DataText>{dependency.reason}</UI.DataText>
-              </UI.Inline>
-            ))}
-          </UI.Stack>
-        )
-        : null}
-    </UI.Stack>
+      <UI.Panel padding="flush">
+        <UI.PanelHead
+          action={
+            <UI.StatusDot size="strong" tone={TONE[state]}>
+              {stateLabel(state)}
+            </UI.StatusDot>
+          }
+          divided
+          title={translate("shell.health.dependencies")}
+        />
+        {dependencies.length === 0
+          ? (
+            <UI.EmptyState
+              description={translate("shell.health.noDependencies")}
+              span="column"
+              title={translate("shell.health.noDependenciesTitle")}
+            />
+          )
+          : dependencies.map((dependency) => (
+            <UI.StackedRow
+              data-dependency={dependency.name}
+              key={dependency.name}
+              status={
+                <UI.StatusDot size="small" tone={TONE[dependency.state]}>
+                  {stateLabel(dependency.state)}
+                </UI.StatusDot>
+              }
+              title={dependency.name}
+              titleLines="wrap"
+            >
+              <UI.DataText>{dependency.reason}</UI.DataText>
+            </UI.StackedRow>
+          ))}
+      </UI.Panel>
+    </UI.SettingsContent>
   );
 }
