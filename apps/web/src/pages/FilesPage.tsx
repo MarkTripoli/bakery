@@ -47,6 +47,7 @@ import {
   rootNoteKey,
   runFolderName,
   sizeParts,
+  topNameKey,
 } from "./files/files-state.ts";
 import { LoadingArea } from "../shell/offline-read.tsx";
 import { durationText } from "./media-format.ts";
@@ -398,13 +399,19 @@ function StorageFilesPage({ path }: { readonly path: string }) {
 
   const folderItem = !atTop ? chain.data?.at(-1) : undefined;
   const segments = path.split("/").filter((part) => part !== "");
+  const segmentName = (index: number) => {
+    const segment = segments[index];
+    if (segment === undefined) return undefined;
+    const designed = index === 0 ? topNameKey(segment) : null;
+    return designed === null ? segment : translate(designed);
+  };
   const folderTitle = folderItem === undefined
-    ? segments.at(-1) ?? translate("files.title")
+    ? segmentName(segments.length - 1) ?? translate("files.title")
     : nameOf(folderItem);
   const parentLabel = chainItems.length > 1
     ? crumbs.at(-2)?.label
     : segments.length > 1
-    ? segments.at(-2)
+    ? segmentName(segments.length - 2)
     : undefined;
 
   const failed = atTop ? roots.isError : chain.isError || entries.isError;

@@ -51,7 +51,7 @@ export function rootNameKey(item: StorageFolderItem) {
   );
 }
 
-function topNameKey(top: string) {
+export function topNameKey(top: string) {
   switch (top) {
     case "projects":
       return "files.root.name.projects" as const;

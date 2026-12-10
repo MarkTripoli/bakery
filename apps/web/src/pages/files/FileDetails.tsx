@@ -523,29 +523,38 @@ export function FileDetails(
       </UI.Stack>
     );
 
+  const downloadButton = (shown?.contentRemoved ?? file.contentRemoved) ||
+      downloadWithheld
+    ? null
+    : (
+      <UI.Button variant="primary" onClick={() => void download()}>
+        {shown === null
+          ? translate("files.action.download")
+          : translate("files.action.downloadVersion")}
+      </UI.Button>
+    );
+  const openArtifact = () => {
+    if (artifactTarget === null) return;
+    void navigate({
+      to: "/tasks/$taskId/artifacts/$artifactId",
+      params: artifactTarget,
+    });
+  };
+  const changeThis = () => {
+    if (changeFrom === null) return;
+    void navigate({
+      to: "/tasks/new",
+      search: { file: file.id, version: changeFrom.id },
+    });
+  };
   const deskToolbar = (
     <UI.Inline gap="compact" data-toolbar="file">
-      {(shown?.contentRemoved ?? file.contentRemoved) || downloadWithheld
-        ? null
-        : (
-          <UI.Button
-            variant="primary"
-            onClick={() => void download()}
-          >
-            {shown === null
-              ? translate("files.action.download")
-              : translate("files.action.downloadVersion")}
-          </UI.Button>
-        )}
+      {downloadButton}
       {artifactTarget !== null
         ? (
           <UI.Button
             variant="secondary"
-            onClick={() =>
-              void navigate({
-                to: "/tasks/$taskId/artifacts/$artifactId",
-                params: artifactTarget,
-              })}
+            onClick={openArtifact}
           >
             {translate("files.action.open")}
           </UI.Button>
@@ -584,11 +593,7 @@ export function FileDetails(
         ? (
           <UI.Button
             variant="secondary"
-            onClick={() =>
-              void navigate({
-                to: "/tasks/new",
-                search: { file: file.id, version: changeFrom.id },
-              })}
+            onClick={changeThis}
           >
             {translate("files.action.changeThis")}
           </UI.Button>
@@ -611,18 +616,7 @@ export function FileDetails(
   ];
   const phoneToolbar = (
     <UI.Inline gap="compact" data-toolbar="file">
-      {(shown?.contentRemoved ?? file.contentRemoved) || downloadWithheld
-        ? null
-        : (
-          <UI.Button
-            variant="primary"
-            onClick={() => void download()}
-          >
-            {shown === null
-              ? translate("files.action.download")
-              : translate("files.action.downloadVersion")}
-          </UI.Button>
-        )}
+      {downloadButton}
       <UI.Popover
         label={translate("files.action.moreLabel")}
         variant="interactive"
@@ -637,20 +631,11 @@ export function FileDetails(
           items={moreActions}
           onSelect={(id) => {
             setMoreOpen(false);
-            if (id === "open" && artifactTarget !== null) {
-              void navigate({
-                to: "/tasks/$taskId/artifacts/$artifactId",
-                params: artifactTarget,
-              });
-            } else if (id === "link") void copyLink();
+            if (id === "open") openArtifact();
+            else if (id === "link") void copyLink();
             else if (id === "path") void copyPath();
             else if (id === "version") onNewVersion?.();
-            else if (id === "change" && changeFrom !== null) {
-              void navigate({
-                to: "/tasks/new",
-                search: { file: file.id, version: changeFrom.id },
-              });
-            }
+            else if (id === "change") changeThis();
           }}
         />
       </UI.Popover>

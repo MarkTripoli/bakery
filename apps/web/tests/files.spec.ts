@@ -375,6 +375,10 @@ for (
       await expect(page.locator('[data-ui-component="skeleton"]'))
         .toHaveCount(3);
       await expect(page.getByText("This folder is empty")).toHaveCount(0);
+      if (viewport.name === "phone") {
+        await expect(page.getByRole("link", { name: "Projects", exact: true }))
+          .toBeVisible();
+      }
       await still(page, "files-loading");
     });
 
@@ -390,6 +394,10 @@ for (
       await expect(page.getByText("Can't load this folder")).toBeVisible();
       await expect(page.getByRole("button", { name: "Try again" }))
         .toBeVisible();
+      if (viewport.name === "phone") {
+        await expect(page.getByRole("link", { name: "Projects", exact: true }))
+          .toBeVisible();
+      }
       await still(page, "files-failed");
     });
 
@@ -1278,6 +1286,38 @@ for (
       await expect(page.getByText("Can't load the preview")).toBeVisible();
       await page.mouse.move(700, 700);
       await still(page, "files-viewer-no-access");
+    });
+
+    test("the menu handle resizes the menu beside Files and the page keeps its layout", async ({ page }) => {
+      test.skip(viewport.name !== "desktop");
+      await filesFixture(page);
+      for (const width of [1280, 1440, 1920]) {
+        await page.setViewportSize({ width, height: 900 });
+        await page.goto(`/files/projects/web-app?file=${uuid(40)}`);
+        await expect(page.getByTestId("file-details")).toBeVisible();
+        const handle = page.getByRole("separator", { name: "Resize the menu" });
+        await expect(handle).toBeVisible();
+        const before =
+          (await page.getByRole("navigation").first().boundingBox())!;
+        await handle.focus();
+        await page.keyboard.press("ArrowRight");
+        const after =
+          (await page.getByRole("navigation").first().boundingBox())!;
+        expect(after.width).toBeGreaterThan(before.width);
+        await expect(page.getByTestId("file-details")).toBeVisible();
+        await still(page, "files-menu-handle-" + width);
+        await page.evaluate(() => localStorage.clear());
+      }
+    });
+
+    test("the menu opens over a file page on a phone", async ({ page }) => {
+      test.skip(viewport.name !== "phone");
+      await filesFixture(page);
+      await page.goto(`/files/projects/web-app?file=${uuid(40)}`);
+      await expect(page.getByTestId("file-details")).toBeVisible();
+      await page.getByRole("button", { name: "Open navigation" }).click();
+      await expect(page.getByRole("link", { name: "Library" })).toBeVisible();
+      await still(page, "files-phone-menu-open");
     });
 
     test("a 1280 pixel window shows the folder, then the file on its own page", async ({ page }) => {
