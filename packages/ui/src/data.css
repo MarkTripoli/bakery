@@ -1499,9 +1499,12 @@
   > .ui-settings-index-row {
   border-block-end: var(--border-none);
 }
-.ui-list-section__header .ui-button,
 .ui-list-section__header .ui-search-field__input {
   block-size: var(--control-h);
+  box-sizing: border-box;
+  min-block-size: var(--control-h);
+}
+.ui-list-section .ui-list-section__header .ui-button {
   box-sizing: border-box;
   min-block-size: var(--control-h);
 }
