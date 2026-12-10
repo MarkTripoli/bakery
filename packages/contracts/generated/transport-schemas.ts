@@ -44216,6 +44216,7 @@ const transportSchemas = {
         "defaultCommand",
         "defaultSource",
         "defaultReadable",
+        "defaultObservedAt",
         "port",
         "updatedAt",
         "updatedByName"
@@ -44228,6 +44229,7 @@ const transportSchemas = {
         "defaultCommand": "string|null",
         "defaultSource": "enum(package.json|deno.json)|null",
         "defaultReadable": "boolean",
+        "defaultObservedAt": "timestamp|null",
         "port": "integer|null",
         "updatedAt": "timestamp|null",
         "updatedByName": "string|null"
@@ -44236,6 +44238,7 @@ const transportSchemas = {
         "command",
         "defaultCommand",
         "defaultSource",
+        "defaultObservedAt",
         "port",
         "updatedAt",
         "updatedByName"
@@ -44249,6 +44252,7 @@ const transportSchemas = {
         "defaultCommand": "The command read from the repository files, such as pnpm dev, or null when the files have no dev script or could not be read.",
         "defaultSource": "The file the default came from, package.json or deno.json, or null when there is no default.",
         "defaultReadable": "False when package.json could not be read at the latest inspection, so a default may exist that Bakery could not see.",
+        "defaultObservedAt": "When Bakery last read the repository files for a default, or null when it never has, so nothing is known about a default yet.",
         "port": "The port an admin set, or null when Bakery finds it automatically.",
         "updatedAt": "When an admin last saved the setting, or null when none has.",
         "updatedByName": "Display name of the admin who last saved the setting; null when none has or the name is unknown."

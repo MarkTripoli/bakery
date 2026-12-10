@@ -82,6 +82,19 @@ test.describe("the Preview card on a repository", () => {
     await shot(page, "preview-card-none");
   });
 
+  test("before the files were read it says nothing is known yet and asks for the command", async ({ page }) => {
+    await open(page, { previewCommand: "unseen" });
+    await expect(card(page).getByTestId("preview-command-none")).toHaveText(
+      "No preview command yet. Bakery hasn't read this repository's package.json yet, so set the command Bakery should run.",
+    );
+    await expect(card(page).getByTestId("preview-command-unreadable"))
+      .toHaveCount(0);
+    await expect(
+      card(page).getByRole("button", { name: "Set the command" }),
+    ).toBeVisible();
+    await shot(page, "preview-card-unseen");
+  });
+
   test("while the command loads the card shows one skeleton row", async ({ page }) => {
     await repositoryFixture(page, WORLD);
     let release = () => {};
@@ -170,7 +183,7 @@ test.describe("changing the preview command", () => {
     const command = sheet(page).getByLabel("Command");
     await expect(command).toHaveValue("pnpm dev");
     await command.fill("pnpm --filter web dev");
-    await sheet(page).getByText("Advanced").click();
+    await sheet(page).locator("summary", { hasText: "Port" }).click();
     await sheet(page).getByLabel("Port").fill("5173");
     const save =
       (await sheet(page).getByRole("button", { name: "Save", exact: true })
@@ -210,7 +223,7 @@ test.describe("changing the preview command", () => {
     await expect(sheet(page)).toContainText(
       "Empty uses the default: pnpm dev.",
     );
-    await sheet(page).getByText("Advanced").click();
+    await sheet(page).locator("summary", { hasText: "Port" }).click();
     await sheet(page).getByLabel("Port").fill("3000");
     await sheet(page).getByRole("button", { name: "Save", exact: true })
       .click();
@@ -221,7 +234,7 @@ test.describe("changing the preview command", () => {
   test("a port outside 1 to 65535 is refused in the field and nothing is sent", async ({ page }) => {
     const { seen } = await open(page);
     await change(page).click();
-    await sheet(page).getByText("Advanced").click();
+    await sheet(page).locator("summary", { hasText: "Port" }).click();
     await sheet(page).getByLabel("Port").fill("70000");
     await sheet(page).getByLabel("Command").fill("pnpm dev:web");
     await sheet(page).getByRole("button", { name: "Save", exact: true })
