@@ -69,14 +69,16 @@ async function openAccess(
 ): Promise<void> {
   const remount = async () => {
     if (!new URL(page.url()).pathname.startsWith("/settings")) {
-      await page.getByRole("link", { name: "Settings", exact: true }).click();
+      await page.getByRole("complementary", { name: "Navigation" }).getByRole(
+        "link",
+        { name: "Settings", exact: true },
+      ).click();
     }
     if (new URL(page.url()).pathname === ACCESS_PATH) {
       await page.getByRole("link", { name: "Profile", exact: true }).click();
       await expect(page).toHaveURL("/settings/profile");
     }
-    await page.getByRole("link", { name: "People", exact: true })
-      .click();
+    await page.getByRole("link", { name: /^People\b/ }).click();
     await expect(page).toHaveURL(ACCESS_PATH);
   };
   const until = options.until;

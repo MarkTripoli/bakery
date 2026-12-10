@@ -9,15 +9,15 @@ import {
   currentVersionOf,
   currentVersionQueryOptions,
 } from "./task-attachments/current-version.ts";
-import { FingerprintRow } from "./FingerprintRow.tsx";
 import { formatFileSize } from "./file-size.ts";
 import { type RunArtifactCard as CardWords } from "./task-timeline.ts";
 import { openInViewer } from "./file-viewer/open-in-viewer.ts";
 import { useArtifactDownload } from "./file-viewer/use-artifact-download.ts";
 
 export function TaskRunArtifactCard(
-  { artifact, taskId, titleOf, onView }: {
+  { artifact, artifactShownAbove = null, taskId, titleOf, onView }: {
     artifact: ArtifactResponse;
+    artifactShownAbove?: string | null;
     taskId: string;
     onView: () => void;
     titleOf?: (
@@ -65,59 +65,57 @@ export function TaskRunArtifactCard(
       </LoadingArea>
     );
   }
-  if (current.state === "failed") {
-    return (
-      <UI.RunArtifactSummary
-        title={t("tasks.run.artifact.title")}
-        name={shownName}
-        badge={badge}
-        state="unknown"
-        detail={t("tasks.fileDetails.failed")}
-        actions={
-          <>
-            {open}
+  const shownAbove = artifactShownAbove === artifact.id;
+  const detail = version
+    ? [
+      t("tasks.run.artifact.revision", { revision: version.revision }),
+      formatFileSize(
+        version.sizeBytes,
+        locale,
+        t as (
+          key: string,
+          values?: Readonly<Record<string, string | number>>,
+        ) => string,
+      ),
+    ].join(" · ")
+    : t("tasks.run.unknown");
+  const failed = current.state === "failed";
+  return (
+    <UI.StackedRow
+      flush
+      titleLines="wrap"
+      data-artifact={artifact.id}
+      title={
+        <UI.Inline gap="compact">
+          <UI.Text variant="strong">{shownName}</UI.Text>
+          {badge}
+          {shownAbove
+            ? (
+              <UI.Badge tone="neutral">
+                {t("tasks.run.artifact.shownAbove")}
+              </UI.Badge>
+            )
+            : null}
+        </UI.Inline>
+      }
+    >
+      <UI.Text variant="caption">
+        {failed ? t("tasks.fileDetails.failed") : detail}
+      </UI.Text>
+      <UI.Inline gap="compact">
+        {open}
+        {failed
+          ? (
             <UI.Button
-              variant="outline"
+              variant="secondary"
               onClick={() => void versions.refetch()}
             >
               {t("tasks.live.retry")}
             </UI.Button>
-          </>
-        }
-      />
-    );
-  }
-  return (
-    <UI.Stack>
-      <UI.RunArtifactSummary
-        title={t("tasks.run.artifact.title")}
-        name={shownName}
-        badge={badge}
-        state={version ? "ready" : "unknown"}
-        revision={version
-          ? t("tasks.run.artifact.revision", { revision: version.revision })
-          : t("tasks.run.unknown")}
-        size={version
-          ? formatFileSize(
-            version.sizeBytes,
-            locale,
-            t as (
-              key: string,
-              values?: Readonly<Record<string, string | number>>,
-            ) => string,
           )
-          : t("tasks.run.unknown")}
-        detail={version
-          ? t("tasks.run.artifact.detail")
-          : t("tasks.run.unknown")}
-        fingerprint={version
-          ? <FingerprintRow fingerprint={version.sha256} />
-          : undefined}
-        actions={
-          <>
-            {open}
+          : (
             <UI.Button
-              variant="outline"
+              variant="secondary"
               disabled={!version || downloadState === "loading" || tooLarge}
               onClick={() => void download()}
             >
@@ -127,15 +125,14 @@ export function TaskRunArtifactCard(
                   : "tasks.run.artifact.download",
               )}
             </UI.Button>
-          </>
-        }
-      />
+          )}
+      </UI.Inline>
       {downloadState === "error" && (
         <UI.InlineNotice tone="error">
           {t("tasks.run.artifact.downloadError")}
         </UI.InlineNotice>
       )}
       {tooLarge && <UI.Text>{t("tasks.run.artifact.tooLarge")}</UI.Text>}
-    </UI.Stack>
+    </UI.StackedRow>
   );
 }

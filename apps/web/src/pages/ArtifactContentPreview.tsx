@@ -105,7 +105,9 @@ export function ArtifactPreviewBody(
     factsLine,
     onPlayFailed,
     refused,
+    frame,
   }: {
+    readonly frame?: "card" | "bare";
     readonly refused?: boolean | undefined;
     readonly version: PreviewVersion | null;
     readonly label: string;
@@ -238,6 +240,7 @@ export function ArtifactPreviewBody(
   if (expired) {
     return (
       <ArtifactPreviewView
+        frame={frame}
         label={label}
         state="unavailable"
         unavailable={{
@@ -285,6 +288,7 @@ export function ArtifactPreviewBody(
     });
     return (
       <ArtifactPreviewView
+        frame={frame}
         label={label}
         state="unavailable"
         footer={footer}
@@ -351,6 +355,7 @@ export function ArtifactPreviewBody(
   if (state.kind === "video" || state.kind === "audio") {
     return (
       <ArtifactPreviewView
+        frame={frame}
         label={label}
         state="content"
         footer={footer}
@@ -369,6 +374,7 @@ export function ArtifactPreviewBody(
   }
   return (
     <ArtifactPreviewView
+      frame={frame}
       label={label}
       state="content"
       footer={footer}

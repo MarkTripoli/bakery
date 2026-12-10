@@ -48,7 +48,8 @@ export function PreviewFrame(
       className="ui-preview-frame"
       data-state="default"
       data-ui-component="previewFrame"
-      data-variant={deviceWidth === null ? "fit" : "device"}
+      data-variant="default"
+      data-device={deviceWidth === null ? undefined : ""}
     >
       <div className="ui-preview-frame__stage" ref={stage}>
         <iframe
