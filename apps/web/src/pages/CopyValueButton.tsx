@@ -36,7 +36,7 @@ export function CopyValueButton(
         <UI.Button
           aria-label={label}
           type="button"
-          variant="outline"
+          variant="secondary"
           onClick={() => void copy()}
         >
           {translate(

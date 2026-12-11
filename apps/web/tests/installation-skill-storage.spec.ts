@@ -1,6 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, type Page, test } from "@playwright/test";
 import { mockAuthenticatedSession } from "./helpers/mock-session.ts";
+import { stillReadStates } from "./helpers/read-states.ts";
 import { still } from "./helpers/stills.ts";
 
 /**
@@ -205,6 +206,10 @@ async function expectNoCredentialRetained(page: Page) {
 
 const noHorizontalScroll = (page: Page) =>
   page.evaluate(() => document.documentElement.scrollWidth <= innerWidth);
+
+test.beforeEach(async ({ page, isMobile }) => {
+  if (!isMobile) await page.setViewportSize({ width: 1440, height: 900 });
+});
 
 test("unconfigured: the section explains R2, shows the filesystem and offers an empty form", async ({ page }) => {
   await storageFixture(page);
@@ -572,12 +577,29 @@ test("forbidden: authority revoked after load removes the form on the next save"
   await expect(form(page)).toHaveCount(0);
 });
 
+test("its loading, failed and refused reads each say so", async ({ page }) => {
+  await storageFixture(page);
+  await stillReadStates(page, "storage", {
+    path: PAGE_PATH,
+    endpoint: "/v1/installation/skill-storage",
+    failed: "Object storage settings could not be loaded.",
+    refused: "Only an installation administrator can change object storage.",
+  });
+});
+
 test("a failed load offers Try again", async ({ page }) => {
   const f = await storageFixture(page, "error");
   await page.goto(PAGE_PATH);
-  await expect(
-    section(page).getByText("Object storage settings could not be loaded."),
-  ).toBeVisible();
+  const failed = section(page).getByText(
+    "Object storage settings could not be loaded.",
+  );
+  await expect(failed).toBeVisible();
+  await expect.poll(async () => {
+    const seen = f.reads;
+    await page.waitForTimeout(1000);
+    return f.reads - seen;
+  }).toBe(0);
+  await expect(failed).toBeVisible();
   f.current = configured;
   await section(page).getByRole("button", { name: "Try again" }).click();
   await expect(section(page).getByText(/Stored, revision 2/)).toBeVisible();

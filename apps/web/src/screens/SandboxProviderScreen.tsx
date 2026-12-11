@@ -277,7 +277,11 @@ export function SandboxProviderScreen(props: SandboxProviderScreenProps) {
   const credentialsSection = showKey || editing !== null
     ? (
       <UI.Panel>
-        <UI.PanelHead title={translate(`${S}form.credentials`)} />
+        <UI.PanelHead
+          title={translate(
+            showKey ? `${S}form.credentials` : `${S}test.heading`,
+          )}
+        />
         {showKey
           ? (
             <UI.Field

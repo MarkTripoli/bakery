@@ -54,7 +54,10 @@ export function InstallationSandboxProvidersScreen(
   }
   if (props.state !== "ready") {
     return (
-      <UI.SettingsContent data-page="installation-sandbox-providers">
+      <UI.SettingsContent
+        data-page="installation-sandbox-providers"
+        variant="wide"
+      >
         {header}
         {props.state === "loading"
           ? (
@@ -84,7 +87,10 @@ export function InstallationSandboxProvidersScreen(
   }
   if (props.providers.length === 0) {
     return (
-      <UI.SettingsContent data-page="installation-sandbox-providers">
+      <UI.SettingsContent
+        data-page="installation-sandbox-providers"
+        variant="wide"
+      >
         {header}
         <UI.EmptyState
           action={props.canAdd
@@ -178,7 +184,10 @@ export function InstallationSandboxProvidersScreen(
   };
 
   return (
-    <UI.SettingsContent data-page="installation-sandbox-providers">
+    <UI.SettingsContent
+      data-page="installation-sandbox-providers"
+      variant="wide"
+    >
       {header}
       {phone
         ? (

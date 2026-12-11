@@ -275,6 +275,7 @@ export function InstallationMonitoringScreen(
         description={translate("installation.monitoring.description")}
         flush
         heroActions
+        ruled={false}
         title={translate("installation.monitoring.title")}
         variant="list"
       />

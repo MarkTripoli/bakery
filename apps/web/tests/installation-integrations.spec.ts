@@ -5,6 +5,7 @@ import {
   mockAuthenticatedSession,
   mockUserPreferences,
 } from "./helpers/mock-session.ts";
+import { stillReadStates } from "./helpers/read-states.ts";
 import { still } from "./helpers/stills.ts";
 
 const PAGE_PATH = "/settings/installation/integrations";
@@ -203,6 +204,10 @@ async function integrationsFixture(
 
 const createButton = (page: Page) =>
   page.getByRole("button", { name: "Create GitHub App" });
+
+test.beforeEach(async ({ page, isMobile }) => {
+  if (!isMobile) await page.setViewportSize({ width: 1440, height: 900 });
+});
 
 test("AC1 unregistered administrator is offered Create GitHub App and sees no credentials", async ({ page }) => {
   await integrationsFixture(page);
@@ -453,6 +458,16 @@ test("begin conflict without an App shows a recoverable setup-unavailable error"
   await expect.poll(() => f.githubPosts.length).toBe(1);
 });
 
+test("its loading, failed and refused reads each say so", async ({ page }) => {
+  await integrationsFixture(page);
+  await stillReadStates(page, "integrations", {
+    path: PAGE_PATH,
+    endpoint: "/v1/integration-app-registrations/github",
+    failed: "The GitHub App could not be loaded.",
+    refused: "Only installation administrators can view or change connections.",
+  });
+});
+
 test("a failed begin is a recoverable error and a failed read offers retry", async ({ page }) => {
   const f = await integrationsFixture(page, "error");
   await page.goto(PAGE_PATH);
@@ -466,6 +481,7 @@ test("a failed begin is a recoverable error and a failed read offers retry", asy
   await createButton(page).click();
   await expect(page.getByText("GitHub App setup could not start."))
     .toBeVisible();
+  await still(page, "integrations-create-error");
   await expect(page.getByText(/secrets key/)).toHaveCount(0);
   expect(f.githubPosts).toHaveLength(0);
 });

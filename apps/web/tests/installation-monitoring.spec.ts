@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { expectBackSkipsDeadEnd } from "./helpers/dead-end.ts";
 import { registerPageHealth } from "./helpers/page-health.ts";
+import { stillReadStates } from "./helpers/read-states.ts";
 import { still } from "./helpers/stills.ts";
 import { monitoringFixture } from "./helpers/monitoring-fixture.ts";
 
@@ -320,6 +321,17 @@ for (
       await expect(
         page.getByText("Enter the sign-in header value to send a test."),
       ).toBeVisible();
+      await still(page, "monitoring-destination-test");
+    });
+
+    test("its loading, failed and refused reads each say so", async ({ page }) => {
+      await monitoringFixture(page);
+      await stillReadStates(page, "monitoring", {
+        path: LIST,
+        endpoint: "/v1/installation/telemetry-destinations",
+        failed: "Monitoring could not be loaded.",
+        refused: "This page was not found.",
+      });
     });
 
     test("a test shows the destination's own answer", async ({ page }) => {

@@ -468,6 +468,21 @@ export function SkillStorageSection(
                     <UI.Text variant="muted">
                       {translate("settings.storage.verify.description")}
                     </UI.Text>
+                    <UI.Inline>
+                      <UI.Button
+                        disabled={verifying || saving}
+                        loading={verifying}
+                        onClick={onVerify}
+                        type="button"
+                        variant="secondary"
+                      >
+                        {translate(
+                          verifying
+                            ? "settings.storage.verify.running"
+                            : "settings.storage.verify.action",
+                        )}
+                      </UI.Button>
+                    </UI.Inline>
                     {verification.state === "done"
                       ? (
                         <UI.InlineNotice
@@ -486,21 +501,6 @@ export function SkillStorageSection(
                         </UI.InlineNotice>
                       )
                       : null}
-                    <UI.Inline>
-                      <UI.Button
-                        disabled={verifying || saving}
-                        loading={verifying}
-                        onClick={onVerify}
-                        type="button"
-                        variant="secondary"
-                      >
-                        {translate(
-                          verifying
-                            ? "settings.storage.verify.running"
-                            : "settings.storage.verify.action",
-                        )}
-                      </UI.Button>
-                    </UI.Inline>
                   </UI.Panel>
                 )
                 : null}

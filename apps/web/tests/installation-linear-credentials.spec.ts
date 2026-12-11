@@ -123,8 +123,9 @@ test.describe("Linear credentials on installation settings", () => {
     await fixture(page);
     await page.goto(INSTALLATION_PATH);
     await expect(section(page)).toContainText(
-      "Linear is not set up yet. Create an OAuth application in Linear, then enter its details here.",
+      "You can save these details now, but connecting Linear is not available in this version of Bakery yet.",
     );
+    await expect(section(page)).not.toContainText("Linear is not set up yet.");
     const guide = section(page).getByRole("link", {
       name: "How to create it in Linear",
     });
@@ -170,7 +171,9 @@ test.describe("Linear credentials on installation settings", () => {
     await field(page, "clientId").fill(`  ${CLIENT_ID} `);
     await field(page, "clientSecret").fill(` ${CLIENT_SECRET}\n `);
     await save(page).click();
-    await expect(section(page)).toContainText("Linear is set up.");
+    await expect(section(page)).toContainText(
+      "Your Linear app details are saved.",
+    );
     expect(state.puts).toHaveLength(1);
     expect(state.puts[0].body).toEqual({
       clientId: CLIENT_ID,
@@ -193,7 +196,9 @@ test.describe("Linear credentials on installation settings", () => {
     await field(page, "clientId").fill(CLIENT_ID);
     await field(page, "clientSecret").fill(CLIENT_SECRET);
     await save(page).click();
-    await expect(section(page)).toContainText("Linear is set up.");
+    await expect(section(page)).toContainText(
+      "Your Linear app details are saved.",
+    );
     await expect(section(page)).toContainText(`Client ID ${CLIENT_ID}`);
     await expect(section(page)).toContainText("Client secret saved");
     expect(state.puts).toHaveLength(1);
@@ -214,7 +219,9 @@ test.describe("Linear credentials on installation settings", () => {
   test("a registered provider shows its ID and when the secret was saved, and Replace opens empty fields", async ({ page }) => {
     const state = await fixture(page, registered);
     await page.goto(INSTALLATION_PATH);
-    await expect(section(page)).toContainText("Linear is set up.");
+    await expect(section(page)).toContainText(
+      "Your Linear app details are saved.",
+    );
     await expect(section(page)).toContainText(`Client ID ${CLIENT_ID}`);
     await expect(form(page)).toHaveCount(0);
     await section(page).getByRole("button", { name: "Replace details" })
@@ -251,7 +258,9 @@ test.describe("Linear credentials on installation settings", () => {
     state.putAnswer = "ok";
     await field(page, "clientSecret").fill(CLIENT_SECRET);
     await save(page).click();
-    await expect(section(page)).toContainText("Linear is set up.");
+    await expect(section(page)).toContainText(
+      "Your Linear app details are saved.",
+    );
     expect(state.puts).toHaveLength(2);
     expect(state.puts[1].body.clientId).toBe(CLIENT_ID);
   });
@@ -277,7 +286,9 @@ test.describe("Linear credentials on installation settings", () => {
     await form(page).getByRole("button", { name: "Cancel" }).click();
     await expect(form(page)).toHaveCount(0);
     await expect(section(page)).not.toContainText("could not be saved");
-    await expect(section(page)).toContainText("Linear is set up.");
+    await expect(section(page)).toContainText(
+      "Your Linear app details are saved.",
+    );
   });
 
   test("a stale version closes the form onto the current details and keeps nothing typed", async ({ page }) => {

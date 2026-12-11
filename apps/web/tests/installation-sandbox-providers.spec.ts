@@ -2,6 +2,7 @@ import { expect, type Locator, type Page, test } from "@playwright/test";
 import { followInApp, goOffline } from "./helpers/go-offline.ts";
 import { registerPageHealth } from "./helpers/page-health.ts";
 import { expectScene } from "./helpers/scene.ts";
+import { stillReadStates } from "./helpers/read-states.ts";
 import { still } from "./helpers/stills.ts";
 import {
   MOCK_ORGANIZATION_ID,
@@ -261,6 +262,47 @@ for (
       await expect(page.getByText("Saved. Enter a new key to replace it."))
         .toBeVisible();
       await expect(page.getByLabel("API key", { exact: true })).toHaveValue("");
+    });
+
+    test("a row's button reads Fix or Open and opens that provider", async ({ page }) => {
+      test.skip(viewport.name !== "desktop", "the table is the wide layout");
+      const readyId = "00000000-0000-4000-8000-000000008603";
+      await sandboxFixture(page, {
+        providers: [
+          provider({ status: "key_rejected" }),
+          provider({
+            id: readyId,
+            provider: "local-fake",
+            providerName: "Local sandbox",
+            status: "ready",
+            apiKeySet: false,
+          }),
+        ],
+      });
+      for (
+        const row of [{ id: E2B_ID, label: "Fix" }, {
+          id: readyId,
+          label: "Open",
+        }]
+      ) {
+        await page.goto(LIST);
+        await page.locator(`[data-provider="${row.id}"]`)
+          .getByRole("button", { name: row.label })
+          .click();
+        await expect(page).toHaveURL(
+          new RegExp(`/installation/sandbox-providers/${row.id}$`),
+        );
+      }
+    });
+
+    test("its loading, failed and refused reads each say so", async ({ page }) => {
+      await sandboxFixture(page);
+      await stillReadStates(page, "sandbox", {
+        path: LIST,
+        endpoint: "/v1/installation/sandbox-providers",
+        failed: "Bakery couldn't load the sandbox providers.",
+        refused: "Sandbox providers aren't available to you",
+      });
     });
 
     test("the table shows each provider's status, limits and last use", async ({ page }) => {

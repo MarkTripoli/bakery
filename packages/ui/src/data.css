@@ -2427,16 +2427,16 @@
   .ui-data-table--ruled[data-inset="edge"] td {
     block-size: auto;
   }
-  .ui-settings-content[data-page="installation-alerts"]
-    .ui-data-table--ruled[data-inset="edge"]
-    tr {
+  .ui-data-table--ruled[data-inset="edge"] tr {
     padding-inline: var(--space-6);
   }
-  .ui-settings-content[data-page="installation-alerts"]
-    .ui-data-table--ruled[data-inset="edge"]
-    td {
+  .ui-data-table--ruled[data-inset="edge"] td {
     border: var(--border-none);
     padding: var(--space-1) var(--space-0);
+  }
+  .ui-data-table--ruled[data-inset="edge"] td:first-child,
+  .ui-data-table--ruled[data-inset="edge"] td:last-child {
+    padding-inline: var(--space-0);
   }
 }
 .ui-cell-stack {
@@ -3369,8 +3369,31 @@
 }
 .ui-settings-content[data-page="installation-monitoring"]
   .ui-data-table--ruled
+  td .ui-button,
+.ui-settings-content[data-page="installation-alerts"]
+  .ui-data-table--ruled
+  td .ui-button,
+.ui-settings-content[data-page="installation-sandbox-providers"]
+  .ui-data-table--ruled
   td .ui-button {
   min-inline-size: calc(var(--space-6) * 3);
+}
+.ui-settings-content[data-page="installation-monitoring-destination"]
+  .ui-tabs--view {
+  border-block-end: var(--border-none);
+}
+.ui-settings-content[data-page="installation-alerts"]
+  .ui-panel[data-state="flush"]
+  > .ui-inline,
+.ui-settings-content[data-page="installation-alerts"]
+  .ui-panel[data-state="flush"]
+  .ui-data-table__state {
+  padding: var(--space-3) var(--space-6);
+}
+.ui-settings-content[data-page="installation-alerts"]
+  .ui-panel[data-state="flush"]
+  .ui-data-table__state {
+  margin: var(--space-0);
 }
 /* On a phone the search takes the whole line, and the State filter and the count
    sit under it. */
