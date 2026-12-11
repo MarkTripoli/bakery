@@ -373,6 +373,45 @@ export function CustomRolesPanel({ organizationId }: {
                 const candidates = [...names].filter(([id]) =>
                   !holders.includes(id)
                 );
+                const assignControl = candidates.length > 0
+                  ? (
+                    <UI.Inline gap="compact">
+                      <UI.Combobox
+                        label={translate(
+                          "settings.roles.assign.label",
+                          {
+                            role: role.name,
+                          },
+                        )}
+                        value={assignTo[role.id] ?? ""}
+                        onChange={(event) =>
+                          setAssignTo((current) => ({
+                            ...current,
+                            [role.id]: event.target.value,
+                          }))}
+                        options={[
+                          {
+                            value: "",
+                            label: translate(
+                              "settings.roles.assign.none",
+                            ),
+                          },
+                          ...candidates.map(([id, label]) => ({
+                            value: id,
+                            label,
+                          })),
+                        ]}
+                      />
+                      <UI.Button
+                        variant="secondary"
+                        disabled={busy || !assignTo[role.id]}
+                        onClick={() => void assign(role)}
+                      >
+                        {translate("settings.roles.assign.action")}
+                      </UI.Button>
+                    </UI.Inline>
+                  )
+                  : null;
                 return (
                   <div
                     key={role.id}
@@ -443,43 +482,7 @@ export function CustomRolesPanel({ organizationId }: {
                                 {translate("settings.roles.members.label")}
                               </UI.Text>
                             )
-                            : (
-                              <UI.Inline gap="compact">
-                                <UI.Combobox
-                                  label={translate(
-                                    "settings.roles.assign.label",
-                                    {
-                                      role: role.name,
-                                    },
-                                  )}
-                                  value={assignTo[role.id] ?? ""}
-                                  onChange={(event) =>
-                                    setAssignTo((current) => ({
-                                      ...current,
-                                      [role.id]: event.target.value,
-                                    }))}
-                                  options={[
-                                    {
-                                      value: "",
-                                      label: translate(
-                                        "settings.roles.assign.none",
-                                      ),
-                                    },
-                                    ...candidates.map(([id, label]) => ({
-                                      value: id,
-                                      label,
-                                    })),
-                                  ]}
-                                />
-                                <UI.Button
-                                  variant="secondary"
-                                  disabled={busy || !assignTo[role.id]}
-                                  onClick={() => void assign(role)}
-                                >
-                                  {translate("settings.roles.assign.action")}
-                                </UI.Button>
-                              </UI.Inline>
-                            )}
+                            : assignControl}
                         >
                           {holders.length > 0
                             ? (
@@ -518,47 +521,7 @@ export function CustomRolesPanel({ organizationId }: {
                                     />
                                   ))}
                                 </UI.DescriptionList>
-                                {candidates.length > 0
-                                  ? (
-                                    <UI.Inline gap="compact">
-                                      <UI.Combobox
-                                        label={translate(
-                                          "settings.roles.assign.label",
-                                          {
-                                            role: role.name,
-                                          },
-                                        )}
-                                        value={assignTo[role.id] ?? ""}
-                                        onChange={(event) =>
-                                          setAssignTo((current) => ({
-                                            ...current,
-                                            [role.id]: event.target.value,
-                                          }))}
-                                        options={[
-                                          {
-                                            value: "",
-                                            label: translate(
-                                              "settings.roles.assign.none",
-                                            ),
-                                          },
-                                          ...candidates.map(([id, label]) => ({
-                                            value: id,
-                                            label,
-                                          })),
-                                        ]}
-                                      />
-                                      <UI.Button
-                                        variant="secondary"
-                                        disabled={busy || !assignTo[role.id]}
-                                        onClick={() => void assign(role)}
-                                      >
-                                        {translate(
-                                          "settings.roles.assign.action",
-                                        )}
-                                      </UI.Button>
-                                    </UI.Inline>
-                                  )
-                                  : null}
+                                {assignControl}
                               </>
                             )
                             : null}
