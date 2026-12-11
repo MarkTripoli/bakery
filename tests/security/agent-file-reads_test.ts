@@ -18,7 +18,8 @@
  * | another organization     | 404    | 404                                |
  */
 
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import {
   claimAssignment,
   withWorkerFixture,
@@ -175,7 +176,7 @@ function rootAt(items: readonly Item[], path: string): Item {
   return found;
 }
 
-Deno.test("an agent reads the O44 areas and each closed area refuses by name", () =>
+test("an agent reads the O44 areas and each closed area refuses by name", () =>
   withWorkerFixture(async (fixture) => {
     // A file PUT lands in an existing folder only: create it first, or the
     // PUT answers 404 and none of the checks below run.
@@ -313,7 +314,7 @@ Deno.test("an agent reads the O44 areas and each closed area refuses by name", (
     );
   }));
 
-Deno.test("the starter's own folder opens to the agent only when its owner grants it", () =>
+test("the starter's own folder opens to the agent only when its owner grants it", () =>
   withWorkerFixture(async (fixture) => {
     const roots = await rootsAsPerson(fixture);
     const personal = roots.find((item) => item.path.startsWith("/users/"));

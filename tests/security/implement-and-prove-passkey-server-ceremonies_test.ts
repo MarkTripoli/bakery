@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import { AuthProblemCode } from "../../packages/contracts/src/http.ts";
 import { createSuperuser } from "../../apps/server/src/modules/auth/index.ts";
 import {
@@ -179,7 +180,7 @@ async function attemptAuthentication(
   ));
 }
 
-Deno.test("a wrong origin or RP ID is refused at registration and at sign-in", async () => {
+test("a wrong origin or RP ID is refused at registration and at sign-in", async () => {
   const fixture = await openAuthFixture();
   const suffix = crypto.randomUUID();
   const email = `passkey-origin-${suffix}@example.test`;
@@ -259,7 +260,7 @@ Deno.test("a wrong origin or RP ID is refused at registration and at sign-in", a
   }
 });
 
-Deno.test("a ceremony without user verification is refused before anything is written", async () => {
+test("a ceremony without user verification is refused before anything is written", async () => {
   const fixture = await openAuthFixture();
   const suffix = crypto.randomUUID();
   const email = `passkey-uv-${suffix}@example.test`;
@@ -329,7 +330,7 @@ Deno.test("a ceremony without user verification is refused before anything is wr
   }
 });
 
-Deno.test("a replayed assertion, a forged signature or a stale counter is refused", async () => {
+test("a replayed assertion, a forged signature or a stale counter is refused", async () => {
   const fixture = await openAuthFixture();
   const suffix = crypto.randomUUID();
   const email = `passkey-replay-${suffix}@example.test`;
@@ -398,7 +399,7 @@ Deno.test("a replayed assertion, a forged signature or a stale counter is refuse
   }
 });
 
-Deno.test("another person's credential cannot sign in, be renamed or removed, and registration cannot be attributed across users", async () => {
+test("another person's credential cannot sign in, be renamed or removed, and registration cannot be attributed across users", async () => {
   const fixture = await openAuthFixture();
   const suffix = crypto.randomUUID();
   const ownerEmail = `passkey-owner-${suffix}@example.test`;
@@ -507,7 +508,7 @@ Deno.test("another person's credential cannot sign in, be renamed or removed, an
   }
 });
 
-Deno.test("a pending passkey session reaches nothing but recovery and sign-out", async () => {
+test("a pending passkey session reaches nothing but recovery and sign-out", async () => {
   const fixture = await openAuthFixture();
   const suffix = crypto.randomUUID();
   const email = `passkey-pending-${suffix}@example.test`;
@@ -559,7 +560,7 @@ Deno.test("a pending passkey session reaches nothing but recovery and sign-out",
   }
 });
 
-Deno.test("removing the last passkey is refused when no password and no social account remain", async () => {
+test("removing the last passkey is refused when no password and no social account remain", async () => {
   // The guard counts rows, so two concurrent deletes of the last two
   // passkeys can both pass. Not asserted: both outcomes of that race are
   // acceptable (the owner acting against themselves, recovery is an admin
@@ -647,7 +648,7 @@ Deno.test("removing the last passkey is refused when no password and no social a
   }
 });
 
-Deno.test("removing a passkey needs factor proof within five minutes only for two-factor users", async () => {
+test("removing a passkey needs factor proof within five minutes only for two-factor users", async () => {
   const fixture = await openAuthFixture();
   const suffix = crypto.randomUUID();
   const totpEmail = `passkey-proof-totp-${suffix}@example.test`;
@@ -758,7 +759,7 @@ Deno.test("removing a passkey needs factor proof within five minutes only for tw
   }
 });
 
-Deno.test("registration cannot mint a session", async () => {
+test("registration cannot mint a session", async () => {
   const fixture = await openAuthFixture();
   const suffix = crypto.randomUUID();
   const email = `passkey-nosession-${suffix}@example.test`;

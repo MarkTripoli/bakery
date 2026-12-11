@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import { CoordinatorEffectSchema } from "../../apps/server/src/modules/conversation/coordinator.ts";
 import { requireHumanPrincipal } from "../../apps/server/src/modules/conversation/approvals.ts";
 import { StandardError } from "../../packages/contracts/src/http.ts";
@@ -27,7 +28,7 @@ async function pending(f: ApprovalFixture) {
   return { task, approval };
 }
 
-Deno.test("service accounts and worker identities cannot decide or revoke, a human with the same role can", () =>
+test("service accounts and worker identities cannot decide or revoke, a human with the same role can", () =>
   withFixture(async (f) => {
     const { task, approval } = await pending(f);
     for (const type of ["service", "worker"] as const) {
@@ -49,7 +50,7 @@ Deno.test("service accounts and worker identities cannot decide or revoke, a hum
     assertEquals(await f.runCount(task.taskId), 0);
   }));
 
-Deno.test("the human-only guard reports approval_requires_human for every non-human type", () => {
+test("the human-only guard reports approval_requires_human for every non-human type", () => {
   for (const principalType of ["service", "worker", "agent"]) {
     try {
       requireHumanPrincipal(
@@ -67,7 +68,7 @@ Deno.test("the human-only guard reports approval_requires_human for every non-hu
   );
 });
 
-Deno.test("the coordinator can never emit a decision effect", () => {
+test("the coordinator can never emit a decision effect", () => {
   for (const type of ["approval", "approvalDecision", "decision", "decide"]) {
     assertEquals(
       CoordinatorEffectSchema.safeParse({ type, decision: "approve" }).success,
@@ -77,7 +78,7 @@ Deno.test("the coordinator can never emit a decision effect", () => {
   }
 });
 
-Deno.test("viewers read approvals but cannot decide; anonymous is refused", () =>
+test("viewers read approvals but cannot decide; anonymous is refused", () =>
   withFixture(async (f) => {
     const { approval } = await pending(f);
     const viewer = await f.tokenFor("human", { role: "viewer" });
@@ -102,7 +103,7 @@ Deno.test("viewers read approvals but cannot decide; anonymous is refused", () =
     assertEquals((await f.getApproval(approval.id)).status, "open");
   }));
 
-Deno.test("a foreign tenant can neither read, list, decide nor revoke", () =>
+test("a foreign tenant can neither read, list, decide nor revoke", () =>
   withFixture(async (f) => {
     const { task, approval } = await pending(f);
     const outsider = await f.as(f.fx.outsider);
@@ -152,7 +153,7 @@ Deno.test("a foreign tenant can neither read, list, decide nor revoke", () =>
     // The foreign tenant cannot use the victim's approval at its own tasks either.
   }));
 
-Deno.test("an approval private to named principals does not exist for anyone else", () =>
+test("an approval private to named principals does not exist for anyone else", () =>
   withFixture(async (f) => {
     const { approval } = await pending(f);
     const outsider = await f.tokenFor("human");
@@ -201,7 +202,7 @@ Deno.test("an approval private to named principals does not exist for anyone els
     assertEquals(replay.status, 404);
   }));
 
-Deno.test("an outsider deciding a private approval on an archived conversation still gets 404", () =>
+test("an outsider deciding a private approval on an archived conversation still gets 404", () =>
   withFixture(async (f) => {
     const { approval } = await pending(f);
     const outsider = await f.tokenFor("human");
@@ -238,7 +239,7 @@ Deno.test("an outsider deciding a private approval on an archived conversation s
     assertEquals(archived.status, 409, await archived.clone().text());
   }));
 
-Deno.test("an outsider cannot revoke a private approved approval, a member can", () =>
+test("an outsider cannot revoke a private approved approval, a member can", () =>
   withFixture(async (f) => {
     const { approval } = await pending(f);
     const outsider = await f.tokenFor("human");

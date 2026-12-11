@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import { withWorkerFixture } from "../helpers/worker-execution/scenarios.ts";
 
 /**
@@ -132,7 +133,7 @@ const EXPECTED: Record<string, Record<Privilege, readonly string[]>> = {
   },
 };
 
-Deno.test("the application role's column grants on job billing and the budget intents are exactly these", () =>
+test("the application role's column grants on job billing and the budget intents are exactly these", () =>
   withWorkerFixture(async (fixture) => {
     const db = fixture.pgDatabase;
     for (const [table, expected] of Object.entries(EXPECTED)) {

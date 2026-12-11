@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import {
   createAuthProvider,
 } from "../../apps/server/src/modules/auth/index.ts";
@@ -48,7 +49,7 @@ function controlAppForFixture(fixture: WorkerFixture) {
   });
 }
 
-Deno.test("security boundary enforces origin tenant and RFC 9457 not-found", () =>
+test("security boundary enforces origin tenant and RFC 9457 not-found", () =>
   withWorkerFixture(async (fixture) => {
     const worker = await registeredWorker(fixture, {
       name: "issue42-security-boundary",
@@ -126,7 +127,7 @@ Deno.test("security boundary enforces origin tenant and RFC 9457 not-found", () 
     }
   }));
 
-Deno.test("cleanup requires worker authority and bounded canonical fields", () =>
+test("cleanup requires worker authority and bounded canonical fields", () =>
   withWorkerFixture(async (fixture) => {
     const worker = await registeredWorker(fixture, {
       name: "issue42-cleanup-boundary",
@@ -286,7 +287,7 @@ Deno.test("cleanup requires worker authority and bounded canonical fields", () =
     assertEquals(await problemCode(browserCleanup), "RESOURCE_NOT_FOUND");
   }));
 
-Deno.test("cleanup binds observer attribution to the recorded attempt session", () =>
+test("cleanup binds observer attribution to the recorded attempt session", () =>
   withWorkerFixture(async (fixture) => {
     const worker = await registeredWorker(fixture, {
       name: "issue42-cleanup-observer",

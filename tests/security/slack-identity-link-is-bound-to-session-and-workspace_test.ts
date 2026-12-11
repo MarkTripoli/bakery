@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import { call } from "../helpers/installation-settings.ts";
 import { secondOrganization } from "../helpers/github-app-registration.ts";
 import { TEAM_ID } from "../helpers/slack-connect.ts";
@@ -39,7 +40,7 @@ async function withOtherOrganization(
   }
 }
 
-Deno.test("a member of one organization can neither read, start nor remove a link in another, and a link never crosses organizations", async () => {
+test("a member of one organization can neither read, start nor remove a link in another, and a link never crosses organizations", async () => {
   await withOtherOrganization(async (o, otherOrganizationId) => {
     await connectWorkspace(o);
     assertEquals(await completeLink(o, o.fixture.adminCookie), "linked");
@@ -81,7 +82,7 @@ Deno.test("a member of one organization can neither read, start nor remove a lin
   });
 });
 
-Deno.test("a state is bound to the session and member that started it, across organizations too", async () => {
+test("a state is bound to the session and member that started it, across organizations too", async () => {
   await withOtherOrganization(async (o, otherOrganizationId) => {
     await connectWorkspace(o);
     const started = await startedLink(o.fixture, o.fixture.developerCookie);
@@ -118,7 +119,7 @@ Deno.test("a state is bound to the session and member that started it, across or
   });
 });
 
-Deno.test("an identity token from another organization's workspace never links into this one", async () => {
+test("an identity token from another organization's workspace never links into this one", async () => {
   await withOtherOrganization(async (o, otherOrganizationId) => {
     await connectWorkspace(o);
     await registerWorkspace(o.fixture, otherOrganizationId, "T0SECONDTEAM");
@@ -144,7 +145,7 @@ Deno.test("an identity token from another organization's workspace never links i
   });
 });
 
-Deno.test("a token without the attempt's nonce or for another app's audience is refused even with a valid signature", async () => {
+test("a token without the attempt's nonce or for another app's audience is refused even with a valid signature", async () => {
   await withOtherOrganization(async (o) => {
     await connectWorkspace(o);
     const cookie = o.fixture.developerCookie;
@@ -171,7 +172,7 @@ Deno.test("a token without the attempt's nonce or for another app's audience is 
   });
 });
 
-Deno.test("a request without a browser session cannot start a link", async () => {
+test("a request without a browser session cannot start a link", async () => {
   await withOtherOrganization(async (o) => {
     await connectWorkspace(o);
     const response = await call(

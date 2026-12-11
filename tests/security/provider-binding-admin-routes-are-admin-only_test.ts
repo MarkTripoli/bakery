@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import {
   assertNoIdentity,
   bindingAction,
@@ -32,7 +33,7 @@ async function refused(response: Response, reason?: string) {
   if (reason !== undefined) assertEquals(problem.reason, reason);
 }
 
-Deno.test("only an Admin lists every sign-in or turns one off or on; a Developer cannot sign out another person's", () =>
+test("only an Admin lists every sign-in or turns one off or on; a Developer cannot sign out another person's", () =>
   withWorkerFixture((fixture) =>
     withMember(fixture, "Fay Adminonly", "developer", async (developer) => {
       const machine = await linkedMachine(fixture, "adminonly box");
@@ -61,7 +62,7 @@ Deno.test("only an Admin lists every sign-in or turns one off or on; a Developer
     })
   ));
 
-Deno.test("a Developer reads only their own sign-ins on a machine, an Admin reads everyone's without sign-in names, and a Viewer cannot read them", () =>
+test("a Developer reads only their own sign-ins on a machine, an Admin reads everyone's without sign-in names, and a Viewer cannot read them", () =>
   withWorkerFixture((fixture) =>
     withMember(
       fixture,

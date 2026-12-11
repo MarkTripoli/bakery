@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import { agentVersionDigest } from "../../apps/server/src/modules/agents/postgres.ts";
 import { createBakeryPostgresWorkflowRepository } from "../../apps/server/src/modules/workflow-adapter/bakery-postgres-store.ts";
 import { contractSchemas } from "../../packages/contracts/src/contracts.ts";
@@ -166,7 +167,7 @@ function client(fixture: WorkerFixture) {
   return { call, validate, draft, publish };
 }
 
-Deno.test("step and workflow agent bindings never leak or cross tenants, and overrides are rejected unechoed", () =>
+test("step and workflow agent bindings never leak or cross tenants, and overrides are rejected unechoed", () =>
   withWorkerFixture(async (fixture) => {
     const api = client(fixture);
     const database = fixture.pgDatabase;
@@ -303,7 +304,7 @@ Deno.test("step and workflow agent bindings never leak or cross tenants, and ove
     }
   }));
 
-Deno.test("a tampered frozen step agent is refused at engine admission and creates no job", () =>
+test("a tampered frozen step agent is refused at engine admission and creates no job", () =>
   withWorkerFixture(async (fixture) => {
     const api = client(fixture);
     const database = fixture.pgDatabase;
@@ -478,7 +479,7 @@ Deno.test("a tampered frozen step agent is refused at engine admission and creat
     }
   }, { env: presetBudgetEnv }));
 
-Deno.test("an access token never reads workflow action discovery", async () => {
+test("an access token never reads workflow action discovery", async () => {
   const f = await openInstallationFixture();
   try {
     const account = await createServiceAccount(f, "Discovery bot", "admin");

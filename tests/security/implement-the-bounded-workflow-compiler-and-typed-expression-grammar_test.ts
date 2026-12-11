@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import { parseWorkflowExpression } from "../../packages/contracts/src/workflow-compiler/expression.ts";
 import { isSecretName } from "../../packages/contracts/src/workflow-compiler/secrets.ts";
 import { createDesignCatalog } from "../fixtures/workflow-compiler/design-catalog.ts";
@@ -25,7 +26,7 @@ function assertNoEcho(
   }
 }
 
-Deno.test("__proto__ keys are rejected at every depth without pollution", () => {
+test("__proto__ keys are rejected at every depth without pollution", () => {
   for (const key of ["__proto__", "constructor", "prototype"]) {
     const texts = [
       `{"${key}":{"polluted":true}}`,
@@ -49,7 +50,7 @@ Deno.test("__proto__ keys are rejected at every depth without pollution", () => 
   );
 });
 
-Deno.test("accessors are never invoked", () => {
+test("accessors are never invoked", () => {
   let calls = 0;
   const hostile = {
     get value() {
@@ -78,7 +79,7 @@ Deno.test("accessors are never invoked", () => {
   assertEquals(calls, 0);
 });
 
-Deno.test("deep nesting terminates with one definition_too_deep", () => {
+test("deep nesting terminates with one definition_too_deep", () => {
   const text = "[".repeat(100_000);
   // Bounded by the byte ceiling first, so build within it and nest past depth 64.
   const within = decodeWorkflowJson("[".repeat(100_000));
@@ -106,7 +107,7 @@ Deno.test("deep nesting terminates with one definition_too_deep", () => {
   assertEquals(recordSnapshot.diagnostics.length, 1);
 });
 
-Deno.test("non-JSON and non-plain values are rejected", () => {
+test("non-JSON and non-plain values are rejected", () => {
   class Hostile {
     value = 1;
   }
@@ -128,7 +129,7 @@ Deno.test("non-JSON and non-plain values are rejected", () => {
   }
 });
 
-Deno.test("sentinels in keys, numbers and tokens are never echoed", () => {
+test("sentinels in keys, numbers and tokens are never echoed", () => {
   const cases: unknown[] = [
     JSON.parse(`{"${SENTINEL}":{"__proto__":1}}`),
     { [SENTINEL]: 2 ** 60 },
@@ -155,7 +156,7 @@ Deno.test("sentinels in keys, numbers and tokens are never echoed", () => {
   }
 });
 
-Deno.test("oversized text is rejected before parsing", () => {
+test("oversized text is rejected before parsing", () => {
   const result = decodeWorkflowJson(`"${"x".repeat(1_000_000)}"`);
   assert(!result.ok);
   assertEquals(result.diagnostics.length, 1);
@@ -182,7 +183,7 @@ async function listSources(root: URL, prefix = ""): Promise<string[]> {
   return files.sort();
 }
 
-Deno.test("no dynamic code execution anywhere in the compiler module", async () => {
+test("no dynamic code execution anywhere in the compiler module", async () => {
   const forbidden = [
     /\b(eval|Function)\s*\(/,
     /\bnew\s+Function\b/,
@@ -213,7 +214,7 @@ Deno.test("no dynamic code execution anywhere in the compiler module", async () 
   assertEquals(IMPORT_CALL_ALLOWLIST.length, 0);
 });
 
-Deno.test("hostile sentinels never reach diagnostics under eval and Function traps", async () => {
+test("hostile sentinels never reach diagnostics under eval and Function traps", async () => {
   const saved = { eval: globalThis.eval, Function: globalThis.Function };
   const calls: string[] = [];
   const trapped = globalThis as unknown as Record<string, unknown>;
@@ -285,7 +286,7 @@ function assertBoundedFailure(text: string, code: string): void {
   assert(!JSON.stringify(result).includes("SENTINEL"));
 }
 
-Deno.test("a 1 MB expression is refused before tokenizing", () => {
+test("a 1 MB expression is refused before tokenizing", () => {
   const text = "1".repeat(1_000_000);
   const result = parseWorkflowExpression(text);
   assert(!result.ok);
@@ -295,7 +296,7 @@ Deno.test("a 1 MB expression is refused before tokenizing", () => {
   assertBoundedFailure(padded, "expression_too_long");
 });
 
-Deno.test("deep nesting inside the length limit stops at the depth bound", () => {
+test("deep nesting inside the length limit stops at the depth bound", () => {
   assertBoundedFailure("(".repeat(1000), "expression_too_deep");
   assertBoundedFailure("(".repeat(1024), "expression_too_deep");
   assertBoundedFailure(
@@ -310,7 +311,7 @@ Deno.test("deep nesting inside the length limit stops at the depth bound", () =>
   );
 });
 
-Deno.test("long connective chains stop at the length or node bound", () => {
+test("long connective chains stop at the length or node bound", () => {
   // 500 terms exceed the length limit, so they never reach the tokenizer.
   assertBoundedFailure(
     Array.from({ length: 500 }, () => "true").join(" && "),
@@ -338,7 +339,7 @@ Deno.test("long connective chains stop at the length or node bound", () => {
   );
 });
 
-Deno.test("oversized lists and hostile tokens fail with one bounded diagnostic", () => {
+test("oversized lists and hostile tokens fail with one bounded diagnostic", () => {
   assertBoundedFailure(
     `$input.a in [${Array.from({ length: 400 }, () => "1").join(",")}]`,
     "expression_list_too_long",
@@ -350,7 +351,7 @@ Deno.test("oversized lists and hostile tokens fail with one bounded diagnostic",
   assertBoundedFailure("$".repeat(1000), "reference_malformed");
 });
 
-Deno.test("expression diagnostics never echo the expression", () => {
+test("expression diagnostics never echo the expression", () => {
   const sentinelText = "SENTINEL-77!@#";
   const hostile = [
     `"${sentinelText}`,
@@ -375,7 +376,7 @@ Deno.test("expression diagnostics never echo the expression", () => {
   }
 });
 
-Deno.test("expressions are data: a quoted reference or code stays a string", () => {
+test("expressions are data: a quoted reference or code stays a string", () => {
   const traps: string[] = [];
   const realEval = globalThis.eval;
   const RealFunction = globalThis.Function;
@@ -448,7 +449,7 @@ async function failures(definition: unknown) {
   return result.diagnostics.map(({ path, code }) => ({ path, code }));
 }
 
-Deno.test("sentinels in workflow input names are rejected without echo", async () => {
+test("sentinels in workflow input names are rejected without echo", async () => {
   const found = await failures(
     workflow([action()], {
       inputs: { [SENTINEL]: { type: "string", required: true } },
@@ -457,7 +458,7 @@ Deno.test("sentinels in workflow input names are rejected without echo", async (
   assertEquals(found, [{ path: "/inputs", code: "input_name_invalid" }]);
 });
 
-Deno.test("sentinels in output names are rejected without echo", async () => {
+test("sentinels in output names are rejected without echo", async () => {
   const branch = {
     id: "choose",
     branch: {
@@ -501,7 +502,7 @@ Deno.test("sentinels in output names are rejected without echo", async () => {
   }]);
 });
 
-Deno.test("sentinels in unknown keys, agents keys and identifiers are never echoed", async () => {
+test("sentinels in unknown keys, agents keys and identifiers are never echoed", async () => {
   assertEquals(
     await failures(workflow([action({ [SENTINEL]: 1 })])),
     [{ path: "/steps/0", code: "field_unknown" }],
@@ -572,7 +573,7 @@ Deno.test("sentinels in unknown keys, agents keys and identifiers are never echo
   );
 });
 
-Deno.test("unknown with keys and nested json keys are reported at the field, not the key", async () => {
+test("unknown with keys and nested json keys are reported at the field, not the key", async () => {
   const unknownWithKey = await failures(
     workflow([
       action({ with: { ok: "$input.target", [SENTINEL]: "$bogus.x" } }),
@@ -598,7 +599,7 @@ Deno.test("unknown with keys and nested json keys are reported at the field, not
   }]);
 });
 
-Deno.test("keys inside $literal content never reach a pointer", async () => {
+test("keys inside $literal content never reach a pointer", async () => {
   const text = (content: string) =>
     `{"apiVersion":"bakery.dev/v1","kind":"workflow","steps":[{"id":"first","uses":"workflow.noop","with":{"note":{"$literal":${content}}}}]}`;
   const forbidden = await failures(
@@ -622,7 +623,7 @@ Deno.test("keys inside $literal content never reach a pointer", async () => {
   assert(literal.ok, literal.ok ? "" : JSON.stringify(literal.diagnostics));
 });
 
-Deno.test("reserved dollar syntax outside a literal escape is rejected", async () => {
+test("reserved dollar syntax outside a literal escape is rejected", async () => {
   assertEquals(
     await failures(workflow([action({ with: { a: { $oops: SENTINEL } } })])),
     [{ path: "/steps/0/with", code: "literal_reserved_key" }],
@@ -635,7 +636,7 @@ Deno.test("reserved dollar syntax outside a literal escape is rejected", async (
   );
 });
 
-Deno.test("secret-named workflow inputs are rejected at the inputs container", async () => {
+test("secret-named workflow inputs are rejected at the inputs container", async () => {
   for (
     const name of [
       "password",
@@ -661,7 +662,7 @@ Deno.test("secret-named workflow inputs are rejected at the inputs container", a
   }
 });
 
-Deno.test("hostile definitions compile to bounded diagnostics", async () => {
+test("hostile definitions compile to bounded diagnostics", async () => {
   const deepSequence = (levels: number) => {
     let node: Def = action({ id: "leaf" });
     for (let level = 0; level < levels; level += 1) {
@@ -699,7 +700,7 @@ Deno.test("hostile definitions compile to bounded diagnostics", async () => {
   }]);
 });
 
-Deno.test("compiling hostile input never invokes eval or Function", async () => {
+test("compiling hostile input never invokes eval or Function", async () => {
   const realEval = globalThis.eval;
   const realFunction = globalThis.Function;
   let trapped = 0;
@@ -768,7 +769,7 @@ async function reject(definition: unknown, catalog = secretCatalog()) {
   return result.diagnostics;
 }
 
-Deno.test("values bound to writeOnly or secret-named fields are rejected", async () => {
+test("values bound to writeOnly or secret-named fields are rejected", async () => {
   const cases: [string, Record<string, unknown>, string][] = [
     ["literal to a writeOnly field", { token: "plain" }, "token"],
     ["reference to a writeOnly field", { token: "$input.target" }, "token"],
@@ -797,7 +798,7 @@ Deno.test("values bound to writeOnly or secret-named fields are rejected", async
   assert(ok.ok, ok.ok ? "" : JSON.stringify(ok.diagnostics));
 });
 
-Deno.test("catalog diagnostics never echo submitted keys, checks, events or values", async () => {
+test("catalog diagnostics never echo submitted keys, checks, events or values", async () => {
   const hostile = {
     apiVersion: "bakery.dev/v1",
     kind: "workflow",
@@ -834,7 +835,7 @@ Deno.test("catalog diagnostics never echo submitted keys, checks, events or valu
   }
 });
 
-Deno.test("hostile prototype names resolve to nothing in the catalog", () => {
+test("hostile prototype names resolve to nothing in the catalog", () => {
   const catalog = createDesignCatalog();
   for (const name of ["__proto__", "constructor", "prototype", "toString"]) {
     assertEquals(catalog.resolveAction(name), undefined, name);
@@ -843,7 +844,7 @@ Deno.test("hostile prototype names resolve to nothing in the catalog", () => {
   }
 });
 
-Deno.test("catalog resolution compiles no patterns and runs no eval", async () => {
+test("catalog resolution compiles no patterns and runs no eval", async () => {
   const trapped = {
     eval: globalThis.eval,
     Function: globalThis.Function,
@@ -928,7 +929,7 @@ async function flowRejects(
   return result.diagnostics.map(({ path, code }) => ({ path, code }));
 }
 
-Deno.test("secret and environment references are forbidden in every position", async () => {
+test("secret and environment references are forbidden in every position", async () => {
   const roots = ["$secret.token", "$secrets.token", "$env.HOME", "$vault.key"];
   for (const root of roots) {
     assertEquals(
@@ -958,7 +959,7 @@ Deno.test("secret and environment references are forbidden in every position", a
   );
 });
 
-Deno.test("sensitive output fields cannot be read", async () => {
+test("sensitive output fields cannot be read", async () => {
   const catalog = SECRET_OUTPUT_CATALOG();
   const reader = (path: string): unknown =>
     workflow([
@@ -1100,7 +1101,7 @@ function sinks(reference: string): [string, Def][] {
   ];
 }
 
-Deno.test("whole and nested reads of a sensitive value are forbidden in every sink", async () => {
+test("whole and nested reads of a sensitive value are forbidden in every sink", async () => {
   const cases: [
     string,
     () => ReturnType<typeof createDesignCatalog>,
@@ -1144,7 +1145,7 @@ Deno.test("whole and nested reads of a sensitive value are forbidden in every si
   }
 });
 
-Deno.test("secret-named segments are forbidden when no catalog types the read", async () => {
+test("secret-named segments are forbidden when no catalog types the read", async () => {
   const reads = [
     "$step.aa.apiKey",
     "$step.aa.config.clientSecret",
@@ -1177,7 +1178,7 @@ Deno.test("secret-named segments are forbidden when no catalog types the read", 
   );
 });
 
-Deno.test("authored candidate fields and export names with secret words are not readable", async () => {
+test("authored candidate fields and export names with secret words are not readable", async () => {
   const catalog = createDesignCatalog();
   const seeded = (field: string, read: string): Def =>
     workflow([{
@@ -1233,7 +1234,7 @@ Deno.test("authored candidate fields and export names with secret words are not 
   );
 });
 
-Deno.test("references with hostile segment names resolve to plain diagnostics", async () => {
+test("references with hostile segment names resolve to plain diagnostics", async () => {
   const names = [
     "constructor",
     "prototype",
@@ -1282,7 +1283,7 @@ Deno.test("references with hostile segment names resolve to plain diagnostics", 
   );
 });
 
-Deno.test("resolution failures never echo the reference text", async () => {
+test("resolution failures never echo the reference text", async () => {
   const tail = "Q9zSentinelLongSegment";
   const probes: [string, string][] = [
     [`$step.SENTINEL${tail}.value`, "reference_step_unknown"],
@@ -1307,7 +1308,7 @@ Deno.test("resolution failures never echo the reference text", async () => {
   );
 });
 
-Deno.test("flow checks stay bounded for wide and deep documents", async () => {
+test("flow checks stay bounded for wide and deep documents", async () => {
   const verify = {
     id: "verify",
     uses: "quality.check",
@@ -1362,7 +1363,7 @@ Deno.test("flow checks stay bounded for wide and deep documents", async () => {
   );
 });
 
-Deno.test("reference resolution compiles no code", async () => {
+test("reference resolution compiles no code", async () => {
   const calls: string[] = [];
   const saved = { eval: globalThis.eval, Function: globalThis.Function };
   try {
@@ -1503,7 +1504,7 @@ function keyProbes(bad: unknown): [string, Def][] {
   ];
 }
 
-Deno.test("alphanumeric keys below a value slot never enter a pointer (object path)", async () => {
+test("alphanumeric keys below a value slot never enter a pointer (object path)", async () => {
   for (const bad of [Infinity, "$bogus.x", { $oops: 1 }]) {
     for (const [name, definition] of keyProbes(bad)) {
       const result = await compileWorkflowDocument(definition);
@@ -1518,7 +1519,7 @@ Deno.test("alphanumeric keys below a value slot never enter a pointer (object pa
   assertEquals(userKey.diagnostics[0]?.path, "/steps/0/with");
 });
 
-Deno.test("alphanumeric keys below a value slot never enter a pointer (JSON text path)", async () => {
+test("alphanumeric keys below a value slot never enter a pointer (JSON text path)", async () => {
   const cases: [string, string][] = [
     ["inexact number", "1.00000000000000001"],
     ["unsafe key", '{"__proto__":1}'],
@@ -1559,7 +1560,7 @@ function structuralKeyProbes(bad: unknown): [string, Def][] {
   ];
 }
 
-Deno.test("submitted keys in effectKey, agents and unknown positions never enter a pointer (object path)", async () => {
+test("submitted keys in effectKey, agents and unknown positions never enter a pointer (object path)", async () => {
   for (const [name, definition] of structuralKeyProbes(Infinity)) {
     const result = await compileWorkflowDocument(definition);
     assert(!result.ok, name);
@@ -1571,7 +1572,7 @@ Deno.test("submitted keys in effectKey, agents and unknown positions never enter
   }
 });
 
-Deno.test("submitted keys in effectKey, agents and unknown positions never enter a pointer (JSON text path)", async () => {
+test("submitted keys in effectKey, agents and unknown positions never enter a pointer (JSON text path)", async () => {
   const marker = '"__BAD__"';
   for (const [name] of structuralKeyProbes("__BAD__")) {
     const probe = structuralKeyProbes("__BAD__").find(([label]) =>
@@ -1595,7 +1596,7 @@ function keyProbeText(name: string, bad: string): string {
   return JSON.stringify(probe).replace(marker, bad);
 }
 
-Deno.test("oversized value lists report a diagnostic instead of throwing", async () => {
+test("oversized value lists report a diagnostic instead of throwing", async () => {
   const items = Array.from({ length: 1001 }, () => "$input.target");
   for (const catalog of [undefined, createDesignCatalog()]) {
     const result = await compileWorkflowDocument(
@@ -1702,7 +1703,7 @@ function declaredNameProbes(bad: unknown = { deep: 1 }): [string, Def][] {
   ];
 }
 
-Deno.test("hostile keys at declared-name positions never enter a pointer", async () => {
+test("hostile keys at declared-name positions never enter a pointer", async () => {
   for (const [name, definition] of declaredNameProbes()) {
     for (const input of [definition, JSON.stringify(definition)]) {
       const result = await compileWorkflowDocument(input, {
@@ -1786,7 +1787,7 @@ const DECLARED_NAME_POINTERS: readonly string[] = [
   "/steps/0/parallel/outputs/lane_a",
 ];
 
-Deno.test("hostile declared-name keys truncate at the exact pointer (object path)", async () => {
+test("hostile declared-name keys truncate at the exact pointer (object path)", async () => {
   const probes = declaredNameProbes(Infinity);
   assertEquals(probes.length, DECLARED_NAME_POINTERS.length);
   for (const [index, [name, definition]] of probes.entries()) {
@@ -1800,7 +1801,7 @@ Deno.test("hostile declared-name keys truncate at the exact pointer (object path
   }
 });
 
-Deno.test("hostile declared-name keys truncate at the exact pointer (JSON text path)", async () => {
+test("hostile declared-name keys truncate at the exact pointer (JSON text path)", async () => {
   const probes = declaredNameProbes("__BAD__");
   for (const [index, [name, definition]] of probes.entries()) {
     const text = JSON.stringify(definition).replace(
@@ -1817,7 +1818,7 @@ Deno.test("hostile declared-name keys truncate at the exact pointer (JSON text p
   }
 });
 
-Deno.test("declared-name positions rebuilt outside a step node truncate (object path)", async () => {
+test("declared-name positions rebuilt outside a step node truncate (object path)", async () => {
   for (
     const [name, definition, pointer, key] of rebuiltPositionProbes(Infinity)
   ) {
@@ -1828,7 +1829,7 @@ Deno.test("declared-name positions rebuilt outside a step node truncate (object 
   }
 });
 
-Deno.test("declared-name positions rebuilt outside a step node truncate (JSON text path)", async () => {
+test("declared-name positions rebuilt outside a step node truncate (JSON text path)", async () => {
   const marker = '"__BAD__"';
   for (
     const [name, definition, pointer, key] of rebuiltPositionProbes("__BAD__")
@@ -1844,7 +1845,7 @@ Deno.test("declared-name positions rebuilt outside a step node truncate (JSON te
   }
 });
 
-Deno.test("real declared-name positions still extend the pointer", async () => {
+test("real declared-name positions still extend the pointer", async () => {
   const bad = Infinity;
   const nested = await compileWorkflowDocument(workflow([{
     id: "choose",
@@ -1868,7 +1869,7 @@ Deno.test("real declared-name positions still extend the pointer", async () => {
   );
 });
 
-Deno.test("declared names extend the pointer under sequence, repeat, seed and lane nesting", async () => {
+test("declared names extend the pointer under sequence, repeat, seed and lane nesting", async () => {
   const innerBranch = (bad: unknown): Def => ({
     id: "choose",
     branch: {
@@ -1961,7 +1962,7 @@ function dagCompile(steps: unknown[]) {
   }).then((result) => ({ result, ms: performance.now() - started }));
 }
 
-Deno.test("chained branch exports with shared subtypes terminate with a bounded diagnostic", async () => {
+test("chained branch exports with shared subtypes terminate with a bounded diagnostic", async () => {
   const steps: unknown[] = [];
   for (let level = 0; level < DAG_DEPTH; level += 1) {
     const prev = level === 0 ? { n: 1 } : `$step.b${level - 1}.xx`;
@@ -2005,7 +2006,7 @@ function assertDoublingBound(
   assert(ms < HANG_GUARD_MS, `took ${ms} ms`);
 }
 
-Deno.test("chained repeat candidates with shared subtypes terminate", async () => {
+test("chained repeat candidates with shared subtypes terminate", async () => {
   const steps: unknown[] = [];
   for (let level = 0; level < DAG_DEPTH; level += 1) {
     const prev = level === 0
@@ -2028,7 +2029,7 @@ Deno.test("chained repeat candidates with shared subtypes terminate", async () =
   assertDoublingBound(result, ms, "/steps/10/repeat/seed/currentCandidate");
 });
 
-Deno.test("chained lane exports with shared subtypes terminate", async () => {
+test("chained lane exports with shared subtypes terminate", async () => {
   const steps: unknown[] = [];
   for (let level = 0; level < DAG_DEPTH; level += 1) {
     const prev = level === 0 ? { n: 1 } : `$step.p${level - 1}.lane_a.result`;
@@ -2058,7 +2059,7 @@ Deno.test("chained lane exports with shared subtypes terminate", async () => {
 const ALLCAPS = "A".repeat(90_000);
 const SECRET_GUARD_MS = 1_000;
 
-Deno.test("a 90k all-caps key is matched in linear time", () => {
+test("a 90k all-caps key is matched in linear time", () => {
   const started = performance.now();
   assertEquals(isSecretName(ALLCAPS), false);
   assertEquals(isSecretName(`${ALLCAPS}PASSWORD`), true);
@@ -2069,7 +2070,7 @@ Deno.test("a 90k all-caps key is matched in linear time", () => {
   assert(performance.now() - started < SECRET_GUARD_MS, "isSecretName hung");
 });
 
-Deno.test("a 90k all-caps key compiles without a hang (no catalog, text and object)", async () => {
+test("a 90k all-caps key compiles without a hang (no catalog, text and object)", async () => {
   const definition = workflow([action({ with: { [ALLCAPS]: "x" } })]);
   for (const input of [definition, JSON.stringify(definition)]) {
     const started = performance.now();
@@ -2079,7 +2080,7 @@ Deno.test("a 90k all-caps key compiles without a hang (no catalog, text and obje
   }
 });
 
-Deno.test("a 90k all-caps nested literal key compiles without a hang (design catalog)", async () => {
+test("a 90k all-caps nested literal key compiles without a hang (design catalog)", async () => {
   const definition = workflow([action({
     uses: "tool.call",
     with: { arguments: { x: "$input.target", n: { [ALLCAPS]: 1 } } },

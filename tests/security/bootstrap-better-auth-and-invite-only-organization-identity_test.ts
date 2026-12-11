@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import { englishCatalog } from "../../packages/i18n/src/index.ts";
 import { readRuntimeConfig } from "../../packages/config/src/env.ts";
 import { AuthProblemCode } from "../../packages/contracts/src/http.ts";
@@ -35,7 +36,7 @@ const baseProductionConfig = {
   BAKERY_PUBLIC_BASE_URL: "https://bakery.example.test",
 };
 
-Deno.test("auth configuration rejects unsafe secrets and origins by name only", () => {
+test("auth configuration rejects unsafe secrets and origins by name only", () => {
   const secret = "do-not-expose-this-short-secret";
   const cases = [
     {
@@ -117,7 +118,7 @@ Deno.test("auth configuration rejects unsafe secrets and origins by name only", 
   }
 });
 
-Deno.test("auth configuration rejects half-configured GitHub credentials", () => {
+test("auth configuration rejects half-configured GitHub credentials", () => {
   const valid = {
     ...baseProductionConfig,
     BETTER_AUTH_SECRET: "a".repeat(32),
@@ -134,7 +135,7 @@ Deno.test("auth configuration rejects half-configured GitHub credentials", () =>
   );
 });
 
-Deno.test("remote creation and existing identity paths fail closed", async () => {
+test("remote creation and existing identity paths fail closed", async () => {
   const calls: string[] = [];
   const persistence: AuthPersistence = {
     hasLiveInvitation(email) {
@@ -193,7 +194,7 @@ Deno.test("remote creation and existing identity paths fail closed", async () =>
   }
 });
 
-Deno.test("provider hooks redact persistence failures and reject sessions", async () => {
+test("provider hooks redact persistence failures and reject sessions", async () => {
   const sensitive = "postgres://user:secret@example.test/bakery";
   const logs: string[] = [];
   const persistence: AuthPersistence = {
@@ -279,7 +280,7 @@ Deno.test("provider hooks redact persistence failures and reject sessions", asyn
   );
 });
 
-Deno.test("createsuperuser rejects piped secrets before reading them", async () => {
+test("createsuperuser rejects piped secrets before reading them", async () => {
   const sensitive = "phase-4-password-must-not-appear";
   const output = spawnSync("pnpm", ["createsuperuser"], {
     input: `${sensitive}\n`,
@@ -306,7 +307,7 @@ Deno.test("createsuperuser rejects piped secrets before reading them", async () 
   assert(!command.includes("--allow-fs-write"));
 });
 
-Deno.test("browser session middleware returns bounded distinct failures", async () => {
+test("browser session middleware returns bounded distinct failures", async () => {
   type Session = {
     session: { expiresAt: Date };
     user: { id: string; name: string; email: string };
@@ -387,7 +388,7 @@ Deno.test("browser session middleware returns bounded distinct failures", async 
   }
 });
 
-Deno.test("absent and failed principal mapping stays fail closed", async () => {
+test("absent and failed principal mapping stays fail closed", async () => {
   const sensitive = "postgres://user:secret@example.test/bakery";
   const secret = "a".repeat(32);
   const sessionToken = "principal-mapping-verified-session";
@@ -436,7 +437,7 @@ Deno.test("absent and failed principal mapping stays fail closed", async () => {
   }
 });
 
-Deno.test("real provider registration and session boundaries fail closed", async () => {
+test("real provider registration and session boundaries fail closed", async () => {
   const providerLogs: string[] = [];
   const fixture = await openAuthFixture({
     log: (code) => providerLogs.push(code),

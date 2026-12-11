@@ -1,4 +1,5 @@
-import { assert, assertEquals, assertRejects } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals, assertRejects } from "../helpers/assert.ts";
 import { AuthProviderError } from "../../packages/contracts/src/auth-provider-client.ts";
 import {
   call,
@@ -32,7 +33,7 @@ const unauthenticated = (path: string, method = "GET") =>
     body: method === "GET" ? undefined : "{}",
   });
 
-Deno.test("profile and preference routes refuse anonymous callers", async () => {
+test("profile and preference routes refuse anonymous callers", async () => {
   const fixture = await openAuthFixture();
   try {
     for (
@@ -52,7 +53,7 @@ Deno.test("profile and preference routes refuse anonymous callers", async () => 
   }
 });
 
-Deno.test("a profile write can only reach the session's own user", async () => {
+test("a profile write can only reach the session's own user", async () => {
   const fixture = await openAuthFixture();
   const suffix = crypto.randomUUID();
   const seeded = await seed(fixture, suffix, true);
@@ -114,7 +115,7 @@ Deno.test("a profile write can only reach the session's own user", async () => {
   }
 });
 
-Deno.test("the provider update-user passthrough cannot write bounded profile fields", async () => {
+test("the provider update-user passthrough cannot write bounded profile fields", async () => {
   const fixture = await openAuthFixture();
   const suffix = crypto.randomUUID();
   const seeded = await seed(fixture, suffix, false);
@@ -156,7 +157,7 @@ Deno.test("the provider update-user passthrough cannot write bounded profile fie
   }
 });
 
-Deno.test("profile image rejects non-HTTPS, credentialed, data and oversized URLs", async () => {
+test("profile image rejects non-HTTPS, credentialed, data and oversized URLs", async () => {
   const fixture = await openAuthFixture();
   const suffix = crypto.randomUUID();
   const seeded = await seed(fixture, suffix, false);
@@ -203,7 +204,7 @@ Deno.test("profile image rejects non-HTTPS, credentialed, data and oversized URL
   }
 });
 
-Deno.test("mutating profile and preference routes enforce Origin before touching state", async () => {
+test("mutating profile and preference routes enforce Origin before touching state", async () => {
   const fixture = await openAuthFixture();
   const suffix = crypto.randomUUID();
   const seeded = await seed(fixture, suffix, false);
@@ -256,7 +257,7 @@ Deno.test("mutating profile and preference routes enforce Origin before touching
   }
 });
 
-Deno.test("preferences are unreachable without live membership and never cross people or organizations", async () => {
+test("preferences are unreachable without live membership and never cross people or organizations", async () => {
   const fixture = await openAuthFixture();
   const suffix = crypto.randomUUID();
   const seeded = await seed(fixture, suffix, true);
@@ -373,7 +374,7 @@ Deno.test("preferences are unreachable without live membership and never cross p
   }
 });
 
-Deno.test("only an Admin may set the organization default language", async () => {
+test("only an Admin may set the organization default language", async () => {
   const fixture = await openAuthFixture();
   const suffix = crypto.randomUUID();
   const seeded = await seed(fixture, suffix, true);
@@ -404,7 +405,7 @@ Deno.test("only an Admin may set the organization default language", async () =>
   }
 });
 
-Deno.test("installation capabilities expose only the three public policy fields", async () => {
+test("installation capabilities expose only the three public policy fields", async () => {
   const fixture = await openAuthFixture();
   try {
     const response = await fixture.app.fetch(
@@ -428,7 +429,7 @@ Deno.test("installation capabilities expose only the three public policy fields"
   }
 });
 
-Deno.test("a refused or foreign passkey delete leaves every bound session alive", async () => {
+test("a refused or foreign passkey delete leaves every bound session alive", async () => {
   const fixture = await openAuthFixture();
   const seeded = await seed(fixture, crypto.randomUUID(), true);
   const owner = {
@@ -527,7 +528,7 @@ const stampOf = async (
     [token],
   )).rows[0].at;
 
-Deno.test("blank re-authentication input never spends the lockout budget on a password account", async () => {
+test("blank re-authentication input never spends the lockout budget on a password account", async () => {
   const fixture = await openAuthFixture();
   const { email, password } = await seedPasswordUser(fixture, "reauth-blank");
   try {
@@ -549,7 +550,7 @@ Deno.test("blank re-authentication input never spends the lockout budget on a pa
   }
 });
 
-Deno.test("a passwordless account gets PASSWORD_NOT_SET for any input without spending budget", async () => {
+test("a passwordless account gets PASSWORD_NOT_SET for any input without spending budget", async () => {
   const fixture = await openAuthFixture();
   const { email } = await seedPasswordUser(fixture, "reauth-nopw-budget");
   try {
@@ -583,7 +584,7 @@ Deno.test("a passwordless account gets PASSWORD_NOT_SET for any input without sp
   }
 });
 
-Deno.test("a wrong password never stamps the session and repeated failures lock re-authentication", async () => {
+test("a wrong password never stamps the session and repeated failures lock re-authentication", async () => {
   const fixture = await openAuthFixture();
   const { email, password } = await seedPasswordUser(fixture, "reauth-lock");
   try {
@@ -617,7 +618,7 @@ Deno.test("a wrong password never stamps the session and repeated failures lock 
   }
 });
 
-Deno.test("a pending-factor session cannot re-authenticate", async () => {
+test("a pending-factor session cannot re-authenticate", async () => {
   const fixture = await openAuthFixture();
   const { email, password } = await seedPasswordUser(fixture, "reauth-pending");
   try {
@@ -640,7 +641,7 @@ Deno.test("a pending-factor session cannot re-authenticate", async () => {
   }
 });
 
-Deno.test("re-authentication only ever stamps the caller's own session", async () => {
+test("re-authentication only ever stamps the caller's own session", async () => {
   const fixture = await openAuthFixture();
   const seeded = await seed(fixture, crypto.randomUUID(), true);
   const owner = {
@@ -693,7 +694,7 @@ Deno.test("re-authentication only ever stamps the caller's own session", async (
   }
 });
 
-Deno.test("a passwordless account is told its password is not set and no session is stamped", async () => {
+test("a passwordless account is told its password is not set and no session is stamped", async () => {
   const fixture = await openAuthFixture();
   const { email } = await seedPasswordUser(fixture, "reauth-nopw");
   try {

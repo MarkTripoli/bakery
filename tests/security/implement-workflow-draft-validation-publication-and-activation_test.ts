@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import { readTestDatabaseConfig } from "../../packages/config/src/env.ts";
 import { openPgDatabase } from "../../apps/server/src/platform/database.ts";
 import { agentVersionDigest } from "../../apps/server/src/modules/agents/postgres.ts";
@@ -39,7 +40,7 @@ async function count(
   return Number(result.rows[0]?.count ?? 0);
 }
 
-Deno.test("workflow draft, validation, publication and activation hold tenant and authority boundaries", async (test) => {
+test("workflow draft, validation, publication and activation hold tenant and authority boundaries", async (test) => {
   const fixture = await openAuthFixture({ databaseConfig });
   const owner = fixture.database;
   const runtime = fixture.runtimePgDatabase;
@@ -335,7 +336,7 @@ Deno.test("workflow draft, validation, publication and activation hold tenant an
       ),
     });
 
-    await test.step("unauthenticated requests are 401 on all 11 routes", async () => {
+    await test.test("unauthenticated requests are 401 on all 11 routes", async () => {
       const before = await sentinelFreeSnapshot();
       for (const route of routes) {
         const response = await call(route, {
@@ -347,7 +348,7 @@ Deno.test("workflow draft, validation, publication and activation hold tenant an
       assertEquals(await sentinelFreeSnapshot(), before);
     });
 
-    await test.step("a missing organization header is 403 SCOPE_REQUIRED on all 11 routes", async () => {
+    await test.test("a missing organization header is 403 SCOPE_REQUIRED on all 11 routes", async () => {
       const before = await sentinelFreeSnapshot();
       for (const route of routes) {
         const response = await call(route, { cookie: cookies.adminA });
@@ -357,7 +358,7 @@ Deno.test("workflow draft, validation, publication and activation hold tenant an
       assertEquals(await sentinelFreeSnapshot(), before);
     });
 
-    await test.step("a malformed organization header is 400 MALFORMED_REQUEST on all 11 routes", async () => {
+    await test.test("a malformed organization header is 400 MALFORMED_REQUEST on all 11 routes", async () => {
       for (const route of routes) {
         const response = await call(route, {
           cookie: cookies.adminA,
@@ -368,7 +369,7 @@ Deno.test("workflow draft, validation, publication and activation hold tenant an
       }
     });
 
-    await test.step("org B gets 404 with no oracle for org A ids on every id-bearing route", async () => {
+    await test.test("org B gets 404 with no oracle for org A ids on every id-bearing route", async () => {
       const asAdminB = {
         cookie: cookies.adminB,
         organizationId: organizationBId,
@@ -408,7 +409,7 @@ Deno.test("workflow draft, validation, publication and activation hold tenant an
       await crossHeader.body?.cancel();
     });
 
-    await test.step("activating another workflow's version is 404", async () => {
+    await test.test("activating another workflow's version is 404", async () => {
       const response = await send("POST", `/v1/workflows/${w1}/activations`, {
         ...asAdminA,
         idempotencyKey: crypto.randomUUID(),
@@ -422,7 +423,7 @@ Deno.test("workflow draft, validation, publication and activation hold tenant an
       assertEquals(active.activeVersionId, v1);
     });
 
-    await test.step("run start in org B with an org A workflowId is 404 and creates no run", async () => {
+    await test.test("run start in org B with an org A workflowId is 404 and creates no run", async () => {
       const applicationId = crypto.randomUUID();
       const conversationId = crypto.randomUUID();
       const taskId = crypto.randomUUID();
@@ -475,7 +476,7 @@ Deno.test("workflow draft, validation, publication and activation hold tenant an
       );
     });
 
-    await test.step("an agent binding to another org's agent version fails publish 422", async () => {
+    await test.test("an agent binding to another org's agent version fails publish 422", async () => {
       const agentId = crypto.randomUUID();
       const agentVersionId = crypto.randomUUID();
       const config = AgentVersionCreateConfigSchema.parse({
@@ -524,7 +525,7 @@ Deno.test("workflow draft, validation, publication and activation hold tenant an
       assertEquals(await draftCount(id), 1);
     });
 
-    await test.step("Developer reads and validates; mutations are 403 AUTH_FORBIDDEN", async () => {
+    await test.test("Developer reads and validates; mutations are 403 AUTH_FORBIDDEN", async () => {
       const asDeveloper = {
         cookie: cookies.developerA,
         organizationId: organizationAId,
@@ -550,7 +551,7 @@ Deno.test("workflow draft, validation, publication and activation hold tenant an
       assertEquals(await sentinelFreeSnapshot(), before);
     });
 
-    await test.step("demotion between validate and publish rejects the publish", async () => {
+    await test.test("demotion between validate and publish rejects the publish", async () => {
       const id = await createWorkflow("sec-demotion-flow");
       const draftId = await createDraft(id);
       const asAdminC = {
@@ -574,7 +575,7 @@ Deno.test("workflow draft, validation, publication and activation hold tenant an
       assertEquals(await draftCount(id), 1);
     });
 
-    await test.step("bakery_app cannot UPDATE or DELETE workflow_versions", async () => {
+    await test.test("bakery_app cannot UPDATE or DELETE workflow_versions", async () => {
       for (
         const sql of [
           "update bakery.workflow_versions set source_yaml = 'x' where id = $1",
@@ -592,7 +593,7 @@ Deno.test("workflow draft, validation, publication and activation hold tenant an
       assertEquals(await publishedCount(w1), 1);
     });
 
-    await test.step("audit and event rows carry no definition or sourceYaml content", async () => {
+    await test.test("audit and event rows carry no definition or sourceYaml content", async () => {
       const sentinel = `sentinel-${crypto.randomUUID()}`;
       // Publication checks the source YAML against the definition, so the
       // sentinel rides in a comment and a field of a YAML that says the same thing.
@@ -650,7 +651,7 @@ Deno.test("workflow draft, validation, publication and activation hold tenant an
       );
     });
 
-    await test.step("a preset: slug in workflows.create is 400 and creates no row", async () => {
+    await test.test("a preset: slug in workflows.create is 400 and creates no row", async () => {
       const before = await sentinelFreeSnapshot();
       const response = await send("POST", "/v1/workflows", {
         ...asAdminA,

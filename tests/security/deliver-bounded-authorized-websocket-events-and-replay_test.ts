@@ -1,4 +1,5 @@
-import { assert, assertEquals, assertExists } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals, assertExists } from "../helpers/assert.ts";
 import { authTestOrigin, cleanupAuthFixture } from "../helpers/auth.ts";
 import {
   assertFrame,
@@ -366,7 +367,7 @@ async function sendStableFrame(
   return frame;
 }
 
-Deno.test("events socket rejects origin, authentication, and organization failures before upgrade", async () => {
+test("events socket rejects origin, authentication, and organization failures before upgrade", async () => {
   const lease = await openTestFixture();
   const { fixture } = lease;
   const outputs: unknown[] = [];
@@ -425,7 +426,7 @@ Deno.test("events socket rejects origin, authentication, and organization failur
   }
 });
 
-Deno.test("viewer and guest roles cannot read sensitive organization events", async () => {
+test("viewer and guest roles cannot read sensitive organization events", async () => {
   const lease = await openTestFixture();
   const { fixture } = lease;
   try {
@@ -488,7 +489,7 @@ function hasOutputType(values: readonly unknown[], type: string): boolean {
   );
 }
 
-Deno.test("non-UUID request ids remain healthy through heartbeat", async () => {
+test("non-UUID request ids remain healthy through heartbeat", async () => {
   const lease = await openTestFixture({
     eventsSocket: { limits: { heartbeatMs: 25 } },
   });
@@ -515,7 +516,7 @@ Deno.test("non-UUID request ids remain healthy through heartbeat", async () => {
   }
 });
 
-Deno.test("events socket withholds foreign scopes and keeps every client frame read-only", async () => {
+test("events socket withholds foreign scopes and keeps every client frame read-only", async () => {
   const lease = await openTestFixture();
   const { fixture } = lease;
   const outputs: unknown[] = [];
@@ -674,7 +675,7 @@ Deno.test("events socket withholds foreign scopes and keeps every client frame r
   }
 });
 
-Deno.test("events socket closes and withholds data after session or membership revocation", async () => {
+test("events socket closes and withholds data after session or membership revocation", async () => {
   const sessionLease = await openTestFixture();
   const { fixture: sessionFixture } = sessionLease;
   const sessionOutputs: unknown[] = [];
@@ -782,7 +783,7 @@ Deno.test("events socket closes and withholds data after session or membership r
   }
 });
 
-Deno.test("session loss on the first subscribe closes with policy violation", async () => {
+test("session loss on the first subscribe closes with policy violation", async () => {
   const lease = await openTestFixture();
   const { fixture } = lease;
   let client: WsClient | undefined;
@@ -820,7 +821,7 @@ Deno.test("session loss on the first subscribe closes with policy violation", as
   }
 });
 
-Deno.test("scope deletion emits one current reset and closes the live socket", async () => {
+test("scope deletion emits one current reset and closes the live socket", async () => {
   const lease = await openTestFixture();
   const { fixture } = lease;
   let client: WsClient | undefined;
@@ -880,7 +881,7 @@ Deno.test("scope deletion emits one current reset and closes the live socket", a
   }
 });
 
-Deno.test("events cursor is bound to the issuing principal and the ninth connection is rate limited", async () => {
+test("events cursor is bound to the issuing principal and the ninth connection is rate limited", async () => {
   const lease = await openTestFixture();
   const { fixture } = lease;
   const outputs: unknown[] = [];
@@ -964,7 +965,7 @@ Deno.test("events cursor is bound to the issuing principal and the ninth connect
   }
 });
 
-Deno.test("events cursor rejects a different organization binding", async () => {
+test("events cursor rejects a different organization binding", async () => {
   const lease = await openTestFixture();
   const { fixture } = lease;
   const outputs: unknown[] = [];

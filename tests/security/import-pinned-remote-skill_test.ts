@@ -1,4 +1,5 @@
-import { assertEquals, assertRejects } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals, assertRejects } from "../helpers/assert.ts";
 import {
   createSkillSourceAdapter,
   createSkillSourceAdapterForTest,
@@ -128,7 +129,7 @@ function processesNaming(text: string): string {
   return found.stdout.trim();
 }
 
-Deno.test("a git fetch that times out leaves no git process behind, under the server's own run grant", async () => {
+test("a git fetch that times out leaves no git process behind, under the server's own run grant", async () => {
   const held: Promise<void>[] = [];
   let release: () => void = () => undefined;
   const hold = new Promise<void>((resolve) => {
@@ -174,7 +175,7 @@ Deno.test("a git fetch that times out leaves no git process behind, under the se
   }
 });
 
-Deno.test("what is kept of git's error output is capped, however much it writes", async () => {
+test("what is kept of git's error output is capped, however much it writes", async () => {
   const chunk = new Uint8Array(64 * 1024).fill(0x61);
   let sent = 0;
   const flood = new ReadableStream<Uint8Array>({
@@ -189,7 +190,7 @@ Deno.test("what is kept of git's error output is capped, however much it writes"
   assertEquals(kept.length, MAX_GIT_ERROR_BYTES);
 });
 
-Deno.test("real loopback HTTP proves strong ETag, mutation, validation, and bounds", async () => {
+test("real loopback HTTP proves strong ETag, mutation, validation, and bounds", async () => {
   const fixture = await startRemoteSkillSourceFixture();
   try {
     // Every ordinary fetch gets a generous deadline: a loaded host can take
@@ -281,7 +282,7 @@ Deno.test("real loopback HTTP proves strong ETag, mutation, validation, and boun
   }
 });
 
-Deno.test("real smart HTTP Git pins the first commit across tag mutation", async () => {
+test("real smart HTTP Git pins the first commit across tag mutation", async () => {
   const fixture = await startRemoteSkillSourceFixture();
   try {
     const adapter = createSkillSourceAdapterForTest({
@@ -338,7 +339,7 @@ Deno.test("real smart HTTP Git pins the first commit across tag mutation", async
   }
 });
 
-Deno.test("real smart HTTP Git that honours the blob filter still imports every file", async () => {
+test("real smart HTTP Git that honours the blob filter still imports every file", async () => {
   const fixture = await startRemoteSkillSourceFixture({
     allowBlobFilter: true,
   });
@@ -369,7 +370,7 @@ Deno.test("real smart HTTP Git that honours the blob filter still imports every 
   }
 });
 
-Deno.test("a SKILL.md folder with no manifest.json imports from a Git server that honours the blob filter", async () => {
+test("a SKILL.md folder with no manifest.json imports from a Git server that honours the blob filter", async () => {
   const fixture = await startRemoteSkillSourceFixture({
     allowBlobFilter: true,
   });
@@ -414,7 +415,7 @@ Deno.test("a SKILL.md folder with no manifest.json imports from a Git server tha
   }
 });
 
-Deno.test("a folder with neither manifest.json nor a SKILL.md naming the skill is refused", async () => {
+test("a folder with neither manifest.json nor a SKILL.md naming the skill is refused", async () => {
   const noSkill = await gzipFixture(createUstarArchive([
     { path: "README.md", content: encoder.encode("# Not a skill\n") },
   ]));
@@ -442,7 +443,7 @@ Deno.test("a folder with neither manifest.json nor a SKILL.md naming the skill i
   }
 });
 
-Deno.test("a branch or tag the Git server does not have fails at once as not found", async () => {
+test("a branch or tag the Git server does not have fails at once as not found", async () => {
   const fixture = await startRemoteSkillSourceFixture({
     allowBlobFilter: true,
   });
@@ -515,7 +516,7 @@ Deno.test("a branch or tag the Git server does not have fails at once as not fou
   }
 });
 
-Deno.test("production source policy rejects credentials, mutable URL parts, and insecure origins", async () => {
+test("production source policy rejects credentials, mutable URL parts, and insecure origins", async () => {
   const adapter = createSkillSourceAdapterForTest({
     httpFetch: () => {
       throw new Error("FETCH_MUST_NOT_RUN");
@@ -556,7 +557,7 @@ Deno.test("production source policy rejects credentials, mutable URL parts, and 
   );
 });
 
-Deno.test("HTTP proof rejects redirects, weak or changed revisions, and oversized bodies", async () => {
+test("HTTP proof rejects redirects, weak or changed revisions, and oversized bodies", async () => {
   const fixture = await createRemoteSkillFixture();
   const archive = await createRemoteSkillArchive(fixture);
   for (
@@ -600,7 +601,7 @@ Deno.test("HTTP proof rejects redirects, weak or changed revisions, and oversize
   );
 });
 
-Deno.test("HTTP and Git proof time out through injected bounded operations", async () => {
+test("HTTP and Git proof time out through injected bounded operations", async () => {
   const waitForAbort = (signal: AbortSignal): Promise<never> =>
     new Promise((_, reject) => {
       signal.addEventListener(
@@ -647,7 +648,7 @@ Deno.test("HTTP and Git proof time out through injected bounded operations", asy
   );
 });
 
-Deno.test("gzip USTAR rejects compressed, expanded, header, and trailer violations", async () => {
+test("gzip USTAR rejects compressed, expanded, header, and trailer violations", async () => {
   await expectArchiveError(
     new Uint8Array(MAX_SKILL_ARCHIVE_BYTES + 1),
     "ARCHIVE_COMPRESSED_LIMIT",
@@ -684,7 +685,7 @@ Deno.test("gzip USTAR rejects compressed, expanded, header, and trailer violatio
   await expectArchiveError(concatenated, "ARCHIVE_GZIP_STREAM");
 });
 
-Deno.test("gzip USTAR rejects manifest, entry, count, type, collision, and end violations", async () => {
+test("gzip USTAR rejects manifest, entry, count, type, collision, and end violations", async () => {
   const manifestTooLarge = await gzipFixture(createUstarArchive([
     {
       path: "manifest.json",
@@ -799,7 +800,7 @@ async function archiveWithTool(
 
 const LONG_NOTES = `references/${"deep".repeat(30)}/notes.md`;
 
-Deno.test("ordinary tar.gz archives inventory without their shared top folder: GNU default, pax, and git archive", async () => {
+test("ordinary tar.gz archives inventory without their shared top folder: GNU default, pax, and git archive", async () => {
   const gnu = await archiveWithTool(() => [
     "tar",
     "--format=gnu",
@@ -864,7 +865,7 @@ Deno.test("ordinary tar.gz archives inventory without their shared top folder: G
   ]);
 });
 
-Deno.test("ordinary archives QA found refused or emptied now inventory as expected", async () => {
+test("ordinary archives QA found refused or emptied now inventory as expected", async () => {
   const accented = await archiveWithTool(async (directory) => {
     await writeFile(
       `${directory}/my-skill-0a1b2c3/résumé-übersicht.md`,
@@ -943,7 +944,7 @@ Deno.test("ordinary archives QA found refused or emptied now inventory as expect
   );
 });
 
-Deno.test("a chosen folder never imports a same-named folder deeper in an archive with no shared top folder", async () => {
+test("a chosen folder never imports a same-named folder deeper in an archive with no shared top folder", async () => {
   for (const nested of ["vendor", "examples"]) {
     const archive = await archiveWithTool(async (directory) => {
       const root = `${directory}/repo`;
@@ -963,7 +964,7 @@ Deno.test("a chosen folder never imports a same-named folder deeper in an archiv
   }
 });
 
-Deno.test("without the strip option a top folder stays in every path, and a link in an ordinary archive is still refused", async () => {
+test("without the strip option a top folder stays in every path, and a link in an ordinary archive is still refused", async () => {
   const gnu = await archiveWithTool(() => [
     "tar",
     "-czf",
@@ -989,7 +990,7 @@ Deno.test("without the strip option a top folder stays in every path, and a link
   assertEquals(error.code, "ARCHIVE_ENTRY_TYPE");
 });
 
-Deno.test("complete inventory, executable bit, and registered license use shared validation", async () => {
+test("complete inventory, executable bit, and registered license use shared validation", async () => {
   const fixture = await createRemoteSkillFixture();
   const archiveWithUndeclaredFile = await createRemoteSkillArchive(fixture, {
     extraEntries: [{

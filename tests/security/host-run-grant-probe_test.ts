@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import { realpathSync } from "node:fs";
 import { dirname } from "node:path";
 import {
@@ -63,7 +64,7 @@ console.log(JSON.stringify({
 }));
 `;
 
-Deno.test("inside the API exec boundary git, systemd, wrappers, shells and unlisted binaries are refused, and only the broker reaches a launcher", async () => {
+test("inside the API exec boundary git, systemd, wrappers, shells and unlisted binaries are refused, and only the broker reaches a launcher", async () => {
   const broker = await startBroker();
   const scratch = await makeTempDir({ prefix: "bakery-run-grant-" });
   try {
@@ -126,7 +127,7 @@ Deno.test("inside the API exec boundary git, systemd, wrappers, shells and unlis
   }
 });
 
-Deno.test("a draft runs through the systemd launcher, and a host without systemd reports isolation unavailable", async () => {
+test("a draft runs through the systemd launcher, and a host without systemd reports isolation unavailable", async () => {
   const candidate = await initializeUnderNode(
     { launcher: "systemd" },
     "through the launcher",
@@ -152,7 +153,7 @@ Deno.test("a draft runs through the systemd launcher, and a host without systemd
   }
 });
 
-Deno.test("on a host without systemd, bad input is still 64 and only valid calls are 69", async () => {
+test("on a host without systemd, bad input is still 64 and only valid calls are 69", async () => {
   const directory = await makeTempDir({ prefix: "bakery-no-systemd-" });
   try {
     const copy = `${directory}/draft-systemd.mjs`;
@@ -175,7 +176,7 @@ Deno.test("on a host without systemd, bad input is still 64 and only valid calls
   }
 });
 
-Deno.test("dispatch.sh takes no arguments and the systemd launcher only runs under Node", () => {
+test("dispatch.sh takes no arguments and the systemd launcher only runs under Node", () => {
   const dispatch = SERVER_DRAFT_SYSTEMD_LAUNCHER.replace(
     "draft-systemd.sh",
     "dispatch.sh",
@@ -191,7 +192,7 @@ Deno.test("dispatch.sh takes no arguments and the systemd launcher only runs und
   assertEquals(status, 70);
 });
 
-Deno.test("the server hands the launcher the per-isolation backstop as its run operand", async () => {
+test("the server hands the launcher the per-isolation backstop as its run operand", async () => {
   // The slow-start tests use the raw systemd-run path (they inject a worker);
   // production goes through the launcher, whose own 1-30 check cannot tell 7
   // from 1. A recording stub shows exactly what the server passes.

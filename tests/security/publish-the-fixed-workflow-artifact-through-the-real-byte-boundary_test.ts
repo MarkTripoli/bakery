@@ -1,4 +1,9 @@
-import { assertEquals, assertRejects, assertThrows } from "@std/assert";
+import { test } from "node:test";
+import {
+  assertEquals,
+  assertRejects,
+  assertThrows,
+} from "../helpers/assert.ts";
 import type { AttemptRow } from "../../packages/persistence/src/types.ts";
 import type {
   PgDatabase,
@@ -45,7 +50,7 @@ function rejectsParentCode(
   }
 }
 
-Deno.test("worker artifact events require complete immutable references", () => {
+test("worker artifact events require complete immutable references", () => {
   const artifactId = crypto.randomUUID();
   const versionId = crypto.randomUUID();
   const sha256 = "a".repeat(64);
@@ -62,7 +67,7 @@ Deno.test("worker artifact events require complete immutable references", () => 
   );
 });
 
-Deno.test("worker artifact journal binds digest to artifact and version", async () => {
+test("worker artifact journal binds digest to artifact and version", async () => {
   const organizationId = crypto.randomUUID();
   const taskId = crypto.randomUUID();
   const runStepId = crypto.randomUUID();
@@ -136,7 +141,7 @@ Deno.test("worker artifact journal binds digest to artifact and version", async 
   assertEquals(error.code, "RESOURCE_NOT_FOUND");
 });
 
-Deno.test("artifact publication requires a concrete parent CAS proof", () => {
+test("artifact publication requires a concrete parent CAS proof", () => {
   assertParentVersion(null, undefined);
   rejectsParentCode("version-1", null, "PRECONDITION_REQUIRED");
   rejectsParentCode("version-1", 'W/"version-1"', "PRECONDITION_FAILED");
@@ -148,7 +153,7 @@ Deno.test("artifact publication requires a concrete parent CAS proof", () => {
   assertParentVersion("version-1", '"version-1"');
 });
 
-Deno.test("artifact publication rejects malformed If-Match values", () => {
+test("artifact publication rejects malformed If-Match values", () => {
   for (
     const supplied of [
       "version-1",
@@ -162,7 +167,7 @@ Deno.test("artifact publication rejects malformed If-Match values", () => {
   }
 });
 
-Deno.test("multipart intake preserves an explicitly present If-Match", async () => {
+test("multipart intake preserves an explicitly present If-Match", async () => {
   const request = (ifMatch?: string): Request => {
     const headers = new Headers({ "idempotency-key": crypto.randomUUID() });
     if (ifMatch !== undefined) headers.set("if-match", ifMatch);
@@ -189,7 +194,7 @@ Deno.test("multipart intake preserves an explicitly present If-Match", async () 
   );
 });
 
-Deno.test("artifact media validation rejects unsafe content types", () => {
+test("artifact media validation rejects unsafe content types", () => {
   const safe = 'text/plain; charset="utf-8"';
   assertEquals(isArtifactMediaType(safe), true);
   assertEquals(
@@ -224,7 +229,7 @@ Deno.test("artifact media validation rejects unsafe content types", () => {
   }
 });
 
-Deno.test("artifact persistence validation enforces name length", async () => {
+test("artifact persistence validation enforces name length", async () => {
   const invalidName = {
     idempotencyKey: crypto.randomUUID(),
     leaseToken: "token",
@@ -241,7 +246,7 @@ Deno.test("artifact persistence validation enforces name length", async () => {
   );
 });
 
-Deno.test("artifact publication rejects NUL text and JSONB values", async () => {
+test("artifact publication rejects NUL text and JSONB values", async () => {
   const base = {
     idempotencyKey: crypto.randomUUID(),
     leaseToken: "token",
@@ -283,7 +288,7 @@ Deno.test("artifact publication rejects NUL text and JSONB values", async () => 
   validateArtifactUpload({ ...base, metadata: { k: "\\u0000" } });
 });
 
-Deno.test(
+test(
   "artifact metadata rejects unpaired surrogates but accepts pairs and escapes",
   async () => {
     const base = {
@@ -328,7 +333,7 @@ Deno.test(
   },
 );
 
-Deno.test("artifact metadata enforces the published nesting boundary", async () => {
+test("artifact metadata enforces the published nesting boundary", async () => {
   const base = {
     idempotencyKey: crypto.randomUUID(),
     leaseToken: "token",
@@ -357,7 +362,7 @@ Deno.test("artifact metadata enforces the published nesting boundary", async () 
   );
 });
 
-Deno.test("artifact intake rejects overflow before persistence", async () => {
+test("artifact intake rejects overflow before persistence", async () => {
   const form = new FormData();
   form.set("leaseToken", "token");
   form.set("fence", "1");
@@ -377,7 +382,7 @@ Deno.test("artifact intake rejects overflow before persistence", async () => {
   await rejectsCode(() => readArtifactUpload(request), "BODY_TOO_LARGE");
 });
 
-Deno.test("artifact intake rejects non-multipart cross-scope-shaped requests", async () => {
+test("artifact intake rejects non-multipart cross-scope-shaped requests", async () => {
   const request = new Request("http://localhost", {
     method: "POST",
     body: JSON.stringify({ organizationId: "other-org", content: "secret" }),
@@ -389,7 +394,7 @@ Deno.test("artifact intake rejects non-multipart cross-scope-shaped requests", a
   );
 });
 
-Deno.test(
+test(
   "artifact content route rejects multi-range before returning bytes",
   async () => {
     let queryCount = 0;
@@ -457,7 +462,7 @@ Deno.test(
   },
 );
 
-Deno.test("artifact reads do not return bytes for an unauthorized version", async () => {
+test("artifact reads do not return bytes for an unauthorized version", async () => {
   let queryCount = 0;
   const context = {
     request: new Request("http://localhost"),

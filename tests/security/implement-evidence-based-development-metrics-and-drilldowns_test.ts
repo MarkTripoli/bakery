@@ -4,7 +4,8 @@
  * production delivery metrics, over the real routes and Postgres.
  */
 
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import { withPgTransaction } from "@bakery/persistence/postgres";
 import { observePullRequest } from "../../apps/server/src/modules/integrations/pull-requests.ts";
 import {
@@ -146,7 +147,7 @@ async function otherOrganization(f: GitHubAppFixture): Promise<string> {
   return (await created.json() as { id: string }).id;
 }
 
-Deno.test("a guest is refused every metric and every drilldown before anything is aggregated", async () => {
+test("a guest is refused every metric and every drilldown before anything is aggregated", async () => {
   const f = await openGitHubAppFixture();
   try {
     const other = await otherOrganization(f);
@@ -176,7 +177,7 @@ Deno.test("a guest is refused every metric and every drilldown before anything i
   }
 });
 
-Deno.test("an organization the caller does not belong to answers like one that does not exist", async () => {
+test("an organization the caller does not belong to answers like one that does not exist", async () => {
   const f = await openGitHubAppFixture();
   try {
     const other = await otherOrganization(f);
@@ -205,7 +206,7 @@ Deno.test("an organization the caller does not belong to answers like one that d
   }
 });
 
-Deno.test("naming another organization's repository adds nothing to any metric or drilldown", async () => {
+test("naming another organization's repository adds nothing to any metric or drilldown", async () => {
   const f = await openGitHubAppFixture();
   try {
     const other = await otherOrganization(f);
@@ -251,7 +252,7 @@ Deno.test("naming another organization's repository adds nothing to any metric o
   }
 });
 
-Deno.test("production delivery metrics answer unknown with no deploy evidence, even beside merged pull requests", async () => {
+test("production delivery metrics answer unknown with no deploy evidence, even beside merged pull requests", async () => {
   const f = await openGitHubAppFixture();
   try {
     const mine = await seedRepository(

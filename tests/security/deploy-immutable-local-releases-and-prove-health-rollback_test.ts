@@ -1,4 +1,5 @@
-import { assert, assertEquals, assertRejects } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals, assertRejects } from "../helpers/assert.ts";
 import { join } from "node:path";
 import {
   createLocalReleaseTarget,
@@ -76,7 +77,7 @@ const prepared = (target: ReleaseAdapter, headSha: string) =>
  * serve.
  */
 
-Deno.test("hostile ids and keys never leave the target's directory (#43 AC3)", async () => {
+test("hostile ids and keys never leave the target's directory (#43 AC3)", async () => {
   const w = await world();
   try {
     const hostile = [
@@ -118,7 +119,7 @@ Deno.test("hostile ids and keys never leave the target's directory (#43 AC3)", a
   }
 });
 
-Deno.test("an artifact that does not match its digest never becomes a release (#43 AC3)", async () => {
+test("an artifact that does not match its digest never becomes a release (#43 AC3)", async () => {
   // The build claims one digest and ships other bytes.
   const lying = await world({
     artifacts: () =>
@@ -159,7 +160,7 @@ Deno.test("an artifact that does not match its digest never becomes a release (#
   }
 });
 
-Deno.test("a release edited after it was prepared cannot be deployed or restored (#43 AC3)", async () => {
+test("a release edited after it was prepared cannot be deployed or restored (#43 AC3)", async () => {
   const w = await world();
   try {
     const first = await prepared(w.target, SHA_A);
@@ -199,7 +200,7 @@ Deno.test("a release edited after it was prepared cannot be deployed or restored
   }
 });
 
-Deno.test("health is healthy only for the exact revision, and an unreachable release is failed with evidence (#43 AC1)", async () => {
+test("health is healthy only for the exact revision, and an unreachable release is failed with evidence (#43 AC1)", async () => {
   let report: () => Promise<{ version: string; state: string }> = () =>
     Promise.resolve({ version: SHA_A, state: "ok" });
   const evidence: unknown[] = [];

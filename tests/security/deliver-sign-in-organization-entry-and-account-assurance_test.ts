@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import { AuthProblemCode } from "../../packages/contracts/src/http.ts";
 import { createSuperuser } from "../../apps/server/src/modules/auth/index.ts";
 import {
@@ -15,7 +16,7 @@ function get(path: string, cookie: string): Request {
   return new Request(`${authTestOrigin}${path}`, { headers: { cookie } });
 }
 
-Deno.test("revoking a browser session rejects a missing or foreign Origin before touching the session", async () => {
+test("revoking a browser session rejects a missing or foreign Origin before touching the session", async () => {
   const fixture = await openAuthFixture();
   const suffix = crypto.randomUUID();
   const email = `session-origin-${suffix}@example.test`;
@@ -59,7 +60,7 @@ Deno.test("revoking a browser session rejects a missing or foreign Origin before
   }
 });
 
-Deno.test("a session with no recorded factor evidence cannot list or revoke browser sessions", async () => {
+test("a session with no recorded factor evidence cannot list or revoke browser sessions", async () => {
   const fixture = await openAuthFixture();
   const suffix = crypto.randomUUID();
   const email = `session-pending-${suffix}@example.test`;

@@ -1,4 +1,5 @@
-import { assertEquals, assertNotEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals, assertNotEquals } from "../helpers/assert.ts";
 import { call, orgHeader } from "../helpers/account-settings.ts";
 import {
   enabledConnection,
@@ -10,7 +11,7 @@ import {
 } from "../helpers/github-intake/seed.ts";
 import { seedEligibleNonmodelJob } from "../helpers/worker-execution/nonmodel-job.ts";
 
-Deno.test("registration rejects cross-repository, cross-run, cross-task and cross-tenant bindings", async () => {
+test("registration rejects cross-repository, cross-run, cross-task and cross-tenant bindings", async () => {
   const fixture = await openGitHubAppFixture();
   let own: Awaited<ReturnType<typeof seedTaskAndRepository>> | undefined;
   let foreign: Awaited<ReturnType<typeof seedTaskAndRepository>> | undefined;
@@ -145,7 +146,7 @@ Deno.test("registration rejects cross-repository, cross-run, cross-task and cros
   }
 });
 
-Deno.test("registration rechecks installation and resource authority after the provider read", async () => {
+test("registration rechecks installation and resource authority after the provider read", async () => {
   const fixture = await openGitHubAppFixture();
   let seed: Awaited<ReturnType<typeof seedTaskAndRepository>> | undefined;
   try {

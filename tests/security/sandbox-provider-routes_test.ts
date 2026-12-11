@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import {
   registrySandboxDependencies,
   type SandboxDependencies,
@@ -168,7 +169,7 @@ async function storedProviders(fixture: InstallationFixture) {
   )).rows;
 }
 
-Deno.test("only an installation administrator reaches the sandbox provider routes (#866)", async () => {
+test("only an installation administrator reaches the sandbox provider routes (#866)", async () => {
   await withSandboxRoutes(async (fixture) => {
     const created = await createProvider(fixture, fixture.adminCookie);
     assertEquals(created.status, 201, await created.clone().text());
@@ -195,7 +196,7 @@ Deno.test("only an installation administrator reaches the sandbox provider route
   });
 });
 
-Deno.test("a saved sandbox key is in no response, audit row or plaintext column (#866)", async () => {
+test("a saved sandbox key is in no response, audit row or plaintext column (#866)", async () => {
   await withSandboxRoutes(async (fixture) => {
     const bodies: string[] = [];
     const read = async (response: Response, status: number) => {
@@ -251,7 +252,7 @@ Deno.test("a saved sandbox key is in no response, audit row or plaintext column 
   });
 });
 
-Deno.test("as many connection tests at once as database connections all answer (#866)", async () => {
+test("as many connection tests at once as database connections all answer (#866)", async () => {
   await withSandboxRoutes(async (fixture) => {
     const created = await createProvider(fixture, fixture.adminCookie);
     assertEquals(created.status, 201, await created.clone().text());
@@ -273,7 +274,7 @@ Deno.test("as many connection tests at once as database connections all answer (
   }, 1_000);
 });
 
-Deno.test("a provider slower than the usual request deadline still gets its test answered (#866)", async () => {
+test("a provider slower than the usual request deadline still gets its test answered (#866)", async () => {
   await withSandboxRoutes(async (fixture) => {
     const created = await createProvider(fixture, fixture.adminCookie);
     assertEquals(created.status, 201, await created.clone().text());
@@ -286,7 +287,7 @@ Deno.test("a provider slower than the usual request deadline still gets its test
   }, 11_000);
 });
 
-Deno.test("the same key sent again while its connection test runs starts no second sandbox (#866)", async () => {
+test("the same key sent again while its connection test runs starts no second sandbox (#866)", async () => {
   await withSandboxRoutes(async (fixture) => {
     const created = await createProvider(fixture, fixture.adminCookie);
     assertEquals(created.status, 201, await created.clone().text());
@@ -309,7 +310,7 @@ Deno.test("the same key sent again while its connection test runs starts no seco
   }, 4_000);
 });
 
-Deno.test("a connection test that fails partway frees its key for a retry (#866)", async () => {
+test("a connection test that fails partway frees its key for a retry (#866)", async () => {
   let breakNextStart = false;
   await withSandboxRoutes(
     async (fixture) => {

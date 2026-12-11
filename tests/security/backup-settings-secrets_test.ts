@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import { authTestOrigin } from "../helpers/auth.ts";
 import {
   accessKeyId,
@@ -51,7 +52,7 @@ function captureConsole() {
   };
 }
 
-Deno.test("the credential pair is in no response, audit row, stored plaintext or log line", async () => {
+test("the credential pair is in no response, audit row, stored plaintext or log line", async () => {
   const log = captureConsole();
   const o = await openBackupSettingsFixture();
   try {
@@ -165,7 +166,7 @@ Deno.test("the credential pair is in no response, audit row, stored plaintext or
   }
 });
 
-Deno.test("a developer reaches none of the backup settings routes and nothing is stored or called", async () => {
+test("a developer reaches none of the backup settings routes and nothing is stored or called", async () => {
   const o = await openBackupSettingsFixture();
   try {
     const cookie = o.f.developerCookie;
@@ -201,7 +202,7 @@ Deno.test("a developer reaches none of the backup settings routes and nothing is
   }
 });
 
-Deno.test("the runner credential reaches no administrator settings route", async () => {
+test("the runner credential reaches no administrator settings route", async () => {
   const o = await openBackupSettingsFixture();
   try {
     assertEquals((await o.putOffsite(offsiteBody())).status, 200);

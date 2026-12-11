@@ -1,4 +1,5 @@
-import { assert, assertEquals, assertRejects } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals, assertRejects } from "../helpers/assert.ts";
 import { mkdtemp, open as openFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -60,7 +61,7 @@ async function run(which: string, hostile: string): Promise<Result> {
 }
 
 for (const hostile of ["fifo", "devzero", "sparse", "directory"]) {
-  Deno.test(`a ${hostile} where the pairing record should be is "cannot be read", quickly and without filling memory`, async () => {
+  test(`a ${hostile} where the pairing record should be is "cannot be read", quickly and without filling memory`, async () => {
     const result = await run("pairing", hostile);
     assertEquals(result.pairing, "unreadable");
     assertEquals(result.checks.pairing, "failed");
@@ -69,7 +70,7 @@ for (const hostile of ["fifo", "devzero", "sparse", "directory"]) {
     assert(result.rss < MAX_RSS, `rss ${result.rss}`);
   });
 
-  Deno.test(`a ${hostile} where the release record should be is "cannot be read", quickly and without filling memory`, async () => {
+  test(`a ${hostile} where the release record should be is "cannot be read", quickly and without filling memory`, async () => {
     const result = await run("release", hostile);
     assertEquals(result.installation.state, "unreadable");
     assertEquals(result.checks.install, "failed");
@@ -78,7 +79,7 @@ for (const hostile of ["fifo", "devzero", "sparse", "directory"]) {
     assert(result.rss < MAX_RSS, `rss ${result.rss}`);
   });
 
-  Deno.test(`a ${hostile} where the installed binary should be is "not intact", never read, quickly and without filling memory`, async () => {
+  test(`a ${hostile} where the installed binary should be is "not intact", never read, quickly and without filling memory`, async () => {
     const result = await run("binary", hostile);
     assertEquals(result.installation.state, "installed");
     assertEquals(result.installation.intact, false);
@@ -88,7 +89,7 @@ for (const hostile of ["fifo", "devzero", "sparse", "directory"]) {
   });
 }
 
-Deno.test("a name swapped for a FIFO between the look and the open does not block the read: it is refused at once, not at the deadline", async () => {
+test("a name swapped for a FIFO between the look and the open does not block the read: it is refused at once, not at the deadline", async () => {
   const root = await mkdtemp(join(tmpdir(), "bakery-swap-"));
   try {
     const path = join(root, "record");

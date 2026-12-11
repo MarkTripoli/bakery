@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import {
   closeWorkerFixture,
   closeWorkerScope,
@@ -23,7 +24,7 @@ import type { AttemptRow } from "../../packages/persistence/src/types.ts";
 import type { PgTransactionClient } from "../../packages/persistence/src/postgres.ts";
 import { validateWorkerReferences } from "../../packages/persistence/src/event-journal.ts";
 
-Deno.test("execution grants match the worker SQL operations", () =>
+test("execution grants match the worker SQL operations", () =>
   withWorkerFixture(async (fixture) => {
     const privileges = await fixture.pgDatabase.query<{
       jobsSelect: boolean;
@@ -332,7 +333,7 @@ Deno.test("execution grants match the worker SQL operations", () =>
     assertEquals(runtimeUser.rows[0].currentUser, "bakery_app");
   }));
 
-Deno.test("wrong worker credentials, host, lease token, and fence cannot mutate an attempt", () =>
+test("wrong worker credentials, host, lease token, and fence cannot mutate an attempt", () =>
   withWorkerFixture(async (fixture) => {
     const owner = await registeredWorker(fixture, {
       name: "issue39-security-owner",
@@ -424,7 +425,7 @@ Deno.test("wrong worker credentials, host, lease token, and fence cannot mutate 
     );
   }));
 
-Deno.test("delayed old worker sessions cannot reclaim a newer heartbeat takeover", () =>
+test("delayed old worker sessions cannot reclaim a newer heartbeat takeover", () =>
   withWorkerFixture(async (fixture) => {
     const worker = await registeredWorker(fixture, {
       name: "issue39-security-session-order",
@@ -488,7 +489,7 @@ Deno.test("delayed old worker sessions cannot reclaim a newer heartbeat takeover
     });
   }));
 
-Deno.test("renewal replays require the current session and binding after takeover", () =>
+test("renewal replays require the current session and binding after takeover", () =>
   withWorkerFixture(async (fixture) => {
     const worker = await registeredWorker(fixture, {
       name: "issue39-security-renewal-session",
@@ -581,7 +582,7 @@ Deno.test("renewal replays require the current session and binding after takeove
     assertEquals(currentReplay.headers.get("Idempotent-Replayed"), "true");
     assertEquals(new Uint8Array(await currentReplay.arrayBuffer()), firstRaw);
   }));
-Deno.test("an expired or superseded unseen result is rejected without journal or lifecycle transitions", () =>
+test("an expired or superseded unseen result is rejected without journal or lifecycle transitions", () =>
   withWorkerFixture(async (fixture) => {
     const worker = await registeredWorker(fixture, {
       name: "issue39-security-stale",
@@ -627,7 +628,7 @@ Deno.test("an expired or superseded unseen result is rejected without journal or
     assertEquals(superseded.attempts[0].lastEventSeq, "0");
   }));
 
-Deno.test("worker attempts, hosts, and lease renewals cannot cross organization boundaries", async () => {
+test("worker attempts, hosts, and lease renewals cannot cross organization boundaries", async () => {
   const fixture = await openWorkerFixture();
   let foreignScope: WorkerScope | undefined;
   try {
@@ -728,7 +729,7 @@ Deno.test("worker attempts, hosts, and lease renewals cannot cross organization 
   }
 });
 
-Deno.test("duplicate event UUIDs are rejected before sequence or journal mutation", () =>
+test("duplicate event UUIDs are rejected before sequence or journal mutation", () =>
   withWorkerFixture(async (fixture) => {
     const worker = await registeredWorker(fixture, {
       name: "issue39-security-event-id",
@@ -774,7 +775,7 @@ Deno.test("duplicate event UUIDs are rejected before sequence or journal mutatio
     assertEquals(state.events.length, 1);
   }));
 
-Deno.test("completed results reject session references outside the run step", () =>
+test("completed results reject session references outside the run step", () =>
   withWorkerFixture(async (fixture) => {
     const worker = await registeredWorker(fixture, {
       name: "issue39-security-result-reference",
@@ -811,7 +812,7 @@ Deno.test("completed results reject session references outside the run step", ()
     assertEquals(state.events, []);
   }));
 
-Deno.test("free-form result objects do not become artifact references", async () => {
+test("free-form result objects do not become artifact references", async () => {
   const organizationId = crypto.randomUUID();
   const runStepId = crypto.randomUUID();
   const queries: string[] = [];

@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import {
   call,
   openInstallationFixture,
@@ -64,7 +65,7 @@ async function open() {
   };
 }
 
-Deno.test("the runner credential reaches no administrator route, and a session reaches no runner route", async () => {
+test("the runner credential reaches no administrator route, and a session reaches no runner route", async () => {
   const o = await open();
   try {
     const credential = await o.issue();
@@ -142,7 +143,7 @@ Deno.test("the runner credential reaches no administrator route, and a session r
   }
 });
 
-Deno.test("the credential and the lease token are stored only as hashes and never echoed", async () => {
+test("the credential and the lease token are stored only as hashes and never echoed", async () => {
   const o = await open();
   try {
     const credential = await o.issue();
@@ -226,7 +227,7 @@ Deno.test("the credential and the lease token are stored only as hashes and neve
   }
 });
 
-Deno.test("a report that carries bytes or key material is refused, whatever the status", async () => {
+test("a report that carries bytes or key material is refused, whatever the status", async () => {
   const o = await open();
   try {
     const credential = await o.issue();
@@ -306,7 +307,7 @@ Deno.test("a report that carries bytes or key material is refused, whatever the 
   }
 });
 
-Deno.test("the report route authenticates before it reads the body", async () => {
+test("the report route authenticates before it reads the body", async () => {
   const o = await open();
   try {
     const credential = await o.issue();

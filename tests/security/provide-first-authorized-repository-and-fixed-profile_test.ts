@@ -1,5 +1,6 @@
+import { test } from "node:test";
 import { bakeryDataMigrations } from "../../apps/server/src/data-migrations.ts";
-import { assert, assertEquals } from "@std/assert";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import { createApiRouter } from "../../packages/contracts/src/http.ts";
 import {
   principalId as asPrincipalId,
@@ -132,7 +133,7 @@ function fakeDatabase(state: FakeState) {
   };
 }
 
-Deno.test("every projects REST route rejects hostile organization headers before touching repository or profile data", async () => {
+test("every projects REST route rejects hostile organization headers before touching repository or profile data", async () => {
   const principal: AuthenticatedSubject = {
     principalId: asPrincipalId("00000000-0000-4000-8000-000000000001"),
     principalType: PrincipalType.Human,
@@ -336,7 +337,7 @@ Deno.test("every projects REST route rejects hostile organization headers before
   }
 });
 
-Deno.test("Developer cannot publish fixed repository policy before repository state is read", async () => {
+test("Developer cannot publish fixed repository policy before repository state is read", async () => {
   const principal: AuthenticatedSubject = {
     principalId: asPrincipalId("00000000-0000-4000-8000-000000000001"),
     principalType: PrincipalType.Human,
@@ -422,7 +423,7 @@ type ProfileConfig = {
   worktree: { root: string };
 };
 
-Deno.test(
+test(
   "absent and foreign repositories, empty foreign lists, and an unaffiliated installation administrator all return identical bounded problems",
   async (test) => {
     const owner = openDatabase(databaseUrl);
@@ -619,7 +620,7 @@ Deno.test(
       let repositoryId = "";
       let profileDigestValue = "";
 
-      await test.step("1. setup: one application, repository and profile in A", async () => {
+      await test.test("1. setup: one application, repository and profile in A", async () => {
         principal = adminA;
         const createApplication = await send("POST", "/v1/applications", {
           organizationId: organizationAId,
@@ -662,7 +663,7 @@ Deno.test(
         assertEquals(publishProfile.status, 201);
       });
 
-      await test.step("2. byte-identical 404s for absent and foreign ids", async () => {
+      await test.test("2. byte-identical 404s for absent and foreign ids", async () => {
         principal = adminB;
         const snapshot = async (response: Response) => ({
           status: response.status,
@@ -807,7 +808,7 @@ Deno.test(
         assertEquals(taskMutationCountAfter[0], taskMutationCountBefore[0]);
       });
 
-      await test.step("3. foreign lists are empty and a cross-tenant cursor is invalid", async () => {
+      await test.test("3. foreign lists are empty and a cross-tenant cursor is invalid", async () => {
         principal = adminB;
         const listApplicationsAsB = await send("GET", "/v1/applications", {
           organizationId: organizationBId,
@@ -851,7 +852,7 @@ Deno.test(
         );
       });
 
-      await test.step("4. an installation administrator without membership is not authorized", async () => {
+      await test.test("4. an installation administrator without membership is not authorized", async () => {
         principal = installationAdmin;
         const getRepositoryAsInstallationAdmin = await send(
           "GET",

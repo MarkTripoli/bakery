@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import { contractSchemas } from "../../packages/contracts/src/contracts.ts";
 import {
   adminRequest,
@@ -43,7 +44,7 @@ async function startRepair(fixture: Fixture, hostId: string) {
   return contractSchemas.WorkerEnrollment.parse(await response.json());
 }
 
-Deno.test("a new command and a new repair pressed together never deadlock", () =>
+test("a new command and a new repair pressed together never deadlock", () =>
   withWorkerFixture(async (fixture) => {
     for (let round = 1; round <= 20; round += 1) {
       const hostId = await revokedHost(fixture, `race-${round}`);
@@ -72,7 +73,7 @@ Deno.test("a new command and a new repair pressed together never deadlock", () =
     }
   }));
 
-Deno.test("Finishing setup lists a setup for 24 hours after it ended, and it stays reissuable", () =>
+test("Finishing setup lists a setup for 24 hours after it ended, and it stays reissuable", () =>
   withWorkerFixture(async (fixture) => {
     const recent = contractSchemas.WorkerEnrollment.parse(
       await (await enrollWorker(fixture, { name: "ended-23h" })).json(),
@@ -106,7 +107,7 @@ Deno.test("Finishing setup lists a setup for 24 hours after it ended, and it sta
     assertEquals(reissued.status, 201);
   }));
 
-Deno.test("every new command says which release it installs, asked after the write", () => {
+test("every new command says which release it installs, asked after the write", () => {
   const committedAtLookup: number[] = [];
   let committed = () => Promise.resolve(0);
   return withWorkerFixture(async (fixture) => {

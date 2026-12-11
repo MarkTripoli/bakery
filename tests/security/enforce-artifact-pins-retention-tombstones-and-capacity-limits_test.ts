@@ -1,8 +1,9 @@
+import { test } from "node:test";
 import {
   closeWorkerScope,
   createWorkerScope,
 } from "../helpers/worker-execution.ts";
-import { assert, assertEquals, assertRejects } from "@std/assert";
+import { assert, assertEquals, assertRejects } from "../helpers/assert.ts";
 import {
   assertRetained,
   retentionFixture,
@@ -10,7 +11,7 @@ import {
 import { collectArtifactVersion } from "../../apps/server/src/modules/knowledge/retention/collector.ts";
 import { StandardError } from "../../packages/contracts/src/http.ts";
 
-Deno.test("runtime cannot clear content, set purge state, or invoke owner collector", async () => {
+test("runtime cannot clear content, set purge state, or invoke owner collector", async () => {
   const fixture = await retentionFixture();
   try {
     for (
@@ -36,7 +37,7 @@ Deno.test("runtime cannot clear content, set purge state, or invoke owner collec
     await fixture.closeRetention();
   }
 });
-Deno.test("developer cannot pin artifacts or read installation capacity", async () => {
+test("developer cannot pin artifacts or read installation capacity", async () => {
   const fixture = await retentionFixture();
   try {
     await fixture.pgDatabase.query(
@@ -60,7 +61,7 @@ Deno.test("developer cannot pin artifacts or read installation capacity", async 
     await fixture.closeRetention();
   }
 });
-Deno.test("cross-tenant pin never changes artifact", async () => {
+test("cross-tenant pin never changes artifact", async () => {
   const fixture = await retentionFixture();
   const other = await createWorkerScope(fixture, "retention-foreign", fixture);
   try {

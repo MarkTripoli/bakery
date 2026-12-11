@@ -1,11 +1,12 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import {
   call,
   openInstallationFixture,
 } from "../helpers/installation-settings.ts";
 import { orgHeader } from "../helpers/account-settings.ts";
 
-Deno.test("audit list actions refuse non-admins and anonymous callers", async () => {
+test("audit list actions refuse non-admins and anonymous callers", async () => {
   const f = await openInstallationFixture();
   try {
     const headers = orgHeader(f.organizationId);

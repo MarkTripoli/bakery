@@ -1,4 +1,5 @@
-import { assert, assertEquals, assertExists } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals, assertExists } from "../helpers/assert.ts";
 import { AuthProblemCode } from "../../packages/contracts/src/http.ts";
 import { createSuperuser } from "../../apps/server/src/modules/auth/index.ts";
 import {
@@ -48,7 +49,7 @@ function isWsClient(
   return "send" in value;
 }
 
-Deno.test("exactly one concurrent backup-code use succeeds and the code is consumed", async () => {
+test("exactly one concurrent backup-code use succeeds and the code is consumed", async () => {
   const fixture = await openAuthFixture();
   const suffix = crypto.randomUUID();
   const email = `totp-race-${suffix}@example.test`;
@@ -130,7 +131,7 @@ Deno.test("exactly one concurrent backup-code use succeeds and the code is consu
   }
 });
 
-Deno.test("a valid TOTP code cannot be replayed through any path, and stale steps are rejected", async () => {
+test("a valid TOTP code cannot be replayed through any path, and stale steps are rejected", async () => {
   const fixture = await openAuthFixture();
   const suffix = crypto.randomUUID();
   const email = `totp-replay-${suffix}@example.test`;
@@ -218,7 +219,7 @@ Deno.test("a valid TOTP code cannot be replayed through any path, and stale step
   }
 });
 
-Deno.test("an expired two-factor challenge is rejected, and the marker it leaves behind is rolled back", async () => {
+test("an expired two-factor challenge is rejected, and the marker it leaves behind is rolled back", async () => {
   const fixture = await openAuthFixture();
   const suffix = crypto.randomUUID();
   const email = `totp-expired-${suffix}@example.test`;
@@ -295,7 +296,7 @@ Deno.test("an expired two-factor challenge is rejected, and the marker it leaves
   }
 });
 
-Deno.test("verify-totp is rate limited per client and the limit is backed by durable storage", async () => {
+test("verify-totp is rate limited per client and the limit is backed by durable storage", async () => {
   const fixture = await openAuthFixture();
   const suffix = crypto.randomUUID();
   const email = `totp-ratelimit-${suffix}@example.test`;
@@ -352,7 +353,7 @@ Deno.test("verify-totp is rate limited per client and the limit is backed by dur
   }
 });
 
-Deno.test("trustDevice never yields a trust-device cookie", async () => {
+test("trustDevice never yields a trust-device cookie", async () => {
   const fixture = await openAuthFixture();
   const suffix = crypto.randomUUID();
   const email = `totp-trust-${suffix}@example.test`;
@@ -391,7 +392,7 @@ Deno.test("trustDevice never yields a trust-device cookie", async () => {
   }
 });
 
-Deno.test("a client-supplied issuer never reaches the authenticator URI", async () => {
+test("a client-supplied issuer never reaches the authenticator URI", async () => {
   const fixture = await openAuthFixture();
   const suffix = crypto.randomUUID();
   const email = `totp-issuer-${suffix}@example.test`;
@@ -424,7 +425,7 @@ Deno.test("a client-supplied issuer never reaches the authenticator URI", async 
   }
 });
 
-Deno.test("ten failed verification attempts lock the account, a correct code is refused while locked, and the lock lapses", async () => {
+test("ten failed verification attempts lock the account, a correct code is refused while locked, and the lock lapses", async () => {
   const fixture = await openAuthFixture();
   const suffix = crypto.randomUUID();
   const email = `totp-lockout-${suffix}@example.test`;
@@ -551,7 +552,7 @@ Deno.test("ten failed verification attempts lock the account, a correct code is 
   }
 });
 
-Deno.test("a TOTP code cannot be accepted twice even when submitted concurrently through different paths", async () => {
+test("a TOTP code cannot be accepted twice even when submitted concurrently through different paths", async () => {
   const fixture = await openAuthFixture();
   const suffix = crypto.randomUUID();
   const email = `totp-concurrent-code-${suffix}@example.test`;
@@ -605,7 +606,7 @@ Deno.test("a TOTP code cannot be accepted twice even when submitted concurrently
   }
 });
 
-Deno.test("the events socket rejects a pending handshake and closes a session that becomes pending mid-flight", async () => {
+test("the events socket rejects a pending handshake and closes a session that becomes pending mid-flight", async () => {
   const socket = await openSocketFixture({
     eventsSocket: { limits: { pollIntervalMs: 50, heartbeatMs: 300 } },
   });
@@ -680,7 +681,7 @@ Deno.test("the events socket rejects a pending handshake and closes a session th
   }
 });
 
-Deno.test("two-factor failure bodies never leak secret material", async () => {
+test("two-factor failure bodies never leak secret material", async () => {
   const fixture = await openAuthFixture();
   const suffix = crypto.randomUUID();
   const email = `totp-leaks-${suffix}@example.test`;

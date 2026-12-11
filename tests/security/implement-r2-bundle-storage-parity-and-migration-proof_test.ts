@@ -1,5 +1,6 @@
+import { test } from "node:test";
 import { createStackServices } from "../../scripts/run-stack.ts";
-import { assert, assertEquals, assertRejects } from "@std/assert";
+import { assert, assertEquals, assertRejects } from "../helpers/assert.ts";
 import {
   createSkillS3Client,
   DatabaseSkillObjectStore,
@@ -46,7 +47,7 @@ async function rowCount(
   return result.rows[0].count;
 }
 
-Deno.test("only live installation administrators reach storage settings; refusals store nothing", async () => {
+test("only live installation administrators reach storage settings; refusals store nothing", async () => {
   const storage = await openSkillStorageFixture();
   try {
     const developer = storage.developerCookie;
@@ -102,7 +103,7 @@ Deno.test("only live installation administrators reach storage settings; refusal
   }
 });
 
-Deno.test("credentials are encrypted at rest and absent from responses, problems, audit rows, idempotency records and logs", async () => {
+test("credentials are encrypted at rest and absent from responses, problems, audit rows, idempotency records and logs", async () => {
   const storage = await openSkillStorageFixture({
     skillStorageProbe: () => Promise.resolve("verified"),
   });
@@ -258,7 +259,7 @@ Deno.test("credentials are encrypted at rest and absent from responses, problems
   }
 });
 
-Deno.test("no input or stored value redirects the S3 client; the endpoint stays pinned", async () => {
+test("no input or stored value redirects the S3 client; the endpoint stays pinned", async () => {
   const storage = await openSkillStorageFixture();
   const fake = startFakeS3();
   const key = skillObjectKey(
@@ -347,7 +348,7 @@ Deno.test("no input or stored value redirects the S3 client; the endpoint stays 
   }
 });
 
-Deno.test("an unreadable credential fails closed with fixed codes and no content", async () => {
+test("an unreadable credential fails closed with fixed codes and no content", async () => {
   const root = await makeTempDir();
   const storage = await openSkillStorageFixture({ skillFileRoot: root });
   const key = skillObjectKey(
@@ -398,7 +399,7 @@ Deno.test("an unreadable credential fails closed with fixed codes and no content
   }
 });
 
-Deno.test("worker config excludes storage references and provider failures cannot expose credentials", async () => {
+test("worker config excludes storage references and provider failures cannot expose credentials", async () => {
   const root = await makeTempDir();
   try {
     // Legacy variables an operator might still export are never forwarded.

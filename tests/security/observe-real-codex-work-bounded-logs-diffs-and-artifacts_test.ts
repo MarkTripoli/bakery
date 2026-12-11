@@ -1,13 +1,14 @@
+import { test } from "node:test";
 import { JOB_ATTEMPTS_LIST_ACTION } from "../../apps/server/src/modules/execution/attempt-read.ts";
 import { PostgresAuthorityRunner } from "../../apps/server/src/modules/auth/adapters/authority-postgres.ts";
 import { StandardError } from "../../packages/contracts/src/http.ts";
-import { assert, assertEquals, assertRejects } from "@std/assert";
+import { assert, assertEquals, assertRejects } from "../helpers/assert.ts";
 import { attemptBrowserClient } from "../helpers/attempt-read.ts";
 import { setup } from "../helpers/output-ingestion.ts";
 import { withWorkerFixture } from "../helpers/worker-execution/scenarios.ts";
 import { createWorkerScope } from "../helpers/worker-execution.ts";
 
-Deno.test("attempt reads enforce task ownership, organization scope, active resources and current grants", () =>
+test("attempt reads enforce task ownership, organization scope, active resources and current grants", () =>
   withWorkerFixture(async (fixture) => {
     const first = await setup(fixture);
     const second = await setup(fixture);
@@ -116,7 +117,7 @@ Deno.test("attempt reads enforce task ownership, organization scope, active reso
     assertEquals((await read()).status, 404);
   }));
 
-Deno.test("jobAttempts.list authority rechecks exact service grants before every read", () =>
+test("jobAttempts.list authority rechecks exact service grants before every read", () =>
   withWorkerFixture(async (fixture) => {
     const serviceId = crypto.randomUUID();
     await fixture.pgDatabase.query(

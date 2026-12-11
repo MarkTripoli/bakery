@@ -1,10 +1,11 @@
-import { assert, assertEquals, assertRejects } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals, assertRejects } from "../helpers/assert.ts";
 import {
   openCoordinationFixture,
   threeLaneSpec,
 } from "../helpers/coordination-fixture.ts";
 
-Deno.test("coordination plans enforce roles, tenancy, immutability and idempotency", async () => {
+test("coordination plans enforce roles, tenancy, immutability and idempotency", async () => {
   const fx = await openCoordinationFixture();
   try {
     await fx.seedAliases();

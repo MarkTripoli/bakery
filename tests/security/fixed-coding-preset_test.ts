@@ -1,4 +1,5 @@
-import { assert, assertEquals, assertNotEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals, assertNotEquals } from "../helpers/assert.ts";
 import {
   closeWorkerScope,
   createWorkerScope,
@@ -80,7 +81,7 @@ async function nonMemberCookie(
 const withFixture = <T>(work: Parameters<typeof withWorkerFixture<T>>[0]) =>
   withWorkerFixture(work, { env: presetBudgetEnv });
 
-Deno.test("preset discovery and run start are closed to other organizations and anonymous callers", () =>
+test("preset discovery and run start are closed to other organizations and anonymous callers", () =>
   withFixture(async (fixture) => {
     const suffix = crypto.randomUUID().slice(0, 8);
     const agent = await seedFundedCodingAgent(
@@ -163,7 +164,7 @@ Deno.test("preset discovery and run start are closed to other organizations and 
     }
   }));
 
-Deno.test("another organization's preset rows are never reused or addressable", () =>
+test("another organization's preset rows are never reused or addressable", () =>
   withFixture(async (fixture) => {
     const suffix = crypto.randomUUID().slice(0, 8);
     const agent = await seedFundedCodingAgent(
@@ -241,7 +242,7 @@ Deno.test("another organization's preset rows are never reused or addressable", 
     }
   }));
 
-Deno.test("a result cannot reference a harness session that belongs to another run step", () =>
+test("a result cannot reference a harness session that belongs to another run step", () =>
   withFixture(async (fixture) => {
     const suffix = crypto.randomUUID().slice(0, 8);
     const agent = await seedFundedCodingAgent(

@@ -1,4 +1,5 @@
-import { assert, assertEquals, assertNotEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals, assertNotEquals } from "../assert.ts";
 import { FAULTS } from "../../../packages/contracts/src/http.ts";
 import { REVIEW_LOOP_LIMITS } from "../../../packages/contracts/src/review-evidence.ts";
 import {
@@ -127,7 +128,7 @@ export function registerLoopSecurityCases(): void {
 }
 
 function registerIndependenceCases(): void {
-  Deno.test("a reviewer that names an implementing session of the run is refused with a denied audit and no rows", () =>
+  test("a reviewer that names an implementing session of the run is refused with a denied audit and no rows", () =>
     withReviewedRun(async (world) => {
       const implement = (await world.steps()).find((step) =>
         step.step_key === "implement"
@@ -169,7 +170,7 @@ function registerIndependenceCases(): void {
       ],
     );
 
-  Deno.test("a steered reviewer is refused as not independent, and the refusal records no review", () =>
+  test("a steered reviewer is refused as not independent, and the refusal records no review", () =>
     withReviewedRun(async (world) => {
       const review = await world.review(0);
       await steerSession(world, review.sessionId);
@@ -183,7 +184,7 @@ function registerIndependenceCases(): void {
       assertEquals((await world.cycles()).length, 0);
     }));
 
-  Deno.test("the control: a steer of some other session does not make the reviewer steered", () =>
+  test("the control: a steer of some other session does not make the reviewer steered", () =>
     withReviewedRun(async (world) => {
       const implement = (await world.steps()).find((step) =>
         step.step_key === "implement"
@@ -196,7 +197,7 @@ function registerIndependenceCases(): void {
       assertEquals((await world.cycles()).length, 1);
     }));
 
-  Deno.test("the repair session is an implementing session too: a later review cannot name it", () =>
+  test("the repair session is an implementing session too: a later review cannot name it", () =>
     withReviewedRun(async (world) => {
       const first = await world.review(0);
       await expectAccepted(first, first.report([blocker(1)]));
@@ -221,7 +222,7 @@ function registerIndependenceCases(): void {
       assertEquals((await world.cycles()).length, 2);
     }));
 
-  Deno.test("a reviewer session that was resumed, forked or checkpointed, or that is not the review step's own, is refused", () =>
+  test("a reviewer session that was resumed, forked or checkpointed, or that is not the review step's own, is refused", () =>
     withReviewedRun(async (world) => {
       const org = world.fixture.organizationId;
       const owner = world.fixture.pgDatabase;
@@ -302,7 +303,7 @@ function registerIndependenceCases(): void {
       assertEquals((await world.cycles()).length, 1);
     }));
 
-  Deno.test("a review of a revision that is no longer the run's candidate is refused", () =>
+  test("a review of a revision that is no longer the run's candidate is refused", () =>
     withReviewedRun(async (world) => {
       const org = world.fixture.organizationId;
       const review = await world.review(0);
@@ -326,7 +327,7 @@ function registerIndependenceCases(): void {
       assertEquals((await world.cycles()).length, 1);
     }));
 
-  Deno.test("a candidate whose implementing attempt left no completed record cannot be reviewed", () =>
+  test("a candidate whose implementing attempt left no completed record cannot be reviewed", () =>
     withReviewedRun(async (world) => {
       const org = world.fixture.organizationId;
       const owner = world.fixture.pgDatabase;
@@ -356,7 +357,7 @@ function registerIndependenceCases(): void {
       await expectAccepted(review, review.report());
     }));
 
-  Deno.test("a reviewer cannot take the review session of another run", () =>
+  test("a reviewer cannot take the review session of another run", () =>
     withLoopFixture(async (fixture) => {
       const mine = await openLoopWorld(fixture);
       const theirs = await openLoopWorld(fixture);
@@ -384,7 +385,7 @@ function registerIndependenceCases(): void {
 }
 
 function registerForgeryCases(): void {
-  Deno.test("a forged head, base or policy, a duplicate or malformed finding and an over-bound report are each refused with one denied audit", () =>
+  test("a forged head, base or policy, a duplicate or malformed finding and an over-bound report are each refused with one denied audit", () =>
     withReviewedRun(async (world) => {
       const org = world.fixture.organizationId;
       const review = await world.review(0);
@@ -482,7 +483,7 @@ function registerForgeryCases(): void {
       );
     }));
 
-  Deno.test("a report the contract cannot hold is refused before any hook, with no rows and no audit entry", () =>
+  test("a report the contract cannot hold is refused before any hook, with no rows and no audit entry", () =>
     withReviewedRun(async (world) => {
       const review = await world.review(0);
       const honest = review.report([blocker(1)]);
@@ -510,7 +511,7 @@ function registerForgeryCases(): void {
       await expectAccepted(review, review.report([]));
     }));
 
-  Deno.test("a review that reuses another cycle's id is refused as a conflict and records nothing", () =>
+  test("a review that reuses another cycle's id is refused as a conflict and records nothing", () =>
     withReviewedRun(async (world) => {
       const first = await world.review(0);
       const report = first.report([blocker(1)]);
@@ -531,7 +532,7 @@ function registerForgeryCases(): void {
 }
 
 function registerApprovalCases(): void {
-  Deno.test("a clean review cannot approve a candidate whose required check failed: the gate stays blocked", () =>
+  test("a clean review cannot approve a candidate whose required check failed: the gate stays blocked", () =>
     withReviewedRun(
       async (world) => {
         const review = await world.review(0);
@@ -553,7 +554,7 @@ function registerApprovalCases(): void {
       { seed: { [KEY]: "fail" } },
     ));
 
-  Deno.test("check rows of another run never satisfy this run's required checks", () =>
+  test("check rows of another run never satisfy this run's required checks", () =>
     withLoopFixture(async (fixture) => {
       const mine = await openLoopWorld(fixture);
       const theirs = await openLoopWorld(fixture);
@@ -581,7 +582,7 @@ function registerApprovalCases(): void {
 }
 
 function registerReplayCases(): void {
-  Deno.test("a replayed accepted result records one cycle and one decision, and a changed payload at that sequence is refused", () =>
+  test("a replayed accepted result records one cycle and one decision, and a changed payload at that sequence is refused", () =>
     withReviewedRun(async (world) => {
       const review = await world.review(0);
       const report = review.report([]);
@@ -624,7 +625,7 @@ function registerReplayCases(): void {
       assertEquals(await world.runStatus(), "completed");
     }));
 
-  Deno.test("the application role can record review evidence but never rewrite or remove it", () =>
+  test("the application role can record review evidence but never rewrite or remove it", () =>
     withReviewedRun(async (world) => {
       const review = await world.review(0);
       await expectAccepted(review, review.report([blocker(1)]));
@@ -678,7 +679,7 @@ function registerReplayCases(): void {
  * honest report after the cycle and every finding were written.
  */
 function registerRollbackCases(): void {
-  Deno.test("a refusal after the cycle and its findings were written rolls them back and leaves one denied audit", () =>
+  test("a refusal after the cycle and its findings were written rolls them back and leaves one denied audit", () =>
     withReviewedRun(async (world) => {
       const org = world.fixture.organizationId;
       const owner = world.fixture.pgDatabase;

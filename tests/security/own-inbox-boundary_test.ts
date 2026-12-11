@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import { authTestOrigin, cleanupAuthFixture } from "../helpers/auth.ts";
 import {
   openSocketFixture,
@@ -76,7 +77,7 @@ function api(
   ));
 }
 
-Deno.test("a viewer manages only their own inbox and only their own inbox scope", async () => {
+test("a viewer manages only their own inbox and only their own inbox scope", async () => {
   const fixture = await openSocketFixture();
   const otherId = crypto.randomUUID();
   let client: WsClient | undefined;

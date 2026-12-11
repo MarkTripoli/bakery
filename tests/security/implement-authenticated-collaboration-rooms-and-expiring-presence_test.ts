@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import { authTestOrigin, openAuthFixture } from "../helpers/auth.ts";
 import {
   type CollaborationWorld,
@@ -122,7 +123,7 @@ async function close(harness: Harness) {
   await harness.fixture.close();
 }
 
-Deno.test("a member of another organization cannot join or sync a draft by id", async () => {
+test("a member of another organization cannot join or sync a draft by id", async () => {
   const harness = await openHarness();
   try {
     const victim = await world(harness);
@@ -163,7 +164,7 @@ Deno.test("a member of another organization cannot join or sync a draft by id", 
   }
 });
 
-Deno.test("only an assured browser session opens the socket: no bearer token, no pending second factor", async () => {
+test("only an assured browser session opens the socket: no bearer token, no pending second factor", async () => {
   const harness = await openHarness();
   try {
     const target = await world(harness);
@@ -211,7 +212,7 @@ Deno.test("only an assured browser session opens the socket: no bearer token, no
   }
 });
 
-Deno.test("refusals never echo client input back", async () => {
+test("refusals never echo client input back", async () => {
   const harness = await openHarness();
   try {
     const target = await world(harness);

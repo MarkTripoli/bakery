@@ -19,7 +19,8 @@
  * folder, never a version the provenance filter hides.
  */
 
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import {
   claimAssignment,
   withWorkerFixture,
@@ -222,7 +223,7 @@ async function namesInFolder(
   return (page.items as Item[]).map((item) => item.name).sort();
 }
 
-Deno.test("a reviewer never receives a writer step's side-writes; people and other sessions do", () =>
+test("a reviewer never receives a writer step's side-writes; people and other sessions do", () =>
   withWorkerFixture(async (fixture) => {
     const folder = await json(
       await asPerson(fixture, "POST", "/v1/storage/folders", {
@@ -399,7 +400,7 @@ Deno.test("a reviewer never receives a writer step's side-writes; people and oth
     assertEquals(await found(reviewer), [output.artifactId]);
   }));
 
-Deno.test("a reviewer outside the writer's run tree, and its own writes, stay unfiltered", () =>
+test("a reviewer outside the writer's run tree, and its own writes, stay unfiltered", () =>
   withWorkerFixture(async (fixture) => {
     const folder = await json(
       await asPerson(fixture, "POST", "/v1/storage/folders", {
@@ -539,7 +540,7 @@ async function makeFreeformStepAs(
   assertEquals(changed.rows.length, 1);
 }
 
-Deno.test("an agent step with the reviewer role reads as a reviewer does; with the writer role it does not (#429)", () =>
+test("an agent step with the reviewer role reads as a reviewer does; with the writer role it does not (#429)", () =>
   withWorkerFixture(async (fixture) => {
     const folder = await json(
       await asPerson(fixture, "POST", "/v1/storage/folders", {
@@ -574,7 +575,7 @@ Deno.test("an agent step with the reviewer role reads as a reviewer does; with t
     );
   }));
 
-Deno.test("a declared output of the tree reaches the reviewer where nothing else of that folder does", () =>
+test("a declared output of the tree reaches the reviewer where nothing else of that folder does", () =>
   withWorkerFixture(async (fixture) => {
     const writer = await agentSession(
       fixture,
@@ -678,7 +679,7 @@ Deno.test("a declared output of the tree reaches the reviewer where nothing else
     assertEquals(listing.status, 403, await listing.text());
   }));
 
-Deno.test("search leaves a writer's side-write out for a reviewer (files.search is not a session tool)", () =>
+test("search leaves a writer's side-write out for a reviewer (files.search is not a session tool)", () =>
   withWorkerFixture(async (fixture) => {
     // files.search is not offered to sessions (no session scope names it), so
     // the filter is proven by calling the search handler itself, in a real

@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import { sha256Hex } from "../../apps/server/src/platform/canonical-json.ts";
 import {
   commitsEntry,
@@ -22,7 +23,7 @@ function problemShape(body: Record<string, unknown>) {
   return stable;
 }
 
-Deno.test("rule previews hold tenant isolation, role limits and token scope", async (test) => {
+test("rule previews hold tenant isolation, role limits and token scope", async (test) => {
   const f = await openRepositoryRulesFixture();
   const { send, organizationAId, organizationBId } = f;
   const adminA = { cookie: f.cookies.adminA, organizationId: organizationAId };
@@ -108,7 +109,7 @@ Deno.test("rule previews hold tenant isolation, role limits and token scope", as
     const sameAsBaseline = async (label: string) =>
       assertEquals(await allTableCounts(f), baseline, label);
 
-    await test.step("a repository preview resolves against its own organization's rules only", async () => {
+    await test.test("a repository preview resolves against its own organization's rules only", async () => {
       const everything = JSON.stringify(
         await (await repoPreview(repoA.repositoryId, adminA, {
           overrides: {
@@ -175,7 +176,7 @@ Deno.test("rule previews hold tenant isolation, role limits and token scope", as
       ]);
     });
 
-    await test.step("a preview sees only its own organization's revision, rules and repositories", async () => {
+    await test.test("a preview sees only its own organization's revision, rules and repositories", async () => {
       const a = await orgPreview(organizationAId, adminA, {
         expectedRevision: 1,
         entries: [commitsEntry(true)],
@@ -226,7 +227,7 @@ Deno.test("rule previews hold tenant isolation, role limits and token scope", as
       assertEquals(stale.status, 412);
     });
 
-    await test.step("the organization preview answers a foreign or unknown organization identically", async () => {
+    await test.test("the organization preview answers a foreign or unknown organization identically", async () => {
       const foreign = await orgPreview(organizationAId, adminB);
       const unknown = await orgPreview(unknownOrganization, adminB);
       assertEquals(foreign.status, 404);
@@ -273,7 +274,7 @@ Deno.test("rule previews hold tenant isolation, role limits and token scope", as
       await sameAsBaseline("cross-tenant organization preview");
     });
 
-    await test.step("the repository preview answers foreign, unknown and archived repositories identically", async () => {
+    await test.test("the repository preview answers foreign, unknown and archived repositories identically", async () => {
       const shapes: unknown[] = [];
       for (
         const id of [
@@ -302,7 +303,7 @@ Deno.test("rule previews hold tenant isolation, role limits and token scope", as
       await sameAsBaseline("cross-tenant repository preview");
     });
 
-    await test.step("non-admin roles are refused like the neighbouring Admin read and learn nothing", async () => {
+    await test.test("non-admin roles are refused like the neighbouring Admin read and learn nothing", async () => {
       const cases: Array<[string, string]> = [
         ["developer", f.cookies.developerA],
         ["viewer", f.cookies.viewerA],
@@ -348,7 +349,7 @@ Deno.test("rule previews hold tenant isolation, role limits and token scope", as
       await sameAsBaseline("non-admin roles");
     });
 
-    await test.step("unauthenticated, cross-origin and header-less requests are refused", async () => {
+    await test.test("unauthenticated, cross-origin and header-less requests are refused", async () => {
       assertEquals(
         (await send("POST", previewOrganizationPath(organizationAId), {
           organizationId: organizationAId,
@@ -392,7 +393,7 @@ Deno.test("rule previews hold tenant isolation, role limits and token scope", as
       await sameAsBaseline("unauthenticated");
     });
 
-    await test.step("real access tokens: organization routes are browser-only, repository routes honor scope", async () => {
+    await test.test("real access tokens: organization routes are browser-only, repository routes honor scope", async () => {
       const mint = async (
         scopes: string[],
         principalId: string,
@@ -548,7 +549,7 @@ Deno.test("rule previews hold tenant isolation, role limits and token scope", as
       assertEquals(await allTableCounts(f), afterMint, "tokens");
     });
 
-    await test.step("a bot with only a repositoryProfiles.create grant cannot preview", async () => {
+    await test.test("a bot with only a repositoryProfiles.create grant cannot preview", async () => {
       const authorization = await f.createGrantOnlyBot();
       const response = await repoPreview(repoA.repositoryId, {
         organizationId: organizationAId,
@@ -566,7 +567,7 @@ Deno.test("rule previews hold tenant isolation, role limits and token scope", as
   }
 });
 
-Deno.test("rule previews reject smuggled, oversized and unstorable input before any work", async (test) => {
+test("rule previews reject smuggled, oversized and unstorable input before any work", async (test) => {
   const f = await openRepositoryRulesFixture();
   const { send, organizationAId, organizationBId } = f;
   const adminA = { cookie: f.cookies.adminA, organizationId: organizationAId };
@@ -588,7 +589,7 @@ Deno.test("rule previews reject smuggled, oversized and unstorable input before 
     const valid = { expectedRevision: 1, entries: [commitsEntry(true)] };
     const validRepo = { overrides: { entries: [] } };
 
-    await test.step("organization preview body is strict", async () => {
+    await test.test("organization preview body is strict", async () => {
       const bad: unknown[] = [
         { ...valid, revision: 9 },
         { ...valid, organizationId: organizationBId },
@@ -650,7 +651,7 @@ Deno.test("rule previews reject smuggled, oversized and unstorable input before 
       assertEquals(await allTableCounts(f), baseline);
     });
 
-    await test.step("free text the database cannot store is a 400 at the boundary", async () => {
+    await test.test("free text the database cannot store is a 400 at the boundary", async () => {
       for (
         const explanation of [
           "bad\u0000text",
@@ -668,7 +669,7 @@ Deno.test("rule previews reject smuggled, oversized and unstorable input before 
       assertEquals(await allTableCounts(f), baseline);
     });
 
-    await test.step("repository preview body is strict and its sample is bounded", async () => {
+    await test.test("repository preview body is strict and its sample is bounded", async () => {
       const bad: unknown[] = [
         {},
         { overrides: null },
@@ -730,7 +731,7 @@ Deno.test("rule previews reject smuggled, oversized and unstorable input before 
       assertEquals(await allTableCounts(f), baseline);
     });
 
-    await test.step("megabyte bodies are refused without work", async () => {
+    await test.test("megabyte bodies are refused without work", async () => {
       const huge = "x".repeat(1_100_000);
       for (
         const call of [
@@ -754,7 +755,7 @@ Deno.test("rule previews reject smuggled, oversized and unstorable input before 
       assertEquals(await allTableCounts(f), baseline);
     });
 
-    await test.step("adversarial sample text finishes quickly and is never reflected", async () => {
+    await test.test("adversarial sample text finishes quickly and is never reflected", async () => {
       const hostile = [
         "(".repeat(1900),
         "feat(" + "(".repeat(1900),
@@ -783,7 +784,7 @@ Deno.test("rule previews reject smuggled, oversized and unstorable input before 
       assertEquals(await allTableCounts(f), baseline);
     });
 
-    await test.step("an Idempotency-Key is neither required nor remembered", async () => {
+    await test.test("an Idempotency-Key is neither required nor remembered", async () => {
       const key = crypto.randomUUID();
       const first = await send("POST", orgPath, {
         ...adminA,

@@ -1,4 +1,10 @@
-import { assert, assertEquals, assertFalse, assertRejects } from "@std/assert";
+import { test } from "node:test";
+import {
+  assert,
+  assertEquals,
+  assertFalse,
+  assertRejects,
+} from "../helpers/assert.ts";
 import { workerActionOutputSchema } from "../../packages/contracts/src/contracts.ts";
 import { StandardError } from "../../packages/contracts/src/http.ts";
 import { openChecksFixture } from "../helpers/deterministic-checks/checks-fixture.ts";
@@ -18,7 +24,7 @@ registerFinalizerSecurityCases();
 // Phases 4 and 5 grow this file with the finalizer and end-to-end forgery
 // cases. Phase 1 holds the contract-level and read-boundary guarantees.
 
-Deno.test("a worker result carries structured observations only: output text and pass claims are rejected", () => {
+test("a worker result carries structured observations only: output text and pass claims are rejected", () => {
   const schema = workerActionOutputSchema("quality.check");
   const failed = observation({
     checkId: "unit",
@@ -50,7 +56,7 @@ Deno.test("a worker result carries structured observations only: output text and
   }
 });
 
-Deno.test("checks.list answers members with check read access and hides the run from everyone else", async () => {
+test("checks.list answers members with check read access and hides the run from everyone else", async () => {
   const checks = await openChecksFixture();
   try {
     const organizationId = checks.fixture.organizationId;

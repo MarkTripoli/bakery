@@ -1,4 +1,5 @@
-import { assertEquals, assertRejects } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals, assertRejects } from "../helpers/assert.ts";
 import { StandardError } from "../../packages/contracts/src/http.ts";
 import { withPgTransaction } from "../../apps/server/src/platform/database.ts";
 import { assertAnotherAdminRemains } from "../../apps/server/src/modules/auth/adapters/last-admin-postgres.ts";
@@ -16,7 +17,7 @@ async function membershipOf(
   return result.rows[0].id;
 }
 
-Deno.test("assertAnotherAdminRemains blocks the last system admin and no one else", async () => {
+test("assertAnotherAdminRemains blocks the last system admin and no one else", async () => {
   const f = await openInstallationFixture();
   try {
     const adminMembership = await membershipOf(f, f.adminId);

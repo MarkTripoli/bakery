@@ -1,4 +1,5 @@
-import { assert, assertEquals, assertNotEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals, assertNotEquals } from "../helpers/assert.ts";
 import {
   call,
   type Fixture,
@@ -99,7 +100,7 @@ async function expectRejected(
   assertEquals(body.result, undefined, "no tool result before dispatch");
 }
 
-Deno.test("tokens with a wrong audience, issuer, expiry, client, subject or signature are refused before dispatch", async () => {
+test("tokens with a wrong audience, issuer, expiry, client, subject or signature are refused before dispatch", async () => {
   const fixture = await openAuthFixture();
   const seeded = await seed(fixture, crypto.randomUUID(), false);
   const clientIds: string[] = [];
@@ -195,7 +196,7 @@ Deno.test("tokens with a wrong audience, issuer, expiry, client, subject or sign
   }
 });
 
-Deno.test("insufficient scope is a 403 challenge, never a tool result", async () => {
+test("insufficient scope is a 403 challenge, never a tool result", async () => {
   const fixture = await openAuthFixture();
   const seeded = await seed(fixture, crypto.randomUUID(), false);
   const clientIds: string[] = [];
@@ -228,7 +229,7 @@ Deno.test("insufficient scope is a 403 challenge, never a tool result", async ()
   }
 });
 
-Deno.test("MCP reflects live viewer reads and guest non-enumerating denial", async () => {
+test("MCP reflects live viewer reads and guest non-enumerating denial", async () => {
   const fixture = await openAuthFixture();
   const seeded = await seed(fixture, crypto.randomUUID(), false);
   const clientIds: string[] = [];
@@ -284,7 +285,7 @@ Deno.test("MCP reflects live viewer reads and guest non-enumerating denial", asy
   }
 });
 
-Deno.test("a browser session never authenticates the MCP endpoint and only bearer tokens do", async () => {
+test("a browser session never authenticates the MCP endpoint and only bearer tokens do", async () => {
   const fixture = await openAuthFixture();
   const seeded = await seed(fixture, crypto.randomUUID(), false);
   const clientIds: string[] = [];
@@ -375,7 +376,7 @@ Deno.test("a browser session never authenticates the MCP endpoint and only beare
   }
 });
 
-Deno.test("authorization needs PKCE S256, an exact redirect URI and the MCP resource", async () => {
+test("authorization needs PKCE S256, an exact redirect URI and the MCP resource", async () => {
   const fixture = await openAuthFixture();
   const seeded = await seed(fixture, crypto.randomUUID(), false);
   const clientIds: string[] = [];
@@ -508,7 +509,7 @@ Deno.test("authorization needs PKCE S256, an exact redirect URI and the MCP reso
   }
 });
 
-Deno.test("a pending-factor session reaches neither consent nor token issuance", async () => {
+test("a pending-factor session reaches neither consent nor token issuance", async () => {
   const fixture = await openAuthFixture();
   const seeded = await seed(fixture, crypto.randomUUID(), false);
   const clientIds: string[] = [];
@@ -574,7 +575,7 @@ Deno.test("a pending-factor session reaches neither consent nor token issuance",
   }
 });
 
-Deno.test("the session-to-JWT exchange is closed and no JWT header leaks from get-session", async () => {
+test("the session-to-JWT exchange is closed and no JWT header leaks from get-session", async () => {
   const fixture = await openAuthFixture();
   const seeded = await seed(fixture, crypto.randomUUID(), false);
   try {
@@ -604,7 +605,7 @@ Deno.test("the session-to-JWT exchange is closed and no JWT header leaks from ge
   }
 });
 
-Deno.test("signed-in people cannot create, change or delete OAuth clients or resources", async () => {
+test("signed-in people cannot create, change or delete OAuth clients or resources", async () => {
   const fixture = await openAuthFixture();
   const seeded = await seed(fixture, crypto.randomUUID(), true);
   const clientIds: string[] = [];
@@ -688,7 +689,7 @@ Deno.test("signed-in people cannot create, change or delete OAuth clients or res
   }
 });
 
-Deno.test("provider consent mutation is closed, so a delete attempt cannot revive an old token after re-consent", async () => {
+test("provider consent mutation is closed, so a delete attempt cannot revive an old token after re-consent", async () => {
   const fixture = await openAuthFixture();
   const seeded = await seed(fixture, crypto.randomUUID(), true);
   const clientIds: string[] = [];

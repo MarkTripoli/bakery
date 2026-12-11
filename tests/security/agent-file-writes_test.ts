@@ -12,7 +12,8 @@
  * - an agent cannot grant itself (or anyone) a folder.
  */
 
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import {
   claimAssignment,
   withWorkerFixture,
@@ -160,7 +161,7 @@ const file = (path: string, content = "agent bytes") => ({
   content: btoa(content),
 });
 
-Deno.test("an agent writes only under a granted folder, and each closed area refuses by name", () =>
+test("an agent writes only under a granted folder, and each closed area refuses by name", () =>
   withWorkerFixture(async (fixture) => {
     const writable = await json(
       await asPerson(fixture, "POST", "/v1/storage/folders", {
@@ -297,7 +298,7 @@ Deno.test("an agent writes only under a granted folder, and each closed area ref
     assertEquals(still.rows[0].trashed_at, null);
   }));
 
-Deno.test("a grant that expires or is revoked mid-step stops the very next write", () =>
+test("a grant that expires or is revoked mid-step stops the very next write", () =>
   withWorkerFixture(async (fixture) => {
     const folder = await json(
       await asPerson(fixture, "POST", "/v1/storage/folders", {
@@ -369,7 +370,7 @@ Deno.test("a grant that expires or is revoked mid-step stops the very next write
     assertEquals(written.rows[0].n, "1");
   }));
 
-Deno.test("an agent cannot grant itself a folder, and a grant never reaches the library, trash or another member", () =>
+test("an agent cannot grant itself a folder, and a grant never reaches the library, trash or another member", () =>
   withWorkerFixture(async (fixture) => {
     const folder = await json(
       await asPerson(fixture, "POST", "/v1/storage/folders", {
@@ -446,7 +447,7 @@ function asToken(
 // The storage routes take browser sessions only, so a token never reaches the
 // grant handlers; the handlers' own person check is pinned in
 // tests/unit/agent-file-grants-person_test.ts.
-Deno.test("an Admin's access token cannot grant or revoke a folder: only a person can", () =>
+test("an Admin's access token cannot grant or revoke a folder: only a person can", () =>
   withWorkerFixture(async (fixture) => {
     const folder = await json(
       await asPerson(fixture, "POST", "/v1/storage/folders", {

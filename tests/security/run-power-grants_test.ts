@@ -1,4 +1,5 @@
-import { assertEquals, assertNotEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals, assertNotEquals } from "../helpers/assert.ts";
 import { cleanupAuthFixture } from "../helpers/auth.ts";
 import { openSocketFixture } from "../helpers/events-socket.ts";
 import {
@@ -83,7 +84,7 @@ async function open() {
   };
 }
 
-Deno.test("before a request the guest cannot read or decide the approval", async () => {
+test("before a request the guest cannot read or decide the approval", async () => {
   const o = await open();
   try {
     assertEquals(
@@ -96,7 +97,7 @@ Deno.test("before a request the guest cannot read or decide the approval", async
   }
 });
 
-Deno.test("an approve power reaches exactly its one approval", async () => {
+test("an approve power reaches exactly its one approval", async () => {
   const o = await open();
   try {
     const made = await o.ask("approve", o.approval);
@@ -131,7 +132,7 @@ Deno.test("an approve power reaches exactly its one approval", async () => {
   }
 });
 
-Deno.test("an approve power is not an answer power, and cannot undo an approval", async () => {
+test("an approve power is not an answer power, and cannot undo an approval", async () => {
   const o = await open();
   try {
     assertEquals((await o.ask("approve", o.approval)).status, 201);
@@ -165,7 +166,7 @@ Deno.test("an approve power is not an answer power, and cannot undo an approval"
   }
 });
 
-Deno.test("a decision spends the power: the same approval cannot be decided again", async () => {
+test("a decision spends the power: the same approval cannot be decided again", async () => {
   const o = await open();
   try {
     assertEquals((await o.ask("approve", o.approval)).status, 201);
@@ -188,7 +189,7 @@ Deno.test("a decision spends the power: the same approval cannot be decided agai
   }
 });
 
-Deno.test("an expired power is no power, and so is a withdrawn one", async () => {
+test("an expired power is no power, and so is a withdrawn one", async () => {
   const o = await open();
   try {
     const made = await o.ask("approve", o.approval);
@@ -234,7 +235,7 @@ Deno.test("an expired power is no power, and so is a withdrawn one", async () =>
   }
 });
 
-Deno.test("an answer power reaches exactly its one question", async () => {
+test("an answer power reaches exactly its one question", async () => {
   const o = await open();
   try {
     const other = await seedQuestion(o.fixture, o.run, [
@@ -274,7 +275,7 @@ Deno.test("an answer power reaches exactly its one question", async () => {
   }
 });
 
-Deno.test("a power granted for the other kind of row is no power", async () => {
+test("a power granted for the other kind of row is no power", async () => {
   const o = await open();
   try {
     // Hand-built grants that the request route would never write: an answer
@@ -320,7 +321,7 @@ Deno.test("a power granted for the other kind of row is no power", async () => {
   }
 });
 
-Deno.test("a developer outside the named audience still cannot read or decide a private approval", async () => {
+test("a developer outside the named audience still cannot read or decide a private approval", async () => {
   const o = await open();
   try {
     // The audience check is the second wall: a developer passes the gate, so
@@ -349,7 +350,7 @@ Deno.test("a developer outside the named audience still cannot read or decide a 
   }
 });
 
-Deno.test("a person hands on only a decision they could make themselves, never one they were handed", async () => {
+test("a person hands on only a decision they could make themselves, never one they were handed", async () => {
   const o = await open();
   const bystander = await addMember(o.fixture, "Bystander", "developer");
   try {
@@ -422,7 +423,7 @@ Deno.test("a person hands on only a decision they could make themselves, never o
   }
 });
 
-Deno.test("an expired request can be asked again, and the new power works", async () => {
+test("an expired request can be asked again, and the new power works", async () => {
   const o = await open();
   try {
     const first = await o.ask("approve", o.approval);

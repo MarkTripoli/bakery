@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import {
   adminRequest,
   closeWorkerScope,
@@ -7,7 +8,7 @@ import {
 } from "../helpers/worker-execution.ts";
 import { withWorkerFixture } from "../helpers/worker-execution/scenarios.ts";
 
-Deno.test("a machine's work is readable only with worker:read in its own organization (#70)", () =>
+test("a machine's work is readable only with worker:read in its own organization (#70)", () =>
   withWorkerFixture(async (fixture) => {
     const worker = await registeredWorker(fixture, {
       name: "work-read-security-worker",

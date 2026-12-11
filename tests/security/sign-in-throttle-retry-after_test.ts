@@ -1,4 +1,5 @@
-import { assert, assertEquals, assertMatch } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals, assertMatch } from "../helpers/assert.ts";
 import {
   authRequest,
   authTestOrigin,
@@ -35,7 +36,7 @@ async function clear(fixture: Fixture) {
   );
 }
 
-Deno.test("sign-in throttle answers 429 with an integer X-Retry-After inside the window", async () => {
+test("sign-in throttle answers 429 with an integer X-Retry-After inside the window", async () => {
   const fixture = await openAuthFixture();
   try {
     await clear(fixture);
@@ -73,7 +74,7 @@ Deno.test("sign-in throttle answers 429 with an integer X-Retry-After inside the
   }
 });
 
-Deno.test("rateLimit.lastRequest is a number-returning column", async () => {
+test("rateLimit.lastRequest is a number-returning column", async () => {
   const fixture = await openAuthFixture();
   try {
     const column = await fixture.pgDatabase.query<{ data_type: string }>(
@@ -87,7 +88,7 @@ Deno.test("rateLimit.lastRequest is a number-returning column", async () => {
   }
 });
 
-Deno.test("an expired window resets and a live 60 s bucket survives the prune", async () => {
+test("an expired window resets and a live 60 s bucket survives the prune", async () => {
   const fixture = await openAuthFixture();
   try {
     await clear(fixture);

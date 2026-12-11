@@ -1,8 +1,9 @@
-import { assert, assertEquals, assertRejects } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals, assertRejects } from "../helpers/assert.ts";
 import { openSecretsFixture } from "../helpers/secrets.ts";
 import { readFile, rm, writeFile } from "node:fs/promises";
 
-Deno.test("denied scope key provider canary and changed live authority fail closed without facts", async () => {
+test("denied scope key provider canary and changed live authority fail closed without facts", async () => {
   const f = await openSecretsFixture();
   try {
     const value = crypto.randomUUID();
@@ -227,7 +228,7 @@ Deno.test("denied scope key provider canary and changed live authority fail clos
   }
 });
 
-Deno.test("rotation replay rechecks live application authority in both passes", async () => {
+test("rotation replay rechecks live application authority in both passes", async () => {
   const f = await openSecretsFixture();
   try {
     const secret = await f.client.actions["secrets.create"]({
@@ -339,7 +340,7 @@ Deno.test("rotation replay rechecks live application authority in both passes", 
   }
 });
 
-Deno.test("revoke denies scope and lost authority before replay, rolls back failed facts and leaks no material", async () => {
+test("revoke denies scope and lost authority before replay, rolls back failed facts and leaks no material", async () => {
   const f = await openSecretsFixture();
   try {
     const value = crypto.randomUUID();

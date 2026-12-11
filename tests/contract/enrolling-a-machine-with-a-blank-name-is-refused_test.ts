@@ -1,8 +1,9 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import { enrollWorker } from "../helpers/worker-execution.ts";
 import { withWorkerFixture } from "../helpers/worker-execution/scenarios.ts";
 
-Deno.test("enrolling a machine with a blank name is refused on the name field", () =>
+test("enrolling a machine with a blank name is refused on the name field", () =>
   withWorkerFixture(async (fixture) => {
     for (const blank of ["", "   "]) {
       const refused = await enrollWorker(fixture, { name: blank });

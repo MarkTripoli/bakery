@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import { parseTrustedProxyCidrs } from "../../packages/config/src/env.ts";
 import { mainRouter } from "../../apps/server/src/main.ts";
 import { authRequest, openAuthFixture } from "../helpers/auth.ts";
@@ -77,7 +78,7 @@ async function clearKeys(fixture: Fixture, addresses: string[]) {
 
 const involved = [clientA, clientB, spoofed, trustedPeer, untrustedPeer];
 
-Deno.test("a trusted proxy peer gives each forwarded client its own rate-limit key", async () => {
+test("a trusted proxy peer gives each forwarded client its own rate-limit key", async () => {
   const fixture = await openAuthFixture();
   try {
     await clearKeys(fixture, involved);
@@ -110,7 +111,7 @@ Deno.test("a trusted proxy peer gives each forwarded client its own rate-limit k
   }
 });
 
-Deno.test("without the setting every request keys on the connection address", async () => {
+test("without the setting every request keys on the connection address", async () => {
   const fixture = await openAuthFixture();
   try {
     await clearKeys(fixture, involved);
@@ -127,7 +128,7 @@ Deno.test("without the setting every request keys on the connection address", as
   }
 });
 
-Deno.test("an untrusted peer cannot choose its key with X-Forwarded-For", async () => {
+test("an untrusted peer cannot choose its key with X-Forwarded-For", async () => {
   const fixture = await openAuthFixture();
   try {
     await clearKeys(fixture, involved);
@@ -144,7 +145,7 @@ Deno.test("an untrusted peer cannot choose its key with X-Forwarded-For", async 
   }
 });
 
-Deno.test("a forged leftmost X-Forwarded-For entry does not change the key", async () => {
+test("a forged leftmost X-Forwarded-For entry does not change the key", async () => {
   const fixture = await openAuthFixture();
   try {
     await clearKeys(fixture, involved);
@@ -163,7 +164,7 @@ Deno.test("a forged leftmost X-Forwarded-For entry does not change the key", asy
   }
 });
 
-Deno.test("a malformed chain from a trusted peer fails closed onto the peer key", async () => {
+test("a malformed chain from a trusted peer fails closed onto the peer key", async () => {
   const fixture = await openAuthFixture();
   try {
     await clearKeys(fixture, involved);

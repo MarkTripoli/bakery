@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import {
   asCookie,
   type Fixture,
@@ -42,7 +43,7 @@ async function untouched(
   assertEquals(await snapshotOf(fixture, installId), null);
 }
 
-Deno.test("a Developer cannot move, approve for or restore an organization install", () =>
+test("a Developer cannot move, approve for or restore an organization install", () =>
   withPluginFixture(async (fixture, store) => {
     const first = await installFirst(fixture, store);
     const wider = await publishVersion(
@@ -74,7 +75,7 @@ Deno.test("a Developer cannot move, approve for or restore an organization insta
     await untouched(fixture, first.installId, first.versionId);
   }));
 
-Deno.test("an Admin who is not the owner cannot move or restore a personal install, and learns nothing about it", () =>
+test("an Admin who is not the owner cannot move or restore a personal install, and learns nothing about it", () =>
   withPluginFixture(async (fixture, store) => {
     // The owner is the fixture's admin; the colleague has Admin too.
     const first = await installFirst(fixture, store, manifestOf(), "personal");
@@ -101,7 +102,7 @@ Deno.test("an Admin who is not the owner cannot move or restore a personal insta
     await untouched(fixture, first.installId, first.versionId);
   }));
 
-Deno.test("another organization cannot move an install it does not own", () =>
+test("another organization cannot move an install it does not own", () =>
   withPluginFixture(async (fixture, store) => {
     const first = await installFirst(fixture, store);
     const wider = await publishVersion(
@@ -150,7 +151,7 @@ function fetchAs(
   ));
 }
 
-Deno.test("an approved move of a disabled install gives it no authority", () =>
+test("an approved move of a disabled install gives it no authority", () =>
   withPluginFixture(async (fixture, store) => {
     const first = await installFirst(fixture, store);
     await moveInstall(fixture, first.installId, { status: "disabled" });
@@ -172,7 +173,7 @@ Deno.test("an approved move of a disabled install gives it no authority", () =>
     assertEquals(await grantsOf(fixture, first.installId), []);
   }));
 
-Deno.test("restoring a personal install's state keeps every row with its owner", () =>
+test("restoring a personal install's state keeps every row with its owner", () =>
   withPluginFixture(async (fixture, store) => {
     const first = await installFirst(fixture, store, manifestOf(), "personal");
     await writeState(fixture, first.installId, {

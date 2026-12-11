@@ -1,5 +1,6 @@
+import { test } from "node:test";
 import { createPrivateFixtureSymlink } from "../helpers/private-symlink-fixture.ts";
-import { assertEquals } from "@std/assert";
+import { assertEquals } from "../helpers/assert.ts";
 import { basename } from "node:path";
 import {
   deriveSkillVersionId,
@@ -19,7 +20,7 @@ import { lstat, readFile, rename, rm, writeFile } from "node:fs/promises";
 import process from "node:process";
 import { isNotFound } from "@bakery/config/process";
 
-Deno.test("authenticated publication rejects hostile callers and bundle boundaries without metadata", async () => {
+test("authenticated publication rejects hostile callers and bundle boundaries without metadata", async () => {
   const root = await makeTempDir({
     prefix: "bakery-277-phase3-security-",
   });
@@ -160,7 +161,7 @@ Deno.test("authenticated publication rejects hostile callers and bundle boundari
 });
 
 for (const swap of ["before-link", "after-link"] as const) {
-  Deno.test(`publication rejects an actual parent symlink swap ${swap}`, async () => {
+  test(`publication rejects an actual parent symlink swap ${swap}`, async () => {
     const root = await makeTempDir({ prefix: `bakery-277-${swap}-` });
     const external = await makeTempDir({
       prefix: `bakery-277-${swap}-outside-`,

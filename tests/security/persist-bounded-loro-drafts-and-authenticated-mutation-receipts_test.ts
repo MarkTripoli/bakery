@@ -1,4 +1,5 @@
-import { assert, assertEquals, assertRejects } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals, assertRejects } from "../helpers/assert.ts";
 import { LoroDoc } from "loro-crdt";
 import {
   createDraftIsolation,
@@ -789,7 +790,7 @@ async function directNamespacePrerequisiteDiagnostic(
   };
 }
 
-Deno.test("namespace policy boundary observation is bounded and redacted", async () => {
+test("namespace policy boundary observation is bounded and redacted", async () => {
   const encode = (value: string): BoundedPolicyRead => ({
     status: "observed",
     output: { output: new TextEncoder().encode(value), overflow: false },
@@ -926,7 +927,7 @@ Deno.test("namespace policy boundary observation is bounded and redacted", async
   assert(!JSON.stringify(timedOut).includes("PRIVATE_TOKEN"));
 });
 
-Deno.test("direct namespace prerequisite diagnostic is bounded and enum-only", async () => {
+test("direct namespace prerequisite diagnostic is bounded and enum-only", async () => {
   const directory = await Deno.makeTempDir({ prefix: "bakery-unshare-probe-" });
   const unsharePath = `${directory}/unshare`;
   await Deno.writeTextFile(
@@ -995,7 +996,7 @@ esac
   }
 });
 
-Deno.test("direct namespace prerequisite diagnostic fails closed", async () => {
+test("direct namespace prerequisite diagnostic fails closed", async () => {
   const startup = new DraftIsolationError(
     "unavailable",
     "WORKER_STARTUP_FAILED",
@@ -1076,7 +1077,7 @@ Deno.test("direct namespace prerequisite diagnostic fails closed", async () => {
   }
 });
 
-Deno.test("pre-READY startup diagnostics are bounded, allowlisted, and reaped", async () => {
+test("pre-READY startup diagnostics are bounded, allowlisted, and reaped", async () => {
   const hostile = "PRIVATE_TOKEN=do-not-emit /home/runner/private-worker.ts";
   const fixtures = [
     {
@@ -1130,7 +1131,7 @@ Deno.test("pre-READY startup diagnostics are bounded, allowlisted, and reaped", 
   }
 });
 
-Deno.test("retained boundary cleanup reaps success and reports failure", async () => {
+test("retained boundary cleanup reaps success and reports failure", async () => {
   const successful = await fakeDraftBoundary(`
 while [ "$#" -gt 0 ] && [ "$1" != "--property=InaccessiblePaths=/var/tmp" ]; do
   shift
@@ -1175,7 +1176,7 @@ exec "$@"`);
   }
 });
 
-Deno.test("missing systemd executables report host isolation unavailable", async () => {
+test("missing systemd executables report host isolation unavailable", async () => {
   const boundary = await fakeDraftBoundary("exit 0");
   const directory = new URL(".", `file://${boundary.systemdRunPath}`).pathname;
   try {
@@ -1248,7 +1249,7 @@ exec "$@"`,
   }
 });
 
-Deno.test("present launcher still completes an edit and a non-executable one keeps its startup code", async () => {
+test("present launcher still completes an edit and a non-executable one keeps its startup code", async () => {
   const boundary = await fakeDraftBoundary(`
 while [ "$#" -gt 0 ] && [ "$1" != "--property=InaccessiblePaths=/var/tmp" ]; do
   shift
@@ -1277,7 +1278,7 @@ exec "$@"`);
   }
 });
 
-Deno.test("namespace failure observes only fixed bounded prerequisites", async () => {
+test("namespace failure observes only fixed bounded prerequisites", async () => {
   const versionFingerprint = async (value: string) => {
     const digest = new Uint8Array(
       await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value)),
@@ -1661,7 +1662,7 @@ Deno.test("namespace failure observes only fixed bounded prerequisites", async (
   }
 });
 
-Deno.test("namespace diagnostics cover fixed Linux errno and systemd stage variants", async () => {
+test("namespace diagnostics cover fixed Linux errno and systemd stage variants", async () => {
   const errnos = [
     ["Argument list too long", "E2BIG", "failed"],
     ["Permission denied", "EACCES", "denied"],
@@ -1795,7 +1796,7 @@ Deno.test("namespace diagnostics cover fixed Linux errno and systemd stage varia
   }
 });
 
-Deno.test("namespace journal accepts only the generated unit prefix", async () => {
+test("namespace journal accepts only the generated unit prefix", async () => {
   const uuid = "00000000-0000-0000-0000-000000000000";
   const unit = `bakery-draft-${uuid}.service`;
   const message = "Failed to set up user namespacing: Invalid argument";
@@ -1861,7 +1862,7 @@ exit 3`,
   }
 });
 
-Deno.test("namespace journal rejects other-unit and embedded stage markers", async () => {
+test("namespace journal rejects other-unit and embedded stage markers", async () => {
   const message = "Failed to set up user namespacing: Invalid argument";
   const otherUnit = "bakery-draft-00000000-0000-0000-0000-000000000000.service";
   const fixtures = [
@@ -1939,7 +1940,7 @@ exit 3`,
   }
 });
 
-Deno.test("namespace diagnostics classify unmatched output without exposing it", async () => {
+test("namespace diagnostics classify unmatched output without exposing it", async () => {
   const fixedStagePrefixes = [
     "Failed to apply namespace restrictions: ",
     "Failed to fork child into new pid namespace: ",
@@ -2061,7 +2062,7 @@ Deno.test("namespace diagnostics classify unmatched output without exposing it",
   }
 });
 
-Deno.test("namespace failure falls back to the owned bounded journal before cleanup", async () => {
+test("namespace failure falls back to the owned bounded journal before cleanup", async () => {
   const bytes = (value: string) => new TextEncoder().encode(value).byteLength;
   const statusOutput = "PRIVATE_TOKEN=status-secret /private/status-worker\n";
   const probe = expectedNamespaceProbe;
@@ -2213,7 +2214,7 @@ Deno.test("namespace failure falls back to the owned bounded journal before clea
   }
 });
 
-Deno.test("namespace journal fallback fails closed when executable is missing or denied", async () => {
+test("namespace journal fallback fails closed when executable is missing or denied", async () => {
   for (const unavailable of ["missing", "denied"] as const) {
     const boundary = await fakeDraftBoundary("exit 226", {
       namespaceStatus: "printf '%s\\n' 'no namespace match'; exit 3",
@@ -2278,7 +2279,7 @@ Deno.test("namespace journal fallback fails closed when executable is missing or
   }
 });
 
-Deno.test("real isolated adapter rejects malformed, oversized, wrong-root, and pending bytes", async () => {
+test("real isolated adapter rejects malformed, oversized, wrong-root, and pending bytes", async () => {
   const isolation = createDraftIsolation();
   const { initial, input } = await validEditInput();
   await assertRejects(
@@ -2324,7 +2325,7 @@ Deno.test("real isolated adapter rejects malformed, oversized, wrong-root, and p
   );
 });
 
-Deno.test("worker start-up does not spend the work budget: a slow start still completes", async () => {
+test("worker start-up does not spend the work budget: a slow start still completes", async () => {
   // Start-up happens before any client bytes reach the worker, and on a busy
   // host a cold Deno start alone can take over a second. Only the work after
   // READY is metered against workerRuntimeMs.
@@ -2338,7 +2339,7 @@ Deno.test("worker start-up does not spend the work budget: a slow start still co
   assertEquals(candidate.text, "slow start");
 });
 
-Deno.test("a start-up longer than the systemd backstop's work term still completes", async () => {
+test("a start-up longer than the systemd backstop's work term still completes", async () => {
   // systemd's RuntimeMaxSec must cover the start-up budget too: a backstop
   // sized from the work term alone (2 s) would kill this 3 s start before
   // READY, even though the parent's 5 s start-up deadline allows it.
@@ -2352,7 +2353,7 @@ Deno.test("a start-up longer than the systemd backstop's work term still complet
   assertEquals(candidate.text, "slow start");
 });
 
-Deno.test("a worker that never becomes ready times out at the start-up deadline", async () => {
+test("a worker that never becomes ready times out at the start-up deadline", async () => {
   const isolation = createDraftIsolation({
     workerPath: new URL(
       "../fixtures/draft-workers/never-ready.ts",
@@ -2369,7 +2370,7 @@ Deno.test("a worker that never becomes ready times out at the start-up deadline"
   assert(performance.now() - started < 3_000, "start-up deadline not applied");
 });
 
-Deno.test("timeout, memory pressure, trap, and protocol overflow kill and reap boundaries", async () => {
+test("timeout, memory pressure, trap, and protocol overflow kill and reap boundaries", async () => {
   const fixtures = [
     ["timeout.ts", "timeout"],
     ["memory.ts", "unavailable"],
@@ -2465,7 +2466,7 @@ async function cleanup(fixture: DraftFixture): Promise<void> {
   }
 }
 
-Deno.test("forged authority, cross-organization scope, and wrong live task expose no draft bytes", async () => {
+test("forged authority, cross-organization scope, and wrong live task expose no draft bytes", async () => {
   const fixture = await openDraftFixture();
   const foreignOrganizationId = crypto.randomUUID();
   const now = new Date();
@@ -2557,7 +2558,7 @@ Deno.test("forged authority, cross-organization scope, and wrong live task expos
   }
 });
 
-Deno.test("revocation between preparation and commit discards the isolated candidate", async () => {
+test("revocation between preparation and commit discards the isolated candidate", async () => {
   const real = createDraftIsolation();
   let revoke = false;
   const isolation: DraftIsolation = {
@@ -2619,7 +2620,7 @@ Deno.test("revocation between preparation and commit discards the isolated candi
   }
 });
 
-Deno.test("routes answer 503 when host isolation is missing and readiness stays healthy", async () => {
+test("routes answer 503 when host isolation is missing and readiness stays healthy", async () => {
   const boundary = await fakeDraftBoundary(`
 while [ "$#" -gt 0 ] && [ "$1" != "--property=InaccessiblePaths=/var/tmp" ]; do
   shift

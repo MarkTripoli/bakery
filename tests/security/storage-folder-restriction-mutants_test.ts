@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import { makeTempDir } from "../helpers/temp.ts";
 import { readFile, rm, writeFile } from "node:fs/promises";
 
@@ -181,7 +182,7 @@ async function load(source: string): Promise<Rules> {
   }
 }
 
-Deno.test("the access rules pass every guarantee as written", async () => {
+test("the access rules pass every guarantee as written", async () => {
   const rules = await load(
     await readFile(new URL("folder-access.ts", ROOT), "utf8"),
   );
@@ -189,7 +190,7 @@ Deno.test("the access rules pass every guarantee as written", async () => {
 });
 
 for (const mutant of MUTANTS) {
-  Deno.test(`mutant is caught: ${mutant.name}`, async () => {
+  test(`mutant is caught: ${mutant.name}`, async () => {
     const source = await readFile(new URL("folder-access.ts", ROOT), "utf8");
     assertEquals(
       source.includes(mutant.from),
@@ -206,7 +207,7 @@ for (const mutant of MUTANTS) {
   });
 }
 
-Deno.test("the store answers 'not found', never a refusal, once the view check fails", async () => {
+test("the store answers 'not found', never a refusal, once the view check fails", async () => {
   for (const file of ["storage-working-areas.ts", "storage-reads.ts"]) {
     const source = await readFile(new URL(file, ROOT), "utf8");
     const checks = [...source.matchAll(/!\(\s*await mayViewAt\(/g)];

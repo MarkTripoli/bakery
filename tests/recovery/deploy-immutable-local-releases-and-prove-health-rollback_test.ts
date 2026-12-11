@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import { mkdir, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import {
@@ -69,7 +70,7 @@ const pointerPath = (root: string) => join(root, "current.json");
 const readJson = async (path: string) =>
   JSON.parse(await readFile(path, "utf8"));
 
-Deno.test("a crash after the journal and before the switch reads back as failed, not unknown (#43 AC2)", async () => {
+test("a crash after the journal and before the switch reads back as failed, not unknown (#43 AC2)", async () => {
   const w = await world();
   try {
     const first = await prepared(w.target, SHA_A);
@@ -100,7 +101,7 @@ Deno.test("a crash after the journal and before the switch reads back as failed,
   }
 });
 
-Deno.test("a crash after the switch and before the record reads back as applied (#43 AC2)", async () => {
+test("a crash after the switch and before the record reads back as applied (#43 AC2)", async () => {
   const w = await world();
   try {
     const release = await prepared(w.target, SHA_A);
@@ -123,7 +124,7 @@ Deno.test("a crash after the switch and before the record reads back as applied 
   }
 });
 
-Deno.test("a key the target never saw reads back as failed with nothing recorded (#43 AC2)", async () => {
+test("a key the target never saw reads back as failed with nothing recorded (#43 AC2)", async () => {
   const w = await world();
   try {
     const read = await w.target.status({ effectKey: "lost-before-arrival" });
@@ -137,7 +138,7 @@ Deno.test("a key the target never saw reads back as failed with nothing recorded
   }
 });
 
-Deno.test("a rollback cut before the switch reads back failed, after it reads back rolled back, and repeating it never switches twice (#43 AC2)", async () => {
+test("a rollback cut before the switch reads back failed, after it reads back rolled back, and repeating it never switches twice (#43 AC2)", async () => {
   const w = await world();
   try {
     const first = await prepared(w.target, SHA_A);
@@ -200,7 +201,7 @@ Deno.test("a rollback cut before the switch reads back failed, after it reads ba
   }
 });
 
-Deno.test("a rollback cut after the switch answers the same by status and by its repeated key (#43 AC2)", async () => {
+test("a rollback cut after the switch answers the same by status and by its repeated key (#43 AC2)", async () => {
   const w = await world();
   try {
     const first = await prepared(w.target, SHA_A);

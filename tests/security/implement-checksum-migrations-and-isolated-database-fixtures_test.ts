@@ -1,5 +1,6 @@
+import { test } from "node:test";
 import { bakeryDataMigrations } from "../../apps/server/src/data-migrations.ts";
-import { assert, assertEquals, assertRejects } from "@std/assert";
+import { assert, assertEquals, assertRejects } from "../helpers/assert.ts";
 import {
   assertApplicationDatabase,
   closeDatabase,
@@ -53,7 +54,7 @@ const unexpectedLedgerWriter = `bakery_ledger_${
   crypto.randomUUID().replaceAll("-", "")
 }`;
 const unexpectedLedgerWriterIdentifier = `"${unexpectedLedgerWriter}"`;
-Deno.test("database fixture boundary is fail closed", async () => {
+test("database fixture boundary is fail closed", async () => {
   const db = openDatabase(url);
   const authDb = openPgDatabase(url);
   const app = openDatabase(appUrl);

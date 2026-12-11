@@ -1,11 +1,12 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import { spawnSync } from "node:child_process";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { nodeBinary } from "../helpers/exec-broker.ts";
 
-Deno.test("run-main.sh exits 70 when the broker cannot start", () => {
+test("run-main.sh exits 70 when the broker cannot start", () => {
   const scratch = mkdtempSync(join(tmpdir(), "bakery-broker-fail-"));
   try {
     const fake = join(scratch, "node");

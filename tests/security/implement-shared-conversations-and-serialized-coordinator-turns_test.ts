@@ -1,4 +1,5 @@
-import { assert, assertEquals, assertThrows } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals, assertThrows } from "../helpers/assert.ts";
 import { openAuthFixture } from "../helpers/auth.ts";
 import {
   call,
@@ -25,7 +26,7 @@ async function withFixture(work: (fixture: Fixture) => Promise<void>) {
   }
 }
 
-Deno.test("a foreign tenant cannot read, list or cancel another tenant's conversations and turns", () =>
+test("a foreign tenant cannot read, list or cancel another tenant's conversations and turns", () =>
   withFixture(async (fixture) => {
     const owner = await seedOrganization(fixture, "owner");
     const foreign = await seedOrganization(fixture, "foreign");
@@ -76,7 +77,7 @@ Deno.test("a foreign tenant cannot read, list or cancel another tenant's convers
     assertEquals(state.rows[0].status, "queued");
   }));
 
-Deno.test("viewers cannot create or edit conversations or cancel turns", () =>
+test("viewers cannot create or edit conversations or cancel turns", () =>
   withFixture(async (fixture) => {
     const owner = await seedOrganization(fixture, "ro", { role: "viewer" });
     const created = await call(fixture, owner, "/v1/conversations", {
@@ -113,7 +114,7 @@ Deno.test("viewers cannot create or edit conversations or cancel turns", () =>
     assertEquals(read.status, 200);
   }));
 
-Deno.test("the application role can move turns through lifecycle columns only", () =>
+test("the application role can move turns through lifecycle columns only", () =>
   withFixture(async (fixture) => {
     const seed = await seedOrganization(fixture, "grants");
     await sendMessage(fixture, seed, "agent_request", "grants");
@@ -146,7 +147,7 @@ Deno.test("the application role can move turns through lifecycle columns only", 
     }
   }));
 
-Deno.test("the scripted coordinator is honored only in the test environment", () => {
+test("the scripted coordinator is honored only in the test environment", () => {
   const script = { [SCRIPTED_COORDINATOR_DIR_ENV]: "/tmp/scripted" };
   for (const environment of ["development", "production", undefined]) {
     assertThrows(
@@ -180,7 +181,7 @@ Deno.test("the scripted coordinator is honored only in the test environment", ()
   );
 });
 
-Deno.test("executor selection: production with a database uses the worker, test and bare stacks stay unavailable, bogus values throw", async () => {
+test("executor selection: production with a database uses the worker, test and bare stacks stay unavailable, bogus values throw", async () => {
   const fixture = await openAuthFixture();
   try {
     const deps = { database: fixture.runtimePgDatabase };

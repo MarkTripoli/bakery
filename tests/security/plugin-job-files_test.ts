@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import {
   call,
   type Fixture,
@@ -133,7 +134,7 @@ async function refused(response: Response, reason: string) {
   assert(text.includes(reason), `expected ${reason} in ${text}`);
 }
 
-Deno.test("a leased job is handed the files of its install's bundle, and the entry it was admitted with", () =>
+test("a leased job is handed the files of its install's bundle, and the entry it was admitted with", () =>
   withPluginFixture(async (fixture, store) => {
     const { worker, assignment } = await setup(fixture, store);
     const response = await files(fixture, worker, assignment);
@@ -150,7 +151,7 @@ Deno.test("a leased job is handed the files of its install's bundle, and the ent
     assertEquals(byPath.get("lib/util.js"), "export const x = 1;\n");
   }));
 
-Deno.test("a worker without the lease, the fence or the session is refused", () =>
+test("a worker without the lease, the fence or the session is refused", () =>
   withPluginFixture(async (fixture, store) => {
     const { worker, assignment } = await setup(fixture, store);
     for (
@@ -170,7 +171,7 @@ Deno.test("a worker without the lease, the fence or the session is refused", () 
     assertEquals(await problemCode(stolen), "LEASE_FENCED");
   }));
 
-Deno.test("an install that is off, ungranted or missing its entry gets no code", () =>
+test("an install that is off, ungranted or missing its entry gets no code", () =>
   withPluginFixture(async (fixture, store) => {
     const off = await setup(fixture, store);
     const turnedOff = await call(
@@ -185,7 +186,7 @@ Deno.test("an install that is off, ungranted or missing its entry gets no code",
     );
   }));
 
-Deno.test("an install whose manifest never asked for jobs.schedule gets no code", () =>
+test("an install whose manifest never asked for jobs.schedule gets no code", () =>
   withPluginFixture(async (fixture, store) => {
     const { worker, assignment } = await setup(fixture, store, {
       capabilities: ["state.read"],
@@ -196,7 +197,7 @@ Deno.test("an install whose manifest never asked for jobs.schedule gets no code"
     );
   }));
 
-Deno.test("an entry the bundle does not contain gets no code", () =>
+test("an entry the bundle does not contain gets no code", () =>
   withPluginFixture(async (fixture, store) => {
     const { worker, assignment } = await setup(fixture, store, {
       entry: "jobs/missing.js",
@@ -207,7 +208,7 @@ Deno.test("an entry the bundle does not contain gets no code", () =>
     );
   }));
 
-Deno.test("a job that names a version of its install's package is handed that version's code, not the install's", () =>
+test("a job that names a version of its install's package is handed that version's code, not the install's", () =>
   withPluginFixture(async (fixture, store) => {
     const { installId, worker, assignment, published } = await setup(
       fixture,
@@ -234,7 +235,7 @@ Deno.test("a job that names a version of its install's package is handed that ve
     assertEquals(row.rows[0].plugin_version_id, published.versionId);
   }));
 
-Deno.test("a job that names a version of another package, or none, is handed no code", () =>
+test("a job that names a version of another package, or none, is handed no code", () =>
   withPluginFixture(async (fixture, store) => {
     const { worker, assignment } = await setup(fixture, store);
     const elsewhere = await publishWithPages(
@@ -253,7 +254,7 @@ Deno.test("a job that names a version of another package, or none, is handed no 
     }
   }));
 
-Deno.test("a job that names an unpublished version of its own package is handed no code", () =>
+test("a job that names an unpublished version of its own package is handed no code", () =>
   withPluginFixture(async (fixture, store) => {
     const { worker, assignment, published } = await setup(fixture, store);
     const draft = await publishWithPages(
@@ -276,7 +277,7 @@ Deno.test("a job that names an unpublished version of its own package is handed 
     );
   }));
 
-Deno.test("a job that names no version is refused, not served the install's current one", () =>
+test("a job that names no version is refused, not served the install's current one", () =>
   withPluginFixture(async (fixture, store) => {
     const { worker, assignment, published } = await setup(fixture, store);
     await fixture.pgDatabase.query(
@@ -292,7 +293,7 @@ Deno.test("a job that names no version is refused, not served the install's curr
     assertEquals(served.get("jobs/nightly.js"), JOB_JS);
   }));
 
-Deno.test("AC3: a leased job keeps the version it was admitted against after the install moves", () =>
+test("AC3: a leased job keeps the version it was admitted against after the install moves", () =>
   withPluginFixture(async (fixture, store) => {
     const { worker, assignment, published } = await setup(fixture, store);
     const next = await publishWithPages(
@@ -330,7 +331,7 @@ async function cloneRow(
   );
 }
 
-Deno.test("a job cannot be handed the code of an install that lives in another organization", () =>
+test("a job cannot be handed the code of an install that lives in another organization", () =>
   withPluginFixture(async (fixture, store) => {
     const { installId, worker, assignment } = await setup(fixture, store);
     const other = await secondOrganization(fixture);
@@ -420,7 +421,7 @@ Deno.test("a job cannot be handed the code of an install that lives in another o
     }
   }));
 
-Deno.test("an uninstalled install is gone, not merely off", () =>
+test("an uninstalled install is gone, not merely off", () =>
   withPluginFixture(async (fixture, store) => {
     const { installId, worker, assignment } = await setup(fixture, store);
     const removed = await call(fixture, `/v1/plugin-installs/${installId}`, {
@@ -469,7 +470,7 @@ async function jobFor(
   return { worker, assignment };
 }
 
-Deno.test("a bundle over the byte cap is not handed out", () =>
+test("a bundle over the byte cap is not handed out", () =>
   withPluginFixture(async (fixture, store) => {
     // Under the archive reader's own limit, over the route's.
     const { worker, assignment } = await jobFor(fixture, store, {
@@ -482,7 +483,7 @@ Deno.test("a bundle over the byte cap is not handed out", () =>
     );
   }));
 
-Deno.test("a bundle the archive reader refuses is unreadable, not missing", () =>
+test("a bundle the archive reader refuses is unreadable, not missing", () =>
   withPluginFixture(async (fixture, store) => {
     const many: Record<string, string> = { "jobs/nightly.js": JOB_JS };
     for (let i = 0; i < 300; i++) {
@@ -495,7 +496,7 @@ Deno.test("a bundle the archive reader refuses is unreadable, not missing", () =
     );
   }));
 
-Deno.test("a version whose stored bundle reference is not the recomputed key is not read", () =>
+test("a version whose stored bundle reference is not the recomputed key is not read", () =>
   withPluginFixture(async (fixture, store) => {
     const { installId, worker, assignment } = await setup(fixture, store);
     // A row naming any other key would read bytes this version never had.
@@ -514,7 +515,7 @@ Deno.test("a version whose stored bundle reference is not the recomputed key is 
     );
   }));
 
-Deno.test("a caller with no credentials is refused before bundle storage is checked", () =>
+test("a caller with no credentials is refused before bundle storage is checked", () =>
   withWorkerFixture(async (fixture) => {
     const response = await fixture.app.fetch(
       new Request(
@@ -536,7 +537,7 @@ Deno.test("a caller with no credentials is refused before bundle storage is chec
     assert(!text.includes("plugin_bundle_storage_unavailable"), text);
   }));
 
-Deno.test("a caller with no credentials is refused before skill file storage is checked", () =>
+test("a caller with no credentials is refused before skill file storage is checked", () =>
   withWorkerFixture(async (fixture) => {
     const response = await fixture.app.fetch(
       new Request(

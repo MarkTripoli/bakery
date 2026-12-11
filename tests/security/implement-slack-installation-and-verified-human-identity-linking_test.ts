@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import { Hono } from "hono";
 import { problemResponse } from "../../packages/contracts/src/http.ts";
 import { withPgTransaction } from "../../packages/persistence/src/postgres.ts";
@@ -396,7 +397,7 @@ function presser(o: Opened) {
   return { press, notes };
 }
 
-Deno.test("a slash command from a linked Slack user whose Bakery membership ended is answered as not linked and does no work", async () => {
+test("a slash command from a linked Slack user whose Bakery membership ended is answered as not linked and does no work", async () => {
   await withSignedSlack(async (o, connectionId) => {
     await addChannel(o, connectionId, TICKED, {
       selected: true,
@@ -419,7 +420,7 @@ Deno.test("a slash command from a linked Slack user whose Bakery membership ende
   });
 });
 
-Deno.test("a button press from a linked Slack user whose Bakery membership ended answers no question and stops no turn", async () => {
+test("a button press from a linked Slack user whose Bakery membership ended answers no question and stops no turn", async () => {
   await withSignedSlack(async (o) => {
     const recipientId = o.fixture.developerId!;
     assert((await linkMember(o, recipientId, MEMBER_SLACK_USER)).ok);
@@ -467,7 +468,7 @@ Deno.test("a button press from a linked Slack user whose Bakery membership ended
   });
 });
 
-Deno.test("a link callback replayed after the member unlinked does not restore the link", async () => {
+test("a link callback replayed after the member unlinked does not restore the link", async () => {
   await withLinking(async (o) => {
     const cookie = o.fixture.developerCookie;
     const { started, result } = await callbackFor(o, cookie, {});
@@ -492,7 +493,7 @@ Deno.test("a link callback replayed after the member unlinked does not restore t
   });
 });
 
-Deno.test("an identity token whose user claim names another Slack user than its subject links nobody", async () => {
+test("an identity token whose user claim names another Slack user than its subject links nobody", async () => {
   await withLinking(async (o) => {
     const { started, result } = await callbackFor(
       o,
@@ -511,7 +512,7 @@ Deno.test("an identity token whose user claim names another Slack user than its 
   });
 });
 
-Deno.test("an identity token naming an Enterprise Grid the connected workspace is not part of links nobody", async () => {
+test("an identity token naming an Enterprise Grid the connected workspace is not part of links nobody", async () => {
   await withLinking(async (o) => {
     const { started, result } = await callbackFor(
       o,
@@ -529,7 +530,7 @@ Deno.test("an identity token naming an Enterprise Grid the connected workspace i
   });
 });
 
-Deno.test("a link completing after the member was removed from the organization links nobody", async () => {
+test("a link completing after the member was removed from the organization links nobody", async () => {
   await withLinking(async (o) => {
     const cookie = o.fixture.developerCookie;
     const started = await startedLink(o.fixture, cookie);
@@ -558,7 +559,7 @@ Deno.test("a link completing after the member was removed from the organization 
   });
 });
 
-Deno.test("an organization-wide install that also names a workspace is refused and leaves no usable connection", async () => {
+test("an organization-wide install that also names a workspace is refused and leaves no usable connection", async () => {
   const slack = fakeSlack({
     tokenResponse: {
       is_enterprise_install: true,
@@ -593,7 +594,7 @@ Deno.test("an organization-wide install that also names a workspace is refused a
   }
 });
 
-Deno.test("a slash command from a channel that was unticked, vanished from Slack or was archived is refused", async () => {
+test("a slash command from a channel that was unticked, vanished from Slack or was archived is refused", async () => {
   await withSignedSlack(async (o, connectionId) => {
     assert((await linkMember(o, o.fixture.developerId!, MEMBER_SLACK_USER)).ok);
     const channels = {

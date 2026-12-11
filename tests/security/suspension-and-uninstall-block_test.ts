@@ -1,4 +1,5 @@
-import { assert, assertEquals, assertRejects } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals, assertRejects } from "../helpers/assert.ts";
 import { StandardError } from "../../packages/contracts/src/http.ts";
 import type { TokenTarget } from "../../apps/server/src/modules/integrations/token-broker.ts";
 import { fakeAppKey } from "../helpers/fake-github-app.ts";
@@ -57,7 +58,7 @@ function target(
   };
 }
 
-Deno.test("AC1 security: a suspended or revoked installation is refused a token before the App key is opened or GitHub is called, and the refusal creates no broker state", async () => {
+test("AC1 security: a suspended or revoked installation is refused a token before the App key is opened or GitHub is called, and the refusal creates no broker state", async () => {
   await withFixture(async (f) => {
     const { connectionId, installation, selected } = await enabledConnection(
       f,
@@ -92,7 +93,7 @@ Deno.test("AC1 security: a suspended or revoked installation is refused a token 
   });
 });
 
-Deno.test("reconciliation audit and events carry only safe identifiers and codes", async () => {
+test("reconciliation audit and events carry only safe identifiers and codes", async () => {
   await withFixture(async (f) => {
     const { connectionId, installation } = await enabledConnection(f);
     f.github.setInstallationState(installation.id, "deleted");
@@ -117,7 +118,7 @@ Deno.test("reconciliation audit and events carry only safe identifiers and codes
   });
 });
 
-Deno.test("a discovery's receipt, row, audit and events never carry the scan token or another organization's data", async () => {
+test("a discovery's receipt, row, audit and events never carry the scan token or another organization's data", async () => {
   await withFixture(async (f) => {
     const { connectionId } = await enabledConnection(f);
     const response = await postDiscovery(f, connectionId);
@@ -150,7 +151,7 @@ Deno.test("a discovery's receipt, row, audit and events never carry the scan tok
   });
 });
 
-Deno.test("AC5 security: installation reads carry no credential, account login, organization id or resource, and only installation administrators may read them", async () => {
+test("AC5 security: installation reads carry no credential, account login, organization id or resource, and only installation administrators may read them", async () => {
   await withFixture(async (f) => {
     const { connectionId, installation, resources, app } =
       await enabledConnection(f);

@@ -1,4 +1,5 @@
-import { assert, assertEquals, assertRejects } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals, assertRejects } from "../helpers/assert.ts";
 import {
   call,
   createSuperuser,
@@ -11,7 +12,7 @@ import {
 } from "../helpers/installation-settings.ts";
 import { authTestOrigin } from "../helpers/auth.ts";
 
-Deno.test("non-admin and ordinary self-grants are denied before persistence", async () => {
+test("non-admin and ordinary self-grants are denied before persistence", async () => {
   const f = await openInstallationFixture();
   try {
     const before = await readSettings(f);
@@ -46,7 +47,7 @@ Deno.test("non-admin and ordinary self-grants are denied before persistence", as
   }
 });
 
-Deno.test("settings reject missing/stale versions and forbidden license or bootstrap payloads", async () => {
+test("settings reject missing/stale versions and forbidden license or bootstrap payloads", async () => {
   const f = await openInstallationFixture();
   try {
     const before = await readSettings(f);
@@ -95,7 +96,7 @@ Deno.test("settings reject missing/stale versions and forbidden license or boots
   }
 });
 
-Deno.test("narrow app grants protect singleton, bootstrap pointer and private license columns", async () => {
+test("narrow app grants protect singleton, bootstrap pointer and private license columns", async () => {
   const f = await openInstallationFixture(false);
   try {
     const ownerRole = (await f.pgDatabase.query<{ role: string }>(
@@ -132,7 +133,7 @@ Deno.test("narrow app grants protect singleton, bootstrap pointer and private li
   }
 });
 
-Deno.test("grant/revoke preserve provenance and replay cannot restore revoked authority", async () => {
+test("grant/revoke preserve provenance and replay cannot restore revoked authority", async () => {
   const f = await openInstallationFixture();
   try {
     const key = crypto.randomUUID();
@@ -193,7 +194,7 @@ Deno.test("grant/revoke preserve provenance and replay cannot restore revoked au
   }
 });
 
-Deno.test("concurrent same-target grants cannot duplicate or rewrite grant history", async () => {
+test("concurrent same-target grants cannot duplicate or rewrite grant history", async () => {
   const f = await openInstallationFixture();
   try {
     const responses = await Promise.all([grant(f), grant(f)]);
@@ -215,7 +216,7 @@ Deno.test("concurrent same-target grants cannot duplicate or rewrite grant histo
   }
 });
 
-Deno.test("mutual administrator revocation serializes live authority with one winner", async () => {
+test("mutual administrator revocation serializes live authority with one winner", async () => {
   const f = await openInstallationFixture();
   try {
     assertEquals((await grant(f)).status, 201);
@@ -249,7 +250,7 @@ Deno.test("mutual administrator revocation serializes live authority with one wi
   }
 });
 
-Deno.test("principal disable committed while policy writer waits defeats stale authenticated context", async () => {
+test("principal disable committed while policy writer waits defeats stale authenticated context", async () => {
   const f = await openInstallationFixture();
   const blocker = await f.pgDatabase.connect();
   try {
@@ -280,7 +281,7 @@ Deno.test("principal disable committed while policy writer waits defeats stale a
   }
 });
 
-Deno.test("organization creation uses live installation policy and current enabled human authority", async () => {
+test("organization creation uses live installation policy and current enabled human authority", async () => {
   const f = await openInstallationFixture();
   const organizations: string[] = [];
   try {
@@ -320,7 +321,7 @@ Deno.test("organization creation uses live installation policy and current enabl
   }
 });
 
-Deno.test("bootstrap cannot select a second identity or reactivate a revoked original", async () => {
+test("bootstrap cannot select a second identity or reactivate a revoked original", async () => {
   const f = await openInstallationFixture();
   try {
     const dependencies = { pgDatabase: f.pgDatabase, config: f.config.auth! };
@@ -364,7 +365,7 @@ Deno.test("bootstrap cannot select a second identity or reactivate a revoked ori
   }
 });
 
-Deno.test("unmarked multiuser legacy bootstrap fails with explicit recovery diagnostic", async () => {
+test("unmarked multiuser legacy bootstrap fails with explicit recovery diagnostic", async () => {
   const f = await openInstallationFixture();
   try {
     await f.pgDatabase.query(

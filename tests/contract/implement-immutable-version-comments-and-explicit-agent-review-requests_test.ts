@@ -1,8 +1,9 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import { contractSchemas } from "../../packages/contracts/src/contracts.ts";
 import { commentFixture } from "../helpers/artifact-comments.ts";
 
-Deno.test("comment routes enforce closed contracts, If-Match and bounded bodies", async () => {
+test("comment routes enforce closed contracts, If-Match and bounded bodies", async () => {
   const f = await commentFixture();
   try {
     const root = await f.create("root");

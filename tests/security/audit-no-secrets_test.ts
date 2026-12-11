@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import { SECRET_SHAPES } from "../helpers/secret-shapes.ts";
 import {
   call,
@@ -15,7 +16,7 @@ import {
   runSsoAuditMatrix,
 } from "../helpers/audit-matrix.ts";
 
-Deno.test("no audit row produced by an auth mutation carries a secret", async () => {
+test("no audit row produced by an auth mutation carries a secret", async () => {
   const key = await matrixSecretsKey();
   const f = await openInstallationFixture(true, {
     secretsKey: key.secretsKey,
