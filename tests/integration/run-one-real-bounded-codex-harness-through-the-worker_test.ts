@@ -1,5 +1,6 @@
 import { codexHarnessAvailable } from "../helpers/codex-harness.ts";
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import { WorkerApiClient } from "../../apps/worker/src/client.ts";
 import { createCodexHarnessExecutor } from "../../apps/worker/src/codex-harness.ts";
 import type { JobAssignment } from "../../apps/worker/src/types.ts";
@@ -54,13 +55,9 @@ async function gitBytes(
  */
 const codexAvailability = await codexHarnessAvailable();
 
-Deno.test(
+test(
   "one real bounded codex harness run records the actual revision and a digest-verified patch artifact",
-  {
-    sanitizeResources: false,
-    sanitizeOps: false,
-    ignore: codexAvailability !== true,
-  },
+  { skip: codexAvailability !== true },
   () =>
     withWorkerFixture(async (fixture) => {
       const scratch = await prepareScratchRepository("bakery-issue58-");

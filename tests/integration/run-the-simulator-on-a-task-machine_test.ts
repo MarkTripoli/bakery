@@ -1,4 +1,5 @@
-import { assert, assertEquals, assertNotEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals, assertNotEquals } from "../helpers/assert.ts";
 import { previewTunnels } from "../../apps/server/src/modules/knowledge/previews/tunnel.ts";
 import type { PreviewTunnel } from "../../apps/server/src/modules/knowledge/previews/tunnel.ts";
 import {
@@ -142,7 +143,7 @@ const EMULATOR = {
   toolchains: { "android-emulator": "ready" },
 };
 
-Deno.test("a machine that cannot run the emulator says why and refuses a start", async () => {
+test("a machine that cannot run the emulator says why and refuses a start", async () => {
   await withWorkerFixture(async (fixture) => {
     const worker = await registeredWorker(fixture, { slots: 3 });
     const { seed } = await taskWithRun(fixture, worker);
@@ -170,7 +171,7 @@ Deno.test("a machine that cannot run the emulator says why and refuses a start",
   });
 });
 
-Deno.test("a person starts the emulator on the machine that ran the task and stops it", async () => {
+test("a person starts the emulator on the machine that ran the task and stops it", async () => {
   await withWorkerFixture(async (fixture) => {
     const worker = await registeredWorker(fixture, { slots: 3 });
     const { seed, repositoryId } = await taskWithRun(fixture, worker);
@@ -259,7 +260,7 @@ Deno.test("a person starts the emulator on the machine that ran the task and sto
   });
 });
 
-Deno.test("only one task at a time holds the emulator of a machine", async () => {
+test("only one task at a time holds the emulator of a machine", async () => {
   await withWorkerFixture(async (fixture) => {
     const worker = await registeredWorker(fixture, { slots: 3 });
     const first = await taskWithRun(fixture, worker);
@@ -292,7 +293,7 @@ Deno.test("only one task at a time holds the emulator of a machine", async () =>
   });
 });
 
-Deno.test("a machine that went quiet reads as offline and refuses a start", async () => {
+test("a machine that went quiet reads as offline and refuses a start", async () => {
   await withWorkerFixture(async (fixture) => {
     const worker = await registeredWorker(fixture, { slots: 3 });
     const { seed } = await taskWithRun(fixture, worker);
@@ -313,7 +314,7 @@ Deno.test("a machine that went quiet reads as offline and refuses a start", asyn
   });
 });
 
-Deno.test("a task with no reported commit still starts the emulator", async () => {
+test("a task with no reported commit still starts the emulator", async () => {
   await withWorkerFixture(async (fixture) => {
     const worker = await registeredWorker(fixture, { slots: 3 });
     const { seed } = await taskWithRun(fixture, worker);
@@ -405,7 +406,7 @@ function attachTunnel(
   return { forwarded, detach: () => previewTunnels.detach(tunnel) };
 }
 
-Deno.test("a person's tap, key and text reach the emulator through its tunnel and nothing else does", async () => {
+test("a person's tap, key and text reach the emulator through its tunnel and nothing else does", async () => {
   await withWorkerFixture(async (fixture) => {
     const worker = await registeredWorker(fixture, { slots: 3 });
     const { seed } = await taskWithRun(fixture, worker);

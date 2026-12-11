@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import { contractSchemas } from "../../packages/contracts/src/contracts.ts";
 import { withPgTransaction } from "../../apps/server/src/platform/database.ts";
 import { resolveOrganizationActor } from "../../apps/server/src/modules/auth/adapters/authority-postgres.ts";
@@ -41,7 +42,7 @@ async function repository(fixture: WorkerFixture) {
   });
 }
 
-Deno.test("a run created through runs.create records the empty placement, {}", () =>
+test("a run created through runs.create records the empty placement, {}", () =>
   withFixture(async (fixture) => {
     const repo = await repository(fixture);
     const task = await createPresetTask(fixture, fixture, repo);
@@ -58,7 +59,7 @@ Deno.test("a run created through runs.create records the empty placement, {}", (
     assertEquals(await placementOf(fixture, run.id), {});
   }));
 
-Deno.test("a run created with a placement records exactly that placement", () =>
+test("a run created with a placement records exactly that placement", () =>
   withFixture(async (fixture) => {
     const repo = await repository(fixture);
     const task = await createPresetTask(fixture, fixture, repo);

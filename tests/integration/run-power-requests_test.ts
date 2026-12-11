@@ -1,4 +1,5 @@
-import { assertEquals, assertNotEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals, assertNotEquals } from "../helpers/assert.ts";
 import { cleanupAuthFixture } from "../helpers/auth.ts";
 import { openSocketFixture } from "../helpers/events-socket.ts";
 import {
@@ -78,7 +79,7 @@ async function refusal(response: Response): Promise<string> {
   return problem.issues?.[0]?.code ?? "";
 }
 
-Deno.test("an approve or answer request must name a row that exists, is open and is the right kind", async () => {
+test("an approve or answer request must name a row that exists, is open and is the right kind", async () => {
   const o = await open();
   try {
     assertEquals(
@@ -136,7 +137,7 @@ Deno.test("an approve or answer request must name a row that exists, is open and
   }
 });
 
-Deno.test("asking gives one expiring power on that row, and asking again only reminds", async () => {
+test("asking gives one expiring power on that row, and asking again only reminds", async () => {
   const o = await open();
   try {
     const first = await o.ask({ intent: "approve", questionId: o.approval });
@@ -180,7 +181,7 @@ Deno.test("asking gives one expiring power on that row, and asking again only re
   }
 });
 
-Deno.test("when someone else decides the row, the asked person's request and power end too", async () => {
+test("when someone else decides the row, the asked person's request and power end too", async () => {
   const o = await open();
   try {
     assertEquals(
@@ -221,7 +222,7 @@ Deno.test("when someone else decides the row, the asked person's request and pow
   }
 });
 
-Deno.test("a review or take-over request must name something of this run that can still be acted on", async () => {
+test("a review or take-over request must name something of this run that can still be acted on", async () => {
   const o = await open();
   try {
     const mine = await seedArtifactVersion(
@@ -310,7 +311,7 @@ Deno.test("a review or take-over request must name something of this run that ca
   }
 });
 
-Deno.test("the ledger records each request and who ended it", async () => {
+test("the ledger records each request and who ended it", async () => {
   const o = await open();
   try {
     assertEquals(

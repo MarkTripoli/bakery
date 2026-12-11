@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import {
   call,
   CHECKLIST_HTML,
@@ -24,7 +25,7 @@ const KEY = crypto.getRandomValues(new Uint8Array(32));
 const EPOCH = "boot-1";
 const PAGE = { id: "checklist", title: "Checklist", file: "checklist.html" };
 
-Deno.test("the broker follows the install: allowed while on, refused the moment it is off or removed", () =>
+test("the broker follows the install: allowed while on, refused the moment it is off or removed", () =>
   withPluginFixture(async (fixture, store) => {
     const published = await publishWithPages(
       fixture,
@@ -113,7 +114,7 @@ Deno.test("the broker follows the install: allowed while on, refused the moment 
     assertEquals(ran, ["k", "k"]);
   }));
 
-Deno.test("a token minted for another organization finds no install here", () =>
+test("a token minted for another organization finds no install here", () =>
   withPluginFixture(async (fixture, store) => {
     const published = await publishWithPages(
       fixture,

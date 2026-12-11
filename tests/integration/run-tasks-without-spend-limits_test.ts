@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import {
   registeredWorker,
   type WorkerFixture,
@@ -108,7 +109,7 @@ async function claimImplement(fixture: WorkerFixture): Promise<Response> {
   );
 }
 
-Deno.test("spend limits off: an agent with no billing and no price passes preflight and its job is claimed", () =>
+test("spend limits off: an agent with no billing and no price passes preflight and its job is claimed", () =>
   withWorkerFixture(async (fixture) => {
     const admitted = await admittedRun(fixture);
     const response = await claimImplement(fixture);
@@ -125,7 +126,7 @@ Deno.test("spend limits off: an agent with no billing and no price passes prefli
     assertEquals(reservations.rows[0]?.count, "0");
   }));
 
-Deno.test("spend limits on: an agent with no billing is refused at preflight and run start", () =>
+test("spend limits on: an agent with no billing is refused at preflight and run start", () =>
   withWorkerFixture(async (fixture) => {
     const repository = await unbilledRepository(fixture);
     await enforceSpendLimits(fixture.pgDatabase, fixture.organizationId);
@@ -140,7 +141,7 @@ Deno.test("spend limits on: an agent with no billing is refused at preflight and
     await refused.body?.cancel();
   }, { env: presetBudgetEnv }));
 
-Deno.test("spend limits turned on before the claim: the unfunded job is not leased", () =>
+test("spend limits turned on before the claim: the unfunded job is not leased", () =>
   withWorkerFixture(async (fixture) => {
     const admitted = await admittedRun(fixture);
     await enforceSpendLimits(fixture.pgDatabase, fixture.organizationId);
@@ -154,7 +155,7 @@ Deno.test("spend limits turned on before the claim: the unfunded job is not leas
     assert(job.rows[0]?.status === "failed");
   }));
 
-Deno.test("an admin reads the spend setting, turns it on and off, and a stale version is refused", () =>
+test("an admin reads the spend setting, turns it on and off, and a stale version is refused", () =>
   withWorkerFixture(async (fixture) => {
     const repository = await unbilledRepository(fixture);
     const read = async () =>
@@ -257,7 +258,7 @@ async function failWithUsage(
   return recorded.rows;
 }
 
-Deno.test("spend limits off: usage of an agent with no billing is recorded with no reservation", () =>
+test("spend limits off: usage of an agent with no billing is recorded with no reservation", () =>
   withWorkerFixture(async (fixture) => {
     await admittedRun(fixture);
     assertEquals(
@@ -278,7 +279,7 @@ Deno.test("spend limits off: usage of an agent with no billing is recorded with 
     );
   }));
 
-Deno.test("spend limits off: usage of a billed agent is recorded with no reservation", () =>
+test("spend limits off: usage of a billed agent is recorded with no reservation", () =>
   withWorkerFixture(async (fixture) => {
     const run = await seedAdmissibleRun(
       fixture.pgDatabase,
@@ -317,7 +318,7 @@ Deno.test("spend limits off: usage of a billed agent is recorded with no reserva
     assertEquals(report.unverifiedCostUsd, "0.25");
   }));
 
-Deno.test("turning spend limits on waits for a transaction that already read them", () =>
+test("turning spend limits on waits for a transaction that already read them", () =>
   withWorkerFixture(async (fixture) => {
     const order: string[] = [];
     let saving: Promise<Response> | undefined;

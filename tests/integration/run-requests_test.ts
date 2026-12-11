@@ -1,4 +1,5 @@
-import { assertEquals, assertNotEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals, assertNotEquals } from "../helpers/assert.ts";
 import { cleanupAuthFixture } from "../helpers/auth.ts";
 import { openSocketFixture } from "../helpers/events-socket.ts";
 import { addMember, api, seedRun } from "../helpers/run-requests.ts";
@@ -80,7 +81,7 @@ async function open() {
   };
 }
 
-Deno.test("asking someone gives them the run to see, and nothing else", async () => {
+test("asking someone gives them the run to see, and nothing else", async () => {
   const o = await open();
   try {
     const path = `/v1/runs/${o.run.runId}`;
@@ -132,7 +133,7 @@ Deno.test("asking someone gives them the run to see, and nothing else", async ()
   }
 });
 
-Deno.test("run access lists direct people separately from project access", async () => {
+test("run access lists direct people separately from project access", async () => {
   const o = await open();
   try {
     assertEquals(
@@ -208,7 +209,7 @@ Deno.test("run access lists direct people separately from project access", async
   }
 });
 
-Deno.test("run access pages every direct person beyond the first twenty", async () => {
+test("run access pages every direct person beyond the first twenty", async () => {
   const o = await open();
   const userIds = Array.from({ length: 51 }, () => crypto.randomUUID());
   const principalIds = Array.from({ length: 51 }, () => crypto.randomUUID());
@@ -321,7 +322,7 @@ Deno.test("run access pages every direct person beyond the first twenty", async 
   }
 });
 
-Deno.test("a reopened request stays in the open group across access pages", async () => {
+test("a reopened request stays in the open group across access pages", async () => {
   const o = await open();
   const fillers = [];
   for (let index = 0; index < 20; index += 1) {
@@ -422,7 +423,7 @@ Deno.test("a reopened request stays in the open group across access pages", asyn
   }
 });
 
-Deno.test("removing direct access withdraws every open request atomically", async () => {
+test("removing direct access withdraws every open request atomically", async () => {
   const o = await open();
   try {
     const made = await body<Request>(
@@ -515,7 +516,7 @@ Deno.test("removing direct access withdraws every open request atomically", asyn
   }
 });
 
-Deno.test("a request is refused where it cannot be honoured, and names why", async () => {
+test("a request is refused where it cannot be honoured, and names why", async () => {
   const o = await open();
   try {
     const refused = async (payload: Record<string, unknown>, status: number) =>
@@ -558,7 +559,7 @@ Deno.test("a request is refused where it cannot be honoured, and names why", asy
   }
 });
 
-Deno.test("asking again reminds instead of stacking, and a developer gets no extra grant", async () => {
+test("asking again reminds instead of stacking, and a developer gets no extra grant", async () => {
   const o = await open();
   try {
     const first = await body<Request>(
@@ -623,7 +624,7 @@ Deno.test("asking again reminds instead of stacking, and a developer gets no ext
   }
 });
 
-Deno.test("a person who cannot be found is replaced by whoever started the run, visibly", async () => {
+test("a person who cannot be found is replaced by whoever started the run, visibly", async () => {
   const o = await open();
   try {
     // The asker is a developer; the run was started by the fixture's admin.
@@ -656,7 +657,7 @@ Deno.test("a person who cannot be found is replaced by whoever started the run, 
   }
 });
 
-Deno.test("withdrawing ends the request but not the right to see the run", async () => {
+test("withdrawing ends the request but not the right to see the run", async () => {
   const o = await open();
   try {
     const made = await body<Request>(
@@ -720,7 +721,7 @@ Deno.test("withdrawing ends the request but not the right to see the run", async
   }
 });
 
-Deno.test("an expired request reads as expired and asking again makes a new one", async () => {
+test("an expired request reads as expired and asking again makes a new one", async () => {
   const o = await open();
   try {
     const made = await body<Request>(

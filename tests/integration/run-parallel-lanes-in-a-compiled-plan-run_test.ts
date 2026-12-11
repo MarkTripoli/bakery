@@ -1,5 +1,6 @@
 import { CURRENT_INTERPRETER_REVISION } from "../../packages/contracts/src/workflow-interpreter/mod.ts";
-import { assert, assertEquals, assertRejects } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals, assertRejects } from "../helpers/assert.ts";
 import type { Inngest } from "inngest";
 import { createBakeryFixedWorkflow } from "../../apps/server/src/modules/workflow-adapter/bakery-postgres-store.ts";
 import {
@@ -94,7 +95,7 @@ const jobCount = async (fixture: WorkerFixture, seeded: Seeded) =>
     )).rows[0].count,
   );
 
-Deno.test("a new plan run is pinned to the current interpreter revision, which runs groups as revision 2 did, and a group answers with one step per running lane, idempotently", () =>
+test("a new plan run is pinned to the current interpreter revision, which runs groups as revision 2 did, and a group answers with one step per running lane, idempotently", () =>
   withWorkerFixture(async (fixture) => {
     const seeded = await seedRun(fixture, await plan());
     const pin = (await fixture.pgDatabase.query<
@@ -132,7 +133,7 @@ Deno.test("a new plan run is pinned to the current interpreter revision, which r
     assertEquals((await state(fixture, seeded)).run.status, "running");
   }));
 
-Deno.test("the jobs of a whole set are admitted together, once", () =>
+test("the jobs of a whole set are admitted together, once", () =>
   withWorkerFixture(async (fixture) => {
     const seeded = await seedRun(fixture, await plan());
     const set = await seeded.repository.findNextSet(
@@ -147,7 +148,7 @@ Deno.test("the jobs of a whole set are admitted together, once", () =>
     assertEquals(await jobCount(fixture, seeded), 2);
   }));
 
-Deno.test("lanes advance on their own, the set shrinks as they end, the join waits for all, and the run completes", () =>
+test("lanes advance on their own, the set shrinks as they end, the join waits for all, and the run completes", () =>
   withWorkerFixture(async (fixture) => {
     const seeded = await seedRun(fixture, await plan());
     const next = async () =>
@@ -167,7 +168,7 @@ Deno.test("lanes advance on their own, the set shrinks as they end, the join wai
     assertEquals((await state(fixture, seeded)).task.status, "completed");
   }));
 
-Deno.test("a failed lane stops only its dependants: the other lane runs to its end, then the run fails", () =>
+test("a failed lane stops only its dependants: the other lane runs to its end, then the run fails", () =>
   withWorkerFixture(async (fixture) => {
     const seeded = await seedRun(
       fixture,
@@ -200,7 +201,7 @@ Deno.test("a failed lane stops only its dependants: the other lane runs to its e
     );
   }));
 
-Deno.test("a wait in a lane is part of the set and has no job: admitting the set leaves it alone", () =>
+test("a wait in a lane is part of the set and has no job: admitting the set leaves it alone", () =>
   withWorkerFixture(async (fixture) => {
     const seeded = await seedRun(
       fixture,
@@ -233,7 +234,7 @@ Deno.test("a wait in a lane is part of the set and has no job: admitting the set
     );
   }));
 
-Deno.test("a lane whose step is running holds its slot when other lanes become ready", () =>
+test("a lane whose step is running holds its slot when other lanes become ready", () =>
   withWorkerFixture(async (fixture) => {
     // E and F need P; Z runs; room for two lanes.
     const seeded = await seedRun(
@@ -294,7 +295,7 @@ function engineFor(
   return { handler: captured.handler };
 }
 
-Deno.test("the engine admits every job of a set before it waits for the first", () =>
+test("the engine admits every job of a set before it waits for the first", () =>
   withWorkerFixture(async (fixture) => {
     const seeded = await seedRun(fixture, await plan());
     await seeded.repository.releaseEngineOwner(seeded.owner);
@@ -343,7 +344,7 @@ Deno.test("the engine admits every job of a set before it waits for the first", 
     );
   }));
 
-Deno.test("a run that is not in a group is answered as before: one step, no set admission", () =>
+test("a run that is not in a group is answered as before: one step, no set admission", () =>
   withWorkerFixture(async (fixture) => {
     const seeded = await seedPlanRun(
       fixture,
@@ -404,7 +405,7 @@ const eventFor = (runId: string) => ({
   data: { payload: { runId } },
 });
 
-Deno.test("a lane whose step finished advances at once: its next job exists while the other lane's step still runs", () =>
+test("a lane whose step finished advances at once: its next job exists while the other lane's step still runs", () =>
   withWorkerFixture(async (fixture) => {
     const seeded = await seedRun(fixture, await plan());
     await seeded.repository.releaseEngineOwner(seeded.owner);
@@ -439,7 +440,7 @@ Deno.test("a lane whose step finished advances at once: its next job exists whil
     assertEquals(seen[0]!.jobs, 3);
   }));
 
-Deno.test("a failed lane does not end the function run: the others are driven on and the function itself ends the run failed", () =>
+test("a failed lane does not end the function run: the others are driven on and the function itself ends the run failed", () =>
   withWorkerFixture(async (fixture) => {
     const seeded = await seedRun(
       fixture,
@@ -491,7 +492,7 @@ const wide = () =>
     ),
   ], inputs);
 
-Deno.test("worst case: a full-width pass is a handful of operations, and a function run hands off before the operation budget", () =>
+test("worst case: a full-width pass is a handful of operations, and a function run hands off before the operation budget", () =>
   withWorkerFixture(async (fixture) => {
     const seeded = await seedRun(fixture, await wide());
     await seeded.repository.releaseEngineOwner(seeded.owner);
@@ -520,7 +521,7 @@ Deno.test("worst case: a full-width pass is a handful of operations, and a funct
     assert(900 + 40 + 20 <= 1000);
   }));
 
-Deno.test("one wait serves the whole set: any of its jobs, or the soonest retry", () =>
+test("one wait serves the whole set: any of its jobs, or the soonest retry", () =>
   withWorkerFixture(async (fixture) => {
     const seeded = await seedRun(fixture, await plan());
     await seeded.repository.releaseEngineOwner(seeded.owner);
@@ -589,7 +590,7 @@ Deno.test("one wait serves the whole set: any of its jobs, or the soonest retry"
     assert(!later[0]!.if!.includes(`'${jobs[0]!.id}'`));
   }));
 
-Deno.test("a step that failed between the answer and the pass is not a surprise: the set pass moves on and the next answer projects it", () =>
+test("a step that failed between the answer and the pass is not a surprise: the set pass moves on and the next answer projects it", () =>
   withWorkerFixture(async (fixture) => {
     const seeded = await seedRun(fixture, await plan());
     await seeded.repository.releaseEngineOwner(seeded.owner);
@@ -663,12 +664,12 @@ async function cancelRequestedNotYetActedOn(
   assertEquals((await state(fixture, seeded)).run.owner, null);
 }
 
-Deno.test("a cancel the worker has not acted on yet ends the pass of a set: the function neither spins nor goes on", () =>
+test("a cancel the worker has not acted on yet ends the pass of a set: the function neither spins nor goes on", () =>
   withWorkerFixture(async (fixture) => {
     await cancelRequestedNotYetActedOn(fixture, await plan());
   }));
 
-Deno.test("a cancel the worker has not acted on yet ends a sequential plan run's pass as well", () =>
+test("a cancel the worker has not acted on yet ends a sequential plan run's pass as well", () =>
   withWorkerFixture(async (fixture) => {
     await cancelRequestedNotYetActedOn(
       fixture,

@@ -1,4 +1,5 @@
-import { assert, assertEquals, assertRejects } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals, assertRejects } from "../helpers/assert.ts";
 import { StandardError } from "../../packages/contracts/src/http.ts";
 import {
   type PgDatabase,
@@ -49,7 +50,7 @@ async function code(promise: Promise<unknown>): Promise<StandardError> {
   return error;
 }
 
-Deno.test("prepare records an idempotent effect and replays it", () =>
+test("prepare records an idempotent effect and replays it", () =>
   withWorkerFixture(async (fixture) => {
     const db = fixture.pgDatabase;
     const rig = await seededEffectRig(
@@ -133,7 +134,7 @@ Deno.test("prepare records an idempotent effect and replays it", () =>
     assertEquals(other.replayed, false);
   }));
 
-Deno.test("replay survives a grant edit that only bumps the policy revision", () =>
+test("replay survives a grant edit that only bumps the policy revision", () =>
   withWorkerFixture(async (fixture) => {
     const rig = await seededEffectRig(
       fixture.pgDatabase,
@@ -187,7 +188,7 @@ Deno.test("replay survives a grant edit that only bumps the policy revision", ()
     assertEquals(key, null);
   }));
 
-Deno.test("prepare checks reservation ownership, state and expiry", () =>
+test("prepare checks reservation ownership, state and expiry", () =>
   withWorkerFixture(async (fixture) => {
     const db = fixture.pgDatabase;
     await seedProviderPricingSnapshot(db);
@@ -371,7 +372,7 @@ Deno.test("prepare checks reservation ownership, state and expiry", () =>
     assertEquals(await rows(), countBefore + 1);
   }));
 
-Deno.test("prepare and reads never cross organizations", () =>
+test("prepare and reads never cross organizations", () =>
   withWorkerFixture(async (fixture) => {
     const db = fixture.pgDatabase;
     await seedProviderPricingSnapshot(db);
@@ -505,7 +506,7 @@ async function stage(
   };
 }
 
-Deno.test("claim commits submitted, generation 1 and a lease before any provider call", () =>
+test("claim commits submitted, generation 1 and a lease before any provider call", () =>
   withWorkerFixture(async (fixture) => {
     const s = await stage(fixture, "claim-happy");
     const prepared = await s.prepare();
@@ -535,7 +536,7 @@ Deno.test("claim commits submitted, generation 1 and a lease before any provider
     assertEquals(again.effect.dispatchGeneration, 1);
   }));
 
-Deno.test("concurrent claims of one effect produce exactly one claim", () =>
+test("concurrent claims of one effect produce exactly one claim", () =>
   withWorkerFixture(async (fixture) => {
     const s = await stage(fixture, "claim-race");
     const prepared = await s.prepare();
@@ -551,7 +552,7 @@ Deno.test("concurrent claims of one effect produce exactly one claim", () =>
     assertEquals((await s.row(prepared.effectId))?.dispatchGeneration, 1);
   }));
 
-Deno.test("claim of a retry that is not due, or of another organization, does nothing", () =>
+test("claim of a retry that is not due, or of another organization, does nothing", () =>
   withWorkerFixture(async (fixture) => {
     const s = await stage(fixture, "claim-not-due");
     const prepared = await s.prepare();
@@ -731,7 +732,7 @@ const blockCases: readonly BlockCase[] = [
 ];
 
 for (const blockCase of blockCases) {
-  Deno.test(`claim blocked: ${blockCase.name} fails the effect with no send`, () =>
+  test(`claim blocked: ${blockCase.name} fails the effect with no send`, () =>
     withWorkerFixture(async (fixture) => {
       const s = await stage(fixture, `block-${blockCase.expected}`);
       const prepared = await s.prepare();
@@ -748,7 +749,7 @@ for (const blockCase of blockCases) {
     }));
 }
 
-Deno.test("claim blocked: adapter manifest drift fails the effect", () =>
+test("claim blocked: adapter manifest drift fails the effect", () =>
   withWorkerFixture(async (fixture) => {
     const s = await stage(fixture, "block-adapter");
     const prepared = await s.prepare();
@@ -765,7 +766,7 @@ Deno.test("claim blocked: adapter manifest drift fails the effect", () =>
     );
   }));
 
-Deno.test("claim of a prepared effect on an expired reservation fails it", () =>
+test("claim of a prepared effect on an expired reservation fails it", () =>
   withWorkerFixture(async (fixture) => {
     const s = await stage(fixture, "prepared-expired");
     const prepared = await s.prepare();
@@ -784,7 +785,7 @@ Deno.test("claim of a prepared effect on an expired reservation fails it", () =>
     );
   }));
 
-Deno.test("approval consumed by this run satisfies the claim; a newer plan revision makes it stale", () =>
+test("approval consumed by this run satisfies the claim; a newer plan revision makes it stale", () =>
   withWorkerFixture(async (fixture) => {
     const s = await stage(fixture, "approval-primary");
     const approval = await seedPlanApproval(s.db, s.run, { consumed: true });
@@ -812,7 +813,7 @@ Deno.test("approval consumed by this run satisfies the claim; a newer plan revis
     assertEquals((await s.row(stale.effectId))?.failureCode, "approval_stale");
   }));
 
-Deno.test("an unconsumed approval of another stage blocks the claim", () =>
+test("an unconsumed approval of another stage blocks the claim", () =>
   withWorkerFixture(async (fixture) => {
     const s = await stage(fixture, "approval-foreign");
     const approval = await seedPlanApproval(s.db, s.run, { consumed: true });
@@ -836,7 +837,7 @@ Deno.test("an unconsumed approval of another stage blocks the claim", () =>
     );
   }));
 
-Deno.test("SYNTHETIC: an unconsumed approval is consumed once and reused by generation 2", () =>
+test("SYNTHETIC: an unconsumed approval is consumed once and reused by generation 2", () =>
   withWorkerFixture(async (fixture) => {
     const s = await stage(fixture, "approval-synthetic");
     const approval = await seedPlanApproval(s.db, s.run);
@@ -884,7 +885,7 @@ Deno.test("SYNTHETIC: an unconsumed approval is consumed once and reused by gene
     assertEquals(await count(), { events: 1, audits: 1 });
   }));
 
-Deno.test("SYNTHETIC: a revoked approval, or one with a newer plan revision, blocks the claim", () =>
+test("SYNTHETIC: a revoked approval, or one with a newer plan revision, blocks the claim", () =>
   withWorkerFixture(async (fixture) => {
     const s = await stage(fixture, "approval-revoked");
     const revoked = await seedPlanApproval(s.db, s.run);
@@ -924,7 +925,7 @@ Deno.test("SYNTHETIC: a revoked approval, or one with a newer plan revision, blo
     assertEquals(still.rows[0].status, "answered");
   }));
 
-Deno.test("a transport error loading authority rolls the claim back and leaves the effect prepared", () =>
+test("a transport error loading authority rolls the claim back and leaves the effect prepared", () =>
   withWorkerFixture(async (fixture) => {
     const s = await stage(fixture, "claim-transport");
     const prepared = await s.prepare();
@@ -939,7 +940,7 @@ Deno.test("a transport error loading authority rolls the claim back and leaves t
     assertEquals((await s.claim(prepared.effectId)).outcome, "claimed");
   }));
 
-Deno.test("a transient StandardError loading authority is not a denial: the claim rolls back and the effect stays prepared", () =>
+test("a transient StandardError loading authority is not a denial: the claim rolls back and the effect stays prepared", () =>
   withWorkerFixture(async (fixture) => {
     const s = await stage(fixture, "claim-transient-standard");
     const prepared = await s.prepare();
@@ -960,7 +961,7 @@ Deno.test("a transient StandardError loading authority is not a denial: the clai
     assertEquals((await s.claim(prepared.effectId)).outcome, "claimed");
   }));
 
-Deno.test("SYNTHETIC: a revoked grant blocks the claim before an unconsumed approval is spent", () =>
+test("SYNTHETIC: a revoked grant blocks the claim before an unconsumed approval is spent", () =>
   withWorkerFixture(async (fixture) => {
     const s = await stage(fixture, "approval-after-authority");
     const approval = await seedPlanApproval(s.db, s.run);
@@ -996,7 +997,7 @@ Deno.test("SYNTHETIC: a revoked grant blocks the claim before an unconsumed appr
     assertEquals({ events, audits }, { events: 0, audits: 0 });
   }));
 
-Deno.test("prepare refuses a non-UUID automation definition id before touching the database", () =>
+test("prepare refuses a non-UUID automation definition id before touching the database", () =>
   withWorkerFixture(async (fixture) => {
     const s = await stage(fixture, "prepare-automation-id");
     s.rig.snapshot.current = {
@@ -1013,7 +1014,7 @@ Deno.test("prepare refuses a non-UUID automation definition id before touching t
 
 // ---- the production role (bakery_app): column grants and row-lock privileges ----
 
-Deno.test("runtime role: prepare, claim and dispatch confirm a comment", () =>
+test("runtime role: prepare, claim and dispatch confirm a comment", () =>
   withWorkerFixture(async (fixture) => {
     const d = await dispatchStage(
       fixture,
@@ -1029,7 +1030,7 @@ Deno.test("runtime role: prepare, claim and dispatch confirm a comment", () =>
     assertEquals(await d.reservation(), "held");
   }));
 
-Deno.test("runtime role: a blocked claim fails the effect without a send", () =>
+test("runtime role: a blocked claim fails the effect without a send", () =>
   withWorkerFixture(async (fixture) => {
     const s = await stage(
       fixture,
@@ -1045,7 +1046,7 @@ Deno.test("runtime role: a blocked claim fails the effect without a send", () =>
     assertEquals(row?.failureCode, "authorization_denied");
   }));
 
-Deno.test("runtime role: SYNTHETIC approval consume at claim, then reuse by generation 2", () =>
+test("runtime role: SYNTHETIC approval consume at claim, then reuse by generation 2", () =>
   withWorkerFixture(async (fixture) => {
     const s = await stage(
       fixture,
@@ -1069,7 +1070,7 @@ Deno.test("runtime role: SYNTHETIC approval consume at claim, then reuse by gene
     assertEquals(consumed.rows[0].consumed_by_run_id, s.run.runId);
   }));
 
-Deno.test("runtime role: an uncertain write is reconciled read-only and confirmed", () =>
+test("runtime role: an uncertain write is reconciled read-only and confirmed", () =>
   withWorkerFixture(async (fixture) => {
     const d = await dispatchStage(
       fixture,
@@ -1119,7 +1120,7 @@ async function dispatchStage(
   };
 }
 
-Deno.test("executor: prepare, claim, POST and confirm a comment", () =>
+test("executor: prepare, claim, POST and confirm a comment", () =>
   withWorkerFixture(async (fixture) => {
     const d = await dispatchStage(fixture, "exec-happy");
     const result = await d.run();
@@ -1146,7 +1147,7 @@ Deno.test("executor: prepare, claim, POST and confirm a comment", () =>
     assertEquals(d.github.posts(), 1);
   }));
 
-Deno.test("executor: an offline run's effect ends failed with environment_offline and never reaches the provider", () =>
+test("executor: an offline run's effect ends failed with environment_offline and never reaches the provider", () =>
   withWorkerFixture(async (fixture) => {
     const offline = await dispatchStage(fixture, "exec-offline");
     // The environment is pinned at run creation; the fixture seeds a live run,
@@ -1171,7 +1172,7 @@ Deno.test("executor: an offline run's effect ends failed with environment_offlin
     assertEquals(live.github.posts(), 1);
   }));
 
-Deno.test("dispatch of an offline-bound invocation never reaches the provider", () =>
+test("dispatch of an offline-bound invocation never reaches the provider", () =>
   withWorkerFixture(async (fixture) => {
     // The claim refuses an offline run, so the dispatch port is the last guard:
     // the claim pins the run's environment on the bound invocation, and an
@@ -1196,7 +1197,7 @@ Deno.test("dispatch of an offline-bound invocation never reaches the provider", 
     assertEquals(github.comments.length, 0);
   }));
 
-Deno.test("executor: a 429 returns the effect to prepared, then a due retry is generation 2", () =>
+test("executor: a 429 returns the effect to prepared, then a due retry is generation 2", () =>
   withWorkerFixture(async (fixture) => {
     const d = await dispatchStage(fixture, "exec-429");
     d.github.post = { status: 429, headers: { "retry-after": "30" } };
@@ -1229,7 +1230,7 @@ Deno.test("executor: a 429 returns the effect to prepared, then a due retry is g
     assertEquals(await d.reservation(), "held");
   }));
 
-Deno.test("executor: retry exhaustion fails the effect", () =>
+test("executor: retry exhaustion fails the effect", () =>
   withWorkerFixture(async (fixture) => {
     const d = await dispatchStage(fixture, "exec-exhaust", {
       maxDispatchGenerations: 1,
@@ -1241,7 +1242,7 @@ Deno.test("executor: retry exhaustion fails the effect", () =>
     assertEquals(d.github.posts(), 1);
   }));
 
-Deno.test("executor: a 422 is an authoritative refusal and fails the effect", () =>
+test("executor: a 422 is an authoritative refusal and fails the effect", () =>
   withWorkerFixture(async (fixture) => {
     const d = await dispatchStage(fixture, "exec-422");
     d.github.post = { status: 422 };
@@ -1255,7 +1256,7 @@ Deno.test("executor: a 422 is an authoritative refusal and fails the effect", ()
     assertEquals(d.github.posts(), 1);
   }));
 
-Deno.test("executor: a timeout is uncertain and the next run only lists, then confirms", () =>
+test("executor: a timeout is uncertain and the next run only lists, then confirms", () =>
   withWorkerFixture(async (fixture) => {
     const d = await dispatchStage(fixture, "exec-timeout", { deadlineMs: 150 });
     d.github.post = "hang";
@@ -1282,7 +1283,7 @@ Deno.test("executor: a timeout is uncertain and the next run only lists, then co
     assertEquals(await d.reservation(), "held");
   }));
 
-Deno.test("executor: a post-send 500 is uncertain and reconcile confirms by marker", () =>
+test("executor: a post-send 500 is uncertain and reconcile confirms by marker", () =>
   withWorkerFixture(async (fixture) => {
     const d = await dispatchStage(fixture, "exec-500");
     d.github.post = "stored_then_500";
@@ -1295,7 +1296,7 @@ Deno.test("executor: a post-send 500 is uncertain and reconcile confirms by mark
     assertEquals(d.github.posts(), 1);
   }));
 
-Deno.test("executor: an unparseable success is uncertain", () =>
+test("executor: an unparseable success is uncertain", () =>
   withWorkerFixture(async (fixture) => {
     const d = await dispatchStage(fixture, "exec-unparseable");
     d.github.post = "unparseable";
@@ -1304,7 +1305,7 @@ Deno.test("executor: an unparseable success is uncertain", () =>
     assertEquals(d.github.posts(), 1);
   }));
 
-Deno.test("executor: a malformed reconcile page keeps the effect uncertain and records evidence", () =>
+test("executor: a malformed reconcile page keeps the effect uncertain and records evidence", () =>
   withWorkerFixture(async (fixture) => {
     const d = await dispatchStage(fixture, "exec-malformed");
     d.github.post = "stored_then_500";
@@ -1336,7 +1337,7 @@ Deno.test("executor: a malformed reconcile page keeps the effect uncertain and r
     assertEquals(await d.reservation(), "held");
   }));
 
-Deno.test("executor: a live submitted lease is in flight and sends nothing", () =>
+test("executor: a live submitted lease is in flight and sends nothing", () =>
   withWorkerFixture(async (fixture) => {
     const d = await dispatchStage(fixture, "exec-inflight");
     const claim = await d.s.claim(d.effectId);
@@ -1348,7 +1349,7 @@ Deno.test("executor: a live submitted lease is in flight and sends nothing", () 
     assertEquals(result.effect.dispatchGeneration, 1);
   }));
 
-Deno.test("executor: an expired submitted lease is reconciled, never re-posted", () =>
+test("executor: an expired submitted lease is reconciled, never re-posted", () =>
   withWorkerFixture(async (fixture) => {
     const d = await dispatchStage(fixture, "exec-expired-lease");
     const claim = await d.s.claim(d.effectId);
@@ -1366,7 +1367,7 @@ Deno.test("executor: an expired submitted lease is reconciled, never re-posted",
     assertEquals(d.github.lists(), 1);
   }));
 
-Deno.test("executor: entry points refuse another organization", () =>
+test("executor: entry points refuse another organization", () =>
   withWorkerFixture(async (fixture) => {
     const d = await dispatchStage(fixture, "exec-cross-org");
     const stranger = crypto.randomUUID();
@@ -1391,7 +1392,7 @@ Deno.test("executor: entry points refuse another organization", () =>
     assertEquals(d.github.calls.length, 0);
   }));
 
-Deno.test("executor: a lost fence writes nothing", () =>
+test("executor: a lost fence writes nothing", () =>
   withWorkerFixture(async (fixture) => {
     const d = await dispatchStage(fixture, "exec-fence");
     const claim = await d.s.claim(d.effectId);
@@ -1471,7 +1472,7 @@ async function expireReservations(
 for (
   const which of ["runReservationId", "installationReservationId"] as const
 ) {
-  Deno.test(`a live effect on the ${which} keeps both reservations held through recovery`, () =>
+  test(`a live effect on the ${which} keeps both reservations held through recovery`, () =>
     withWorkerFixture(async (fixture) => {
       const s = await stage(fixture, `hold-${which}`);
       const ids = [s.run.installationReservationId, s.run.runReservationId];
@@ -1523,7 +1524,7 @@ for (
     }));
 }
 
-Deno.test("a prepared effect on an expired reservation does not pin it", () =>
+test("a prepared effect on an expired reservation does not pin it", () =>
   withWorkerFixture(async (fixture) => {
     const s = await stage(fixture, "hold-prepared-expired");
     const ids = [s.run.installationReservationId, s.run.runReservationId];
@@ -1575,7 +1576,7 @@ const withFencedFixture = <T>(work: (fixture: WorkerFixture) => Promise<T>) =>
     }
   });
 
-Deno.test("restore: a prepared effect the provider already received is confirmed by its marker and never sent again", () =>
+test("restore: a prepared effect the provider already received is confirmed by its marker and never sent again", () =>
   withFencedFixture(async (fixture) => {
     const d = await dispatchStage(fixture, "restore-prepared-sent");
     // At the backup the ledger said only `prepared`; since then it was sent.
@@ -1609,7 +1610,7 @@ Deno.test("restore: a prepared effect the provider already received is confirmed
     assertEquals(d.github.lists(), 1, "it only read the provider");
   }));
 
-Deno.test("restore: a prepared effect the provider never received stays blocked, not sent", () =>
+test("restore: a prepared effect the provider never received stays blocked, not sent", () =>
   withFencedFixture(async (fixture) => {
     const d = await dispatchStage(fixture, "restore-prepared-unsent");
     await restoreFence(fixture);
@@ -1630,7 +1631,7 @@ Deno.test("restore: a prepared effect the provider never received stays blocked,
     );
   }));
 
-Deno.test("restore: a submitted effect is held the same way and its lease no longer lets it run", () =>
+test("restore: a submitted effect is held the same way and its lease no longer lets it run", () =>
   withFencedFixture(async (fixture) => {
     const d = await dispatchStage(fixture, "restore-submitted");
     const claim = await d.s.claim(d.effectId);
