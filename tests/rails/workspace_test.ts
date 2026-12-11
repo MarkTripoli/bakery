@@ -1,4 +1,5 @@
-import { assert, assertEquals, assertThrows } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals, assertThrows } from "../helpers/assert.ts";
 import { createRequire } from "node:module";
 import { isMap, isSeq, parseDocument } from "yaml";
 import { implementedActions } from "../../packages/contracts/src/implemented-actions.ts";
@@ -33,7 +34,7 @@ const runPnpmScript = async (command: string): Promise<void> => {
   );
 };
 
-Deno.test("workspace declares the server, worker, contracts, and config packages", async () => {
+test("workspace declares the server, worker, contracts, and config packages", async () => {
   const workspace = await read("pnpm-workspace.yaml");
   for (const packagePath of ["apps/*", "packages/*"]) {
     assert(workspace.includes(packagePath));
@@ -51,12 +52,12 @@ Deno.test("workspace declares the server, worker, contracts, and config packages
   }
 });
 
-Deno.test("packageManager pins the exact pnpm an older pnpm switches to", async () => {
+test("packageManager pins the exact pnpm an older pnpm switches to", async () => {
   const rootPackage = JSON.parse(await read("package.json"));
   assertEquals(rootPackage.packageManager, "pnpm@12.23.0");
 });
 
-Deno.test("lint gate names every workspace package directory", async () => {
+test("lint gate names every workspace package directory", async () => {
   const rootPackage = JSON.parse(await read("package.json"));
   const directories: string[] = [];
   for (const parent of ["apps", "packages"]) {
@@ -88,7 +89,7 @@ Deno.test("lint gate names every workspace package directory", async () => {
   }
 });
 
-Deno.test("startup, migration, and dispatch tasks are explicitly uncached", async () => {
+test("startup, migration, and dispatch tasks are explicitly uncached", async () => {
   const turbo = JSON.parse(await read("turbo.json"));
   for (const task of ["startup", "migrate", "dispatch"]) {
     assertEquals(turbo.tasks[task].cache, false);
@@ -505,7 +506,7 @@ Deno.test("startup, migration, and dispatch tasks are explicitly uncached", asyn
   }
 });
 
-Deno.test("root stack keeps the worker behind the explicit worker profile", () => {
+test("root stack keeps the worker behind the explicit worker profile", () => {
   const inherited = {
     PATH: "/bin",
     HOME: "/home/fixture",
@@ -609,7 +610,7 @@ Deno.test("root stack keeps the worker behind the explicit worker profile", () =
   assert(!Object.hasOwn(productionWorker.env, "BAKERY_WORKER_NATIVE_SMOKE"));
 });
 
-Deno.test("root stack rejects malformed web ports before spawning", () => {
+test("root stack rejects malformed web ports before spawning", () => {
   for (const BAKERY_WEB_PORT of ["nope", "0", "65536", "1.5"]) {
     assertThrows(
       () =>
@@ -624,7 +625,7 @@ Deno.test("root stack rejects malformed web ports before spawning", () => {
   }
 });
 
-Deno.test("migration task requires an owner database URL", async () => {
+test("migration task requires an owner database URL", async () => {
   const output = await new Deno.Command(Deno.execPath(), {
     args: ["run", "--allow-env", "apps/server/src/tasks.ts", "migrate"],
     cwd: root,
@@ -637,7 +638,7 @@ Deno.test("migration task requires an owner database URL", async () => {
   assert(text.includes("DATABASE_URL_REQUIRED"));
 });
 
-Deno.test("createsuperuser reads only its declared environment variables", async () => {
+test("createsuperuser reads only its declared environment variables", async () => {
   const args = Deno.build.os === "linux"
     ? [
       "-q",
@@ -673,7 +674,7 @@ Deno.test("createsuperuser reads only its declared environment variables", async
   assert(!output.includes("PermissionDenied"), output);
 });
 
-Deno.test("dispatch starts without auth imports or unrestricted environment access", async () => {
+test("dispatch starts without auth imports or unrestricted environment access", async () => {
   const result = await commandOutput("pnpm", {
     args: ["--filter", "@bakery/server", "dispatch"],
     cwd: root,
@@ -694,7 +695,7 @@ Deno.test("dispatch starts without auth imports or unrestricted environment acce
   assert(!output.includes("PermissionDenied"), output);
 });
 
-Deno.test("generated contract inventory is fresh and projects runtime capabilities", async () => {
+test("generated contract inventory is fresh and projects runtime capabilities", async () => {
   const generated = JSON.parse(
     await read("packages/contracts/generated/contracts.json"),
   );
@@ -720,7 +721,7 @@ Deno.test("generated contract inventory is fresh and projects runtime capabiliti
   }
 });
 
-Deno.test("every problem code is registered in the transport-schemas fault catalog", () => {
+test("every problem code is registered in the transport-schemas fault catalog", () => {
   for (const code of Object.keys(FAULTS)) {
     assert(
       code in transportSchemas.faults,
@@ -729,7 +730,7 @@ Deno.test("every problem code is registered in the transport-schemas fault catal
   }
 });
 
-Deno.test("client roots cannot import server authority", () => {
+test("client roots cannot import server authority", () => {
   const clientFile = `${root}apps/web/src/example.ts`;
   const safe = runContractQuality(
     clientFile,
@@ -760,7 +761,7 @@ Deno.test("client roots cannot import server authority", () => {
   );
 });
 
-Deno.test("semantic metadata runs only on supported backend events", async () => {
+test("semantic metadata runs only on supported backend events", async () => {
   const workflow = await read(".github/workflows/ci.yml");
   // `edited` is load-bearing: a metadata-only fix must re-enter this lane
   // without close+reopen, because a rerun replays the stored payload
@@ -794,7 +795,7 @@ Deno.test("semantic metadata runs only on supported backend events", async () =>
   assert(!workflow.includes("Reject unsupported semantic metadata event"));
 });
 
-Deno.test("UI contraction uses current main for feature dispatch", async () => {
+test("UI contraction uses current main for feature dispatch", async () => {
   const workflow = await read(".github/workflows/ci.yml");
   // A manual dispatch and the nightly schedule carry no event base, so the
   // router must resolve one (current main) and the contraction ratchet must
@@ -814,7 +815,7 @@ Deno.test("UI contraction uses current main for feature dispatch", async () => {
   );
 });
 
-Deno.test("UI browser CI runs every package Playwright spec", async () => {
+test("UI browser CI runs every package Playwright spec", async () => {
   const workflow = await read(".github/workflows/ci.yml");
   const document = parseDocument(workflow);
   assertEquals(document.errors, []);
@@ -926,7 +927,7 @@ Deno.test("UI browser CI runs every package Playwright spec", async () => {
     ),
   );
 });
-Deno.test("backend CI requires the auth browser lane and its evidence", async () => {
+test("backend CI requires the auth browser lane and its evidence", async () => {
   const workflow = await read(".github/workflows/ci.yml");
   assert(workflow.includes("browser:\n"));
   assert(workflow.includes("run: pnpm test:browser --"));
@@ -936,7 +937,7 @@ Deno.test("backend CI requires the auth browser lane and its evidence", async ()
   );
 });
 
-Deno.test("every required-checks policy names the exact workflow it targets", async () => {
+test("every required-checks policy names the exact workflow it targets", async () => {
   const policyDir = "scripts/ci";
   const policyFiles: string[] = [];
   for await (const entry of Deno.readDir(`${root}${policyDir}`)) {
@@ -964,11 +965,11 @@ Deno.test("every required-checks policy names the exact workflow it targets", as
   }
 });
 
-Deno.test("runner-label policy rail runs through the Node test package", async () => {
+test("runner-label policy rail runs through the Node test package", async () => {
   await runPnpmScript("test:runner-label-policy");
 });
 
-Deno.test("UI architecture rails run in the lane that owns their execution", async () => {
+test("UI architecture rails run in the lane that owns their execution", async () => {
   // ui:architecture:check and ui:architecture:test are the two heaviest rails
   // in the repository (around nine minutes together on a gate runner). The
   // `ui / tokens and architecture` lane executes both on every run this lane
@@ -998,7 +999,7 @@ Deno.test("UI architecture rails run in the lane that owns their execution", asy
   }
 });
 
-Deno.test("a scheduled red run records itself as a tracking issue", async () => {
+test("a scheduled red run records itself as a tracking issue", async () => {
   const workflow = await read(".github/workflows/ci.yml");
   const document = parseDocument(workflow);
   assertEquals(document.errors, []);
@@ -1047,7 +1048,7 @@ Deno.test("a scheduled red run records itself as a tracking issue", async () => 
   );
 });
 
-Deno.test("the nightly signal is not a required lane", async () => {
+test("the nightly signal is not a required lane", async () => {
   const workflow = await read(".github/workflows/ci.yml");
   const document = parseDocument(workflow);
   const needs = document.getIn(["jobs", "aggregate", "needs"], true);

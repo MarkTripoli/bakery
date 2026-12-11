@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import {
   artifactKindDefinitionBytes,
   artifactKindDefinitionDefects,
@@ -53,7 +54,7 @@ function brief(overrides: Record<string, unknown> = {}) {
   };
 }
 
-Deno.test("the kind registry implements exactly the four catalog actions", () => {
+test("the kind registry implements exactly the four catalog actions", () => {
   const unavailable = () => Promise.reject(new Error("not called"));
   const registry = createArtifactKindsActionRegistry(
     {} as PgDatabase,
@@ -80,7 +81,7 @@ Deno.test("the kind registry implements exactly the four catalog actions", () =>
   }
 });
 
-Deno.test("the catalog declares the kind operations under the design paths", () => {
+test("the catalog declares the kind operations under the design paths", () => {
   const entries = catalogActions.filter(({ action }) =>
     expectedActions.includes(action)
   );
@@ -131,7 +132,7 @@ Deno.test("the catalog declares the kind operations under the design paths", () 
   );
 });
 
-Deno.test("a definition carries declarations only and refuses anything else", () => {
+test("a definition carries declarations only and refuses anything else", () => {
   const schema = contractSchemas.ArtifactKindVersionCreate;
   assert(
     schema.safeParse({ expectedRevision: 0, definition: brief() }).success,
@@ -163,7 +164,7 @@ Deno.test("a definition carries declarations only and refuses anything else", ()
   );
 });
 
-Deno.test("the platform rule types are the whole closed set", () => {
+test("the platform rule types are the whole closed set", () => {
   assertEquals(
     [...PLATFORM_RULE_TYPES],
     [
@@ -203,7 +204,7 @@ Deno.test("the platform rule types are the whole closed set", () => {
   }
 });
 
-Deno.test("a rule that names no bound, or a bound no rule reads, is refused", () => {
+test("a rule that names no bound, or a bound no rule reads, is refused", () => {
   const missingValue = artifactKindDefinitionDefects(
     ArtifactKindDefinitionSchema.parse(
       brief({
@@ -240,7 +241,7 @@ Deno.test("a rule that names no bound, or a bound no rule reads, is refused", ()
   ]);
 });
 
-Deno.test("duplicate fact names and duplicate rule types are refused", () => {
+test("duplicate fact names and duplicate rule types are refused", () => {
   const duplicateFacts = artifactKindDefinitionDefects(
     ArtifactKindDefinitionSchema.parse(
       brief({
@@ -279,7 +280,7 @@ Deno.test("duplicate fact names and duplicate rule types are refused", () => {
   ]);
 });
 
-Deno.test("a definition is bounded so every publisher computes one digest", () => {
+test("a definition is bounded so every publisher computes one digest", () => {
   const definition = ArtifactKindDefinitionSchema.parse(brief());
   assert(artifactKindDefinitionBytes(definition) > 0);
   // The rule count is capped, so a kind cannot be used to make publication do
@@ -294,7 +295,7 @@ Deno.test("a definition is bounded so every publisher computes one digest", () =
   );
 });
 
-Deno.test("required facts are enforced at publication, optional ones are not", () => {
+test("required facts are enforced at publication, optional ones are not", () => {
   const definition = ArtifactKindDefinitionSchema.parse(
     brief({
       facts: [
@@ -338,7 +339,7 @@ Deno.test("required facts are enforced at publication, optional ones are not", (
   assertEquals(refusesArtifactKindPublication(wrongType), true);
 });
 
-Deno.test("each fact type accepts exactly its own shape", () => {
+test("each fact type accepts exactly its own shape", () => {
   for (
     const [type, good, bad] of [
       ["string", "x", 1],
@@ -353,7 +354,7 @@ Deno.test("each fact type accepts exactly its own shape", () => {
   }
 });
 
-Deno.test("a failing require rule refuses, a failing warn rule does not", () => {
+test("a failing require rule refuses, a failing warn rule does not", () => {
   const text = new TextEncoder().encode("exactly this");
   const tooShort = (severity: "require" | "warn") =>
     ArtifactKindDefinitionSchema.parse(
@@ -382,7 +383,7 @@ Deno.test("a failing require rule refuses, a failing warn rule does not", () => 
   assertEquals(refusesArtifactKindPublication(warned), false);
 });
 
-Deno.test("a rule that cannot run on a binary document is unavailable, not passing", () => {
+test("a rule that cannot run on a binary document is unavailable, not passing", () => {
   const definition = ArtifactKindDefinitionSchema.parse(
     brief({
       text: false,
@@ -405,7 +406,7 @@ Deno.test("a rule that cannot run on a binary document is unavailable, not passi
   assertEquals(refusesArtifactKindPublication(findings), true);
 });
 
-Deno.test("media type is matched exactly, not by prefix", () => {
+test("media type is matched exactly, not by prefix", () => {
   const definition = ArtifactKindDefinitionSchema.parse(
     brief({
       text: false,
@@ -430,7 +431,7 @@ Deno.test("media type is matched exactly, not by prefix", () => {
   assertEquals(parameterised.length, 1);
 });
 
-Deno.test("line and byte rules count what an editor shows", () => {
+test("line and byte rules count what an editor shows", () => {
   const lines = ArtifactKindDefinitionSchema.parse(
     brief({
       rules: [{
@@ -462,7 +463,7 @@ Deno.test("line and byte rules count what an editor shows", () => {
   assertEquals(findings.length, 1);
 });
 
-Deno.test("free text refuses NUL and unpaired surrogates", () => {
+test("free text refuses NUL and unpaired surrogates", () => {
   for (const name of ["bad\u0000text", "lone\ud800surrogate"]) {
     assert(
       !ArtifactKindDefinitionSchema.safeParse(brief({ name })).success,
@@ -476,7 +477,7 @@ Deno.test("free text refuses NUL and unpaired surrogates", () => {
   );
 });
 
-Deno.test("the publication lock key is the uniqueness key, not a proxy for it", async () => {
+test("the publication lock key is the uniqueness key, not a proxy for it", async () => {
   // QA asked for this to be pinned: the DB enforces one revision per
   // (organization_id, kind_id, revision) via
   // `artifact_kind_versions_revision_unique`, while publication serializes with

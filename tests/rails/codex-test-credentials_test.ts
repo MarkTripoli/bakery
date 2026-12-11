@@ -1,6 +1,7 @@
+import { test as nodeTest } from "node:test";
 import { readFile as readSourceFile } from "node:fs/promises";
 import { readFileSync } from "node:fs";
-import { assert, assertEquals } from "@std/assert";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import { join, posix } from "node:path";
 import { CODEX_TEST_AUTH_DIR_ENV } from "../helpers/codex-harness.ts";
 import { commandOutput } from "../helpers/command-output.ts";
@@ -16,44 +17,43 @@ import { commandOutput } from "../helpers/command-output.ts";
 
 const REPO = new URL("../../", import.meta.url).pathname;
 
-Deno.test("the real gate, run with no opt-in, skips without reading the login or starting anything", async () => {
-  // A subprocess that may read the repository and nothing else and may run no
-  // program. HOME and the other login variables name directories outside that
-  // read grant, so the runtime itself fails the process on any read of them or
-  // any spawn. Nothing is created: the paths need not exist.
-  const sentinel = "/nonexistent-operator-sentinel";
-  const helper = new URL("tests/helpers/codex-harness.ts", `file://${REPO}`);
-  const code = `import { codexHarnessAvailable } from ${
-    JSON.stringify(helper.href)
-  };\nconsole.log(JSON.stringify(await codexHarnessAvailable()));`;
-  const child = new Deno.Command("deno", {
-    args: [
-      "run",
-      `--config=${join(REPO, "deno.json")}`,
-      "--allow-env",
-      `--allow-read=${REPO}`,
-      "-",
-    ],
-    env: {
-      HOME: sentinel,
-      CODEX_HOME: `${sentinel}/.codex`,
-      BAKERY_CODEX_AUTH_SOURCE_DIR: `${sentinel}/.codex`,
-      [CODEX_TEST_AUTH_DIR_ENV]: "",
-    },
-    stdin: "piped",
-    stdout: "piped",
-    stderr: "piped",
-  }).spawn();
-  const script = child.stdin.getWriter();
-  await script.write(new TextEncoder().encode(code));
-  await script.close();
-  const output = await child.output();
-  const stderr = new TextDecoder().decode(output.stderr);
-  assert(output.success, `the gate touched something it may not: ${stderr}`);
-  const said = JSON.parse(new TextDecoder().decode(output.stdout));
-  assert(typeof said === "string", "the gate must skip, not pass");
-  assert(said.includes(CODEX_TEST_AUTH_DIR_ENV), said);
-});
+nodeTest(
+  "the real gate, run with no opt-in, skips without reading the login or starting anything",
+  async () => {
+    const sentinel = "/nonexistent-operator-sentinel";
+    const helper = new URL("tests/helpers/codex-harness.ts", `file://${REPO}`);
+    const code = `import { codexHarnessAvailable } from ${
+      JSON.stringify(helper.href)
+    };\nconsole.log(JSON.stringify(await codexHarnessAvailable()));`;
+    const child = new Deno.Command("deno", {
+      args: [
+        "run",
+        `--config=${join(REPO, "deno.json")}`,
+        "--allow-env",
+        `--allow-read=${REPO}`,
+        "-",
+      ],
+      env: {
+        HOME: sentinel,
+        CODEX_HOME: `${sentinel}/.codex`,
+        BAKERY_CODEX_AUTH_SOURCE_DIR: `${sentinel}/.codex`,
+        [CODEX_TEST_AUTH_DIR_ENV]: "",
+      },
+      stdin: "piped",
+      stdout: "piped",
+      stderr: "piped",
+    }).spawn();
+    const script = child.stdin.getWriter();
+    await script.write(new TextEncoder().encode(code));
+    await script.close();
+    const output = await child.output();
+    const stderr = new TextDecoder().decode(output.stderr);
+    assert(output.success, `the gate touched something it may not: ${stderr}`);
+    const said = JSON.parse(new TextDecoder().decode(output.stdout));
+    assert(typeof said === "string", "the gate must skip, not pass");
+    assert(said.includes(CODEX_TEST_AUTH_DIR_ENV), said);
+  },
+);
 
 // --- nothing else in the tests may reach the operator's login
 
@@ -185,48 +185,50 @@ export function withoutComments(source: string): string {
   return out.join("");
 }
 
-Deno.test("the comment scanner drops comments, keeps strings, and never lets one hide the other", () => {
-  const keeps = (source: string, needle: string) =>
-    assert(withoutComments(source).includes(needle), `lost ${needle}`);
-  const drops = (source: string, needle: string) =>
-    assert(!withoutComments(source).includes(needle), `kept ${needle}`);
+nodeTest(
+  "the comment scanner drops comments, keeps strings, and never lets one hide the other",
+  () => {
+    const keeps = (source: string, needle: string) =>
+      assert(withoutComments(source).includes(needle), `lost ${needle}`);
+    const drops = (source: string, needle: string) =>
+      assert(!withoutComments(source).includes(needle), `kept ${needle}`);
 
-  // A comment marker inside a string is not a comment: the code after it stays.
-  keeps(`const glob = "src/**/*.ts"; reachLogin();`, "reachLogin();");
-  keeps(`const glob = 'a/*b'; reachLogin(); const c = "*/";`, "reachLogin();");
-  keeps(`const url = "http://x"; reachLogin();`, "reachLogin();");
-  keeps("const t = `a/*${1}`; reachLogin(); // end", "reachLogin();");
-  keeps("const t = `${ `}` }`; reachLogin();", "reachLogin();");
-  keeps(`const re = /["'\\/*]/g; reachLogin();`, "reachLogin();");
-  keeps(`const x = a / b; /* c */ reachLogin();`, "reachLogin();");
-  keeps(`return /x\\/\\*/.test(s); reachLogin();`, "reachLogin();");
-  // A comment, however it hides the pattern, is dropped.
-  drops(`// reachLogin();\nother();`, "reachLogin");
-  drops(`/* reachLogin(); */ other();`, "reachLogin");
-  drops(`other(); // reachLogin();`, "reachLogin");
-  drops(`/**\n * reachLogin();\n */\nother();`, "reachLogin");
-  // Line numbers survive, and a string that merely looks like a comment stays.
-  assertEquals(withoutComments("a\n/* x\ny */\nb").split("\n").length, 4);
-  keeps(`const s = "// reachLogin();";`, "reachLogin");
-  // Anything it cannot scan to the end is an error, not a pass.
-  for (
-    const broken of [
-      "/* never closed",
-      `const s = "never closed`,
-      "const t = `never closed",
-      "const t = `${ never closed",
-      "const r = /never closed",
-    ]
-  ) {
-    let threw = false;
-    try {
-      withoutComments(broken);
-    } catch (error) {
-      threw = String(error).includes("cannot scan source");
+    keeps(`const glob = "src/**/*.ts"; reachLogin();`, "reachLogin();");
+    keeps(
+      `const glob = 'a/*b'; reachLogin(); const c = "*/";`,
+      "reachLogin();",
+    );
+    keeps(`const url = "http://x"; reachLogin();`, "reachLogin();");
+    keeps("const t = `a/*${1}`; reachLogin(); // end", "reachLogin();");
+    keeps("const t = `${ `}` }`; reachLogin();", "reachLogin();");
+    keeps(`const re = /["'\\/*]/g; reachLogin();`, "reachLogin();");
+    keeps(`const x = a / b; /* c */ reachLogin();`, "reachLogin();");
+    keeps(`return /x\\/\\*/.test(s); reachLogin();`, "reachLogin();");
+    drops(`// reachLogin();\nother();`, "reachLogin");
+    drops(`/* reachLogin(); */ other();`, "reachLogin");
+    drops(`other(); // reachLogin();`, "reachLogin");
+    drops(`/**\n * reachLogin();\n */\nother();`, "reachLogin");
+    assertEquals(withoutComments("a\n/* x\ny */\nb").split("\n").length, 4);
+    keeps(`const s = "// reachLogin();";`, "reachLogin");
+    for (
+      const broken of [
+        "/* never closed",
+        `const s = "never closed`,
+        "const t = `never closed",
+        "const t = `${ never closed",
+        "const r = /never closed",
+      ]
+    ) {
+      let threw = false;
+      try {
+        withoutComments(broken);
+      } catch (error) {
+        threw = String(error).includes("cannot scan source");
+      }
+      assert(threw, `${broken} was accepted`);
     }
-    assert(threw, `${broken} was accepted`);
-  }
-});
+  },
+);
 
 async function* testFiles(dir: string): AsyncGenerator<string> {
   for await (const entry of Deno.readDir(dir)) {
@@ -506,194 +508,203 @@ function offendersOf(
     .map((reason) => `${relative}: ${reason}`);
 }
 
-Deno.test("the patterns see every way QA found to reach the login, and nothing harmless", () => {
-  const shapes: [string, string][] = [
-    ["join with a HOME variable", 'join(home, ".codex")'],
-    ["join with HOME read inline", 'join(Deno.env.get("HOME")!, ".codex")'],
-    ["a template with another variable name", "`${h}/.codex`"],
-    ["HOME plus a slash path", 'HOME + "/.codex"'],
-    ["a name split across literals", '".cod" + "ex"'],
-    ["a split single-quoted name", "'.co' + 'dex'"],
-    [
-      "the whole environment, then CODEX_HOME",
-      "Deno.env.toObject().CODEX_HOME",
-    ],
-    ["Node's environment", "process.env.CODEX_HOME"],
-    ["the home directory function", 'join(homedir(), ".codex")'],
-    ["resolve with a HOME variable", 'resolve(HOME, ".codex")'],
-    ["a tilde path", '"~/.codex"'],
-    [
-      "the old auth-source variable",
-      "Deno.env.get('BAKERY_CODEX_AUTH_SOURCE_DIR')",
-    ],
-    ["CODEX_HOME read directly", 'Deno.env.get("CODEX_HOME")'],
-    [
-      "the account's home directory handed to the harness",
-      "createCodexHarnessExecutor({ authSourceDir: os.userInfo().homedir })",
-    ],
-    [
-      "worker config built from the whole environment",
-      "readWorkerConfig(Deno.env.toObject())",
-    ],
-    [
-      "worker config built from process.env",
-      "loadWorkerConfig(process.env)",
-    ],
-    [
-      "the harness enabled with HOME read",
-      'env: { BAKERY_CODEX_HARNESS: "1", HOME: Deno.env.get("HOME") }',
-    ],
-    ["the removed resolver", "operatorCodexAuthSource()"],
-    [
-      "running the CLI as a command",
-      'new Deno.Command("codex", { args: ["exec", "--json"] })',
-    ],
-    [
-      "running the CLI through its path helper",
-      "new Deno.Command(codexExecutablePath(), { args: [] })",
-    ],
-    [
-      "running the CLI through the generic helper",
-      'new Deno.Command(harnessExecutablePath("codex"), { args: [] })',
-    ],
-    [
-      "running the CLI through node:child_process",
-      'spawn("codex", ["exec", "--json"])',
-    ],
-    [
-      "running the CLI through the test command helper",
-      'await commandOutput("codex", { args: ["exec", "--json"] })',
-    ],
-    [
-      "running the CLI through the script command helper",
-      'await runCommand("codex", ["exec", "--json"])',
-    ],
-    [
-      "running the CLI through its path helper with node:child_process",
-      "execFileSync(codexExecutablePath(), [])",
-    ],
-    [
-      "running the CLI through a promisified launcher",
-      'await promisify(execFile)("codex", ["--full-auto"])',
-    ],
-    [
-      "running the CLI path helper through a promisified launcher",
-      'await promisify(execFile)(codexExecutablePath(), ["--full-auto"])',
-    ],
-    [
-      "running the CLI under a promisified name",
-      'const run = promisify(execFile);\nawait run("codex", ["--full-auto"])',
-    ],
-    ["running the CLI through execSync", 'execSync("codex")'],
-    ["running the CLI through exec", "exec(codexExecutablePath(), done)"],
-    ["a shell string given to exec", 'execSync("codex --full-auto")'],
-    [
-      "running the CLI from a shell line",
-      'new Deno.Command("sh", { args: ["-c", "codex exec --json prompt"] })',
-    ],
-    [
-      "enabling the harness and running the worker's main()",
-      'import { main } from "../../apps/worker/src/main.ts";\nDeno.env.set("BAKERY_CODING_HARNESS", "codex");\nawait main();',
-    ],
-    [
-      "a subprocess of the worker's main with the harness enabled",
-      'new Deno.Command(Deno.execPath(), { args: ["run", "apps/worker/src/main.ts"], env: { BAKERY_CODEX_HARNESS: "1" } })',
-    ],
-    [
-      "a variable name built from a template",
-      'Deno.env.get(`CODEX_${"HOME"}`)',
-    ],
-    [
-      "a variable name built by concatenation",
-      'Deno.env.get("CODEX_" + "HOME")',
-    ],
-  ];
-  for (const [name, code] of shapes) {
-    assert(
-      operatorLoginReasons(withoutComments(code)).length > 0,
-      `not seen: ${name}: ${code}`,
-    );
-  }
-  // The same shapes in a comment are nothing, and ordinary code is nothing.
-  for (const [, code] of shapes) {
-    assertEquals(operatorLoginReasons(withoutComments(`// ${code}\n`)), []);
-  }
-  for (
-    const harmless of [
-      "const config = { codexHarness: { repository: dir } };",
-      "assertEquals(plain.codexHarness, undefined);",
-      'const harness = "codex"; const exe = codexExecutablePath();',
-      "const homeless = 1; const dotted = x.codex.y;",
-      'join(scratch, ".git")',
-      "const note = `home is ${dir}`;",
-      'new Deno.Command("git", { args: ["status"] })',
-      'spawnSync("git", ["status"])',
-      'const run = promisify(execFile);\nawait run("git", ["status"])',
-      'execSync("git status")',
-      'new Deno.Command(Deno.execPath(), { args: ["run", "scripts/run-tests.ts"] })',
-      'const title = "the harness runs a fake binary";',
-      'const worker = await import("../../apps/worker/src/client.ts");',
-    ]
-  ) {
-    assertEquals(operatorLoginReasons(withoutComments(harmless)), [], harmless);
-  }
-});
+nodeTest(
+  "the patterns see every way QA found to reach the login, and nothing harmless",
+  () => {
+    const shapes: [string, string][] = [
+      ["join with a HOME variable", 'join(home, ".codex")'],
+      ["join with HOME read inline", 'join(Deno.env.get("HOME")!, ".codex")'],
+      ["a template with another variable name", "`${h}/.codex`"],
+      ["HOME plus a slash path", 'HOME + "/.codex"'],
+      ["a name split across literals", '".cod" + "ex"'],
+      ["a split single-quoted name", "'.co' + 'dex'"],
+      [
+        "the whole environment, then CODEX_HOME",
+        "Deno.env.toObject().CODEX_HOME",
+      ],
+      ["Node's environment", "process.env.CODEX_HOME"],
+      ["the home directory function", 'join(homedir(), ".codex")'],
+      ["resolve with a HOME variable", 'resolve(HOME, ".codex")'],
+      ["a tilde path", '"~/.codex"'],
+      [
+        "the old auth-source variable",
+        "Deno.env.get('BAKERY_CODEX_AUTH_SOURCE_DIR')",
+      ],
+      ["CODEX_HOME read directly", 'Deno.env.get("CODEX_HOME")'],
+      [
+        "the account's home directory handed to the harness",
+        "createCodexHarnessExecutor({ authSourceDir: os.userInfo().homedir })",
+      ],
+      [
+        "worker config built from the whole environment",
+        "readWorkerConfig(Deno.env.toObject())",
+      ],
+      [
+        "worker config built from process.env",
+        "loadWorkerConfig(process.env)",
+      ],
+      [
+        "the harness enabled with HOME read",
+        'env: { BAKERY_CODEX_HARNESS: "1", HOME: Deno.env.get("HOME") }',
+      ],
+      ["the removed resolver", "operatorCodexAuthSource()"],
+      [
+        "running the CLI as a command",
+        'new Deno.Command("codex", { args: ["exec", "--json"] })',
+      ],
+      [
+        "running the CLI through its path helper",
+        "new Deno.Command(codexExecutablePath(), { args: [] })",
+      ],
+      [
+        "running the CLI through the generic helper",
+        'new Deno.Command(harnessExecutablePath("codex"), { args: [] })',
+      ],
+      [
+        "running the CLI through node:child_process",
+        'spawn("codex", ["exec", "--json"])',
+      ],
+      [
+        "running the CLI through the test command helper",
+        'await commandOutput("codex", { args: ["exec", "--json"] })',
+      ],
+      [
+        "running the CLI through the script command helper",
+        'await runCommand("codex", ["exec", "--json"])',
+      ],
+      [
+        "running the CLI through its path helper with node:child_process",
+        "execFileSync(codexExecutablePath(), [])",
+      ],
+      [
+        "running the CLI through a promisified launcher",
+        'await promisify(execFile)("codex", ["--full-auto"])',
+      ],
+      [
+        "running the CLI path helper through a promisified launcher",
+        'await promisify(execFile)(codexExecutablePath(), ["--full-auto"])',
+      ],
+      [
+        "running the CLI under a promisified name",
+        'const run = promisify(execFile);\nawait run("codex", ["--full-auto"])',
+      ],
+      ["running the CLI through execSync", 'execSync("codex")'],
+      ["running the CLI through exec", "exec(codexExecutablePath(), done)"],
+      ["a shell string given to exec", 'execSync("codex --full-auto")'],
+      [
+        "running the CLI from a shell line",
+        'new Deno.Command("sh", { args: ["-c", "codex exec --json prompt"] })',
+      ],
+      [
+        "enabling the harness and running the worker's main()",
+        'import { main } from "../../apps/worker/src/main.ts";\nDeno.env.set("BAKERY_CODING_HARNESS", "codex");\nawait main();',
+      ],
+      [
+        "a subprocess of the worker's main with the harness enabled",
+        'new Deno.Command(Deno.execPath(), { args: ["run", "apps/worker/src/main.ts"], env: { BAKERY_CODEX_HARNESS: "1" } })',
+      ],
+      [
+        "a variable name built from a template",
+        'Deno.env.get(`CODEX_${"HOME"}`)',
+      ],
+      [
+        "a variable name built by concatenation",
+        'Deno.env.get("CODEX_" + "HOME")',
+      ],
+    ];
+    for (const [name, code] of shapes) {
+      assert(
+        operatorLoginReasons(withoutComments(code)).length > 0,
+        `not seen: ${name}: ${code}`,
+      );
+    }
+    for (const [, code] of shapes) {
+      assertEquals(operatorLoginReasons(withoutComments(`// ${code}\n`)), []);
+    }
+    for (
+      const harmless of [
+        "const config = { codexHarness: { repository: dir } };",
+        "assertEquals(plain.codexHarness, undefined);",
+        'const harness = "codex"; const exe = codexExecutablePath();',
+        "const homeless = 1; const dotted = x.codex.y;",
+        'join(scratch, ".git")',
+        "const note = `home is ${dir}`;",
+        'new Deno.Command("git", { args: ["status"] })',
+        'spawnSync("git", ["status"])',
+        'const run = promisify(execFile);\nawait run("git", ["status"])',
+        'execSync("git status")',
+        'new Deno.Command(Deno.execPath(), { args: ["run", "scripts/run-tests.ts"] })',
+        'const title = "the harness runs a fake binary";',
+        'const worker = await import("../../apps/worker/src/client.ts");',
+      ]
+    ) {
+      assertEquals(
+        operatorLoginReasons(withoutComments(harmless)),
+        [],
+        harmless,
+      );
+    }
+  },
+);
 
-Deno.test("a helper that reads the environment, imported into a harness-enabling test, is seen", () => {
-  // The helper-file split: the test reads nothing itself.
-  const files: Record<string, string> = {
-    "tests/helpers/env.ts": 'export const home = Deno.env.get("HOME");',
-    "tests/helpers/deep.ts":
-      'import { home } from "./env.ts";\nexport { home };',
-    "tests/helpers/clean.ts": "export const dir = '/tmp/x';",
-    "tests/helpers/broken.ts": 'export const s = "never closed',
-  };
-  const read = (path: string) => files[path];
-  const test = (imports: string) =>
-    importsReadingEnvironment(
-      "tests/unit/some_test.ts",
-      withoutComments(imports),
-      read,
+nodeTest(
+  "a helper that reads the environment, imported into a harness-enabling test, is seen",
+  () => {
+    const files: Record<string, string> = {
+      "tests/helpers/env.ts": 'export const home = Deno.env.get("HOME");',
+      "tests/helpers/deep.ts":
+        'import { home } from "./env.ts";\nexport { home };',
+      "tests/helpers/clean.ts": "export const dir = '/tmp/x';",
+      "tests/helpers/broken.ts": 'export const s = "never closed',
+    };
+    const read = (path: string) => files[path];
+    const test = (imports: string) =>
+      importsReadingEnvironment(
+        "tests/unit/some_test.ts",
+        withoutComments(imports),
+        read,
+      );
+    assert(test('import { home } from "../helpers/env.ts";'), "direct import");
+    assert(test('import { home } from "../helpers/deep.ts";'), "two levels");
+    assert(test('export * from "../helpers/env.ts";'), "re-export");
+    assert(
+      test('const m = await import("../helpers/env.ts");'),
+      "dynamic import",
     );
-  assert(test('import { home } from "../helpers/env.ts";'), "direct import");
-  assert(test('import { home } from "../helpers/deep.ts";'), "two levels");
-  assert(test('export * from "../helpers/env.ts";'), "re-export");
-  assert(
-    test('const m = await import("../helpers/env.ts");'),
-    "dynamic import",
-  );
-  assert(test('import x from "../helpers/broken.ts";'), "unscannable counts");
-  assert(!test('import { dir } from "../helpers/clean.ts";'), "clean helper");
-  assert(
-    !test('import { a } from "@std/assert";'),
-    "a package is not followed",
-  );
-  assert(!test('import { z } from "../helpers/missing.ts";'), "a missing file");
-  // And through the whole file check: enabling the harness plus such an import.
-  const enabling =
-    'import { home } from "../helpers/env.ts";\nreadWorkerConfig({ BAKERY_CODEX_HARNESS: "1", HOME: home });';
-  assertEquals(
-    offendersOfSource("tests/unit/some_test.ts", enabling, read),
-    ["tests/unit/some_test.ts: environment"],
-  );
-  // The same import without the harness is nothing; with the door it is nothing.
-  assertEquals(
-    offendersOfSource(
-      "tests/unit/some_test.ts",
-      'import { home } from "../helpers/env.ts";\nconst x = home;',
-      read,
-    ),
-    [],
-  );
-  assertEquals(
-    offendersOfSource(
-      "tests/unit/some_test.ts",
-      enabling + "\ndedicatedCodexTestAuthSource();",
-      read,
-    ),
-    [],
-  );
-});
+    assert(test('import x from "../helpers/broken.ts";'), "unscannable counts");
+    assert(!test('import { dir } from "../helpers/clean.ts";'), "clean helper");
+    assert(
+      !test('import { a } from "@std/assert";'),
+      "a package is not followed",
+    );
+    assert(
+      !test('import { z } from "../helpers/missing.ts";'),
+      "a missing file",
+    );
+    const enabling =
+      'import { home } from "../helpers/env.ts";\nreadWorkerConfig({ BAKERY_CODEX_HARNESS: "1", HOME: home });';
+    assertEquals(
+      offendersOfSource("tests/unit/some_test.ts", enabling, read),
+      ["tests/unit/some_test.ts: environment"],
+    );
+    assertEquals(
+      offendersOfSource(
+        "tests/unit/some_test.ts",
+        'import { home } from "../helpers/env.ts";\nconst x = home;',
+        read,
+      ),
+      [],
+    );
+    assertEquals(
+      offendersOfSource(
+        "tests/unit/some_test.ts",
+        enabling + "\ndedicatedCodexTestAuthSource();",
+        read,
+      ),
+      [],
+    );
+  },
+);
 
 /** Runs a script in a child with only the permissions given, the way a lane would. */
 async function runChild(
@@ -730,50 +741,55 @@ const ACCOUNT_HOME_SCRIPT = `import { accountHomeDirectory } from ${
   )
 };\nconsole.log(JSON.stringify(accountHomeDirectory() ?? null));`;
 
-Deno.test("the account home is the one the account database gives this uid (#257)", async () => {
-  // An independent answer: getent, not this lookup's own reading of the file.
-  const uid = Deno.uid();
-  assert(uid !== null, "no uid on this platform");
-  const entry = new TextDecoder().decode(
-    (await commandOutput("getent", {
-      args: ["passwd", String(uid)],
-    })).stdout,
-  ).trim();
-  const expected = entry.split(":")[5];
-  assert(
-    typeof expected === "string" && expected.startsWith("/"),
-    `getent gave no home for uid ${uid}: ${entry}`,
-  );
-  const result = await runChild(
-    ["--allow-env", `--allow-read=${REPO},/etc/passwd`, "--allow-sys=uid"],
-    ACCOUNT_HOME_SCRIPT,
-  );
-  assert(result.success, result.err);
-  assertEquals(JSON.parse(result.out), expected);
-});
+nodeTest(
+  "the account home is the one the account database gives this uid (#257)",
+  async () => {
+    const uid = Deno.uid();
+    assert(uid !== null, "no uid on this platform");
+    const entry = new TextDecoder().decode(
+      (await commandOutput("getent", {
+        args: ["passwd", String(uid)],
+      })).stdout,
+    ).trim();
+    const expected = entry.split(":")[5];
+    assert(
+      typeof expected === "string" && expected.startsWith("/"),
+      `getent gave no home for uid ${uid}: ${entry}`,
+    );
+    const result = await runChild(
+      ["--allow-env", `--allow-read=${REPO},/etc/passwd`, "--allow-sys=uid"],
+      ACCOUNT_HOME_SCRIPT,
+    );
+    assert(result.success, result.err);
+    assertEquals(JSON.parse(result.out), expected);
+  },
+);
 
-Deno.test("without the permissions to find it, the account home is unknown and the gate refuses", async () => {
-  for (
-    const [label, permissions] of [
-      ["no sys:uid", [
-        "--allow-env",
-        `--allow-read=${REPO},/etc/passwd`,
-        "--allow-sys=statfs",
-      ]],
-      ["no read of /etc/passwd", [
-        "--allow-env",
-        `--allow-read=${REPO}`,
-        "--allow-sys=uid",
-      ]],
-    ] as [string, string[]][]
-  ) {
-    const result = await runChild(permissions, ACCOUNT_HOME_SCRIPT);
-    assert(result.success, `${label}: ${result.err}`);
-    assertEquals(JSON.parse(result.out), null, label);
-  }
-});
+nodeTest(
+  "without the permissions to find it, the account home is unknown and the gate refuses",
+  async () => {
+    for (
+      const [label, permissions] of [
+        ["no sys:uid", [
+          "--allow-env",
+          `--allow-read=${REPO},/etc/passwd`,
+          "--allow-sys=statfs",
+        ]],
+        ["no read of /etc/passwd", [
+          "--allow-env",
+          `--allow-read=${REPO}`,
+          "--allow-sys=uid",
+        ]],
+      ] as [string, string[]][]
+    ) {
+      const result = await runChild(permissions, ACCOUNT_HOME_SCRIPT);
+      assert(result.success, `${label}: ${result.err}`);
+      assertEquals(JSON.parse(result.out), null, label);
+    }
+  },
+);
 
-Deno.test("a file the scanner cannot read is reported, not skipped", () => {
+nodeTest("a file the scanner cannot read is reported, not skipped", () => {
   for (
     const broken of [
       'const s = "never closed',
@@ -796,37 +812,40 @@ Deno.test("a file the scanner cannot read is reported, not skipped", () => {
   );
 });
 
-Deno.test("no test file reaches the operator's Codex login except the sanctioned ones", async () => {
-  const offenders: string[] = [];
-  for await (const path of testFiles(join(REPO, "tests"))) {
-    const relative = path.slice(REPO.length);
-    if (Object.hasOwn(ALLOWED, relative)) continue;
-    offenders.push(
-      ...offendersOfSource(
-        relative,
-        await readSourceFile(path, "utf8"),
-        (target) => {
-          try {
-            return readFileSync(join(REPO, target), "utf8");
-          } catch {
-            return undefined;
-          }
-        },
-      ),
+nodeTest(
+  "no test file reaches the operator's Codex login except the sanctioned ones",
+  async () => {
+    const offenders: string[] = [];
+    for await (const path of testFiles(join(REPO, "tests"))) {
+      const relative = path.slice(REPO.length);
+      if (Object.hasOwn(ALLOWED, relative)) continue;
+      offenders.push(
+        ...offendersOfSource(
+          relative,
+          await readSourceFile(path, "utf8"),
+          (target) => {
+            try {
+              return readFileSync(join(REPO, target), "utf8");
+            } catch {
+              return undefined;
+            }
+          },
+        ),
+      );
+    }
+    assertEquals(
+      offenders,
+      [],
+      "A test reaches the operator's own Codex login, or reads the environment " +
+        "that would let it. Use dedicatedCodexTestAuthSource() from " +
+        `tests/helpers/codex-harness.ts, which requires ${CODEX_TEST_AUTH_DIR_ENV}; ` +
+        "or, for a file that only passes a variable to a child it spawns, add it " +
+        "to MAY_NAME_VARIABLES or MAY_READ_ENVIRONMENT with the reason.",
     );
-  }
-  assertEquals(
-    offenders,
-    [],
-    "A test reaches the operator's own Codex login, or reads the environment " +
-      "that would let it. Use dedicatedCodexTestAuthSource() from " +
-      `tests/helpers/codex-harness.ts, which requires ${CODEX_TEST_AUTH_DIR_ENV}; ` +
-      "or, for a file that only passes a variable to a child it spawns, add it " +
-      "to MAY_NAME_VARIABLES or MAY_READ_ENVIRONMENT with the reason.",
-  );
-});
+  },
+);
 
-Deno.test("the sanctioned provider test keeps its own opt-in", async () => {
+nodeTest("the sanctioned provider test keeps its own opt-in", async () => {
   const source = withoutComments(
     await readSourceFile(
       join(REPO, "tests/provider/real-cli-conformance_test.ts"),
@@ -839,25 +858,31 @@ Deno.test("the sanctioned provider test keeps its own opt-in", async () => {
   );
 });
 
-Deno.test("each real-Codex test file gates on the credential check and uses only the dedicated directory", async () => {
-  for (
-    const file of [
-      "tests/security/run-one-real-bounded-codex-harness-through-the-worker_test.ts",
-      "tests/integration/run-one-real-bounded-codex-harness-through-the-worker_test.ts",
-      "tests/e2e/run-one-real-bounded-codex-harness-through-the-worker_test.ts",
-    ]
-  ) {
-    const source = withoutComments(
-      await readSourceFile(join(REPO, file), "utf8"),
-    );
-    assert(/await codexHarnessAvailable\(\)/.test(source), `${file}: no gate`);
-    assert(
-      /dedicatedCodexTestAuthSource\(\)/.test(source),
-      `${file}: not using the dedicated credential directory`,
-    );
-    assert(
-      /(?:ignore|skip):\s*codexAvailability\s*!==\s*true/.test(source),
-      `${file}: the cases are not skipped when the gate says no`,
-    );
-  }
-});
+nodeTest(
+  "each real-Codex test file gates on the credential check and uses only the dedicated directory",
+  async () => {
+    for (
+      const file of [
+        "tests/security/run-one-real-bounded-codex-harness-through-the-worker_test.ts",
+        "tests/integration/run-one-real-bounded-codex-harness-through-the-worker_test.ts",
+        "tests/e2e/run-one-real-bounded-codex-harness-through-the-worker_test.ts",
+      ]
+    ) {
+      const source = withoutComments(
+        await readSourceFile(join(REPO, file), "utf8"),
+      );
+      assert(
+        /await codexHarnessAvailable\(\)/.test(source),
+        `${file}: no gate`,
+      );
+      assert(
+        /dedicatedCodexTestAuthSource\(\)/.test(source),
+        `${file}: not using the dedicated credential directory`,
+      );
+      assert(
+        /(?:ignore|skip):\s*codexAvailability\s*!==\s*true/.test(source),
+        `${file}: the cases are not skipped when the gate says no`,
+      );
+    }
+  },
+);

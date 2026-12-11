@@ -14,8 +14,9 @@
  * wrong in that direction is a missing preview. The cost of being wrong the
  * other way is a stranger's file running with the server's network.
  */
+import { test } from "node:test";
 import { chmod, readFile, writeFile } from "node:fs/promises";
-import { assert, assertEquals } from "@std/assert";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import {
   forgetSandboxPreflight,
   probeArtifactBytes,
@@ -37,7 +38,7 @@ function fresh(): void {
   forgetSandboxPreflight();
 }
 
-Deno.test("a sealed sandbox says yes, and the probe runs", async () => {
+test("a sealed sandbox says yes, and the probe runs", async () => {
   fresh();
   const launcher = await writeStub(dir, "sealed", {
     probe: `printf '%s' '${PNG_FRAME}'`,
@@ -50,7 +51,7 @@ Deno.test("a sealed sandbox says yes, and the probe runs", async () => {
   );
 });
 
-Deno.test("a connect that succeeds inside the unit means there is no sandbox", async () => {
+test("a connect that succeeds inside the unit means there is no sandbox", async () => {
   fresh();
   const launcher = await writeStub(dir, "unsealed", {
     selfTest: UNSEALED,
@@ -65,7 +66,7 @@ Deno.test("a connect that succeeds inside the unit means there is no sandbox", a
   );
 });
 
-Deno.test("a self-test that namespaces could not be built fails closed", async () => {
+test("a self-test that namespaces could not be built fails closed", async () => {
   fresh();
   // 218 and 226 are what systemd returns when the unit's namespaces cannot be
   // set up: the sandbox was not built, so it is not a sandbox.
@@ -83,7 +84,7 @@ Deno.test("a self-test that namespaces could not be built fails closed", async (
   }
 });
 
-Deno.test("a unit that dies setting up its namespaces is the host, not the file", async () => {
+test("a unit that dies setting up its namespaces is the host, not the file", async () => {
   fresh();
   // The self-test answered "sealed" and then systemd failed to build the unit
   // for the real probe. Called "unreadable" this would be stored as a property
@@ -102,7 +103,7 @@ Deno.test("a unit that dies setting up its namespaces is the host, not the file"
   }
 });
 
-Deno.test("a self-test that answers nonsense, or nothing, fails closed", async () => {
+test("a self-test that answers nonsense, or nothing, fails closed", async () => {
   fresh();
   for (
     const [name, frame] of [
@@ -125,7 +126,7 @@ Deno.test("a self-test that answers nonsense, or nothing, fails closed", async (
   }
 });
 
-Deno.test("a self-test that hangs does not hold the server open", async () => {
+test("a self-test that hangs does not hold the server open", async () => {
   fresh();
   const launcher = await writeStub(dir, "hang", {
     selfTest: "sleep",
@@ -142,7 +143,7 @@ Deno.test("a self-test that hangs does not hold the server open", async () => {
   assert(Date.now() - started < 8_000, "the preflight was bounded");
 });
 
-Deno.test("an unsealed sandbox writes no probe row", async () => {
+test("an unsealed sandbox writes no probe row", async () => {
   fresh();
   const launcher = await writeStub(dir, "no-row", {
     selfTest: UNSEALED,
@@ -171,7 +172,7 @@ Deno.test("an unsealed sandbox writes no probe row", async () => {
   );
 });
 
-Deno.test("the answer is cached per process, and only the asking is cached", async () => {
+test("the answer is cached per process, and only the asking is cached", async () => {
   fresh();
   // A stub that counts: the self-test branch appends to a file each time it is
   // asked, so the count is the number of times the host was interrogated.

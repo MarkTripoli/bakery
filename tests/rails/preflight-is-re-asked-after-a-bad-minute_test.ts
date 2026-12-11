@@ -7,8 +7,9 @@
  * machine and is kept; an unsealed one is re-asked after a bounded window, and
  * every probe inside that window is still refused.
  */
+import { test } from "node:test";
 import { chmod, readFile, writeFile } from "node:fs/promises";
-import { assertEquals } from "@std/assert";
+import { assertEquals } from "../helpers/assert.ts";
 import {
   forgetSandboxPreflight,
   probeArtifactBytes,
@@ -24,7 +25,7 @@ import {
 const dir = Deno.makeTempDirSync({ prefix: "bakery-preflight-retry-" });
 const input = { path: `${dir}/blob.bin`, sizeBytes: 16 };
 
-Deno.test("an unsealed answer is re-asked after the window, and sealed is kept", async () => {
+test("an unsealed answer is re-asked after the window, and sealed is kept", async () => {
   forgetSandboxPreflight();
   // A launcher that answers "unsealed" the first time and "sealed" afterwards,
   // counting how often it was asked.
@@ -78,7 +79,7 @@ printf '%s' "$request" | '${launcher}'
   assertEquals(after, before, "a sealed answer was asked again");
 });
 
-Deno.test("inside the window the answer stays fail-closed and is not re-asked", async () => {
+test("inside the window the answer stays fail-closed and is not re-asked", async () => {
   forgetSandboxPreflight();
   const counter = `${dir}/asks-window`;
   await writeFile(counter, "");

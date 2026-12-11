@@ -1,6 +1,7 @@
+import { test } from "node:test";
 import { chmod, mkdir, readFile, writeFile } from "node:fs/promises";
 import process from "node:process";
-import { assertEquals } from "@std/assert";
+import { assertEquals } from "../helpers/assert.ts";
 import { entriesOf, removeTreeSync } from "../../scripts/ci/temp-tree.ts";
 import { commandOutput } from "../helpers/command-output.ts";
 
@@ -18,7 +19,7 @@ const SUBSET = [
   "tests/unit/worker-pi-harness_test.ts",
 ];
 
-Deno.test("a unit lane run leaves nothing behind in the temp dir", async () => {
+test("a unit lane run leaves nothing behind in the temp dir", async () => {
   const base = await Deno.makeTempDir({ prefix: "bkl-" });
   try {
     const run = await commandOutput("node", {
@@ -51,7 +52,7 @@ Deno.test("a unit lane run leaves nothing behind in the temp dir", async () => {
   }
 });
 
-Deno.test("the root tool sweeps only a lane root it made, and refuses anything else", async () => {
+test("the root tool sweeps only a lane root it made, and refuses anything else", async () => {
   const base = await Deno.makeTempDir({ prefix: "bkl-" });
   try {
     const stranger = `${base}/not-a-lane-root`;
@@ -130,7 +131,7 @@ async function runUnitLane(files: string[], strict: boolean) {
   }
 }
 
-Deno.test("every Deno temp call is cleaned at exit, including a directory a test locked", async () => {
+test("every Deno temp call is cleaned at exit, including a directory a test locked", async () => {
   const run = await runUnitLane(
     ["tests/unit/fixtures/temp-via-every-deno-call.fixture.ts"],
     true,
@@ -144,7 +145,7 @@ Deno.test("every Deno temp call is cleaned at exit, including a directory a test
   );
 });
 
-Deno.test("what the preload cannot see is swept from the run's own temp root, reported, and fails a strict run", async () => {
+test("what the preload cannot see is swept from the run's own temp root, reported, and fails a strict run", async () => {
   const strict = await runUnitLane(
     ["tests/unit/fixtures/temp-via-node-mkdtemp.fixture.ts"],
     true,
@@ -174,7 +175,7 @@ Deno.test("what the preload cannot see is swept from the run's own temp root, re
   assertEquals(lenient.left, []);
 });
 
-Deno.test("a swapped lane root is reported, as a link and never followed, and is not a clean sweep (#268)", async () => {
+test("a swapped lane root is reported, as a link and never followed, and is not a clean sweep (#268)", async () => {
   const base = await Deno.makeTempDir({ prefix: "bkl-" });
   try {
     const outside = `${base}/outside`;
@@ -255,7 +256,7 @@ async function sweepRoot(base: string, root: string) {
   };
 }
 
-Deno.test("a lane root that is a file or is gone is reported by kind, not swept as clean (#268)", async () => {
+test("a lane root that is a file or is gone is reported by kind, not swept as clean (#268)", async () => {
   const base = await Deno.makeTempDir({ prefix: "bkl-" });
   try {
     const file = `${base}/bakery-lane-file`;
@@ -274,7 +275,7 @@ Deno.test("a lane root that is a file or is gone is reported by kind, not swept 
   }
 });
 
-Deno.test("a sweep whose removal fails still prints its report and says why (#268)", async () => {
+test("a sweep whose removal fails still prints its report and says why (#268)", async () => {
   const base = await Deno.makeTempDir({ prefix: "bkl-" });
   try {
     const root = `${base}/bakery-lane-stuck`;
@@ -303,7 +304,7 @@ Deno.test("a sweep whose removal fails still prints its report and says why (#26
   }
 });
 
-Deno.test("the runner reports a lane root swapped for a link, never follows it, and fails a strict run (#268)", async () => {
+test("the runner reports a lane root swapped for a link, never follows it, and fails a strict run (#268)", async () => {
   const strict = await runUnitLane(
     ["tests/unit/fixtures/swap-lane-root.fixture.ts"],
     true,
@@ -340,7 +341,7 @@ Deno.test("the runner reports a lane root swapped for a link, never follows it, 
   );
 });
 
-Deno.test("the runner reports a lane root it could not remove, and fails a strict run (#268)", async () => {
+test("the runner reports a lane root it could not remove, and fails a strict run (#268)", async () => {
   const strict = await runUnitLane(
     ["tests/unit/fixtures/unremovable-lane-root.fixture.ts"],
     true,
@@ -378,7 +379,7 @@ function alive(pid: number): boolean {
 }
 
 for (const signal of ["SIGTERM", "SIGINT"] as const) {
-  Deno.test(`a ${signal} to the runner is forwarded to the test process and the lane root is still swept (#254)`, async () => {
+  test(`a ${signal} to the runner is forwarded to the test process and the lane root is still swept (#254)`, async () => {
     const base = await Deno.makeTempDir({ prefix: "bkl-" });
     let pid = 0;
     try {
@@ -444,7 +445,7 @@ for (const signal of ["SIGTERM", "SIGINT"] as const) {
   });
 }
 
-Deno.test("the root tool refuses a lane root named only by its prefix (#254)", async () => {
+test("the root tool refuses a lane root named only by its prefix (#254)", async () => {
   const base = await Deno.makeTempDir({ prefix: "bkl-" });
   try {
     for (const name of ["bakery-lane-", "bakery-lane-a-b", "bakery-lane-.."]) {
@@ -475,7 +476,7 @@ Deno.test("the root tool refuses a lane root named only by its prefix (#254)", a
   }
 });
 
-Deno.test("the preload's wrappers keep their names and run after a test's own unload handler (#253)", async () => {
+test("the preload's wrappers keep their names and run after a test's own unload handler (#253)", async () => {
   const run = await runUnitLane(
     ["tests/unit/fixtures/temp-preload-fidelity.fixture.ts"],
     true,
@@ -489,7 +490,7 @@ Deno.test("the preload's wrappers keep their names and run after a test's own un
   assertEquals(run.left, [], "the lane left temp entries behind");
 });
 
-Deno.test("a temp dir made inside a Worker is caught by the sweep, which says so (#253)", async () => {
+test("a temp dir made inside a Worker is caught by the sweep, which says so (#253)", async () => {
   const strict = await runUnitLane(
     ["tests/unit/fixtures/temp-in-worker.fixture.ts"],
     true,

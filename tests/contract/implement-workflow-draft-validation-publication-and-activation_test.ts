@@ -1,4 +1,5 @@
-import { assert, assertEquals, assertFalse } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals, assertFalse } from "../helpers/assert.ts";
 import {
   assertDescribedJsonSchema,
   contractSchemas,
@@ -55,7 +56,7 @@ const existing = [
   "workflows.validate",
 ];
 
-Deno.test("existing workflow catalog entries require an authenticated organization context", () => {
+test("existing workflow catalog entries require an authenticated organization context", () => {
   for (const action of existing) {
     const row = entry(action);
     assertEquals(row.organizationContext, "required_authenticated_context");
@@ -65,7 +66,7 @@ Deno.test("existing workflow catalog entries require an authenticated organizati
   }
 });
 
-Deno.test("new workflow publication catalog entries carry exact routes and policies", () => {
+test("new workflow publication catalog entries carry exact routes and policies", () => {
   const expected = [
     {
       action: "workflowVersions.get",
@@ -135,7 +136,7 @@ Deno.test("new workflow publication catalog entries carry exact routes and polic
   }
 });
 
-Deno.test("new workflow schemas and events are described", () => {
+test("new workflow schemas and events are described", () => {
   for (
     const name of [
       "WorkflowVersionPath",
@@ -159,7 +160,7 @@ Deno.test("new workflow schemas and events are described", () => {
   }
 });
 
-Deno.test("descriptions state draft semantics and drop the old publish wording", () => {
+test("descriptions state draft semantics and drop the old publish wording", () => {
   const create = inputs.WorkflowVersionCreate;
   const checks: [string, string][] = [
     [create.description as string, "single shared mutable draft"],
@@ -231,7 +232,7 @@ Deno.test("descriptions state draft semantics and drop the old publish wording",
   ) assertFalse(serialized.includes(stale), `stale phrase: ${stale}`);
 });
 
-Deno.test("RunCreate requires exactly one of three selectors", () => {
+test("RunCreate requires exactly one of three selectors", () => {
   const base = { executionMode: "cloud_only" };
   const schema = contractSchemas.RunCreate;
   assert(schema.safeParse({ ...base, workflowVersionId: ID }).success);
@@ -255,7 +256,7 @@ Deno.test("RunCreate requires exactly one of three selectors", () => {
   );
 });
 
-Deno.test("WorkflowVersionCreate revision and digest are optional, sourceYaml is accepted", () => {
+test("WorkflowVersionCreate revision and digest are optional, sourceYaml is accepted", () => {
   const schema = contractSchemas.WorkflowVersionCreate;
   assert(schema.safeParse({ definition: { kind: "fixed" } }).success);
   assert(
@@ -269,7 +270,7 @@ Deno.test("WorkflowVersionCreate revision and digest are optional, sourceYaml is
   assertFalse(schema.safeParse({ revision: 1 }).success);
 });
 
-Deno.test("ValidationReport parses with and without the optional analysis fields", () => {
+test("ValidationReport parses with and without the optional analysis fields", () => {
   const schema = contractSchemas.ValidationReport;
   const base = { valid: true, errors: [], warnings: [], normalizedDigest: SHA };
   assert(schema.safeParse(base).success);
@@ -317,7 +318,7 @@ const implementedWorkflowActions = [
   "workflows.validate",
 ];
 
-Deno.test("workflows registry implements exactly the definition, read, draft, draft history, undo, publish, activate, validate, copy, listing, proposal, publish-grant and package actions", () => {
+test("workflows registry implements exactly the definition, read, draft, draft history, undo, publish, activate, validate, copy, listing, proposal, publish-grant and package actions", () => {
   const unavailable = () => Promise.reject(new Error("not called"));
   const registry = createWorkflowsActionRegistry(
     {} as PgDatabase,

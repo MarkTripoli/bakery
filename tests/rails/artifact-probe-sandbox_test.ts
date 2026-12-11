@@ -1,6 +1,7 @@
+import { test } from "node:test";
 import { readFile } from "node:fs/promises";
 import process from "node:process";
-import { assert, assertEquals } from "@std/assert";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import { ARTIFACT_PROBE_UNIT_PROPERTIES } from "../../apps/server/src/modules/knowledge/probe.ts";
 import { commandOutput } from "../helpers/command-output.ts";
 
@@ -40,7 +41,7 @@ function propertiesOf(args: string[]): string[] {
   return args.filter((arg) => arg.startsWith("--property="));
 }
 
-Deno.test("the probe launcher pins exactly the unit properties the server declares", () => {
+test("the probe launcher pins exactly the unit properties the server declares", () => {
   const declared = propertiesOf(launcher.unitArguments({
     unit: `bakery-artifact-probe-${uuid}`,
     repositoryRoot: "@REPO_ROOT@",
@@ -56,7 +57,7 @@ Deno.test("the probe launcher pins exactly the unit properties the server declar
   );
 });
 
-Deno.test("the unit starts where the worker's imports resolve, from a path it computes", () => {
+test("the unit starts where the worker's imports resolve, from a path it computes", () => {
   const result = plan([uuid], {
     runtimeDirectory: () => "/elsewhere",
     home: () => "/elsewhere",
@@ -78,7 +79,7 @@ Deno.test("the unit starts where the worker's imports resolve, from a path it co
   );
 });
 
-Deno.test("the probe sandbox has no network and no writable system", async () => {
+test("the probe sandbox has no network and no writable system", async () => {
   const properties: string[] = [...launcher.PROBE_UNIT_PROPERTIES];
   for (
     const required of [
@@ -105,7 +106,7 @@ Deno.test("the probe sandbox has no network and no writable system", async () =>
   );
 });
 
-Deno.test("the probe launcher refuses anything but one UUID", async () => {
+test("the probe launcher refuses anything but one UUID", async () => {
   for (
     const args of [
       [],
@@ -228,7 +229,7 @@ Deno.test("the probe launcher refuses anything but one UUID", async () => {
   assert(source.includes("child.stdin.end(frame)"), "the frame is handed on");
 });
 
-Deno.test("the launcher refuses a spool it cannot honestly grant", async () => {
+test("the launcher refuses a spool it cannot honestly grant", async () => {
   const run = async (arg: string) => {
     const result = await commandOutput(LAUNCHER, {
       args: [uuid, arg],
@@ -258,7 +259,7 @@ Deno.test("the launcher refuses a spool it cannot honestly grant", async () => {
   );
 });
 
-Deno.test("the launcher names the spool directory in the unit", () => {
+test("the launcher names the spool directory in the unit", () => {
   const granted = plan([uuid, "--spool-dir=/srv/spool"]);
   assertEquals(
     propertiesOf(granted.unitArguments).filter((arg) =>
@@ -276,7 +277,7 @@ Deno.test("the launcher names the spool directory in the unit", () => {
   );
 });
 
-Deno.test("a host without a user bus reports the sandbox as unavailable", async () => {
+test("a host without a user bus reports the sandbox as unavailable", async () => {
   assertEquals(plan([uuid], { isSocket: () => false }), { exit: 69 });
   assertEquals(plan([uuid], { executable: () => false }), { exit: 69 });
   assertEquals(
@@ -295,7 +296,7 @@ Deno.test("a host without a user bus reports the sandbox as unavailable", async 
   assertEquals(result.code, 69);
 });
 
-Deno.test("the launcher runs only under a Node parent, with its worker present", () => {
+test("the launcher runs only under a Node parent, with its worker present", () => {
   assertEquals(plan([uuid], { parentExecutable: () => "/usr/bin/deno" }), {
     exit: 70,
   });

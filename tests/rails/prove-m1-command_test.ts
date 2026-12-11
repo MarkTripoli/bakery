@@ -1,3 +1,4 @@
+import { test } from "node:test";
 import { readFile } from "node:fs/promises";
 import {
   assert,
@@ -6,7 +7,7 @@ import {
   assertRejects,
   assertStringIncludes,
   assertThrows,
-} from "@std/assert";
+} from "../helpers/assert.ts";
 import {
   assertStackEnvComplete,
   formatStackEnv,
@@ -490,7 +491,7 @@ function composeDownCalled(host: FakeHost): boolean {
 
 // ---- the passing proof --------------------------------------------------------
 
-Deno.test("a clean run writes a revision-bound manifest after both legs and cleanup", async () => {
+test("a clean run writes a revision-bound manifest after both legs and cleanup", async () => {
   const host = new FakeHost();
   const manifest = await runProof(host);
 
@@ -544,7 +545,7 @@ Deno.test("a clean run writes a revision-bound manifest after both legs and clea
   assert(!host.fs.files.has(`${OUT}/${M1_FAILURE_FILE}`));
 });
 
-Deno.test("steps run in order: lock, stack, journey, regression leg, teardown", async () => {
+test("steps run in order: lock, stack, journey, regression leg, teardown", async () => {
   const host = new FakeHost();
   await runProof(host);
 
@@ -593,7 +594,7 @@ Deno.test("steps run in order: lock, stack, journey, regression leg, teardown", 
   );
 });
 
-Deno.test("children get an allow-listed environment, never the caller's secrets", async () => {
+test("children get an allow-listed environment, never the caller's secrets", async () => {
   const host = new FakeHost();
   await runProof(host);
   for (const call of host.calls) {
@@ -606,7 +607,7 @@ Deno.test("children get an allow-listed environment, never the caller's secrets"
 
 // ---- stack.env ----------------------------------------------------------------
 
-Deno.test("stack.env is written whole, mode 0600, with every required first-start key", async () => {
+test("stack.env is written whole, mode 0600, with every required first-start key", async () => {
   const host = new FakeHost();
   await runProof(host);
   const write = host.fs.writes.find((entry) =>
@@ -643,7 +644,7 @@ Deno.test("stack.env is written whole, mode 0600, with every required first-star
   assertEquals(env.BAKERY_INNGEST_SIGNING_KEY.length, 64);
 });
 
-Deno.test("a restart that loads stack.env verbatim repeats the first-start environment", async () => {
+test("a restart that loads stack.env verbatim repeats the first-start environment", async () => {
   const host = new FakeHost();
   await runProof(host);
   const env = stackEnvOf(host);
@@ -677,7 +678,7 @@ Deno.test("a restart that loads stack.env verbatim repeats the first-start envir
   }
 });
 
-Deno.test("stack.env validation names keys only and rejects incomplete files", () => {
+test("stack.env validation names keys only and rejects incomplete files", () => {
   const complete: Record<string, string> = {
     BAKERY_ENV: "development",
     BAKERY_BUDGET_INSTALLATION_MONTHLY_LIMIT_USD: "40",
@@ -731,7 +732,7 @@ Deno.test("stack.env validation names keys only and rejects incomplete files", (
 
 // ---- billing ------------------------------------------------------------------
 
-Deno.test("billing.json and the snapshot rows come from the same constants", async () => {
+test("billing.json and the snapshot rows come from the same constants", async () => {
   const host = new FakeHost();
   await runProof(host);
 
@@ -758,7 +759,7 @@ Deno.test("billing.json and the snapshot rows come from the same constants", asy
   }
 });
 
-Deno.test("billing constants: subscription coordinator, per-run reservations 1 and 5", () => {
+test("billing constants: subscription coordinator, per-run reservations 1 and 5", () => {
   assertEquals(M1_AGENTS.coordinator.config.harness, "claude_code");
   assertEquals(
     M1_AGENTS.coordinator.config.billing.billingRoute,
@@ -782,7 +783,7 @@ Deno.test("billing constants: subscription coordinator, per-run reservations 1 a
   assertThrows(() => pricingSnapshotSql([]), Error, "ROWS_EMPTY");
 });
 
-Deno.test("the pricing snapshot is recorded as operator step 1 and spec steps are merged", async () => {
+test("the pricing snapshot is recorded as operator step 1 and spec steps are merged", async () => {
   const host = new FakeHost();
   const manifest = await runProof(host);
   assertEquals(manifest.operatorSteps[0].name, "pricing-snapshot");
@@ -800,7 +801,7 @@ Deno.test("the pricing snapshot is recorded as operator step 1 and spec steps ar
   assertEquals(expiry.exitCode, 0);
 });
 
-Deno.test("operator step lines: the marker is required, a changed-row count of one succeeds", () => {
+test("operator step lines: the marker is required, a changed-row count of one succeeds", () => {
   assertEquals(parseOperatorStepLine("plain fault line"), undefined);
   assertEquals(parseOperatorStepLine('{"other":1}'), undefined);
   assertEquals(
@@ -830,7 +831,7 @@ Deno.test("operator step lines: the marker is required, a changed-row count of o
 
 // ---- worker files and the two legs -----------------------------------------------
 
-Deno.test("the state directory holds the files the spec helpers expect", async () => {
+test("the state directory holds the files the spec helpers expect", async () => {
   const host = new FakeHost();
   await runProof(host);
   for (
@@ -862,7 +863,7 @@ Deno.test("the state directory holds the files the spec helpers expect", async (
   assertStringIncludes(kill, "exit 0");
 });
 
-Deno.test("worker.env pins the proof model and effort and differs in leg 2 only by the executable", async () => {
+test("worker.env pins the proof model and effort and differs in leg 2 only by the executable", async () => {
   const host = new FakeHost();
   await runProof(host);
   const writes = host.fs.writes.filter((entry) =>
@@ -916,7 +917,7 @@ Deno.test("worker.env pins the proof model and effort and differs in leg 2 only 
   assertEquals(host.fs.text(`${STATE}/fake/fake-claude-slow.sh`), FAKE_SCRIPT);
 });
 
-Deno.test("the journey and the regression leg get the documented environment", async () => {
+test("the journey and the regression leg get the documented environment", async () => {
   const host = new FakeHost();
   await runProof(host);
   const journey = host.calls.find((call) =>
@@ -983,7 +984,7 @@ Deno.test("the journey and the regression leg get the documented environment", a
   }
 });
 
-Deno.test("the vite preview serves the production build strictly on the web port", async () => {
+test("the vite preview serves the production build strictly on the web port", async () => {
   const host = new FakeHost();
   await runProof(host);
   const build = host.calls.find((call) => call.line.includes("vite build"));
@@ -1008,7 +1009,7 @@ Deno.test("the vite preview serves the production build strictly on the web port
   assertEquals(preview.env.BAKERY_SERVER_PORT, "34003");
 });
 
-Deno.test("secrets-to-scan lists canaries, owner password, auth secret and the enrollment token", async () => {
+test("secrets-to-scan lists canaries, owner password, auth secret and the enrollment token", async () => {
   const host = new FakeHost();
   await runProof(host);
   const lines = host.fs.text(`${STATE}/secrets-to-scan.txt`).split("\n");
@@ -1026,7 +1027,7 @@ Deno.test("secrets-to-scan lists canaries, owner password, auth secret and the e
   assertNotEquals(canaries[1], JSON.stringify(canaries[1]).slice(1, -1));
 });
 
-Deno.test("no secret, token or cookie reaches the evidence directory or the manifest", async () => {
+test("no secret, token or cookie reaches the evidence directory or the manifest", async () => {
   const host = new FakeHost();
   const manifest = await runProof(host);
   const stack = stackEnvOf(host);
@@ -1073,7 +1074,7 @@ Deno.test("no secret, token or cookie reaches the evidence directory or the mani
   );
 });
 
-Deno.test("the redactor hides registered secrets, bearer tokens, cookies and key=value secrets", () => {
+test("the redactor hides registered secrets, bearer tokens, cookies and key=value secrets", () => {
   const redactor = new M1Redactor();
   redactor.add("registered-secret-value");
   redactor.add("short");
@@ -1129,7 +1130,7 @@ async function expectRefusal(
   return host;
 }
 
-Deno.test("preflight refuses a dirty tree", async () => {
+test("preflight refuses a dirty tree", async () => {
   const host = await expectRefusal("M1_DIRTY_TREE", (host) => {
     host.dirtySources = " M apps/web/src/router.tsx\n";
   });
@@ -1140,7 +1141,7 @@ Deno.test("preflight refuses a dirty tree", async () => {
   );
 });
 
-Deno.test("preflight refuses a spend cap above 40 and an invalid cap", async () => {
+test("preflight refuses a spend cap above 40 and an invalid cap", async () => {
   await expectRefusal("M1_SPEND_CAP_ABOVE_LIMIT", (host) => {
     host.environment.BAKERY_M1_SPEND_CAP_USD = "40.01";
   });
@@ -1155,7 +1156,7 @@ Deno.test("preflight refuses a spend cap above 40 and an invalid cap", async () 
   }
 });
 
-Deno.test("a lower spend cap is passed on and lowers the installation limit", async () => {
+test("a lower spend cap is passed on and lowers the installation limit", async () => {
   const host = new FakeHost();
   host.environment.BAKERY_M1_SPEND_CAP_USD = "12.5";
   host.spend = "1.000000";
@@ -1167,7 +1168,7 @@ Deno.test("a lower spend cap is passed on and lowers the installation limit", as
   );
 });
 
-Deno.test("preflight refuses a missing Claude login and an unusable claude", async () => {
+test("preflight refuses a missing Claude login and an unusable claude", async () => {
   await expectRefusal("M1_CLAUDE_LOGIN_MISSING", (host) => {
     host.fs.files.delete("/home/test/.claude/.credentials.json");
   });
@@ -1180,7 +1181,7 @@ Deno.test("preflight refuses a missing Claude login and an unusable claude", asy
   });
 });
 
-Deno.test("preflight refuses a missing DOCKER_HOST, low memory and an existing project", async () => {
+test("preflight refuses a missing DOCKER_HOST, low memory and an existing project", async () => {
   await expectRefusal("M1_DOCKER_HOST_REQUIRED", (host) => {
     delete host.environment.DOCKER_HOST;
   });
@@ -1192,7 +1193,7 @@ Deno.test("preflight refuses a missing DOCKER_HOST, low memory and an existing p
   });
 });
 
-Deno.test("an existing state directory is moved aside, never reused", async () => {
+test("an existing state directory is moved aside, never reused", async () => {
   const host = new FakeHost();
   host.fs.seed(`${STATE}/stack.env`, "OLD=1\n");
   await runProof(host);
@@ -1202,7 +1203,7 @@ Deno.test("an existing state directory is moved aside, never reused", async () =
   assertStringIncludes(move.args[1], `${STATE}.bak-`);
 });
 
-Deno.test("the out directory must be empty and outside the source tree", async () => {
+test("the out directory must be empty and outside the source tree", async () => {
   const host = new FakeHost();
   host.fs.seed(`${OUT}/old.txt`, "x");
   await assertRejects(
@@ -1225,7 +1226,7 @@ Deno.test("the out directory must be empty and outside the source tree", async (
 
 // ---- guards ------------------------------------------------------------------------
 
-Deno.test("a scripted coordinator directory on the server stops the proof before the journey", async () => {
+test("a scripted coordinator directory on the server stops the proof before the journey", async () => {
   const host = new FakeHost();
   host.serverScriptedDir = "/workspace/tests/fixtures/scripted-coordinator";
   const failure = await expectFailure(host, "M1_SCRIPTED_COORDINATOR_PRESENT");
@@ -1237,21 +1238,21 @@ Deno.test("a scripted coordinator directory on the server stops the proof before
   assertEquals(failure.cleanup, "passed");
 });
 
-Deno.test("the empty string counts as an unset scripted coordinator directory", async () => {
+test("the empty string counts as an unset scripted coordinator directory", async () => {
   const host = new FakeHost();
   host.serverScriptedDir = "";
   const manifest = await runProof(host);
   assertEquals(manifest.adapters.scriptedCoordinator, false);
 });
 
-Deno.test("a server that is not under development stops the proof", async () => {
+test("a server that is not under development stops the proof", async () => {
   const host = new FakeHost();
   host.serverEnvironment = "test";
   const failure = await expectFailure(host, "M1_SERVER_ENV_UNEXPECTED");
   assertEquals(failure.failedStep, "guard-server-env");
 });
 
-Deno.test("a scripted harness directory in the running worker stops the proof after the journey", async () => {
+test("a scripted harness directory in the running worker stops the proof after the journey", async () => {
   const host = new FakeHost();
   host.workerScriptedDir = "/tmp/scripted-harness";
   const failure = await expectFailure(host, "M1_SCRIPTED_HARNESS_PRESENT");
@@ -1260,7 +1261,7 @@ Deno.test("a scripted harness directory in the running worker stops the proof af
   assert(composeDownCalled(host));
 });
 
-Deno.test("a scripted harness directory in the restarted fake worker stops the regression leg", async () => {
+test("a scripted harness directory in the restarted fake worker stops the regression leg", async () => {
   const host = new FakeHost();
   host.fail = (call) => {
     if (call.args[0]?.endsWith("worker-launch.sh")) {
@@ -1276,7 +1277,7 @@ Deno.test("a scripted harness directory in the restarted fake worker stops the r
   assertEquals(failure.cleanup, "passed");
 });
 
-Deno.test("the journey must leave the worker unit active", async () => {
+test("the journey must leave the worker unit active", async () => {
   const host = new FakeHost();
   host.workerActive = false;
   const failure = await expectFailure(host, "M1_WORKER_NOT_ACTIVE");
@@ -1288,7 +1289,7 @@ Deno.test("the journey must leave the worker unit active", async () => {
   assertEquals(failure.cleanup, "passed");
 });
 
-Deno.test("an inactive restarted worker cannot start the regression leg", async () => {
+test("an inactive restarted worker cannot start the regression leg", async () => {
   const host = new FakeHost();
   host.fail = (call) => {
     if (call.args[0]?.endsWith("worker-launch.sh")) host.workerActive = false;
@@ -1303,7 +1304,7 @@ Deno.test("an inactive restarted worker cannot start the regression leg", async 
 
 // ---- failure paths -------------------------------------------------------------------
 
-Deno.test("a failing journey leg writes no manifest, skips leg 2 and tears down", async () => {
+test("a failing journey leg writes no manifest, skips leg 2 and tears down", async () => {
   const host = new FakeHost();
   host.journeyCode = 1;
   const failure = await expectFailure(host, "M1_STEP_FAILED");
@@ -1319,7 +1320,7 @@ Deno.test("a failing journey leg writes no manifest, skips leg 2 and tears down"
   assertEquals(host.events.at(-1), "lock:release");
 });
 
-Deno.test("a failing regression leg writes no manifest and tears down", async () => {
+test("a failing regression leg writes no manifest and tears down", async () => {
   const host = new FakeHost();
   host.regressionCode = 1;
   const failure = await expectFailure(host, "M1_STEP_FAILED");
@@ -1334,7 +1335,7 @@ Deno.test("a failing regression leg writes no manifest and tears down", async ()
   );
 });
 
-Deno.test("teardown runs on every failure path after the stack starts", async () => {
+test("teardown runs on every failure path after the stack starts", async () => {
   type Target = {
     label: string;
     /** A fresh predicate per run, so "first call only" targets work. */
@@ -1492,7 +1493,7 @@ Deno.test("teardown runs on every failure path after the stack starts", async ()
   }
 });
 
-Deno.test("a failed cleanup keeps the manifest from being written", async () => {
+test("a failed cleanup keeps the manifest from being written", async () => {
   const host = new FakeHost();
   host.composeDownCode = 1;
   const failure = await expectFailure(host, "M1_CLEANUP_FAILED");
@@ -1506,7 +1507,7 @@ Deno.test("a failed cleanup keeps the manifest from being written", async () => 
   assertStringIncludes(leftFailure.error, "project-empty");
 });
 
-Deno.test("keep-stack-on-failure leaves the stack but still writes the failure record", async () => {
+test("keep-stack-on-failure leaves the stack but still writes the failure record", async () => {
   const host = new FakeHost();
   host.journeyCode = 1;
   const failure = await expectFailure(host, "M1_STEP_FAILED", {
@@ -1518,7 +1519,7 @@ Deno.test("keep-stack-on-failure leaves the stack but still writes the failure r
   assertEquals(host.events.at(-1), "lock:release");
 });
 
-Deno.test("a changed head during the run is refused and no manifest is written", async () => {
+test("a changed head during the run is refused and no manifest is written", async () => {
   const host = new FakeHost();
   host.headAfter = "f".repeat(40);
   const failure = await expectFailure(host, "M1_REVISION_CHANGED");
@@ -1526,7 +1527,7 @@ Deno.test("a changed head during the run is refused and no manifest is written",
   assert(composeDownCalled(host));
 });
 
-Deno.test("sources that became dirty during the run are refused", async () => {
+test("sources that became dirty during the run are refused", async () => {
   const host = new FakeHost();
   host.fail = () => undefined;
   host.stdout = (call) =>
@@ -1537,7 +1538,7 @@ Deno.test("sources that became dirty during the run are refused", async () => {
   await expectFailure(host, "M1_DIRTY_TREE_AFTER_RUN");
 });
 
-Deno.test("an unrelated dirty file outside the sources is recorded, not refused", async () => {
+test("an unrelated dirty file outside the sources is recorded, not refused", async () => {
   const host = new FakeHost();
   host.dirtyFull =
     " M docs/runbooks/task-conversation.md\n?? .agents/tasks/x\n";
@@ -1548,7 +1549,7 @@ Deno.test("an unrelated dirty file outside the sources is recorded, not refused"
   assertEquals((await runProof(clean)).workingTreeDirty, false);
 });
 
-Deno.test("a stop-after debug run proves nothing and writes no manifest", async () => {
+test("a stop-after debug run proves nothing and writes no manifest", async () => {
   const host = new FakeHost();
   host.environment.BAKERY_M1_STOP_AFTER = "P3";
   const failure = await expectFailure(host, "M1_PARTIAL_RUN");
@@ -1561,7 +1562,7 @@ Deno.test("a stop-after debug run proves nothing and writes no manifest", async 
   assertEquals(failure.cleanup, "passed");
 });
 
-Deno.test("spend above the cap, port drift and a missing host id each fail closed", async () => {
+test("spend above the cap, port drift and a missing host id each fail closed", async () => {
   const spend = new FakeHost();
   spend.spendAfterJourney = "40.000001";
   const spendFailure = await expectFailure(spend, "M1_SPEND_CAP_REACHED");
@@ -1583,7 +1584,7 @@ Deno.test("spend above the cap, port drift and a missing host id each fail close
 
 // ---- pure helpers ---------------------------------------------------------------------
 
-Deno.test("systemd environment lines quote and escape values", () => {
+test("systemd environment lines quote and escape values", () => {
   assertEquals(systemdEnvLine("A", "plain"), 'A="plain"');
   assertEquals(systemdEnvLine("A", 'q"b\\c'), 'A="q\\"b\\\\c"');
   assertEquals(
@@ -1602,7 +1603,7 @@ Deno.test("systemd environment lines quote and escape values", () => {
   );
 });
 
-Deno.test("micro-USD parsing is exact", () => {
+test("micro-USD parsing is exact", () => {
   assertEquals(microUsd("0"), 0n);
   assertEquals(microUsd("40"), 40_000_000n);
   assertEquals(microUsd("40.000001"), 40_000_001n);
@@ -1612,7 +1613,7 @@ Deno.test("micro-USD parsing is exact", () => {
   assertThrows(() => microUsd("1e3"), M1ProofError, "M1_USD_INVALID");
 });
 
-Deno.test("command line arguments need --out and reject unknown flags", () => {
+test("command line arguments need --out and reject unknown flags", () => {
   assertEquals(parseArguments(["--out", "ev"]), {
     out: "ev",
     keepStackOnFailure: false,
@@ -1631,7 +1632,7 @@ Deno.test("command line arguments need --out and reject unknown flags", () => {
 
 // ---- review round 1: operator step line, container id, first start, scrub -----
 
-Deno.test("the line forceApprovalExpiry really writes becomes operator step 3, JSON form still parses", () => {
+test("the line forceApprovalExpiry really writes becomes operator step 3, JSON form still parses", () => {
   assertEquals(parseOperatorStepLine(OPERATOR_LINE), {
     name: "force-approval-expiry",
     command: `${EXPIRY_SQL} /* $1 = ${APPROVAL_ID} */`,
@@ -1660,7 +1661,7 @@ Deno.test("the line forceApprovalExpiry really writes becomes operator step 3, J
   );
 });
 
-Deno.test("operator step 3 reaches the manifest from the helper's real fault-log line", async () => {
+test("operator step 3 reaches the manifest from the helper's real fault-log line", async () => {
   const host = new FakeHost();
   const manifest = await runProof(host);
   assertEquals(
@@ -1673,7 +1674,7 @@ Deno.test("operator step 3 reaches the manifest from the helper's real fault-log
   );
 });
 
-Deno.test("the port checks resolve the server container fresh after a restart recreates it", async () => {
+test("the port checks resolve the server container fresh after a restart recreates it", async () => {
   const host = new FakeHost();
   const manifest = await runProof(host);
   const journey = callIndex(host, "--project=desktop-real-m1");
@@ -1694,7 +1695,7 @@ Deno.test("the port checks resolve the server container fresh after a restart re
   );
 });
 
-Deno.test("a failed first start is torn down with the first-start environment", async () => {
+test("a failed first start is torn down with the first-start environment", async () => {
   const host = new FakeHost();
   host.fail = (call) =>
     call.args[0] === "scripts/dev/compose-up.sh" ? 1 : undefined;
@@ -1715,7 +1716,7 @@ Deno.test("a failed first start is torn down with the first-start environment", 
   assertEquals(host.downAttempted && host.composeDownDone, true);
 });
 
-Deno.test("unresolvable ports after the first start still tear the stack down", async () => {
+test("unresolvable ports after the first start still tear the stack down", async () => {
   const host = new FakeHost();
   host.stdout = (call) =>
     call.args[0] === "scripts/dev/compose-up.sh"
@@ -1726,7 +1727,7 @@ Deno.test("unresolvable ports after the first start still tear the stack down", 
   assert(host.composeDownDone);
 });
 
-Deno.test("a failed journey still learns, redacts and lists the enrollment token", async () => {
+test("a failed journey still learns, redacts and lists the enrollment token", async () => {
   const host = new FakeHost();
   host.journeyCode = 1;
   const failure = await expectFailure(host, "M1_STEP_FAILED");
@@ -1747,7 +1748,7 @@ Deno.test("a failed journey still learns, redacts and lists the enrollment token
   assert(!JSON.stringify(failure).includes(ENROLLMENT_TOKEN));
 });
 
-Deno.test("text evidence is scrubbed whatever its extension", async () => {
+test("text evidence is scrubbed whatever its extension", async () => {
   const host = new FakeHost();
   const manifest = await runProof(host);
   const console = host.fs.text(`${OUT}/journey/console.ndjson`);
@@ -1756,7 +1757,7 @@ Deno.test("text evidence is scrubbed whatever its extension", async () => {
   assertEquals(manifest.evidenceScan.textFilesScanned > 5, true);
 });
 
-Deno.test("binary evidence is searched for secrets and listed as not text-scanned", async () => {
+test("binary evidence is searched for secrets and listed as not text-scanned", async () => {
   const host = new FakeHost();
   host.trace = () => "PK\u0003\u0004\u0000compressed-trace";
   const manifest = await runProof(host);
@@ -1775,7 +1776,7 @@ Deno.test("binary evidence is searched for secrets and listed as not text-scanne
   assert(manifest.files.some((file) => file.path === "journey/trace.zip"));
 });
 
-Deno.test("a binary capture that holds a secret fails the proof", async () => {
+test("a binary capture that holds a secret fails the proof", async () => {
   const host = new FakeHost();
   host.trace = (call) =>
     `PK\u0003\u0004\u0000${call.env.BAKERY_REAL_PASSWORD}\u0000`;
@@ -1786,7 +1787,7 @@ Deno.test("a binary capture that holds a secret fails the proof", async () => {
   assert(!failure.error.includes("M1-Proof-"), "the secret is never named");
 });
 
-Deno.test("an unreadable evidence file yields a failure record, not an escaped exception", async () => {
+test("an unreadable evidence file yields a failure record, not an escaped exception", async () => {
   const host = new FakeHost();
   // Only the scrub reads this file.
   host.fail = (call) => {
@@ -1802,7 +1803,7 @@ Deno.test("an unreadable evidence file yields a failure record, not an escaped e
   assertEquals(failure.files, []);
 });
 
-Deno.test("every adapter guard is recorded with its step before the manifest claims it", async () => {
+test("every adapter guard is recorded with its step before the manifest claims it", async () => {
   const host = new FakeHost();
   const manifest = await runProof(host);
   const record = JSON.parse(host.fs.text(`${OUT}/adapter-guards.json`));
@@ -1831,7 +1832,7 @@ Deno.test("every adapter guard is recorded with its step before the manifest cla
 
 // ---- review round 2: complete scrub, oversize files, timeouts, pins ------------
 
-Deno.test("a failed journey plus a binary secret reports both and still scrubs every file", async () => {
+test("a failed journey plus a binary secret reports both and still scrubs every file", async () => {
   const host = new FakeHost();
   host.journeyCode = 1;
   host.trace = (call) =>
@@ -1858,7 +1859,7 @@ Deno.test("a failed journey plus a binary secret reports both and still scrubs e
   );
 });
 
-Deno.test("every binary hit is listed, not just the first", async () => {
+test("every binary hit is listed, not just the first", async () => {
   const host = new FakeHost();
   host.trace = (call) =>
     `PK\u0003\u0004\u0000${call.env.BAKERY_REAL_PASSWORD}\u0000`;
@@ -1876,7 +1877,7 @@ Deno.test("every binary hit is listed, not just the first", async () => {
   );
 });
 
-Deno.test("files over the scan limit are listed as oversize and the note says they are skipped", async () => {
+test("files over the scan limit are listed as oversize and the note says they are skipped", async () => {
   const host = new FakeHost();
   host.maxScanBytes = 5_000;
   host.extraEvidence["journey/big.log"] = "x".repeat(6_000);
@@ -1907,7 +1908,7 @@ Deno.test("files over the scan limit are listed as oversize and the note says th
   assert(manifest.files.some((file) => file.path === "journey/big.log"));
 });
 
-Deno.test("each leg runs under its own named timeout", async () => {
+test("each leg runs under its own named timeout", async () => {
   assertEquals(M1_JOURNEY_TIMEOUT_MS, 300 * 60 * 1_000);
   assertEquals(M1_REGRESSION_TIMEOUT_MS, 20 * 60 * 1_000);
   const host = new FakeHost();
@@ -1922,7 +1923,7 @@ Deno.test("each leg runs under its own named timeout", async () => {
   assertEquals(regression?.timeoutMs, M1_REGRESSION_TIMEOUT_MS);
 });
 
-Deno.test("the journey timeout constant is documented against the spec's phase budgets", async () => {
+test("the journey timeout constant is documented against the spec's phase budgets", async () => {
   const source = await readFile(
     new URL("../../scripts/evidence/prove-m1.ts", import.meta.url),
     "utf8",
@@ -1934,7 +1935,7 @@ Deno.test("the journey timeout constant is documented against the spec's phase b
   assertStringIncludes(comment, "per-phase");
 });
 
-Deno.test("the fault-log line and the header contract stay tied to their sources", async () => {
+test("the fault-log line and the header contract stay tied to their sources", async () => {
   // The helper's lane pins the line it writes; this pins the template here.
   const helper = await readFile(
     new URL(

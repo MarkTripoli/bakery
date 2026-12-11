@@ -1,5 +1,6 @@
+import { test } from "node:test";
 import { readFile } from "node:fs/promises";
-import { assertEquals } from "@std/assert";
+import { assertEquals } from "../helpers/assert.ts";
 import { readCoordinatorEnv } from "../../apps/server/src/modules/conversation/coordinator.ts";
 
 // #322: under a lane's scoped `--allow-env`, reading the whole environment
@@ -38,7 +39,7 @@ async function* sources(
   }
 }
 
-Deno.test("apps/server never defaults to the whole environment (#322)", async () => {
+test("apps/server never defaults to the whole environment (#322)", async () => {
   const offenders: string[] = [];
   for await (const { path, text } of sources(ROOT)) {
     for (const [index, line] of text.split("\n").entries()) {
@@ -54,7 +55,7 @@ Deno.test("apps/server never defaults to the whole environment (#322)", async ()
   );
 });
 
-Deno.test("the coordinator executor reads only the five variables it uses", () => {
+test("the coordinator executor reads only the five variables it uses", () => {
   // The reader is handed a `read` function so the test sees exactly which
   // names are asked for: a whole-environment read could not be inspected.
   const asked: string[] = [];
@@ -72,7 +73,7 @@ Deno.test("the coordinator executor reads only the five variables it uses", () =
   assertEquals(Object.keys(env).length, 5);
 });
 
-Deno.test("the whole-environment scan skips prose and catches a spread (#322)", () => {
+test("the whole-environment scan skips prose and catches a spread (#322)", () => {
   // A comment documenting the rule must not turn the rail red (F2), while a
   // spread of the whole environment must be caught (F1).
   const probes: Array<[string, boolean]> = [

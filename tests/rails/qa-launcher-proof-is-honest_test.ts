@@ -7,8 +7,9 @@
  * touches anything outside its output directory. Both are checked here by
  * reading the script, because this host has no user bus to run it on.
  */
+import { test } from "node:test";
 import { chmod, readFile, rm, writeFile } from "node:fs/promises";
-import { assert, assertEquals } from "@std/assert";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import {
   ARTIFACT_PROBE_MEMORY_MAX_BYTES,
   ARTIFACT_PROBE_TIMEOUT_MS,
@@ -30,7 +31,7 @@ const code = script.split("\n").filter((line) =>
   .map((line) => line.replace(/\s+#.*$/, ""))
   .join("\n");
 
-Deno.test("the proof is honest about a host that cannot run the sandbox", () => {
+test("the proof is honest about a host that cannot run the sandbox", () => {
   // No bus is NOT PROVEN and exit 2, never a pass and never a silent zero.
   assert(code.includes('[ ! -S "$bus" ]'), "the bus is checked");
   assert(code.includes("NOT PROVEN"), "it can say so");
@@ -43,7 +44,7 @@ Deno.test("the proof is honest about a host that cannot run the sandbox", () => 
   assert(/if \[ "\$failures" -eq 0 \]/.test(code));
 });
 
-Deno.test("every claim is decided by what the unit reported, not by the run finishing", () => {
+test("every claim is decided by what the unit reported, not by the run finishing", () => {
   // The memory step wants systemd's OOM verdict or a kernel line.
   assert(code.includes("oom-kill"), "systemd's oom-kill is accepted");
   assert(code.includes("journalctl"), "the kernel's view is consulted");
@@ -54,7 +55,7 @@ Deno.test("every claim is decided by what the unit reported, not by the run fini
   assert(code.includes("network: connected"));
 });
 
-Deno.test("the proof reads the property names the host actually reports", async () => {
+test("the proof reads the property names the host actually reports", async () => {
   // systemd 261 shows `RuntimeMaxUSec=10s` for a unit that asked for
   // `RuntimeMaxSec=10s`, and `CPUQuotaPerSecUSec=1s` for `CPUQuota=100%`. A
   // proof matching one spelling can never go green everywhere, and this is not
@@ -106,7 +107,7 @@ has_exact "$1" PrivateNetwork yes && echo net-ok || echo net-no
   );
 });
 
-Deno.test("a defect in the proof is never reported as a limit of the host", () => {
+test("a defect in the proof is never reported as a limit of the host", () => {
   // The first real run exited 2 "this host cannot host the sandbox" while the
   // host had started the unit with every cap set. A harness bug dressed as a
   // host limit sends the next person to the wrong machine.
@@ -128,7 +129,7 @@ Deno.test("a defect in the proof is never reported as a limit of the host", () =
   assertEquals(exitTwos.length, 4, "only a host that cannot host the sandbox");
 });
 
-Deno.test("the worker is told where the spool is, not how long to run", async () => {
+test("the worker is told where the spool is, not how long to run", async () => {
   // Step 5 ran with the duration in the spool's place, so the worker tried to
   // read a directory named "10" and the fixture was never seen. The mapping is
   // a function now, lifted out of the script and run here for both modes.
@@ -156,7 +157,7 @@ printf 'outside:%s\n' "$(worker_args_for spool 10 /run/user/1000/spool /run/user
   );
 });
 
-Deno.test("the spool worker refuses on the mount, not on its own permissions", async () => {
+test("the spool worker refuses on the mount, not on its own permissions", async () => {
   const dir = await Deno.makeTempDir({ prefix: "bakery-qa-spool-" });
   await writeFile(
     `${dir}/probe-fixture.blob`,
@@ -190,7 +191,7 @@ Deno.test("the spool worker refuses on the mount, not on its own permissions", a
   await rm(dir, { recursive: true });
 });
 
-Deno.test("step 5 runs the launcher the server ships, not a copy of it", () => {
+test("step 5 runs the launcher the server ships, not a copy of it", () => {
   // QA's gap: the spool step used a standalone systemd-run with the launcher's
   // properties copied in, so the launcher's own argv guard and grant were never
   // exercised end to end. The step now sends a real probe frame through the real
@@ -215,7 +216,7 @@ Deno.test("step 5 runs the launcher the server ships, not a copy of it", () => {
   );
 });
 
-Deno.test("the shipped worker can read a real file with the launcher's flags", async () => {
+test("the shipped worker can read a real file with the launcher's flags", async () => {
   // QA's finding: the launcher ran the worker with no `--allow-read`, so the
   // shipped probe answered "unreadable" for a healthy file, with or without a
   // sandbox. The probe had never described anything end to end. This runs the
@@ -266,7 +267,7 @@ Deno.test("the shipped worker can read a real file with the launcher's flags", a
   await rm(dir, { recursive: true });
 });
 
-Deno.test("the worker cannot read a repository file the frame does not name", async () => {
+test("the worker cannot read a repository file the frame does not name", async () => {
   const { workerArguments } = await import(
     new URL("../../infra/server-exec/artifact-probe.mjs", import.meta.url).href
   );
@@ -298,7 +299,7 @@ Deno.test("the worker cannot read a repository file the frame does not name", as
   assertEquals(out.includes('"code":"unreadable"'), true, out);
 });
 
-Deno.test("the launcher asks the same questions the contracts declare", async () => {
+test("the launcher asks the same questions the contracts declare", async () => {
   const launcher = await import(
     new URL("../../infra/server-exec/artifact-probe.mjs", import.meta.url).href
   );
@@ -322,14 +323,14 @@ Deno.test("the launcher asks the same questions the contracts declare", async ()
   }
 });
 
-Deno.test("both seals are asked of the real launcher", () => {
+test("both seals are asked of the real launcher", () => {
   assert(script.includes("for seal in network filesystem; do"));
   assert(script.includes('"$outdir/selftest-$seal.json"'));
   assert(script.includes('"reachable":false'));
   assert(script.includes('"writable":false'));
 });
 
-Deno.test("a unit recorded from a subshell is still cleaned up", async () => {
+test("a unit recorded from a subshell is still cleaned up", async () => {
   // The first green run on mini1 left two killed units behind: `run_victim` is
   // called as `$(run_victim ...)`, so its append to a shell variable was lost
   // when the subshell exited, and the EXIT trap never learned the unit's name.
@@ -381,7 +382,7 @@ printf 'remaining=%s\\n' "$(wc -l <"$unit_ledger" | tr -d ' ')"
   assertEquals(out.includes("remaining=0"), true, "the ledger is emptied");
 });
 
-Deno.test("the proof keeps its unit names where a subshell cannot lose them", () => {
+test("the proof keeps its unit names where a subshell cannot lose them", () => {
   // The bug was a shell variable appended to inside `$(run_victim ...)`. Reading
   // the script text is the cheap half; the test above runs the mechanism.
   assert(!script.includes("started_units"), "no shell-variable ledger");
@@ -390,7 +391,7 @@ Deno.test("the proof keeps its unit names where a subshell cannot lose them", ()
   assert(script.includes("trap cleanup EXIT"));
 });
 
-Deno.test("every file the proof tells you to look at is a file it writes", () => {
+test("every file the proof tells you to look at is a file it writes", () => {
   // The first real run said "see launch-unit.txt" and no such file existed; the
   // file is launcher-unit.txt. A reader chasing a missing artefact is exactly
   // the cost this script exists to avoid.
@@ -411,7 +412,7 @@ Deno.test("every file the proof tells you to look at is a file it writes", () =>
   }
 });
 
-Deno.test("the proof cleans up after itself and stays in its own directory", () => {
+test("the proof cleans up after itself and stays in its own directory", () => {
   assert(script.includes("trap cleanup EXIT"), "every unit is cleaned up");
   assert(script.includes("reset-failed"), "failed units do not accumulate");
   // Every redirect target is under $outdir, which is the only directory the
@@ -461,7 +462,7 @@ Deno.test("the proof cleans up after itself and stays in its own directory", () 
   );
 });
 
-Deno.test("the caps it claims are the caps the server declares", () => {
+test("the caps it claims are the caps the server declares", () => {
   // Compared with the contract's own values, not with numbers retyped here: a
   // proof that checked different numbers than the launcher sets would pass
   // while the launcher is wrong.

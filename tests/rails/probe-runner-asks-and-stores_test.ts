@@ -11,8 +11,9 @@
  * rails lane: the unit lane's `--allow-run` grant is deliberately narrow and a
  * stub in a temporary directory is not on it.
  */
+import { test } from "node:test";
 import { rm } from "node:fs/promises";
-import { assert, assertEquals } from "@std/assert";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import { forgetSandboxPreflight } from "../../apps/server/src/modules/knowledge/probe.ts";
 import {
   claimProbeRequests,
@@ -176,7 +177,7 @@ const cleared = (database: ReturnType<typeof fakeDatabase>) =>
     statement.text.startsWith("delete from bakery.probe_requests")
   );
 
-Deno.test("a runner with nowhere to spool says so instead of refusing every subject", async () => {
+test("a runner with nowhere to spool says so instead of refusing every subject", async () => {
   forgetSandboxPreflight();
   const dir = await Deno.makeTempDir();
   try {
@@ -220,7 +221,7 @@ Deno.test("a runner with nowhere to spool says so instead of refusing every subj
   }
 });
 
-Deno.test("a host with no sandbox claims nothing, so no request burns an attempt", async () => {
+test("a host with no sandbox claims nothing, so no request burns an attempt", async () => {
   forgetSandboxPreflight();
   const dir = await Deno.makeTempDir();
   const spoolDir = await Deno.makeTempDir();
@@ -266,7 +267,7 @@ Deno.test("a host with no sandbox claims nothing, so no request burns an attempt
   }
 });
 
-Deno.test("a sandbox that dies mid-tick stops the tick instead of spending attempts", async () => {
+test("a sandbox that dies mid-tick stops the tick instead of spending attempts", async () => {
   forgetSandboxPreflight();
   const dir = await Deno.makeTempDir();
   const spoolDir = await Deno.makeTempDir();
@@ -305,7 +306,7 @@ Deno.test("a sandbox that dies mid-tick stops the tick instead of spending attem
   }
 });
 
-Deno.test("a sealed sandbox's answer is stored against the blob and the request is cleared", async () => {
+test("a sealed sandbox's answer is stored against the blob and the request is cleared", async () => {
   forgetSandboxPreflight();
   const dir = await Deno.makeTempDir();
   const spoolDir = await Deno.makeTempDir();
@@ -344,7 +345,7 @@ const TEXT_FRAME =
 const THUMBNAIL_FRAME =
   '{"result":{"status":"described","kind":"image","mediaType":"image/png","byteLength":16,"width":2,"height":2},"thumbnail":{"status":"made","mediaType":"image/jpeg","width":2,"height":2,"base64":"/9j/2Q=="}}';
 
-Deno.test("an image is asked for its thumbnail in a second request, and the thumbnail is stored with the answer", async () => {
+test("an image is asked for its thumbnail in a second request, and the thumbnail is stored with the answer", async () => {
   forgetSandboxPreflight();
   const dir = await Deno.makeTempDir();
   const spoolDir = await Deno.makeTempDir();
@@ -387,7 +388,7 @@ esac`,
   }
 });
 
-Deno.test("a file that is not an image is never asked for a thumbnail", async () => {
+test("a file that is not an image is never asked for a thumbnail", async () => {
   forgetSandboxPreflight();
   const dir = await Deno.makeTempDir();
   const spoolDir = await Deno.makeTempDir();
@@ -420,7 +421,7 @@ printf '%s' '${TEXT_FRAME}'`,
   }
 });
 
-Deno.test("an inline version is keyed on itself, because nothing shares its bytes", async () => {
+test("an inline version is keyed on itself, because nothing shares its bytes", async () => {
   forgetSandboxPreflight();
   const dir = await Deno.makeTempDir();
   const spoolDir = await Deno.makeTempDir();
@@ -453,7 +454,7 @@ Deno.test("an inline version is keyed on itself, because nothing shares its byte
   }
 });
 
-Deno.test("an inline artifact version is its own subject, from backfill to stored answer", async () => {
+test("an inline artifact version is its own subject, from backfill to stored answer", async () => {
   forgetSandboxPreflight();
   const dir = await Deno.makeTempDir();
   const spoolDir = await Deno.makeTempDir();
@@ -557,7 +558,7 @@ Deno.test("an inline artifact version is its own subject, from backfill to store
   }
 });
 
-Deno.test("a request that keeps failing is kept at the ceiling, not deleted", async () => {
+test("a request that keeps failing is kept at the ceiling, not deleted", async () => {
   const statements: Statement[] = [];
   const database = {
     query: (text: string, values: unknown[] = []) => {
@@ -594,7 +595,7 @@ Deno.test("a request that keeps failing is kept at the ceiling, not deleted", as
   );
 });
 
-Deno.test("a subject with nothing left to ask about is finished, not re-queued", async () => {
+test("a subject with nothing left to ask about is finished, not re-queued", async () => {
   const statements: Statement[] = [];
   const database = {
     query: (text: string, values: unknown[] = []) => {
@@ -609,7 +610,7 @@ Deno.test("a subject with nothing left to ask about is finished, not re-queued",
   assertEquals(statements[0].values, ["request-4", PROBE_MAX_ATTEMPTS]);
 });
 
-Deno.test("enqueueing the same subject twice queues it once", async () => {
+test("enqueueing the same subject twice queues it once", async () => {
   const statements: Statement[] = [];
   const database = {
     query: (text: string, values: unknown[] = []) => {
@@ -639,7 +640,7 @@ Deno.test("enqueueing the same subject twice queues it once", async () => {
   assertEquals(statements[1].values, ["org-1", "entry-1", 2]);
 });
 
-Deno.test("claiming requests reads live ones oldest first and leaves terminal rows", async () => {
+test("claiming requests reads live ones oldest first and leaves terminal rows", async () => {
   const statements: { text: string; values: unknown[] }[] = [];
   const database = {
     query: (text: string, values: unknown[] = []) => {
@@ -659,7 +660,7 @@ Deno.test("claiming requests reads live ones oldest first and leaves terminal ro
   assertEquals(statements[0].text.includes("for update"), false);
 });
 
-Deno.test("a server with no store says so rather than calling the bytes gone", async () => {
+test("a server with no store says so rather than calling the bytes gone", async () => {
   // The blob row exists -- the bytes are there -- and only the store is missing.
   // Answering `null` here would be read as "gone", and the subject would be given
   // up on because of a deployment fact (#759 review).
@@ -678,7 +679,7 @@ Deno.test("a server with no store says so rather than calling the bytes gone", a
   );
 });
 
-Deno.test("a stored answer is readable for both subject shapes", async () => {
+test("a stored answer is readable for both subject shapes", async () => {
   const database = { query: () => Promise.resolve({ rows: [] }) };
   assertEquals(
     await readBlobProbe(database as never, {
@@ -697,7 +698,7 @@ Deno.test("a stored answer is readable for both subject shapes", async () => {
   );
 });
 
-Deno.test("with no store, the blob subject waits and the inline one is answered", async () => {
+test("with no store, the blob subject waits and the inline one is answered", async () => {
   forgetSandboxPreflight();
   const dir = await Deno.makeTempDir();
   const spoolDir = await Deno.makeTempDir();

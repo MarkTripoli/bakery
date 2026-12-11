@@ -1,4 +1,5 @@
-import { assertEquals, assertExists, assertThrows } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals, assertExists, assertThrows } from "../helpers/assert.ts";
 import transport from "../../packages/contracts/generated/transport-schemas.ts";
 import {
   type CatalogActionName,
@@ -78,7 +79,7 @@ function generatedOperation(
   return paths[path]?.[method] as GeneratedOperation;
 }
 
-Deno.test("artifact import and extraction catalog contracts", () => {
+test("artifact import and extraction catalog contracts", () => {
   const importAction = catalogActions.find(({ action }) =>
     action === "artifactVersions.import"
   );
@@ -129,7 +130,7 @@ Deno.test("artifact import and extraction catalog contracts", () => {
   );
 });
 
-Deno.test("checked-in import OpenAPI headers and statuses match HTTP", async () => {
+test("checked-in import OpenAPI headers and statuses match HTTP", async () => {
   const generated = JSON.parse(
     await Deno.readTextFile("packages/contracts/generated/contracts.json"),
   ) as {
@@ -169,7 +170,7 @@ Deno.test("checked-in import OpenAPI headers and statuses match HTTP", async () 
   );
 });
 
-Deno.test("artifact import input is exactly path and commitSha", () => {
+test("artifact import input is exactly path and commitSha", () => {
   const valid = { path: "src/main.ts", commitSha };
   assertEquals(contractSchemas.ArtifactVersionImport.parse(valid), valid);
   assertEquals(
@@ -210,7 +211,7 @@ Deno.test("artifact import input is exactly path and commitSha", () => {
   }
 });
 
-Deno.test("artifact extraction bounds use UTF-8 bytes", () => {
+test("artifact extraction bounds use UTF-8 bytes", () => {
   assertEquals(contractSchemas.ArtifactExtractQuery.parse({}), {});
   assertEquals(
     contractSchemas.ArtifactExtractQuery.parse({
@@ -285,7 +286,7 @@ Deno.test("artifact extraction bounds use UTF-8 bytes", () => {
   );
 });
 
-Deno.test("BinaryArtifact keeps all read variants", () => {
+test("BinaryArtifact keeps all read variants", () => {
   const variants = transport.outputs.BinaryArtifact.httpVariants;
   assertEquals(
     variants.map(({ status, body }) => [status, body]),
@@ -317,7 +318,7 @@ Deno.test("BinaryArtifact keeps all read variants", () => {
   assertEquals(operation.responses["416"]?.content, undefined);
 });
 
-Deno.test("capability enum includes import and extraction", () => {
+test("capability enum includes import and extraction", () => {
   assertEquals(isCatalogActionName("artifactVersions.import"), true);
   assertEquals(isCatalogActionName("artifactVersions.extract"), true);
   assertEquals(
@@ -361,7 +362,7 @@ Deno.test("capability enum includes import and extraction", () => {
   assertEquals(capabilityEnum?.includes("artifactVersions.import"), true);
   assertEquals(capabilityEnum?.includes("artifactVersions.extract"), true);
 });
-Deno.test("generated retrieval contracts keep conditional reads raw and extraction bounded", () => {
+test("generated retrieval contracts keep conditional reads raw and extraction bounded", () => {
   const contentQuery = contractSchemas.ContentRangeQuery;
   assertEquals(contentQuery.parse({}), {});
   assertThrows(() =>

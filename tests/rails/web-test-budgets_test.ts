@@ -1,5 +1,6 @@
+import { test } from "node:test";
 import { readFileSync } from "node:fs";
-import { assertEquals } from "@std/assert";
+import { assertEquals } from "../helpers/assert.ts";
 
 // #559: a whole-test budget in apps/web/tests goes through laneBudgetMs, so it is
 // scaled for the slow CI hosts in one place. A bare number is right for one
@@ -40,7 +41,7 @@ export function unscaledBudgets(source: string): number[] {
   return lines;
 }
 
-Deno.test("no browser spec holds a bare whole-test budget", () => {
+test("no browser spec holds a bare whole-test budget", () => {
   const found: string[] = [];
   for (const directory of DIRECTORIES) {
     for (const entry of Deno.readDirSync(directory)) {
@@ -59,7 +60,7 @@ Deno.test("no browser spec holds a bare whole-test budget", () => {
   );
 });
 
-Deno.test("a matrix budget constant is scaled where it is defined", () => {
+test("a matrix budget constant is scaled where it is defined", () => {
   for (const name of ["shell.spec.ts", "settings-states.spec.ts"]) {
     const source = readFileSync(new URL(name, TESTS), "utf8");
     assertEquals(
@@ -70,7 +71,7 @@ Deno.test("a matrix budget constant is scaled where it is defined", () => {
   }
 });
 
-Deno.test("the rail sees a bare budget, a scaled one and a constant", () => {
+test("the rail sees a bare budget, a scaled one and a constant", () => {
   assertEquals(unscaledBudgets("test.setTimeout(90_000);"), [1]);
   assertEquals(unscaledBudgets("test.setTimeout(3 * MINUTE);"), [1]);
   assertEquals(

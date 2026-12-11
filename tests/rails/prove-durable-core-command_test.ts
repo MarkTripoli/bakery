@@ -1,3 +1,4 @@
+import { test as nodeTest } from "node:test";
 import {
   chmod,
   mkdir,
@@ -6,7 +7,12 @@ import {
   rm,
   writeFile,
 } from "node:fs/promises";
-import { assert, assertEquals, assertRejects, assertThrows } from "@std/assert";
+import {
+  assert,
+  assertEquals,
+  assertRejects,
+  assertThrows,
+} from "../helpers/assert.ts";
 import process from "node:process";
 import { redactDurableCoreText } from "../../tests/e2e/helpers/durable-core/evidence.ts";
 import {
@@ -37,7 +43,7 @@ function registerDurableCoreTest(
   name: string,
   test: () => void | Promise<void>,
 ): void {
-  if (IS_DURABLE_CORE_CHILD) Deno.test(name, test);
+  if (IS_DURABLE_CORE_CHILD) nodeTest(name, test);
 }
 
 const REPOSITORY_ROOT = new URL("../..", import.meta.url).pathname;
@@ -68,12 +74,15 @@ function spawnDurableCoreChild(): Deno.ChildProcess {
 }
 
 if (!IS_DURABLE_CORE_CHILD) {
-  Deno.test("durable-core Rails behavior runs in an isolated child", async () => {
-    const status = await spawnDurableCoreChild().status;
-    if (!status.success) {
-      throw new Error(`durable-core child exited with code ${status.code}`);
-    }
-  });
+  nodeTest(
+    "durable-core Rails behavior runs in an isolated child",
+    async () => {
+      const status = await spawnDurableCoreChild().status;
+      if (!status.success) {
+        throw new Error(`durable-core child exited with code ${status.code}`);
+      }
+    },
+  );
 }
 
 registerDurableCoreTest(

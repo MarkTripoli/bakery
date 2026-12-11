@@ -1,11 +1,12 @@
+import { test } from "node:test";
 import { readFile } from "node:fs/promises";
-import { assert, assertEquals } from "@std/assert";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import { SERVER_ARTIFACT_PROBE_LAUNCHER } from "../../apps/server/src/modules/knowledge/probe.ts";
 import { RUN_MAIN } from "../helpers/run-main-boundary.ts";
 
 const repoRoot = new URL("../../", import.meta.url).pathname.replace(/\/$/, "");
 
-Deno.test("the default launcher is the file the repository ships", async () => {
+test("the default launcher is the file the repository ships", async () => {
   assertEquals(
     SERVER_ARTIFACT_PROBE_LAUNCHER,
     `${repoRoot}/infra/server-exec/artifact-probe.mjs`,
@@ -18,7 +19,7 @@ Deno.test("the default launcher is the file the repository ships", async () => {
   );
 });
 
-Deno.test("the broker's launcher table names the files the server asks for", async () => {
+test("the broker's launcher table names the files the server asks for", async () => {
   const { LAUNCHERS } = await import("../../infra/server-exec/broker.mjs");
   assertEquals(LAUNCHERS, {
     git: `${repoRoot}/infra/server-exec/git.mjs`,

@@ -11,7 +11,8 @@
  * thing the real launcher is (a process that writes to stdout and exits) rather
  * than a mock of one.
  */
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import { probeArtifactBytes } from "../../apps/server/src/modules/knowledge/probe.ts";
 import { PNG_FRAME, writeStub } from "../helpers/probe-stub-launcher.ts";
 
@@ -27,7 +28,7 @@ async function stub(name: string, body: string): Promise<string> {
 
 const input = { path: "/tmp/whatever", sizeBytes: 16 };
 
-Deno.test("a probe that answers is read back as its result", async () => {
+test("a probe that answers is read back as its result", async () => {
   const launcher = await stub("ok", `printf '%s' '${PNG_FRAME}'`);
   assertEquals(await probeArtifactBytes(input, { launcherPath: launcher }), {
     status: "described",
@@ -39,7 +40,7 @@ Deno.test("a probe that answers is read back as its result", async () => {
   });
 });
 
-Deno.test("a probe that writes nothing is unreadable, not an empty file", async () => {
+test("a probe that writes nothing is unreadable, not an empty file", async () => {
   const launcher = await stub("silent", ":");
   assertEquals(
     await probeArtifactBytes(input, { launcherPath: launcher }),
@@ -47,7 +48,7 @@ Deno.test("a probe that writes nothing is unreadable, not an empty file", async 
   );
 });
 
-Deno.test("a probe that outlives its budget is killed and reported as a timeout", async () => {
+test("a probe that outlives its budget is killed and reported as a timeout", async () => {
   const launcher = await stub("slow", "sleep 30");
   const started = Date.now();
   const result = await probeArtifactBytes(input, {
@@ -59,7 +60,7 @@ Deno.test("a probe that outlives its budget is killed and reported as a timeout"
   assert(Date.now() - started < 5_000, "the timeout did not stop the child");
 });
 
-Deno.test("a probe that writes for ever is cut off rather than buffered", async () => {
+test("a probe that writes for ever is cut off rather than buffered", async () => {
   const launcher = await stub(
     "flood",
     `while : ; do printf 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'; done`,
@@ -73,7 +74,7 @@ Deno.test("a probe that writes for ever is cut off rather than buffered", async 
   );
 });
 
-Deno.test("a probe killed by its memory limit says so", async () => {
+test("a probe killed by its memory limit says so", async () => {
   // 137 is SIGKILL, which is what the unit's OOMPolicy delivers.
   const launcher = await stub("oom", "exit 137");
   assertEquals(
@@ -82,7 +83,7 @@ Deno.test("a probe killed by its memory limit says so", async () => {
   );
 });
 
-Deno.test("a launcher that exits 69 is the host, not the file", async () => {
+test("a launcher that exits 69 is the host, not the file", async () => {
   const launcher = await stub("unavailable", "exit 69");
   assertEquals(
     await probeArtifactBytes(input, { launcherPath: launcher }),
@@ -90,7 +91,7 @@ Deno.test("a launcher that exits 69 is the host, not the file", async () => {
   );
 });
 
-Deno.test("a launcher that cannot be started at all is unavailable", async () => {
+test("a launcher that cannot be started at all is unavailable", async () => {
   assertEquals(
     await probeArtifactBytes(input, {
       launcherPath: `${dir}/does-not-exist`,
@@ -99,7 +100,7 @@ Deno.test("a launcher that cannot be started at all is unavailable", async () =>
   );
 });
 
-Deno.test("a frame that is not the schema is malformed, never a confident guess", async () => {
+test("a frame that is not the schema is malformed, never a confident guess", async () => {
   const launcher = await stub(
     "liar",
     `printf '%s' '{"result":{"status":"described","kind":"image","mediaType":"image/png","byteLength":16,"width":-2}}'`,
@@ -110,7 +111,7 @@ Deno.test("a frame that is not the schema is malformed, never a confident guess"
   );
 });
 
-Deno.test("the child is told the path and size and nothing else", async () => {
+test("the child is told the path and size and nothing else", async () => {
   // A stub that echoes its input back through the frame: whatever the server
   // sends is visible here, so a future field cannot be added unnoticed.
   const launcher = await stub(

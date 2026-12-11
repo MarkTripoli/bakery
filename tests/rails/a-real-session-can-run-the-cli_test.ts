@@ -13,8 +13,9 @@
  * third variable, this case fails here rather than in a session.
  */
 
+import { test } from "node:test";
 import { chmod, mkdir, rm, writeFile, mkdtemp } from "node:fs/promises";
-import { assert, assertEquals } from "@std/assert";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import { join, dirname } from "node:path";
 import { sessionEnvironment } from "../../apps/worker/src/session-credential-file.ts";
 import { tmpdir } from "node:os";
@@ -89,7 +90,7 @@ async function standInGateway(): Promise<
   };
 }
 
-Deno.test("the CLI runs with exactly the environment the worker gives a session", async () => {
+test("the CLI runs with exactly the environment the worker gives a session", async () => {
   const gateway = await standInGateway();
   const stateDir = await mkdtemp(join(tmpdir(), "bakery-session-env-"));
   try {
@@ -153,7 +154,7 @@ Deno.test("the CLI runs with exactly the environment the worker gives a session"
   }
 });
 
-Deno.test("a session command that needs the network fails only on the network", async () => {
+test("a session command that needs the network fails only on the network", async () => {
   // A command with no gateway to talk to must report that, and not a missing
   // setting: the difference is whether the session is misconfigured or the
   // server is unreachable.

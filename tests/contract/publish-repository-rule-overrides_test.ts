@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import { descriptionDefectKind } from "../../packages/contracts/src/description-quality.ts";
 import { REPOSITORY_RULE_KEYS } from "../../packages/contracts/src/repository-rules.ts";
 import {
@@ -27,7 +28,7 @@ const config = {
   worktree: { root: ".bakery/worktrees" },
 };
 
-Deno.test("projects registry mounts repositoryRules.getEffective beside the profiles", () => {
+test("projects registry mounts repositoryRules.getEffective beside the profiles", () => {
   const unavailable = () => Promise.reject(new Error("not called"));
   const handlers = new Proxy({}, { get: () => unavailable });
   const registry = createProjectsActionRegistry(
@@ -48,7 +49,7 @@ Deno.test("projects registry mounts repositoryRules.getEffective beside the prof
   );
 });
 
-Deno.test("catalog declares the Developer repository read with its own permission", () => {
+test("catalog declares the Developer repository read with its own permission", () => {
   const entry = catalogActions.find(({ action }) =>
     action === "repositoryRules.getEffective"
   );
@@ -75,7 +76,7 @@ Deno.test("catalog declares the Developer repository read with its own permissio
   );
 });
 
-Deno.test("RepositoryProfileCreate stays additive: optional expectedOrganizationRulesRevision", () => {
+test("RepositoryProfileCreate stays additive: optional expectedOrganizationRulesRevision", () => {
   const schema = contractSchemas.RepositoryProfileCreate;
   const body = { revision: 1, config, digest };
   assertEquals(schema.safeParse(body).success, true);
@@ -102,7 +103,7 @@ Deno.test("RepositoryProfileCreate stays additive: optional expectedOrganization
   );
 });
 
-Deno.test("effective output is typed with all five rule keys and provenance", async () => {
+test("effective output is typed with all five rule keys and provenance", async () => {
   const schema = contractSchemas.RepositoryEffectiveRules;
   const resolved = await resolveRepositoryRules(
     { revision: 3, entries: allRuleEntries() as never },
@@ -198,7 +199,7 @@ Deno.test("effective output is typed with all five rule keys and provenance", as
   );
 });
 
-Deno.test("generated JSON schema types every effective rule key with descriptions", async () => {
+test("generated JSON schema types every effective rule key with descriptions", async () => {
   const generated = JSON.parse(
     await Deno.readTextFile(
       new URL(

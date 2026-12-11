@@ -1,4 +1,5 @@
-import { assert, assertEquals, assertThrows } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals, assertThrows } from "../helpers/assert.ts";
 import { contractSchemas } from "../../packages/contracts/src/contracts.ts";
 import { DeliveryImplementedAction } from "../../packages/contracts/src/implemented-actions.ts";
 
@@ -74,7 +75,7 @@ const trace = {
   allowedActions: ["reconcile_merge"],
 };
 
-Deno.test("runDelivery.get reads one run's whole delivery trace with the checks.list permission", () => {
+test("runDelivery.get reads one run's whole delivery trace with the checks.list permission", () => {
   const entry = catalog.actions.find((action) =>
     action.action === "runDelivery.get"
   );
@@ -93,7 +94,7 @@ Deno.test("runDelivery.get reads one run's whole delivery trace with the checks.
   assertEquals(DeliveryImplementedAction.RunDeliveryGet, "runDelivery.get");
 });
 
-Deno.test("a RunDelivery parses a full trace and keeps merge and deployment unknown", () => {
+test("a RunDelivery parses a full trace and keeps merge and deployment unknown", () => {
   const parsed = contractSchemas.RunDelivery.parse(trace) as typeof trace;
   assertEquals(parsed.merge.state, "unknown");
   assertEquals(parsed.deployment.status, "unknown");
@@ -112,7 +113,7 @@ Deno.test("a RunDelivery parses a full trace and keeps merge and deployment unkn
   assertEquals(bare.merge.state, "none");
 });
 
-Deno.test("a RunDelivery refuses states the trace does not define", () => {
+test("a RunDelivery refuses states the trace does not define", () => {
   assertThrows(() =>
     contractSchemas.RunDelivery.parse({
       ...trace,
@@ -133,7 +134,7 @@ Deno.test("a RunDelivery refuses states the trace does not define", () => {
   );
 });
 
-Deno.test("every RunDelivery schema and field carries a meaningful description", () => {
+test("every RunDelivery schema and field carries a meaningful description", () => {
   const names = Object.keys(schemas.outputs).filter((name) =>
     name === "RunDelivery" || name.startsWith("RunDelivery")
   );

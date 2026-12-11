@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import { descriptionDefectKind } from "../../packages/contracts/src/description-quality.ts";
 import { REPOSITORY_RULE_KEYS } from "../../packages/contracts/src/repository-rules.ts";
 import {
@@ -31,7 +32,7 @@ const registryActions = [
   ...expectedActions,
 ].sort();
 
-Deno.test("repository rules registry implements exactly the four catalog actions", () => {
+test("repository rules registry implements exactly the four catalog actions", () => {
   const unavailable = () => Promise.reject(new Error("not called"));
   const registry = createRepositoryRulesActionRegistry(
     {} as PgDatabase,
@@ -53,7 +54,7 @@ Deno.test("repository rules registry implements exactly the four catalog actions
   );
 });
 
-Deno.test("catalog declares Admin organization-path operations with the design paths", () => {
+test("catalog declares Admin organization-path operations with the design paths", () => {
   const entries = catalogActions.filter(({ action }) =>
     expectedActions.includes(action)
   );
@@ -108,7 +109,7 @@ Deno.test("catalog declares Admin organization-path operations with the design p
   assertEquals(byAction["repositoryRuleVersions.list"]?.idempotency, "read");
 });
 
-Deno.test("publication input carries expectedRevision and entries, never a revision", () => {
+test("publication input carries expectedRevision and entries, never a revision", () => {
   const schema = contractSchemas.RepositoryRuleVersionCreate;
   assertEquals(
     schema.safeParse({ expectedRevision: 0, entries: [] }).success,
@@ -132,7 +133,7 @@ Deno.test("publication input carries expectedRevision and entries, never a revis
   }
 });
 
-Deno.test("read outputs expose the version, digest and author", () => {
+test("read outputs expose the version, digest and author", () => {
   const digest = "a".repeat(64);
   const read = {
     organizationId: crypto.randomUUID(),
@@ -158,7 +159,7 @@ Deno.test("read outputs expose the version, digest and author", () => {
   );
 });
 
-Deno.test("generated JSON schema types every rule key option with descriptions", async () => {
+test("generated JSON schema types every rule key option with descriptions", async () => {
   const generated = JSON.parse(
     await Deno.readTextFile(
       new URL(
@@ -211,7 +212,7 @@ Deno.test("generated JSON schema types every rule key option with descriptions",
   }
 });
 
-Deno.test("publication input validates every rule key and rejects loose options", () => {
+test("publication input validates every rule key and rejects loose options", () => {
   const schema = contractSchemas.RepositoryRuleVersionCreate;
   const entries = allRuleEntries();
   assertEquals(entries.map((entry) => entry.ruleKey), [
@@ -265,7 +266,7 @@ function wrongTyped(ruleKey: string): Record<string, unknown> {
   }
 }
 
-Deno.test("publication input rejects NUL and unpaired surrogates in free text", () => {
+test("publication input rejects NUL and unpaired surrogates in free text", () => {
   const schema = contractSchemas.RepositoryRuleVersionCreate;
   const [, , description] = allRuleEntries();
   for (const template of ["bad\u0000text", "lone\ud800surrogate"]) {

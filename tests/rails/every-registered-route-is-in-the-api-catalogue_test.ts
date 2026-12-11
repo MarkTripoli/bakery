@@ -1,5 +1,6 @@
+import { test } from "node:test";
 import { readFile } from "node:fs/promises";
-import { assertEquals } from "@std/assert";
+import { assertEquals } from "../helpers/assert.ts";
 
 const root = new URL("../../", import.meta.url);
 
@@ -67,7 +68,7 @@ async function cataloguedRoutes(): Promise<Map<string, string>> {
   return byRoute;
 }
 
-Deno.test("every registered route is in the API catalogue", async () => {
+test("every registered route is in the API catalogue", async () => {
   // The catalogue is the surface a caller navigates by, so a route missing from
   // it is invisible to everyone who did not read the route table. This rail
   // exists because exactly that happened: the worker's attempt context read
@@ -87,7 +88,7 @@ Deno.test("every registered route is in the API catalogue", async () => {
   );
 });
 
-Deno.test("the worker's attempt context read is catalogued", async () => {
+test("the worker's attempt context read is catalogued", async () => {
   // Named explicitly, so deleting the catalogue entry fails here rather than
   // only in the general parity check, and so the reason survives in the test.
   const catalogued = await cataloguedRoutes();

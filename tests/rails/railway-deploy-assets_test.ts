@@ -1,10 +1,11 @@
+import { test } from "node:test";
 import {
   assert,
   assertEquals,
   assertMatch,
   assertNotEquals,
   assertNotMatch,
-} from "@std/assert";
+} from "../helpers/assert.ts";
 import { SENTRY_WEB_ENVIRONMENT_NAMES } from "@bakery/config/sentry";
 import { SENTRY_WEB_BUILD_ENVIRONMENT_NAMES } from "@bakery/config/sentry-build";
 import { commandOutput } from "../helpers/command-output.ts";
@@ -69,7 +70,7 @@ const ignoredPaths = [
   ".agents/tasks/railway-qa/plan.md",
 ];
 
-Deno.test("dockerignore and railwayignore are identical and exclude the sensitive roots", async () => {
+test("dockerignore and railwayignore are identical and exclude the sensitive roots", async () => {
   const docker = await read(".dockerignore");
   const railway = await read(".railwayignore");
   assertEquals(docker, railway);
@@ -89,7 +90,7 @@ Deno.test("dockerignore and railwayignore are identical and exclude the sensitiv
   );
 });
 
-Deno.test("ignore patterns are anchored the way Docker reads them", async () => {
+test("ignore patterns are anchored the way Docker reads them", async () => {
   // Docker matches every pattern from the context root: `.env*` only hits a root
   // file, unlike gitignore. A pattern meant to match at any depth must therefore
   // start with `**/`, and any other must start with `/`, or it silently misses
@@ -106,7 +107,7 @@ Deno.test("ignore patterns are anchored the way Docker reads them", async () => 
   }
 });
 
-Deno.test("ignore rules keep every build-time read and drop the rest", async () => {
+test("ignore rules keep every build-time read and drop the rest", async () => {
   for (const path of keptPaths) {
     if (path !== ".bakery-release-sha") {
       await Deno.stat(`${root}${path}`);
@@ -143,7 +144,7 @@ Deno.test("ignore rules keep every build-time read and drop the rest", async () 
   assertEquals(own.code, 1, ".bakery-release-sha must not be gitignored");
 });
 
-Deno.test("every FROM is pinned by digest and shared pins agree", async () => {
+test("every FROM is pinned by digest and shared pins agree", async () => {
   const files = [
     "apps/server/Dockerfile",
     "apps/web/Dockerfile",
@@ -212,7 +213,7 @@ Deno.test("every FROM is pinned by digest and shared pins agree", async () => {
   );
 });
 
-Deno.test("the secrets key lives in the node user's home everywhere it is named", async () => {
+test("the secrets key lives in the node user's home everywhere it is named", async () => {
   const [dockerfile, secretsKey, prove] = await Promise.all([
     read("apps/server/Dockerfile"),
     read("infra/railway/secrets-key.sh"),
@@ -235,13 +236,13 @@ Deno.test("the secrets key lives in the node user's home everywhere it is named"
   );
 });
 
-Deno.test("the pnpm installer the server image runs needs no Deno", async () => {
+test("the pnpm installer the server image runs needs no Deno", async () => {
   const installer = await Deno.readTextFile(".devcontainer/install-pnpm.sh");
   assertEquals(/\bdeno\b|\bDeno\b/.test(installer), false);
   assert(installer.includes("node --input-type=module --eval"));
 });
 
-Deno.test("the server image gives the skill file root the private mode the server requires", async () => {
+test("the server image gives the skill file root the private mode the server requires", async () => {
   const dockerfile = await Deno.readTextFile("apps/server/Dockerfile");
   assert(
     dockerfile.includes(
@@ -255,7 +256,7 @@ Deno.test("the server image gives the skill file root the private mode the serve
   );
 });
 
-Deno.test("server image runs Node 24 with the exec boundary's tools, no Deno, and requires the release marker", async () => {
+test("server image runs Node 24 with the exec boundary's tools, no Deno, and requires the release marker", async () => {
   const dockerfile = await read("apps/server/Dockerfile");
   assertMatch(
     dockerfile,
@@ -344,7 +345,7 @@ Deno.test("server image runs Node 24 with the exec boundary's tools, no Deno, an
   );
 });
 
-Deno.test("scripts never trace, dump or place secrets on a command line", async () => {
+test("scripts never trace, dump or place secrets on a command line", async () => {
   for (
     const file of [
       "infra/railway/server-entrypoint.sh",
@@ -380,7 +381,7 @@ Deno.test("scripts never trace, dump or place secrets on a command line", async 
   assertMatch(inngest, /INNGEST_TICK="\$\{INNGEST_TICK:-1000\}"/);
 });
 
-Deno.test("web Caddyfile proxies every server route prefix and retries across restarts", async () => {
+test("web Caddyfile proxies every server route prefix and retries across restarts", async () => {
   const caddyfile = await read("infra/railway/Caddyfile");
   const matcher = /@api path (.+)/.exec(caddyfile);
   assert(matcher, "Caddyfile needs an @api matcher");
@@ -427,7 +428,7 @@ Deno.test("web Caddyfile proxies every server route prefix and retries across re
   );
 });
 
-Deno.test("the web image declares every browser telemetry build argument and ships no build token", async () => {
+test("the web image declares every browser telemetry build argument and ships no build token", async () => {
   const dockerfile = await read("apps/web/Dockerfile");
   const [build, runtime] = dockerfile.split("AS runtime");
   const declared = [...build.matchAll(/^ARG\s+([A-Z0-9_]+)/gm)].map((m) =>
@@ -498,7 +499,7 @@ Deno.test("the web image declares every browser telemetry build argument and shi
   );
 });
 
-Deno.test("production Caddy template and Vite proxy forward MCP and OAuth discovery", async () => {
+test("production Caddy template and Vite proxy forward MCP and OAuth discovery", async () => {
   const release = await read("scripts/deploy/release.mjs");
   const matcher = /@api path (.+)/.exec(release);
   assert(matcher, "release.mjs needs an @api matcher");

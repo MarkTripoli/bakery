@@ -1,5 +1,6 @@
+import { test } from "node:test";
 import { readFile } from "node:fs/promises";
-import { assert, assertEquals } from "@std/assert";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import {
   isClassifiedPluginVersionForeignKey,
   pluginBundleNeutralReferences,
@@ -52,7 +53,7 @@ function statements(sql: string): { table: string | null; text: string }[] {
   }));
 }
 
-Deno.test("every foreign key to plugin_versions is classified, so collection cannot miss one", async () => {
+test("every foreign key to plugin_versions is classified, so collection cannot miss one", async () => {
   let found = 0;
   for await (const path of migrationFiles()) {
     const sql = await readFile(path, "utf8");
@@ -95,7 +96,7 @@ Deno.test("every foreign key to plugin_versions is classified, so collection can
   );
 });
 
-Deno.test("only an install and the snapshot an install keeps keep a bundle alive", () => {
+test("only an install and the snapshot an install keeps keep a bundle alive", () => {
   // Stated as a test because it is the whole retention rule: everything that
   // is not `active` is collectable once the version is withdrawn or unpublished.
   // A snapshot is the way back to the version it came from (#34), so it wants
@@ -127,7 +128,7 @@ Deno.test("only an install and the snapshot an install keeps keep a bundle alive
   assertEquals(pluginBundleProtection("plugin_installs", "nope"), null);
 });
 
-Deno.test("the rail states which relation it inspects", async () => {
+test("the rail states which relation it inspects", async () => {
   // The scope is the point. If plugin bundles ever move to another reference
   // (a shared archive table, a second install kind), the rail must be widened
   // in the same change rather than continuing to pass on the old relation.
@@ -153,7 +154,7 @@ Deno.test("the rail states which relation it inspects", async () => {
   );
 });
 
-Deno.test("every writer and deleter of an object locks the same key", async () => {
+test("every writer and deleter of an object locks the same key", async () => {
   // A static pin, not a timing test: it proves all three sides name one key
   // through one function, which is the part an edit can break silently. That
   // each holds it across its own write or delete is visible in each function.
