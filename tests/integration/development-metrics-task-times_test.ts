@@ -5,7 +5,8 @@
  * with "unaccounted", add up to the lead time; Blocked is unknown.
  */
 
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import {
   claimAssignment,
   withWorkerFixture,
@@ -39,7 +40,7 @@ async function ok(response: Response): Promise<Json> {
 
 const window = "from=2026-06-01T00:00:00Z&to=2026-07-01T00:00:00Z";
 
-Deno.test("a delivered task's lead time splits into queue, agent, person and unaccounted", () =>
+test("a delivered task's lead time splits into queue, agent, person and unaccounted", () =>
   withWorkerFixture(async (fixture) => {
     const db = fixture.pgDatabase;
     const worker = await registeredWorker(fixture, {

@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import {
   readTestDatabaseConfig,
   readTestDatabaseResetOptions,
@@ -155,7 +156,7 @@ async function metadataSnapshot(
   };
 }
 
-Deno.test("the mounted workflow action catalog authenticates and survives a real server restart", async () => {
+test("the mounted workflow action catalog authenticates and survives a real server restart", async () => {
   const reset = openDatabase(databaseConfig.databaseUrl);
   try {
     await resetTestDatabase(reset, {

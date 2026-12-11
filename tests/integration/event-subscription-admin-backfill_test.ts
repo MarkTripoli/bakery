@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import { bakeryDataMigrations } from "../../apps/server/src/data-migrations.ts";
 import { BAKERY_MIGRATION_SOURCES } from "../../apps/server/src/migration-sources.ts";
 import {
@@ -132,7 +133,7 @@ async function seedLegacySubscription(owner: Database) {
   return ids;
 }
 
-Deno.test("an existing subscription keeps its source and names its creator as sender", () =>
+test("an existing subscription keeps its source and names its creator as sender", () =>
   withLegacyDatabase(async (owner, migrateRest) => {
     const ids = await seedLegacySubscription(owner);
     await migrateRest();

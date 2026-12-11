@@ -1,4 +1,5 @@
-import { assertEquals, assertExists } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals, assertExists } from "../helpers/assert.ts";
 import {
   cleanupDraftFixture,
   type DraftFixture,
@@ -182,7 +183,7 @@ async function anchoredRoot(
   return { draft, root: await responseJson(created) as Comment };
 }
 
-Deno.test("a root anchored by cursors is created and listed with its offsets", async () => {
+test("a root anchored by cursors is created and listed with its offsets", async () => {
   const fixture = await openDraftFixture("alpha target omega");
   try {
     const { draft, root } = await anchoredRoot(fixture);
@@ -216,7 +217,7 @@ Deno.test("a root anchored by cursors is created and listed with its offsets", a
   }
 });
 
-Deno.test("an edit elsewhere keeps the anchor and shifts its offsets", async () => {
+test("an edit elsewhere keeps the anchor and shifts its offsets", async () => {
   const fixture = await openDraftFixture("alpha target omega");
   try {
     const { draft, root } = await anchoredRoot(fixture);
@@ -239,7 +240,7 @@ Deno.test("an edit elsewhere keeps the anchor and shifts its offsets", async () 
   }
 });
 
-Deno.test("deleting the anchored text makes the thread outdated but still listed", async () => {
+test("deleting the anchored text makes the thread outdated but still listed", async () => {
   const fixture = await openDraftFixture("alpha target omega");
   try {
     const { draft, root } = await anchoredRoot(fixture);
@@ -258,7 +259,7 @@ Deno.test("deleting the anchored text makes the thread outdated but still listed
   }
 });
 
-Deno.test("a quote that does not match the text between the cursors is refused", async () => {
+test("a quote that does not match the text between the cursors is refused", async () => {
   const fixture = await openDraftFixture("alpha target omega");
   try {
     const draft = await openDraft(fixture);
@@ -284,7 +285,7 @@ Deno.test("a quote that does not match the text between the cursors is refused",
   }
 });
 
-Deno.test("a quote that splits a surrogate pair is refused", async () => {
+test("a quote that splits a surrogate pair is refused", async () => {
   const fixture = await openDraftFixture("alpha \u{1F600} omega");
   try {
     const draft = await openDraft(fixture);
@@ -308,7 +309,7 @@ Deno.test("a quote that splits a surrogate pair is refused", async () => {
   }
 });
 
-Deno.test("resolving with a stale version is a precondition failure", async () => {
+test("resolving with a stale version is a precondition failure", async () => {
   const fixture = await openDraftFixture("alpha target omega");
   try {
     const { draft, root } = await anchoredRoot(fixture);
@@ -333,7 +334,7 @@ Deno.test("resolving with a stale version is a precondition failure", async () =
   }
 });
 
-Deno.test("replies are flat: a reply to a reply is refused", async () => {
+test("replies are flat: a reply to a reply is refused", async () => {
   const fixture = await openDraftFixture("alpha target omega");
   try {
     const { draft, root } = await anchoredRoot(fixture);
@@ -373,7 +374,7 @@ Deno.test("replies are flat: a reply to a reply is refused", async () => {
   }
 });
 
-Deno.test("another organization reads a draft's comments as not found", async () => {
+test("another organization reads a draft's comments as not found", async () => {
   const fixture = await openDraftFixture("alpha target omega");
   const other = await openDraftFixture("other organization text");
   try {
@@ -390,7 +391,7 @@ Deno.test("another organization reads a draft's comments as not found", async ()
   }
 });
 
-Deno.test("a draft on an archived task has no comment reads or writes", async () => {
+test("a draft on an archived task has no comment reads or writes", async () => {
   const fixture = await openDraftFixture("alpha target omega");
   try {
     const { draft, root } = await anchoredRoot(fixture);

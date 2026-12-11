@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import { createPeopleTagStepRunner } from "../../apps/server/src/modules/work/people-tag-step.ts";
 import { createBakeryPostgresWorkflowRepository } from "../../apps/server/src/modules/workflow-adapter/bakery-postgres-store.ts";
 import { composeEngineStepRunners } from "../../apps/server/src/modules/workflow-adapter/engine-steps.ts";
@@ -131,7 +132,7 @@ const stateOf = async (fixture: WorkerFixture, runId: string) => {
   return { ...run, steps, requests };
 };
 
-Deno.test("a review nobody answers by its expiry ends the run needs_human, and nothing is approved", () =>
+test("a review nobody answers by its expiry ends the run needs_human, and nothing is approved", () =>
   withWorkerFixture(async (fixture) => {
     const at = await atTheReview(fixture, review());
     assertEquals(await askedThenExpired(fixture, at), undefined);
@@ -152,7 +153,7 @@ Deno.test("a review nobody answers by its expiry ends the run needs_human, and n
     assertEquals(approvals.rows.length, 0);
   }));
 
-Deno.test("a review that says stop on expiry ends the same way as one that says nothing", () =>
+test("a review that says stop on expiry ends the same way as one that says nothing", () =>
   withWorkerFixture(async (fixture) => {
     const at = await atTheReview(fixture, review("stop"));
     assertEquals(await askedThenExpired(fixture, at), undefined);
@@ -162,7 +163,7 @@ Deno.test("a review that says stop on expiry ends the same way as one that says 
     );
   }));
 
-Deno.test("a review that continues on expiry completes expired and the run goes on to the next step", () =>
+test("a review that continues on expiry completes expired and the run goes on to the next step", () =>
   withWorkerFixture(async (fixture) => {
     const at = await atTheReview(fixture, review("continue"));
     const next = await askedThenExpired(fixture, at);

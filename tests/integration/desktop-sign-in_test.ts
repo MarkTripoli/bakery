@@ -1,4 +1,5 @@
-import { assert, assertEquals, assertMatch } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals, assertMatch } from "../helpers/assert.ts";
 import { authTestOrigin } from "../helpers/auth.ts";
 import {
   type InstallationFixture,
@@ -29,7 +30,7 @@ async function withFixture(run: (f: InstallationFixture) => Promise<void>) {
   }
 }
 
-Deno.test("the desktop handoff issues a bkd_ credential the page API accepts as the person", async () => {
+test("the desktop handoff issues a bkd_ credential the page API accepts as the person", async () => {
   await withFixture(async (f) => {
     const started = await startDesktopSignIn(f);
     assertEquals(
@@ -107,7 +108,7 @@ Deno.test("the desktop handoff issues a bkd_ credential the page API accepts as 
   });
 });
 
-Deno.test("a handoff code is single-use and its replay ends the sign-in it issued", async () => {
+test("a handoff code is single-use and its replay ends the sign-in it issued", async () => {
   await withFixture(async (f) => {
     const issued = await signInDesktop(f, f.developerCookie);
     const replay = await exchangeDesktopSignIn(f, issued.id, {
@@ -131,7 +132,7 @@ Deno.test("a handoff code is single-use and its replay ends the sign-in it issue
   });
 });
 
-Deno.test("a wrong code changes nothing: no replay revoke, no burn of a pending sign-in", async () => {
+test("a wrong code changes nothing: no replay revoke, no burn of a pending sign-in", async () => {
   await withFixture(async (f) => {
     const issued = await signInDesktop(f, f.developerCookie);
     const replay = await exchangeDesktopSignIn(f, issued.id, {
@@ -159,7 +160,7 @@ Deno.test("a wrong code changes nothing: no replay revoke, no burn of a pending 
   });
 });
 
-Deno.test("an expired request is refused on the page and at the exchange", async () => {
+test("an expired request is refused on the page and at the exchange", async () => {
   await withFixture(async (f) => {
     const started = await startDesktopSignIn(f);
     const code = await codeFromDonePage(
@@ -197,7 +198,7 @@ Deno.test("an expired request is refused on the page and at the exchange", async
   });
 });
 
-Deno.test("a wrong PKCE verifier spends the request and issues nothing", async () => {
+test("a wrong PKCE verifier spends the request and issues nothing", async () => {
   await withFixture(async (f) => {
     const started = await startDesktopSignIn(f);
     const code = await codeFromDonePage(
@@ -226,7 +227,7 @@ Deno.test("a wrong PKCE verifier spends the request and issues nothing", async (
   });
 });
 
-Deno.test("a wrong code is a mismatch, and the client must be the built-in desktop client", async () => {
+test("a wrong code is a mismatch, and the client must be the built-in desktop client", async () => {
   await withFixture(async (f) => {
     const started = await startDesktopSignIn(f);
     await codeFromDonePage(
@@ -278,7 +279,7 @@ Deno.test("a wrong code is a mismatch, and the client must be the built-in deskt
   });
 });
 
-Deno.test("cancelled, unanswered and unknown requests get reasons the app can tell apart", async () => {
+test("cancelled, unanswered and unknown requests get reasons the app can tell apart", async () => {
   await withFixture(async (f) => {
     const pending = await startDesktopSignIn(f);
     assertEquals(
@@ -320,7 +321,7 @@ Deno.test("cancelled, unanswered and unknown requests get reasons the app can te
   });
 });
 
-Deno.test("only a signed-in browser on a trusted origin can answer, never the app's own credential", async () => {
+test("only a signed-in browser on a trusted origin can answer, never the app's own credential", async () => {
   await withFixture(async (f) => {
     const started = await startDesktopSignIn(f);
     const signedOut = await viewDesktopPage(f, started.id);
@@ -346,7 +347,7 @@ Deno.test("only a signed-in browser on a trusted origin can answer, never the ap
   });
 });
 
-Deno.test("only loopback or app-link redirect addresses can open a request", async () => {
+test("only loopback or app-link redirect addresses can open a request", async () => {
   await withFixture(async (f) => {
     for (
       const redirectUri of ["https://evil.example/cb", "http://localhost:1/cb"]
@@ -370,7 +371,7 @@ Deno.test("only loopback or app-link redirect addresses can open a request", asy
   });
 });
 
-Deno.test("the app ends its own sign-in with that sign-in alone, and nothing else", async () => {
+test("the app ends its own sign-in with that sign-in alone, and nothing else", async () => {
   await withFixture(async (f) => {
     const mine = await signInDesktop(f, f.developerCookie);
     const other = await signInDesktop(f, f.developerCookie);
@@ -430,7 +431,7 @@ Deno.test("the app ends its own sign-in with that sign-in alone, and nothing els
   });
 });
 
-Deno.test("ending a sign-in needs a sign-in: a call with none is refused and ends nothing", async () => {
+test("ending a sign-in needs a sign-in: a call with none is refused and ends nothing", async () => {
   await withFixture(async (f) => {
     const kept = await signInDesktop(f, f.developerCookie);
     const send = (headers: Record<string, string>) =>

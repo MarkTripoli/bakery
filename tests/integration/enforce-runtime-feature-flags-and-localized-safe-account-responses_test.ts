@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import { catalogVersion } from "../../packages/i18n/src/index.ts";
 import { createSuperuser } from "../../apps/server/src/modules/auth/index.ts";
 import { AuthErrorCode } from "../../apps/server/src/modules/auth/domain/errors.ts";
@@ -11,7 +12,7 @@ import {
   sessionCookie,
 } from "../helpers/auth.ts";
 
-Deno.test("createSuperuser and existing-user sign-in stay exempt from closed installation registration", async () => {
+test("createSuperuser and existing-user sign-in stay exempt from closed installation registration", async () => {
   const fixture = await openAuthFixture({
     installationPolicy: {
       registrationMode: "closed",
@@ -67,7 +68,7 @@ Deno.test("createSuperuser and existing-user sign-in stay exempt from closed ins
   }
 });
 
-Deno.test("installation registration gates invited sign-up and changes live within one running process", async () => {
+test("installation registration gates invited sign-up and changes live within one running process", async () => {
   const providerLogs: string[] = [];
   const fixture = await openAuthFixture({
     installationPolicy: {
@@ -187,7 +188,7 @@ Deno.test("installation registration gates invited sign-up and changes live with
   }
 });
 
-Deno.test("databaseHooks.user.create.before rejects closed registration and exempts CLI-only calls", async () => {
+test("databaseHooks.user.create.before rejects closed registration and exempts CLI-only calls", async () => {
   const fixture = await openAuthFixture({
     installationPolicy: {
       registrationMode: "closed",
@@ -224,7 +225,7 @@ Deno.test("databaseHooks.user.create.before rejects closed registration and exem
   }
 });
 
-Deno.test("persisted preferred_locale outranks Accept-Language, falls through when unsupported, and never leaks a malformed value", async () => {
+test("persisted preferred_locale outranks Accept-Language, falls through when unsupported, and never leaks a malformed value", async () => {
   const fixture = await openAuthFixture();
   const suffix = crypto.randomUUID();
   const email = `step7-locale-${suffix}@example.test`;
@@ -290,7 +291,7 @@ Deno.test("persisted preferred_locale outranks Accept-Language, falls through wh
   }
 });
 
-Deno.test("migration 0022 adds the locale columns and 0070 leaves default_locale unset until an Admin chooses one", async () => {
+test("migration 0022 adds the locale columns and 0070 leaves default_locale unset until an Admin chooses one", async () => {
   const fixture = await openAuthFixture();
   const organizationId = crypto.randomUUID();
   try {

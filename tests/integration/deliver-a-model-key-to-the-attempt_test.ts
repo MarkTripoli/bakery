@@ -1,4 +1,5 @@
-import { assert, assertEquals, assertNotEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals, assertNotEquals } from "../helpers/assert.ts";
 import { openSecretsFixture } from "../helpers/secrets.ts";
 import {
   adminRequest,
@@ -196,7 +197,7 @@ async function refusal(response: Response): Promise<[number, string]> {
   return [response.status, body.reason ?? body.code];
 }
 
-Deno.test("the worker holding the lease reads the bound model key, and nothing else can", async () => {
+test("the worker holding the lease reads the bound model key, and nothing else can", async () => {
   const f = await openSecretsFixture();
   try {
     const fixture = asWorkerFixture(f);
@@ -248,7 +249,7 @@ Deno.test("the worker holding the lease reads the bound model key, and nothing e
   }
 });
 
-Deno.test("a subscription job gets no key even when the machine has one bound", async () => {
+test("a subscription job gets no key even when the machine has one bound", async () => {
   const f = await openSecretsFixture();
   try {
     const fixture = asWorkerFixture(f);
@@ -279,7 +280,7 @@ Deno.test("a subscription job gets no key even when the machine has one bound", 
   }
 });
 
-Deno.test("a binding refuses a key saved for another provider", async () => {
+test("a binding refuses a key saved for another provider", async () => {
   const f = await openSecretsFixture();
   try {
     const fixture = asWorkerFixture(f);
@@ -315,7 +316,7 @@ Deno.test("a binding refuses a key saved for another provider", async () => {
   }
 });
 
-Deno.test("each coding agent's job reads the key bound to its own harness", async () => {
+test("each coding agent's job reads the key bound to its own harness", async () => {
   const f = await openSecretsFixture();
   try {
     const fixture = asWorkerFixture(f);
@@ -378,7 +379,7 @@ Deno.test("each coding agent's job reads the key bound to its own harness", asyn
   }
 });
 
-Deno.test("a key outside the job's project or its own allowed list is never released", async () => {
+test("a key outside the job's project or its own allowed list is never released", async () => {
   const f = await openSecretsFixture();
   try {
     const fixture = asWorkerFixture(f);
@@ -437,7 +438,7 @@ Deno.test("a key outside the job's project or its own allowed list is never rele
   }
 });
 
-Deno.test("an attempt that is being canceled gets no key", async () => {
+test("an attempt that is being canceled gets no key", async () => {
   const f = await openSecretsFixture();
   try {
     const fixture = asWorkerFixture(f);
@@ -472,7 +473,7 @@ Deno.test("an attempt that is being canceled gets no key", async () => {
   }
 });
 
-Deno.test("a key whose bytes cannot be read is refused and leaves no audit row", async () => {
+test("a key whose bytes cannot be read is refused and leaves no audit row", async () => {
   const f = await openSecretsFixture();
   try {
     const fixture = asWorkerFixture(f);
@@ -513,7 +514,7 @@ Deno.test("a key whose bytes cannot be read is refused and leaves no audit row",
   }
 });
 
-Deno.test("a policy update cannot give a key the other kind of secret's action", async () => {
+test("a policy update cannot give a key the other kind of secret's action", async () => {
   const f = await openSecretsFixture();
   try {
     const fixture = asWorkerFixture(f);
@@ -629,7 +630,7 @@ async function meteredModelReady(fixture: WorkerFixture, worker: Worker) {
     .meteredModelReady;
 }
 
-Deno.test("a machine with no model login but a bound key takes the api-paid job", async () => {
+test("a machine with no model login but a bound key takes the api-paid job", async () => {
   const f = await openSecretsFixture();
   try {
     const fixture = asWorkerFixture(f);
@@ -645,7 +646,7 @@ Deno.test("a machine with no model login but a bound key takes the api-paid job"
   }
 });
 
-Deno.test("a machine with no model login gets nothing without a usable key", async () => {
+test("a machine with no model login gets nothing without a usable key", async () => {
   const f = await openSecretsFixture();
   try {
     const fixture = asWorkerFixture(f);
@@ -672,7 +673,7 @@ Deno.test("a machine with no model login gets nothing without a usable key", asy
   }
 });
 
-Deno.test("a bound key never holds back work that needs no model", async () => {
+test("a bound key never holds back work that needs no model", async () => {
   const f = await openSecretsFixture();
   try {
     const fixture = asWorkerFixture(f);
@@ -699,7 +700,7 @@ Deno.test("a bound key never holds back work that needs no model", async () => {
   }
 });
 
-Deno.test("a machine whose only key version has expired is not ready for api-paid work", async () => {
+test("a machine whose only key version has expired is not ready for api-paid work", async () => {
   const f = await openSecretsFixture();
   try {
     const fixture = asWorkerFixture(f);
@@ -789,7 +790,7 @@ async function placementIdOf(response: Response): Promise<string | null> {
     .placementId;
 }
 
-Deno.test("the attempt reads the placement of the person who started it, never another person's", async () => {
+test("the attempt reads the placement of the person who started it, never another person's", async () => {
   const f = await openSecretsFixture();
   try {
     const fixture = asWorkerFixture(f);
@@ -902,7 +903,7 @@ async function subscriptionModelJob(
   return job.jobId;
 }
 
-Deno.test("machine sign-in is available only to its active linker", async () => {
+test("machine sign-in is available only to its active linker", async () => {
   const f = await openSecretsFixture();
   try {
     const fixture = asWorkerFixture(f);
@@ -986,7 +987,7 @@ async function choiceFor(
   }
 }
 
-Deno.test("a machine with placements refuses a job whose starter has none there: no_permitted_account", async () => {
+test("a machine with placements refuses a job whose starter has none there: no_permitted_account", async () => {
   const f = await openSecretsFixture();
   try {
     const fixture = asWorkerFixture(f);
@@ -1016,7 +1017,7 @@ Deno.test("a machine with placements refuses a job whose starter has none there:
   }
 });
 
-Deno.test("a machine with no placements for the agent still takes the job in its default home", async () => {
+test("a machine with no placements for the agent still takes the job in its default home", async () => {
   const f = await openSecretsFixture();
   try {
     const fixture = asWorkerFixture(f);
@@ -1039,7 +1040,7 @@ Deno.test("a machine with no placements for the agent still takes the job in its
   }
 });
 
-Deno.test("chat turn account placement follows the trigger message author", async () => {
+test("chat turn account placement follows the trigger message author", async () => {
   const f = await openSecretsFixture();
   try {
     const fixture = asWorkerFixture(f);
@@ -1094,7 +1095,7 @@ Deno.test("chat turn account placement follows the trigger message author", asyn
   }
 });
 
-Deno.test("with two placements for the same starter on one machine, the lower id wins until a per-person default exists", async () => {
+test("with two placements for the same starter on one machine, the lower id wins until a per-person default exists", async () => {
   const f = await openSecretsFixture();
   try {
     const fixture = asWorkerFixture(f);
@@ -1126,7 +1127,7 @@ Deno.test("with two placements for the same starter on one machine, the lower id
   }
 });
 
-Deno.test("a second unassigned placement or a repeated key binding for one agent is a 409, never a 500", async () => {
+test("a second unassigned placement or a repeated key binding for one agent is a 409, never a 500", async () => {
   const f = await openSecretsFixture();
   try {
     const fixture = asWorkerFixture(f);

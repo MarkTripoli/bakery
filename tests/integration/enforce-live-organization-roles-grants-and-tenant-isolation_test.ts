@@ -1,4 +1,5 @@
-import { assert, assertEquals, assertRejects } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals, assertRejects } from "../helpers/assert.ts";
 import {
   ActionKind,
   ActionRegistry,
@@ -135,7 +136,7 @@ async function catalogPermissionCounts(): Promise<{
   return { admin: admin.size + developer.size, developer: developer.size };
 }
 
-Deno.test("principal and organization reads observe live multi-organization authority", async () => {
+test("principal and organization reads observe live multi-organization authority", async () => {
   const fixture = await openAuthFixture();
   const suffix = crypto.randomUUID();
   const adminEmail = `phase4-admin-${suffix}@example.test`;
@@ -416,7 +417,7 @@ Deno.test("principal and organization reads observe live multi-organization auth
   }
 });
 
-Deno.test("authorized lifecycle mutations remain Better Auth compatible", async () => {
+test("authorized lifecycle mutations remain Better Auth compatible", async () => {
   const fixture = await openAuthFixture();
   const suffix = crypto.randomUUID();
   const founderEmail = `phase5-founder-${suffix}@example.test`;
@@ -1487,7 +1488,7 @@ Deno.test("authorized lifecycle mutations remain Better Auth compatible", async 
   }
 });
 
-Deno.test("non-owner transactions isolate grants, clean one pooled connection, and enforce composite ownership", async () => {
+test("non-owner transactions isolate grants, clean one pooled connection, and enforce composite ownership", async () => {
   const fixture = await openAuthFixture();
   const { appDatabaseUrl, adminDatabaseUrl } = readTestDatabaseConfig(
     Deno.env.toObject(),

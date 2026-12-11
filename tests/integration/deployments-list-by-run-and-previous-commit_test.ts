@@ -1,4 +1,5 @@
-import { assert, assertEquals, assertRejects } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals, assertRejects } from "../helpers/assert.ts";
 import { withPgTransaction } from "@bakery/persistence/postgres";
 import { StandardError } from "../../packages/contracts/src/http.ts";
 import {
@@ -20,7 +21,7 @@ const SECRET = "deployments-cursor-secret-for-tests";
 const SHA = (n: number) => n.toString(16).padStart(40, "0");
 const DIGEST = (n: number) => `sha256:${n.toString(16).padStart(64, "0")}`;
 
-Deno.test("deployments.list narrows to one run, names the commit each release replaced and flags a failed rollback (#63)", () =>
+test("deployments.list narrows to one run, names the commit each release replaced and flags a failed rollback (#63)", () =>
   withWorkerFixture(async (fixture) => {
     const database = fixture.pgDatabase;
     const organizationId = fixture.organizationId;

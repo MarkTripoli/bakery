@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import {
   type RequestSlackOutcome,
   rewriteClosedRequestSlackMessages,
@@ -201,7 +202,7 @@ async function world(answer: Answer) {
   };
 }
 
-Deno.test("an open request of a linked recipient is sent as one Slack DM with its marker and no note", async () => {
+test("an open request of a linked recipient is sent as one Slack DM with its marker and no note", async () => {
   const slack = slackAnswers();
   const w = await world(slack.answer);
   try {
@@ -248,7 +249,7 @@ Deno.test("an open request of a linked recipient is sent as one Slack DM with it
   }
 });
 
-Deno.test("a recipient with no Slack link gets nothing and nothing is recorded", async () => {
+test("a recipient with no Slack link gets nothing and nothing is recorded", async () => {
   const w = await world(slackAnswers().answer);
   try {
     const id = await w.request();
@@ -260,7 +261,7 @@ Deno.test("a recipient with no Slack link gets nothing and nothing is recorded",
   }
 });
 
-Deno.test("a Slack refusal records failed and is not tried again", async () => {
+test("a Slack refusal records failed and is not tried again", async () => {
   const slack = slackAnswers();
   const w = await world((request) =>
     request.path === "/api/chat.postMessage"
@@ -283,7 +284,7 @@ Deno.test("a Slack refusal records failed and is not tried again", async () => {
   }
 });
 
-Deno.test("an uncertain send is retried after the backoff and then delivered", async () => {
+test("an uncertain send is retried after the backoff and then delivered", async () => {
   const slack = slackAnswers();
   let uncertain = true;
   let landed = "";
@@ -321,7 +322,7 @@ Deno.test("an uncertain send is retried after the backoff and then delivered", a
   }
 });
 
-Deno.test("handled, expired and withdrawn requests each rewrite their DM once", async () => {
+test("handled, expired and withdrawn requests each rewrite their DM once", async () => {
   const slack = slackAnswers();
   const w = await world(slack.answer);
   try {
@@ -410,7 +411,7 @@ Deno.test("handled, expired and withdrawn requests each rewrite their DM once", 
   }
 });
 
-Deno.test("an uncertain rewrite is tried three times with backoff and then recorded as rewrite_failed", async () => {
+test("an uncertain rewrite is tried three times with backoff and then recorded as rewrite_failed", async () => {
   const slack = slackAnswers();
   let updates = 0;
   const w = await world((request) => {
@@ -453,7 +454,7 @@ Deno.test("an uncertain rewrite is tried three times with backoff and then recor
   }
 });
 
-Deno.test("a row stuck in sending past the lease is delivered on the next run without a second post", async () => {
+test("a row stuck in sending past the lease is delivered on the next run without a second post", async () => {
   const slack = slackAnswers();
   const w = await world(slack.answer);
   try {
@@ -487,7 +488,7 @@ Deno.test("a row stuck in sending past the lease is delivered on the next run wi
   }
 });
 
-Deno.test("a row stuck in rewriting past the lease is rewritten on the next run without a second update", async () => {
+test("a row stuck in rewriting past the lease is rewritten on the next run without a second update", async () => {
   const slack = slackAnswers();
   const w = await world(slack.answer);
   try {
@@ -521,7 +522,7 @@ Deno.test("a row stuck in rewriting past the lease is rewritten on the next run 
   }
 });
 
-Deno.test("more than a batch of older requests to unlinked people does not hold back a linked person's DM", async () => {
+test("more than a batch of older requests to unlinked people does not hold back a linked person's DM", async () => {
   const slack = slackAnswers();
   const w = await world(slack.answer);
   try {
@@ -540,7 +541,7 @@ Deno.test("more than a batch of older requests to unlinked people does not hold 
   }
 });
 
-Deno.test("a send left uncertain that did land is resolved and rewritten once the request closes", async () => {
+test("a send left uncertain that did land is resolved and rewritten once the request closes", async () => {
   const slack = slackAnswers();
   let landed = "";
   const w = await world((request) =>
@@ -585,7 +586,7 @@ Deno.test("a send left uncertain that did land is resolved and rewritten once th
   }
 });
 
-Deno.test("a send left uncertain that never landed ends failed with no new post once the request closes", async () => {
+test("a send left uncertain that never landed ends failed with no new post once the request closes", async () => {
   const slack = slackAnswers();
   const w = await world((request) =>
     request.path === "/api/chat.postMessage"
@@ -654,7 +655,7 @@ async function stepFacts(w: Awaited<ReturnType<typeof world>>) {
   return versionId;
 }
 
-Deno.test("a request passed on by the step's next ask says who did not answer", async () => {
+test("a request passed on by the step's next ask says who did not answer", async () => {
   const slack = slackAnswers();
   const w = await world(slack.answer);
   try {
@@ -714,7 +715,7 @@ Deno.test("a request passed on by the step's next ask says who did not answer", 
   }
 });
 
-Deno.test("a plain second ask on the same step reads as a normal request", async () => {
+test("a plain second ask on the same step reads as a normal request", async () => {
   const slack = slackAnswers();
   const w = await world(slack.answer);
   try {

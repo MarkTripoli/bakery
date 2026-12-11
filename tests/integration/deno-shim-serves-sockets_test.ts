@@ -1,8 +1,9 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import { Buffer } from "node:buffer";
 import { connect } from "node:net";
 
-Deno.test("Deno.serve answers a request and reports the address it bound", async () => {
+test("Deno.serve answers a request and reports the address it bound", async () => {
   const server = Deno.serve(
     { hostname: "127.0.0.1", port: 0, onListen() {} },
     async (request, info) => {
@@ -37,7 +38,7 @@ Deno.test("Deno.serve answers a request and reports the address it bound", async
   await server.finished;
 });
 
-Deno.test("Deno.serve turns a throwing handler into a 500", async () => {
+test("Deno.serve turns a throwing handler into a 500", async () => {
   const server = Deno.serve(
     { hostname: "127.0.0.1", port: 0, onListen() {} },
     () => {
@@ -55,7 +56,7 @@ Deno.test("Deno.serve turns a throwing handler into a 500", async () => {
   }
 });
 
-Deno.test("Deno.upgradeWebSocket pairs with a client and echoes both ways", async () => {
+test("Deno.upgradeWebSocket pairs with a client and echoes both ways", async () => {
   const server = Deno.serve(
     { hostname: "127.0.0.1", port: 0, onListen() {} },
     (request) => {
@@ -80,7 +81,7 @@ Deno.test("Deno.upgradeWebSocket pairs with a client and echoes both ways", asyn
   }
 });
 
-Deno.test("Deno.listen accepts a Deno.connect and moves bytes in both directions", async () => {
+test("Deno.listen accepts a Deno.connect and moves bytes in both directions", async () => {
   const listener = Deno.listen({ hostname: "127.0.0.1", port: 0 });
   try {
     const port = (listener.addr as Deno.NetAddr).port;
@@ -99,7 +100,7 @@ Deno.test("Deno.listen accepts a Deno.connect and moves bytes in both directions
   }
 });
 
-Deno.test("a closed listener ends its connection iterator", async () => {
+test("a closed listener ends its connection iterator", async () => {
   const listener = Deno.listen({ hostname: "127.0.0.1", port: 0 });
   const seen: number[] = [];
   const iterating = (async () => {
@@ -110,7 +111,7 @@ Deno.test("a closed listener ends its connection iterator", async () => {
   assertEquals(seen, []);
 });
 
-Deno.test("Deno.upgradeWebSocket answers the subprotocol the app chose", async () => {
+test("Deno.upgradeWebSocket answers the subprotocol the app chose", async () => {
   const server = Deno.serve(
     { hostname: "127.0.0.1", port: 0, onListen() {} },
     (request) => {
@@ -136,7 +137,7 @@ Deno.test("Deno.upgradeWebSocket answers the subprotocol the app chose", async (
   }
 });
 
-Deno.test("Deno.upgradeWebSocket answers no subprotocol when the app chose none", async () => {
+test("Deno.upgradeWebSocket answers no subprotocol when the app chose none", async () => {
   const server = Deno.serve(
     { hostname: "127.0.0.1", port: 0, onListen() {} },
     (request) => {

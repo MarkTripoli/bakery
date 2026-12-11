@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import { dispatchEventExport } from "../../apps/server/src/modules/integrations/event-export-dispatch.ts";
 import { createPinnedHttpsTransport } from "../../apps/server/src/modules/integrations/event-export-transport.ts";
 import { resolveHostAddresses } from "../../apps/server/src/modules/integrations/event-export-resolver.ts";
@@ -72,7 +73,7 @@ async function deliver(
   });
 }
 
-Deno.test("the configured local receiver gets a real signed delivery over http", async () => {
+test("the configured local receiver gets a real signed delivery over http", async () => {
   const received: { path: string; body: string; delivery: string | null }[] =
     [];
   const server = Deno.serve(
@@ -102,7 +103,7 @@ Deno.test("the configured local receiver gets a real signed delivery over http",
   }
 });
 
-Deno.test("a loopback http destination is refused when it is not the configured receiver", async () => {
+test("a loopback http destination is refused when it is not the configured receiver", async () => {
   let hits = 0;
   const server = Deno.serve(
     { hostname: "127.0.0.1", port: 0, onListen: () => {} },
