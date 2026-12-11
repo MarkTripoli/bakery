@@ -2751,18 +2751,10 @@
   inline-size: var(--space-2);
 }
 
-/* A row narrower than 240px (a 200% zoom pane) gives the text the width left
-   after the dot and avatar; the time moves onto its own muted line under the
-   text, start-aligned. Wider rows are unchanged. */
 @container (max-width: 240px) {
   .ui-notification-row__link {
     grid-template-columns:
       var(--space-2)
-      var(--size-avatar-small)
-      minmax(0, 1fr);
-  }
-  .ui-notification-row[data-actions="true"] .ui-notification-row__link {
-    grid-template-columns:
       var(--size-avatar-small)
       minmax(0, 1fr);
   }
