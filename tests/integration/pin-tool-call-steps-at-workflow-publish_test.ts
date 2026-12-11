@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import {
   call,
   openInstallationFixture,
@@ -141,7 +142,7 @@ const bindingsOf = async (f: Fixture, versionId: string) =>
     [versionId],
   )).rows;
 
-Deno.test("publishing pins an MCP tool.call step to the connection, its snapshot digest and the exact tool (#435)", async () => {
+test("publishing pins an MCP tool.call step to the connection, its snapshot digest and the exact tool (#435)", async () => {
   const f = await openInstallationFixture();
   try {
     const mcp = await connection(f, ["search"], ["search", "other"]);
@@ -180,7 +181,7 @@ Deno.test("publishing pins an MCP tool.call step to the connection, its snapshot
   }
 });
 
-Deno.test("publishing freezes an async write's operation key and poll into its pin, which later classification edits leave alone (#439)", async () => {
+test("publishing freezes an async write's operation key and poll into its pin, which later classification edits leave alone (#439)", async () => {
   const f = await openInstallationFixture();
   try {
     const mcp = await connection(f, ["submit", "status"], ["submit", "status"]);
@@ -230,7 +231,7 @@ Deno.test("publishing freezes an async write's operation key and poll into its p
   }
 });
 
-Deno.test("a tool the connection does not offer, or has not enabled, refuses publication and leaves no version or pin (#435)", async () => {
+test("a tool the connection does not offer, or has not enabled, refuses publication and leaves no version or pin (#435)", async () => {
   const f = await openInstallationFixture();
   try {
     const mcp = await connection(f, ["search"], ["search", "create_issue"]);
@@ -263,7 +264,7 @@ Deno.test("a tool the connection does not offer, or has not enabled, refuses pub
   }
 });
 
-Deno.test("a tool.call step over a connection that is not an MCP one pins nothing and still publishes (#435)", async () => {
+test("a tool.call step over a connection that is not an MCP one pins nothing and still publishes (#435)", async () => {
   const f = await openInstallationFixture();
   try {
     const { published, versionId } = await publish(
@@ -277,7 +278,7 @@ Deno.test("a tool.call step over a connection that is not an MCP one pins nothin
   }
 });
 
-Deno.test("the application role may read and add a pin but never change or remove one (#435)", async () => {
+test("the application role may read and add a pin but never change or remove one (#435)", async () => {
   const f = await openInstallationFixture();
   try {
     const has = async (privilege: string) =>

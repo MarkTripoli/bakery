@@ -1,4 +1,5 @@
-import { assert, assertEquals, assertRejects } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals, assertRejects } from "../helpers/assert.ts";
 import { StandardError } from "../../packages/contracts/src/http.ts";
 import {
   activateDeployedIntegrations,
@@ -170,7 +171,7 @@ const providerError = async (promise: Promise<unknown>) => {
   assertEquals(error.safeDetail, "provider request failed");
 };
 
-Deno.test("loopback: execute posts to the template path with bearer, fixed headers and the effect marker", async () => {
+test("loopback: execute posts to the template path with bearer, fixed headers and the effect marker", async () => {
   await withRig(
     () =>
       Response.json({
@@ -198,7 +199,7 @@ Deno.test("loopback: execute posts to the template path with bearer, fixed heade
   );
 });
 
-Deno.test("loopback: a cross-origin redirect is never followed", async () => {
+test("loopback: a cross-origin redirect is never followed", async () => {
   const hits: string[] = [];
   const other = Deno.serve(
     { hostname: "127.0.0.1", port: 0, onListen: () => {} },
@@ -227,7 +228,7 @@ Deno.test("loopback: a cross-origin redirect is never followed", async () => {
   }
 });
 
-Deno.test("loopback: a slow provider is aborted at the deadline", async () => {
+test("loopback: a slow provider is aborted at the deadline", async () => {
   await withRig(
     () =>
       new Promise<Response>((resolve) =>
@@ -250,7 +251,7 @@ Deno.test("loopback: a slow provider is aborted at the deadline", async () => {
   );
 });
 
-Deno.test("loopback: oversize responses are refused, declared or streamed", async () => {
+test("loopback: oversize responses are refused, declared or streamed", async () => {
   const big = "x".repeat(600_000);
   await withRig(
     () =>
@@ -326,7 +327,7 @@ async function reconcileWith(
   return outcome!;
 }
 
-Deno.test("loopback reconcile: one bot marker after a full page confirms with its remote id", async () => {
+test("loopback reconcile: one bot marker after a full page confirms with its remote id", async () => {
   const { result, seen } = await reconcileWith((page) =>
     page === 1
       ? Array.from({ length: 100 }, (_, i) => filler(i + 1))
@@ -346,21 +347,21 @@ Deno.test("loopback reconcile: one bot marker after a full page confirms with it
   assertEquals(seen[1]!.search, "?per_page=100&page=2");
 });
 
-Deno.test("loopback reconcile: two matches stay uncertain", async () => {
+test("loopback reconcile: two matches stay uncertain", async () => {
   const { result } = await reconcileWith((page) =>
     page === 1 ? [bot(10), filler(11), bot(12)] : []
   );
   assertEquals(result, { status: "uncertain" });
 });
 
-Deno.test("loopback reconcile: a marker from the wrong author is not proof", async () => {
+test("loopback reconcile: a marker from the wrong author is not proof", async () => {
   const { result } = await reconcileWith((page) =>
     page === 1 ? [bot(10, BOT_ID + 1)] : []
   );
   assertEquals(result, { status: "uncertain" });
 });
 
-Deno.test("loopback reconcile: twenty full pages stay uncertain even if later pages hold the marker", async () => {
+test("loopback reconcile: twenty full pages stay uncertain even if later pages hold the marker", async () => {
   const { result, seen } = await reconcileWith((page) =>
     page <= 20
       ? Array.from({ length: 100 }, (_, i) => filler(page * 1000 + i))

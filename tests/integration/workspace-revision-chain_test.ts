@@ -1,4 +1,5 @@
-import { assertEquals, assertRejects } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals, assertRejects } from "../helpers/assert.ts";
 import {
   appendWorkspaceRevision,
   startWorkspaceChain,
@@ -10,7 +11,7 @@ import { cleanupAuthFixture } from "../helpers/auth.ts";
 import { openSocketFixture } from "../helpers/events-socket.ts";
 import { seedRun, seedStep } from "../helpers/run-requests.ts";
 
-Deno.test("a workspace keeps one linear revision chain per run and refuses a second writer from the same base (#438)", async () => {
+test("a workspace keeps one linear revision chain per run and refuses a second writer from the same base (#438)", async () => {
   const fixture = await openSocketFixture();
   try {
     const run = await seedRun(fixture);
@@ -233,7 +234,7 @@ const GIT_TABLES = [
   "update_checkpoints",
 ];
 
-Deno.test("only repository, delivery and release tables have a column named for git (#438)", async () => {
+test("only repository, delivery and release tables have a column named for git (#438)", async () => {
   const fixture = await openSocketFixture();
   try {
     const columns = await fixture.pgDatabase.query<

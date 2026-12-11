@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import { openCoordinationFixture } from "../helpers/coordination-fixture.ts";
 import {
   claimDueRoutes,
@@ -100,7 +101,7 @@ async function makeDue(fx: Fixture, id: string) {
 const secondsFromNow = (date: Date | null) =>
   date === null ? NaN : (date.getTime() - Date.now()) / 1000;
 
-Deno.test("probe claim: only active, due, unleased routes are claimed", async () => {
+test("probe claim: only active, due, unleased routes are claimed", async () => {
   const fx = await openCoordinationFixture();
   try {
     const never = await seedRoute(fx);
@@ -139,7 +140,7 @@ Deno.test("probe claim: only active, due, unleased routes are claimed", async ()
   }
 });
 
-Deno.test("probe claim: two processes claiming at once take different routes", async () => {
+test("probe claim: two processes claiming at once take different routes", async () => {
   const fx = await openCoordinationFixture();
   try {
     const ids = await Promise.all(
@@ -158,7 +159,7 @@ Deno.test("probe claim: two processes claiming at once take different routes", a
   }
 });
 
-Deno.test("probe: an unreachable route opens an incident, is counted, and is retried with backoff", async () => {
+test("probe: an unreachable route opens an incident, is counted, and is retried with backoff", async () => {
   const fx = await openCoordinationFixture();
   try {
     const id = await seedRoute(fx);
@@ -214,7 +215,7 @@ Deno.test("probe: an unreachable route opens an incident, is counted, and is ret
   }
 });
 
-Deno.test("probe: a 429 waits at least as long as the provider asked", async () => {
+test("probe: a 429 waits at least as long as the provider asked", async () => {
   const fx = await openCoordinationFixture();
   try {
     const id = await seedRoute(fx);
@@ -233,7 +234,7 @@ Deno.test("probe: a 429 waits at least as long as the provider asked", async () 
   }
 });
 
-Deno.test("probe: reachable proves nothing about inference and clears the failure count", async () => {
+test("probe: reachable proves nothing about inference and clears the failure count", async () => {
   const fx = await openCoordinationFixture();
   try {
     const id = await seedRoute(fx);
@@ -261,7 +262,7 @@ Deno.test("probe: reachable proves nothing about inference and clears the failur
   }
 });
 
-Deno.test("probe: a redirect reads unverified with its reason and since-time, counts no failure, and a reachable probe clears it", async () => {
+test("probe: a redirect reads unverified with its reason and since-time, counts no failure, and a reachable probe clears it", async () => {
   const fx = await openCoordinationFixture();
   try {
     const id = await seedRoute(fx);
@@ -318,7 +319,7 @@ Deno.test("probe: a redirect reads unverified with its reason and since-time, co
   }
 });
 
-Deno.test("probe: a redirect stops a healthy route looking healthy until it is reachable again", async () => {
+test("probe: a redirect stops a healthy route looking healthy until it is reachable again", async () => {
   const fx = await openCoordinationFixture();
   try {
     const id = await seedRoute(fx);
@@ -350,7 +351,7 @@ Deno.test("probe: a redirect stops a healthy route looking healthy until it is r
   }
 });
 
-Deno.test("probe: a refused host leaves the route alone and is retried rarely", async () => {
+test("probe: a refused host leaves the route alone and is retried rarely", async () => {
   const fx = await openCoordinationFixture();
   try {
     const id = await seedRoute(fx);
@@ -376,7 +377,7 @@ Deno.test("probe: a refused host leaves the route alone and is retried rarely", 
   }
 });
 
-Deno.test("probe: a result under a generation the route has moved past is stale and releases its lease", async () => {
+test("probe: a result under a generation the route has moved past is stale and releases its lease", async () => {
   const fx = await openCoordinationFixture();
   try {
     const id = await seedRoute(fx);
@@ -404,7 +405,7 @@ Deno.test("probe: a result under a generation the route has moved past is stale 
   }
 });
 
-Deno.test("probe: a disabled route is not probed, and a result for one that was withdrawn mid-probe is ignored", async () => {
+test("probe: a disabled route is not probed, and a result for one that was withdrawn mid-probe is ignored", async () => {
   const fx = await openCoordinationFixture();
   try {
     const id = await seedRoute(fx);

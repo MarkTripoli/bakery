@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import { collectPluginBundle } from "../../apps/server/src/modules/catalog/retention/collect-bundle.ts";
 import { blobObjectKey } from "../../apps/server/src/modules/catalog/storage-port.ts";
 import { blobKeyLock } from "../../apps/server/src/platform/blob-key-lock.ts";
@@ -122,7 +123,7 @@ async function tombstone(
   };
 }
 
-Deno.test("a version an install still names keeps its archive", async () => {
+test("a version an install still names keeps its archive", async () => {
   await withWorkerFixture(async (fixture) => {
     const seeded = await seedVersion(fixture, { listingStatus: "withdrawn" });
     await install(fixture, seeded);
@@ -137,7 +138,7 @@ Deno.test("a version an install still names keeps its archive", async () => {
   });
 });
 
-Deno.test("a disabled install still pins the archive, because it may be re-enabled", async () => {
+test("a disabled install still pins the archive, because it may be re-enabled", async () => {
   await withWorkerFixture(async (fixture) => {
     const seeded = await seedVersion(fixture, { listingStatus: "withdrawn" });
     await install(fixture, seeded, "disabled");
@@ -166,7 +167,7 @@ async function snapshot(
   );
 }
 
-Deno.test("a version only a snapshot names keeps its archive, because a rollback restores it", async () => {
+test("a version only a snapshot names keeps its archive, because a rollback restores it", async () => {
   await withWorkerFixture(async (fixture) => {
     const left = await seedVersion(fixture, { listingStatus: "withdrawn" });
     const current = await seedVersion(fixture, { listingStatus: "withdrawn" });
@@ -194,7 +195,7 @@ Deno.test("a version only a snapshot names keeps its archive, because a rollback
   });
 });
 
-Deno.test("a withdrawn package with no install releases its archive", async () => {
+test("a withdrawn package with no install releases its archive", async () => {
   await withWorkerFixture(async (fixture) => {
     const seeded = await seedVersion(fixture, { listingStatus: "withdrawn" });
     const store = trackingStore();
@@ -209,7 +210,7 @@ Deno.test("a withdrawn package with no install releases its archive", async () =
   });
 });
 
-Deno.test("an unpublished version is collectable without the package being withdrawn", async () => {
+test("an unpublished version is collectable without the package being withdrawn", async () => {
   await withWorkerFixture(async (fixture) => {
     const seeded = await seedVersion(fixture, { published: false });
     assertEquals(
@@ -224,7 +225,7 @@ Deno.test("an unpublished version is collectable without the package being withd
   });
 });
 
-Deno.test("a published version of a listed package is not collected", async () => {
+test("a published version of a listed package is not collected", async () => {
   await withWorkerFixture(async (fixture) => {
     const seeded = await seedVersion(fixture, { listingStatus: "listed" });
     const store = trackingStore();
@@ -237,7 +238,7 @@ Deno.test("a published version of a listed package is not collected", async () =
   });
 });
 
-Deno.test("collecting twice is idempotent and records the tombstone once", async () => {
+test("collecting twice is idempotent and records the tombstone once", async () => {
   await withWorkerFixture(async (fixture) => {
     const seeded = await seedVersion(fixture, { listingStatus: "withdrawn" });
     const store = trackingStore();
@@ -256,7 +257,7 @@ Deno.test("collecting twice is idempotent and records the tombstone once", async
   });
 });
 
-Deno.test("an archive already gone from the store still gets its tombstone", async () => {
+test("an archive already gone from the store still gets its tombstone", async () => {
   await withWorkerFixture(async (fixture) => {
     const seeded = await seedVersion(fixture, { listingStatus: "withdrawn" });
     // The object was removed by a previous attempt that then failed to write
@@ -279,7 +280,7 @@ Deno.test("an archive already gone from the store still gets its tombstone", asy
   });
 });
 
-Deno.test("collecting an uninstalled version leaves the install-free rows untouched", async () => {
+test("collecting an uninstalled version leaves the install-free rows untouched", async () => {
   await withWorkerFixture(async (fixture) => {
     const seeded = await seedVersion(fixture, { listingStatus: "withdrawn" });
     const installId = await install(fixture, seeded, "uninstalled");
@@ -302,7 +303,7 @@ Deno.test("collecting an uninstalled version leaves the install-free rows untouc
   });
 });
 
-Deno.test("a store failure leaves no tombstone, so the bytes are never claimed gone", async () => {
+test("a store failure leaves no tombstone, so the bytes are never claimed gone", async () => {
   await withWorkerFixture(async (fixture) => {
     const seeded = await seedVersion(fixture, { listingStatus: "withdrawn" });
     const failing = {
@@ -328,7 +329,7 @@ Deno.test("a store failure leaves no tombstone, so the bytes are never claimed g
   });
 });
 
-Deno.test("a sweep tick collects a withdrawn uninstalled bundle and leaves an installed one", async () => {
+test("a sweep tick collects a withdrawn uninstalled bundle and leaves an installed one", async () => {
   await withWorkerFixture(async (fixture) => {
     const collectable = await seedVersion(fixture, {
       listingStatus: "withdrawn",
@@ -363,7 +364,7 @@ Deno.test("a sweep tick collects a withdrawn uninstalled bundle and leaves an in
   });
 });
 
-Deno.test("a sweep tick keeps a candidate that becomes installed after the scan", async () => {
+test("a sweep tick keeps a candidate that becomes installed after the scan", async () => {
   await withWorkerFixture(async (fixture) => {
     const seeded = await seedVersion(fixture, { listingStatus: "withdrawn" });
     // The install arrives AFTER the sweep's own scan has returned its candidates
@@ -410,7 +411,7 @@ Deno.test("a sweep tick keeps a candidate that becomes installed after the scan"
   });
 });
 
-Deno.test("a bundle another live version still points at is kept, because two packages can share bytes", async () => {
+test("a bundle another live version still points at is kept, because two packages can share bytes", async () => {
   await withWorkerFixture(async (fixture) => {
     // The object key is the organization and the digest, and the digest is
     // unique only per package, so two packages publishing identical archives
@@ -460,7 +461,7 @@ Deno.test("a bundle another live version still points at is kept, because two pa
   });
 });
 
-Deno.test("the last version pointing at shared bytes releases them", async () => {
+test("the last version pointing at shared bytes releases them", async () => {
   await withWorkerFixture(async (fixture) => {
     // A reference count, not a blanket refusal: while one sharing version is
     // live the object stays, and once it is gone the other version frees it.
@@ -509,7 +510,7 @@ Deno.test("the last version pointing at shared bytes releases them", async () =>
   });
 });
 
-Deno.test("bytes an artifact blob shares are never a plugin bundle's to delete", async () => {
+test("bytes an artifact blob shares are never a plugin bundle's to delete", async () => {
   await withWorkerFixture(async (fixture) => {
     // Artifact and upload bytes live at the same organization-and-digest key as
     // a plugin bundle, and nothing collects their blobs. A withdrawn version
@@ -540,7 +541,7 @@ Deno.test("bytes an artifact blob shares are never a plugin bundle's to delete",
   });
 });
 
-Deno.test("two collectable versions sharing bytes still release them", async () => {
+test("two collectable versions sharing bytes still release them", async () => {
   await withWorkerFixture(async (fixture) => {
     // A reference count that counted dead versions would leak: two withdrawn
     // versions of two packages on identical bytes would each refuse forever
@@ -596,7 +597,7 @@ Deno.test("two collectable versions sharing bytes still release them", async () 
   });
 });
 
-Deno.test("an upload completing for identical bytes and a sweep contend for one lock", async () => {
+test("an upload completing for identical bytes and a sweep contend for one lock", async () => {
   await withWorkerFixture(async (fixture) => {
     // The behavioural half of the lock: a completion for the same bytes and a
     // sweep of a withdrawn plugin share one advisory key, so one of them waits.
@@ -657,7 +658,7 @@ Deno.test("an upload completing for identical bytes and a sweep contend for one 
   });
 });
 
-Deno.test("an object already gone is not deleted again, and still gets its tombstone", async () => {
+test("an object already gone is not deleted again, and still gets its tombstone", async () => {
   await withWorkerFixture(async (fixture) => {
     // The bytes can go between the decision and the delete: a previous attempt
     // deleted them and failed to write the tombstone. Re-statting under the lock
@@ -694,7 +695,7 @@ Deno.test("an object already gone is not deleted again, and still gets its tombs
   });
 });
 
-Deno.test("bytes deleted between the upload and the record are a named refusal, not a row", async () => {
+test("bytes deleted between the upload and the record are a named refusal, not a row", async () => {
   await withWorkerFixture(async (fixture) => {
     // The upload writes the object, then records it. A bundle sweep of a
     // withdrawn plugin that shares the digest can delete the key in between -
@@ -736,7 +737,7 @@ Deno.test("bytes deleted between the upload and the record are a named refusal, 
   });
 });
 
-Deno.test("the collector waits for the blob key's lock before it decides or deletes", async () => {
+test("the collector waits for the blob key's lock before it decides or deletes", async () => {
   await withWorkerFixture(async (fixture) => {
     // The other half of the shared lock. The completion test above holds the key
     // itself and proves recordBlob waits; this one proves the COLLECTOR waits. If

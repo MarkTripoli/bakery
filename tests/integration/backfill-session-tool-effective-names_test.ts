@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import { bakeryDataMigrations } from "../../apps/server/src/data-migrations.ts";
 import { allocateConversationFeedSequence } from "../../apps/server/src/modules/conversation/feed-sequence.ts";
 import { withPgTransaction } from "../../packages/persistence/src/postgres.ts";
@@ -30,7 +31,7 @@ async function withFixture(
   }
 }
 
-Deno.test("session tool names stay readable through bounded restartable backfill", () =>
+test("session tool names stay readable through bounded restartable backfill", () =>
   withFixture(async (fixture) => {
     const seed = await seedOrganization(fixture, "session-tool-backfill");
     const taskId = await seedTask(fixture, seed);

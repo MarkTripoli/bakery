@@ -3,7 +3,8 @@
 // never silently kills an active job or applies a conflicting update.
 // Slice B1 adds delivery: heartbeat assignments under a per-host fence and
 // the fenced, sequenced worker report route.
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import {
   adminRequest,
   problemCode,
@@ -59,7 +60,7 @@ async function claimStatus(
   return response.status;
 }
 
-Deno.test("an Admin update on an idle machine is queued and closes the claim gate", () =>
+test("an Admin update on an idle machine is queued and closes the claim gate", () =>
   withWorkerFixture(async (fixture) => {
     const worker = await registeredWorker(fixture, { name: "issue25-idle" });
     const hostId = worker.registration.workerHostId;
@@ -113,7 +114,7 @@ Deno.test("an Admin update on an idle machine is queued and closes the claim gat
     assert(assignment.attemptId.length > 0);
   }));
 
-Deno.test("a busy machine waits for idle and its running attempt is untouched", () =>
+test("a busy machine waits for idle and its running attempt is untouched", () =>
   withWorkerFixture(async (fixture) => {
     const worker = await registeredWorker(fixture, {
       name: "issue25-busy",
@@ -158,7 +159,7 @@ Deno.test("a busy machine waits for idle and its running attempt is untouched", 
     assertEquals(await claimStatus(fixture, worker), 204);
   }));
 
-Deno.test("an Admin cancels an update waiting for idle, and the machine takes work again", () =>
+test("an Admin cancels an update waiting for idle, and the machine takes work again", () =>
   withWorkerFixture(async (fixture) => {
     const worker = await registeredWorker(fixture, {
       name: "issue1136-cancel-wait",
@@ -208,7 +209,7 @@ Deno.test("an Admin cancels an update waiting for idle, and the machine takes wo
     await again.body?.cancel();
   }));
 
-Deno.test("a second mutating request conflicts while read-only verbs still queue", () =>
+test("a second mutating request conflicts while read-only verbs still queue", () =>
   withWorkerFixture(async (fixture) => {
     const worker = await registeredWorker(fixture, { name: "issue25-serial" });
     const hostId = worker.registration.workerHostId;
@@ -233,7 +234,7 @@ Deno.test("a second mutating request conflicts while read-only verbs still queue
     assertEquals(refresh.status, 201);
   }));
 
-Deno.test("the same key replays the original and a changed body is a mismatch", () =>
+test("the same key replays the original and a changed body is a mismatch", () =>
   withWorkerFixture(async (fixture) => {
     const worker = await registeredWorker(fixture, { name: "issue25-replay" });
     const hostId = worker.registration.workerHostId;
@@ -271,7 +272,7 @@ Deno.test("the same key replays the original and a changed body is a mismatch", 
     assertEquals(count.rows[0]?.count, "1");
   }));
 
-Deno.test("externally managed and unknown components are refused", () =>
+test("externally managed and unknown components are refused", () =>
   withWorkerFixture(async (fixture) => {
     const worker = await registeredWorker(fixture, {
       name: "issue25-external",
@@ -367,7 +368,7 @@ async function withCodexRelease(
   }
 }
 
-Deno.test("auto-update queues one automatic update to a newer supported release and never repeats it", () =>
+test("auto-update queues one automatic update to a newer supported release and never repeats it", () =>
   withWorkerFixture(async (fixture) => {
     const on = await codexAutoUpdateHost(fixture, "issue1136-auto-on", true);
     const off = await codexAutoUpdateHost(fixture, "issue1136-auto-off", false);
@@ -401,7 +402,7 @@ Deno.test("auto-update queues one automatic update to a newer supported release 
     });
   }));
 
-Deno.test("an automatic update publishes a maintenance event for its row", () =>
+test("an automatic update publishes a maintenance event for its row", () =>
   withWorkerFixture(async (fixture) => {
     const worker = await codexAutoUpdateHost(
       fixture,
@@ -424,7 +425,7 @@ Deno.test("an automatic update publishes a maintenance event for its row", () =>
     });
   }));
 
-Deno.test("an automatic update waits for the machine's scheduling lock", () =>
+test("an automatic update waits for the machine's scheduling lock", () =>
   withWorkerFixture(async (fixture) => {
     const worker = await codexAutoUpdateHost(
       fixture,
@@ -455,7 +456,7 @@ Deno.test("an automatic update waits for the machine's scheduling lock", () =>
     });
   }));
 
-Deno.test("an automatic update on a busy machine waits for its running work", () =>
+test("an automatic update on a busy machine waits for its running work", () =>
   withWorkerFixture(async (fixture) => {
     const worker = await codexAutoUpdateHost(
       fixture,
@@ -479,7 +480,7 @@ Deno.test("an automatic update on a busy machine waits for its running work", ()
     });
   }));
 
-Deno.test("no automatic update is queued while another change is open on the machine", () =>
+test("no automatic update is queued while another change is open on the machine", () =>
   withWorkerFixture(async (fixture) => {
     const worker = await codexAutoUpdateHost(
       fixture,
@@ -499,7 +500,7 @@ Deno.test("no automatic update is queued while another change is open on the mac
     });
   }));
 
-Deno.test("only a newer supported release is an automatic update", () => {
+test("only a newer supported release is an automatic update", () => {
   assertEquals(
     [
       ["codex", "0.50.0", "0.64.0"],
@@ -519,7 +520,7 @@ Deno.test("only a newer supported release is an automatic update", () => {
   );
 });
 
-Deno.test("an agent the person installed can be updated but not removed", () =>
+test("an agent the person installed can be updated but not removed", () =>
   withWorkerFixture(async (fixture) => {
     const worker = await registeredWorker(fixture, {
       name: "issue1136-agent-update",
@@ -575,7 +576,7 @@ Deno.test("an agent the person installed can be updated but not removed", () =>
     assertEquals(problem.issues?.[0]?.code, "externally_managed");
   }));
 
-Deno.test("an ACP agent the person installed cannot be updated remotely", () =>
+test("an ACP agent the person installed cannot be updated remotely", () =>
   withWorkerFixture(async (fixture) => {
     const worker = await registeredWorker(fixture, {
       name: "issue1136-acp-update",
@@ -610,7 +611,7 @@ Deno.test("an ACP agent the person installed cannot be updated remotely", () =>
     assertEquals(problem.issues?.[0]?.code, "externally_managed");
   }));
 
-Deno.test("a Developer reads maintenance but cannot request or cancel it", () =>
+test("a Developer reads maintenance but cannot request or cancel it", () =>
   withWorkerFixture(async (fixture) => {
     const worker = await registeredWorker(fixture, { name: "issue25-dev" });
     const hostId = worker.registration.workerHostId;
@@ -656,7 +657,7 @@ Deno.test("a Developer reads maintenance but cannot request or cancel it", () =>
     }
   }));
 
-Deno.test("the list pages newest first with a cursor", () =>
+test("the list pages newest first with a cursor", () =>
   withWorkerFixture(async (fixture) => {
     const worker = await registeredWorker(fixture, { name: "issue25-page" });
     const hostId = worker.registration.workerHostId;
@@ -693,7 +694,7 @@ Deno.test("the list pages newest first with a cursor", () =>
     assertEquals(page2.nextCursor, null);
   }));
 
-Deno.test("cancel is refused once the machine is applying", () =>
+test("cancel is refused once the machine is applying", () =>
   withWorkerFixture(async (fixture) => {
     const worker = await registeredWorker(fixture, { name: "issue25-cancel" });
     const hostId = worker.registration.workerHostId;
@@ -731,7 +732,7 @@ Deno.test("cancel is refused once the machine is applying", () =>
     assertEquals((await again.json() as MaintenanceOperation).version, 2);
   }));
 
-Deno.test("a revoked machine refuses maintenance", () =>
+test("a revoked machine refuses maintenance", () =>
   withWorkerFixture(async (fixture) => {
     const worker = await registeredWorker(fixture, { name: "issue25-revoked" });
     const hostId = worker.registration.workerHostId;
@@ -778,7 +779,7 @@ async function queuedUpdate(
   return await created.json() as MaintenanceOperation;
 }
 
-Deno.test("a heartbeat hands the queued operation to the idle machine under a fence", () =>
+test("a heartbeat hands the queued operation to the idle machine under a fence", () =>
   withWorkerFixture(async (fixture) => {
     const worker = await registeredWorker(fixture, { name: "issue25-assign" });
     const hostId = worker.registration.workerHostId;
@@ -813,7 +814,7 @@ Deno.test("a heartbeat hands the queued operation to the idle machine under a fe
     assertEquals(events.rows[0]?.count, "2");
   }));
 
-Deno.test("a busy machine is not assigned maintenance until it is idle", () =>
+test("a busy machine is not assigned maintenance until it is idle", () =>
   withWorkerFixture(async (fixture) => {
     const worker = await registeredWorker(fixture, {
       name: "issue25-idlewait",
@@ -848,7 +849,7 @@ Deno.test("a busy machine is not assigned maintenance until it is idle", () =>
     assertEquals(assignments.map((item) => item.operationId), [operation.id]);
   }));
 
-Deno.test("waiting past the idle deadline needs attention and leaves work alone", () =>
+test("waiting past the idle deadline needs attention and leaves work alone", () =>
   withWorkerFixture(async (fixture) => {
     const worker = await registeredWorker(fixture, { name: "issue25-attn" });
     const hostId = worker.registration.workerHostId;
@@ -878,7 +879,7 @@ Deno.test("waiting past the idle deadline needs attention and leaves work alone"
     assert(["leased", "running"].includes(status.rows[0]?.status ?? ""));
   }));
 
-Deno.test("needs_attention reopens claims, keeps the mutating slot, and an Admin cancel clears it", () =>
+test("needs_attention reopens claims, keeps the mutating slot, and an Admin cancel clears it", () =>
   withWorkerFixture(async (fixture) => {
     // Decision (PR #878 review): a busy host waits but is never bricked.
     // needs_attention reopens the claim gate, stays in the one-mutating
@@ -945,7 +946,7 @@ Deno.test("needs_attention reopens claims, keeps the mutating slot, and an Admin
     await queuedUpdate(fixture, hostId);
   }));
 
-Deno.test("five concurrent Admin updates on one machine create exactly one operation", () =>
+test("five concurrent Admin updates on one machine create exactly one operation", () =>
   withWorkerFixture(async (fixture) => {
     const worker = await registeredWorker(fixture, { name: "issue25-race" });
     const hostId = worker.registration.workerHostId;
@@ -979,7 +980,7 @@ Deno.test("five concurrent Admin updates on one machine create exactly one opera
     assertEquals(open.rows[0]?.count, "1");
   }));
 
-Deno.test("a success report without installedDigest is refused for a digest-pinned update", () =>
+test("a success report without installedDigest is refused for a digest-pinned update", () =>
   withWorkerFixture(async (fixture) => {
     const worker = await registeredWorker(fixture, {
       name: "issue25-nodigest",
@@ -1016,7 +1017,7 @@ Deno.test("a success report without installedDigest is refused for a digest-pinn
     );
   }));
 
-Deno.test("each new operation gets a strictly greater fence on the machine", () =>
+test("each new operation gets a strictly greater fence on the machine", () =>
   withWorkerFixture(async (fixture) => {
     const worker = await registeredWorker(fixture, { name: "issue25-fence" });
     const hostId = worker.registration.workerHostId;
@@ -1057,7 +1058,7 @@ Deno.test("each new operation gets a strictly greater fence on the machine", () 
     assertEquals(await problemCode(stale), "AUTH_FORBIDDEN");
   }));
 
-Deno.test("reports replay exactly, refuse changed duplicates and sequence gaps", () =>
+test("reports replay exactly, refuse changed duplicates and sequence gaps", () =>
   withWorkerFixture(async (fixture) => {
     const worker = await registeredWorker(fixture, { name: "issue25-seq" });
     const hostId = worker.registration.workerHostId;
@@ -1136,7 +1137,7 @@ Deno.test("reports replay exactly, refuse changed duplicates and sequence gaps",
     assert(claimed.attemptId.length > 0);
   }));
 
-Deno.test("an offline request that expired is never assigned", () =>
+test("an offline request that expired is never assigned", () =>
   withWorkerFixture(async (fixture) => {
     const worker = await registeredWorker(fixture, { name: "issue25-expired" });
     const hostId = worker.registration.workerHostId;
@@ -1151,7 +1152,7 @@ Deno.test("an offline request that expired is never assigned", () =>
     assertEquals(await claimStatus(fixture, worker), 204);
   }));
 
-Deno.test("a requester who is no longer an Admin fails the operation unassigned", () =>
+test("a requester who is no longer an Admin fails the operation unassigned", () =>
   withWorkerFixture(async (fixture) => {
     const worker = await registeredWorker(fixture, { name: "issue25-authz" });
     const hostId = worker.registration.workerHostId;
@@ -1168,9 +1169,7 @@ Deno.test("a requester who is no longer an Admin fails the operation unassigned"
     assertEquals(after.result, { reason: "authority_revoked" });
   }));
 
-// Slice C (AC3): offline revocation or archive revokes authority at once and
-// leaves host erasure explicitly unconfirmed.
-Deno.test("an offline revoke stops authority now and leaves cleanup unconfirmed", () =>
+test("an offline revoke stops authority now and leaves cleanup unconfirmed", () =>
   withWorkerFixture(async (fixture) => {
     const worker = await registeredWorker(fixture, { name: "issue25-retire" });
     const hostId = worker.registration.workerHostId;
@@ -1222,7 +1221,7 @@ Deno.test("an offline revoke stops authority now and leaves cleanup unconfirmed"
     assertEquals(result.rows[0]?.result, { reason: "host_revoked" });
   }));
 
-Deno.test("archive needs a revoked host, is idempotent and keeps history", () =>
+test("archive needs a revoked host, is idempotent and keeps history", () =>
   withWorkerFixture(async (fixture) => {
     const worker = await registeredWorker(fixture, { name: "issue25-archive" });
     const other = await registeredWorker(fixture, { name: "issue25-keep" });
@@ -1299,7 +1298,7 @@ Deno.test("archive needs a revoked host, is idempotent and keeps history", () =>
     await history.body?.cancel();
   }));
 
-Deno.test("the list cursor is bound to the includeArchived choice", () =>
+test("the list cursor is bound to the includeArchived choice", () =>
   withWorkerFixture(async (fixture) => {
     for (const name of ["issue25-page-a", "issue25-page-b"]) {
       await registeredWorker(fixture, { name });
@@ -1318,7 +1317,7 @@ Deno.test("the list cursor is bound to the includeArchived choice", () =>
     assertEquals(await problemCode(switched), "INVALID_CURSOR");
   }));
 
-Deno.test("the machine list finds machines by name, and a cursor keeps its search", () =>
+test("the machine list finds machines by name, and a cursor keeps its search", () =>
   withWorkerFixture(async (fixture) => {
     for (
       const name of ["Build-Box-01", "build-box-02", "render_50%", "other"]
@@ -1381,7 +1380,7 @@ Deno.test("the machine list finds machines by name, and a cursor keeps its searc
     await nul.body?.cancel();
   }));
 
-Deno.test("a heartbeat between reading a machine and saving it does not refuse the save", () =>
+test("a heartbeat between reading a machine and saving it does not refuse the save", () =>
   withWorkerFixture(async (fixture) => {
     const worker = await registeredWorker(fixture, { name: "issue70-beat" });
     const hostId = worker.registration.workerHostId;
@@ -1418,7 +1417,7 @@ Deno.test("a heartbeat between reading a machine and saving it does not refuse t
     assertEquals(await read(), offline + 1);
   }));
 
-Deno.test("an unchanged inventory refresh between reading a machine and saving it does not refuse the save", () =>
+test("an unchanged inventory refresh between reading a machine and saving it does not refuse the save", () =>
   withWorkerFixture(async (fixture) => {
     const worker = await registeredWorker(fixture, { name: "issue70-refresh" });
     const hostId = worker.registration.workerHostId;

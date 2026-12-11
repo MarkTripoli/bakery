@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import { contractSchemas } from "../../packages/contracts/src/contracts.ts";
 import { collectArtifactVersion } from "../../apps/server/src/modules/knowledge/retention/collector.ts";
 import {
@@ -7,7 +8,7 @@ import {
 } from "../helpers/artifact-retention.ts";
 
 for (const mutation of [{ resolved: true }, { deleted: true }]) {
-  Deno.test(`open root protects expired content until ${Object.keys(mutation)[0]}`, async () => {
+  test(`open root protects expired content until ${Object.keys(mutation)[0]}`, async () => {
     // Given an expired version on a terminal task with an open root and reply.
     const fixture = await retentionFixture();
     const request = (path: string, method: string, body: unknown) =>

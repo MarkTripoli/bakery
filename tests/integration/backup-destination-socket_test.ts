@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import {
   type HostResolver,
   HostUnresolvable,
@@ -52,7 +53,7 @@ function fixtureDestination(endpoint: string, host = "s3-fixture") {
   );
 }
 
-Deno.test("the probe connects to the validated address, and to nothing else", async () => {
+test("the probe connects to the validated address, and to nothing else", async () => {
   const receiver = startS3Receiver();
   try {
     const destination = fixtureDestination(receiver.endpoint);
@@ -100,7 +101,7 @@ Deno.test("the probe connects to the validated address, and to nothing else", as
   }
 });
 
-Deno.test("a name re-pointed between the check and the connection is caught at the socket", async () => {
+test("a name re-pointed between the check and the connection is caught at the socket", async () => {
   const receiver = startS3Receiver();
   try {
     const destination = fixtureDestination(receiver.endpoint);
@@ -127,7 +128,7 @@ Deno.test("a name re-pointed between the check and the connection is caught at t
   }
 });
 
-Deno.test("a test environment still refuses a private address that is not loopback", async () => {
+test("a test environment still refuses a private address that is not loopback", async () => {
   const receiver = startS3Receiver();
   try {
     const destination = fixtureDestination(receiver.endpoint);

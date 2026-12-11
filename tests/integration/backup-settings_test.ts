@@ -1,4 +1,5 @@
-import { assert, assertEquals, assertNotEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals, assertNotEquals } from "../helpers/assert.ts";
 import { authTestOrigin } from "../helpers/auth.ts";
 import { call } from "../helpers/installation-settings.ts";
 import {
@@ -86,7 +87,7 @@ async function secretCount(o: BackupSettingsFixture): Promise<number> {
   );
 }
 
-Deno.test("the schedule reads as off before a save, saves under If-Match and replays by key", async () => {
+test("the schedule reads as off before a save, saves under If-Match and replays by key", async () => {
   const o = await openBackupSettingsFixture();
   try {
     const before = await o.admin("GET", schedulePath);
@@ -164,7 +165,7 @@ Deno.test("the schedule reads as off before a save, saves under If-Match and rep
   }
 });
 
-Deno.test("a destination is tested before it is saved, and a refused one stores nothing", async () => {
+test("a destination is tested before it is saved, and a refused one stores nothing", async () => {
   const o = await openBackupSettingsFixture();
   try {
     const empty = await (await o.admin("GET", offsitePath)).json() as Offsite;
@@ -229,7 +230,7 @@ Deno.test("a destination is tested before it is saved, and a refused one stores 
   }
 });
 
-Deno.test("a save that moves the destination is tested with the new pair, a plain save is not tested at all", async () => {
+test("a save that moves the destination is tested with the new pair, a plain save is not tested at all", async () => {
   const o = await openBackupSettingsFixture();
   try {
     assertEquals((await o.putOffsite(offsiteBody())).status, 200);
@@ -311,7 +312,7 @@ Deno.test("a save that moves the destination is tested with the new pair, a plai
   }
 });
 
-Deno.test("moving the destination needs the key pair again, and a prefix-only change keeps it", async () => {
+test("moving the destination needs the key pair again, and a prefix-only change keeps it", async () => {
   const o = await openBackupSettingsFixture();
   try {
     assertEquals((await o.putOffsite(offsiteBody())).status, 200);
@@ -383,7 +384,7 @@ Deno.test("moving the destination needs the key pair again, and a prefix-only ch
   }
 });
 
-Deno.test("sending a test reports a stable outcome and the destination's own answer", async () => {
+test("sending a test reports a stable outcome and the destination's own answer", async () => {
   const o = await openBackupSettingsFixture();
   try {
     const unconfigured = await o.admin("POST", verificationPath, {}, {
@@ -432,7 +433,7 @@ Deno.test("sending a test reports a stable outcome and the destination's own ans
   }
 });
 
-Deno.test("the real client sends a test object to an S3-compatible receiver and keeps the key out of its answer", async () => {
+test("the real client sends a test object to an S3-compatible receiver and keeps the key out of its answer", async () => {
   const receiver = startS3Receiver({ rejectKey: "AKIAREJECTEDKEY" });
   const o = await openBackupSettingsFixture({ realProbe: true });
   try {
@@ -491,7 +492,7 @@ Deno.test("the real client sends a test object to an S3-compatible receiver and 
   }
 });
 
-Deno.test("only the runner credential reads the decrypted settings, and no session does", async () => {
+test("only the runner credential reads the decrypted settings, and no session does", async () => {
   const o = await openBackupSettingsFixture();
   try {
     const credential = await o.issueCredential();
@@ -594,7 +595,7 @@ const runCount = async (o: BackupSettingsFixture, where = "true") =>
     )).rows[0].count,
   );
 
-Deno.test("a claim records one scheduled backup when it is due, and none when it is not", async () => {
+test("a claim records one scheduled backup when it is due, and none when it is not", async () => {
   const o = await openBackupSettingsFixture();
   try {
     const credential = await o.issueCredential();
@@ -651,7 +652,7 @@ Deno.test("a claim records one scheduled backup when it is due, and none when it
   }
 });
 
-Deno.test("two claims racing for a due schedule make one scheduled backup between them", async () => {
+test("two claims racing for a due schedule make one scheduled backup between them", async () => {
   const o = await openBackupSettingsFixture();
   try {
     const credential = await o.issueCredential();
@@ -669,7 +670,7 @@ Deno.test("two claims racing for a due schedule make one scheduled backup betwee
   }
 });
 
-Deno.test("a backup a person started covers the slot, so no scheduled one is added", async () => {
+test("a backup a person started covers the slot, so no scheduled one is added", async () => {
   const o = await openBackupSettingsFixture();
   try {
     const credential = await o.issueCredential();
@@ -686,7 +687,7 @@ Deno.test("a backup a person started covers the slot, so no scheduled one is add
   }
 });
 
-Deno.test("the status goes stale at twice the schedule interval, or seven days without one", async () => {
+test("the status goes stale at twice the schedule interval, or seven days without one", async () => {
   const o = await openBackupSettingsFixture();
   try {
     const status = async () =>
@@ -732,7 +733,7 @@ Deno.test("the status goes stale at twice the schedule interval, or seven days w
 
 const named = `https://${namedHost}`;
 
-Deno.test("a save is refused when the host resolves to an address the server may not dial", async () => {
+test("a save is refused when the host resolves to an address the server may not dial", async () => {
   const o = await openBackupSettingsFixture();
   try {
     const refusal = async (body: Record<string, unknown>) => {
@@ -808,7 +809,7 @@ Deno.test("a save is refused when the host resolves to an address the server may
   }
 });
 
-Deno.test("sending a test re-checks the saved host, and a re-pointed name is refused without a call", async () => {
+test("sending a test re-checks the saved host, and a re-pointed name is refused without a call", async () => {
   const o = await openBackupSettingsFixture();
   try {
     o.setHost(namedHost, [publicAddress]);
@@ -843,7 +844,7 @@ Deno.test("sending a test re-checks the saved host, and a re-pointed name is ref
   }
 });
 
-Deno.test("the runner is not given the credentials once the saved name is re-pointed, and every release or refusal is audited", async () => {
+test("the runner is not given the credentials once the saved name is re-pointed, and every release or refusal is audited", async () => {
   const o = await openBackupSettingsFixture();
   try {
     const credential = await o.issueCredential();
@@ -950,7 +951,7 @@ Deno.test("the runner is not given the credentials once the saved name is re-poi
   }
 });
 
-Deno.test("the loopback fixture is released to the runner in a test environment, and no other private address is", async () => {
+test("the loopback fixture is released to the runner in a test environment, and no other private address is", async () => {
   const o = await openBackupSettingsFixture();
   try {
     const credential = await o.issueCredential();

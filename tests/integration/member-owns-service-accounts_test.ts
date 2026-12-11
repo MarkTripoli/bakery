@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import { orgHeader } from "../helpers/account-settings.ts";
 import type { Json } from "../helpers/access-tokens.ts";
 import {
@@ -42,7 +43,7 @@ async function json(response: Response): Promise<Json> {
   return await response.json() as Json;
 }
 
-Deno.test("member token reads and writes are own-only, Admin sees all", async () => {
+test("member token reads and writes are own-only, Admin sees all", async () => {
   const f = await open();
   try {
     // A member mints a token for themselves. Before the policy change this
@@ -125,7 +126,7 @@ Deno.test("member token reads and writes are own-only, Admin sees all", async ()
   }
 });
 
-Deno.test("anti-escalation holds on every write path", async () => {
+test("anti-escalation holds on every write path", async () => {
   const f = await open();
   try {
     // A member may not mint a token for a stronger principal: the Admin is

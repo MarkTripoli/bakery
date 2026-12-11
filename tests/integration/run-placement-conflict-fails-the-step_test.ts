@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import { createBakeryPostgresWorkflowRepository } from "../../apps/server/src/modules/workflow-adapter/bakery-postgres-store.ts";
 import { readPlanHost } from "../../apps/server/src/modules/delivery/plan-host.ts";
 import {
@@ -18,7 +19,7 @@ import {
 // same refusal on every tick. The observed profile comes from a real
 // onboarding, so this file needs the worker-backed inspection (x86 hosts).
 
-Deno.test("a placement whose platform no host shares fails the step with its reason and does not retry", () =>
+test("a placement whose platform no host shares fails the step with its reason and does not retry", () =>
   withWorkerFixture(async (fixture) => {
     const agents = await fundedAgents(
       fixture,

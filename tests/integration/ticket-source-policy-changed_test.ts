@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import { withTicketFixture } from "../helpers/ticket-admission/fixtures.ts";
 import {
   type Problem,
@@ -60,7 +61,7 @@ async function assertPolicyChanged(response: Response, label: string) {
   );
 }
 
-Deno.test("source_policy_changed: a stale revision is refused with nothing written, the current one is served", async () => {
+test("source_policy_changed: a stale revision is refused with nothing written, the current one is served", async () => {
   await withTicketFixture(async (fx) => {
     const sourceId = await fx.insertSource();
     for (const number of [1, 2]) {

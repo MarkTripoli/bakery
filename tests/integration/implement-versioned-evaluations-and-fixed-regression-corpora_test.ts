@@ -8,7 +8,8 @@
  * is counted once.
  */
 
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import { withPgTransaction } from "@bakery/persistence/postgres";
 import { withWorkerFixture } from "../helpers/worker-execution/scenarios.ts";
 import { seedEligibleJob } from "../helpers/worker-execution.ts";
@@ -200,7 +201,7 @@ function admitWith(
   });
 }
 
-Deno.test("AC1: a loose pin is refused, and the same pins give the same digest", () =>
+test("AC1: a loose pin is refused, and the same pins give the same digest", () =>
   withWorkerFixture(async (fixture) => {
     const w = await world(fixture);
     const scorerIds = [w.schema.id];
@@ -242,7 +243,7 @@ Deno.test("AC1: a loose pin is refused, and the same pins give the same digest",
     assertEquals(budgeted.pinDigest, first.pinDigest);
   }));
 
-Deno.test("AC2: an optional model scorer that never ran neither blocks the gate nor replaces a required check", () =>
+test("AC2: an optional model scorer that never ran neither blocks the gate nor replaces a required check", () =>
   withWorkerFixture(async (fixture) => {
     const w = await world(fixture);
     // A deterministic check is never optional; the scorer must be pinned.
@@ -342,7 +343,7 @@ Deno.test("AC2: an optional model scorer that never ran neither blocks the gate 
     assertEquals((judged.gate as Json).decision, "cannot_be_judged");
   }));
 
-Deno.test("AC3: unknown and unrun stay apart from zero, a duplicate completion is one attempt, and a recovery is counted once", () =>
+test("AC3: unknown and unrun stay apart from zero, a duplicate completion is one attempt, and a recovery is counted once", () =>
   withWorkerFixture(async (fixture) => {
     const w = await world(fixture);
     const batch = await ok(
@@ -418,7 +419,7 @@ Deno.test("AC3: unknown and unrun stay apart from zero, a duplicate completion i
     ]);
   }));
 
-Deno.test("AC3: a model attempt that ends with no ledger receipt is an unknown cost, never free, and a duplicate completion is one record", () =>
+test("AC3: a model attempt that ends with no ledger receipt is an unknown cost, never free, and a duplicate completion is one record", () =>
   withWorkerFixture(async (fixture) => {
     const w = await world(fixture);
     const batch = await ok(
@@ -520,7 +521,7 @@ function usageRow(
   );
 }
 
-Deno.test("the budget counts attempts, not provider calls, and agrees with the attempts list", () =>
+test("the budget counts attempts, not provider calls, and agrees with the attempts list", () =>
   withWorkerFixture(async (fixture) => {
     const w = await world(fixture);
     const batch = await ok(
@@ -568,7 +569,7 @@ Deno.test("the budget counts attempts, not provider calls, and agrees with the a
     );
   }));
 
-Deno.test("two pins that differ only in the case of the id are one pin with one digest", () =>
+test("two pins that differ only in the case of the id are one pin with one digest", () =>
   withWorkerFixture(async (fixture) => {
     const w = await world(fixture);
     const scorerIds = [w.schema.id];
@@ -604,7 +605,7 @@ const outcome = (rows: Json[]) =>
   rows.map((r) => [r.caseName, r.scorerId, r.state, r.reason, r.score])
     .sort((a, b) => JSON.stringify(a) < JSON.stringify(b) ? -1 : 1);
 
-Deno.test("AC1: a fixed corpus on the same pins gives the same outcomes and keeps the recorded output as its evidence", () =>
+test("AC1: a fixed corpus on the same pins gives the same outcomes and keeps the recorded output as its evidence", () =>
   withWorkerFixture(async (fixture) => {
     const w = await world(fixture);
     const pass = await definition(fixture, "has-hi", "deterministic", {
@@ -688,7 +689,7 @@ Deno.test("AC1: a fixed corpus on the same pins gives the same outcomes and keep
     );
   }));
 
-Deno.test("AC2: a local run never replaces a check with an opinion: model and baseline results are skipped with a reason and stay unrun", () =>
+test("AC2: a local run never replaces a check with an opinion: model and baseline results are skipped with a reason and stay unrun", () =>
   withWorkerFixture(async (fixture) => {
     await enforceSpendLimits(fixture.pgDatabase, fixture.organizationId);
     const w = await world(fixture);
@@ -772,7 +773,7 @@ Deno.test("AC2: a local run never replaces a check with an opinion: model and ba
     ]);
   }));
 
-Deno.test("AC3: a canceled batch is not run, and two runs at once settle each result once", () =>
+test("AC3: a canceled batch is not run, and two runs at once settle each result once", () =>
   withWorkerFixture(async (fixture) => {
     const w = await world(fixture);
     const check = await definition(fixture, "has-hi-3", "deterministic", {
@@ -852,7 +853,7 @@ Deno.test("AC3: a canceled batch is not run, and two runs at once settle each re
     assertEquals(unknown.status, 404, await unknown.text());
   }));
 
-Deno.test("AC1: runs are listed by the digest of what they measured, and the report adds up to the required results", () =>
+test("AC1: runs are listed by the digest of what they measured, and the report adds up to the required results", () =>
   withWorkerFixture(async (fixture) => {
     const w = await world(fixture);
     const check = await definition(fixture, "has-hi-4", "deterministic", {
@@ -1033,7 +1034,7 @@ async function blobBackedVersion(
   return String(published.id);
 }
 
-Deno.test("a local run reads an inline, a blob-backed and a purged recorded output, and keeps a too-large one apart", () => {
+test("a local run reads an inline, a blob-backed and a purged recorded output, and keeps a too-large one apart", () => {
   const objects = memoryObjectStore();
   return withWorkerFixture(async (fixture) => {
     const w = await world(fixture);
@@ -1126,7 +1127,7 @@ Deno.test("a local run reads an inline, a blob-backed and a purged recorded outp
   }, { skillFileStore: objects });
 });
 
-Deno.test("running a batch only admits its offline run; the background step scores it and completes the run", () =>
+test("running a batch only admits its offline run; the background step scores it and completes the run", () =>
   withWorkerFixture(async (fixture) => {
     const w = await world(fixture);
     const check = await definition(fixture, "has-hi-bg", "deterministic", {
@@ -1187,7 +1188,7 @@ Deno.test("running a batch only admits its offline run; the background step scor
     assertEquals(read.state, "completed");
   }));
 
-Deno.test("a batch canceled after its run was admitted has nothing more settled by the background step", () =>
+test("a batch canceled after its run was admitted has nothing more settled by the background step", () =>
   withWorkerFixture(async (fixture) => {
     const w = await world(fixture);
     const check = await definition(fixture, "has-hi-cancel", "deterministic", {
@@ -1232,7 +1233,7 @@ Deno.test("a batch canceled after its run was admitted has nothing more settled 
     assertEquals(attempts.rows[0]?.n, 0);
   }));
 
-Deno.test("a repeat run queues the scoring step again while the run is unsettled, and nothing once it is settled", () =>
+test("a repeat run queues the scoring step again while the run is unsettled, and nothing once it is settled", () =>
   withWorkerFixture(async (fixture) => {
     const w = await world(fixture);
     const check = await definition(fixture, "has-hi-again", "deterministic", {
@@ -1355,7 +1356,7 @@ async function runStatus(fixture: Fixture, runId: unknown) {
   return run.rows[0].status;
 }
 
-Deno.test("the outbox event for a batch run drives the scoring function until the batch and its run complete", () =>
+test("the outbox event for a batch run drives the scoring function until the batch and its run complete", () =>
   withWorkerFixture(async (fixture) => {
     const w = await world(fixture);
     const check = await definition(fixture, "event-has-hi", "deterministic", {
@@ -1392,7 +1393,7 @@ Deno.test("the outbox event for a batch run drives the scoring function until th
     assertEquals((await score(events[0].data)).settled, 0);
   }));
 
-Deno.test("a batch with more missing results than one chunk holds is scored in two steps and completes", () =>
+test("a batch with more missing results than one chunk holds is scored in two steps and completes", () =>
   withWorkerFixture(async (fixture) => {
     const w = await world(fixture);
     const check = await definition(fixture, "chunk-has-hi", "deterministic", {
@@ -1437,7 +1438,7 @@ Deno.test("a batch with more missing results than one chunk holds is scored in t
     assertEquals(await runStatus(fixture, admitted.runId), "completed");
   }));
 
-Deno.test("a model scorer pins its harness, model, rubric and pass score, and any other config is refused", () =>
+test("a model scorer pins its harness, model, rubric and pass score, and any other config is refused", () =>
   withWorkerFixture(async (fixture) => {
     const pinned = await modelScorerConfig(fixture);
     const create = (slug: string, config: unknown) =>
@@ -1474,7 +1475,7 @@ Deno.test("a model scorer pins its harness, model, rubric and pass score, and an
     );
   }));
 
-Deno.test("a model scorer is refused unless its agent version bills the same harness and model", () =>
+test("a model scorer is refused unless its agent version bills the same harness and model", () =>
   withWorkerFixture(async (fixture) => {
     const pinned = await modelScorerConfig(fixture);
     const refuse = async (slug: string, config: unknown, reason: string) => {
@@ -1573,7 +1574,7 @@ Deno.test("a model scorer is refused unless its agent version bills the same har
     );
   }));
 
-Deno.test("a batch with a model scorer needs a budget above zero", () =>
+test("a batch with a model scorer needs a budget above zero", () =>
   withWorkerFixture(async (fixture) => {
     await enforceSpendLimits(fixture.pgDatabase, fixture.organizationId);
     const w = await world(fixture);

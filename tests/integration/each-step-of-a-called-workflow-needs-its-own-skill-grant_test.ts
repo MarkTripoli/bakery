@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import {
   readTestDatabaseConfig,
   readTestDatabaseResetOptions,
@@ -35,7 +36,7 @@ async function digest(value: unknown): Promise<string> {
   return await sha256Hex(canonicalJson(value));
 }
 
-Deno.test("each step of a called workflow needs its own skill grant", async () => {
+test("each step of a called workflow needs its own skill grant", async () => {
   const owner = openPgDatabase(databaseUrl);
   const authDb = openPgDatabase(databaseUrl);
   const sql = openDatabase(databaseUrl);

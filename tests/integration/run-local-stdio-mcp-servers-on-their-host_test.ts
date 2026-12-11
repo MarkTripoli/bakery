@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import {
   problemCode,
   registeredWorker,
@@ -312,7 +313,7 @@ async function toolFeed(
   });
 }
 
-Deno.test("only the host a stdio connection is placed on discovers it and pins its snapshot (#441)", () =>
+test("only the host a stdio connection is placed on discovers it and pins its snapshot (#441)", () =>
   withLocal(async (fixture) => {
     const s = await local(fixture);
     const listed = await discoveryRequest(
@@ -371,7 +372,7 @@ Deno.test("only the host a stdio connection is placed on discovers it and pins i
     assertEquals(bad.status, 422);
   }));
 
-Deno.test("a local tool is listed with its launch, checked and recorded by local-tool-calls, and never sent by the broker (#441)", () =>
+test("a local tool is listed with its launch, checked and recorded by local-tool-calls, and never sent by the broker (#441)", () =>
   withLocal(async (fixture) => {
     const s = await local(fixture);
     const pinned = await reportSnapshot(fixture, s);
@@ -461,7 +462,7 @@ Deno.test("a local tool is listed with its launch, checked and recorded by local
     assert(calls.rows.some((row) => row.status === "completed"));
   }));
 
-Deno.test("a session on another host does not get a local tool placed elsewhere (#441)", () =>
+test("a session on another host does not get a local tool placed elsewhere (#441)", () =>
   withLocal(async (fixture) => {
     const s = await local(fixture);
     const snapshot = await reportSnapshot(fixture, s);
@@ -497,7 +498,7 @@ Deno.test("a session on another host does not get a local tool placed elsewhere 
     assertEquals((await openCall(fixture, s, { text: "hi" })).status, 403);
   }));
 
-Deno.test("create refuses a placement on an unknown host, a missing one, or a remote connection (#441)", () =>
+test("create refuses a placement on an unknown host, a missing one, or a remote connection (#441)", () =>
   withLocal(async (fixture) => {
     const s = await local(fixture);
     const before = (await fixture.pgDatabase.query<{ version: number }>(

@@ -1,4 +1,5 @@
-import { assert, assertEquals, assertNotEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals, assertNotEquals } from "../helpers/assert.ts";
 import {
   registeredWorker,
   workerRequest,
@@ -57,7 +58,7 @@ function callTool(
   );
 }
 
-Deno.test("a session acts as the person: the admin is served", () =>
+test("a session acts as the person: the admin is served", () =>
   withWorkerFixture(async (fixture) => {
     const { worker, assignment } = await claimFor(
       fixture,
@@ -74,7 +75,7 @@ Deno.test("a session acts as the person: the admin is served", () =>
     assertEquals(response.status, 200, text);
   }));
 
-Deno.test("a session for a person with no membership is not served", () =>
+test("a session for a person with no membership is not served", () =>
   withWorkerFixture(async (fixture) => {
     const { worker, assignment } = await claimFor(
       fixture,
@@ -98,7 +99,7 @@ Deno.test("a session for a person with no membership is not served", () =>
     assertEquals(response.status, 404, text);
   }));
 
-Deno.test("session refusals are typed, not 500", () =>
+test("session refusals are typed, not 500", () =>
   withWorkerFixture(async (fixture) => {
     const { worker, assignment } = await claimFor(
       fixture,
@@ -135,7 +136,7 @@ Deno.test("session refusals are typed, not 500", () =>
     assertEquals(missing.status, 401, await missing.text());
   }));
 
-Deno.test("a replayed claim revokes the old credential and mints a fresh one", () =>
+test("a replayed claim revokes the old credential and mints a fresh one", () =>
   withWorkerFixture(async (fixture) => {
     const { worker, claimKey, assignment } = await claimFor(
       fixture,

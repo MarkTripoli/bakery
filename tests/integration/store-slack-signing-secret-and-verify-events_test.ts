@@ -1,4 +1,5 @@
-import { assert, assertEquals, assertNotEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals, assertNotEquals } from "../helpers/assert.ts";
 import { call } from "../helpers/installation-settings.ts";
 import {
   APP_ID,
@@ -168,7 +169,7 @@ async function postEvent(o: Opened, secret: string): Promise<Response> {
   );
 }
 
-Deno.test("the Slack signing secret is sealed with the app registration, replaced as the next revision and kept when left out", async () => {
+test("the Slack signing secret is sealed with the app registration, replaced as the next revision and kept when left out", async () => {
   const o = await open(fakeSlack(), { signingSecret: SIGNING_SECRET });
   try {
     const first = await readCredentials(o);
@@ -256,7 +257,7 @@ Deno.test("the Slack signing secret is sealed with the app registration, replace
   }
 });
 
-Deno.test("a provider that declares no signing secret refuses one and stores nothing", async () => {
+test("a provider that declares no signing secret refuses one and stores nothing", async () => {
   const o = await open(fakeSlack());
   try {
     const response = await call(
@@ -287,7 +288,7 @@ Deno.test("a provider that declares no signing secret refuses one and stores not
   }
 });
 
-Deno.test("connecting Slack records the installation with the saved signing secret, and a reconnect updates it without a second row", async () => {
+test("connecting Slack records the installation with the saved signing secret, and a reconnect updates it without a second row", async () => {
   const o = await open(fakeSlack());
   try {
     const connectionId = await connectOnce(o);
@@ -403,7 +404,7 @@ async function signedEventsAudit(o: Opened, connectionId: string) {
   return JSON.parse(audit.rows[0]!.details).signedEvents;
 }
 
-Deno.test("a workspace another organization holds and has only turned off stays theirs", async () => {
+test("a workspace another organization holds and has only turned off stays theirs", async () => {
   const o = await open(fakeSlack(), { signingSecret: SIGNING_SECRET });
   const second = await secondOrganization(o);
   try {
@@ -420,7 +421,7 @@ Deno.test("a workspace another organization holds and has only turned off stays 
   }
 });
 
-Deno.test("a workspace its holder removed is claimed by the next organization that connects it, and its events verify", async () => {
+test("a workspace its holder removed is claimed by the next organization that connects it, and its events verify", async () => {
   const o = await open(fakeSlack(), { signingSecret: SIGNING_SECRET });
   const second = await secondOrganization(o);
   try {
@@ -448,7 +449,7 @@ Deno.test("a workspace its holder removed is claimed by the next organization th
   }
 });
 
-Deno.test("after a real connect the events intake accepts an event signed with the saved secret and refuses any other", async () => {
+test("after a real connect the events intake accepts an event signed with the saved secret and refuses any other", async () => {
   const o = await open(fakeSlack(), { signingSecret: SIGNING_SECRET });
   try {
     await connectOnce(o);
@@ -472,7 +473,7 @@ Deno.test("after a real connect the events intake accepts an event signed with t
   }
 });
 
-Deno.test("saving the signing secret after connecting points the existing installation at it, so signed events verify without a reconnect", async () => {
+test("saving the signing secret after connecting points the existing installation at it, so signed events verify without a reconnect", async () => {
   const o = await open(fakeSlack());
   try {
     await connectOnce(o);
@@ -497,7 +498,7 @@ Deno.test("saving the signing secret after connecting points the existing instal
   }
 });
 
-Deno.test("the Slack installation follows its connection: off or removed refuses events, on or restored accepts them", async () => {
+test("the Slack installation follows its connection: off or removed refuses events, on or restored accepts them", async () => {
   const o = await open(fakeSlack(), { signingSecret: SIGNING_SECRET });
   try {
     const connectionId = await connectOnce(o);

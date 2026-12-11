@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import { openApprovalFixture } from "../helpers/scoped-approvals.ts";
 
 type Fixture = Awaited<ReturnType<typeof openApprovalFixture>>;
@@ -53,7 +54,7 @@ const routeBody = {
   credentialLocation: "harness_host",
 };
 
-Deno.test("a member reads only the models routed to one machine, without operational detail", async () => {
+test("a member reads only the models routed to one machine, without operational detail", async () => {
   const fixture = await openApprovalFixture();
   try {
     const machine = await seedMachine(fixture, fixture.fx.organizationId);
@@ -107,7 +108,7 @@ Deno.test("a member reads only the models routed to one machine, without operati
   }
 });
 
-Deno.test("another organization's machine reads as not found", async () => {
+test("another organization's machine reads as not found", async () => {
   const fixture = await openApprovalFixture();
   try {
     const foreignOrganization = crypto.randomUUID();

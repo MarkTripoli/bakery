@@ -7,7 +7,8 @@
  * items and truncating windows, never the required ones.
  */
 
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import { retentionFixture } from "../helpers/artifact-retention.ts";
 import { sha256Bytes } from "../../apps/server/src/modules/knowledge/bytes.ts";
 
@@ -121,7 +122,7 @@ async function corpus(fixture: Fixture) {
   };
 }
 
-Deno.test("the corpus pack recalls every constraint, cites exactly, and keeps the failed test", async () => {
+test("the corpus pack recalls every constraint, cites exactly, and keeps the failed test", async () => {
   const fixture = await retentionFixture();
   try {
     const { seeded, candidates } = await corpus(fixture);
@@ -171,7 +172,7 @@ Deno.test("the corpus pack recalls every constraint, cites exactly, and keeps th
   }
 });
 
-Deno.test("a tight budget keeps the required constraints, drops the lowest priority first, and is repeatable", async () => {
+test("a tight budget keeps the required constraints, drops the lowest priority first, and is repeatable", async () => {
   const fixture = await retentionFixture();
   try {
     const { candidates } = await corpus(fixture);

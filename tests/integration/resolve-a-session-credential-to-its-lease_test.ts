@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import { withPgTransaction } from "@bakery/persistence";
 import { sha256Hex } from "../../apps/server/src/platform/canonical-json.ts";
 import {
@@ -26,7 +27,7 @@ import {
 // reads back through the real resolver, so a column that is declared but not
 // selected cannot pass.
 
-Deno.test("a resolved credential carries the lease it was issued against", () =>
+test("a resolved credential carries the lease it was issued against", () =>
   withWorkerFixture(async (fixture) => {
     const worker = await registeredWorker(fixture, { slots: 1 });
     await seedFundedModelJob(

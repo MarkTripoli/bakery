@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 
@@ -11,7 +12,7 @@ function streamOf(text: string): ReadableStream<Uint8Array> {
   });
 }
 
-Deno.test("fetch sends a stream body to a local server without a duplex option", async () => {
+test("fetch sends a stream body to a local server without a duplex option", async () => {
   const server = createServer(async (incoming, outgoing) => {
     const chunks: Buffer[] = [];
     for await (const chunk of incoming) chunks.push(chunk as Buffer);

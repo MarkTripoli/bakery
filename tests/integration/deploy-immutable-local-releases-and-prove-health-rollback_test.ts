@@ -1,4 +1,5 @@
-import { assert, assertEquals, assertRejects } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals, assertRejects } from "../helpers/assert.ts";
 import { withPgTransaction } from "@bakery/persistence/postgres";
 import { StandardError } from "../../packages/contracts/src/http.ts";
 import {
@@ -37,7 +38,7 @@ async function reason(promise: Promise<unknown>): Promise<string | undefined> {
   return (error.params as { reason?: string } | undefined)?.reason;
 }
 
-Deno.test("a deployment is queued only for a merged revision, once per environment, and an unknown outcome blocks the next (#43)", async () => {
+test("a deployment is queued only for a merged revision, once per environment, and an unknown outcome blocks the next (#43)", async () => {
   await withReviewedRun(async (world) => {
     const database = world.fixture.pgDatabase;
     const organizationId = world.repository.organizationId;
@@ -342,7 +343,7 @@ function assertNotEqualId(left: string, right: string) {
   assert(left !== right, "another environment gets its own deployment");
 }
 
-Deno.test("the driver moves real deployment rows by what a local target reports, restores the previous release, and reads an unknown outcome back (#43)", async () => {
+test("the driver moves real deployment rows by what a local target reports, restores the previous release, and reads an unknown outcome back (#43)", async () => {
   await withReviewedRun(async (world) => {
     const database = world.fixture.pgDatabase;
     const organizationId = world.repository.organizationId;
@@ -522,7 +523,7 @@ Deno.test("the driver moves real deployment rows by what a local target reports,
   });
 });
 
-Deno.test("delivery steps prepare, deploy and check health on real rows, and a replayed or half-finished step never deploys twice (#43)", async () => {
+test("delivery steps prepare, deploy and check health on real rows, and a replayed or half-finished step never deploys twice (#43)", async () => {
   await withReviewedRun(async (world) => {
     const database = world.fixture.pgDatabase;
     const organizationId = world.repository.organizationId;

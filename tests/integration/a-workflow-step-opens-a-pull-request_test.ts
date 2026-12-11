@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import {
   enabledConnection,
   openGitHubAppFixture,
@@ -16,7 +17,7 @@ import {
 } from "../helpers/workflow-step-run-seed.ts";
 import { createOpenPullRequestStepRunner } from "../../apps/server/src/modules/delivery/open-pull-request-step.ts";
 
-Deno.test("a delivery.open_pull_request step opens the pull request as the run's principal, once", async () => {
+test("a delivery.open_pull_request step opens the pull request as the run's principal, once", async () => {
   const fixture = await openGitHubAppFixture();
   let seed: Seed | undefined;
   try {
@@ -202,7 +203,7 @@ async function seedDocument(
   return { artifactId, versionId: inserted.rows[0]!.id, sha256 };
 }
 
-Deno.test("a delivery.open_pull_request step opens nothing until its evidence is current and shows the facts it names", async () => {
+test("a delivery.open_pull_request step opens nothing until its evidence is current and shows the facts it names", async () => {
   const fixture = await openGitHubAppFixture();
   let seed: Seed | undefined;
   try {
@@ -407,7 +408,7 @@ async function seedMarkdown(
   return { artifactId, versionId: inserted.rows[0]!.id, sha256 };
 }
 
-Deno.test("a delivery.open_pull_request step opens the pull request from a description document, as a draft, and checks GitHub kept the text", async () => {
+test("a delivery.open_pull_request step opens the pull request from a description document, as a draft, and checks GitHub kept the text", async () => {
   const fixture = await openGitHubAppFixture();
   let seed: Seed | undefined;
   try {

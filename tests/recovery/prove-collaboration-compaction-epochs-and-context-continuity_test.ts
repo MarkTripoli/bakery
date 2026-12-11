@@ -5,7 +5,8 @@
 // rollover as an explicit proposal, and the saved data is untouched.
 // AC2: a server restart between draft commit, publication and handoff leaves the
 // agent exactly the frozen version.
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import { withPgTransaction } from "../../packages/persistence/src/postgres.ts";
 import { compactDraftEpoch } from "../../apps/server/src/modules/knowledge/draft-compaction.ts";
 import { openAuthFixture } from "../helpers/auth.ts";
@@ -120,7 +121,7 @@ async function restart(
   };
 }
 
-Deno.test("an offline edit survives compaction and an epoch rollover as a proposal, and saved data is untouched", async () => {
+test("an offline edit survives compaction and an epoch rollover as a proposal, and saved data is untouched", async () => {
   const fixture = await openDraftFixture("alpha target omega");
   try {
     const opened = await openDraft(fixture);
@@ -204,7 +205,7 @@ Deno.test("an offline edit survives compaction and an epoch rollover as a propos
   }
 });
 
-Deno.test("a restart between commit, publication and handoff leaves the agent exactly the frozen version", async () => {
+test("a restart between commit, publication and handoff leaves the agent exactly the frozen version", async () => {
   const first = await openDraftFixture("alpha target omega");
   const secret = first.config.auth!.secret;
   let live = first;

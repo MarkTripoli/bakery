@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import {
   type BackupSettingsFixture,
   openBackupSettingsFixture,
@@ -39,7 +40,7 @@ async function withFixture<T>(work: (o: BackupSettingsFixture) => Promise<T>) {
 const seed = (o: BackupSettingsFixture, status: string, operation: string) =>
   seedEffect(o.f.pgDatabase, o.f.organizationId, status, operation);
 
-Deno.test("an administrator reads the uncertain actions by kind, oldest first, with counts and no target", () =>
+test("an administrator reads the uncertain actions by kind, oldest first, with counts and no target", () =>
   withFixture(async (o) => {
     const before = await (await o.admin("GET", PATH)).json() as Body;
     await seed(o, "uncertain", "test.zeta.send");
@@ -78,7 +79,7 @@ Deno.test("an administrator reads the uncertain actions by kind, oldest first, w
     assert(!text.includes("secret-target"), "no effect's target is shown");
   }));
 
-Deno.test("an action leaves the list once it is reconciled", () =>
+test("an action leaves the list once it is reconciled", () =>
   withFixture(async (o) => {
     const effect = await seed(o, "uncertain", "test.settles.send");
     const listed = async () =>
@@ -97,7 +98,7 @@ Deno.test("an action leaves the list once it is reconciled", () =>
     );
   }));
 
-Deno.test("only an installation administrator can read it, and a refusal shows nothing", () =>
+test("only an installation administrator can read it, and a refusal shows nothing", () =>
   withFixture(async (o) => {
     await seed(o, "uncertain", "test.hidden.send");
     const developer = await o.admin("GET", PATH, undefined, {

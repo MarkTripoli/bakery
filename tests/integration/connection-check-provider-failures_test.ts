@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import { contractSchemas } from "../../packages/contracts/src/contracts.ts";
 import {
   connectionsAwaitingRevalidation,
@@ -111,7 +112,7 @@ async function clearQuota(f: GitHubAppFixture, connectionId: string) {
   );
 }
 
-Deno.test("WHEN GitHub rejects a minted installation token with a definitive 401, the check mints one replacement and repeats the probe once", async () => {
+test("WHEN GitHub rejects a minted installation token with a definitive 401, the check mints one replacement and repeats the probe once", async () => {
   await withFixture(async (f) => {
     const { connectionId } = await enabledConnection(f);
     await ok(await postCheck(f, connectionId));
@@ -143,7 +144,7 @@ Deno.test("WHEN GitHub rejects a minted installation token with a definitive 401
   });
 });
 
-Deno.test("WHEN the replacement token is also rejected, the check sets health auth_required and returns it", async () => {
+test("WHEN the replacement token is also rejected, the check sets health auth_required and returns it", async () => {
   await withFixture(async (f) => {
     const { connectionId, installation } = await enabledConnection(f);
     await ok(await postCheck(f, connectionId));
@@ -183,7 +184,7 @@ Deno.test("WHEN the replacement token is also rejected, the check sets health au
   });
 });
 
-Deno.test("WHILE a connection health is auth_required, the server keeps its lifecycle status unchanged", async () => {
+test("WHILE a connection health is auth_required, the server keeps its lifecycle status unchanged", async () => {
   await withFixture(async (f) => {
     const { connectionId, installation } = await enabledConnection(f);
     f.github.failures.tokenListingScripts.set(installation.id, "unauthorized");
@@ -213,7 +214,7 @@ Deno.test("WHILE a connection health is auth_required, the server keeps its life
   });
 });
 
-Deno.test("WHEN GitHub answers 403 with rate-limit evidence, the check records the next allowed time and returns 429 PROVIDER_QUOTA_EXCEEDED without changing health", async () => {
+test("WHEN GitHub answers 403 with rate-limit evidence, the check records the next allowed time and returns 429 PROVIDER_QUOTA_EXCEEDED without changing health", async () => {
   await withFixture(async (f) => {
     const { connectionId, installation } = await enabledConnection(f);
     await ok(await postCheck(f, connectionId));
@@ -262,7 +263,7 @@ Deno.test("WHEN GitHub answers 403 with rate-limit evidence, the check records t
   });
 });
 
-Deno.test("a 429 secondary rate limit and a rate-limited mint record the wait GitHub named and return 429 PROVIDER_QUOTA_EXCEEDED", async () => {
+test("a 429 secondary rate limit and a rate-limited mint record the wait GitHub named and return 429 PROVIDER_QUOTA_EXCEEDED", async () => {
   await withFixture(async (f) => {
     const { connectionId, installation } = await enabledConnection(f);
     await ok(await postCheck(f, connectionId));
@@ -293,7 +294,7 @@ Deno.test("a 429 secondary rate limit and a rate-limited mint record the wait Gi
   });
 });
 
-Deno.test("a check queued behind a rate-limited one is refused with 429 without calling GitHub", async () => {
+test("a check queued behind a rate-limited one is refused with 429 without calling GitHub", async () => {
   await withFixture(async (f) => {
     const { connectionId, installation } = await enabledConnection(f);
     await ok(await postCheck(f, connectionId));
@@ -312,7 +313,7 @@ Deno.test("a check queued behind a rate-limited one is refused with 429 without 
   });
 });
 
-Deno.test("WHEN the provider read times out, the check returns 504 DEPENDENCY_TIMEOUT and leaves health unchanged", async () => {
+test("WHEN the provider read times out, the check returns 504 DEPENDENCY_TIMEOUT and leaves health unchanged", async () => {
   await withFixture(async (f) => {
     const { connectionId, installation } = await enabledConnection(f);
     await ok(await postCheck(f, connectionId));
@@ -334,7 +335,7 @@ Deno.test("WHEN the provider read times out, the check returns 504 DEPENDENCY_TI
   }, { requestTimeoutMs: TIMEOUT_MS });
 });
 
-Deno.test("a 403 permission loss marks the connection degraded, drops the token and requests discovery once per loss", async () => {
+test("a 403 permission loss marks the connection degraded, drops the token and requests discovery once per loss", async () => {
   await withFixture(async (f) => {
     const { connectionId, installation } = await enabledConnection(f);
     await ok(await postCheck(f, connectionId));
@@ -461,7 +462,7 @@ async function auditedDiscovery(f: GitHubAppFixture, connectionId: string) {
   )).rows[0]?.discovery;
 }
 
-Deno.test("a permission loss an unsuspend revalidation records is still requested for discovery by the next Admin check", async () => {
+test("a permission loss an unsuspend revalidation records is still requested for discovery by the next Admin check", async () => {
   await withFixture(async (f) => {
     const { connectionId, installation } = await enabledConnection(f);
     await ok(await postCheck(f, connectionId));
@@ -538,7 +539,7 @@ Deno.test("a permission loss an unsuspend revalidation records is still requeste
   });
 });
 
-Deno.test("an unsuspend revalidation GitHub rate limits records only the wait, and the sweep skips the connection until it ends", async () => {
+test("an unsuspend revalidation GitHub rate limits records only the wait, and the sweep skips the connection until it ends", async () => {
   await withFixture(async (f) => {
     const { connectionId, installation } = await enabledConnection(f);
     f.github.failures.tokenListingScripts.set(installation.id, "quota");

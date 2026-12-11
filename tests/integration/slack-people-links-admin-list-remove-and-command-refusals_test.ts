@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import { Hono } from "hono";
 import { cleanupAuthFixture } from "../helpers/auth.ts";
 import { call } from "../helpers/installation-settings.ts";
@@ -232,7 +233,7 @@ async function addChannel(
   );
 }
 
-Deno.test("an administrator lists current Slack links oldest first in keyset pages, with the linked and member counts", async () => {
+test("an administrator lists current Slack links oldest first in keyset pages, with the linked and member counts", async () => {
   const w = await world();
   try {
     const [dana, imran] = w.members;
@@ -288,7 +289,7 @@ Deno.test("an administrator lists current Slack links oldest first in keyset pag
   }
 });
 
-Deno.test("only an organization administrator can list or remove people's Slack links", async () => {
+test("only an organization administrator can list or remove people's Slack links", async () => {
   const w = await world();
   try {
     await w.link(w.members[0]!.principalId, "U0DANA", new Date());
@@ -307,7 +308,7 @@ Deno.test("only an organization administrator can list or remove people's Slack 
   }
 });
 
-Deno.test("an administrator removes a member's link with If-Match; it is audited and the member reads that an administrator removed it", async () => {
+test("an administrator removes a member's link with If-Match; it is audited and the member reads that an administrator removed it", async () => {
   const w = await world();
   try {
     await w.link(w.f.developerId!, "U0DEVELOPER", new Date());
@@ -379,7 +380,7 @@ Deno.test("an administrator removes a member's link with If-Match; it is audited
   }
 });
 
-Deno.test("a link in another connection's workspace or an unknown link is not found", async () => {
+test("a link in another connection's workspace or an unknown link is not found", async () => {
   const w = await world();
   try {
     const missing = await w.remove(w.f.adminCookie, crypto.randomUUID(), 1);
@@ -389,7 +390,7 @@ Deno.test("a link in another connection's workspace or an unknown link is not fo
   }
 });
 
-Deno.test("a slash command from a channel that is not ticked, or a private one while private channels are off, gets a plain ephemeral answer", async () => {
+test("a slash command from a channel that is not ticked, or a private one while private channels are off, gets a plain ephemeral answer", async () => {
   const w = await world();
   try {
     await addChannel(w, TICKED, true, false);
@@ -428,7 +429,7 @@ Deno.test("a slash command from a channel that is not ticked, or a private one w
   }
 });
 
-Deno.test("a slash command while the connection is turned off or removed gets the turned-off answer and does nothing", async () => {
+test("a slash command while the connection is turned off or removed gets the turned-off answer and does nothing", async () => {
   const w = await world();
   try {
     await addChannel(w, TICKED, true, false);
@@ -463,7 +464,7 @@ Deno.test("a slash command while the connection is turned off or removed gets th
   }
 });
 
-Deno.test("an unlinked Slack user in a ticked channel keeps the not-linked answer with the link button", async () => {
+test("an unlinked Slack user in a ticked channel keeps the not-linked answer with the link button", async () => {
   const w = await world();
   try {
     await addChannel(w, TICKED, true, false);
@@ -487,7 +488,7 @@ Deno.test("an unlinked Slack user in a ticked channel keeps the not-linked answe
   }
 });
 
-Deno.test("a Slack user whose link an administrator removed gets the not-linked answer with the link button", async () => {
+test("a Slack user whose link an administrator removed gets the not-linked answer with the link button", async () => {
   const w = await world();
   try {
     await addChannel(w, TICKED, true, false);

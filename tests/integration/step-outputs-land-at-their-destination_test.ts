@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import { contentDraftStep } from "../helpers/claim-plan-step.ts";
 import {
   apiCall,
@@ -58,7 +59,7 @@ async function taskFiles(fixture: WorkerFixture, taskId: string) {
 const briefPath = (runId: string) =>
   new RegExp(`^runs/${runId}/brief/task-brief-[^/]+\\.json$`);
 
-Deno.test("a declared document is one named file in the task folder, versioned, beside the run's other output (#446)", () =>
+test("a declared document is one named file in the task folder, versioned, beside the run's other output (#446)", () =>
   withWorkerFixture(async (fixture) => {
     const draft = await contentDraftStep(fixture);
     const taskId = await taskOf(fixture, draft.runId);
@@ -77,7 +78,7 @@ Deno.test("a declared document is one named file in the task folder, versioned, 
   }, { env: presetBudgetEnv }));
 
 for (const artifactType of ["other", "plan"]) {
-  Deno.test(`a step never writes into a file a person made under the document's name as ${artifactType} (#446)`, () =>
+  test(`a step never writes into a file a person made under the document's name as ${artifactType} (#446)`, () =>
     withWorkerFixture(async (fixture) => {
       const draft = await contentDraftStep(fixture);
       const taskId = await taskOf(fixture, draft.runId);
@@ -99,7 +100,7 @@ for (const artifactType of ["other", "plan"]) {
     }, { env: presetBudgetEnv }));
 }
 
-Deno.test("a search hit in a run's output carries the run and step its folders stand for (#446)", () =>
+test("a search hit in a run's output carries the run and step its folders stand for (#446)", () =>
   withWorkerFixture(async (fixture) => {
     const draft = await contentDraftStep(fixture);
     await publishDraft(draft, "first", "First draft.");
@@ -206,7 +207,7 @@ async function addEarlierRun(
   return earlier;
 }
 
-Deno.test("a task folder lists its documents above its runs, newest run first, named by run and step (#446)", () =>
+test("a task folder lists its documents above its runs, newest run first, named by run and step (#446)", () =>
   withWorkerFixture(async (fixture) => {
     const draft = await contentDraftStep(fixture);
     const taskId = await taskOf(fixture, draft.runId);

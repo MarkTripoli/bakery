@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import { AuthProblemCode } from "../../packages/contracts/src/http.ts";
 import { createSuperuser } from "../../apps/server/src/modules/auth/index.ts";
 import {
@@ -102,7 +103,7 @@ async function listPasskeys(
   return await response.json() as { id: string; name: string }[];
 }
 
-Deno.test("a signed-in person registers, lists, renames and removes a passkey, and only public credential data is stored", async () => {
+test("a signed-in person registers, lists, renames and removes a passkey, and only public credential data is stored", async () => {
   const fixture = await openAuthFixture();
   const suffix = crypto.randomUUID();
   const email = `passkey-manage-${suffix}@example.test`;
@@ -171,7 +172,7 @@ Deno.test("a signed-in person registers, lists, renames and removes a passkey, a
   }
 });
 
-Deno.test("passkey sign-in without two-factor yields a verified session and advances the counter", async () => {
+test("passkey sign-in without two-factor yields a verified session and advances the counter", async () => {
   const fixture = await openAuthFixture();
   const suffix = crypto.randomUUID();
   const email = `passkey-signin-${suffix}@example.test`;
@@ -221,7 +222,7 @@ Deno.test("passkey sign-in without two-factor yields a verified session and adva
   }
 });
 
-Deno.test("passkey sign-in for a two-factor person pends until a code is entered", async () => {
+test("passkey sign-in for a two-factor person pends until a code is entered", async () => {
   const fixture = await openAuthFixture();
   const suffix = crypto.randomUUID();
   const email = `passkey-pending-${suffix}@example.test`;
@@ -274,7 +275,7 @@ Deno.test("passkey sign-in for a two-factor person pends until a code is entered
   }
 });
 
-Deno.test("passkey management needs a sign-in within ten minutes even for a password holder", async () => {
+test("passkey management needs a sign-in within ten minutes even for a password holder", async () => {
   const fixture = await openAuthFixture();
   const suffix = crypto.randomUUID();
   const email = `passkey-fresh-${suffix}@example.test`;
@@ -363,7 +364,7 @@ Deno.test("passkey management needs a sign-in within ten minutes even for a pass
   }
 });
 
-Deno.test("an expired challenge is refused and an abandoned ceremony changes nothing", async () => {
+test("an expired challenge is refused and an abandoned ceremony changes nothing", async () => {
   const fixture = await openAuthFixture();
   const suffix = crypto.randomUUID();
   const email = `passkey-challenge-${suffix}@example.test`;

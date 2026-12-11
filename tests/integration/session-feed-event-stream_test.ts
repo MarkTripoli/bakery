@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import { authTestOrigin, openAuthFixture } from "../helpers/auth.ts";
 import { cleanupSeededOrganizations } from "../helpers/coordinator-turns.ts";
 import {
@@ -84,7 +85,7 @@ async function readFeedEvents(
   return { ids, items };
 }
 
-Deno.test("AC: the feed streams typed items as server-sent events", () =>
+test("AC: the feed streams typed items as server-sent events", () =>
   withFixture(async (fixture) => {
     const seed = await seedOrganization(fixture, "session-feed-stream");
     const { agentSessionId } = await seedSessionWithMessage(fixture, seed);
@@ -113,7 +114,7 @@ Deno.test("AC: the feed streams typed items as server-sent events", () =>
     assertEquals(ids[0], items[0].sequence);
   }));
 
-Deno.test("AC: the stream refuses a caller outside the session's organization", () =>
+test("AC: the stream refuses a caller outside the session's organization", () =>
   withFixture(async (fixture) => {
     const owner = await seedOrganization(fixture, "session-stream-owner");
     const outsider = await seedOrganization(fixture, "session-stream-outsider");
@@ -138,7 +139,7 @@ Deno.test("AC: the stream refuses a caller outside the session's organization", 
     assertEquals(problem.code, "RESOURCE_NOT_FOUND");
   }));
 
-Deno.test("AC: an unauthenticated stream is refused", () =>
+test("AC: an unauthenticated stream is refused", () =>
   withFixture(async (fixture) => {
     const seed = await seedOrganization(fixture, "session-stream-anon");
     const { agentSessionId } = await seedSessionWithMessage(fixture, seed);

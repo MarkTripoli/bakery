@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import { join } from "node:path";
 import { listSpool } from "../../scripts/deploy/backup-runner/wal.ts";
 
@@ -22,7 +23,7 @@ async function shippedArchiveCommand(): Promise<string> {
   return match[1].trim();
 }
 
-Deno.test("the shipped archive_command never shows a half-copied segment to the runner", async () => {
+test("the shipped archive_command never shows a half-copied segment to the runner", async () => {
   const dir = await Deno.makeTempDir({ prefix: "bakery-archive-command-" });
   try {
     const spool = join(dir, "wal-spool");

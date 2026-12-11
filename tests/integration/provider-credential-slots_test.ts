@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import { withPgTransaction } from "../../apps/server/src/platform/database.ts";
 import {
   sealInstallationSecret,
@@ -36,7 +37,7 @@ async function keyFile() {
   return { directory, secretsKey: { file, keyId: "provider-slots-key-v1" } };
 }
 
-Deno.test("an installation's sealed secret slots are read only for its enabled connection in its organization", async () => {
+test("an installation's sealed secret slots are read only for its enabled connection in its organization", async () => {
   const fixture = await openSocketFixture();
   const { directory, secretsKey } = await keyFile();
   let sealedSecretId: string | null = null;
@@ -149,7 +150,7 @@ Deno.test("an installation's sealed secret slots are read only for its enabled c
   }
 });
 
-Deno.test("a GitHub installation token is minted from the real connection and installation rows", async () => {
+test("a GitHub installation token is minted from the real connection and installation rows", async () => {
   const fixture = await openSocketFixture();
   try {
     const rig = {
@@ -206,7 +207,7 @@ Deno.test("a GitHub installation token is minted from the real connection and in
   }
 });
 
-Deno.test("a provider-tier write is recorded in the effect ledger and sent once with the minted token", async () => {
+test("a provider-tier write is recorded in the effect ledger and sent once with the minted token", async () => {
   const fixture = await openSocketFixture();
   try {
     const ids = {

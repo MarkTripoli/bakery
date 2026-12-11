@@ -1,4 +1,5 @@
-import { assertEquals, assertRejects } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals, assertRejects } from "../helpers/assert.ts";
 import { canonicalJson } from "../../apps/server/src/platform/canonical-json.ts";
 import {
   deriveSkillVersionId,
@@ -53,7 +54,7 @@ type SkillSource = {
   version: number;
 };
 
-Deno.test("authenticated skills.create persists an exact tenant-local identity", async () => {
+test("authenticated skills.create persists an exact tenant-local identity", async () => {
   const fixture = await openAuthFixture();
   const suffix = crypto.randomUUID();
   const email = `skill-catalog-${suffix}@example.test`;
@@ -491,7 +492,7 @@ async function sha256(value: string | Uint8Array): Promise<string> {
   ).join("");
 }
 
-Deno.test("authenticated local skill publication stores deterministic metadata and bytes", async () => {
+test("authenticated local skill publication stores deterministic metadata and bytes", async () => {
   const root = await Deno.makeTempDir({ prefix: "bakery-277-skill-root-" });
   const fixture = await openAuthFixture({ skillFileRoot: root });
   const suffix = crypto.randomUUID();
@@ -767,7 +768,7 @@ async function localPublicationUpload(
   };
 }
 
-Deno.test("publication releases its transaction before storage and rechecks revoked authority and replay", async () => {
+test("publication releases its transaction before storage and rechecks revoked authority and replay", async () => {
   const root = await Deno.makeTempDir({ prefix: "bakery-277-staged-root-" });
   const realStore = new SkillFileStore(root);
   const fixtureRef: {
@@ -971,7 +972,7 @@ Deno.test("publication releases its transaction before storage and rechecks revo
   }
 });
 
-Deno.test("publication locks and rechecks source license before metadata commit", async () => {
+test("publication locks and rechecks source license before metadata commit", async () => {
   const root = await Deno.makeTempDir({ prefix: "bakery-277-license-root-" });
   const realStore = new SkillFileStore(root);
   const fixtureRef: {
@@ -1098,7 +1099,7 @@ Deno.test("publication locks and rechecks source license before metadata commit"
   }
 });
 
-Deno.test("a personal skill is visible to its owner alone and never reaches an agent", async () => {
+test("a personal skill is visible to its owner alone and never reaches an agent", async () => {
   const fixture = await openAuthFixture();
   const suffix = crypto.randomUUID();
   const email = `personal-skill-a-${suffix}@example.test`;

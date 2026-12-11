@@ -8,7 +8,8 @@
  * the queue's uniqueness is what keeps a re-upload from becoming a second probe.
  */
 
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import { withWorkerFixture } from "../helpers/worker-execution/scenarios.ts";
 
 type Fixture = Parameters<Parameters<typeof withWorkerFixture>[0]>[0];
@@ -47,7 +48,7 @@ async function requests(fixture: Fixture) {
   return rows;
 }
 
-Deno.test("writing a file queues one probe for that version, and nothing is probed on the write", () =>
+test("writing a file queues one probe for that version, and nothing is probed on the write", () =>
   withWorkerFixture(async (fixture) => {
     const put = await call(fixture, "PUT", "/v1/storage/files", {
       path: "/shared/queued.txt",

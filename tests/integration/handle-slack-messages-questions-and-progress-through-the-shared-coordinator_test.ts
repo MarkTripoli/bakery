@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import { Hono } from "hono";
 import { cleanupAuthFixture } from "../helpers/auth.ts";
 import { problemResponse } from "../../packages/contracts/src/http.ts";
@@ -304,7 +305,7 @@ async function world() {
   };
 }
 
-Deno.test("a signed interaction is committed as a receipt before Slack hears 200, and a retry does not decide twice", async () => {
+test("a signed interaction is committed as a receipt before Slack hears 200, and a retry does not decide twice", async () => {
   const w = await world();
   try {
     const body = pressBody(w.requestId, "approve", nextActionTs());
@@ -338,7 +339,7 @@ Deno.test("a signed interaction is committed as a receipt before Slack hears 200
   }
 });
 
-Deno.test("a retry with the same press key but different bytes is refused and stores nothing new", async () => {
+test("a retry with the same press key but different bytes is refused and stores nothing new", async () => {
   const w = await world();
   try {
     const actionTs = nextActionTs();
@@ -354,7 +355,7 @@ Deno.test("a retry with the same press key but different bytes is refused and st
   }
 });
 
-Deno.test("an interaction whose app cannot be read is refused and nothing is stored", async () => {
+test("an interaction whose app cannot be read is refused and nothing is stored", async () => {
   const w = await world();
   try {
     const unreadable = "payload=%7Bnot-json";
@@ -368,7 +369,7 @@ Deno.test("an interaction whose app cannot be read is refused and nothing is sto
   }
 });
 
-Deno.test("a press with a bad signature is refused and nothing is stored or decided", async () => {
+test("a press with a bad signature is refused and nothing is stored or decided", async () => {
   const w = await world();
   try {
     const body = pressBody(w.requestId, "approve", nextActionTs());
@@ -383,7 +384,7 @@ Deno.test("a press with a bad signature is refused and nothing is stored or deci
   }
 });
 
-Deno.test("a body over the intake limit is refused and nothing is stored", async () => {
+test("a body over the intake limit is refused and nothing is stored", async () => {
   const w = await world();
   try {
     const body = `${pressBody(w.requestId, "approve", nextActionTs())}&pad=${
@@ -398,7 +399,7 @@ Deno.test("a body over the intake limit is refused and nothing is stored", async
   }
 });
 
-Deno.test("a reply that fails or times out is recorded on its receipt while the decision stays committed", async () => {
+test("a reply that fails or times out is recorded on its receipt while the decision stays committed", async () => {
   const w = await world();
   try {
     assertEquals(
@@ -461,7 +462,7 @@ const age = (
     [id, ms],
   );
 
-Deno.test("a pending receipt left behind is due after a minute and is answered once", async () => {
+test("a pending receipt left behind is due after a minute and is answered once", async () => {
   const w = await world();
   try {
     assertEquals(
@@ -484,7 +485,7 @@ Deno.test("a pending receipt left behind is due after a minute and is answered o
   }
 });
 
-Deno.test("a processing receipt is taken over only after ten minutes", async () => {
+test("a processing receipt is taken over only after ten minutes", async () => {
   const w = await world();
   try {
     assertEquals(
@@ -508,7 +509,7 @@ Deno.test("a processing receipt is taken over only after ten minutes", async () 
   }
 });
 
-Deno.test("a receipt past its attempt cap fails and decides nothing", async () => {
+test("a receipt past its attempt cap fails and decides nothing", async () => {
   const w = await world();
   try {
     assertEquals(
@@ -529,7 +530,7 @@ Deno.test("a receipt past its attempt cap fails and decides nothing", async () =
   }
 });
 
-Deno.test("a receipt whose reply failed is recorded and never due again", async () => {
+test("a receipt whose reply failed is recorded and never due again", async () => {
   const w = await world();
   try {
     assertEquals(
@@ -553,7 +554,7 @@ Deno.test("a receipt whose reply failed is recorded and never due again", async 
   }
 });
 
-Deno.test("two first mentions in one thread at the same moment make one binding, and each mention is admitted once", async () => {
+test("two first mentions in one thread at the same moment make one binding, and each mention is admitted once", async () => {
   const w = await openSlackThreadWorld();
   try {
     const first = `Ev${crypto.randomUUID().replaceAll("-", "").slice(0, 12)}`;
@@ -635,7 +636,7 @@ for (
     ["a group direct message", SLACK_GROUP_MESSAGE],
   ] as const
 ) {
-  Deno.test(`a thread post in ${where} whose answer was lost is found in the thread's replies, marked delivered and never posted twice`, async () => {
+  test(`a thread post in ${where} whose answer was lost is found in the thread's replies, marked delivered and never posted twice`, async () => {
     const w = await postLostThenCheck(place);
     try {
       const progress = await checkUntilSettled(w);
@@ -653,7 +654,7 @@ for (
   });
 }
 
-Deno.test("a lost thread post whose replies check Slack refuses ends failed as unconfirmed and is never posted twice", async () => {
+test("a lost thread post whose replies check Slack refuses ends failed as unconfirmed and is never posted twice", async () => {
   const w = await postLostThenCheck(SLACK_PUBLIC_CHANNEL);
   try {
     w.mode.current = "refused";
@@ -676,7 +677,7 @@ const SCOPES_BEFORE_PRIVATE_THREADS = SLACK_BOT_SCOPES.filter((scope) =>
   scope !== "groups:history" && scope !== "mpim:history"
 );
 
-Deno.test("an install from before private-thread scopes still posts in a public thread", async () => {
+test("an install from before private-thread scopes still posts in a public thread", async () => {
   const w = await openSlackThreadWorld(
     SLACK_PUBLIC_CHANNEL,
     SCOPES_BEFORE_PRIVATE_THREADS,
@@ -699,7 +700,7 @@ Deno.test("an install from before private-thread scopes still posts in a public 
   }
 });
 
-Deno.test("an install from before private-thread scopes whose public post was lost finds it in the thread and never posts twice", async () => {
+test("an install from before private-thread scopes whose public post was lost finds it in the thread and never posts twice", async () => {
   const w = await postLostThenCheck(
     SLACK_PUBLIC_CHANNEL,
     SCOPES_BEFORE_PRIVATE_THREADS,
@@ -714,7 +715,7 @@ Deno.test("an install from before private-thread scopes whose public post was lo
   }
 });
 
-Deno.test("an install from before private-thread scopes whose private post was lost ends failed as uncertain and never posts twice", async () => {
+test("an install from before private-thread scopes whose private post was lost ends failed as uncertain and never posts twice", async () => {
   const w = await postLostThenCheck(
     SLACK_PRIVATE_CHANNEL,
     SCOPES_BEFORE_PRIVATE_THREADS,

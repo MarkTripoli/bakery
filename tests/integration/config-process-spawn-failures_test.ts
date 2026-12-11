@@ -1,4 +1,5 @@
-import { assertEquals, assertThrows } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals, assertThrows } from "../helpers/assert.ts";
 import { chmod, mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -20,7 +21,7 @@ async function withDirectory(
   }
 }
 
-Deno.test("a program that is not executable fails as permission denied", async () => {
+test("a program that is not executable fails as permission denied", async () => {
   await withDirectory(async (directory) => {
     const program = join(directory, "not-executable");
     await writeFile(program, "#!/bin/sh\nexit 0\n");
@@ -31,7 +32,7 @@ Deno.test("a program that is not executable fails as permission denied", async (
   });
 });
 
-Deno.test("a program that does not exist fails as not found", async () => {
+test("a program that does not exist fails as not found", async () => {
   await withDirectory((directory) => {
     const error = assertThrows(() =>
       new Command(join(directory, "missing")).spawn()
@@ -41,7 +42,7 @@ Deno.test("a program that does not exist fails as not found", async () => {
   });
 });
 
-Deno.test("a program named by a file URL runs from a path with a space", async () => {
+test("a program named by a file URL runs from a path with a space", async () => {
   await withDirectory(async (directory) => {
     const nested = join(directory, "with space");
     await mkdir(nested);
@@ -56,7 +57,7 @@ Deno.test("a program named by a file URL runs from a path with a space", async (
   });
 });
 
-Deno.test("a relative program is judged against the command's working directory", async () => {
+test("a relative program is judged against the command's working directory", async () => {
   await withDirectory(async (directory) => {
     await writeFile(join(directory, "tool"), "#!/bin/sh\nexit 0\n");
     await chmod(join(directory, "tool"), 0o644);

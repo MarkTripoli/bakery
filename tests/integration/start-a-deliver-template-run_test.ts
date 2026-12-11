@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import { WORKFLOW_PRESETS } from "../../packages/contracts/src/workflow-presets.ts";
 import { presetRunInputs } from "../../apps/server/src/modules/work/workflow-presets.ts";
 import { DELIVER_TEMPLATE_IDS } from "../../packages/contracts/src/deliver-templates.ts";
@@ -42,7 +43,7 @@ const MODEL_ACTIONS = [
   "agent.freeform",
 ] as const;
 
-Deno.test("the preset read lists the Deliver templates after the coding presets, each with its whole definition (#429)", () =>
+test("the preset read lists the Deliver templates after the coding presets, each with its whole definition (#429)", () =>
   withFixture(async (fixture) => {
     const page = await expectJson<PresetsPage>(
       await apiCall(fixture, fixture, "GET", "/v1/workflow-presets"),
@@ -70,7 +71,7 @@ Deno.test("the preset read lists the Deliver templates after the coding presets,
     }
   }));
 
-Deno.test("a Deliver run takes gates from the request; the plan sign-off is a Deliver template default, not a requirement on any workflow; other runs refuse gates (#429)", () =>
+test("a Deliver run takes gates from the request; the plan sign-off is a Deliver template default, not a requirement on any workflow; other runs refuse gates (#429)", () =>
   withFixture(async (fixture) => {
     const agent = await seedFundedCodingAgent(fixture, fixture, "gates");
     const repository = await onboardObserved(
@@ -144,7 +145,7 @@ async function endedRunGates(
   )).rows[0].gates;
 }
 
-Deno.test("a new run on a task keeps the plan sign-off choice of its latest Deliver run (#429)", () =>
+test("a new run on a task keeps the plan sign-off choice of its latest Deliver run (#429)", () =>
   withFixture(async (fixture) => {
     const agent = await seedFundedCodingAgent(fixture, fixture, "restart");
     const repository = await onboardObserved(
@@ -177,7 +178,7 @@ Deno.test("a new run on a task keeps the plan sign-off choice of its latest Deli
     }
   }));
 
-Deno.test("a task that stored its plan sign-off choice starts a run that follows it, until a later run chooses otherwise (#429)", () =>
+test("a task that stored its plan sign-off choice starts a run that follows it, until a later run chooses otherwise (#429)", () =>
   withFixture(async (fixture) => {
     const agent = await seedFundedCodingAgent(fixture, fixture, "stored");
     const repository = await onboardObserved(
@@ -211,7 +212,7 @@ Deno.test("a task that stored its plan sign-off choice starts a run that follows
     }
   }));
 
-Deno.test("a Deliver run's plan sign-off lands in the task's approvals, and the next step reads the decision (#429)", () =>
+test("a Deliver run's plan sign-off lands in the task's approvals, and the next step reads the decision (#429)", () =>
   withFixture(async (fixture) => {
     const agent = await seedFundedCodingAgent(fixture, fixture, "signoff");
     const repository = await onboardObserved(
@@ -428,7 +429,7 @@ Deno.test("a Deliver run's plan sign-off lands in the task's approvals, and the 
     }
   }));
 
-Deno.test("a task starts with no workflow chosen, and no server path assigns one: built-ins are optional (#429)", () =>
+test("a task starts with no workflow chosen, and no server path assigns one: built-ins are optional (#429)", () =>
   withFixture(async (fixture) => {
     const agent = await seedFundedCodingAgent(fixture, fixture, "optional");
     const repository = await onboardObserved(
@@ -457,7 +458,7 @@ Deno.test("a task starts with no workflow chosen, and no server path assigns one
     );
   }));
 
-Deno.test("an organization that ran the first revision of a Deliver template can start the current one (#429)", () =>
+test("an organization that ran the first revision of a Deliver template can start the current one (#429)", () =>
   withFixture(async (fixture) => {
     const agent = await seedFundedCodingAgent(fixture, fixture, "revision");
     const repository = await onboardObserved(
@@ -493,7 +494,7 @@ Deno.test("an organization that ran the first revision of a Deliver template can
     );
   }));
 
-Deno.test("a Deliver template pasted as JSON and a copy of one published from the catalog both keep the preset's digest, and the pasted one starts a run (#429)", () =>
+test("a Deliver template pasted as JSON and a copy of one published from the catalog both keep the preset's digest, and the pasted one starts a run (#429)", () =>
   withFixture(async (fixture) => {
     const agent = await seedFundedCodingAgent(fixture, fixture, "pasted");
     const repository = await onboardObserved(

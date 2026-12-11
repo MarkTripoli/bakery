@@ -5,7 +5,8 @@
  * second undo reverts nothing.
  */
 
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import {
   claimAssignment,
   withWorkerFixture,
@@ -191,7 +192,7 @@ async function setUp(fixture: Fixture, name: string) {
   return { folder, before, agent };
 }
 
-Deno.test("reverting a step's put, new version and mkdir puts the tree back, audited, once", () =>
+test("reverting a step's put, new version and mkdir puts the tree back, audited, once", () =>
   withWorkerFixture(async (fixture) => {
     const { before, agent } = await setUp(fixture, "agent-448-undo");
     const made = await sessionResult(
@@ -265,7 +266,7 @@ Deno.test("reverting a step's put, new version and mkdir puts the tree back, aud
     );
   }));
 
-Deno.test("a person's later edit refuses the undo by name, and nothing is reverted", () =>
+test("a person's later edit refuses the undo by name, and nothing is reverted", () =>
   withWorkerFixture(async (fixture) => {
     const { before, agent } = await setUp(fixture, "agent-448-undo-conflict");
     const created = await sessionResult(

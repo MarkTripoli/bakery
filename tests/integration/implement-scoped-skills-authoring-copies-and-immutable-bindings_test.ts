@@ -10,7 +10,8 @@
  * - replaying the same idempotency key and revision of a save, a copy and a
  *   publish leaves exactly the audit rows and domain events of one delivery.
  */
-import { assert, assertEquals, assertRejects } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals, assertRejects } from "../helpers/assert.ts";
 import { canonicalJson } from "../../apps/server/src/platform/canonical-json.ts";
 import { withPgTransaction } from "../../apps/server/src/platform/database.ts";
 import { resolveAgentSkillBindings } from "../../apps/server/src/modules/catalog/agent-skill-bindings.ts";
@@ -219,7 +220,7 @@ async function count(
   return result.rows[0].count;
 }
 
-Deno.test("another member's personal skill reaches no list, read, search, library folder, Used by or agent; its published organization copy does", async () => {
+test("another member's personal skill reaches no list, read, search, library folder, Used by or agent; its published organization copy does", async () => {
   const root = await Deno.makeTempDir({ prefix: "bakery-42-scoped-ac1-" });
   const f = await openPersonalSkillFixture({ skillFileRoot: root });
   try {
@@ -359,7 +360,7 @@ Deno.test("another member's personal skill reaches no list, read, search, librar
   }
 });
 
-Deno.test("Used by lists only what its reader may open, on whole pages", async () => {
+test("Used by lists only what its reader may open, on whole pages", async () => {
   const f = await openPersonalSkillFixture();
   try {
     const created = await f.post(f.ownerCookie, "/v1/skills", {
@@ -449,7 +450,7 @@ Deno.test("Used by lists only what its reader may open, on whole pages", async (
   }
 });
 
-Deno.test("replaying a save, a copy and a publish leaves one delivery's audit rows and domain events", async () => {
+test("replaying a save, a copy and a publish leaves one delivery's audit rows and domain events", async () => {
   const root = await Deno.makeTempDir({ prefix: "bakery-42-scoped-ac4-" });
   const f = await openPersonalSkillFixture({ skillFileRoot: root });
   try {

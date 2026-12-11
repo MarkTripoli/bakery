@@ -1,4 +1,5 @@
-import { assertEquals, assertRejects } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals, assertRejects } from "../helpers/assert.ts";
 import { createSuperuser } from "../../apps/server/src/modules/auth/index.ts";
 import { executeSkillImport } from "../../apps/server/src/modules/catalog/import-workflow.ts";
 import {
@@ -122,7 +123,7 @@ function adapterFor(proof: SkillSourceProof) {
   return { requests, sourceAdapter };
 }
 
-Deno.test("Admin API import executes pinned proof through PostgreSQL and filesystem", async () => {
+test("Admin API import executes pinned proof through PostgreSQL and filesystem", async () => {
   const { store, fixture, organizationId, headers, run, etag, locator, close } =
     await openImport();
   try {
@@ -253,7 +254,7 @@ const PLAIN_SKILL_MD = [
 ].join("\n");
 const LONG_DESCRIPTION = "Builds apps with the Claude API. ".repeat(40).trim();
 
-Deno.test("a SKILL.md folder with scripts and no manifest.json imports through PostgreSQL with its YAML read as written", async () => {
+test("a SKILL.md folder with scripts and no manifest.json imports through PostgreSQL with its YAML read as written", async () => {
   const { store, fixture, organizationId, run, etag, locator, close } =
     await openImport();
   const encoder = new TextEncoder();
@@ -332,7 +333,7 @@ Deno.test("a SKILL.md folder with scripts and no manifest.json imports through P
   }
 });
 
-Deno.test("every refused import leaves no skill behind", async () => {
+test("every refused import leaves no skill behind", async () => {
   const encoder = new TextEncoder();
   const file = (path: string, text: string) =>
     Object.freeze({ path, content: encoder.encode(text), isExecutable: false });
@@ -412,7 +413,7 @@ Deno.test("every refused import leaves no skill behind", async () => {
   }
 });
 
-Deno.test("a SKILL.md description longer than a thousand characters is kept whole", async () => {
+test("a SKILL.md description longer than a thousand characters is kept whole", async () => {
   const manifest = await deriveSkillMdManifest([{
     path: "SKILL.md",
     content: new TextEncoder().encode(

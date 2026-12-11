@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import {
   call,
   openInstallationFixture,
@@ -142,7 +143,7 @@ const bindingsOf = async (f: Fixture, versionId: string) =>
     [versionId],
   )).rows;
 
-Deno.test("publishing pins the tools section: a seat gets every allowed tool, a step exactly the ones it names (#436)", async () => {
+test("publishing pins the tools section: a seat gets every allowed tool, a step exactly the ones it names (#436)", async () => {
   const f = await openInstallationFixture();
   try {
     const mcp = await connection(f, ["search", "create_note"], [
@@ -170,7 +171,7 @@ Deno.test("publishing pins the tools section: a seat gets every allowed tool, a 
   }
 });
 
-Deno.test("a section allowing a tool the server does not offer, or an Admin has not enabled, refuses publication (#436)", async () => {
+test("a section allowing a tool the server does not offer, or an Admin has not enabled, refuses publication (#436)", async () => {
   const f = await openInstallationFixture();
   try {
     const mcp = await connection(f, ["search"], ["search", "create_note"]);

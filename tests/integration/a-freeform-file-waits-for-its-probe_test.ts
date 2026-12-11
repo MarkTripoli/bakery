@@ -1,4 +1,5 @@
-import { assert, assertEquals, assertNotEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals, assertNotEquals } from "../helpers/assert.ts";
 import { PROBE_ABANDONED_REASON } from "../../apps/server/src/modules/execution/refused-file.ts";
 import {
   refuseStagedVersions,
@@ -107,7 +108,7 @@ const WAITING = {
   announced: 0,
 };
 
-Deno.test("a freeform step waits while its probed file is unanswered, then completes (#446)", () =>
+test("a freeform step waits while its probed file is unanswered, then completes (#446)", () =>
   withWorkerFixture(async (fixture) => {
     const held = await heldDraft(fixture);
     assertEquals(await stepState(fixture, held), WAITING);
@@ -125,7 +126,7 @@ Deno.test("a freeform step waits while its probed file is unanswered, then compl
     assertNotEquals(next?.stepKey, held.key.stepKey);
   }, { env: presetBudgetEnv }));
 
-Deno.test("a run can be canceled while a step waits for its probe (#446)", () =>
+test("a run can be canceled while a step waits for its probe (#446)", () =>
   withWorkerFixture(async (fixture) => {
     const held = await heldDraft(fixture);
 
@@ -148,7 +149,7 @@ Deno.test("a run can be canceled while a step waits for its probe (#446)", () =>
     );
   }, { env: presetBudgetEnv }));
 
-Deno.test("a freeform step fails when the probe refuses its file (#446)", () =>
+test("a freeform step fails when the probe refuses its file (#446)", () =>
   withWorkerFixture(async (fixture) => {
     const held = await heldDraft(fixture);
 
@@ -258,7 +259,7 @@ const draftStep = async (fixture: WorkerFixture, jobId: string) =>
     [jobId],
   )).rows[0];
 
-Deno.test("a result posted while the probe answer is being saved completes the step (#446)", () =>
+test("a result posted while the probe answer is being saved completes the step (#446)", () =>
   withWorkerFixture(async (fixture) => {
     await publishProbedDraftKind(fixture);
     const draft = await contentDraftStep(fixture);
@@ -294,7 +295,7 @@ for (
     ["text/plain", "failed"],
   ]
 ) {
-  Deno.test(`two probe answers saved at once for one step's two files leave it ${ends} (#446)`, () =>
+  test(`two probe answers saved at once for one step's two files leave it ${ends} (#446)`, () =>
     withWorkerFixture(async (fixture) => {
       const draft = await postedDraft(fixture, 2);
       await draft.complete(draft.outcome);
@@ -321,7 +322,7 @@ for (
     }, { env: presetBudgetEnv }));
 }
 
-Deno.test("a step whose file check was given up says so in a sentence (#446)", () =>
+test("a step whose file check was given up says so in a sentence (#446)", () =>
   withWorkerFixture(async (fixture) => {
     const draft = await postedDraft(fixture, 1);
     await draft.complete(draft.outcome);

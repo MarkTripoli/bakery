@@ -1,4 +1,5 @@
-import { assert, assertEquals, assertRejects } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals, assertRejects } from "../helpers/assert.ts";
 import { createSuperuser } from "../../apps/server/src/modules/auth/index.ts";
 import { importArtifactVersion } from "../../apps/server/src/modules/knowledge/import.ts";
 import { collectArtifactVersion } from "../../apps/server/src/modules/knowledge/retention/collector.ts";
@@ -46,9 +47,7 @@ import {
  * routes wait.
  */
 
-// (b) webhook intake is the one entry point that does NOT refuse: GitHub does
-// not redeliver a delivery that got a 503, so a refused one would be lost.
-Deno.test("while the installation is held a GitHub delivery is accepted and stored, both route consumers leave its routes untouched, and both take them after the hold", () =>
+test("while the installation is held a GitHub delivery is accepted and stored, both route consumers leave its routes untouched, and both take them after the hold", () =>
   withGitHubFixture(async (f) => {
     try {
       const receiver = await enabledReceiver(f);
@@ -139,8 +138,7 @@ Deno.test("while the installation is held a GitHub delivery is accepted and stor
     }
   }));
 
-// (b) entry point: imports.
-Deno.test("while the installation is held a skill import answers 503 INSTALLATION_QUIESCED with Retry-After and starts nothing", async () => {
+test("while the installation is held a skill import answers 503 INSTALLATION_QUIESCED with Retry-After and starts nothing", async () => {
   const fixture = await openAuthFixture();
   const suffix = crypto.randomUUID();
   const email = `maintenance-import-${suffix}@example.test`;
@@ -219,7 +217,7 @@ Deno.test("while the installation is held a skill import answers 503 INSTALLATIO
   }
 });
 
-Deno.test("while the installation is held an artifact version import is refused before it reads or writes anything", async () => {
+test("while the installation is held an artifact version import is refused before it reads or writes anything", async () => {
   const fixture = await openAuthFixture();
   try {
     // The import's own preconditions (an artifact, a repository, a verified
@@ -264,8 +262,7 @@ Deno.test("while the installation is held an artifact version import is refused 
   }
 });
 
-// (b) entry point: collection.
-Deno.test("while the installation is held nothing is collected, and the scheduled purge skips quietly", async () => {
+test("while the installation is held nothing is collected, and the scheduled purge skips quietly", async () => {
   const fixture = await retentionFixture();
   try {
     await holdInstallation(fixture.pgDatabase, { state: "quiesced" });

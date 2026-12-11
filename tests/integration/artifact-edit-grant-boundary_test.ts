@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import { serveApp, type ServedApp } from "../helpers/serve-app.ts";
 import { LoroDoc } from "loro-crdt";
 import { DRAFT_LIMITS } from "../../apps/server/src/modules/knowledge/drafts.ts";
@@ -56,7 +57,7 @@ type SliceView = {
   textDigest: string;
 };
 
-Deno.test("an edit grant works one document's draft over REST and nothing beyond it", async () => {
+test("an edit grant works one document's draft over REST and nothing beyond it", async () => {
   const fixture = await openDraftFixture("alpha target omega");
   const guests: Guest[] = [];
   try {
@@ -774,7 +775,7 @@ async function committedText(harness: Harness) {
   return (await responseJson(read)) as { text: string };
 }
 
-Deno.test("the live socket follows the grant: connect, write, peer fan-out, downgrade, revoke and another document's draft", async () => {
+test("the live socket follows the grant: connect, write, peer fan-out, downgrade, revoke and another document's draft", async () => {
   const harness = await openHarness();
   try {
     const fixture = harness.fixture;

@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import {
   lockMergeTarget,
   recordMergeAttempt,
@@ -139,7 +140,7 @@ async function inTransaction<T>(
   return await withPgTransaction(fixture.pgDatabase, work);
 }
 
-Deno.test("an unknown merge attempt is recorded and settled by a read", async () => {
+test("an unknown merge attempt is recorded and settled by a read", async () => {
   const merge = await openMergeFixture();
   try {
     const { fixture, organizationId } = merge;
@@ -193,7 +194,7 @@ Deno.test("an unknown merge attempt is recorded and settled by a read", async ()
   }
 });
 
-Deno.test("a refused attempt records GitHub's status and settles immediately", async () => {
+test("a refused attempt records GitHub's status and settles immediately", async () => {
   const merge = await openMergeFixture();
   try {
     const { fixture } = merge;
@@ -227,7 +228,7 @@ Deno.test("a refused attempt records GitHub's status and settles immediately", a
   }
 });
 
-Deno.test("two merges of one repository and branch serialize on the lock", async () => {
+test("two merges of one repository and branch serialize on the lock", async () => {
   const merge = await openMergeFixture();
   const second = await merge.fixture.pgDatabase.connect();
   let open = false;

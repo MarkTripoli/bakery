@@ -1,8 +1,9 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import { openSecretsFixture } from "../helpers/secrets.ts";
 import { createDestinationSecretReader } from "../../apps/server/src/modules/integrations/event-export-secret.ts";
 
-Deno.test("a signing secret made through the secrets API is never sent to a provider and opens for the export signer", async () => {
+test("a signing secret made through the secrets API is never sent to a provider and opens for the export signer", async () => {
   const f = await openSecretsFixture();
   try {
     const value = `${crypto.randomUUID()}${crypto.randomUUID()}`;
@@ -44,7 +45,7 @@ async function storedFor(f: Awaited<ReturnType<typeof openSecretsFixture>>) {
   return { id, value, pinned: version.rows[0]!.id };
 }
 
-Deno.test("a rotated secret signs with its new value, not the version a destination pinned", async () => {
+test("a rotated secret signs with its new value, not the version a destination pinned", async () => {
   const f = await openSecretsFixture();
   try {
     const stored = await storedFor(f);
@@ -67,7 +68,7 @@ Deno.test("a rotated secret signs with its new value, not the version a destinat
   }
 });
 
-Deno.test("a revoked or expired secret no longer opens for the export signer", async () => {
+test("a revoked or expired secret no longer opens for the export signer", async () => {
   const f = await openSecretsFixture();
   try {
     const read = createDestinationSecretReader(f.fixture.pgDatabase, f.key);
@@ -106,7 +107,7 @@ Deno.test("a revoked or expired secret no longer opens for the export signer", a
   }
 });
 
-Deno.test("a signing secret shorter than 32 bytes is refused before anything is stored", async () => {
+test("a signing secret shorter than 32 bytes is refused before anything is stored", async () => {
   const f = await openSecretsFixture();
   try {
     const refused = await f.request("/v1/secrets", {
@@ -130,7 +131,7 @@ Deno.test("a signing secret shorter than 32 bytes is refused before anything is 
   }
 });
 
-Deno.test("a signing secret takes no allowed actions and has its own size limit", async () => {
+test("a signing secret takes no allowed actions and has its own size limit", async () => {
   const f = await openSecretsFixture();
   try {
     const value = `${crypto.randomUUID()}${crypto.randomUUID()}`;

@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import { withPgTransaction } from "@bakery/persistence/postgres";
 import type { ActionContext } from "../../packages/contracts/src/action-registry.ts";
 import { createDeliveryHandlers } from "../../apps/server/src/modules/delivery/handlers.ts";
@@ -53,7 +54,7 @@ function contextFor(
   } as unknown as ActionContext;
 }
 
-Deno.test("deployment reads and writes name the environment's address, or null when none is configured", () =>
+test("deployment reads and writes name the environment's address, or null when none is configured", () =>
   withWorkerFixture(async (fixture) => {
     const database = fixture.pgDatabase;
     const organizationId = fixture.organizationId;

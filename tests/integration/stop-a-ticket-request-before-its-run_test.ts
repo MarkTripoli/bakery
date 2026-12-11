@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import {
   EXECUTE_LABEL,
   withTicketFixture,
@@ -27,7 +28,7 @@ type View = {
 
 const cancelPath = (id: string) => `/v1/ticket-requests/${id}/cancellations`;
 
-Deno.test("issue 61: a request with no run is stopped once, by its version, as the caller", () =>
+test("issue 61: a request with no run is stopped once, by its version, as the caller", () =>
   withTicketFixture(async (fx) => {
     const sourceId = await fx.insertSource();
     fx.reader.setIssue({ number: 611, labels: [EXECUTE_LABEL] });
@@ -126,7 +127,7 @@ Deno.test("issue 61: a request with no run is stopped once, by its version, as t
     assertEquals(unknown.status, 404);
   }));
 
-Deno.test("issue 61: a request with a live run is refused and names the run", () =>
+test("issue 61: a request with a live run is refused and names the run", () =>
   withTicketFixture(async (fx) => {
     const sourceId = await fx.insertSource();
     fx.reader.setIssue({ number: 612, labels: [EXECUTE_LABEL] });
@@ -159,7 +160,7 @@ Deno.test("issue 61: a request with a live run is refused and names the run", ()
     );
   }, { budget: true }));
 
-Deno.test("issue 61: a viewer cannot stop a request and nothing is written; a developer can", () =>
+test("issue 61: a viewer cannot stop a request and nothing is written; a developer can", () =>
   withTicketFixture(async (fx) => {
     const sourceId = await fx.insertSource();
     fx.reader.setIssue({ number: 712, labels: [EXECUTE_LABEL] });

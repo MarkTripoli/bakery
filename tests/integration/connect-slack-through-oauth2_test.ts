@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import { call } from "../helpers/installation-settings.ts";
 import {
   BOT_TOKEN,
@@ -17,7 +18,7 @@ import { decodeSecretSlots } from "../../apps/server/src/modules/integrations/pr
 import { openInstallationSecret } from "../../apps/server/src/modules/secrets/installation-secrets.ts";
 import { SLACK_BOT_SCOPES } from "../../packages/integration-slack/src/server/provider.ts";
 
-Deno.test("connecting Slack sends the admin to Slack's authorize page with the bot scopes and this callback", async () => {
+test("connecting Slack sends the admin to Slack's authorize page with the bot scopes and this callback", async () => {
   const slack = fakeSlack();
   const o = await open(slack);
   try {
@@ -43,7 +44,7 @@ Deno.test("connecting Slack sends the admin to Slack's authorize page with the b
   }
 });
 
-Deno.test("the Slack callback stores the bot token sealed and enables one connection for the workspace", async () => {
+test("the Slack callback stores the bot token sealed and enables one connection for the workspace", async () => {
   const slack = fakeSlack();
   const o = await open(slack);
   try {
@@ -143,7 +144,7 @@ Deno.test("the Slack callback stores the bot token sealed and enables one connec
   }
 });
 
-Deno.test("a refused Slack exchange or a denied authorization stores no connection and no token", async () => {
+test("a refused Slack exchange or a denied authorization stores no connection and no token", async () => {
   const slack = fakeSlack({ tokenOk: false });
   const o = await open(slack);
   try {
@@ -210,7 +211,7 @@ async function storedToken(
   };
 }
 
-Deno.test("an already connected workspace refuses a second connect and keeps the stored token", async () => {
+test("an already connected workspace refuses a second connect and keeps the stored token", async () => {
   const slack = fakeSlack();
   const o = await open(slack);
   try {
@@ -229,7 +230,7 @@ Deno.test("an already connected workspace refuses a second connect and keeps the
   }
 });
 
-Deno.test("a reconnect whose connection is gone stores nothing and leaves the installation as it was", async () => {
+test("a reconnect whose connection is gone stores nothing and leaves the installation as it was", async () => {
   const slack = fakeSlack();
   const o = await open(slack);
   try {
@@ -344,7 +345,7 @@ async function deliveryState(o: Awaited<ReturnType<typeof open>>) {
   };
 }
 
-Deno.test("connecting Slack records the workspace, one delivery principal and its grants, and a reconnect adds none", async () => {
+test("connecting Slack records the workspace, one delivery principal and its grants, and a reconnect adds none", async () => {
   const slack = fakeSlack();
   const o = await open(slack);
   try {
@@ -428,7 +429,7 @@ Deno.test("connecting Slack records the workspace, one delivery principal and it
   }
 });
 
-Deno.test("a reconnect leaves an admin's revocation of a delivery grant standing and adds no grant", async () => {
+test("a reconnect leaves an admin's revocation of a delivery grant standing and adds no grant", async () => {
   const slack = fakeSlack();
   const o = await open(slack);
   try {
@@ -483,7 +484,7 @@ Deno.test("a reconnect leaves an admin's revocation of a delivery grant standing
   }
 });
 
-Deno.test("a connected Slack workspace reads back through the connection list, get and its auth attempt", async () => {
+test("a connected Slack workspace reads back through the connection list, get and its auth attempt", async () => {
   const slack = fakeSlack();
   const o = await open(slack);
   try {
@@ -578,7 +579,7 @@ Deno.test("a connected Slack workspace reads back through the connection list, g
   }
 });
 
-Deno.test("connecting a removed Slack workspace again restores the same connection and says so in the audit", async () => {
+test("connecting a removed Slack workspace again restores the same connection and says so in the audit", async () => {
   const slack = fakeSlack();
   const o = await open(slack);
   try {
@@ -639,7 +640,7 @@ Deno.test("connecting a removed Slack workspace again restores the same connecti
   }
 });
 
-Deno.test("a Slack connection turns off and on, and connecting after removal restores the revoked delivery grants", async () => {
+test("a Slack connection turns off and on, and connecting after removal restores the revoked delivery grants", async () => {
   const slack = fakeSlack();
   const o = await open(slack);
   try {
@@ -730,7 +731,7 @@ Deno.test("a Slack connection turns off and on, and connecting after removal res
   }
 });
 
-Deno.test("a reconnect that names a removed Slack connection also restores its delivery grants", async () => {
+test("a reconnect that names a removed Slack connection also restores its delivery grants", async () => {
   const slack = fakeSlack();
   const o = await open(slack);
   try {

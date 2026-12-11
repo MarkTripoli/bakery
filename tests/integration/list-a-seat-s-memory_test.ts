@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import { closeWorkerOrganization } from "../helpers/worker-execution.ts";
 import {
   apiCall,
@@ -54,13 +55,7 @@ type StepPage = {
 const routeTest = (
   name: string,
   body: (fixture: WorkerFixture) => Promise<void>,
-) =>
-  Deno.test({
-    name,
-    sanitizeResources: false,
-    sanitizeOps: false,
-    fn: () => withWorkerFixture(body, { env: presetBudgetEnv }),
-  });
+) => test(name, () => withWorkerFixture(body, { env: presetBudgetEnv }));
 
 async function teamWithMemory(fixture: WorkerFixture, count: number) {
   const team = await startSeatTeam(fixture);

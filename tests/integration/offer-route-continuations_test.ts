@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import { withPgTransaction } from "../../apps/server/src/platform/database.ts";
 import { readRunsWaitingOnModel } from "../../apps/server/src/modules/execution/route-continuations.ts";
 import { openApprovalFixture } from "../helpers/scoped-approvals.ts";
@@ -302,7 +303,7 @@ async function offersOk(fixture: Fixture, runId: string): Promise<Offers> {
   return await response.json() as Offers;
 }
 
-Deno.test("route continuations: a step pinned to a route with an open incident is offered, with the usable routes and counts of the rest", async () => {
+test("route continuations: a step pinned to a route with an open incident is offered, with the usable routes and counts of the rest", async () => {
   const fixture = await openApprovalFixture();
   const identities: string[] = [];
   try {
@@ -404,7 +405,7 @@ Deno.test("route continuations: a step pinned to a route with an open incident i
   }
 });
 
-Deno.test("route continuations: nothing is offered without an open incident, or for a different pin", async () => {
+test("route continuations: nothing is offered without an open incident, or for a different pin", async () => {
   const fixture = await openApprovalFixture();
   try {
     const run = await seedRun(fixture);
@@ -439,7 +440,7 @@ Deno.test("route continuations: nothing is offered without an open incident, or 
   }
 });
 
-Deno.test("route continuations: a step with two matching routes, or two live jobs, gets one offer", async () => {
+test("route continuations: a step with two matching routes, or two live jobs, gets one offer", async () => {
   const fixture = await openApprovalFixture();
   try {
     const run = await seedRun(fixture);
@@ -472,7 +473,7 @@ Deno.test("route continuations: a step with two matching routes, or two live job
   }
 });
 
-Deno.test("route continuations: a closed incident still linked to the route offers nothing", async () => {
+test("route continuations: a closed incident still linked to the route offers nothing", async () => {
   const fixture = await openApprovalFixture();
   try {
     const run = await seedRun(fixture);
@@ -503,7 +504,7 @@ Deno.test("route continuations: a closed incident still linked to the route offe
   }
 });
 
-Deno.test("route continuations: an incident on one account's route does not stall a run billing another account", async () => {
+test("route continuations: an incident on one account's route does not stall a run billing another account", async () => {
   const fixture = await openApprovalFixture();
   try {
     const onA = await seedRun(fixture, {
@@ -538,7 +539,7 @@ Deno.test("route continuations: an incident on one account's route does not stal
   }
 });
 
-Deno.test("route continuations: the job's billing spelling maps, and local never matches", async () => {
+test("route continuations: the job's billing spelling maps, and local never matches", async () => {
   const fixture = await openApprovalFixture();
   try {
     const subscription = await seedRun(fixture, {
@@ -558,7 +559,7 @@ Deno.test("route continuations: the job's billing spelling maps, and local never
   }
 });
 
-Deno.test("route continuations: a finished job or a finished run offers nothing", async () => {
+test("route continuations: a finished job or a finished run offers nothing", async () => {
   const fixture = await openApprovalFixture();
   try {
     const route = await seedRoute(fixture);
@@ -579,7 +580,7 @@ Deno.test("route continuations: a finished job or a finished run offers nothing"
   }
 });
 
-Deno.test("route continuations: a leased or running job behind an open incident is not offered, and is once it is queued again", async () => {
+test("route continuations: a leased or running job behind an open incident is not offered, and is once it is queued again", async () => {
   const fixture = await openApprovalFixture();
   try {
     const route = await seedRoute(fixture);
@@ -603,7 +604,7 @@ Deno.test("route continuations: a leased or running job behind an open incident 
   }
 });
 
-Deno.test("route continuations: a step already continued for this incident generation stops being offered, a newer generation is offered again", async () => {
+test("route continuations: a step already continued for this incident generation stops being offered, a newer generation is offered again", async () => {
   const fixture = await openApprovalFixture();
   try {
     const run = await seedRun(fixture);
@@ -646,7 +647,7 @@ Deno.test("route continuations: a step already continued for this incident gener
   }
 });
 
-Deno.test("route continuations: the structure allows one continuation per step and generation", async () => {
+test("route continuations: the structure allows one continuation per step and generation", async () => {
   const fixture = await openApprovalFixture();
   try {
     const run = await seedRun(fixture);
@@ -694,7 +695,7 @@ async function expectStatus(
   assertEquals(response.status, status, `${what}: ${response.status} ${body}`);
 }
 
-Deno.test("route continuations: a viewer cannot read the offers, and is told the run is not found", async () => {
+test("route continuations: a viewer cannot read the offers, and is told the run is not found", async () => {
   const fixture = await openApprovalFixture();
   try {
     const run = await seedRun(fixture);
@@ -710,7 +711,7 @@ Deno.test("route continuations: a viewer cannot read the offers, and is told the
   }
 });
 
-Deno.test("route continuations: another organization's run is absent, not forbidden", async () => {
+test("route continuations: another organization's run is absent, not forbidden", async () => {
   const fixture = await openApprovalFixture();
   const foreignOrg = crypto.randomUUID();
   try {
@@ -737,7 +738,7 @@ Deno.test("route continuations: another organization's run is absent, not forbid
   }
 });
 
-Deno.test("route continuations: a run that does not exist is absent", async () => {
+test("route continuations: a run that does not exist is absent", async () => {
   const fixture = await openApprovalFixture();
   try {
     await expectStatus(

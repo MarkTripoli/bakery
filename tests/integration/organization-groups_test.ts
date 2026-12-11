@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import {
   authTestOrigin,
   cleanupAuthFixture,
@@ -103,7 +104,7 @@ async function addMember(
   };
 }
 
-Deno.test("an admin makes, changes and deletes a group; a member only reads", async () => {
+test("an admin makes, changes and deletes a group; a member only reads", async () => {
   const fixture = await openSocketFixture();
   const sam = await addMember(fixture, "Sam");
   const kim = await addMember(fixture, "Kim");
@@ -276,7 +277,7 @@ Deno.test("an admin makes, changes and deletes a group; a member only reads", as
   }
 });
 
-Deno.test("two creates racing for one name both answer cleanly: one wins, one conflicts", async () => {
+test("two creates racing for one name both answer cleanly: one wins, one conflicts", async () => {
   const fixture = await openSocketFixture();
   try {
     const attempt = () =>
@@ -296,7 +297,7 @@ Deno.test("two creates racing for one name both answer cleanly: one wins, one co
   }
 });
 
-Deno.test("a member whose membership went inactive is not listed or counted, and returns on reactivation", async () => {
+test("a member whose membership went inactive is not listed or counted, and returns on reactivation", async () => {
   const fixture = await openSocketFixture();
   const sam = await addMember(fixture, "Sam");
   try {

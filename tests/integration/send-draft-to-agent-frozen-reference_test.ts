@@ -1,4 +1,5 @@
-import { assertEquals, assertExists } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals, assertExists } from "../helpers/assert.ts";
 import {
   cleanupDraftFixture,
   type DraftFixture,
@@ -193,7 +194,7 @@ async function cleanup(fixture: DraftFixture): Promise<void> {
   }
 }
 
-Deno.test("a reference keeps its revision and threads after the draft and comments change", async () => {
+test("a reference keeps its revision and threads after the draft and comments change", async () => {
   const fixture = await openDraftFixture("alpha target omega");
   try {
     const draft = await openDraft(fixture);
@@ -274,7 +275,7 @@ Deno.test("a reference keeps its revision and threads after the draft and commen
   }
 });
 
-Deno.test("a stale thread version is refused by name with nothing written", async () => {
+test("a stale thread version is refused by name with nothing written", async () => {
   const fixture = await openDraftFixture("alpha target omega");
   try {
     const draft = await openDraft(fixture);
@@ -296,7 +297,7 @@ Deno.test("a stale thread version is refused by name with nothing written", asyn
   }
 });
 
-Deno.test("a checkpoint from an earlier epoch is refused as draft_moved_on with nothing written", async () => {
+test("a checkpoint from an earlier epoch is refused as draft_moved_on with nothing written", async () => {
   const fixture = await openDraftFixture("alpha target omega");
   try {
     const draft = await openDraft(fixture);
@@ -322,7 +323,7 @@ Deno.test("a checkpoint from an earlier epoch is refused as draft_moved_on with 
   }
 });
 
-Deno.test("a draft on an archived task cannot be sent, with nothing written", async () => {
+test("a draft on an archived task cannot be sent, with nothing written", async () => {
   const fixture = await openDraftFixture("alpha target omega");
   try {
     const draft = await openDraft(fixture);
@@ -342,7 +343,7 @@ Deno.test("a draft on an archived task cannot be sent, with nothing written", as
   }
 });
 
-Deno.test("a thread over the comment-context bound is refused", async () => {
+test("a thread over the comment-context bound is refused", async () => {
   const fixture = await openDraftFixture("alpha target omega");
   try {
     const draft = await openDraft(fixture);
@@ -377,7 +378,7 @@ Deno.test("a thread over the comment-context bound is refused", async () => {
   }
 });
 
-Deno.test("another organization cannot send or read a draft reference", async () => {
+test("another organization cannot send or read a draft reference", async () => {
   const fixture = await openDraftFixture("alpha target omega");
   const other = await openDraftFixture("other organization text");
   try {
@@ -398,7 +399,7 @@ Deno.test("another organization cannot send or read a draft reference", async ()
   }
 });
 
-Deno.test("a replayed mutationId answers with the same reference", async () => {
+test("a replayed mutationId answers with the same reference", async () => {
   const fixture = await openDraftFixture("alpha target omega");
   try {
     const draft = await openDraft(fixture);

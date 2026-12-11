@@ -3,7 +3,8 @@
  * read that says what an import made or why it failed, taking a reviewed update
  * of an imported skill, and renaming a draft file in one step.
  */
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import { canonicalJson } from "../../apps/server/src/platform/canonical-json.ts";
 import {
   type SkillSourceAdapter,
@@ -248,7 +249,7 @@ async function importedSkill(f: Fx, slug: string) {
   return { skill, version, source, run };
 }
 
-Deno.test("a skill source is read with its name", async () => {
+test("a skill source is read with its name", async () => {
   const f = await openPersonalSkillFixture();
   try {
     const created = await f.post(f.ownerCookie, "/v1/skill-sources", {
@@ -278,7 +279,7 @@ Deno.test("a skill source is read with its name", async () => {
   }
 });
 
-Deno.test("an import's read says what it made, or the code it failed with", async () => {
+test("an import's read says what it made, or the code it failed with", async () => {
   const root = await Deno.makeTempDir({ prefix: "bakery-74-import-read-" });
   const f = await openPersonalSkillFixture({ skillFileRoot: root });
   try {
@@ -349,7 +350,7 @@ Deno.test("an import's read says what it made, or the code it failed with", asyn
   }
 });
 
-Deno.test("taking a reviewed update imports exactly that revision and keeps following the branch", async () => {
+test("taking a reviewed update imports exactly that revision and keeps following the branch", async () => {
   const root = await Deno.makeTempDir({ prefix: "bakery-74-take-update-" });
   const source = fakeSource();
   const f = await openPersonalSkillFixture({
@@ -525,7 +526,7 @@ Deno.test("taking a reviewed update imports exactly that revision and keeps foll
   }
 });
 
-Deno.test("a taken update whose source dropped after reserving is taken again into that version", async () => {
+test("a taken update whose source dropped after reserving is taken again into that version", async () => {
   const root = await Deno.makeTempDir({ prefix: "bakery-74-take-retry-" });
   const source = fakeSource();
   const f = await openPersonalSkillFixture({
@@ -632,7 +633,7 @@ Deno.test("a taken update whose source dropped after reserving is taken again in
   }
 });
 
-Deno.test("a draft file is renamed in one step, keeping its content and its problems", async () => {
+test("a draft file is renamed in one step, keeping its content and its problems", async () => {
   const f = await openPersonalSkillFixture();
   try {
     const owner = api(f, f.ownerCookie);

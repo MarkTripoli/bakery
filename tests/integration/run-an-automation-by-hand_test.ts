@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import { withWorkerFixture } from "../helpers/worker-execution/scenarios.ts";
 import { setUpAutomation } from "../helpers/automation-fixtures.ts";
 import { apiCall, expectJson } from "../helpers/fixed-coding-preset.ts";
@@ -11,7 +12,7 @@ import { authTestOrigin, signSessionCookie } from "../helpers/auth.ts";
 
 type Run = { id: string; status: string; workflowVersionId: string };
 
-Deno.test("an Admin runs an automation by hand: the run is the pinned version's, the firing is its own, and the audit names the caller", () =>
+test("an Admin runs an automation by hand: the run is the pinned version's, the firing is its own, and the audit names the caller", () =>
   withWorkerFixture(async (fixture) => {
     const s = await setUpAutomation(fixture);
     const run = (body: unknown = {}, key = crypto.randomUUID()) =>
@@ -123,7 +124,7 @@ Deno.test("an Admin runs an automation by hand: the run is the pinned version's,
     assertEquals((await s.counts()).runs, "2");
   }));
 
-Deno.test("two people running at once start one run; a refusal leaves no firing, task or run; a Developer and a stranger are refused", () =>
+test("two people running at once start one run; a refusal leaves no firing, task or run; a Developer and a stranger are refused", () =>
   withWorkerFixture(async (fixture) => {
     const s = await setUpAutomation(fixture);
     await expectJson(
@@ -257,7 +258,7 @@ Deno.test("two people running at once start one run; a refusal leaves no firing,
     assertEquals(await firingCount(), firingsBefore);
   }));
 
-Deno.test("a run the workflow refuses is the caller's error and leaves nothing behind", () =>
+test("a run the workflow refuses is the caller's error and leaves nothing behind", () =>
   withWorkerFixture(async (fixture) => {
     // A budget of 0 cannot reserve for the workflow's model step.
     const s = await setUpAutomation(fixture, { budgetLimitUsd: "0" });

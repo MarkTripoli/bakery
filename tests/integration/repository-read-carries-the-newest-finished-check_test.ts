@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import { openCoordinationFixture } from "../helpers/coordination-fixture.ts";
 import { configDigest } from "../../apps/web/src/pages/projects/repository-state.ts";
 
@@ -11,7 +12,7 @@ type CheckHistory = {
   lastPassedProfileRevision: number | null;
 };
 
-Deno.test("the repository read carries the newest finished check and the last pass", async () => {
+test("the repository read carries the newest finished check and the last pass", async () => {
   const fx = await openCoordinationFixture();
   try {
     const cookie = await fx.cookieFor(fx.admin);

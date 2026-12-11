@@ -3,7 +3,8 @@
  * and secrets and consent stay with a signed-in person (chapter 25, O51).
  */
 
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import {
   claimAssignment,
   withWorkerFixture,
@@ -152,7 +153,7 @@ async function reason(response: Response): Promise<string | undefined> {
   return body.issues?.[0]?.code;
 }
 
-Deno.test("an agent drafts a personal connection with no secret, a person completes it, and nothing else is allowed", () =>
+test("an agent drafts a personal connection with no secret, a person completes it, and nothing else is allowed", () =>
   withWorkerFixture(async (fixture) => {
     const agent = await agentSession(
       fixture,
@@ -320,7 +321,7 @@ Deno.test("an agent drafts a personal connection with no secret, a person comple
     ]);
   }));
 
-Deno.test("a session without the draft power cannot create a connection, and secrets and consent are not session tools", () =>
+test("a session without the draft power cannot create a connection, and secrets and consent are not session tools", () =>
   withWorkerFixture(async (fixture) => {
     const agent = await agentSession(fixture, "agent-448-s9c", async () => {});
     const refused = await agent.call("mcpConnections.create", {

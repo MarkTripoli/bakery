@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import {
   EXECUTE_LABEL,
   withTicketFixture,
@@ -21,7 +22,7 @@ type Host = {
   unsettledAttemptCount: number;
 };
 
-Deno.test("a draining machine reports its own work, counts every live state, and is done at zero", () =>
+test("a draining machine reports its own work, counts every live state, and is done at zero", () =>
   withTicketFixture(async (fx) => {
     const sourceId = await fx.insertSource({ policy: fx.policy() });
     fx.reader.setIssue({ number: 951, labels: [EXECUTE_LABEL] });

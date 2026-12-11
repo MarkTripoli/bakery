@@ -1,4 +1,5 @@
-import { assertEquals, assertExists } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals, assertExists } from "../helpers/assert.ts";
 import {
   cleanupDraftFixture,
   type DraftFixture,
@@ -185,7 +186,7 @@ async function cleanup(fixture: DraftFixture): Promise<void> {
   }
 }
 
-Deno.test("disjoint edits from one source checkpoint both apply; a changed target is refused by name", async () => {
+test("disjoint edits from one source checkpoint both apply; a changed target is refused by name", async () => {
   const fixture = await openDraftFixture("alpha target omega");
   try {
     const draft = await openDraft(fixture);
@@ -226,7 +227,7 @@ Deno.test("disjoint edits from one source checkpoint both apply; a changed targe
   }
 });
 
-Deno.test("an edit whose cursors were relocated onto matching text is refused as ambiguous", async () => {
+test("an edit whose cursors were relocated onto matching text is refused as ambiguous", async () => {
   const fixture = await openDraftFixture("alpha target omega");
   try {
     const draft = await openDraft(fixture);
@@ -254,7 +255,7 @@ Deno.test("an edit whose cursors were relocated onto matching text is refused as
   }
 });
 
-Deno.test("edits after the cutoff stay in the live draft; a changed artifact base is a conflict", async () => {
+test("edits after the cutoff stay in the live draft; a changed artifact base is a conflict", async () => {
   const fixture = await openDraftFixture("alpha target omega");
   try {
     const draft = await openDraft(fixture);
@@ -321,7 +322,7 @@ Deno.test("edits after the cutoff stay in the live draft; a changed artifact bas
   }
 });
 
-Deno.test("a projected thread lands on the version with its mapping, once, and an outdated one refuses the publish", async () => {
+test("a projected thread lands on the version with its mapping, once, and an outdated one refuses the publish", async () => {
   const fixture = await openDraftFixture("alpha target omega");
   try {
     const draft = await openDraft(fixture);
@@ -501,7 +502,7 @@ for (
     ["deleted", "deleted_at=now()"],
   ] as const
 ) {
-  Deno.test(`a root ${name} after projection was prepared refuses the publish with nothing written`, async () => {
+  test(`a root ${name} after projection was prepared refuses the publish with nothing written`, async () => {
     const race = racingAnchors();
     const fixture = await openDraftFixture("alpha target omega", {
       draftIsolation: race.isolation,

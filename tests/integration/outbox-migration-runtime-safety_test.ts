@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import {
   closeDatabase,
   closePgDatabase,
@@ -52,7 +53,7 @@ async function loadBakeryMigrations() {
   ];
 }
 
-Deno.test("migration lock timeout does not leak into pooled sessions", async () => {
+test("migration lock timeout does not leak into pooled sessions", async () => {
   const database = openDatabase(databaseUrl, 1);
   const providerDatabase = openPgDatabase(databaseUrl);
   const readLockTimeout = async (): Promise<string> => {

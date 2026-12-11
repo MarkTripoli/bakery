@@ -1,4 +1,5 @@
-import { assert, assertEquals, assertNotEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals, assertNotEquals } from "../helpers/assert.ts";
 import { signSessionCookie } from "../helpers/auth.ts";
 import { serveApp } from "../helpers/serve-app.ts";
 import { sha256Hex } from "../../apps/server/src/platform/canonical-json.ts";
@@ -235,7 +236,7 @@ async function openPreview(fixture: WorkerFixture, name: string) {
   return { ...live, preview: await registered.json() as PreviewBody };
 }
 
-Deno.test("a worker cannot register a preview before it opens its tunnel", () =>
+test("a worker cannot register a preview before it opens its tunnel", () =>
   withWorkerFixture(async (fixture) => {
     const { worker, assignment, job } = await untunneledAttempt(
       fixture,
@@ -250,7 +251,7 @@ Deno.test("a worker cannot register a preview before it opens its tunnel", () =>
     assertEquals(registered.status, 201, await registered.clone().text());
   }, options));
 
-Deno.test("a worker of a live attempt registers a preview that never exposes its route key or port", () =>
+test("a worker of a live attempt registers a preview that never exposes its route key or port", () =>
   withWorkerFixture(async (fixture) => {
     const { worker, assignment, job, preview } = await openPreview(
       fixture,
@@ -281,7 +282,7 @@ Deno.test("a worker of a live attempt registers a preview that never exposes its
     assertEquals(otherPort.status, 409);
   }, options));
 
-Deno.test("a route key is a short label, never a host, a path or a port", () =>
+test("a route key is a short label, never a host, a path or a port", () =>
   withWorkerFixture(async (fixture) => {
     const { worker, assignment } = await liveAttempt(fixture, "preview-key");
     for (
@@ -310,7 +311,7 @@ Deno.test("a route key is a short label, never a host, a path or a port", () =>
     assertEquals(count.rows[0].n, 0);
   }, options));
 
-Deno.test("a fenced, expired or foreign lease cannot register a preview", () =>
+test("a fenced, expired or foreign lease cannot register a preview", () =>
   withWorkerFixture(async (fixture) => {
     const { worker, assignment, job } = await liveAttempt(
       fixture,
@@ -341,7 +342,7 @@ Deno.test("a fenced, expired or foreign lease cannot register a preview", () =>
     assertEquals(none.rows[0].n, 0);
   }, options));
 
-Deno.test("a route key held by another attempt is a conflict, not a takeover", () =>
+test("a route key held by another attempt is a conflict, not a takeover", () =>
   withWorkerFixture(async (fixture) => {
     const first = await openPreview(fixture, "preview-key-a");
     const second = await liveAttempt(fixture, "preview-key-b");
@@ -354,7 +355,7 @@ Deno.test("a route key held by another attempt is a conflict, not a takeover", (
     assertEquals((await listRun(fixture, second.job.runId)).length, 0);
   }, options));
 
-Deno.test("the access grant is exchangeable for seconds while the session length is separate", () =>
+test("the access grant is exchangeable for seconds while the session length is separate", () =>
   withWorkerFixture(async (fixture) => {
     const { preview } = await openPreview(fixture, "preview-grant");
     const issued: {
@@ -457,7 +458,7 @@ Deno.test("the access grant is exchangeable for seconds while the session length
     assertEquals(leaked.rows[0].n, 0);
   }, options));
 
-Deno.test("the preview is read as what it is now, not as what it was registered as", () =>
+test("the preview is read as what it is now, not as what it was registered as", () =>
   withWorkerFixture(async (fixture) => {
     const { preview, assignment, job } = await openPreview(
       fixture,
@@ -554,7 +555,7 @@ Deno.test("the preview is read as what it is now, not as what it was registered 
     assertEquals((await filtered.json()).items, []);
   }, options));
 
-Deno.test("a newer attempt's registration replaces the older attempt's preview", () =>
+test("a newer attempt's registration replaces the older attempt's preview", () =>
   withWorkerFixture(async (fixture) => {
     const first = await openPreview(fixture, "preview-replace");
     // The first attempt is lost and the job is claimed again by a new attempt.
@@ -588,7 +589,7 @@ Deno.test("a newer attempt's registration replaces the older attempt's preview",
     assertEquals([oldest.status, oldest.stopReason], ["stopped", "replaced"]);
   }, options));
 
-Deno.test("stopping a preview ends it for everyone and every open session", () =>
+test("stopping a preview ends it for everyone and every open session", () =>
   withWorkerFixture(async (fixture) => {
     const { preview, job } = await openPreview(fixture, "preview-stop");
     const granted = await person(fixture, `/v1/previews/${preview.id}/access`, {
@@ -643,7 +644,7 @@ Deno.test("stopping a preview ends it for everyone and every open session", () =
     assertEquals(items[0].stoppedBy, fixture.principalId);
   }, options));
 
-Deno.test("a person's stop holds after a silent machine is heard again", () =>
+test("a person's stop holds after a silent machine is heard again", () =>
   withWorkerFixture(async (fixture) => {
     const { preview, job } = await openPreview(fixture, "preview-silent-stop");
     await heard(fixture, "-2 minutes");
@@ -658,7 +659,7 @@ Deno.test("a person's stop holds after a silent machine is heard again", () =>
     assertEquals([item.status, item.stopReason], ["stopped", "person"]);
   }, options));
 
-Deno.test("one person's access can be ended and only by that person", () =>
+test("one person's access can be ended and only by that person", () =>
   withWorkerFixture(async (fixture) => {
     const { preview } = await openPreview(fixture, "preview-revoke");
     const grant = await (await person(
@@ -703,7 +704,7 @@ Deno.test("one person's access can be ended and only by that person", () =>
     assertEquals((await items.json()).items[0].status, "ready");
   }, options));
 
-Deno.test("another organization sees, opens and stops nothing of a preview", () =>
+test("another organization sees, opens and stops nothing of a preview", () =>
   withWorkerFixture(async (fixture) => {
     const { preview } = await openPreview(fixture, "preview-tenant");
     const other = await createWorkerScope(
@@ -732,7 +733,7 @@ Deno.test("another organization sees, opens and stops nothing of a preview", () 
     assertEquals(still[0].status, "ready");
   }, options));
 
-Deno.test("an unauthenticated caller reaches no preview operation", () =>
+test("an unauthenticated caller reaches no preview operation", () =>
   withWorkerFixture(async (fixture) => {
     const { preview } = await openPreview(fixture, "preview-anon");
     for (
@@ -755,7 +756,7 @@ Deno.test("an unauthenticated caller reaches no preview operation", () =>
     }
   }, options));
 
-Deno.test("previews page by a signed cursor that is bound to its filters", () =>
+test("previews page by a signed cursor that is bound to its filters", () =>
   withWorkerFixture(async (fixture) => {
     const { worker, assignment, job } = await openPreview(
       fixture,
@@ -787,7 +788,7 @@ Deno.test("previews page by a signed cursor that is bound to its filters", () =>
     assertEquals(forged.status, 400);
   }, options));
 
-Deno.test("availability reports whether the deployment has a preview origin", async () => {
+test("availability reports whether the deployment has a preview origin", async () => {
   await withWorkerFixture(async (fixture) => {
     const response = await person(fixture, "/v1/preview-availability");
     assertEquals(await response.json(), { available: true });
@@ -908,7 +909,7 @@ async function registerAt(
   return { ...live, preview: await registered.json() as PreviewBody };
 }
 
-Deno.test("a grant posted to the preview's own origin opens a session that proxies to the registered app", () =>
+test("a grant posted to the preview's own origin opens a session that proxies to the registered app", () =>
   withWorkerFixture(async (fixture) => {
     const app = startApp((request) => {
       const url = new URL(request.url);
@@ -957,7 +958,7 @@ Deno.test("a grant posted to the preview's own origin opens a session that proxi
     }
   }, options));
 
-Deno.test("the session lasts the length that was asked for, separate from the grant", () =>
+test("the session lasts the length that was asked for, separate from the grant", () =>
   withWorkerFixture(async (fixture) => {
     const app = startApp(() => new Response("ok"));
     try {
@@ -985,7 +986,7 @@ Deno.test("the session lasts the length that was asked for, separate from the gr
     }
   }, options));
 
-Deno.test("a grant is consumed once and an expired, foreign or mis-posted grant opens nothing", () =>
+test("a grant is consumed once and an expired, foreign or mis-posted grant opens nothing", () =>
   withWorkerFixture(async (fixture) => {
     const app = startApp(() => new Response("ok"));
     try {
@@ -1102,7 +1103,7 @@ Deno.test("a grant is consumed once and an expired, foreign or mis-posted grant 
     }
   }, options));
 
-Deno.test("every refusal shows the same page, whatever the reason", () =>
+test("every refusal shows the same page, whatever the reason", () =>
   withWorkerFixture(async (fixture) => {
     const app = startApp(() => new Response("secret app"));
     try {
@@ -1252,7 +1253,7 @@ Deno.test("every refusal shows the same page, whatever the reason", () =>
     }
   }, options));
 
-Deno.test("nothing in a request chooses the upstream host, port or path off the origin", () =>
+test("nothing in a request chooses the upstream host, port or path off the origin", () =>
   withWorkerFixture(async (fixture) => {
     const app = startApp(() => new Response("ok"));
     const other = startApp(() => new Response("wrong app"));
@@ -1311,7 +1312,7 @@ Deno.test("nothing in a request chooses the upstream host, port or path off the 
     }
   }, options));
 
-Deno.test("a redirect is never followed and may only lead back into the same origin", () =>
+test("a redirect is never followed and may only lead back into the same origin", () =>
   withWorkerFixture(async (fixture) => {
     const app = startApp((request) => {
       const path = new URL(request.url).pathname;
@@ -1361,7 +1362,7 @@ Deno.test("a redirect is never followed and may only lead back into the same ori
     }
   }, options));
 
-Deno.test("an app's cookie stays on its own origin and cannot reach sibling previews", () =>
+test("an app's cookie stays on its own origin and cannot reach sibling previews", () =>
   withWorkerFixture(async (fixture) => {
     const app = startApp((request) => {
       if (new URL(request.url).pathname === "/login") {
@@ -1401,7 +1402,7 @@ Deno.test("an app's cookie stays on its own origin and cannot reach sibling prev
     }
   }, options));
 
-Deno.test("a silent app reads as not answering, never as the refusal and never with its address", () =>
+test("a silent app reads as not answering, never as the refusal and never with its address", () =>
   withWorkerFixture(async (fixture) => {
     const app = startApp(() => new Response("ok"));
     const { preview } = await registerAt(fixture, "host-silent", app.port);
@@ -1417,7 +1418,7 @@ Deno.test("a silent app reads as not answering, never as the refusal and never w
     assertEquals(body.includes("127.0.0.1"), false);
   }, options));
 
-Deno.test("a grantor who is no longer an active developer cannot keep using the preview", () =>
+test("a grantor who is no longer an active developer cannot keep using the preview", () =>
   withWorkerFixture(async (fixture) => {
     const app = startApp(() => new Response("ok"));
     const colleague = await addDeveloper(fixture);
@@ -1460,7 +1461,7 @@ Deno.test("a grantor who is no longer an active developer cannot keep using the 
     }
   }, options));
 
-Deno.test("a revoked grant ends its session even if the session row was not touched", () =>
+test("a revoked grant ends its session even if the session row was not touched", () =>
   withWorkerFixture(async (fixture) => {
     const app = startApp(() => new Response("ok"));
     try {
@@ -1489,7 +1490,7 @@ Deno.test("a revoked grant ends its session even if the session row was not touc
     }
   }, options));
 
-Deno.test("the grantor is re-authorized on every use: a demoted grantor cannot exchange a grant or keep a session", () =>
+test("the grantor is re-authorized on every use: a demoted grantor cannot exchange a grant or keep a session", () =>
   withWorkerFixture(async (fixture) => {
     const app = startApp(() => new Response("ok"));
     const colleague = await addDeveloper(fixture);
@@ -1571,7 +1572,7 @@ Deno.test("the grantor is re-authorized on every use: a demoted grantor cannot e
     }
   }, options));
 
-Deno.test("a registration and a person's stop tell the run's task, once each, and nothing else does", () =>
+test("a registration and a person's stop tell the run's task, once each, and nothing else does", () =>
   withWorkerFixture(async (fixture) => {
     const events = async () =>
       (await fixture.pgDatabase.query<
@@ -1740,7 +1741,7 @@ function withSocketFixture(
   }, { env: { BAKERY_ARTIFACT_PREVIEW_ORIGIN: previewOriginHere } });
 }
 
-Deno.test("a socket opens on the preview's own origin, reaches the registered app and carries messages both ways", () =>
+test("a socket opens on the preview's own origin, reaches the registered app and carries messages both ways", () =>
   withSocketFixture(async (fixture, wsUrl, origin) => {
     const app = startSocketApp("vite-hmr");
     try {
@@ -1780,7 +1781,7 @@ Deno.test("a socket opens on the preview's own origin, reaches the registered ap
     }
   }));
 
-Deno.test("an app that greets on open reaches the browser, in order", () =>
+test("an app that greets on open reaches the browser, in order", () =>
   withSocketFixture(async (fixture, wsUrl, origin) => {
     const greetings = ["hello-1", "hello-2"];
     const server = Deno.serve(
@@ -1829,7 +1830,7 @@ Deno.test("an app that greets on open reaches the browser, in order", () =>
     }
   }));
 
-Deno.test("a socket is refused without the session, from another origin, or when it is not a plain upgrade", () =>
+test("a socket is refused without the session, from another origin, or when it is not a plain upgrade", () =>
   withSocketFixture(async (fixture, wsUrl, origin) => {
     const app = startSocketApp();
     try {
@@ -1870,7 +1871,7 @@ Deno.test("a socket is refused without the session, from another origin, or when
     }
   }));
 
-Deno.test("a silent app reads as not answering and opens no socket", () =>
+test("a silent app reads as not answering and opens no socket", () =>
   withSocketFixture(async (fixture, wsUrl, origin) => {
     const gone = startSocketApp();
     const port = gone.port;
@@ -1883,7 +1884,7 @@ Deno.test("a silent app reads as not answering and opens no socket", () =>
     );
   }));
 
-Deno.test("a stopped preview closes its open sockets", () =>
+test("a stopped preview closes its open sockets", () =>
   withSocketFixture(async (fixture, wsUrl, origin) => {
     const app = startSocketApp();
     try {
@@ -1911,7 +1912,7 @@ Deno.test("a stopped preview closes its open sockets", () =>
     }
   }));
 
-Deno.test("a grantor who loses the role ends their open sockets", () =>
+test("a grantor who loses the role ends their open sockets", () =>
   withSocketFixture(async (fixture, wsUrl, origin) => {
     const app = startSocketApp();
     const colleague = await addDeveloper(fixture);
@@ -1950,7 +1951,7 @@ Deno.test("a grantor who loses the role ends their open sockets", () =>
     }
   }));
 
-Deno.test("one preview holds a bounded number of sockets", () =>
+test("one preview holds a bounded number of sockets", () =>
   withSocketFixture(async (fixture, wsUrl, origin) => {
     const app = startSocketApp();
     const open: WebSocket[] = [];

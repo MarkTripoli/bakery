@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import { withPgTransaction } from "../../apps/server/src/platform/database.ts";
 import { reconcileCoordinationForTerminalTask } from "../../apps/server/src/modules/work/coordination-projection.ts";
 import {
@@ -26,7 +27,7 @@ const settled = async (promise: Promise<unknown>, ms: number) =>
     ),
   ]);
 
-Deno.test("only a declared lane output reconciles the plan on artifact commit", async () => {
+test("only a declared lane output reconciles the plan on artifact commit", async () => {
   const fx = await openCoordinationFixture();
   try {
     await fx.seedAliases();
@@ -73,7 +74,7 @@ Deno.test("only a declared lane output reconciles the plan on artifact commit", 
   }
 });
 
-Deno.test("sibling output commits, cancel and materialize replay never deadlock", async () => {
+test("sibling output commits, cancel and materialize replay never deadlock", async () => {
   const fx = await openCoordinationFixture();
   try {
     await fx.seedAliases();
@@ -126,7 +127,7 @@ Deno.test("sibling output commits, cancel and materialize replay never deadlock"
   }
 });
 
-Deno.test("#57: canceling a plan releases runs blocked on its lane children", async () => {
+test("#57: canceling a plan releases runs blocked on its lane children", async () => {
   const fx = await openCoordinationFixture();
   try {
     await fx.seedAliases();
@@ -177,7 +178,7 @@ Deno.test("#57: canceling a plan releases runs blocked on its lane children", as
   }
 });
 
-Deno.test("#57: a prerequisite ending races its dependant's plan cancel without deadlock", async () => {
+test("#57: a prerequisite ending races its dependant's plan cancel without deadlock", async () => {
   const fx = await openCoordinationFixture();
   try {
     await fx.seedAliases();
@@ -276,7 +277,7 @@ Deno.test("#57: a prerequisite ending races its dependant's plan cancel without 
   }
 });
 
-Deno.test("#57: a lane child ending while its plan cancels never deadlocks, in either run id order", async () => {
+test("#57: a lane child ending while its plan cancels never deadlocks, in either run id order", async () => {
   // Adapted from QA probe T8 on #466: the ending lane child's transaction
   // holds its OWN run lock first (as the worker-result path does), a run
   // outside the plan is blocked on that child, and the plan is canceled

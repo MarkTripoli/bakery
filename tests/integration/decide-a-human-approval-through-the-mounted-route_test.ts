@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals, assertRejects } from "../helpers/assert.ts";
 import {
   decideHumanApproval,
   requestHumanApproval,
@@ -8,7 +9,6 @@ import {
   sha256Hex,
 } from "../../apps/server/src/platform/canonical-json.ts";
 import { StandardError } from "../../packages/contracts/src/http.ts";
-import { assertRejects } from "@std/assert";
 import type { PgTransactionClient } from "../../apps/server/src/platform/database.ts";
 import { openApprovalFixture } from "../helpers/scoped-approvals.ts";
 
@@ -59,7 +59,7 @@ async function seedStepApproval(
   return { ...asked, task, runId: run.id };
 }
 
-Deno.test("AC6: the owner decides a step approval through the real route", async () => {
+test("AC6: the owner decides a step approval through the real route", async () => {
   const fixture = await openApprovalFixture();
   try {
     const asked = await seedStepApproval(fixture, fixture.fx.admin.principalId);
@@ -94,7 +94,7 @@ Deno.test("AC6: the owner decides a step approval through the real route", async
   }
 });
 
-Deno.test("AC6: a stranger cannot decide a step approval through the route", async () => {
+test("AC6: a stranger cannot decide a step approval through the route", async () => {
   const fixture = await openApprovalFixture();
   try {
     const asked = await seedStepApproval(fixture, fixture.fx.admin.principalId);
@@ -126,7 +126,7 @@ Deno.test("AC6: a stranger cannot decide a step approval through the route", asy
   }
 });
 
-Deno.test("AC6: a replay through the route is a conflict, not a second decision", async () => {
+test("AC6: a replay through the route is a conflict, not a second decision", async () => {
   const fixture = await openApprovalFixture();
   try {
     const asked = await seedStepApproval(fixture, fixture.fx.admin.principalId);
@@ -158,7 +158,7 @@ Deno.test("AC6: a replay through the route is a conflict, not a second decision"
   }
 });
 
-Deno.test("AC6: a row that cannot be projected is refused before anything is written", async () => {
+test("AC6: a row that cannot be projected is refused before anything is written", async () => {
   const fixture = await openApprovalFixture();
   try {
     const asked = await seedStepApproval(fixture, fixture.fx.admin.principalId);
@@ -195,7 +195,7 @@ Deno.test("AC6: a row that cannot be projected is refused before anything is wri
   }
 });
 
-Deno.test("AC6: the store refuses a stranger itself, not just the route", async () => {
+test("AC6: the store refuses a stranger itself, not just the route", async () => {
   const fixture = await openApprovalFixture();
   try {
     const asked = await seedStepApproval(fixture, fixture.fx.admin.principalId);
@@ -231,7 +231,7 @@ Deno.test("AC6: the store refuses a stranger itself, not just the route", async 
   }
 });
 
-Deno.test("AC6: the digests name this step, this prompt and these approvers", async () => {
+test("AC6: the digests name this step, this prompt and these approvers", async () => {
   const fixture = await openApprovalFixture();
   try {
     const asked = await seedStepApproval(fixture, fixture.fx.admin.principalId);
@@ -275,7 +275,7 @@ Deno.test("AC6: the digests name this step, this prompt and these approvers", as
   }
 });
 
-Deno.test("AC6: a step approval under a non-default step key closes its own wait", async () => {
+test("AC6: a step approval under a non-default step key closes its own wait", async () => {
   const fixture = await openApprovalFixture();
   try {
     // A definition that names its own step key. The default is a convenience,
@@ -342,7 +342,7 @@ async function assertTaskReadsAs(
   }
 }
 
-Deno.test("#429: a task waiting for a sign-off lists as needing input until it is decided", async () => {
+test("#429: a task waiting for a sign-off lists as needing input until it is decided", async () => {
   const fixture = await openApprovalFixture();
   try {
     const asked = await seedStepApproval(fixture, fixture.fx.admin.principalId);
@@ -359,7 +359,7 @@ Deno.test("#429: a task waiting for a sign-off lists as needing input until it i
   }
 });
 
-Deno.test("#429: a lapsed sign-off stops needing input and a running run lists as active", async () => {
+test("#429: a lapsed sign-off stops needing input and a running run lists as active", async () => {
   const fixture = await openApprovalFixture();
   try {
     const asked = await seedStepApproval(fixture, fixture.fx.admin.principalId);
@@ -376,7 +376,7 @@ Deno.test("#429: a lapsed sign-off stops needing input and a running run lists a
   }
 });
 
-Deno.test("#429: an agent's open question lists the task as needing input", async () => {
+test("#429: an agent's open question lists the task as needing input", async () => {
   const fixture = await openApprovalFixture();
   try {
     const task = await fixture.newTask();

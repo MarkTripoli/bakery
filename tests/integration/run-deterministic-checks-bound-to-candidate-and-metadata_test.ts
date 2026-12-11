@@ -1,4 +1,5 @@
-import { assert, assertEquals, assertRejects } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals, assertRejects } from "../helpers/assert.ts";
 import { contractSchemas } from "../../packages/contracts/src/contracts.ts";
 import { StandardError } from "../../packages/contracts/src/http.ts";
 import { collectArtifactVersion } from "../../apps/server/src/modules/knowledge/retention/collector.ts";
@@ -35,7 +36,7 @@ registerFinalizerDeliveryCases();
 const PG_INSUFFICIENT_PRIVILEGE = "42501";
 const PG_FOREIGN_KEY_VIOLATION = "23503";
 
-Deno.test("migration 0142 creates an insert-only check_runs table with named constraints", async () => {
+test("migration 0142 creates an insert-only check_runs table with named constraints", async () => {
   const checks = await openChecksFixture();
   try {
     const columns = await checks.owner.query<
@@ -139,7 +140,7 @@ Deno.test("migration 0142 creates an insert-only check_runs table with named con
   }
 });
 
-Deno.test("a job records each check id once per fence while metadata rows repeat", async () => {
+test("a job records each check id once per fence while metadata rows repeat", async () => {
   const checks = await openChecksFixture();
   try {
     const organizationId = checks.fixture.organizationId;
@@ -213,7 +214,7 @@ Deno.test("a job records each check id once per fence while metadata rows repeat
   }
 });
 
-Deno.test("checks.list pages one run's rows and keeps failed and unavailable apart", async () => {
+test("checks.list pages one run's rows and keeps failed and unavailable apart", async () => {
   const checks = await openChecksFixture();
   try {
     const organizationId = checks.fixture.organizationId;
@@ -341,7 +342,7 @@ Deno.test("checks.list pages one run's rows and keeps failed and unavailable apa
   }
 });
 
-Deno.test("checks.list never crosses an organization boundary", async () => {
+test("checks.list never crosses an organization boundary", async () => {
   const checks = await openChecksFixture();
   try {
     const organizationId = checks.fixture.organizationId;
@@ -387,7 +388,7 @@ Deno.test("checks.list never crosses an organization boundary", async () => {
   }
 });
 
-Deno.test("the application role can record check rows but never rewrite them", async () => {
+test("the application role can record check rows but never rewrite them", async () => {
   const checks = await openChecksFixture();
   try {
     const organizationId = checks.fixture.organizationId;
@@ -425,7 +426,7 @@ Deno.test("the application role can record check rows but never rewrite them", a
   }
 });
 
-Deno.test("retained check evidence protects its artifact version from collection", async () => {
+test("retained check evidence protects its artifact version from collection", async () => {
   const fixture = await retentionFixture();
   try {
     const database = fixture.pgDatabase;

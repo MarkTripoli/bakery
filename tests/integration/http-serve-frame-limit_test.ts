@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import {
   FRAME_TOO_LARGE_REASON,
   serve,
@@ -8,14 +9,14 @@ import {
 import { BINARY_HEADER_BYTES } from "../../apps/server/src/modules/knowledge/collaboration-socket.ts";
 import { DRAFT_LIMITS } from "../../apps/server/src/modules/knowledge/drafts.ts";
 
-Deno.test("the socket frame limit is the largest collaboration frame", () => {
+test("the socket frame limit is the largest collaboration frame", () => {
   assertEquals(
     WEBSOCKET_MAX_PAYLOAD_BYTES,
     BINARY_HEADER_BYTES + DRAFT_LIMITS.updateBytes,
   );
 });
 
-Deno.test("a frame over the limit closes the socket with the Bakery reason", async () => {
+test("a frame over the limit closes the socket with the Bakery reason", async () => {
   const received: number[] = [];
   let serverClose: { code: number; reason: string } | undefined;
   let serverClosed!: () => void;

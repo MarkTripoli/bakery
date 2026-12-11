@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import {
   EXECUTE_LABEL,
   type TicketFixture,
@@ -225,7 +226,7 @@ async function deploy(fx: TicketFixture, started: Started): Promise<void> {
   );
 }
 
-Deno.test("issue 60: one issues page carries each issue's delivery line", () =>
+test("issue 60: one issues page carries each issue's delivery line", () =>
   withTicketFixture(async (fx) => {
     const sourceId = await fx.insertSource();
     const working = await start(fx, sourceId, 601);
@@ -343,7 +344,7 @@ Deno.test("issue 60: one issues page carries each issue's delivery line", () =>
     assertEquals(one.delivery?.state, "released");
   }));
 
-Deno.test("issue 60: an issue with no started work has no delivery line", () =>
+test("issue 60: an issue with no started work has no delivery line", () =>
   withTicketFixture(async (fx) => {
     const sourceId = await fx.insertSource();
     fx.reader.setIssue({ number: 609, labels: [] });
@@ -356,7 +357,7 @@ Deno.test("issue 60: an issue with no started work has no delivery line", () =>
     for (const item of list.items) assertEquals(item.delivery, null);
   }));
 
-Deno.test("issue 60: rejected requests never supply the delivery line", () =>
+test("issue 60: rejected requests never supply the delivery line", () =>
   withTicketFixture(async (fx) => {
     const sourceId = await fx.insertSource();
     const rejectedThenStarted = await start(fx, sourceId, 616);

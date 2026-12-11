@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import {
   callback,
   connectionFlow,
@@ -49,7 +50,7 @@ async function registeredWith(
   return { start, registration: await readRegistration(f) };
 }
 
-Deno.test("an App created for any GitHub account reads as public, and the manifest carries the choice", async () => {
+test("an App created for any GitHub account reads as public, and the manifest carries the choice", async () => {
   await withFixture(async (f) => {
     const { start, registration } = await registeredWith(f, {
       public: true,
@@ -64,7 +65,7 @@ Deno.test("an App created for any GitHub account reads as public, and the manife
   });
 });
 
-Deno.test("an App created for its owner only reads as not public", async () => {
+test("an App created for its owner only reads as not public", async () => {
   await withFixture(async (f) => {
     const { start, registration } = await registeredWith(f, {});
     assertEquals(JSON.parse(start.manifest).public, false);
@@ -72,7 +73,7 @@ Deno.test("an App created for its owner only reads as not public", async () => {
   });
 });
 
-Deno.test("an App added with existing credentials reads who can install it as unknown", async () => {
+test("an App added with existing credentials reads who can install it as unknown", async () => {
   await withFixture(async (f) => {
     assertEquals((await readRegistration(f)).public, null);
     const app = await f.github.createExistingApp();
@@ -91,7 +92,7 @@ async function connectionRead(f: GitHubAppFixture, id: string) {
   return await response.json() as Record<string, unknown>;
 }
 
-Deno.test("a GitHub connection read links to its installation's settings on GitHub", async () => {
+test("a GitHub connection read links to its installation's settings on GitHub", async () => {
   await withFixture(async (f) => {
     const organization = await pendingConnection(f);
     assertEquals(
@@ -143,7 +144,7 @@ async function reconnectReturn(
     .searchParams;
 }
 
-Deno.test("returning through the reconnect sign-in adds only the newly administered repositories, unticked", async () => {
+test("returning through the reconnect sign-in adds only the newly administered repositories, unticked", async () => {
   await withFixture(async (f) => {
     const connection = await enabledConnection(f, {
       repositories: fakeRepositories(2, ["admin"]),
@@ -194,7 +195,7 @@ Deno.test("returning through the reconnect sign-in adds only the newly administe
   });
 });
 
-Deno.test("a discovery with the installation token alone adds no repository", async () => {
+test("a discovery with the installation token alone adds no repository", async () => {
   await withFixture(async (f) => {
     const connection = await enabledConnection(f, {
       repositories: fakeRepositories(2, ["admin"]),
@@ -214,7 +215,7 @@ Deno.test("a discovery with the installation token alone adds no repository", as
   });
 });
 
-Deno.test("an installation no Bakery organization connected gets nothing: no repositories and no events", async () => {
+test("an installation no Bakery organization connected gets nothing: no repositories and no events", async () => {
   await withFixture(async (f) => {
     const app = await registerApp(f);
     assert(app.webhookSecret !== null, "the App has a webhook secret");

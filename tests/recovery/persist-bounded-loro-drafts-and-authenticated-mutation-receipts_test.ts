@@ -1,4 +1,5 @@
-import { assertEquals, assertRejects } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals, assertRejects } from "../helpers/assert.ts";
 import { withPgTransaction } from "@bakery/persistence";
 import {
   createDraftIsolation,
@@ -84,7 +85,7 @@ async function edit(
   ));
 }
 
-Deno.test("commit-before-response is readable and exactly replayable after app restart", async () => {
+test("commit-before-response is readable and exactly replayable after app restart", async () => {
   const first = await openDraftFixture();
   const secret = first.config.auth!.secret;
   let resumed: DraftFixture | undefined;
@@ -132,7 +133,7 @@ Deno.test("commit-before-response is readable and exactly replayable after app r
   }
 });
 
-Deno.test("database rollback before commit exposes no receipt or candidate state", async () => {
+test("database rollback before commit exposes no receipt or candidate state", async () => {
   const fixture = await openDraftFixture();
   try {
     const { draft, slice } = await openAndSlice(fixture);
@@ -189,7 +190,7 @@ Deno.test("database rollback before commit exposes no receipt or candidate state
   }
 });
 
-Deno.test("failed isolated worker leaves committed state authoritative for the next request", async () => {
+test("failed isolated worker leaves committed state authoritative for the next request", async () => {
   const real = createDraftIsolation();
   let fail = true;
   const isolation: DraftIsolation = {

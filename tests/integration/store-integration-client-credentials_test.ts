@@ -1,4 +1,5 @@
-import { assert, assertEquals, assertRejects } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals, assertRejects } from "../helpers/assert.ts";
 import { StandardError } from "../../packages/contracts/src/http.ts";
 import type { ActionContext } from "../../packages/contracts/src/action-registry.ts";
 import { PrincipalType } from "../../packages/contracts/src/contracts.ts";
@@ -134,7 +135,7 @@ async function cleanup(fixture: Fixture) {
   );
 }
 
-Deno.test("client credentials: a first save seals the secret, and nothing readable or secret is returned or audited", async () => {
+test("client credentials: a first save seals the secret, and nothing readable or secret is returned or audited", async () => {
   const fixture = await openCoordinationFixture();
   const secretsKey = await keyFile();
   try {
@@ -240,7 +241,7 @@ Deno.test("client credentials: a first save seals the secret, and nothing readab
   }
 });
 
-Deno.test("client credentials: a replacement is the next revision of the same secret, and the earlier one is kept", async () => {
+test("client credentials: a replacement is the next revision of the same secret, and the earlier one is kept", async () => {
   const fixture = await openCoordinationFixture();
   const secretsKey = await keyFile();
   const dependencies = { secretsKey, publicBaseUrl: BASE };
@@ -320,7 +321,7 @@ Deno.test("client credentials: a replacement is the next revision of the same se
   }
 });
 
-Deno.test("client credentials: a stale, missing or unexpected version changes nothing", async () => {
+test("client credentials: a stale, missing or unexpected version changes nothing", async () => {
   const fixture = await openCoordinationFixture();
   const secretsKey = await keyFile();
   const dependencies = { secretsKey, publicBaseUrl: BASE };
@@ -381,7 +382,7 @@ Deno.test("client credentials: a stale, missing or unexpected version changes no
   }
 });
 
-Deno.test("client credentials: two first saves cannot both win, and the loser leaves nothing behind", async () => {
+test("client credentials: two first saves cannot both win, and the loser leaves nothing behind", async () => {
   const fixture = await openCoordinationFixture();
   const secretsKey = await keyFile();
   const dependencies = { secretsKey, publicBaseUrl: BASE };
@@ -429,7 +430,7 @@ Deno.test("client credentials: two first saves cannot both win, and the loser le
   }
 });
 
-Deno.test("client credentials: without an installation key nothing is written", async () => {
+test("client credentials: without an installation key nothing is written", async () => {
   const fixture = await openCoordinationFixture();
   try {
     const before = await counts(fixture);
@@ -453,7 +454,7 @@ Deno.test("client credentials: without an installation key nothing is written", 
   }
 });
 
-Deno.test("client credentials: a provider's row sits beside GitHub's in the shared table and neither sees the other", async () => {
+test("client credentials: a provider's row sits beside GitHub's in the shared table and neither sees the other", async () => {
   const fixture = await openCoordinationFixture();
   const secretsKey = await keyFile();
   const pg = fixture.ownerPg;
@@ -528,7 +529,7 @@ Deno.test("client credentials: a provider's row sits beside GitHub's in the shar
   }
 });
 
-Deno.test("client credentials: the application role holds exactly the grants the save needs", async () => {
+test("client credentials: the application role holds exactly the grants the save needs", async () => {
   const fixture = await openCoordinationFixture();
   try {
     const can = async (sql: string, ...values: unknown[]) =>

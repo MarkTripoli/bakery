@@ -1,4 +1,5 @@
-import { assert, assertEquals, assertMatch } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals, assertMatch } from "../helpers/assert.ts";
 import { createHash } from "node:crypto";
 import {
   authRequest,
@@ -74,7 +75,7 @@ async function withFixture(
   }
 }
 
-Deno.test("an installation administrator gets the link once and only its digest is stored", async () => {
+test("an installation administrator gets the link once and only its digest is stored", async () => {
   await withFixture(async (f) => {
     const link = await issueUrl(f);
     assertEquals(
@@ -111,7 +112,7 @@ Deno.test("an installation administrator gets the link once and only its digest 
   });
 });
 
-Deno.test("a person who is not an installation administrator cannot issue a link", async () => {
+test("a person who is not an installation administrator cannot issue a link", async () => {
   await withFixture(async (f) => {
     const response = await issue(f, f.developerCookie);
     assertEquals(response.status, 403, await response.clone().text());
@@ -123,7 +124,7 @@ Deno.test("a person who is not an installation administrator cannot issue a link
   });
 });
 
-Deno.test("a link redeems once, changes the password and signs the person out everywhere", async () => {
+test("a link redeems once, changes the password and signs the person out everywhere", async () => {
   await withFixture(async (f) => {
     const env = client();
     const link = await issueUrl(f);
@@ -172,7 +173,7 @@ Deno.test("a link redeems once, changes the password and signs the person out ev
   });
 });
 
-Deno.test("used, expired, revoked and unknown links get the identical refusal", async () => {
+test("used, expired, revoked and unknown links get the identical refusal", async () => {
   await withFixture(async (f) => {
     const env = client();
     const password = () => `Reset-${crypto.randomUUID()}`;
@@ -212,7 +213,7 @@ Deno.test("used, expired, revoked and unknown links get the identical refusal", 
   });
 });
 
-Deno.test("a too-short password is refused without consuming the link", async () => {
+test("a too-short password is refused without consuming the link", async () => {
   await withFixture(async (f) => {
     const env = client();
     const link = await issueUrl(f);
@@ -237,7 +238,7 @@ Deno.test("a too-short password is refused without consuming the link", async ()
   });
 });
 
-Deno.test("redemption attempts are rate limited per client address", async () => {
+test("redemption attempts are rate limited per client address", async () => {
   await withFixture(async (f) => {
     const env = client();
     let limited: Response | undefined;

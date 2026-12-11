@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 
 const root = new URL("../../", import.meta.url);
 
@@ -80,7 +81,7 @@ async function copyExecBoundary(layout: string) {
   }
 }
 
-Deno.test("run-main.sh removes a check folder left by a server that was killed with its watcher, and keeps one whose server still runs", async () => {
+test("run-main.sh removes a check folder left by a server that was killed with its watcher, and keeps one whose server still runs", async () => {
   const layout = await Deno.makeTempDir({ prefix: "bakery-run-main-" });
   const temporary = await Deno.makeTempDir({ prefix: "brm-" });
   try {
@@ -123,7 +124,7 @@ Deno.test("run-main.sh removes a check folder left by a server that was killed w
   }
 });
 
-Deno.test("the server started by run-main.sh gets a private, unique repository check folder each run and it is removed when the server stops", async () => {
+test("the server started by run-main.sh gets a private, unique repository check folder each run and it is removed when the server stops", async () => {
   const layout = await Deno.makeTempDir({ prefix: "bakery-run-main-" });
   try {
     await Deno.mkdir(`${layout}/apps/server/scripts`, { recursive: true });
@@ -174,7 +175,7 @@ console.log(first !== second && mode === 0o700 ? "private and unique" : "shared 
   }
 });
 
-Deno.test("the check folder is removed when every process of the server's group is told to stop, as systemctl stop does", async () => {
+test("the check folder is removed when every process of the server's group is told to stop, as systemctl stop does", async () => {
   const layout = await Deno.makeTempDir({ prefix: "bakery-run-main-" });
   const temporary = await Deno.makeTempDir({ prefix: "brm-" });
   try {

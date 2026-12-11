@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import { openAuthFixture } from "../helpers/auth.ts";
 import { cleanupSeededOrganizations } from "../helpers/coordinator-turns.ts";
 import {
@@ -72,7 +73,7 @@ const steer = (
     ...(key === undefined ? {} : { key }),
   });
 
-Deno.test("AC: a steer is recorded in the work item's decisions ledger", () =>
+test("AC: a steer is recorded in the work item's decisions ledger", () =>
   withFixture(async (fixture) => {
     const seed = await seedOrganization(fixture, "steer-ledger");
     const session = await seedSession(fixture, seed, ["steer"]);
@@ -92,7 +93,7 @@ Deno.test("AC: a steer is recorded in the work item's decisions ledger", () =>
     assertEquals(entries[0].mode, "steer");
   }));
 
-Deno.test("AC: a replayed steer adds no second ledger entry", () =>
+test("AC: a replayed steer adds no second ledger entry", () =>
   withFixture(async (fixture) => {
     const seed = await seedOrganization(fixture, "steer-ledger-replay");
     const session = await seedSession(fixture, seed, ["steer"]);
@@ -120,7 +121,7 @@ Deno.test("AC: a replayed steer adds no second ledger entry", () =>
     );
   }));
 
-Deno.test("AC: a steer the worker cannot take leaves no ledger entry", () =>
+test("AC: a steer the worker cannot take leaves no ledger entry", () =>
   withFixture(async (fixture) => {
     const seed = await seedOrganization(fixture, "steer-ledger-unsupported");
     const session = await seedSession(fixture, seed, []);
@@ -137,7 +138,7 @@ Deno.test("AC: a steer the worker cannot take leaves no ledger entry", () =>
     );
   }));
 
-Deno.test("AC: a long steer is recorded as a bounded excerpt with its message id", () =>
+test("AC: a long steer is recorded as a bounded excerpt with its message id", () =>
   withFixture(async (fixture) => {
     const seed = await seedOrganization(fixture, "steer-ledger-long");
     const session = await seedSession(fixture, seed, ["steer"]);
@@ -156,7 +157,7 @@ Deno.test("AC: a long steer is recorded as a bounded excerpt with its message id
     assertEquals(entries[0].truncated, "true");
   }));
 
-Deno.test("AC: a steer with a lone surrogate is a 400 and writes nothing", () =>
+test("AC: a steer with a lone surrogate is a 400 and writes nothing", () =>
   withFixture(async (fixture) => {
     const seed = await seedOrganization(fixture, "steer-ledger-surrogate");
     const session = await seedSession(fixture, seed, ["steer"]);
@@ -173,7 +174,7 @@ Deno.test("AC: a steer with a lone surrogate is a 400 and writes nothing", () =>
     );
   }));
 
-Deno.test("AC: an emoji straddling the excerpt limit is not split into a lone surrogate", () =>
+test("AC: an emoji straddling the excerpt limit is not split into a lone surrogate", () =>
   withFixture(async (fixture) => {
     const seed = await seedOrganization(fixture, "steer-ledger-emoji");
     const session = await seedSession(fixture, seed, ["steer"]);

@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import type { PgDatabase } from "../../apps/server/src/platform/database.ts";
 import { withPgTransaction } from "../../apps/server/src/platform/database.ts";
 import {
@@ -257,7 +258,7 @@ const EXPECTED: Observation = {
   runReservedUsd: "0.000000",
 };
 
-Deno.test("the job behaves exactly one way with no telemetry, and that way is the reference", async () => {
+test("the job behaves exactly one way with no telemetry, and that way is the reference", async () => {
   const { observation } = await observe(undefined, "ac1-reference");
   // Usage is settled exactly once, whatever else is true.
   assertEquals(observation.usageRecords, 1);
@@ -267,7 +268,7 @@ Deno.test("the job behaves exactly one way with no telemetry, and that way is th
   assertEquals(observation, EXPECTED);
 });
 
-Deno.test("AC1: with the exporter disabled, execution and exact-once settlement are unchanged and nothing is queued", async () => {
+test("AC1: with the exporter disabled, execution and exact-once settlement are unchanged and nothing is queued", async () => {
   const telemetry = createServerTelemetry();
   const { observation } = await observe(telemetry, "ac1-disabled");
   assertEquals(observation, EXPECTED);
@@ -285,7 +286,7 @@ Deno.test("AC1: with the exporter disabled, execution and exact-once settlement 
   await telemetry.close(100);
 });
 
-Deno.test("AC1: with a sink that never answers and a full queue, execution and exact-once settlement are unchanged and the queue stays bounded", async () => {
+test("AC1: with a sink that never answers and a full queue, execution and exact-once settlement are unchanged and the queue stays bounded", async () => {
   const telemetry = createServerTelemetry({
     send: () => new Promise(() => {}),
   });
@@ -339,7 +340,7 @@ Deno.test("AC1: with a sink that never answers and a full queue, execution and e
   );
 });
 
-Deno.test("AC1: with a sink that throws or rejects, execution and exact-once settlement are unchanged", async () => {
+test("AC1: with a sink that throws or rejects, execution and exact-once settlement are unchanged", async () => {
   for (
     const [name, send] of [
       ["throws", () => {
@@ -361,7 +362,7 @@ Deno.test("AC1: with a sink that throws or rejects, execution and exact-once set
   }
 });
 
-Deno.test("AC1: with a telemetry that itself throws, rejects or hangs when told, the routes still answer and settle once", async () => {
+test("AC1: with a telemetry that itself throws, rejects or hangs when told, the routes still answer and settle once", async () => {
   for (
     const [name, telemetry] of [
       // Each of these is forced past the port's type on purpose: since #247 the
@@ -398,7 +399,7 @@ Deno.test("AC1: with a telemetry that itself throws, rejects or hangs when told,
   }
 });
 
-Deno.test("what a healthy sink receives: four events, ids and a closed outcome, once each despite replays, and no token", async () => {
+test("what a healthy sink receives: four events, ids and a closed outcome, once each despite replays, and no token", async () => {
   const sent: TelemetryRecord[] = [];
   const exporter = createServerTelemetry({
     send: (batch) => {
@@ -488,7 +489,7 @@ Deno.test("what a healthy sink receives: four events, ids and a closed outcome, 
   }
 });
 
-Deno.test("a job that completes with no usage tells telemetry it completed, and nothing about usage or a renewal", async () => {
+test("a job that completes with no usage tells telemetry it completed, and nothing about usage or a renewal", async () => {
   const sent: TelemetryRecord[] = [];
   const telemetry = createServerTelemetry({
     send: (batch) => {

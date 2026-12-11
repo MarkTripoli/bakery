@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import type { ActionContext } from "../../packages/contracts/src/action-registry.ts";
 import { TaskImplementedAction } from "../../packages/contracts/src/implemented-actions.ts";
 import { createWorkTaskHandlers } from "../../apps/server/src/modules/work/index.ts";
@@ -49,7 +50,7 @@ function contextFor(
   };
 }
 
-Deno.test("a run projects the base its first completed harness step started from", async () => {
+test("a run projects the base its first completed harness step started from", async () => {
   const fixture = await openOutboxTestFixture();
   const owner: Database = fixture.owner;
   const organizationId = fixture.organizationId;
@@ -300,7 +301,7 @@ type BlockingView = {
   }[];
 };
 
-Deno.test("#57 a blocked run serves its reason and the unfinished tasks it waits on", async () => {
+test("#57 a blocked run serves its reason and the unfinished tasks it waits on", async () => {
   const fixture = await openOutboxTestFixture();
   const owner: Database = fixture.owner;
   const organizationId = fixture.organizationId;

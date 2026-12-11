@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import { withPgTransaction } from "../../apps/server/src/platform/database.ts";
 import { authTestOrigin } from "../helpers/auth.ts";
 import { seedOrganization } from "../helpers/coordinator-turns.ts";
@@ -37,7 +38,7 @@ const sleep = (ms: number) =>
 
 const CONTENDERS = 16;
 
-Deno.test("AC1: sixteen admissions racing for one installation cap never hold more than the cap", async () => {
+test("AC1: sixteen admissions racing for one installation cap never hold more than the cap", async () => {
   const fixture = await openWorkerFixture();
   const database = fixture.pgDatabase;
   let second: WorkerScope | undefined;
@@ -87,7 +88,7 @@ Deno.test("AC1: sixteen admissions racing for one installation cap never hold mo
   }
 });
 
-Deno.test("AC1: eight concurrent publishes of one draft make exactly one immutable version", () =>
+test("AC1: eight concurrent publishes of one draft make exactly one immutable version", () =>
   withFixture(async (fixture) => {
     const owner = await seedOrganization(fixture, "publish-race", {
       role: "admin",
@@ -132,7 +133,7 @@ Deno.test("AC1: eight concurrent publishes of one draft make exactly one immutab
     );
   }));
 
-Deno.test("AC1: a demotion that commits while a write is in flight is never outrun by that write", () =>
+test("AC1: a demotion that commits while a write is in flight is never outrun by that write", () =>
   withFixture(async (fixture) => {
     const owner = await seedOrganization(fixture, "demote-race", {
       role: "admin",
@@ -206,7 +207,7 @@ Deno.test("AC1: a demotion that commits while a write is in flight is never outr
     await after.body?.cancel();
   }));
 
-Deno.test("AC1: two admins demoting each other at once get a clean answer, never a server fault", () =>
+test("AC1: two admins demoting each other at once get a clean answer, never a server fault", () =>
   withFixture(async (fixture) => {
     const database = fixture.pgDatabase;
     const keeper = await seedOrganization(fixture, "mutual-keeper", {
@@ -284,7 +285,7 @@ Deno.test("AC1: two admins demoting each other at once get a clean answer, never
     }
   }));
 
-Deno.test("AC2: a flooded organization's queue never delays another organization's claim", async () => {
+test("AC2: a flooded organization's queue never delays another organization's claim", async () => {
   const fixture = await openWorkerFixture();
   const database = fixture.pgDatabase;
   let quiet: WorkerScope | undefined;
@@ -366,7 +367,7 @@ Deno.test("AC2: a flooded organization's queue never delays another organization
   }
 });
 
-Deno.test("AC2: oversized bodies from a hostile tenant are refused at the cap while healthy writes proceed", () =>
+test("AC2: oversized bodies from a hostile tenant are refused at the cap while healthy writes proceed", () =>
   withFixture(async (fixture) => {
     const hostile = await seedOrganization(fixture, "flood-hostile", {
       role: "admin",

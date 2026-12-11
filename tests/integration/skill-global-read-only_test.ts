@@ -1,13 +1,9 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import { authTestOrigin } from "../helpers/auth.ts";
 import { openPersonalSkillFixture } from "../helpers/private-skill-fixture.ts";
 
-/**
- * Issue 42 AC2: a skill that comes with Bakery (Global) is read-only to every
- * administrator. A rename, a switch-off and a draft are each refused with the
- * same named reason, and the skill keeps its scope, name and state.
- */
-Deno.test("a Global skill refuses mutation and disable, even from an administrator, and keeps its provenance", async () => {
+test("a Global skill refuses mutation and disable, even from an administrator, and keeps its provenance", async () => {
   const f = await openPersonalSkillFixture();
   try {
     const call = (

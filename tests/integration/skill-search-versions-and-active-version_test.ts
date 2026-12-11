@@ -4,7 +4,8 @@
  * versions, and putting an older published version in use without moving any
  * workflow pin.
  */
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import { canonicalJson } from "../../apps/server/src/platform/canonical-json.ts";
 import { authTestOrigin } from "../helpers/auth.ts";
 import { openPersonalSkillFixture } from "../helpers/private-skill-fixture.ts";
@@ -95,7 +96,7 @@ async function json<T>(response: Response, status = 200): Promise<T> {
   return await response.json() as T;
 }
 
-Deno.test("skills.list finds skills by name, and its cursor belongs to that search", async () => {
+test("skills.list finds skills by name, and its cursor belongs to that search", async () => {
   const f = await openPersonalSkillFixture();
   try {
     for (
@@ -145,7 +146,7 @@ Deno.test("skills.list finds skills by name, and its cursor belongs to that sear
   }
 });
 
-Deno.test("a skill's description is kept and returned by get and list", async () => {
+test("a skill's description is kept and returned by get and list", async () => {
   const f = await openPersonalSkillFixture();
   try {
     const skill = await json<Skill>(
@@ -179,7 +180,7 @@ Deno.test("a skill's description is kept and returned by get and list", async ()
   }
 });
 
-Deno.test("a skill's versions are listed newest first, to whoever can see the skill", async () => {
+test("a skill's versions are listed newest first, to whoever can see the skill", async () => {
   const root = await Deno.makeTempDir({ prefix: "bakery-74-versions-" });
   const f = await openPersonalSkillFixture({ skillFileRoot: root });
   try {
@@ -235,7 +236,7 @@ Deno.test("a skill's versions are listed newest first, to whoever can see the sk
   }
 });
 
-Deno.test("an older published version can be put in use, explicitly and once, and no workflow pin moves", async () => {
+test("an older published version can be put in use, explicitly and once, and no workflow pin moves", async () => {
   const root = await Deno.makeTempDir({ prefix: "bakery-74-active-" });
   const f = await openPersonalSkillFixture({ skillFileRoot: root });
   try {

@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import { call } from "../helpers/installation-settings.ts";
 import {
   connectionsPath,
@@ -67,7 +68,7 @@ async function storedSecret(
   return secretId;
 }
 
-Deno.test("an Admin creates, lists, renames, disables and archives an export destination", async () => {
+test("an Admin creates, lists, renames, disables and archives an export destination", async () => {
   await withFixture(async (f) => {
     const { connectionId } = await pendingConnection(f);
     const path = `${connectionsPath}/${connectionId}/destinations`;
@@ -189,7 +190,7 @@ Deno.test("an Admin creates, lists, renames, disables and archives an export des
   });
 });
 
-Deno.test("a destination address that is not a fixed public https endpoint is refused", async () => {
+test("a destination address that is not a fixed public https endpoint is refused", async () => {
   await withFixture(async (f) => {
     const { connectionId } = await pendingConnection(f);
     const path = `${connectionsPath}/${connectionId}/destinations`;
@@ -231,7 +232,7 @@ Deno.test("a destination address that is not a fixed public https endpoint is re
   });
 });
 
-Deno.test("a removed connection takes no new destination", async () => {
+test("a removed connection takes no new destination", async () => {
   await withFixture(async (f) => {
     const { connectionId } = await pendingConnection(f);
     const secretId = await storedSecret(f, f.organizationId);
@@ -260,7 +261,7 @@ Deno.test("a removed connection takes no new destination", async () => {
   });
 });
 
-Deno.test("a revoked or expired secret cannot back a new destination", async () => {
+test("a revoked or expired secret cannot back a new destination", async () => {
   await withFixture(async (f) => {
     const { connectionId } = await pendingConnection(f);
     const path = `${connectionsPath}/${connectionId}/destinations`;
@@ -304,7 +305,7 @@ Deno.test("a revoked or expired secret cannot back a new destination", async () 
   });
 });
 
-Deno.test("only a signing secret can back a destination", async () => {
+test("only a signing secret can back a destination", async () => {
   await withFixture(async (f) => {
     const { connectionId } = await pendingConnection(f);
     const path = `${connectionsPath}/${connectionId}/destinations`;
@@ -337,7 +338,7 @@ Deno.test("only a signing secret can back a destination", async () => {
   });
 });
 
-Deno.test("another organization's secret or connection cannot back a destination", async () => {
+test("another organization's secret or connection cannot back a destination", async () => {
   await withFixture(async (f) => {
     const { connectionId } = await pendingConnection(f);
     const path = `${connectionsPath}/${connectionId}/destinations`;

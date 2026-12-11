@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import { withWorkerFixture } from "../helpers/worker-execution/scenarios.ts";
 import { withPgTransaction } from "@bakery/persistence/postgres";
 import { recordAttempt } from "../../apps/server/src/modules/evaluations/store.ts";
@@ -93,7 +94,7 @@ async function scoreJobs(fixture: Fixture, batchId: unknown) {
   return found.rows;
 }
 
-Deno.test("a funded run sends each candidate model result to one billed evaluation.score job and settles from its attempts", () =>
+test("a funded run sends each candidate model result to one billed evaluation.score job and settles from its attempts", () =>
   withWorkerFixture(async (fixture) => {
     const { w, batch, score } = await fundedBatch(fixture, "1");
     await score();
@@ -164,7 +165,7 @@ Deno.test("a funded run sends each candidate model result to one billed evaluati
     assertEquals(run.rows.map((r) => r.status), ["completed"]);
   }));
 
-Deno.test("a model result the run budget cannot cover is an error with the refusal, and no job is queued", () =>
+test("a model result the run budget cannot cover is an error with the refusal, and no job is queued", () =>
   withWorkerFixture(async (fixture) => {
     const { w, batch, score } = await fundedBatch(fixture, "0.05");
     await score();
@@ -184,7 +185,7 @@ Deno.test("a model result the run budget cannot cover is an error with the refus
     assertEquals(await scoreJobs(fixture, batch.id), []);
   }));
 
-Deno.test("without a usable budget policy a model result is still skipped, never sent unbilled", () =>
+test("without a usable budget policy a model result is still skipped, never sent unbilled", () =>
   withWorkerFixture(async (fixture) => {
     const { w, batch } = await fundedBatch(fixture, "1");
     await scoreEvaluationBatch(fixture.pgDatabase, {
@@ -198,7 +199,7 @@ Deno.test("without a usable budget policy a model result is still skipped, never
     assertEquals(await scoreJobs(fixture, batch.id), []);
   }));
 
-Deno.test("a present but unusable budget policy also leaves a model result skipped, never sent unbilled", () =>
+test("a present but unusable budget policy also leaves a model result skipped, never sent unbilled", () =>
   withWorkerFixture(async (fixture) => {
     const { w, batch } = await fundedBatch(fixture, "1");
     await scoreEvaluationBatch(
@@ -219,7 +220,7 @@ Deno.test("a present but unusable budget policy also leaves a model result skipp
     assertEquals(await scoreJobs(fixture, batch.id), []);
   }));
 
-Deno.test("without spend limits a model scorer with no billing is queued unfunded and names its model", () =>
+test("without spend limits a model scorer with no billing is queued unfunded and names its model", () =>
   withWorkerFixture(async (fixture) => {
     const w = await world(fixture);
     const agentVersionId = await billedScorerAgent(fixture);

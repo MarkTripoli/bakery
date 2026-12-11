@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import { openAuthFixture } from "../helpers/auth.ts";
 import { cleanupSeededOrganizations } from "../helpers/coordinator-turns.ts";
 import {
@@ -114,7 +115,7 @@ const entryCount = async (fixture: Fixture, seed: Seed) =>
     )).rows[0].n,
   );
 
-Deno.test("AC: the default layout is made once and repeating it changes nothing", () =>
+test("AC: the default layout is made once and repeating it changes nothing", () =>
   withFixture(async (fixture) => {
     const seed = await seedOrganization(fixture, "tree-default");
     const first = await ensureOrganizationTree(
@@ -159,7 +160,7 @@ Deno.test("AC: the default layout is made once and repeating it changes nothing"
     assert(policies.rows.every((row) => row.kind === "folder"));
   }));
 
-Deno.test("AC: an existing artifact appears under its work item and no data moves", () =>
+test("AC: an existing artifact appears under its work item and no data moves", () =>
   withFixture(async (fixture) => {
     const seed = await seedOrganization(fixture, "tree-project");
     const taskId = await seedTask(fixture, seed);
@@ -222,7 +223,7 @@ Deno.test("AC: an existing artifact appears under its work item and no data move
     assertEquals(await entryCount(fixture, seed), count);
   }));
 
-Deno.test("AC: two artifacts whose names collide are both kept", () =>
+test("AC: two artifacts whose names collide are both kept", () =>
   withFixture(async (fixture) => {
     const seed = await seedOrganization(fixture, "tree-collide");
     const taskId = await seedTask(fixture, seed);
@@ -245,7 +246,7 @@ Deno.test("AC: two artifacts whose names collide are both kept", () =>
     assertEquals(names, ["Plan.md", "plan.MD (design)"]);
   }));
 
-Deno.test("AC: the backfill projects every existing artifact once and touches no artifact data", () =>
+test("AC: the backfill projects every existing artifact once and touches no artifact data", () =>
   withFixture(async (fixture) => {
     const seed = await seedOrganization(fixture, "tree-backfill");
     const taskId = await seedTask(fixture, seed);
@@ -285,7 +286,7 @@ Deno.test("AC: the backfill projects every existing artifact once and touches no
     }
   }));
 
-Deno.test("AC: a path resolves to an entry, and a pin names the version, not the path", () =>
+test("AC: a path resolves to an entry, and a pin names the version, not the path", () =>
   withFixture(async (fixture) => {
     const seed = await seedOrganization(fixture, "tree-pin");
     const taskId = await seedTask(fixture, seed);
@@ -347,7 +348,7 @@ Deno.test("AC: a path resolves to an entry, and a pin names the version, not the
     );
   }));
 
-Deno.test("AC: a path never resolves another organization's entry", () =>
+test("AC: a path never resolves another organization's entry", () =>
   withFixture(async (fixture) => {
     const mine = await seedOrganization(fixture, "tree-mine");
     const theirs = await seedOrganization(fixture, "tree-theirs");
@@ -390,7 +391,7 @@ Deno.test("AC: a path never resolves another organization's entry", () =>
     );
   }));
 
-Deno.test("AC: a path-like artifact name becomes nested folders and resolves by that path", () =>
+test("AC: a path-like artifact name becomes nested folders and resolves by that path", () =>
   withFixture(async (fixture) => {
     const seed = await seedOrganization(fixture, "tree-pathlike");
     const taskId = await seedTask(fixture, seed);
@@ -425,7 +426,7 @@ Deno.test("AC: a path-like artifact name becomes nested folders and resolves by 
     ]);
   }));
 
-Deno.test("AC: a name the tree refuses is made safe and kept, never failing the write it rides on", () =>
+test("AC: a name the tree refuses is made safe and kept, never failing the write it rides on", () =>
   withFixture(async (fixture) => {
     const seed = await seedOrganization(fixture, "tree-odd-names");
     const taskId = await seedTask(fixture, seed);
@@ -460,7 +461,7 @@ Deno.test("AC: a name the tree refuses is made safe and kept, never failing the 
     assertEquals(files, odd.length);
   }));
 
-Deno.test("AC: renaming an application and reusing its old slug never fails an artifact write", () =>
+test("AC: renaming an application and reusing its old slug never fails an artifact write", () =>
   withFixture(async (fixture) => {
     const seed = await seedOrganization(fixture, "tree-slug-reuse");
     const taskA = await seedTask(fixture, seed);

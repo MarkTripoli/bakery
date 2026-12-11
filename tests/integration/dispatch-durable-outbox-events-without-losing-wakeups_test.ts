@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import { createOutboxDispatcher } from "../../apps/server/src/platform/outbox-dispatcher.ts";
 import {
   createInngestEventClient,
@@ -9,7 +10,7 @@ import {
   openOutboxTestFixture,
 } from "../helpers/outbox-fixture.ts";
 
-Deno.test("outbox dispatcher leases, retries, and terminally classifies deliveries", async () => {
+test("outbox dispatcher leases, retries, and terminally classifies deliveries", async () => {
   const fixture = await openOutboxTestFixture();
   const { owner, appPg, organizationId } = fixture;
   const received: EngineEvent[] = [];

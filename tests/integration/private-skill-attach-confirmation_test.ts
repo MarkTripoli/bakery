@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import { createSuperuser } from "../../apps/server/src/modules/auth/index.ts";
 import {
   authRequest,
@@ -15,7 +16,7 @@ function versionId(): string {
   return `00000000-0000-8000-8000-${crypto.randomUUID().slice(-12)}`;
 }
 
-Deno.test("attaching a personal skill to a shared workflow needs its owner's confirmation", async () => {
+test("attaching a personal skill to a shared workflow needs its owner's confirmation", async () => {
   const fixture = await openAuthFixture();
   const suffix = crypto.randomUUID();
   const ownerEmail = `attach-owner-${suffix}@example.test`;

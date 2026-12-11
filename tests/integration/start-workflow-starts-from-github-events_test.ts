@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import {
   AutomationRouteCode,
   processAutomationRoute,
@@ -63,7 +64,7 @@ const pullRequestStart = (filter: Record<string, unknown> = {}) => ({
   on: { kind: "event", eventKind: "change_request.updated", filter },
 });
 
-Deno.test("a live workflow start earns the route, and the consumer records its firing once with the route", () =>
+test("a live workflow start earns the route, and the consumer records its firing once with the route", () =>
   withFixture(async (f) => {
     const r = await enabledReceiver(f);
     const task = await seedTaskAndRepository(f, r.resource);

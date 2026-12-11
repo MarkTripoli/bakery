@@ -2,7 +2,8 @@
  * #64 E4: who took each re-enable step, which restore the read answers, and the
  * public status read without a session (from QA's #863 probes PA-PD).
  */
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import {
   type BackupSettingsFixture,
   openBackupSettingsFixture,
@@ -58,7 +59,7 @@ const status = async (o: BackupSettingsFixture) =>
     new Request(`${authTestOrigin}/v1/installation/status`),
   )).json()) as { bootstrapped: boolean; restoreHeld: boolean };
 
-Deno.test("each step names the person who took THAT step (two administrators)", () =>
+test("each step names the person who took THAT step (two administrators)", () =>
   withF(async (o) => {
     await seed(o, NAME, "2026-11-21T03:00:00Z", false);
     const g = await grant(o.f);
@@ -78,7 +79,7 @@ Deno.test("each step names the person who took THAT step (two administrators)", 
     assertEquals(rec.workersEnabledBy?.principalId, o.f.adminId, "workers");
   }));
 
-Deno.test("public status, no cookie: held then released", () =>
+test("public status, no cookie: held then released", () =>
   withF(async (o) => {
     assertEquals((await status(o)).restoreHeld, false);
     await seed(o, NAME, "2026-11-21T03:00:00Z", false);
@@ -90,7 +91,7 @@ Deno.test("public status, no cookie: held then released", () =>
     assertEquals((await status(o)).restoreHeld, false);
   }));
 
-Deno.test("the read answers the NEWEST restore, released or held", () =>
+test("the read answers the NEWEST restore, released or held", () =>
   withF(async (o) => {
     await seed(o, "20260101T000000Z-aaaaaaaa", "2026-01-01T00:00:00Z", true);
     const newest = await seed(
@@ -111,7 +112,7 @@ Deno.test("the read answers the NEWEST restore, released or held", () =>
     assertEquals((await status(o)).restoreHeld, false);
   }));
 
-Deno.test("step actor is stable when the actor later renames; step taken by a non-admin is refused", () =>
+test("step actor is stable when the actor later renames; step taken by a non-admin is refused", () =>
   withF(async (o) => {
     await seed(o, NAME, "2026-11-21T03:00:00Z", false);
     const refused = await take(o, "intake", o.f.developerCookie);

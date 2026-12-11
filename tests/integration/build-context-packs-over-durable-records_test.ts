@@ -7,7 +7,8 @@
  * never read.
  */
 
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import { retentionFixture } from "../helpers/artifact-retention.ts";
 import { mintToken } from "../helpers/access-tokens.ts";
 import {
@@ -69,7 +70,7 @@ async function json(response: Response): Promise<Json> {
   return await response.json() as Json;
 }
 
-Deno.test("a signed-in member builds a pack over a real artifact version", async () => {
+test("a signed-in member builds a pack over a real artifact version", async () => {
   const fixture = await retentionFixture();
   try {
     const response = await buildPack(fixture, [
@@ -101,7 +102,7 @@ Deno.test("a signed-in member builds a pack over a real artifact version", async
   }
 });
 
-Deno.test("an anonymous call and an access token are refused, and nothing is built", async () => {
+test("an anonymous call and an access token are refused, and nothing is built", async () => {
   const fixture = await retentionFixture();
   try {
     const candidates = [artifactCandidate("evidence", fixture.versionId)];
@@ -128,7 +129,7 @@ Deno.test("an anonymous call and an access token are refused, and nothing is bui
   }
 });
 
-Deno.test("another organization's version and a missing one are omitted as not found, and the rest still builds", async () => {
+test("another organization's version and a missing one are omitted as not found, and the rest still builds", async () => {
   const fixture = await retentionFixture();
   const foreign = await createWorkerScope(fixture, "pack-14", fixture);
   try {

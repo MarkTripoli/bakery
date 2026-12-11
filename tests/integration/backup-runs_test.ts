@@ -1,4 +1,5 @@
-import { assert, assertEquals, assertNotEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals, assertNotEquals } from "../helpers/assert.ts";
 import {
   call,
   openInstallationFixture,
@@ -129,7 +130,7 @@ async function open() {
 
 const problem = async (response: Response) => await response.json() as Problem;
 
-Deno.test("asking for a backup queues one request, and only an installation administrator may ask", async () => {
+test("asking for a backup queues one request, and only an installation administrator may ask", async () => {
   const o = await open();
   try {
     const refused = await call(
@@ -192,7 +193,7 @@ Deno.test("asking for a backup queues one request, and only an installation admi
   }
 });
 
-Deno.test("the list is newest first, keyset paged, and never shows a lease", async () => {
+test("the list is newest first, keyset paged, and never shows a lease", async () => {
   const o = await open();
   try {
     for (let minute = 0; minute < 5; minute++) {
@@ -238,7 +239,7 @@ Deno.test("the list is newest first, keyset paged, and never shows a lease", asy
   }
 });
 
-Deno.test("the runner credential is shown once, rotates, and only its hash is stored", async () => {
+test("the runner credential is shown once, rotates, and only its hash is stored", async () => {
   const o = await open();
   try {
     assertEquals((await o.status()).runnerConfigured, false);
@@ -292,7 +293,7 @@ Deno.test("the runner credential is shown once, rotates, and only its hash is st
   }
 });
 
-Deno.test("a claim holds one run with a lease; a live lease blocks a second claim; a lapsed one is taken over", async () => {
+test("a claim holds one run with a lease; a live lease blocks a second claim; a lapsed one is taken over", async () => {
   const o = await open();
   try {
     const { credential } = await o.issue();
@@ -342,7 +343,7 @@ Deno.test("a claim holds one run with a lease; a live lease blocks a second clai
   }
 });
 
-Deno.test("reports apply in sequence, replay exactly, and refuse gaps and changed bodies", async () => {
+test("reports apply in sequence, replay exactly, and refuse gaps and changed bodies", async () => {
   const o = await open();
   try {
     const { credential } = await o.issue();
@@ -434,7 +435,7 @@ Deno.test("reports apply in sequence, replay exactly, and refuse gaps and change
   }
 });
 
-Deno.test("a failed report keeps the cause and makes the installation not protected", async () => {
+test("a failed report keeps the cause and makes the installation not protected", async () => {
   const o = await open();
   try {
     const { credential } = await o.issue();
@@ -473,7 +474,7 @@ Deno.test("a failed report keeps the cause and makes the installation not protec
   }
 });
 
-Deno.test("two runners claiming at once get one run, and two asks queue one request", async () => {
+test("two runners claiming at once get one run, and two asks queue one request", async () => {
   const o = await open();
   try {
     const { credential } = await o.issue();
@@ -494,7 +495,7 @@ Deno.test("two runners claiming at once get one run, and two asks queue one requ
   }
 });
 
-Deno.test("the database itself refuses a second active or a second waiting run", async () => {
+test("the database itself refuses a second active or a second waiting run", async () => {
   const o = await open();
   try {
     await o.f.pgDatabase.query(
@@ -526,7 +527,7 @@ Deno.test("the database itself refuses a second active or a second waiting run",
   }
 });
 
-Deno.test("a completed report may name why the off-site copy failed: accepted, shown as not_copied, replayed exactly, and superseded by a later full backup", async () => {
+test("a completed report may name why the off-site copy failed: accepted, shown as not_copied, replayed exactly, and superseded by a later full backup", async () => {
   const o = await open();
   try {
     const { credential } = await o.issue();

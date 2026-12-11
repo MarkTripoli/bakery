@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import { canonicalJson } from "../../apps/server/src/platform/canonical-json.ts";
 import {
   deriveSkillVersionId,
@@ -13,7 +14,7 @@ import {
 } from "../helpers/local-skill-publication.ts";
 import { authTestOrigin } from "../helpers/auth.ts";
 
-Deno.test("clean tenant creates, publishes, and reads exact local skill bytes and metadata", async () => {
+test("clean tenant creates, publishes, and reads exact local skill bytes and metadata", async () => {
   const root = await Deno.makeTempDir({
     prefix: "bakery-277-phase3-integration-",
   });
@@ -255,7 +256,7 @@ Deno.test("clean tenant creates, publishes, and reads exact local skill bytes an
   }
 });
 
-Deno.test("publication route owns the encoded, decoded, manifest, and file-count bounds", async () => {
+test("publication route owns the encoded, decoded, manifest, and file-count bounds", async () => {
   const root = await Deno.makeTempDir({ prefix: "bakery-277-phase3-limits-" });
   let context:
     | Awaited<ReturnType<typeof openPublicationTestContext>>
@@ -349,7 +350,7 @@ Deno.test("publication route owns the encoded, decoded, manifest, and file-count
   }
 });
 
-Deno.test("publication API rejects full Unicode case-fold path collisions", async () => {
+test("publication API rejects full Unicode case-fold path collisions", async () => {
   const root = await Deno.makeTempDir({ prefix: "bakery-277-case-fold-" });
   let context:
     | Awaited<ReturnType<typeof openPublicationTestContext>>

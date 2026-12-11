@@ -12,7 +12,8 @@
  * The subject is an inline storage version on purpose: that is the arm whose
  * purge filter was wrong, and it is the arm a small file actually takes.
  */
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import { readRuntimeConfig } from "@bakery/config";
 import { withWorkerFixture } from "../helpers/worker-execution/scenarios.ts";
 import { forgetSandboxPreflight } from "../../apps/server/src/modules/knowledge/probe.ts";
@@ -53,7 +54,7 @@ function put(fixture: Fixture, path: string, content: string) {
   );
 }
 
-Deno.test("one tick answers a real inline version and clears its request", () =>
+test("one tick answers a real inline version and clears its request", () =>
   withWorkerFixture(async (fixture) => {
     const response = await put(fixture, "/shared/ticked.txt", "tick me");
     assertEquals(response.status, 200);
@@ -167,17 +168,7 @@ Deno.test("one tick answers a real inline version and clears its request", () =>
     }
   }));
 
-/**
- * The class qa3 found on mini1: the runner wrote answers nothing could read.
- *
- * The three subject kinds are keyed differently -- a blob, a storage version, an
- * artifact version -- and each `/probe` route resolved only the first. The tick
- * stored three answers and every read came back null, so the facts line stayed empty
- * for every inline file and every store-less artifact version while the database
- * held the answer. A test that stops at the stored row cannot see that, so this one
- * asks the same routes the app asks, once per subject kind.
- */
-Deno.test("a tick's answer is readable through the probe route for all three subjects", async () => {
+test("a tick's answer is readable through the probe route for all three subjects", async () => {
   const skillFileRoot = await Deno.makeTempDir();
   // The app and the task must share one store, or the upload writes bytes the
   // runner cannot read and the blob arm fails for the wrong reason.
@@ -404,17 +395,7 @@ async function seedInlineArtifact(fixture: Fixture) {
   return { versionId: version.rows[0].id };
 }
 
-/**
- * The class the #759 reviewer found: a retry ceiling that resets itself.
- *
- * An abandoned request used to be deleted, and a deleted request is
- * indistinguishable from a subject that was never asked, so the next tick's
- * backfill queued it again with `attempts = 0`. A subject nobody can answer was
- * therefore probed five times per tick, for ever, and a page of such subjects
- * starved every version behind it. This runs the real ticks and asserts the
- * ceiling holds across them, which a stubbed database cannot show.
- */
-Deno.test("a subject that fails five times is not queued again by the next tick", () =>
+test("a subject that fails five times is not queued again by the next tick", () =>
   withWorkerFixture(async (fixture) => {
     const response = await put(
       fixture,

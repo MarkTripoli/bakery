@@ -1,4 +1,10 @@
-import { assert, assertEquals, assertExists, assertRejects } from "@std/assert";
+import { test } from "node:test";
+import {
+  assert,
+  assertEquals,
+  assertExists,
+  assertRejects,
+} from "../helpers/assert.ts";
 import { StandardError } from "../../packages/contracts/src/http.ts";
 import type { PgDatabase } from "../../apps/server/src/platform/database.ts";
 import { withPgTransaction } from "../../apps/server/src/platform/database.ts";
@@ -425,7 +431,7 @@ async function runControl(
   );
 }
 
-Deno.test("real model admission and worker receipts preserve exact paired accounting", async () => {
+test("real model admission and worker receipts preserve exact paired accounting", async () => {
   const fixture = await openWorkerFixture();
   const database = fixture.pgDatabase;
   await seedProviderPricingSnapshot(database);
@@ -1503,7 +1509,7 @@ Deno.test("real model admission and worker receipts preserve exact paired accoun
   }
 });
 
-Deno.test("authenticated claims release only their own never-dispatched model holds", async () => {
+test("authenticated claims release only their own never-dispatched model holds", async () => {
   const fixture = await openWorkerFixture();
   const database = fixture.pgDatabase;
   try {
@@ -1753,7 +1759,7 @@ Deno.test("authenticated claims release only their own never-dispatched model ho
   }
 });
 
-Deno.test("scheduled reconciliation settles a bound receipt without worker usage", async () => {
+test("scheduled reconciliation settles a bound receipt without worker usage", async () => {
   const fixture = await openWorkerFixture();
   const database = fixture.pgDatabase;
   await seedProviderPricingSnapshot(database);
@@ -1907,7 +1913,7 @@ async function canceledAfterDispatch(
   return { database, run };
 }
 
-Deno.test("a canceled job's dispatched call is settled from its receipt, not released", async () => {
+test("a canceled job's dispatched call is settled from its receipt, not released", async () => {
   const fixture = await openWorkerFixture();
   try {
     const { database, run } = await canceledAfterDispatch(
@@ -1932,7 +1938,7 @@ Deno.test("a canceled job's dispatched call is settled from its receipt, not rel
   }
 });
 
-Deno.test("a canceled job's dispatched call with no receipt stays reserved: money may be owed", async () => {
+test("a canceled job's dispatched call with no receipt stays reserved: money may be owed", async () => {
   const fixture = await openWorkerFixture();
   try {
     const { database, run } = await canceledAfterDispatch(
@@ -1957,7 +1963,7 @@ Deno.test("a canceled job's dispatched call with no receipt stays reserved: mone
   }
 });
 
-Deno.test("a retryable fault that reports usage stays terminal and settles the budget", async () => {
+test("a retryable fault that reports usage stays terminal and settles the budget", async () => {
   const fixture = await openWorkerFixture();
   const database = fixture.pgDatabase;
   await seedProviderPricingSnapshot(database);
@@ -1997,7 +2003,7 @@ Deno.test("a retryable fault that reports usage stays terminal and settles the b
   }
 });
 
-Deno.test("a live external effect keeps a bound receipt unsettled until the effect fails", async () => {
+test("a live external effect keeps a bound receipt unsettled until the effect fails", async () => {
   const fixture = await openWorkerFixture();
   const database = fixture.pgDatabase;
   await seedProviderPricingSnapshot(database);

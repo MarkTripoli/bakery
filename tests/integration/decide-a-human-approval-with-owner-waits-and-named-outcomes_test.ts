@@ -1,4 +1,5 @@
-import { assert, assertEquals, assertRejects } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals, assertRejects } from "../helpers/assert.ts";
 import { StandardError } from "../../packages/contracts/src/http.ts";
 import type { PgTransactionClient } from "../../apps/server/src/platform/database.ts";
 import { loopElapsedMs } from "../../apps/server/src/modules/delivery/review-store.ts";
@@ -90,7 +91,7 @@ async function appendCounts(
   };
 }
 
-Deno.test("AC1: an approval step records its wait and asks the workflow owner", async () => {
+test("AC1: an approval step records its wait and asks the workflow owner", async () => {
   await withWorkerFixture(async (fixture) => {
     const run = await seedRun(fixture, fixture.principalId);
     const asked = await requestHumanApproval(run.client, {
@@ -116,7 +117,7 @@ Deno.test("AC1: an approval step records its wait and asks the workflow owner", 
   });
 });
 
-Deno.test("AC1: no owner is refused by name and writes nothing", async () => {
+test("AC1: no owner is refused by name and writes nothing", async () => {
   await withWorkerFixture(async (fixture) => {
     const run = await seedRun(fixture, null);
     const before = await appendCounts(run.client, fixture.organizationId);
@@ -148,7 +149,7 @@ Deno.test("AC1: no owner is refused by name and writes nothing", async () => {
   });
 });
 
-Deno.test("AC2: approving continues the run, records the ledger and closes the wait", async () => {
+test("AC2: approving continues the run, records the ledger and closes the wait", async () => {
   await withWorkerFixture(async (fixture) => {
     const run = await seedRun(fixture, fixture.principalId);
     const asked = await requestHumanApproval(run.client, {
@@ -195,7 +196,7 @@ Deno.test("AC2: approving continues the run, records the ledger and closes the w
   });
 });
 
-Deno.test("AC2: reject and request changes end the run with different names", async () => {
+test("AC2: reject and request changes end the run with different names", async () => {
   for (
     const [decision, expected] of [
       ["reject", REJECTED_OUTCOME],
@@ -237,7 +238,7 @@ Deno.test("AC2: reject and request changes end the run with different names", as
   }
 });
 
-Deno.test("AC2: a replayed decision is a conflict and appends nothing", async () => {
+test("AC2: a replayed decision is a conflict and appends nothing", async () => {
   await withWorkerFixture(async (fixture) => {
     const run = await seedRun(fixture, fixture.principalId);
     const asked = await requestHumanApproval(run.client, {
@@ -310,7 +311,7 @@ Deno.test("AC2: a replayed decision is a conflict and appends nothing", async ()
   });
 });
 
-Deno.test("AC3: an expiry ends the run as approval_expired and records it", async () => {
+test("AC3: an expiry ends the run as approval_expired and records it", async () => {
   await withWorkerFixture(async (fixture) => {
     const run = await seedRun(fixture, fixture.principalId);
     const asked = await requestHumanApproval(run.client, {
@@ -371,7 +372,7 @@ Deno.test("AC3: an expiry ends the run as approval_expired and records it", asyn
   });
 });
 
-Deno.test("AC3: the active clock excludes the wait while wall time includes it", async () => {
+test("AC3: the active clock excludes the wait while wall time includes it", async () => {
   await withWorkerFixture(async (fixture) => {
     const run = await seedRun(fixture, fixture.principalId);
     // A review cycle is what the loop's wall clock measures from, so the test
@@ -462,7 +463,7 @@ Deno.test("AC3: the active clock excludes the wait while wall time includes it",
   });
 });
 
-Deno.test("AC4: workflow.stop writes its own named outcome with a reason", async () => {
+test("AC4: workflow.stop writes its own named outcome with a reason", async () => {
   await withWorkerFixture(async (fixture) => {
     const run = await seedRun(fixture, fixture.principalId);
     await stopRun(run.client, {
@@ -498,7 +499,7 @@ Deno.test("AC4: workflow.stop writes its own named outcome with a reason", async
   });
 });
 
-Deno.test("tenancy: a foreign approval id answers identically to an invented one", async () => {
+test("tenancy: a foreign approval id answers identically to an invented one", async () => {
   await withWorkerFixture(async (fixture) => {
     const run = await seedRun(fixture, fixture.principalId);
     const asked = await requestHumanApproval(run.client, {
@@ -547,7 +548,7 @@ Deno.test("tenancy: a foreign approval id answers identically to an invented one
   });
 });
 
-Deno.test("AC6: a foreign organization cannot decide, expire or stop the run", async () => {
+test("AC6: a foreign organization cannot decide, expire or stop the run", async () => {
   await withWorkerFixture(async (fixture) => {
     const run = await seedRun(fixture, fixture.principalId);
     const asked = await requestHumanApproval(run.client, {
@@ -593,7 +594,7 @@ Deno.test("AC6: a foreign organization cannot decide, expire or stop the run", a
   });
 });
 
-Deno.test("AC6: an agent cannot decide a human approval in a person's name", async () => {
+test("AC6: an agent cannot decide a human approval in a person's name", async () => {
   await withWorkerFixture(async (fixture) => {
     const run = await seedRun(fixture, fixture.principalId);
     const asked = await requestHumanApproval(run.client, {

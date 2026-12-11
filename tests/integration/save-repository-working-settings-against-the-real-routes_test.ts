@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import { deriveRepositoryInspectionConfig } from "../../apps/server/src/modules/projects/repository-inspect.ts";
 import { RepositoryProfileConfigSchema } from "../../packages/contracts/src/repository-profile-config.ts";
 import {
@@ -18,24 +19,7 @@ import {
 } from "../../apps/web/src/pages/projects/repository-state.ts";
 import { overrideOf, titleEntry } from "../helpers/repository-rules-fixture.ts";
 
-/**
- * The repository page's working-settings save (#65), through the REAL
- * production routes and a session cookie: the page's own `saveWorkingSettings`
- * runs against an adapter that sends its three calls to `productionApp.fetch`.
- * What it pins is what the page relies on of the server:
- *  - a repository's first version is put in use by the server itself (and moves
- *    the repository's version), so the page must not send its own activation
- *    with the version it held before the save;
- *  - a version whose base is not the default branch is also put in use by the
- *    server, with the same effect;
- *  - an ordinary save is put in use by the page, with the version it just read;
- *  - a version in use that carries rules of its own is saved with
- *    `keepRepositoryRules` and the repository version as If-Match: the server
- *    copies the rules into the new version, puts it in use itself, and refuses
- *    a save that changes anything but the branches (422) or is stale (412);
- *  - a control character in a branch is a 400, which the page refuses first.
- */
-Deno.test("the page's save sequence against the real routes", async () => {
+test("the page's save sequence against the real routes", async () => {
   const fx = await openCoordinationFixture();
   try {
     const cookie = await fx.cookieFor(fx.admin);

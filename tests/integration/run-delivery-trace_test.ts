@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import { withPgTransaction } from "@bakery/persistence/postgres";
 import type { ActionContext } from "../../packages/contracts/src/action-registry.ts";
 import { contractSchemas } from "../../packages/contracts/src/contracts.ts";
@@ -724,7 +725,7 @@ loopTest(
 
 loopFixtureCloseStep("run delivery trace cases");
 
-Deno.test("another organization's run and a caller without the read permission get the refusal checks.list gives", async () => {
+test("another organization's run and a caller without the read permission get the refusal checks.list gives", async () => {
   const checks = await openChecksFixture();
   try {
     const registry = createDeliveryActionRegistry(
@@ -889,7 +890,7 @@ function githubAnswering(pullRequest: Partial<GitHubPullRequest>) {
   return { client, merges };
 }
 
-Deno.test("an unknown merge reads unknown until mergeAttempts.reconcile settles it, and a linked issue reads with the run", async () => {
+test("an unknown merge reads unknown until mergeAttempts.reconcile settles it, and a linked issue reads with the run", async () => {
   const f = await openGitHubAppFixture();
   const cleanup: Array<() => Promise<unknown>> = [];
   try {

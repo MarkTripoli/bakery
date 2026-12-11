@@ -1,9 +1,10 @@
+import { test } from "node:test";
 import {
   assert,
   assertEquals,
   assertNotEquals,
   assertRejects,
-} from "@std/assert";
+} from "../helpers/assert.ts";
 import { parseTraceparent } from "../../packages/config/src/telemetry-trace.ts";
 import { appendDomainEvent } from "../../packages/persistence/src/event-audit.ts";
 import { withPgTransaction } from "../../packages/persistence/src/postgres.ts";
@@ -60,7 +61,7 @@ async function stored(f: Fixture, eventId: string) {
   return row.rows[0]!;
 }
 
-Deno.test("a domain event written as the application role keeps its span context next to the trace id, and stays append-only", async () => {
+test("a domain event written as the application role keeps its span context next to the trace id, and stays append-only", async () => {
   await withFixture(async (f) => {
     // The caller's trace continues in a child span.
     const child = await stored(

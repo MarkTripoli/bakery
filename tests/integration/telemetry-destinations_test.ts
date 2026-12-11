@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import { createServerTelemetry } from "../../apps/server/src/platform/telemetry.ts";
 import {
   allowAnyAddress,
@@ -61,7 +62,7 @@ async function until(check: () => boolean | Promise<boolean>, ms = 8_000) {
   }
 }
 
-Deno.test("an administrator manages OpenTelemetry destinations that really receive measurements", async () => {
+test("an administrator manages OpenTelemetry destinations that really receive measurements", async () => {
   const keyFile = await Deno.makeTempFile({ prefix: "bakery-telemetry-key-" });
   await Deno.writeFile(keyFile, crypto.getRandomValues(new Uint8Array(32)));
   const secretsKey = { file: keyFile, keyId: "telemetry-destinations-v1" };

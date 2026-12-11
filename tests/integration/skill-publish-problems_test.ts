@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import { openPersonalSkillFixture } from "../helpers/private-skill-fixture.ts";
 
 const encoder = new TextEncoder();
@@ -14,7 +15,7 @@ async function sha256(bytes: Uint8Array): Promise<string> {
   ).join("");
 }
 
-Deno.test("publishing a skill with broken files answers 422 with one plain problem per file", async () => {
+test("publishing a skill with broken files answers 422 with one plain problem per file", async () => {
   const f = await openPersonalSkillFixture();
   try {
     const created = await f.post(

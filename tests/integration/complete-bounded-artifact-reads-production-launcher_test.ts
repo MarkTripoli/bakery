@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import {
   canonicalJson,
   sha256Hex,
@@ -402,7 +403,7 @@ async function stopServer(server: RunningServer): Promise<string> {
   return `stdout:\n${stdout}\nstderr:\n${stderr}`;
 }
 
-Deno.test("run-main launches a real authenticated import and fails closed without mapping", async () => {
+test("run-main launches a real authenticated import and fails closed without mapping", async () => {
   const ids: SmokeIds = {
     organizationId: crypto.randomUUID(),
     providerUserId: crypto.randomUUID(),

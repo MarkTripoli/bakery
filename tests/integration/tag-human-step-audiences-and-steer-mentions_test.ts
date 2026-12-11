@@ -1,4 +1,5 @@
-import { assert, assertEquals, assertRejects } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals, assertRejects } from "../helpers/assert.ts";
 import { StandardError } from "../../packages/contracts/src/http.ts";
 import { withPgTransaction } from "@bakery/persistence/postgres";
 import { requestHumanApproval } from "../../apps/server/src/modules/work/human-approval-store.ts";
@@ -129,7 +130,7 @@ async function seedGroup(
   return groupId;
 }
 
-Deno.test("a human step whose audience is a group asks each member with an approve request", () =>
+test("a human step whose audience is a group asks each member with an approve request", () =>
   withApprovalFixture(async ({ fixture, guest, viewer, runId, ask }) => {
     const handle = `reviewers-${crypto.randomUUID().slice(0, 8)}`;
     const groupId = await seedGroup(fixture, handle, [
@@ -172,7 +173,7 @@ Deno.test("a human step whose audience is a group asks each member with an appro
     );
   }));
 
-Deno.test("a human step whose audience is a role asks the role's members", () =>
+test("a human step whose audience is a role asks the role's members", () =>
   withApprovalFixture(async ({ fixture, runId, ask }) => {
     const asked = await ask(["@admins"], null);
     assert(asked.approverPrincipalIds.includes(fixture.principalId));
@@ -185,7 +186,7 @@ Deno.test("a human step whose audience is a role asks the role's members", () =>
     assert(rows.every((row) => row.audience_role_key === "admin"));
   }));
 
-Deno.test("an audience that resolves to nobody falls back to the workflow owner with the name", () =>
+test("an audience that resolves to nobody falls back to the workflow owner with the name", () =>
   withApprovalFixture(async ({ fixture, guest, runId, ask }) => {
     const handle = `empty-${crypto.randomUUID().slice(0, 8)}`;
     await seedGroup(fixture, handle, []);
@@ -216,7 +217,7 @@ Deno.test("an audience that resolves to nobody falls back to the workflow owner 
     assertEquals(question.rows[0]!.audience.principalIds, [guest.principalId]);
   }));
 
-Deno.test("a human step with no audience asks the owner and makes no request", () =>
+test("a human step with no audience asks the owner and makes no request", () =>
   withApprovalFixture(async ({ fixture, guest, runId, ask }) => {
     const asked = await ask(undefined, guest.principalId);
     assertEquals(asked.approverPrincipalIds, [guest.principalId]);
@@ -271,7 +272,7 @@ const STEER_ONLY = [
   "task:read",
 ];
 
-Deno.test("a steer that mentions a person asks them with an FYI request on the step", () =>
+test("a steer that mentions a person asks them with an FYI request on the step", () =>
   withSteerFixture(async (fixture) => {
     const seed = await seedOrganization(fixture, "steer-mention");
     const taskId = await seedTask(fixture, seed);
@@ -310,7 +311,7 @@ Deno.test("a steer that mentions a person asks them with an FYI request on the s
     assertEquals(grant.rows.length, 1);
   }));
 
-Deno.test("security: a steerer without request permission cannot bring anyone in by a mention", () =>
+test("security: a steerer without request permission cannot bring anyone in by a mention", () =>
   withSteerFixture(async (fixture) => {
     const seed = await seedOrganization(fixture, "steer-mention-deny");
     const taskId = await seedTask(fixture, seed);
@@ -379,7 +380,7 @@ Deno.test("security: a steerer without request permission cannot bring anyone in
     assertEquals(rows.map((row) => row.asked_by), [asker.principalId]);
   }));
 
-Deno.test("an approval whose starter is gone still asks each approver, on behalf of a live admin", () =>
+test("an approval whose starter is gone still asks each approver, on behalf of a live admin", () =>
   withApprovalFixture(async ({ fixture, guest, runId, ask }) => {
     const gone = await addMember(fixture, "Gone starter", "developer");
     try {
@@ -412,7 +413,7 @@ Deno.test("an approval whose starter is gone still asks each approver, on behalf
     }
   }));
 
-Deno.test("an approval whose starter, owner and admins are all gone is refused by name and writes nothing", () =>
+test("an approval whose starter, owner and admins are all gone is refused by name and writes nothing", () =>
   withApprovalFixture(async ({ fixture, guest, runId, ask }) => {
     const gone = await addMember(fixture, "Gone starter", "developer");
     try {
@@ -458,7 +459,7 @@ Deno.test("an approval whose starter, owner and admins are all gone is refused b
     }
   }));
 
-Deno.test("an approval request carries the step's loop iteration", () =>
+test("an approval request carries the step's loop iteration", () =>
   withApprovalFixture(async ({ fixture, guest, runId, ask }) => {
     const handle = `loop-${crypto.randomUUID().slice(0, 8)}`;
     await seedGroup(fixture, handle, [guest.principalId]);
@@ -495,7 +496,7 @@ async function steerGroup(
   return groupId;
 }
 
-Deno.test("a steer that mentions a group asks each member with an FYI request", () =>
+test("a steer that mentions a group asks each member with an FYI request", () =>
   withSteerFixture(async (fixture) => {
     const seed = await seedOrganization(fixture, "steer-group");
     const taskId = await seedTask(fixture, seed);
@@ -537,7 +538,7 @@ Deno.test("a steer that mentions a group asks each member with an FYI request", 
     }
   }));
 
-Deno.test("a steer mention of someone who cannot be found asks the workflow owner with the name", () =>
+test("a steer mention of someone who cannot be found asks the workflow owner with the name", () =>
   withSteerFixture(async (fixture) => {
     const seed = await seedOrganization(fixture, "steer-fallback");
     const taskId = await seedTask(fixture, seed);
@@ -578,7 +579,7 @@ Deno.test("a steer mention of someone who cannot be found asks the workflow owne
     assertEquals(rows[0]!.intent, "fyi");
   }));
 
-Deno.test("a steerer without request permission can still mention someone who already sees the run", () =>
+test("a steerer without request permission can still mention someone who already sees the run", () =>
   withSteerFixture(async (fixture) => {
     const seed = await seedOrganization(fixture, "steer-mention-reader");
     const taskId = await seedTask(fixture, seed);

@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import { createApiRouter } from "../../packages/contracts/src/http.ts";
 import { readTestDatabaseConfig } from "../../packages/config/src/env.ts";
 import {
@@ -79,7 +80,7 @@ async function count(
   return result.rows[0]?.count ?? 0;
 }
 
-Deno.test("mentions share one conversation atomically and only with authority", async (t) => {
+test("mentions share one conversation atomically and only with authority", async (t) => {
   const fixture = await openAuthFixture();
   const appPg = openPgDatabase(readTestDatabaseConfig().appDatabaseUrl);
   const orgA = crypto.randomUUID();
@@ -237,7 +238,7 @@ Deno.test("mentions share one conversation atomically and only with authority", 
         },
       );
 
-    await t.step(
+    await t.test(
       "sharers names up to three people who may share, the author first",
       async () => {
         const page = await json<{
@@ -273,7 +274,7 @@ Deno.test("mentions share one conversation atomically and only with authority", 
       },
     );
 
-    await t.step(
+    await t.test(
       "search shows only visible members, marked by access",
       async () => {
         const all: Candidate[] = [];
@@ -376,7 +377,7 @@ Deno.test("mentions share one conversation atomically and only with authority", 
     );
 
     let mentionMessageId = "";
-    await t.step(
+    await t.test(
       "a mention send grants, references and notifies in one transaction",
       async () => {
         assertEquals(
@@ -507,7 +508,7 @@ Deno.test("mentions share one conversation atomically and only with authority", 
       },
     );
 
-    await t.step(
+    await t.test(
       "a refused mention writes nothing, not even the message",
       async () => {
         const startMessages = await messages();
@@ -566,7 +567,7 @@ Deno.test("mentions share one conversation atomically and only with authority", 
       },
     );
 
-    await t.step(
+    await t.test(
       "an agent writer can notify people with access but cannot share",
       async () => {
         const registry = createConversationRegistry({
@@ -623,7 +624,7 @@ Deno.test("mentions share one conversation atomically and only with authority", 
       },
     );
 
-    await t.step(
+    await t.test(
       "per-conversation access lists and revokes under CAS with audit",
       async () => {
         const listed = await json<
@@ -713,7 +714,7 @@ Deno.test("mentions share one conversation atomically and only with authority", 
       },
     );
 
-    await t.step(
+    await t.test(
       "sharers stops at three, and a guest whose custom role cannot read still gets it through a grant",
       async () => {
         const path = (id: string) => `/v1/conversations/${id}/access/sharers`;

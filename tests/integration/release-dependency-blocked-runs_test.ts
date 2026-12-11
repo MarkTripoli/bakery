@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import { appendDomainEvent } from "@bakery/persistence/event-audit";
 import { withPgTransaction } from "../../apps/server/src/platform/database.ts";
 import { reconcileCoordinationForTerminalTask } from "../../apps/server/src/modules/work/coordination-projection.ts";
@@ -114,7 +115,7 @@ async function audits(fx: CoordinationFixture, runId: string) {
      order by created_at, id`;
 }
 
-Deno.test("dependency release: a blocked run is queued and started when its prerequisite completes", async () => {
+test("dependency release: a blocked run is queued and started when its prerequisite completes", async () => {
   const fx = await openCoordinationFixture();
   try {
     const a = await fx.insertTask("prerequisite a", { repo: "api" });
@@ -173,7 +174,7 @@ Deno.test("dependency release: a blocked run is queued and started when its prer
   }
 });
 
-Deno.test("dependency release: a run waits for every prerequisite and is queued exactly once", async () => {
+test("dependency release: a run waits for every prerequisite and is queued exactly once", async () => {
   const fx = await openCoordinationFixture();
   try {
     const a = await fx.insertTask("prerequisite a", { repo: "api" });
@@ -206,7 +207,7 @@ Deno.test("dependency release: a run waits for every prerequisite and is queued 
   }
 });
 
-Deno.test("dependency release: a failed or canceled prerequisite cancels the blocked run and names it", async () => {
+test("dependency release: a failed or canceled prerequisite cancels the blocked run and names it", async () => {
   const fx = await openCoordinationFixture();
   try {
     for (const outcome of ["failed", "canceled"] as const) {
@@ -273,7 +274,7 @@ Deno.test("dependency release: a failed or canceled prerequisite cancels the blo
   }
 });
 
-Deno.test("dependency release: a run blocked for another reason is left alone", async () => {
+test("dependency release: a run blocked for another reason is left alone", async () => {
   const fx = await openCoordinationFixture();
   try {
     const a = await fx.insertTask("prerequisite a", { repo: "api" });

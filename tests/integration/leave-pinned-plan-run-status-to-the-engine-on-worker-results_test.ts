@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import {
   readExecutionState,
   registeredWorker,
@@ -132,7 +133,7 @@ async function taskStatus(fixture: WorkerFixture, taskId: string) {
   )).rows[0]?.status;
 }
 
-Deno.test("a flat run still completes, with its task, when its only step completes", () =>
+test("a flat run still completes, with its task, when its only step completes", () =>
   withWorkerFixture(async (fixture) => {
     const seeded = await seed(fixture, { plan: false });
     const response = await post(fixture, seeded, "completed");
@@ -144,7 +145,7 @@ Deno.test("a flat run still completes, with its task, when its only step complet
     assertEquals(await taskStatus(fixture, seeded.taskId), "completed");
   }));
 
-Deno.test("a flat run still fails, with its task, when its only step fails", () =>
+test("a flat run still fails, with its task, when its only step fails", () =>
   withWorkerFixture(async (fixture) => {
     const seeded = await seed(fixture, { plan: false });
     const response = await post(fixture, seeded, "failed");
@@ -156,7 +157,7 @@ Deno.test("a flat run still fails, with its task, when its only step fails", () 
   }));
 
 for (const status of ["completed", "failed", "canceled"] as const) {
-  Deno.test(`a pinned plan run stays running, with its task untouched, when a step ${status}`, () =>
+  test(`a pinned plan run stays running, with its task untouched, when a step ${status}`, () =>
     withWorkerFixture(async (fixture) => {
       const seeded = await seed(fixture, { plan: true, runStatus: "running" });
       const taskBefore = await taskStatus(fixture, seeded.taskId);
@@ -170,7 +171,7 @@ for (const status of ["completed", "failed", "canceled"] as const) {
     }));
 }
 
-Deno.test("a pinned plan run still moves from queued to running on its first result", () =>
+test("a pinned plan run still moves from queued to running on its first result", () =>
   withWorkerFixture(async (fixture) => {
     const seeded = await seed(fixture, { plan: true, runStatus: "queued" });
     const response = await post(fixture, seeded, "completed");
@@ -180,7 +181,7 @@ Deno.test("a pinned plan run still moves from queued to running on its first res
     assertEquals(state.run.finishedAt, null);
   }));
 
-Deno.test("a late result for a plan run the engine already finished does not reopen or conflict", () =>
+test("a late result for a plan run the engine already finished does not reopen or conflict", () =>
   withWorkerFixture(async (fixture) => {
     const seeded = await seed(fixture, { plan: true, runStatus: "running" });
     // The engine finished the run (for instance canceled it) while the

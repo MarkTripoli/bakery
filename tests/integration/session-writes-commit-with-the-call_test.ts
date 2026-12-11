@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import { withWorkerFixture } from "../helpers/worker-execution/scenarios.ts";
 import type { JobSeed } from "../helpers/worker-execution.ts";
 import {
@@ -148,7 +149,7 @@ async function expectLeaseExpired(response: Response) {
   assertEquals((JSON.parse(text) as { code: string }).code, "LEASE_EXPIRED");
 }
 
-Deno.test("session writes commit with the call: a steer note rolls back when the lease lapses", () =>
+test("session writes commit with the call: a steer note rolls back when the lease lapses", () =>
   withWorkerFixture(async (fixture) => {
     const session = await agentSession(fixture, { granted: "steer" });
     const target = await spawnedTarget(fixture, session);
@@ -171,7 +172,7 @@ Deno.test("session writes commit with the call: a steer note rolls back when the
     assertEquals(await gatewayOutcomes(fixture, "runSteps.note"), ["unknown"]);
   }));
 
-Deno.test("session writes commit with the call: a started run rolls back when the lease lapses", () =>
+test("session writes commit with the call: a started run rolls back when the lease lapses", () =>
   withWorkerFixture(async (fixture) => {
     const session = await agentSession(fixture, { granted: "run_start" });
     const start = await spawn(fixture, session);
@@ -195,7 +196,7 @@ Deno.test("session writes commit with the call: a started run rolls back when th
     assertEquals(await gatewayOutcomes(fixture, "runs.create"), ["unknown"]);
   }));
 
-Deno.test("session writes commit with the call: a call on a live lease keeps its writes", () =>
+test("session writes commit with the call: a call on a live lease keeps its writes", () =>
   withWorkerFixture(async (fixture) => {
     const session = await agentSession(fixture, { granted: "steer" });
     const target = await spawnedTarget(fixture, session);
@@ -205,7 +206,7 @@ Deno.test("session writes commit with the call: a call on a live lease keeps its
     assertEquals(await gatewayOutcomes(fixture, "runSteps.note"), ["allowed"]);
   }));
 
-Deno.test("session writes commit with the call: a refused steer keeps its refusal record", () =>
+test("session writes commit with the call: a refused steer keeps its refusal record", () =>
   withWorkerFixture(async (fixture) => {
     const session = await agentSession(fixture, { granted: "steer" });
     const own = await fixture.pgDatabase.query<{ step_key: string }>(
@@ -230,7 +231,7 @@ Deno.test("session writes commit with the call: a refused steer keeps its refusa
     assertEquals(await gatewayOutcomes(fixture, "runSteps.note"), ["denied"]);
   }));
 
-Deno.test("session writes commit with the call: a call the caller abandons keeps no write", () =>
+test("session writes commit with the call: a call the caller abandons keeps no write", () =>
   withWorkerFixture(async (fixture) => {
     const session = await agentSession(fixture, { granted: "steer" });
     const target = await spawnedTarget(fixture, session);

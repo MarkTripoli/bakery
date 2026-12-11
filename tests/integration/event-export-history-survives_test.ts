@@ -1,4 +1,5 @@
-import { assert, assertEquals, assertRejects } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals, assertRejects } from "../helpers/assert.ts";
 import { openPgDatabase } from "../../apps/server/src/platform/database.ts";
 import { openAuthFixture } from "../helpers/auth.ts";
 import { deleteEventExportHistory } from "../../apps/server/src/modules/integrations/event-export-retention.ts";
@@ -326,7 +327,7 @@ const DELIVERY_INSERT = `insert into bakery.integration_deliveries (
    'pending', now(), now(), 1
  )`;
 
-Deno.test("deleting a subscription cannot erase delivery history", async () => {
+test("deleting a subscription cannot erase delivery history", async () => {
   const admin = openPgDatabase(adminUrl);
   const app = openPgDatabase(appUrl);
   await ensureMigrated();
@@ -394,7 +395,7 @@ Deno.test("deleting a subscription cannot erase delivery history", async () => {
   }
 });
 
-Deno.test("a subscription cannot reach another connection's destination or source", async () => {
+test("a subscription cannot reach another connection's destination or source", async () => {
   const admin = openPgDatabase(adminUrl);
   const app = openPgDatabase(appUrl);
   await ensureMigrated();
@@ -473,7 +474,7 @@ Deno.test("a subscription cannot reach another connection's destination or sourc
   }
 });
 
-Deno.test("a connection with history is deleted only after its history is swept", async () => {
+test("a connection with history is deleted only after its history is swept", async () => {
   const admin = openPgDatabase(adminUrl);
   const app = openPgDatabase(appUrl);
   await ensureMigrated();
@@ -561,7 +562,7 @@ Deno.test("a connection with history is deleted only after its history is swept"
   }
 });
 
-Deno.test("the sweep refuses an id that is not a uuid", async () => {
+test("the sweep refuses an id that is not a uuid", async () => {
   const calls: string[] = [];
   await assertRejects(
     () =>
@@ -581,7 +582,7 @@ Deno.test("the sweep refuses an id that is not a uuid", async () => {
   assertEquals(calls.length, 0);
 });
 
-Deno.test("the sweep is scoped to its organization and binds its values", async () => {
+test("the sweep is scoped to its organization and binds its values", async () => {
   const admin = openPgDatabase(adminUrl);
   const app = openPgDatabase(appUrl);
   const deliveryId = crypto.randomUUID();

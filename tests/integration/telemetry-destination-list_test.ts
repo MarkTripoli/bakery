@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import type { DestinationFanout } from "../../apps/server/src/platform/telemetry-destinations/index.ts";
 import {
   allowAnyAddress,
@@ -52,7 +53,7 @@ const NAMES = [
   "failing one",
 ];
 
-Deno.test("the Monitoring list pages, searches, filters and orders destinations, and one reads by id", async () => {
+test("the Monitoring list pages, searches, filters and orders destinations, and one reads by id", async () => {
   const runtime = new Map<string, unknown>();
   const reports = new Map<
     string,

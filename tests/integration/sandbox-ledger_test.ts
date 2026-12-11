@@ -1,4 +1,9 @@
-import { assert, assertEquals, assertStringIncludes } from "@std/assert";
+import { test } from "node:test";
+import {
+  assert,
+  assertEquals,
+  assertStringIncludes,
+} from "../helpers/assert.ts";
 import {
   ExecutionEnvironmentError,
   type ExecutionEnvironmentPort,
@@ -177,7 +182,7 @@ async function providerState(harness: Harness, environmentId: string) {
   }
 }
 
-Deno.test("provider settings keep the key encrypted and write-only, and a new key resets the status", async () => {
+test("provider settings keep the key encrypted and write-only, and a new key resets the status", async () => {
   await withSandboxHarness(async (harness) => {
     const { fixture } = harness;
     const stored = await fixture.pgDatabase.query<{
@@ -247,7 +252,7 @@ Deno.test("provider settings keep the key encrypted and write-only, and a new ke
   });
 });
 
-Deno.test("a rejected key fails the connection test and marks the provider key_rejected", async () => {
+test("a rejected key fails the connection test and marks the provider key_rejected", async () => {
   await withSandboxHarness(async (harness) => {
     harness.setHealth("credentials_rejected");
     const tested = await testWith(harness, harness.dependencies);
@@ -257,7 +262,7 @@ Deno.test("a rejected key fails the connection test and marks the provider key_r
   });
 });
 
-Deno.test("the reaper destroys a sandbox past its time limit and the task can read why", async () => {
+test("the reaper destroys a sandbox past its time limit and the task can read why", async () => {
   await withSandboxHarness(async (harness) => {
     const started = await start(harness);
     assert(started.ok);
@@ -324,7 +329,7 @@ Deno.test("the reaper destroys a sandbox past its time limit and the task can re
   });
 });
 
-Deno.test("the reaper destroys a sandbox at its spend cap", async () => {
+test("the reaper destroys a sandbox at its spend cap", async () => {
   await withSandboxHarness(async (harness) => {
     const started = await start(harness);
     assert(started.ok);
@@ -350,7 +355,7 @@ Deno.test("the reaper destroys a sandbox at its spend cap", async () => {
   });
 });
 
-Deno.test("a failing destroy never claims destroyed and is retried on the next run", async () => {
+test("a failing destroy never claims destroyed and is retried on the next run", async () => {
   await withSandboxHarness(async (harness) => {
     const started = await start(harness);
     assert(started.ok);
@@ -402,7 +407,7 @@ Deno.test("a failing destroy never claims destroyed and is retried on the next r
   });
 });
 
-Deno.test("a provider that cannot start a sandbox leaves a start_failed record and nothing running", async () => {
+test("a provider that cannot start a sandbox leaves a start_failed record and nothing running", async () => {
   await withSandboxHarness(async (harness) => {
     harness.setHealth("down");
     const down = await start(harness);
@@ -536,7 +541,7 @@ function replaceKeyNow(harness: Harness) {
   );
 }
 
-Deno.test("a connection test that cannot destroy its sandbox keeps it tracked until it is gone", async () => {
+test("a connection test that cannot destroy its sandbox keeps it tracked until it is gone", async () => {
   await withSandboxHarness(async (harness) => {
     harness.failDestroys(1);
 
@@ -565,7 +570,7 @@ Deno.test("a connection test that cannot destroy its sandbox keeps it tracked un
   });
 });
 
-Deno.test("a sandbox finished while it is still starting is destroyed when it arrives", async () => {
+test("a sandbox finished while it is still starting is destroyed when it arrives", async () => {
   await withSandboxHarness(async (harness) => {
     const held = heldCreate(harness);
     const pending = startWith(harness, held.dependencies);
@@ -595,7 +600,7 @@ Deno.test("a sandbox finished while it is still starting is destroyed when it ar
   });
 });
 
-Deno.test("a sandbox stopped while starting is not reported destroyed when the destroy fails", async () => {
+test("a sandbox stopped while starting is not reported destroyed when the destroy fails", async () => {
   await withSandboxHarness(async (harness) => {
     const held = heldCreate(harness);
     const stuck: SandboxDependencies = {
@@ -633,7 +638,7 @@ Deno.test("a sandbox stopped while starting is not reported destroyed when the d
   });
 });
 
-Deno.test("the reaper never claims it destroyed a sandbox whose ID it never received", async () => {
+test("the reaper never claims it destroyed a sandbox whose ID it never received", async () => {
   await withSandboxHarness(async (harness) => {
     const held = heldCreate(harness);
     const pending = startWith(harness, held.dependencies);
@@ -667,7 +672,7 @@ Deno.test("the reaper never claims it destroyed a sandbox whose ID it never rece
   });
 });
 
-Deno.test("a destroy that never answers counts as a failure and the next sandbox is still destroyed", async () => {
+test("a destroy that never answers counts as a failure and the next sandbox is still destroyed", async () => {
   await withSandboxHarness(async (harness) => {
     const released = Promise.withResolvers<void>();
     let hung = "";
@@ -703,7 +708,7 @@ Deno.test("a destroy that never answers counts as a failure and the next sandbox
   });
 });
 
-Deno.test("a start that never answers fails in time and destroys what arrives later", async () => {
+test("a start that never answers fails in time and destroys what arrives later", async () => {
   await withSandboxHarness(async (harness) => {
     const held = heldCreate(harness, 200);
 
@@ -722,7 +727,7 @@ Deno.test("a start that never answers fails in time and destroys what arrives la
   });
 });
 
-Deno.test("a connection test says nothing about a key that replaced the tested one", async () => {
+test("a connection test says nothing about a key that replaced the tested one", async () => {
   await withSandboxHarness(async (harness) => {
     const dependencies = withPort(harness, {
       async create(request) {
@@ -739,7 +744,7 @@ Deno.test("a connection test says nothing about a key that replaced the tested o
   });
 });
 
-Deno.test("a start refused for an old key leaves the replacement key unjudged", async () => {
+test("a start refused for an old key leaves the replacement key unjudged", async () => {
   await withSandboxHarness(async (harness) => {
     const dependencies = withPort(harness, {
       async create(request) {
@@ -757,7 +762,7 @@ Deno.test("a start refused for an old key leaves the replacement key unjudged", 
   });
 });
 
-Deno.test("sandboxes that keep failing to destroy do not crowd later ones out of the batch", async () => {
+test("sandboxes that keep failing to destroy do not crowd later ones out of the batch", async () => {
   await withSandboxHarness(async (harness) => {
     const stuck = new Set<string>();
     const dependencies = withPort(harness, {

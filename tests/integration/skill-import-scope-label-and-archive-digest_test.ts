@@ -4,7 +4,8 @@
  * version and is pinned by its content digest with an optional label, and a
  * version records when it was published (null for older ones).
  */
-import { assert, assertEquals, assertRejects } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals, assertRejects } from "../helpers/assert.ts";
 import { canonicalJson } from "../../apps/server/src/platform/canonical-json.ts";
 import { executeSkillImport } from "../../apps/server/src/modules/catalog/import-workflow.ts";
 import {
@@ -152,7 +153,7 @@ async function json<T>(response: Response, status: number): Promise<T> {
   return await response.json() as T;
 }
 
-Deno.test("a web-address archive's revision is a strong ETag or its content digest", () => {
+test("a web-address archive's revision is a strong ETag or its content digest", () => {
   const digest = `sha256:${"0".repeat(64)}`;
   assertEquals(normalizeSkillSourceRevision("url", digest), digest);
   assertEquals(normalizeSkillSourceRevision("url", '"v1"'), '"v1"');
@@ -167,7 +168,7 @@ Deno.test("a web-address archive's revision is a strong ETag or its content dige
   }
 });
 
-Deno.test("the adapter pins a web-address archive by its bytes, and keeps the ETag check when one is named", async () => {
+test("the adapter pins a web-address archive by its bytes, and keeps the ETag check when one is named", async () => {
   const body = encoder.encode("not an archive");
   const digest = `sha256:${await sha256(body)}`;
   const seen: (string | null)[] = [];
@@ -207,7 +208,7 @@ Deno.test("the adapter pins a web-address archive by its bytes, and keeps the ET
   assertEquals(seen, [null, null, null, '"v2"']);
 });
 
-Deno.test("a version records when it was published, and an older one says null", async () => {
+test("a version records when it was published, and an older one says null", async () => {
   const root = await Deno.makeTempDir({ prefix: "bakery-74-published-at-" });
   const f = await openPersonalSkillFixture({ skillFileRoot: root });
   try {
@@ -266,7 +267,7 @@ Deno.test("a version records when it was published, and an older one says null",
   }
 });
 
-Deno.test("a web-address archive imported with no version is pinned by its digest, carries its label, and replays while unchanged", async () => {
+test("a web-address archive imported with no version is pinned by its digest, carries its label, and replays while unchanged", async () => {
   const root = await Deno.makeTempDir({ prefix: "bakery-74-archive-" });
   const store = new SkillFileStore(root);
   await store.initialize();
@@ -375,7 +376,7 @@ Deno.test("a web-address archive imported with no version is pinned by its diges
   }
 });
 
-Deno.test("an import may be Private: its importer owns the skill, and nobody else's import replays it", async () => {
+test("an import may be Private: its importer owns the skill, and nobody else's import replays it", async () => {
   const root = await Deno.makeTempDir({ prefix: "bakery-74-private-import-" });
   const store = new SkillFileStore(root);
   await store.initialize();
@@ -509,7 +510,7 @@ Deno.test("an import may be Private: its importer owns the skill, and nobody els
   }
 });
 
-Deno.test("an organization import whose Admin is demoted before it runs is refused, and makes no skill", async () => {
+test("an organization import whose Admin is demoted before it runs is refused, and makes no skill", async () => {
   const root = await Deno.makeTempDir({ prefix: "bakery-42-demoted-import-" });
   const store = new SkillFileStore(root);
   await store.initialize();

@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import {
   readTestDatabaseConfig,
   readTestDatabaseResetOptions,
@@ -210,7 +211,7 @@ async function refusal(promise: Promise<unknown>): Promise<StandardError> {
   return error;
 }
 
-Deno.test("a stopped skill grant is allowed again and runs start", async () => {
+test("a stopped skill grant is allowed again and runs start", async () => {
   const owner = openPgDatabase(databaseUrl);
   const authDb = openPgDatabase(databaseUrl);
   const sql = openDatabase(databaseUrl);

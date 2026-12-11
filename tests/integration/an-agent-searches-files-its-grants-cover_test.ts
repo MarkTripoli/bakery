@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import {
   claimAssignment,
   withWorkerFixture,
@@ -31,7 +32,7 @@ function putFile(fixture: Fixture, path: string, content: string) {
   ));
 }
 
-Deno.test("an agent's file search shows only files its step's grants cover", () =>
+test("an agent's file search shows only files its step's grants cover", () =>
   withWorkerFixture(async (fixture) => {
     const stored = await putFile(
       fixture,

@@ -1,9 +1,10 @@
+import { test } from "node:test";
 import {
   assert,
   assertEquals,
   assertNotEquals,
   assertRejects,
-} from "@std/assert";
+} from "../helpers/assert.ts";
 import type { ActionContext } from "../../packages/contracts/src/action-registry.ts";
 import { StandardError } from "../../packages/contracts/src/http.ts";
 import {
@@ -160,7 +161,7 @@ async function code(promise: Promise<unknown>): Promise<string> {
   return error.code;
 }
 
-Deno.test("a mounted connection is read through its port and nothing is copied", () =>
+test("a mounted connection is read through its port and nothing is copied", () =>
   withWorkerFixture(async (fixture) => {
     const r = await rig(fixture);
     assertEquals(r.mount.path.startsWith("/connections/"), true);
@@ -265,7 +266,7 @@ Deno.test("a mounted connection is read through its port and nothing is copied",
     );
   }));
 
-Deno.test("a run that uses an outside file ingests it once per revision and pins the version", () =>
+test("a run that uses an outside file ingests it once per revision and pins the version", () =>
   withWorkerFixture(async (fixture) => {
     const r = await rig(fixture);
     const path = r.mount.path + "/docs/a.txt";
@@ -347,7 +348,7 @@ Deno.test("a run that uses an outside file ingests it once per revision and pins
     assertEquals(await ingestedCount(r), 2);
   }));
 
-Deno.test("another organization cannot see or read a connection's mount", () =>
+test("another organization cannot see or read a connection's mount", () =>
   withWorkerFixture(async (fixture) => {
     const r = await rig(fixture);
     const otherOrganizationId = crypto.randomUUID();
@@ -420,7 +421,7 @@ Deno.test("another organization cannot see or read a connection's mount", () =>
     }
   }));
 
-Deno.test("one-way sync ingests a remote folder into a work item and resumes from the change feed", () =>
+test("one-way sync ingests a remote folder into a work item and resumes from the change feed", () =>
   withWorkerFixture(async (fixture) => {
     const r = await rig(fixture);
     const { syncId } = await as(
@@ -484,7 +485,7 @@ Deno.test("one-way sync ingests a remote folder into a work item and resumes fro
     );
   }));
 
-Deno.test("writing out is a keyed external effect that lands once", () =>
+test("writing out is a keyed external effect that lands once", () =>
   withWorkerFixture(async (fixture) => {
     const r = await rig(fixture);
     try {
@@ -606,7 +607,7 @@ async function call(
 
 const q = (path: string) => encodeURIComponent(path);
 
-Deno.test("routes answer a typed error when no provider serves the connection", () =>
+test("routes answer a typed error when no provider serves the connection", () =>
   withWorkerFixture(async (fixture) => {
     const r = await rig(fixture);
     const docs = r.mount.path + "/docs";
@@ -652,7 +653,7 @@ Deno.test("routes answer a typed error when no provider serves the connection", 
     assertEquals(r.storage.calls.list + r.storage.calls.read, 0);
   }));
 
-Deno.test("routes refuse another organization and list and pause syncs", () =>
+test("routes refuse another organization and list and pause syncs", () =>
   withWorkerFixture(async (fixture) => {
     const r = await rig(fixture);
     const { syncId } = await as(
@@ -782,7 +783,7 @@ async function clearEffects(
   );
 }
 
-Deno.test("an export refuses a version the caller may not read", () =>
+test("an export refuses a version the caller may not read", () =>
   withWorkerFixture(async (fixture) => {
     const r = await rig(fixture);
     const other = crypto.randomUUID();
@@ -851,7 +852,7 @@ Deno.test("an export refuses a version the caller may not read", () =>
     }
   }));
 
-Deno.test("a blob-backed export settles, and one whose bytes are gone fails once", () =>
+test("a blob-backed export settles, and one whose bytes are gone fails once", () =>
   withWorkerFixture(async (fixture) => {
     const r = await rig(fixture);
     try {
@@ -887,7 +888,7 @@ Deno.test("a blob-backed export settles, and one whose bytes are gone fails once
     }
   }));
 
-Deno.test("an export whose lease expired is claimed again, and its attempts are capped", () =>
+test("an export whose lease expired is claimed again, and its attempts are capped", () =>
   withWorkerFixture(async (fixture) => {
     const r = await rig(fixture);
     try {
@@ -949,7 +950,7 @@ Deno.test("an export whose lease expired is claimed again, and its attempts are 
     }
   }));
 
-Deno.test("a sync longer than one run resumes where it stopped and only then moves the feed", () =>
+test("a sync longer than one run resumes where it stopped and only then moves the feed", () =>
   withWorkerFixture(async (fixture) => {
     const r = await rig(fixture);
     const { syncId } = await as(
@@ -996,7 +997,7 @@ Deno.test("a sync longer than one run resumes where it stopped and only then mov
     assertEquals((await run()).unchanged, true);
   }));
 
-Deno.test("a paused sync never runs until it is resumed", () =>
+test("a paused sync never runs until it is resumed", () =>
   withWorkerFixture(async (fixture) => {
     const r = await rig(fixture);
     const { syncId } = await as(
@@ -1033,7 +1034,7 @@ Deno.test("a paused sync never runs until it is resumed", () =>
     assertEquals(ran.ingested, 3);
   }));
 
-Deno.test("a failing sync is recorded and the sweep moves on", () =>
+test("a failing sync is recorded and the sweep moves on", () =>
   withWorkerFixture(async (fixture) => {
     const r = await rig(fixture);
     const { syncId } = await as(
@@ -1082,7 +1083,7 @@ Deno.test("a failing sync is recorded and the sweep moves on", () =>
     assertEquals(cleared.rows[0].last_failure, null);
   }));
 
-Deno.test("a connections path in any case goes through the guarded ingest", () =>
+test("a connections path in any case goes through the guarded ingest", () =>
   withWorkerFixture(async (fixture) => {
     const r = await rig(fixture);
     const asked: string[] = [];
@@ -1128,7 +1129,7 @@ Deno.test("a connections path in any case goes through the guarded ingest", () =
     );
   }));
 
-Deno.test("two remote names that differ only in case both land in the tree", () =>
+test("two remote names that differ only in case both land in the tree", () =>
   withWorkerFixture(async (fixture) => {
     const r = await rig(fixture);
     r.storage.put("/cased/Report.txt", "upper");

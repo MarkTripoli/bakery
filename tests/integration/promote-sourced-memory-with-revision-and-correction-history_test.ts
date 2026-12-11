@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import {
   closeDatabase,
   openDatabase,
@@ -533,65 +534,58 @@ async function case13(fixture: Fixture) {
   assertEquals(Number(activeBeta), 1);
 }
 
-// One fixture for the file. Opening the repository-rules fixture drops the
-// bakery schema and re-runs every migration; doing that per test churned the
-// system catalogs until autovacuum truncated them, and the exclusive lock the
-// truncation takes stalled the next test's connections and migrations (lock,
-// statement and connect timeouts in whichever test was resetting). Each step
-// seeds its own repositories and artifact versions, and every row read above
-// is scoped to the step's own repository or memory, so no step sees another's.
-Deno.test("memory promotion, correction history and conflicts through the real routes", async (t) => {
+test("memory promotion, correction history and conflicts through the real routes", async (t) => {
   const fixture = await openRepositoryRulesFixture();
   try {
-    await t.step(
+    await t.test(
       "AC1: a promotion with no conflict scan is refused and writes nothing",
       () => case1(fixture),
     );
-    await t.step(
+    await t.test(
       "AC1: foreign evidence is refused even though it is well formed",
       () => case2(fixture),
     );
-    await t.step(
+    await t.test(
       "AC1: a repository outside the organization is refused",
       () => case3(fixture),
     );
-    await t.step(
+    await t.test(
       "AC1: accepted evidence creates an active entry with one revision",
       () => case4(fixture),
     );
-    await t.step(
+    await t.test(
       "AC2: a correction adds a revision and leaves the first one readable",
       () => case5(fixture),
     );
-    await t.step(
+    await t.test(
       "AC2: a concurrent correction loses cleanly rather than duplicating a revision number",
       () => case6(fixture),
     );
-    await t.step(
+    await t.test(
       "AC2: a retired entry cannot be revised",
       () => case7(fixture),
     );
-    await t.step(
+    await t.test(
       "AC3: memory text is returned as data with its citation",
       () => case8(fixture),
     );
-    await t.step(
+    await t.test(
       "AC1: weak confidence is refused through the route, not just the helper",
       () => case9(fixture),
     );
-    await t.step(
+    await t.test(
       "AC1: a real conflict is refused even when the caller reports it clean",
       () => case10(fixture),
     );
-    await t.step(
+    await t.test(
       "AC1: reactivating a retired entry cannot put two active entries on one topic",
       () => case11(fixture),
     );
-    await t.step(
+    await t.test(
       "AC2: a correction keeps the entry's real confidence instead of resetting it",
       () => case12(fixture),
     );
-    await t.step(
+    await t.test(
       "AC1: moving an active entry onto another active entry's topic is refused",
       () => case13(fixture),
     );

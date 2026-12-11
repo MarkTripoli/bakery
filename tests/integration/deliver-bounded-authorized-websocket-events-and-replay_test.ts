@@ -1,4 +1,5 @@
-import { assert, assertEquals, assertRejects } from "@std/assert";
+import { test as nodeTest } from "node:test";
+import { assert, assertEquals, assertRejects } from "../helpers/assert.ts";
 import { createPostgresAuthPersistence } from "../../apps/server/src/modules/auth/adapters/postgres.ts";
 import {
   createEventsSocketHandler,
@@ -263,7 +264,7 @@ async function serveHandler(
   return { url, shutdown: () => server.shutdown() };
 }
 
-Deno.test(
+nodeTest(
   "delivers bounded authorized websocket events and replay cursors",
   async (test) => {
     let fixture: EventsSocketFixture | undefined;
@@ -277,7 +278,7 @@ Deno.test(
       let latestHighwater = "0";
       let replayedSequence = "";
 
-      await test.step(
+      await test.test(
         "replays three seeded events after zero in sequence order",
         async () => {
           const seeded = [];
@@ -343,7 +344,7 @@ Deno.test(
         },
       );
 
-      await test.step(
+      await test.test(
         "splits individually valid events by encoded byte budget",
         async () => {
           const after = latestHighwater;
@@ -397,7 +398,7 @@ Deno.test(
         },
       );
 
-      await test.step(
+      await test.test(
         "serializes concurrent subscriptions and keeps the latest scopes",
         async () => {
           const client = connected(
@@ -445,7 +446,7 @@ Deno.test(
         },
       );
 
-      await test.step(
+      await test.test(
         "advances a quiet filtered cursor to the inspected highwater",
         async () => {
           const after = latestHighwater;
@@ -504,7 +505,7 @@ Deno.test(
         },
       );
 
-      await test.step(
+      await test.test(
         "publishes a task creation made through the live HTTP app",
         async () => {
           const client = connected(
@@ -552,7 +553,7 @@ Deno.test(
         },
       );
 
-      await test.step(
+      await test.test(
         "closes the sync highwater boundary without a gap or duplicate",
         async () => {
           const response = await taskRequest(
@@ -606,7 +607,7 @@ Deno.test(
         },
       );
 
-      await test.step(
+      await test.test(
         "reconnects with the issued cursor and replays exactly the missed event",
         async () => {
           // quietCursor was issued for the task scope before the HTTP-created
@@ -636,7 +637,7 @@ Deno.test(
         },
       );
 
-      await test.step(
+      await test.test(
         "orders task and conversation scopes by one organization sequence",
         async () => {
           const after = latestHighwater;
@@ -695,7 +696,7 @@ Deno.test(
         },
       );
 
-      await test.step(
+      await test.test(
         "returns cursor_expired when retention advances beyond the owner highwater",
         async () => {
           const clock = await eventClock(fixture!);
@@ -733,7 +734,7 @@ Deno.test(
         },
       );
 
-      await test.step(
+      await test.test(
         "emits one live retention reset and stops polling",
         async () => {
           const client = connected(
@@ -793,7 +794,7 @@ Deno.test(
       await closeSocketFixture(fixture!);
       fixture = undefined;
 
-      await test.step(
+      await test.test(
         "closes a slow consumer with 1008 and removes it from the registry",
         async () => {
           slowFixture = await openSocketFixture();
@@ -1292,7 +1293,7 @@ Deno.test(
       await closeSocketFixture(slowFixture!);
       slowFixture = undefined;
 
-      await test.step(
+      await test.test(
         "retries a withheld page at poll cadence once the peer drains",
         async () => {
           liveFixture = await openSocketFixture();
@@ -1375,7 +1376,7 @@ Deno.test(
         },
       );
 
-      await test.step(
+      await test.test(
         "judges a second stall by its own grace window",
         async () => {
           const restallFixture = liveFixture!;
@@ -1451,7 +1452,7 @@ Deno.test(
         },
       );
 
-      await test.step(
+      await test.test(
         "re-authorizes an idle subscription at most once per heartbeat window",
         async () => {
           const idleFixture = liveFixture!;
@@ -1652,7 +1653,7 @@ async function nextSequences(client: WsClient): Promise<string[]> {
   return frame.events.map(({ sequence }) => sequence);
 }
 
-Deno.test(
+nodeTest(
   "sends the first replay page before reading the later pages",
   async (test) => {
     const fixture = await openSocketFixture();
@@ -1669,7 +1670,7 @@ Deno.test(
       probe = await openReplayProbe(fixture);
       const { trace, replay } = probe;
 
-      await test.step("keeps the page order and the per-tick bound", async () => {
+      await test.test("keeps the page order and the per-tick bound", async () => {
         const client = await replay();
         try {
           assertEquals(await nextSequences(client), [sequences[0]]);
@@ -1687,7 +1688,7 @@ Deno.test(
         }
       });
 
-      await test.step(
+      await test.test(
         "resets when retention passes the replay between pages",
         async () => {
           const client = await replay(async () => {
@@ -1722,7 +1723,7 @@ Deno.test(
         },
       );
 
-      await test.step(
+      await test.test(
         "withholds the later pages from access revoked between pages",
         async () => {
           const setRole = async (role: string): Promise<void> => {
@@ -1756,7 +1757,7 @@ Deno.test(
         },
       );
 
-      await test.step(
+      await test.test(
         "applies the first read's checks to the later pages",
         async () => {
           const signed = fixture.cookie.slice(

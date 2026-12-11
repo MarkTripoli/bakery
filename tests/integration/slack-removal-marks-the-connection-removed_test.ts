@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import { call } from "../helpers/installation-settings.ts";
 import {
   APP_ID,
@@ -68,7 +69,7 @@ async function read(o: Opened, connectionId: string) {
   return await response.json() as { status: string; removedBy: string | null };
 }
 
-Deno.test("Slack uninstalling the app marks the connection removed by Slack, once, with an audit", async () => {
+test("Slack uninstalling the app marks the connection removed by Slack, once, with an audit", async () => {
   const o = await open(fakeSlack(), { signingSecret: SIGNING_SECRET });
   try {
     const connectionId = await connectOnce(o);
@@ -93,7 +94,7 @@ Deno.test("Slack uninstalling the app marks the connection removed by Slack, onc
   }
 });
 
-Deno.test("revoking another bot's token leaves the connection; revoking this bot's token removes it", async () => {
+test("revoking another bot's token leaves the connection; revoking this bot's token removes it", async () => {
   const o = await open(fakeSlack(), { signingSecret: SIGNING_SECRET });
   try {
     const connectionId = await connectOnce(o);
@@ -124,7 +125,7 @@ Deno.test("revoking another bot's token leaves the connection; revoking this bot
   }
 });
 
-Deno.test("an uninstall for a workspace this installation does not hold changes nothing", async () => {
+test("an uninstall for a workspace this installation does not hold changes nothing", async () => {
   const o = await open(fakeSlack(), { signingSecret: SIGNING_SECRET });
   try {
     const connectionId = await connectOnce(o);
@@ -143,7 +144,7 @@ Deno.test("an uninstall for a workspace this installation does not hold changes 
   }
 });
 
-Deno.test("a check that Slack answers token_revoked records the connection as removed by Slack", async () => {
+test("a check that Slack answers token_revoked records the connection as removed by Slack", async () => {
   const slack = fakeSlack();
   const o = await open(slack, { signingSecret: SIGNING_SECRET });
   try {
@@ -171,7 +172,7 @@ Deno.test("a check that Slack answers token_revoked records the connection as re
   }
 });
 
-Deno.test("a removal dated before the workspace connected again leaves the new connection", async () => {
+test("a removal dated before the workspace connected again leaves the new connection", async () => {
   const o = await open(fakeSlack(), { signingSecret: SIGNING_SECRET });
   try {
     const connectionId = await connectOnce(o);
@@ -210,7 +211,7 @@ Deno.test("a removal dated before the workspace connected again leaves the new c
   }
 });
 
-Deno.test("a connection the provider's installation removal revoked reads removed by the provider", async () => {
+test("a connection the provider's installation removal revoked reads removed by the provider", async () => {
   const o = await open(fakeSlack(), { signingSecret: SIGNING_SECRET });
   try {
     const connectionId = await connectOnce(o);
@@ -232,7 +233,7 @@ Deno.test("a connection the provider's installation removal revoked reads remove
   }
 });
 
-Deno.test("an uninstall delivered after the workspace reconnected leaves the reconnect", async () => {
+test("an uninstall delivered after the workspace reconnected leaves the reconnect", async () => {
   const o = await open(fakeSlack(), { signingSecret: SIGNING_SECRET });
   try {
     const connectionId = await connectOnce(o);
@@ -276,7 +277,7 @@ Deno.test("an uninstall delivered after the workspace reconnected leaves the rec
   }
 });
 
-Deno.test("turning the connection off and on does not hide an uninstall dated after the connect", async () => {
+test("turning the connection off and on does not hide an uninstall dated after the connect", async () => {
   const o = await open(fakeSlack(), { signingSecret: SIGNING_SECRET });
   try {
     const connectionId = await connectOnce(o);

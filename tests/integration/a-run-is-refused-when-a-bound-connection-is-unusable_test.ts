@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import {
   type CoordinationFixture,
   openCoordinationFixture,
@@ -100,7 +101,7 @@ async function start(fx: CoordinationFixture, connectionId: string) {
   };
 }
 
-Deno.test("a run binding an unusable connection is refused with no run; a usable one starts", async () => {
+test("a run binding an unusable connection is refused with no run; a usable one starts", async () => {
   const fx = await openCoordinationFixture();
   try {
     const unmounted = await connection(fx, fx.organizationId, false);

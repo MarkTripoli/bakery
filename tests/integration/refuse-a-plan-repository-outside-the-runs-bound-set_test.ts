@@ -10,7 +10,8 @@
  * directions are asserted here, because a profile-equality check passes the
  * refusal direction and only fails the acceptance direction.
  */
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import { apiCall, createPresetTask } from "../helpers/fixed-coding-preset.ts";
 import { withWorkerFixture } from "../helpers/worker-execution/scenarios.ts";
 import {
@@ -75,7 +76,7 @@ async function startWith(
   };
 }
 
-Deno.test("a plan naming a repository the run is not bound to is refused", async () => {
+test("a plan naming a repository the run is not bound to is refused", async () => {
   await withWorkerFixture(async (fixture) => {
     const repository = await seedRulesRepository(fixture, fixture, "bound-set");
     const workflow = await publishWorkflow(
@@ -106,7 +107,7 @@ Deno.test("a plan naming a repository the run is not bound to is refused", async
   });
 });
 
-Deno.test("a plan naming a bound repository that is not the profile's is admitted", async () => {
+test("a plan naming a bound repository that is not the profile's is admitted", async () => {
   await withWorkerFixture(async (fixture) => {
     const repository = await seedRulesRepository(
       fixture,

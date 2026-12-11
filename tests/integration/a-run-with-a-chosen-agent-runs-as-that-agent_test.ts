@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import {
   apiCall,
   createPresetTask,
@@ -37,7 +38,7 @@ async function activeAgent(fixture: WorkerFixture, label: string) {
   return { agentId, versionId };
 }
 
-Deno.test("a run with a chosen agent freezes that agent's version and refuses an agent that cannot run", () =>
+test("a run with a chosen agent freezes that agent's version and refuses an agent that cannot run", () =>
   withFixture(async (fixture) => {
     const bound = await seedFundedCodingAgent(fixture, fixture, "bound");
     const repository = await seedPresetRepository(fixture.pgDatabase, fixture, {

@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import { createSuperuser } from "../../apps/server/src/modules/auth/index.ts";
 import {
   authRequest,
@@ -8,9 +9,7 @@ import {
   sessionCookie,
 } from "../helpers/auth.ts";
 
-// #72: the sync snapshot route refuses the memory scope for everyone,
-// including a viewer, with MALFORMED_REQUEST, and still answers other scopes.
-Deno.test("the sync snapshot route refuses the memory scope for an admin and a viewer", async () => {
+test("the sync snapshot route refuses the memory scope for an admin and a viewer", async () => {
   const fixture = await openAuthFixture();
   const suffix = crypto.randomUUID();
   const email = "memory-sync-" + suffix + "@example.test";

@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import {
   EMAIL_LINK_ORGANIZATION_PARAM,
   requestEmailMessage,
@@ -94,7 +95,7 @@ const mine = (
   id: string,
 ) => outcomes.filter((outcome) => outcome.requestId === id);
 
-Deno.test("a request still open after 15 minutes is emailed once, as a link only", async () => {
+test("a request still open after 15 minutes is emailed once, as a link only", async () => {
   const o = await open();
   try {
     const askedAt = new Date("2026-11-26T09:00:00Z");
@@ -154,7 +155,7 @@ Deno.test("a request still open after 15 minutes is emailed once, as a link only
   }
 });
 
-Deno.test("an answered request, or email that is not working, sends nothing", async () => {
+test("an answered request, or email that is not working, sends nothing", async () => {
   const o = await open();
   try {
     const answered = await o.request(
@@ -177,7 +178,7 @@ Deno.test("an answered request, or email that is not working, sends nothing", as
   }
 });
 
-Deno.test("a send that fails is tried again after 10 and then 30 minutes, three times in all", async () => {
+test("a send that fails is tried again after 10 and then 30 minutes, three times in all", async () => {
   const o = await open({ mailFrom: "550 refused" });
   try {
     const id = await o.request(new Date("2026-11-26T09:00:00Z"));
@@ -200,7 +201,7 @@ Deno.test("a send that fails is tried again after 10 and then 30 minutes, three 
   }
 });
 
-Deno.test("nobody whose membership is inactive, or whose account is disabled, is emailed", async () => {
+test("nobody whose membership is inactive, or whose account is disabled, is emailed", async () => {
   const o = await open();
   try {
     const askedAt = new Date("2026-11-26T09:00:00Z");
@@ -237,7 +238,7 @@ Deno.test("nobody whose membership is inactive, or whose account is disabled, is
   }
 });
 
-Deno.test("the emailed link is a task page the web app routes, in the asker's organization", () => {
+test("the emailed link is a task page the web app routes, in the asker's organization", () => {
   const organizationId = crypto.randomUUID();
   const taskId = crypto.randomUUID();
   const message = requestEmailMessage(
@@ -272,7 +273,7 @@ Deno.test("the emailed link is a task page the web app routes, in the asker's or
   assertEquals(storage.get(ORGANIZATION_PREFERENCE_KEY), organizationId);
 });
 
-Deno.test("a row stuck in sending past the lease is sent again on the next sweep", async () => {
+test("a row stuck in sending past the lease is sent again on the next sweep", async () => {
   const o = await open();
   try {
     const id = await o.request(new Date("2026-11-26T09:00:00Z"));
@@ -298,7 +299,7 @@ Deno.test("a row stuck in sending past the lease is sent again on the next sweep
   }
 });
 
-Deno.test("a row that keeps crashing in sending stops after three attempts as crashed", async () => {
+test("a row that keeps crashing in sending stops after three attempts as crashed", async () => {
   const o = await open();
   try {
     const id = await o.request(new Date("2026-11-26T09:00:00Z"));

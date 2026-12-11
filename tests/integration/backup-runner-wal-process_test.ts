@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import { join } from "node:path";
 import { startS3Receiver } from "../helpers/s3-receiver.ts";
 
@@ -163,7 +164,7 @@ const cleanup = async (w: Awaited<ReturnType<typeof world>>) => {
   await Deno.remove(w.bin, { recursive: true });
 };
 
-Deno.test("switch on, under the shipped flags: spooled WAL is encrypted, uploaded, removed, and the window reported", async () => {
+test("switch on, under the shipped flags: spooled WAL is encrypted, uploaded, removed, and the window reported", async () => {
   const w = await world({
     [SEG1]: "wal-one-plaintext",
     [SEG2]: "wal-two-plaintext",
@@ -215,7 +216,7 @@ Deno.test("switch on, under the shipped flags: spooled WAL is encrypted, uploade
   }
 });
 
-Deno.test("switch off, under the shipped flags: the spool is only pruned, nothing uploaded or reported", async () => {
+test("switch off, under the shipped flags: the spool is only pruned, nothing uploaded or reported", async () => {
   const w = await world({ [SEG1]: "one", [SEG2]: "two" });
   const receiver = startS3Receiver();
   const api = fakeApi({ endpoint: receiver.endpoint, pointInTime: false });
@@ -236,7 +237,7 @@ Deno.test("switch off, under the shipped flags: the spool is only pruned, nothin
   }
 });
 
-Deno.test("the destination refuses an upload: the spool is kept, the pass fails, nothing is reported", async () => {
+test("the destination refuses an upload: the spool is kept, the pass fails, nothing is reported", async () => {
   const w = await world({ [SEG1]: "one", [SEG2]: "two" });
   const receiver = startS3Receiver({ failPutUnder: "/wal/" });
   const api = fakeApi({ endpoint: receiver.endpoint, pointInTime: true });
@@ -252,7 +253,7 @@ Deno.test("the destination refuses an upload: the spool is kept, the pass fails,
   }
 });
 
-Deno.test("after an off pass prunes WAL, the next on pass reports the window only from a base backup taken after the break", async () => {
+test("after an off pass prunes WAL, the next on pass reports the window only from a base backup taken after the break", async () => {
   const w = await world({ [SEG1]: "one" });
   const receiver = startS3Receiver();
   const offApi = fakeApi({ endpoint: receiver.endpoint, pointInTime: false });

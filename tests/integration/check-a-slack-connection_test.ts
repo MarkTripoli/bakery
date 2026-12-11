@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import { call } from "../helpers/installation-settings.ts";
 import { connectOnce, fakeSlack, open } from "../helpers/slack-connect.ts";
 
@@ -39,7 +40,7 @@ async function stored(
   )).rows[0]!;
 }
 
-Deno.test("checking a Slack connection asks Slack who the bot is and records it working", async () => {
+test("checking a Slack connection asks Slack who the bot is and records it working", async () => {
   const slack = fakeSlack();
   const o = await open(slack);
   try {
@@ -61,7 +62,7 @@ Deno.test("checking a Slack connection asks Slack who the bot is and records it 
   }
 });
 
-Deno.test("a Slack token Slack refuses makes the connection need signing in again", async () => {
+test("a Slack token Slack refuses makes the connection need signing in again", async () => {
   const slack = fakeSlack();
   const o = await open(slack);
   try {
@@ -98,7 +99,7 @@ async function checkResponse(
   );
 }
 
-Deno.test("a Slack error page or empty answer is an outage: health stays, the fault is redacted", async () => {
+test("a Slack error page or empty answer is an outage: health stays, the fault is redacted", async () => {
   const slack = fakeSlack();
   const o = await open(slack);
   try {
@@ -132,7 +133,7 @@ Deno.test("a Slack error page or empty answer is an outage: health stays, the fa
   }
 });
 
-Deno.test("an inactive account or an expired token asks to sign in again", async () => {
+test("an inactive account or an expired token asks to sign in again", async () => {
   for (const error of ["account_inactive", "token_expired"]) {
     const slack = fakeSlack();
     const o = await open(slack);
@@ -151,7 +152,7 @@ Deno.test("an inactive account or an expired token asks to sign in again", async
   }
 });
 
-Deno.test("a Slack rate limit records its wait, and the next check waits without calling Slack", async () => {
+test("a Slack rate limit records its wait, and the next check waits without calling Slack", async () => {
   const slack = fakeSlack();
   const o = await open(slack);
   try {

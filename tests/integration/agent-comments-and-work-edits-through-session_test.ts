@@ -4,7 +4,8 @@
  * audit names the session, and a revoked grant stops the next call.
  */
 
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import {
   claimAssignment,
   withWorkerFixture,
@@ -199,7 +200,7 @@ const taskRow = async (fixture: Fixture, taskId: string) =>
     [taskId],
   )).rows[0]!;
 
-Deno.test("a session without the powers is offered no comment or work tool and changes nothing", () =>
+test("a session without the powers is offered no comment or work tool and changes nothing", () =>
   withWorkerFixture(async (fixture) => {
     const agent = await agentSession(
       fixture,
@@ -229,7 +230,7 @@ Deno.test("a session without the powers is offered no comment or work tool and c
     );
   }));
 
-Deno.test("granted, an agent comments and edits as the person, audit names its session, and a revoked grant stops the next call", () =>
+test("granted, an agent comments and edits as the person, audit names its session, and a revoked grant stops the next call", () =>
   withWorkerFixture(async (fixture) => {
     try {
       let comment: Grant | undefined;
@@ -348,7 +349,7 @@ async function waitForBlockedWrite(fixture: Fixture, relation: string) {
   throw new Error("the operation never reached its write");
 }
 
-Deno.test("a session call whose lease lapses during the operation records its outcome", () =>
+test("a session call whose lease lapses during the operation records its outcome", () =>
   withWorkerFixture(async (fixture) => {
     const agent = await agentSession(
       fixture,

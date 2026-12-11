@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import { authTestOrigin, cleanupAuthFixture } from "../helpers/auth.ts";
 import {
   openSocketFixture,
@@ -58,7 +59,7 @@ async function rows(fixture: SocketFixture, kind: string) {
   )).rows;
 }
 
-Deno.test("a failed step tells the task's initiator once, on that step", async () => {
+test("a failed step tells the task's initiator once, on that step", async () => {
   const fixture = await openSocketFixture();
   try {
     const { runId, stepId } = await seedRun(fixture, "running");
@@ -88,7 +89,7 @@ Deno.test("a failed step tells the task's initiator once, on that step", async (
   }
 });
 
-Deno.test("a run's outcome is announced once, only when completed or failed", async () => {
+test("a run's outcome is announced once, only when completed or failed", async () => {
   const fixture = await openSocketFixture();
   try {
     const running = await seedRun(fixture, "running");
@@ -117,7 +118,7 @@ Deno.test("a run's outcome is announced once, only when completed or failed", as
   }
 });
 
-Deno.test("a run Bakery stopped on its own is announced with its sentence; a hand-written stop and a person's cancel are not (#429)", async () => {
+test("a run Bakery stopped on its own is announced with its sentence; a hand-written stop and a person's cancel are not (#429)", async () => {
   const fixture = await openSocketFixture();
   try {
     const stopped = async (reason: string) => {
@@ -174,7 +175,7 @@ Deno.test("a run Bakery stopped on its own is announced with its sentence; a han
   }
 });
 
-Deno.test("a child task's run is not the task's outcome", async () => {
+test("a child task's run is not the task's outcome", async () => {
   const fixture = await openSocketFixture();
   try {
     const child = crypto.randomUUID();
@@ -196,7 +197,7 @@ Deno.test("a child task's run is not the task's outcome", async () => {
   }
 });
 
-Deno.test("the resolver names the part that is gone and the document's address", async () => {
+test("the resolver names the part that is gone and the document's address", async () => {
   const fixture = await openSocketFixture();
   try {
     const { runId, stepId } = await seedRun(fixture, "running");
@@ -248,7 +249,7 @@ Deno.test("the resolver names the part that is gone and the document's address",
   }
 });
 
-Deno.test("a question or approval reaches its named audience, and only as its own kind", async () => {
+test("a question or approval reaches its named audience, and only as its own kind", async () => {
   const fixture = await openSocketFixture();
   try {
     const open = async (kind: string, audience: unknown) => {
@@ -303,7 +304,7 @@ Deno.test("a question or approval reaches its named audience, and only as its ow
   }
 });
 
-Deno.test("a document's new version and comments reach the initiator, never their author, and open the document", async () => {
+test("a document's new version and comments reach the initiator, never their author, and open the document", async () => {
   const fixture = await openSocketFixture();
   try {
     const db = fixture.pgDatabase;
@@ -416,7 +417,7 @@ Deno.test("a document's new version and comments reach the initiator, never thei
   }
 });
 
-Deno.test("two events racing to announce one run write one notification", async () => {
+test("two events racing to announce one run write one notification", async () => {
   const fixture = await openSocketFixture();
   try {
     const run = await seedRun(fixture, "completed");
@@ -432,7 +433,7 @@ Deno.test("two events racing to announce one run write one notification", async 
   }
 });
 
-Deno.test("a step is announced on its final failure only, and once", async () => {
+test("a step is announced on its final failure only, and once", async () => {
   const fixture = await openSocketFixture();
   try {
     const { runId, stepId } = await seedRun(fixture, "running");
@@ -468,7 +469,7 @@ Deno.test("a step is announced on its final failure only, and once", async () =>
   }
 });
 
-Deno.test("a data case the projection cannot serve is skipped with a recorded reason, never thrown", async () => {
+test("a data case the projection cannot serve is skipped with a recorded reason, never thrown", async () => {
   const fixture = await openSocketFixture();
   try {
     const skipped = async () =>

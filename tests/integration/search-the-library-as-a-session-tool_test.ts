@@ -1,4 +1,5 @@
-import { assert, assertEquals, assertNotEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals, assertNotEquals } from "../helpers/assert.ts";
 import {
   registeredWorker,
   workerRequest,
@@ -27,7 +28,7 @@ type Hit = {
 };
 type Page = { items: Hit[]; nextCursor: string | null };
 
-Deno.test("a session can search the library as the person it acts for", () =>
+test("a session can search the library as the person it acts for", () =>
   withWorkerFixture(async (fixture) => {
     const worker = await registeredWorker(fixture, { slots: 1 });
     const seeded = await seedEligibleNonmodelJob(
@@ -134,7 +135,7 @@ Deno.test("a session can search the library as the person it acts for", () =>
     assertEquals(refused.status, 404, await refused.text());
   }));
 
-Deno.test("a session without artifacts.read gets no artifact through search", () =>
+test("a session without artifacts.read gets no artifact through search", () =>
   withWorkerFixture(async (fixture) => {
     const worker = await registeredWorker(fixture, { slots: 1 });
     const seeded = await seedEligibleNonmodelJob(
@@ -201,7 +202,7 @@ Deno.test("a session without artifacts.read gets no artifact through search", ()
     assertEquals(forbidden.status, 403, await forbidden.text());
   }));
 
-Deno.test("a long query pages without overflowing the cursor", () =>
+test("a long query pages without overflowing the cursor", () =>
   withWorkerFixture(async (fixture) => {
     const worker = await registeredWorker(fixture, { slots: 1 });
     await seedEligibleNonmodelJob(

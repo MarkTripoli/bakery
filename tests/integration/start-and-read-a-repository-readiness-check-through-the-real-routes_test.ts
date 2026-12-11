@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import { openCoordinationFixture } from "../helpers/coordination-fixture.ts";
 import { configDigest } from "../../apps/web/src/pages/projects/repository-state.ts";
 
@@ -12,7 +13,7 @@ import { configDigest } from "../../apps/web/src/pages/projects/repository-state
  * start of a check on a ready repository answers 503 here; that is not pinned.
  */
 
-Deno.test("starting and reading a readiness check through the real routes", async () => {
+test("starting and reading a readiness check through the real routes", async () => {
   const fx = await openCoordinationFixture();
   try {
     const cookieAdmin = await fx.cookieFor(fx.admin);

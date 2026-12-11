@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import { call } from "../helpers/installation-settings.ts";
 import {
   connectOnce,
@@ -71,7 +72,7 @@ async function reconnect(o: Opened, connectionId: string) {
 
 const [missingScope, ...keptScopes] = SLACK_BOT_SCOPES;
 
-Deno.test("a Slack connection reads back its health and the exact scope names Slack granted", async () => {
+test("a Slack connection reads back its health and the exact scope names Slack granted", async () => {
   const slack = fakeSlack();
   const o = await open(slack);
   try {
@@ -88,7 +89,7 @@ Deno.test("a Slack connection reads back its health and the exact scope names Sl
   }
 });
 
-Deno.test("a Slack connect missing a requested scope reads degraded, and a healthy check keeps it degraded until a full reconnect", async () => {
+test("a Slack connect missing a requested scope reads degraded, and a healthy check keeps it degraded until a full reconnect", async () => {
   const slack = fakeSlack({
     tokenResponse: { scope: keptScopes.join(",") },
   });

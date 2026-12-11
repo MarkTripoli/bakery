@@ -8,7 +8,8 @@
  * runner, with a stub launcher standing in for the sandbox, stores the answer
  * and in the same transaction promotes the version to current or refuses it.
  */
-import { assert, assertEquals, assertRejects } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals, assertRejects } from "../helpers/assert.ts";
 import { tickWithProbeStub } from "../helpers/probe-tick.ts";
 import { withWorkerFixture } from "../helpers/worker-execution/scenarios.ts";
 import type { WorkerFixture } from "../helpers/worker-execution.ts";
@@ -229,7 +230,7 @@ async function listedVersionIds(fixture: WorkerFixture, artifactId: string) {
 
 const bytes = (text: string) => new TextEncoder().encode(text);
 
-Deno.test("an image over maxPixels is staged, then refused, and never becomes latest", () =>
+test("an image over maxPixels is staged, then refused, and never becomes latest", () =>
   withWorkerFixture(async (fixture) => {
     const kindVersionId = await publishKind(fixture, IMAGE_KIND_RULES);
     const seeded = await seedTask(fixture);
@@ -284,7 +285,7 @@ Deno.test("an image over maxPixels is staged, then refused, and never becomes la
     assertEquals(refusedList[0].refusedReason, refused.refused_reason);
   }));
 
-Deno.test("an image within maxPixels is staged, then current, and becomes latest", () =>
+test("an image within maxPixels is staged, then current, and becomes latest", () =>
   withWorkerFixture(async (fixture) => {
     await publishKind(fixture, IMAGE_KIND_RULES);
     const seeded = await seedTask(fixture);
@@ -313,7 +314,7 @@ Deno.test("an image within maxPixels is staged, then current, and becomes latest
     assertEquals(listed[0].publicationStatus, "current");
   }));
 
-Deno.test("a file declared image/png that the probe finds is a gif is refused by probedMediaType", () =>
+test("a file declared image/png that the probe finds is a gif is refused by probedMediaType", () =>
   withWorkerFixture(async (fixture) => {
     await publishKind(fixture, IMAGE_KIND_RULES);
     const seeded = await seedTask(fixture);
@@ -336,7 +337,7 @@ Deno.test("a file declared image/png that the probe finds is a gif is refused by
     assertEquals(refused.current_version_id, null);
   }));
 
-Deno.test("a probe that refuses the file itself refuses the staged version with that reason", () =>
+test("a probe that refuses the file itself refuses the staged version with that reason", () =>
   withWorkerFixture(async (fixture) => {
     await publishKind(fixture, IMAGE_KIND_RULES);
     const seeded = await seedTask(fixture);
@@ -359,7 +360,7 @@ Deno.test("a probe that refuses the file itself refuses the staged version with 
     assertEquals(refused.refused_reason, "malformed");
   }));
 
-Deno.test("a host fault stores nothing and leaves the version staged", () =>
+test("a host fault stores nothing and leaves the version staged", () =>
   withWorkerFixture(async (fixture) => {
     await publishKind(fixture, IMAGE_KIND_RULES);
     const seeded = await seedTask(fixture);
@@ -402,7 +403,7 @@ Deno.test("a host fault stores nothing and leaves the version staged", () =>
     assertEquals(settled.current_version_id, published.versionId);
   }));
 
-Deno.test("another organization's answer cannot settle a staged version", () =>
+test("another organization's answer cannot settle a staged version", () =>
   withWorkerFixture(async (fixture) => {
     await publishKind(fixture, IMAGE_KIND_RULES);
     const seeded = await seedTask(fixture);
@@ -438,7 +439,7 @@ Deno.test("another organization's answer cannot settle a staged version", () =>
     assertEquals(still.current_version_id, null);
   }));
 
-Deno.test("a kind without probe-backed rules publishes current at once", () =>
+test("a kind without probe-backed rules publishes current at once", () =>
   withWorkerFixture(async (fixture) => {
     await publishKind(fixture, [IMAGE_KIND_RULES[0]]);
     const seeded = await seedTask(fixture);
@@ -464,7 +465,7 @@ const openRequests = async (fixture: WorkerFixture, versionId: string) =>
     [fixture.organizationId, versionId],
   )).rows.length;
 
-Deno.test("an answer already on record settles a staged version and clears its request", () =>
+test("an answer already on record settles a staged version and clears its request", () =>
   withWorkerFixture(async (fixture) => {
     await publishKind(fixture, IMAGE_KIND_RULES);
     const seeded = await seedTask(fixture);
@@ -503,7 +504,7 @@ Deno.test("an answer already on record settles a staged version and clears its r
     assertEquals(await openRequests(fixture, published.versionId), 0);
   }));
 
-Deno.test("the runner settles under the request's row lock, so an enqueue in flight is never lost", () =>
+test("the runner settles under the request's row lock, so an enqueue in flight is never lost", () =>
   withWorkerFixture(async (fixture) => {
     await publishKind(fixture, IMAGE_KIND_RULES);
     const seeded = await seedTask(fixture);
@@ -568,7 +569,7 @@ async function getContent(
   );
 }
 
-Deno.test("the content route does not serve the bytes of a staged version", () =>
+test("the content route does not serve the bytes of a staged version", () =>
   withWorkerFixture(async (fixture) => {
     await publishKind(fixture, IMAGE_KIND_RULES);
     const seeded = await seedTask(fixture);
@@ -588,7 +589,7 @@ Deno.test("the content route does not serve the bytes of a staged version", () =
     );
   }));
 
-Deno.test("the content route does not serve the bytes of a refused version", () =>
+test("the content route does not serve the bytes of a refused version", () =>
   withWorkerFixture(async (fixture) => {
     await publishKind(fixture, IMAGE_KIND_RULES);
     const seeded = await seedTask(fixture);
@@ -609,7 +610,7 @@ Deno.test("the content route does not serve the bytes of a refused version", () 
     assert(full.status !== 200, `refused bytes served: ${full.status}`);
   }));
 
-Deno.test("the version list shows a staged and a refused version while content of each is not found", () =>
+test("the version list shows a staged and a refused version while content of each is not found", () =>
   withWorkerFixture(async (fixture) => {
     const kindVersionId = await publishKind(fixture, IMAGE_KIND_RULES);
     const seeded = await seedTask(fixture);
@@ -647,7 +648,7 @@ Deno.test("the version list shows a staged and a refused version while content o
     }
   }));
 
-Deno.test("a stored host-limit answer does not clear the request of a version staged since", () =>
+test("a stored host-limit answer does not clear the request of a version staged since", () =>
   withWorkerFixture(async (fixture) => {
     await publishKind(fixture, IMAGE_KIND_RULES);
     const seeded = await seedTask(fixture);
@@ -678,7 +679,7 @@ Deno.test("a stored host-limit answer does not clear the request of a version st
     assertEquals(await openRequests(fixture, published.versionId), 0);
   }));
 
-Deno.test("a request abandoned at the attempt ceiling refuses its staged version as probe-abandoned", () =>
+test("a request abandoned at the attempt ceiling refuses its staged version as probe-abandoned", () =>
   withWorkerFixture(async (fixture) => {
     await publishKind(fixture, IMAGE_KIND_RULES);
     const seeded = await seedTask(fixture);
@@ -708,7 +709,7 @@ Deno.test("a request abandoned at the attempt ceiling refuses its staged version
     assertEquals(listed[0].refusedReason, "probe-abandoned");
   }));
 
-Deno.test("a subject whose bytes are gone refuses its staged version as bytes-missing", () =>
+test("a subject whose bytes are gone refuses its staged version as bytes-missing", () =>
   withWorkerFixture(async (fixture) => {
     await publishKind(fixture, IMAGE_KIND_RULES);
     const seeded = await seedTask(fixture);
@@ -757,7 +758,7 @@ async function shareOneBlob(fixture: WorkerFixture, versionIds: string[]) {
   return blob.rows[0].id;
 }
 
-Deno.test("refusing a blob subject refuses only its staged versions, never a current or refused sibling", () =>
+test("refusing a blob subject refuses only its staged versions, never a current or refused sibling", () =>
   withWorkerFixture(async (fixture) => {
     const kindVersionId = await publishKind(fixture, IMAGE_KIND_RULES);
     const seeded = await seedTask(fixture);
@@ -852,7 +853,7 @@ Deno.test("refusing a blob subject refuses only its staged versions, never a cur
     assertEquals(kept.refused_reason, "probe-abandoned");
   }));
 
-Deno.test("another organization cannot refuse a staged version", () =>
+test("another organization cannot refuse a staged version", () =>
   withWorkerFixture(async (fixture) => {
     await publishKind(fixture, IMAGE_KIND_RULES);
     const seeded = await seedTask(fixture);
@@ -911,7 +912,7 @@ async function getStorage(fixture: WorkerFixture, path: string) {
   );
 }
 
-Deno.test("a staged version is not in a storage file's history and is not read by revision", () =>
+test("a staged version is not in a storage file's history and is not read by revision", () =>
   withWorkerFixture(async (fixture) => {
     const seeded = await seedTask(fixture);
     // Published before the kind has a probe-backed rule, so it is current.
@@ -997,7 +998,7 @@ for (
     ["mention candidates", "mention-candidates"],
   ] as const
 ) {
-  Deno.test(`${label} does not find a staged version, and finds the current one`, () =>
+  test(`${label} does not find a staged version, and finds the current one`, () =>
     withWorkerFixture(async (fixture) => {
       const versions = await currentAndStaged(fixture, "Reader " + suffix);
       const staged = await getStorage(
@@ -1018,7 +1019,7 @@ for (
     }));
 }
 
-Deno.test("extraction's identity read does not find a staged version", () =>
+test("extraction's identity read does not find a staged version", () =>
   withWorkerFixture(async (fixture) => {
     const versions = await currentAndStaged(fixture, "Identity read");
     await withPgTransaction(fixture.pgDatabase, async (transaction) => {
@@ -1039,7 +1040,7 @@ Deno.test("extraction's identity read does not find a staged version", () =>
     });
   }));
 
-Deno.test("a version refused between extraction's identity read and its byte read is not extracted", () =>
+test("a version refused between extraction's identity read and its byte read is not extracted", () =>
   withWorkerFixture(async (fixture) => {
     const versions = await currentAndStaged(fixture, "Refused mid-read");
     await withPgTransaction(fixture.pgDatabase, async (transaction) => {

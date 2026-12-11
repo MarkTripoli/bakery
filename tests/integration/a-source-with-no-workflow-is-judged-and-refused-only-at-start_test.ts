@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import { defaultTicketSourcePolicy } from "../../packages/contracts/src/ticket-admission.ts";
 import {
   EXECUTE_LABEL,
@@ -29,7 +30,7 @@ async function ticketByNumber(
   return found;
 }
 
-Deno.test("issue 407: a source with no workflow records readiness, previews, syncs a labelled issue, and refuses only Start work", () =>
+test("issue 407: a source with no workflow records readiness, previews, syncs a labelled issue, and refuses only Start work", () =>
   withTicketFixture(async (fx) => {
     const sourceId = await fx.insertSource({
       policy: defaultTicketSourcePolicy(),

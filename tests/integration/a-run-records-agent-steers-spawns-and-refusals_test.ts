@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import {
   type AgentFixture,
   agentSession,
@@ -105,7 +106,7 @@ const refusals = async (fixture: AgentFixture, runId: string) =>
     item.kind.startsWith("refused_")
   );
 
-Deno.test("a refused agent steer is on the agent's run once, with its reason", () =>
+test("a refused agent steer is on the agent's run once, with its reason", () =>
   withWorkerFixture(async (fixture) => {
     const session = await agentSession(fixture, { granted: "steer" });
     const own = await withPendingStep(fixture, session.own);
@@ -129,7 +130,7 @@ Deno.test("a refused agent steer is on the agent's run once, with its reason", (
     assertEquals(page.items[0].message, null);
   }));
 
-Deno.test("a call the agent holds no grant for is recorded as refused", () =>
+test("a call the agent holds no grant for is recorded as refused", () =>
   withWorkerFixture(async (fixture) => {
     const session = await agentSession(fixture, { granted: null });
     const target = await spawnedTarget(fixture, session);
@@ -151,7 +152,7 @@ Deno.test("a call the agent holds no grant for is recorded as refused", () =>
     );
   }));
 
-Deno.test("a refusal never copies what the agent named outside its own tree", () =>
+test("a refusal never copies what the agent named outside its own tree", () =>
   withWorkerFixture(async (fixture) => {
     const session = await agentSession(fixture, { granted: null });
     const stranger = await withPendingStep(
@@ -184,7 +185,7 @@ Deno.test("a refusal never copies what the agent named outside its own tree", ()
     assertEquals((await activity(fixture, stranger.target.runId)).items, []);
   }));
 
-Deno.test("an unknown target stays unknown and leaves no refusal row", () =>
+test("an unknown target stays unknown and leaves no refusal row", () =>
   withWorkerFixture(async (fixture) => {
     const session = await agentSession(fixture, { granted: "steer" });
     const stranger = await withPendingStep(
@@ -195,7 +196,7 @@ Deno.test("an unknown target stays unknown and leaves no refusal row", () =>
     assertEquals(await refusalRows(fixture), []);
   }));
 
-Deno.test("a bound that was reached is recorded with the bound", () =>
+test("a bound that was reached is recorded with the bound", () =>
   withWorkerFixture(async (fixture) => {
     const session = await agentSession(fixture, { granted: "steer" });
     const target = await spawnedTarget(fixture, session);
@@ -236,7 +237,7 @@ Deno.test("a bound that was reached is recorded with the bound", () =>
     assertEquals(rest.nextCursor, null);
   }));
 
-Deno.test("a steer shows on the steered run for an agent and a person alike", () =>
+test("a steer shows on the steered run for an agent and a person alike", () =>
   withWorkerFixture(async (fixture) => {
     const session = await agentSession(fixture, { granted: "steer" });
     const target = await spawnedTarget(fixture, session);
@@ -266,7 +267,7 @@ Deno.test("a steer shows on the steered run for an agent and a person alike", ()
     assertEquals(steers.map((item) => item.steersReviewer), [false, false]);
   }));
 
-Deno.test("a task an agent starts shows on both runs, linked both ways", () =>
+test("a task an agent starts shows on both runs, linked both ways", () =>
   withWorkerFixture(async (fixture) => {
     await enforceSpendLimits(fixture.pgDatabase, fixture.organizationId);
     const session = await agentSession(fixture, { granted: "run_start" });
@@ -311,7 +312,7 @@ Deno.test("a task an agent starts shows on both runs, linked both ways", () =>
     assert(own[0].taskTitle !== null);
   }));
 
-Deno.test("activity of a run that does not exist is not found", () =>
+test("activity of a run that does not exist is not found", () =>
   withWorkerFixture(async (fixture) => {
     assertEquals(
       await status(apiCall(
@@ -409,7 +410,7 @@ async function linkedTasks(
   return page.items.map((item) => [item.kind, item.taskId, item.taskTitle]);
 }
 
-Deno.test("run activity resolves linked tasks per reader", () =>
+test("run activity resolves linked tasks per reader", () =>
   withWorkerFixture(async (fixture) => {
     const session = await agentSession(fixture, { granted: null });
     const made = await childInSecondRepository(fixture, session);

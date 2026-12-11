@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import { orgHeader } from "../helpers/account-settings.ts";
 import { cleanupAuthFixture } from "../helpers/auth.ts";
 import {
@@ -47,7 +48,7 @@ type ExportBody = {
   content: string;
 };
 
-Deno.test("export matches the list for the window, bounds the window and carries no secrets", async () => {
+test("export matches the list for the window, bounds the window and carries no secrets", async () => {
   const key = await matrixSecretsKey();
   const f = await openInstallationFixture(true, {
     secretsKey: key.secretsKey,
@@ -165,7 +166,7 @@ Deno.test("export matches the list for the window, bounds the window and carries
   }
 });
 
-Deno.test("the audit export API downloads 1,000 events from the last 30 days", async () => {
+test("the audit export API downloads 1,000 events from the last 30 days", async () => {
   const f = await openInstallationFixture(false);
   try {
     await f.pgDatabase.query(
@@ -202,7 +203,7 @@ Deno.test("the audit export API downloads 1,000 events from the last 30 days", a
   }
 });
 
-Deno.test("retention: update is audited; the purge deletes only expired rows", async () => {
+test("retention: update is audited; the purge deletes only expired rows", async () => {
   const f = await openInstallationFixture(true);
   try {
     const bad = await call(f, "PATCH", "/v1/audit-retention", f.adminCookie, {
@@ -279,7 +280,7 @@ Deno.test("retention: update is audited; the purge deletes only expired rows", a
   }
 });
 
-Deno.test("non-admin: the new routes refuse a developer without the permission", async () => {
+test("non-admin: the new routes refuse a developer without the permission", async () => {
   const f = await openInstallationFixture(true);
   try {
     const since = new Date(Date.now() - 30 * DAY).toISOString();

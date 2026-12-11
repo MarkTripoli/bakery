@@ -1,4 +1,5 @@
-import { assert, assertEquals, assertRejects } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals, assertRejects } from "../helpers/assert.ts";
 import {
   assertRetained,
   retentionFixture,
@@ -12,7 +13,7 @@ import { CONTEXT_EXTRACTOR_VERSION } from "../../apps/server/src/modules/knowled
 import { statfs } from "node:fs/promises";
 import { StandardError } from "../../packages/contracts/src/http.ts";
 
-Deno.test("expired current pointer on terminal task remains discoverable as a tombstone", async () => {
+test("expired current pointer on terminal task remains discoverable as a tombstone", async () => {
   const fixture = await retentionFixture();
   try {
     const current = () =>
@@ -72,7 +73,7 @@ Deno.test("expired current pointer on terminal task remains discoverable as a to
   }
 });
 
-Deno.test("pin CAS rejects stale updates and unpin warns without deleting", async () => {
+test("pin CAS rejects stale updates and unpin warns without deleting", async () => {
   const fixture = await retentionFixture();
   try {
     const path = `/v1/artifacts/${fixture.artifactId}`;
@@ -108,7 +109,7 @@ for (
     "job-checkpoint",
   ] as const
 ) {
-  Deno.test(`collection protects ${kind}`, async () => {
+  test(`collection protects ${kind}`, async () => {
     const fixture = await retentionFixture();
     try {
       const db = fixture.pgDatabase;
@@ -180,7 +181,7 @@ for (
   });
 }
 
-Deno.test("unknown reference tables fail closed", async () => {
+test("unknown reference tables fail closed", async () => {
   const fixture = await retentionFixture();
   try {
     await fixture.pgDatabase.query(
@@ -199,7 +200,7 @@ Deno.test("unknown reference tables fail closed", async () => {
   }
 });
 
-Deno.test("capacity pauses publication with retry hint while reads and maintenance stay available", async () => {
+test("capacity pauses publication with retry hint while reads and maintenance stay available", async () => {
   const previousDirectory = Deno.env.get("BAKERY_ARTIFACT_DATA_DIRECTORY");
   const previousWarn = Deno.env.get("BAKERY_ARTIFACT_CAPACITY_WARN_PERCENT");
   const previousPause = Deno.env.get("BAKERY_ARTIFACT_CAPACITY_PAUSE_PERCENT");
@@ -243,7 +244,7 @@ Deno.test("capacity pauses publication with retry hint while reads and maintenan
   }
 });
 
-Deno.test("retention sweep reopens the write gate and clears the warning after storage pressure clears", async () => {
+test("retention sweep reopens the write gate and clears the warning after storage pressure clears", async () => {
   const previousDirectory = Deno.env.get("BAKERY_ARTIFACT_DATA_DIRECTORY");
   const previousWarn = Deno.env.get("BAKERY_ARTIFACT_CAPACITY_WARN_PERCENT");
   const previousPause = Deno.env.get("BAKERY_ARTIFACT_CAPACITY_PAUSE_PERCENT");
@@ -356,7 +357,7 @@ Deno.test("retention sweep reopens the write gate and clears the warning after s
   }
 });
 
-Deno.test("import publication ignores submitted retention metadata", async () => {
+test("import publication ignores submitted retention metadata", async () => {
   const fixture = await retentionFixture();
   try {
     const response = await fixture.publish();
@@ -370,7 +371,7 @@ Deno.test("import publication ignores submitted retention metadata", async () =>
   }
 });
 
-Deno.test("legacy backfill derives expiry from publication and is idempotent", async () => {
+test("legacy backfill derives expiry from publication and is idempotent", async () => {
   const { openDatabase, closeDatabase } = await import(
     "../../packages/persistence/src/postgres.ts"
   );
@@ -415,7 +416,7 @@ Deno.test("legacy backfill derives expiry from publication and is idempotent", a
 });
 
 for (const configured of [false, true]) {
-  Deno.test(
+  test(
     configured
       ? "configured failed probe pauses publication and reports unavailable"
       : "unset probe permits publication and reports unmonitored",
@@ -471,7 +472,7 @@ for (const configured of [false, true]) {
 }
 
 for (const text of ["published content", ""]) {
-  Deno.test(`commitArtifactVersion persists non-null content for ${text ? "nonempty" : "empty"} publication`, async () => {
+  test(`commitArtifactVersion persists non-null content for ${text ? "nonempty" : "empty"} publication`, async () => {
     const fixture = await retentionFixture();
     try {
       const bytes = new TextEncoder().encode(text);
@@ -491,7 +492,7 @@ for (const text of ["published content", ""]) {
   });
 }
 
-Deno.test("purging a version deletes the extracts cached from its bytes", async () => {
+test("purging a version deletes the extracts cached from its bytes", async () => {
   // The version row survives a purge as a tombstone, so the extract cache's
   // `on delete cascade` foreign key never fires: the purge has to delete the
   // cached copies itself, in the same transaction, or purged text stays
@@ -528,7 +529,7 @@ Deno.test("purging a version deletes the extracts cached from its bytes", async 
   }
 });
 
-Deno.test("a cached extract is found only for its own scope, digest and request, in the real SQL", async () => {
+test("a cached extract is found only for its own scope, digest and request, in the real SQL", async () => {
   // The unit stand-in re-implements the lookup filters in TypeScript, so only a
   // real database can show the SQL keeps one caller's rows apart from another's.
   const fixture = await retentionFixture();
@@ -592,7 +593,7 @@ Deno.test("a cached extract is found only for its own scope, digest and request,
   }
 });
 
-Deno.test("a memory revision citing a version keeps its bytes", async () => {
+test("a memory revision citing a version keeps its bytes", async () => {
   const fixture = await retentionFixture();
   try {
     const repositoryId = (

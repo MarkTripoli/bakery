@@ -1,11 +1,12 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import { openCoordinationFixture } from "../helpers/coordination-fixture.ts";
 import {
   readPreviewCommandForStart,
   recordPreviewCommandDefault,
 } from "../../apps/server/src/modules/projects/preview-command.ts";
 
-Deno.test("admins set a repository's preview command and each start reads the current one", async () => {
+test("admins set a repository's preview command and each start reads the current one", async () => {
   const fx = await openCoordinationFixture();
   try {
     const repositoryId = fx.repositories.api.repositoryId;

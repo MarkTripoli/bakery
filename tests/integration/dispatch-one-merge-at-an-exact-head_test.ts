@@ -1,4 +1,5 @@
-import { assert, assertEquals, assertRejects } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals, assertRejects } from "../helpers/assert.ts";
 import { withPgTransaction } from "@bakery/persistence/postgres";
 import type { ActionContext } from "../../packages/contracts/src/action-registry.ts";
 import { StandardError } from "../../packages/contracts/src/http.ts";
@@ -18,7 +19,7 @@ import {
 } from "../helpers/merge-dispatch-fixture.ts";
 import { pinTaskToStartBranch } from "../helpers/start-branch-pin.ts";
 
-Deno.test("a merge at the exact head is dispatched once and recorded", async () => {
+test("a merge at the exact head is dispatched once and recorded", async () => {
   await withMergeFixture(async (f, seed) => {
     const github = fakeGitHub({
       pullRequest: openPullRequest(),
@@ -61,7 +62,7 @@ Deno.test("a merge at the exact head is dispatched once and recorded", async () 
   });
 });
 
-Deno.test("a moved head is refused before any provider write", async () => {
+test("a moved head is refused before any provider write", async () => {
   await withMergeFixture(async (f, seed) => {
     const github = fakeGitHub({
       pullRequest: openPullRequest({
@@ -90,7 +91,7 @@ Deno.test("a moved head is refused before any provider write", async () => {
   });
 });
 
-Deno.test("an unknown answer is recorded and settled by a read, never resent", async () => {
+test("an unknown answer is recorded and settled by a read, never resent", async () => {
   await withMergeFixture(async (f, seed) => {
     const github = fakeGitHub({
       pullRequest: openPullRequest(),
@@ -136,7 +137,7 @@ Deno.test("an unknown answer is recorded and settled by a read, never resent", a
   });
 });
 
-Deno.test("a pull request's attempts list newest first, keep their stored state and page by keyset", async () => {
+test("a pull request's attempts list newest first, keep their stored state and page by keyset", async () => {
   await withMergeFixture(async (f, seed) => {
     const insert = (state: string, minutesAgo: number, pullRequestId: string) =>
       f.pgDatabase.query(
@@ -210,7 +211,7 @@ Deno.test("a pull request's attempts list newest first, keep their stored state 
   });
 });
 
-Deno.test("a merge for a task pinned to a start branch targets that branch", async () => {
+test("a merge for a task pinned to a start branch targets that branch", async () => {
   await withMergeFixture(async (f, seed) => {
     const task = (await f.pgDatabase.query<{ id: string }>(
       `select task_id as id from bakery.pull_requests where id = $1`,

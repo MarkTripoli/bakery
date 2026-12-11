@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import type { Inngest } from "inngest";
 import {
   createBakeryFixedWorkflow,
@@ -204,7 +205,7 @@ async function startAtTheSignOff(
   };
 }
 
-Deno.test("approving a workflow's sign-off lets a run started by runs.create go on", async () => {
+test("approving a workflow's sign-off lets a run started by runs.create go on", async () => {
   const fx = await openCoordinationFixture();
   try {
     const { workflowVersionId } = await fx.publishWorkflowVersion(spec);
@@ -231,7 +232,7 @@ Deno.test("approving a workflow's sign-off lets a run started by runs.create go 
   }
 });
 
-Deno.test("a sign-off waiting inside a run survives a server restart, and the same run goes on once approved", async () => {
+test("a sign-off waiting inside a run survives a server restart, and the same run goes on once approved", async () => {
   const fx = await openCoordinationFixture();
   try {
     const { workflowVersionId } = await fx.publishWorkflowVersion(spec);
@@ -269,7 +270,7 @@ Deno.test("a sign-off waiting inside a run survives a server restart, and the sa
   }
 });
 
-Deno.test("a run with two sign-offs takes both approvals and goes on past each", async () => {
+test("a run with two sign-offs takes both approvals and goes on past each", async () => {
   const fx = await openCoordinationFixture();
   try {
     const twoSignOffs = {
@@ -344,7 +345,7 @@ for (
     ["reject", "rejected", undefined],
   ] as const
 ) {
-  Deno.test(`a sign-off answered ${decision} ends the run as ${outcome}`, async () => {
+  test(`a sign-off answered ${decision} ends the run as ${outcome}`, async () => {
     const fx = await openCoordinationFixture();
     try {
       const { workflowVersionId } = await fx.publishWorkflowVersion(spec);
@@ -368,7 +369,7 @@ for (
   });
 }
 
-Deno.test("a task whose run a workflow stop ended can start a new run (#429)", async () => {
+test("a task whose run a workflow stop ended can start a new run (#429)", async () => {
   const fx = await openCoordinationFixture();
   try {
     const { workflowVersionId } = await fx.publishWorkflowVersion(stopSpec);
@@ -385,7 +386,7 @@ Deno.test("a task whose run a workflow stop ended can start a new run (#429)", a
   }
 });
 
-Deno.test("a task still marked open after a stop ended its run can start a new run (#429)", async () => {
+test("a task still marked open after a stop ended its run can start a new run (#429)", async () => {
   const fx = await openCoordinationFixture();
   try {
     const { workflowVersionId } = await fx.publishWorkflowVersion(stopSpec);
@@ -403,7 +404,7 @@ Deno.test("a task still marked open after a stop ended its run can start a new r
   }
 });
 
-Deno.test("a run canceled by hand at a sign-off closes the sign-off, and a late decision changes nothing (#429)", async () => {
+test("a run canceled by hand at a sign-off closes the sign-off, and a late decision changes nothing (#429)", async () => {
   const fx = await openCoordinationFixture();
   try {
     const { workflowVersionId } = await fx.publishWorkflowVersion(spec);
@@ -564,7 +565,7 @@ function engineStep(
 const OLD_APPROVAL_RESUME_MS = 44_000;
 const DIRECT_WAKE_BOUND_MS = 5_000;
 
-Deno.test("a decision wakes the run waiting at its sign-off at once, not after the poll, lease and recovery cron", async () => {
+test("a decision wakes the run waiting at its sign-off at once, not after the poll, lease and recovery cron", async () => {
   const fx = await openCoordinationFixture();
   try {
     const { workflowVersionId } = await fx.publishWorkflowVersion(spec);
@@ -603,7 +604,7 @@ Deno.test("a decision wakes the run waiting at its sign-off at once, not after t
   }
 });
 
-Deno.test("recovery still resumes a run whose decision wake was lost", async () => {
+test("recovery still resumes a run whose decision wake was lost", async () => {
   const fx = await openCoordinationFixture();
   try {
     const { workflowVersionId } = await fx.publishWorkflowVersion(spec);

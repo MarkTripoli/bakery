@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import type { ActionContext } from "../../packages/contracts/src/action-registry.ts";
 import { TaskImplementedAction } from "../../packages/contracts/src/implemented-actions.ts";
 import { createWorkTaskHandlers } from "../../apps/server/src/modules/work/index.ts";
@@ -122,7 +123,7 @@ async function terminalAuditRows(
      order by created_at asc, id asc`;
 }
 
-Deno.test("terminal run-step GETs keep one snapshot across completion and cancellation", async () => {
+test("terminal run-step GETs keep one snapshot across completion and cancellation", async () => {
   const fixture = await openOutboxTestFixture();
   const principalId = crypto.randomUUID();
   const applicationId = crypto.randomUUID();

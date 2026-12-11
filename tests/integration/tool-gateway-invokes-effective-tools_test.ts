@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import type { McpTransport } from "../../apps/server/src/modules/mcp/discovery-transport.ts";
 import {
   adminRequest,
@@ -434,7 +435,7 @@ function withGatewayMessages(
   });
 }
 
-Deno.test("a session lists only the tools its step binds and calls one through tool-invocations (#436)", () =>
+test("a session lists only the tools its step binds and calls one through tool-invocations (#436)", () =>
   withGateway(async (fixture, server) => {
     const s = await session(fixture);
     await bind(fixture, s, { stepKey: "worker" }, ["search"]);
@@ -510,7 +511,7 @@ Deno.test("a session lists only the tools its step binds and calls one through t
     assertEquals(recorded.rows.map((row) => row.status), ["completed"]);
   }));
 
-Deno.test("a remote tool call appends ordered lifecycle items once (#435)", () =>
+test("a remote tool call appends ordered lifecycle items once (#435)", () =>
   withGatewayMessages(async (fixture, server) => {
     const s = await session(fixture);
     await bind(fixture, s, { stepKey: "worker" }, ["search"]);
@@ -590,7 +591,7 @@ Deno.test("a remote tool call appends ordered lifecycle items once (#435)", () =
     assertEquals(server.calls.length, 3);
   }));
 
-Deno.test("two calls at once with one key send once; the other is a replay, never a 500 (#436)", () =>
+test("two calls at once with one key send once; the other is a replay, never a 500 (#436)", () =>
   withGateway(async (fixture, server) => {
     const s = await session(fixture);
     await bind(fixture, s, { stepKey: "worker" }, ["search"]);
@@ -657,7 +658,7 @@ Deno.test("two calls at once with one key send once; the other is a replay, neve
     assertEquals((await gatewayCalls(fixture, s)).length, 1);
   }));
 
-Deno.test("a tool the session was not granted is refused before anything is sent (#436)", () =>
+test("a tool the session was not granted is refused before anything is sent (#436)", () =>
   withGateway(async (fixture, server) => {
     const s = await session(fixture);
     await bind(fixture, s, { stepKey: "worker" }, ["search"]);
@@ -673,7 +674,7 @@ Deno.test("a tool the session was not granted is refused before anything is sent
     assertEquals(server.calls.length, 0);
   }));
 
-Deno.test("a seat binding reaches the steps that run as that seat and no other (#436)", () =>
+test("a seat binding reaches the steps that run as that seat and no other (#436)", () =>
   withGateway(async (fixture) => {
     const s = await session(fixture, { role: "designer" });
     await bind(fixture, s, { seatKey: "designer" }, ["create_note"]);
@@ -683,7 +684,7 @@ Deno.test("a seat binding reaches the steps that run as that seat and no other (
     assertEquals(listed.tools[0]!.readOnly, false);
   }));
 
-Deno.test("a tool not enabled, or one whose server drifted, is listed as unavailable and not callable (#436)", () =>
+test("a tool not enabled, or one whose server drifted, is listed as unavailable and not callable (#436)", () =>
   withGateway(async (fixture, server) => {
     const s = await session(fixture);
     await bind(fixture, s, { stepKey: "worker" }, ["search", "publish"]);
@@ -718,7 +719,7 @@ Deno.test("a tool not enabled, or one whose server drifted, is listed as unavail
     assertEquals(server.calls.length, 0);
   }));
 
-Deno.test("a write whose outcome is unknown is never sent a second time (#436)", () =>
+test("a write whose outcome is unknown is never sent a second time (#436)", () =>
   withGateway(async (fixture, server) => {
     const s = await session(fixture);
     await bind(fixture, s, { stepKey: "worker" }, ["create_note"]);
@@ -731,7 +732,7 @@ Deno.test("a write whose outcome is unknown is never sent a second time (#436)",
     assertEquals(server.calls.length, 1);
   }));
 
-Deno.test("an Admin settles a write whose outcome is unknown, once, and it is audited (#436)", () =>
+test("an Admin settles a write whose outcome is unknown, once, and it is audited (#436)", () =>
   withGateway(async (fixture, server) => {
     const s = await session(fixture);
     await bind(fixture, s, { stepKey: "worker" }, ["create_note"]);
@@ -824,7 +825,7 @@ Deno.test("an Admin settles a write whose outcome is unknown, once, and it is au
     assertEquals(server.calls.length, 1);
   }));
 
-Deno.test("an Admin binds an agent version to exact tools, lists and withdraws it; a version's pins stay (#436)", () =>
+test("an Admin binds an agent version to exact tools, lists and withdraws it; a version's pins stay (#436)", () =>
   withGateway(async (fixture) => {
     const s = await session(fixture);
     // A model job brings an agent version to bind.
@@ -965,7 +966,7 @@ const BAD_PROOFS: readonly (readonly [
 ];
 
 for (const [name, spoil] of BAD_PROOFS) {
-  Deno.test(`${name} is refused on effective-tools and tool-invocations, and nothing is sent (#436)`, () =>
+  test(`${name} is refused on effective-tools and tool-invocations, and nothing is sent (#436)`, () =>
     withGateway(async (fixture, server) => {
       const s = await session(fixture);
       await bind(fixture, s, { stepKey: "worker" }, ["search"]);
@@ -994,7 +995,7 @@ for (const [name, spoil] of BAD_PROOFS) {
     }));
 }
 
-Deno.test("a personal connection serves its owner, or a workflow it granted, and no one else (#436, O27)", () =>
+test("a personal connection serves its owner, or a workflow it granted, and no one else (#436, O27)", () =>
   withGateway(async (fixture, server) => {
     const s = await session(fixture);
     // A real second person, a member of this organization, owns the other
@@ -1195,7 +1196,7 @@ Deno.test("a personal connection serves its owner, or a workflow it granted, and
     }
   }));
 
-Deno.test("a reviewer session gets the bound read and not the bound write (#436)", () =>
+test("a reviewer session gets the bound read and not the bound write (#436)", () =>
   withGateway(async (fixture, server) => {
     const s = await session(fixture, { role: "reviewer" });
     await bind(fixture, s, { seatKey: "reviewer" }, ["search", "create_note"]);
@@ -1211,7 +1212,7 @@ Deno.test("a reviewer session gets the bound read and not the bound write (#436)
     assertEquals(server.calls.length, 0);
   }));
 
-Deno.test("an offline run, or a disabled connection, lists nothing callable and calls nothing (#436)", () =>
+test("an offline run, or a disabled connection, lists nothing callable and calls nothing (#436)", () =>
   withGateway(async (fixture, server) => {
     const s = await session(fixture);
     await bind(fixture, s, { stepKey: "worker" }, ["search"]);
@@ -1248,7 +1249,7 @@ Deno.test("an offline run, or a disabled connection, lists nothing callable and 
     assertEquals(server.calls.length, 0);
   }));
 
-Deno.test("a call naming a connection the tool is not bound on is refused, even with the same snapshot (#436)", () =>
+test("a call naming a connection the tool is not bound on is refused, even with the same snapshot (#436)", () =>
   withGateway(async (fixture, server) => {
     const s = await session(fixture);
     await bind(fixture, s, { stepKey: "worker" }, ["search"]);
@@ -1267,7 +1268,7 @@ Deno.test("a call naming a connection the tool is not bound on is refused, even 
     assertEquals(await gatewayCalls(fixture, s), []);
   }));
 
-Deno.test("a revoked binding and a binding for one actor grant this session nothing (#436)", () =>
+test("a revoked binding and a binding for one actor grant this session nothing (#436)", () =>
   withGateway(async (fixture, server) => {
     const s = await session(fixture);
     const revoked = await bind(fixture, s, { stepKey: "worker" }, ["search"]);
@@ -1293,7 +1294,7 @@ Deno.test("a revoked binding and a binding for one actor grant this session noth
     assertEquals(server.calls.length, 0);
   }));
 
-Deno.test("the most specific binding wins whichever was made first (#436)", () =>
+test("the most specific binding wins whichever was made first (#436)", () =>
   withGateway(async (fixture) => {
     const s = await session(fixture, { role: "designer" });
     // A later observation with the same digest: the step pins it, the seat
@@ -1317,7 +1318,7 @@ Deno.test("the most specific binding wins whichever was made first (#436)", () =
     );
   }));
 
-Deno.test("an Admin of another organization cannot settle this organization's call (#436)", () =>
+test("an Admin of another organization cannot settle this organization's call (#436)", () =>
   withGateway(async (fixture, server) => {
     const s = await session(fixture);
     await bind(fixture, s, { stepKey: "worker" }, ["create_note"]);

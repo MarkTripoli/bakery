@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import { chooseStepFacts } from "../../apps/server/src/modules/knowledge/step-facts.ts";
 import { openWorkerFixture } from "../helpers/worker-execution.ts";
 
@@ -129,7 +130,7 @@ async function seedFact(
   );
 }
 
-Deno.test("a step's facts are only the active ones in its own repository and organization", async () => {
+test("a step's facts are only the active ones in its own repository and organization", async () => {
   const fixture = await openWorkerFixture({});
   try {
     const organizationId = fixture.organizationId;

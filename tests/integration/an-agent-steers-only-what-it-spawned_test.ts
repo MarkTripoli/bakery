@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import { withWorkerFixture } from "../helpers/worker-execution/scenarios.ts";
 import type { JobSeed } from "../helpers/worker-execution.ts";
 import {
@@ -67,7 +68,7 @@ const ledgerRows = async (fixture: AgentFixture, runId: string) =>
     [fixture.organizationId, runId],
   )).rows;
 
-Deno.test("an agent steers a run it spawned with a note, recorded as an agent's action", () =>
+test("an agent steers a run it spawned with a note, recorded as an agent's action", () =>
   withWorkerFixture(async (fixture) => {
     const session = await agentSession(fixture, { granted: "steer" });
     assert((await session.tools()).includes("runSteps.note"));
@@ -97,7 +98,7 @@ Deno.test("an agent steers a run it spawned with a note, recorded as an agent's 
     assertEquals(audit.rows[0].details.actorKind, "agent");
   }));
 
-Deno.test("without the steer grant steering is not offered and not allowed", () =>
+test("without the steer grant steering is not offered and not allowed", () =>
   withWorkerFixture(async (fixture) => {
     const session = await agentSession(fixture, { granted: null });
     assert(!(await session.tools()).includes("runSteps.note"));
@@ -108,13 +109,13 @@ Deno.test("without the steer grant steering is not offered and not allowed", () 
     assertEquals((await ledgerRows(fixture, target.target.runId)).length, 0);
   }));
 
-Deno.test("another power does not let an agent steer", () =>
+test("another power does not let an agent steer", () =>
   withWorkerFixture(async (fixture) => {
     const session = await agentSession(fixture, { granted: "decide" });
     assert(!(await session.tools()).includes("runSteps.note"));
   }));
 
-Deno.test("an agent never steers its own run", () =>
+test("an agent never steers its own run", () =>
   withWorkerFixture(async (fixture) => {
     const session = await agentSession(fixture, { granted: "steer" });
     const own = await withPendingStep(fixture, session.own);
@@ -123,7 +124,7 @@ Deno.test("an agent never steers its own run", () =>
     assertEquals((await ledgerRows(fixture, session.own.runId)).length, 0);
   }));
 
-Deno.test("an agent cannot steer a run it did not spawn, and learns nothing about it", () =>
+test("an agent cannot steer a run it did not spawn, and learns nothing about it", () =>
   withWorkerFixture(async (fixture) => {
     const session = await agentSession(fixture, { granted: "steer" });
     // A real run in the organization that hangs under no run of the session's.
@@ -136,7 +137,7 @@ Deno.test("an agent cannot steer a run it did not spawn, and learns nothing abou
     assertEquals((await ledgerRows(fixture, stranger.target.runId)).length, 0);
   }));
 
-Deno.test("an agent cannot message a reviewer, whatever it is granted", () =>
+test("an agent cannot message a reviewer, whatever it is granted", () =>
   withWorkerFixture(async (fixture) => {
     const session = await agentSession(fixture, { granted: "steer" });
     const target = await spawnedTarget(fixture, session);
@@ -153,7 +154,7 @@ Deno.test("an agent cannot message a reviewer, whatever it is granted", () =>
     assertEquals((await ledgerRows(fixture, target.target.runId)).length, 0);
   }));
 
-Deno.test("an agent's steers are bounded, and a refusal writes nothing", () =>
+test("an agent's steers are bounded, and a refusal writes nothing", () =>
   withWorkerFixture(async (fixture) => {
     const session = await agentSession(fixture, { granted: "steer" });
     const target = await spawnedTarget(fixture, session);
@@ -178,7 +179,7 @@ Deno.test("an agent's steers are bounded, and a refusal writes nothing", () =>
     assertEquals((await ledgerRows(fixture, target.target.runId)).length, 20);
   }));
 
-Deno.test("a revoked steer grant stops the next steer", () =>
+test("a revoked steer grant stops the next steer", () =>
   withWorkerFixture(async (fixture) => {
     const session = await agentSession(fixture, { granted: "steer" });
     const target = await spawnedTarget(fixture, session);
@@ -190,7 +191,7 @@ Deno.test("a revoked steer grant stops the next steer", () =>
     assertEquals(refused, { status: 403, reason: "steer_requires_grant" });
   }));
 
-Deno.test("sessions.steer is guarded the same way: own session refused, spawned run's reaches the engine", () =>
+test("sessions.steer is guarded the same way: own session refused, spawned run's reaches the engine", () =>
   withWorkerFixture(async (fixture) => {
     const session = await agentSession(fixture, { granted: "steer" });
     const target = await spawnedTarget(fixture, session);
@@ -205,7 +206,7 @@ Deno.test("sessions.steer is guarded the same way: own session refused, spawned 
     assertEquals(spawned.reason, "no_active_attempt");
   }));
 
-Deno.test("an agent cannot steer a session that has no step, and nothing is recorded", () =>
+test("an agent cannot steer a session that has no step, and nothing is recorded", () =>
   withWorkerFixture(async (fixture) => {
     const session = await agentSession(fixture, { granted: "steer" });
     // A session with no step is a coordinator or trusted-inspection session: it
@@ -245,7 +246,7 @@ Deno.test("an agent cannot steer a session that has no step, and nothing is reco
     assertEquals(steers.rows.length, 0);
   }));
 
-Deno.test("a steer waits on the agent's run row: two cannot both take the last slot", () =>
+test("a steer waits on the agent's run row: two cannot both take the last slot", () =>
   withWorkerFixture(async (fixture) => {
     const session = await agentSession(fixture, { granted: "steer" });
     const target = await spawnedTarget(fixture, session);
@@ -289,7 +290,7 @@ const wasSteered = (fixture: AgentFixture, target: JobSeed) =>
     reviewerSessionId: target.sessionId,
   });
 
-Deno.test("with the steer_reviewer power an agent steers a reviewer, and the review is labelled steered", () =>
+test("with the steer_reviewer power an agent steers a reviewer, and the review is labelled steered", () =>
   withWorkerFixture(async (fixture) => {
     const session = await agentSession(fixture, { granted: "steer" });
     const target = await spawnedTarget(fixture, session);
@@ -311,7 +312,7 @@ Deno.test("with the steer_reviewer power an agent steers a reviewer, and the rev
     assertEquals(await wasSteered(fixture, target.target), true);
   }));
 
-Deno.test("a steer of a step that is not a reviewer's carries no reviewer label", () =>
+test("a steer of a step that is not a reviewer's carries no reviewer label", () =>
   withWorkerFixture(async (fixture) => {
     const session = await agentSession(fixture, { granted: "steer" });
     const target = await spawnedTarget(fixture, session);

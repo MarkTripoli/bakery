@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import {
   AFTER_SINCE,
   automaticPolicy,
@@ -29,7 +30,7 @@ type Preview = {
   issues: { number: number; outcome: string; reasons: string[] }[];
 };
 
-Deno.test("issue 61: the preview counts issues held back only by the automatic-start window", () =>
+test("issue 61: the preview counts issues held back only by the automatic-start window", () =>
   withTicketFixture(async (fx) => {
     const sourceId = await fx.insertSource({ policy: automaticPolicy(fx) });
     seedLabeler(fx);

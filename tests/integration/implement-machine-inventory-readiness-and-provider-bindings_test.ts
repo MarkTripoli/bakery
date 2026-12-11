@@ -2,7 +2,8 @@
 // early check-in resolve through one winning transaction and the replay ledger
 // finds the true machine; AC2 — stale or expired inventory checks and offline
 // capability never advertise usable capacity.
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import { contractSchemas } from "../../packages/contracts/src/contracts.ts";
 import {
   adminRequest,
@@ -99,7 +100,7 @@ async function claimRaw(
   return response;
 }
 
-Deno.test("concurrent registrations of one enrollment elect exactly one host", () =>
+test("concurrent registrations of one enrollment elect exactly one host", () =>
   withWorkerFixture(async (fixture) => {
     const enrollmentResponse = await enrollWorker(fixture, {
       name: "issue59-race-register",
@@ -214,7 +215,7 @@ Deno.test("concurrent registrations of one enrollment elect exactly one host", (
     assertEquals(earlyCheckIn.status, 403);
   }));
 
-Deno.test("registration racing cancellation lets exactly one mutation win", () =>
+test("registration racing cancellation lets exactly one mutation win", () =>
   withWorkerFixture(async (fixture) => {
     const enrollmentResponse = await enrollWorker(fixture, {
       name: "issue59-race-cancel",
@@ -284,7 +285,7 @@ async function readEnrollmentStatus(
   };
 }
 
-Deno.test("a consumed first-time enrollment reports the host its worker registered", () =>
+test("a consumed first-time enrollment reports the host its worker registered", () =>
   withWorkerFixture(async (fixture) => {
     const name = "issue132-status-registered";
     const enrollmentResponse = await enrollWorker(fixture, {
@@ -422,7 +423,7 @@ Deno.test("a consumed first-time enrollment reports the host its worker register
     assertEquals(canceled.status.worker, null);
   }));
 
-Deno.test("a repair enrollment reports its target host while pending and once re-paired", () =>
+test("a repair enrollment reports its target host while pending and once re-paired", () =>
   withWorkerFixture(async (fixture) => {
     const name = "issue132-status-repair";
     const worker = await registeredWorker(fixture, { name });
@@ -477,7 +478,7 @@ Deno.test("a repair enrollment reports its target host while pending and once re
     assertEquals(consumed.status.worker?.id, hostId);
   }));
 
-Deno.test("fresh failing checks stop advertised capacity until new inventory", () =>
+test("fresh failing checks stop advertised capacity until new inventory", () =>
   withWorkerFixture(async (fixture) => {
     const worker = await registeredWorker(fixture, {
       name: "issue59-capacity",
@@ -549,7 +550,7 @@ Deno.test("fresh failing checks stop advertised capacity until new inventory", (
     assertEquals(assignmentAfter.attemptId.length > 0, true);
   }));
 
-Deno.test("expired global failures and offline machines stop advertising capacity", () =>
+test("expired global failures and offline machines stop advertising capacity", () =>
   withWorkerFixture(async (fixture) => {
     const worker = await registeredWorker(fixture, {
       name: "issue59-offline",
@@ -609,7 +610,7 @@ Deno.test("expired global failures and offline machines stop advertising capacit
     assert(assignment.fence !== undefined);
   }));
 
-Deno.test("a Claude machine enrolled before the tool gateway reports and claims with it", () =>
+test("a Claude machine enrolled before the tool gateway reports and claims with it", () =>
   withWorkerFixture(async (fixture) => {
     const claude = await registeredWorker(fixture, {
       name: "issue70-claude-pre-gateway",
@@ -649,7 +650,7 @@ Deno.test("a Claude machine enrolled before the tool gateway reports and claims 
     assertEquals(refused.status, 403);
   }));
 
-Deno.test("a machine that installs Claude Code after linking reports its checks", () =>
+test("a machine that installs Claude Code after linking reports its checks", () =>
   withWorkerFixture(async (fixture) => {
     const worker = await registeredWorker(fixture, {
       name: "issue1136-codex-then-claude",
@@ -695,7 +696,7 @@ Deno.test("a machine that installs Claude Code after linking reports its checks"
     );
   }));
 
-Deno.test("a lost claim replayed after Claude Code appears still gets its assignment", () =>
+test("a lost claim replayed after Claude Code appears still gets its assignment", () =>
   withWorkerFixture(async (fixture) => {
     const worker = await registeredWorker(fixture, {
       name: "issue1136-claim-replay",
@@ -746,7 +747,7 @@ Deno.test("a lost claim replayed after Claude Code appears still gets its assign
     await replayed.body?.cancel();
   }));
 
-Deno.test("a heartbeat naming a pending claim made after Claude Code appeared keeps its attempt", () =>
+test("a heartbeat naming a pending claim made after Claude Code appeared keeps its attempt", () =>
   withWorkerFixture(async (fixture) => {
     const worker = await registeredWorker(fixture, {
       name: "issue1136-heartbeat-pending-claim",
@@ -793,7 +794,7 @@ Deno.test("a heartbeat naming a pending claim made after Claude Code appeared ke
     assert(recorded.rows[0]?.claim_capabilities.includes("tool-gateway"));
   }));
 
-Deno.test("a machine read lists every check with its result and when, and who retired it", () =>
+test("a machine read lists every check with its result and when, and who retired it", () =>
   withWorkerFixture(async (fixture) => {
     const worker = await registeredWorker(fixture, { name: "issue70-checks" });
     const hostId = worker.registration.workerHostId;
@@ -863,7 +864,7 @@ Deno.test("a machine read lists every check with its result and when, and who re
     assert(retired.retirement?.at);
   }));
 
-Deno.test("an administrator reads a signed-in account through the real route", () =>
+test("an administrator reads a signed-in account through the real route", () =>
   withWorkerFixture(async (fixture) => {
     const id = crypto.randomUUID();
     await fixture.pgDatabase.query(
@@ -913,7 +914,7 @@ Deno.test("an administrator reads a signed-in account through the real route", (
     assert(!body.includes(`h-${id}`));
   }));
 
-Deno.test("an expired repair code no longer blocks Set up again", () =>
+test("an expired repair code no longer blocks Set up again", () =>
   withWorkerFixture(async (fixture) => {
     const worker = await registeredWorker(fixture, {
       name: "issue70-expired-repair",
@@ -968,7 +969,7 @@ Deno.test("an expired repair code no longer blocks Set up again", () =>
     assertEquals(audits.rows[0]!.count, 1);
   }));
 
-Deno.test("a machine does not claim a job whose agent is turned off there", () =>
+test("a machine does not claim a job whose agent is turned off there", () =>
   withWorkerFixture(async (fixture) => {
     const worker = await registeredWorker(fixture, {
       name: "issue1136-agent-turned-off",
@@ -1157,7 +1158,7 @@ async function turnAgentOff(
   assertEquals(response.status, 200, await response.clone().text());
 }
 
-Deno.test("a run waits on a turned-off agent only where the agent is installed", () =>
+test("a run waits on a turned-off agent only where the agent is installed", () =>
   withWorkerFixture(async (fixture) => {
     const installed = await registeredWorker(fixture, {
       name: "issue1136-codex-installed-off",
@@ -1207,7 +1208,7 @@ Deno.test("a run waits on a turned-off agent only where the agent is installed",
     );
   }));
 
-Deno.test("a machine with every agent turned off claims no work at all", () =>
+test("a machine with every agent turned off claims no work at all", () =>
   withWorkerFixture(async (fixture) => {
     const worker = await registeredWorker(fixture, {
       name: "issue1136-every-agent-off",
@@ -1248,7 +1249,7 @@ Deno.test("a machine with every agent turned off claims no work at all", () =>
     );
   }));
 
-Deno.test("an agent turned on but not installed does not keep an all-off machine claiming", () =>
+test("an agent turned on but not installed does not keep an all-off machine claiming", () =>
   withWorkerFixture(async (fixture) => {
     const worker = await registeredWorker(fixture, {
       name: "issue1136-off-plus-undetected",
@@ -1282,7 +1283,7 @@ Deno.test("an agent turned on but not installed does not keep an all-off machine
     assertEquals(refused.status, 204, await refused.clone().text());
   }));
 
-Deno.test("a machine whose agent rows are all undetected claims as before", () =>
+test("a machine whose agent rows are all undetected claims as before", () =>
   withWorkerFixture(async (fixture) => {
     const worker = await registeredWorker(fixture, {
       name: "issue1136-only-undetected",
@@ -1318,7 +1319,7 @@ Deno.test("a machine whose agent rows are all undetected claims as before", () =
     );
   }));
 
-Deno.test("a machine's components page past the first page", () =>
+test("a machine's components page past the first page", () =>
   withWorkerFixture(async (fixture) => {
     const worker = await registeredWorker(fixture, {
       name: "issue1136-components-paging",
@@ -1379,7 +1380,7 @@ function geminiComponent() {
   };
 }
 
-Deno.test("an ACP agent on a machine lists with its known name and can be turned off", () =>
+test("an ACP agent on a machine lists with its known name and can be turned off", () =>
   withWorkerFixture(async (fixture) => {
     const worker = await registeredWorker(fixture, {
       name: "issue1136-acp-list",
@@ -1423,7 +1424,7 @@ Deno.test("an ACP agent on a machine lists with its known name and can be turned
     assertEquals(defaults.rows, []);
   }));
 
-Deno.test("a registry agent the machine found lists under the registry's name, last, on and never the default", () =>
+test("a registry agent the machine found lists under the registry's name, last, on and never the default", () =>
   withWorkerFixture(async (fixture) => {
     await recordAcpRegistryAgents(fixture.pgDatabase, [{
       agentKey: "acp:amp-acp",
@@ -1494,7 +1495,7 @@ Deno.test("a registry agent the machine found lists under the registry's name, l
     }
   }));
 
-Deno.test("a newer published release shows as the agent's latest version and offers an update", () =>
+test("a newer published release shows as the agent's latest version and offers an update", () =>
   withWorkerFixture(async (fixture) => {
     const worker = await registeredWorker(fixture, {
       name: "issue1136-latest-release",
@@ -1546,7 +1547,7 @@ Deno.test("a newer published release shows as the agent's latest version and off
     }
   }));
 
-Deno.test("an ACP agent left on does not keep a machine with its built-in agents off claiming", () =>
+test("an ACP agent left on does not keep a machine with its built-in agents off claiming", () =>
   withWorkerFixture(async (fixture) => {
     const worker = await registeredWorker(fixture, {
       name: "issue1136-acp-all-off",

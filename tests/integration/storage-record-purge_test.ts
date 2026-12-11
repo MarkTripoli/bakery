@@ -6,7 +6,8 @@
  * folder is refused, and the runtime role still cannot clear artifact bytes.
  */
 
-import { assert, assertEquals, assertRejects } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals, assertRejects } from "../helpers/assert.ts";
 import { withWorkerFixture } from "../helpers/worker-execution/scenarios.ts";
 import {
   closeWorkerOrganization,
@@ -90,7 +91,7 @@ async function recordFile(fixture: Fixture, organizationId: string) {
   return { artifact, versions, folder, file };
 }
 
-Deno.test("a record-area file purge is queued, then the owner job clears every version", () =>
+test("a record-area file purge is queued, then the owner job clears every version", () =>
   withWorkerFixture(async (fixture) => {
     await setRole(fixture, "admin");
     const record = await recordFile(fixture, fixture.organizationId);
@@ -197,7 +198,7 @@ Deno.test("a record-area file purge is queued, then the owner job clears every v
     );
   }));
 
-Deno.test("a record-area purge in another organization is 404, and runtime still cannot clear bytes", () =>
+test("a record-area purge in another organization is 404, and runtime still cannot clear bytes", () =>
   withWorkerFixture(async (fixture) => {
     await setRole(fixture, "admin");
     const other = await createWorkerScope(fixture, "purge-447", fixture);

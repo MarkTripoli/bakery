@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import {
   type CoordinationFixture,
   openCoordinationFixture,
@@ -69,7 +70,7 @@ const runCount = async (fx: CoordinationFixture, taskId: string) =>
       .n,
   );
 
-Deno.test("AC4: a run pins the version a path resolved to, and a later move or new version changes nothing", async () => {
+test("AC4: a run pins the version a path resolved to, and a later move or new version changes nothing", async () => {
   const fx = await openCoordinationFixture();
   try {
     const taskId = await fx.insertTask("path pin", { repo: "api" });
@@ -185,7 +186,7 @@ Deno.test("AC4: a run pins the version a path resolved to, and a later move or n
   }
 });
 
-Deno.test("AC4: a path in another organization is refused like a missing one, and nothing is created", async () => {
+test("AC4: a path in another organization is refused like a missing one, and nothing is created", async () => {
   const fx = await openCoordinationFixture();
   try {
     const taskId = await fx.insertTask("cross org", { repo: "api" });
@@ -258,7 +259,7 @@ Deno.test("AC4: a path in another organization is refused like a missing one, an
   }
 });
 
-Deno.test("AC4: a malformed path input is refused by name", async () => {
+test("AC4: a malformed path input is refused by name", async () => {
   const fx = await openCoordinationFixture();
   try {
     const taskId = await fx.insertTask("bad path", { repo: "api" });
@@ -293,7 +294,7 @@ Deno.test("AC4: a malformed path input is refused by name", async () => {
   }
 });
 
-Deno.test("AC4: a path under a restricted folder is pinned only for a member with a grant inside it", async () => {
+test("AC4: a path under a restricted folder is pinned only for a member with a grant inside it", async () => {
   const fx = await openCoordinationFixture();
   try {
     const taskId = await fx.insertTask("restricted pin", { repo: "api" });
@@ -331,7 +332,7 @@ Deno.test("AC4: a path under a restricted folder is pinned only for a member wit
     await fx.close();
   }
 });
-Deno.test("a folder path pins every record file beneath it for the run (#446)", async () => {
+test("a folder path pins every record file beneath it for the run (#446)", async () => {
   const fx = await openCoordinationFixture();
   try {
     const source = await fx.insertTask("folder source", { repo: "api" });

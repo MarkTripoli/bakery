@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import { canonicalJson } from "../../apps/server/src/platform/canonical-json.ts";
 import {
   type SkillSourceAdapter,
@@ -148,7 +149,7 @@ const SKILL_V1 = {
   "references/same.md": "Unchanged.\n",
 };
 
-Deno.test("a skill from a source is checked against it file by file, and nothing is installed", async () => {
+test("a skill from a source is checked against it file by file, and nothing is installed", async () => {
   const root = await Deno.makeTempDir({ prefix: "bakery-74-source-update-" });
   const source = fakeSource();
   const f = await openPersonalSkillFixture({

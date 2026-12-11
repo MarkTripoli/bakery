@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import { adminRequest, registeredWorker } from "../helpers/worker-execution.ts";
 import { withWorkerFixture } from "../helpers/worker-execution/scenarios.ts";
 
@@ -58,7 +59,7 @@ const MALFORMED: readonly (readonly [string, string, string])[] = [
   ["GET", `/v1/workers/${GOOD}/maintenance/%E0%A4%A`, "operationId"],
 ];
 
-Deno.test("every machine route answers a malformed id with a named 400, never a 500", () =>
+test("every machine route answers a malformed id with a named 400, never a 500", () =>
   withWorkerFixture(async (fixture) => {
     for (const [method, path, param] of MALFORMED) {
       const response = await adminRequest(
@@ -83,7 +84,7 @@ Deno.test("every machine route answers a malformed id with a named 400, never a 
     }
   }));
 
-Deno.test("replacing a repair code keeps the machine it repairs", () =>
+test("replacing a repair code keeps the machine it repairs", () =>
   withWorkerFixture(async (fixture) => {
     const worker = await registeredWorker(fixture, { name: "issue70-replace" });
     const hostId = worker.registration.workerHostId;

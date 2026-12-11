@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import {
   readExecutionState,
   registeredWorker,
@@ -16,7 +17,7 @@ import { seedLegacyLeasedModelAttempt } from "../helpers/worker-execution/legacy
 import { withPgTransaction } from "../../apps/server/src/platform/database.ts";
 import { evaluateLaneAdmission } from "../../apps/server/src/modules/work/coordination-admission.ts";
 
-Deno.test("a lane child completing through the worker result route persists the plan projection and releases the dependant", () =>
+test("a lane child completing through the worker result route persists the plan projection and releases the dependant", () =>
   withWorkerFixture(async (fixture) => {
     const db = fixture.pgDatabase;
     const org = fixture.organizationId;
@@ -339,7 +340,7 @@ async function deleteCoordination(fixture: WorkerFixture) {
   }
 }
 
-Deno.test("a lane child failed by an invalid assignment payload persists the plan projection", () =>
+test("a lane child failed by an invalid assignment payload persists the plan projection", () =>
   withWorkerFixture(async (fixture) => {
     try {
       const worker = await registeredWorker(fixture, {
@@ -361,7 +362,7 @@ Deno.test("a lane child failed by an invalid assignment payload persists the pla
     }
   }));
 
-Deno.test("a lane child failed by lease expiry with no attempts left persists the plan projection", () =>
+test("a lane child failed by lease expiry with no attempts left persists the plan projection", () =>
   withWorkerFixture(async (fixture) => {
     try {
       const worker = await registeredWorker(fixture, {

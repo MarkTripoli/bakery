@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import {
   readTestDatabaseConfig,
   readTestDatabaseResetOptions,
@@ -160,7 +161,7 @@ const validate = async (org: Org, definition: unknown) =>
     200,
   );
 
-Deno.test("a workflow calls a published version of its own organization, and no other", async () => {
+test("a workflow calls a published version of its own organization, and no other", async () => {
   await resetDatabase();
   const fixture = await openAuthFixture({ databaseConfig });
   const owner = fixture.database;
@@ -229,7 +230,7 @@ Deno.test("a workflow calls a published version of its own organization, and no 
   }
 });
 
-Deno.test("calls nest two levels through the loader and a third level is refused (#418)", async () => {
+test("calls nest two levels through the loader and a third level is refused (#418)", async () => {
   await resetDatabase();
   const fixture = await openAuthFixture({ databaseConfig });
   try {
@@ -275,7 +276,7 @@ Deno.test("calls nest two levels through the loader and a third level is refused
   }
 });
 
-Deno.test("a workflow seat runs a published version of another workflow, never one of its own (#423)", async () => {
+test("a workflow seat runs a published version of another workflow, never one of its own (#423)", async () => {
   await resetDatabase();
   const fixture = await openAuthFixture({ databaseConfig });
   try {

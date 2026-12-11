@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import { openInstallationFixture } from "../helpers/installation-settings.ts";
 import {
   findActiveSlackLinkForPrincipal,
@@ -64,7 +65,7 @@ async function otherOrganization(f: Fixture, principalId: string) {
   return organizationId;
 }
 
-Deno.test("a principal's Slack link is found only while it and the membership are active, and only in its organization", async () => {
+test("a principal's Slack link is found only while it and the membership are active, and only in its organization", async () => {
   const f = await openInstallationFixture();
   let other: string | undefined;
   try {

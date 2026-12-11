@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import { sha256Hex } from "../../apps/server/src/platform/canonical-json.ts";
 import {
   cleanupDraftFixture,
@@ -100,7 +101,7 @@ async function cleanup(fixture: DraftFixture): Promise<void> {
   }
 }
 
-Deno.test("a draft rolls over to the next epoch from its published checkpoint", async () => {
+test("a draft rolls over to the next epoch from its published checkpoint", async () => {
   const fixture = await openDraftFixture("alpha target omega");
   try {
     const opened = await openDraft(fixture);
@@ -164,7 +165,7 @@ Deno.test("a draft rolls over to the next epoch from its published checkpoint", 
   }
 });
 
-Deno.test("a repeated or mismatched rollover changes nothing", async () => {
+test("a repeated or mismatched rollover changes nothing", async () => {
   const fixture = await openDraftFixture("alpha target omega");
   try {
     const opened = await openDraft(fixture);
@@ -235,7 +236,7 @@ async function agentToken(fixture: DraftFixture) {
   return secret;
 }
 
-Deno.test("an agent may never roll a draft over, and nothing changes", async () => {
+test("an agent may never roll a draft over, and nothing changes", async () => {
   const fixture = await openDraftFixture("alpha target omega");
   try {
     const opened = await openDraft(fixture);
@@ -263,7 +264,7 @@ Deno.test("an agent may never roll a draft over, and nothing changes", async () 
   }
 });
 
-Deno.test("a proposal built for a closed epoch is kept as one the draft no longer fits", async () => {
+test("a proposal built for a closed epoch is kept as one the draft no longer fits", async () => {
   const fixture = await openDraftFixture("alpha target omega");
   try {
     const opened = await openDraft(fixture);

@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import { withPgTransaction } from "../../apps/server/src/platform/database.ts";
 import { readIssueRouteTarget } from "../../apps/server/src/modules/integrations/ticket-reads.ts";
 import { processRoute } from "../../apps/server/src/modules/integrations/intake-workflow.ts";
@@ -76,7 +77,7 @@ async function issueRoute(
   };
 }
 
-Deno.test("an event an enabled automation listens for earns its own route, and no other consumer touches it", () =>
+test("an event an enabled automation listens for earns its own route, and no other consumer touches it", () =>
   withFixture(async (f) => {
     const r = await enabledReceiver(f);
     const task = await seedTaskAndRepository(f, r.resource);
@@ -119,7 +120,7 @@ Deno.test("an event an enabled automation listens for earns its own route, and n
     );
   }));
 
-Deno.test("the receipt gate: only an enabled automation bound to this repository and this kind earns a route", () =>
+test("the receipt gate: only an enabled automation bound to this repository and this kind earns a route", () =>
   withFixture(async (f) => {
     const r = await enabledReceiver(f);
     const task = await seedTaskAndRepository(f, r.resource);
@@ -178,7 +179,7 @@ Deno.test("the receipt gate: only an enabled automation bound to this repository
     assertEquals(checkRun.status, "ignored");
   }));
 
-Deno.test("the consumer admits a firing for a matching event once, in its own transaction with the route", () =>
+test("the consumer admits a firing for a matching event once, in its own transaction with the route", () =>
   withFixture(async (f) => {
     const r = await enabledReceiver(f);
     const task = await seedTaskAndRepository(f, r.resource);
@@ -242,7 +243,7 @@ Deno.test("the consumer admits a firing for a matching event once, in its own tr
     assertEquals((await routeState(f, factRoute.id)).status, "pending");
   }));
 
-Deno.test("matching is exact: the action and every filter entry, only the active version, every automation that listens", () =>
+test("matching is exact: the action and every filter entry, only the active version, every automation that listens", () =>
   withFixture(async (f) => {
     const r = await enabledReceiver(f);
     const task = await seedTaskAndRepository(f, r.resource);
@@ -308,7 +309,7 @@ Deno.test("matching is exact: the action and every filter entry, only the active
     );
   }));
 
-Deno.test("a second event in the same instant is a second firing, and concurrent consumers write each once", () =>
+test("a second event in the same instant is a second firing, and concurrent consumers write each once", () =>
   withFixture(async (f) => {
     const r = await enabledReceiver(f);
     const task = await seedTaskAndRepository(f, r.resource);
@@ -356,7 +357,7 @@ Deno.test("a second event in the same instant is a second firing, and concurrent
     );
   }));
 
-Deno.test("overlap: an event while the automation is busy is skipped under `skip`, queued once under `queue_one`", () =>
+test("overlap: an event while the automation is busy is skipped under `skip`, queued once under `queue_one`", () =>
   withFixture(async (f) => {
     const r = await enabledReceiver(f);
     const task = await seedTaskAndRepository(f, r.resource);
@@ -424,7 +425,7 @@ async function seedHourOfFirings(
   );
 }
 
-Deno.test("the loop guard counts the firings an automation admitted in the hour, not the ones it skipped", () =>
+test("the loop guard counts the firings an automation admitted in the hour, not the ones it skipped", () =>
   withFixture(async (f) => {
     const r = await enabledReceiver(f);
     const task = await seedTaskAndRepository(f, r.resource);
@@ -483,7 +484,7 @@ Deno.test("the loop guard counts the firings an automation admitted in the hour,
     );
   }));
 
-Deno.test("authority is read again: a connection or repository that lost it by the time the route runs earns no firing", () =>
+test("authority is read again: a connection or repository that lost it by the time the route runs earns no firing", () =>
   withFixture(async (f) => {
     const r = await enabledReceiver(f);
     const task = await seedTaskAndRepository(f, r.resource);
@@ -524,7 +525,7 @@ Deno.test("authority is read again: a connection or repository that lost it by t
     assertEquals((await firingRows(f, task.organizationId)).length, 0);
   }));
 
-Deno.test("a failure rolls the work back whole and defers the route; a later pass admits it", () =>
+test("a failure rolls the work back whole and defers the route; a later pass admits it", () =>
   withFixture(async (f) => {
     const r = await enabledReceiver(f);
     const task = await seedTaskAndRepository(f, r.resource);

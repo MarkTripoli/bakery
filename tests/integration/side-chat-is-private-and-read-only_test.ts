@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import { openAuthFixture, signSessionCookie } from "../helpers/auth.ts";
 import {
   call,
@@ -132,7 +133,7 @@ function runtime(fixture: Fixture, executor: CoordinatorTurnExecutor) {
   };
 }
 
-Deno.test("a side chat is one private conversation per person and task, outside every list", () =>
+test("a side chat is one private conversation per person and task, outside every list", () =>
   withFixture(async (fixture) => {
     const seed = await seedOrganization(fixture, "side-open");
     const taskId = await seedTask(fixture, seed);
@@ -155,7 +156,7 @@ Deno.test("a side chat is one private conversation per person and task, outside 
     assertEquals(unknownTask.status, 404);
   }));
 
-Deno.test("only the asker can read, write or run a side chat", () =>
+test("only the asker can read, write or run a side chat", () =>
   withFixture(async (fixture) => {
     const seed = await seedOrganization(fixture, "side-private");
     const taskId = await seedTask(fixture, seed);
@@ -253,7 +254,7 @@ Deno.test("only the asker can read, write or run a side chat", () =>
     assertEquals(stillQueued.rows[0]?.status, "queued");
   }));
 
-Deno.test("a side question takes plain questions only: no mentions, no discussion", () =>
+test("a side question takes plain questions only: no mentions, no discussion", () =>
   withFixture(async (fixture) => {
     const seed = await seedOrganization(fixture, "side-input");
     const taskId = await seedTask(fixture, seed);
@@ -281,7 +282,7 @@ Deno.test("a side question takes plain questions only: no mentions, no discussio
     assertEquals(grants.rows.length, 0);
   }));
 
-Deno.test("a side question is answered from the task and only ever replies", () =>
+test("a side question is answered from the task and only ever replies", () =>
   withFixture(async (fixture) => {
     const seed = await seedOrganization(fixture, "side-answer");
     const taskId = await seedTask(fixture, seed);
@@ -350,7 +351,7 @@ Deno.test("a side question is answered from the task and only ever replies", () 
     );
   }));
 
-Deno.test("a side question the agent answers with no reply fails the turn", () =>
+test("a side question the agent answers with no reply fails the turn", () =>
   withFixture(async (fixture) => {
     const seed = await seedOrganization(fixture, "side-fail");
     const taskId = await seedTask(fixture, seed);

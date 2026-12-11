@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import {
   AFTER_SINCE,
   automaticPolicy,
@@ -97,7 +98,7 @@ const blockedBy = (reason: string) => ({
   startable: 0,
 });
 
-Deno.test("a ready issue stops reading ready while its repository is switched off, and reads ready again when it is on", async () => {
+test("a ready issue stops reading ready while its repository is switched off, and reads ready again when it is on", async () => {
   await withTicketFixture(async (fx) => {
     const { sourceId, id, seen } = await readyIssue(fx);
     assertEquals(await seen(), READY);
@@ -126,7 +127,7 @@ Deno.test("a ready issue stops reading ready while its repository is switched of
   }, { budget: true });
 });
 
-Deno.test("a check made while the repository is off does not keep blaming it once it is on", async () => {
+test("a check made while the repository is off does not keep blaming it once it is on", async () => {
   await withTicketFixture(async (fx) => {
     const { sourceId, id, seen } = await readyIssue(fx);
     const source = () => readSource(fx, sourceId);
@@ -168,7 +169,7 @@ Deno.test("a check made while the repository is off does not keep blaming it onc
   }, { budget: true });
 });
 
-Deno.test("a ready issue stops reading ready when its connection, installation or repository selection is lost", async () => {
+test("a ready issue stops reading ready when its connection, installation or repository selection is lost", async () => {
   await withTicketFixture(async (fx) => {
     const { seen } = await readyIssue(fx);
     const run = (sql: string, id: string) => fx.owner.query(sql, [id]);

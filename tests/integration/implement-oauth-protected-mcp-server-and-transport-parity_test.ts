@@ -1,4 +1,5 @@
-import { assert, assertEquals, assertNotEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals, assertNotEquals } from "../helpers/assert.ts";
 import {
   call,
   type Fixture,
@@ -94,7 +95,7 @@ function challengeOf(response: Response): string {
   return response.headers.get("www-authenticate") ?? "";
 }
 
-Deno.test("a pre-registered client uses PKCE, calls tools, is listed, and revoke beats re-consent for the old token", async () => {
+test("a pre-registered client uses PKCE, calls tools, is listed, and revoke beats re-consent for the old token", async () => {
   const fixture = await openAuthFixture();
   const seeded = await seed(fixture, crypto.randomUUID(), false);
   const clientIds: string[] = [];
@@ -173,7 +174,7 @@ Deno.test("a pre-registered client uses PKCE, calls tools, is listed, and revoke
   }
 });
 
-Deno.test("a token issued in the same second as the revoke fails closed and a later one does not", async () => {
+test("a token issued in the same second as the revoke fails closed and a later one does not", async () => {
   const fixture = await openAuthFixture();
   const seeded = await seed(fixture, crypto.randomUUID(), false);
   const clientIds: string[] = [];
@@ -221,7 +222,7 @@ Deno.test("a token issued in the same second as the revoke fails closed and a la
   }
 });
 
-Deno.test("a pending authorization code is unusable after the grant is revoked", async () => {
+test("a pending authorization code is unusable after the grant is revoked", async () => {
   const fixture = await openAuthFixture();
   const seeded = await seed(fixture, crypto.randomUUID(), false);
   const clientIds: string[] = [];
@@ -260,7 +261,7 @@ Deno.test("a pending authorization code is unusable after the grant is revoked",
   }
 });
 
-Deno.test("revoking another person's grant, or an unknown one, is not found and changes nothing", async () => {
+test("revoking another person's grant, or an unknown one, is not found and changes nothing", async () => {
   const fixture = await openAuthFixture();
   const seeded = await seed(fixture, crypto.randomUUID(), true);
   const clientIds: string[] = [];
@@ -294,7 +295,7 @@ Deno.test("revoking another person's grant, or an unknown one, is not found and 
   }
 });
 
-Deno.test("scopes are the intersection of the token and the live consent, and discovery is scoped", async () => {
+test("scopes are the intersection of the token and the live consent, and discovery is scoped", async () => {
   const fixture = await openAuthFixture();
   const seeded = await seed(fixture, crypto.randomUUID(), false);
   const clientIds: string[] = [];
@@ -349,7 +350,7 @@ Deno.test("scopes are the intersection of the token and the live consent, and di
   }
 });
 
-Deno.test("losing the membership or the principal stops an unexpired token", async () => {
+test("losing the membership or the principal stops an unexpired token", async () => {
   const fixture = await openAuthFixture();
   const seeded = await seed(fixture, crypto.randomUUID(), true);
   const clientIds: string[] = [];
@@ -400,7 +401,7 @@ Deno.test("losing the membership or the principal stops an unexpired token", asy
   }
 });
 
-Deno.test("a person in two organizations picks the one organization a consent binds", async () => {
+test("a person in two organizations picks the one organization a consent binds", async () => {
   const fixture = await openAuthFixture();
   const seeded = await seed(fixture, crypto.randomUUID(), false);
   const clientIds: string[] = [];
@@ -496,7 +497,7 @@ Deno.test("a person in two organizations picks the one organization a consent bi
   }
 });
 
-Deno.test("discovery documents name the resource, the issuer and no dynamic registration", async () => {
+test("discovery documents name the resource, the issuer and no dynamic registration", async () => {
   const fixture = await openAuthFixture();
   try {
     const resource = await fixture.app.fetch(
@@ -557,7 +558,7 @@ async function tool(
   return body.result!;
 }
 
-Deno.test("catalog tools run the REST operation: same state, replay, preconditions and fault codes", async () => {
+test("catalog tools run the REST operation: same state, replay, preconditions and fault codes", async () => {
   const fixture = await openAuthFixture();
   const seeded = await seed(fixture, crypto.randomUUID(), false);
   const clientIds: string[] = [];
@@ -817,7 +818,7 @@ Deno.test("catalog tools run the REST operation: same state, replay, preconditio
   }
 });
 
-Deno.test("a read+operate grant cannot call an admin catalog tool: 403 before dispatch", async () => {
+test("a read+operate grant cannot call an admin catalog tool: 403 before dispatch", async () => {
   const fixture = await openAuthFixture();
   const seeded = await seed(fixture, crypto.randomUUID(), false);
   const clientIds: string[] = [];
@@ -992,7 +993,7 @@ async function seedArtifactVersions(
   };
 }
 
-Deno.test("artifact content reaches MCP only as bounded text or a reference, never as bytes (AC3)", async () => {
+test("artifact content reaches MCP only as bounded text or a reference, never as bytes (AC3)", async () => {
   const fixture = await openAuthFixture();
   const seeded = await seed(fixture, crypto.randomUUID(), false);
   const clientIds: string[] = [];
@@ -1222,7 +1223,7 @@ Deno.test("artifact content reaches MCP only as bounded text or a reference, nev
   }
 });
 
-Deno.test("conversation tools run the REST operation: an MCP-created conversation reads back identically", async () => {
+test("conversation tools run the REST operation: an MCP-created conversation reads back identically", async () => {
   const fixture = await openAuthFixture();
   const seeded = await seed(fixture, crypto.randomUUID(), false);
   const clientIds: string[] = [];
@@ -1398,7 +1399,7 @@ async function textFile(label: string, lines: number) {
   return { content: btoa(text), sizeBytes: bytes.byteLength, sha256 };
 }
 
-Deno.test("an agent attaches a file to a task with the upload tool", async () => {
+test("an agent attaches a file to a task with the upload tool", async () => {
   await withUploadClient(async ({ fixture, token, run }) => {
     const application = written(
       await run("bakery_applications_create", {

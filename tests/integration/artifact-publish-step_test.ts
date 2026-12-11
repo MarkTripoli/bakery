@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import {
   createArtifactPublishStepRunner,
   judgePublication,
@@ -13,7 +14,7 @@ import {
   seedStep,
 } from "../helpers/run-requests.ts";
 
-Deno.test("a publish step finishes on its own work item's stored version and refuses every other (#442)", async () => {
+test("a publish step finishes on its own work item's stored version and refuses every other (#442)", async () => {
   const fixture = await openSocketFixture();
   try {
     const run = await seedRun(fixture);

@@ -1,4 +1,5 @@
-import { assert, assertEquals, assertMatch } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals, assertMatch } from "../helpers/assert.ts";
 import {
   closeDatabase,
   openDatabase,
@@ -8,11 +9,7 @@ import { readTestDatabaseConfig } from "../../packages/config/src/env.ts";
 
 const { databaseUrl } = readTestDatabaseConfig(Deno.env.toObject());
 
-/**
- * The reset loopback guard compares the server address to bare loopback hosts.
- * Read-only: neither query changes any state, and no reset is invoked.
- */
-Deno.test("reset loopback check reads a bare server address from Postgres", async () => {
+test("reset loopback check reads a bare server address from Postgres", async () => {
   const database = openDatabase(databaseUrl, 1);
   try {
     const address = await readServerAddress(database);

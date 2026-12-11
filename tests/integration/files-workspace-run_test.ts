@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import { projectWorkspaceFoldersBackfill } from "../../apps/server/src/modules/knowledge/migrations/data/0413_project_workspace_folders.ts";
 import { createBakeryPostgresWorkflowRepository } from "../../apps/server/src/modules/workflow-adapter/bakery-postgres-store.ts";
 import { WorkerApiClient } from "../../apps/worker/src/client.ts";
@@ -277,7 +278,7 @@ async function studio(fixture: WorkerFixture) {
   return { folder, folderId, startRun, applicationId, versionId };
 }
 
-Deno.test("a project made before folders were created with it can hold a workspace after the backfill (#450)", () =>
+test("a project made before folders were created with it can hold a workspace after the backfill (#450)", () =>
   withWorkerFixture(async (fixture) => {
     await seedPresetRepository(fixture.pgDatabase, fixture, {});
     const { rows: [project] } = await fixture.pgDatabase.query<
@@ -317,7 +318,7 @@ Deno.test("a project made before folders were created with it can hold a workspa
     await expectJson(await createFolder(), 201);
   }, { env: presetBudgetEnv }));
 
-Deno.test("starting a run that writes a files workspace needs edit access to its folder (#450)", () =>
+test("starting a run that writes a files workspace needs edit access to its folder (#450)", () =>
   withWorkerFixture(async (fixture) => {
     const { folderId, startRun } = await studio(fixture);
     const member = await addMember(fixture, "bob", "developer");
@@ -349,7 +350,7 @@ Deno.test("starting a run that writes a files workspace needs edit access to its
     await expectJson(await startRun(member.cookie), 201);
   }, { env: presetBudgetEnv }));
 
-Deno.test("a run grows its files workspace chain by one folder snapshot per writing step, and keeps the pinned versions (#450)", () =>
+test("a run grows its files workspace chain by one folder snapshot per writing step, and keeps the pinned versions (#450)", () =>
   withWorkerFixture(async (fixture) => {
     const { folder, startRun } = await studio(fixture);
     const notes = await putFile(fixture, `${folder}/notes.txt`, "first cut");
@@ -549,7 +550,7 @@ async function chainFiles(fixture: WorkerFixture, runId: string) {
   return described;
 }
 
-Deno.test("a step finished by hand captures the files workspace (#450)", () =>
+test("a step finished by hand captures the files workspace (#450)", () =>
   withWorkerFixture(async (fixture) => {
     const { folder, startRun } = await studio(fixture);
     const run = await expectJson<{ id: string }>(await startRun(), 201);
@@ -666,7 +667,7 @@ async function approveAsPerson(
   assertEquals(await engine.completeApprovalWait(approval!, owner), true);
 }
 
-Deno.test("a writing step the engine settles captures the files workspace (#450)", () =>
+test("a writing step the engine settles captures the files workspace (#450)", () =>
   withWorkerFixture(async (fixture) => {
     const { folder, run, engine, owner } = await publishingRun(fixture);
     await putFile(fixture, `${folder}/added-before-publish.txt`, "late");
@@ -682,7 +683,7 @@ Deno.test("a writing step the engine settles captures the files workspace (#450)
     );
   }, { env: presetBudgetEnv }));
 
-Deno.test("a writing step the engine settles adds no revision while another run's step holds the folder (#450)", () =>
+test("a writing step the engine settles adds no revision while another run's step holds the folder (#450)", () =>
   withWorkerFixture(async (fixture) => {
     const { folder, applicationId, run, engine, owner, worker } =
       await publishingRun(fixture);
@@ -703,7 +704,7 @@ Deno.test("a writing step the engine settles adds no revision while another run'
     );
   }, { env: presetBudgetEnv }));
 
-Deno.test("no run can take the folder while an engine-settled capture is open (#450)", () =>
+test("no run can take the folder while an engine-settled capture is open (#450)", () =>
   withWorkerFixture(async (fixture) => {
     const { folder, folderId, applicationId, run, engine, owner, worker } =
       await publishingRun(fixture);
@@ -723,7 +724,7 @@ Deno.test("no run can take the folder while an engine-settled capture is open (#
     assert(await claimStep(fixture, worker) !== null);
   }, { env: presetBudgetEnv }));
 
-Deno.test("a publish with no person's approval fails and captures no files", () =>
+test("a publish with no person's approval fails and captures no files", () =>
   withWorkerFixture(async (fixture) => {
     const { folder, run, engine, owner } = await publishingRun(fixture, false);
     const before = await chainFiles(fixture, run.id);
@@ -743,7 +744,7 @@ Deno.test("a publish with no person's approval fails and captures no files", () 
     assertEquals(await chainFiles(fixture, run.id), before);
   }, { env: presetBudgetEnv }));
 
-Deno.test("a writing step the engine settles fails once its workspace folder was trashed (#450)", () =>
+test("a writing step the engine settles fails once its workspace folder was trashed (#450)", () =>
   withWorkerFixture(async (fixture) => {
     const { folderId, run, engine, owner } = await publishingRun(fixture);
     const before = await chainFiles(fixture, run.id);
@@ -763,7 +764,7 @@ Deno.test("a writing step the engine settles fails once its workspace folder was
     assertEquals(await chainFiles(fixture, run.id), before);
   }, { env: presetBudgetEnv }));
 
-Deno.test("finishing a step by hand is refused once its workspace folder was trashed (#450)", () =>
+test("finishing a step by hand is refused once its workspace folder was trashed (#450)", () =>
   withWorkerFixture(async (fixture) => {
     const { folder, folderId, startRun } = await studio(fixture);
     await putFile(fixture, `${folder}/notes.txt`, "first cut");
@@ -784,7 +785,7 @@ Deno.test("finishing a step by hand is refused once its workspace folder was tra
     ]);
   }, { env: presetBudgetEnv }));
 
-Deno.test("a worker result fails the step once its workspace folder was trashed (#450)", () =>
+test("a worker result fails the step once its workspace folder was trashed (#450)", () =>
   withWorkerFixture(async (fixture) => {
     const { folder, folderId, startRun } = await studio(fixture);
     await putFile(fixture, `${folder}/notes.txt`, "first cut");
@@ -815,7 +816,7 @@ Deno.test("a worker result fails the step once its workspace folder was trashed 
     ]);
   }, { env: presetBudgetEnv }));
 
-Deno.test("starting a writing run needs access to every folder under the workspace (#450)", () =>
+test("starting a writing run needs access to every folder under the workspace (#450)", () =>
   withWorkerFixture(async (fixture) => {
     const { folder, startRun } = await studio(fixture);
     const { id: innerId } = await expectJson<{ id: string }>(
@@ -844,7 +845,7 @@ Deno.test("starting a writing run needs access to every folder under the workspa
     assertEquals(problem.code, "STATE_CONFLICT", JSON.stringify(problem));
   }, { env: presetBudgetEnv }));
 
-Deno.test("purging a file removes it from every workspace snapshot (#450)", () =>
+test("purging a file removes it from every workspace snapshot (#450)", () =>
   withWorkerFixture(async (fixture) => {
     const { folder, folderId, startRun } = await studio(fixture);
     await putFile(fixture, `${folder}/notes.txt`, "first cut");
@@ -949,7 +950,7 @@ const pinnedPaths = async (fixture: WorkerFixture) =>
     [fixture.organizationId],
   )).rows.map((row) => row.path);
 
-Deno.test("finishing a step by hand is refused once the starter cannot open a folder in the workspace (#450)", () =>
+test("finishing a step by hand is refused once the starter cannot open a folder in the workspace (#450)", () =>
   withWorkerFixture(async (fixture) => {
     const { folder, startRun } = await studio(fixture);
     const privateId = await makeFolder(fixture, `${folder}/private`);
@@ -978,7 +979,7 @@ Deno.test("finishing a step by hand is refused once the starter cannot open a fo
     assertEquals(await pinnedPaths(fixture), ["private/before.txt"]);
   }, { env: presetBudgetEnv }));
 
-Deno.test("purging a folder while a capture is open leaves no snapshot rows for its files (#450)", () =>
+test("purging a folder while a capture is open leaves no snapshot rows for its files (#450)", () =>
   withWorkerFixture(async (fixture) => {
     const { folder, folderId } = await studio(fixture);
     const sub = await makeFolder(fixture, `${folder}/sub`);
@@ -1020,7 +1021,7 @@ Deno.test("purging a folder while a capture is open leaves no snapshot rows for 
     }
   }, { env: presetBudgetEnv }));
 
-Deno.test("a capture waiting on a busy file checks the starter's access after it reads (#450)", () =>
+test("a capture waiting on a busy file checks the starter's access after it reads (#450)", () =>
   withWorkerFixture(async (fixture) => {
     const { folder, folderId, startRun } = await studio(fixture);
     await putFile(fixture, `${folder}/keep.txt`, "keep");
@@ -1046,7 +1047,7 @@ Deno.test("a capture waiting on a busy file checks the starter's access after it
     assertEquals(await pinnedPaths(fixture), ["keep.txt"]);
   }, { env: presetBudgetEnv }));
 
-Deno.test("a start waiting on a busy file checks the starter's access after it reads (#450)", () =>
+test("a start waiting on a busy file checks the starter's access after it reads (#450)", () =>
   withWorkerFixture(async (fixture) => {
     const { folder, folderId, startRun } = await studio(fixture);
     await putFile(fixture, `${folder}/keep.txt`, "keep");
@@ -1063,7 +1064,7 @@ Deno.test("a start waiting on a busy file checks the starter's access after it r
     assertEquals(await pinnedPaths(fixture), []);
   }, { env: presetBudgetEnv }));
 
-Deno.test("a file that arrives during a capture and is purged once the pins are written leaves no snapshot row (#450)", () =>
+test("a file that arrives during a capture and is purged once the pins are written leaves no snapshot row (#450)", () =>
   withWorkerFixture(async (fixture) => {
     const { folder, folderId, startRun } = await studio(fixture);
     await putFile(fixture, `${folder}/keep.txt`, "keep");
@@ -1124,7 +1125,7 @@ Deno.test("a file that arrives during a capture and is purged once the pins are 
     assert(!pinned.includes("arrived.txt"), JSON.stringify(pinned));
   }, { env: presetBudgetEnv }));
 
-Deno.test("an automation of a workflow that writes a project folder needs no repository (#450)", () =>
+test("an automation of a workflow that writes a project folder needs no repository (#450)", () =>
   withWorkerFixture(async (fixture) => {
     const { applicationId, versionId } = await studio(fixture);
     const elsewhere = {
@@ -1251,7 +1252,7 @@ async function claimedRun(fixture: WorkerFixture, worker: Worker) {
   return { agent, runId: await runOfAttempt(fixture, agent.attemptId) };
 }
 
-Deno.test("a writing step's session mounts its own files workspace and no other (#450)", () =>
+test("a writing step's session mounts its own files workspace and no other (#450)", () =>
   withWorkerFixture(async (fixture) => {
     const { folder, applicationId } = await studio(fixture);
     const other = "/projects/video-studio/workspaces/proxies";
@@ -1271,7 +1272,7 @@ Deno.test("a writing step's session mounts its own files workspace and no other 
     );
   }, { env: presetBudgetEnv }));
 
-Deno.test("a step's mount follows its declared access and files section (#450)", () =>
+test("a step's mount follows its declared access and files section (#450)", () =>
   withWorkerFixture(async (fixture) => {
     const { folder, applicationId } = await studio(fixture);
     const other = "/projects/video-studio/workspaces/proxies";
@@ -1328,7 +1329,7 @@ Deno.test("a step's mount follows its declared access and files section (#450)",
     );
   }, { env: presetBudgetEnv }));
 
-Deno.test("one step at a time writes a project folder, across runs (#450)", () =>
+test("one step at a time writes a project folder, across runs (#450)", () =>
   withWorkerFixture(async (fixture) => {
     const { applicationId } = await studio(fixture);
     await makeFolder(fixture, "/projects/video-studio/workspaces/proxies");
@@ -1356,7 +1357,7 @@ Deno.test("one step at a time writes a project folder, across runs (#450)", () =
     assertEquals((await claimedRun(fixture, worker)).runId, second.runId);
   }, { env: presetBudgetEnv }));
 
-Deno.test("a writer whose lease lapsed no longer holds the folder (#450)", () =>
+test("a writer whose lease lapsed no longer holds the folder (#450)", () =>
   withWorkerFixture(async (fixture) => {
     const { applicationId } = await studio(fixture);
     await queuedRun(fixture, applicationId, "lapsing");
@@ -1386,7 +1387,7 @@ async function within<T>(milliseconds: number, work: Promise<T>) {
   }
 }
 
-Deno.test("two workers claiming at once cannot both take a folder (#450)", () =>
+test("two workers claiming at once cannot both take a folder (#450)", () =>
   withWorkerFixture(async (fixture) => {
     const { applicationId } = await studio(fixture);
     await queuedRun(fixture, applicationId, "racing-first");
@@ -1421,7 +1422,7 @@ Deno.test("two workers claiming at once cannot both take a folder (#450)", () =>
     }
   }, { env: presetBudgetEnv }));
 
-Deno.test("no other agent writes a folder while a run's step holds it (#450)", () =>
+test("no other agent writes a folder while a run's step holds it (#450)", () =>
   withWorkerFixture(async (fixture) => {
     const { folder, folderId, applicationId } = await studio(fixture);
     const other = "/projects/video-studio/workspaces/proxies";
@@ -1459,7 +1460,7 @@ Deno.test("no other agent writes a folder while a run's step holds it (#450)", (
     await allowed(putCall(sweeper.agent, `${folder}/sweep.txt`));
   }, { env: presetBudgetEnv }));
 
-Deno.test("a writing step cannot be finished by hand while another run's step holds its folder (#450)", () =>
+test("a writing step cannot be finished by hand while another run's step holds its folder (#450)", () =>
   withWorkerFixture(async (fixture) => {
     const { applicationId } = await studio(fixture);
     await queuedRun(fixture, applicationId, "busy");

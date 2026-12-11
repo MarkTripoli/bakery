@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import { contractSchemas } from "../../packages/contracts/src/contracts.ts";
 import type { WorkerFixture } from "../helpers/worker-execution.ts";
 import { withWorkerFixture } from "../helpers/worker-execution/scenarios.ts";
@@ -106,7 +107,7 @@ async function seedFact(
   return { memoryId, revisionId };
 }
 
-Deno.test("dispatch records the facts the step's agent was given, with their revision and time", () =>
+test("dispatch records the facts the step's agent was given, with their revision and time", () =>
   withWorkerFixture(async (fixture) => {
     const document = await compiled([noop("first"), gate], DECLARED);
     const probe = await seedPlanRun(fixture, document, {

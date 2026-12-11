@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import { withPgTransaction } from "../../apps/server/src/platform/database.ts";
 import { stepSkillIssues } from "../../apps/server/src/modules/workflows/version-skills.ts";
 import { openPersonalSkillFixture } from "../helpers/private-skill-fixture.ts";
@@ -15,7 +16,7 @@ type Item = {
 };
 type Version = { id: string; version: number; status: string };
 
-Deno.test("a workflow shows who may use each personal skill, and a copy keeps only a slot", async () => {
+test("a workflow shows who may use each personal skill, and a copy keeps only a slot", async () => {
   const f = await openPersonalSkillFixture();
   try {
     const skillResponse = await f.post(

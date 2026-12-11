@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import { ApiProblemError } from "../../packages/contracts/src/client.ts";
 import {
   type SessionApi,
@@ -59,7 +60,7 @@ function text(result: { content: unknown[] }): string {
   return (result.content[0] as { text: string }).text;
 }
 
-Deno.test("a Bakery Files tool is listed only when every operation it calls is offered", async () => {
+test("a Bakery Files tool is listed only when every operation it calls is offered", async () => {
   const readOnly = fakeSession(
     ["storageFileVersions.list", "storageFiles.content"],
     () => null,
@@ -83,7 +84,7 @@ Deno.test("a Bakery Files tool is listed only when every operation it calls is o
   );
 });
 
-Deno.test("stat names the version and write sends it as If-Match, not as an argument", async () => {
+test("stat names the version and write sends it as If-Match, not as an argument", async () => {
   const fake = fakeSession(
     ALL_FILE_OPERATIONS,
     (call) =>
@@ -115,7 +116,7 @@ Deno.test("stat names the version and write sends it as If-Match, not as an argu
   });
 });
 
-Deno.test("a refused file call tells the agent the server's code", async () => {
+test("a refused file call tells the agent the server's code", async () => {
   const fake = fakeSession(ALL_FILE_OPERATIONS, (call) => {
     throw new SessionRefusal(
       call.tool,
@@ -156,7 +157,7 @@ async function rpc(
   return (await response.json()).result;
 }
 
-Deno.test("a connection tool with a Bakery Files name never shadows the built-in tool", async () => {
+test("a connection tool with a Bakery Files name never shadows the built-in tool", async () => {
   const fake = fakeSession(ALL_FILE_OPERATIONS, () => ({ id: "f-1" }));
   const builtins = await bakeryFilesTools(fake.session);
   const clashing: GatewayTool = {
@@ -196,7 +197,7 @@ Deno.test("a connection tool with a Bakery Files name never shadows the built-in
   }
 });
 
-Deno.test("the gateway factory lists Bakery Files tools with the assignment's session credential", async () => {
+test("the gateway factory lists Bakery Files tools with the assignment's session credential", async () => {
   const seen: { url: string; credential: string | null }[] = [];
   const factory = createToolGatewayFactory(
     {
@@ -244,7 +245,7 @@ Deno.test("the gateway factory lists Bakery Files tools with the assignment's se
   }
 });
 
-Deno.test("a connection tool never takes a Bakery Files name, even when the built-in is not offered", async () => {
+test("a connection tool never takes a Bakery Files name, even when the built-in is not offered", async () => {
   const clashing: GatewayTool = {
     name: "bakery_files_write",
     toolName: "write",
@@ -277,7 +278,7 @@ Deno.test("a connection tool never takes a Bakery Files name, even when the buil
   }
 });
 
-Deno.test("write takes its version as an integer or digits, and refuses anything else by name", async () => {
+test("write takes its version as an integer or digits, and refuses anything else by name", async () => {
   const fake = fakeSession(ALL_FILE_OPERATIONS, () => ({ id: "f-1" }));
   const write = (await bakeryFilesTools(fake.session)).find((tool) =>
     tool.name === "bakery_files_write"
@@ -291,7 +292,7 @@ Deno.test("write takes its version as an integer or digits, and refuses anything
   assertEquals(fake.calls.length, 1);
 });
 
-Deno.test("a request over the gateway's body limit is answered 413, not reset", async () => {
+test("a request over the gateway's body limit is answered 413, not reset", async () => {
   const gateway = await startToolGateway({
     listTools: () => Promise.resolve([]),
     invokeTool: () => Promise.reject(new Error("unused")),

@@ -6,7 +6,12 @@
  * code is printed).
  */
 
-import { assert, assertEquals, assertStringIncludes } from "@std/assert";
+import { test } from "node:test";
+import {
+  assert,
+  assertEquals,
+  assertStringIncludes,
+} from "../helpers/assert.ts";
 import { createFilesApi, run } from "@bakery/cli";
 import { withWorkerFixture } from "../helpers/worker-execution/scenarios.ts";
 import { mintToken } from "../helpers/access-tokens.ts";
@@ -62,7 +67,7 @@ const put = (
     ifMatch,
   });
 
-Deno.test("every bakery files command works against a real server with a real access token", () =>
+test("every bakery files command works against a real server with a real access token", () =>
   withWorkerFixture(async (fixture) => {
     await seeded(
       await asPerson(fixture, "POST", "/v1/storage/folders", {
@@ -257,7 +262,7 @@ Deno.test("every bakery files command works against a real server with a real ac
     assert(!JSON.stringify(badToken).includes("bky_not_a_real_token_value"));
   }));
 
-Deno.test("an access token with the read scope reads the storage tree and nothing else", () =>
+test("an access token with the read scope reads the storage tree and nothing else", () =>
   withWorkerFixture(async (fixture) => {
     const plan = await seeded(
       await put(fixture, "/shared/plan.md", "first draft"),

@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import {
   authTestOrigin,
   authTestSecret,
@@ -29,7 +30,7 @@ type Grant = {
   sourceCommentId: string | null;
 };
 
-Deno.test("a document grant opens that document, comments and nothing else", async (t) => {
+test("a document grant opens that document, comments and nothing else", async (t) => {
   const f = await commentFixture();
   const db = f.pgDatabase;
   const emails: string[] = [];
@@ -171,7 +172,7 @@ Deno.test("a document grant opens that document, comments and nothing else", asy
       [artifact],
     );
 
-    await t.step(
+    await t.test(
       "a viewer cannot read the document before access",
       async () => {
         assertDenied(
@@ -185,7 +186,7 @@ Deno.test("a document grant opens that document, comments and nothing else", asy
       },
     );
 
-    await t.step(
+    await t.test(
       "sharers lists the author first, then others who may share",
       async () => {
         const page = await json<{
@@ -199,7 +200,7 @@ Deno.test("a document grant opens that document, comments and nothing else", asy
     );
 
     let grant!: Grant;
-    await t.step(
+    await t.test(
       "grant needs sharing authority and is idempotent",
       async () => {
         assertDenied(
@@ -249,7 +250,7 @@ Deno.test("a document grant opens that document, comments and nothing else", asy
       },
     );
 
-    await t.step(
+    await t.test(
       "the grant opens the document and its comments only",
       async () => {
         const taskTitle = `Task only its team may name ${crypto.randomUUID()}`;
@@ -383,7 +384,7 @@ Deno.test("a document grant opens that document, comments and nothing else", asy
       },
     );
 
-    await t.step(
+    await t.test(
       "the collaboration socket's check follows the grant, by draft and level",
       async () => {
         // The editor check above may already have opened this document's one
@@ -453,7 +454,7 @@ Deno.test("a document grant opens that document, comments and nothing else", asy
       },
     );
 
-    await t.step(
+    await t.test(
       "a mention gives access only when the writer asks and may share",
       async () => {
         const candidates = await json<{
@@ -653,7 +654,7 @@ Deno.test("a document grant opens that document, comments and nothing else", asy
       },
     );
 
-    await t.step(
+    await t.test(
       "a grantee whose role holds artifact:share still cannot reshare",
       async () => {
         // The role alone would allow sharing; a person acting on a grant never may.

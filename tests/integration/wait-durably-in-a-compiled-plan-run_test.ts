@@ -1,4 +1,5 @@
-import { assert, assertEquals, assertRejects } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals, assertRejects } from "../helpers/assert.ts";
 import type { Inngest } from "inngest";
 import { createBakeryFixedWorkflow } from "../../apps/server/src/modules/workflow-adapter/bakery-postgres-store.ts";
 import { cancelRunWithoutAttempt } from "../../apps/server/src/modules/execution/coordination.ts";
@@ -78,7 +79,7 @@ const backdate = (fixture: WorkerFixture, seeded: Seeded, ms: number) =>
     [seeded.job.runId, ms],
   );
 
-Deno.test("a duration wait is a row without a job, found again and again with the same start", () =>
+test("a duration wait is a row without a job, found again and again with the same start", () =>
   withWorkerFixture(async (fixture) => {
     const { seeded, key } = await atTheWait(fixture);
     const before = await waitRow(fixture, seeded);
@@ -103,7 +104,7 @@ Deno.test("a duration wait is a row without a job, found again and again with th
     assertEquals((await state(fixture, seeded)).run.status, "running");
   }));
 
-Deno.test("what is left of a wait is read from the database clock, and it is only recorded elapsed once it has passed", () =>
+test("what is left of a wait is read from the database clock, and it is only recorded elapsed once it has passed", () =>
   withWorkerFixture(async (fixture) => {
     const { seeded, key } = await atTheWait(fixture);
     const boundary = await seeded.repository.readWait(key, seeded.owner);
@@ -148,7 +149,7 @@ Deno.test("what is left of a wait is read from the database clock, and it is onl
     );
   }));
 
-Deno.test("the step after a wait reads its outcome", () =>
+test("the step after a wait reads its outcome", () =>
   withWorkerFixture(async (fixture) => {
     const { seeded, key } = await atTheWait(fixture);
     await backdate(fixture, seeded, 2000);
@@ -168,7 +169,7 @@ Deno.test("the step after a wait reads its outcome", () =>
     assertEquals(all[2].input, { got: "elapsed" });
   }));
 
-Deno.test("a wait is not completed under a canceled run", () =>
+test("a wait is not completed under a canceled run", () =>
   withWorkerFixture(async (fixture) => {
     const { seeded, key } = await atTheWait(fixture);
     await backdate(fixture, seeded, 2000);
@@ -272,7 +273,7 @@ const lease = async (fixture: WorkerFixture, seeded: Seeded) =>
     )).rows[0].ms,
   );
 
-Deno.test("the engine sleeps a wait with the lease stretched over it, records it elapsed and, the plan being done, completes the run", () =>
+test("the engine sleeps a wait with the lease stretched over it, records it elapsed and, the plan being done, completes the run", () =>
   withWorkerFixture(async (fixture) => {
     const { seeded } = await atTheWait(fixture, shortPlan);
     await seeded.repository.releaseEngineOwner(seeded.owner);
@@ -323,7 +324,7 @@ Deno.test("the engine sleeps a wait with the lease stretched over it, records it
     assertEquals(all.map((row) => row.stepKey), [seeded.firstKey, "pause"]);
   }));
 
-Deno.test("after a crash mid-sleep the next engine run sleeps only what is left, from the same start", () =>
+test("after a crash mid-sleep the next engine run sleeps only what is left, from the same start", () =>
   withWorkerFixture(async (fixture) => {
     const { seeded } = await atTheWait(fixture, longPlan);
     await seeded.repository.releaseEngineOwner(seeded.owner);
@@ -396,7 +397,7 @@ Deno.test("after a crash mid-sleep the next engine run sleeps only what is left,
     assertEquals(unmoved.rows[0].ok, true);
   }));
 
-Deno.test("a wait is due when the engine wakes, though Inngest sleeps whole seconds only (#454)", () =>
+test("a wait is due when the engine wakes, though Inngest sleeps whole seconds only (#454)", () =>
   withWorkerFixture(async (fixture) => {
     const { seeded } = await atTheWait(fixture, longPlan);
     await backdate(fixture, seeded, 100);
@@ -416,7 +417,7 @@ Deno.test("a wait is due when the engine wakes, though Inngest sleeps whole seco
     assertEquals((await waitRow(fixture, seeded)).status, "completed");
   }));
 
-Deno.test("a wait already past its time is completed without sleeping", () =>
+test("a wait already past its time is completed without sleeping", () =>
   withWorkerFixture(async (fixture) => {
     const { seeded } = await atTheWait(fixture, shortPlan);
     await backdate(fixture, seeded, 5000);
@@ -441,7 +442,7 @@ Deno.test("a wait already past its time is completed without sleeping", () =>
     assertEquals((await waitRow(fixture, seeded)).status, "completed");
   }));
 
-Deno.test("a run canceled during the sleep ends there: the engine stands down and nothing after the wait is dispatched", () =>
+test("a run canceled during the sleep ends there: the engine stands down and nothing after the wait is dispatched", () =>
   withWorkerFixture(async (fixture) => {
     const { seeded } = await atTheWait(fixture);
     await seeded.repository.releaseEngineOwner(seeded.owner);

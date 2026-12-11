@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import { sendMessage } from "../helpers/coordinator-turns.ts";
 import { request } from "../helpers/durable-questions.ts";
 import {
@@ -142,7 +143,7 @@ async function firstTurn(fx: WorkerFx, live: Live) {
   return worker;
 }
 
-Deno.test("(a) agent_request on a human_approval task gets a question, plan revision 1 and an open approval", () =>
+test("(a) agent_request on a human_approval task gets a question, plan revision 1 and an open approval", () =>
   withLiveWorker(async (fx) => {
     const live = await seedLive(fx, "lc-a");
     await firstTurn(fx, live);
@@ -168,7 +169,7 @@ Deno.test("(a) agent_request on a human_approval task gets a question, plan revi
     assertEquals(replies.rows.length, 1);
   }));
 
-Deno.test("(b) answering queues turn 2; revision 2 supersedes revision 1 and its approval", () =>
+test("(b) answering queues turn 2; revision 2 supersedes revision 1 and its approval", () =>
   withLiveWorker(async (fx) => {
     const live = await seedLive(fx, "lc-b");
     const worker = await firstTurn(fx, live);
@@ -205,7 +206,7 @@ Deno.test("(b) answering queues turn 2; revision 2 supersedes revision 1 and its
     ]);
   }));
 
-Deno.test("(c) no worker: coordinator_worker_unavailable, job canceled, reservation released", () =>
+test("(c) no worker: coordinator_worker_unavailable, job canceled, reservation released", () =>
   withLiveWorker(async (fx) => {
     const live = await seedLive(fx, "lc-c");
     await ask(fx, live, "anyone there?");
@@ -227,7 +228,7 @@ Deno.test("(c) no worker: coordinator_worker_unavailable, job canceled, reservat
     assertEquals((await revisions(fx, live)).length, 0);
   }));
 
-Deno.test("(c2) a claim in the instant of the deadline wins: conditional cancel changes no row and the turn completes", () =>
+test("(c2) a claim in the instant of the deadline wins: conditional cancel changes no row and the turn completes", () =>
   withLiveWorker(async (fx) => {
     const live = await seedLive(fx, "lc-c2");
     const worker = await registeredWorker(fx, { name: "late-worker" });
@@ -260,7 +261,7 @@ Deno.test("(c2) a claim in the instant of the deadline wins: conditional cancel 
     );
   }));
 
-Deno.test("(d) a host with a failed capability:model check gives coordinator_credential_unavailable", () =>
+test("(d) a host with a failed capability:model check gives coordinator_credential_unavailable", () =>
   withLiveWorker(async (fx) => {
     const live = await seedLive(fx, "lc-d");
     const worker = await registeredWorker(fx, { name: "no-credential" });
@@ -289,7 +290,7 @@ Deno.test("(d) a host with a failed capability:model check gives coordinator_cre
     );
   }));
 
-Deno.test("(e) cancel mid-run: the job gets a cancel request and the turn ends canceled", () =>
+test("(e) cancel mid-run: the job gets a cancel request and the turn ends canceled", () =>
   withLiveWorker(async (fx) => {
     const live = await seedLive(fx, "lc-e");
     const worker = await registeredWorker(fx, { name: "cancel-worker" });
@@ -344,7 +345,7 @@ function capturing(inner: CoordinatorTurnExecutor) {
   return { executor, inputs };
 }
 
-Deno.test("(f) re-executing a turn reattaches to its one job; a stale claim version applies nothing", () =>
+test("(f) re-executing a turn reattaches to its one job; a stale claim version applies nothing", () =>
   withLiveWorker(async (fx) => {
     const live = await seedLive(fx, "lc-f");
     const worker = await registeredWorker(fx, { name: "reattach-worker" });
@@ -390,7 +391,7 @@ Deno.test("(f) re-executing a turn reattaches to its one job; a stale claim vers
     assertEquals(replies.rows.length, 1);
   }));
 
-Deno.test("(f2) interleaved takeover: executor A aborts without touching the job, B reattaches and the result applies once", () =>
+test("(f2) interleaved takeover: executor A aborts without touching the job, B reattaches and the result applies once", () =>
   withLiveWorker(async (fx) => {
     const live = await seedLive(fx, "lc-f2");
     const worker = await registeredWorker(fx, { name: "takeover-worker" });
@@ -459,7 +460,7 @@ Deno.test("(f2) interleaved takeover: executor A aborts without touching the job
     assertEquals(replies.rows.length, 1);
   }));
 
-Deno.test("(g) an invalid stored result gives coordinator_output_invalid and applies nothing", () =>
+test("(g) an invalid stored result gives coordinator_output_invalid and applies nothing", () =>
   withLiveWorker(async (fx) => {
     const live = await seedLive(fx, "lc-g");
     const worker = await registeredWorker(fx, { name: "invalid-worker" });
@@ -491,7 +492,7 @@ Deno.test("(g) an invalid stored result gives coordinator_output_invalid and app
     assertEquals((await revisions(fx, live)).length, 0);
   }));
 
-Deno.test("(g2) the worker's own OUTPUT_INVALID fault gives coordinator_output_invalid", () =>
+test("(g2) the worker's own OUTPUT_INVALID fault gives coordinator_output_invalid", () =>
   withLiveWorker(async (fx) => {
     const live = await seedLive(fx, "lc-g2");
     const worker = await registeredWorker(fx, { name: "fault-worker" });
@@ -507,7 +508,7 @@ Deno.test("(g2) the worker's own OUTPUT_INVALID fault gives coordinator_output_i
     );
   }));
 
-Deno.test("(h) an api billing route gives coordinator_billing_unsupported and no job", () =>
+test("(h) an api billing route gives coordinator_billing_unsupported and no job", () =>
   withLiveWorker(async (fx) => {
     const live = await seedLive(fx, "lc-h", {
       billing: {
@@ -530,7 +531,7 @@ Deno.test("(h) an api billing route gives coordinator_billing_unsupported and no
     assertEquals((await jobs(fx, live)).length, 0);
   }));
 
-Deno.test("(i) a busy worker gives coordinator_worker_busy after one attempt", () =>
+test("(i) a busy worker gives coordinator_worker_busy after one attempt", () =>
   withLiveWorker(async (fx) => {
     const live = await seedLive(fx, "lc-i");
     const worker = await registeredWorker(fx, { name: "busy-worker" });
@@ -546,7 +547,7 @@ Deno.test("(i) a busy worker gives coordinator_worker_busy after one attempt", (
     assertEquals([job.status, job.attempts], ["failed", 1]);
   }));
 
-Deno.test("(j) recovery sweep cancels the job of a finished turn and frees its funding", () =>
+test("(j) recovery sweep cancels the job of a finished turn and frees its funding", () =>
   withLiveWorker(async (fx) => {
     const seed = await seedConversation(
       fx.pgDatabase,
@@ -590,7 +591,7 @@ Deno.test("(j) recovery sweep cancels the job of a finished turn and frees its f
     assertEquals(account.rows[0].status, "released");
   }));
 
-Deno.test("(j2) sweep keeps funding held for a claimed job until the job is terminal", () =>
+test("(j2) sweep keeps funding held for a claimed job until the job is terminal", () =>
   withLiveWorker(async (fx) => {
     const seed = await seedConversation(
       fx.pgDatabase,
@@ -638,7 +639,7 @@ Deno.test("(j2) sweep keeps funding held for a claimed job until the job is term
     assertEquals((await state()).reservation, "released");
   }));
 
-Deno.test("(m3) a deactivated coordinator version gives coordinator_unconfigured", () =>
+test("(m3) a deactivated coordinator version gives coordinator_unconfigured", () =>
   withLiveWorker(async (fx) => {
     const live = await seedLive(fx, "lc-m3");
     await ask(fx, live, "unconfigured");
@@ -658,7 +659,7 @@ Deno.test("(m3) a deactivated coordinator version gives coordinator_unconfigured
     assertEquals([job.status, job.attempts], ["canceled", 0]);
   }));
 
-Deno.test("(m4) deadlines run from job age: a backdated claimed job times out at once", () =>
+test("(m4) deadlines run from job age: a backdated claimed job times out at once", () =>
   withLiveWorker(async (fx) => {
     const live = await seedLive(fx, "lc-m4");
     await registeredWorker(fx, { name: "age-worker" });
@@ -685,7 +686,7 @@ Deno.test("(m4) deadlines run from job age: a backdated claimed job times out at
     assertEquals(turn.failure?.code, "coordinator_timeout");
   }));
 
-Deno.test("(m19) a failing cancel push does not replace the turn timeout", () =>
+test("(m19) a failing cancel push does not replace the turn timeout", () =>
   withLiveWorker(async (fx) => {
     const live = await seedLive(fx, "lc-m19");
     await registeredWorker(fx, { name: "push-fault-worker" });
@@ -720,7 +721,7 @@ Deno.test("(m19) a failing cancel push does not replace the turn timeout", () =>
     assert(after.cancelRequested, "the job must carry the cancel request");
   }));
 
-Deno.test("(m5) a queued job older than the claim deadline gives coordinator_worker_unavailable", () =>
+test("(m5) a queued job older than the claim deadline gives coordinator_worker_unavailable", () =>
   withLiveWorker(async (fx) => {
     const live = await seedLive(fx, "lc-m5");
     await registeredWorker(fx, { name: "age-worker-2" });
@@ -816,7 +817,7 @@ async function sweepState(fx: WorkerFx, row: SweepRow) {
   )).rows[0];
 }
 
-Deno.test("(j3) a job whose release throws is skipped and counted, later rows still sweep", () =>
+test("(j3) a job whose release throws is skipped and counted, later rows still sweep", () =>
   withLiveWorker(async (fx) => {
     const bad = await seedSweepRow(fx, "lc-j3-bad", {
       jobStatus: "failed",
@@ -847,7 +848,7 @@ Deno.test("(j3) a job whose release throws is skipped and counted, later rows st
     assertEquals(left.reservation, "held");
   }));
 
-Deno.test("(m14) a queued cancel rolled back with its release is not counted", () =>
+test("(m14) a queued cancel rolled back with its release is not counted", () =>
   withLiveWorker(async (fx) => {
     const bad = await seedSweepRow(fx, "lc-m14", {
       jobStatus: "queued",
@@ -866,7 +867,7 @@ Deno.test("(m14) a queued cancel rolled back with its release is not counted", (
     assertEquals([left.job, left.reservation], ["queued", "held"]);
   }));
 
-Deno.test("(m15) persistently failing rows do not starve later rows", () =>
+test("(m15) persistently failing rows do not starve later rows", () =>
   withLiveWorker(async (fx) => {
     // Two broken rows sit ahead of the good one. A page of one would keep
     // re-reading the first broken row forever without keyset paging.
@@ -894,7 +895,7 @@ Deno.test("(m15) persistently failing rows do not starve later rows", () =>
     assertEquals((await sweepState(fx, good)).reservation, "released");
   }));
 
-Deno.test("(m2) the sweep asks the worker of a claimed job to stop", () =>
+test("(m2) the sweep asks the worker of a claimed job to stop", () =>
   withLiveWorker(async (fx) => {
     const row = await seedSweepRow(fx, "lc-m2", {
       jobStatus: "queued",

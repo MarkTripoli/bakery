@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import { authTestOrigin, cleanupAuthFixture } from "../helpers/auth.ts";
 import {
   openSocketFixture,
@@ -106,7 +107,7 @@ async function listInbox(fixture: SocketFixture) {
   }).items;
 }
 
-Deno.test("one inbox read says how each approval ended and by whom", async () => {
+test("one inbox read says how each approval ended and by whom", async () => {
   const fixture = await openSocketFixture();
   try {
     const name = (await fixture.pgDatabase.query<{ name: string }>(
@@ -201,7 +202,7 @@ Deno.test("one inbox read says how each approval ended and by whom", async () =>
   }
 });
 
-Deno.test("an approval notification whose destination is unavailable carries no outcome", async () => {
+test("an approval notification whose destination is unavailable carries no outcome", async () => {
   const fixture = await openSocketFixture();
   try {
     const approvalId = await seedApproval(fixture, {

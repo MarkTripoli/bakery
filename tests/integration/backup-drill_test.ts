@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import {
   type BackupSettingsFixture,
   openBackupSettingsFixture,
@@ -93,7 +94,7 @@ const stored = async (o: BackupSettingsFixture) =>
     )).rows[0].n,
   );
 
-Deno.test("a reported drill is kept once, and reporting it again returns the same record", () =>
+test("a reported drill is kept once, and reporting it again returns the same record", () =>
   withFixture(async (o) => {
     const credential = await o.issueCredential();
     const body = passing();
@@ -115,7 +116,7 @@ Deno.test("a reported drill is kept once, and reporting it again returns the sam
     assertEquals(await stored(o), 1);
   }));
 
-Deno.test("the same drill id with different content is refused and changes nothing", () =>
+test("the same drill id with different content is refused and changes nothing", () =>
   withFixture(async (o) => {
     const credential = await o.issueCredential();
     const body = passing();
@@ -136,7 +137,7 @@ Deno.test("the same drill id with different content is refused and changes nothi
     assertEquals(await stored(o), 1);
   }));
 
-Deno.test("a report that contradicts itself is refused with 422 and stores nothing", () =>
+test("a report that contradicts itself is refused with 422 and stores nothing", () =>
   withFixture(async (o) => {
     const credential = await o.issueCredential();
     const cases: [string, Record<string, unknown>][] = [
@@ -173,7 +174,7 @@ Deno.test("a report that contradicts itself is refused with 422 and stores nothi
     assertEquals(await stored(o), 0);
   }));
 
-Deno.test("only the runner credential may report, and the report is checked before it is read", () =>
+test("only the runner credential may report, and the report is checked before it is read", () =>
   withFixture(async (o) => {
     const credential = await o.issueCredential();
     const wrong = await o.runner(
@@ -194,7 +195,7 @@ Deno.test("only the runner credential may report, and the report is checked befo
     assertEquals(await stored(o), 0);
   }));
 
-Deno.test("the administrator sees the history newest first, in pages", () =>
+test("the administrator sees the history newest first, in pages", () =>
   withFixture(async (o) => {
     const credential = await o.issueCredential();
     const ids: string[] = [];
@@ -230,7 +231,7 @@ Deno.test("the administrator sees the history newest first, in pages", () =>
     assertEquals(failed.checksFailed, ["migrations"]);
   }));
 
-Deno.test("recording a drill audits names and numbers only", () =>
+test("recording a drill audits names and numbers only", () =>
   withFixture(async (o) => {
     const credential = await o.issueCredential();
     const body = passing();
@@ -247,7 +248,7 @@ Deno.test("recording a drill audits names and numbers only", () =>
     assert(!text.includes(body.backupName), "no set name beyond the id");
   }));
 
-Deno.test("only an installation administrator may list drills: a developer and an anonymous caller are refused and learn nothing", () =>
+test("only an installation administrator may list drills: a developer and an anonymous caller are refused and learn nothing", () =>
   withFixture(async (o) => {
     const credential = await o.issueCredential();
     const body = passing();

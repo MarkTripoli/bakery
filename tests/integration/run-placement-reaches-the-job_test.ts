@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import type { WorkerFixture } from "../helpers/worker-execution.ts";
 import { withWorkerFixture } from "../helpers/worker-execution/scenarios.ts";
 import { compiled, noop } from "../helpers/workflow-interpreter.ts";
@@ -47,7 +48,7 @@ const jobRequirements = async (fixture: WorkerFixture, jobId: string) =>
   }>(`select requirements from bakery.jobs where id = $1`, [jobId]))
     .rows[0].requirements;
 
-Deno.test("a run with no recorded placement dispatches exactly the job's own requirements", () =>
+test("a run with no recorded placement dispatches exactly the job's own requirements", () =>
   withWorkerFixture(async (fixture) => {
     const seeded = await seedGate(fixture);
     const placement = (await fixture.pgDatabase.query<{ placement: unknown }>(
@@ -62,7 +63,7 @@ Deno.test("a run with no recorded placement dispatches exactly the job's own req
     assertEquals(requirements.capabilities.includes("gpu"), false);
   }));
 
-Deno.test("the run's recorded placement is merged into the job's requirements at dispatch", () =>
+test("the run's recorded placement is merged into the job's requirements at dispatch", () =>
   withWorkerFixture(async (fixture) => {
     const seeded = await seedGate(fixture);
     await fixture.pgDatabase.query(
@@ -83,7 +84,7 @@ Deno.test("the run's recorded placement is merged into the job's requirements at
     assertEquals(requirements.platform, "linux");
   }));
 
-Deno.test("migration 0351 adds a kind that defaults to model and frees model and provider_call_id for other kinds", () =>
+test("migration 0351 adds a kind that defaults to model and frees model and provider_call_id for other kinds", () =>
   withWorkerFixture(async (fixture) => {
     const columns = (await fixture.pgDatabase.query<{
       column_name: string;

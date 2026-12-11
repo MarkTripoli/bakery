@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import { StandardError } from "../../packages/contracts/src/http.ts";
 import type { ActionContext } from "../../packages/contracts/src/action-registry.ts";
 import { withPgTransaction } from "../../apps/server/src/platform/database.ts";
@@ -240,7 +241,7 @@ const snapshots = async (f: Fixture, id: string) =>
     [id],
   )).rows;
 
-Deno.test("mcp discovery: it pins an immutable snapshot, sends the sealed credential as a bearer token and records names only", async () => {
+test("mcp discovery: it pins an immutable snapshot, sends the sealed credential as a bearer token and records names only", async () => {
   await withFixture(async (f, secretsKey) => {
     const id = await makeConnection(f, f.adminCookie, await enabledServer(f), {
       secret: SECRET,
@@ -303,7 +304,7 @@ Deno.test("mcp discovery: it pins an immutable snapshot, sends the sealed creden
   });
 });
 
-Deno.test("mcp discovery: the same answer is one snapshot, a changed one is a new snapshot and the old one stays", async () => {
+test("mcp discovery: the same answer is one snapshot, a changed one is a new snapshot and the old one stays", async () => {
   await withFixture(async (f, secretsKey) => {
     const id = await makeConnection(f, f.adminCookie, await enabledServer(f));
     let tools: unknown[] = [tool("a"), tool("b")];
@@ -364,7 +365,7 @@ Deno.test("mcp discovery: the same answer is one snapshot, a changed one is a ne
   });
 });
 
-Deno.test("mcp discovery: three discoveries at once pin one snapshot", async () => {
+test("mcp discovery: three discoveries at once pin one snapshot", async () => {
   await withFixture(async (f, secretsKey) => {
     const id = await makeConnection(f, f.adminCookie, await enabledServer(f));
     const { transport } = server(() => [tool("a")]);
@@ -376,7 +377,7 @@ Deno.test("mcp discovery: three discoveries at once pin one snapshot", async () 
   });
 });
 
-Deno.test("mcp discovery: a failure of any kind writes nothing, and names its reason", async () => {
+test("mcp discovery: a failure of any kind writes nothing, and names its reason", async () => {
   await withFixture(async (f, secretsKey) => {
     const id = await makeConnection(f, f.adminCookie, await enabledServer(f), {
       secret: SECRET,
@@ -442,7 +443,7 @@ Deno.test("mcp discovery: a failure of any kind writes nothing, and names its re
   });
 });
 
-Deno.test("mcp discovery: an organization connection is the Admin's and a personal one is its owner's alone", async () => {
+test("mcp discovery: an organization connection is the Admin's and a personal one is its owner's alone", async () => {
   await withFixture(async (f, secretsKey) => {
     const serverId = await enabledServer(f);
     const org = await makeConnection(f, f.adminCookie, serverId);
@@ -503,7 +504,7 @@ Deno.test("mcp discovery: an organization connection is the Admin's and a person
   });
 });
 
-Deno.test("mcp discovery: a connection with nothing pinned has no capabilities, and a revoked or disabled one is not discovered", async () => {
+test("mcp discovery: a connection with nothing pinned has no capabilities, and a revoked or disabled one is not discovered", async () => {
   await withFixture(async (f, secretsKey) => {
     const serverId = await enabledServer(f);
     const id = await makeConnection(f, f.adminCookie, serverId);

@@ -7,7 +7,8 @@
  * permission.
  */
 
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import { withWorkerFixture } from "../helpers/worker-execution/scenarios.ts";
 import {
   closeWorkerOrganization,
@@ -141,7 +142,7 @@ async function otherMember(fixture: Fixture) {
   };
 }
 
-Deno.test("a put naming another member's upload, or a blob with no upload, is 404", () =>
+test("a put naming another member's upload, or a blob with no upload, is 404", () =>
   withWorkerFixture(async (fixture) => {
     const other = await otherMember(fixture);
     try {
@@ -178,7 +179,7 @@ Deno.test("a put naming another member's upload, or a blob with no upload, is 40
     }
   }));
 
-Deno.test("put, upload, mkdir, cp and mv in a working area", () =>
+test("put, upload, mkdir, cp and mv in a working area", () =>
   withWorkerFixture(async (fixture) => {
     // put: the first write makes the file, at revision 1.
     const made = await ok(await put(fixture, "/shared/notes.md", "one"), 200);
@@ -302,7 +303,7 @@ Deno.test("put, upload, mkdir, cp and mv in a working area", () =>
     );
   }));
 
-Deno.test("record areas refuse rm, mv and writes; rm in a working area trashes and restores", () =>
+test("record areas refuse rm, mv and writes; rm in a working area trashes and restores", () =>
   withWorkerFixture(async (fixture) => {
     // Any write makes the default layout.
     const file = await ok(await put(fixture, "/shared/draft.md", "draft"));
@@ -439,7 +440,7 @@ Deno.test("record areas refuse rm, mv and writes; rm in a working area trashes a
     assertEquals(gone.rows.length, 0);
   }));
 
-Deno.test("kept files keep the newest N versions; scratch keeps the latest and expires", () =>
+test("kept files keep the newest N versions; scratch keeps the latest and expires", () =>
   withWorkerFixture(async (fixture) => {
     const settings = await ok(
       await call(fixture, "GET", "/v1/storage/settings"),
@@ -500,7 +501,7 @@ Deno.test("kept files keep the newest N versions; scratch keeps the latest and e
     assertEquals(left.rows.map((row) => row.id), [kept.id]);
   }));
 
-Deno.test("limits are organization settings and quotas pause writes at 90%", () =>
+test("limits are organization settings and quotas pause writes at 90%", () =>
   withWorkerFixture(async (fixture) => {
     const defaults = await ok(
       await call(fixture, "GET", "/v1/storage/settings"),
@@ -557,7 +558,7 @@ Deno.test("limits are organization settings and quotas pause writes at 90%", () 
     assert(defaults.version === 0);
   }));
 
-Deno.test("Admin purge deletes for good, is Admin only and audited; foreign ids are 404", () =>
+test("Admin purge deletes for good, is Admin only and audited; foreign ids are 404", () =>
   withWorkerFixture(async (fixture) => {
     const file = await ok(await put(fixture, "/shared/leak.txt", "secret"));
 

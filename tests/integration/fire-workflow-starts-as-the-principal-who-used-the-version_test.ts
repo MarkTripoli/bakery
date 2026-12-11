@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import { withPgTransaction } from "../../apps/server/src/platform/database.ts";
 import {
   fireLiveStart,
@@ -194,7 +195,7 @@ async function useCopyOfVersion(
   return copyId;
 }
 
-Deno.test("a live start runs the version in use as the principal who used it, once per event", () =>
+test("a live start runs the version in use as the principal who used it, once per event", () =>
   withWorkerFixture(async (fixture) => {
     const s = await setUp(fixture);
     // Using the version recorded who used it.
@@ -253,7 +254,7 @@ Deno.test("a live start runs the version in use as the principal who used it, on
     assertEquals(Number((await s.counts()).runs), Number(before.runs) + 2);
   }));
 
-Deno.test("a principal who has lost access when the start fires fails the firing, visibly, and runs nothing", () =>
+test("a principal who has lost access when the start fires fails the firing, visibly, and runs nothing", () =>
   withWorkerFixture(async (fixture) => {
     const s = await setUp(fixture);
     const member = await addMember(fixture, "admin");
@@ -334,7 +335,7 @@ Deno.test("a principal who has lost access when the start fires fails the firing
     }
   }));
 
-Deno.test("a version used before the actor was recorded fails its firing until a person uses it again", () =>
+test("a version used before the actor was recorded fails its firing until a person uses it again", () =>
   withWorkerFixture(async (fixture) => {
     const s = await setUp(fixture);
     await activatedBy(fixture, s, null);
@@ -353,7 +354,7 @@ Deno.test("a version used before the actor was recorded fails its firing until a
     ]);
   }));
 
-Deno.test("a start that refuses for a reason waiting will not change fails the firing with that code", () =>
+test("a start that refuses for a reason waiting will not change fails the firing with that code", () =>
   withWorkerFixture(async (fixture) => {
     // A start with no budget names none, and the workflow's model step needs one.
     const s = await setUp(fixture, { budgetUsd: 0 });
@@ -368,7 +369,7 @@ Deno.test("a start that refuses for a reason waiting will not change fails the f
     );
   }));
 
-Deno.test("without spend limits a start that names no budget starts its run", () =>
+test("without spend limits a start that names no budget starts its run", () =>
   withWorkerFixture(async (fixture) => {
     const s = await setUp(fixture, { budgetUsd: undefined });
     await fixture.pgDatabase.query(
@@ -380,7 +381,7 @@ Deno.test("without spend limits a start that names no budget starts its run", ()
     assert((await s.firings())[0].runId !== null);
   }));
 
-Deno.test("the loop guard counts a workflow's firings in the hour, and skips the rest on record", () =>
+test("the loop guard counts a workflow's firings in the hour, and skips the rest on record", () =>
   withWorkerFixture(async (fixture) => {
     const s = await setUp(fixture);
     await fixture.pgDatabase.query(
@@ -415,7 +416,7 @@ Deno.test("the loop guard counts a workflow's firings in the hour, and skips the
     assert(outcome.workflowId === s.workflowId);
   }));
 
-Deno.test("a start fires only for the version in use at the moment it fires, and only while the workflow is enabled", () =>
+test("a start fires only for the version in use at the moment it fires, and only while the workflow is enabled", () =>
   withWorkerFixture(async (fixture) => {
     const s = await setUp(fixture);
     const live = {
@@ -460,7 +461,7 @@ Deno.test("a start fires only for the version in use at the moment it fires, and
     assertEquals((await fireStale()).result, "started");
   }));
 
-Deno.test("a service account that may activate versions but not write tasks or runs runs nothing", () =>
+test("a service account that may activate versions but not write tasks or runs runs nothing", () =>
   withWorkerFixture(async (fixture) => {
     // The case that needs the permission check itself: this principal resolves
     // to an actor in the organization (a custom role and one grant, as a token's
@@ -511,7 +512,7 @@ Deno.test("a service account that may activate versions but not write tasks or r
     assertEquals((await s.firings()).at(-1)?.runId, null);
   }));
 
-Deno.test("a principal who has been disabled when the start fires fails the firing", () =>
+test("a principal who has been disabled when the start fires fails the firing", () =>
   withWorkerFixture(async (fixture) => {
     const s = await setUp(fixture);
     const member = await addMember(fixture, "admin");
@@ -531,7 +532,7 @@ Deno.test("a principal who has been disabled when the start fires fails the firi
     assertEquals(await s.counts(), baseline);
   }));
 
-Deno.test("two consumers racing one event start exactly one run", () =>
+test("two consumers racing one event start exactly one run", () =>
   withWorkerFixture(async (fixture) => {
     const s = await setUp(fixture);
     const before = await s.counts();
@@ -545,7 +546,7 @@ Deno.test("two consumers racing one event start exactly one run", () =>
     assertEquals((await s.firings()).length, 1);
   }));
 
-Deno.test("two events racing at the hourly limit start one run and skip the other on record", () =>
+test("two events racing at the hourly limit start one run and skip the other on record", () =>
   withWorkerFixture(async (fixture) => {
     const s = await setUp(fixture);
     await fixture.pgDatabase.query(
@@ -576,7 +577,7 @@ Deno.test("two events racing at the hourly limit start one run and skip the othe
     assertEquals(Number((await s.counts()).runs), Number(before.runs) + 1);
   }));
 
-Deno.test("an event start runs on the repository the event arrived on when it takes the repository from the event", () =>
+test("an event start runs on the repository the event arrived on when it takes the repository from the event", () =>
   withWorkerFixture(async (fixture) => {
     const s = await setUp(fixture, {
       on: {
@@ -614,7 +615,7 @@ Deno.test("an event start runs on the repository the event arrived on when it ta
     assertEquals(run, [{ repositoryId: other.repositoryId }]);
   }));
 
-Deno.test("a schedule start fires the version in use once per tick, however often the clock wakes", () =>
+test("a schedule start fires the version in use once per tick, however often the clock wakes", () =>
   withWorkerFixture(async (fixture) => {
     const s = await setUp(fixture, {
       id: "hourly",
@@ -644,7 +645,7 @@ Deno.test("a schedule start fires the version in use once per tick, however ofte
     assertEquals(Number((await s.counts()).runs), Number(before.runs) + 1);
   }));
 
-Deno.test("two clocks waking on one tick start exactly one run", () =>
+test("two clocks waking on one tick start exactly one run", () =>
   withWorkerFixture(async (fixture) => {
     const s = await setUp(fixture, {
       id: "hourly",
@@ -677,7 +678,7 @@ async (at: string) =>
   })).filter((outcome) => outcome.workflowId === s.workflowId)
     .map((outcome) => [outcome.startId, outcome.result, outcome.code]);
 
-Deno.test("a tick that came before the version was put in use does not fire it", () =>
+test("a tick that came before the version was put in use does not fire it", () =>
   withWorkerFixture(async (fixture) => {
     const s = await setUp(fixture, {
       id: "hourly",
@@ -692,7 +693,7 @@ Deno.test("a tick that came before the version was put in use does not fire it",
     assertEquals(Number((await s.counts()).runs), Number(before.runs));
   }));
 
-Deno.test("using a newer version right after a tick fired does not fire that tick again", () =>
+test("using a newer version right after a tick fired does not fire that tick again", () =>
   withWorkerFixture(async (fixture) => {
     const s = await setUp(fixture, {
       id: "hourly",
@@ -712,7 +713,7 @@ Deno.test("using a newer version right after a tick fired does not fire that tic
     assertEquals((await s.firings()).length, 1);
   }));
 
-Deno.test("one tick of one start makes one firing row, whichever version records it", () =>
+test("one tick of one start makes one firing row, whichever version records it", () =>
   withWorkerFixture(async (fixture) => {
     const s = await setUp(fixture, {
       id: "hourly",
@@ -730,7 +731,7 @@ Deno.test("one tick of one start makes one firing row, whichever version records
     assertEquals((await s.firings()).length, 1);
   }));
 
-Deno.test("a workflow turned back on after a tick does not run that tick, and runs the next one", () =>
+test("a workflow turned back on after a tick does not run that tick, and runs the next one", () =>
   withWorkerFixture(async (fixture) => {
     const s = await setUp(fixture, {
       id: "hourly",

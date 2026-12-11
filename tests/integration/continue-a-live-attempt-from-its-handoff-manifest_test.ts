@@ -6,7 +6,8 @@
  * untouched, every refusal commits nothing, and nothing crosses an organization.
  */
 
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import { signSessionCookie } from "../helpers/auth.ts";
 import { withPgTransaction } from "../../packages/persistence/src/postgres.ts";
 import { releaseReconciledHandoffs } from "../../apps/server/src/modules/execution/handoff-release.ts";
@@ -89,7 +90,7 @@ async function state(fixture: WorkerFixture, live: Live) {
   return { attempt: attempt.rows[0].status, job: job.rows[0] };
 }
 
-Deno.test("a handoff fences the source, queues the job again on the same input, and a new attempt claims it", () =>
+test("a handoff fences the source, queues the job again on the same input, and a new attempt claims it", () =>
   withWorkerFixture(async (fixture) => {
     const live = await liveAttempt(fixture, "continue-happy");
     const record = await stored(fixture, live);
@@ -151,7 +152,7 @@ Deno.test("a handoff fences the source, queues the job again on the same input, 
     assertEquals(claimed.input, live.assignment.input);
   }));
 
-Deno.test("two submissions race and exactly one wins; a repeat is refused", () =>
+test("two submissions race and exactly one wins; a repeat is refused", () =>
   withWorkerFixture(async (fixture) => {
     const live = await liveAttempt(fixture, "continue-race");
     const record = await stored(fixture, live);
@@ -183,7 +184,7 @@ Deno.test("two submissions race and exactly one wins; a repeat is refused", () =
     );
   }));
 
-Deno.test("a refused handoff commits nothing and says why", () =>
+test("a refused handoff commits nothing and says why", () =>
   withWorkerFixture(async (fixture) => {
     const refusedWith = async (_live: Live, record: Json, version: number) => {
       const response = await continueManifest(
@@ -252,7 +253,7 @@ Deno.test("a refused handoff commits nothing and says why", () =>
     await untouched(paused);
   }));
 
-Deno.test("another organization cannot continue a manifest", () =>
+test("another organization cannot continue a manifest", () =>
   withWorkerFixture(async (fixture) => {
     const live = await liveAttempt(fixture, "continue-tenant");
     const record = await stored(fixture, live);
@@ -324,7 +325,7 @@ async function auditDetails(fixture: WorkerFixture, continuationId: string) {
   return result.rows[0].details;
 }
 
-Deno.test("matching native session evidence continues as an exact harness resume carrying its checkpoint", () =>
+test("matching native session evidence continues as an exact harness resume carrying its checkpoint", () =>
   withWorkerFixture(async (fixture) => {
     const live = await liveAttempt(fixture, "continue-exact");
     const record = await exactCandidate(fixture, live);
@@ -360,7 +361,7 @@ Deno.test("matching native session evidence continues as an exact harness resume
     );
   }));
 
-Deno.test("one mismatched piece of native evidence continues as a fresh session and carries no checkpoint", () =>
+test("one mismatched piece of native evidence continues as a fresh session and carries no checkpoint", () =>
   withWorkerFixture(async (fixture) => {
     const live = await liveAttempt(fixture, "continue-mismatch");
     const record = await exactCandidate(fixture, live, {
@@ -380,7 +381,7 @@ Deno.test("one mismatched piece of native evidence continues as a fresh session 
     assertEquals(details.reason, "native_evidence_mismatch");
   }));
 
-Deno.test("history that is no longer authorized is not reused: a purged cited version continues fresh", () =>
+test("history that is no longer authorized is not reused: a purged cited version continues fresh", () =>
   withWorkerFixture(async (fixture) => {
     const live = await liveAttempt(fixture, "continue-revoked");
     const record = await exactCandidate(fixture, live);
@@ -420,7 +421,7 @@ function readManifest(
   );
 }
 
-Deno.test("the manifest read says an exact resume will be tried, and the admit then does it; once continued the read says nothing", () =>
+test("the manifest read says an exact resume will be tried, and the admit then does it; once continued the read says nothing", () =>
   withWorkerFixture(async (fixture) => {
     const live = await liveAttempt(fixture, "read-exact");
     const record = await exactCandidate(fixture, live);
@@ -506,7 +507,7 @@ async function addSecondReader(fixture: WorkerFixture) {
   };
 }
 
-Deno.test("a second member reading a continued manifest sees who admitted it, not their own name", () =>
+test("a second member reading a continued manifest sees who admitted it, not their own name", () =>
   withWorkerFixture(async (fixture) => {
     const live = await liveAttempt(fixture, "read-second-member");
     const record = await exactCandidate(fixture, live);
@@ -554,7 +555,7 @@ Deno.test("a second member reading a continued manifest sees who admitted it, no
     }
   }));
 
-Deno.test("the manifest read gives the reason a continuation would start fresh, the one the admit then records", () =>
+test("the manifest read gives the reason a continuation would start fresh, the one the admit then records", () =>
   withWorkerFixture(async (fixture) => {
     const mismatched = await liveAttempt(fixture, "read-mismatch");
     const record = await exactCandidate(fixture, mismatched, {
@@ -585,7 +586,7 @@ Deno.test("the manifest read gives the reason a continuation would start fresh, 
     assertEquals(kept.rows[0].fresh_reason, "native_evidence_mismatch");
   }));
 
-Deno.test("a manifest that never asked for an exact resume reads as fresh for that reason, and another organization reads nothing", () =>
+test("a manifest that never asked for an exact resume reads as fresh for that reason, and another organization reads nothing", () =>
   withWorkerFixture(async (fixture) => {
     const live = await liveAttempt(fixture, "read-fresh-only");
     const record = await stored(fixture, live);
@@ -631,7 +632,7 @@ async function revokedHistory(
   });
 }
 
-Deno.test("a requester who is no longer an active member does not get their history resumed", () =>
+test("a requester who is no longer an active member does not get their history resumed", () =>
   revokedHistory("continue-removed-member", async (fixture, live) => {
     // The run acts for a person whose membership has been deactivated. (The
     // administrator who continues stays as they are.)
@@ -654,7 +655,7 @@ Deno.test("a requester who is no longer an active member does not get their hist
     );
   }));
 
-Deno.test("a cited artifact whose bytes changed does not get its history resumed", () =>
+test("a cited artifact whose bytes changed does not get its history resumed", () =>
   revokedHistory("continue-changed-digest", async (fixture, live) => {
     await fixture.pgDatabase.query(
       "update bakery.artifact_versions set sha256 = $2 where task_id = $1",
@@ -669,7 +670,7 @@ function release(fixture: WorkerFixture) {
   );
 }
 
-Deno.test("an effect in flight parks the continuation, and settling it releases the job as a fresh session", () =>
+test("an effect in flight parks the continuation, and settling it releases the job as a fresh session", () =>
   withWorkerFixture(async (fixture) => {
     const live = await liveAttempt(fixture, "continue-parked");
     // Native evidence matches, so only the unsettled effect can stop a resume.
@@ -752,7 +753,7 @@ Deno.test("an effect in flight parks the continuation, and settling it releases 
     assertEquals(claimed.fence, String(BigInt(parked.job.current_fence) + 1n));
   }));
 
-Deno.test("a job parked by another path is not released by the handoff pass", () =>
+test("a job parked by another path is not released by the handoff pass", () =>
   withWorkerFixture(async (fixture) => {
     const live = await liveAttempt(fixture, "continue-other-park");
     await fixture.pgDatabase.query(
@@ -791,7 +792,7 @@ async function recordedReason(fixture: WorkerFixture, continuationId: string) {
   return result.rows[0];
 }
 
-Deno.test("asking for a fresh start when an exact resume is possible starts fresh and records why", () =>
+test("asking for a fresh start when an exact resume is possible starts fresh and records why", () =>
   withWorkerFixture(async (fixture) => {
     const live = await liveAttempt(fixture, "continue-fresh-asked");
     const record = await exactCandidate(fixture, live);
@@ -822,7 +823,7 @@ Deno.test("asking for a fresh start when an exact resume is possible starts fres
   }));
 
 for (const mode of ["exact", undefined] as const) {
-  Deno.test(
+  test(
     `${
       mode === undefined ? "saying nothing about the mode" : "asking for exact"
     } leaves the server to decide as before`,
@@ -845,7 +846,7 @@ for (const mode of ["exact", undefined] as const) {
   );
 }
 
-Deno.test("a fresh start asked for on a manifest that could not resume still records the asked-for reason", () =>
+test("a fresh start asked for on a manifest that could not resume still records the asked-for reason", () =>
   withWorkerFixture(async (fixture) => {
     const live = await liveAttempt(fixture, "continue-fresh-asked-fallback");
     const record = await stored(fixture, live);
@@ -860,7 +861,7 @@ Deno.test("a fresh start asked for on a manifest that could not resume still rec
     assertEquals((await body(response)).freshReason, "fresh_requested");
   }));
 
-Deno.test("a repeat with the same key replays, and the same key with another mode is refused", () =>
+test("a repeat with the same key replays, and the same key with another mode is refused", () =>
   withWorkerFixture(async (fixture) => {
     const live = await liveAttempt(fixture, "continue-mode-replay");
     const record = await exactCandidate(fixture, live);

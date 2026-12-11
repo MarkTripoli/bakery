@@ -5,7 +5,8 @@
  * and authorization before aggregation (a guest is refused).
  */
 
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import { withPgTransaction } from "@bakery/persistence/postgres";
 import { observePullRequest } from "../../apps/server/src/modules/integrations/pull-requests.ts";
 import {
@@ -144,7 +145,7 @@ const sum = (series: Json) =>
     0,
   );
 
-Deno.test("lifecycle facts dedupe, a reopen is one pull request, and the June numbers add up", async () => {
+test("lifecycle facts dedupe, a reopen is one pull request, and the June numbers add up", async () => {
   const f = await openGitHubAppFixture();
   try {
     const { connectionId, selected } = await enabledConnection(f, {
@@ -297,7 +298,7 @@ Deno.test("lifecycle facts dedupe, a reopen is one pull request, and the June nu
   }
 });
 
-Deno.test("another organization's pull requests never count, and a guest is refused before aggregation", async () => {
+test("another organization's pull requests never count, and a guest is refused before aggregation", async () => {
   const f = await openGitHubAppFixture();
   try {
     const created = await call(f, "POST", "/v1/organizations", f.adminCookie, {
@@ -369,7 +370,7 @@ async function otherOrganization(f: GitHubAppFixture): Promise<string> {
   return (await created.json() as { id: string }).id;
 }
 
-Deno.test("another organization's delivered task never counts toward my lead time", async () => {
+test("another organization's delivered task never counts toward my lead time", async () => {
   const f = await openGitHubAppFixture();
   try {
     const other = await otherOrganization(f);
@@ -416,7 +417,7 @@ Deno.test("another organization's delivered task never counts toward my lead tim
   }
 });
 
-Deno.test("a later read without totals or merge time does not erase what is known", async () => {
+test("a later read without totals or merge time does not erase what is known", async () => {
   const f = await openGitHubAppFixture();
   try {
     const { connectionId, selected } = await enabledConnection(f, {
@@ -481,7 +482,7 @@ Deno.test("a later read without totals or merge time does not erase what is know
   }
 });
 
-Deno.test("a closed read without a close time keeps the stored one; a reopen clears it", async () => {
+test("a closed read without a close time keeps the stored one; a reopen clears it", async () => {
   const f = await openGitHubAppFixture();
   try {
     const { connectionId, selected } = await enabledConnection(f, {
@@ -542,7 +543,7 @@ Deno.test("a closed read without a close time keeps the stored one; a reopen cle
   }
 });
 
-Deno.test("loc.changedLines reads the current count of the merged head only, and the drilldown carries the count as evidence", async () => {
+test("loc.changedLines reads the current count of the merged head only, and the drilldown carries the count as evidence", async () => {
   const f = await openGitHubAppFixture();
   try {
     const { connectionId, selected } = await enabledConnection(f, {
@@ -648,7 +649,7 @@ Deno.test("loc.changedLines reads the current count of the merged head only, and
   }
 });
 
-Deno.test("checks passed first time and repair rounds read each merged pull request's task, and a task with neither is unknown", async () => {
+test("checks passed first time and repair rounds read each merged pull request's task, and a task with neither is unknown", async () => {
   const f = await openGitHubAppFixture();
   try {
     const { connectionId, selected } = await enabledConnection(f, {

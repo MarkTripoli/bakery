@@ -1,4 +1,5 @@
-import { assertEquals, assertRejects } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals, assertRejects } from "../helpers/assert.ts";
 import {
   authBakeryMigrationSource,
   betterAuthMigrationSource,
@@ -46,7 +47,7 @@ import { migrateData } from "../../apps/server/src/platform/data-migrate.ts";
 
 const { databaseUrl: url } = readTestDatabaseConfig();
 
-Deno.test("registration decisions use live invitations and enabled principals", async () => {
+test("registration decisions use live invitations and enabled principals", async () => {
   const database = openDatabase(url);
   const pgDatabase = openPgDatabase(url);
   const providerUserId = crypto.randomUUID();
@@ -229,7 +230,7 @@ Deno.test("registration decisions use live invitations and enabled principals", 
   }
 });
 
-Deno.test("createsuperuser converges a fresh and compatible partial bootstrap", async () => {
+test("createsuperuser converges a fresh and compatible partial bootstrap", async () => {
   const database = openDatabase(url);
   const pgDatabase = openPgDatabase(url);
   const suffix = crypto.randomUUID();
@@ -445,7 +446,7 @@ Deno.test("createsuperuser converges a fresh and compatible partial bootstrap", 
   }
 });
 
-Deno.test("sign-in repairs a transient invited principal sync failure", async () => {
+test("sign-in repairs a transient invited principal sync failure", async () => {
   const fixture = await openAuthFixture();
   const suffix = crypto.randomUUID();
   const adminEmail = `repair-admin-${suffix}@example.test`;

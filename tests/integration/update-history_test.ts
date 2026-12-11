@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import {
   type BackupSettingsFixture,
   openBackupSettingsFixture,
@@ -115,7 +116,7 @@ async function runningRelease(o: BackupSettingsFixture): Promise<string> {
   return body.release;
 }
 
-Deno.test("the policy is go_back until an administrator picks ask; leaving it out keeps the choice", () =>
+test("the policy is go_back until an administrator picks ask; leaving it out keeps the choice", () =>
   withFixture(async (o) => {
     const read = () =>
       withPgTransaction(o.f.pgDatabase, (t) => readUpdatePolicy(t));
@@ -173,7 +174,7 @@ Deno.test("the policy is go_back until an administrator picks ask; leaving it ou
     assertEquals((await read()).onFailure, "go_back");
   }));
 
-Deno.test("recording an event twice stores it once and audits it once", () =>
+test("recording an event twice stores it once and audits it once", () =>
   withFixture(async (o) => {
     const event = {
       id: id(),
@@ -207,7 +208,7 @@ Deno.test("recording an event twice stores it once and audits it once", () =>
     assert(audits.rows[0].details.includes(B), "release ids only");
   }));
 
-Deno.test("status names the running release, how long, and the release the launcher keeps", () =>
+test("status names the running release, how long, and the release the launcher keeps", () =>
   withFixture(async (o) => {
     const running = await runningRelease(o);
     const empty = await status(o);
@@ -250,7 +251,7 @@ Deno.test("status names the running release, how long, and the release the launc
     assertEquals(failed.lastFailure?.fromRelease, C);
   }));
 
-Deno.test("the kept release is not guessed when the history does not end at the running one", () =>
+test("the kept release is not guessed when the history does not end at the running one", () =>
   withFixture(async (o) => {
     await record(o, {
       kind: UpdateEventKind.Updated,
@@ -264,7 +265,7 @@ Deno.test("the kept release is not guessed when the history does not end at the 
     assertEquals(body.runningSince, null);
   }));
 
-Deno.test("the last failure shows until it is dismissed or a later update succeeds, and stays in the history", () =>
+test("the last failure shows until it is dismissed or a later update succeeds, and stays in the history", () =>
   withFixture(async (o) => {
     const running = await runningRelease(o);
     const failure = await record(o, {
@@ -324,7 +325,7 @@ Deno.test("the last failure shows until it is dismissed or a later update succee
     assertEquals((await status(o)).lastFailure, null);
   }));
 
-Deno.test("only a failure can be dismissed, an unknown id is 404, and only an administrator may", () =>
+test("only a failure can be dismissed, an unknown id is 404, and only an administrator may", () =>
   withFixture(async (o) => {
     const updated = await record(o, {
       kind: UpdateEventKind.Updated,
@@ -385,7 +386,7 @@ Deno.test("only a failure can be dismissed, an unknown id is 404, and only an ad
     }
   }));
 
-Deno.test("the history is a keyset page, newest first, that does not skip or repeat a row", () =>
+test("the history is a keyset page, newest first, that does not skip or repeat a row", () =>
   withFixture(async (o) => {
     const kinds = [
       UpdateEventKind.Installed,
@@ -435,7 +436,7 @@ Deno.test("the history is a keyset page, newest first, that does not skip or rep
     await bad.body?.cancel();
   }));
 
-Deno.test("an update left running unhealthy, by a person's stay or because no one could be asked, still names what it replaced and shows a notice", () =>
+test("an update left running unhealthy, by a person's stay or because no one could be asked, still names what it replaced and shows a notice", () =>
   withFixture(async (o) => {
     const running = await runningRelease(o);
     // What the launcher records: the move first, then the stay.
@@ -479,7 +480,7 @@ Deno.test("an update left running unhealthy, by a person's stay or because no on
     }
   }));
 
-Deno.test("a stay that recover put back is one incident: one notice, and the kept release is still known", () =>
+test("a stay that recover put back is one incident: one notice, and the kept release is still known", () =>
   withFixture(async (o) => {
     const running = await runningRelease(o);
     for (const by of ["mark", null] as const) {
@@ -540,7 +541,7 @@ Deno.test("a stay that recover put back is one incident: one notice, and the kep
     }
   }));
 
-Deno.test("a new incident after a dismissed one shows again, and a later successful update clears the last one", () =>
+test("a new incident after a dismissed one shows again, and a later successful update clears the last one", () =>
   withFixture(async (o) => {
     const running = await runningRelease(o);
     const dismiss = async (id: string) => {
@@ -589,7 +590,7 @@ Deno.test("a new incident after a dismissed one shows again, and a later success
     assertEquals((await status(o)).lastFailure, null);
   }));
 
-Deno.test("a rollback whose resume was blocked reads as went back with work held; a plain one does not", () =>
+test("a rollback whose resume was blocked reads as went back with work held; a plain one does not", () =>
   withFixture(async (o) => {
     const rows = [
       [UpdateEventKind.RolledBack, "UPDATE_STATE_MOVED", 1],

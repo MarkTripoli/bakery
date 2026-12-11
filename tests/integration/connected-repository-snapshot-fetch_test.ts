@@ -1,4 +1,5 @@
-import { assert, assertEquals, assertRejects } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals, assertRejects } from "../helpers/assert.ts";
 import { StandardError } from "../../packages/contracts/src/http.ts";
 import {
   type ConnectedRepositoryRow,
@@ -32,7 +33,7 @@ function transactionAnswering(
   } as unknown as PgTransactionClient;
 }
 
-Deno.test("a fetch stopped by its deadline or an abort is a dependency outage, and git ends before its folder goes", async () => {
+test("a fetch stopped by its deadline or an abort is a dependency outage, and git ends before its folder goes", async () => {
   const listener = Deno.listen({ hostname: "127.0.0.1", port: 0 });
   const connected = Promise.withResolvers<void>();
   const accepted = (async () => {

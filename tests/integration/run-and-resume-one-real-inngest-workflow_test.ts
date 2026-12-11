@@ -1,5 +1,6 @@
 import { bakeryDataMigrations } from "../../apps/server/src/data-migrations.ts";
-import { assert, assertEquals, assertRejects } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals, assertRejects } from "../helpers/assert.ts";
 import { Hono } from "hono";
 import { Inngest } from "inngest";
 import {
@@ -80,7 +81,7 @@ function delay(milliseconds: number): Promise<void> {
   return promise;
 }
 
-Deno.test("official Inngest Hono handler authenticates sync and bounds bodies", async () => {
+test("official Inngest Hono handler authenticates sync and bounds bodies", async () => {
   const client = new Inngest({
     id: "integration-test",
     baseUrl: openConfig.baseUrl,
@@ -177,7 +178,7 @@ Deno.test("official Inngest Hono handler authenticates sync and bounds bodies", 
     clearTimeout(chunkedBodyTimeout);
   }
 });
-Deno.test("Postgres admission and concurrent delivery are durable", async () => {
+test("Postgres admission and concurrent delivery are durable", async () => {
   const { databaseUrl } = readTestDatabaseConfig();
   const owner = openDatabase(databaseUrl);
   const provider = openPgDatabase(databaseUrl);

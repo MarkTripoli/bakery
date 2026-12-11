@@ -1,4 +1,5 @@
-import { assert, assertEquals, assertRejects } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals, assertRejects } from "../helpers/assert.ts";
 import {
   isBlockedAddress,
   isLoopbackAddress,
@@ -37,7 +38,7 @@ function connection(port: number, extra: Partial<SmtpConnection> = {}) {
 
 const fixture = { allowPlainLoopback: true, timeoutMs: 800 };
 
-Deno.test("a message is delivered with the login, the envelope and an encoded body", async () => {
+test("a message is delivered with the login, the envelope and an encoded body", async () => {
   const server = serveSmtp({});
   try {
     assertEquals(
@@ -57,7 +58,7 @@ Deno.test("a message is delivered with the login, the envelope and an encoded bo
   }
 });
 
-Deno.test("a non-ASCII name and subject are encoded, and a long line is wrapped under 998", async () => {
+test("a non-ASCII name and subject are encoded, and a long line is wrapped under 998", async () => {
   const server = serveSmtp({});
   try {
     const subject = "José Núñez asked you to review in Bakery";
@@ -89,7 +90,7 @@ Deno.test("a non-ASCII name and subject are encoded, and a long line is wrapped 
   }
 });
 
-Deno.test("a message with an HTML part is sent as multipart/alternative with both parts", async () => {
+test("a message with an HTML part is sent as multipart/alternative with both parts", async () => {
   const server = serveSmtp({});
   try {
     assertEquals(
@@ -110,7 +111,7 @@ Deno.test("a message with an HTML part is sent as multipart/alternative with bot
   }
 });
 
-Deno.test("a password with non-Latin-1 characters is sent as UTF-8, not thrown", async () => {
+test("a password with non-Latin-1 characters is sent as UTF-8, not thrown", async () => {
   const server = serveSmtp({});
   try {
     const password = "pässwörd-🙂-é";
@@ -133,7 +134,7 @@ Deno.test("a password with non-Latin-1 characters is sent as UTF-8, not thrown",
   }
 });
 
-Deno.test("each mail server problem is one fixed outcome", async () => {
+test("each mail server problem is one fixed outcome", async () => {
   const refused = serveSmtp({ auth: "535 5.7.8 bad credentials" });
   try {
     assertEquals(
@@ -177,7 +178,7 @@ Deno.test("each mail server problem is one fixed outcome", async () => {
   );
 });
 
-Deno.test("it never sends without encryption: a refused STARTTLS ends the exchange before login", async () => {
+test("it never sends without encryption: a refused STARTTLS ends the exchange before login", async () => {
   // The fixture may be reached, but over an encrypted channel only: the server
   // refuses STARTTLS, so nothing sensitive is sent.
   const server = serveSmtp({});
@@ -196,7 +197,7 @@ Deno.test("it never sends without encryption: a refused STARTTLS ends the exchan
   }
 });
 
-Deno.test("a header cannot be split by a newline in the sender name", async () => {
+test("a header cannot be split by a newline in the sender name", async () => {
   const server = serveSmtp({});
   try {
     const outcome = await sendMail(
@@ -211,7 +212,7 @@ Deno.test("a header cannot be split by a newline in the sender name", async () =
   }
 });
 
-Deno.test("addresses in internal space are blocked, in every spelling", () => {
+test("addresses in internal space are blocked, in every spelling", () => {
   const blocked = [
     "0.0.0.0",
     "127.0.0.1",
@@ -257,7 +258,7 @@ Deno.test("addresses in internal space are blocked, in every spelling", () => {
   assert(!isLoopbackAddress("10.0.0.1"));
 });
 
-Deno.test("a host that resolves into internal space is never connected to", async () => {
+test("a host that resolves into internal space is never connected to", async () => {
   // The server listens on loopback, so a client that connected would show up
   // as a connection. None of these may.
   const server = serveSmtp({});
@@ -298,7 +299,7 @@ Deno.test("a host that resolves into internal space is never connected to", asyn
   }
 });
 
-Deno.test("it connects to the address it checked, not to the name it was given", async () => {
+test("it connects to the address it checked, not to the name it was given", async () => {
   // The name does not resolve on its own; only the resolver knows it. A client
   // that connected by name would fail, and one that re-resolved could be sent
   // somewhere other than where it checked.
@@ -318,7 +319,7 @@ Deno.test("it connects to the address it checked, not to the name it was given",
   }
 });
 
-Deno.test("an aborted request stops the exchange instead of waiting out the server", async () => {
+test("an aborted request stops the exchange instead of waiting out the server", async () => {
   const silent = serveSmtp({ silent: true });
   try {
     const controller = new AbortController();

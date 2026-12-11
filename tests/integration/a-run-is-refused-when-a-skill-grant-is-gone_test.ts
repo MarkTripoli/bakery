@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import {
   readTestDatabaseConfig,
   readTestDatabaseResetOptions,
@@ -35,7 +36,7 @@ async function digest(value: unknown): Promise<string> {
   return await sha256Hex(canonicalJson(value));
 }
 
-Deno.test("a run is refused when a step's skill grant is gone", async () => {
+test("a run is refused when a step's skill grant is gone", async () => {
   const owner = openPgDatabase(databaseUrl);
   const authDb = openPgDatabase(databaseUrl);
   const sql = openDatabase(databaseUrl);
@@ -259,7 +260,7 @@ Deno.test("a run is refused when a step's skill grant is gone", async () => {
       "flow.write": [
         { versionId: personalVersionId, digest: versionDigest },
         { versionId: sharedVersionId, digest: versionDigest },
-      ],
+      ].sort((left, right) => left.versionId < right.versionId ? -1 : 1),
     });
     await setTaskStatus("draft");
 

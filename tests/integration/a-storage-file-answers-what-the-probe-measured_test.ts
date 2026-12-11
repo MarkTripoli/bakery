@@ -9,7 +9,8 @@
  * member's personal folder are both simply not found.
  */
 
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import { withWorkerFixture } from "../helpers/worker-execution/scenarios.ts";
 import { writeBlobProbe } from "../../apps/server/src/modules/knowledge/blob-probes.ts";
 
@@ -51,7 +52,7 @@ const NEVER_PROBED = {
   probedAt: null,
 };
 
-Deno.test("a storage file answers what the probe measured, and nothing before it has", () =>
+test("a storage file answers what the probe measured, and nothing before it has", () =>
   withWorkerFixture(async (fixture) => {
     const put = await call(fixture, "PUT", "/v1/storage/files", {
       path: "/shared/probed.txt",

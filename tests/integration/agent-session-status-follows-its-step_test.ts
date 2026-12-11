@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import {
   claimAssignment,
   postWorkerResult,
@@ -57,7 +58,7 @@ async function claimedFromStarting(fixture: WorkerFixture, name: string) {
   return { worker, job, assignment };
 }
 
-Deno.test("a step's session turns active when a worker claims the step and finished when its result lands", () =>
+test("a step's session turns active when a worker claims the step and finished when its result lands", () =>
   withWorkerFixture(async (fixture) => {
     const { worker, job, assignment } = await claimedFromStarting(
       fixture,
@@ -84,7 +85,7 @@ Deno.test("a step's session turns active when a worker claims the step and finis
     assertEquals(await sessionStatus(fixture, job.sessionId), "finished");
   }));
 
-Deno.test("a step's session is failed when its step fails for good", () =>
+test("a step's session is failed when its step fails for good", () =>
   withWorkerFixture(async (fixture) => {
     const { worker, job, assignment } = await claimedFromStarting(
       fixture,
@@ -154,7 +155,7 @@ function retryableFailure(assignment: Parameters<typeof resultBody>[0]) {
   });
 }
 
-Deno.test("a step's session is failed when its lease lapses with no attempts left", () =>
+test("a step's session is failed when its lease lapses with no attempts left", () =>
   withWorkerFixture(async (fixture) => {
     const { job, assignment } = await claimedFromStarting(
       fixture,
@@ -168,7 +169,7 @@ Deno.test("a step's session is failed when its lease lapses with no attempts lef
     assertEquals(await sessionStatus(fixture, job.sessionId), "failed");
   }));
 
-Deno.test("a step's session is interrupted when its run is canceled while waiting for a retry", () =>
+test("a step's session is interrupted when its run is canceled while waiting for a retry", () =>
   withWorkerFixture(async (fixture) => {
     const { worker, job, assignment } = await claimedFromStarting(
       fixture,
@@ -187,7 +188,7 @@ Deno.test("a step's session is interrupted when its run is canceled while waitin
     assertEquals(await sessionStatus(fixture, job.sessionId), "interrupted");
   }));
 
-Deno.test("a step's session is interrupted when its run is canceled and the worker never answers", () =>
+test("a step's session is interrupted when its run is canceled and the worker never answers", () =>
   withWorkerFixture(async (fixture) => {
     const { job, assignment } = await claimedFromStarting(
       fixture,
@@ -198,7 +199,7 @@ Deno.test("a step's session is interrupted when its run is canceled and the work
     assertEquals(await sessionStatus(fixture, job.sessionId), "interrupted");
   }));
 
-Deno.test("a step's session is interrupted when its run is canceled and the worker answers canceled", () =>
+test("a step's session is interrupted when its run is canceled and the worker answers canceled", () =>
   withWorkerFixture(async (fixture) => {
     const { worker, job, assignment } = await claimedFromStarting(
       fixture,
@@ -235,7 +236,7 @@ async function seededFromStarting(fixture: WorkerFixture) {
   return job;
 }
 
-Deno.test("a step's session is failed when its queued assignment payload is invalid", () =>
+test("a step's session is failed when its queued assignment payload is invalid", () =>
   withWorkerFixture(async (fixture) => {
     const job = await seededFromStarting(fixture);
     const fence = await fixture.pgDatabase.query<{ fence: string }>(
@@ -261,7 +262,7 @@ Deno.test("a step's session is failed when its queued assignment payload is inva
     assertEquals(await sessionStatus(fixture, job.sessionId), "failed");
   }));
 
-Deno.test("a step's session is failed when the engine fails its step", () =>
+test("a step's session is failed when the engine fails its step", () =>
   withWorkerFixture(async (fixture) => {
     const { job } = await claimedFromStarting(
       fixture,
@@ -371,7 +372,7 @@ function cancelPlan(fixture: WorkerFixture, planId: string) {
   );
 }
 
-Deno.test("a step's session is interrupted when its plan lane is canceled with no live worker", () =>
+test("a step's session is interrupted when its plan lane is canceled with no live worker", () =>
   withWorkerFixture(async (fixture) => {
     const job = await seededFromStarting(fixture);
     try {
@@ -489,7 +490,7 @@ async function artifactVersionOf(fixture: PresetFixture, taskId: string) {
   return { artifactId: artifact.rows[0].id, versionId: version.rows[0].id };
 }
 
-Deno.test("a step's session is finished when a person takes over and completes its queued step", () =>
+test("a step's session is finished when a person takes over and completes its queued step", () =>
   withWorkerFixture(async (fixture) => {
     const step = await queuedStepWithStartingSession(fixture);
     const artifact = await artifactVersionOf(fixture, step.taskId);

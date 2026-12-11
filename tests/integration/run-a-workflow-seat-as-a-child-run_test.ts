@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import { reserveToolCallCost } from "../../apps/server/src/modules/work/budget.ts";
 import { stopRun } from "../../apps/server/src/modules/work/human-approval-store.ts";
 import { WALL_CLOCK_EXHAUSTED_OUTCOME } from "../../apps/server/src/modules/work/working-time-stop.ts";
@@ -213,144 +214,113 @@ async function seatStep(fixture: WorkerFixture, runId: string) {
   return steps.items[0]!;
 }
 
-Deno.test({
-  name:
-    "a workflow seat runs its workflow as a child run and hands the child's outputs on",
-  sanitizeResources: false,
-  sanitizeOps: false,
-  fn: () =>
-    withWorkerFixture(async (fixture) => {
-      const team = await startTeamWithWorkflowSeat(fixture);
-      const key = await visitSeat(team);
-      const waiting = await seatStep(fixture, team.runId);
-      assertEquals(waiting.status, "waiting");
-      const child = await childOf(fixture, team.runId);
-      assertEquals(child.spawnedBy, team.runId);
-      assertEquals(waiting.childRun?.id, child.id);
-      const childRead = await expectJson<{ parentRun: { id: string } | null }>(
-        await apiCall(fixture, fixture, "GET", `/v1/runs/${child.id}`),
-        200,
-      );
-      assertEquals(childRead.parentRun?.id, team.runId);
-      await finishNoopSteps(team.engine, fixture.pgDatabase, child.id);
-      assertEquals((await childOf(fixture, team.runId)).status, "completed");
-      assertEquals(await parentWakes(fixture, team.runId, child.id), 1);
-      assert(await team.engine.settleChildRunWait(key, team.owner));
-      const settled = await seatStep(fixture, team.runId);
-      assertEquals(settled.status, "completed");
-      assertEquals(settled.output?.handoff, { to: "done", summary: "{}" });
-    }, { env: presetBudgetEnv }),
-});
+test("a workflow seat runs its workflow as a child run and hands the child's outputs on", () =>
+  withWorkerFixture(async (fixture) => {
+    const team = await startTeamWithWorkflowSeat(fixture);
+    const key = await visitSeat(team);
+    const waiting = await seatStep(fixture, team.runId);
+    assertEquals(waiting.status, "waiting");
+    const child = await childOf(fixture, team.runId);
+    assertEquals(child.spawnedBy, team.runId);
+    assertEquals(waiting.childRun?.id, child.id);
+    const childRead = await expectJson<{ parentRun: { id: string } | null }>(
+      await apiCall(fixture, fixture, "GET", `/v1/runs/${child.id}`),
+      200,
+    );
+    assertEquals(childRead.parentRun?.id, team.runId);
+    await finishNoopSteps(team.engine, fixture.pgDatabase, child.id);
+    assertEquals((await childOf(fixture, team.runId)).status, "completed");
+    assertEquals(await parentWakes(fixture, team.runId, child.id), 1);
+    assert(await team.engine.settleChildRunWait(key, team.owner));
+    const settled = await seatStep(fixture, team.runId);
+    assertEquals(settled.status, "completed");
+    assertEquals(settled.output?.handoff, { to: "done", summary: "{}" });
+  }, { env: presetBudgetEnv }));
 
-Deno.test({
-  name: "cancelling the parent run cancels its open child run",
-  sanitizeResources: false,
-  sanitizeOps: false,
-  fn: () =>
-    withWorkerFixture(async (fixture) => {
-      const team = await startTeamWithWorkflowSeat(fixture);
-      await visitSeat(team);
-      const child = await childOf(fixture, team.runId);
-      await team.engine.releaseEngineOwner(team.owner);
-      const canceled = await cancelRun(fixture, team.runId);
-      assert(canceled.status < 300, String(canceled.status));
-      assertEquals((await childOf(fixture, team.runId)).status, "canceled");
-      assertEquals(child.spawnedBy, team.runId);
-    }, { env: presetBudgetEnv }),
-});
+test("cancelling the parent run cancels its open child run", () =>
+  withWorkerFixture(async (fixture) => {
+    const team = await startTeamWithWorkflowSeat(fixture);
+    await visitSeat(team);
+    const child = await childOf(fixture, team.runId);
+    await team.engine.releaseEngineOwner(team.owner);
+    const canceled = await cancelRun(fixture, team.runId);
+    assert(canceled.status < 300, String(canceled.status));
+    assertEquals((await childOf(fixture, team.runId)).status, "canceled");
+    assertEquals(child.spawnedBy, team.runId);
+  }, { env: presetBudgetEnv }));
 
-Deno.test({
-  name: "stopping the parent run cancels its open child run",
-  sanitizeResources: false,
-  sanitizeOps: false,
-  fn: () =>
-    withWorkerFixture(async (fixture) => {
-      const team = await startTeamWithWorkflowSeat(fixture);
-      await visitSeat(team);
-      await team.engine.releaseEngineOwner(team.owner);
-      await stopParent(fixture, team.runId);
-      assertEquals((await childOf(fixture, team.runId)).status, "canceled");
-    }, { env: presetBudgetEnv }),
-});
+test("stopping the parent run cancels its open child run", () =>
+  withWorkerFixture(async (fixture) => {
+    const team = await startTeamWithWorkflowSeat(fixture);
+    await visitSeat(team);
+    await team.engine.releaseEngineOwner(team.owner);
+    await stopParent(fixture, team.runId);
+    assertEquals((await childOf(fixture, team.runId)).status, "canceled");
+  }, { env: presetBudgetEnv }));
 
-Deno.test({
-  name: "a parent plan run that fails cancels its open child run",
-  sanitizeResources: false,
-  sanitizeOps: false,
-  fn: () =>
-    withWorkerFixture(async (fixture) => {
-      const team = await startTeamWithWorkflowSeat(fixture);
-      await visitSeat(team);
-      await team.engine.finishPlanRun(team.runId, "failed", team.owner);
-      const parent = await fixture.pgDatabase.query<{ status: string }>(
-        "select status from bakery.workflow_runs where id = $1",
-        [team.runId],
-      );
-      assertEquals(parent.rows[0]!.status, "failed");
-      assertEquals((await childOf(fixture, team.runId)).status, "canceled");
-    }, { env: presetBudgetEnv }),
-});
+test("a parent plan run that fails cancels its open child run", () =>
+  withWorkerFixture(async (fixture) => {
+    const team = await startTeamWithWorkflowSeat(fixture);
+    await visitSeat(team);
+    await team.engine.finishPlanRun(team.runId, "failed", team.owner);
+    const parent = await fixture.pgDatabase.query<{ status: string }>(
+      "select status from bakery.workflow_runs where id = $1",
+      [team.runId],
+    );
+    assertEquals(parent.rows[0]!.status, "failed");
+    assertEquals((await childOf(fixture, team.runId)).status, "canceled");
+  }, { env: presetBudgetEnv }));
 
-Deno.test({
-  name: "cancelling a child run fails its parent's seat with a sentence",
-  sanitizeResources: false,
-  sanitizeOps: false,
-  fn: () =>
-    withWorkerFixture(async (fixture) => {
-      const team = await startTeamWithWorkflowSeat(fixture);
-      const key = await visitSeat(team);
-      const child = await childOf(fixture, team.runId);
-      const canceled = await cancelRun(fixture, child.id);
-      assert(canceled.status < 300, String(canceled.status));
-      assertEquals(await parentWakes(fixture, team.runId, child.id), 1);
-      assert(await team.engine.settleChildRunWait(key, team.owner));
-      const failed = await seatStep(fixture, team.runId);
-      assertEquals(failed.status, "failed");
-      assertEquals(failed.error?.code, "WORKFLOW_CHILD_RUN_STOPPED");
-      assertEquals(
-        failed.error?.message,
-        "research stopped: Its run was canceled.",
-      );
-    }, { env: presetBudgetEnv }),
-});
+test("cancelling a child run fails its parent's seat with a sentence", () =>
+  withWorkerFixture(async (fixture) => {
+    const team = await startTeamWithWorkflowSeat(fixture);
+    const key = await visitSeat(team);
+    const child = await childOf(fixture, team.runId);
+    const canceled = await cancelRun(fixture, child.id);
+    assert(canceled.status < 300, String(canceled.status));
+    assertEquals(await parentWakes(fixture, team.runId, child.id), 1);
+    assert(await team.engine.settleChildRunWait(key, team.owner));
+    const failed = await seatStep(fixture, team.runId);
+    assertEquals(failed.status, "failed");
+    assertEquals(failed.error?.code, "WORKFLOW_CHILD_RUN_STOPPED");
+    assertEquals(
+      failed.error?.message,
+      "research stopped: Its run was canceled.",
+    );
+  }, { env: presetBudgetEnv }));
 
-Deno.test({
-  name: "a child run's spend counts against its parent's budget",
-  sanitizeResources: false,
-  sanitizeOps: false,
-  fn: () =>
-    withWorkerFixture(async (fixture) => {
-      const team = await startTeamWithWorkflowSeat(fixture);
-      await visitSeat(team);
-      const child = await childOf(fixture, team.runId);
-      await fixture.pgDatabase.query(
-        `insert into bakery.budget_accounts (
+test("a child run's spend counts against its parent's budget", () =>
+  withWorkerFixture(async (fixture) => {
+    const team = await startTeamWithWorkflowSeat(fixture);
+    await visitSeat(team);
+    const child = await childOf(fixture, team.runId);
+    await fixture.pgDatabase.query(
+      `insert into bakery.budget_accounts (
            organization_id, scope, run_id, period_start, period_end, limit_usd,
            reserved_usd, settled_usd
          ) values ($1, 'run', $2, now() - interval '1 day',
            now() + interval '1 day', 20, 0, 19.999)`,
-        [fixture.organizationId, child.id],
-      );
-      const step = await seatStep(fixture, team.runId);
-      assertEquals(step.childRun?.workflowName, "research");
-      const seat = await fixture.pgDatabase.query<{ id: string }>(
-        `select id from bakery.run_steps where run_id = $1`,
-        [team.runId],
-      );
-      const refusal = await withPgTransaction(
-        fixture.pgDatabase,
-        (transaction) =>
-          reserveToolCallCost(transaction, {
-            organizationId: fixture.organizationId,
-            runId: team.runId,
-            runStepId: seat.rows[0]!.id,
-            action: "tool.call",
-            maxCostUsd: 0.01,
-            contentDigest: "a".repeat(64),
-            policy: presetBudgetPolicy,
-          }),
-      ).then(() => undefined, (error: unknown) => error);
-      assert(refusal instanceof StandardError, String(refusal));
-      assertEquals(refusal.params?.reason, "budget_cap_exceeded");
-    }, { env: presetBudgetEnv }),
-});
+      [fixture.organizationId, child.id],
+    );
+    const step = await seatStep(fixture, team.runId);
+    assertEquals(step.childRun?.workflowName, "research");
+    const seat = await fixture.pgDatabase.query<{ id: string }>(
+      `select id from bakery.run_steps where run_id = $1`,
+      [team.runId],
+    );
+    const refusal = await withPgTransaction(
+      fixture.pgDatabase,
+      (transaction) =>
+        reserveToolCallCost(transaction, {
+          organizationId: fixture.organizationId,
+          runId: team.runId,
+          runStepId: seat.rows[0]!.id,
+          action: "tool.call",
+          maxCostUsd: 0.01,
+          contentDigest: "a".repeat(64),
+          policy: presetBudgetPolicy,
+        }),
+    ).then(() => undefined, (error: unknown) => error);
+    assert(refusal instanceof StandardError, String(refusal));
+    assertEquals(refusal.params?.reason, "budget_cap_exceeded");
+  }, { env: presetBudgetEnv }));

@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import {
   decryptInstallationSecret,
   loadSecretKey,
@@ -64,7 +65,7 @@ async function secretVersions(f: GitHubAppFixture) {
   })));
 }
 
-Deno.test("put registers an existing App only after GET /app confirms the App id with its key", async () => {
+test("put registers an existing App only after GET /app confirms the App id with its key", async () => {
   await withFixture(async (f) => {
     const app = await f.github.createExistingApp();
     const response = await put(f, existingAppBody(app));
@@ -112,7 +113,7 @@ Deno.test("put registers an existing App only after GET /app confirms the App id
   });
 });
 
-Deno.test("put accepts a PKCS#8 key and an App without a webhook secret", async () => {
+test("put accepts a PKCS#8 key and an App without a webhook secret", async () => {
   await withFixture(async (f) => {
     const app = await f.github.createExistingApp({ webhookSecret: null });
     const response = await put(
@@ -127,7 +128,7 @@ Deno.test("put accepts a PKCS#8 key and an App without a webhook secret", async 
   });
 });
 
-Deno.test("a key GitHub does not accept for the App id stores nothing and answers 422", async () => {
+test("a key GitHub does not accept for the App id stores nothing and answers 422", async () => {
   await withFixture(async (f) => {
     const app = await f.github.createExistingApp();
     const other = await f.github.createExistingApp();
@@ -157,7 +158,7 @@ Deno.test("a key GitHub does not accept for the App id stores nothing and answer
   });
 });
 
-Deno.test("a malformed private key answers 400 before any GitHub call", async () => {
+test("a malformed private key answers 400 before any GitHub call", async () => {
   await withFixture(async (f) => {
     const app = await f.github.createExistingApp();
     const before = await registrationFacts(f);
@@ -180,7 +181,7 @@ Deno.test("a malformed private key answers 400 before any GitHub call", async ()
   });
 });
 
-Deno.test("a malformed private key answers 400 before If-Match and App checks on a replacement", async () => {
+test("a malformed private key answers 400 before If-Match and App checks on a replacement", async () => {
   await withFixture(async (f) => {
     const app = await f.github.createExistingApp();
     const other = await f.github.createExistingApp();
@@ -206,7 +207,7 @@ Deno.test("a malformed private key answers 400 before If-Match and App checks on
   });
 });
 
-Deno.test("GitHub unavailable answers 503 and stores nothing", async () => {
+test("GitHub unavailable answers 503 and stores nothing", async () => {
   await withFixture(async (f) => {
     const app = await f.github.createExistingApp();
     f.github.failAppLookups(502);
@@ -218,7 +219,7 @@ Deno.test("GitHub unavailable answers 503 and stores nothing", async () => {
   });
 });
 
-Deno.test("a new registration needs a client secret and no If-Match", async () => {
+test("a new registration needs a client secret and no If-Match", async () => {
   await withFixture(async (f) => {
     const app = await f.github.createExistingApp();
     const { clientSecret: _omitted, ...withoutSecret } = existingAppBody(app);
@@ -233,7 +234,7 @@ Deno.test("a new registration needs a client secret and no If-Match", async () =
   });
 });
 
-Deno.test("replacing a secret writes the next revision, uses it and keeps the previous one", async () => {
+test("replacing a secret writes the next revision, uses it and keeps the previous one", async () => {
   await withFixture(async (f) => {
     const app = await f.github.createExistingApp();
     const audited = () =>
@@ -293,7 +294,7 @@ Deno.test("replacing a secret writes the next revision, uses it and keeps the pr
   });
 });
 
-Deno.test("a replacement needs the current If-Match and the same App, checked before GitHub", async () => {
+test("a replacement needs the current If-Match and the same App, checked before GitHub", async () => {
   await withFixture(async (f) => {
     const app = await f.github.createExistingApp();
     const other = await f.github.createExistingApp();
@@ -317,7 +318,7 @@ Deno.test("a replacement needs the current If-Match and the same App, checked be
   });
 });
 
-Deno.test("put attaches a webhook secret to a manifest App registered without one", async () => {
+test("put attaches a webhook secret to a manifest App registered without one", async () => {
   await withFixture(async (f) => {
     const app = await f.github.createExistingApp();
     const start = await started(f);
@@ -358,7 +359,7 @@ Deno.test("put attaches a webhook secret to a manifest App registered without on
   });
 });
 
-Deno.test("two first registrations racing past the probe store one App and refuse the other", async () => {
+test("two first registrations racing past the probe store one App and refuse the other", async () => {
   await withFixture(async (f) => {
     const app = await f.github.createExistingApp();
     // Both GET /app lookups wait until both puts reach GitHub, so both pass
@@ -384,7 +385,7 @@ Deno.test("two first registrations racing past the probe store one App and refus
   });
 });
 
-Deno.test("a first registration that loses to one committed during its GitHub check answers 409 provider_registered", async () => {
+test("a first registration that loses to one committed during its GitHub check answers 409 provider_registered", async () => {
   await withFixture(async (f) => {
     const app = await f.github.createExistingApp();
     // The late put passes the probe and waits at GET /app while the other
@@ -407,7 +408,7 @@ Deno.test("a first registration that loses to one committed during its GitHub ch
   });
 });
 
-Deno.test("a put retried with the same Idempotency-Key replays without calling GitHub", async () => {
+test("a put retried with the same Idempotency-Key replays without calling GitHub", async () => {
   await withFixture(async (f) => {
     const app = await f.github.createExistingApp();
     const key = crypto.randomUUID();

@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import { guardedLookup } from "../../apps/server/src/modules/execution/provider-egress.ts";
 import { httpsProbeTransport } from "../../apps/server/src/modules/execution/provider-probe.ts";
 
@@ -11,7 +12,7 @@ import { httpsProbeTransport } from "../../apps/server/src/modules/execution/pro
  * has network access; it needs no database.
  */
 
-Deno.test("an HTTPS_PROXY in the environment is not used: the guarded lookup still resolves the name", async () => {
+test("an HTTPS_PROXY in the environment is not used: the guarded lookup still resolves the name", async () => {
   // A proxy would resolve names itself and skip `guardedLookup`, so an
   // administrator-typed endpoint could reach an internal address through it. The
   // listener below stands in for such a proxy: if the probe used it, it would

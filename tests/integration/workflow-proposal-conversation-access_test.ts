@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import {
   call,
   type Seed,
@@ -81,7 +82,7 @@ async function answersAsUnknown(
   );
 }
 
-Deno.test("another organization and a non-member get and decide a proposal as an unknown id", () =>
+test("another organization and a non-member get and decide a proposal as an unknown id", () =>
   withFixture(async (fixture) => {
     const owner = await seedOrganization(fixture, "owner", { role: "admin" });
     const proposal = await proposalOf(fixture, owner);
@@ -109,7 +110,7 @@ Deno.test("another organization and a non-member get and decide a proposal as an
     assertEquals(read.state, "waiting");
   }));
 
-Deno.test("a proposal whose conversation is out of reach answers as an unknown id, even to an admin", () =>
+test("a proposal whose conversation is out of reach answers as an unknown id, even to an admin", () =>
   withFixture(async (fixture) => {
     const owner = await seedOrganization(fixture, "scope", { role: "admin" });
     const proposal = await proposalOf(fixture, owner);
@@ -137,7 +138,7 @@ Deno.test("a proposal whose conversation is out of reach answers as an unknown i
     assertEquals(state.rows[0]?.state, "waiting");
   }));
 
-Deno.test("a member whose role cannot read gets a proposal only through a grant on its conversation, and never decides it", () =>
+test("a member whose role cannot read gets a proposal only through a grant on its conversation, and never decides it", () =>
   withFixture(async (fixture) => {
     const owner = await seedOrganization(fixture, "granter", { role: "admin" });
     const proposal = await proposalOf(fixture, owner);

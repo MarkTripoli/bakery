@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import { startFiring } from "../../apps/server/src/modules/workflows/automations/start.ts";
 import { withWorkerFixture } from "../helpers/worker-execution/scenarios.ts";
 import { setUpAutomation } from "../helpers/automation-fixtures.ts";
@@ -15,7 +16,7 @@ import {
 // is started, and a refusal that waiting will not change fails the firing with
 // a stable code and leaves nothing behind.
 
-Deno.test("a queued firing starts one task and one run as the version's actor, once however often it is started", () =>
+test("a queued firing starts one task and one run as the version's actor, once however often it is started", () =>
   withWorkerFixture(async (fixture) => {
     const s = await setUpAutomation(fixture);
     // The version projects its target; the budget is held in one form.
@@ -111,7 +112,7 @@ Deno.test("a queued firing starts one task and one run as the version's actor, o
     );
   }));
 
-Deno.test("a refusal that waiting will not change fails the firing with a code and leaves no task or run", () =>
+test("a refusal that waiting will not change fails the firing with a code and leaves no task or run", () =>
   withWorkerFixture(async (fixture) => {
     // A budget of 0 cannot reserve for the workflow's model step.
     const s = await setUpAutomation(fixture, { budgetLimitUsd: "0" });
@@ -144,7 +145,7 @@ Deno.test("a refusal that waiting will not change fails the firing with a code a
     );
   }));
 
-Deno.test("an actor who is not in the organization, or a version with no target, fails the firing", () =>
+test("an actor who is not in the organization, or a version with no target, fails the firing", () =>
   withWorkerFixture(async (fixture) => {
     const s = await setUpAutomation(fixture);
     const before = await s.counts();
@@ -225,7 +226,7 @@ Deno.test("an actor who is not in the organization, or a version with no target,
     ]);
   }));
 
-Deno.test("a version's target is checked in its own organization when it is created, and the foreign keys hold it there", () =>
+test("a version's target is checked in its own organization when it is created, and the foreign keys hold it there", () =>
   withWorkerFixture(async (fixture) => {
     const s = await setUpAutomation(fixture);
     // Another organization with an application and a repository of its own.

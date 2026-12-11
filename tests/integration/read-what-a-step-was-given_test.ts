@@ -1,4 +1,5 @@
-import { assertEquals, assertRejects } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals, assertRejects } from "../helpers/assert.ts";
 import { readStepGiven } from "../../apps/server/src/modules/knowledge/step-given.ts";
 import { createRunControlRegistry } from "../../apps/server/src/modules/execution/control.ts";
 import type { ActionContext } from "../../packages/contracts/src/action-registry.ts";
@@ -65,7 +66,7 @@ async function seedCitedVersion(
   return versionId;
 }
 
-Deno.test(
+test(
   "documents are served when the reader may read them, and only counted when not",
   () =>
     withWorkerFixture(async (fixture) => {
@@ -114,7 +115,7 @@ Deno.test(
     }),
 );
 
-Deno.test(
+test(
   "given facts are served with their current state, its documents and whether it ran an agent",
   () =>
     withWorkerFixture(async (fixture) => {
@@ -215,7 +216,7 @@ Deno.test(
     }),
 );
 
-Deno.test(
+test(
   "the runSteps.given operation answers a started step and hides documents its reader cannot open",
   () =>
     withWorkerFixture(async (fixture) => {
@@ -296,7 +297,7 @@ Deno.test(
     }),
 );
 
-Deno.test(
+test(
   "a document lists the typed facts its kind declares, only to a reader of the document (#429)",
   () =>
     withWorkerFixture(async (fixture) => {
@@ -383,7 +384,7 @@ Deno.test(
     }),
 );
 
-Deno.test(
+test(
   "a repeated step answers for the pass the reader names, and for its latest pass by default",
   () =>
     withWorkerFixture(async (fixture) => {

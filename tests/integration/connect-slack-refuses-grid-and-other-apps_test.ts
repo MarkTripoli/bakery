@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import { call } from "../helpers/installation-settings.ts";
 import { postSlackEvent } from "../helpers/slack-events.ts";
 import {
@@ -33,7 +34,7 @@ async function connectAttempt(o: Awaited<ReturnType<typeof open>>) {
   });
 }
 
-Deno.test("an install for a whole Enterprise Grid organization is refused and stores nothing", async () => {
+test("an install for a whole Enterprise Grid organization is refused and stores nothing", async () => {
   const slack = fakeSlack({
     tokenResponse: {
       is_enterprise_install: true,
@@ -60,7 +61,7 @@ Deno.test("an install for a whole Enterprise Grid organization is refused and st
   }
 });
 
-Deno.test("a workspace still connected through another Slack app refuses a second app and stores nothing", async () => {
+test("a workspace still connected through another Slack app refuses a second app and stores nothing", async () => {
   const slack = fakeSlack();
   const o = await open(slack);
   try {
@@ -74,7 +75,7 @@ Deno.test("a workspace still connected through another Slack app refuses a secon
   }
 });
 
-Deno.test("after its connection is removed, the workspace connects through a replacement Slack app", async () => {
+test("after its connection is removed, the workspace connects through a replacement Slack app", async () => {
   const slack = fakeSlack();
   const o = await open(slack);
   try {
@@ -109,7 +110,7 @@ Deno.test("after its connection is removed, the workspace connects through a rep
   }
 });
 
-Deno.test("after an administrator saves a different Slack app, Reconnect binds the workspace through the new app", async () => {
+test("after an administrator saves a different Slack app, Reconnect binds the workspace through the new app", async () => {
   const slack = fakeSlack();
   const o = await open(slack);
   try {
@@ -186,7 +187,7 @@ function revokedTokens(slack: ReturnType<typeof fakeSlack>) {
     .map((c) => c.authorization);
 }
 
-Deno.test("Reconnect that picks a different workspace is refused and changes nothing", async () => {
+test("Reconnect that picks a different workspace is refused and changes nothing", async () => {
   const slack = fakeSlack();
   const o = await open(slack);
   try {
@@ -218,7 +219,7 @@ Deno.test("Reconnect that picks a different workspace is refused and changes not
   }
 });
 
-Deno.test("an organization with a Slack connection cannot connect a second workspace", async () => {
+test("an organization with a Slack connection cannot connect a second workspace", async () => {
   const slack = fakeSlack();
   const o = await open(slack);
   try {
@@ -233,7 +234,7 @@ Deno.test("an organization with a Slack connection cannot connect a second works
   }
 });
 
-Deno.test("two workspaces connected at the same moment leave one connection", async () => {
+test("two workspaces connected at the same moment leave one connection", async () => {
   const slack = fakeSlack();
   slack.answers.workspacesByCode = {
     "code-first": { teamId: "T0FIRSTTEAM", token: "xoxb-first-token" },
@@ -296,7 +297,7 @@ async function saveSlackDetails(
   assertEquals(saved.status, 200, await saved.clone().text());
 }
 
-Deno.test("a mistyped then corrected client id leaves the connected Slack app receiving signed events", async () => {
+test("a mistyped then corrected client id leaves the connected Slack app receiving signed events", async () => {
   const signingSecret = "slack-signing-secret-one";
   const slack = fakeSlack();
   const o = await open(slack, { signingSecret });

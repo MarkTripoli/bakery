@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import {
   call,
   openInstallationFixture,
@@ -57,7 +58,7 @@ function receiver(status: () => number) {
   };
 }
 
-Deno.test("an administrator reads and tunes the alert rules, pages the history and sends a test alert", async () => {
+test("an administrator reads and tunes the alert rules, pages the history and sends a test alert", async () => {
   const keyFile = await Deno.makeTempFile({
     prefix: "bakery-alert-rules-key-",
   });

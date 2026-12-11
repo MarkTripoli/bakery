@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import {
   type BackupSettingsFixture,
   openBackupSettingsFixture,
@@ -44,7 +45,7 @@ const report = {
   latestSegment: "000000010000000000000042",
 };
 
-Deno.test("the switch reads off, turns on with If-Match rules, and the runner sees it", async () => {
+test("the switch reads off, turns on with If-Match rules, and the runner sees it", async () => {
   await withFixture(async (o) => {
     const first = await json(await o.admin("GET", PATH));
     assertEquals([first.enabled, first.version], [false, 0]);
@@ -60,7 +61,7 @@ Deno.test("the switch reads off, turns on with If-Match rules, and the runner se
   });
 });
 
-Deno.test("the runner's report sets the window; a late report never shrinks it; off forgets it", async () => {
+test("the runner's report sets the window; a late report never shrinks it; off forgets it", async () => {
   await withFixture(async (o) => {
     const credential = await o.issueCredential();
     // Off: the report is ignored.
@@ -93,7 +94,7 @@ Deno.test("the runner's report sets the window; a late report never shrinks it; 
   });
 });
 
-Deno.test("a bad report is refused and only the runner credential may report", async () => {
+test("a bad report is refused and only the runner credential may report", async () => {
   await withFixture(async (o) => {
     const credential = await o.issueCredential();
     await json(await put(o, true));
@@ -132,7 +133,7 @@ Deno.test("a bad report is refused and only the runner credential may report", a
   });
 });
 
-Deno.test("a member who is not an installation administrator cannot read or set it", async () => {
+test("a member who is not an installation administrator cannot read or set it", async () => {
   await withFixture(async (o) => {
     const cookie = o.f.developerCookie;
     assert(
@@ -149,7 +150,7 @@ Deno.test("a member who is not an installation administrator cannot read or set 
   });
 });
 
-Deno.test("the stored window: a report while off leaves no trace, a stale one moves nothing, off clears the columns", async () => {
+test("the stored window: a report while off leaves no trace, a stale one moves nothing, off clears the columns", async () => {
   await withFixture(async (o) => {
     const credential = await o.issueCredential();
     // Saved off: a report must be ignored, also after turning on again.
@@ -207,7 +208,7 @@ Deno.test("the stored window: a report while off leaves no trace, a stale one mo
   });
 });
 
-Deno.test("a late report cannot move the earliest bound back to a pruned base backup", async () => {
+test("a late report cannot move the earliest bound back to a pruned base backup", async () => {
   await withFixture(async (o) => {
     const credential = await o.issueCredential();
     await json(await put(o, true));

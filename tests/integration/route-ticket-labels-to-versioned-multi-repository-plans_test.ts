@@ -8,7 +8,8 @@
  * every routed repository has a ready profile (copied from the fixture's)
  * and a role binding alias, as a real application would.
  */
-import { assert, assertEquals, assertNotEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals, assertNotEquals } from "../helpers/assert.ts";
 import type { TicketReadinessReport } from "../../packages/contracts/src/ticket-admission.ts";
 import { recordReadiness } from "../../apps/server/src/modules/work/ticket-admission.ts";
 import { reconcileCoordinationPlan } from "../../apps/server/src/modules/work/coordination-projection.ts";
@@ -272,7 +273,7 @@ async function routedSource(fx: TicketFixture) {
   return { sourceId, backend, frontend, set };
 }
 
-Deno.test("#31 AC1: backend and frontend labels admit one parent with two scoped child tasks that run", () =>
+test("#31 AC1: backend and frontend labels admit one parent with two scoped child tasks that run", () =>
   withTicketFixture(async (fx) => {
     const { sourceId, backend, frontend, set } = await routedSource(fx);
     assertEquals(set.policyRevision, 2, "saving rules advances the revision");
@@ -325,7 +326,7 @@ Deno.test("#31 AC1: backend and frontend labels admit one parent with two scoped
     );
   }));
 
-Deno.test("#31 AC1 and AC3: the parent completes only when every child does, and fails when one fails", () =>
+test("#31 AC1 and AC3: the parent completes only when every child does, and fails when one fails", () =>
   withTicketFixture(async (fx) => {
     const { sourceId } = await routedSource(fx);
     for (
@@ -363,7 +364,7 @@ Deno.test("#31 AC1 and AC3: the parent completes only when every child does, and
     }
   }));
 
-Deno.test("#31 AC1: labels that agree on one repository collapse into one child (dedupe)", () =>
+test("#31 AC1: labels that agree on one repository collapse into one child (dedupe)", () =>
   withTicketFixture(async (fx) => {
     const sourceId = await fx.insertSource();
     const backend = await addRepository(fx, "backend");
@@ -384,7 +385,7 @@ Deno.test("#31 AC1: labels that agree on one repository collapse into one child 
     ]]);
   }));
 
-Deno.test("#31 rules match label ids: a renamed label keeps routing", () =>
+test("#31 rules match label ids: a renamed label keeps routing", () =>
   withTicketFixture(async (fx) => {
     const { sourceId, backend } = await routedSource(fx);
     // The provider renamed "backend" to "server-side"; its id is unchanged.
@@ -425,7 +426,7 @@ Deno.test("#31 rules match label ids: a renamed label keeps routing", () =>
     ]);
   }));
 
-Deno.test("#31 AC2: a deleted (archived) target blocks the preview with a reason and never admits", () =>
+test("#31 AC2: a deleted (archived) target blocks the preview with a reason and never admits", () =>
   withTicketFixture(async (fx) => {
     const { sourceId, frontend } = await routedSource(fx);
     await fx.owner.query(
@@ -463,7 +464,7 @@ Deno.test("#31 AC2: a deleted (archived) target blocks the preview with a reason
     assertEquals((await fx.counts(sourceId)).requests, 0);
   }));
 
-Deno.test("#31 AC2: a target on an archived connection, or with its role binding gone, is inaccessible and blocks", () =>
+test("#31 AC2: a target on an archived connection, or with its role binding gone, is inaccessible and blocks", () =>
   withTicketFixture(async (fx) => {
     const sourceId = await fx.insertSource();
     const backend = await addRepository(fx, "backend");
@@ -503,7 +504,7 @@ Deno.test("#31 AC2: a target on an archived connection, or with its role binding
     );
   }));
 
-Deno.test("#31 AC2: an ambiguous role or repository blocks with route_ambiguous", () =>
+test("#31 AC2: an ambiguous role or repository blocks with route_ambiguous", () =>
   withTicketFixture(async (fx) => {
     const sourceId = await fx.insertSource();
     const one = await addRepository(fx, "one", {
@@ -534,7 +535,7 @@ Deno.test("#31 AC2: an ambiguous role or repository blocks with route_ambiguous"
     assertEquals((await fx.counts(sourceId)).requests, 0);
   }));
 
-Deno.test("#31 per-target readiness: a routed repository with no ready profile waits with its role named", () =>
+test("#31 per-target readiness: a routed repository with no ready profile waits with its role named", () =>
   withTicketFixture(async (fx) => {
     const sourceId = await fx.insertSource();
     const backend = await addRepository(fx, "backend");
@@ -558,7 +559,7 @@ Deno.test("#31 per-target readiness: a routed repository with no ready profile w
     assertEquals((await fx.counts(sourceId)).requests, 0);
   }));
 
-Deno.test("#31 AC2: with rules but no matching label the ticket falls back to the source repository, visibly", () =>
+test("#31 AC2: with rules but no matching label the ticket falls back to the source repository, visibly", () =>
   withTicketFixture(async (fx) => {
     const { sourceId } = await routedSource(fx);
     fx.reader.setIssue({ number: 15, ...issueLabels() });
@@ -581,7 +582,7 @@ Deno.test("#31 AC2: with rules but no matching label the ticket falls back to th
     assertEquals(check(before.report, "repository_ready").evidence, []);
   }));
 
-Deno.test("#31 AC3 and #69 AC1: rule and policy edits affect new admissions only; active pins and children stay", () =>
+test("#31 AC3 and #69 AC1: rule and policy edits affect new admissions only; active pins and children stay", () =>
   withTicketFixture(async (fx) => {
     const { sourceId, backend, frontend } = await routedSource(fx);
     fx.reader.setIssue({ number: 17, ...issueLabels("backend", "frontend") });
@@ -659,7 +660,7 @@ Deno.test("#31 AC3 and #69 AC1: rule and policy edits affect new admissions only
     );
   }));
 
-Deno.test("#31 AC3: on the recheck path, deleting a rule, retargeting one and archiving a target leave the admitted request's targets and pins alone", () =>
+test("#31 AC3: on the recheck path, deleting a rule, retargeting one and archiving a target leave the admitted request's targets and pins alone", () =>
   withTicketFixture(async (fx) => {
     const { sourceId, backend, frontend } = await routedSource(fx);
     fx.reader.setIssue({ number: 22, ...issueLabels("backend", "frontend") });
@@ -729,7 +730,7 @@ Deno.test("#31 AC3: on the recheck path, deleting a rule, retargeting one and ar
     await recheckUnchanged("target archived");
   }));
 
-Deno.test("#31 AC3: a deleted rule leaves the child exactly as admitted", () =>
+test("#31 AC3: a deleted rule leaves the child exactly as admitted", () =>
   withTicketFixture(async (fx) => {
     const { sourceId, backend } = await routedSource(fx);
     fx.reader.setIssue({ number: 19, ...issueLabels("backend") });
@@ -741,7 +742,7 @@ Deno.test("#31 AC3: a deleted rule leaves the child exactly as admitted", () =>
     assertEquals(child.repository_id, backend);
   }));
 
-Deno.test("#31 rules: replace is CAS (428 and 412), validates targets and bindings, and an identical set changes nothing", () =>
+test("#31 rules: replace is CAS (428 and 412), validates targets and bindings, and an identical set changes nothing", () =>
   withTicketFixture(async (fx) => {
     const { sourceId, backend, frontend, set } = await routedSource(fx);
     const same = [
@@ -818,7 +819,7 @@ Deno.test("#31 rules: replace is CAS (428 and 412), validates targets and bindin
     assertEquals(refused.code, "PRECONDITION_FAILED");
   }));
 
-Deno.test("#31 rules: another organization gets 404 for a source's rules, read or replace", () =>
+test("#31 rules: another organization gets 404 for a source's rules, read or replace", () =>
   withTicketFixture(async (fx) => {
     const { sourceId, backend, set } = await routedSource(fx);
     try {
@@ -845,7 +846,7 @@ Deno.test("#31 rules: another organization gets 404 for a source's rules, read o
     }
   }));
 
-Deno.test("#31 AC1 over HTTP: ticketRequests.create answers the request's targets and child tasks", () =>
+test("#31 AC1 over HTTP: ticketRequests.create answers the request's targets and child tasks", () =>
   withTicketFixture(async (fx) => {
     const { sourceId, backend, frontend, set } = await routedSource(fx);
     fx.reader.setIssue({

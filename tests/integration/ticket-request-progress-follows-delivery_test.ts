@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import {
   EXECUTE_LABEL,
   type TicketFixture,
@@ -43,7 +44,7 @@ async function progressOf(
   return one.progress;
 }
 
-Deno.test("the request view shows active until the completion policy is met", () =>
+test("the request view shows active until the completion policy is met", () =>
   withTicketFixture(async (fx) => {
     for (
       const [completion, number] of [

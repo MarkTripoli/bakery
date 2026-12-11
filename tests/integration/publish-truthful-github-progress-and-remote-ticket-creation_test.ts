@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import { invokeIntegration } from "../../apps/server/src/modules/catalog/integration-invoke.ts";
 import { createGateRemoteTicketCreator } from "../../apps/server/src/modules/integrations/ticket-create.ts";
 import { createGateSender } from "../../apps/server/src/modules/integrations/ticket-gate.ts";
@@ -54,7 +55,7 @@ async function createSend(fixture: WorkerFixture) {
   return { github, invoke };
 }
 
-Deno.test("a created issue is confirmed with its number and immutable id, and carries the effect marker", () =>
+test("a created issue is confirmed with its number and immutable id, and carries the effect marker", () =>
   withWorkerFixture(async (fixture) => {
     const s = await createSend(fixture);
     const result = await s.invoke();
@@ -73,7 +74,7 @@ Deno.test("a created issue is confirmed with its number and immutable id, and ca
     );
   }));
 
-Deno.test("a lost response to the creation is reconciled to the one issue GitHub stored, with no second POST", () =>
+test("a lost response to the creation is reconciled to the one issue GitHub stored, with no second POST", () =>
   withWorkerFixture(async (fixture) => {
     const s = await createSend(fixture);
     s.github.post = "stored_then_500";
@@ -98,7 +99,7 @@ Deno.test("a lost response to the creation is reconciled to the one issue GitHub
     assert(s.github.lists() >= 1, "it read the repository's issues");
   }));
 
-Deno.test("a lost creation that left no issue behind stays uncertain and is never posted again", () =>
+test("a lost creation that left no issue behind stays uncertain and is never posted again", () =>
   withWorkerFixture(async (fixture) => {
     const s = await createSend(fixture);
     // GitHub answers 500 and stored nothing: absence alone cannot authorize
@@ -142,7 +143,7 @@ async function removeLabelSend(fixture: WorkerFixture, label: string) {
   return { github, result };
 }
 
-Deno.test("a label with a colon, a space or a slash is removed as one encoded path segment", () =>
+test("a label with a colon, a space or a slash is removed as one encoded path segment", () =>
   withWorkerFixture(async (fixture) => {
     for (
       const [label, segment] of [
@@ -166,7 +167,7 @@ Deno.test("a label with a colon, a space or a slash is removed as one encoded pa
     }
   }));
 
-Deno.test("a label name that cannot be one honest segment never reaches GitHub", () =>
+test("a label name that cannot be one honest segment never reaches GitHub", () =>
   withWorkerFixture(async (fixture) => {
     // "..." is a legal label name, so only the broker's dot-only check stops it.
     for (const label of [".", "..", "..."]) {
@@ -212,7 +213,7 @@ async function sendOnce(
 
 const bot = { id: 4242, type: "Bot" };
 
-Deno.test("Bakery's status note is rewritten in place through the ledger", () =>
+test("Bakery's status note is rewritten in place through the ledger", () =>
   withWorkerFixture(async (fixture) => {
     const { github, result } = await sendOnce(
       fixture,
@@ -226,7 +227,7 @@ Deno.test("Bakery's status note is rewritten in place through the ledger", () =>
     assertEquals(github.comments.map((c) => c.body), ["Status: done"]);
   }));
 
-Deno.test("a status note deleted on GitHub is confirmed gone through the ledger", () =>
+test("a status note deleted on GitHub is confirmed gone through the ledger", () =>
   withWorkerFixture(async (fixture) => {
     const { github, result } = await sendOnce(
       fixture,
@@ -239,7 +240,7 @@ Deno.test("a status note deleted on GitHub is confirmed gone through the ledger"
     assertEquals(github.comments.length, 0);
   }));
 
-Deno.test("adding Bakery's label names only that label and answers what the issue carries", () =>
+test("adding Bakery's label names only that label and answers what the issue carries", () =>
   withWorkerFixture(async (fixture) => {
     const { result } = await sendOnce(fixture, ADD_LABELS, {
       issueNumber: 7,
@@ -292,7 +293,7 @@ async function gateCreator(fixture: WorkerFixture) {
   return { github, creator, request };
 }
 
-Deno.test("a ticket created through the gate carries its labels in the one POST, and none when it names none", () =>
+test("a ticket created through the gate carries its labels in the one POST, and none when it names none", () =>
   withWorkerFixture(async (fixture) => {
     const { github, creator, request } = await gateCreator(fixture);
     const labelled = await creator.create(
@@ -308,7 +309,7 @@ Deno.test("a ticket created through the gate carries its labels in the one POST,
     assertEquals(github.issues[1]!.labels, undefined);
   }));
 
-Deno.test("a lost response to a ticket created through the gate is uncertain, and the same key sends no second POST", () =>
+test("a lost response to a ticket created through the gate is uncertain, and the same key sends no second POST", () =>
   withWorkerFixture(async (fixture) => {
     const { github, creator, request } = await gateCreator(fixture);
     const send = request({ labels: ["bug"] });
@@ -326,7 +327,7 @@ Deno.test("a lost response to a ticket created through the gate is uncertain, an
     assertEquals(github.posts(), 1, "no second POST");
   }));
 
-Deno.test("a body the issue action refuses is a refusal that sent nothing, told apart from an outage", () =>
+test("a body the issue action refuses is a refusal that sent nothing, told apart from an outage", () =>
   withWorkerFixture(async (fixture) => {
     const { github, creator, request } = await gateCreator(fixture);
     const refused = await creator.create(

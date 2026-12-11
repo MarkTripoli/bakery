@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import {
   readTestDatabaseConfig,
   readTestDatabaseResetOptions,
@@ -57,7 +58,7 @@ type Workflow = {
   origin: Origin;
 };
 
-Deno.test("an organization copies a workflow into an independent draft, with its lineage", async () => {
+test("an organization copies a workflow into an independent draft, with its lineage", async () => {
   await resetDatabase();
   const fixture = await openAuthFixture({ databaseConfig });
   const owner = fixture.database;

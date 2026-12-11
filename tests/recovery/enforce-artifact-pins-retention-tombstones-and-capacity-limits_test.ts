@@ -1,4 +1,5 @@
-import { assert, assertEquals, assertRejects } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals, assertRejects } from "../helpers/assert.ts";
 import {
   assertRetained,
   retentionFixture,
@@ -8,7 +9,7 @@ import { lockRetainedArtifactVersion } from "../../apps/server/src/modules/knowl
 import { withPgTransaction } from "../../packages/persistence/src/postgres.ts";
 import { StandardError } from "../../packages/contracts/src/http.ts";
 
-Deno.test("pin wins collection race under two connections", async () => {
+test("pin wins collection race under two connections", async () => {
   const fixture = await retentionFixture();
   const pin = await fixture.runtimePgDatabase.connect();
   let collecting: Promise<boolean> | undefined;
@@ -51,7 +52,7 @@ Deno.test("pin wins collection race under two connections", async () => {
   }
 });
 
-Deno.test("draft writer inserts after collector waits without deadlock and protects bytes", async () => {
+test("draft writer inserts after collector waits without deadlock and protects bytes", async () => {
   const fixture = await retentionFixture();
   const reference = await fixture.runtimePgDatabase.connect();
   let collecting: Promise<boolean> | undefined;
@@ -127,7 +128,7 @@ Deno.test("draft writer inserts after collector waits without deadlock and prote
   }
 });
 
-Deno.test("audit failure rolls back byte collection", async () => {
+test("audit failure rolls back byte collection", async () => {
   const fixture = await retentionFixture();
   try {
     await fixture.pgDatabase.query(
@@ -148,7 +149,7 @@ Deno.test("audit failure rolls back byte collection", async () => {
   }
 });
 
-Deno.test("collector lock timeout is retryable and leaves bytes intact", async () => {
+test("collector lock timeout is retryable and leaves bytes intact", async () => {
   const fixture = await retentionFixture();
   const writer = await fixture.runtimePgDatabase.connect();
   try {

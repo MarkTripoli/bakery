@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import { withPgTransaction } from "@bakery/persistence/postgres";
 import { StandardError } from "../../packages/contracts/src/http.ts";
 import { contractSchemas } from "../../packages/contracts/src/contracts.ts";
@@ -30,7 +31,7 @@ async function refusal(
   ];
 }
 
-Deno.test("deployments.create requires a merge attempt in its contract (#57)", () => {
+test("deployments.create requires a merge attempt in its contract (#57)", () => {
   const input = {
     repositoryId: crypto.randomUUID(),
     runId: crypto.randomUUID(),
@@ -52,7 +53,7 @@ Deno.test("deployments.create requires a merge attempt in its contract (#57)", (
   );
 });
 
-Deno.test("a deployment runs only the SHA its named merge attempt confirmed, and names that attempt (#57)", () =>
+test("a deployment runs only the SHA its named merge attempt confirmed, and names that attempt (#57)", () =>
   withWorkerFixture(async (fixture) => {
     const database = fixture.pgDatabase;
     const organizationId = fixture.organizationId;

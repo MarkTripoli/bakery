@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import { AuthProblemCode } from "../../packages/contracts/src/http.ts";
 import { createSuperuser } from "../../apps/server/src/modules/auth/index.ts";
 import { OrganizationRole } from "../../apps/server/src/modules/auth/domain/authorization.ts";
@@ -37,7 +38,7 @@ async function listSessions(
   return body.items;
 }
 
-Deno.test("installation bootstraps, browser sessions list live devices, and revocation takes effect immediately", async () => {
+test("installation bootstraps, browser sessions list live devices, and revocation takes effect immediately", async () => {
   const fixture = await openAuthFixture();
   const suffix = crypto.randomUUID();
   const email = `session-flow-${suffix}@example.test`;
@@ -168,7 +169,7 @@ Deno.test("installation bootstraps, browser sessions list live devices, and revo
   }
 });
 
-Deno.test("browser sessions list, revoke, and revoke-others ignore expired rows", async () => {
+test("browser sessions list, revoke, and revoke-others ignore expired rows", async () => {
   const fixture = await openAuthFixture();
   const suffix = crypto.randomUUID();
   const email = `session-expired-${suffix}@example.test`;
@@ -229,7 +230,7 @@ Deno.test("browser sessions list, revoke, and revoke-others ignore expired rows"
   }
 });
 
-Deno.test("browser session ops never observe or affect another principal's sessions", async () => {
+test("browser session ops never observe or affect another principal's sessions", async () => {
   const fixture = await openAuthFixture();
   const suffix = crypto.randomUUID();
   const emailA = `session-owner-a-${suffix}@example.test`;
@@ -322,7 +323,7 @@ Deno.test("browser session ops never observe or affect another principal's sessi
   }
 });
 
-Deno.test("installation status says an update paused work, and only while its own hold is live", async () => {
+test("installation status says an update paused work, and only while its own hold is live", async () => {
   const fixture = await openAuthFixture();
   const status = async () =>
     await (await fixture.app.fetch(

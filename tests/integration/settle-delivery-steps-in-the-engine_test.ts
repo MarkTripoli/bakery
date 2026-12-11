@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import { createBakeryPostgresWorkflowRepository } from "../../apps/server/src/modules/workflow-adapter/bakery-postgres-store.ts";
 import { decideResume } from "../../apps/server/src/modules/workflow-adapter/resume-decision.ts";
 import type {
@@ -74,7 +75,7 @@ const audits = async (fixture: WorkerFixture, runId: string) =>
     [runId],
   )).rows.map((row) => row.operation);
 
-Deno.test("a delivery step the target completes is written by the engine with no job (#43)", () =>
+test("a delivery step the target completes is written by the engine with no job (#43)", () =>
   withWorkerFixture(async (fixture) => {
     const seeded = await atTheDeliveryStep(fixture);
     const seen: EngineStepRequest[] = [];
@@ -112,7 +113,7 @@ Deno.test("a delivery step the target completes is written by the engine with no
     assertEquals(jobs.rows.length, 0, "no worker job was made");
   }));
 
-Deno.test("a step that is not done stays pending, reads as retryable until its next look, then is admitted again and finishes (#43)", () =>
+test("a step that is not done stays pending, reads as retryable until its next look, then is admitted again and finishes (#43)", () =>
   withWorkerFixture(async (fixture) => {
     const seeded = await atTheDeliveryStep(fixture);
     let calls = 0;
@@ -163,7 +164,7 @@ Deno.test("a step that is not done stays pending, reads as retryable until its n
     assertEquals((await step(fixture, seeded.job.runId)).status, "completed");
   }));
 
-Deno.test("a step that keeps answering not done is failed with a stable code once its wait limit passes (#43)", () =>
+test("a step that keeps answering not done is failed with a stable code once its wait limit passes (#43)", () =>
   withWorkerFixture(async (fixture) => {
     const seeded = await atTheDeliveryStep(fixture);
     let calls = 0;
@@ -212,7 +213,7 @@ Deno.test("a step that keeps answering not done is failed with a stable code onc
     assert(JSON.stringify(row.error).includes("ENGINE_STEP_TIMED_OUT"));
   }));
 
-Deno.test("a refusal fails the step with its stable code, and no configured runner fails it the same way (#43)", () =>
+test("a refusal fails the step with its stable code, and no configured runner fails it the same way (#43)", () =>
   withWorkerFixture(async (fixture) => {
     const refused = await atTheDeliveryStep(fixture);
     const runner: EngineStepRunner = {
@@ -235,7 +236,7 @@ Deno.test("a refusal fails the step with its stable code, and no configured runn
     );
   }));
 
-Deno.test("with no runner configured a delivery step fails with a stable code instead of waiting for a worker nobody has (#43)", () =>
+test("with no runner configured a delivery step fails with a stable code instead of waiting for a worker nobody has (#43)", () =>
   withWorkerFixture(async (fixture) => {
     const seeded = await atTheDeliveryStep(fixture);
     const repository = repositoryWith(fixture);
@@ -247,7 +248,7 @@ Deno.test("with no runner configured a delivery step fails with a stable code in
     assert(JSON.stringify(row.error).includes("ENGINE_STEP_UNAVAILABLE"));
   }));
 
-Deno.test("a crash after the target answered and before the step was written leaves the step pending and replays it (#43)", () =>
+test("a crash after the target answered and before the step was written leaves the step pending and replays it (#43)", () =>
   withWorkerFixture(async (fixture) => {
     const seeded = await atTheDeliveryStep(fixture);
     let calls = 0;

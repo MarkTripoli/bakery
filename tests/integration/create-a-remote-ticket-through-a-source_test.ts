@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import {
   type TicketFixture,
   withTicketFixture,
@@ -37,7 +38,7 @@ const ISSUE = {
   body: "Show uptime for each region.",
 };
 
-Deno.test("a granted caller creates a ticket and gets a 202 receipt of the effect", () =>
+test("a granted caller creates a ticket and gets a 202 receipt of the effect", () =>
   withTicketFixture(async (fx) => {
     const sourceId = await fx.insertSource();
     await fx.grantAction(fx.adminId);
@@ -85,7 +86,7 @@ Deno.test("a granted caller creates a ticket and gets a 202 receipt of the effec
     assertEquals(audit.rows[0].details.status, "submitted");
   }));
 
-Deno.test("without a live grant for the creating action the call is refused and sends nothing", () =>
+test("without a live grant for the creating action the call is refused and sends nothing", () =>
   withTicketFixture(async (fx) => {
     const sourceId = await fx.insertSource();
     // The grant is held by someone else: the caller's role alone does not admit.
@@ -107,7 +108,7 @@ Deno.test("without a live grant for the creating action the call is refused and 
     assertEquals(fx.creator.requests.length, 0);
   }));
 
-Deno.test("a missing source is 404, a disabled one 409, and a blank body or bad labels 422", () =>
+test("a missing source is 404, a disabled one 409, and a blank body or bad labels 422", () =>
   withTicketFixture(async (fx) => {
     await fx.grantAction(fx.adminId);
     const missing = crypto.randomUUID();
@@ -138,7 +139,7 @@ Deno.test("a missing source is 404, a disabled one 409, and a blank body or bad 
     assertEquals(fx.creator.requests[0].labels, undefined);
   }));
 
-Deno.test("a send that failed is a 503 with a fixed reason, and one with no answer yet is an uncertain receipt", () =>
+test("a send that failed is a 503 with a fixed reason, and one with no answer yet is an uncertain receipt", () =>
   withTicketFixture(async (fx) => {
     const sourceId = await fx.insertSource();
     await fx.grantAction(fx.adminId);

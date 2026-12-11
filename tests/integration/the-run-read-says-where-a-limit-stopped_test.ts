@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import type { ActionContext } from "../../packages/contracts/src/action-registry.ts";
 import { TaskImplementedAction } from "../../packages/contracts/src/implemented-actions.ts";
 import { createWorkTaskHandlers } from "../../apps/server/src/modules/work/index.ts";
@@ -37,7 +38,7 @@ function contextFor(
   };
 }
 
-Deno.test("the run read says where a failed run stopped to ask a person", async () => {
+test("the run read says where a failed run stopped to ask a person", async () => {
   const fixture = await openOutboxTestFixture();
   const owner: Database = fixture.owner;
   const organizationId = fixture.organizationId;

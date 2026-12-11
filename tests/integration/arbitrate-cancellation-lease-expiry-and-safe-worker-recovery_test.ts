@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import { createAuthProvider } from "../../apps/server/src/modules/auth/index.ts";
 import { createPostgresAuthPersistence } from "../../apps/server/src/modules/auth/adapters/postgres.ts";
 import { createBrowserSessionMiddleware } from "../../apps/server/src/modules/auth/middleware.ts";
@@ -65,7 +66,7 @@ function workerCleanupAppForFixture(fixture: WorkerFixture) {
     secret: fixture.config.auth!.secret,
   });
 }
-Deno.test("production main dispatch reaches each composed app", async () => {
+test("production main dispatch reaches each composed app", async () => {
   const app = (status: number, code: string) => ({
     fetch: () => Response.json({ code }, { status }),
   });
@@ -89,7 +90,7 @@ Deno.test("production main dispatch reaches each composed app", async () => {
   }
 });
 
-Deno.test("canonical run control returns the documented Run projection", () =>
+test("canonical run control returns the documented Run projection", () =>
   withWorkerFixture(async (fixture) => {
     const worker = await registeredWorker(fixture, {
       name: "issue42-canonical-run-control",
@@ -154,7 +155,7 @@ Deno.test("canonical run control returns the documented Run projection", () =>
     );
   }));
 
-Deno.test("two admitted control requests on one run each record their own event", () =>
+test("two admitted control requests on one run each record their own event", () =>
   withWorkerFixture(async (fixture) => {
     const worker = await registeredWorker(fixture, {
       name: "e04-repeated-run-control",
@@ -315,7 +316,7 @@ async function runSimultaneousTerminalRace(
   assertEquals(state.job.status, resultWon ? "completed" : "canceled");
 }
 
-Deno.test("durable terminal writes race through the API with one first winner", () =>
+test("durable terminal writes race through the API with one first winner", () =>
   withWorkerFixture(async (fixture) => {
     const worker = await registeredWorker(fixture, {
       name: "issue42-terminal-race",
@@ -324,7 +325,7 @@ Deno.test("durable terminal writes race through the API with one first winner", 
     await runTerminalOrder(fixture, worker, "success");
     await runSimultaneousTerminalRace(fixture, worker);
   }));
-Deno.test(
+test(
   "canceled success result is rejected while cancellation is requested",
   () =>
     withWorkerFixture(async (fixture) => {
@@ -366,7 +367,7 @@ Deno.test(
       assertEquals(await problemCode(success), "CANCEL_REQUESTED");
     }),
 );
-Deno.test("superseded attempt rejects a stale terminal result target", () =>
+test("superseded attempt rejects a stale terminal result target", () =>
   withWorkerFixture(async (fixture) => {
     const worker = await registeredWorker(fixture, {
       name: "issue42-superseded-target",
@@ -403,7 +404,7 @@ Deno.test("superseded attempt rejects a stale terminal result target", () =>
     assertEquals(state.attempts.at(-1)?.id, replacement.attemptId);
   }));
 
-Deno.test("accepted cancellation survives expired budget reclamation", () =>
+test("accepted cancellation survives expired budget reclamation", () =>
   withWorkerFixture(async (fixture) => {
     const worker = await registeredWorker(fixture, {
       name: "issue42-cancelled-budget-reclaim",
@@ -470,7 +471,7 @@ Deno.test("accepted cancellation survives expired budget reclamation", () =>
     });
   }));
 
-Deno.test("worker-scoped resume survives terminal attempt state", () =>
+test("worker-scoped resume survives terminal attempt state", () =>
   withWorkerFixture(async (fixture) => {
     const worker = await registeredWorker(fixture, {
       name: "issue42-terminal-worker-resume",
@@ -553,7 +554,7 @@ Deno.test("worker-scoped resume survives terminal attempt state", () =>
     );
   }));
 
-Deno.test("blocked lifecycle cancellation preserves blocked parents", () =>
+test("blocked lifecycle cancellation preserves blocked parents", () =>
   withWorkerFixture(async (fixture) => {
     const worker = await registeredWorker(fixture, {
       name: "issue42-blocked-lifecycle",
@@ -708,7 +709,7 @@ async function postControl(
   );
 }
 
-Deno.test("control producer enforces authentication, schema, size, and RBAC", () =>
+test("control producer enforces authentication, schema, size, and RBAC", () =>
   withWorkerFixture(async (fixture) => {
     const scenario = await createControlScenario(
       fixture,
@@ -816,7 +817,7 @@ Deno.test("control producer enforces authentication, schema, size, and RBAC", ()
     }
   }));
 
-Deno.test("control producer serializes worker and operator commands", () =>
+test("control producer serializes worker and operator commands", () =>
   withWorkerFixture(async (fixture) => {
     const scenario = await createControlScenario(
       fixture,
@@ -886,7 +887,7 @@ Deno.test("control producer serializes worker and operator commands", () =>
     }
   }));
 
-Deno.test("control cancellation cascades and accepts attested cleanup", () =>
+test("control cancellation cascades and accepts attested cleanup", () =>
   withWorkerFixture(async (fixture) => {
     const scenario = await createControlScenario(
       fixture,
@@ -1055,7 +1056,7 @@ Deno.test("control cancellation cascades and accepts attested cleanup", () =>
     assertEquals(await problemCode(staleCleanup), "STATE_CONFLICT");
   }));
 
-Deno.test("heartbeat returns the exact pending control command set", () =>
+test("heartbeat returns the exact pending control command set", () =>
   withWorkerFixture(async (fixture) => {
     const scenario = await createControlScenario(
       fixture,
@@ -1103,7 +1104,7 @@ Deno.test("heartbeat returns the exact pending control command set", () =>
     );
     assertEquals(actual, expected);
   }));
-Deno.test("cleanup replays after session rotation without lock interleaving", () =>
+test("cleanup replays after session rotation without lock interleaving", () =>
   withWorkerFixture(async (fixture) => {
     const worker = await registeredWorker(fixture, {
       name: "issue42-cleanup-rotation",
@@ -1215,7 +1216,7 @@ Deno.test("cleanup replays after session rotation without lock interleaving", ()
     assertEquals(oldAuthority.status, 409);
     assertEquals(await problemCode(oldAuthority), "STATE_CONFLICT");
   }));
-Deno.test(
+test(
   "cleanup rejects a same-org different-host identical session tuple",
   () =>
     withWorkerFixture(async (fixture) => {
@@ -1365,7 +1366,7 @@ async function reclaim(fixture: WorkerFixture): Promise<void> {
   );
 }
 
-Deno.test("a run whose job waits for retry is canceled without a worker", () =>
+test("a run whose job waits for retry is canceled without a worker", () =>
   withWorkerFixture(async (fixture) => {
     const worker = await registeredWorker(fixture, {
       name: "waiting-run-cancel",
@@ -1456,7 +1457,7 @@ Deno.test("a run whose job waits for retry is canceled without a worker", () =>
     assertEquals(attempts.rows.length, 1);
   }));
 
-Deno.test("a never-claimed queued job is cancelable and emits no job completion", () =>
+test("a never-claimed queued job is cancelable and emits no job completion", () =>
   withWorkerFixture(async (fixture) => {
     const job = await seedFundedModelJob(
       fixture.pgDatabase,
@@ -1498,7 +1499,7 @@ Deno.test("a never-claimed queued job is cancelable and emits no job completion"
     assert(runEvents.rows.length > 0);
   }));
 
-Deno.test("pause on a waiting run keeps the no active attempt conflict", () =>
+test("pause on a waiting run keeps the no active attempt conflict", () =>
   withWorkerFixture(async (fixture) => {
     const job = await seedFundedModelJob(
       fixture.pgDatabase,
@@ -1515,7 +1516,7 @@ Deno.test("pause on a waiting run keeps the no active attempt conflict", () =>
     assertEquals((await lifecycleStatuses(fixture, job.jobId)).job, "queued");
   }));
 
-Deno.test("a cancel that finds a live attempt refuses the direct path", () =>
+test("a cancel that finds a live attempt refuses the direct path", () =>
   withWorkerFixture(async (fixture) => {
     const worker = await registeredWorker(fixture, {
       name: "waiting-run-cancel-race",
@@ -1542,7 +1543,7 @@ Deno.test("a cancel that finds a live attempt refuses the direct path", () =>
     assertEquals((await lifecycleStatuses(fixture, job.jobId)).job, "leased");
   }));
 
-Deno.test("a viewer cannot cancel a waiting run and another tenant cannot see it", () =>
+test("a viewer cannot cancel a waiting run and another tenant cannot see it", () =>
   withWorkerFixture(async (fixture) => {
     const job = await seedFundedModelJob(
       fixture.pgDatabase,

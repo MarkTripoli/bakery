@@ -6,7 +6,8 @@
  * crosses organizations.
  */
 
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import { withWorkerFixture } from "../helpers/worker-execution/scenarios.ts";
 import {
   closeWorkerOrganization,
@@ -169,7 +170,7 @@ async function found(
   return (page.items as Json[]).map((hit) => String(hit.path));
 }
 
-Deno.test("search finds files written into working areas, with their filters", () =>
+test("search finds files written into working areas, with their filters", () =>
   withWorkerFixture(async (fixture) => {
     await ok(await put(fixture, "/shared/launch-plan.md", "the plan"));
     await ok(await put(fixture, "/shared/launch-notes.txt", "notes"));
@@ -253,7 +254,7 @@ Deno.test("search finds files written into working areas, with their filters", (
     );
   }));
 
-Deno.test("another member's personal file is never a search hit, and my own is", () =>
+test("another member's personal file is never a search hit, and my own is", () =>
   withWorkerFixture(async (fixture) => {
     const other = await addMember(fixture);
     try {
@@ -302,7 +303,7 @@ Deno.test("another member's personal file is never a search hit, and my own is",
     }
   }));
 
-Deno.test("a trashed file is not a search hit", () =>
+test("a trashed file is not a search hit", () =>
   withWorkerFixture(async (fixture) => {
     const file = await ok(await put(fixture, "/shared/old-brief.md", "brief"));
     assertEquals(await found(fixture, "query=old-brief"), [
@@ -316,7 +317,7 @@ Deno.test("a trashed file is not a search hit", () =>
     assertEquals(await found(fixture, "query=old-brief"), []);
   }));
 
-Deno.test("/system is searched by Admins only", () =>
+test("/system is searched by Admins only", () =>
   withWorkerFixture(async (fixture) => {
     const other = await addMember(fixture);
     try {
@@ -370,7 +371,7 @@ Deno.test("/system is searched by Admins only", () =>
     }
   }));
 
-Deno.test("nothing crosses organizations", () =>
+test("nothing crosses organizations", () =>
   withWorkerFixture(async (fixture) => {
     await ok(await put(fixture, "/shared/org-a-roadmap.md", "a"));
     const foreign = await createWorkerScope(fixture, "search-445", fixture);
@@ -394,7 +395,7 @@ Deno.test("nothing crosses organizations", () =>
     }
   }));
 
-Deno.test("a hit in a work item folder names the folder by its task's title (#446)", () =>
+test("a hit in a work item folder names the folder by its task's title (#446)", () =>
   withWorkerFixture(async (fixture) => {
     const own = await createWorkerScope(fixture, "search-446", fixture);
     const { organizationId, principalId } = own;

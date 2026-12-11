@@ -1,4 +1,5 @@
-import { assertEquals, assertRejects } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals, assertRejects } from "../helpers/assert.ts";
 import {
   link,
   lstat,
@@ -98,7 +99,7 @@ async function assertOrphanUnreadable(
 for (
   const boundary of ["after-one-link", "after-all-links"] as const
 ) {
-  Deno.test(`restart recovers exact two-link orphan ${boundary}`, async () => {
+  test(`restart recovers exact two-link orphan ${boundary}`, async () => {
     const root = await makeTempDir({ prefix: `bakery-277-${boundary}-` });
     let links = 0;
     const crashAt = boundary === "after-one-link" ? 1 : 2;
@@ -202,7 +203,7 @@ for (
   });
 }
 
-Deno.test("restart reuses exact identity after readback before finalization", async () => {
+test("restart reuses exact identity after readback before finalization", async () => {
   const root = await makeTempDir({ prefix: "bakery-277-after-readback-" });
   const realStore = new SkillFileStore(root);
   let interrupt = true;
@@ -272,7 +273,7 @@ Deno.test("restart reuses exact identity after readback before finalization", as
   }
 });
 
-Deno.test("lost response restarts into committed replay with no object reads", async () => {
+test("lost response restarts into committed replay with no object reads", async () => {
   const root = await makeTempDir({ prefix: "bakery-277-after-commit-" });
   let context:
     | Awaited<ReturnType<typeof openPublicationTestContext>>
@@ -346,7 +347,7 @@ Deno.test("lost response restarts into committed replay with no object reads", a
   }
 });
 
-Deno.test("recovery fails closed for unknown links, changed parents, symlinks, non-files, and mismatch", async () => {
+test("recovery fails closed for unknown links, changed parents, symlinks, non-files, and mismatch", async () => {
   const content = new TextEncoder().encode("immutable recovery bytes\n");
   const digest = await sha256(content);
   const key = skillObjectKey(

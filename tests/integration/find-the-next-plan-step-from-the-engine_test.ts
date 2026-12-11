@@ -1,9 +1,10 @@
+import { test } from "node:test";
 import {
   assert,
   assertEquals,
   assertNotEquals,
   assertRejects,
-} from "@std/assert";
+} from "../helpers/assert.ts";
 import { createBakeryPostgresWorkflowRepository } from "../../apps/server/src/modules/workflow-adapter/bakery-postgres-store.ts";
 import { readPlanHost } from "../../apps/server/src/modules/delivery/plan-host.ts";
 import { allowMoreRepeatRounds } from "../../apps/server/src/modules/delivery/repeat-limit-decision.ts";
@@ -48,7 +49,7 @@ const repeating = () =>
     },
   }, noop("report", { with: { outcome: "$step.loop.outcome" } })]);
 
-Deno.test("the first dispatch finds its row and returns its key, again and again", () =>
+test("the first dispatch finds its row and returns its key, again and again", () =>
   withWorkerFixture(async (fixture) => {
     const seeded = await seedPlanRun(fixture, await chain());
     const key = await seeded.repository.findNext(
@@ -69,7 +70,7 @@ Deno.test("the first dispatch finds its row and returns its key, again and again
     assertEquals((await state(fixture, seeded)).run.status, "running");
   }));
 
-Deno.test("when a step completes the next row is appended on demand with the resolved input", () =>
+test("when a step completes the next row is appended on demand with the resolved input", () =>
   withWorkerFixture(async (fixture) => {
     const seeded = await seedPlanRun(fixture, await chain());
     await setRow(fixture, seeded, seeded.firstKey, "completed", { n: 7 });
@@ -94,7 +95,7 @@ Deno.test("when a step completes the next row is appended on demand with the res
     assertEquals((await rows(fixture, seeded)).length, 2);
   }));
 
-Deno.test("the plan reads $task from the run's frozen snapshot, not from the live task", () =>
+test("the plan reads $task from the run's frozen snapshot, not from the live task", () =>
   withWorkerFixture(async (fixture) => {
     const seeded = await seedPlanRun(
       fixture,
@@ -121,7 +122,7 @@ Deno.test("the plan reads $task from the run's frozen snapshot, not from the liv
     assertEquals(second?.input, { title: "frozen title" });
   }));
 
-Deno.test("a finished plan ends the run and its task as completed and returns no key", () =>
+test("a finished plan ends the run and its task as completed and returns no key", () =>
   withWorkerFixture(async (fixture) => {
     const seeded = await seedPlanRun(fixture, await chain());
     await setRow(fixture, seeded, seeded.firstKey, "completed", { n: 1 });
@@ -138,7 +139,7 @@ Deno.test("a finished plan ends the run and its task as completed and returns no
     assertEquals(end.task.status, "completed");
   }));
 
-Deno.test("a step that fails outside a repeat halts the plan: the run and its task fail", () =>
+test("a step that fails outside a repeat halts the plan: the run and its task fail", () =>
   withWorkerFixture(async (fixture) => {
     const seeded = await seedPlanRun(fixture, await chain());
     await setRow(fixture, seeded, seeded.firstKey, "failed");
@@ -151,7 +152,7 @@ Deno.test("a step that fails outside a repeat halts the plan: the run and its ta
     assertEquals(end.task.status, "failed");
   }));
 
-Deno.test("a failed repeat iteration is an outcome, not the end of the run", () =>
+test("a failed repeat iteration is an outcome, not the end of the run", () =>
   withWorkerFixture(async (fixture) => {
     const seeded = await seedPlanRun(fixture, await repeating());
     await setRow(fixture, seeded, seeded.firstKey, "failed");
@@ -165,7 +166,7 @@ Deno.test("a failed repeat iteration is an outcome, not the end of the run", () 
     assertEquals((await rows(fixture, seeded)).length, 2);
   }));
 
-Deno.test("a repeat that uses its allow below its max stops the run with limit_reached, and goes no further (#419)", () =>
+test("a repeat that uses its allow below its max stops the run with limit_reached, and goes no further (#419)", () =>
   withWorkerFixture(async (fixture) => {
     const seeded = await seedPlanRun(
       fixture,
@@ -267,7 +268,7 @@ async function limitStopWorld(fixture: WorkerFixture) {
   return { seeded, repository, decide, viaAction, resume, ledger };
 }
 
-Deno.test("a limit decision resumes a run stopped at a repeat's allow, round by round, never past max (#419)", () =>
+test("a limit decision resumes a run stopped at a repeat's allow, round by round, never past max (#419)", () =>
   withWorkerFixture(async (fixture) => {
     const { seeded, repository, decide, viaAction, resume, ledger } =
       await limitStopWorld(fixture);
@@ -336,7 +337,7 @@ Deno.test("a limit decision resumes a run stopped at a repeat's allow, round by 
     assertEquals((await ledger()).length, 2);
   }));
 
-Deno.test("a step that really fails after an answered stop leaves no stop to serve or answer (#419)", () =>
+test("a step that really fails after an answered stop leaves no stop to serve or answer (#419)", () =>
   withWorkerFixture(async (fixture) => {
     const { seeded, repository, decide, viaAction, resume, ledger } =
       await limitStopWorld(fixture);
@@ -385,7 +386,7 @@ Deno.test("a step that really fails after an answered stop leaves no stop to ser
     assertEquals((await state(fixture, seeded)).run.status, "failed");
   }));
 
-Deno.test("an event wait is not run yet: the run fails with a stable code in the audit log", () =>
+test("an event wait is not run yet: the run fails with a stable code in the audit log", () =>
   withWorkerFixture(async (fixture) => {
     const seeded = await seedPlanRun(
       fixture,
@@ -403,7 +404,7 @@ Deno.test("an event wait is not run yet: the run fails with a stable code in the
     assertEquals(await audit(fixture, seeded), ["plan_wait_unsupported"]);
   }));
 
-Deno.test("a human.approval wait is admitted and waits instead of failing the run", () =>
+test("a human.approval wait is admitted and waits instead of failing the run", () =>
   withWorkerFixture(async (fixture) => {
     const seeded = await seedPlanRun(
       fixture,
@@ -443,7 +444,7 @@ Deno.test("a human.approval wait is admitted and waits instead of failing the ru
     assert(approvalId, "the wait pins the approval the engine created");
   }));
 
-Deno.test("an approval wait that is never answered expires instead of running forever", () =>
+test("an approval wait that is never answered expires instead of running forever", () =>
   withWorkerFixture(async (fixture) => {
     const seeded = await seedPlanRun(
       fixture,
@@ -530,7 +531,7 @@ Deno.test("an approval wait that is never answered expires instead of running fo
     );
   }));
 
-Deno.test("a plan that cannot be read fails the run with the interpreter's code, not a hang", () =>
+test("a plan that cannot be read fails the run with the interpreter's code, not a hang", () =>
   withWorkerFixture(async (fixture) => {
     const seeded = await seedPlanRun(fixture, await chain());
     // The run's pin now names another document: the revision is deployed but
@@ -551,7 +552,7 @@ Deno.test("a plan that cannot be read fails the run with the interpreter's code,
     assertEquals(await audit(fixture, seeded), ["pin_mismatch"]);
   }));
 
-Deno.test("a plan run needs the engine owner to be asked", () =>
+test("a plan run needs the engine owner to be asked", () =>
   withWorkerFixture(async (fixture) => {
     const seeded = await seedPlanRun(fixture, await chain());
     await assertRejects(
@@ -571,7 +572,7 @@ Deno.test("a plan run needs the engine owner to be asked", () =>
     assertEquals((await rows(fixture, seeded)).length, 1);
   }));
 
-Deno.test("a run that is no longer open has no next step, and its old owner is refused", () =>
+test("a run that is no longer open has no next step, and its old owner is refused", () =>
   withWorkerFixture(async (fixture) => {
     const seeded = await seedPlanRun(fixture, await chain());
     await setRow(fixture, seeded, seeded.firstKey, "completed", { n: 1 });
@@ -592,7 +593,7 @@ Deno.test("a run that is no longer open has no next step, and its old owner is r
     assertEquals((await rows(fixture, seeded)).length, 1);
   }));
 
-Deno.test("an engine failure between plan steps ends the run, by owner object and by token", () =>
+test("an engine failure between plan steps ends the run, by owner object and by token", () =>
   withWorkerFixture(async (fixture) => {
     for (const byToken of [false, true]) {
       const seeded = await seedPlanRun(fixture, await chain());
@@ -609,7 +610,7 @@ Deno.test("an engine failure between plan steps ends the run, by owner object an
     }
   }));
 
-Deno.test("a run admitted without a plan gets nothing to run", () =>
+test("a run admitted without a plan gets nothing to run", () =>
   withWorkerFixture(async (fixture) => {
     const job = await seedFundedModelJob(
       fixture.pgDatabase,
@@ -632,7 +633,7 @@ Deno.test("a run admitted without a plan gets nothing to run", () =>
 
 // --- coverage QA found missing at 28e62793 (#282 review), each pinned by a mutant
 
-Deno.test("six engines asking at once for the same completed step get one key and one appended row", () =>
+test("six engines asking at once for the same completed step get one key and one appended row", () =>
   withWorkerFixture(async (fixture) => {
     const seeded = await seedPlanRun(fixture, await chain());
     await setRow(fixture, seeded, seeded.firstKey, "completed", { n: 1 });
@@ -650,7 +651,7 @@ Deno.test("six engines asking at once for the same completed step get one key an
     assertEquals(stored.map((row) => row.position), [1, 2]);
   }));
 
-Deno.test("findNext waiting behind a committing cancel appends nothing and ends nothing", () =>
+test("findNext waiting behind a committing cancel appends nothing and ends nothing", () =>
   withWorkerFixture(async (fixture) => {
     const seeded = await seedPlanRun(fixture, await chain());
     await setRow(fixture, seeded, seeded.firstKey, "completed", { n: 1 });
@@ -721,7 +722,7 @@ for (
     ["the inputs are missing", `snapshot = snapshot - 'inputs'`],
   ] as const
 ) {
-  Deno.test(`a malformed snapshot (${label}) fails the run by name: findNext does not throw, hang or append`, () =>
+  test(`a malformed snapshot (${label}) fails the run by name: findNext does not throw, hang or append`, () =>
     withWorkerFixture(async (fixture) => {
       const seeded = await seedPlanRun(fixture, await chain());
       await fixture.pgDatabase.query(
@@ -743,7 +744,7 @@ for (
     }));
 }
 
-Deno.test("a canceled step halts the plan as canceled: the run and its task end canceled, with no failure logged", () =>
+test("a canceled step halts the plan as canceled: the run and its task end canceled, with no failure logged", () =>
   withWorkerFixture(async (fixture) => {
     const seeded = await seedPlanRun(fixture, await chain());
     await setRow(fixture, seeded, seeded.firstKey, "canceled", null);
@@ -757,7 +758,7 @@ Deno.test("a canceled step halts the plan as canceled: the run and its task end 
     assertEquals(await audit(fixture, seeded), []);
   }));
 
-Deno.test("a plan that finishes leaves no workflow.plan_failed audit row", () =>
+test("a plan that finishes leaves no workflow.plan_failed audit row", () =>
   withWorkerFixture(async (fixture) => {
     const seeded = await seedPlanRun(fixture, await chain());
     await setRow(fixture, seeded, seeded.firstKey, "completed", { n: 1 });
@@ -779,7 +780,7 @@ Deno.test("a plan that finishes leaves no workflow.plan_failed audit row", () =>
     );
   }));
 
-Deno.test("an engine failure reported after the plan run already completed changes nothing", () =>
+test("an engine failure reported after the plan run already completed changes nothing", () =>
   withWorkerFixture(async (fixture) => {
     const seeded = await seedPlanRun(fixture, await chain());
     await setRow(fixture, seeded, seeded.firstKey, "completed", { n: 1 });
@@ -802,7 +803,7 @@ Deno.test("an engine failure reported after the plan run already completed chang
     assertEquals(await audit(fixture, seeded), []);
   }));
 
-Deno.test("an engine failure from a superseded owner token cannot end an open plan run", () =>
+test("an engine failure from a superseded owner token cannot end an open plan run", () =>
   withWorkerFixture(async (fixture) => {
     const seeded = await seedPlanRun(fixture, await chain());
     await setRow(fixture, seeded, seeded.firstKey, "completed", { n: 1 });

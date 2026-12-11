@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import { open } from "node:fs/promises";
 import {
   projectArtifactEntry,
@@ -254,7 +255,7 @@ async function claimStep(fixture: WorkerFixture) {
   return { assignment, client, answerTo, callAsAgent, callWith, readAsAgent };
 }
 
-Deno.test("a folder input is frozen at admission: later edits and new files reach neither the context nor the step's reads (#446)", () =>
+test("a folder input is frozen at admission: later edits and new files reach neither the context nor the step's reads (#446)", () =>
   withWorkerFixture(async (fixture) => {
     const { startRun } = await desk(fixture);
     await makeFolder(fixture, `${folder}/deep`);
@@ -353,7 +354,7 @@ Deno.test("a folder input is frozen at admission: later edits and new files reac
     assertEquals(stored.rows[0]!.n, "1");
   }, { env: presetBudgetEnv }));
 
-Deno.test("a folder input is refused when it is empty or holds a file the starter cannot read (#446)", () =>
+test("a folder input is refused when it is empty or holds a file the starter cannot read (#446)", () =>
   withWorkerFixture(async (fixture) => {
     const { startRun } = await desk(fixture);
     const refusedAs = async (response: Response, reason: string) => {
@@ -390,7 +391,7 @@ Deno.test("a folder input is refused when it is empty or holds a file the starte
     await expectJson(await startRun(folder), 201);
   }, { env: presetBudgetEnv }));
 
-Deno.test("folder names longer than a host allows still reach the step, each as its own file (#446)", () =>
+test("folder names longer than a host allows still reach the step, each as its own file (#446)", () =>
   withWorkerFixture(async (fixture) => {
     const { startRun } = await desk(fixture);
     const deep = `${folder}/${"é".repeat(150)}`;
@@ -422,7 +423,7 @@ Deno.test("folder names longer than a host allows still reach the step, each as 
     }
   }, { env: presetBudgetEnv }));
 
-Deno.test("a folder larger than one response is delivered to the step through the worker client (#446)", () =>
+test("a folder larger than one response is delivered to the step through the worker client (#446)", () =>
   withWorkerFixture(async (fixture) => {
     const { startRun } = await desk(fixture);
     const body = (index: number) => String(index % 10).repeat(48_000);
@@ -452,7 +453,7 @@ Deno.test("a folder larger than one response is delivered to the step through th
     }
   }, { env: presetBudgetEnv }));
 
-Deno.test("uploaded files in a folder start a run, and a large one is read by range, on demand or whole (#446)", () =>
+test("uploaded files in a folder start a run, and a large one is read by range, on demand or whole (#446)", () =>
   withUploads(async (fixture) => {
     const { startRun } = await desk(fixture);
     await putFile(fixture, `${folder}/notes.txt`, "notes");
@@ -571,7 +572,7 @@ async function growPinnedUploadSparsely(
   return sizeBytes;
 }
 
-Deno.test("a read past the first 2 GiB of a large uploaded file returns its bytes (#446)", () =>
+test("a read past the first 2 GiB of a large uploaded file returns its bytes (#446)", () =>
   withUploads(async (fixture, storeRoot) => {
     const { startRun } = await desk(fixture);
     const bytes = new Uint8Array(9 * 1024 * 1024).fill(97);
@@ -600,7 +601,7 @@ Deno.test("a read past the first 2 GiB of a large uploaded file returns its byte
     assertEquals(slice.sizeBytes, sizeBytes);
   }));
 
-Deno.test("a folder past the file, size, depth or readiness bounds is refused with its reason and records nothing (#446)", () =>
+test("a folder past the file, size, depth or readiness bounds is refused with its reason and records nothing (#446)", () =>
   withWorkerFixture(async (fixture) => {
     const { startRun } = await desk(fixture);
     const refusedAs = async (path: string, reason: string) => {
@@ -677,7 +678,7 @@ Deno.test("a folder past the file, size, depth or readiness bounds is refused wi
     assertEquals(String(stored.rows[0]!.n), "0");
   }, { env: presetBudgetEnv }));
 
-Deno.test("a step's file calls follow its read rules (#446)", () =>
+test("a step's file calls follow its read rules (#446)", () =>
   withWorkerFixture(async (fixture) => {
     const { startRun, workflowId } = await desk(fixture);
     const notes = await putFile(fixture, `${folder}/notes.txt`, "first notes");
@@ -882,7 +883,7 @@ async function restrict(fixture: WorkerFixture, folderId: string) {
   );
 }
 
-Deno.test("what a step was given and a file's uses show a pinned folder's working files at the pinned versions, as far as the reader may see them (#446)", () =>
+test("what a step was given and a file's uses show a pinned folder's working files at the pinned versions, as far as the reader may see them (#446)", () =>
   withWorkerFixture(async (fixture) => {
     const { startRun } = await desk(fixture);
     const deep = await makeFolder(fixture, `${folder}/deep`);
@@ -998,7 +999,7 @@ Deno.test("what a step was given and a file's uses show a pinned folder's workin
     );
   }, { env: presetBudgetEnv }));
 
-Deno.test("a record file that came through a folder is listed in the folder, and on its own only when the run also named it (#446)", () =>
+test("a record file that came through a folder is listed in the folder, and on its own only when the run also named it (#446)", () =>
   withWorkerFixture(async (fixture) => {
     const { startRun } = await desk(fixture);
     const source = await putFile(fixture, `${folder}/seed.txt`, "seed");

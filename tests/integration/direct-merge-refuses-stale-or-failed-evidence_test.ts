@@ -1,4 +1,5 @@
-import { assertEquals, assertRejects } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals, assertRejects } from "../helpers/assert.ts";
 import { withPgTransaction } from "@bakery/persistence/postgres";
 import type { ActionContext } from "../../packages/contracts/src/action-registry.ts";
 import { StandardError } from "../../packages/contracts/src/http.ts";
@@ -97,7 +98,7 @@ async function reviewCycle(
   });
 }
 
-Deno.test("a clean review with a failed check is refused before any provider call (#57 AC2)", async () => {
+test("a clean review with a failed check is refused before any provider call (#57 AC2)", async () => {
   await withMergeFixture(async (f, seed) => {
     const failed = await insertCheckRun(f.pgDatabase, {
       organizationId: seed.organizationId,
@@ -119,7 +120,7 @@ Deno.test("a clean review with a failed check is refused before any provider cal
   });
 });
 
-Deno.test("a review with unaccepted blocking findings is refused before any provider call", async () => {
+test("a review with unaccepted blocking findings is refused before any provider call", async () => {
   await withMergeFixture(async (f, seed) => {
     const blocking = await reviewCycle(f, seed, 1, { blockingCount: 1 });
     assertEquals(
@@ -132,7 +133,7 @@ Deno.test("a review with unaccepted blocking findings is refused before any prov
   });
 });
 
-Deno.test("a policy, base or candidate that changed after review is refused as stale (#57 AC1)", async () => {
+test("a policy, base or candidate that changed after review is refused as stale (#57 AC1)", async () => {
   await withMergeFixture(async (f, seed) => {
     assertEquals(
       await refusedMerge(f, seed, {
@@ -171,7 +172,7 @@ Deno.test("a policy, base or candidate that changed after review is refused as s
   });
 });
 
-Deno.test("a candidate whose review and checks all pass still merges once", async () => {
+test("a candidate whose review and checks all pass still merges once", async () => {
   await withMergeFixture(async (f, seed) => {
     const github = passingGitHub();
     const attempt = await withPgTransaction(

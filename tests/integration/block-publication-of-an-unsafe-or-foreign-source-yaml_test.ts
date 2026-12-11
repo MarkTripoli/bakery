@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import {
   readTestDatabaseConfig,
   readTestDatabaseResetOptions,
@@ -38,7 +39,7 @@ const definition = {
 };
 const SECRET = "do-not-echo-this-value";
 
-Deno.test("publication refuses an unsafe or foreign source YAML and accepts a safe one", async () => {
+test("publication refuses an unsafe or foreign source YAML and accepts a safe one", async () => {
   await resetDatabase();
   const fixture = await openAuthFixture({ databaseConfig });
   const owner = fixture.database;

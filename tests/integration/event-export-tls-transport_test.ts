@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import https from "node:https";
 import { createPinnedHttpsTransport } from "../../apps/server/src/modules/integrations/event-export-transport.ts";
 
@@ -16,11 +17,10 @@ function loopbackAvailable(hostname: string): boolean {
   }
 }
 
-Deno.test({
-  name:
-    "an https IPv6 literal destination is delivered and its certificate checked by address",
-  ignore: !loopbackAvailable("::1"),
-  async fn() {
+test(
+  "an https IPv6 literal destination is delivered and its certificate checked by address",
+  { skip: !loopbackAvailable("::1") },
+  async () => {
     const trusted = https.globalAgent.options.ca;
     https.globalAgent.options.ca = [cert];
     let posts = 0;
@@ -47,4 +47,4 @@ Deno.test({
       https.globalAgent.options.ca = trusted;
     }
   },
-});
+);

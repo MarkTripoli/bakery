@@ -1,4 +1,10 @@
-import { assert, assertEquals, assertExists, assertRejects } from "@std/assert";
+import { test } from "node:test";
+import {
+  assert,
+  assertEquals,
+  assertExists,
+  assertRejects,
+} from "../helpers/assert.ts";
 import {
   canonicalJson,
   sha256Hex,
@@ -1226,7 +1232,7 @@ async function waitForImportRowLockWait(
   throw new Error("IMPORT_ROW_LOCK_WAIT_NOT_OBSERVED");
 }
 
-Deno.test(
+test(
   "worker publication replays raw MIME fingerprints across stale leases",
   async () => {
     await withWorkerArtifactScenario(
@@ -1458,7 +1464,7 @@ Deno.test(
   },
 );
 
-Deno.test(
+test(
   "Bakery API client accepts authorized weak-list 304 artifact validators",
   async () => {
     await withImportScenario(async ({ fixture, ids, gitFixture, cookie }) => {
@@ -1524,7 +1530,7 @@ Deno.test(
   },
 );
 
-Deno.test(
+test(
   "real socket chunked artifact uploads accept bounded bodies and reject overflow",
   async () => {
     await withWorkerArtifactScenario(
@@ -1658,7 +1664,7 @@ Deno.test(
   },
 );
 
-Deno.test("artifact import rejects untrusted Git proof before persistence", async () => {
+test("artifact import rejects untrusted Git proof before persistence", async () => {
   const scenarios: Array<{
     name: string;
     options: ImportScenarioOptions;
@@ -1773,7 +1779,7 @@ Deno.test("artifact import rejects untrusted Git proof before persistence", asyn
   }
 });
 
-Deno.test("generated client imports uppercase and mixed-case SHA commits larger than 16 KiB", async () => {
+test("generated client imports uppercase and mixed-case SHA commits larger than 16 KiB", async () => {
   await withImportScenario(
     async ({ fixture, ids, gitFixture, cookie }) => {
       const commitSize = Number(
@@ -1836,7 +1842,7 @@ Deno.test("generated client imports uppercase and mixed-case SHA commits larger 
   );
 });
 
-Deno.test("a pinned text artifact beginning with a passive markup fragment remains importable", async () => {
+test("a pinned text artifact beginning with a passive markup fragment remains importable", async () => {
   for (
     const passiveText of [
       '<p align="center">project</p>',
@@ -1874,7 +1880,7 @@ Deno.test("a pinned text artifact beginning with a passive markup fragment remai
   }
 });
 
-Deno.test("active HTML or SVG disguised as safe Git text cannot create import facts", async () => {
+test("active HTML or SVG disguised as safe Git text cannot create import facts", async () => {
   for (
     const activeDocument of [
       '<div onclick="alert(1)">content</div>',
@@ -1917,7 +1923,7 @@ Deno.test("active HTML or SVG disguised as safe Git text cannot create import fa
   }
 });
 
-Deno.test("archived tasks and applications cannot accept a trusted Git import", async () => {
+test("archived tasks and applications cannot accept a trusted Git import", async () => {
   await withImportScenario(async ({ fixture, ids, gitFixture, cookie }) => {
     const importAfterArchive = async (scope: string) => {
       const response = await fixture.app.fetch(
@@ -1950,7 +1956,7 @@ Deno.test("archived tasks and applications cannot accept a trusted Git import", 
   });
 });
 
-Deno.test("application archival winning the import scope lock leaves no import facts", async () => {
+test("application archival winning the import scope lock leaves no import facts", async () => {
   await withImportScenario(async ({ fixture, ids, gitFixture, cookie }) => {
     const lockHolder = await fixture.pgDatabase.connect();
     let transactionOpen = false;
@@ -2007,7 +2013,7 @@ Deno.test("application archival winning the import scope lock leaves no import f
   });
 });
 
-Deno.test("pinned SVG with a doctype imports as attachment-only and cannot be extracted", async () => {
+test("pinned SVG with a doctype imports as attachment-only and cannot be extracted", async () => {
   const svg =
     '<!DOCTYPE svg><svg xmlns="http://www.w3.org/2000/svg" onload="alert(1)"/>';
   await withImportScenario(
@@ -2065,7 +2071,7 @@ Deno.test("pinned SVG with a doctype imports as attachment-only and cannot be ex
   );
 });
 
-Deno.test("human import and worker publication commit real scoped facts", async () => {
+test("human import and worker publication commit real scoped facts", async () => {
   const ids = {
     organizationId: crypto.randomUUID(),
     providerUserId: crypto.randomUUID(),
@@ -2802,7 +2808,7 @@ Deno.test("human import and worker publication commit real scoped facts", async 
   }
 });
 
-Deno.test("artifact import ignores Git replacement refs for pinned provenance", async () => {
+test("artifact import ignores Git replacement refs for pinned provenance", async () => {
   await withImportScenario(async ({ fixture, ids, gitFixture, cookie }) => {
     const replacement = await createReplacementCommit(gitFixture);
     const replacementRef = `refs/replace/${gitFixture.commitSha}`;
@@ -2903,7 +2909,7 @@ Deno.test("artifact import ignores Git replacement refs for pinned provenance", 
   });
 });
 
-Deno.test("artifact import normalizes uppercase pinned commit replay metadata", async () => {
+test("artifact import normalizes uppercase pinned commit replay metadata", async () => {
   await withImportScenario(async ({ fixture, ids, gitFixture, cookie }) => {
     const uppercaseCommitSha = gitFixture.commitSha.replace(
       /[a-f]/g,
@@ -2982,7 +2988,7 @@ Deno.test("artifact import normalizes uppercase pinned commit replay metadata", 
   });
 });
 
-Deno.test("import contention on a principal row fails retryably without writes", async () => {
+test("import contention on a principal row fails retryably without writes", async () => {
   await withImportScenario(async ({ fixture, ids, gitFixture, cookie }) => {
     const lockHolder = await fixture.pgDatabase.connect();
     let transactionOpen = false;
@@ -3027,7 +3033,7 @@ Deno.test("import contention on a principal row fails retryably without writes",
   });
 });
 
-Deno.test("artifact import denies a principal revoked during final row lock wait", async () => {
+test("artifact import denies a principal revoked during final row lock wait", async () => {
   await withImportScenario(async ({ fixture, ids, gitFixture, cookie }) => {
     const body = {
       path: "src/readme.txt",
@@ -3111,7 +3117,7 @@ Deno.test("artifact import denies a principal revoked during final row lock wait
     }
   });
 });
-Deno.test("authenticated content and extraction preserve bytes, validators, ranges, and UTF-8 boundaries", async () => {
+test("authenticated content and extraction preserve bytes, validators, ranges, and UTF-8 boundaries", async () => {
   await withImportScenario(
     async ({ fixture, ids, gitFixture, cookie }) => {
       const imported = await fixture.app.fetch(
@@ -3512,7 +3518,7 @@ Deno.test("authenticated content and extraction preserve bytes, validators, rang
     "\uFEFFA\uFEFFB" + "é".repeat(40_000),
   );
 });
-Deno.test("human imports resolve one winner for a competing parent CAS", async () => {
+test("human imports resolve one winner for a competing parent CAS", async () => {
   await withImportScenario(async ({ fixture, ids, gitFixture, cookie }) => {
     const body = {
       path: "src/readme.txt",

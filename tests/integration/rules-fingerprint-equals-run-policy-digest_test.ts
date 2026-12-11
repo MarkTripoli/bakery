@@ -1,4 +1,5 @@
-import { assertEquals, assertNotEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals, assertNotEquals } from "../helpers/assert.ts";
 import {
   commitsEntry,
   titleEntry,
@@ -64,7 +65,7 @@ async function fixedPolicyProfile() {
   return { schemaVersion: 2, checkPolicy: CHECK_POLICY, fixedPolicy };
 }
 
-Deno.test("#65 AC1: the rules fingerprint equals the policyDigest a run records, before and after a rules edit", () =>
+test("#65 AC1: the rules fingerprint equals the policyDigest a run records, before and after a rules edit", () =>
   withWorkerFixture(async (fixture) => {
     const profileExtra = await fixedPolicyProfile();
     const repository = await seedPresetRepository(fixture.pgDatabase, fixture, {

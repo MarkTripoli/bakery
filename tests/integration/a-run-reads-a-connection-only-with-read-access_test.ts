@@ -1,4 +1,5 @@
-import { assert, assertEquals, assertRejects } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals, assertRejects } from "../helpers/assert.ts";
 import { mkdir, writeFile } from "node:fs/promises";
 import { contractSchemas } from "../../packages/contracts/src/contracts.ts";
 import { StandardError } from "../../packages/contracts/src/http.ts";
@@ -152,7 +153,7 @@ async function runsOf(fx: CoordinationFixture, taskId: string) {
   return rows[0].n as number;
 }
 
-Deno.test("a member who cannot read connections cannot bind one to a run", async () => {
+test("a member who cannot read connections cannot bind one to a run", async () => {
   const fx = await openCoordinationFixture();
   const disk = await connectionOnDisk(fx);
   try {
@@ -176,7 +177,7 @@ Deno.test("a member who cannot read connections cannot bind one to a run", async
   }
 });
 
-Deno.test("a member who cannot read connections cannot name a connection file as a run input", async () => {
+test("a member who cannot read connections cannot name a connection file as a run input", async () => {
   const fx = await openCoordinationFixture();
   const disk = await connectionOnDisk(fx);
   try {

@@ -1,4 +1,5 @@
-import { assert, assertEquals, assertRejects } from "@std/assert";
+import { test as nodeTest } from "node:test";
+import { assert, assertEquals, assertRejects } from "../helpers/assert.ts";
 import {
   type ActionContext,
   normalizeRegisteredRouteTarget,
@@ -126,8 +127,7 @@ async function withHarness(work: (h: Harness) => Promise<void>) {
   await work(await shared);
 }
 
-const test = (name: string, fn: () => Promise<void>) =>
-  Deno.test({ name, fn, sanitizeOps: false, sanitizeResources: false });
+const test = (name: string, fn: () => Promise<void>) => nodeTest(name, fn);
 
 async function blockedReview(h: Harness, status = "changes_requested") {
   const run: ReviewRun = await seedReviewRun(h.owner, h.scope());
@@ -369,13 +369,8 @@ test("AC: another organization's review and a review of another run are not foun
     assertEquals(await ledger(h, reviewId), []);
   }));
 
-Deno.test({
-  name: "closes the shared accept-review harness",
-  sanitizeOps: false,
-  sanitizeResources: false,
-  fn: async () => {
-    const h = shared;
-    shared = undefined;
-    if (h) await (await h).close();
-  },
+nodeTest("closes the shared accept-review harness", async () => {
+  const h = shared;
+  shared = undefined;
+  if (h) await (await h).close();
 });

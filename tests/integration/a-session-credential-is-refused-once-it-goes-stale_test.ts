@@ -14,7 +14,8 @@
  * so a later refusal is the change rather than a broken baseline.
  */
 
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import { registeredWorker } from "../helpers/worker-execution.ts";
 import { seedEligibleNonmodelJob } from "../helpers/worker-execution/nonmodel-job.ts";
 import {
@@ -92,14 +93,14 @@ async function answer(
   return await response;
 }
 
-Deno.test("a live credential alone reaches the tools", () =>
+test("a live credential alone reaches the tools", () =>
   withWorkerFixture(async (fixture) => {
     const session = await openSession(fixture);
     const response = await answer(listTools(fixture, session.token));
     assertEquals(response.status, 200, await shown(response));
   }));
 
-Deno.test("no credential, a forged one, or the host bearer alone is refused", () =>
+test("no credential, a forged one, or the host bearer alone is refused", () =>
   withWorkerFixture(async (fixture) => {
     const session = await openSession(fixture);
     const cases: Record<string, Response> = {
@@ -140,7 +141,7 @@ async function renewLease(
   return response.status;
 }
 
-Deno.test("a renewed lease keeps the credential live past the first deadline", () =>
+test("a renewed lease keeps the credential live past the first deadline", () =>
   withWorkerFixture(async (fixture) => {
     const session = await openSession(fixture);
     await fixture.pgDatabase.query(
@@ -155,7 +156,7 @@ Deno.test("a renewed lease keeps the credential live past the first deadline", (
     assertEquals(listed.status, 200, await shown(listed));
   }));
 
-Deno.test("a lease renewal never extends a credential past its maximum lifetime", () =>
+test("a lease renewal never extends a credential past its maximum lifetime", () =>
   withWorkerFixture(async (fixture) => {
     const session = await openSession(fixture);
     await fixture.pgDatabase.query(
@@ -181,7 +182,7 @@ Deno.test("a lease renewal never extends a credential past its maximum lifetime"
     assertEquals(stored.rows, [{ capped: true, beforeLease: true }]);
   }));
 
-Deno.test("a lease renewal does not revive an expired credential", () =>
+test("a lease renewal does not revive an expired credential", () =>
   withWorkerFixture(async (fixture) => {
     const session = await openSession(fixture);
     await fixture.pgDatabase.query(
@@ -248,7 +249,7 @@ const STALE_STATES: readonly (readonly [string, string])[] = [
 ];
 
 for (const [reason, statement] of STALE_STATES) {
-  Deno.test(`a credential is refused once ${reason}`, () =>
+  test(`a credential is refused once ${reason}`, () =>
     withWorkerFixture(async (fixture) => {
       const session = await openSession(fixture);
       const before = await answer(listTools(fixture, session.token));
@@ -297,7 +298,7 @@ const CORRUPT_HOSTS: readonly (readonly [string, string])[] = [
 ];
 
 for (const [condition, statement] of CORRUPT_HOSTS) {
-  Deno.test(`a session is refused when ${condition}`, () =>
+  test(`a session is refused when ${condition}`, () =>
     withWorkerFixture(async (fixture) => {
       const session = await openSession(fixture);
       const before = await answer(listTools(fixture, session.token));
@@ -320,7 +321,7 @@ for (const [condition, statement] of CORRUPT_HOSTS) {
     }));
 }
 
-Deno.test("the attempt-id session routes are gone", () =>
+test("the attempt-id session routes are gone", () =>
   withWorkerFixture(async (fixture) => {
     const session = await openSession(fixture);
     // Both credentials and the protocol header, which is what the removed route

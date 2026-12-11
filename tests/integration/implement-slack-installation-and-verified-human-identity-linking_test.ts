@@ -1,9 +1,10 @@
+import { test } from "node:test";
 import {
   assert,
   assertEquals,
   assertNotEquals,
   assertRejects,
-} from "@std/assert";
+} from "../helpers/assert.ts";
 import { openInstallationFixture } from "../helpers/installation-settings.ts";
 import { sha256Hex } from "../../apps/server/src/platform/canonical-json.ts";
 import { loadSecretKey } from "../../apps/server/src/modules/secrets/crypto.ts";
@@ -134,7 +135,7 @@ async function setMembership(
   assertEquals(result.rowCount, 1, "the fixture member exists");
 }
 
-Deno.test("a verified link makes a Slack user a Bakery member, and only that link does", async () => {
+test("a verified link makes a Slack user a Bakery member, and only that link does", async () => {
   await withFixture(async (f) => {
     const identity = slackIdentity();
     // Installed, not linked: the bot has no idea who this is.
@@ -163,7 +164,7 @@ Deno.test("a verified link makes a Slack user a Bakery member, and only that lin
   });
 });
 
-Deno.test("the same verified link again changes nothing", async () => {
+test("the same verified link again changes nothing", async () => {
   await withFixture(async (f) => {
     const identity = slackIdentity();
     const first = await link(f, f.organizationId, f.adminId, identity);
@@ -177,7 +178,7 @@ Deno.test("the same verified link again changes nothing", async () => {
   });
 });
 
-Deno.test("a Slack identity linked to one member cannot be taken by another, and the first link stands", async () => {
+test("a Slack identity linked to one member cannot be taken by another, and the first link stands", async () => {
   await withFixture(async (f) => {
     const identity = slackIdentity();
     assert((await link(f, f.organizationId, f.adminId, identity)).ok);
@@ -191,7 +192,7 @@ Deno.test("a Slack identity linked to one member cannot be taken by another, and
   });
 });
 
-Deno.test("only a current member can be linked: a stranger, an inactive member and a removed one are refused and nothing is written", async () => {
+test("only a current member can be linked: a stranger, an inactive member and a removed one are refused and nothing is written", async () => {
   await withFixture(async (f) => {
     const stranger = slackIdentity();
     assertEquals(
@@ -215,7 +216,7 @@ Deno.test("only a current member can be linked: a stranger, an inactive member a
   });
 });
 
-Deno.test("the same person in another workspace, or through another app, is a separate identity", async () => {
+test("the same person in another workspace, or through another app, is a separate identity", async () => {
   await withFixture(async (f) => {
     const first = slackIdentity();
     const otherWorkspace = { ...first, teamId: slackIdentity().teamId };
@@ -242,7 +243,7 @@ Deno.test("the same person in another workspace, or through another app, is a se
   });
 });
 
-Deno.test("a lookup is scoped to its organization: another organization's id finds nothing", async () => {
+test("a lookup is scoped to its organization: another organization's id finds nothing", async () => {
   await withFixture(async (f) => {
     const identity = slackIdentity();
     assert((await link(f, f.organizationId, f.adminId, identity)).ok);
@@ -250,7 +251,7 @@ Deno.test("a lookup is scoped to its organization: another organization's id fin
   });
 });
 
-Deno.test("malformed ids are refused before the database is touched", async () => {
+test("malformed ids are refused before the database is touched", async () => {
   await withFixture(async (f) => {
     const good = slackIdentity();
     const bad: Array<[string, Partial<SlackLinkIdentity>]> = [
@@ -286,7 +287,7 @@ Deno.test("malformed ids are refused before the database is touched", async () =
   });
 });
 
-Deno.test("revoking a link makes the Slack user the service identity again, and says why", async () => {
+test("revoking a link makes the Slack user the service identity again, and says why", async () => {
   await withFixture(async (f) => {
     const identity = slackIdentity();
     const linked = await link(f, f.organizationId, f.developerId!, identity);
@@ -317,7 +318,7 @@ Deno.test("revoking a link makes the Slack user the service identity again, and 
   });
 });
 
-Deno.test("a revocation that finds nothing, finds it already done, or finds another organization's link says so and changes nothing", async () => {
+test("a revocation that finds nothing, finds it already done, or finds another organization's link says so and changes nothing", async () => {
   await withFixture(async (f) => {
     const identity = slackIdentity();
     const linked = await link(f, f.organizationId, f.adminId, identity);
@@ -357,7 +358,7 @@ Deno.test("a revocation that finds nothing, finds it already done, or finds anot
   });
 });
 
-Deno.test("a revoked identity can be linked again, by anyone who is a member, and the old holder gets nothing back", async () => {
+test("a revoked identity can be linked again, by anyone who is a member, and the old holder gets nothing back", async () => {
   await withFixture(async (f) => {
     const identity = slackIdentity();
     const first = await link(f, f.organizationId, f.adminId, identity);
@@ -391,7 +392,7 @@ Deno.test("a revoked identity can be linked again, by anyone who is a member, an
   });
 });
 
-Deno.test("a member who is made inactive stops being a human at once, and reconciling revokes the link for good", async () => {
+test("a member who is made inactive stops being a human at once, and reconciling revokes the link for good", async () => {
   await withFixture(async (f) => {
     const mine = slackIdentity();
     const theirs = slackIdentity();
@@ -453,7 +454,7 @@ Deno.test("a member who is made inactive stops being a human at once, and reconc
   });
 });
 
-Deno.test("reconciling honours its limit whatever the planner statistics say, takes the oldest first, and sweeps only its own organization", async () => {
+test("reconciling honours its limit whatever the planner statistics say, takes the oldest first, and sweeps only its own organization", async () => {
   await withFixture(async (f) => {
     // The first form of the sweep revoked 3 where the limit was 2 when the table
     // had been analyzed while empty (the planner then re-ran its subquery per
@@ -524,7 +525,7 @@ Deno.test("reconciling honours its limit whatever the planner statistics say, ta
   });
 });
 
-Deno.test("removing a member removes their Slack links with them, so re-adding them restores nothing", async () => {
+test("removing a member removes their Slack links with them, so re-adding them restores nothing", async () => {
   await withFixture(async (f) => {
     const identity = slackIdentity();
     assert((await link(f, f.organizationId, f.developerId!, identity)).ok);
@@ -543,7 +544,7 @@ Deno.test("removing a member removes their Slack links with them, so re-adding t
   });
 });
 
-Deno.test("two members racing for one Slack identity: exactly one wins and the other is told so", async () => {
+test("two members racing for one Slack identity: exactly one wins and the other is told so", async () => {
   await withFixture(async (f) => {
     for (let round = 0; round < 8; round += 1) {
       const identity = slackIdentity();
@@ -569,7 +570,7 @@ Deno.test("two members racing for one Slack identity: exactly one wins and the o
   });
 });
 
-Deno.test("the application role cannot change which identity a link is, move it to another organization or delete it", async () => {
+test("the application role cannot change which identity a link is, move it to another organization or delete it", async () => {
   await withFixture(async (f) => {
     const identity = slackIdentity();
     const linked = await link(f, f.organizationId, f.adminId, identity);
@@ -618,7 +619,7 @@ Deno.test("the application role cannot change which identity a link is, move it 
   });
 });
 
-Deno.test("the table holds identifiers and times, never a token, secret or proof", async () => {
+test("the table holds identifiers and times, never a token, secret or proof", async () => {
   await withFixture(async (f) => {
     const columns = await f.runtimePgDatabase.query<
       { name: string; type: string }
@@ -653,7 +654,7 @@ Deno.test("the table holds identifiers and times, never a token, secret or proof
   });
 });
 
-Deno.test("a link held by a member who is no longer current does not block the member who has just proven the identity", async () => {
+test("a link held by a member who is no longer current does not block the member who has just proven the identity", async () => {
   await withFixture(async (f) => {
     const identity = slackIdentity();
     assert((await link(f, f.organizationId, f.developerId!, identity)).ok);
@@ -675,7 +676,7 @@ Deno.test("a link held by a member who is no longer current does not block the m
   });
 });
 
-Deno.test("a subject that does not name its Slack app finds no link, and a link is not shared between apps", async () => {
+test("a subject that does not name its Slack app finds no link, and a link is not shared between apps", async () => {
   await withFixture(async (f) => {
     const identity = slackIdentity();
     assert((await link(f, f.organizationId, f.adminId, identity)).ok);
@@ -735,7 +736,7 @@ function revoke(
     }));
 }
 
-Deno.test("membership is judged in the organization asked about: a member inactive here and active elsewhere is neither linked nor current here", async () => {
+test("membership is judged in the organization asked about: a member inactive here and active elsewhere is neither linked nor current here", async () => {
   await withFixture(async (f) => {
     const developer = f.developerId!;
     const otherOrganization = crypto.randomUUID();
@@ -801,7 +802,7 @@ Deno.test("membership is judged in the organization asked about: a member inacti
   });
 });
 
-Deno.test("two different current members racing for a revoked identity: exactly one takes it and the other is told so", async () => {
+test("two different current members racing for a revoked identity: exactly one takes it and the other is told so", async () => {
   await withFixture(async (f) => {
     for (let round = 0; round < 8; round += 1) {
       const identity = slackIdentity();
@@ -826,7 +827,7 @@ Deno.test("two different current members racing for a revoked identity: exactly 
   });
 });
 
-Deno.test("a takeover records the new proof's time, not the old one", async () => {
+test("a takeover records the new proof's time, not the old one", async () => {
   await withFixture(async (f) => {
     const identity = slackIdentity();
     const earlier = new Date("2026-01-02T03:04:05.000Z");
@@ -848,7 +849,7 @@ Deno.test("a takeover records the new proof's time, not the old one", async () =
   });
 });
 
-Deno.test("a revocation names one of three reasons and nothing else", async () => {
+test("a revocation names one of three reasons and nothing else", async () => {
   await withFixture(async (f) => {
     for (
       const reason of [
@@ -898,7 +899,7 @@ Deno.test("a revocation names one of three reasons and nothing else", async () =
   });
 });
 
-Deno.test("a time that is not a usable time is refused as malformed instead of aborting the caller's transaction", async () => {
+test("a time that is not a usable time is refused as malformed instead of aborting the caller's transaction", async () => {
   await withFixture(async (f) => {
     const unusable = [
       new Date(Number.NaN),
@@ -978,7 +979,7 @@ Deno.test("a time that is not a usable time is refused as malformed instead of a
   });
 });
 
-Deno.test("a revoker who is not a principal is a refusal in the module and a foreign-key error in the database", async () => {
+test("a revoker who is not a principal is a refusal in the module and a foreign-key error in the database", async () => {
   await withFixture(async (f) => {
     const linked = await link(f, f.organizationId, f.adminId, slackIdentity());
     assert(linked.ok);
@@ -1097,7 +1098,7 @@ async function attemptRow(f: Fixture, attemptId: string) {
   return row.rows[0]!;
 }
 
-Deno.test("an attempt hands the state and nonce back once and stores a hash and ciphertext, never the values", async () => {
+test("an attempt hands the state and nonce back once and stores a hash and ciphertext, never the values", async () => {
   await withFixture(async (f) => {
     const k = await attemptKey();
     const { result, input } = await startAttempt(f, k);
@@ -1128,7 +1129,7 @@ Deno.test("an attempt hands the state and nonce back once and stores a hash and 
   });
 });
 
-Deno.test("a claim is single use: the first wins, returns what was bound, and a replay is refused", async () => {
+test("a claim is single use: the first wins, returns what was bound, and a replay is refused", async () => {
   await withFixture(async (f) => {
     const k = await attemptKey();
     const enterprise = `E${suffix().slice(0, 9)}`;
@@ -1161,7 +1162,7 @@ Deno.test("a claim is single use: the first wins, returns what was bound, and a 
   });
 });
 
-Deno.test("a claim from another session, another member or with another state is refused and does not use the attempt up", async () => {
+test("a claim from another session, another member or with another state is refused and does not use the attempt up", async () => {
   await withFixture(async (f) => {
     const k = await attemptKey();
     const { result, sessionId } = await startAttempt(f, k);
@@ -1204,7 +1205,7 @@ Deno.test("a claim from another session, another member or with another state is
   });
 });
 
-Deno.test("an expired attempt cannot be claimed, and the refusal does not consume it", async () => {
+test("an expired attempt cannot be claimed, and the refusal does not consume it", async () => {
   await withFixture(async (f) => {
     const k = await attemptKey();
     const { result, sessionId } = await startAttempt(f, k);
@@ -1221,7 +1222,7 @@ Deno.test("an expired attempt cannot be claimed, and the refusal does not consum
   });
 });
 
-Deno.test("two claims racing for one attempt: exactly one wins", async () => {
+test("two claims racing for one attempt: exactly one wins", async () => {
   await withFixture(async (f) => {
     const k = await attemptKey();
     for (let round = 0; round < 8; round += 1) {
@@ -1241,7 +1242,7 @@ Deno.test("two claims racing for one attempt: exactly one wins", async () => {
   });
 });
 
-Deno.test("an attempt needs a current member, malformed input never reaches the database, and a newer attempt supersedes the member's older one", async () => {
+test("an attempt needs a current member, malformed input never reaches the database, and a newer attempt supersedes the member's older one", async () => {
   await withFixture(async (f) => {
     const k = await attemptKey();
     const rows = async () =>
@@ -1335,7 +1336,7 @@ Deno.test("an attempt needs a current member, malformed input never reaches the 
   });
 });
 
-Deno.test("complete and fail act only on a claimed attempt, and a failure code is one of a fixed few", async () => {
+test("complete and fail act only on a claimed attempt, and a failure code is one of a fixed few", async () => {
   await withFixture(async (f) => {
     const k = await attemptKey();
     const finish = (id: string) =>
@@ -1391,7 +1392,7 @@ Deno.test("complete and fail act only on a claimed attempt, and a failure code i
   });
 });
 
-Deno.test("a nonce that cannot be read back fails the attempt closed", async () => {
+test("a nonce that cannot be read back fails the attempt closed", async () => {
   await withFixture(async (f) => {
     const writer = await attemptKey();
     const reader = await attemptKey(); // other key material under the same key id
@@ -1425,7 +1426,7 @@ Deno.test("a nonce that cannot be read back fails the attempt closed", async () 
   });
 });
 
-Deno.test("two attempts cannot share a state, whatever wrote them", async () => {
+test("two attempts cannot share a state, whatever wrote them", async () => {
   await withFixture(async (f) => {
     const k = await attemptKey();
     const { result } = await startAttempt(f, k);
@@ -1454,7 +1455,7 @@ Deno.test("two attempts cannot share a state, whatever wrote them", async () => 
   });
 });
 
-Deno.test("the application role may move an attempt through its lifecycle and may change nothing it was bound to", async () => {
+test("the application role may move an attempt through its lifecycle and may change nothing it was bound to", async () => {
   await withFixture(async (f) => {
     const k = await attemptKey();
     const { result } = await startAttempt(f, k);
@@ -1509,7 +1510,7 @@ Deno.test("the application role may move an attempt through its lifecycle and ma
   });
 });
 
-Deno.test("removing a member removes the attempts they started", async () => {
+test("removing a member removes the attempts they started", async () => {
   await withFixture(async (f) => {
     const k = await attemptKey();
     const { result } = await startAttempt(f, k, {
@@ -1534,7 +1535,7 @@ Deno.test("removing a member removes the attempts they started", async () => {
 // else, even when creates race; each of the four conditions in that update is
 // the boundary of a tenant or of another live attempt.
 
-Deno.test("concurrent attempts from one member for one workspace leave exactly one pending", async () => {
+test("concurrent attempts from one member for one workspace leave exactly one pending", async () => {
   await withFixture(async (f) => {
     const k = await attemptKey();
     const binding = attemptBinding();
@@ -1552,7 +1553,7 @@ Deno.test("concurrent attempts from one member for one workspace leave exactly o
   });
 });
 
-Deno.test("a newer attempt supersedes only the same member's pending attempt for the same app and workspace in the same organization", async () => {
+test("a newer attempt supersedes only the same member's pending attempt for the same app and workspace in the same organization", async () => {
   await withFixture(async (f) => {
     const k = await attemptKey();
     const base = attemptBinding();

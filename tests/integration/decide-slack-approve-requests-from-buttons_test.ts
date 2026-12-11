@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import { Hono } from "hono";
 import { cleanupAuthFixture } from "../helpers/auth.ts";
 import { problemResponse } from "../../packages/contracts/src/http.ts";
@@ -395,7 +396,7 @@ async function worldIn(o: Awaited<ReturnType<typeof open>>) {
 
 type Ephemeral = { channel: string; user: string; text: string };
 
-Deno.test("a press with a missing, wrong or old signature is refused and decides nothing", async () => {
+test("a press with a missing, wrong or old signature is refused and decides nothing", async () => {
   const w = await world();
   try {
     assert((await w.link(w.recipientId, RECIPIENT)).ok);
@@ -432,7 +433,7 @@ for (
     ],
   ] as const
 ) {
-  Deno.test(title, async () => {
+  test(title, async () => {
     const w = await world();
     const owner = [w.f.organizationId];
     try {
@@ -478,7 +479,7 @@ for (
   });
 }
 
-Deno.test("an unlinked Slack user gets the not-linked note and nothing is decided", async () => {
+test("an unlinked Slack user gets the not-linked note and nothing is decided", async () => {
   const w = await world();
   try {
     const asked = await w.ask();
@@ -513,7 +514,7 @@ Deno.test("an unlinked Slack user gets the not-linked note and nothing is decide
   }
 });
 
-Deno.test("a linked member the approval is not addressed to gets the no-permission note", async () => {
+test("a linked member the approval is not addressed to gets the no-permission note", async () => {
   const w = await world();
   try {
     assert((await w.link(w.strangerId, STRANGER)).ok);
@@ -537,7 +538,7 @@ Deno.test("a linked member the approval is not addressed to gets the no-permissi
   }
 });
 
-Deno.test("Approve decides the request once as the linked person and rewrites the DM without buttons", async () => {
+test("Approve decides the request once as the linked person and rewrites the DM without buttons", async () => {
   const w = await world();
   try {
     assert((await w.link(w.recipientId, RECIPIENT)).ok);
@@ -584,7 +585,7 @@ Deno.test("Approve decides the request once as the linked person and rewrites th
   }
 });
 
-Deno.test("Reject decides the request once and a second press is told it is already decided", async () => {
+test("Reject decides the request once and a second press is told it is already decided", async () => {
   const w = await world();
   try {
     assert((await w.link(w.recipientId, RECIPIENT)).ok);
@@ -622,7 +623,7 @@ Deno.test("Reject decides the request once and a second press is told it is alre
   }
 });
 
-Deno.test("when one of several approvers decides, another member's press names the first", async () => {
+test("when one of several approvers decides, another member's press names the first", async () => {
   const w = await world();
   try {
     assert((await w.link(w.recipientId, RECIPIENT)).ok);
@@ -660,7 +661,7 @@ Deno.test("when one of several approvers decides, another member's press names t
   }
 });
 
-Deno.test("a press signed for this workspace cannot decide a request of another organization", async () => {
+test("a press signed for this workspace cannot decide a request of another organization", async () => {
   const w = await world();
   try {
     assert((await w.link(w.recipientId, RECIPIENT)).ok);
@@ -687,7 +688,7 @@ Deno.test("a press signed for this workspace cannot decide a request of another 
   }
 });
 
-Deno.test("a press after the connection is turned off or removed is refused and decides nothing", async () => {
+test("a press after the connection is turned off or removed is refused and decides nothing", async () => {
   for (const change of ["off", "remove"] as const) {
     const w = await world();
     try {
@@ -709,7 +710,7 @@ Deno.test("a press after the connection is turned off or removed is refused and 
   }
 });
 
-Deno.test("a viewer asked to approve decides from Slack through the approve grant, as on the web", async () => {
+test("a viewer asked to approve decides from Slack through the approve grant, as on the web", async () => {
   const w = await world();
   try {
     assert((await w.link(w.viewerId, VIEWER)).ok);
@@ -731,7 +732,7 @@ Deno.test("a viewer asked to approve decides from Slack through the approve gran
   }
 });
 
-Deno.test("a viewer not asked to approve still gets the no-permission note", async () => {
+test("a viewer not asked to approve still gets the no-permission note", async () => {
   const w = await world();
   try {
     assert((await w.link(w.viewerId, VIEWER)).ok);
@@ -759,7 +760,7 @@ Deno.test("a viewer not asked to approve still gets the no-permission note", asy
   }
 });
 
-Deno.test("a person's team turn in Slack offers Take your turn and Reject, and an Approve press decides nothing", async () => {
+test("a person's team turn in Slack offers Take your turn and Reject, and an Approve press decides nothing", async () => {
   const w = await world();
   try {
     assert((await w.link(w.recipientId, RECIPIENT)).ok);

@@ -1,4 +1,5 @@
-import { assert, assertEquals, assertMatch } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals, assertMatch } from "../helpers/assert.ts";
 import { authTestOrigin } from "../helpers/auth.ts";
 import {
   type InstallationFixture,
@@ -88,7 +89,7 @@ function me(f: InstallationFixture, cookie: string): Promise<Response> {
   ));
 }
 
-Deno.test("the desktop window gets a browser session for the same person and lands on the asked page", async () => {
+test("the desktop window gets a browser session for the same person and lands on the asked page", async () => {
   await withFixture(async (f) => {
     const desktop = await signInDesktop(f, f.developerCookie);
     const issued = await codeFor(f, desktop.credential, "/projects?tab=open");
@@ -146,7 +147,7 @@ Deno.test("the desktop window gets a browser session for the same person and lan
   });
 });
 
-Deno.test("a replayed code is refused and ends the browser session the first visit opened", async () => {
+test("a replayed code is refused and ends the browser session the first visit opened", async () => {
   await withFixture(async (f) => {
     const desktop = await signInDesktop(f, f.developerCookie);
     const { code } = await codeFor(f, desktop.credential);
@@ -165,7 +166,7 @@ Deno.test("a replayed code is refused and ends the browser session the first vis
   });
 });
 
-Deno.test("an expired code is spent and refused with no session set", async () => {
+test("an expired code is spent and refused with no session set", async () => {
   await withFixture(async (f) => {
     const desktop = await signInDesktop(f, f.developerCookie);
     const { code } = await codeFor(f, desktop.credential);
@@ -186,7 +187,7 @@ Deno.test("an expired code is spent and refused with no session set", async () =
   });
 });
 
-Deno.test("a code whose desktop sign-in has ended opens nothing", async () => {
+test("a code whose desktop sign-in has ended opens nothing", async () => {
   await withFixture(async (f) => {
     const desktop = await signInDesktop(f, f.developerCookie);
     const { code } = await codeFor(f, desktop.credential);
@@ -199,7 +200,7 @@ Deno.test("a code whose desktop sign-in has ended opens nothing", async () => {
   });
 });
 
-Deno.test("a cross-site or same-site navigation is refused and leaves the code unspent", async () => {
+test("a cross-site or same-site navigation is refused and leaves the code unspent", async () => {
   await withFixture(async (f) => {
     const desktop = await signInDesktop(f, f.developerCookie);
     const { code } = await codeFor(f, desktop.credential);
@@ -215,7 +216,7 @@ Deno.test("a cross-site or same-site navigation is refused and leaves the code u
   });
 });
 
-Deno.test("only the desktop app's sign-in can ask for a code", async () => {
+test("only the desktop app's sign-in can ask for a code", async () => {
   await withFixture(async (f) => {
     const browser = await f.app.fetch(
       new Request(`${authTestOrigin}/v1/desktop-handoffs`, {
@@ -240,7 +241,7 @@ Deno.test("only the desktop app's sign-in can ask for a code", async () => {
   });
 });
 
-Deno.test("a return path that leaves the origin, or loops into the handoff, is refused", async () => {
+test("a return path that leaves the origin, or loops into the handoff, is refused", async () => {
   await withFixture(async (f) => {
     const desktop = await signInDesktop(f, f.developerCookie);
     for (
@@ -261,7 +262,7 @@ Deno.test("a return path that leaves the origin, or loops into the handoff, is r
   });
 });
 
-Deno.test("each person's code opens a session for that person only", async () => {
+test("each person's code opens a session for that person only", async () => {
   await withFixture(async (f) => {
     const developer = await signInDesktop(f, f.developerCookie);
     const admin = await signInDesktop(f, f.adminCookie);
@@ -277,7 +278,7 @@ Deno.test("each person's code opens a session for that person only", async () =>
   });
 });
 
-Deno.test("signing the desktop app out ends the browser sessions it handed off", async () => {
+test("signing the desktop app out ends the browser sessions it handed off", async () => {
   await withFixture(async (f) => {
     const desktop = await signInDesktop(f, f.developerCookie);
     const cookie = cookieOf(
@@ -300,7 +301,7 @@ Deno.test("signing the desktop app out ends the browser sessions it handed off",
   });
 });
 
-Deno.test("revoking the Bakery app from the sessions list ends its window sessions too", async () => {
+test("revoking the Bakery app from the sessions list ends its window sessions too", async () => {
   await withFixture(async (f) => {
     const desktop = await signInDesktop(f, f.developerCookie);
     const cookie = cookieOf(
@@ -323,7 +324,7 @@ Deno.test("revoking the Bakery app from the sessions list ends its window sessio
   });
 });
 
-Deno.test("a handed-off session never outlives the desktop sign-in it came from", async () => {
+test("a handed-off session never outlives the desktop sign-in it came from", async () => {
   await withFixture(async (f) => {
     const desktop = await signInDesktop(f, f.developerCookie);
     // Asking for a code renews the desktop sign-in, so shorten it after.
@@ -349,7 +350,7 @@ Deno.test("a handed-off session never outlives the desktop sign-in it came from"
     assert(rows.rows[0].browser.getTime() <= rows.rows[0].desktop.getTime());
   });
 });
-Deno.test("signing out other sessions from the person's browser ends the app and its window sessions", async () => {
+test("signing out other sessions from the person's browser ends the app and its window sessions", async () => {
   await withFixture(async (f) => {
     const desktop = await signInDesktop(f, f.developerCookie);
     const cookie = cookieOf(
@@ -376,7 +377,7 @@ Deno.test("signing out other sessions from the person's browser ends the app and
   });
 });
 
-Deno.test("sign out other sessions asked from a window keeps that window", async () => {
+test("sign out other sessions asked from a window keeps that window", async () => {
   await withFixture(async (f) => {
     const desktop = await signInDesktop(f, f.developerCookie);
     const cookie = cookieOf(
@@ -401,7 +402,7 @@ Deno.test("sign out other sessions asked from a window keeps that window", async
   });
 });
 
-Deno.test("a replayed desktop sign-in code ends the window sessions it handed off", async () => {
+test("a replayed desktop sign-in code ends the window sessions it handed off", async () => {
   await withFixture(async (f) => {
     const desktop = await signInDesktop(f, f.developerCookie);
     const cookie = cookieOf(

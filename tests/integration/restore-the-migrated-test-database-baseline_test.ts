@@ -1,4 +1,5 @@
-import { assertEquals, assertNotEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals, assertNotEquals } from "../helpers/assert.ts";
 import {
   readTestDatabaseConfig,
   readTestDatabaseResetOptions,
@@ -63,7 +64,7 @@ async function stateOf(owner: ReturnType<typeof openDatabase>) {
   };
 }
 
-Deno.test(
+test(
   "restoring the migrated baseline returns rows, seeds and sequences to the migrated state",
   async () => {
     await withDatabase(async (owner, ownerPg) => {
@@ -110,7 +111,7 @@ Deno.test(
   },
 );
 
-Deno.test(
+test(
   "a changed migration ledger refuses the baseline and the database is rebuilt",
   async () => {
     await withDatabase(async (owner, ownerPg) => {
@@ -132,7 +133,7 @@ Deno.test(
   },
 );
 
-Deno.test(
+test(
   "a table the baseline does not know refuses it and the database is rebuilt",
   async () => {
     await withDatabase(async (owner, ownerPg) => {
@@ -151,7 +152,7 @@ Deno.test(
   },
 );
 
-Deno.test(
+test(
   "a baseline captured for other migrations than the code carries is refused and rebuilt",
   async () => {
     const extra = [{
@@ -196,7 +197,7 @@ Deno.test(
   },
 );
 
-Deno.test(
+test(
   "a baseline captured before the code digest existed is refused and rebuilt",
   async () => {
     await withDatabase(async (owner, ownerPg) => {
@@ -222,7 +223,7 @@ Deno.test(
   },
 );
 
-Deno.test("a full reset drops the baseline so it can never outlive a rebuild", async () => {
+test("a full reset drops the baseline so it can never outlive a rebuild", async () => {
   await withDatabase(async (owner, ownerPg) => {
     await resetToMigratedBaseline(owner, ownerPg, resetOptions);
     await resetTestDatabase(owner, resetOptions);

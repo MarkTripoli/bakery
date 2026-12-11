@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import { request as httpRequest } from "node:http";
 import type { request as httpsRequest } from "node:https";
 import {
@@ -65,7 +66,7 @@ const vettedLoopback = (dialed: string[]) =>
   } else callback(null, "127.0.0.1", 4);
 };
 
-Deno.test("a pinned send keeps the path, query, Host, headers and body, and dials only the lookup's address", async () => {
+test("a pinned send keeps the path, query, Host, headers and body, and dials only the lookup's address", async () => {
   const hook = receiver(() => "ok");
   const dialed: string[] = [];
   try {
@@ -104,7 +105,7 @@ Deno.test("a pinned send keeps the path, query, Host, headers and body, and dial
   }
 });
 
-Deno.test("the OTLP test send reaches /v1/traces through the pinned fetch", async () => {
+test("the OTLP test send reaches /v1/traces through the pinned fetch", async () => {
   const hook = receiver(() => "{}");
   const dialed: string[] = [];
   try {
@@ -132,7 +133,7 @@ Deno.test("the OTLP test send reaches /v1/traces through the pinned fetch", asyn
   }
 });
 
-Deno.test("a long answer is cut at the cap and the send still succeeds", async () => {
+test("a long answer is cut at the cap and the send still succeeds", async () => {
   const hook = receiver(() => "x".repeat(200_000));
   try {
     const pinned = createPinnedFetch({

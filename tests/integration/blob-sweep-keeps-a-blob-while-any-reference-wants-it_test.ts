@@ -1,4 +1,5 @@
-import { assert, assertEquals, assertNotEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals, assertNotEquals } from "../helpers/assert.ts";
 import { withWorkerFixture } from "../helpers/worker-execution/scenarios.ts";
 import type { WorkerFixture } from "../helpers/worker-execution.ts";
 import { sha256Bytes } from "../../apps/server/src/modules/knowledge/bytes.ts";
@@ -433,7 +434,7 @@ async function objectPresent(scene: Scene, uploaded: Uploaded) {
   ) !== null;
 }
 
-Deno.test("every registered blob reference kind has a sweep case", () => {
+test("every registered blob reference kind has a sweep case", () => {
   const covered = new Set(references.flatMap((reference) => reference.kinds));
   for (const kind of blobReferenceKinds) {
     assert(covered.has(kind.kind), `no sweep case for ${kind.kind}`);
@@ -441,7 +442,7 @@ Deno.test("every registered blob reference kind has a sweep case", () => {
 });
 
 for (const reference of references) {
-  Deno.test(`the blob sweep and ${reference.name}`, async () => {
+  test(`the blob sweep and ${reference.name}`, async () => {
     const root = await Deno.makeTempDir();
     const store = new SkillFileStore(root);
     await store.initialize();

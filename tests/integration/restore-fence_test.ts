@@ -1,4 +1,5 @@
-import { assert, assertEquals, assertRejects } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals, assertRejects } from "../helpers/assert.ts";
 import { StandardError } from "../../packages/contracts/src/http.ts";
 import { applyRestoreFence } from "../../apps/server/src/modules/backups/restore-fence.ts";
 import {
@@ -86,7 +87,7 @@ const claimBody = (workerHostId: string) => {
   };
 };
 
-Deno.test("the fence quarantines a real claimed attempt, moves the job's fence and revokes the worker; the old holder is refused", () =>
+test("the fence quarantines a real claimed attempt, moves the job's fence and revokes the worker; the old holder is refused", () =>
   withFixture(async (fixture) => {
     const worker = await registeredWorker(fixture, {
       name: "restore-fence-holder",
@@ -174,7 +175,7 @@ Deno.test("the fence quarantines a real claimed attempt, moves the job's fence a
     );
   }));
 
-Deno.test("the fence holds prepared and submitted effects and leaves settled and already-uncertain ones alone", () =>
+test("the fence holds prepared and submitted effects and leaves settled and already-uncertain ones alone", () =>
   withFixture(async (fixture) => {
     const org = fixture.organizationId;
     const prepared = await seedEffect(
@@ -241,7 +242,7 @@ Deno.test("the fence holds prepared and submitted effects and leaves settled and
     assert(!evidence.includes("secret-target"), evidence);
   }));
 
-Deno.test("while the restore is held every guarded door refuses with a non-retryable 503, and it opens when the record is released", () =>
+test("while the restore is held every guarded door refuses with a non-retryable 503, and it opens when the record is released", () =>
   withFixture(async (fixture) => {
     // A worker registered before the restore is revoked by it; a new one enrols
     // after, as an operator would, and finds the door shut.
@@ -312,7 +313,7 @@ Deno.test("while the restore is held every guarded door refuses with a non-retry
     await claimed.body?.cancel();
   }));
 
-Deno.test("the fence is one transaction: if anything fails after it ran, nothing changed and no record exists", () =>
+test("the fence is one transaction: if anything fails after it ran, nothing changed and no record exists", () =>
   withFixture(async (fixture) => {
     const effect = await seedEffect(
       fixture.pgDatabase,
@@ -369,7 +370,7 @@ Deno.test("the fence is one transaction: if anything fails after it ran, nothing
     );
   }));
 
-Deno.test("the restore is audited with counts and the set's name only", () =>
+test("the restore is audited with counts and the set's name only", () =>
   withFixture(async (fixture) => {
     await seedEffect(
       fixture.pgDatabase,

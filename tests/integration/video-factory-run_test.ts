@@ -1,4 +1,9 @@
-import { assert, assertEquals, assertStringIncludes } from "@std/assert";
+import { test } from "node:test";
+import {
+  assert,
+  assertEquals,
+  assertStringIncludes,
+} from "../helpers/assert.ts";
 import { WorkerApiClient } from "../../apps/worker/src/client.ts";
 import { executeTaskBrief } from "../../apps/worker/src/task-brief.ts";
 import {
@@ -536,7 +541,7 @@ async function toolReservations(fixture: WorkerFixture, runId: string) {
   )).rows.map((row) => row.reserved);
 }
 
-Deno.test("a video run makes one clip per scene, records each call's cost cap and publishes a probed video (#442)", () =>
+test("a video run makes one clip per scene, records each call's cost cap and publishes a probed video (#442)", () =>
   withWorkerFixture(async (fixture) => {
     const media = mediaStandIn();
     try {
@@ -583,7 +588,7 @@ Deno.test("a video run makes one clip per scene, records each call's cost cap an
     }
   }, { env: presetBudgetEnv }));
 
-Deno.test("a storyboard with no numbered scene headings fails its step with the reason and makes no clip (#442)", () =>
+test("a storyboard with no numbered scene headings fails its step with the reason and makes no clip (#442)", () =>
   withWorkerFixture(async (fixture) => {
     const media = mediaStandIn();
     try {
@@ -619,7 +624,7 @@ Deno.test("a storyboard with no numbered scene headings fails its step with the 
     }
   }, { env: presetBudgetEnv }));
 
-Deno.test("a clip the provider refuses fails its scene with the provider's own words (#442)", () =>
+test("a clip the provider refuses fails its scene with the provider's own words (#442)", () =>
   withWorkerFixture(async (fixture) => {
     const media = mediaStandIn({ MEDIA_FAIL_CLIP: "2" });
     try {
@@ -661,7 +666,7 @@ Deno.test("a clip the provider refuses fails its scene with the provider's own w
     }
   }, { env: presetBudgetEnv }));
 
-Deno.test("one failed scene is tried again, the other scenes keep their clips and the run finishes (#78)", () =>
+test("one failed scene is tried again, the other scenes keep their clips and the run finishes (#78)", () =>
   withWorkerFixture(async (fixture) => {
     const refusing = mediaStandIn({ MEDIA_FAIL_CLIP: "2" });
     const working = mediaStandIn();
@@ -729,7 +734,7 @@ Deno.test("one failed scene is tried again, the other scenes keep their clips an
     }
   }, { env: presetBudgetEnv }));
 
-Deno.test("a failed storyboard job is tried again, a new job runs and the run finishes (#78)", () =>
+test("a failed storyboard job is tried again, a new job runs and the run finishes (#78)", () =>
   withWorkerFixture(async (fixture) => {
     const media = mediaStandIn();
     try {
@@ -791,7 +796,7 @@ Deno.test("a failed storyboard job is tried again, a new job runs and the run fi
     }
   }, { env: presetBudgetEnv }));
 
-Deno.test("a step that did not fail cannot be tried again and the refusal names why (#78)", () =>
+test("a step that did not fail cannot be tried again and the refusal names why (#78)", () =>
   withWorkerFixture(async (fixture) => {
     const media = mediaStandIn();
     try {
@@ -819,7 +824,7 @@ Deno.test("a step that did not fail cannot be tried again and the refusal names 
     }
   }, { env: presetBudgetEnv }));
 
-Deno.test("a clip the provider refuses with a reported cost is charged that cost (#442)", () =>
+test("a clip the provider refuses with a reported cost is charged that cost (#442)", () =>
   withWorkerFixture(async (fixture) => {
     const media = mediaStandIn({
       MEDIA_FAIL_CLIP: "2",
@@ -846,7 +851,7 @@ Deno.test("a clip the provider refuses with a reported cost is charged that cost
     }
   }, { env: presetBudgetEnv }));
 
-Deno.test("a clip refused before it was sent, on a stale classification, charges nothing (#442)", () =>
+test("a clip refused before it was sent, on a stale classification, charges nothing (#442)", () =>
   withWorkerFixture(async (fixture) => {
     const media = mediaStandIn();
     try {
@@ -882,7 +887,7 @@ Deno.test("a clip refused before it was sent, on a stale classification, charges
     }
   }, { env: presetBudgetEnv }));
 
-Deno.test("a clip sent before its classification changed mid-render is still charged (#442)", () =>
+test("a clip sent before its classification changed mid-render is still charged (#442)", () =>
   withWorkerFixture(async (fixture) => {
     const media = mediaStandIn();
     try {
@@ -928,7 +933,7 @@ Deno.test("a clip sent before its classification changed mid-render is still cha
     }
   }, { env: presetBudgetEnv }));
 
-Deno.test("a voiceover reclassified as a read on a revoked credential is never sent and charges nothing (#442)", () =>
+test("a voiceover reclassified as a read on a revoked credential is never sent and charges nothing (#442)", () =>
   withWorkerFixture(async (fixture) => {
     const media = mediaStandIn();
     try {
@@ -978,7 +983,7 @@ Deno.test("a voiceover reclassified as a read on a revoked credential is never s
     }
   }, { env: presetBudgetEnv }));
 
-Deno.test("a credential revoked before the first clip sends nothing, charges nothing and says so (#442)", () =>
+test("a credential revoked before the first clip sends nothing, charges nothing and says so (#442)", () =>
   withWorkerFixture(async (fixture) => {
     const media = mediaStandIn();
     try {
@@ -1021,7 +1026,7 @@ async function cutRow(fixture: WorkerFixture, taskId: string) {
   )).rows;
 }
 
-Deno.test("a 200 KB cut returned inline lands as the cut's version with its bytes and digest (#442)", () =>
+test("a 200 KB cut returned inline lands as the cut's version with its bytes and digest (#442)", () =>
   withWorkerFixture(async (fixture) => {
     const media = mediaStandIn({ MEDIA_RENDER_PAD_BYTES: String(200 * 1024) });
     try {
@@ -1052,7 +1057,7 @@ Deno.test("a 200 KB cut returned inline lands as the cut's version with its byte
     }
   }, { env: presetBudgetEnv }));
 
-Deno.test("a cut over the inline ceiling is returned by link, fetched and stored with its digest (#442)", () =>
+test("a cut over the inline ceiling is returned by link, fetched and stored with its digest (#442)", () =>
   withWorkerFixture(async (fixture) => {
     const link = "https://media.example.com/cuts/latest.mp4";
     const media = mediaStandIn({
@@ -1100,7 +1105,7 @@ Deno.test("a cut over the inline ceiling is returned by link, fetched and stored
     }
   }, { env: presetBudgetEnv }));
 
-Deno.test("a linked cut over the fetch ceiling fails the render by name and saves nothing (#442)", () =>
+test("a linked cut over the fetch ceiling fails the render by name and saves nothing (#442)", () =>
   withWorkerFixture(async (fixture) => {
     const media = mediaStandIn({
       MEDIA_RENDER_PAD_BYTES: String(64 * 1024),
@@ -1136,7 +1141,7 @@ Deno.test("a linked cut over the fetch ceiling fails the render by name and save
     }
   }, { env: presetBudgetEnv }));
 
-Deno.test("request changes sends the cut to an editor, renders a new version and publishes it once approved (#442)", () =>
+test("request changes sends the cut to an editor, renders a new version and publishes it once approved (#442)", () =>
   withWorkerFixture(async (fixture) => {
     const media = mediaStandIn();
     try {
@@ -1229,7 +1234,7 @@ Deno.test("request changes sends the cut to an editor, renders a new version and
     }
   }, { env: presetBudgetEnv }));
 
-Deno.test("a video run whose budget is below the media calls' worst case is refused before it starts (#442)", () =>
+test("a video run whose budget is below the media calls' worst case is refused before it starts (#442)", () =>
   withWorkerFixture(async (fixture) => {
     await registerMediaConnection(fixture);
     const taskId = await videoWorld(fixture);
@@ -1249,7 +1254,7 @@ Deno.test("a video run whose budget is below the media calls' worst case is refu
     );
   }, { env: presetBudgetEnv }));
 
-Deno.test("each re-cut renders anew under its own key, so two re-cuts make two new versions (#442)", () =>
+test("each re-cut renders anew under its own key, so two re-cuts make two new versions (#442)", () =>
   withWorkerFixture(async (fixture) => {
     const media = mediaStandIn();
     try {
@@ -1347,7 +1352,7 @@ async function probeTick(fixture: WorkerFixture, durationMs: number) {
   }
 }
 
-Deno.test("a cut the probe refuses fails the render with the probe's reason and is never published (#442)", () =>
+test("a cut the probe refuses fails the render with the probe's reason and is never published (#442)", () =>
   withWorkerFixture(async (fixture) => {
     const media = mediaStandIn();
     try {
@@ -1397,7 +1402,7 @@ Deno.test("a cut the probe refuses fails the render with the probe's reason and 
     }
   }, { env: presetBudgetEnv }));
 
-Deno.test("a video preset stays pinned to its first media connection and a swap is refused by name (#442)", () =>
+test("a video preset stays pinned to its first media connection and a swap is refused by name (#442)", () =>
   withWorkerFixture(async (fixture) => {
     const first = await registerMediaConnection(fixture);
     const taskId = await videoWorld(fixture);
@@ -1427,7 +1432,7 @@ Deno.test("a video preset stays pinned to its first media connection and a swap 
     );
   }, { env: presetBudgetEnv }));
 
-Deno.test("a video run names its media connection when two offer the tools and a foreign or short one is refused (#442)", () =>
+test("a video run names its media connection when two offer the tools and a foreign or short one is refused (#442)", () =>
   withWorkerFixture(async (fixture) => {
     const first = await registerMediaConnection(fixture);
     const second = await registerMediaConnection(fixture);
@@ -1465,7 +1470,7 @@ Deno.test("a video run names its media connection when two offer the tools and a
     assertEquals(bound.rows.map((row) => row.connection_id), [second]);
   }, { env: presetBudgetEnv }));
 
-Deno.test("the video preset read lists the connections that can make it, counts the short ones and names the tools (#442)", () =>
+test("the video preset read lists the connections that can make it, counts the short ones and names the tools (#442)", () =>
   withWorkerFixture(async (fixture) => {
     const first = await registerMediaConnection(fixture);
     const second = await registerMediaConnection(fixture);
@@ -1510,7 +1515,7 @@ Deno.test("the video preset read lists the connections that can make it, counts 
     assertEquals(content?.availability?.media, undefined);
   }, { env: presetBudgetEnv }));
 
-Deno.test("the video read shows spend against the cap, the six stages, each scene and every cut (#442)", () =>
+test("the video read shows spend against the cap, the six stages, each scene and every cut (#442)", () =>
   withWorkerFixture(async (fixture) => {
     const media = mediaStandIn();
     try {
@@ -1665,7 +1670,7 @@ Deno.test("the video read shows spend against the cap, the six stages, each scen
     }
   }, { env: presetBudgetEnv }));
 
-Deno.test("the video read is not found to another organization and to a non-member (#442)", () =>
+test("the video read is not found to another organization and to a non-member (#442)", () =>
   withWorkerFixture(async (fixture) => {
     await registerMediaConnection(fixture);
     const taskId = await videoWorld(fixture);

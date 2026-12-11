@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import { Hono } from "hono";
 import { cleanupAuthFixture } from "../helpers/auth.ts";
 import { problemResponse } from "../../packages/contracts/src/http.ts";
@@ -324,7 +325,7 @@ async function worldIn(o: Awaited<ReturnType<typeof open>>) {
   };
 }
 
-Deno.test("the asked person answers with an option and gets one confirmation", async () => {
+test("the asked person answers with an option and gets one confirmation", async () => {
   const w = await world();
   try {
     assert((await w.link(w.recipientId, RECIPIENT)).ok);
@@ -345,7 +346,7 @@ Deno.test("the asked person answers with an option and gets one confirmation", a
   }
 });
 
-Deno.test("a second press on an answered question is told who already answered", async () => {
+test("a second press on an answered question is told who already answered", async () => {
   const w = await world();
   try {
     assert((await w.link(w.recipientId, RECIPIENT)).ok);
@@ -365,7 +366,7 @@ Deno.test("a second press on an answered question is told who already answered",
   }
 });
 
-Deno.test("a press carrying an old question version is stale and changes nothing", async () => {
+test("a press carrying an old question version is stale and changes nothing", async () => {
   const w = await world();
   try {
     assert((await w.link(w.recipientId, RECIPIENT)).ok);
@@ -383,7 +384,7 @@ Deno.test("a press carrying an old question version is stale and changes nothing
   }
 });
 
-Deno.test("a press on an expired question gets the expired notice", async () => {
+test("a press on an expired question gets the expired notice", async () => {
   const w = await world();
   try {
     assert((await w.link(w.recipientId, RECIPIENT)).ok);
@@ -396,7 +397,7 @@ Deno.test("a press on an expired question gets the expired notice", async () => 
   }
 });
 
-Deno.test("a linked member outside the question's audience is told it is not theirs", async () => {
+test("a linked member outside the question's audience is told it is not theirs", async () => {
   const w = await world();
   try {
     assert((await w.link(w.strangerId, STRANGER)).ok);
@@ -411,7 +412,7 @@ Deno.test("a linked member outside the question's audience is told it is not the
   }
 });
 
-Deno.test("an unlinked Slack user gets the link-your-account button and nothing is answered", async () => {
+test("an unlinked Slack user gets the link-your-account button and nothing is answered", async () => {
   const w = await world();
   try {
     const questionId = await w.ask();
@@ -434,7 +435,7 @@ Deno.test("an unlinked Slack user gets the link-your-account button and nothing 
   }
 });
 
-Deno.test("Stop from an allowed person cancels the turn at its current version", async () => {
+test("Stop from an allowed person cancels the turn at its current version", async () => {
   const w = await world();
   try {
     assert((await w.link(w.recipientId, RECIPIENT)).ok);
@@ -447,7 +448,7 @@ Deno.test("Stop from an allowed person cancels the turn at its current version",
   }
 });
 
-Deno.test("Stop carrying an old turn version is stale and leaves the turn running", async () => {
+test("Stop carrying an old turn version is stale and leaves the turn running", async () => {
   const w = await world();
   try {
     assert((await w.link(w.recipientId, RECIPIENT)).ok);
@@ -464,7 +465,7 @@ Deno.test("Stop carrying an old turn version is stale and leaves the turn runnin
   }
 });
 
-Deno.test("Stop from a linked member without the stop permission is refused and the turn stays queued", async () => {
+test("Stop from a linked member without the stop permission is refused and the turn stays queued", async () => {
   const w = await world();
   try {
     assert((await w.link(w.viewerId, VIEWER)).ok);
@@ -479,7 +480,7 @@ Deno.test("Stop from a linked member without the stop permission is refused and 
   }
 });
 
-Deno.test("a press on a question id that does not exist is told it is not theirs", async () => {
+test("a press on a question id that does not exist is told it is not theirs", async () => {
   const w = await world();
   try {
     assert((await w.link(w.recipientId, RECIPIENT)).ok);
@@ -494,7 +495,7 @@ Deno.test("a press on a question id that does not exist is told it is not theirs
   }
 });
 
-Deno.test("a press naming an option the question does not have is stale and answers nothing", async () => {
+test("a press naming an option the question does not have is stale and answers nothing", async () => {
   const w = await world();
   try {
     assert((await w.link(w.recipientId, RECIPIENT)).ok);

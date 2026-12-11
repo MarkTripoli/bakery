@@ -1,4 +1,5 @@
-import { assert, assertEquals, assertRejects } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals, assertRejects } from "../helpers/assert.ts";
 import { StandardError } from "../../packages/contracts/src/http.ts";
 import { applyRestoreFence } from "../../apps/server/src/modules/backups/restore-fence.ts";
 import {
@@ -104,7 +105,7 @@ const audited = async (fixture: WorkerFixture, operation: string) =>
     [operation],
   )).rows;
 
-Deno.test("a pause closes the guarded doors until it is resumed, and says what waited", () =>
+test("a pause closes the guarded doors until it is resumed, and says what waited", () =>
   withFixture(async (fixture) => {
     const effect = await seedEffect(
       fixture.pgDatabase,
@@ -151,7 +152,7 @@ Deno.test("a pause closes the guarded doors until it is resumed, and says what w
     );
   }));
 
-Deno.test("resuming twice, or with nothing paused, changes nothing and writes no second audit row", () =>
+test("resuming twice, or with nothing paused, changes nothing and writes no second audit row", () =>
   withFixture(async (fixture) => {
     const idle = await resumeAfterUpdate(transact(fixture.pgDatabase));
     assertEquals(idle.released, false);
@@ -167,7 +168,7 @@ Deno.test("resuming twice, or with nothing paused, changes nothing and writes no
     assertEquals((await audited(fixture, UPDATE_RESUME_OPERATION)).length, 1);
   }));
 
-Deno.test("a restore hold refuses the pause before the switch is touched", () =>
+test("a restore hold refuses the pause before the switch is touched", () =>
   withFixture(async (fixture) => {
     await withPgTransaction(
       fixture.pgDatabase,
@@ -185,7 +186,7 @@ Deno.test("a restore hold refuses the pause before the switch is touched", () =>
     assertEquals(await switchRow(fixture), undefined, "no switch was written");
   }));
 
-Deno.test("a backup holding the switch refuses the pause, and a resume leaves that backup's hold alone", () =>
+test("a backup holding the switch refuses the pause, and a resume leaves that backup's hold alone", () =>
   withFixture(async (fixture) => {
     await holdInstallation(fixture.pgDatabase, { state: "draining" });
     const refusal = await assertRejects(
@@ -203,7 +204,7 @@ Deno.test("a backup holding the switch refuses the pause, and a resume leaves th
     });
   }));
 
-Deno.test("work that does not go quiet in time gives the installation back and refuses with a timeout", () =>
+test("work that does not go quiet in time gives the installation back and refuses with a timeout", () =>
   withFixture(async (fixture) => {
     // A zero wait: the settle window has not passed on the first look.
     const refusal = await assertRejects(
@@ -219,7 +220,7 @@ Deno.test("work that does not go quiet in time gives the installation back and r
     assertEquals(await guard(fixture), "open");
   }));
 
-Deno.test("a pause whose lease lapsed leaves nothing stuck, and a second pause takes it again", () =>
+test("a pause whose lease lapsed leaves nothing stuck, and a second pause takes it again", () =>
   withFixture(async (fixture) => {
     await pauseForUpdate(transact(fixture.pgDatabase));
     await fixture.pgDatabase.query(
@@ -241,7 +242,7 @@ Deno.test("a pause whose lease lapsed leaves nothing stuck, and a second pause t
     assertEquals(again.state, "quiesced");
   }));
 
-Deno.test("the counts and the unsure list name kinds and counts only, never a target", () =>
+test("the counts and the unsure list name kinds and counts only, never a target", () =>
   withFixture(async (fixture) => {
     await seedEffect(
       fixture.pgDatabase,
@@ -337,7 +338,7 @@ async function pausedWithJob(fixture: WorkerFixture) {
   return job;
 }
 
-Deno.test("a rollback pause that cannot wait for a broken release to go quiet still fences its claims, keeps the pause and checkpoints", () =>
+test("a rollback pause that cannot wait for a broken release to go quiet still fences its claims, keeps the pause and checkpoints", () =>
   withFixture(async (fixture) => {
     const worker = await registeredWorker(fixture, {
       name: "rollback-fence-holder",
@@ -386,7 +387,7 @@ Deno.test("a rollback pause that cannot wait for a broken release to go quiet st
     assertEquals(await problemCode(response), "LEASE_FENCED");
   }));
 
-Deno.test("a rollback pause with no claimed work drains and says so in the result and the audit row", () =>
+test("a rollback pause with no claimed work drains and says so in the result and the audit row", () =>
   withFixture(async (fixture) => {
     const paused = await pauseForRollback(transact(fixture.pgDatabase));
     assertEquals(paused.state, "quiesced");
@@ -397,7 +398,7 @@ Deno.test("a rollback pause with no claimed work drains and says so in the resul
     assertEquals(audit.details.drained, true);
   }));
 
-Deno.test("a rollback pause that fails after taking the switch gives the installation back", () =>
+test("a rollback pause that fails after taking the switch gives the installation back", () =>
   withFixture(async (fixture) => {
     await assertRejects(
       () =>
@@ -411,7 +412,7 @@ Deno.test("a rollback pause that fails after taking the switch gives the install
     assertEquals(await guard(fixture), "open");
   }));
 
-Deno.test("a rollback pause holds an outside action the broken release had in flight", () =>
+test("a rollback pause holds an outside action the broken release had in flight", () =>
   withFixture(async (fixture) => {
     await seedEffect(
       fixture.pgDatabase,
@@ -432,7 +433,7 @@ Deno.test("a rollback pause holds an outside action the broken release had in fl
     assertEquals(await guard(fixture), "INSTALLATION_QUIESCED");
   }));
 
-Deno.test("a rollback pause is refused like an update's under a restore hold or a backup", () =>
+test("a rollback pause is refused like an update's under a restore hold or a backup", () =>
   withFixture(async (fixture) => {
     await holdInstallation(fixture.pgDatabase, { state: "draining" });
     const refusal = await assertRejects(
@@ -450,7 +451,7 @@ Deno.test("a rollback pause is refused like an update's under a restore hold or 
     });
   }));
 
-Deno.test("a pause fences a claim the old release still holds, so its holder is refused with LEASE_FENCED", () =>
+test("a pause fences a claim the old release still holds, so its holder is refused with LEASE_FENCED", () =>
   withFixture(async (fixture) => {
     const worker = await registeredWorker(fixture, {
       name: "update-fence-holder",
@@ -503,7 +504,7 @@ Deno.test("a pause fences a claim the old release still holds, so its holder is 
     assertEquals(await problemCode(response), "LEASE_FENCED");
   }));
 
-Deno.test("the checkpoint records each run's stage, flags, questions, approvals and consumed authority", () =>
+test("the checkpoint records each run's stage, flags, questions, approvals and consumed authority", () =>
   withFixture(async (fixture) => {
     const job = await seedEligibleJob(
       fixture.pgDatabase,
@@ -528,7 +529,7 @@ Deno.test("the checkpoint records each run's stage, flags, questions, approvals 
     assert(Array.isArray(checkpoint.snapshot.approvalIds));
   }));
 
-Deno.test("a resume with nothing moved releases the pause and marks the checkpoint resumed", () =>
+test("a resume with nothing moved releases the pause and marks the checkpoint resumed", () =>
   withFixture(async (fixture) => {
     await pausedWithJob(fixture);
     const resumed = await resumeAfterUpdate(transact(fixture.pgDatabase));
@@ -537,7 +538,7 @@ Deno.test("a resume with nothing moved releases the pause and marks the checkpoi
     assertEquals(await guard(fixture), "open");
   }));
 
-Deno.test("a run whose stage moved during the pause blocks the resume and keeps the pause", () =>
+test("a run whose stage moved during the pause blocks the resume and keeps the pause", () =>
   withFixture(async (fixture) => {
     const job = await pausedWithJob(fixture);
     await fixture.pgDatabase.query(
@@ -559,7 +560,7 @@ Deno.test("a run whose stage moved during the pause blocks the resume and keeps 
     );
   }));
 
-Deno.test("a new question, an answered question or a changed cancel flag blocks the resume", () =>
+test("a new question, an answered question or a changed cancel flag blocks the resume", () =>
   withFixture(async (fixture) => {
     const job = await pausedWithJob(fixture);
     await seedQuestion(fixture, job);
@@ -585,7 +586,7 @@ Deno.test("a new question, an answered question or a changed cancel flag blocks 
     assertEquals(await updatePaused(fixture.pgDatabase), true);
   }));
 
-Deno.test("a run's budget or a consumed approval that changed during the pause blocks the resume and keeps the pause", () =>
+test("a run's budget or a consumed approval that changed during the pause blocks the resume and keeps the pause", () =>
   withFixture(async (fixture) => {
     const job = await seedEligibleJob(
       fixture.pgDatabase,
@@ -638,7 +639,7 @@ Deno.test("a run's budget or a consumed approval that changed during the pause b
     assertEquals(await updatePaused(fixture.pgDatabase), true);
   }));
 
-Deno.test("an outside action that became uncertain during the pause blocks the resume with the uncertain code", () =>
+test("an outside action that became uncertain during the pause blocks the resume with the uncertain code", () =>
   withFixture(async (fixture) => {
     await pausedWithJob(fixture);
     await seedEffect(
@@ -675,7 +676,7 @@ async function claimAfterLapse(fixture: WorkerFixture, name: string) {
   );
 }
 
-Deno.test("a lapsed pause whose run moved refuses claims with the typed code and blocks the checkpoint", () =>
+test("a lapsed pause whose run moved refuses claims with the typed code and blocks the checkpoint", () =>
   withFixture(async (fixture) => {
     const job = await pausedWithJob(fixture);
     await fixture.pgDatabase.query(
@@ -706,7 +707,7 @@ Deno.test("a lapsed pause whose run moved refuses claims with the typed code and
     assertEquals(await guard(fixture), "open");
   }));
 
-Deno.test("a lapsed pause with nothing moved resumes cleanly on the next claim", () =>
+test("a lapsed pause with nothing moved resumes cleanly on the next claim", () =>
   withFixture(async (fixture) => {
     await pausedWithJob(fixture);
     await lapse(fixture);
@@ -801,7 +802,7 @@ async function reconcileConfirmed(fixture: WorkerFixture, id: string) {
   });
 }
 
-Deno.test("an outside action in flight on a fenced attempt is held the way a restore holds it, listed, and cannot be sent again", () =>
+test("an outside action in flight on a fenced attempt is held the way a restore holds it, listed, and cannot be sent again", () =>
   withFixture(async (fixture) => {
     const { effect } = await inFlightOnFencedAttempt(
       fixture,
@@ -848,7 +849,7 @@ Deno.test("an outside action in flight on a fenced attempt is held the way a res
     assertEquals(pause.details.effectsHeld, 1);
   }));
 
-Deno.test("a held outside action refuses every resume until it is reconciled, then the resume proceeds", () =>
+test("a held outside action refuses every resume until it is reconciled, then the resume proceeds", () =>
   withFixture(async (fixture) => {
     const { effect } = await inFlightOnFencedAttempt(
       fixture,
@@ -872,7 +873,7 @@ Deno.test("a held outside action refuses every resume until it is reconciled, th
     assertEquals(await guard(fixture), "open");
   }));
 
-Deno.test("a lapsed pause with a held outside action refuses claims and keeps the action held", () =>
+test("a lapsed pause with a held outside action refuses claims and keeps the action held", () =>
   withFixture(async (fixture) => {
     const { effect } = await inFlightOnFencedAttempt(
       fixture,
@@ -887,7 +888,7 @@ Deno.test("a lapsed pause with a held outside action refuses claims and keeps th
     assertEquals(await claimable(fixture, effect), false);
   }));
 
-Deno.test("going back with a held outside action keeps it held: the resume refuses, and a person letting work go neither sends nor forgets it", () =>
+test("going back with a held outside action keeps it held: the resume refuses, and a person letting work go neither sends nor forgets it", () =>
   withFixture(async (fixture) => {
     const { effect } = await inFlightOnFencedAttempt(
       fixture,
