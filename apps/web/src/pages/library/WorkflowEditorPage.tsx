@@ -2266,6 +2266,7 @@ export function WorkflowEditorPage(
         <UI.Inline gap="standard" data-ui-region="editor-work-surface">
           <UI.Stack gap="standard">
             <WorkflowDiagram
+              key={draft?.id ?? ""}
               workflowOf={seatCatalog.workflowOf}
               tree={showsSuggestion ? previewTree : tree}
               selectedId={reading ? null : selectedId}
