@@ -86,6 +86,25 @@ export type RequestOptionsJson = {
   readonly allowCredentials?: readonly DescriptorJson[];
 } & Readonly<Record<string, unknown>>;
 
+function isDescriptorJson(value: unknown): value is DescriptorJson {
+  return typeof value === "object" && value !== null &&
+    "id" in value && typeof value.id === "string";
+}
+
+export function requestOptionsFrom(
+  options: Readonly<Record<string, unknown>> & { readonly challenge: string },
+): RequestOptionsJson {
+  const { allowCredentials } = options;
+  if (allowCredentials === undefined) return options;
+  if (
+    !Array.isArray(allowCredentials) ||
+    !allowCredentials.every(isDescriptorJson)
+  ) {
+    throw new TypeError("PASSKEY_ALLOW_CREDENTIALS_MALFORMED");
+  }
+  return { ...options, allowCredentials };
+}
+
 /** The decoded `publicKey` member handed to `navigator.credentials.create`. */
 export type DecodedCreationOptions = Readonly<Record<string, unknown>> & {
   readonly challenge: ArrayBuffer;
