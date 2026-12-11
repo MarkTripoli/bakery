@@ -674,7 +674,7 @@ nodeTest(
     assert(test('import x from "../helpers/broken.ts";'), "unscannable counts");
     assert(!test('import { dir } from "../helpers/clean.ts";'), "clean helper");
     assert(
-      !test('import { a } from "../helpers/assert.ts";'),
+      !test('import { a } from "@std/assert";'),
       "a package is not followed",
     );
     assert(
