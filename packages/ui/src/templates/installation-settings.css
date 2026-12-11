@@ -35,6 +35,7 @@
   margin: var(--space-0);
   color: var(--ink-secondary);
   font: var(--text-small);
+  overflow-wrap: anywhere;
 }
 .ui-installation-settings__choice-copy strong {
   font: var(--text-body);

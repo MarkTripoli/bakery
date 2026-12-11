@@ -1,4 +1,5 @@
 import * as UI from "@bakery/ui";
+import { useNavigate } from "@tanstack/react-router";
 import {
   BACKUP_CODES_PATH,
   TWO_FACTOR_DISABLE_PATH,
@@ -30,41 +31,48 @@ export function TwoFactorSettingsScreen(
   { backupCodesRemaining, enabled, onSetUp }: TwoFactorSettingsScreenProps,
 ) {
   const { translate } = useI18n();
+  const navigate = useNavigate();
   const remaining = backupCodesRemaining ?? 0;
   return (
     <UI.SettingsContent data-testid="two-factor-settings">
-      <UI.AuthHeading
+      <UI.PageHeader
         description={translate("auth.settings.twoFactor.description")}
+        flush
         title={translate("auth.twoFactor.sectionTitle")}
+        variant="list"
       />
-      <UI.DescriptionItem
-        action={
-          <UI.Badge tone={enabled ? "success" : "neutral"}>
-            {translate(
-              enabled ? "auth.twoFactor.enabled" : "auth.twoFactor.disabled",
-            )}
-          </UI.Badge>
-        }
-        description={translate(
-          enabled
-            ? "auth.settings.twoFactor.authenticatorAppOn"
-            : "auth.settings.twoFactor.authenticatorAppOff",
-        )}
-        icon={<UI.IconGlyph name="shield" size="large" />}
-        title={translate("auth.settings.twoFactor.authenticatorAppTitle")}
-      />
+      <UI.Panel padding="flush">
+        <UI.SettingsIndexRow
+          description={translate(
+            enabled
+              ? "auth.settings.twoFactor.authenticatorAppOn"
+              : "auth.settings.twoFactor.authenticatorAppOff",
+          )}
+          icon={<UI.IconGlyph name="shield" size="large" />}
+          summary={
+            <UI.Badge tone={enabled ? "success" : "neutral"}>
+              {translate(
+                enabled ? "auth.twoFactor.enabled" : "auth.twoFactor.disabled",
+              )}
+            </UI.Badge>
+          }
+          title={translate("auth.settings.twoFactor.authenticatorAppTitle")}
+        />
+      </UI.Panel>
       {enabled
         ? (
           <>
-            <UI.SettingsSection
-              title={translate("auth.settings.twoFactor.recoveryHeading")}
-              variant="stack"
-            >
-              <UI.DescriptionItem
-                action={
+            <UI.Panel padding="flush">
+              <UI.PanelHead
+                divided
+                title={translate("auth.settings.twoFactor.recoveryHeading")}
+              />
+              <UI.SettingsIndexRow
+                actions={
                   <RouterLink
                     search={{ regenerate: true }}
                     to={BACKUP_CODES_PATH}
+                    variant="button"
                   >
                     {translate("auth.settings.twoFactor.generateNewCodes")}
                   </RouterLink>
@@ -84,23 +92,30 @@ export function TwoFactorSettingsScreen(
                   </UI.InlineNotice>
                 )
                 : null}
-            </UI.SettingsSection>
-            <RouterLink to={TWO_FACTOR_DISABLE_PATH}>
-              {translate("auth.twoFactor.disableTitle")}
-            </RouterLink>
+            </UI.Panel>
+            <UI.Inline>
+              <UI.Button
+                onClick={() => void navigate({ to: TWO_FACTOR_DISABLE_PATH })}
+                variant="destructive-quiet"
+              >
+                {translate("auth.twoFactor.disableTitle")}
+              </UI.Button>
+            </UI.Inline>
           </>
         )
         : (
-          <>
-            <UI.InlineNotice tone="information">
-              {translate("auth.settings.twoFactor.keepAvailableNotice")}
-            </UI.InlineNotice>
-            <UI.FormContent>
-              <UI.Button onClick={onSetUp}>
-                {translate("auth.settings.twoFactor.setUpAuthenticator")}
-              </UI.Button>
-            </UI.FormContent>
-          </>
+          <UI.Panel>
+            <UI.Stack gap="standard">
+              <UI.InlineNotice tone="information">
+                {translate("auth.settings.twoFactor.keepAvailableNotice")}
+              </UI.InlineNotice>
+              <UI.Inline>
+                <UI.Button onClick={onSetUp}>
+                  {translate("auth.settings.twoFactor.setUpAuthenticator")}
+                </UI.Button>
+              </UI.Inline>
+            </UI.Stack>
+          </UI.Panel>
         )}
     </UI.SettingsContent>
   );

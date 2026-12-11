@@ -240,7 +240,7 @@ test.describe("workflow editor: how it starts", () => {
     await expect(page.getByText("Choose the repository this start runs in."))
       .toBeVisible();
     await still(page, "starts-needs-input");
-    await page.getByRole("button", { name: "Publish" }).click();
+    await page.getByRole("button", { name: "Publish", exact: true }).click();
     const dialog = page.getByRole("alertdialog");
     await expect(dialog).toContainText(
       "Automatic start 1: choose a repository.",
@@ -266,7 +266,7 @@ test.describe("workflow editor: how it starts", () => {
         taskType: "feature",
       },
     });
-    await page.getByRole("button", { name: "Publish" }).click();
+    await page.getByRole("button", { name: "Publish", exact: true }).click();
     await expect(page.getByRole("alertdialog")).toContainText(
       "Publish and use also switches on 1 automatic start.",
     );

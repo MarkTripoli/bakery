@@ -17,6 +17,14 @@
 .ui-panel > .ui-description-list:last-child > .ui-description-item:last-child {
   border-block-end: var(--border-none);
 }
+.ui-panel > div.ui-stack:last-of-type > .ui-stacked-row:last-child,
+.ui-panel
+  > div.ui-stack:last-of-type
+  > [role="list"]:last-child
+  > [role="listitem"]:last-child
+  > .ui-stacked-row {
+  border-block-end: var(--border-none);
+}
 .ui-panel[data-state="padded"] {
   gap: var(--space-3);
   padding: var(--space-4) var(--space-5) var(--space-5);

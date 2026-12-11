@@ -506,6 +506,97 @@
   margin-block-start: var(--space-5);
   position: sticky;
 }
+[data-ui-region="workflow-dock"] {
+  align-items: center;
+  background: var(--background);
+  border-block-start: var(--border-default) solid var(--border);
+  box-sizing: border-box;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-4);
+  inline-size: 100%;
+  inset-block-end: var(--space-0);
+  justify-content: space-between;
+  min-block-size: calc(var(--target-coarse) + var(--space-3));
+  padding-block: var(--space-2);
+  padding-inline: var(--space-4);
+  position: sticky;
+}
+[data-ui-region="workflow-dock"][data-layout="phone"] {
+  border: var(--border-default) solid var(--border);
+  border-radius: var(--radius-md);
+  padding: var(--space-0);
+  position: static;
+}
+[data-ui-region="workflow-dock"][data-layout="phone"] > .ui-button {
+  inline-size: 100%;
+  justify-content: space-between;
+  min-block-size: var(--target-coarse);
+}
+[data-ui-region="workflow-dock-status"] {
+  display: flex;
+  flex-direction: column;
+  min-inline-size: 0;
+  text-align: start;
+}
+[data-ui-region="workflow-dock-dots"] {
+  align-items: center;
+  display: flex;
+  flex: 1 1 auto;
+  gap: var(--space-1);
+  justify-content: center;
+  min-inline-size: 0;
+}
+[data-ui-region="workflow-dock"][data-layout="phone"]
+  [data-ui-region="workflow-dock-dots"] {
+  flex: 0 0 auto;
+}
+[data-ui-region="workflow-dock-dots"] [role="listitem"] {
+  display: flex;
+}
+[data-dock-dot] {
+  min-block-size: var(--target-coarse);
+  min-inline-size: var(--target-coarse);
+}
+[data-dock-mark] {
+  background: var(--ink-ghost);
+  block-size: var(--space-3);
+  border: var(--border-default) solid var(--ink-ghost);
+  border-radius: var(--radius-circle);
+  box-sizing: border-box;
+  display: inline-block;
+  flex: 0 0 auto;
+  inline-size: var(--space-3);
+}
+[data-dock-mark][data-kind="live"] {
+  background: var(--status-green);
+  border-color: var(--status-green);
+}
+[data-dock-mark][data-kind="retired"] {
+  background: transparent;
+}
+[data-dock-mark][data-kind="draft"] {
+  background: transparent;
+  border-style: dashed;
+}
+[data-dock-dot][aria-current="true"] [data-dock-mark] {
+  outline: var(--border-emphasis) solid var(--foreground);
+  outline-offset: var(--space-0-5);
+}
+[data-dock-dot][data-kind="draft"] {
+  gap: var(--space-2);
+}
+.ui-popover__content:has([data-ui-region="workflow-versions-list"]) {
+  display: flex;
+  flex-direction: column;
+}
+[data-ui-region="workflow-versions-list"] {
+  min-block-size: 0;
+  overflow-y: auto;
+}
+[data-ui-region="workflow-dock-actions"] {
+  flex: 0 0 auto;
+}
 .ui-side-panel[data-hideable="false"] .ui-side-panel__toggle {
   display: none;
 }

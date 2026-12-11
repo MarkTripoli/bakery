@@ -486,7 +486,8 @@ test.describe("auth journey", () => {
     const otherRows = page.getByTestId("sessions-other");
     await expect(otherRows).toHaveCount(1);
 
-    await otherRows.getByRole("link", { name: "Revoke", exact: true }).click();
+    await otherRows.getByRole("button", { name: "Revoke", exact: true })
+      .click();
     await expect(page).toHaveURL(
       /\/settings\/sessions\/revoke\?session=/,
     );
@@ -1264,7 +1265,7 @@ test.describe("auth journey", () => {
     // confirmation page, which proves the authenticator and then the
     // password (`TotpDisablePage`: `verifyTotp`, then `disable`) and stays
     // on its own `disabled` confirmation.
-    await page.getByRole("link", {
+    await page.getByRole("button", {
       name: "Turn off two-factor authentication",
       exact: true,
     }).click();

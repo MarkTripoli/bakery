@@ -84,16 +84,15 @@ export type LinkedSlackSectionProps = {
 export function LinkedSlackSection(props: LinkedSlackSectionProps) {
   const { translate } = useI18n();
   return (
-    <UI.SettingsSection
-      data-testid="linked-accounts"
-      title={translate("settings.security.linked.title")}
-      variant="stack"
-    >
-      <UI.Text variant="muted">
-        {translate("settings.security.linked.description")}
-      </UI.Text>
-      <ResultNotice {...props} />
-      <SlackRow {...props} />
+    <UI.Panel data-testid="linked-accounts">
+      <UI.Stack gap="standard">
+        <UI.PanelHead title={translate("settings.security.linked.title")} />
+        <UI.Text variant="muted">
+          {translate("settings.security.linked.description")}
+        </UI.Text>
+        <ResultNotice {...props} />
+        <SlackRow {...props} />
+      </UI.Stack>
       <UI.AlertDialog
         cancelAction={
           <UI.Button
@@ -121,7 +120,7 @@ export function LinkedSlackSection(props: LinkedSlackSectionProps) {
       >
         {translate("settings.security.linked.slack.dialog.body")}
       </UI.AlertDialog>
-    </UI.SettingsSection>
+    </UI.Panel>
   );
 }
 

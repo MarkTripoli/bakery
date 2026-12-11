@@ -1,5 +1,6 @@
 import { expect, type Page, test } from "@playwright/test";
 import { definition, libraryFixture, uuid } from "./helpers/library-fixture.ts";
+import { openDraftHistory } from "./helpers/workflow-dock.ts";
 import { registerPageHealth } from "./helpers/page-health.ts";
 import { windowStill } from "./helpers/stills.ts";
 
@@ -107,12 +108,16 @@ test("problems are one button in the check line that opens each with Show me", a
   await windowStill(page, "editor-frame-problems");
 });
 
-test("History and View as code sit in More beside Publish", async ({ page }) => {
+test("View as code sits in More beside Publish and History sits on the dock", async ({ page }) => {
   await open(page);
   await head(page).getByRole("button", { name: "More", exact: true }).click();
-  await expect(page.getByRole("button", { name: "History", exact: true }))
-    .toBeVisible();
-  await expect(page.getByRole("button", { name: "View as code", exact: true }))
+  const menu = page.locator('[data-ui-component="menu"]');
+  await expect(menu.getByRole("button", { name: "History", exact: true }))
+    .toHaveCount(0);
+  await expect(menu.getByRole("button", { name: "View as code", exact: true }))
     .toBeVisible();
   await windowStill(page, "editor-frame-more");
+  await page.keyboard.press("Escape");
+  await openDraftHistory(page);
+  await expect(page.locator("#editor-draft-history")).toBeVisible();
 });

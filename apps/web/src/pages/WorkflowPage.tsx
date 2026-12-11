@@ -32,6 +32,7 @@ import { RouterLink } from "../app/router-link.tsx";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 import { NoAccess, useAccessRefusal } from "../app/no-access.tsx";
 import { ShellSlot } from "../shell/shell-slots.tsx";
+import { UseVersionConfirm, VersionRow } from "./library/VersionRows.tsx";
 import { LibraryListingNotice } from "./library/LibraryListingNotice.tsx";
 import { MakeCopyDialog } from "./library/MakeCopyDialog.tsx";
 import { SaveToLibraryDialog } from "./library/SaveToLibraryDialog.tsx";
@@ -44,7 +45,6 @@ import {
   exportFileName,
   newestFirst,
   stepName,
-  versionState,
 } from "./library/workflow-state.ts";
 import { stepsOfTree, treeOf } from "./library/workflow-tree.ts";
 import { memorySeatsOf } from "./library/memory-seats.ts";
@@ -356,144 +356,36 @@ export function WorkflowPage({ workflowId }: { readonly workflowId: string }) {
   };
 
   const workflowOn = current?.enabled !== false;
-  const stateBadge = (version: WorkflowVersionResponse) => {
-    const state = versionState(version, activeId, workflowOn);
-    return state === "paused"
-      ? (
-        <UI.Inline gap="compact">
-          <UI.Badge tone="neutral">
-            {translate("library.workflow.versions.paused" as never)}
-          </UI.Badge>
-          <UI.HelpTip
-            closeLabel={translate("core.actions.close")}
-            label={translate("library.workflow.versions.paused" as never)}
+  const versionRow = (version: WorkflowVersionResponse, sheet: boolean) => (
+    <VersionRow
+      key={version.id}
+      version={version}
+      activeId={activeId}
+      workflowOn={workflowOn}
+      shownId={shown?.id ?? null}
+      sheet={sheet}
+      date={date}
+      onUse={canManage && !unlisted && canUse(version, activeId)
+        ? () => open({ kind: "use", version })
+        : null}
+      useDisabled={offline || pending}
+      onView={() => {
+        setViewing(version.id);
+        if (sheet) close();
+      }}
+      viewHref={`/library/workflows/${workflowId}?version=${version.id}`}
+      extra={sheet
+        ? (
+          <UI.Button
+            variant="text"
+            onClick={() => exportVersion(version)}
           >
-            {translate("library.workflow.versions.pausedHelp" as never)}
-          </UI.HelpTip>
-        </UI.Inline>
-      )
-      : state === "inUse"
-      ? (
-        <UI.Inline gap="compact">
-          <UI.Badge tone="success">
-            {translate("library.workflow.versions.inUse" as never)}
-          </UI.Badge>
-          <UI.HelpTip
-            closeLabel={translate("core.actions.close")}
-            label={translate("library.workflow.versions.inUse" as never)}
-          >
-            {translate("library.workflow.versions.inUseHelp" as never)}
-          </UI.HelpTip>
-        </UI.Inline>
-      )
-      : state === "draft"
-      ? (
-        <UI.Badge tone="neutral">
-          {translate("library.workflow.versions.draft" as never)}
-        </UI.Badge>
-      )
-      : state === "retired"
-      ? (
-        <UI.Badge tone="neutral">
-          {translate("library.workflow.versions.retired" as never)}
-        </UI.Badge>
-      )
-      : (
-        <UI.Badge tone="neutral">
-          {translate("library.workflow.versions.published" as never)}
-        </UI.Badge>
-      );
-  };
-
-  const versionRow = (version: WorkflowVersionResponse, sheet: boolean) => {
-    const state = versionState(version, activeId, workflowOn);
-    const isShown = shown?.id === version.id;
-    return (
-      <div
-        key={version.id}
-        data-version-id={version.id}
-        data-version-state={state}
-      >
-        <UI.StackedRow
-          flush
-          title={translate("library.workflow.versions.row" as never, {
-            version: version.revision,
-          })}
-          status={stateBadge(version)}
-        >
-          <UI.Stack gap="compact">
-            <UI.Text variant="caption">
-              {state === "draft"
-                ? translate("library.workflow.versions.changed", {
-                  date: date(version.updatedAt),
-                })
-                : translate("library.workflow.versions.created", {
-                  date: date(version.createdAt),
-                })}
-            </UI.Text>
-            {sheet
-              ? (
-                <UI.Text variant="caption">
-                  {translate("library.workflow.versions.fingerprint")}
-                  {": "}
-                  <UI.DataText>{version.digest.slice(0, 12)}</UI.DataText>
-                </UI.Text>
-              )
-              : null}
-            <UI.Inline gap="compact">
-              {canManage && !unlisted && canUse(version, activeId)
-                ? (
-                  <UI.Button
-                    variant="secondary"
-                    disabled={offline || pending}
-                    onClick={() => open({ kind: "use", version })}
-                  >
-                    {translate("library.workflow.versions.use")}
-                  </UI.Button>
-                )
-                : null}
-              {sheet || state !== "retired"
-                ? isShown
-                  ? (
-                    <UI.Text variant="muted">
-                      {translate("library.workflow.versions.shown")}
-                    </UI.Text>
-                  )
-                  : (
-                    <UI.Inline gap="compact" data-view-link="">
-                      <UI.Link
-                        href={`/library/workflows/${workflowId}?version=${version.id}`}
-                        aria-label={translate(
-                          "library.workflow.versions.viewNamed",
-                          { version: version.revision },
-                        )}
-                        onClick={(event) => {
-                          event.preventDefault();
-                          setViewing(version.id);
-                          if (sheet) close();
-                        }}
-                      >
-                        {translate("library.workflow.versions.view")}
-                      </UI.Link>
-                    </UI.Inline>
-                  )
-                : null}
-              {sheet
-                ? (
-                  <UI.Button
-                    variant="text"
-                    onClick={() => exportVersion(version)}
-                  >
-                    {translate("library.workflow.export")}
-                  </UI.Button>
-                )
-                : null}
-            </UI.Inline>
-          </UI.Stack>
-        </UI.StackedRow>
-      </div>
-    );
-  };
+            {translate("library.workflow.export")}
+          </UI.Button>
+        )
+        : null}
+    />
+  );
 
   const failureNotice = failure === null
     ? null
@@ -929,47 +821,22 @@ export function WorkflowPage({ workflowId }: { readonly workflowId: string }) {
 
       {dialog?.kind === "use"
         ? (
-          <UI.AlertDialog
-            open
-            onOpenChange={(next) => !next && !pending && close()}
-            state={activate.isPending ? "confirming" : "open"}
-            title={translate("library.workflow.use.title" as never, {
-              version: dialog.version.revision,
-            })}
-            cancelAction={
-              <UI.Button variant="secondary" onClick={close}>
-                {translate("core.actions.cancel")}
-              </UI.Button>
-            }
-            confirmAction={
-              <UI.Button
-                variant="primary"
-                disabled={pending}
-                onClick={() =>
-                  void run(
-                    () =>
-                      activate.mutateAsync({
-                        current,
-                        versionId: dialog.version.id,
-                      }),
-                    close,
-                  )}
-              >
-                {translate("library.workflow.versions.useNamed" as never, {
-                  version: dialog.version.revision,
-                })}
-              </UI.Button>
-            }
+          <UseVersionConfirm
+            version={dialog.version}
+            pending={activate.isPending}
+            onCancel={close}
+            onConfirm={() =>
+              void run(
+                () =>
+                  activate.mutateAsync({
+                    current,
+                    versionId: dialog.version.id,
+                  }),
+                close,
+              )}
           >
-            <UI.Stack gap="compact">
-              <UI.Text>
-                {translate("library.workflow.use.body" as never, {
-                  version: dialog.version.revision,
-                })}
-              </UI.Text>
-              {failureNotice}
-            </UI.Stack>
-          </UI.AlertDialog>
+            {failureNotice}
+          </UseVersionConfirm>
         )
         : null}
       {dialog?.kind === "off"

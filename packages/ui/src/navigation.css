@@ -2716,6 +2716,7 @@ a.bakery-application-rail__link:hover {
   font: var(--text-body);
   margin: var(--space-0);
   max-inline-size: var(--layout-measure-prose);
+  overflow-wrap: anywhere;
 }
 .bakery-page-header__subtitle {
   align-items: center;

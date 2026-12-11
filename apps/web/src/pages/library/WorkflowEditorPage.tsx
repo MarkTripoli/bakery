@@ -35,6 +35,9 @@ import { startCardOf } from "./start-card.ts";
 import type { StartFocus } from "./StartPanel.tsx";
 import { publishChanges } from "./publish-changes.ts";
 import { DraftKeptNotice } from "./DraftKeptNotice.tsx";
+import { ViewingNotice } from "./ViewingNotice.tsx";
+import { WorkflowDock } from "./WorkflowDock.tsx";
+import { UseVersionConfirm, VersionRow } from "./VersionRows.tsx";
 import { LibraryListingNotice } from "./LibraryListingNotice.tsx";
 import { SaveToLibraryDialog } from "./SaveToLibraryDialog.tsx";
 import { useLibraryListing } from "./use-library-listing.ts";
@@ -66,6 +69,7 @@ import { useI18n } from "../../i18n/I18nProvider.tsx";
 import { LoadingArea } from "../../shell/offline-read.tsx";
 import { RouterLink } from "../../app/router-link.tsx";
 import { useShellViewport } from "../../app/responsive.ts";
+import { useSession } from "../../app/session-context.tsx";
 import { ShellSlot } from "../../shell/shell-slots.tsx";
 import { NoAccess, useAccessRefusal } from "../../app/no-access.tsx";
 import { EditorPanelContext } from "./EditorPanel.tsx";
@@ -166,7 +170,13 @@ import {
   SuggestedEditPanel,
   useSuggestedEdits,
 } from "./SuggestedEdits.tsx";
-import { ACTION_TITLES, newestPublished, stepName } from "./workflow-state.ts";
+import {
+  ACTION_TITLES,
+  canUse,
+  newestFirst,
+  newestPublished,
+  stepName,
+} from "./workflow-state.ts";
 import {
   type GroupLabel,
   groupsOfTree,
@@ -324,7 +334,7 @@ export function WorkflowEditorPage(
   const access = useQuery(effectiveAccessQueryOptions(api, scope));
   const canManage = access.data?.role === "admin";
   const queryClient = useQueryClient();
-  const { translate, locale } = useI18n();
+  const { translate, locale, timeZone } = useI18n();
   const [diagramView, setDiagramView] = useDiagramView();
   const viewport = useShellViewport();
   const phone = viewport === "phone";
@@ -334,10 +344,21 @@ export function WorkflowEditorPage(
     workflowVersionsQueryOptions(api, scope, workflowId),
   );
 
-  // The version being edited is the workflow's draft when there is one, else
-  // the version in use, else the newest version.
   const [publishedOnly, setPublishedOnly] = useState<string | null>(null);
-  const draft = useMemo(() => {
+  const [viewing, setViewing] = useState<string | null>(null);
+  const [viewAfterSave, setViewAfterSave] = useState<
+    WorkflowVersionResponse | null
+  >(null);
+  const viewed = useMemo(
+    () =>
+      viewing === null
+        ? null
+        : (versions.data?.items ?? []).find((item) => item.id === viewing) ??
+          null,
+    [versions.data, viewing],
+  );
+  const canEdit = canManage && viewed === null;
+  const home = useMemo(() => {
     const items = versions.data?.items ?? [];
     return items.find((item) => item.status === "draft") ??
       items.find((item) => item.id === publishedOnly) ??
@@ -345,6 +366,7 @@ export function WorkflowEditorPage(
       items[0] ??
       null;
   }, [versions.data, workflow.data, publishedOnly]);
+  const draft = viewed ?? home;
 
   const inUse = useMemo(() => {
     const items = versions.data?.items ?? [];
@@ -448,6 +470,10 @@ export function WorkflowEditorPage(
   const [publishAfterSave, setPublishAfterSave] = useState(false);
   const [problemsOpen, setProblemsOpen] = useState(false);
   const [historyOpen, setHistoryOpen] = useState(false);
+  const [versionsOpen, setVersionsOpen] = useState(false);
+  const [usingVersion, setUsingVersion] = useState<
+    WorkflowVersionResponse | null
+  >(null);
   const [moreOpen, setMoreOpen] = useState(false);
   const [savingToLibrary, setSavingToLibrary] = useState<string | null>(null);
   const library = useLibraryListing(workflow.data, versions.data?.items);
@@ -855,7 +881,7 @@ export function WorkflowEditorPage(
   }, [rawSpec, rawSteps, plainList, grouped, steps]);
   // Slice 1 adds, moves and removes only the actions of a straight line; a
   // definition that holds groups is drawn and read, never rewritten.
-  const editable = canManage && (plainList || grouped);
+  const editable = canEdit && (plainList || grouped);
   const canChange = (step: EditorStep | undefined) =>
     editable && step !== undefined && (plainList || step.list !== undefined);
   const deletable = (step: EditorStep | undefined) =>
@@ -1019,20 +1045,21 @@ export function WorkflowEditorPage(
   // A change saves itself once the person stops typing; a failed save waits for
   // "Try again" rather than looping.
   useEffect(() => {
-    if (!canManage || draft === null || waits(saveState.kind) || away) return;
+    if (!canEdit || draft === null || waits(saveState.kind) || away) return;
     // One write at a time: the next waits for this one, then saves what changed since.
     if (!changed || save.isPending) return;
     const timer = setTimeout(
       () => save.mutate(steps),
-      publishAfterSave ? 0 : SAVE_AFTER_MS,
+      publishAfterSave || viewAfterSave !== null ? 0 : SAVE_AFTER_MS,
     );
     return () => clearTimeout(timer);
   }, [
     publishAfterSave,
+    viewAfterSave,
     changed,
     steps,
     editor.edits,
-    canManage,
+    canEdit,
     draft,
     saveState.kind,
     save.isPending,
@@ -1148,12 +1175,13 @@ export function WorkflowEditorPage(
   });
   const members = useQuery({
     ...allOrganizationMembersQueryOptions(api, scope),
-    enabled: asks && scope.organizationId !== null,
+    enabled: scope.organizationId !== null,
   });
   const organization = useQuery({
     ...organizationQueryOptions(api, scope),
     enabled: asks && scope.organizationId !== null,
   });
+  const me = useSession().identity?.principalId ?? null;
   const people = useMemo<readonly ApprovalPerson[]>(
     () =>
       (members.data?.items ?? []).map((member) => ({
@@ -1630,7 +1658,7 @@ export function WorkflowEditorPage(
             })),
             onRetry: () => void repositories.refetch(),
           },
-          onChange: canManage
+          onChange: canEdit
             ? (starts, typing) => {
               const removed = editor.starts.findIndex((one) =>
                 !starts.some((kept) => kept.id === one.id)
@@ -1671,7 +1699,7 @@ export function WorkflowEditorPage(
           ),
           exits: teamExitRows(group.route, say, locale),
           limits: teamLimitLines(group.route, say, locale),
-          ...(canManage
+          ...(canEdit
             ? {
               edit: {
                 catalog: seatCatalog,
@@ -1987,7 +2015,7 @@ export function WorkflowEditorPage(
     startIssues,
     repositories.data,
     repositories.isError,
-    canManage,
+    canEdit,
     seatCatalog,
     checker.seats,
   ]);
@@ -2095,6 +2123,89 @@ export function WorkflowEditorPage(
           onClose={() => setNotice(null)}
         />
       );
+  const dateOf = (value: string) =>
+    new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeZone }).format(
+      new Date(value),
+    );
+  const nameOfPerson = (principalId: string) =>
+    principalId === me
+      ? translate("library.editor.dock.you")
+      : members.data?.items.find((member) => member.principalId === principalId)
+        ?.displayName ?? translate("library.workflow.editor.history.someone");
+  const allVersions = newestFirst(versions.data?.items ?? []);
+  const hasDraft = allVersions.some((item) => item.status === "draft");
+  const activeVersionId = workflow.data?.activeVersionId ?? null;
+  const openVersion = (version: WorkflowVersionResponse) => {
+    setVersionsOpen(false);
+    if (version.id === draft?.id) return;
+    setHistoryOpen(false);
+    selectedFromCard.current = false;
+    setSelectedId(null);
+    setStepSheetOpen(false);
+    setViewing(version.id === home?.id ? null : version.id);
+  };
+  const showVersion = (version: WorkflowVersionResponse) => {
+    if (canEdit && (changed || save.isPending || waits(saveState.kind))) {
+      setVersionsOpen(false);
+      setViewAfterSave(version);
+      return;
+    }
+    openVersion(version);
+  };
+  useEffect(() => {
+    if (viewAfterSave === null) return;
+    if (waits(saveState.kind)) {
+      setViewAfterSave(null);
+      globalThis.document.querySelector<HTMLElement>("[data-retry-save]")
+        ?.focus();
+      return;
+    }
+    if (saveState.kind === "saved" && !changed && !save.isPending) {
+      setViewAfterSave(null);
+      openVersion(viewAfterSave);
+    }
+  }, [viewAfterSave, saveState.kind, changed, save.isPending]);
+  const openHistory = () => {
+    setVersionsOpen(false);
+    setViewing(null);
+    selectedFromCard.current = false;
+    setSelectedId(null);
+    setHistoryOpen(true);
+  };
+  const usable = (version: WorkflowVersionResponse) =>
+    canManage && !unlisted && canUse(version, activeVersionId);
+  const versionList = (
+    <UI.Stack gap="none" role="list" data-testid="editor-versions-rows">
+      {allVersions.map((version) => (
+        <div key={version.id} role="listitem">
+          <VersionRow
+            version={version}
+            activeId={activeVersionId}
+            workflowOn={workflow.data?.enabled !== false}
+            shownId={draft?.id ?? null}
+            sheet
+            date={dateOf}
+            onUse={usable(version)
+              ? () => {
+                setVersionsOpen(false);
+                setUsingVersion(version);
+              }
+              : null}
+            useDisabled={away}
+            onView={() => showVersion(version)}
+            viewHref={`/library/workflows/${workflowId}?version=${version.id}`}
+          />
+        </div>
+      ))}
+    </UI.Stack>
+  );
+  const versionsFooter = versions.data?.truncated === true
+    ? (
+      <UI.InlineNotice tone="warning">
+        {translate("library.workflow.versions.truncated")}
+      </UI.InlineNotice>
+    )
+    : null;
   const panelHost = {
     viewport,
     size: panelSize,
@@ -2155,6 +2266,7 @@ export function WorkflowEditorPage(
         <UI.Inline gap="standard" data-ui-region="editor-work-surface">
           <UI.Stack gap="standard">
             <WorkflowDiagram
+              viewKey={draft?.id ?? ""}
               workflowOf={seatCatalog.workflowOf}
               tree={showsSuggestion ? previewTree : tree}
               selectedId={reading ? null : selectedId}
@@ -2164,7 +2276,7 @@ export function WorkflowEditorPage(
               problems={problemsByStep}
               lines={cardLines}
               {...(startCard === undefined ? {} : { start: startCard })}
-              canManage={canManage}
+              canManage={canEdit}
               editable={editable && !reading}
               {...(addAfter === undefined || reading
                 ? {}
@@ -2214,6 +2326,23 @@ export function WorkflowEditorPage(
               }}
               onPickClose={() => setPickerAfter(undefined)}
               view={diagramView}
+            />
+            <WorkflowDock
+              activeId={activeVersionId}
+              canvasId={draft.id}
+              footer={versionsFooter}
+              list={versionList}
+              nameOf={nameOfPerson}
+              onHistory={hasDraft && !reading ? openHistory : null}
+              onOpenChange={setVersionsOpen}
+              onRetry={() => void versions.refetch()}
+              onView={showVersion}
+              open={versionsOpen}
+              phone={phone}
+              failed={versions.isError}
+              unlisted={unlisted}
+              versions={versions.data?.items ?? []}
+              workflowOn={workflow.data?.enabled !== false}
             />
             {phone && !reading && !historyOpen && panelName !== null
               ? (
@@ -2285,7 +2414,7 @@ export function WorkflowEditorPage(
   const notSaved = unsent;
   const chip = problemChipOf(problemCount, notSaved, checkState);
   const checkAgain = () => checkNow(steps, editor.edits);
-  const problems = chip === "hidden"
+  const problems = viewed !== null || chip === "hidden"
     ? null
     : chip === "unchecked"
     ? (
@@ -2336,7 +2465,6 @@ export function WorkflowEditorPage(
     } else setPublishOpen(true);
     publish.reset();
   };
-  const showsHistory = draft?.status === "draft" && !reading;
   const offersLibrary = editing && library.savable !== undefined;
   const moreMenu = (
     <UI.Popover
@@ -2353,12 +2481,6 @@ export function WorkflowEditorPage(
       <UI.Menu
         aria-label={translate("library.editor.moreActions" as never)}
         items={[
-          ...(showsHistory
-            ? [{
-              id: "history",
-              label: translate("library.workflow.editor.history.open"),
-            }]
-            : []),
           {
             id: "code",
             label: translate("library.editor.viewAsCode" as never),
@@ -2374,10 +2496,6 @@ export function WorkflowEditorPage(
           setMoreOpen(false);
           if (id === "library") {
             setSavingToLibrary(library.savable?.id ?? null);
-          } else if (id === "history") {
-            selectedFromCard.current = false;
-            setSelectedId(null);
-            setHistoryOpen(true);
           } else setCodeOpen(true);
         }}
       />
@@ -2400,7 +2518,7 @@ export function WorkflowEditorPage(
       {reading ? null : publishButton}
     </UI.Inline>
   );
-  const titleActions = (
+  const titleActions = viewed !== null ? moreMenu : (
     <UI.Inline gap="compact">
       <UI.Text variant="muted" role="status">{stateWord}</UI.Text>
       {titleButtons}
@@ -2414,6 +2532,10 @@ export function WorkflowEditorPage(
     >
       {versions.data === undefined || unlisted
         ? translate("library.editor.eyebrow.plain" as never)
+        : viewed !== null
+        ? translate("library.editor.eyebrow.live", {
+          version: viewed.revision,
+        })
         : inUse === null
         ? translate("library.editor.eyebrow.draft" as never)
         : translate("library.editor.eyebrow.live" as never, {
@@ -2475,7 +2597,7 @@ export function WorkflowEditorPage(
             {translate("library.editor.conflict")}
           </UI.AlertBanner>
         )}
-        {!away || !canManage || draft === null
+        {!away || !canEdit || draft === null
           ? null
           : (
             <UI.InlineNotice tone="warning" role="status">
@@ -2490,6 +2612,24 @@ export function WorkflowEditorPage(
           />
         )}
         {showsSteps ? <SuggestedEditNotice edits={suggested} /> : null}
+        {showsSteps && viewed !== null
+          ? (
+            <ViewingNotice
+              backLabel={home?.status === "draft"
+                ? translate("library.editor.view.backDraft")
+                : translate("library.editor.view.backVersion", {
+                  version: home?.revision ?? 0,
+                })}
+              onBack={() => {
+                selectedFromCard.current = false;
+                setSelectedId(null);
+                setViewing(null);
+              }}
+              onUse={usable(viewed) ? () => setUsingVersion(viewed) : null}
+              version={viewed.revision}
+            />
+          )
+          : null}
         {showsSteps
           ? (
             <LibraryListingNotice
@@ -2541,6 +2681,20 @@ export function WorkflowEditorPage(
       />
       {body}
       {panelHost.sheetOpen && viewport !== "desktop" ? null : noticeNode(false)}
+      {usingVersion === null ? null : (
+        <UseVersionConfirm
+          onCancel={() => setUsingVersion(null)}
+          onConfirm={() =>
+            activateNamed.mutate({
+              kind: "published",
+              versionId: usingVersion.id,
+              revision: usingVersion.revision,
+              used: true,
+            }, { onSettled: () => setUsingVersion(null) })}
+          pending={activateNamed.isPending}
+          version={usingVersion}
+        />
+      )}
       {attaching === null ? null : (
         <UI.AlertDialog
           open

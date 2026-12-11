@@ -40,9 +40,11 @@ export function ConnectedClientsScreen(
   const { translate } = useI18n();
   return (
     <UI.SettingsContent data-testid="connected-clients">
-      <UI.AuthHeading
+      <UI.PageHeader
         description={translate("auth.settings.clients.description")}
+        flush
         title={translate("auth.settings.clients.title")}
+        variant="list"
       />
       {revoked
         ? (
@@ -53,59 +55,69 @@ export function ConnectedClientsScreen(
         : null}
       {async === "empty"
         ? (
-          <UI.EmptyState
-            data-testid="security-empty"
-            description={translate("auth.settings.clients.emptyDescription")}
-            title={translate("auth.settings.clients.emptyTitle")}
-          />
+          <UI.Panel>
+            <UI.EmptyState
+              data-testid="security-empty"
+              description={translate("auth.settings.clients.emptyDescription")}
+              layout="centered"
+              title={translate("auth.settings.clients.emptyTitle")}
+            />
+          </UI.Panel>
         )
         : null}
       <SecurityAsyncBoundary
         emptyDescription={translate("auth.settings.clients.emptyDescription")}
         emptyTitle={translate("auth.settings.clients.emptyTitle")}
+        framed
         kind={async === "empty" ? null : async}
         onRefresh={onRefresh}
         onReload={onReload}
         onRetry={onRetry}
       >
         {clients.length === 0 ? null : (
-          <UI.DescriptionList>
-            {clients.map((client) => (
-              <UI.DescriptionItem
-                // A phone puts the Revoke action on its own full-width line
-                // under the grant, matching every other phone row.
-                actionFill
-                actionPlacement="below"
-                action={
-                  <UI.Button
-                    aria-label={translate("auth.settings.clients.revokeNamed", {
-                      client: client.clientName,
-                      organization: client.organizationName,
-                    })}
-                    disabled={isDisconnected(async)}
-                    onClick={() => onRevoke(client.id)}
-                    variant="secondary"
-                  >
-                    {translate("auth.settings.clients.revoke")}
-                  </UI.Button>
-                }
-                data-testid="clients-row"
-                description={
-                  <UI.Stack gap="tight">
-                    <UI.Text variant="caption">
-                      {client.organizationName}
-                    </UI.Text>
-                    {client.scopes.map((scope) => (
-                      <UI.Text key={scope} variant="caption">{scope}</UI.Text>
-                    ))}
-                  </UI.Stack>
-                }
-                icon={<UI.IconGlyph name="terminal" size="large" />}
-                key={client.id}
-                title={client.clientName}
-              />
-            ))}
-          </UI.DescriptionList>
+          <UI.Panel padding="flush">
+            <UI.Stack
+              aria-label={translate("auth.settings.clients.title")}
+              gap="none"
+              role="list"
+            >
+              {clients.map((client) => (
+                <div key={client.id} role="listitem">
+                  <UI.SettingsIndexRow
+                    actions={
+                      <UI.Button
+                        aria-label={translate(
+                          "auth.settings.clients.revokeNamed",
+                          {
+                            client: client.clientName,
+                            organization: client.organizationName,
+                          },
+                        )}
+                        disabled={isDisconnected(async)}
+                        onClick={() => onRevoke(client.id)}
+                        variant="destructive-quiet"
+                      >
+                        {translate("auth.settings.clients.revoke")}
+                      </UI.Button>
+                    }
+                    data-testid="clients-row"
+                    description={client.organizationName}
+                    icon={<UI.IconGlyph name="terminal" size="large" />}
+                    meta={
+                      <UI.Stack gap="tight">
+                        {client.scopes.map((scope) => (
+                          <UI.Text key={scope} variant="caption">
+                            {scope}
+                          </UI.Text>
+                        ))}
+                      </UI.Stack>
+                    }
+                    title={client.clientName}
+                  />
+                </div>
+              ))}
+            </UI.Stack>
+          </UI.Panel>
         )}
       </SecurityAsyncBoundary>
     </UI.SettingsContent>
