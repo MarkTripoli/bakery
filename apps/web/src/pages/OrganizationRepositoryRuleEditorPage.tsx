@@ -389,7 +389,13 @@ export function OrganizationRepositoryRuleEditorPage() {
       </ShellSlot>
       <UI.SettingsContent data-testid="org-rule-editor">
         <UI.PageHeader
-          description={ruleKey
+          description={start && !isNew
+            ? (
+              <span data-testid="org-rule-summary">
+                {summarize(start, translate)}
+              </span>
+            )
+            : ruleKey
             ? undefined
             : translate("settings.repositoryRules.description")}
           flush
@@ -403,13 +409,6 @@ export function OrganizationRepositoryRuleEditorPage() {
             : translate("settings.repositoryRules.title")}
           variant="list"
         />
-        {start && !isNew
-          ? (
-            <UI.Text data-testid="org-rule-summary" variant="muted">
-              {summarize(start, translate)}
-            </UI.Text>
-          )
-          : null}
         {body}
         <LeaveGuard count={drafts.count} discard={drafts.discard} />
       </UI.SettingsContent>

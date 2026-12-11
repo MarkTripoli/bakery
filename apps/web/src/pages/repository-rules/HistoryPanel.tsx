@@ -134,48 +134,52 @@ export function HistoryPanel(props: HistoryPanelProps) {
   const padded = props.firstReadFailed || (props.pending && phone) ||
     (props.offline && props.pending);
 
-  return (
-    <UI.Panel padding={padded ? "padded" : "flush"}>
-      <UI.PanelHead
-        divided
-        data-testid="org-rules-history-title"
-        title={translate("settings.repositoryRules.history.title")}
-      />
-      {body}
-      {props.moreFailed
-        ? (
-          <UI.InlineNotice
-            action={
-              <UI.Button
-                data-testid="org-rules-history-retry"
-                loading={props.fetchingNext}
-                onClick={props.onMore}
-                type="button"
-                variant="secondary"
-              >
-                {translate("core.actions.retry")}
-              </UI.Button>
-            }
-            tone="error"
+  const more = props.moreFailed
+    ? (
+      <UI.InlineNotice
+        action={
+          <UI.Button
+            data-testid="org-rules-history-retry"
+            loading={props.fetchingNext}
+            onClick={props.onMore}
+            type="button"
+            variant="secondary"
           >
-            {translate("settings.repositoryRules.history.loadMoreError")}
-          </UI.InlineNotice>
-        )
-        : props.hasNext
-        ? (
-          <UI.Inline>
-            <UI.Button
-              data-testid="org-rules-history-more"
-              loading={props.fetchingNext}
-              onClick={props.onMore}
-              type="button"
-              variant="secondary"
-            >
-              {translate("settings.repositoryRules.history.loadMore")}
-            </UI.Button>
-          </UI.Inline>
-        )
-        : null}
-    </UI.Panel>
+            {translate("core.actions.retry")}
+          </UI.Button>
+        }
+        tone="error"
+      >
+        {translate("settings.repositoryRules.history.loadMoreError")}
+      </UI.InlineNotice>
+    )
+    : props.hasNext
+    ? (
+      <UI.Inline>
+        <UI.Button
+          data-testid="org-rules-history-more"
+          loading={props.fetchingNext}
+          onClick={props.onMore}
+          type="button"
+          variant="secondary"
+        >
+          {translate("settings.repositoryRules.history.loadMore")}
+        </UI.Button>
+      </UI.Inline>
+    )
+    : null;
+
+  return (
+    <UI.Stack gap="standard">
+      <UI.Panel padding={padded ? "padded" : "flush"}>
+        <UI.PanelHead
+          divided
+          data-testid="org-rules-history-title"
+          title={translate("settings.repositoryRules.history.title")}
+        />
+        {body}
+      </UI.Panel>
+      {more}
+    </UI.Stack>
   );
 }
