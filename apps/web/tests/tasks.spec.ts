@@ -3198,7 +3198,7 @@ test(
     await expect(
       files.row("week-1.csv").getByLabel("Loading file details").first(),
     ).toBeVisible();
-    const cards = section.locator('[data-ui-component="runArtifactSummary"]');
+    const cards = section.locator("[data-artifact]");
     await expect(cards).toHaveCount(1);
     await expect(cards).toContainText("Implement patch");
     await expect(section.getByText("Unknown")).toHaveCount(0);
@@ -3228,7 +3228,7 @@ test("a run output whose details can't load says so and tries again (#446)", asy
   const unread = await holdVersions(page, patch);
   await page.goto(`/tasks/${id}`);
   const section = page.getByLabel("Task artifacts", { exact: true });
-  const card = section.locator('[data-ui-component="runArtifactSummary"]');
+  const card = section.locator("[data-artifact]");
   await expect(card).toContainText(UNREAD, { timeout: 20_000 });
   await expect(card.getByText("Unknown")).toHaveCount(0);
   await expect(card.getByRole("button", { name: "Download" })).toHaveCount(0);

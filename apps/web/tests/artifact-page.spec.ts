@@ -65,7 +65,7 @@ test("preview refuses bytes whose digest disagrees with the advertised version",
   await page.goto(PATH);
   // Bytes that do not hash to the digest they came with failed on the way:
   // nothing is shown, and the read can be tried again.
-  await expect(page.getByText("The preview did not load.")).toBeVisible();
+  await expect(page.getByText("Can't load the preview")).toBeVisible();
   await expect(page.getByRole("button", { name: "Try again" })).toBeVisible();
   await expect(page.locator('[data-ui-component="artifactViewer"]'))
     .toHaveCount(0);
