@@ -122,7 +122,6 @@
   padding: var(--space-1) var(--space-2);
   font: inherit;
 }
-.ui-worker-catalog__breadcrumb-mobile,
 .ui-worker-catalog__phone-status,
 .ui-worker-catalog__mobile-header {
   display: none;

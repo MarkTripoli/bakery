@@ -91,9 +91,6 @@
 .ui-run-view__description {
   color: var(--ink-secondary);
 }
-.ui-run-view__artifact {
-  justify-content: space-between;
-}
 .ui-run-view__phone {
   display: none;
 }
