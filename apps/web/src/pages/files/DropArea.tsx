@@ -37,7 +37,11 @@ export function DropArea(
       }}
     >
       {over && hint !== undefined
-        ? <UI.Text variant="muted" role="status">{hint}</UI.Text>
+        ? (
+          <UI.Text variant="muted" role="status" data-drop-hint="true">
+            {hint}
+          </UI.Text>
+        )
         : null}
       {children}
     </UI.Stack>

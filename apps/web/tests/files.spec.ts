@@ -1942,7 +1942,20 @@ for (const width of [800, 1024, 1200, 1440]) {
 }
 
 test.describe("a video in Files", () => {
-  test("its row shows its kind with a leading poster, and no length or step columns (#442)", async ({ page }) => {
+  test.use({ viewport: { width: 1440, height: 900 } });
+
+  test("on a phone its line carries the length and step (#442)", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await filesFixture(page);
+    await page.goto("/files/projects/web-app");
+    const row = page.locator(`[data-entry-id="${uuid(41)}"]`);
+    await expect(row).toContainText("0:30");
+    await expect(row).toContainText("Render cut");
+    await page.mouse.move(5, 5);
+    await still(page, "files-video-row-phone-width");
+  });
+
+  test("its row shows its kind with a leading poster, and its length and step (#442)", async ({ page }) => {
     await filesFixture(page, {
       tree: TREE.map((entry) =>
         entry.id === 41
@@ -1957,9 +1970,10 @@ test.describe("a video in Files", () => {
     await expect(row.locator('[data-ui-component="mediaPoster"]'))
       .toHaveCount(1);
     await expect(page.getByRole("columnheader", { name: "Duration" }))
-      .toHaveCount(0);
-    await expect(page.getByRole("columnheader", { name: "Made by" }))
-      .toHaveCount(0);
+      .toBeVisible();
+    await expect(page.getByRole("columnheader", { name: "Step" }))
+      .toBeVisible();
+    await expect(row).toContainText("0:30");
     await page.mouse.move(5, 5);
     await still(page, "files-video-row");
   });

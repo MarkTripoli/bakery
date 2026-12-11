@@ -4362,6 +4362,7 @@
   "tasks.video.recutAnnounce": "Changes asked for. An editor agent is making cut {next} from your note.",
   "tasks.video.recutStopped": "Changes asked for. That was the last re-cut, so the run stopped without publishing.",
   "files.table.duration": "Duration",
+  "files.table.step": "Step",
   "files.row.actions": "Actions for {name}",
   "files.table.actions": "Actions",
   "files.table.madeBy": "Made by",

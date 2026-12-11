@@ -7,7 +7,11 @@ import { still } from "./helpers/stills.ts";
 
 registerPageHealth(test);
 
-test.use({ timezoneId: "UTC", locale: "en-US" });
+test.use({
+  timezoneId: "UTC",
+  locale: "en-US",
+  viewport: { width: 1440, height: 900 },
+});
 
 const PART = 8;
 const STAMP = "2026-01-06T10:00:00.000Z";
@@ -318,12 +322,17 @@ test("dragging files over the list says where they will go", async ({ page }) =>
     return transfer;
   });
   const area = page.getByTestId("file-drop-area");
+  const table = page.getByRole("table");
+  const tableTop = (await table.boundingBox())!.y;
   await area.dispatchEvent("dragover", { dataTransfer });
   await expect(
     page.getByRole("status").filter({
       hasText: "Drop to upload to web-app",
     }),
   ).toBeVisible();
+  expect((await table.boundingBox())!.y).toBe(tableTop);
+  await page.mouse.move(5, 5);
+  await still(page, "files-upload-drag-over");
   await area.dispatchEvent("dragleave");
   await expect(page.getByText("Drop to upload to web-app")).toHaveCount(0);
 });

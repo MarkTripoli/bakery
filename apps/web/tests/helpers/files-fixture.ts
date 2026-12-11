@@ -210,6 +210,8 @@ export const TREE: Entry[] = [
     kindName: null,
     mediaType: "video/webm",
     sizeBytes: 3_400_000,
+    durationMs: 30_000,
+    madeByStepKey: "render_cut",
     updatedAt: "2026-01-03T10:00:00.000Z",
   },
   {

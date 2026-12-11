@@ -140,6 +140,19 @@
   border-radius: var(--radius-md);
   outline: var(--border-emphasis) dashed var(--accent);
   outline-offset: var(--space-0);
+  background: var(--accent-wash);
+  position: relative;
+}
+.ui-stack[data-drop-active="true"] > [data-drop-hint] {
+  background: var(--bg-panel);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-card);
+  inset-block-start: 50%;
+  inset-inline-start: 50%;
+  padding: var(--space-2) var(--space-4);
+  position: absolute;
+  transform: translate(-50%, -50%);
+  z-index: 1;
 }
 .ui-stack[hidden] {
   display: none;

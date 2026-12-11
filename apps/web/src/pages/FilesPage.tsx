@@ -873,6 +873,36 @@ function StorageFilesPage({ path }: { readonly path: string }) {
                       cell: (row: StorageFolderItem) =>
                         itemKindText(row, translate),
                     },
+                    ...(rows.some((row) =>
+                        row.durationMs !== null && row.durationMs !== undefined
+                      )
+                      ? [{
+                        id: "duration",
+                        width: "6rem",
+                        nowrap: true,
+                        header: translate("files.table.duration"),
+                        cell: (row: StorageFolderItem) =>
+                          row.durationMs === null ||
+                            row.durationMs === undefined
+                            ? ""
+                            : durationText(row.durationMs),
+                      }]
+                      : []),
+                    ...(rows.some((row) =>
+                        row.madeByStepKey !== null &&
+                        row.madeByStepKey !== undefined
+                      )
+                      ? [{
+                        id: "step",
+                        width: "12rem",
+                        header: translate("files.table.step"),
+                        cell: (row: StorageFolderItem) =>
+                          row.madeByStepKey === null ||
+                            row.madeByStepKey === undefined
+                            ? ""
+                            : unplacedStepTitle(translate, row.madeByStepKey),
+                      }]
+                      : []),
                     {
                       id: "size",
                       sortable: true,
