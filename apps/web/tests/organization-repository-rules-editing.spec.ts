@@ -55,7 +55,19 @@ async function editingFixture(
   );
   await page.route(
     `**/v1/organizations/${MOCK_ORGANIZATION_ID}/repository-rule-versions**`,
-    (route: Route) => route.fulfill(json({ items: [], nextCursor: null })),
+    (route: Route) =>
+      route.fulfill(json({
+        items: [{
+          id: "00000000-0000-4000-8000-000000000103",
+          organizationId: MOCK_ORGANIZATION_ID,
+          revision,
+          entries,
+          digest: DIGEST,
+          createdAt: "2026-10-03T09:30:00.000Z",
+          createdBy: AUTHOR_ID,
+        }],
+        nextCursor: null,
+      })),
   );
   page.on("request", (request) => {
     if (
@@ -246,7 +258,7 @@ test.describe("organization repository rules: editing", () => {
     await page.getByRole("button", { name: "Add rule" }).click();
     const dialog = page.getByRole("dialog", { name: "Add a rule" });
     const menu = dialog.getByRole("navigation", { name: "Rules you can add" });
-    await expect(menu.getByRole("button")).toHaveText([
+    await expect(menu.getByRole("button")).toContainText([
       "Magic numbers",
       "Magic strings",
     ]);
@@ -266,7 +278,7 @@ test.describe("organization repository rules: editing", () => {
       page.getByRole("dialog", { name: "Add a rule" }).getByRole("navigation", {
         name: "Rules you can add",
       }).getByRole("button"),
-    ).toHaveText(["Magic strings"]);
+    ).toContainText(["Magic strings"]);
   });
 
   test("Add rule is the one primary button, sits with the title and opens a picker that Escape closes", async ({ page }) => {
@@ -356,7 +368,22 @@ test.describe("organization repository rules: editing", () => {
     await editingFixture(page);
     await page.goto(LIST_PATH);
     await expect(ruleRow(page, "Magic strings")).toBeVisible();
-    await expect(page.getByRole("button", { name: "Add rule" })).toHaveCount(0);
+    const add = page.getByRole("button", { name: "Add rule" });
+    await expect(add).toBeDisabled();
+    await add.hover({ force: true });
+    await expect(page.getByText("Every rule is already added.")).toBeVisible();
+  });
+
+  test("Add rule steps back to secondary once there is a draft", async ({ page }) => {
+    await editingFixture(page, { entries: RULE_ENTRIES.slice(0, 4) });
+    await page.goto(LIST_PATH);
+    const add = page.getByRole("button", { name: "Add rule" });
+    await expect(add).toHaveAttribute("data-variant", "primary");
+    await openEditor(page, "Magic numbers");
+    await choose(page, "Enforcement", "Warn");
+    await page.getByRole("button", { name: "Apply to draft" }).click();
+    await expect(draftBar(page)).toBeVisible();
+    await expect(add).toHaveAttribute("data-variant", "secondary");
   });
 
   test("leaving the rules pages with a draft asks first", async ({ page }) => {

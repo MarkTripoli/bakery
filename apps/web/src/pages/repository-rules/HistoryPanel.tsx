@@ -34,7 +34,15 @@ export function HistoryPanel(props: HistoryPanelProps) {
   });
   const caption = translate("settings.repositoryRules.history.caption");
 
-  const list = phone
+  const list = phone && rows.length === 0 && !props.pending
+    ? (
+      <UI.Stack gap="none">
+        <UI.StackedRow
+          title={translate("settings.repositoryRules.history.empty")}
+        />
+      </UI.Stack>
+    )
+    : phone
     ? (
       <UI.Stack
         aria-label={caption}

@@ -23,17 +23,20 @@ export function RulesPanel(
 ) {
   const { translate } = useI18n();
   const nameOf = (row: RuleEntry) => translate(RULE_NAME[row.ruleKey]);
-  const was = (row: RuleEntry, read: (entry: RuleEntry) => MessageKey) => {
+  const wasText = (
+    row: RuleEntry,
+    read: (entry: RuleEntry) => MessageKey,
+  ) => {
     const before = published.get(row.ruleKey);
     if (!before || !changed.has(row.ruleKey)) return null;
     if (read(before) === read(row)) return null;
-    return (
-      <UI.Text variant="muted">
-        {translate("settings.repositoryRules.was", {
-          value: translate(read(before)),
-        })}
-      </UI.Text>
-    );
+    return translate("settings.repositoryRules.was", {
+      value: translate(read(before)),
+    });
+  };
+  const was = (row: RuleEntry, read: (entry: RuleEntry) => MessageKey) => {
+    const text = wasText(row, read);
+    return text === null ? null : <UI.Text variant="muted">{text}</UI.Text>;
   };
   const editedBadge = (row: RuleEntry) =>
     changed.has(row.ruleKey)
@@ -82,20 +85,22 @@ export function RulesPanel(
               }
             >
               <UI.Text variant="caption">
-                {translate("settings.repositoryRules.enforcementAccess", {
-                  enforcement: translate(enforcementOf(row)),
-                  access: translate(
-                    row.locked
-                      ? "settings.repositoryRules.access.lockedShort"
-                      : "settings.repositoryRules.access.overrideShort",
-                  ),
-                })}
+                {[
+                  translate("settings.repositoryRules.enforcementAccess", {
+                    enforcement: translate(enforcementOf(row)),
+                    access: translate(
+                      row.locked
+                        ? "settings.repositoryRules.access.lockedShort"
+                        : "settings.repositoryRules.access.overrideShort",
+                    ),
+                  }),
+                  wasText(row, enforcementOf),
+                  wasText(row, accessOf),
+                ].filter((part) => part !== null).join(" · ")}
               </UI.Text>
               <UI.Text variant="caption">
                 {summarize(row, translate)}
               </UI.Text>
-              {was(row, enforcementOf)}
-              {was(row, accessOf)}
               <UI.Inline gap="compact">{moreMenu(row)}</UI.Inline>
             </UI.StackedRow>
           </div>

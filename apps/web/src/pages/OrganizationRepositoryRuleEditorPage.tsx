@@ -88,6 +88,7 @@ function OptionInput(
           aria-label={label}
           name={field.id}
           onChange={(next) => onChange(field.id, next)}
+          variant="wrap"
           options={field.values.map((choice) => ({
             label: choiceLabel(translate, field.id, choice),
             value: choice,

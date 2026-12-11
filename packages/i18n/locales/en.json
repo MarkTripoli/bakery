@@ -3955,6 +3955,7 @@
   "settings.repositoryRules.edit": "Edit",
   "settings.repositoryRules.add": "Add rule",
   "settings.repositoryRules.add.menu": "Rules you can add",
+  "settings.repositoryRules.add.none": "Every rule is already added.",
   "settings.repositoryRules.add.title": "Add a rule",
   "settings.repositoryRules.add.lead": "Pick a rule to set up. It joins your unpublished changes until you publish.",
   "settings.repositoryRules.more": "More",

@@ -112,15 +112,42 @@ export function OrganizationRepositoryRulesPage() {
       translate(accessOf(entry)),
       summarize(entry, translate),
     ].join(" · ");
-  const addButton = data && missing.length > 0
+  const addButton = !data ? null : missing.length > 0
     ? (
       <UI.Button
         data-testid="org-rules-add"
         onClick={() => setAdding(true)}
         type="button"
+        variant={drafts.count > 0 ? "secondary" : "primary"}
       >
         {translate("settings.repositoryRules.add")}
       </UI.Button>
+    )
+    : (
+      <UI.Tooltip content={translate("settings.repositoryRules.add.none")}>
+        <UI.Button
+          data-testid="org-rules-add"
+          disabled
+          type="button"
+          variant="secondary"
+        >
+          {translate("settings.repositoryRules.add")}
+        </UI.Button>
+      </UI.Tooltip>
+    );
+  const currentText = data && data.revision > 0
+    ? (
+      <UI.Text
+        data-testid="org-rules-current"
+        variant={phone ? "caption" : "muted"}
+      >
+        {translate("settings.repositoryRules.current", {
+          revision: data.revision,
+          published: data.createdAt
+            ? when.format(new Date(data.createdAt))
+            : "",
+        })}
+      </UI.Text>
     )
     : null;
   const refusal = waiting && forbidden;
@@ -218,20 +245,10 @@ export function OrganizationRepositoryRulesPage() {
             </UI.Disclosure>
           )
           : null}
+        {phone ? currentText : null}
         <UI.Panel padding="flush">
           <UI.PanelHead
-            action={data.revision > 0
-              ? (
-                <UI.Text data-testid="org-rules-current" variant="muted">
-                  {translate("settings.repositoryRules.current", {
-                    revision: data.revision,
-                    published: data.createdAt
-                      ? when.format(new Date(data.createdAt))
-                      : "",
-                  })}
-                </UI.Text>
-              )
-              : undefined}
+            action={phone ? undefined : currentText}
             divided
             title={translate("settings.repositoryRules.table.caption")}
           />

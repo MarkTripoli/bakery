@@ -1,6 +1,7 @@
 import * as UI from "@bakery/ui";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
-import { RULE_NAME, type RuleKey } from "./presentation.ts";
+import { blankEntry } from "./options.ts";
+import { RULE_NAME, type RuleKey, summarize } from "./presentation.ts";
 
 type AddRuleDialogProps = {
   readonly open: boolean;
@@ -38,7 +39,14 @@ export function AddRuleDialog(
           aria-label={translate("settings.repositoryRules.add.menu")}
           items={missing.map((key) => ({
             id: key,
-            label: translate(RULE_NAME[key]),
+            label: (
+              <UI.Stack gap="none">
+                <UI.Text>{translate(RULE_NAME[key])}</UI.Text>
+                <UI.Text variant="caption">
+                  {summarize(blankEntry(key), translate)}
+                </UI.Text>
+              </UI.Stack>
+            ),
           }))}
           onSelect={(key) => onSelect(key as RuleKey)}
         />
