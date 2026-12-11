@@ -1,4 +1,10 @@
-import { expect, type Page, type Route, test } from "@playwright/test";
+import {
+  expect,
+  type Locator,
+  type Page,
+  type Route,
+  test,
+} from "@playwright/test";
 import { type Entry, filesFixture, TREE } from "./helpers/files-fixture.ts";
 import { uuid } from "./helpers/issues-fixture.ts";
 import { goOffline } from "./helpers/go-offline.ts";
@@ -312,6 +318,12 @@ test("an upload pauses offline and finishes by itself (#446)", async ({ page }) 
   expect(server.seen.parts).toEqual([1, 2, 2, 3]);
 });
 
+const topOf = async (target: Locator): Promise<number> => {
+  const box = await target.boundingBox();
+  if (box === null) throw new Error("the element has no box");
+  return box.y;
+};
+
 test("dragging files over the list says where they will go", async ({ page }) => {
   await uploadServer(page, writable());
   await page.goto(FOLDER);
@@ -323,14 +335,14 @@ test("dragging files over the list says where they will go", async ({ page }) =>
   });
   const area = page.getByTestId("file-drop-area");
   const table = page.getByRole("table");
-  const tableTop = (await table.boundingBox())!.y;
+  const tableTop = await topOf(table);
   await area.dispatchEvent("dragover", { dataTransfer });
   await expect(
     page.getByRole("status").filter({
       hasText: "Drop to upload to web-app",
     }),
   ).toBeVisible();
-  expect((await table.boundingBox())!.y).toBe(tableTop);
+  expect(await topOf(table)).toBe(tableTop);
   await page.mouse.move(5, 5);
   await still(page, "files-upload-drag-over");
   await area.dispatchEvent("dragleave");

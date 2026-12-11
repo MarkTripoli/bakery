@@ -4365,7 +4365,6 @@
   "files.table.step": "Step",
   "files.row.actions": "Actions for {name}",
   "files.table.actions": "Actions",
-  "files.table.madeBy": "Made by",
   "tasks.video.heading": "Video",
   "tasks.video.spendLabel": "Spend against the cap",
   "tasks.video.spent": "Spent {spent} of {cap}",
