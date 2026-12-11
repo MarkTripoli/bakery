@@ -9,6 +9,8 @@ import { appendAudit } from "@bakery/persistence/event-audit";
 import { machineHeardSql } from "@bakery/persistence/machine-readiness";
 import type { z } from "zod";
 import type { PgTransactionClient } from "../../platform/database.ts";
+import { readPreview } from "../knowledge/previews/running-store.ts";
+import { previewTunnels } from "../knowledge/previews/tunnel.ts";
 import { readableTaskClause } from "./run-activity.ts";
 import {
   liveStartId,
@@ -26,11 +28,17 @@ export const ANDROID_EMULATOR_CAPABILITY = "android-emulator";
 export const ANDROID_EMULATOR_COMMAND = "android-emulator";
 
 const PRIORITY = 10;
+const INPUT_PATH = "/input";
+const INPUT_TIMEOUT_MS = 10_000;
 const SETUP_REASONS = Object.freeze(
   ["kvm_missing", "emulator_missing", "adb_missing", "avd_missing"] as const,
 );
 
 type SimulatorOverviewView = z.output<typeof contractSchemas.SimulatorOverview>;
+type SimulatorInputView = z.output<typeof contractSchemas.SimulatorInput>;
+type SimulatorInputResultView = z.output<
+  typeof contractSchemas.SimulatorInputResult
+>;
 type SetupReason = typeof SETUP_REASONS[number];
 
 type MachineRow = Readonly<{
@@ -291,4 +299,85 @@ export async function stopTaskSimulator(
 ): Promise<SimulatorOverviewView> {
   await stopStart(context, "simulator");
   return await overview(context, await readableTask(context, false));
+}
+
+function missing(field: string): never {
+  throw new StandardError({
+    code: "UNPROCESSABLE",
+    params: {
+      issues: [{
+        path: [field],
+        code: "required",
+        message: `${field} is required for this kind of input`,
+      }],
+    },
+  });
+}
+
+function forwardedInput(input: SimulatorInputView): Record<string, unknown> {
+  switch (input.kind) {
+    case "tap":
+      if (input.x === undefined) return missing("x");
+      if (input.y === undefined) return missing("y");
+      return { kind: "tap", x: input.x, y: input.y };
+    case "key":
+      if (input.key === undefined) return missing("key");
+      return { kind: "key", key: input.key };
+    case "text":
+      if (input.text === undefined) return missing("text");
+      return { kind: "text", text: input.text };
+  }
+}
+
+async function runningEmulatorAttempt(
+  context: ActionContext,
+): Promise<string> {
+  const { transaction, organizationId } = requireWorkTransaction(context);
+  const start = await readLatestStart(context, "simulator");
+  if (start?.status !== "ready" || start.previewId === null) {
+    refuse("simulator_not_running");
+  }
+  const preview = await readPreview(
+    transaction,
+    organizationId,
+    start.previewId,
+  );
+  if (preview === null || preview.status !== "ready") {
+    refuse("simulator_not_running");
+  }
+  return preview.attemptId;
+}
+
+export async function inputTaskSimulator(
+  context: ActionContext,
+  input: SimulatorInputView,
+): Promise<SimulatorInputResultView> {
+  requirePerson(context);
+  const body = forwardedInput(input);
+  const tunnel = previewTunnels.get(await runningEmulatorAttempt(context));
+  if (tunnel === undefined) refuse("simulator_unreachable");
+  const payload = new TextEncoder().encode(JSON.stringify(body));
+  let response: Response;
+  try {
+    response = await tunnel.fetch({
+      method: "POST",
+      path: INPUT_PATH,
+      headers: new Headers({
+        "content-type": "application/json",
+        "content-length": String(payload.byteLength),
+      }),
+      body: new Blob([payload]).stream(),
+      signal: AbortSignal.timeout(INPUT_TIMEOUT_MS),
+    });
+  } catch {
+    return refuse("simulator_unreachable");
+  }
+  await response.body?.cancel().catch(() => undefined);
+  if (response.status === 204) {
+    return contractSchemas.SimulatorInputResult.parse({ accepted: true });
+  }
+  if (response.status === 400 || response.status === 413) {
+    throw new StandardError({ code: "UNPROCESSABLE" });
+  }
+  return refuse("simulator_input_failed");
 }

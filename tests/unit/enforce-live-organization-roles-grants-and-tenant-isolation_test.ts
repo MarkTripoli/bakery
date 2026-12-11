@@ -359,6 +359,7 @@ test("registered action parity includes organization context policy", () => {
     simulatorGet: () => null as never,
     simulatorStart: () => null as never,
     simulatorStop: () => null as never,
+    simulatorInput: () => null as never,
     runsCreate: () => null as never,
     runsList: () => null as never,
     runsGet: () => null as never,

@@ -1059,7 +1059,7 @@ a.bakery-application-rail__link:hover {
   inset-block-start: var(--space-2-5);
   margin-block: var(--space-2-5);
   margin-inline-end: var(--space-2-5);
-  max-block-size: calc(100dvb - var(--space-8));
+  max-block-size: calc(100dvb - var(--space-5));
 }
 
 .bakery-app-shell:not([data-appearance], .bakery-app-shell--sheet, .bakery-app-shell--pane[data-inspector]):has(.ui-task-detail--conversation)

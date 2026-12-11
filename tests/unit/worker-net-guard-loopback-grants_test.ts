@@ -149,15 +149,21 @@ const outcome = async (run) => {
     return error.code === "ERR_NET_NOT_ALLOWED" ? "refused" : "failed:" + error.code;
   }
 };
-const fetchHead = (port) => new Promise((resolve, reject) => {
+const GET_SCREEN = "GET /screen.png HTTP/1.0\\r\\n\\r\\n";
+const fetchHead = (port, request = GET_SCREEN) => new Promise((resolve, reject) => {
   const socket = net.connect(port, "127.0.0.1");
   let received = "";
   socket.on("data", (chunk) => received += chunk);
   socket.once("error", reject);
   socket.once("close", () => resolve(received.split("\\r\\n")[0]));
-  socket.write("GET /screen.png HTTP/1.0\\r\\n\\r\\n");
+  socket.write(request);
 });
-const handler = () => Promise.resolve(new Response("x", { status: 200 }));
+const seen = [];
+const handler = async (request) => {
+  seen.push({ method: request.method, token: request.headers.get("x-bakery-screen-token"), body: await request.text() });
+  return new Response("x", { status: 200 });
+};
+const input = (body, extra = "") => "POST /input HTTP/1.0\\r\\n" + extra + "content-length: " + body.length + "\\r\\n\\r\\n" + body;
 const unguarded = await outcome(() => serveOnLoopback(handler));
 const releaseListen = grants.permitListen();
 const served = await serveOnLoopback(handler);
@@ -165,10 +171,12 @@ releaseListen();
 const beforeConnectGrant = await outcome(() => fetchHead(served.port));
 const releaseConnect = grants.permitConnect(served.port);
 const granted = await outcome(() => fetchHead(served.port));
+const posted = await outcome(() => fetchHead(served.port, input('{"kind":"key","key":"back"}', "x-bakery-screen-token: abc\\r\\n")));
+const oversized = await outcome(() => fetchHead(served.port, input("x".repeat(10000))));
 releaseConnect();
 const afterRelease = await outcome(() => fetchHead(served.port));
 served.close();
-console.log(JSON.stringify({ unguarded, beforeConnectGrant, granted, afterRelease }));
+console.log(JSON.stringify({ unguarded, beforeConnectGrant, granted, afterRelease, posted, oversized, seen }));
 `;
 
 test("the simulator screenshot server runs under the guard with a listen grant then a connect grant for its own port", async () => {
@@ -208,5 +216,15 @@ test("the simulator screenshot server runs under the guard with a listen grant t
     beforeConnectGrant: "refused",
     granted: "HTTP/1.1 200 OK",
     afterRelease: "refused",
+    posted: "HTTP/1.1 200 OK",
+    oversized: "HTTP/1.1 413 Payload Too Large",
+    seen: [
+      { method: "GET", token: null, body: "" },
+      {
+        method: "POST",
+        token: "abc",
+        body: '{"kind":"key","key":"back"}',
+      },
+    ],
   });
 });

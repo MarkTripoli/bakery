@@ -105,6 +105,12 @@ export type TaskActionHandlers = {
   ) =>
     | z.output<typeof contractSchemas.SimulatorOverview>
     | Promise<z.output<typeof contractSchemas.SimulatorOverview>>;
+  simulatorInput: (
+    context: ActionContext,
+    input: z.output<typeof contractSchemas.SimulatorInput>,
+  ) =>
+    | z.output<typeof contractSchemas.SimulatorInputResult>
+    | Promise<z.output<typeof contractSchemas.SimulatorInputResult>>;
   referencesResolve: (
     context: ActionContext,
     input: z.output<typeof contractSchemas.ReferenceResolve>,
@@ -331,6 +337,16 @@ export function createTaskActionRegistry(
     successStatus: 200,
     policy: commandPolicy,
     handler: handlers.simulatorStop,
+  });
+  registry.register({
+    name: TaskImplementedAction.TaskSimulatorInput,
+    method: HttpMethod.Post,
+    path: "/v1/tasks/:id/simulator/input",
+    input: contractSchemas.SimulatorInput,
+    output: contractSchemas.SimulatorInputResult,
+    successStatus: 200,
+    policy: commandPolicy,
+    handler: handlers.simulatorInput,
   });
   registry.register({
     name: TaskImplementedAction.ReferencesResolve,

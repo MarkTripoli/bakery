@@ -17845,6 +17845,72 @@
         "Worker with the attempt's lease. Idempotency-Key is required. A report for a start that a person already stopped is answered with status stopped so the worker ends the dev server; a report for an attempt that is not a preview start answers 404."
       ],
       "description": "Reports how far the worker of a preview start has got and the tail of the dev command's output, so the task page can show loading and error states."
+    },
+    "SimulatorInput": {
+      "fields": [
+        {
+          "name": "kind",
+          "type": "enum",
+          "required": true,
+          "enum": [
+            "tap",
+            "key",
+            "text"
+          ],
+          "description": "What the person did on the device screen: tap a point, press one key, or type text. The fields that go with the kind are required and the others are ignored."
+        },
+        {
+          "name": "x",
+          "type": "number",
+          "required": false,
+          "bounds": {
+            "min": 0,
+            "max": 1
+          },
+          "description": "For a tap, how far across the screen the tap landed, from 0 at the left edge to 1 at the right edge of the device display."
+        },
+        {
+          "name": "y",
+          "type": "number",
+          "required": false,
+          "bounds": {
+            "min": 0,
+            "max": 1
+          },
+          "description": "For a tap, how far down the screen the tap landed, from 0 at the top edge to 1 at the bottom edge of the device display."
+        },
+        {
+          "name": "key",
+          "type": "enum",
+          "required": false,
+          "enum": [
+            "back",
+            "home",
+            "overview",
+            "enter",
+            "backspace",
+            "delete",
+            "tab",
+            "escape",
+            "up",
+            "down",
+            "left",
+            "right"
+          ],
+          "description": "For a key, which key to press on the device: the Back, Home or Recent apps (overview) buttons, or Enter, Backspace, Delete, Tab, Escape or an arrow key."
+        },
+        {
+          "name": "text",
+          "type": "string",
+          "required": false,
+          "bounds": {
+            "minLength": 1,
+            "maxLength": 500
+          },
+          "description": "For text, the characters to type on the device: printable ASCII only, without the percent sign, at most 500 characters."
+        }
+      ],
+      "description": "One input a person sends to the Android emulator of a task from the Simulator tab: a tap, a key press or typed text. The server passes it to the emulator on the task's machine and keeps nothing of it."
     }
   },
   "projections": {
@@ -45258,6 +45324,19 @@
         "machineName": "That machine's name as the organization knows it now; null when machineId is null.",
         "busyTaskId": "When availability is other_task, the task whose emulator is running there, so the page can link to it when the viewer can read it; null otherwise.",
         "start": "The task's latest emulator start, or null when none was ever requested."
+      }
+    },
+    "SimulatorInputResult": {
+      "fields": [
+        "accepted"
+      ],
+      "fieldTypes": {
+        "accepted": "boolean"
+      },
+      "nullableFields": [],
+      "description": "The answer to one input sent to a task's emulator: whether the machine delivered it to the device.",
+      "fieldDescriptions": {
+        "accepted": "True once the emulator on the task's machine has taken the input; a failure is an error response instead, so this is always true."
       }
     }
   },

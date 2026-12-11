@@ -323,3 +323,23 @@ test("--proc forwards TERM to the command so it can drain, and returns its statu
   assertEquals(code, 9);
   assertStringIncludes(out, "drained");
 });
+
+test("/dev/kvm is bound only on request and nothing else of the host /dev comes with it", () => {
+  const sees = (path: string, flags: string[]) =>
+    launch([
+      "--ro-root",
+      ...flags,
+      "--",
+      "/usr/bin/test",
+      "-e",
+      path,
+    ]).code === 0;
+  assertEquals(sees("/dev/kvm", []), false);
+  assertEquals(sees("/dev/kvm", ["--kvm"]), existsSync("/dev/kvm"));
+  assertEquals(sees("/dev/mem", ["--kvm"]), false);
+  assertEquals(sees("/dev/null", ["--kvm"]), true);
+  assertEquals(
+    launch(["--kvm", "--exec", CAT, "--", CAT, "--version"]).code,
+    0,
+  );
+});

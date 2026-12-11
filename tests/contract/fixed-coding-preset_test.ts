@@ -104,6 +104,7 @@ Deno.test("workflowPresets.list is a Developer read route with the generated que
     simulatorGet: () => null as never,
     simulatorStart: () => null as never,
     simulatorStop: () => null as never,
+    simulatorInput: () => null as never,
     referencesResolve: () => null as never,
     referencesSearch: () => null as never,
     referencesList: () => null as never,

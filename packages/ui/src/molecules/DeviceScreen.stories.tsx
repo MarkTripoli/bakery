@@ -25,6 +25,18 @@ export const Contract: StoryObj = {
       />
       <Text>The frame while the screenshot loads</Text>
       <DeviceScreen alt="Screen of the emulator" src={null} />
+      <Text>
+        The next frame loading over the last one keeps the frame behind its
+        skeleton
+      </Text>
+      <DeviceScreen alt="Screen of the emulator" loading src={screen} />
+      <Text>A screen that takes taps and keys</Text>
+      <DeviceScreen
+        alt="Screen of the emulator, taking input"
+        onTap={() => undefined}
+        src={screen}
+        tabIndex={0}
+      />
     </Stack>
   ),
 };

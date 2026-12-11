@@ -9,10 +9,11 @@ RESTRICTION=/proc/sys/kernel/apparmor_restrict_unprivileged_userns
 
 usage() {
   printf '%s\n' \
-    'usage: launch.sh [--bwrap PATH] (--exec PATH)... | --ro-root [--hide PATH]... [--ro PATH]... [--rw PATH]... [--symlink TARGET PATH]... [--env NAME]... [--no-net] [--hosts FILE] [--uid N] [--gid N] [--hostname NAME] [--proc] [--cwd DIR] -- COMMAND [ARG]...' \
+    'usage: launch.sh [--bwrap PATH] (--exec PATH)... | --ro-root [--hide PATH]... [--ro PATH]... [--rw PATH]... [--symlink TARGET PATH]... [--env NAME]... [--no-net] [--kvm] [--hosts FILE] [--uid N] [--gid N] [--hostname NAME] [--proc] [--cwd DIR] -- COMMAND [ARG]...' \
     '--proc gives the command its own pid namespace and a fresh /proc; the launcher then stays as its parent, forwards TERM, INT and HUP to it and returns its exit status' \
     '--exec binds a binary and its libraries read-only; nothing else of the host tree is visible, so a listed shell script also needs its interpreter listed' \
     '--ro-root binds / read-only; --hide empties a path, then --ro and --rw rebind what must stay readable or writable' \
+    '--kvm binds the host /dev/kvm into the private /dev when the host has it; no other host device is ever bound' \
     '--env passes one variable of the caller through; every other variable is cleared' \
     'exit 64 on bad usage, exit 70 when the boundary cannot be set up; the command never runs without it' >&2
   exit 64
@@ -41,6 +42,7 @@ links=()
 names=()
 rooted=0
 no_net=0
+kvm=0
 proc=0
 hostname_value=
 cwd=
@@ -88,6 +90,7 @@ while [ "$#" -gt 0 ]; do
     --ro-root) rooted=1; shift ;;
     --no-net) no_net=1; shift ;;
     --proc) proc=1; shift ;;
+    --kvm) kvm=1; shift ;;
     --) shift; break ;;
     *) usage ;;
   esac
@@ -164,6 +167,7 @@ if [ "$rooted" -eq 1 ]; then
   args+=(--ro-bind / /)
 fi
 args+=(--dev /dev --tmpfs /tmp)
+[ "$kvm" -eq 0 ] || args+=(--dev-bind-try /dev/kvm /dev/kvm)
 [ "$no_net" -eq 0 ] || args+=(--unshare-net)
 [ -z "$hostname_value" ] || args+=(--unshare-uts --hostname "$hostname_value")
 [ -z "$cwd" ] || args+=(--chdir "$cwd")

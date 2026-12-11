@@ -1,20 +1,27 @@
 import { useEffect, useId, useRef, useState } from "react";
+import type { ClipboardEvent, KeyboardEvent } from "react";
 import * as UI from "@bakery/ui";
-import { formatDate } from "@bakery/i18n";
 import type { PreviewStartResponse } from "../../api/client.ts";
-import { useI18n } from "../../i18n/I18nProvider.tsx";
+import { useCoarsePointer } from "../../app/responsive.ts";
 import { useFrameGrant } from "./use-preview-grant.ts";
 import {
   type SimulatorRunFailure,
-  screenshotUrlOf,
+  simulatorEditsOf,
+  simulatorKeystrokeOf,
 } from "./task-simulator-state.ts";
 import {
   RunFailureNotice,
   useSimulatorMessage,
 } from "./TaskSimulatorViews.tsx";
+import { useLiveFrames } from "./use-live-frames.ts";
+import {
+  type SimulatorInputSender,
+  useSimulatorInput,
+} from "./use-simulator-input.ts";
 
 export function SimulatorReady(
-  { start, stopping, failure, onStop }: Readonly<{
+  { taskId, start, stopping, failure, onStop }: Readonly<{
+    taskId: string;
     start: PreviewStartResponse;
     stopping: boolean;
     failure: { kind: SimulatorRunFailure; action: "start" | "stop" } | null;
@@ -22,15 +29,11 @@ export function SimulatorReady(
   }>,
 ) {
   const message = useSimulatorMessage();
-  const { locale, timeZone } = useI18n();
   const frameName = `simulator-${useId().replaceAll(":", "")}`;
   const previewId = start.previewId ?? "";
   const [attempt, setAttempt] = useState(0);
-  const [refresh, setRefresh] = useState(0);
   const [exchanged, setExchanged] = useState(false);
-  const [broken, setBroken] = useState(false);
-  const [shownAt, setShownAt] = useState<Date | null>(null);
-  const [lastShown, setLastShown] = useState<string | null>(null);
+  const [focused, setFocused] = useState(false);
   const grant = useFrameGrant(previewId, attempt);
   const grantId = grant.kind === "ready" ? grant.grant.grantId : null;
   const armed = useRef(false);
@@ -39,20 +42,19 @@ export function SimulatorReady(
     setExchanged(false);
   }, [grantId]);
   const device = start.device ?? message("ready.deviceFallback");
-  const src = grant.kind === "ready" && exchanged && !broken
-    ? screenshotUrlOf(grant.grant.previewUrl, refresh)
-    : null;
-  const unavailable = grant.kind === "failed" || broken;
+  const frames = useLiveFrames(
+    grant.kind === "ready" && exchanged ? grant.grant.previewUrl : null,
+    !stopping,
+  );
+  const input = useSimulatorInput(taskId);
+  const unanswered = grant.kind === "failed" || frames.stalled;
+  const connecting = !unanswered && frames.shownAt === null;
+  const inputOn = !stopping && !unanswered && !connecting;
   const retry = () => {
-    setBroken(false);
     setExchanged(false);
     setAttempt(attempt + 1);
+    frames.restart();
   };
-  const status = shownAt === null
-    ? message("ready.loading")
-    : message("ready.status", {
-      time: formatDate(shownAt, locale, { timeZone, timeStyle: "short" }),
-    });
   return (
     <UI.Stack gap="compact" data-ui-region="tool-simulator-ready">
       <UI.Inline gap="compact" variant="trailing">
@@ -60,64 +62,44 @@ export function SimulatorReady(
           <UI.IconGlyph name="phone" />
           <UI.Text variant="strong">{device}</UI.Text>
         </UI.Inline>
-        <UI.Inline gap="compact">
-          <UI.Tooltip content={message("ready.refresh")}>
-            <UI.IconButton
-              label={message("ready.refresh")}
-              variant="compact"
-              disabled={stopping || src === null}
-              onClick={() => setRefresh(refresh + 1)}
-            >
-              <UI.IconGlyph name="refresh" />
-            </UI.IconButton>
-          </UI.Tooltip>
-          <UI.Button
-            variant="quiet"
-            disabled={stopping}
-            onClick={onStop}
-          >
-            {message(stopping ? "stopping" : "stop")}
-          </UI.Button>
-        </UI.Inline>
+        <UI.Button variant="quiet" disabled={stopping} onClick={onStop}>
+          {message(stopping ? "stopping" : "stop")}
+        </UI.Button>
       </UI.Inline>
-      {unavailable && !stopping ? null : (
-        <UI.StatusDot
-          tone={stopping ? "neutral" : "success"}
-          size="small"
-          role="status"
-        >
-          {stopping ? message("ready.stopping") : status}
-        </UI.StatusDot>
-      )}
+      <UI.StatusDot
+        tone={stopping || connecting
+          ? "neutral"
+          : unanswered
+          ? "warning"
+          : "success"}
+        size="small"
+        role="status"
+      >
+        {stopping
+          ? message("ready.stopping")
+          : connecting
+          ? message("ready.connecting")
+          : unanswered
+          ? message("ready.notAnswering")
+          : message("ready.live")}
+      </UI.StatusDot>
       <RunFailureNotice failure={failure} action="stop" />
-      {unavailable
-        ? (
-          <UI.InlineNotice
-            role="alert"
-            tone="error"
-            action={
-              <UI.Button variant="text" onClick={retry}>
-                {message("tryAgain")}
-              </UI.Button>
-            }
-          >
-            {message("ready.grantFailed")}
-          </UI.InlineNotice>
-        )
-        : null}
-      {unavailable && lastShown === null ? null : (
-        <UI.DeviceScreen
-          fit="container"
-          alt={message("ready.frame", { device })}
-          src={src ?? lastShown}
-          state={stopping || unavailable ? "dimmed" : "default"}
-          onLoad={() => {
-            setShownAt(new Date());
-            setLastShown(src);
-          }}
-          onError={() => setBroken(true)}
-        />
-      )}
+      <UI.DeviceScreen
+        fit="container"
+        alt={message("ready.frame", { device })}
+        src={frames.src}
+        loading={frames.shownAt === null}
+        state={stopping || unanswered ? "dimmed" : "default"}
+        onLoad={frames.onLoad}
+        onError={frames.onError}
+        onTap={inputOn ? input.tap : undefined}
+        tabIndex={inputOn ? 0 : undefined}
+        onFocus={() => setFocused(true)}
+        onBlur={() => setFocused(false)}
+        onKeyDown={inputOn ? (event) => forwardKey(event, input) : undefined}
+        onPaste={inputOn ? (event) => forwardPaste(event, input) : undefined}
+      />
+      <DeviceControls input={input} enabled={inputOn} />
       <UI.VisuallyHidden aria-hidden="true">
         <UI.PreviewFrame
           name={frameName}
@@ -139,6 +121,153 @@ export function SimulatorReady(
           />
         )
         : null}
+      <UI.Stack gap="compact" data-ui-region="tool-simulator-message">
+        {unanswered && !stopping
+          ? (
+            <UI.InlineNotice
+              role="alert"
+              tone="warning"
+              action={
+                <UI.Button variant="text" onClick={retry}>
+                  {message("tryAgain")}
+                </UI.Button>
+              }
+            >
+              {message("ready.stalled")}
+            </UI.InlineNotice>
+          )
+          : input.failed && !stopping
+          ? (
+            <UI.InlineNotice role="alert" tone="error">
+              {message("ready.inputFailed")}
+            </UI.InlineNotice>
+          )
+          : <ScreenHint enabled={inputOn} focused={focused} />}
+      </UI.Stack>
     </UI.Stack>
+  );
+}
+
+function forwardKey(
+  event: KeyboardEvent<HTMLElement>,
+  input: SimulatorInputSender,
+) {
+  if (event.target !== event.currentTarget) return;
+  const stroke = simulatorKeystrokeOf(event);
+  switch (stroke.kind) {
+    case "leave":
+      if (event.key === "Escape") event.stopPropagation();
+      event.currentTarget.blur();
+      return;
+    case "ignore":
+      return;
+    case "key":
+      event.preventDefault();
+      input.press(stroke.key);
+      return;
+    case "text":
+      event.preventDefault();
+      input.type(stroke.text);
+      return;
+  }
+}
+
+function forwardPaste(
+  event: ClipboardEvent<HTMLElement>,
+  input: SimulatorInputSender,
+) {
+  event.preventDefault();
+  input.paste(event.clipboardData.getData("text"));
+}
+
+function ScreenHint(
+  { enabled, focused }: Readonly<{ enabled: boolean; focused: boolean }>,
+) {
+  const message = useSimulatorMessage();
+  const coarse = useCoarsePointer();
+  if (!enabled || coarse) return null;
+  return (
+    <UI.Text variant="hint" aria-live="polite">
+      {message(focused ? "ready.hintFocused" : "ready.hint")}
+    </UI.Text>
+  );
+}
+
+function DeviceControls(
+  { input, enabled }: Readonly<{
+    input: SimulatorInputSender;
+    enabled: boolean;
+  }>,
+) {
+  const message = useSimulatorMessage();
+  const coarse = useCoarsePointer();
+  const [typing, setTyping] = useState(false);
+  const buttons = [
+    { glyph: "back", label: "ready.back", key: "back" },
+    { glyph: "home", label: "ready.home", key: "home" },
+    { glyph: "recent-apps", label: "ready.recent", key: "overview" },
+  ] as const;
+  return (
+    <UI.Stack gap="compact">
+      <UI.Inline gap="compact" variant="center">
+        {buttons.map((button) => (
+          <UI.Tooltip key={button.key} content={message(button.label)}>
+            <UI.IconButton
+              label={message(button.label)}
+              variant="compact"
+              disabled={!enabled}
+              onClick={() =>
+                input.press(button.key)}
+            >
+              <UI.IconGlyph name={button.glyph} />
+            </UI.IconButton>
+          </UI.Tooltip>
+        ))}
+        {coarse
+          ? (
+            <UI.Tooltip content={message("ready.keyboard")}>
+              <UI.IconButton
+                label={message("ready.keyboard")}
+                variant="compact"
+                disabled={!enabled}
+                aria-pressed={typing}
+                onClick={() => setTyping(!typing)}
+              >
+                <UI.IconGlyph name="keyboard" />
+              </UI.IconButton>
+            </UI.Tooltip>
+          )
+          : null}
+      </UI.Inline>
+      {coarse && typing && enabled ? <TypeField input={input} /> : null}
+    </UI.Stack>
+  );
+}
+
+function TypeField({ input }: Readonly<{ input: SimulatorInputSender }>) {
+  const message = useSimulatorMessage();
+  const id = useId();
+  const [draft, setDraft] = useState("");
+  const change = (next: string) => {
+    for (const edit of simulatorEditsOf(draft, next)) {
+      if (edit.kind === "key") input.press(edit.key);
+      else input.type(edit.text);
+    }
+    setDraft(next);
+  };
+  return (
+    <UI.Field label={message("ready.typeField")} htmlFor={id}>
+      <UI.TextInput
+        autoComplete="off"
+        id={id}
+        name="simulator-text"
+        onChange={change}
+        type="text"
+        onKeyDown={(event) => {
+          if (event.key === "Enter") input.press("enter");
+        }}
+        value={draft}
+      />
+    </UI.Field>
   );
 }

@@ -1,5 +1,6 @@
 import type {
   PreviewStartResponse,
+  SimulatorInput,
   SimulatorOverviewResponse,
 } from "../../api/client.ts";
 
@@ -151,8 +152,86 @@ export function simulatorRunFailureOf(
   return "failed";
 }
 
-export function screenshotUrlOf(previewUrl: string, refresh: number): string {
+export function screenshotUrlOf(previewUrl: string, frame: number): string {
   const url = new URL("/screen.png", previewUrl);
-  url.searchParams.set("refresh", String(refresh));
+  url.searchParams.set("frame", String(frame));
   return url.toString();
+}
+
+export const SIMULATOR_TEXT_MAX_CHARACTERS = 500;
+
+export function simulatorTypable(text: string): string {
+  return [...text].filter((character) => {
+    const code = character.charCodeAt(0);
+    return code >= 0x20 && code <= 0x7e && character !== "%";
+  }).join("");
+}
+
+export function simulatorTextChunks(text: string): readonly string[] {
+  const typable = simulatorTypable(text);
+  const chunks: string[] = [];
+  for (
+    let start = 0;
+    start < typable.length;
+    start += SIMULATOR_TEXT_MAX_CHARACTERS
+  ) {
+    chunks.push(typable.slice(start, start + SIMULATOR_TEXT_MAX_CHARACTERS));
+  }
+  return chunks;
+}
+
+export type SimulatorEdit =
+  | { readonly kind: "key"; readonly key: "backspace" }
+  | { readonly kind: "text"; readonly text: string };
+
+export function simulatorEditsOf(
+  previous: string,
+  next: string,
+): readonly SimulatorEdit[] {
+  let shared = 0;
+  while (
+    shared < previous.length && shared < next.length &&
+    previous[shared] === next[shared]
+  ) shared += 1;
+  const edits: SimulatorEdit[] = Array.from(
+    { length: previous.length - shared },
+    () => ({ kind: "key", key: "backspace" }),
+  );
+  const added = simulatorTypable(next.slice(shared));
+  if (added !== "") edits.push({ kind: "text", text: added });
+  return edits;
+}
+
+export type SimulatorKeyName = NonNullable<SimulatorInput["key"]>;
+
+export type SimulatorKeystroke =
+  | { readonly kind: "key"; readonly key: SimulatorKeyName }
+  | { readonly kind: "text"; readonly text: string }
+  | { readonly kind: "leave" }
+  | { readonly kind: "ignore" };
+
+const NAMED_KEYS: Readonly<Record<string, SimulatorKeyName>> = {
+  Enter: "enter",
+  Backspace: "backspace",
+  Delete: "delete",
+  ArrowUp: "up",
+  ArrowDown: "down",
+  ArrowLeft: "left",
+  ArrowRight: "right",
+};
+
+export function simulatorKeystrokeOf(
+  event: {
+    readonly key: string;
+    readonly ctrlKey: boolean;
+    readonly metaKey: boolean;
+    readonly altKey: boolean;
+  },
+): SimulatorKeystroke {
+  if (event.key === "Escape" || event.key === "Tab") return { kind: "leave" };
+  if (event.ctrlKey || event.metaKey || event.altKey) return { kind: "ignore" };
+  const named = NAMED_KEYS[event.key];
+  if (named !== undefined) return { kind: "key", key: named };
+  const text = event.key.length === 1 ? simulatorTypable(event.key) : "";
+  return text === "" ? { kind: "ignore" } : { kind: "text", text };
 }

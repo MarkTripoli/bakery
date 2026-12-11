@@ -17,13 +17,16 @@ export function TaskSimulatorTool({ taskId }: Readonly<{ taskId: string }>) {
   const simulator = useTaskSimulator(taskId);
   return (
     <UI.Stack gap="none" data-ui-region="tool-simulator">
-      <SimulatorPanel simulator={simulator} />
+      <SimulatorPanel simulator={simulator} taskId={taskId} />
     </UI.Stack>
   );
 }
 
 function SimulatorPanel(
-  { simulator }: Readonly<{ simulator: ReturnType<typeof useTaskSimulator> }>,
+  { simulator, taskId }: Readonly<{
+    simulator: ReturnType<typeof useTaskSimulator>;
+    taskId: string;
+  }>,
 ) {
   const { panel, failure, pending, stopping } = simulator;
   const start = () => void simulator.start();
@@ -55,6 +58,7 @@ function SimulatorPanel(
     case "ready":
       return (
         <SimulatorReady
+          taskId={taskId}
           start={panel.start}
           stopping={stopping}
           failure={failure}

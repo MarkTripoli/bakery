@@ -276,6 +276,9 @@
 .ui-inline--end {
   justify-content: flex-end;
 }
+.ui-inline--center {
+  justify-content: center;
+}
 .ui-inline--between {
   align-items: flex-start;
   gap: var(--space-4);

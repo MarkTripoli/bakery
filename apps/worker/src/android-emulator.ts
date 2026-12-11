@@ -115,9 +115,10 @@ export function androidLaunchGrants(
     ...androidToolCandidates(env, "adb"),
   ];
   const setup = probeAndroidEmulator(env);
+  const tools = [setup.emulator, setup.adb].filter((path) => path !== null);
   return {
     read: [...candidates, setup.avdHome, KVM_DEVICE],
-    run: [setup.emulator, setup.adb].filter((path) => path !== null),
+    run: tools,
     net: setup.state === "ready" ? ["127.0.0.1:0"] : [],
   };
 }
