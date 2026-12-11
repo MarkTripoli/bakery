@@ -1,9 +1,0 @@
-head 30bdd8c9dccf1e796fa00faaff0b1c5710bd487c
-
-full pnpm test:security on mini1 (x86_64), 16:06:05Z to 17:32:05Z, exit 1
-FAILED | 964 passed (128 steps) | 1 failed | 4 ignored (85m21s)
-production run and step reads isolate real PostgreSQL organizations ... FAILED (51s)
-  tests/security/admit-tasks-and-immutable-fixed-workflow-runs_test.ts:652 AssertionError: actual 504, expected 204 (load average about 20 to 29 during the run)
-
-that file alone at the same head on agx64 (aarch64), exit 0
-ok | 2 passed | 0 failed (21s)

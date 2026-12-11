@@ -1,9 +1,0 @@
-REC 13.3s approver
-REC 15.2s approver-refused
-REC 16.8s signed in as the administrator
-REC 29.6s admin
-REC 31.6s administrator approved
-REC 35.4s admin-done
-responses >= 400: ["403 /v1/installation/settings","403 /v1/installation/settings","409 /v1/runs/d691e897-86f1-4cee-a624-c87a2f858a4a/media","403 /v1/approvals/ca0f7c09-6215-47a8-9a10-5e3682202c26/decision","409 /v1/runs/d691e897-86f1-4cee-a624-c87a2f858a4a/media"]
-  1 passed (59.2s)
-ok | 1 passed | 0 failed (1m28s)

@@ -1,9 +1,0 @@
-96286cd2dbb2a17f5261b15695fb9bcd1ce91fc78696d9223ae3c41df6d932ad  /var/lib/bakery-worker/releases/0.0.0-build.b0000000000b-linux-x64/bakery-worker
-b6a376e02b475decebffdfd6288d024bef76675786a19e9ad3a2347eed736210  /var/lib/bakery-worker/releases/0.0.0-build.b0000000000b-linux-x64/bakery-worker
-08:23:34
-releases/0.0.0-build.5096cdd6f5f2-linux-x64
-{"version":"0.0.0-build.b0000000000b","reason":"integrity"}
-
-start-Pi1Psk
-NRestarts=0
-ActiveState=active
