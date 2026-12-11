@@ -7554,7 +7554,7 @@
   "tasks.simulator.unavailable.no_run": "This task hasn't run yet. Start the emulator after its first run.",
   "tasks.simulator.unavailable.archived": "This task is archived, so the emulator can't start.",
   "tasks.simulator.ready.deviceFallback": "Android emulator",
-  "tasks.simulator.ready.connecting": "Connecting to the screen.",
+  "tasks.simulator.ready.connecting": "Connecting to the screen",
   "tasks.simulator.ready.live": "Live",
   "tasks.simulator.ready.notAnswering": "Not answering",
   "tasks.simulator.ready.stalled": "The screen stopped updating. Bakery keeps trying.",

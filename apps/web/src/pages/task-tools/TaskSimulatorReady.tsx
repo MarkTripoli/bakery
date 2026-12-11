@@ -100,28 +100,6 @@ export function SimulatorReady(
         onPaste={inputOn ? (event) => forwardPaste(event, input) : undefined}
       />
       <DeviceControls input={input} enabled={inputOn} />
-      {unanswered && !stopping
-        ? (
-          <UI.InlineNotice
-            role="alert"
-            tone="warning"
-            action={
-              <UI.Button variant="text" onClick={retry}>
-                {message("tryAgain")}
-              </UI.Button>
-            }
-          >
-            {message("ready.stalled")}
-          </UI.InlineNotice>
-        )
-        : null}
-      {input.failed
-        ? (
-          <UI.InlineNotice role="alert" tone="error">
-            {message("ready.inputFailed")}
-          </UI.InlineNotice>
-        )
-        : null}
       <UI.VisuallyHidden aria-hidden="true">
         <UI.PreviewFrame
           name={frameName}
@@ -143,7 +121,29 @@ export function SimulatorReady(
           />
         )
         : null}
-      <ScreenHint enabled={inputOn} focused={focused} />
+      <UI.Stack gap="compact" data-ui-region="tool-simulator-message">
+        {unanswered && !stopping
+          ? (
+            <UI.InlineNotice
+              role="alert"
+              tone="warning"
+              action={
+                <UI.Button variant="text" onClick={retry}>
+                  {message("tryAgain")}
+                </UI.Button>
+              }
+            >
+              {message("ready.stalled")}
+            </UI.InlineNotice>
+          )
+          : input.failed
+          ? (
+            <UI.InlineNotice role="alert" tone="error">
+              {message("ready.inputFailed")}
+            </UI.InlineNotice>
+          )
+          : <ScreenHint enabled={inputOn} focused={focused} />}
+      </UI.Stack>
     </UI.Stack>
   );
 }

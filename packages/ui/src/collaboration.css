@@ -3282,6 +3282,10 @@ button.ui-activity-line__row:hover {
   flex: 0 0 auto;
   inline-size: auto;
 }
+[data-ui-region="tool-simulator-message"] {
+  block-size: calc(var(--space-12) + var(--space-4));
+  flex: 0 0 auto;
+}
 [data-ui-region="tool-simulator"]
   .ui-empty-state--centered
   .ui-empty-state__icon {

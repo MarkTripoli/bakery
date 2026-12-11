@@ -4882,6 +4882,7 @@ async function openSimulatorTab(
     loadFails?: boolean;
     screenStatus?: number;
     screenOkFrames?: number;
+    screenAnswers?: () => boolean;
     holdScreen?: Promise<void>;
     inputStatus?: number;
   } = {},
@@ -4982,9 +4983,12 @@ async function openSimulatorTab(
     if (url.pathname === "/screen.png") {
       seen.screens.push(url.search);
       await options.holdScreen;
-      return options.screenStatus &&
-          seen.screens.length > (options.screenOkFrames ?? 0)
-        ? route.fulfill({ status: options.screenStatus, body: "" })
+      const answers = options.screenAnswers?.() ?? true;
+      const refused = !answers ||
+        (options.screenStatus !== undefined &&
+          seen.screens.length > (options.screenOkFrames ?? 0));
+      return refused
+        ? route.fulfill({ status: options.screenStatus ?? 503, body: "" })
         : route.fulfill({
           status: 200,
           contentType: "image/png",
@@ -5339,7 +5343,10 @@ test("Simulator says the screen stopped updating, turns input off and asks for a
 
 async function liveSimulator(
   page: Page,
-  options: { inputStatus?: number } = {},
+  options: {
+    inputStatus?: number;
+    screenAnswers?: () => boolean;
+  } = {},
 ) {
   const opened = await openSimulatorTab(page, {
     overview: simulatorReady,
@@ -5415,6 +5422,29 @@ test("Simulator ignores a click on the bezel and says when an input did not reac
     "Bakery could not send that to the device. Try again.",
   );
   await windowStill(page, "task-simulator-input-failed");
+});
+
+test("Simulator keeps the phone the same size when a notice replaces the hint", async ({ page }) => {
+  let answering = true;
+  const { panel } = await liveSimulator(page, {
+    inputStatus: 409,
+    screenAnswers: () => answering,
+  });
+  const phone = panel.locator(".ui-device-screen__bezel");
+  const sizeOfPhone = async () => {
+    const box = await phone.boundingBox();
+    if (box === null) throw new Error("the device bezel has no box");
+    return { width: box.width, height: box.height };
+  };
+  const live = await sizeOfPhone();
+  await panel.getByRole("button", { name: "Back" }).click();
+  await expect(panel).toContainText("Bakery could not send that to the device");
+  expect(await sizeOfPhone()).toEqual(live);
+  answering = false;
+  await expect(panel).toContainText("The screen stopped updating", {
+    timeout: 15_000,
+  });
+  expect(await sizeOfPhone()).toEqual(live);
 });
 
 test.describe("Simulator on a touch screen", () => {
