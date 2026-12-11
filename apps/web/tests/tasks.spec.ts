@@ -4881,6 +4881,7 @@ async function openSimulatorTab(
     holdStop?: Promise<void>;
     loadFails?: boolean;
     screenStatus?: number;
+    screenOkFrames?: number;
     inputStatus?: number;
   } = {},
 ) {
@@ -4979,7 +4980,8 @@ async function openSimulatorTab(
     const url = new URL(route.request().url());
     if (url.pathname === "/screen.png") {
       seen.screens.push(url.search);
-      return options.screenStatus
+      return options.screenStatus &&
+          seen.screens.length > (options.screenOkFrames ?? 0)
         ? route.fulfill({ status: options.screenStatus, body: "" })
         : route.fulfill({
           status: 200,
@@ -5005,7 +5007,7 @@ async function openSimulatorTab(
   };
 }
 
-test("Simulator starts the emulator, follows each step to a live screen and stops", async ({ page }) => {
+test("Simulator starts the emulator, follows each step to a live screen and stops", async ({ page, isMobile }) => {
   const { seen, panel, setCurrent } = await openSimulatorTab(page);
   await expect(panel).toContainText("No simulator is running for this task");
   await expect(panel).toContainText("An iPhone simulator needs a Mac.");
@@ -5056,9 +5058,11 @@ test("Simulator starts the emulator, follows each step to a live screen and stop
   await expect(panel.getByRole("button", { name: "Rotate" })).toHaveCount(0);
   await expect(panel.getByRole("button", { name: "Refresh screenshot" }))
     .toHaveCount(0);
-  await expect(panel).toContainText(
-    "Click the screen to tap it, then type to send keys.",
-  );
+  if (!isMobile) {
+    await expect(panel).toContainText(
+      "Click the screen to tap it, then type to send keys.",
+    );
+  }
   await windowStill(page, "task-simulator-ready");
   await expect.poll(() => new Set(seen.screens).size).toBeGreaterThan(2);
   expect(seen.screens.at(-1)).toContain("frame=");
@@ -5281,6 +5285,7 @@ test("Simulator says the screen stopped updating, turns input off and asks for a
   const { seen, panel } = await openSimulatorTab(page, {
     overview: simulatorReady,
     screenStatus: 401,
+    screenOkFrames: 2,
   });
   await expect(panel).toContainText(
     "The screen stopped updating. Bakery keeps trying.",
@@ -5310,7 +5315,8 @@ async function liveSimulator(
   return opened;
 }
 
-test("Simulator sends a tap, the device keys, typed text and pasted text to the emulator", async ({ page, context }) => {
+test("Simulator sends a tap, the device keys, typed text and pasted text to the emulator", async ({ page, context, isMobile }) => {
+  test.skip(isMobile, "keys and paste need a keyboard");
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);
   const { seen, panel } = await liveSimulator(page);
   const screen = panel.locator('[data-ui-component="deviceScreen"]');
@@ -5365,9 +5371,9 @@ test("Simulator sends a tap, the device keys, typed text and pasted text to the 
 
 test("Simulator ignores a click on the bezel and says when an input did not reach the device", async ({ page }) => {
   const { seen, panel } = await liveSimulator(page, { inputStatus: 409 });
-  await panel.locator(".ui-device-screen__bezel").click({
-    position: { x: 2, y: 2 },
-  });
+  const bezel = await panel.locator(".ui-device-screen__bezel").boundingBox();
+  expect(bezel).not.toBeNull();
+  await page.mouse.click(bezel!.x + 2, bezel!.y + 2);
   expect(seen.inputs).toEqual([]);
   await panel.getByRole("button", { name: "Back" }).click();
   await expect(panel).toContainText(

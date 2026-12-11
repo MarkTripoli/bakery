@@ -38,3 +38,22 @@ test("run-worker.sh starts the worker able to see each installed agent", async (
     await rm(base, { recursive: true });
   }
 });
+
+test("only a worker that offers the Android emulator is given the host's /dev/kvm", async () => {
+  const base = await mkdtemp(join(tmpdir(), "bakery-worker-kvm-"));
+  try {
+    const launch = (capabilities: string) =>
+      launchPlan({
+        PATH: `${nodeDirectory}:/usr/bin:/bin`,
+        HOME: base,
+        BAKERY_SERVER_URL: "http://127.0.0.1:8000",
+        BAKERY_WORKER_STATE_DIR: join(base, "state"),
+        BAKERY_WORKER_CAPABILITIES: capabilities,
+        BAKERY_WORKER_AGENT_WORKSPACE: join(base, "workspace"),
+      });
+    assert(launch("git,shell,android-emulator").argv.includes("--kvm"));
+    assert(!launch("git,shell,web,model").argv.includes("--kvm"));
+  } finally {
+    await rm(base, { recursive: true });
+  }
+});

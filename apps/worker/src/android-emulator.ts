@@ -5,6 +5,7 @@ export const ANDROID_EMULATOR_CAPABILITY = "android-emulator";
 export const ANDROID_EMULATOR_TOOLCHAIN = "android-emulator";
 export const KVM_DEVICE = "/dev/kvm";
 export const ANDROID_CONSOLE_PORT = 5554;
+const PROCESS_GROUP_LAUNCHER = "/usr/bin/setsid";
 
 export type AndroidSetupReason =
   | "kvm_missing"
@@ -115,9 +116,10 @@ export function androidLaunchGrants(
     ...androidToolCandidates(env, "adb"),
   ];
   const setup = probeAndroidEmulator(env);
+  const tools = [setup.emulator, setup.adb].filter((path) => path !== null);
   return {
     read: [...candidates, setup.avdHome, KVM_DEVICE],
-    run: [setup.emulator, setup.adb].filter((path) => path !== null),
+    run: tools.length > 0 ? [...tools, PROCESS_GROUP_LAUNCHER] : tools,
     net: setup.state === "ready" ? ["127.0.0.1:0"] : [],
   };
 }

@@ -156,6 +156,7 @@ function forwardKey(
   const stroke = simulatorKeystrokeOf(event);
   switch (stroke.kind) {
     case "leave":
+      if (event.key === "Escape") event.stopPropagation();
       event.currentTarget.blur();
       return;
     case "ignore":

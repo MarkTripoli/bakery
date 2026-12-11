@@ -42,6 +42,10 @@ for entry in "${path_entries[@]}"; do
   [[ "${entry}" == /* && "${entry}" != *,* ]] || continue
   agent_search_flags+=("--allow-fs-read=${entry}")
 done
+for entry in "${BAKERY_WORKER_ANDROID_SDK:-}" "${HOME:-}/.android/avd" /dev/kvm; do
+  [[ "${entry}" == /* && "${entry}" != *,* && -e "${entry}" ]] || continue
+  agent_search_flags+=("--allow-fs-read=${entry}")
+done
 
 mapfile -t worker_grants < <(
   cd "${worker_directory}"
@@ -111,6 +115,9 @@ for path in "${write_paths[@]}"; do
   [[ -e "${path}" ]] || continue
   common+=(--rw "${path}")
 done
+if [[ ",${BAKERY_WORKER_CAPABILITIES:-}," == *",android-emulator,"* ]]; then
+  common+=(--kvm)
+fi
 common+=("${environment_flags[@]}" --env BAKERY_WORKER_NET_ALLOW --env BAKERY_WORKER_RUN_ALLOW)
 
 node_flags=(--no-addons --disable-sigusr1 --import ./src/net-guard-bootstrap.ts)

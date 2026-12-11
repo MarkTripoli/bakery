@@ -3282,6 +3282,10 @@ button.ui-activity-line__row:hover {
 [data-ui-region="tool-simulator-ready"] > .ui-inline > .ui-inline:first-child {
   min-inline-size: var(--space-0);
 }
+[data-ui-region="tool-simulator-ready"] > .ui-inline > .ui-button {
+  flex: 0 0 auto;
+  inline-size: auto;
+}
 [data-ui-region="tool-simulator"]
   .ui-empty-state--centered
   .ui-empty-state__icon {

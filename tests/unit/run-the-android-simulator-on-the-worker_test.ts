@@ -15,6 +15,7 @@ import { localAssignment } from "../helpers/worker-execution/recovery-support.ts
 import type { WorkerExecutor } from "../../apps/worker/src/executor.ts";
 import {
   type AndroidEmulatorSetup,
+  androidLaunchGrants,
   probeAndroidEmulator,
 } from "../../apps/worker/src/android-emulator.ts";
 import {
@@ -471,6 +472,32 @@ test("the capability probe names the first thing a machine lacks", async () => {
       .state,
     "avd_missing",
   );
+});
+
+test("the launch grants let the worker start the emulator and adb in their own process groups", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "bakery-grants-"));
+  const sdk = join(dir, "sdk");
+  const env = {
+    BAKERY_WORKER_ANDROID_SDK: sdk,
+    HOME: join(dir, "home"),
+    PATH: "",
+  };
+  assertEquals(androidLaunchGrants(env).run, []);
+  for (
+    const [folder, tool] of [["emulator", "emulator"], [
+      "platform-tools",
+      "adb",
+    ]]
+  ) {
+    await mkdir(join(sdk, folder), { recursive: true });
+    await writeFile(join(sdk, folder, tool), "#!/bin/sh\n");
+    await chmod(join(sdk, folder, tool), 0o755);
+  }
+  assertEquals(androidLaunchGrants(env).run, [
+    join(sdk, "emulator", "emulator"),
+    join(sdk, "platform-tools", "adb"),
+    "/usr/bin/setsid",
+  ]);
 });
 
 type Fixture = Awaited<ReturnType<typeof fixture>>;
