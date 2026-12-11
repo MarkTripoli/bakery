@@ -199,9 +199,10 @@ export function ProviderCredentialsSection(
         {view === "loading"
           ? (
             <LoadingArea>
-              <UI.InlineNotice aria-busy="true" tone="information">
-                {translate(key("loading"))}
-              </UI.InlineNotice>
+              <UI.Stack aria-busy="true" gap="compact">
+                <UI.Skeleton shape="row" />
+                <UI.Skeleton shape="row" />
+              </UI.Stack>
             </LoadingArea>
           )
           : null}

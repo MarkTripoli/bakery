@@ -177,26 +177,22 @@ export function SandboxProviderScreen(props: SandboxProviderScreenProps) {
     ? (
       <UI.Panel>
         <UI.PanelHead title={translate(`${S}form.heading`)} />
-        {editing === null
-          ? (
-            <UI.Combobox
-              error={issues.provider}
-              id="sandbox-provider"
-              label={translate(`${S}form.provider`)}
-              onChange={(event) => set("provider", event.target.value)}
-              options={[
-                { value: "", label: translate(`${S}form.providerPick`) },
-                ...props.choices.map((entry) => ({
-                  value: entry.slug,
-                  label: entry.name,
-                })),
-              ]}
-              required
-              value={draft.provider}
-              width="short"
-            />
-          )
-          : null}
+        <UI.Combobox
+          error={issues.provider}
+          id="sandbox-provider"
+          label={translate(`${S}form.provider`)}
+          onChange={(event) => set("provider", event.target.value)}
+          options={[
+            { value: "", label: translate(`${S}form.providerPick`) },
+            ...props.choices.map((entry) => ({
+              value: entry.slug,
+              label: entry.name,
+            })),
+          ]}
+          required
+          value={draft.provider}
+          width="short"
+        />
       </UI.Panel>
     )
     : null;

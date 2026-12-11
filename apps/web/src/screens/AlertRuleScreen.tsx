@@ -145,10 +145,8 @@ export function AlertRuleScreen(props: AlertRuleScreenProps) {
         <UI.Stack gap="spacious">
           {hasLimit
             ? (
-              <UI.SettingsSection
-                title={translate(`${A}rule.limitHeading`)}
-                variant="stack"
-              >
+              <UI.Panel>
+                <UI.PanelHead title={translate(`${A}rule.limitHeading`)} />
                 <UI.Field
                   error={props.invalid
                     ? translate(`${A}rule.limitError`, { max })
@@ -185,19 +183,12 @@ export function AlertRuleScreen(props: AlertRuleScreenProps) {
                     </UI.Text>
                   )
                   : null}
-              </UI.SettingsSection>
+              </UI.Panel>
             )
             : <UI.Text variant="muted">{readingLine}</UI.Text>}
           {hasLimit
             ? (
-              <UI.Inline data-form-actions gap="standard" variant="end">
-                <UI.Button
-                  onClick={props.onCancel}
-                  type="button"
-                  variant="secondary"
-                >
-                  {translate(`${A}rule.cancel`)}
-                </UI.Button>
+              <UI.Inline data-form-actions gap="compact">
                 <UI.Button
                   disabled={!props.dirty || props.invalid}
                   loading={props.saving}
@@ -206,15 +197,20 @@ export function AlertRuleScreen(props: AlertRuleScreenProps) {
                 >
                   {translate(`${A}rule.save`)}
                 </UI.Button>
+                <UI.Button
+                  onClick={props.onCancel}
+                  type="button"
+                  variant="quiet"
+                >
+                  {translate(`${A}rule.cancel`)}
+                </UI.Button>
               </UI.Inline>
             )
             : null}
         </UI.Stack>
         <UI.Stack gap="spacious">
-          <UI.SettingsSection
-            title={translate(`${A}rule.lastHeading`)}
-            variant="stack"
-          >
+          <UI.Panel>
+            <UI.PanelHead title={translate(`${A}rule.lastHeading`)} />
             {props.lastFirings.length === 0
               ? (
                 <UI.Text variant="muted">
@@ -242,7 +238,7 @@ export function AlertRuleScreen(props: AlertRuleScreenProps) {
                 {translate(`${A}rule.seeAll`)}
               </UI.Button>
             </UI.Inline>
-          </UI.SettingsSection>
+          </UI.Panel>
         </UI.Stack>
       </UI.Inline>
     </UI.SettingsContent>

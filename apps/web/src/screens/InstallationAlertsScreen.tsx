@@ -460,8 +460,11 @@ export function InstallationAlertsScreen(
                 </UI.Panel>
               )
               : null}
-            <UI.Panel>
-              <UI.PanelHead title={translate(`${A}recent.title`)} />
+            <UI.Panel padding="flush">
+              <UI.PanelHead
+                divided
+                title={translate(`${A}recent.title`)}
+              />
               {props.historyState === "loading"
                 ? (
                   <LoadingArea>
@@ -497,6 +500,7 @@ export function InstallationAlertsScreen(
                       emptyMessage={translate(`${A}recent.empty`)}
                       getRowAttributes={(event) => ({ "data-event": event.id })}
                       getRowKey={(event) => event.id}
+                      inset="edge"
                       rows={[...props.events]}
                       state={props.events.length === 0 ? "empty" : "ready"}
                       variant="ruled"

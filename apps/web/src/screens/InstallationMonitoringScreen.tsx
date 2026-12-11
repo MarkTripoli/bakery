@@ -4,7 +4,6 @@ import type { MessageKey } from "@bakery/i18n";
 import type { TelemetryDestination } from "../api/client.ts";
 import { RouterLink } from "../app/router-link.tsx";
 import { useShellViewport } from "../app/responsive.ts";
-import { ShellSlot } from "../shell/shell-slots.tsx";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 import {
   type MonitoringTab,
@@ -21,7 +20,6 @@ import {
   type StateFilter,
   stateWords,
 } from "./monitoring/monitoring-display.ts";
-import { RowMenu } from "./monitoring/RowMenu.tsx";
 import { LoadFailed, LoadingArea } from "../shell/offline-read.tsx";
 
 /** What a refused change says. */
@@ -164,19 +162,18 @@ export function InstallationMonitoringScreen(
       </UI.VisuallyHidden>
     </UI.Switch>
   );
-  const rowMenu = (row: TelemetryDestination) => (
-    <RowMenu
-      items={[{
-        id: "open",
-        label: translate(
-          row.state === "failing"
-            ? "installation.monitoring.row.fix"
-            : "installation.monitoring.row.open",
-        ),
-      }]}
-      label={translate("installation.monitoring.row.more", { name: row.name })}
-      onSelect={() => props.onOpen(row)}
-    />
+  const rowAction = (row: TelemetryDestination) => (
+    <UI.Button
+      onClick={() => props.onOpen(row)}
+      type="button"
+      variant="secondary"
+    >
+      {translate(
+        row.state === "failing"
+          ? "installation.monitoring.row.fix"
+          : "installation.monitoring.row.open",
+      )}
+    </UI.Button>
   );
   /** A phone row's one detail line: what it is, when it last sent, what it lost. */
   const rowLine = (row: TelemetryDestination) => {
@@ -265,17 +262,14 @@ export function InstallationMonitoringScreen(
         </UI.VisuallyHidden>
       ),
       width: "104px",
-      cell: rowMenu,
+      cell: rowAction,
     },
   ];
 
   return (
     <UI.SettingsContent data-page="installation-monitoring" variant="wide">
-      {state === "ready" && (counts?.all ?? 0) > 0 && !phone
-        ? <ShellSlot name="actions">{addControl}</ShellSlot>
-        : null}
       <UI.PageHeader
-        actions={state === "ready" && (counts?.all ?? 0) > 0 && phone
+        actions={state === "ready" && (counts?.all ?? 0) > 0
           ? addControl
           : undefined}
         description={translate("installation.monitoring.description")}
@@ -557,7 +551,6 @@ export function InstallationMonitoringScreen(
                                     {rowLine(row)}
                                   </UI.Text>
                                   {sendingSwitch(row)}
-                                  {rowMenu(row)}
                                 </UI.Inline>
                               </UI.StackedRow>
                             </div>

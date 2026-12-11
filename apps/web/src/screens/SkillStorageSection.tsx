@@ -222,9 +222,10 @@ export function SkillStorageSection(
           {view === "loading"
             ? (
               <LoadingArea>
-                <UI.InlineNotice aria-busy="true" tone="information">
-                  {translate("settings.storage.loading")}
-                </UI.InlineNotice>
+                <UI.Stack aria-busy="true" gap="compact">
+                  <UI.Skeleton shape="row" />
+                  <UI.Skeleton shape="row" />
+                </UI.Stack>
               </LoadingArea>
             )
             : null}
@@ -322,16 +323,6 @@ export function SkillStorageSection(
                       : "settings.storage.form.configure",
                   )}
                 />
-                {outcome
-                  ? (
-                    <UI.InlineNotice tone={outcome.tone}>
-                      {translate(outcome.body)}
-                      {outcome.tone === "error"
-                        ? ` ${translate("settings.storage.cleared")}`
-                        : ""}
-                    </UI.InlineNotice>
-                  )
-                  : null}
                 <form
                   aria-busy={saving || undefined}
                   data-testid="skill-storage-form"
@@ -442,6 +433,16 @@ export function SkillStorageSection(
                         value={values.secretAccessKey}
                       />
                     </UI.Field>
+                    {outcome
+                      ? (
+                        <UI.InlineNotice tone={outcome.tone}>
+                          {translate(outcome.body)}
+                          {outcome.tone === "error"
+                            ? ` ${translate("settings.storage.cleared")}`
+                            : ""}
+                        </UI.InlineNotice>
+                      )
+                      : null}
                     <UI.Inline>
                       <UI.Button
                         disabled={!ready}
