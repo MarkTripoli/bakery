@@ -834,23 +834,36 @@ test("submit sends one task then one preset run on one scoped intent and opens t
     .toBeNull();
 });
 
-for (const spendLimits of [false, "unread"] as const) {
-  test(`with spend limits ${spendLimits || "off"} the composer asks for no budget`, async ({ page }) => {
-    const seen = await mockComposer(page, { spendLimits });
-    await page.goto("/tasks/new");
-    await fill(page);
-    await expect(field.start(page)).toBeVisible();
-    await expect(field.budget(page)).toHaveCount(0);
-    await expect(form(page)).not.toContainText("stops at this limit");
-    await field.start(page).click();
-    await expect(page).toHaveURL(new RegExp(`/tasks/${taskId}$`));
-    expect(seen.runs[0].body).toEqual({
-      presetId: "fixed-coding",
-      repositoryProfileId: profileId,
-      executionMode: "repository",
-    });
+test("with spend limits off the composer asks for no budget", async ({ page }) => {
+  const seen = await mockComposer(page, { spendLimits: false });
+  await page.goto("/tasks/new");
+  await fill(page);
+  await expect(field.start(page)).toBeVisible();
+  await expect(field.budget(page)).toHaveCount(0);
+  await expect(form(page)).not.toContainText("stops at this limit");
+  await field.start(page).click();
+  await expect(page).toHaveURL(new RegExp(`/tasks/${taskId}$`));
+  expect(seen.runs[0].body).toEqual({
+    presetId: "fixed-coding",
+    repositoryProfileId: profileId,
+    executionMode: "repository",
   });
-}
+});
+
+test("with spend limits unread the composer asks for a budget, in case they are on", async ({ page }) => {
+  const seen = await mockComposer(page, { spendLimits: "unread" });
+  await page.goto("/tasks/new");
+  await fill(page);
+  await expect(field.budget(page)).toHaveCount(1);
+  await field.start(page).click();
+  await expect(page).toHaveURL(new RegExp(`/tasks/${taskId}$`));
+  expect(seen.runs[0].body).toEqual({
+    presetId: "fixed-coding",
+    repositoryProfileId: profileId,
+    executionMode: "repository",
+    budgetLimitUsd: "5.00",
+  });
+});
 
 test("the agent and the machine chosen on the form are sent with the run", async ({ page }) => {
   const seen = await mockComposer(page);

@@ -470,7 +470,7 @@
 }
 
 [data-theme="dark"] .ui-skeleton {
-  background: var(--accent-wash);
+  background: var(--input);
 }
 
 .ui-skeleton--text {

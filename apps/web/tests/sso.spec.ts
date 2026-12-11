@@ -1010,6 +1010,7 @@ test.describe("single sign-on settings", () => {
   });
 
   test("sits in the same column and uses the same buttons as the SCIM page", async ({ page, isMobile }) => {
+    if (!isMobile) await page.setViewportSize({ width: 1440, height: 900 });
     await ssoFixture(page, { providers: [VERIFIED] });
     await page.goto("/settings/organization/sso");
     await expect(page.getByRole("button", { name: "okta · OIDC" }))

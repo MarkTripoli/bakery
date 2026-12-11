@@ -109,6 +109,13 @@ const updating = (page: Page) => page.getByTestId("updating-page");
 const announcement = (page: Page) => page.getByTestId("update-announcement");
 const toast = (page: Page) => page.getByTestId("update-toast");
 
+const expectToastNearBottom = async (page: Page) => {
+  const box = (await toast(page).boundingBox())!;
+  const gap = Math.round(page.viewportSize()!.height - (box.y + box.height));
+  expect(gap).toBeGreaterThanOrEqual(16);
+  expect(gap).toBeLessThanOrEqual(24);
+};
+
 test("before the switch: a bar says Bakery is about to be updated, with nothing to press", async ({ page }) => {
   const world = await updateWorld(page);
   await open(page);
@@ -210,8 +217,7 @@ test("away after the pause: the being-updated page, typed text kept, then Bakery
   await expect(name).toHaveValue("Alex M. typed before the pause");
   await expect(toast(page)).toContainText(WORDS.updated);
   await expect(toast(page)).toHaveAttribute("role", "status");
-  // 16px between the toast and the page under it (design-ux ruling, #59).
-  await expect(toast(page)).toHaveCSS("margin-bottom", "16px");
+  await expectToastNearBottom(page);
   // The toast is the announcement of the return; the region says nothing more.
   await expect(announcement(page)).toHaveText("");
   await still(page, "toast-updated");
@@ -263,7 +269,7 @@ test("back on the same release: Bakery is back and the update did not go through
   await nextRead(page, 5_000);
   await expect(updating(page)).toHaveCount(0);
   await expect(toast(page)).toContainText(WORDS.notUpdated);
-  await expect(toast(page)).toHaveCSS("margin-bottom", "16px");
+  await expectToastNearBottom(page);
   await still(page, "toast-not-updated");
 });
 

@@ -1451,6 +1451,7 @@ export const routeCoverage = [
       "long-copy",
       "no-access",
       "no-codes",
+      "no-passkey",
       "offline",
       "passkey-failed",
       "passkey-pending",

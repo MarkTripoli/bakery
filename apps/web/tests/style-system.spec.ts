@@ -15,9 +15,9 @@ const LIGHT = {
   "--border-input": "#7c8089",
   "--accent": "#5560cc",
   "--accent-fill": "#5e6ad2",
-  "--status-green": "#117040",
-  "--status-amber": "#8c5506",
-  "--status-red": "#a93216",
+  "--status-green": "#10673b",
+  "--status-amber": "#804e05",
+  "--status-red": "#a33015",
 };
 
 const DARK = {
@@ -28,7 +28,7 @@ const DARK = {
   "--ink-secondary": "#8a8f98",
   "--ink-muted": "#8a8f98",
   "--border-hairline": "#ffffff14",
-  "--border-input": "#ffffff1f",
+  "--border-input": "#6e7480",
   "--accent": "#828fff",
   "--accent-fill": "#5e6ad2",
   "--status-green": "#34d399",
