@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import { FIXED_CODING_PRESET } from "../../packages/contracts/src/workflow-presets.ts";
 import { withWorkerFixture } from "../helpers/worker-execution/scenarios.ts";
 import {
@@ -16,7 +17,7 @@ type Problem = { code: string; status: number; reason?: string };
 
 const definition = JSON.parse(JSON.stringify(FIXED_CODING_PRESET.spec));
 
-Deno.test("run admission by workflowId pins the active published version", () =>
+test("run admission by workflowId pins the active published version", () =>
   withWorkerFixture(async (fixture) => {
     const scope = fixture;
     const agent = await seedFundedCodingAgent(fixture, scope, "pin");

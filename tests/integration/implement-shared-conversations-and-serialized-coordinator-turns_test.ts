@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import { openAuthFixture } from "../helpers/auth.ts";
 import {
   call,
@@ -89,7 +90,7 @@ async function withFixture(
   }
 }
 
-Deno.test("AC1: concurrent sends and duplicate receipts stay distinct and execute one turn at a time", () =>
+test("AC1: concurrent sends and duplicate receipts stay distinct and execute one turn at a time", () =>
   withFixture(async (fixture) => {
     const seed = await seedOrganization(fixture, "ac1");
     const duplicateId = crypto.randomUUID();
@@ -151,7 +152,7 @@ Deno.test("AC1: concurrent sends and duplicate receipts stay distinct and execut
     }
   }));
 
-Deno.test("AC2: discussion text starts no turn, session or executor", () =>
+test("AC2: discussion text starts no turn, session or executor", () =>
   withFixture(async (fixture) => {
     const seed = await seedOrganization(fixture, "ac2");
     assertEquals(
@@ -176,7 +177,7 @@ Deno.test("AC2: discussion text starts no turn, session or executor", () =>
     assertEquals(sessions.rows.length, 0);
   }));
 
-Deno.test("participants list names message authors without role data", () =>
+test("participants list names message authors without role data", () =>
   withFixture(async (fixture) => {
     const seed = await seedOrganization(fixture, "participants");
     assertEquals(
@@ -212,7 +213,7 @@ Deno.test("participants list names message authors without role data", () =>
     );
   }));
 
-Deno.test("participants list refuses a conversation in another organization and a role without message:read", () =>
+test("participants list refuses a conversation in another organization and a role without message:read", () =>
   withFixture(async (fixture) => {
     const owner = await seedOrganization(fixture, "participants-own");
     const other = await seedOrganization(fixture, "participants-other");
@@ -245,7 +246,7 @@ Deno.test("participants list refuses a conversation in another organization and 
     assertEquals((await call(fixture, owner, path)).status, 200);
   }));
 
-Deno.test("AC3: pinned cutoff and agent version survive later messages, new versions and restarts", () =>
+test("AC3: pinned cutoff and agent version survive later messages, new versions and restarts", () =>
   withFixture(async (fixture) => {
     const seed = await seedOrganization(fixture, "ac3");
     const ask =
@@ -294,7 +295,7 @@ Deno.test("AC3: pinned cutoff and agent version survive later messages, new vers
     ]);
   }));
 
-Deno.test("AC3: revoked authority or archived scope fails the turn without executing", () =>
+test("AC3: revoked authority or archived scope fails the turn without executing", () =>
   withFixture(async (fixture) => {
     const seed = await seedOrganization(fixture, "revoked");
     await sendMessage(fixture, seed, "agent_request", "will be revoked");
@@ -343,7 +344,7 @@ Deno.test("AC3: revoked authority or archived scope fails the turn without execu
     assertEquals(probe.inputs.length, 0);
   }));
 
-Deno.test("explicit unavailable executor fails coordinator_unavailable and an unconfigured agent fails at execution", () =>
+test("explicit unavailable executor fails coordinator_unavailable and an unconfigured agent fails at execution", () =>
   withFixture(async (fixture) => {
     const seed = await seedOrganization(fixture, "unavailable");
     await sendMessage(fixture, seed, "agent_request", "hello");
@@ -379,7 +380,7 @@ Deno.test("explicit unavailable executor fails coordinator_unavailable and an un
     assertEquals(probe.inputs.length, 0);
   }));
 
-Deno.test("the answering agent chosen in Default agents answers chat ahead of the coordinator slug, which answers when it is turned off, then the writing agent", () =>
+test("the answering agent chosen in Default agents answers chat ahead of the coordinator slug, which answers when it is turned off, then the writing agent", () =>
   withFixture(async (fixture) => {
     const seed = await seedOrganization(fixture, "answering", {
       agent: false,
@@ -464,7 +465,7 @@ Deno.test("the answering agent chosen in Default agents answers chat ahead of th
     );
   }));
 
-Deno.test("planRevision effects need a task: a taskless conversation fails the turn with nothing applied", () =>
+test("planRevision effects need a task: a taskless conversation fails the turn with nothing applied", () =>
   withFixture(async (fixture) => {
     const seed = await seedOrganization(fixture, "unsupported");
     await sendMessage(fixture, seed, "agent_request", "hello");
@@ -497,7 +498,7 @@ Deno.test("planRevision effects need a task: a taskless conversation fails the t
     assertEquals(outputs.rows.length, 0);
   }));
 
-Deno.test("cancel: queued becomes canceled; active becomes cancel_requested then canceled without effects", () =>
+test("cancel: queued becomes canceled; active becomes cancel_requested then canceled without effects", () =>
   withFixture(async (fixture) => {
     const seed = await seedOrganization(fixture, "cancel");
     await sendMessage(fixture, seed, "agent_request", "queued one");
@@ -613,7 +614,7 @@ function retry(
   });
 }
 
-Deno.test("retry: a failed turn queues a new turn for the same message and runs the coordinator again", () =>
+test("retry: a failed turn queues a new turn for the same message and runs the coordinator again", () =>
   withFixture(async (fixture) => {
     const seed = await seedOrganization(fixture, "retry");
     const failed = await failedTurn(fixture, seed);
@@ -669,7 +670,7 @@ Deno.test("retry: a failed turn queues a new turn for the same message and runs 
     assertEquals(await messageCount(fixture, seed), before + 1);
   }));
 
-Deno.test("retry refuses a turn that is not failed, a turn with a newer message, and a second retry", () =>
+test("retry refuses a turn that is not failed, a turn with a newer message, and a second retry", () =>
   withFixture(async (fixture) => {
     const seed = await seedOrganization(fixture, "retry-refuse");
     await sendMessage(fixture, seed, "agent_request", "still queued");
@@ -704,7 +705,7 @@ Deno.test("retry refuses a turn that is not failed, a turn with a newer message,
     assertEquals((await turnsOf(fixture, third)).length, 2);
   }));
 
-Deno.test("retry is refused for a member without write access and for another tenant", () =>
+test("retry is refused for a member without write access and for another tenant", () =>
   withFixture(async (fixture) => {
     const seed = await seedOrganization(fixture, "retry-access");
     const failed = await failedTurn(fixture, seed);
@@ -725,7 +726,7 @@ Deno.test("retry is refused for a member without write access and for another te
     assertEquals((await turnsOf(fixture, seed)).length, 1);
   }));
 
-Deno.test("retry with a stale If-Match is refused and queues nothing", () =>
+test("retry with a stale If-Match is refused and queues nothing", () =>
   withFixture(async (fixture) => {
     const seed = await seedOrganization(fixture, "retry-stale");
     const failed = await failedTurn(fixture, seed);
@@ -739,7 +740,7 @@ Deno.test("retry with a stale If-Match is refused and queues nothing", () =>
     assertEquals((await turnsOf(fixture, seed)).length, 1);
   }));
 
-Deno.test("an expired lease is taken over after a restart and completes once", () =>
+test("an expired lease is taken over after a restart and completes once", () =>
   withFixture(async (fixture) => {
     const seed = await seedOrganization(fixture, "lease");
     await sendMessage(fixture, seed, "agent_request", "recover me");
@@ -763,7 +764,7 @@ Deno.test("an expired lease is taken over after a restart and completes once", (
     assertEquals(probe.inputs.length, 1);
   }));
 
-Deno.test("a taken-over executor loses its claim: heartbeat aborts it and nothing applies", () =>
+test("a taken-over executor loses its claim: heartbeat aborts it and nothing applies", () =>
   withFixture(async (fixture) => {
     const seed = await seedOrganization(fixture, "stale");
     await sendMessage(fixture, seed, "agent_request", "stale claim");
@@ -815,7 +816,7 @@ Deno.test("a taken-over executor loses its claim: heartbeat aborts it and nothin
     assertEquals((await turnsOf(fixture, seed))[0].status, "active");
   }));
 
-Deno.test("conversations API creates, lists, reads, edits and archives with audit and events", () =>
+test("conversations API creates, lists, reads, edits and archives with audit and events", () =>
   withFixture(async (fixture) => {
     const seed = await seedOrganization(fixture, "api");
     const created = await call(fixture, seed, "/v1/conversations", {

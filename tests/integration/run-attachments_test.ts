@@ -1,5 +1,6 @@
 import type { ActionContext } from "../../packages/contracts/src/action-registry.ts";
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import { Buffer } from "node:buffer";
 import { join } from "node:path";
 import { prepareHarnessContext } from "../../apps/worker/src/harness-context.ts";
@@ -187,7 +188,7 @@ async function admitAndClaim(fixture: WorkerFixture, runId: string) {
   return { assignment, client };
 }
 
-Deno.test("a run's first step is given the attached file versions it started with (#446)", () =>
+test("a run's first step is given the attached file versions it started with (#446)", () =>
   withBlobDesk(async (fixture) => {
     const { newTask, startRun } = await desk(fixture);
     const taskId = await newTask();
@@ -282,7 +283,7 @@ Deno.test("a run's first step is given the attached file versions it started wit
     assertEquals(nearlyFull.length, 32);
   }));
 
-Deno.test("a run start refuses attachments it cannot hand to a step and records nothing (#446)", () =>
+test("a run start refuses attachments it cannot hand to a step and records nothing (#446)", () =>
   withBlobDesk(async (fixture) => {
     const { newTask, startRun } = await desk(fixture);
     const taskId = await newTask();
@@ -331,7 +332,7 @@ Deno.test("a run start refuses attachments it cannot hand to a step and records 
     assertEquals((await startRun(taskId, heavy.slice(0, 4))).status, 201);
   }));
 
-Deno.test("an attached file larger than one context response is read by range into the step (#446)", () =>
+test("an attached file larger than one context response is read by range into the step (#446)", () =>
   withBlobDesk(async (fixture) => {
     const { newTask, startRun } = await desk(fixture);
     const taskId = await newTask();
@@ -367,7 +368,7 @@ Deno.test("an attached file larger than one context response is read by range in
     }
   }));
 
-Deno.test("an attached file whose name is longer than a host allows still reaches the step (#446)", () =>
+test("an attached file whose name is longer than a host allows still reaches the step (#446)", () =>
   withBlobDesk(async (fixture) => {
     const { newTask, startRun } = await desk(fixture);
     const taskId = await newTask();
@@ -407,7 +408,7 @@ Deno.test("an attached file whose name is longer than a host allows still reache
     }
   }));
 
-Deno.test("attachments follow the organization's file size limit (#446)", () =>
+test("attachments follow the organization's file size limit (#446)", () =>
   withBlobDesk(async (fixture) => {
     const { newTask, startRun } = await desk(fixture);
     const taskId = await newTask();
@@ -453,7 +454,7 @@ Deno.test("attachments follow the organization's file size limit (#446)", () =>
 
 const referred = [{ type: "github.issue", key: "acme/storefront#88" }];
 
-Deno.test("a task's references reach the coding step as files and are named in its instructions (#1531)", () =>
+test("a task's references reach the coding step as files and are named in its instructions (#1531)", () =>
   withBlobDesk(async (fixture) => {
     const agent = await seedFundedCodingAgent(fixture, fixture, "refs");
     const repository = await seedPresetRepository(fixture.pgDatabase, fixture, {
@@ -522,7 +523,7 @@ Deno.test("a task's references reach the coding step as files and are named in i
     assert(later.notes?.includes("its file is not available"), later.notes!);
   }));
 
-Deno.test("the worker can read the file a reference was stored as (#1531)", () =>
+test("the worker can read the file a reference was stored as (#1531)", () =>
   withBlobDesk(async (fixture) => {
     const { newTask, startRun } = await desk(fixture);
     const donor = await newTask();
@@ -607,7 +608,7 @@ async function publishedSkill(
   return { id: skill.id, name, versions };
 }
 
-Deno.test("a skill chosen for a task is pinned to the coding step for a person who may use it (#1531)", () =>
+test("a skill chosen for a task is pinned to the coding step for a person who may use it (#1531)", () =>
   withBlobDesk(async (fixture) => {
     const chosen = await publishedSkill(fixture, "release-notes", 2);
     const withdrawn = await publishedSkill(fixture, "house-style");

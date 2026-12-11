@@ -1,4 +1,5 @@
-import { assert, assertEquals, assertNotEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals, assertNotEquals } from "../helpers/assert.ts";
 import { signSessionCookie } from "../helpers/auth.ts";
 import { recordPreviewCommandDefault } from "../../apps/server/src/modules/projects/preview-command.ts";
 import {
@@ -153,7 +154,7 @@ function progress(
   );
 }
 
-Deno.test("a person starts a task's preview on the machine that ran it and stops it", async () => {
+test("a person starts a task's preview on the machine that ran it and stops it", async () => {
   await withWorkerFixture(async (fixture) => {
     const worker = await registeredWorker(fixture, { slots: 3 });
     const other = await registeredWorker(fixture, { slots: 3 });
@@ -257,7 +258,7 @@ Deno.test("a person starts a task's preview on the machine that ran it and stops
   });
 });
 
-Deno.test("stopping a preview that no machine has claimed cancels its job", async () => {
+test("stopping a preview that no machine has claimed cancels its job", async () => {
   await withWorkerFixture(async (fixture) => {
     const worker = await registeredWorker(fixture, { slots: 3 });
     const { seed, repositoryId } = await taskWithRun(fixture, worker);
@@ -289,7 +290,7 @@ Deno.test("stopping a preview that no machine has claimed cancels its job", asyn
   });
 });
 
-Deno.test("a preview of a run that reported no commit is refused as not ready", async () => {
+test("a preview of a run that reported no commit is refused as not ready", async () => {
   await withWorkerFixture(async (fixture) => {
     const worker = await registeredWorker(fixture, { slots: 3 });
     const { seed, repositoryId } = await taskWithRun(fixture, worker);
@@ -309,7 +310,7 @@ Deno.test("a preview of a run that reported no commit is refused as not ready", 
   });
 });
 
-Deno.test("a preview finds the commit of a run whose workflow groups its steps", async () => {
+test("a preview finds the commit of a run whose workflow groups its steps", async () => {
   await withWorkerFixture(async (fixture) => {
     const worker = await registeredWorker(fixture, { slots: 3 });
     const { seed, repositoryId } = await taskWithRun(fixture, worker);
@@ -335,7 +336,7 @@ Deno.test("a preview finds the commit of a run whose workflow groups its steps",
   });
 });
 
-Deno.test("a preview of a machine that went quiet reads as failed", async () => {
+test("a preview of a machine that went quiet reads as failed", async () => {
   await withWorkerFixture(async (fixture) => {
     const worker = await registeredWorker(fixture, { slots: 3 });
     const { seed, repositoryId } = await taskWithRun(fixture, worker);
@@ -360,7 +361,7 @@ Deno.test("a preview of a machine that went quiet reads as failed", async () => 
   });
 });
 
-Deno.test("a read-only member cannot start or stop a task's preview", async () => {
+test("a read-only member cannot start or stop a task's preview", async () => {
   await withWorkerFixture(async (fixture) => {
     const worker = await registeredWorker(fixture, { slots: 3 });
     const { seed, repositoryId } = await taskWithRun(fixture, worker);
@@ -398,7 +399,7 @@ Deno.test("a read-only member cannot start or stop a task's preview", async () =
   });
 });
 
-Deno.test("a preview machine reports that it accepted, started and finished its job", async () => {
+test("a preview machine reports that it accepted, started and finished its job", async () => {
   await withWorkerFixture(async (fixture) => {
     const worker = await registeredWorker(fixture, { slots: 3 });
     const { seed, repositoryId } = await taskWithRun(fixture, worker);

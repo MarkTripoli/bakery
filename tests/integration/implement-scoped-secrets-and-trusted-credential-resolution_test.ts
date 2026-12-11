@@ -1,11 +1,12 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import { openSecretsFixture } from "../helpers/secrets.ts";
 import {
   decryptSecret,
   loadSecretKey,
 } from "../../apps/server/src/modules/secrets/crypto.ts";
 
-Deno.test("authenticated project credential create/read client encrypted storage replay and races", async () => {
+test("authenticated project credential create/read client encrypted storage replay and races", async () => {
   const f = await openSecretsFixture();
   try {
     const value = crypto.randomUUID();
@@ -215,7 +216,7 @@ Deno.test("authenticated project credential create/read client encrypted storage
   }
 });
 
-Deno.test("generated DELETE revokes once, preserves history and serializes replay and version races", async () => {
+test("generated DELETE revokes once, preserves history and serializes replay and version races", async () => {
   const { withPgTransaction } = await import("@bakery/persistence");
   const f = await openSecretsFixture();
   try {
@@ -402,7 +403,7 @@ Deno.test("generated DELETE revokes once, preserves history and serializes repla
   }
 });
 
-Deno.test("rotates encrypted history and replaces policy under live authority", async () => {
+test("rotates encrypted history and replaces policy under live authority", async () => {
   const f = await openSecretsFixture();
   try {
     const create = await f.client.actions["secrets.create"]({
@@ -505,7 +506,7 @@ Deno.test("rotates encrypted history and replaces policy under live authority", 
   }
 });
 
-Deno.test("controlled secret lifecycle races preserve one exact committed snapshot", async () => {
+test("controlled secret lifecycle races preserve one exact committed snapshot", async () => {
   const f = await openSecretsFixture();
   type Snapshot = {
     activeVersionId: string | null;
@@ -945,7 +946,7 @@ Deno.test("controlled secret lifecycle races preserve one exact committed snapsh
   }
 });
 
-Deno.test("rotation fails closed when projected metadata echoes the new credential", async () => {
+test("rotation fails closed when projected metadata echoes the new credential", async () => {
   const f = await openSecretsFixture();
   try {
     // Control: create itself rejects the direct credential echo in a
