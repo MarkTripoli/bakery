@@ -318,7 +318,6 @@ function ShellSidebar(
   );
 }
 
-/** Title the top bar shows for the presented route. */
 function isSettingsSectionPath(pathname: string): boolean {
   return isSettingsPath(pathname) || pathname === ORGANIZATION_SETTINGS_PATH ||
     pathname === ORGANIZATION_STORAGE_PATH;
