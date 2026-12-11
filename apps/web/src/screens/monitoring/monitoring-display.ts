@@ -242,13 +242,6 @@ export function stateWords(state: TelemetryDestination["state"]): StateWords {
   }
 }
 
-/** The destinations that are failing, worst first by how long since they last worked. */
-export function failingOf(
-  destinations: readonly TelemetryDestination[],
-): TelemetryDestination[] {
-  return destinations.filter((destination) => destination.state === "failing");
-}
-
 /** What the Admin has typed for one destination. */
 export type DestinationDraft = {
   readonly name: string;

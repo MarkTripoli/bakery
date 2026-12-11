@@ -1,9 +1,7 @@
 import { useRouter } from "@tanstack/react-router";
-import { asyncKindForError } from "./async-state.ts";
 import { SIGN_IN_PATH } from "./auth-paths.ts";
 import { rememberReturnTo, safeSessionStorage } from "./auth-return.ts";
 import { useSessionController } from "./session-context.tsx";
-import type { SecurityAsyncKind } from "../screens/security-async.tsx";
 
 /**
  * Returns the handler for accounts with no password to re-prove: it records
@@ -21,13 +19,4 @@ export function useSignOutThenSignIn(returnTo: string): () => void {
     );
     void session.signOut().then(() => router.history.push(SIGN_IN_PATH));
   };
-}
-
-/**
- * The shared async state a failed load renders: a 403 is `forbidden`
- * (protected content must be cleared), a transport failure is `offline`
- * (the draft stays), anything else is a retryable `error`.
- */
-export function asyncKindForFailure(error: unknown): SecurityAsyncKind {
-  return asyncKindForError(error);
 }
