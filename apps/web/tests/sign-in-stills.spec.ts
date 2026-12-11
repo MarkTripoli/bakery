@@ -28,3 +28,37 @@ for (const [name, specimen, marker] of STATES) {
     await still(page, name);
   });
 }
+
+const CARD_STATES = [
+  ["auth-card-sign-in", "login-default"],
+  ["auth-card-sign-in-passkey-failed", "login-passkey-failed"],
+  ["auth-card-sign-in-wrong-password", "login-invalid"],
+  ["auth-card-sign-in-offline", "login-offline"],
+  ["auth-card-sign-in-no-passkey", "login-no-passkey"],
+  ["auth-card-register", "register-default"],
+  ["auth-card-register-error", "register-invalid"],
+  ["auth-card-forgot-password", "forgot-default"],
+  ["auth-card-two-factor", "totp-challenge-default"],
+  ["auth-card-recovery-code", "backup-challenge-default"],
+  ["auth-card-sign-out", "signout-default"],
+  ["auth-card-invitation", "invite-default"],
+  ["auth-card-invitation-sign-in", "invite-login-default"],
+  ["auth-card-invitation-accepted", "invite-accepted"],
+  ["auth-card-invitation-revoked", "invite-revoked"],
+  ["auth-card-setup-loading", "setup-loading"],
+  ["auth-card-setup", "setup-default"],
+  ["auth-card-setup-ready", "setup-ready"],
+  ["auth-card-setup-unavailable", "setup-unavailable"],
+] as const;
+
+for (const [name, specimen] of CARD_STATES) {
+  test(`still: ${name}`, async ({ page }) => {
+    const phone = (page.viewportSize()?.width ?? 0) <= 743;
+    if (!phone) await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto(`/__fixtures__/auth/${specimen}`);
+    await expect(
+      page.getByRole("heading").or(page.getByRole("status")).first(),
+    ).toBeVisible();
+    await still(page, name);
+  });
+}

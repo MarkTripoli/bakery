@@ -1,0 +1,263 @@
+import { useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import * as UI from "@bakery/ui";
+import type { MessageKey, Translator } from "@bakery/i18n";
+import type { AgentDefaultChoice } from "../../api/client.ts";
+import { useBakeryApi } from "../../api/context.tsx";
+import {
+  agentDefaultOptionsQueryOptions,
+  agentDefaultsQueryOptions,
+} from "../../api/query.ts";
+import { failureStatus, isConflictFailure } from "../../app/async-state.ts";
+import { useProtectedScope } from "../../app/query-scope-context.tsx";
+import { useShellViewport } from "../../app/responsive.ts";
+import { RouterLink } from "../../app/router-link.tsx";
+import { useI18n } from "../../i18n/I18nProvider.tsx";
+import {
+  agentOptionLabel,
+  agentsByName,
+  unusableWarning,
+} from "../default-agents/model.ts";
+
+const DEFAULT_AGENTS_PATH = "/settings/organization/default-agents";
+
+type Outcome = "idle" | "changed" | "failed";
+
+export function AnsweringAgentForm(
+  { saveLabel, onSaved, intro, labelHidden = false }: Readonly<{
+    saveLabel: MessageKey;
+    onSaved: () => void;
+    intro?: MessageKey;
+    labelHidden?: boolean;
+  }>,
+) {
+  const { translate: t, locale } = useI18n();
+  const api = useBakeryApi();
+  const scope = useProtectedScope();
+  const queryClient = useQueryClient();
+  const defaults = useQuery(agentDefaultsQueryOptions(api, scope));
+  const options = useQuery(agentDefaultOptionsQueryOptions(api, scope));
+  const [picked, setPicked] = useState<string | null>(null);
+  const [outcome, setOutcome] = useState<Outcome>("idle");
+  const [pending, setPending] = useState(false);
+  const agents = agentsByName(options.data?.items ?? [], locale);
+  const firstReady = agents.find((agent) => agent.state === "ready");
+  const current = defaults.data?.answering ?? defaults.data?.answerer ?? null;
+  const preselected =
+    agents.find((agent) =>
+      agent.agentId === current?.agentId && agent.state === "ready"
+    ) ?? firstReady;
+  const value = picked ?? preselected?.agentId ?? "";
+  const loading = defaults.data === undefined || options.data === undefined;
+  const nobody = !loading && agents.every((agent) => agent.state !== "ready");
+  const chosen: AgentDefaultChoice | null =
+    agents.find((agent) => agent.agentId === value) ?? null;
+
+  const save = async () => {
+    const current = defaults.data;
+    if (
+      current === undefined || scope.organizationId === null || value === ""
+    ) {
+      return;
+    }
+    setPending(true);
+    setOutcome("idle");
+    const result = await api.agentDefaults.put({
+      organizationId: scope.organizationId,
+      input: {
+        writerAgentId: current.writer?.agentId ?? null,
+        reviewerAgentId: current.reviewer?.agentId ?? null,
+        answeringAgentId: value,
+      },
+      version: current.version,
+      idempotencyKey: crypto.randomUUID(),
+    });
+    if (result.ok) {
+      queryClient.setQueryData(
+        agentDefaultsQueryOptions(api, scope).queryKey,
+        result.data,
+      );
+      setPending(false);
+      onSaved();
+      return;
+    }
+    if (
+      isConflictFailure(result.error) || failureStatus(result.error) === 428
+    ) {
+      await defaults.refetch();
+      setPicked(null);
+      setOutcome("changed");
+    } else {
+      setOutcome("failed");
+    }
+    await options.refetch();
+    setPending(false);
+  };
+
+  return (
+    <UI.Stack gap="compact" data-ui-region="answering-agent-form">
+      {outcome === "changed"
+        ? (
+          <UI.InlineNotice tone="warning">
+            {t("settings.defaultAgents.changed")}
+          </UI.InlineNotice>
+        )
+        : null}
+      {nobody ? <UI.Text>{t("tasks.chat.unconfigured.none")}</UI.Text> : (
+        <>
+          {intro === undefined ? null : <UI.Text>{t(intro)}</UI.Text>}
+          <UI.Combobox
+            disabled={loading || pending}
+            label={t("tasks.chat.answerer.label")}
+            labelHidden={labelHidden}
+            name="answering"
+            onChange={(event) => {
+              setPicked(event.currentTarget.value);
+              setOutcome("idle");
+            }}
+            options={loading
+              ? [{
+                label: t("tasks.chat.unconfigured.loading"),
+                value: "",
+              }]
+              : agents.map((agent) => ({
+                disabled: agent.state !== "ready",
+                label: agentOptionLabel(agent, t),
+                value: agent.agentId,
+              }))}
+            value={value}
+          />
+          {chosen !== null && chosen.state !== "ready"
+            ? (
+              <UI.InlineNotice tone="warning">
+                {t(unusableWarning("answering", chosen.state), {
+                  agent: chosen.name,
+                })}
+              </UI.InlineNotice>
+            )
+            : null}
+          {outcome === "failed"
+            ? (
+              <UI.InlineNotice tone="error">
+                {t("tasks.chat.unconfigured.saveError")}
+              </UI.InlineNotice>
+            )
+            : null}
+          <UI.Button
+            disabled={loading || value === ""}
+            loading={pending}
+            onClick={() => void save()}
+            type="button"
+            variant="primary"
+          >
+            {t(saveLabel)}
+          </UI.Button>
+        </>
+      )}
+      <RouterLink to={DEFAULT_AGENTS_PATH} variant="sentence">
+        {t("tasks.chat.unconfigured.more")}
+      </RouterLink>
+    </UI.Stack>
+  );
+}
+
+export function AnsweringAgentChooser(
+  { trigger, appearance, saveLabel = "tasks.chat.answerer.save" }: Readonly<{
+    trigger: string;
+    appearance: "text" | "secondary";
+    saveLabel?: MessageKey;
+  }>,
+) {
+  const { translate: t } = useI18n();
+  const [open, setOpen] = useState(false);
+  const phone = useShellViewport() === "phone";
+  const label = t("tasks.chat.answerer.label");
+  const form = (
+    <AnsweringAgentForm
+      labelHidden={phone}
+      saveLabel={saveLabel}
+      onSaved={() => setOpen(false)}
+    />
+  );
+  if (phone) {
+    return (
+      <>
+        <UI.Button
+          onClick={() => setOpen(true)}
+          type="button"
+          variant={appearance}
+        >
+          {trigger}
+        </UI.Button>
+        <UI.Sheet
+          onCancel={(event) => event.stopPropagation()}
+          onClose={(event) => event.stopPropagation()}
+          onKeyDown={(event) => event.stopPropagation()}
+          onOpenChange={setOpen}
+          open={open}
+          title={label}
+        >
+          {form}
+        </UI.Sheet>
+      </>
+    );
+  }
+  return (
+    <UI.Popover
+      floating
+      label={label}
+      onOpenChange={setOpen}
+      open={open}
+      trigger={trigger}
+      triggerAppearance={appearance === "secondary" ? "toolbar" : "plain"}
+      variant="interactive"
+    >
+      {form}
+    </UI.Popover>
+  );
+}
+
+export function AnswererHint(
+  { admin }: Readonly<{ admin: boolean }>,
+) {
+  const { translate: t } = useI18n();
+  const api = useBakeryApi();
+  const scope = useProtectedScope();
+  const defaults = useQuery(agentDefaultsQueryOptions(api, scope));
+  const answerer = defaults.data?.answerer ?? null;
+  if (answerer === null) return <>{t("tasks.chat.composer.footnote")}</>;
+  return (
+    <>
+      {answerer.model
+        ? hintWithModel(t, answerer.name, answerer.model)
+        : t("tasks.chat.answerer.hintNoModel", { agent: answerer.name })}
+      {admin
+        ? (
+          <>
+            {" "}
+            <AnsweringAgentChooser
+              appearance="text"
+              trigger={t("tasks.chat.answerer.change")}
+            />
+          </>
+        )
+        : null}
+    </>
+  );
+}
+
+const MODEL_SLOT = "\u0000";
+
+function hintWithModel(t: Translator, agent: string, model: string) {
+  const [before = "", after = ""] = t("tasks.chat.answerer.hint", {
+    agent,
+    model: MODEL_SLOT,
+  }).split(MODEL_SLOT);
+  return (
+    <>
+      {before}
+      <UI.DataText fit variant="identifier">{model}</UI.DataText>
+      {after}
+    </>
+  );
+}

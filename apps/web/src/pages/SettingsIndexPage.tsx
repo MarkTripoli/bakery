@@ -164,17 +164,6 @@ export function SettingsIndexPage() {
         }),
         people.data && peopleSummary(people.data.items),
       ),
-    ...(access.data?.capabilities.includes("metric:read")
-      ? [
-        row(
-          "results",
-          "/delivery",
-          "chart",
-          "shell.navigation.delivery",
-          translate("settings.landing.results.about"),
-        ),
-      ]
-      : []),
     ...(member ? [] : [
       row(
         "audit",

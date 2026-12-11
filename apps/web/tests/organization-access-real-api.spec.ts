@@ -688,7 +688,7 @@ test.describe("organization access against the real API", () => {
           await expect(page.getByTestId("invitation-authenticated"))
             .toBeVisible();
           await page.getByTestId("invitation-accept").click();
-          await expect(page.getByTestId("invitation-accepted")).toBeVisible();
+          await expect(page.getByTestId("invitation-joined")).toBeVisible();
           guestJoined = true;
           await page.getByTestId("invitation-open-organization").click();
           await expect(page).toHaveURL("/tasks/new");

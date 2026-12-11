@@ -32,6 +32,7 @@ export function SetupPage() {
 
   return (
     <SetupScreen
+      onBackToSignIn={() => void navigate({ to: SIGN_IN_PATH })}
       onContinue={() => void navigate({ to: SIGN_IN_PATH })}
       onRetry={() => void status.refetch()}
       state={status.isPending

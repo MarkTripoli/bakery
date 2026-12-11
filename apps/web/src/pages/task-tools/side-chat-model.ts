@@ -3,6 +3,8 @@ import type {
   MessageResponse,
 } from "../../api/client.ts";
 
+export const NO_ANSWERING_AGENT = "coordinator_unconfigured";
+
 export type SideChatRow =
   | Readonly<{ kind: "question"; id: string; message: MessageResponse }>
   | Readonly<{
@@ -28,6 +30,7 @@ export type SideChatRow =
     question: string;
     reason: string;
     retryable: boolean;
+    unconfigured: boolean;
   }>;
 
 export function sideChatRows(
@@ -70,6 +73,7 @@ export function sideChatRows(
         question: question.body,
         reason: turn.failure?.detail ?? turn.failure?.title ?? "",
         retryable: question.id === latestQuestionId,
+        unconfigured: turn.failure?.code === NO_ANSWERING_AGENT,
       });
     }
   };

@@ -294,15 +294,51 @@ async function press(button) {
   await tauri.core.invoke("press_button", { button: button.id });
 }
 
+function brandNode() {
+  const brand = el("span", "brand");
+  const mark = el("span", "brand__mark");
+  mark.setAttribute("aria-hidden", "true");
+  brand.append(mark, el("span", "brand__name", "Bakery"));
+  return brand;
+}
+
+function noticeNode(text) {
+  const notice = el("p", "panel__notice");
+  const icon = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  icon.setAttribute("class", "panel__notice-icon");
+  icon.setAttribute("viewBox", "0 0 24 24");
+  icon.setAttribute("aria-hidden", "true");
+  for (
+    const [tag, attributes] of [
+      ["circle", { cx: 12, cy: 12, r: 9 }],
+      ["path", { d: "M12 11v5M12 8h.01" }],
+    ]
+  ) {
+    const shape = document.createElementNS("http://www.w3.org/2000/svg", tag);
+    for (const [name, value] of Object.entries(attributes)) {
+      shape.setAttribute(name, String(value));
+    }
+    icon.append(shape);
+  }
+  notice.append(icon, el("span", "panel__notice-text", text));
+  return notice;
+}
+
+function columnNode(panel) {
+  const column = el("div", "column");
+  column.append(brandNode(), panel);
+  return column;
+}
+
 function panelNode(panel, window) {
   const node = el("section", "panel");
   node.setAttribute("aria-labelledby", "panel-heading");
-  if (panel.notice) node.append(el("p", "panel__notice", panel.notice));
   const heading = el("h1", "panel__heading", panel.heading);
   heading.id = "panel-heading";
   heading.tabIndex = -1;
   node.append(heading);
   if (panel.text) node.append(el("p", "panel__text", panel.text));
+  if (panel.notice) node.append(noticeNode(panel.notice));
   const box = detailBox(panel.detail);
   if (box) node.append(box);
   if (panel.buttons.length > 0) {
@@ -381,7 +417,7 @@ export function render(view, { keepFocus = false } = {}) {
     // The app itself: the web app's own pages arrive in a later slice.
     const node = el("section", "panel");
     node.append(el("h1", "panel__heading", "You are signed in"));
-    root.append(node);
+    root.append(columnNode(node));
     drawLinkDialog(view, true);
     return;
   }
@@ -393,7 +429,7 @@ export function render(view, { keepFocus = false } = {}) {
     scrim.append(node);
     root.append(scrim);
   } else {
-    root.append(node);
+    root.append(columnNode(node));
   }
   if (drawLinkDialog(view, false)) return;
   const key = JSON.stringify([view.window, view.dialog]);

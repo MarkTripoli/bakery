@@ -76,7 +76,7 @@ const PAGES = [
   { path: "/tasks/issues", name: "From issues" },
   { path: "/machines", name: "Machines" },
   { path: "/files", name: "Files" },
-  { path: "/delivery", name: "Results" },
+  { path: "/delivery", name: "Delivery" },
 ] as const;
 
 const ID = "00000000-0000-4000-8000-000000000042";
