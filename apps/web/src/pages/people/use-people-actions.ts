@@ -1,23 +1,23 @@
 import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { OrganizationInvitationConflictReason } from "@bakery/contracts/organization-invitations";
-import type { MessageKey } from "@bakery/i18n";
 import type { Membership } from "../../api/access-client.ts";
-import type { ApiFailure, ApiResult } from "../../api/client.ts";
+import type { ApiFailure } from "../../api/client.ts";
 import { useBakeryApi } from "../../api/context.tsx";
-import { connectedClientsListQueryOptions } from "../../api/query.ts";
-import { asyncKindForError, failureStatus } from "../../app/async-state.ts";
-import { protectedQueryKey } from "../../app/query-scope.ts";
-import { useIdempotentIntent } from "../../app/use-idempotent-intent.ts";
+import {
+  connectedClientsListQueryOptions,
+  effectiveAccessQueryOptions,
+} from "../../api/query.ts";
+import { failureStatus } from "../../app/async-state.ts";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
 import type { PeopleConfirm } from "./people-confirm.ts";
 import {
   type BindingRole,
   MAX_EMAIL_LENGTH,
-  type Notice,
   type Role,
   type ScopeType,
 } from "./people-shared.ts";
+import { useAccessActions } from "./use-access-actions.ts";
 import type { usePeopleData } from "./use-people-data.ts";
 
 type PeopleData = ReturnType<typeof usePeopleData>;
@@ -29,8 +29,8 @@ export type BindingDraft = {
   scopeId: string;
 };
 
-export const CLOSED_INVITE: InviteDraft = { email: "", role: "developer" };
-export const EMPTY_BINDING: BindingDraft = {
+const CLOSED_INVITE: InviteDraft = { email: "", role: "developer" };
+const EMPTY_BINDING: BindingDraft = {
   role: "viewer",
   type: "application",
   scopeId: "",
@@ -40,10 +40,17 @@ export function usePeopleActions(data: PeopleData) {
   const api = useBakeryApi();
   const queryClient = useQueryClient();
   const { translate } = useI18n();
-  const intent = useIdempotentIntent();
   const { organizationId, scoped, nameOf } = data;
-  const [notice, setNotice] = useState<Notice | null>(null);
-  const [busy, setBusy] = useState(false);
+  const {
+    act,
+    busy,
+    failure,
+    intent,
+    notice,
+    refresh,
+    setBusy,
+    setNotice,
+  } = useAccessActions(scoped);
   const [confirm, setConfirm] = useState<PeopleConfirm | null>(null);
   const [inviting, setInviting] = useState(false);
   const [invite, setInvite] = useState<InviteDraft>(CLOSED_INVITE);
@@ -53,61 +60,6 @@ export function usePeopleActions(data: PeopleData) {
     EMPTY_BINDING,
   );
   const [scopedError, setScopedError] = useState<string | null>(null);
-
-  const refresh = async (...names: string[]) => {
-    await Promise.all(
-      names.map((name) =>
-        queryClient.invalidateQueries({
-          queryKey: protectedQueryKey(scoped, `access.${name}`, {}),
-        })
-      ),
-    );
-  };
-
-  const failure = (error: ApiFailure, fallback: MessageKey): string => {
-    const status = failureStatus(error);
-    const code = error.kind === "problem" ? error.problem.code : null;
-    if (code === "SESSION_REQUIRED") {
-      return translate("settings.orgAccess.error.sessionRequired");
-    }
-    if (status === 409 && code === "STATE_CONFLICT") {
-      return translate("settings.orgAccess.error.conflict");
-    }
-    if (status === 409 || status === 412) {
-      return translate("settings.orgAccess.error.stale");
-    }
-    if (asyncKindForError(error) === "forbidden") {
-      return translate("settings.orgAccess.error.forbidden");
-    }
-    return translate(fallback);
-  };
-
-  const act = async (
-    work: () => Promise<ApiResult<unknown>>,
-    done: MessageKey,
-    fallback: MessageKey,
-    names: string[],
-    handled?: (error: ApiFailure) => boolean,
-  ): Promise<boolean> => {
-    if (busy) return false;
-    setBusy(true);
-    setNotice(null);
-    try {
-      const result = await work();
-      if (result.ok) {
-        setNotice({ tone: "success", text: translate(done) });
-        await refresh(...names);
-        return true;
-      }
-      if (handled?.(result.error) !== true) {
-        setNotice({ tone: "error", text: failure(result.error, fallback) });
-      }
-      await refresh(...names);
-      return false;
-    } finally {
-      setBusy(false);
-    }
-  };
 
   const isStateConflict = (error: ApiFailure) =>
     error.kind === "problem" && failureStatus(error) === 409 &&
@@ -159,6 +111,7 @@ export function usePeopleActions(data: PeopleData) {
         idempotencyKey: intent.keyFor(`invite:${email}:${invite.role}`),
       });
       if (result.ok) {
+        intent.reset();
         setInviting(false);
         setInvite(CLOSED_INVITE);
         setNotice({
@@ -177,14 +130,21 @@ export function usePeopleActions(data: PeopleData) {
   const saveRole = async (membership: Membership, role: Role) => {
     if (organizationId === null) return false;
     return await act(
-      () =>
-        api.access.members.update({
+      async () => {
+        const result = await api.access.members.update({
           organizationId,
           membershipId: membership.id,
           input: { role },
           version: membership.version,
           idempotencyKey: intent.keyFor(`role:${membership.id}:${role}`),
-        }),
+        });
+        if (result.ok && membership.principalId === data.myPrincipalId) {
+          await queryClient.invalidateQueries({
+            queryKey: effectiveAccessQueryOptions(api, scoped).queryKey,
+          });
+        }
+        return result;
+      },
       "settings.orgAccess.member.roleSaved",
       "settings.orgAccess.member.roleFailed",
       ["members"],
@@ -249,7 +209,7 @@ export function usePeopleActions(data: PeopleData) {
   const runConfirmed = async () => {
     if (confirm === null || organizationId === null) return;
     const action = confirm;
-    const ok = await (async () => {
+    await (async () => {
       switch (action.kind) {
         case "removeMember":
           return await act(
@@ -310,7 +270,6 @@ export function usePeopleActions(data: PeopleData) {
       }
     })();
     setConfirm(null);
-    if (ok && action.kind === "removeMember") setScopedFor(null);
   };
 
   return {
@@ -326,7 +285,6 @@ export function usePeopleActions(data: PeopleData) {
     notice,
     openInvite,
     openScoped,
-    refresh,
     runConfirmed,
     scopedError,
     scopedFor,

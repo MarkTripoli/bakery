@@ -217,6 +217,25 @@ function emptyWorld(): World {
 
 const page_ = (items: unknown[]) => json({ items, nextCursor: null });
 
+async function openAppsAndRepositories(
+  page: Page,
+  viewport: string,
+  name: string,
+) {
+  if (viewport === "desktop") {
+    await page.getByRole("button", {
+      name: `Apps and repositories for ${name}`,
+    }).click();
+    return;
+  }
+  await page.getByRole("button", { name: new RegExp(`More.*${name}`) })
+    .click();
+  await page.getByRole("dialog", { name: /More actions/ }).getByRole(
+    "button",
+    { name: "Apps and repositories…", exact: true },
+  ).click();
+}
+
 async function accessFixture(page: Page, world: World) {
   await mockAuthenticatedSession(page);
   await page.route(
@@ -493,7 +512,7 @@ for (
       );
     });
 
-    test("a guest with no scoped role is marked Guest only", async ({ page }) => {
+    test("a guest with nothing yet says so", async ({ page }) => {
       const world = fullWorld();
       world.memberships.push(
         membership(M_GUEST, GUEST_PRINCIPAL, "guest"),
@@ -502,7 +521,7 @@ for (
       await accessFixture(page, world);
       await page.goto("/settings/organization/access");
       const row = page.getByTestId(`org-access-member-${M_GUEST}`);
-      await expect(row).toContainText("Guest only");
+      await expect(row).toContainText("Nothing yet");
       await expect(row).not.toContainText("All applications");
     });
 
@@ -513,7 +532,7 @@ for (
       await expect(page.getByTestId("org-access-members"))
         .toContainText("Ada Rivera");
       await expect(page.getByTestId("org-access-clients"))
-        .toContainText("No connected clients");
+        .toContainText("No connected apps");
       await expect(page.getByTestId("org-access-clients"))
         .toContainText("Apps appear here after a member signs in");
       await page.getByRole("tab", { name: "Invitations", exact: true }).click();
@@ -783,6 +802,9 @@ for (
           `/v1/organizations/${ORG}/memberships/${M_ADMIN}`,
         ).length
       ).toBe(1);
+      await expect(page.getByTestId("org-access-forbidden")).toContainText(
+        "Admins only",
+      );
     });
 
     test("making the only admin something else warns and puts the role back", async ({ page }) => {
@@ -870,15 +892,10 @@ for (
       const world = fullWorld();
       await accessFixture(page, world);
       await page.goto("/settings/organization/access");
-      await page.getByRole("button", { name: /More.*Priya Nair/ }).click();
-      await page.getByRole("dialog", { name: /More actions/ }).getByRole(
-        "button",
-        { name: "Apps and repositories…", exact: true },
-      )
-        .click();
+      await openAppsAndRepositories(page, viewport.name, "Priya Nair");
       const dialog = page.getByTestId("org-access-scoped-dialog");
       await expect(dialog).toContainText("Access to apps and repositories");
-      await dialog.getByLabel("Kind of scope").selectOption("repository");
+      await dialog.getByLabel("Give access to").selectOption("repository");
       await dialog.getByLabel("Application or repository").selectOption(
         REPO_ID,
       );
@@ -904,12 +921,7 @@ for (
       const world = fullWorld();
       await accessFixture(page, world);
       await page.goto("/settings/organization/access");
-      await page.getByRole("button", { name: /More.*Priya Nair/ }).click();
-      await page.getByRole("dialog", { name: /More actions/ }).getByRole(
-        "button",
-        { name: "Apps and repositories…", exact: true },
-      )
-        .click();
+      await openAppsAndRepositories(page, viewport.name, "Priya Nair");
       const dialog = page.getByTestId("org-access-scoped-dialog");
       await dialog.getByTestId("org-access-binding-add").click();
       await expect(dialog).toContainText("Choose");
@@ -930,7 +942,7 @@ for (
       );
       await page.getByTestId("org-access-confirm-action").click();
       await expect(page.getByTestId("org-access-clients")).toContainText(
-        "No connected clients",
+        "No connected apps",
       );
     });
 

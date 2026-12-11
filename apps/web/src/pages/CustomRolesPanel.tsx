@@ -15,6 +15,7 @@ import {
   PERMISSION_AREAS,
   RESOURCE_AREAS,
 } from "./permission-areas.ts";
+import { LoadingRows } from "../shell/loading-rows.tsx";
 import { LoadingArea } from "../shell/offline-read.tsx";
 
 type PermissionAreaId = (typeof PERMISSION_AREAS)[number] | "other";
@@ -138,6 +139,10 @@ export function CustomRolesPanel({ organizationId }: {
   const [deleting, setDeleting] = useState<OrganizationRoleItem | null>(null);
   /** Changes each time the form opens, so every area picks its open state afresh. */
   const [editorKey, setEditorKey] = useState(0);
+  useEffect(() => {
+    if (editorKey === 0) return;
+    document.getElementById("custom-role-name")?.focus();
+  }, [editorKey]);
   const intent = useIdempotentIntent();
 
   const inFlight = useRef(false);
@@ -319,16 +324,10 @@ export function CustomRolesPanel({ organizationId }: {
         ? (
           <UI.Panel>
             <LoadingArea>
-              <UI.Stack
-                aria-busy="true"
-                aria-label={translate("settings.roles.loading")}
-                gap="standard"
-                role="status"
-              >
-                <UI.Skeleton shape="row" />
-                <UI.Skeleton shape="row" />
-                <UI.Skeleton shape="row" />
-              </UI.Stack>
+              <LoadingRows
+                label={translate("settings.roles.loading")}
+                rows={3}
+              />
             </LoadingArea>
           </UI.Panel>
         )
@@ -336,6 +335,7 @@ export function CustomRolesPanel({ organizationId }: {
         ? (
           <UI.Panel>
             <UI.ErrorState
+              layout="centered"
               action={
                 <UI.Button
                   variant="secondary"
@@ -476,55 +476,51 @@ export function CustomRolesPanel({ organizationId }: {
                     {holders.length > 0 || candidates.length > 0
                       ? (
                         <UI.StackedRow
-                          title={holders.length > 0
-                            ? (
-                              <UI.Text variant="strong">
-                                {translate("settings.roles.members.label")}
-                              </UI.Text>
-                            )
-                            : assignControl}
+                          title={
+                            <UI.Text variant="strong">
+                              {translate("settings.roles.members.label")}
+                            </UI.Text>
+                          }
                         >
                           {holders.length > 0
                             ? (
-                              <>
-                                <UI.DescriptionList
-                                  aria-label={translate(
-                                    "settings.roles.holders",
-                                    {
-                                      role: role.name,
-                                    },
-                                  )}
-                                >
-                                  {holders.map((id) => (
-                                    <UI.DescriptionItem
-                                      action={
-                                        <UI.Button
-                                          variant="quiet"
-                                          disabled={busy}
-                                          aria-label={translate(
-                                            "settings.roles.unassign",
-                                            { member: names.get(id) ?? id },
-                                          )}
-                                          onClick={() =>
-                                            void unassign(role, id)}
-                                        >
-                                          {translate(
-                                            "settings.roles.unassignAction",
-                                          )}
-                                        </UI.Button>
-                                      }
-                                      key={id}
-                                      title={names.get(id) ??
-                                        translate(
-                                          "settings.roles.unknownMember",
+                              <UI.DescriptionList
+                                labels="quiet"
+                                aria-label={translate(
+                                  "settings.roles.holders",
+                                  {
+                                    role: role.name,
+                                  },
+                                )}
+                              >
+                                {holders.map((id) => (
+                                  <UI.DescriptionItem
+                                    action={
+                                      <UI.Button
+                                        variant="destructive-quiet"
+                                        disabled={busy}
+                                        aria-label={translate(
+                                          "settings.roles.unassign",
+                                          { member: names.get(id) ?? id },
                                         )}
-                                    />
-                                  ))}
-                                </UI.DescriptionList>
-                                {assignControl}
-                              </>
+                                        onClick={() => void unassign(role, id)}
+                                      >
+                                        {translate(
+                                          "settings.roles.unassignAction",
+                                        )}
+                                      </UI.Button>
+                                    }
+                                    key={id}
+                                    title={names.get(id) ??
+                                      translate(
+                                        "settings.roles.unknownMember",
+                                      )}
+                                  />
+                                ))}
+                              </UI.DescriptionList>
                             )
                             : null}
+                          {assignControl}
                         </UI.StackedRow>
                       )
                       : null}

@@ -83,8 +83,6 @@ export type AccessSettingsProps = {
   readonly title: string;
   /** Desktop and tablet subtitle. */
   readonly description?: string;
-  /** Phone subtitle in place of the description. */
-  readonly summary?: string;
   /** The page action at the right of the heading. */
   readonly actions?: ReactNode;
   /** Drop the page action on a phone, where the state's own action replaces it. */
@@ -92,11 +90,6 @@ export type AccessSettingsProps = {
   /** A page notice under the heading. */
   readonly notice?: ReactNode;
   readonly sections?: readonly AccessSettingsSection[];
-  /**
-   * Route tabs under the page title, for a page that holds more than one
-   * subject (Members | Invitations). Rendered only in the default state.
-   */
-  readonly tabs?: ReactNode;
   /** Page content that is not a section, such as the empty card. */
   readonly children?: ReactNode;
   /** Stable hook for the page root. */
@@ -129,12 +122,10 @@ export function AccessSettings(
   {
     title,
     description,
-    summary,
     actions,
     hideActionsOnPhone,
     notice,
     sections = [],
-    tabs,
     children,
     "data-testid": testId,
     state = "default",
@@ -154,9 +145,6 @@ export function AccessSettings(
           <h1>{title}</h1>
           {description
             ? <p className="ui-access-settings__description">{description}</p>
-            : null}
-          {summary
-            ? <p className="ui-access-settings__summary">{summary}</p>
             : null}
         </div>
         {actions
@@ -234,7 +222,6 @@ export function AccessSettings(
           </div>
         )
         : null}
-      {state === "default" ? tabs : null}
       {children}
       {(state === "default" ? sections : []).map((section) => (
         <section

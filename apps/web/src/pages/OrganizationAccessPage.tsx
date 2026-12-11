@@ -1,23 +1,19 @@
-import { useEffect, useMemo, useRef, useState } from "react";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useEffect, useRef, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import type { MessageKey } from "@bakery/i18n";
 import * as UI from "@bakery/ui";
 import type {
   AccessTokenCreated,
   AccessTokenRecord,
-  PrincipalRecord,
 } from "../api/access-client.ts";
-import type { ApiFailure, ApiResult } from "../api/client.ts";
 import { useBakeryApi } from "../api/context.tsx";
 import {
   effectiveAccessQueryOptions,
   organizationQueryOptions,
 } from "../api/query.ts";
-import { asyncKindForError, failureStatus } from "../app/async-state.ts";
 import { NoAccess, useAccessRefusal } from "../app/no-access.tsx";
 import { focusAfterPaint } from "../app/focus.ts";
 import * as organizationSelection from "../app/organization-selection.ts";
-import { protectedQueryKey } from "../app/query-scope.ts";
 import { useProtectedScope } from "../app/query-scope-context.tsx";
 import { useRestoreOrganizationScope } from "../app/restore-organization.ts";
 import { useI18n } from "../i18n/I18nProvider.tsx";
@@ -30,6 +26,7 @@ import {
   useOffline,
 } from "../shell/offline-read.tsx";
 import {
+  dayFirstDateLocale,
   PAGE_LIMIT,
   isRole,
   ROLE_KEYS,
@@ -39,6 +36,8 @@ import {
   scopeTypeLabel,
   shortId,
 } from "./people/people-shared.ts";
+import { useAccessActions } from "./people/use-access-actions.ts";
+import { useAccessReads } from "./people/use-access-reads.ts";
 
 const TOKEN_SCOPES = ["bakery:read", "bakery:operate", "bakery:admin"] as const;
 const TOKEN_DAYS = [30, 90, 365] as const;
@@ -53,17 +52,6 @@ type Confirm = {
   token: AccessTokenRecord;
   owner?: string;
 };
-
-/** A mutation attempt kept so a retry after a transport failure replays it. */
-function useIntent() {
-  const intent = useRef<{ signature: string; key: string } | null>(null);
-  return (signature: string) => {
-    if (intent.current?.signature !== signature) {
-      intent.current = { signature, key: crypto.randomUUID() };
-    }
-    return intent.current.key;
-  };
-}
 
 const SELF_TOKEN_OWNER = "self";
 
@@ -86,14 +74,12 @@ const CLOSED_TOKEN_DRAFT: TokenDraft = {
 export function OrganizationAccessPage() {
   const api = useBakeryApi();
   const scope = useProtectedScope();
-  const queryClient = useQueryClient();
   const { translate, locale, timeZone } = useI18n();
   useRestoreOrganizationScope();
   const restoring = organizationSelection.hasRemembered();
   const organizationId = scope.organizationId ??
     (restoring ? organizationSelection.remembered() : null);
   const scoped = { ...scope, organizationId };
-  const intentKey = useIntent();
 
   const access = useQuery({
     ...effectiveAccessQueryOptions(api, scoped),
@@ -107,71 +93,36 @@ export function OrganizationAccessPage() {
     ? "settings.orgAccess.personal.titleAdmin"
     : "settings.orgAccess.personal.title";
   const enabled = organizationId !== null && access.data !== undefined;
-  const read = <T,>(
-    name: string,
-    load: (id: string, signal: AbortSignal) => Promise<ApiResult<T>>,
-  ) => ({
-    queryKey: protectedQueryKey(scoped, `access.${name}`, {}),
-    queryFn: async ({ signal }: { signal: AbortSignal }) => {
-      const result = await load(organizationId ?? "", signal);
-      if (!result.ok) throw result.error;
-      return result.data;
-    },
-    enabled,
-    retry: false,
-  });
-  const members = useQuery({
-    ...read("members", (id, signal) =>
-      api.access.members.list({
-        organizationId: id,
-        limit: PAGE_LIMIT,
-        signal,
-      })),
-  });
-  const principals = useQuery({
-    ...read("principals", (id, signal) =>
-      api.access.principals.list({
-        organizationId: id,
-        limit: PAGE_LIMIT,
-        signal,
-      })),
-    enabled,
-  });
-  const tokens = useQuery({
-    ...read("tokens", (id, signal) =>
+  const reads = useAccessReads(scoped, enabled);
+  const {
+    applications,
+    bindings,
+    bindingsOf,
+    members,
+    people,
+    principals,
+    repositories,
+    resourceName,
+  } = reads;
+  const tokens = useQuery(
+    reads.read("tokens", (id, signal) =>
       api.access.tokens.list({
         organizationId: id,
         limit: PAGE_LIMIT,
         signal,
       })),
-    enabled,
-  });
-  const bindings = useQuery({
-    ...read("bindings", (id, signal) =>
-      api.access.bindings.list({
-        organizationId: id,
-        limit: PAGE_LIMIT,
-        signal,
-      })),
-  });
-  const applications = useQuery({
-    ...read(
-      "applications",
-      (id, signal) =>
-        api.listApplications({ organizationId: id, limit: PAGE_LIMIT, signal }),
-    ),
-  });
-  const repositories = useQuery({
-    ...read(
-      "repositories",
-      (id, signal) =>
-        api.listRepositories({ organizationId: id, limit: PAGE_LIMIT, signal }),
-    ),
-  });
+  );
 
-  const [notice, setNotice] = useState<
-    { tone: "success" | "error"; text: string } | null
-  >(null);
+  const {
+    act,
+    busy,
+    failure,
+    intent,
+    notice,
+    refresh,
+    setBusy,
+    setNotice,
+  } = useAccessActions(scoped);
   const [created, setCreated] = useState<AccessTokenCreated | null>(null);
   const [accountDraft, setAccountDraft] = useState<
     { open: boolean; name: string; role: Role | "none" }
@@ -191,83 +142,11 @@ export function OrganizationAccessPage() {
     focusAfterPaint(() => tokenOpener.current);
   };
   const [confirm, setConfirm] = useState<Confirm | null>(null);
-  const [busy, setBusy] = useState(false);
 
-  // The English catalog is British, so its dates read day first.
-  const dateLocale = locale === "en" ? "en-GB" : locale;
-  const when = new Intl.DateTimeFormat(dateLocale, {
+  const when = new Intl.DateTimeFormat(dayFirstDateLocale(locale), {
     dateStyle: "medium",
     timeZone,
   });
-  const people = useMemo(() => {
-    const byId = new Map<string, PrincipalRecord>();
-    for (const principal of principals.data?.items ?? []) {
-      byId.set(principal.id, principal);
-    }
-    return byId;
-  }, [principals.data]);
-  const resourceName = (type: string, id: string) => {
-    if (type === "application") {
-      return applications.data?.items.find((item) => item.id === id)?.name ??
-        shortId(id);
-    }
-    const repository = repositories.data?.items.find((item) => item.id === id);
-    return repository ? `${repository.owner}/${repository.name}` : shortId(id);
-  };
-
-  const refresh = async (...names: string[]) => {
-    await Promise.all(
-      names.map((name) =>
-        queryClient.invalidateQueries({
-          queryKey: protectedQueryKey(scoped, `access.${name}`, {}),
-        })
-      ),
-    );
-  };
-  const failure = (error: ApiFailure, fallback: MessageKey): string => {
-    const status = failureStatus(error);
-    const code = error.kind === "problem" ? error.problem.code : null;
-    if (code === "SESSION_REQUIRED") {
-      return translate("settings.orgAccess.error.sessionRequired");
-    }
-    if (status === 409 && code === "STATE_CONFLICT") {
-      return translate("settings.orgAccess.error.conflict");
-    }
-    if (status === 409 || status === 412) {
-      return translate("settings.orgAccess.error.stale");
-    }
-    if (asyncKindForError(error) === "forbidden") {
-      return translate("settings.orgAccess.error.forbidden");
-    }
-    return translate(fallback);
-  };
-  const act = async (
-    work: () => Promise<ApiResult<unknown>>,
-    done: MessageKey,
-    fallback: MessageKey,
-    names: string[],
-    handled?: (error: ApiFailure) => boolean,
-  ): Promise<boolean> => {
-    if (busy) return false;
-    setBusy(true);
-    setNotice(null);
-    try {
-      const result = await work();
-      if (result.ok) {
-        setNotice({ tone: "success", text: translate(done) });
-        await refresh(...names);
-        return true;
-      }
-      if (handled?.(result.error) !== true) {
-        setNotice({ tone: "error", text: failure(result.error, fallback) });
-      }
-      await refresh(...names);
-      return false;
-    } finally {
-      setBusy(false);
-    }
-  };
-
   const createAccount = async () => {
     if (organizationId === null) return;
     const name = accountDraft.name.trim();
@@ -286,7 +165,7 @@ export function OrganizationAccessPage() {
             displayName: name,
             role: accountDraft.role === "none" ? null : accountDraft.role,
           },
-          idempotencyKey: intentKey(
+          idempotencyKey: intent.keyFor(
             `account:${name}:${accountDraft.role}`,
           ),
         }),
@@ -323,11 +202,12 @@ export function OrganizationAccessPage() {
           expiresAt: new Date(Date.now() + tokenDraft.days * 86_400_000)
             .toISOString(),
         },
-        idempotencyKey: intentKey(
+        idempotencyKey: intent.keyFor(
           `token:${tokenDraft.principalId}:${name}:${tokenDraft.scope}:${tokenDraft.days}`,
         ),
       });
       if (result.ok) {
+        intent.reset();
         setCreated(result.data);
         setTokenDraft(CLOSED_TOKEN_DRAFT);
         await refresh("tokens");
@@ -351,7 +231,7 @@ export function OrganizationAccessPage() {
           organizationId,
           tokenId: action.token.id,
           version: action.token.version,
-          idempotencyKey: intentKey(`revoke:${action.token.id}`),
+          idempotencyKey: intent.keyFor(`revoke:${action.token.id}`),
         }),
       "settings.orgAccess.token.revoked",
       "settings.orgAccess.token.revokeFailed",
@@ -382,10 +262,6 @@ export function OrganizationAccessPage() {
   const liveTokens = (tokens.data?.items ?? []).filter((item) =>
     item.revokedAt === null
   );
-  const bindingsOf = (principalId: string) =>
-    (bindings.data?.items ?? []).filter((item) =>
-      item.principalId === principalId
-    );
   const organizationName = organization.data?.name ?? "";
 
   const reloadAll = () => {
@@ -859,7 +735,7 @@ export function OrganizationAccessPage() {
               : null}
           </>
         }
-        sections={([{
+        sections={refused || waitingOffline ? [] : ([{
           id: "org-access-personal-tokens",
           testId: "org-access-personal-tokens",
           title: translate(personalTitleKey),
@@ -989,9 +865,7 @@ export function OrganizationAccessPage() {
               {personalDraft ? null : tokenForm}
             </>
           ),
-        }] satisfies UI.AccessSettingsSection[])
-          .filter(() => !refused && !waitingOffline)
-          .map(withRegionLoading)}
+        }] satisfies UI.AccessSettingsSection[]).map(withRegionLoading)}
       >
       </UI.AccessSettings>
 

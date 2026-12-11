@@ -44,6 +44,26 @@ export function shortId(id: string): string {
   return id.slice(0, 8);
 }
 
+export function dayFirstDateLocale(locale: string): string {
+  return locale === "en" ? "en-GB" : locale;
+}
+
+export function bindingLine(
+  translate: Translate,
+  binding: {
+    readonly scopeType: string;
+    readonly scopeId: string;
+    readonly roleKey: string;
+  },
+  resourceName: (type: string, id: string) => string,
+): string {
+  return [
+    scopeTypeLabel(translate, binding.scopeType),
+    roleLabel(translate, binding.roleKey),
+    resourceName(binding.scopeType, binding.scopeId),
+  ].join(" · ");
+}
+
 export type Notice = {
   readonly tone: "success" | "error" | "warning";
   readonly text: string;

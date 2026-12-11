@@ -356,6 +356,11 @@ input:not([type="hidden"], [type="radio"], [type="checkbox"]) {
   inline-size: var(--size-checkbox);
   margin: var(--space-0);
 }
+.ui-checkbox > span:only-of-type {
+  flex: 1 1 0%;
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
 .ui-switch input {
   appearance: none;
   background: transparent;

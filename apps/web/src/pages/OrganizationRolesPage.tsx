@@ -10,6 +10,7 @@ import { SETTINGS_HOME } from "../shell/breadcrumb-paths.ts";
 import { ShellActiveNavigation, ShellSlot } from "../shell/shell-slots.tsx";
 import { CustomRolesPanel } from "./CustomRolesPanel.tsx";
 import { LoadingArea } from "../shell/offline-read.tsx";
+import { LoadingRows } from "../shell/loading-rows.tsx";
 
 export function OrganizationRolesPage() {
   const api = useBakeryApi();
@@ -59,17 +60,11 @@ export function OrganizationRolesPage() {
           ? (
             <LoadingArea page>
               <UI.Panel>
-                <UI.Stack
-                  aria-busy="true"
-                  aria-label={translate("settings.roles.loading")}
+                <LoadingRows
                   data-testid="org-roles-loading"
-                  gap="standard"
-                  role="status"
-                >
-                  <UI.Skeleton shape="row" />
-                  <UI.Skeleton shape="row" />
-                  <UI.Skeleton shape="row" />
-                </UI.Stack>
+                  label={translate("settings.roles.loading")}
+                  rows={3}
+                />
               </UI.Panel>
             </LoadingArea>
           )

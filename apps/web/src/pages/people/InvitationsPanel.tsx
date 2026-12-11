@@ -1,7 +1,7 @@
 import * as UI from "@bakery/ui";
 import type { Invitation } from "../../api/access-client.ts";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
-import { roleLabel } from "./people-shared.ts";
+import { dayFirstDateLocale, roleLabel } from "./people-shared.ts";
 
 type InvitationsPanelProps = {
   readonly rows: readonly Invitation[];
@@ -15,8 +15,7 @@ export function InvitationsPanel(
   { rows, phone, busy, nameOf, onCancel }: InvitationsPanelProps,
 ) {
   const { translate, locale, timeZone } = useI18n();
-  const dateLocale = locale === "en" ? "en-GB" : locale;
-  const whenShort = new Intl.DateTimeFormat(dateLocale, {
+  const whenShort = new Intl.DateTimeFormat(dayFirstDateLocale(locale), {
     day: "numeric",
     month: "short",
     timeZone,
@@ -27,6 +26,16 @@ export function InvitationsPanel(
     `${translate("settings.orgAccess.scope.organization")} · ${
       roleLabel(translate, invitation.role)
     }`;
+  const sentLine = (invitation: Invitation) => {
+    const inviter = nameOf(invitation.inviterPrincipalId);
+    const sentBy = inviter === ""
+      ? null
+      : translate("settings.orgAccess.invitation.sentBy", { name: inviter });
+    const expiry = translate("settings.orgAccess.invitation.expires", {
+      date: expires(invitation),
+    });
+    return [sentBy, expiry].filter((part) => part !== null).join(" · ");
+  };
   const cancelButton = (invitation: Invitation) => (
     <UI.Button
       aria-label={translate("settings.orgAccess.invitation.cancelNamed", {
@@ -57,16 +66,8 @@ export function InvitationsPanel(
           >
             <UI.StackedRow title={invitation.email}>
               <UI.Text variant="caption">{roleOf(invitation)}</UI.Text>
-              <UI.Text variant="caption">
-                {translate("settings.orgAccess.invitation.sentBy", {
-                  name: nameOf(invitation.inviterPrincipalId),
-                })}
-                {" · "}
-                {translate("settings.orgAccess.invitation.expires", {
-                  date: expires(invitation),
-                })}
-              </UI.Text>
-              {cancelButton(invitation)}
+              <UI.Text variant="caption">{sentLine(invitation)}</UI.Text>
+              <UI.Inline gap="compact">{cancelButton(invitation)}</UI.Inline>
             </UI.StackedRow>
           </div>
         ))}
@@ -92,7 +93,9 @@ export function InvitationsPanel(
         {
           id: "sentBy",
           header: translate("settings.orgAccess.column.sentBy"),
-          cell: (invitation) => nameOf(invitation.inviterPrincipalId),
+          cell: (invitation) =>
+            nameOf(invitation.inviterPrincipalId) ||
+            translate("settings.orgAccess.invitation.inviterUnknown"),
         },
         {
           id: "expires",

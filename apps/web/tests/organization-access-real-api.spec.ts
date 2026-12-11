@@ -242,16 +242,14 @@ async function selectOrganization(page: Page, name: string): Promise<void> {
   await expect(page).toHaveURL("/tasks/new");
 }
 
-function moreFor(page: Page, name: string): Locator {
-  return page.getByRole("button", { name: new RegExp(`More.*${name}`) });
+function appsFor(page: Page, name: string): Locator {
+  return page.getByRole("button", {
+    name: `Apps and repositories for ${name}`,
+  });
 }
 
 async function openScopedAccess(page: Page, name: string): Promise<void> {
-  await moreFor(page, name).click();
-  await page.getByRole("dialog", { name: /More actions/ }).getByRole("button", {
-    name: "Apps and repositories…",
-    exact: true,
-  }).click();
+  await appsFor(page, name).click();
 }
 
 async function typeIntoFocusedSelect(
@@ -795,27 +793,20 @@ test.describe("organization access against the real API", () => {
         let appBindingId = "";
         let appBindingVersion: unknown = 1;
         await test.step("6. the admin binds a Repository Developer by keyboard", async () => {
-          const more = moreFor(adminPage, "Access Guest");
-          await openAccess(adminPage, { until: more });
-          await expect(more).toBeVisible();
-          await more.focus();
-          await adminPage.keyboard.press("Enter");
-          const item = adminPage.getByRole("dialog", { name: /More actions/ })
-            .getByRole("button", {
-              name: "Apps and repositories…",
-              exact: true,
-            });
-          await item.focus();
+          const apps = appsFor(adminPage, "Access Guest");
+          await openAccess(adminPage, { until: apps });
+          await expect(apps).toBeVisible();
+          await apps.focus();
           await adminPage.keyboard.press("Enter");
           const dialog = adminPage.getByTestId("org-access-scoped-dialog");
           await expect(dialog).toBeVisible();
           await typeIntoFocusedSelect(
-            dialog.getByLabel("Role on the scope"),
+            dialog.getByLabel("Role", { exact: true }),
             "Developer",
             "developer",
           );
           await typeIntoFocusedSelect(
-            dialog.getByLabel("Kind of scope"),
+            dialog.getByLabel("Give access to"),
             "Repository",
             "repository",
           );
@@ -947,8 +938,10 @@ test.describe("organization access against the real API", () => {
           await openAccess(adminPage);
           await openScopedAccess(adminPage, "Access Guest");
           const dialog = adminPage.getByTestId("org-access-scoped-dialog");
-          await dialog.getByLabel("Role on the scope").selectOption("viewer");
-          await dialog.getByLabel("Kind of scope").selectOption("application");
+          await dialog.getByLabel("Role", { exact: true }).selectOption(
+            "viewer",
+          );
+          await dialog.getByLabel("Give access to").selectOption("application");
           await dialog.getByLabel("Application or repository").selectOption(
             app2,
           );

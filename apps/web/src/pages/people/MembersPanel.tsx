@@ -1,3 +1,4 @@
+import { useId } from "react";
 import * as UI from "@bakery/ui";
 import type {
   AccessBindingRecord,
@@ -6,12 +7,12 @@ import type {
 import { useI18n } from "../../i18n/I18nProvider.tsx";
 import { AccountMenu } from "../AccountMenu.tsx";
 import {
+  bindingLine,
   isRole,
   ROLE_KEYS,
   roleLabel,
   ROLES,
   type Role,
-  scopeTypeLabel,
 } from "./people-shared.ts";
 
 type MembersPanelProps = {
@@ -32,11 +33,15 @@ export function MembersPanel(props: MembersPanelProps) {
   const { rows, phone, busy, myPrincipalId, nameOf } = props;
   const isMe = (membership: Membership) =>
     membership.principalId === myPrincipalId;
-
-  const scopeLine = (binding: AccessBindingRecord) =>
-    `${scopeTypeLabel(translate, binding.scopeType)} · ${
-      roleLabel(translate, binding.roleKey)
-    } · ${props.resourceName(binding.scopeType, binding.scopeId)}`;
+  const selfHintId = useId();
+  const selfHint = (membership: Membership) =>
+    isMe(membership)
+      ? (
+        <UI.Text id={selfHintId} variant="hint">
+          {translate("settings.orgAccess.member.removeSelf")}
+        </UI.Text>
+      )
+      : null;
 
   const appliesTo = (membership: Membership) => {
     const own = props.bindingsOf(membership.principalId);
@@ -91,8 +96,11 @@ export function MembersPanel(props: MembersPanelProps) {
               : null}
           </UI.Inline>
         )}
-        {own.map((binding) => <span key={binding.id}>{scopeLine(binding)}
-        </span>)}
+        {own.map((binding) => (
+          <span key={binding.id}>
+            {bindingLine(translate, binding, props.resourceName)}
+          </span>
+        ))}
       </UI.Stack>
     );
   };
@@ -127,6 +135,7 @@ export function MembersPanel(props: MembersPanelProps) {
     const own = isMe(membership);
     const button = (
       <UI.Button
+        aria-describedby={own ? selfHintId : undefined}
         aria-label={translate("settings.orgAccess.member.removeNamed", {
           name,
         })}
@@ -148,7 +157,22 @@ export function MembersPanel(props: MembersPanelProps) {
       : button;
   };
 
-  const moreMenu = (membership: Membership, withRemove: boolean) => {
+  const appsButton = (membership: Membership) => (
+    <UI.Button
+      aria-label={translate("settings.orgAccess.member.scopedNamed", {
+        name: nameOf(membership.principalId),
+      })}
+      data-testid={`org-access-member-scoped-${membership.id}`}
+      disabled={busy}
+      onClick={() => props.onScoped(membership)}
+      type="button"
+      variant="quiet"
+    >
+      {translate("settings.orgAccess.member.scopedAccess")}
+    </UI.Button>
+  );
+
+  const moreMenu = (membership: Membership) => {
     const name = nameOf(membership.principalId);
     const items = [
       {
@@ -156,14 +180,12 @@ export function MembersPanel(props: MembersPanelProps) {
         label: translate("settings.orgAccess.member.scopedAccess"),
         disabled: busy,
       },
-      ...(withRemove
-        ? [{
-          id: "remove",
-          label: translate("settings.orgAccess.member.remove"),
-          disabled: busy || isMe(membership),
-          tone: "danger" as const,
-        }]
-        : []),
+      {
+        id: "remove",
+        label: translate("settings.orgAccess.member.remove"),
+        disabled: busy || isMe(membership),
+        tone: "danger" as const,
+      },
     ];
     return (
       <AccountMenu
@@ -194,6 +216,7 @@ export function MembersPanel(props: MembersPanelProps) {
       >
         {rows.map((membership) => (
           <div
+            aria-describedby={isMe(membership) ? selfHintId : undefined}
             data-testid={`org-access-member-${membership.id}`}
             key={membership.id}
             role="listitem"
@@ -202,8 +225,9 @@ export function MembersPanel(props: MembersPanelProps) {
               {appliesCell(membership)}
               <UI.Inline gap="compact">
                 {roleControl(membership)}
-                {moreMenu(membership, true)}
+                {moreMenu(membership)}
               </UI.Inline>
+              {selfHint(membership)}
             </UI.StackedRow>
           </div>
         ))}
@@ -235,12 +259,15 @@ export function MembersPanel(props: MembersPanelProps) {
           id: "actions",
           header: translate("settings.orgAccess.column.actions"),
           align: "end",
-          width: "22%",
+          width: "36%",
           cell: (membership) => (
-            <UI.Inline gap="compact" variant="end">
-              {removeButton(membership)}
-              {moreMenu(membership, false)}
-            </UI.Inline>
+            <UI.Stack gap="tight">
+              <UI.Inline gap="compact" variant="end">
+                {removeButton(membership)}
+                {appsButton(membership)}
+              </UI.Inline>
+              {selfHint(membership)}
+            </UI.Stack>
           ),
         },
       ]}

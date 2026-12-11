@@ -5,6 +5,7 @@ import { useShellViewport } from "../../app/responsive.ts";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
 import { SETTINGS_HOME } from "../../shell/breadcrumb-paths.ts";
 import { ShellActiveNavigation, ShellSlot } from "../../shell/shell-slots.tsx";
+import { LoadingRows } from "../../shell/loading-rows.tsx";
 import {
   LoadingArea,
   OfflineRead,
@@ -70,18 +71,21 @@ export function PeoplePage(
   const skeleton = (testId: string) => (
     <LoadingArea page>
       <UI.Panel>
-        <UI.Stack
-          aria-busy="true"
-          aria-label={translate("settings.orgAccess.loading")}
+        <LoadingRows
           data-testid={testId}
-          gap="standard"
-          role="status"
-        >
-          <UI.Skeleton shape="row" />
-          <UI.Skeleton shape="row" />
-          <UI.Skeleton shape="row" />
-        </UI.Stack>
+          label={translate("settings.orgAccess.loading")}
+          rows={3}
+        />
       </UI.Panel>
+    </LoadingArea>
+  );
+
+  const regionSkeleton = (testId: string) => (
+    <LoadingArea>
+      <LoadingRows
+        data-testid={testId}
+        label={translate("settings.orgAccess.regionLoading")}
+      />
     </LoadingArea>
   );
 
@@ -108,20 +112,7 @@ export function PeoplePage(
     : null;
 
   const membersBody = membersPending
-    ? (
-      <LoadingArea>
-        <UI.Stack
-          aria-busy="true"
-          aria-label={translate("settings.orgAccess.regionLoading")}
-          data-testid="org-access-members-loading"
-          gap="standard"
-          role="status"
-        >
-          <UI.Skeleton shape="row" />
-          <UI.Skeleton shape="row" />
-        </UI.Stack>
-      </LoadingArea>
-    )
+    ? regionSkeleton("org-access-members-loading")
     : data.humans.length === 0
     ? (
       <UI.EmptyState
@@ -150,20 +141,7 @@ export function PeoplePage(
     );
 
   const invitationsBody = invitationsPending
-    ? (
-      <LoadingArea>
-        <UI.Stack
-          aria-busy="true"
-          aria-label={translate("settings.orgAccess.regionLoading")}
-          data-testid="org-access-invitations-loading"
-          gap="standard"
-          role="status"
-        >
-          <UI.Skeleton shape="row" />
-          <UI.Skeleton shape="row" />
-        </UI.Stack>
-      </LoadingArea>
-    )
+    ? regionSkeleton("org-access-invitations-loading")
     : data.pendingInvitations.length === 0
     ? (
       <UI.EmptyState
@@ -280,6 +258,7 @@ export function PeoplePage(
     ? (
       <UI.Panel data-testid="org-access-error">
         <UI.ErrorState
+          layout="centered"
           action={
             <UI.Button onClick={reloadAll} type="button" variant="secondary">
               {translate("settings.orgAccess.error.retry")}
@@ -380,7 +359,7 @@ export function PeoplePage(
       <UI.SettingsContent data-testid="org-access" variant="wide">
         <UI.PageHeader
           actions={ready ? inviteAction : undefined}
-          description={ready
+          description={organizationName
             ? translate("settings.orgAccess.description", {
               organization: organizationName,
             })

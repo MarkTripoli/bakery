@@ -1,7 +1,9 @@
 import * as UI from "@bakery/ui";
 import type { UseQueryResult } from "@tanstack/react-query";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
+import { LoadingRows } from "../../shell/loading-rows.tsx";
 import { LoadingArea } from "../../shell/offline-read.tsx";
+import { dayFirstDateLocale } from "./people-shared.ts";
 
 type ConnectedClient = {
   readonly id: string;
@@ -21,8 +23,7 @@ export function ConnectedAppsPanel(
   { query, rows, phone, busy, onRevoke }: ConnectedAppsPanelProps,
 ) {
   const { translate, locale, timeZone } = useI18n();
-  const dateLocale = locale === "en" ? "en-GB" : locale;
-  const when = new Intl.DateTimeFormat(dateLocale, {
+  const when = new Intl.DateTimeFormat(dayFirstDateLocale(locale), {
     dateStyle: "medium",
     timeZone,
   });
@@ -44,16 +45,10 @@ export function ConnectedAppsPanel(
   const body = query.isPending
     ? (
       <LoadingArea>
-        <UI.Stack
-          aria-busy="true"
-          aria-label={translate("settings.orgAccess.regionLoading")}
+        <LoadingRows
           data-testid="org-access-clients-loading"
-          gap="standard"
-          role="status"
-        >
-          <UI.Skeleton shape="row" />
-          <UI.Skeleton shape="row" />
-        </UI.Stack>
+          label={translate("settings.orgAccess.regionLoading")}
+        />
       </LoadingArea>
     )
     : query.isError
@@ -91,7 +86,7 @@ export function ConnectedAppsPanel(
                   date: authorized(client),
                 })}
               </UI.Text>
-              {revoke(client)}
+              <UI.Inline gap="compact">{revoke(client)}</UI.Inline>
             </UI.StackedRow>
           </div>
         ))}

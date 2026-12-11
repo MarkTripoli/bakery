@@ -20,7 +20,6 @@ export const Contract: StoryObj = {
       <AccessSettings
         title="Access"
         description="Members, roles by scope, service accounts and connected clients for Acme Bakeries."
-        summary="4 people · 1 pending invitation"
         actions={<Button>Invite member</Button>}
         sections={[
           {

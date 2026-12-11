@@ -6,13 +6,13 @@ import type {
 import { useI18n } from "../../i18n/I18nProvider.tsx";
 import {
   BINDING_ROLES,
+  bindingLine,
   isBindingRole,
   isScopeType,
+  type Notice,
   ROLE_KEYS,
-  roleLabel,
   SCOPE_TYPE_KEYS,
   SCOPE_TYPES,
-  scopeTypeLabel,
   type ScopeType,
 } from "./people-shared.ts";
 import type { BindingDraft } from "./use-people-actions.ts";
@@ -24,9 +24,7 @@ type ScopedAccessDialogProps = {
   readonly bindings: readonly AccessBindingRecord[];
   readonly draft: BindingDraft;
   readonly error: string | null;
-  readonly notice:
-    | { tone: "success" | "error" | "warning"; text: string }
-    | null;
+  readonly notice: Notice | null;
   readonly resourceName: (type: string, id: string) => string;
   readonly resourceOptions: (
     type: ScopeType,
@@ -81,9 +79,7 @@ export function ScopedAccessDialog(props: ScopedAccessDialogProps) {
               variant="between"
             >
               <UI.Text>
-                {`${scopeTypeLabel(translate, binding.scopeType)} · ${
-                  roleLabel(translate, binding.roleKey)
-                } · ${props.resourceName(binding.scopeType, binding.scopeId)}`}
+                {bindingLine(translate, binding, props.resourceName)}
               </UI.Text>
               <UI.Button
                 aria-label={`${
