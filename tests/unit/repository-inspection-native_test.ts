@@ -1,4 +1,5 @@
-import { assert, assertEquals, assertRejects } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals, assertRejects } from "../helpers/assert.ts";
 import {
   chmod,
   lstat,
@@ -143,7 +144,7 @@ const joinEntries = (entries: Uint8Array[]): Uint8Array => {
   return bytes;
 };
 
-Deno.test("inspection rejects an oversized commit and a snapshot that is not a commit", async () => {
+test("inspection rejects an oversized commit and a snapshot that is not a commit", async () => {
   const directory = await Deno.makeTempDir({
     prefix: "inspection-object-limits-",
   });
@@ -182,7 +183,7 @@ Deno.test("inspection rejects an oversized commit and a snapshot that is not a c
   }
 });
 
-Deno.test("inspection of a large repository reads only manifests and the files they check, and names what it skipped", async () => {
+test("inspection of a large repository reads only manifests and the files they check, and names what it skipped", async () => {
   const directory = await Deno.makeTempDir({
     prefix: "inspection-selective-read-",
   });
@@ -498,7 +499,7 @@ const sourceRejections: [
 ];
 
 for (const [name, mutation] of sourceRejections) {
-  Deno.test(`${name} is rejected without admitting private source`, async () => {
+  test(`${name} is rejected without admitting private source`, async () => {
     const host = await Deno.makeTempDir({
       prefix: "inspection-source-rejection-",
     });
@@ -534,7 +535,7 @@ for (const [name, mutation] of sourceRejections) {
   });
 }
 
-Deno.test("materialization path collision removes partial source and neutral package without removing siblings", async () => {
+test("materialization path collision removes partial source and neutral package without removing siblings", async () => {
   const host = await Deno.makeTempDir({
     prefix: "inspection-partial-materialization-",
   });
@@ -579,7 +580,7 @@ function syntax(sourceDirectory: string): number | null {
   }).status;
 }
 
-Deno.test("materialized Node syntax cannot inherit a hostile host package type", async () => {
+test("materialized Node syntax cannot inherit a hostile host package type", async () => {
   const host = await Deno.makeTempDir({ prefix: "inspection-host-package-" });
   try {
     await writeFile(`${host}/package.json`, '{"type":"module"}\n');
@@ -618,7 +619,7 @@ Deno.test("materialized Node syntax cannot inherit a hostile host package type",
   }
 });
 
-Deno.test("owned neutral scope preserves repository root and nearest nested package types", async () => {
+test("owned neutral scope preserves repository root and nearest nested package types", async () => {
   const host = await Deno.makeTempDir({
     prefix: "inspection-repository-package-",
   });
@@ -671,7 +672,7 @@ Deno.test("owned neutral scope preserves repository root and nearest nested pack
   }
 });
 
-Deno.test("registry files past the read limit are passed on unread", async () => {
+test("registry files past the read limit are passed on unread", async () => {
   const directory = await Deno.makeTempDir({
     prefix: "inspection-registry-overflow-",
   });
@@ -716,7 +717,7 @@ Deno.test("registry files past the read limit are passed on unread", async () =>
   }
 });
 
-Deno.test("the root lock file picks the tool of the default preview command", async () => {
+test("the root lock file picks the tool of the default preview command", async () => {
   const directory = await Deno.makeTempDir({
     prefix: "inspection-preview-command-",
   });
@@ -764,7 +765,7 @@ Deno.test("the root lock file picks the tool of the default preview command", as
   }
 });
 
-Deno.test("an oversized package file is named and blocks even after eight other skipped entries", async () => {
+test("an oversized package file is named and blocks even after eight other skipped entries", async () => {
   const directory = await Deno.makeTempDir({
     prefix: "inspection-skipped-manifest-",
   });
@@ -811,7 +812,7 @@ Deno.test("an oversized package file is named and blocks even after eight other 
   }
 });
 
-Deno.test("a package file a snapshot fetch left out for its size reads as too large, and a full repository missing it is still refused", async () => {
+test("a package file a snapshot fetch left out for its size reads as too large, and a full repository missing it is still refused", async () => {
   const directory = await Deno.makeTempDir({
     prefix: "inspection-snapshot-left-out-",
   });

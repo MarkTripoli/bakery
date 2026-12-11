@@ -1,4 +1,5 @@
-import { assert, assertEquals, assertRejects } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals, assertRejects } from "../helpers/assert.ts";
 import { readRuntimeConfig } from "@bakery/config";
 import { createSecretIdentityProviderFixtureFetch } from "../../apps/server/src/main.ts";
 import { registerSecretIdentityContractTests } from "../helpers/secret-identity-contract.ts";
@@ -6,7 +7,7 @@ import { writeFile, rm } from "node:fs/promises";
 
 registerSecretIdentityContractTests("unit fixed secret identity");
 
-Deno.test("controlled provider fixture is local-only and preserves the fixed request", async () => {
+test("controlled provider fixture is local-only and preserves the fixed request", async () => {
   const directory = await Deno.makeTempDir({
     prefix: "bakery-provider-fixture-",
   });

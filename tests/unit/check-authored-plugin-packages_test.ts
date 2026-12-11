@@ -1,4 +1,5 @@
-import { assert, assertEquals, assertNotEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals, assertNotEquals } from "../helpers/assert.ts";
 import {
   PLUGIN_AUTHORING_KIT_DIGEST,
   PLUGIN_AUTHORING_KIT_FILES,
@@ -34,11 +35,11 @@ function example(overrides: Record<string, string | undefined> = {}) {
 
 const POLICY = freezeAuthoringPolicy(["state.read", "state.write"]);
 
-Deno.test("the kit digest is pinned: a kit change updates this pin on purpose", () => {
+test("the kit digest is pinned: a kit change updates this pin on purpose", () => {
   assertEquals(PLUGIN_AUTHORING_KIT_DIGEST, KIT_DIGEST_PIN);
 });
 
-Deno.test("the kit's example package passes every check and builds", async () => {
+test("the kit's example package passes every check and builds", async () => {
   const result = await checkPluginPackage(example(), POLICY);
   assertEquals(result.diagnostics, []);
   assert(result.ok);
@@ -58,7 +59,7 @@ Deno.test("the kit's example package passes every check and builds", async () =>
   ]);
 });
 
-Deno.test("the bundle is deterministic in its files", () => {
+test("the bundle is deterministic in its files", () => {
   const a = buildPluginBundle(example());
   const reordered = Object.fromEntries(Object.entries(example()).reverse());
   assertEquals(buildPluginBundle(reordered).digest, a.digest);
@@ -68,7 +69,7 @@ Deno.test("the bundle is deterministic in its files", () => {
   );
 });
 
-Deno.test("a capability the request did not authorize is AUTHORITY_EXCEEDED", async () => {
+test("a capability the request did not authorize is AUTHORITY_EXCEEDED", async () => {
   const manifest = JSON.stringify({
     name: "counter",
     requestedCapabilities: ["state.read", "state.write", "jobs.schedule"],
@@ -113,7 +114,7 @@ const ESCAPES: Record<string, string> = {
 };
 
 for (const [name, line] of Object.entries(ESCAPES)) {
-  Deno.test(`an isolation escape is refused: ${name}`, async () => {
+  test(`an isolation escape is refused: ${name}`, async () => {
     const job = line + "\n" + PLUGIN_AUTHORING_KIT_FILES["example/job.ts"];
     const result = await checkPluginPackage(example({ "job.ts": job }), POLICY);
     assertEquals(result.ok, false);
@@ -127,7 +128,7 @@ for (const [name, line] of Object.entries(ESCAPES)) {
   });
 }
 
-Deno.test("a type error is TYPECHECK_FAILED with the compiler's words", async () => {
+test("a type error is TYPECHECK_FAILED with the compiler's words", async () => {
   const job = PLUGIN_AUTHORING_KIT_FILES["example/job.ts"].replace(
     "const count = ",
     "const wrong: string = 1;\n  const count = ",
@@ -141,7 +142,7 @@ Deno.test("a type error is TYPECHECK_FAILED with the compiler's words", async ()
   assert(!typed[0].message.includes("bakery-plugin-check-"), typed[0].message);
 });
 
-Deno.test("unsafe or reserved paths are refused and never written for a typecheck", async () => {
+test("unsafe or reserved paths are refused and never written for a typecheck", async () => {
   const result = await checkPluginPackage(
     example({ "../escape.ts": "export {};", "runner.ts": "export {};" }),
     POLICY,
@@ -158,7 +159,7 @@ Deno.test("unsafe or reserved paths are refused and never written for a typechec
   );
 });
 
-Deno.test("a manifest or sdk range that cannot be used is a manifest finding", async () => {
+test("a manifest or sdk range that cannot be used is a manifest finding", async () => {
   const result = await checkPluginPackage(
     example({
       "manifest.json":
@@ -174,7 +175,7 @@ Deno.test("a manifest or sdk range that cannot be used is a manifest finding", a
   );
 });
 
-Deno.test("every attempt reports the same check ids in the same order", async () => {
+test("every attempt reports the same check ids in the same order", async () => {
   const attempts = await Promise.all([
     checkPluginPackage(example(), POLICY),
     checkPluginPackage(example({ "job.ts": "eval(1)" }), POLICY),
@@ -188,7 +189,7 @@ Deno.test("every attempt reports the same check ids in the same order", async ()
   }
 });
 
-Deno.test("the policy is frozen and a generated file cannot widen it", async () => {
+test("the policy is frozen and a generated file cannot widen it", async () => {
   assert(Object.isFrozen(POLICY));
   assert(Object.isFrozen(POLICY.authorizedCapabilities));
   // A package that ships its own "policy" is just another file: the check
@@ -208,7 +209,7 @@ Deno.test("the policy is frozen and a generated file cannot widen it", async () 
   );
 });
 
-Deno.test("a relative import of a file in the package, or a host file, is allowed", async () => {
+test("a relative import of a file in the package, or a host file, is allowed", async () => {
   const job = 'import { step } from "./lib/step.ts";\n' +
     PLUGIN_AUTHORING_KIT_FILES["example/job.ts"].replace(
       "const count = ",
@@ -225,7 +226,7 @@ Deno.test("a relative import of a file in the package, or a host file, is allowe
   assertEquals(result.diagnostics, []);
 });
 
-Deno.test("a package may not ship a config the host typecheck would read", async () => {
+test("a package may not ship a config the host typecheck would read", async () => {
   const result = await checkPluginPackage(
     example({ "deno.json": '{"imports":{"x":"../x.ts"}}' }),
     POLICY,
@@ -240,7 +241,7 @@ Deno.test("a package may not ship a config the host typecheck would read", async
   );
 });
 
-Deno.test("the report says where the typecheck ran", async () => {
+test("the report says where the typecheck ran", async () => {
   const result = await checkPluginPackage(example(), POLICY);
   assertEquals(result.report.typecheckMode, "host_isolated");
 });

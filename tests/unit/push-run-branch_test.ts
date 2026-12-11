@@ -1,5 +1,6 @@
+import { test } from "node:test";
 import { isGitBranchName } from "../../apps/server/src/modules/integrations/github-app.ts";
-import { assert, assertEquals, assertFalse } from "@std/assert";
+import { assert, assertEquals, assertFalse } from "../helpers/assert.ts";
 import {
   bundlePrerequisites,
   type GitLauncherRunner,
@@ -196,7 +197,7 @@ async function assertCleanRun(
   }
 }
 
-Deno.test("the run branch is pushed at the bundle's head, and a retry is a no-op", async () => {
+test("the run branch is pushed at the bundle's head, and a retry is a no-op", async () => {
   const fixture = await openFixture();
   try {
     const bundleBytes = await bundleOf(fixture, [fixture.headSha]);
@@ -234,7 +235,7 @@ Deno.test("the run branch is pushed at the bundle's head, and a retry is a no-op
   }
 });
 
-Deno.test("a bundle with two tips is refused and nothing is pushed", async () => {
+test("a bundle with two tips is refused and nothing is pushed", async () => {
   const fixture = await openFixture();
   try {
     const record = recording(fixture.remoteUrl);
@@ -257,7 +258,7 @@ Deno.test("a bundle with two tips is refused and nothing is pushed", async () =>
   }
 });
 
-Deno.test("a bundle whose tip is not the named head is refused", async () => {
+test("a bundle whose tip is not the named head is refused", async () => {
   const fixture = await openFixture();
   try {
     const record = recording(fixture.remoteUrl);
@@ -279,7 +280,7 @@ Deno.test("a bundle whose tip is not the named head is refused", async () => {
   }
 });
 
-Deno.test("a bundle of saved failed work is refused before the remote is asked", async () => {
+test("a bundle of saved failed work is refused before the remote is asked", async () => {
   const fixture = await openFixture();
   try {
     const record = recording(fixture.remoteUrl);
@@ -304,7 +305,7 @@ Deno.test("a bundle of saved failed work is refused before the remote is asked",
   }
 });
 
-Deno.test("a branch that already holds another commit is refused", async () => {
+test("a branch that already holds another commit is refused", async () => {
   const fixture = await openFixture();
   try {
     await gitText(fixture.work, [
@@ -329,7 +330,7 @@ Deno.test("a branch that already holds another commit is refused", async () => {
   }
 });
 
-Deno.test("a remote without the bundle's base is refused", async () => {
+test("a remote without the bundle's base is refused", async () => {
   const fixture = await openFixture();
   const empty = `${fixture.root}/empty.git`;
   try {
@@ -352,7 +353,7 @@ Deno.test("a remote without the bundle's base is refused", async () => {
   }
 });
 
-Deno.test("an unreachable remote is unavailable, not refused", async () => {
+test("an unreachable remote is unavailable, not refused", async () => {
   const fixture = await openFixture();
   try {
     const record = recording(`file://${fixture.root}/missing.git`);
@@ -370,7 +371,7 @@ Deno.test("an unreachable remote is unavailable, not refused", async () => {
   }
 });
 
-Deno.test("the launcher and broker accept exactly the branch names the step accepts", () => {
+test("the launcher and broker accept exactly the branch names the step accepts", () => {
   const names = [
     "bakery/run-1",
     "feat/#12",
@@ -430,7 +431,7 @@ Deno.test("the launcher and broker accept exactly the branch names the step acce
   }
 });
 
-Deno.test("a launcher that refuses, is unreachable or is killed leaves the push unavailable", async () => {
+test("a launcher that refuses, is unreachable or is killed leaves the push unavailable", async () => {
   const fixture = await openFixture();
   try {
     const bundleBytes = await bundleOf(fixture, [fixture.headSha]);
@@ -463,7 +464,7 @@ Deno.test("a launcher that refuses, is unreachable or is killed leaves the push 
   }
 });
 
-Deno.test("a later step's commit is pushed on top of the run's earlier bundle", async () => {
+test("a later step's commit is pushed on top of the run's earlier bundle", async () => {
   const fixture = await openFixture();
   try {
     await gitText(fixture.work, ["checkout", "-q", fixture.headSha]);
@@ -493,7 +494,7 @@ Deno.test("a later step's commit is pushed on top of the run's earlier bundle", 
   }
 });
 
-Deno.test("a later step that rewrote the earlier head is still pushed", async () => {
+test("a later step that rewrote the earlier head is still pushed", async () => {
   const fixture = await openFixture();
   try {
     await gitText(fixture.work, ["checkout", "-q", fixture.headSha]);
@@ -520,7 +521,7 @@ Deno.test("a later step that rewrote the earlier head is still pushed", async ()
   }
 });
 
-Deno.test("a base fetch that fails for any other reason is unavailable", async () => {
+test("a base fetch that fails for any other reason is unavailable", async () => {
   const fixture = await openFixture();
   try {
     const record = recording(fixture.remoteUrl);
@@ -550,7 +551,7 @@ Deno.test("a base fetch that fails for any other reason is unavailable", async (
   }
 });
 
-Deno.test("the launcher pushes only from a run push folder", () => {
+test("the launcher pushes only from a run push folder", () => {
   const plan = (directory: string) =>
     gitLauncher.gitPlan([
       "push-auth",
@@ -573,14 +574,14 @@ Deno.test("the launcher pushes only from a run push folder", () => {
   }
 });
 
-Deno.test("a branch name that starts with a dash is refused", () => {
+test("a branch name that starts with a dash is refused", () => {
   assertEquals(
     ["-x", "--force", "-", "rig/x", "x-y"].map(isGitBranchName),
     [false, false, false, true, true],
   );
 });
 
-Deno.test("a push step that names no branch pushes to bakery/run- and the run's id, a valid branch name", () => {
+test("a push step that names no branch pushes to bakery/run- and the run's id, a valid branch name", () => {
   const runId = "0f8fad5b-d9cb-469f-a165-70867728950e";
   assertEquals(runBranchName(runId), `bakery/run-${runId}`);
   assert(isGitBranchName(runBranchName(runId)));

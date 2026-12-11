@@ -1,9 +1,10 @@
+import { test } from "node:test";
 import {
   assertEquals,
   assertRejects,
   assertStringIncludes,
   assertThrows,
-} from "@std/assert";
+} from "../helpers/assert.ts";
 import type { JsonValue } from "../../packages/contracts/src/contracts.ts";
 import { canonicalJson } from "../../apps/server/src/platform/canonical-json.ts";
 import {
@@ -56,7 +57,7 @@ import {
   rmdir,
 } from "node:fs/promises";
 
-Deno.test("Bakery migrations follow the globally unique migration sequence", async () => {
+test("Bakery migrations follow the globally unique migration sequence", async () => {
   const current = [
     ...await loadMigrations(bakeryPlatformMigrationSource),
     ...await loadMigrations(authBakeryMigrationSource),
@@ -410,7 +411,7 @@ Deno.test("Bakery migrations follow the globally unique migration sequence", asy
   );
 });
 
-Deno.test("a ledger at migration 0055 rejects a newly introduced 0052", () => {
+test("a ledger at migration 0055 rejects a newly introduced 0052", () => {
   assertThrows(
     () =>
       assertMigrationAppendOrder(
@@ -426,7 +427,7 @@ Deno.test("a ledger at migration 0055 rejects a newly introduced 0052", () => {
   );
 });
 
-Deno.test("only the reviewed late-landed migrations may apply below the ledger head", () => {
+test("only the reviewed late-landed migrations may apply below the ledger head", () => {
   for (const version of LATE_LANDED_MIGRATIONS) {
     assertMigrationAppendOrder(version, "0420_artifact_kind_binding_grant");
   }
@@ -441,7 +442,7 @@ Deno.test("only the reviewed late-landed migrations may apply below the ledger h
   );
 });
 
-Deno.test("duplicate catalog migration names remain invalid", async () => {
+test("duplicate catalog migration names remain invalid", async () => {
   const sql = "select 1;\n";
   const migration = {
     owner: MigrationOwner.Bakery,
@@ -470,7 +471,7 @@ async function digest(value: string | Uint8Array): Promise<string> {
   ).join("");
 }
 
-Deno.test("local skill validation canonicalizes the complete manifest and file inventory", async () => {
+test("local skill validation canonicalizes the complete manifest and file inventory", async () => {
   const content = new TextEncoder().encode("hello\\n");
   const fileSha256 = await digest(content);
   const manifest = {
@@ -602,7 +603,7 @@ async function assertUploadInvalid(
   );
 }
 
-Deno.test("local skill validation rejects path, inventory, digest, media, and executable counterexamples", async () => {
+test("local skill validation rejects path, inventory, digest, media, and executable counterexamples", async () => {
   const content = new TextEncoder().encode("same bytes");
   const baseline = await validUpload([
     { path: "SKILL.md", content },
@@ -701,7 +702,7 @@ Deno.test("local skill validation rejects path, inventory, digest, media, and ex
   await assertUploadInvalid(invalidLicense, "LICENSE");
 });
 
-Deno.test("local skill validation rejects direct count, decoded-byte, and manifest bounds", async () => {
+test("local skill validation rejects direct count, decoded-byte, and manifest bounds", async () => {
   const content = new Uint8Array();
   const tooMany = await validUpload(
     Array.from({ length: MAX_UPLOAD_FILES + 1 }, (_, index) => ({
@@ -738,7 +739,7 @@ Deno.test("local skill validation rejects direct count, decoded-byte, and manife
   await assertUploadInvalid(oversizedManifest, "MANIFEST_BYTES");
 });
 
-Deno.test("local skill identity is deterministic UUIDv8 with exact retry keys", async () => {
+test("local skill identity is deterministic UUIDv8 with exact retry keys", async () => {
   const options = {
     organizationId: "11111111-1111-4111-8111-111111111111",
     skillId: "22222222-2222-4222-8222-222222222222",
@@ -768,7 +769,7 @@ function storeKey(sha256: string): string {
   );
 }
 
-Deno.test("local skill file store handles same-key retries, mismatch, and concurrent writers", async () => {
+test("local skill file store handles same-key retries, mismatch, and concurrent writers", async () => {
   if (process.platform !== "linux") return;
   const root = await Deno.makeTempDir({ prefix: "bakery-skill-store-" });
   const store = new SkillFileStore(root);
@@ -804,7 +805,7 @@ Deno.test("local skill file store handles same-key retries, mismatch, and concur
   }
 });
 
-Deno.test("local skill file store rejects symlinks, non-files, unsafe modes, owners, and hard links", async () => {
+test("local skill file store rejects symlinks, non-files, unsafe modes, owners, and hard links", async () => {
   if (process.platform !== "linux") return;
   const root = await Deno.makeTempDir({ prefix: "bakery-skill-store-" });
   const store = new SkillFileStore(root);
@@ -853,7 +854,7 @@ Deno.test("local skill file store rejects symlinks, non-files, unsafe modes, own
   }
 });
 
-Deno.test("local skill file store rejects unsafe fan-out and sampled parent replacement", async () => {
+test("local skill file store rejects unsafe fan-out and sampled parent replacement", async () => {
   if (process.platform !== "linux") return;
   const content = new TextEncoder().encode("immutable");
   const fileSha256 = await digest(content);
@@ -903,7 +904,7 @@ Deno.test("local skill file store rejects unsafe fan-out and sampled parent repl
   }
 });
 
-Deno.test("local skill file store fails closed on unsafe roots and unsupported platforms", async () => {
+test("local skill file store fails closed on unsafe roots and unsupported platforms", async () => {
   if (process.platform !== "linux") return;
   const root = await Deno.makeTempDir({ prefix: "bakery-skill-store-root-" });
   try {

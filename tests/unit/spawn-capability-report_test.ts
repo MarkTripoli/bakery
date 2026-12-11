@@ -1,4 +1,8 @@
-import { assert, assertEquals, assertStringIncludes } from "@std/assert";
+import {
+  assert,
+  assertEquals,
+  assertStringIncludes,
+} from "../helpers/assert.ts";
 import { join } from "node:path";
 import {
   candidatesAlong,
@@ -20,7 +24,7 @@ import {
 } from "node:fs/promises";
 import process from "node:process";
 import { tmpdir } from "node:os";
-import { after } from "node:test";
+import { after, test } from "node:test";
 
 // #229: a refused spawn used to say only `Requires run access to "git"`. These
 // pin what it says now: the PATH the lane started with against the PATH now,
@@ -52,7 +56,7 @@ after(() =>
   Promise.all(roots.map((root) => rm(root, { recursive: true, force: true })))
 );
 
-Deno.test("a PATH that changed since the lane started is named, with where git resolved in each", () => {
+test("a PATH that changed since the lane started is named, with where git resolved in each", () => {
   const text = describeSpawnCapability({
     ...baseFacts,
     currentPath: "/bin:/usr/bin",
@@ -73,7 +77,7 @@ Deno.test("a PATH that changed since the lane started is named, with where git r
   assertStringIncludes(text, "git=granted");
 });
 
-Deno.test("a PATH that did not change says so, and so does an unknown start", () => {
+test("a PATH that did not change says so, and so does an unknown start", () => {
   const same = describeSpawnCapability(baseFacts);
   assertStringIncludes(same, "PATH changed since start: no");
   assertStringIncludes(same, "resolves to the same path: yes");
@@ -89,7 +93,7 @@ Deno.test("a PATH that did not change says so, and so does an unknown start", ()
   assertStringIncludes(unknown, "unknown (BAKERY_TEST_ALLOW_RUN is not set");
 });
 
-Deno.test("the report is bounded however much it is given", () => {
+test("the report is bounded however much it is given", () => {
   const long = "/aaaa:".repeat(5_000);
   const many = Array.from({ length: 60 }, (_, index) => ({
     path: `/dir${index}/git`,
@@ -115,7 +119,7 @@ Deno.test("the report is bounded however much it is given", () => {
   assert(text.split("/cmd").length - 1 <= 12, "permissions were not capped");
 });
 
-Deno.test("values cannot break out of their line or act as a log command", () => {
+test("values cannot break out of their line or act as a log command", () => {
   const text = describeSpawnCapability({
     ...baseFacts,
     currentPath: "/usr/bin\n::error::forged\n##[error]forged",
@@ -137,7 +141,7 @@ Deno.test("values cannot break out of their line or act as a log command", () =>
   );
 });
 
-Deno.test("programOf reads the program a refusal names, and nothing else", () => {
+test("programOf reads the program a refusal names, and nothing else", () => {
   assertEquals(programOf('Requires run access to "git", run again'), "git");
   assertEquals(
     programOf('Requires run access to "/usr/bin/setsid", run again'),
@@ -147,7 +151,7 @@ Deno.test("programOf reads the program a refusal names, and nothing else", () =>
   assertEquals(programOf("something else"), undefined);
 });
 
-Deno.test("candidatesAlong lists where a program is found, in PATH order, with where each really points", async () => {
+test("candidatesAlong lists where a program is found, in PATH order, with where each really points", async () => {
   const root = await tempRoot();
   const first = join(root, "first");
   const second = join(root, "second");
@@ -175,7 +179,7 @@ Deno.test("candidatesAlong lists where a program is found, in PATH order, with w
   );
 });
 
-Deno.test("gatherSpawnFacts reads the process and the PATHs it is given", async () => {
+test("gatherSpawnFacts reads the process and the PATHs it is given", async () => {
   const root = await tempRoot();
   await writeFile(join(root, "zzprog"), "#!/bin/sh\n");
   const error = new Deno.errors.NotCapable(
@@ -207,7 +211,7 @@ Deno.test("gatherSpawnFacts reads the process and the PATHs it is given", async 
   );
 });
 
-Deno.test("the reporter reports a refused spawn once, in full for the first few, and ignores anything else", () => {
+test("the reporter reports a refused spawn once, in full for the first few, and ignores anything else", () => {
   const written: string[] = [];
   const report = createSpawnFailureReporter(
     (text) => written.push(text),
@@ -243,7 +247,7 @@ Deno.test("the reporter reports a refused spawn once, in full for the first few,
   assertEquals(written.length, before, "only a refused run is reported");
 });
 
-Deno.test("the reporter never throws into the spawn it describes", () => {
+test("the reporter never throws into the spawn it describes", () => {
   const report = createSpawnFailureReporter(
     () => {
       throw new Error("the log is closed");
@@ -259,7 +263,7 @@ Deno.test("the reporter never throws into the spawn it describes", () => {
 // not print an incident-shaped report for it. An absolute path never depends on
 // the PATH, and one that is not on disk cannot be a path-resolution problem.
 
-Deno.test("a refusal for an absolute path that is not on disk prints nothing and does not use up the full reports", () => {
+test("a refusal for an absolute path that is not on disk prints nothing and does not use up the full reports", () => {
   const written: string[] = [];
   const report = createSpawnFailureReporter(
     (text) => written.push(text),
@@ -283,7 +287,7 @@ Deno.test("a refusal for an absolute path that is not on disk prints nothing and
   assertStringIncludes(written[0], "PATH changed since start");
 });
 
-Deno.test("a refusal for an absolute path that exists, and for a bare name, is still reported", () => {
+test("a refusal for an absolute path that exists, and for a bare name, is still reported", () => {
   const written: string[] = [];
   const report = createSpawnFailureReporter(
     (text) => written.push(text),
@@ -298,7 +302,7 @@ Deno.test("a refusal for an absolute path that exists, and for a bare name, is s
   assertEquals(written.length, 3);
 });
 
-Deno.test("by default a path is on disk when it can be read, a symlink included", async () => {
+test("by default a path is on disk when it can be read, a symlink included", async () => {
   const root = await tempRoot();
   const file = join(root, "program");
   await writeFile(file, "#!/bin/sh\n");
@@ -322,7 +326,7 @@ Deno.test("by default a path is on disk when it can be read, a symlink included"
   );
 });
 
-Deno.test("C1 controls and the line separators are replaced like any other control character", () => {
+test("C1 controls and the line separators are replaced like any other control character", () => {
   const text = describeSpawnCapability({
     ...baseFacts,
     currentPath: "/usr/bin\u0085next\u009b31m\u2028two\u2029three\u007fend",
@@ -341,7 +345,7 @@ Deno.test("C1 controls and the line separators are replaced like any other contr
   );
 });
 
-Deno.test("when it cannot be told whether a path is on disk the refusal is reported", async () => {
+test("when it cannot be told whether a path is on disk the refusal is reported", async () => {
   const root = await tempRoot();
   const locked = join(root, "locked");
   await mkdir(locked);

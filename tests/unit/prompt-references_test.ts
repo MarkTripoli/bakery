@@ -1,4 +1,9 @@
-import { assert, assertEquals, assertStringIncludes } from "@std/assert";
+import { test } from "node:test";
+import {
+  assert,
+  assertEquals,
+  assertStringIncludes,
+} from "../helpers/assert.ts";
 import {
   isReferenceKey,
   matchReferenceUrl,
@@ -12,7 +17,7 @@ import {
   repositoryDocument,
 } from "../../apps/server/src/modules/integrations/providers/github/reference-documents.ts";
 
-Deno.test("only GitHub issue, pull request and repository links are references (#1531)", () => {
+test("only GitHub issue, pull request and repository links are references (#1531)", () => {
   const matched = (url: string) => {
     const target = matchReferenceUrl(url);
     return target && [referenceLabel(target), referenceHref(target)];
@@ -67,7 +72,7 @@ function github(routes: Record<string, unknown>) {
 const repository = { token: "t", fullName: "acme/storefront" };
 const signal = new AbortController().signal;
 
-Deno.test("a pull request reference carries its diff, reviews and conversation (#1531)", async () => {
+test("a pull request reference carries its diff, reviews and conversation (#1531)", async () => {
   const { client } = github({
     "/repos/acme/storefront/pulls/219": {
       title: "Keep the coupon",
@@ -130,7 +135,7 @@ Deno.test("a pull request reference carries its diff, reviews and conversation (
   ) assertStringIncludes(found.document, part);
 });
 
-Deno.test("a repository reference is a summary, and a label needs only one read (#1531)", async () => {
+test("a repository reference is a summary, and a label needs only one read (#1531)", async () => {
   const routes = {
     "/repos/acme/storefront": {
       id: 1,
@@ -164,7 +169,7 @@ Deno.test("a repository reference is a summary, and a label needs only one read 
   assertEquals(label.requested, ["/repos/acme/storefront"]);
 });
 
-Deno.test("a skill is referred to by its skill and version ids (#1531)", () => {
+test("a skill is referred to by its skill and version ids (#1531)", () => {
   const skill = "0b6f3a52-1f7e-4c52-9b30-6a52f3c1d001";
   const version = "0B6F3A52-1F7E-8C52-9B30-6A52F3C1D002";
   const target = { type: "skill", key: `${skill}@${version}` } as const;
@@ -178,7 +183,7 @@ Deno.test("a skill is referred to by its skill and version ids (#1531)", () => {
   assertEquals(matchReferenceUrl(`https://github.com/${target.key}`), null);
 });
 
-Deno.test("an MCP connection is referred to by its id, and has nowhere to open (#1531)", () => {
+test("an MCP connection is referred to by its id, and has nowhere to open (#1531)", () => {
   const id = crypto.randomUUID();
   const target = { type: "mcp.connection", key: id } as const;
   assert(isReferenceKey(target));
@@ -188,7 +193,7 @@ Deno.test("an MCP connection is referred to by its id, and has nowhere to open (
   assert(!isReferenceKey({ type: "mcp.connection", key: `${id}@${id}` }));
 });
 
-Deno.test("a Linear issue is referred to by its identifier and matched from linear.app links only (#1531)", () => {
+test("a Linear issue is referred to by its identifier and matched from linear.app links only (#1531)", () => {
   const target = { type: "linear.issue", key: "ENG-42" } as const;
   assert(isReferenceKey(target));
   assertEquals(referenceHref(target), null);
@@ -216,7 +221,7 @@ Deno.test("a Linear issue is referred to by its identifier and matched from line
   ) assertEquals(matchReferenceUrl(url), null, url);
 });
 
-Deno.test("a Jira issue is referred to by its key and matched from atlassian.net browse links only (#1531)", () => {
+test("a Jira issue is referred to by its key and matched from atlassian.net browse links only (#1531)", () => {
   const target = { type: "jira.issue", key: "PROJ-123" } as const;
   assert(isReferenceKey(target));
   assertEquals(referenceLabel(target), "Issue PROJ-123");
@@ -249,7 +254,7 @@ Deno.test("a Jira issue is referred to by its key and matched from atlassian.net
   ) assertEquals(matchReferenceUrl(url), null, url);
 });
 
-Deno.test("Jira rich text becomes plain, bounded text without markup or control characters (#1531)", () => {
+test("Jira rich text becomes plain, bounded text without markup or control characters (#1531)", () => {
   const text = adfToText({
     type: "doc",
     content: [

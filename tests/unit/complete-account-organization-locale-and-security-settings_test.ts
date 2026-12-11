@@ -160,7 +160,7 @@ test("explicit idempotency requires a key and only some PATCH actions need If-Ma
   );
 });
 
-Deno.test("saved panels merge by pane id and drop anything unreadable", () => {
+test("saved panels merge by pane id and drop anything unreadable", () => {
   const rail = { pane: "rail" as const, width: 30, minimized: false };
   const nav = { pane: "nav" as const, width: 12, minimized: true };
   assertEquals(mergePanes(undefined), []);

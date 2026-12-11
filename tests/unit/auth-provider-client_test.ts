@@ -490,7 +490,7 @@ test("passkey methods map public fields only and classify the last-method refusa
   assertEquals(unavailable.code, "UNAVAILABLE");
 });
 
-Deno.test("passkey sign-in fetches request options and reads the two-factor flag", async () => {
+test("passkey sign-in fetches request options and reads the two-factor flag", async () => {
   const { fetch: fetchImpl, calls } = stubFetch(({ input }) => {
     const url = String(input);
     if (url.endsWith("/generate-authenticate-options")) {

@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import { spawnSync } from "node:child_process";
 import { nodeEvalArgs } from "../helpers/node-child.ts";
 
@@ -10,7 +11,7 @@ function evaluate(source: string) {
   return result;
 }
 
-Deno.test("relay prints a child stream and keeps a copy", () => {
+test("relay prints a child stream and keeps a copy", () => {
   const result = evaluate(`
     import { relay } from "${relayUrl}";
     const copy = await relay(new Blob(["relayed\\n"]).stream());
@@ -20,7 +21,7 @@ Deno.test("relay prints a child stream and keeps a copy", () => {
   assertEquals(result.stderr, "copy:relayed\n");
 });
 
-Deno.test("a stream pipes into stdout and stderr more than once", () => {
+test("a stream pipes into stdout and stderr more than once", () => {
   const result = evaluate(`
     for (const line of ["first\\n", "second\\n"]) {
       for (const sink of [Deno.stdout.writable, Deno.stderr.writable]) {

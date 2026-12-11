@@ -1,8 +1,9 @@
-import { assert, assertThrows } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertThrows } from "../helpers/assert.ts";
 import { readFile } from "node:fs/promises";
 import { RUN_MAIN, runMainStarting } from "../helpers/run-main-boundary.ts";
 
-Deno.test("run-main.sh can start a probe module in place of the server", async () => {
+test("run-main.sh can start a probe module in place of the server", async () => {
   const script = runMainStarting(
     await readFile(RUN_MAIN, "utf8"),
     "/image/probe.ts",
@@ -14,7 +15,7 @@ Deno.test("run-main.sh can start a probe module in place of the server", async (
   assert(!script.includes("BASH_SOURCE"));
 });
 
-Deno.test("a run-main.sh that no longer ends in the server entry is refused", () => {
+test("a run-main.sh that no longer ends in the server entry is refused", () => {
   assertThrows(
     () =>
       runMainStarting(

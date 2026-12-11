@@ -1,4 +1,5 @@
-import { assert, assertEquals, assertRejects } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals, assertRejects } from "../helpers/assert.ts";
 import {
   coordinatorModels,
   createFirstAdmin,
@@ -104,7 +105,7 @@ async function withControls(
 
 const unused = () => Promise.resolve({ stdout: "", stderr: "" });
 
-Deno.test("every control refuses to run without BAKERY_REAL_API_M1=1", async () => {
+test("every control refuses to run without BAKERY_REAL_API_M1=1", async () => {
   await withControls(
     { BAKERY_REAL_API_M1: undefined },
     unused,
@@ -146,7 +147,7 @@ Deno.test("every control refuses to run without BAKERY_REAL_API_M1=1", async () 
   );
 });
 
-Deno.test("the worker launcher and killer run with the allow-listed environment", async () => {
+test("the worker launcher and killer run with the allow-listed environment", async () => {
   const ambient = {
     BAKERY_REAL_API_M1: "1",
     BAKERY_SCRIPTED_COORDINATOR_DIR: "/ambient/scripted",
@@ -202,7 +203,7 @@ Deno.test("the worker launcher and killer run with the allow-listed environment"
   });
 });
 
-Deno.test("stateScriptEnvironment omits the session bus when the spec has none", () => {
+test("stateScriptEnvironment omits the session bus when the spec has none", () => {
   const environment = stateScriptEnvironment(
     {
       PATH: "/usr/bin",
@@ -216,7 +217,7 @@ Deno.test("stateScriptEnvironment omits the session bus when the spec has none",
   assert(!("BAKERY_SCRIPTED_COORDINATOR_DIR" in environment));
 });
 
-Deno.test("a failing child's stderr is scrubbed from the fault log and the thrown error", async () => {
+test("a failing child's stderr is scrubbed from the fault log and the thrown error", async () => {
   const leaking = (call: Call) =>
     Promise.reject(
       Object.assign(
@@ -262,7 +263,7 @@ Deno.test("a failing child's stderr is scrubbed from the fault log and the throw
   });
 });
 
-Deno.test("a wait-ready timeout scrubs a secret carried in the URL", async () => {
+test("a wait-ready timeout scrubs a secret carried in the URL", async () => {
   const refused = () => Promise.reject(new TypeError("connection refused"));
   await withControls({ BAKERY_REAL_API_M1: "1" }, unused, async (state) => {
     runtime.fetch = refused as unknown as typeof fetch;
@@ -278,7 +279,7 @@ Deno.test("a wait-ready timeout scrubs a secret carried in the URL", async () =>
   });
 });
 
-Deno.test("the expiry step keeps one fault-log line shape", async () => {
+test("the expiry step keeps one fault-log line shape", async () => {
   const sql = "update bakery.questions set expires_at = now() where id = $1";
   const database = (call: Call) =>
     Promise.resolve({
@@ -314,7 +315,7 @@ Deno.test("the expiry step keeps one fault-log line shape", async () => {
   );
 });
 
-Deno.test("the first-admin step passes the password by environment and logs a JSON record", async () => {
+test("the first-admin step passes the password by environment and logs a JSON record", async () => {
   const seed = () =>
     Promise.resolve({
       stdout: JSON.stringify({
@@ -364,7 +365,7 @@ Deno.test("the first-admin step passes the password by environment and logs a JS
   });
 });
 
-Deno.test("stackSecretValues and scrubSecrets cover keys, URLs, passwords and extras", () => {
+test("stackSecretValues and scrubSecrets cover keys, URLs, passwords and extras", () => {
   const secrets = stackSecretValues(stackEnv(), [
     "extra-token-1",
     "x",
@@ -401,7 +402,7 @@ Deno.test("stackSecretValues and scrubSecrets cover keys, URLs, passwords and ex
   );
 });
 
-Deno.test("the coordinator model read is read only and returns what the database holds", async () => {
+test("the coordinator model read is read only and returns what the database holds", async () => {
   const rows = [{
     turnId: "44444444-4444-4444-8444-444444444444",
     attemptStatus: "completed",
@@ -429,7 +430,7 @@ Deno.test("the coordinator model read is read only and returns what the database
   );
 });
 
-Deno.test("the owner-database child never receives the spec's secrets (review F11)", async () => {
+test("the owner-database child never receives the spec's secrets (review F11)", async () => {
   const database = (call: Call) =>
     Promise.resolve({
       stdout: JSON.stringify({
@@ -465,7 +466,7 @@ Deno.test("the owner-database child never receives the spec's secrets (review F1
   });
 });
 
-Deno.test("the helpers' own fault-log lines are operator steps the orchestrator parses", async () => {
+test("the helpers' own fault-log lines are operator steps the orchestrator parses", async () => {
   const sql = "update bakery.questions set expires_at = now() where id = $1";
   const run = (call: Call) =>
     Promise.resolve({

@@ -1,4 +1,5 @@
-import { assertEquals, assertThrows } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals, assertThrows } from "../helpers/assert.ts";
 import {
   runScript,
   scriptCommand,
@@ -19,7 +20,7 @@ async function withScript(
   }
 }
 
-Deno.test("runScript passes arguments and extra environment to the script", async () => {
+test("runScript passes arguments and extra environment to the script", async () => {
   await withScript(
     "console.log(JSON.stringify({ args: process.argv.slice(2), seed: process.env.WEB_SCRIPT_RUNNER_PROBE }));",
     (script) => {
@@ -34,13 +35,13 @@ Deno.test("runScript passes arguments and extra environment to the script", asyn
   );
 });
 
-Deno.test("runScript throws when the script exits non-zero", async () => {
+test("runScript throws when the script exits non-zero", async () => {
   await withScript("process.exit(3);", (script) => {
     assertThrows(() => runScript(script));
   });
 });
 
-Deno.test("scriptCommand puts the script and its arguments last", () => {
+test("scriptCommand puts the script and its arguments last", () => {
   const command = scriptCommand("seed.ts", ["x"]);
   assertEquals(command.command, "node");
   assertEquals(command.args.slice(-2), ["seed.ts", "x"]);

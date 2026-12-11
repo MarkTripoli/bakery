@@ -1,4 +1,5 @@
-import { assertEquals, assertRejects } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals, assertRejects } from "../helpers/assert.ts";
 import { StandardError } from "../../packages/contracts/src/http.ts";
 import {
   connectedMappingDigest,
@@ -57,7 +58,7 @@ async function connectedInput(): Promise<RepositoryInspectionJobInput> {
   } as unknown as RepositoryInspectionJobInput;
 }
 
-Deno.test("a connected source stays trusted only while its connection and installation are enabled and not archived", async () => {
+test("a connected source stays trusted only while its connection and installation are enabled and not archived", async () => {
   const input = await connectedInput();
   const repositoryOnly = (sql: string) =>
     sql.includes("integration_connections") ? [] : [row];
@@ -86,7 +87,7 @@ Deno.test("a connected source stays trusted only while its connection and instal
   );
 });
 
-Deno.test("a snapshot pack stopped at the 256 MiB write cap reads as too large, and a smaller one does not", async () => {
+test("a snapshot pack stopped at the 256 MiB write cap reads as too large, and a smaller one does not", async () => {
   const directory = await Deno.makeTempDir();
   try {
     assertEquals(await packReachedSizeCap(directory), false);
@@ -131,7 +132,7 @@ async function fetchReasonWithPackOf(packBytes: number): Promise<unknown> {
   return error.params?.reason;
 }
 
-Deno.test("a failed snapshot fetch that left a pack at the 256 MiB cap rejects as too large, and one byte under does not", async () => {
+test("a failed snapshot fetch that left a pack at the 256 MiB cap rejects as too large, and one byte under does not", async () => {
   assertEquals(
     await fetchReasonWithPackOf(SNAPSHOT_PACK_BYTES),
     "source_too_large",

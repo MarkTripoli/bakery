@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import {
   compileWorkflowDocument,
   decodeWorkflowJson,
@@ -156,7 +157,7 @@ async function compiles(document: unknown) {
   assert(result.ok, result.ok ? "" : JSON.stringify(result.diagnostics));
 }
 
-Deno.test("every built-in workflow compiles and declares apiVersion", async () => {
+test("every built-in workflow compiles and declares apiVersion", async () => {
   for (const preset of WORKFLOW_PRESETS) {
     const decoded = decodeWorkflowYaml(preset.sourceYaml);
     assert(decoded.ok, `${preset.id}: source YAML does not decode`);
@@ -170,7 +171,7 @@ Deno.test("every built-in workflow compiles and declares apiVersion", async () =
   }
 });
 
-Deno.test("every workflow document shipped outside tests compiles and declares apiVersion", async () => {
+test("every workflow document shipped outside tests compiles and declares apiVersion", async () => {
   for (const rel of await shippedWorkflowDocuments()) {
     const text = await readFile(join(ROOT, rel), "utf8");
     const decoded = rel.endsWith(".json")
@@ -208,7 +209,7 @@ async function engineFiles(): Promise<string[]> {
 /** None today: the engine is clean. Keep it that way. */
 const ENGINE_ALLOWED: readonly Allowed[] = Object.freeze([]);
 
-Deno.test("the engine never names a preset slug or imports the presets module", async () => {
+test("the engine never names a preset slug or imports the presets module", async () => {
   const files = await engineFiles();
   assert(
     files.includes("packages/contracts/src/workflow-interpreter/interpret.ts"),
@@ -279,7 +280,7 @@ const TICKET_ALLOWED: readonly Allowed[] = Object.freeze([
   ].map((entry) => ({ ...entry, issue: "#442" })),
 ]);
 
-Deno.test("ticket admission names no preset beyond the listed ones", async () => {
+test("ticket admission names no preset beyond the listed ones", async () => {
   const files = [
     ...await filesUnder(
       "apps/server/src/modules/work",
@@ -300,7 +301,7 @@ Deno.test("ticket admission names no preset beyond the listed ones", async () =>
 
 // --- the scanners themselves bite
 
-Deno.test("the preset scanner finds a slug, an import and a preset name", async () => {
+test("the preset scanner finds a slug, an import and a preset name", async () => {
   const dir = await Deno.makeTempDir({ prefix: "kernel-rails-" });
   try {
     await writeFile(

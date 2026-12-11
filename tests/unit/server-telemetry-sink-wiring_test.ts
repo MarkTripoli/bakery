@@ -1,4 +1,5 @@
-import { assert, assertEquals, assertThrows } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals, assertThrows } from "../helpers/assert.ts";
 import {
   createServerTelemetry,
   createServerTelemetryFromConfig,
@@ -35,7 +36,7 @@ function withEnv(
   return env;
 }
 
-Deno.test("no configuration means export is disabled, not broken", () => {
+test("no configuration means export is disabled, not broken", () => {
   // The documented default. A server with no destination must behave exactly as
   // it did before this slice.
   assertEquals(readTelemetrySinkConfig(withEnv({})), undefined);
@@ -43,7 +44,7 @@ Deno.test("no configuration means export is disabled, not broken", () => {
   assertEquals(telemetry.stats().disabled, true);
 });
 
-Deno.test("a configured log directory produces a sink that actually exports", async () => {
+test("a configured log directory produces a sink that actually exports", async () => {
   // The property the old wiring lacked. `disabled` is the observable difference
   // between a facade with a sink and one without, and it is what a behaviour
   // test could never have told apart.
@@ -76,7 +77,7 @@ Deno.test("a configured log directory produces a sink that actually exports", as
   }
 });
 
-Deno.test("saved destinations alone are enough to enable export", async () => {
+test("saved destinations alone are enough to enable export", async () => {
   const received: string[] = [];
   const telemetry = createServerTelemetryFromConfig(undefined, {
     destinations: (batch) => {
@@ -92,7 +93,7 @@ Deno.test("saved destinations alone are enough to enable export", async () => {
   assertEquals(received, ["job.completed"]);
 });
 
-Deno.test("the removed OTLP environment variables are refused at boot, not ignored", () => {
+test("the removed OTLP environment variables are refused at boot, not ignored", () => {
   // An operator who still sets them would otherwise see telemetry silently stop.
   for (
     const env of [
@@ -112,7 +113,7 @@ Deno.test("the removed OTLP environment variables are refused at boot, not ignor
   }
 });
 
-Deno.test("a destination that never answers cannot hold the server", async () => {
+test("a destination that never answers cannot hold the server", async () => {
   // AC1, at the wiring level: the exporter's bounds are what keep a hung
   // destination from becoming a hung server, and they must hold for the sink
   // this slice supplies rather than only for a test double.
@@ -138,7 +139,7 @@ Deno.test("a destination that never answers cannot hold the server", async () =>
   assert(Date.now() - started < 5_000);
 });
 
-Deno.test("a configuration with no destination is refused, not accepted as export", () => {
+test("a configuration with no destination is refused, not accepted as export", () => {
   // QA found this: BAKERY_OTLP_HEADERS alone, or an empty value, parsed as a
   // valid config. The facade then counted every record as exported while nothing
   // was written anywhere - "configured but exports nowhere", which is the exact
@@ -164,7 +165,7 @@ Deno.test("a configuration with no destination is refused, not accepted as expor
   }
 });
 
-Deno.test("a malformed configuration fails at boot instead of silently disabling export", () => {
+test("a malformed configuration fails at boot instead of silently disabling export", () => {
   // An operator who set a variable and got no telemetry should find out at boot,
   // not by noticing the absence of data weeks later.
   for (
@@ -184,7 +185,7 @@ Deno.test("a malformed configuration fails at boot instead of silently disabling
   }
 });
 
-Deno.test("the server facade still works with no sink at all", () => {
+test("the server facade still works with no sink at all", () => {
   // The pre-existing contract, kept: a caller that supplies nothing gets a
   // disabled telemetry rather than an error.
   const telemetry = createServerTelemetry();

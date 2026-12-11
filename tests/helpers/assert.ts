@@ -226,6 +226,22 @@ export function assertMatch(
   nodeAssert.match(actual, expected, message);
 }
 
+export function assertNotStrictEquals(
+  actual: unknown,
+  expected: unknown,
+  message?: string,
+): void {
+  nodeAssert.notStrictEqual(actual, expected, message);
+}
+
+export function assertNotMatch(
+  actual: string,
+  expected: RegExp,
+  message?: string,
+): void {
+  nodeAssert.doesNotMatch(actual, expected, message);
+}
+
 export function assertStringIncludes(
   actual: string,
   expected: string,

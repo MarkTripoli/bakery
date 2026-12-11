@@ -1,9 +1,10 @@
+import { test } from "node:test";
 import {
   assert,
   assertEquals,
   assertNotEquals,
   assertRejects,
-} from "@std/assert";
+} from "../helpers/assert.ts";
 import {
   decryptAuthAttemptVerifier,
   decryptSlackIdentityNonce,
@@ -39,7 +40,7 @@ const binding = () => ({
 
 const text = (bytes: Uint8Array) => new TextDecoder().decode(bytes);
 
-Deno.test("a Slack identity nonce round-trips under its own binding and under nothing else", async () => {
+test("a Slack identity nonce round-trips under its own binding and under nothing else", async () => {
   await withKey(async (key) => {
     const bound = binding();
     const nonce = crypto.randomUUID();
@@ -82,7 +83,7 @@ Deno.test("a Slack identity nonce round-trips under its own binding and under no
   });
 });
 
-Deno.test("a Slack nonce and a GitHub PKCE verifier cannot be swapped, even for the same organization, attempt, state and key", async () => {
+test("a Slack nonce and a GitHub PKCE verifier cannot be swapped, even for the same organization, attempt, state and key", async () => {
   await withKey(async (key) => {
     const bound = binding();
     const slack = await encryptSlackIdentityNonce(key, bound, "slack-nonce");
@@ -100,7 +101,7 @@ Deno.test("a Slack nonce and a GitHub PKCE verifier cannot be swapped, even for 
   });
 });
 
-Deno.test("each encryption uses a fresh 96-bit nonce, and a binding that is not well formed is refused", async () => {
+test("each encryption uses a fresh 96-bit nonce, and a binding that is not well formed is refused", async () => {
   await withKey(async (key) => {
     const bound = binding();
     const first = await encryptSlackIdentityNonce(key, bound, "same");

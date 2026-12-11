@@ -1,10 +1,11 @@
-import { assertStringIncludes } from "@std/assert";
+import { test } from "node:test";
+import { assertStringIncludes } from "../helpers/assert.ts";
 import { nodeScriptArgs } from "../helpers/node-child.ts";
 
 const tasks = new URL("../../apps/server/src/tasks.ts", import.meta.url)
   .pathname;
 
-Deno.test("a register-oauth-client configuration error names that task", async () => {
+test("a register-oauth-client configuration error names that task", async () => {
   const result = await new Deno.Command(Deno.execPath(), {
     args: [...nodeScriptArgs(), tasks, "register-oauth-client"],
     clearEnv: true,
