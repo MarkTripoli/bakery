@@ -128,17 +128,14 @@ export function RevokeSessionsScreen(
             )}
           {success
             ? (
-              <UI.Inline variant="actions">
+              <UI.Inline gap="compact">
                 <UI.Button onClick={onReturn} variant="secondary">
                   {translate("auth.settings.sessions.revoke.returnToSessions")}
                 </UI.Button>
               </UI.Inline>
             )
             : (
-              <UI.Inline variant="actions">
-                <UI.Button onClick={onCancel} variant="quiet">
-                  {translate("auth.settings.sessions.revoke.cancel")}
-                </UI.Button>
+              <UI.Inline gap="compact">
                 <UI.Button
                   data-testid="revoke-sessions-confirm"
                   loading={pending}
@@ -150,6 +147,9 @@ export function RevokeSessionsScreen(
                     : translate("auth.settings.sessions.revoke.confirmButton", {
                       count,
                     })}
+                </UI.Button>
+                <UI.Button onClick={onCancel} variant="quiet">
+                  {translate("auth.settings.sessions.revoke.cancel")}
                 </UI.Button>
               </UI.Inline>
             )}

@@ -144,18 +144,20 @@ export function BackupCodesScreen(
                     value={view.code}
                   />
                 </UI.Field>
-                <UI.Button loading={pending} type="submit">
-                  {translate(
-                    pending
-                      ? "auth.common.pendingAction"
-                      : "auth.settings.backupCodes.generateNewCodes",
-                  )}
-                </UI.Button>
+                <UI.Inline gap="compact">
+                  <UI.Button loading={pending} type="submit">
+                    {translate(
+                      pending
+                        ? "auth.common.pendingAction"
+                        : "auth.settings.backupCodes.generateNewCodes",
+                    )}
+                  </UI.Button>
+                  <RouterLink to={TWO_FACTOR_SETTINGS_PATH} variant="quiet">
+                    {translate("auth.settings.backupCodes.cancel")}
+                  </RouterLink>
+                </UI.Inline>
               </UI.Stack>
             </form>
-            <RouterLink to={TWO_FACTOR_SETTINGS_PATH} variant="quiet">
-              {translate("auth.settings.backupCodes.cancel")}
-            </RouterLink>
           </UI.Stack>
         </UI.Panel>
       </UI.SettingsContent>
@@ -170,9 +172,9 @@ export function BackupCodesScreen(
         description={translate("auth.twoFactor.backupDescription")}
         title={translate("auth.twoFactor.backupTitle")}
       />
+      {view.regenerated ? null : <TwoFactorSteps current={3} />}
       <UI.Panel>
         <UI.Stack gap="standard">
-          {view.regenerated ? null : <TwoFactorSteps current={3} />}
           <UI.InlineNotice tone="success">
             {translate(
               view.regenerated
@@ -185,7 +187,7 @@ export function BackupCodesScreen(
           <UI.Text variant="muted">
             {translate("auth.settings.backupCodes.keepSafeNotice")}
           </UI.Text>
-          <UI.Inline variant="actions">
+          <UI.Inline gap="compact">
             <UI.Button onClick={onCopy} variant="secondary">
               {translate(
                 view.copied ? "auth.twoFactor.copied" : "auth.twoFactor.copy",
@@ -200,9 +202,11 @@ export function BackupCodesScreen(
               ? translate("auth.settings.backupCodes.copiedStatus")
               : ""}
           </UI.Text>
-          <UI.Button onClick={onAcknowledge}>
-            {translate("auth.twoFactor.acknowledge")}
-          </UI.Button>
+          <UI.Inline gap="compact">
+            <UI.Button onClick={onAcknowledge}>
+              {translate("auth.twoFactor.acknowledge")}
+            </UI.Button>
+          </UI.Inline>
         </UI.Stack>
       </UI.Panel>
     </UI.SettingsContent>

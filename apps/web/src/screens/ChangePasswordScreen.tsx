@@ -204,10 +204,7 @@ export function ChangePasswordScreen(
                       value={confirmPassword}
                     />
                   </UI.Field>
-                  <UI.Inline gap="standard" variant="end">
-                    <RouterLink to={SECURITY_SETTINGS_PATH} variant="quiet">
-                      {translate("settings.password.cancel")}
-                    </RouterLink>
+                  <UI.Inline gap="compact">
                     <UI.Button
                       disabled={isDisconnected(async)}
                       loading={pending}
@@ -219,6 +216,9 @@ export function ChangePasswordScreen(
                           : "settings.password.save",
                       )}
                     </UI.Button>
+                    <RouterLink to={SECURITY_SETTINGS_PATH} variant="quiet">
+                      {translate("settings.password.cancel")}
+                    </RouterLink>
                   </UI.Inline>
                 </UI.Stack>
               </form>

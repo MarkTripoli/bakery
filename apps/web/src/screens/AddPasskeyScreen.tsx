@@ -9,7 +9,6 @@ import {
   SecurityAsyncBoundary,
   type SecurityAsyncKind,
 } from "./security-async.tsx";
-import { ActionLink } from "./action-link.tsx";
 import { PasswordNotSetNotice } from "./password-not-set.tsx";
 
 export const PASSKEY_ADD_NAME_INPUT_ID = "passkey-add-name";
@@ -163,9 +162,11 @@ export function AddPasskeyScreen(props: AddPasskeyScreenProps) {
             <UI.InlineNotice tone="neutral">
               {translate("passkeys.add.promptNotice")}
             </UI.InlineNotice>
-            <ActionLink href="?" onActivate={props.onCancel}>
-              {translate("passkeys.add.promptCancel")}
-            </ActionLink>
+            <UI.Inline gap="compact">
+              <UI.Button onClick={props.onCancel} type="button" variant="quiet">
+                {translate("passkeys.add.promptCancel")}
+              </UI.Button>
+            </UI.Inline>
           </UI.Stack>
         </UI.Panel>
       </UI.SettingsContent>
@@ -268,25 +269,28 @@ export function AddPasskeyScreen(props: AddPasskeyScreenProps) {
                       />
                     </UI.Field>
                   )}
-                <UI.Button
-                  disabled={isDisconnected(async)}
-                  loading={props.pending}
-                  type="submit"
-                >
-                  {translate(
-                    props.pending
-                      ? "auth.common.pendingAction"
-                      : "passkeys.add.continue",
-                  )}
-                </UI.Button>
+                <UI.Inline gap="compact">
+                  <UI.Button
+                    disabled={isDisconnected(async)}
+                    loading={props.pending}
+                    type="submit"
+                  >
+                    {translate(
+                      props.pending
+                        ? "auth.common.pendingAction"
+                        : "passkeys.add.continue",
+                    )}
+                  </UI.Button>
+                  <UI.Button
+                    onClick={props.onCancel}
+                    type="button"
+                    variant="quiet"
+                  >
+                    {translate("passkeys.add.cancel")}
+                  </UI.Button>
+                </UI.Inline>
               </UI.Stack>
             </form>
-            <ActionLink
-              href={PASSKEYS_SETTINGS_PATH}
-              onActivate={props.onCancel}
-            >
-              {translate("passkeys.add.cancel")}
-            </ActionLink>
           </UI.Stack>
         </UI.Panel>
       </SecurityAsyncBoundary>

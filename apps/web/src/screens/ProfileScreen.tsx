@@ -129,7 +129,7 @@ export function ProfileScreen(
               <UI.Identity
                 avatar={{
                   alt: displayName,
-                  size: "large",
+                  size: "xlarge",
                   src: image === "" ? undefined : image,
                 }}
                 detail={
@@ -167,7 +167,6 @@ export function ProfileScreen(
                 hint={translate("profile.nameHint")}
                 htmlFor={PROFILE_FIELD_IDS.name}
                 label={translate("profile.displayName")}
-                layout="inline"
               >
                 {field("name", { autoComplete: "name", required: true })}
               </UI.Field>
@@ -175,7 +174,6 @@ export function ProfileScreen(
                 error={errors.title}
                 htmlFor={PROFILE_FIELD_IDS.title}
                 label={translate("profile.jobTitle")}
-                layout="inline"
                 note={translate("profile.optional")}
               >
                 {field("title", {
@@ -188,7 +186,6 @@ export function ProfileScreen(
                 hint={translate("profile.photoHint")}
                 htmlFor={PROFILE_FIELD_IDS.image}
                 label={translate("profile.photoUrl")}
-                layout="inline"
                 note={translate("profile.optional")}
               >
                 {field("image", {

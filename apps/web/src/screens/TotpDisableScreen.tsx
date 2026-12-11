@@ -151,18 +151,24 @@ export function TotpDisableScreen(
                   value={code}
                 />
               </UI.Field>
-              <UI.Button loading={pending} type="submit" variant="destructive">
-                {translate(
-                  pending
-                    ? "auth.common.pendingAction"
-                    : "auth.twoFactor.disableTitle",
-                )}
-              </UI.Button>
+              <UI.Inline gap="compact">
+                <UI.Button
+                  loading={pending}
+                  type="submit"
+                  variant="destructive"
+                >
+                  {translate(
+                    pending
+                      ? "auth.common.pendingAction"
+                      : "auth.twoFactor.disableTitle",
+                  )}
+                </UI.Button>
+                <RouterLink to={TWO_FACTOR_SETTINGS_PATH} variant="quiet">
+                  {translate("auth.settings.twoFactor.disable.cancel")}
+                </RouterLink>
+              </UI.Inline>
             </UI.Stack>
           </form>
-          <RouterLink to={TWO_FACTOR_SETTINGS_PATH} variant="quiet">
-            {translate("auth.settings.twoFactor.disable.cancel")}
-          </RouterLink>
         </UI.Stack>
       </UI.Panel>
     </UI.SettingsContent>

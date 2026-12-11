@@ -72,10 +72,7 @@ export function RevokeClientScreen(
                   : "auth.settings.clients.revoke.warning",
               )}
             </UI.InlineNotice>
-            <UI.Inline variant="actions">
-              <UI.Button onClick={onCancel} variant="quiet">
-                {translate("auth.settings.clients.revoke.cancel")}
-              </UI.Button>
+            <UI.Inline gap="compact">
               <UI.Button
                 data-testid="revoke-client-confirm"
                 disabled={isDisconnected(async)}
@@ -86,6 +83,9 @@ export function RevokeClientScreen(
                 {pending
                   ? translate("auth.common.pendingAction")
                   : translate("auth.settings.clients.revoke.confirm")}
+              </UI.Button>
+              <UI.Button onClick={onCancel} variant="quiet">
+                {translate("auth.settings.clients.revoke.cancel")}
               </UI.Button>
             </UI.Inline>
           </UI.Stack>

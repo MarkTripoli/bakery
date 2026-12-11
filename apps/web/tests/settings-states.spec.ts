@@ -530,8 +530,8 @@ test.describe("security suite keyboard-only completion", () => {
       "Show password",
       "Confirm new password",
       "Show password",
-      "Cancel",
       "Save password",
+      "Cancel",
     ];
     await tabTo(page, current);
     const order = [await focusedName()];
@@ -572,8 +572,8 @@ test.describe("security suite keyboard-only completion", () => {
 
   test("passkeys: rename and remove name the device and restore focus", async ({ page }) => {
     await open(page, "passkeys", "enabled");
-    const rename = page.getByRole("link", { name: "Rename Personal laptop" });
-    const remove = page.getByRole("link", { name: "Remove Personal laptop" });
+    const rename = page.getByRole("button", { name: "Rename Personal laptop" });
+    const remove = page.getByRole("button", { name: "Remove Personal laptop" });
     // The accessible names carry the device; the visible text stays short.
     await expect(rename).toHaveText("Rename");
     await tabTo(page, rename);
@@ -590,10 +590,10 @@ test.describe("security suite keyboard-only completion", () => {
     ).toBeVisible();
     // Focus returns to the control that opened the rename page.
     await expect(
-      page.getByRole("link", { name: "Rename Work laptop" }),
+      page.getByRole("button", { name: "Rename Work laptop" }),
     ).toBeFocused();
 
-    await tabTo(page, page.getByRole("link", { name: "Remove Work laptop" }));
+    await tabTo(page, page.getByRole("button", { name: "Remove Work laptop" }));
     await page.keyboard.press("Enter");
     await expect(page.locator("main h1")).toHaveText("Remove this passkey?");
     await expect(
@@ -621,11 +621,11 @@ test.describe("security suite keyboard-only completion", () => {
 
   test("passkeys: cancel returns focus to the opener", async ({ page }) => {
     await open(page, "passkeys", "enabled");
-    const remove = page.getByRole("link", { name: "Remove Personal laptop" });
+    const remove = page.getByRole("button", { name: "Remove Personal laptop" });
     await tabTo(page, remove);
     await page.keyboard.press("Enter");
     await expect(page.getByLabel("Current password")).toBeFocused();
-    await tabTo(page, page.getByRole("link", { name: "Cancel" }));
+    await tabTo(page, page.getByRole("button", { name: "Cancel" }));
     await page.keyboard.press("Enter");
     await expect(remove).toBeFocused();
   });
@@ -652,7 +652,7 @@ test.describe("security suite keyboard-only completion", () => {
 
   test("add a passkey: canceling the prompt offers a way back", async ({ page }) => {
     await open(page, "passkey-add", "prompt");
-    await tabTo(page, page.getByRole("link", { name: "Cancel" }));
+    await tabTo(page, page.getByRole("button", { name: "Cancel" }));
     await page.keyboard.press("Enter");
     await expect(page.locator("main h1")).toHaveText(
       "Passkey creation canceled",

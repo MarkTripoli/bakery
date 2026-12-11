@@ -119,9 +119,9 @@ export function TotpSetupScreen(
           )}
           title={translate("auth.settings.twoFactor.setup.confirmTitle")}
         />
+        <TwoFactorSteps current={1} />
         <UI.Panel>
           <UI.Stack gap="standard">
-            <TwoFactorSteps current={1} />
             {notice}
             <form
               onSubmit={(event) => {
@@ -153,18 +153,20 @@ export function TotpSetupScreen(
                     value={step.password}
                   />
                 </UI.Field>
-                <UI.Button loading={pending} type="submit">
-                  {translate(
-                    pending
-                      ? "auth.common.pendingAction"
-                      : "auth.settings.twoFactor.setup.continue",
-                  )}
-                </UI.Button>
+                <UI.Inline gap="compact">
+                  <UI.Button loading={pending} type="submit">
+                    {translate(
+                      pending
+                        ? "auth.common.pendingAction"
+                        : "auth.settings.twoFactor.setup.continue",
+                    )}
+                  </UI.Button>
+                  <RouterLink to={TWO_FACTOR_SETTINGS_PATH} variant="quiet">
+                    {translate("auth.settings.twoFactor.setup.cancel")}
+                  </RouterLink>
+                </UI.Inline>
               </UI.Stack>
             </form>
-            <RouterLink to={TWO_FACTOR_SETTINGS_PATH} variant="quiet">
-              {translate("auth.settings.twoFactor.setup.cancel")}
-            </RouterLink>
           </UI.Stack>
         </UI.Panel>
       </UI.SettingsContent>
@@ -182,9 +184,9 @@ export function TotpSetupScreen(
         )}
         title={translate("auth.settings.twoFactor.setup.scanTitle")}
       />
+      <TwoFactorSteps current={2} />
       <UI.Panel>
         <UI.Stack gap="standard">
-          <TwoFactorSteps current={2} />
           {notice}
           <UI.QrSetup
             code={
@@ -236,18 +238,20 @@ export function TotpSetupScreen(
                   value={step.code}
                 />
               </UI.Field>
-              <UI.Button loading={pending} type="submit">
-                {translate(
-                  pending
-                    ? "auth.common.pendingAction"
-                    : "auth.settings.twoFactor.setup.verifyAndTurnOn",
-                )}
-              </UI.Button>
+              <UI.Inline gap="compact">
+                <UI.Button loading={pending} type="submit">
+                  {translate(
+                    pending
+                      ? "auth.common.pendingAction"
+                      : "auth.settings.twoFactor.setup.verifyAndTurnOn",
+                  )}
+                </UI.Button>
+                <RouterLink to={TWO_FACTOR_SETTINGS_PATH} variant="quiet">
+                  {translate("auth.settings.twoFactor.setup.cancelSetup")}
+                </RouterLink>
+              </UI.Inline>
             </UI.Stack>
           </form>
-          <RouterLink to={TWO_FACTOR_SETTINGS_PATH} variant="quiet">
-            {translate("auth.settings.twoFactor.setup.cancelSetup")}
-          </RouterLink>
         </UI.Stack>
       </UI.Panel>
     </UI.SettingsContent>

@@ -263,7 +263,7 @@ export function AppearanceScreen(
                 <UI.Button
                   disabled={!dirty || pending}
                   onClick={onCancel}
-                  variant="secondary"
+                  variant="quiet"
                 >
                   {translate("preferences.cancel")}
                 </UI.Button>

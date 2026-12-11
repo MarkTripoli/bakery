@@ -1,4 +1,5 @@
 import * as UI from "@bakery/ui";
+import { useNavigate } from "@tanstack/react-router";
 import {
   BACKUP_CODES_PATH,
   TWO_FACTOR_DISABLE_PATH,
@@ -30,6 +31,7 @@ export function TwoFactorSettingsScreen(
   { backupCodesRemaining, enabled, onSetUp }: TwoFactorSettingsScreenProps,
 ) {
   const { translate } = useI18n();
+  const navigate = useNavigate();
   const remaining = backupCodesRemaining ?? 0;
   return (
     <UI.SettingsContent data-testid="two-factor-settings">
@@ -92,9 +94,12 @@ export function TwoFactorSettingsScreen(
                 : null}
             </UI.Panel>
             <UI.Inline>
-              <RouterLink to={TWO_FACTOR_DISABLE_PATH} variant="quiet">
+              <UI.Button
+                onClick={() => void navigate({ to: TWO_FACTOR_DISABLE_PATH })}
+                variant="destructive-quiet"
+              >
                 {translate("auth.twoFactor.disableTitle")}
-              </RouterLink>
+              </UI.Button>
             </UI.Inline>
           </>
         )

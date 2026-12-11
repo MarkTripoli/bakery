@@ -35,7 +35,6 @@ export type SecurityAsyncBoundaryProps = {
   readonly onRefresh: () => void;
   readonly children: ReactNode;
   readonly card?: boolean;
-  /** Puts the loading, empty, error and forbidden states inside their own panel. */
   readonly framed?: boolean;
 };
 

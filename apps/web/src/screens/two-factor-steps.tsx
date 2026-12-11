@@ -14,29 +14,31 @@ export function TwoFactorSteps(
 ) {
   const { translate } = useI18n();
   return (
-    <UI.StepList label={translate("auth.settings.twoFactor.steps.label")}>
-      {([1, 2, 3] as const).map((step) => {
-        const status = step < current
-          ? "done"
-          : step === current
-          ? "running"
-          : "upcoming";
-        return (
-          <UI.StepItem
-            key={step}
-            number={step}
-            status={status}
-            statusLabel={translate(
-              status === "done"
-                ? "auth.settings.twoFactor.steps.done"
-                : status === "running"
-                ? "auth.settings.twoFactor.steps.current"
-                : "auth.settings.twoFactor.steps.upcoming",
-            )}
-            title={translate(STEP_TITLES[step])}
-          />
-        );
-      })}
-    </UI.StepList>
+    <UI.Panel padding="flush">
+      <UI.StepList label={translate("auth.settings.twoFactor.steps.label")}>
+        {([1, 2, 3] as const).map((step) => {
+          const status = step < current
+            ? "done"
+            : step === current
+            ? "running"
+            : "upcoming";
+          return (
+            <UI.StepItem
+              key={step}
+              number={status === "running" ? step : undefined}
+              status={status}
+              statusLabel={translate(
+                status === "done"
+                  ? "auth.settings.twoFactor.steps.done"
+                  : status === "running"
+                  ? "auth.settings.twoFactor.steps.current"
+                  : "auth.settings.twoFactor.steps.upcoming",
+              )}
+              title={translate(STEP_TITLES[step])}
+            />
+          );
+        })}
+      </UI.StepList>
+    </UI.Panel>
   );
 }

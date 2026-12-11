@@ -157,23 +157,31 @@ export function PasskeysScreen(props: PasskeysScreenProps) {
                       value={props.nameDraft}
                     />
                   </UI.Field>
-                  <UI.Button
-                    aria-label={translate("passkeys.rename.saveAria", { name })}
-                    disabled={isDisconnected(async)}
-                    loading={props.pending}
-                    type="submit"
-                  >
-                    {translate(
-                      props.pending
-                        ? "auth.common.pendingAction"
-                        : "passkeys.rename.save",
-                    )}
-                  </UI.Button>
+                  <UI.Inline gap="compact">
+                    <UI.Button
+                      aria-label={translate("passkeys.rename.saveAria", {
+                        name,
+                      })}
+                      disabled={isDisconnected(async)}
+                      loading={props.pending}
+                      type="submit"
+                    >
+                      {translate(
+                        props.pending
+                          ? "auth.common.pendingAction"
+                          : "passkeys.rename.save",
+                      )}
+                    </UI.Button>
+                    <UI.Button
+                      onClick={props.onCancel}
+                      type="button"
+                      variant="quiet"
+                    >
+                      {translate("passkeys.rename.cancel")}
+                    </UI.Button>
+                  </UI.Inline>
                 </UI.Stack>
               </form>
-              <ActionLink href="?" onActivate={props.onCancel}>
-                {translate("passkeys.rename.cancel")}
-              </ActionLink>
             </UI.Stack>
           </UI.Panel>
         </SecurityAsyncBoundary>
@@ -338,26 +346,46 @@ export function PasskeysScreen(props: PasskeysScreenProps) {
                           </ActionLink>
                         )
                         : null}
-                      <UI.Button
-                        aria-label={translate("passkeys.remove.confirmAria", {
-                          name,
-                        })}
-                        disabled={isDisconnected(async)}
-                        loading={props.pending}
-                        type="submit"
-                      >
-                        {translate(
-                          props.pending
-                            ? "auth.common.pendingAction"
-                            : "passkeys.remove.confirm",
-                        )}
-                      </UI.Button>
+                      <UI.Inline gap="compact">
+                        <UI.Button
+                          aria-label={translate("passkeys.remove.confirmAria", {
+                            name,
+                          })}
+                          disabled={isDisconnected(async)}
+                          loading={props.pending}
+                          type="submit"
+                          variant="destructive"
+                        >
+                          {translate(
+                            props.pending
+                              ? "auth.common.pendingAction"
+                              : "passkeys.remove.confirm",
+                          )}
+                        </UI.Button>
+                        <UI.Button
+                          onClick={props.onCancel}
+                          type="button"
+                          variant="quiet"
+                        >
+                          {translate("passkeys.remove.cancel")}
+                        </UI.Button>
+                      </UI.Inline>
                     </UI.Stack>
                   </form>
                 )}
-              <ActionLink href="?" onActivate={props.onCancel}>
-                {translate("passkeys.remove.cancel")}
-              </ActionLink>
+              {blocked || signInRequired
+                ? (
+                  <UI.Inline gap="compact">
+                    <UI.Button
+                      onClick={props.onCancel}
+                      type="button"
+                      variant="quiet"
+                    >
+                      {translate("passkeys.remove.cancel")}
+                    </UI.Button>
+                  </UI.Inline>
+                )
+                : null}
             </UI.Stack>
           </UI.Panel>
         </SecurityAsyncBoundary>
@@ -427,32 +455,32 @@ export function PasskeysScreen(props: PasskeysScreenProps) {
                     <UI.SettingsIndexRow
                       actions={
                         <UI.Inline gap="standard">
-                          <ActionLink
+                          <UI.Button
                             aria-label={translate("passkeys.renameAria", {
                               name: passkey.name,
                             })}
                             data-passkey-opener={`rename:${passkey.id}`}
-                            href={`?rename=${encodeURIComponent(passkey.id)}`}
-                            onActivate={() => {
+                            onClick={() => {
                               openerRef.current = `rename:${passkey.id}`;
                               props.onRename(passkey.id);
                             }}
+                            variant="quiet"
                           >
                             {translate("passkeys.renameLink")}
-                          </ActionLink>
-                          <ActionLink
+                          </UI.Button>
+                          <UI.Button
                             aria-label={translate("passkeys.removeAria", {
                               name: passkey.name,
                             })}
                             data-passkey-opener={`remove:${passkey.id}`}
-                            href={`?remove=${encodeURIComponent(passkey.id)}`}
-                            onActivate={() => {
+                            onClick={() => {
                               openerRef.current = `remove:${passkey.id}`;
                               props.onRemove(passkey.id);
                             }}
+                            variant="destructive-quiet"
                           >
                             {translate("passkeys.removeLink")}
-                          </ActionLink>
+                          </UI.Button>
                         </UI.Inline>
                       }
                       description={passkey.description}
