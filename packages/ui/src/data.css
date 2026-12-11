@@ -701,6 +701,10 @@
   block-size: var(--size-avatar-large);
   inline-size: var(--size-avatar-large);
 }
+.ui-avatar--xlarge {
+  block-size: var(--space-16);
+  inline-size: var(--space-16);
+}
 .ui-identity {
   align-items: center;
   display: inline-flex;

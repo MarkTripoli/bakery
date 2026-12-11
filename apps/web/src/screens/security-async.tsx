@@ -35,6 +35,7 @@ export type SecurityAsyncBoundaryProps = {
   readonly onRefresh: () => void;
   readonly children: ReactNode;
   readonly card?: boolean;
+  readonly framed?: boolean;
 };
 
 /** Renders the async state around a screen body; `null` means ready. */
@@ -49,13 +50,16 @@ export function SecurityAsyncBoundary(
     onReload,
     onRetry,
     card = false,
+    framed = false,
   }: SecurityAsyncBoundaryProps,
 ) {
   const { translate } = useI18n();
+  const inPanel = (body: ReactNode) =>
+    framed ? <UI.Panel>{body}</UI.Panel> : body;
   switch (kind) {
     case "loading":
-      return (
-        <LoadingArea page={!card}>
+      return inPanel(
+        <LoadingArea page={!card && !framed}>
           <UI.Stack
             aria-busy="true"
             data-testid="security-loading"
@@ -68,21 +72,22 @@ export function SecurityAsyncBoundary(
             <UI.Skeleton shape="row" />
             <UI.Skeleton shape="row" />
           </UI.Stack>
-        </LoadingArea>
+        </LoadingArea>,
       );
     case "empty":
-      return (
+      return inPanel(
         <UI.EmptyState
           action={emptyAction}
           data-testid="security-empty"
           description={emptyDescription}
+          layout={framed ? "centered" : undefined}
           title={emptyTitle}
-        />
+        />,
       );
     case "error":
-      return (
+      return inPanel(
         <LoadFailed
-          page={!card}
+          page={!card && !framed}
           action={
             <UI.Button onClick={onRetry}>
               {translate("core.actions.retry")}
@@ -92,12 +97,12 @@ export function SecurityAsyncBoundary(
           description={translate("settings.async.errorDescription")}
           title={translate("settings.async.errorTitle")}
           variant="region"
-        />
+        />,
       );
     case "forbidden":
-      return (
+      return inPanel(
         <UI.ErrorState
-          scene={card ? undefined : "forbidden"}
+          scene={card || framed ? undefined : "forbidden"}
           action={
             <RouterLink to={PERSONAL_SETTINGS_PATH}>
               {translate("settings.async.forbiddenAction")}
@@ -107,7 +112,7 @@ export function SecurityAsyncBoundary(
           description={translate("settings.async.forbiddenDescription")}
           title={translate("settings.async.forbiddenTitle")}
           variant="region"
-        />
+        />,
       );
     case "conflict":
       return (

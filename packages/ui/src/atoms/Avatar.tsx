@@ -12,7 +12,7 @@ export type AvatarProps =
   & {
     alt: string;
     fallback?: ReactNode;
-    size?: "small" | "medium" | "large";
+    size?: "small" | "medium" | "large" | "xlarge";
     src?: string;
     state?: "default" | "fallback";
     variant?: "image" | "initials" | "icon";

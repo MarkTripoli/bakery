@@ -277,14 +277,14 @@ test.describe("account security journey", () => {
         /^Connected clients\b/,
       ]
     ) {
-      await expect(page.getByRole("button", { name })).toBeVisible();
+      await expect(page.getByRole("link", { name })).toBeVisible();
     }
     await expect(page.getByText("Connected clients").first()).toBeVisible();
     await expect(page.getByText("Passkeys").first()).toBeVisible();
     // The hub row reaches the client list. Connected clients live under
     // Integrations (the issue 233 split); the old /settings/clients address
     // redirects there.
-    await page.getByRole("button", { name: /^Connected clients\b/ }).click();
+    await page.getByRole("link", { name: /^Connected clients\b/ }).click();
     await expect(page).toHaveURL(
       /\/settings\/organization\/integrations\/clients$/,
     );
@@ -369,7 +369,7 @@ test.describe("account security journey", () => {
         .toContainText(name);
 
       // Remove it again: the password proves the removal in place.
-      await page.getByRole("link", { name: `Remove ${name}` }).click();
+      await page.getByRole("button", { name: `Remove ${name}` }).click();
       await expect(page.getByRole("heading", { name: "Remove this passkey?" }))
         .toBeVisible();
       await page.getByLabel("Current password").fill(ADMIN_PASSWORD);

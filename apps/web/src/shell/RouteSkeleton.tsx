@@ -30,9 +30,11 @@ function Heading({ head }: { readonly head: PageSkeletonHead }) {
     );
   }
   return (
-    <UI.AuthHeading
+    <UI.PageHeader
       description={translate(head.subtitle)}
+      flush
       title={translate(head.title)}
+      variant="list"
     />
   );
 }
@@ -62,7 +64,7 @@ export function RouteSkeleton({ pathname }: { readonly pathname: string }) {
   );
   return head?.frame === "settings"
     ? (
-      <UI.SettingsContent variant={head.column ?? "default"}>
+      <UI.SettingsContent>
         {skeleton}
       </UI.SettingsContent>
     )
