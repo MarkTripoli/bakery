@@ -180,6 +180,7 @@ test.describe("single sign-on settings", () => {
     await expect(page.getByRole("button", { name: "Add provider" }))
       .toBeEnabled();
     await shot(page, "sso-empty");
+    await still(page, "sso-empty");
   });
 
   test("the list has exactly one primary button, Add provider", async ({ page }) => {
@@ -194,6 +195,7 @@ test.describe("single sign-on settings", () => {
     await expect(row).toContainText("acme.example");
     await expect(row).toContainText("Verify the domain below to turn this on");
     await expect(row).not.toContainText("https://acme.okta.example");
+    await still(page, "sso-unverified");
     await shot(page, "sso-provider-awaiting-domain");
   });
 
@@ -204,6 +206,7 @@ test.describe("single sign-on settings", () => {
     await expect(page.getByRole("radio", { name: "OpenID Connect" }))
       .toBeChecked();
     await shot(page, "sso-add-provider");
+    await still(page, "sso-add-provider");
     await expect(
       page.getByText(
         "Use whichever your identity provider offers. If it offers both, OpenID Connect is simpler to set up.",
@@ -507,7 +510,7 @@ test.describe("single sign-on settings", () => {
       await expect(page.getByRole("heading", { name: "Add provider" }))
         .toBeVisible();
       await page.getByRole("radio", { name: protocol }).check();
-      await expect(page.getByText("Verify your domain")).toHaveCount(0);
+      await expect(page.getByText("Domain verification")).toHaveCount(0);
       await expect(page.getByRole("button", { name: "Check domain" }))
         .toHaveCount(0);
       await expect(
@@ -948,6 +951,7 @@ test.describe("single sign-on settings", () => {
     const box = page.locator(".ui-sso-settings__enforcement");
     const background = () =>
       box.evaluate((node) => getComputedStyle(node).backgroundColor);
+    const CLEAR = "rgba(0, 0, 0, 0)";
     const tokenColor = (token: string) =>
       page.evaluate((name) => {
         const probe = document.createElement("span");
@@ -959,7 +963,7 @@ test.describe("single sign-on settings", () => {
       }, token);
     await expect(page.getByLabel(REQUIRE)).toBeDisabled();
     await shot(page, "sso-require-unavailable");
-    expect(await background()).toBe(await tokenColor("--bg-workspace"));
+    expect(await background()).toBe(CLEAR);
     const label = page.locator(".ui-switch").filter({ hasText: REQUIRE });
     expect(await label.evaluate((node) => getComputedStyle(node).color))
       .toBe(await tokenColor("--ink-secondary"));
@@ -972,7 +976,7 @@ test.describe("single sign-on settings", () => {
     await page.reload();
     await expect(page.getByLabel(REQUIRE)).toBeEnabled();
     await shot(page, "sso-require-off");
-    expect(await background()).toBe(await tokenColor("--bg-workspace"));
+    expect(await background()).toBe(CLEAR);
     expect(await label.evaluate((node) => getComputedStyle(node).color))
       .not.toBe(await tokenColor("--ink-secondary"));
     await page.getByLabel(REQUIRE).click();
@@ -982,6 +986,7 @@ test.describe("single sign-on settings", () => {
     expect(await background()).toBe(
       await tokenColor("--bg-amber-soft"),
     );
+    await still(page, "sso-required");
   });
 
   test("editing an OIDC provider says a blank client ID or secret keeps the stored one", async ({ page }) => {
@@ -995,6 +1000,12 @@ test.describe("single sign-on settings", () => {
     await expect(secretHint).toBeVisible();
     await expect(idHint).toBeVisible();
     await shot(page, "sso-edit-oidc-keep-secret");
+    const save = page.getByRole("button", { name: "Save provider" });
+    await expect(save).toBeDisabled();
+    await page.getByLabel("Email domain").fill("changed.example");
+    await expect(save).toBeEnabled();
+    await page.getByLabel("Email domain").fill("acme.example");
+    await expect(save).toBeDisabled();
     await expect(page.getByLabel("Client secret", { exact: true }))
       .toHaveAccessibleDescription(
         /Leave blank to keep the current secret\.$/,
@@ -1050,5 +1061,22 @@ test.describe("single sign-on settings", () => {
     await expect(
       page.getByText("A browser session is required to manage single sign-on."),
     ).toBeVisible();
+  });
+
+  test("a failed load shows a panel with Try again that asks again", async ({ page }) => {
+    await mockAuthenticatedSession(page);
+    let requests = 0;
+    await page.route("**/api/auth/bakery-sso/providers**", (route) => {
+      requests += 1;
+      return route.fulfill(json({ code: "INTERNAL_ERROR" }, 500));
+    });
+    await page.goto("/settings/organization/sso");
+    await expect(
+      page.getByText("Single sign-on settings could not be loaded."),
+    ).toBeVisible();
+    await still(page, "sso-load-error");
+    const before = requests;
+    await page.getByRole("button", { name: "Try again" }).click();
+    await expect.poll(() => requests).toBeGreaterThan(before);
   });
 });

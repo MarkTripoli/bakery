@@ -16,7 +16,7 @@ const providers = [
     name: "Okta · OIDC",
     detail: "https://acme.okta.example/oauth2/default",
     status: <StatusBadge status="healthy">Enabled</StatusBadge>,
-    action: <Button variant="outline" aria-label="Edit okta">Edit</Button>,
+    action: <Button variant="secondary" aria-label="Edit okta">Edit</Button>,
     onSelect: () => undefined,
   },
   {
@@ -24,7 +24,7 @@ const providers = [
     name: "Entra · SAML",
     detail: "acme.example",
     status: <StatusBadge status="needsInput">Not verified</StatusBadge>,
-    action: <Button variant="outline" aria-label="Edit entra">Edit</Button>,
+    action: <Button variant="secondary" aria-label="Edit entra">Edit</Button>,
     onSelect: () => undefined,
   },
 ];
@@ -40,10 +40,12 @@ export const Contract: StoryObj = {
         description="Let members sign in with your company's identity provider instead of a password."
         actions={<Button>Add provider</Button>}
         providers={providers}
+        providersTitle="Connection"
         providersLabel="Single sign-on providers"
+        domainTitle="Domain verification"
+        enforcementTitle="Sign-in policy"
         domain={
           <>
-            <h2>Domain verification</h2>
             <p>
               Add this record where you manage DNS for acme.example. It proves
               your organization controls the domain.

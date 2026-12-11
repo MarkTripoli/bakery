@@ -39,7 +39,7 @@ export function DomainVerificationRecord(
       <UI.Text variant="muted">
         {translate("settings.sso.verify.help", { domain: provider.domain })}
       </UI.Text>
-      <UI.DescriptionList>
+      <UI.DescriptionList labels="quiet">
         <UI.DescriptionItem
           action={
             <CopyValueButton
@@ -103,7 +103,7 @@ export function DomainVerificationRecord(
                   name: provider.providerId,
                 })}
                 type="button"
-                variant="outline"
+                variant="secondary"
                 onClick={onCheck}
               >
                 {translate("settings.sso.verify.checkAgain")}
@@ -122,7 +122,7 @@ export function DomainVerificationRecord(
               aria-label={checkLabel}
               loading={checking}
               type="button"
-              variant="outline"
+              variant="secondary"
               onClick={onCheck}
             >
               {translate("settings.sso.verify.check")}
