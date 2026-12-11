@@ -39,9 +39,6 @@ export function isLive(state: BatchState): boolean {
   return state !== "finished" && state !== "stopped";
 }
 
-/** How often a live batch is read again, in milliseconds. */
-export const LIVE_READ_MS = 10_000;
-
 // ---- money, time and the three meters ------------------------------------
 
 /** A decimal string from the server as a number of dollars; a missing or bad value is zero, never NaN. */
@@ -162,10 +159,6 @@ const ISSUE_STATE_KEY: Record<BatchIssueState, string> = {
   cancelled: "batches.issueState.cancelled",
   passed_over: "batches.issueState.passedOver",
 };
-
-export function issueStateKey(state: BatchIssueState): string {
-  return ISSUE_STATE_KEY[state];
-}
 
 type Tone = "neutral" | "success" | "warning" | "danger" | "information";
 

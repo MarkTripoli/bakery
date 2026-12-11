@@ -36,8 +36,6 @@ export const READINESS_REASONS = [
   "check_failed",
 ] as const;
 
-export type ReadinessReason = typeof READINESS_REASONS[number];
-
 /** Catalog key for the warning banner, or null when nothing blocks dispatch. */
 export function dispatchBlockedKey(
   reason: DispatchBlockReason | null | undefined,

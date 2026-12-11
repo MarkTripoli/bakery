@@ -2301,10 +2301,6 @@ button.ui-activity-line__row:hover {
   justify-content: space-between;
 }
 
-.ui-session-thread__shortcut {
-  display: block;
-}
-
 .ui-session-thread__turns {
   display: flex;
   flex-direction: column;

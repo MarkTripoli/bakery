@@ -11,7 +11,6 @@ import {
  */
 
 export const WIZARD_STEPS = ["system", "install"] as const;
-export type WizardStep = (typeof WIZARD_STEPS)[number];
 
 export type WizardAnswers = Readonly<{
   name: string;
@@ -103,8 +102,6 @@ export function enrollmentInput(
 /** Where the worker looks for the setup code and keeps its state: the production layout. */
 export const WORKER_STATE_DIR = "/var/lib/bakery/worker";
 export const SETUP_CODE_FILE = `${WORKER_STATE_DIR}/enrollment-token`;
-/** The environment file and service of a Linux worker (`infra/production`). */
-export const WORKER_ENVIRONMENT_FILE = "/etc/bakery/worker.env";
 export const WORKER_SERVICE = "bakery-worker";
 
 export const AGENT_WORKSPACE = "/workspace/repository";

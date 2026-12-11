@@ -666,8 +666,6 @@ function CopyBlock(
   );
 }
 
-export type AgentAccess = "full" | "readOnly" | "adminOnly";
-
 export function CodingAgentBanner(
   { row, translate, onGoToAccounts, otherAgentReady }: {
     row: AgentRow;

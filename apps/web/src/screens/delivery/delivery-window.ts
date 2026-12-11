@@ -6,7 +6,6 @@
  * a real number under the wrong heading.
  */
 import {
-  USAGE_MAX_PERIOD_DAYS,
   USAGE_PERIODS,
   usageWindow,
   usageWindowTooLong,
@@ -19,8 +18,6 @@ export function isDeliveryPeriod(value: unknown): value is DeliveryPeriod {
   return typeof value === "string" &&
     (DELIVERY_PERIODS as readonly string[]).includes(value);
 }
-
-export const DELIVERY_MAX_PERIOD_DAYS = USAGE_MAX_PERIOD_DAYS;
 
 /** A `YYYY-MM-DD` date as the start of that day, or null when it is not one. */
 export function parseDay(value: string | undefined): Date | null {
