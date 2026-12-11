@@ -12,6 +12,8 @@ import { join } from "node:path";
 import { assert, assertEquals } from "../helpers/assert.ts";
 import { stateWithCredentials } from "../helpers/deterministic-checks/runner-fixture.ts";
 import { localAssignment } from "../helpers/worker-execution/recovery-support.ts";
+import { spawnHarnessProcess } from "../../apps/worker/src/harness-common.ts";
+import { killHarnessProcessGroup } from "../../apps/worker/src/process-group.ts";
 import type { WorkerExecutor } from "../../apps/worker/src/executor.ts";
 import {
   type AndroidEmulatorSetup,
@@ -474,7 +476,7 @@ test("the capability probe names the first thing a machine lacks", async () => {
   );
 });
 
-test("the launch grants let the worker start the emulator and adb in their own process groups", async () => {
+test("the launch grants name the emulator and adb and no process wrapper", async () => {
   const dir = await mkdtemp(join(tmpdir(), "bakery-grants-"));
   const sdk = join(dir, "sdk");
   const env = {
@@ -496,8 +498,29 @@ test("the launch grants let the worker start the emulator and adb in their own p
   assertEquals(androidLaunchGrants(env).run, [
     join(sdk, "emulator", "emulator"),
     join(sdk, "platform-tools", "adb"),
-    "/usr/bin/setsid",
   ]);
+});
+
+test("a detached emulator spawn leads its own process group without a wrapper program", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "bakery-group-"));
+  const child = await spawnHarnessProcess({
+    executable: "/usr/bin/sleep",
+    args: ["30"],
+    cwd: dir,
+    environment: { HOME: dir },
+    leadsOwnGroup: "detached",
+  });
+  try {
+    const stat = await readFile(`/proc/${child.pid}/stat`, "utf8");
+    const [processGroup, session] = stat.slice(stat.lastIndexOf(")") + 2).split(
+      " ",
+    ).slice(2, 4);
+    assertEquals(processGroup, String(child.pid));
+    assertEquals(session, String(child.pid));
+  } finally {
+    await killHarnessProcessGroup(child);
+    await child.status;
+  }
 });
 
 type Fixture = Awaited<ReturnType<typeof fixture>>;

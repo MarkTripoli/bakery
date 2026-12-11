@@ -186,6 +186,7 @@ async function runTool(
     args,
     cwd,
     environment,
+    leadsOwnGroup: "detached",
   });
   await child.stdin.close().catch(() => undefined);
   void child.stderr.cancel().catch(() => undefined);
@@ -524,6 +525,7 @@ export async function runSimulator(
       ],
       cwd: home,
       environment,
+      leadsOwnGroup: "detached",
     });
     await child.stdin.close().catch(() => undefined);
     let exited = false;

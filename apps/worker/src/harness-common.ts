@@ -334,13 +334,15 @@ export async function spawnHarnessProcess(options: {
   readonly args: readonly string[];
   readonly cwd: string;
   readonly environment: HarnessChildEnvironment;
+  readonly leadsOwnGroup?: "detached";
 }): Promise<SpawnedChild> {
-  const { command, args } = await spawnInOwnProcessGroup(
-    options.executable,
-    options.args,
-  );
+  const detached = options.leadsOwnGroup === "detached";
+  const { command, args } = detached
+    ? { command: options.executable, args: [...options.args] }
+    : await spawnInOwnProcessGroup(options.executable, options.args);
   return new Command(command, {
     args,
+    detached,
     cwd: options.cwd,
     env: childEnvironment(options.environment),
     clearEnv: true,

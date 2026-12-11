@@ -5372,8 +5372,8 @@ test("Simulator sends a tap, the device keys, typed text and pasted text to the 
 test("Simulator ignores a click on the bezel and says when an input did not reach the device", async ({ page }) => {
   const { seen, panel } = await liveSimulator(page, { inputStatus: 409 });
   const bezel = await panel.locator(".ui-device-screen__bezel").boundingBox();
-  expect(bezel).not.toBeNull();
-  await page.mouse.click(bezel!.x + 2, bezel!.y + 2);
+  if (bezel === null) throw new Error("the device bezel has no box");
+  await page.mouse.click(bezel.x + 2, bezel.y + 2);
   expect(seen.inputs).toEqual([]);
   await panel.getByRole("button", { name: "Back" }).click();
   await expect(panel).toContainText(

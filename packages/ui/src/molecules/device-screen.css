@@ -22,12 +22,16 @@
   padding: var(--space-2);
 }
 
+[data-theme="dark"] .ui-device-screen__bezel {
+  border: var(--border-default) solid var(--border);
+}
+
 .ui-device-screen[data-fit="container"] .ui-device-screen__bezel {
   inline-size: min(var(--layout-step-card), 100cqi, calc(100cqb * 9 / 19.5));
 }
 
 .ui-device-screen:focus {
-  outline: none;
+  outline: var(--focus-width) solid transparent;
 }
 
 .ui-device-screen:focus .ui-device-screen__bezel {
@@ -73,10 +77,14 @@
   transform: translate(-50%, -50%);
 }
 
-@media (prefers-reduced-motion: no-preference) {
+.ui-device-screen__tap {
+  animation: ui-device-screen-tap var(--duration-transition)
+    var(--ease-standard) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
   .ui-device-screen__tap {
-    animation: ui-device-screen-tap var(--duration-transition)
-      var(--ease-standard) both;
+    animation: none;
   }
 }
 
