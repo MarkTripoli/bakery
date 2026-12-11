@@ -2701,6 +2701,9 @@ a.bakery-application-rail__link:hover {
   margin-block-end: var(--space-0);
   padding: calc(var(--space-6) + var(--space-1)) var(--space-8) var(--space-5);
 }
+[data-ui-region="plan-empty"][data-inset="page"] {
+  margin-inline: var(--space-8);
+}
 .bakery-page-header--split .bakery-page-header__lead {
   display: flex;
   flex: 1 1 auto;
@@ -2765,6 +2768,9 @@ a.bakery-application-rail__link:hover {
 }
 
 @media (max-width: 743px) {
+  [data-ui-region="plan-empty"][data-inset="page"] {
+    margin-inline: var(--space-4);
+  }
   .bakery-page-header--split {
     align-items: stretch;
     flex-direction: column;

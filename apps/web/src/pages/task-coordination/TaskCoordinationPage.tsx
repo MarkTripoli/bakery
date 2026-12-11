@@ -312,6 +312,7 @@ export function TaskCoordinationPage(
     : !plan
     ? (
       <UI.EmptyState
+        data-ui-region="plan-empty"
         inset="page"
         icon={<UI.IconGlyph name="lanes" size="large" />}
         title={t("tasks.coordination.empty.title")}
