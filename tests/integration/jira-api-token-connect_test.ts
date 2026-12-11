@@ -1,4 +1,5 @@
-import { assert, assertEquals, assertFalse } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals, assertFalse } from "../helpers/assert.ts";
 import {
   call,
   openInstallationFixture,
@@ -152,7 +153,7 @@ async function reason(response: Response) {
   ];
 }
 
-Deno.test("an admin connects a Jira site with an API token, and only the sealed slots hold the secret", async () => {
+test("an admin connects a Jira site with an API token, and only the sealed slots hold the secret", async () => {
   const jira = fakeJira();
   const o = await open(jira);
   try {
@@ -202,7 +203,7 @@ Deno.test("an admin connects a Jira site with an API token, and only the sealed 
   }
 });
 
-Deno.test("a rejected token, a wrong site and a throttled site each save nothing and say why", async () => {
+test("a rejected token, a wrong site and a throttled site each save nothing and say why", async () => {
   const jira = fakeJira();
   const o = await open(jira);
   try {
@@ -243,7 +244,7 @@ Deno.test("a rejected token, a wrong site and a throttled site each save nothing
   }
 });
 
-Deno.test("only an admin connects, one site per organization, and a replayed key repeats without calling Jira again", async () => {
+test("only an admin connects, one site per organization, and a replayed key repeats without calling Jira again", async () => {
   const jira = fakeJira();
   const o = await open(jira);
   try {
@@ -278,7 +279,7 @@ Deno.test("only an admin connects, one site per organization, and a replayed key
   }
 });
 
-Deno.test("Check again reads Jira with the stored token and records a rejected one as needing a new token", async () => {
+test("Check again reads Jira with the stored token and records a rejected one as needing a new token", async () => {
   const jira = fakeJira();
   const o = await open(jira);
   try {
@@ -321,7 +322,7 @@ Deno.test("Check again reads Jira with the stored token and records a rejected o
   }
 });
 
-Deno.test("Replace token verifies the new token first, keeps the site, and heals the connection", async () => {
+test("Replace token verifies the new token first, keeps the site, and heals the connection", async () => {
   const jira = fakeJira();
   const o = await open(jira);
   try {
@@ -386,7 +387,7 @@ Deno.test("Replace token verifies the new token first, keeps the site, and heals
   }
 });
 
-Deno.test("Remove drops the sealed token, and connecting the same site again restores the connection", async () => {
+test("Remove drops the sealed token, and connecting the same site again restores the connection", async () => {
   const jira = fakeJira();
   const o = await open(jira);
   try {

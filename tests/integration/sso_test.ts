@@ -1,9 +1,10 @@
+import { test } from "node:test";
 import {
   assert,
   assertEquals,
   assertFalse,
   assertNotEquals,
-} from "@std/assert";
+} from "../helpers/assert.ts";
 import { authTestOrigin } from "../helpers/auth.ts";
 import {
   auditRows,
@@ -51,7 +52,7 @@ async function problemCode(response: Response) {
   return body.code;
 }
 
-Deno.test("OIDC: an admin registers a provider and a real signed ID token signs the person in", async () => {
+test("OIDC: an admin registers a provider and a real signed ID token signs the person in", async () => {
   await withOidc(async ({ issuer, f }) => {
     const registered = await registerOidc(f, issuer);
     assertEquals(registered.status, 200, await registered.clone().text());
@@ -117,7 +118,7 @@ Deno.test("OIDC: an admin registers a provider and a real signed ID token signs 
   });
 });
 
-Deno.test("OIDC: an ID token from the wrong issuer key is not accepted", async () => {
+test("OIDC: an ID token from the wrong issuer key is not accepted", async () => {
   await withOidc(async ({ issuer, f }) => {
     assertEquals((await registerOidc(f, issuer)).status, 200);
     await markDomainVerified(f, "oidc-acme");
@@ -137,7 +138,7 @@ Deno.test("OIDC: an ID token from the wrong issuer key is not accepted", async (
   });
 });
 
-Deno.test("SAML: a really signed assertion signs the person in; a different signing key is refused", async () => {
+test("SAML: a really signed assertion signs the person in; a different signing key is refused", async () => {
   const idp = await startSamlIdp(reservePort());
   const rogue = await startSamlIdp(reservePort());
   const f = await openSsoFixture([]);
@@ -187,7 +188,7 @@ Deno.test("SAML: a really signed assertion signs the person in; a different sign
   }
 });
 
-Deno.test("checks run tenant lookup, then permission; bearer tokens and strangers never reach them", async () => {
+test("checks run tenant lookup, then permission; bearer tokens and strangers never reach them", async () => {
   await withOidc(async ({ issuer, f }) => {
     const unknownOrg = await registerOidc(f, issuer, {
       organizationId: crypto.randomUUID(),
@@ -237,7 +238,7 @@ Deno.test("checks run tenant lookup, then permission; bearer tokens and stranger
   });
 });
 
-Deno.test("enforcement: members must use SSO, break-glass admins keep password sign-in", async () => {
+test("enforcement: members must use SSO, break-glass admins keep password sign-in", async () => {
   await withOidc(async ({ issuer, f }) => {
     const enforce = (enforce: boolean, cookie = f.adminCookie) =>
       authPost(f, "/api/auth/bakery-sso/enforcement", {
@@ -300,7 +301,7 @@ Deno.test("enforcement: members must use SSO, break-glass admins keep password s
   });
 });
 
-Deno.test("audit: every SSO mutation writes exactly one row, refusals none, and no secret reaches any row", async () => {
+test("audit: every SSO mutation writes exactly one row, refusals none, and no secret reaches any row", async () => {
   await withOidc(async ({ issuer, f }) => {
     // failure: invalid body writes nothing
     const bad = await registerOidc(f, issuer, { issuer: "not a url" });
@@ -350,7 +351,7 @@ Deno.test("audit: every SSO mutation writes exactly one row, refusals none, and 
   });
 });
 
-Deno.test("an issuer that refuses the connection is answered with its discovery code, not a generic server fault", async () => {
+test("an issuer that refuses the connection is answered with its discovery code, not a generic server fault", async () => {
   const unreachable = `http://127.0.0.1:${reservePort()}`;
   const f = await openSsoFixture([unreachable]);
   try {
@@ -367,7 +368,7 @@ Deno.test("an issuer that refuses the connection is answered with its discovery 
   }
 });
 
-Deno.test("provider migration 0012 matches the plugin's own schema", async () => {
+test("provider migration 0012 matches the plugin's own schema", async () => {
   const f = await openSsoFixture();
   try {
     const { getMigrations } = await import("better-auth/db/migration");
@@ -390,7 +391,7 @@ Deno.test("provider migration 0012 matches the plugin's own schema", async () =>
   }
 });
 
-Deno.test("SAML: signatures are mandatory and every forged or stale assertion is refused", async () => {
+test("SAML: signatures are mandatory and every forged or stale assertion is refused", async () => {
   const idp = await startSamlIdp(reservePort());
   const f = await openSsoFixture([]);
   try {
@@ -482,7 +483,7 @@ Deno.test("SAML: signatures are mandatory and every forged or stale assertion is
   }
 });
 
-Deno.test("OIDC: forged or stale ID tokens and a wrong state are refused", async () => {
+test("OIDC: forged or stale ID tokens and a wrong state are refused", async () => {
   await withOidc(async ({ issuer, f }) => {
     assertEquals((await registerOidc(f, issuer)).status, 200);
     await markDomainVerified(f, "oidc-acme");
@@ -511,7 +512,7 @@ Deno.test("OIDC: forged or stale ID tokens and a wrong state are refused", async
   });
 });
 
-Deno.test("audit failure rolls every SSO mutation back: no change without its audit row", async () => {
+test("audit failure rolls every SSO mutation back: no change without its audit row", async () => {
   await withOidc(async ({ issuer, f }) => {
     assertEquals((await registerOidc(f, issuer)).status, 200);
     await markDomainVerified(f, "oidc-acme");
@@ -601,7 +602,7 @@ Deno.test("audit failure rolls every SSO mutation back: no change without its au
   });
 });
 
-Deno.test("removal: the last verified provider is refused while SSO is required, unless the admin also stops requiring it", async () => {
+test("removal: the last verified provider is refused while SSO is required, unless the admin also stops requiring it", async () => {
   await withOidc(async ({ issuer, f }) => {
     const remove = (providerId: string, extra: Record<string, unknown> = {}) =>
       authPost(f, "/api/auth/sso/delete-provider", {
@@ -702,7 +703,7 @@ Deno.test("removal: the last verified provider is refused while SSO is required,
   });
 });
 
-Deno.test("removal: the stop-requiring flag alone never ends SSO; it only counts when the removal really locks the organization out", async () => {
+test("removal: the stop-requiring flag alone never ends SSO; it only counts when the removal really locks the organization out", async () => {
   await withOidc(async ({ issuer, f }) => {
     assertEquals((await registerOidc(f, issuer)).status, 200);
     assertEquals(

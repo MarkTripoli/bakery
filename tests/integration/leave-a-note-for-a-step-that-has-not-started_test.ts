@@ -1,4 +1,5 @@
-import { assert, assertEquals, assertRejects } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals, assertRejects } from "../helpers/assert.ts";
 import { buildWorkflowPlan } from "../../packages/contracts/src/workflow-compiler/mod.ts";
 import { WorkflowSemanticDocumentSchema } from "../../packages/contracts/src/workflow-compiler/mod.ts";
 import { withWorkerFixture } from "../helpers/worker-execution/scenarios.ts";
@@ -104,7 +105,7 @@ const deliveries = async (fixture: Fixture, runId: string) =>
     [runId],
   )).rows;
 
-Deno.test("AC: a note left before a step starts is handed to its job once, and recorded in the ledger", () =>
+test("AC: a note left before a step starts is handed to its job once, and recorded in the ledger", () =>
   withFixture(async (fixture) => {
     const { run, firstKey } = await startedRun(fixture, "note-once");
 
@@ -141,7 +142,7 @@ Deno.test("AC: a note left before a step starts is handed to its job once, and r
     assertEquals((await deliveries(fixture, run.id)).length, 1);
   }));
 
-Deno.test("AC: a started step refuses a note, and a replayed note is not written twice", () =>
+test("AC: a started step refuses a note, and a replayed note is not written twice", () =>
   withFixture(async (fixture) => {
     const { run, firstKey } = await startedRun(fixture, "note-started");
     const key = crypto.randomUUID();
@@ -171,7 +172,7 @@ Deno.test("AC: a started step refuses a note, and a replayed note is not written
     assertEquals(after.rows[0].n, "1");
   }));
 
-Deno.test("AC: a step the plan does not declare is not found, and unstorable text is a 400", () =>
+test("AC: a step the plan does not declare is not found, and unstorable text is a 400", () =>
   withFixture(async (fixture) => {
     const { run, firstKey } = await startedRun(fixture, "note-unknown");
 
@@ -187,7 +188,7 @@ Deno.test("AC: a step the plan does not declare is not found, and unstorable tex
     assertEquals(none.rows[0].n, "0");
   }));
 
-Deno.test("AC: a delivered note is never read as undelivered, and a note without a delivery still is", () =>
+test("AC: a delivered note is never read as undelivered, and a note without a delivery still is", () =>
   withFixture(async (fixture) => {
     const { run, firstKey } = await startedRun(fixture, "note-reader");
     const sent = await note(fixture, run.id, firstKey, { body: "Delivered." });
@@ -218,7 +219,7 @@ Deno.test("AC: a delivered note is never read as undelivered, and a note without
     assertEquals(unread, [{ id: pending.rows[0].id, body: "Not yet." }]);
   }));
 
-Deno.test("AC: a job whose stepNotes were not delivered to it is refused at admission", () =>
+test("AC: a job whose stepNotes were not delivered to it is refused at admission", () =>
   withFixture(async (fixture) => {
     const { run, firstKey } = await startedRun(fixture, "note-tamper");
     const sent = await note(fixture, run.id, firstKey, { body: "Genuine." });

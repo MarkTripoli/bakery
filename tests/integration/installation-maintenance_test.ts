@@ -1,4 +1,5 @@
-import { assert, assertEquals, assertNotEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals, assertNotEquals } from "../helpers/assert.ts";
 import { authTestOrigin } from "../helpers/auth.ts";
 import {
   registeredWorker,
@@ -179,7 +180,7 @@ async function maintenanceRow(f: WorkerFixture) {
 }
 
 // (b) entry point: run admission.
-Deno.test("while the installation is held a run start answers 503 INSTALLATION_QUIESCED with Retry-After and commits nothing", () =>
+test("while the installation is held a run start answers 503 INSTALLATION_QUIESCED with Retry-After and commits nothing", () =>
   withFixture(async (f) => {
     const { repository, task } = await startableTask(f);
     for (const state of ["draining", "quiesced"] as const) {
@@ -202,7 +203,7 @@ Deno.test("while the installation is held a run start answers 503 INSTALLATION_Q
   }));
 
 // (b) entry point: new worker claims.
-Deno.test("while the installation is held a worker claim answers 503 INSTALLATION_QUIESCED with Retry-After and leases nothing", () =>
+test("while the installation is held a worker claim answers 503 INSTALLATION_QUIESCED with Retry-After and leases nothing", () =>
   withFixture(async (f) => {
     const { repository, task } = await startableTask(f);
     const run = await expectJson<RunBody>(
@@ -253,7 +254,7 @@ Deno.test("while the installation is held a worker claim answers 503 INSTALLATIO
   }));
 
 // (c) reads, admin routes and the runner routes stay up.
-Deno.test("while the installation is quiesced reads, administrator routes and the runner routes stay up", () =>
+test("while the installation is quiesced reads, administrator routes and the runner routes stay up", () =>
   withFixture(async (f) => {
     const { task } = await startableTask(f);
     const backup = await claimedBackup(f);
@@ -298,7 +299,7 @@ Deno.test("while the installation is quiesced reads, administrator routes and th
   }));
 
 // (a) the lease ends the hold with no runner action.
-Deno.test("a hold whose lease ends returns the installation to normal with no runner action", () =>
+test("a hold whose lease ends returns the installation to normal with no runner action", () =>
   withFixture(async (f) => {
     const { repository, task } = await startableTask(f);
     await hold(f, { state: "quiesced", leaseSeconds: 2 });
@@ -327,7 +328,7 @@ Deno.test("a hold whose lease ends returns the installation to normal with no ru
     assertEquals(run.status, "queued");
   }));
 
-Deno.test("only the runner credential holds the installation, and only for the run whose lease token it presents", () =>
+test("only the runner credential holds the installation, and only for the run whose lease token it presents", () =>
   withFixture(async (f) => {
     const backup = await claimedBackup(f);
     const path = `/v1/backup-runner/runs/${backup.runId}/maintenance`;
@@ -382,7 +383,7 @@ Deno.test("only the runner credential holds the installation, and only for the r
     );
   }));
 
-Deno.test("entering is safe to repeat: one hold, one enter audit row, and the same answer family", () =>
+test("entering is safe to repeat: one hold, one enter audit row, and the same answer family", () =>
   withFixture(async (f) => {
     const backup = await claimedBackup(f);
     const first = await (await backup.maintain()).json() as MaintenanceBody;
@@ -406,7 +407,7 @@ Deno.test("entering is safe to repeat: one hold, one enter audit row, and the sa
     assertEquals(lease.rows[0].same, true);
   }));
 
-Deno.test("another run's live hold refuses a second hold with maintenance_held", () =>
+test("another run's live hold refuses a second hold with maintenance_held", () =>
   withFixture(async (f) => {
     const backup = await claimedBackup(f);
     // A different run, finished long ago, still shown as the owner of a live hold.
@@ -428,7 +429,7 @@ Deno.test("another run's live hold refuses a second hold with maintenance_held",
     assertEquals((await auditRows(f, ENTER, backup.runId)).length, 0);
   }));
 
-Deno.test("a live worker attempt keeps the installation draining until it ends", () =>
+test("a live worker attempt keeps the installation draining until it ends", () =>
   withFixture(async (f) => {
     const { repository, task } = await startableTask(f);
     const run = await expectJson<RunBody>(
@@ -490,7 +491,7 @@ Deno.test("a live worker attempt keeps the installation draining until it ends",
     );
   }));
 
-Deno.test("a running plugin authoring run or a live machine operation keeps the installation draining until it ends", () =>
+test("a running plugin authoring run or a live machine operation keeps the installation draining until it ends", () =>
   withFixture(async (f) => {
     const worker = await registeredWorker(f, {
       name: `maint-ops-${crypto.randomUUID().slice(0, 8)}`,
@@ -561,7 +562,7 @@ Deno.test("a running plugin authoring run or a live machine operation keeps the 
     assertEquals(quiet.liveMachineOperations, 0);
   }));
 
-Deno.test("a machine request no machine has started does not hold up the drain, whatever its phase", () =>
+test("a machine request no machine has started does not hold up the drain, whatever its phase", () =>
   withFixture(async (f) => {
     const worker = await registeredWorker(f, {
       name: `maint-offline-${crypto.randomUUID().slice(0, 8)}`,
@@ -591,7 +592,7 @@ Deno.test("a machine request no machine has started does not hold up the drain, 
     assertEquals(answer.state, "quiesced");
   }));
 
-Deno.test("a started machine operation on a machine that stopped reporting does not hold up the drain", () =>
+test("a started machine operation on a machine that stopped reporting does not hold up the drain", () =>
   withFixture(async (f) => {
     const worker = await registeredWorker(f, {
       name: `maint-dark-${crypto.randomUUID().slice(0, 8)}`,
@@ -623,7 +624,7 @@ Deno.test("a started machine operation on a machine that stopped reporting does 
     assertEquals(answer.state, "quiesced");
   }));
 
-Deno.test("a plugin authoring run silent past its stale window does not hold up the drain", () =>
+test("a plugin authoring run silent past its stale window does not hold up the drain", () =>
   withFixture(async (f) => {
     await f.pgDatabase.query(
       `insert into bakery.plugin_authoring_runs
@@ -645,7 +646,7 @@ Deno.test("a plugin authoring run silent past its stale window does not hold up 
     assertEquals(answer.state, "quiesced");
   }));
 
-Deno.test("the settle window keeps a just-entered hold draining even with nothing in flight", () =>
+test("the settle window keeps a just-entered hold draining even with nothing in flight", () =>
   withFixture(async (f) => {
     const backup = await claimedBackup(f);
     const fresh = await (await backup.maintain()).json() as MaintenanceBody;
@@ -662,7 +663,7 @@ Deno.test("the settle window keeps a just-entered hold draining even with nothin
   }));
 
 // (d) a drain that never ends: the runner reports drain_timeout and the hold ends.
-Deno.test("a drain timeout fails the backup with its code and releases the installation", () =>
+test("a drain timeout fails the backup with its code and releases the installation", () =>
   withFixture(async (f) => {
     const { repository, task } = await startableTask(f);
     const backup = await claimedBackup(f);
@@ -706,7 +707,7 @@ Deno.test("a drain timeout fails the backup with its code and releases the insta
     assertEquals(started.status, "queued");
   }));
 
-Deno.test("a completed backup releases the installation, and a running report extends the hold with the claim", () =>
+test("a completed backup releases the installation, and a running report extends the hold with the claim", () =>
   withFixture(async (f) => {
     const { repository, task } = await startableTask(f);
     const backup = await claimedBackup(f);
@@ -758,7 +759,7 @@ Deno.test("a completed backup releases the installation, and a running report ex
     assertNotEquals(started.id, undefined);
   }));
 
-Deno.test("a late report cannot revive a hold whose lease already lapsed", () =>
+test("a late report cannot revive a hold whose lease already lapsed", () =>
   withFixture(async (f) => {
     const { repository, task } = await startableTask(f);
     const backup = await claimedBackup(f);
@@ -783,7 +784,7 @@ Deno.test("a late report cannot revive a hold whose lease already lapsed", () =>
   }));
 
 // (e) entering and leaving are audited, and never with a secret.
-Deno.test("entering and leaving are audited with the runner credential as the actor and no secret in the rows", () =>
+test("entering and leaving are audited with the runner credential as the actor and no secret in the rows", () =>
   withFixture(async (f) => {
     const backup = await claimedBackup(f);
     await backup.maintain();
@@ -842,7 +843,7 @@ Deno.test("entering and leaving are audited with the runner credential as the ac
     }
   }));
 
-Deno.test("a hold that lapsed is audited as left, the next time anyone enters", () =>
+test("a hold that lapsed is audited as left, the next time anyone enters", () =>
   withFixture(async (f) => {
     const backup = await claimedBackup(f);
     await backup.maintain();

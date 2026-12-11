@@ -1,10 +1,11 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import type { ClaimableJob } from "@bakery/persistence";
 import { openCoordinationFixture } from "../helpers/coordination-fixture.ts";
 import { recordCheckHostDefaults } from "../../apps/server/src/modules/projects/check-hosts.ts";
 import { withCurrentCheckHosts } from "../../apps/server/src/modules/execution/claim-application.ts";
 
-Deno.test("admins keep the hosts a repository's checks may reach and each claim reads the current list", async () => {
+test("admins keep the hosts a repository's checks may reach and each claim reads the current list", async () => {
   const fx = await openCoordinationFixture();
   try {
     const repositoryId = fx.repositories.api.repositoryId;

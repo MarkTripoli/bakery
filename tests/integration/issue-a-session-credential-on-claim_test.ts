@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import { withPgTransaction } from "@bakery/persistence";
 import {
   resolveSessionCredential,
@@ -21,7 +22,7 @@ import {
 // were all merged and tested, and no production path minted a credential. So
 // this one claims through the route and asserts the response carries it.
 
-Deno.test("a real claim hands back a credential bound to its attempt", () =>
+test("a real claim hands back a credential bound to its attempt", () =>
   withWorkerFixture(async (fixture) => {
     const worker = await registeredWorker(fixture, { slots: 1 });
     await seedFundedModelJob(
@@ -83,7 +84,7 @@ Deno.test("a real claim hands back a credential bound to its attempt", () =>
     );
   }));
 
-Deno.test("only the digest is stored, never the token", () =>
+test("only the digest is stored, never the token", () =>
   withWorkerFixture(async (fixture) => {
     const worker = await registeredWorker(fixture, { slots: 1 });
     await seedFundedModelJob(
@@ -120,7 +121,7 @@ Deno.test("only the digest is stored, never the token", () =>
     assertEquals(stored.length, 64, "the stored value is not a sha-256 digest");
   }));
 
-Deno.test("a replayed claim revokes the old token and mints a fresh one", () =>
+test("a replayed claim revokes the old token and mints a fresh one", () =>
   withWorkerFixture(async (fixture) => {
     const worker = await registeredWorker(fixture, { slots: 1 });
     await seedFundedModelJob(

@@ -1,4 +1,5 @@
-import { assert, assertEquals, assertRejects } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals, assertRejects } from "../helpers/assert.ts";
 import {
   authRequest,
   call,
@@ -11,7 +12,7 @@ import {
 import { initializeInstallationSettings } from "../../apps/server/src/modules/auth/migrations/data/0077_initialize_installation_settings.ts";
 import { authTestOrigin, cleanupAuthFixture } from "../helpers/auth.ts";
 
-Deno.test("fresh installation bootstrap grants one administrator and exposes explicit policy projections", async () => {
+test("fresh installation bootstrap grants one administrator and exposes explicit policy projections", async () => {
   const f = await openInstallationFixture();
   try {
     const settings = await readSettings(f);
@@ -73,7 +74,7 @@ Deno.test("fresh installation bootstrap grants one administrator and exposes exp
   }
 });
 
-Deno.test("CAS concurrent writes have one winner and replay increments settings once", async () => {
+test("CAS concurrent writes have one winner and replay increments settings once", async () => {
   const f = await openInstallationFixture(false);
   try {
     const initial = await readSettings(f);
@@ -149,7 +150,7 @@ Deno.test("CAS concurrent writes have one winner and replay increments settings 
   }
 });
 
-Deno.test("bootstrap repair supports legacy completion and marked rerun after installation growth", async () => {
+test("bootstrap repair supports legacy completion and marked rerun after installation growth", async () => {
   const f = await openInstallationFixture(false);
   try {
     await f.pgDatabase.query(
@@ -210,7 +211,7 @@ Deno.test("bootstrap repair supports legacy completion and marked rerun after in
   }
 });
 
-Deno.test("versioned initialization preserves operator policy and rolls back interruption or malformed singleton", async () => {
+test("versioned initialization preserves operator policy and rolls back interruption or malformed singleton", async () => {
   const f = await openInstallationFixture(false);
   const connection = await f.database.reserve();
   try {
@@ -316,7 +317,7 @@ async function policyProcess() {
   }
 }
 
-Deno.test("two actual server processes observe closed registration on next request without blocking sign-in or bootstrap", async () => {
+test("two actual server processes observe closed registration on next request without blocking sign-in or bootstrap", async () => {
   const f = await openInstallationFixture(true);
   const processes: Awaited<ReturnType<typeof policyProcess>>[] = [];
   const invitedEmails: string[] = [];

@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import { readTestDatabaseConfig } from "../../packages/config/src/env.ts";
 import {
   closeDatabase,
@@ -107,7 +108,7 @@ async function seedWorkerHost(
   return { hostId, principalId };
 }
 
-Deno.test("a pinned tool invokes when nothing changed", async () => {
+test("a pinned tool invokes when nothing changed", async () => {
   const db = openDatabase(databaseConfig.databaseUrl);
   const organizationId = crypto.randomUUID();
   const principalId = crypto.randomUUID();
@@ -175,7 +176,7 @@ Deno.test("a pinned tool invokes when nothing changed", async () => {
   }
 });
 
-Deno.test("a changed remote schema refuses the call before it is dispatched", async () => {
+test("a changed remote schema refuses the call before it is dispatched", async () => {
   const db = openDatabase(databaseConfig.databaseUrl);
   const organizationId = crypto.randomUUID();
   const principalId = crypto.randomUUID();
@@ -255,7 +256,7 @@ Deno.test("a changed remote schema refuses the call before it is dispatched", as
   }
 });
 
-Deno.test("a revoked connection refuses the call before it is dispatched", async () => {
+test("a revoked connection refuses the call before it is dispatched", async () => {
   const db = openDatabase(databaseConfig.databaseUrl);
   const organizationId = crypto.randomUUID();
   const principalId = crypto.randomUUID();
@@ -325,7 +326,7 @@ Deno.test("a revoked connection refuses the call before it is dispatched", async
   }
 });
 
-Deno.test("a tool the operator did not enable cannot be reached by naming it", async () => {
+test("a tool the operator did not enable cannot be reached by naming it", async () => {
   const db = openDatabase(databaseConfig.databaseUrl);
   const organizationId = crypto.randomUUID();
   const principalId = crypto.randomUUID();
@@ -396,7 +397,7 @@ Deno.test("a tool the operator did not enable cannot be reached by naming it", a
   }
 });
 
-Deno.test("an unknown connection is refused rather than invoked", async () => {
+test("an unknown connection is refused rather than invoked", async () => {
   const db = openDatabase(databaseConfig.databaseUrl);
   try {
     const transport = recordingTransport();
@@ -429,7 +430,7 @@ Deno.test("an unknown connection is refused rather than invoked", async () => {
   }
 });
 
-Deno.test("AC1: a binding made for another actor does not grant this one", async () => {
+test("AC1: a binding made for another actor does not grant this one", async () => {
   const db = openDatabase(databaseConfig.databaseUrl);
   const organizationId = crypto.randomUUID();
   const principalId = crypto.randomUUID();
@@ -514,7 +515,7 @@ Deno.test("AC1: a binding made for another actor does not grant this one", async
   }
 });
 
-Deno.test("AC2: a stdio connection with no bound host is ineligible anywhere", async () => {
+test("AC2: a stdio connection with no bound host is ineligible anywhere", async () => {
   const db = openDatabase(databaseConfig.databaseUrl);
   const organizationId = crypto.randomUUID();
   const principalId = crypto.randomUUID();
@@ -586,7 +587,7 @@ Deno.test("AC2: a stdio connection with no bound host is ineligible anywhere", a
   }
 });
 
-Deno.test("AC1: a tool outside the binding's operations is refused", async () => {
+test("AC1: a tool outside the binding's operations is refused", async () => {
   const db = openDatabase(databaseConfig.databaseUrl);
   const organizationId = crypto.randomUUID();
   const principalId = crypto.randomUUID();
@@ -765,7 +766,7 @@ async function seedWorld(db: ReturnType<typeof openDatabase>, label: string) {
   return { organizationId, principalId, userId, hostId: worker.hostId, worker };
 }
 
-Deno.test("HIGH: a snapshot pinned from another connection is refused", async () => {
+test("HIGH: a snapshot pinned from another connection is refused", async () => {
   const db = openDatabase(databaseConfig.databaseUrl);
   const world = await seedWorld(db, "foreign-snapshot");
   const worker = world.worker;
@@ -816,7 +817,7 @@ Deno.test("HIGH: a snapshot pinned from another connection is refused", async ()
   }
 });
 
-Deno.test("MEDIUM: an ineligible worker host is refused even when the caller says otherwise", async () => {
+test("MEDIUM: an ineligible worker host is refused even when the caller says otherwise", async () => {
   const db = openDatabase(databaseConfig.databaseUrl);
   const world = await seedWorld(db, "ineligible");
   const worker = world.worker;
@@ -862,7 +863,7 @@ Deno.test("MEDIUM: an ineligible worker host is refused even when the caller say
   }
 });
 
-Deno.test("MEDIUM: a binding owned by another step does not grant this caller", async () => {
+test("MEDIUM: a binding owned by another step does not grant this caller", async () => {
   const db = openDatabase(databaseConfig.databaseUrl);
   const world = await seedWorld(db, "foreign-step");
   const worker = world.worker;
@@ -913,7 +914,7 @@ Deno.test("MEDIUM: a binding owned by another step does not grant this caller", 
   }
 });
 
-Deno.test("MEDIUM: a schema that returns to an earlier digest is a new observation", async () => {
+test("MEDIUM: a schema that returns to an earlier digest is a new observation", async () => {
   const db = openDatabase(databaseConfig.databaseUrl);
   const world = await seedWorld(db, "aba");
   const worker = world.worker;
@@ -976,7 +977,7 @@ Deno.test("MEDIUM: a schema that returns to an earlier digest is a new observati
   }
 });
 
-Deno.test("a connection with no current snapshot is refused, not waved through", () => {
+test("a connection with no current snapshot is refused, not waved through", () => {
   // A pin with no current snapshot means nothing can be compared. Treating that
   // as "no drift" would let an unverifiable call through, so it is a denial.
   //
@@ -1001,7 +1002,7 @@ Deno.test("a connection with no current snapshot is refused, not waved through",
   assertEquals(denial?.denial, "schema_drift");
 });
 
-Deno.test("LOW: a step-scoped grant outranks a newer organization-wide one", async () => {
+test("LOW: a step-scoped grant outranks a newer organization-wide one", async () => {
   const db = openDatabase(databaseConfig.databaseUrl);
   const world = await seedWorld(db, "specific-wins");
   const worker = world.worker;
@@ -1072,7 +1073,7 @@ const OWNER_SLOTS = [
 ] as const;
 
 for (const slot of OWNER_SLOTS) {
-  Deno.test(`an unowned caller is refused a binding owned by a ${slot.label}`, async () => {
+  test(`an unowned caller is refused a binding owned by a ${slot.label}`, async () => {
     const db = openDatabase(databaseConfig.databaseUrl);
     const world = await seedWorld(db, `owned-${slot.column}`);
     try {
@@ -1121,7 +1122,7 @@ for (const slot of OWNER_SLOTS) {
     }
   });
 
-  Deno.test(`the owning caller is served a binding owned by a ${slot.label}`, async () => {
+  test(`the owning caller is served a binding owned by a ${slot.label}`, async () => {
     const db = openDatabase(databaseConfig.databaseUrl);
     const world = await seedWorld(db, `owner-${slot.column}`);
     try {

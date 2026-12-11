@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import {
   authRequest,
   openInstallationFixture,
@@ -164,7 +165,7 @@ function invokeRequest(
   );
 }
 
-Deno.test("a granted Developer's write reaches the real ledger and reports its effect id", async () => {
+test("a granted Developer's write reaches the real ledger and reports its effect id", async () => {
   const fixture = await openInstallationFixture(true);
   try {
     const seeded = await seedIntegration(
@@ -237,7 +238,7 @@ Deno.test("a granted Developer's write reaches the real ledger and reports its e
   }
 });
 
-Deno.test("without a grant the same Developer's write is refused and writes no ledger row", async () => {
+test("without a grant the same Developer's write is refused and writes no ledger row", async () => {
   // The must-fail control against the real route and the real database. Without
   // it the test above would pass even if grants were never checked.
   const fixture = await openInstallationFixture(true);
@@ -291,7 +292,7 @@ Deno.test("without a grant the same Developer's write is refused and writes no l
   }
 });
 
-Deno.test("an Admin without a grant is refused too: the grant is what admits, not the role", async () => {
+test("an Admin without a grant is refused too: the grant is what admits, not the role", async () => {
   // Invoking is `Developer+action grant`. Rank alone must not open the door, or
   // the grant check would be decorative for the most powerful member.
   const fixture = await openInstallationFixture(true);

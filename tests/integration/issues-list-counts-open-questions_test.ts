@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import {
   EXECUTE_LABEL,
   type TicketFixture,
@@ -40,7 +41,7 @@ async function ask(
   );
 }
 
-Deno.test("issue 61: the issues list and the issue read count the open questions of the open request's task", () =>
+test("issue 61: the issues list and the issue read count the open questions of the open request's task", () =>
   withTicketFixture(async (fx) => {
     const sourceId = await fx.insertSource();
     fx.reader.setIssue({ number: 613, labels: [EXECUTE_LABEL] });

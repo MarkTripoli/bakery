@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import { withPgTransaction } from "@bakery/persistence";
 import {
   formatTraceparent,
@@ -30,7 +31,7 @@ import {
 const TRACE = "0af7651916cd43dd8448eb211c80319c";
 const CALLER_SPAN = "b7ad6b7169203331";
 
-Deno.test("a claim continues the run's recorded trace in a new span", () =>
+test("a claim continues the run's recorded trace in a new span", () =>
   withWorkerFixture(async (fixture) => {
     const worker = await registeredWorker(fixture, { slots: 1 });
     const seeded = await seedEligibleNonmodelJob(
@@ -99,7 +100,7 @@ Deno.test("a claim continues the run's recorded trace in a new span", () =>
     assertEquals(environment.TRACEPARENT, assignment.traceparent);
   }));
 
-Deno.test("a run with no recorded context still yields a frozen root", () =>
+test("a run with no recorded context still yields a frozen root", () =>
   withWorkerFixture(async (fixture) => {
     const worker = await registeredWorker(fixture, { slots: 1 });
     await seedEligibleNonmodelJob(
@@ -132,7 +133,7 @@ Deno.test("a run with no recorded context still yields a frozen root", () =>
 // asserts in 2s and I never saw the hang. It holds the condition that produced
 // it (a client checked out, in a transaction, when the body throws) and fails if
 // teardown is ever allowed to wait on one again.
-Deno.test("a failing case does not let teardown wait on a held transaction", async () => {
+test("a failing case does not let teardown wait on a held transaction", async () => {
   const started = performance.now();
   let observed: unknown;
 
