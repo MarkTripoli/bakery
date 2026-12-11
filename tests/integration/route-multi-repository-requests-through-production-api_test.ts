@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import {
   type CoordinationFixture,
   fourLaneWorkflowDocument,
@@ -9,7 +10,7 @@ import { createFromWorkflow, planOf } from "../helpers/coordination-lanes.ts";
 
 type Lane = { laneKey: string; childTaskId: string; status: string };
 
-Deno.test("an ordinary multi-repository request flows through the production API", async () => {
+test("an ordinary multi-repository request flows through the production API", async () => {
   const fx = await openCoordinationFixture();
   try {
     const adminCookie = await fx.cookieFor(fx.admin);
@@ -167,7 +168,7 @@ async function startRun(
   return await response.json();
 }
 
-Deno.test("#66: a workflow authored, versioned and published through the API becomes a plan", async () => {
+test("#66: a workflow authored, versioned and published through the API becomes a plan", async () => {
   const fx = await openCoordinationFixture();
   try {
     await fx.seedAliases();

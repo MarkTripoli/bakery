@@ -1,4 +1,5 @@
-import { assert, assertEquals, assertRejects } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals, assertRejects } from "../helpers/assert.ts";
 import type { ActionContext } from "../../packages/contracts/src/action-registry.ts";
 import { createReferenceSearchHandler } from "../../apps/server/src/modules/work/reference-search.ts";
 import { upsertExternalTicket } from "../../apps/server/src/modules/work/ticket-store.ts";
@@ -113,7 +114,7 @@ async function seedServer(
   return connectionId;
 }
 
-Deno.test("the at menu lists open issues newest first and pages them by cursor", () =>
+test("the at menu lists open issues newest first and pages them by cursor", () =>
   withTicketFixture(async (fx) => {
     const sourceId = await fx.insertSource();
     await observe(fx, sourceId, 1, "Retry uploads", "open");
@@ -158,7 +159,7 @@ Deno.test("the at menu lists open issues newest first and pages them by cursor",
     assertEquals(byNumber.items.map((item) => item.label), ["Issue #3"]);
   }));
 
-Deno.test("a cursor works only for the kind and text it was made for", () =>
+test("a cursor works only for the kind and text it was made for", () =>
   withTicketFixture(async (fx) => {
     const sourceId = await fx.insertSource();
     await observe(fx, sourceId, 1, "One", "open");
@@ -177,7 +178,7 @@ Deno.test("a cursor works only for the kind and text it was made for", () =>
     await assertRejects(() => search(fx, fx.adminId, { cursor }));
   }));
 
-Deno.test("the at menu greys out providers that are not connected", () =>
+test("the at menu greys out providers that are not connected", () =>
   withTicketFixture(async (fx) => {
     const connections = groupOf(
       await search(fx, fx.adminId, {}),
@@ -215,7 +216,7 @@ Deno.test("the at menu greys out providers that are not connected", () =>
     assertEquals(filtered.map((item) => item.provider), ["jira"]);
   }));
 
-Deno.test("the at menu lists repositories, people and only the tools a person may see", () =>
+test("the at menu lists repositories, people and only the tools a person may see", () =>
   withTicketFixture(async (fx) => {
     const shared = await seedServer(fx, "Shared docs", null);
     const mine = await seedServer(fx, "Admin notes", fx.adminId);
@@ -237,7 +238,7 @@ Deno.test("the at menu lists repositories, people and only the tools a person ma
     assert(people.includes(fx.developerId!));
   }));
 
-Deno.test("a guest is offered no group the role cannot read", () =>
+test("a guest is offered no group the role cannot read", () =>
   withTicketFixture(async (fx) => {
     const sourceId = await fx.insertSource();
     await observe(fx, sourceId, 1, "One", "open");
@@ -258,7 +259,7 @@ Deno.test("a guest is offered no group the role cannot read", () =>
     );
   }));
 
-Deno.test("a read-only token gets the read groups and never the people", () =>
+test("a read-only token gets the read groups and never the people", () =>
   withTicketFixture(async (fx) => {
     const menu = await search(fx, fx.adminId, {}, {
       tokenScopes: ["bakery:read"],
@@ -272,7 +273,7 @@ Deno.test("a read-only token gets the read groups and never the people", () =>
     ]);
   }));
 
-Deno.test("a cursor cannot be used by another person", () =>
+test("a cursor cannot be used by another person", () =>
   withTicketFixture(async (fx) => {
     const sourceId = await fx.insertSource();
     await observe(fx, sourceId, 1, "One", "open");
@@ -287,7 +288,7 @@ Deno.test("a cursor cannot be used by another person", () =>
     );
   }));
 
-Deno.test("percent and underscore in the text match themselves only", () =>
+test("percent and underscore in the text match themselves only", () =>
   withTicketFixture(async (fx) => {
     const sourceId = await fx.insertSource();
     await observe(fx, sourceId, 1, "100% sure", "open");

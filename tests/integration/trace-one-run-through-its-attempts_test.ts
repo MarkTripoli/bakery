@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import { parseTraceparent } from "@bakery/config/telemetry-trace";
 import type { TelemetryRecord } from "../../packages/config/src/telemetry.ts";
 import { createServerTelemetry } from "../../apps/server/src/platform/telemetry.ts";
@@ -60,7 +61,7 @@ function spansOf(records: readonly TelemetryRecord[]): Span[] {
 const attributeOf = (span: Span, key: string) =>
   span.attributes.find((attribute) => attribute.key === key)?.value;
 
-Deno.test("one run keeps one trace across a restart retry, and no secret reaches a span", async () => {
+test("one run keeps one trace across a restart retry, and no secret reaches a span", async () => {
   const records: TelemetryRecord[] = [];
   // A destination that takes only the workflow's results, behind a mock OTLP
   // collector: what it receives is what a trace-only destination would.

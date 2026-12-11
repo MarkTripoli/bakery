@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import { createBakeryPostgresWorkflowRepository } from "../../apps/server/src/modules/workflow-adapter/bakery-postgres-store.ts";
 import {
   claimAssignment,
@@ -95,7 +96,7 @@ async function intentStatuses(
   )).rows.map((row) => row.status);
 }
 
-Deno.test("a retryable fault on attempt 1 requeues the job under a new fence", () =>
+test("a retryable fault on attempt 1 requeues the job under a new fence", () =>
   withWorkerFixture(async (fixture) => {
     const worker = await registeredWorker(fixture, {
       name: "retry-fault-attempt-one",
@@ -140,7 +141,7 @@ Deno.test("a retryable fault on attempt 1 requeues the job under a new fence", (
     assertEquals(BigInt(second.fence), BigInt(first.fence) + 2n);
   }));
 
-Deno.test("the third retryable timeout is terminal with the timeout reason", () =>
+test("the third retryable timeout is terminal with the timeout reason", () =>
   withWorkerFixture(async (fixture) => {
     const worker = await registeredWorker(fixture, {
       name: "retry-fault-attempt-three",
@@ -212,7 +213,7 @@ Deno.test("the third retryable timeout is terminal with the timeout reason", () 
     }
   }));
 
-Deno.test("a non-retryable fault is terminal on attempt 1", () =>
+test("a non-retryable fault is terminal on attempt 1", () =>
   withWorkerFixture(async (fixture) => {
     const worker = await registeredWorker(fixture, {
       name: "retry-fault-non-retryable",
@@ -238,7 +239,7 @@ Deno.test("a non-retryable fault is terminal on attempt 1", () =>
     });
   }));
 
-Deno.test("a retryable fault with max_attempts 1 is terminal", () =>
+test("a retryable fault with max_attempts 1 is terminal", () =>
   withWorkerFixture(async (fixture) => {
     const worker = await registeredWorker(fixture, {
       name: "retry-fault-single-attempt",
@@ -263,7 +264,7 @@ Deno.test("a retryable fault with max_attempts 1 is terminal", () =>
     });
   }));
 
-Deno.test("a retryable fault after a cancel request is not requeued", () =>
+test("a retryable fault after a cancel request is not requeued", () =>
   withWorkerFixture(async (fixture) => {
     const worker = await registeredWorker(fixture, {
       name: "retry-fault-after-cancel",
@@ -285,7 +286,7 @@ Deno.test("a retryable fault after a cancel request is not requeued", () =>
     assert((await lifecycle(fixture, job)).jobStatus !== "queued");
   }));
 
-Deno.test("the workflow engine reads a requeued job after a retryable failure as not terminal", () =>
+test("the workflow engine reads a requeued job after a retryable failure as not terminal", () =>
   withWorkerFixture(async (fixture) => {
     const worker = await registeredWorker(fixture, {
       name: "retry-fault-engine-read",
@@ -349,7 +350,7 @@ async function openOutput(
   );
 }
 
-Deno.test("a retried attempt binds output to the stream the failed attempt left open", () =>
+test("a retried attempt binds output to the stream the failed attempt left open", () =>
   withWorkerFixture(async (fixture) => {
     const worker = await registeredWorker(fixture, {
       name: "retry-fault-output-binding",
@@ -385,7 +386,7 @@ Deno.test("a retried attempt binds output to the stream the failed attempt left 
     assertEquals(secondBinding.writerGeneration, "2");
   }));
 
-Deno.test("a terminal retryable failure still closes the output stream", () =>
+test("a terminal retryable failure still closes the output stream", () =>
   withWorkerFixture(async (fixture) => {
     const worker = await registeredWorker(fixture, {
       name: "retry-fault-terminal-close",

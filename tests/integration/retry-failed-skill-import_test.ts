@@ -1,4 +1,5 @@
-import { assertEquals, assertNotEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals, assertNotEquals } from "../helpers/assert.ts";
 import { createSuperuser } from "../../apps/server/src/modules/auth/index.ts";
 import { failSkillImportExecution } from "../../apps/server/src/modules/catalog/import-persistence.ts";
 import { executeSkillImport } from "../../apps/server/src/modules/catalog/import-workflow.ts";
@@ -185,7 +186,7 @@ async function importRuns(h: Harness) {
   return result.rows;
 }
 
-Deno.test("a repeat of an import that failed on an unavailable source starts a new attempt that can succeed", async () => {
+test("a repeat of an import that failed on an unavailable source starts a new attempt that can succeed", async () => {
   const h = await openHarness();
   try {
     const firstKey = `import-${crypto.randomUUID()}`;
@@ -219,7 +220,7 @@ Deno.test("a repeat of an import that failed on an unavailable source starts a n
   }
 });
 
-Deno.test("two concurrent repeats of a failed import start exactly one new attempt", async () => {
+test("two concurrent repeats of a failed import start exactly one new attempt", async () => {
   const h = await openHarness();
   try {
     const first = await h.admit();
@@ -294,7 +295,7 @@ for (
     "stored",
   ] satisfies SkillImportCheckpointBoundary[]
 ) {
-  Deno.test(`an import that failed after its version was ${boundary} is retried into that one version`, async () => {
+  test(`an import that failed after its version was ${boundary} is retried into that one version`, async () => {
     const h = await openHarness();
     try {
       const source = await workingSource();
@@ -348,7 +349,7 @@ for (
   });
 }
 
-Deno.test("an import whose source drops on its second read is retried to completion", async () => {
+test("an import whose source drops on its second read is retried to completion", async () => {
   const h = await openHarness();
   try {
     const good = await workingSource();
@@ -483,7 +484,7 @@ async function versionsBySourceRevision(h: Harness) {
   return result.rows;
 }
 
-Deno.test("a failed revision is retried into its draft after a later revision was imported", async () => {
+test("a failed revision is retried into its draft after a later revision was imported", async () => {
   const h = await openHarness();
   try {
     assertEquals((await importAt(h, one, "# one\n", true)).state, "failed");
@@ -510,7 +511,7 @@ Deno.test("a failed revision is retried into its draft after a later revision wa
   }
 });
 
-Deno.test("two failed revisions are each retried into their own draft", async () => {
+test("two failed revisions are each retried into their own draft", async () => {
   const h = await openHarness();
   try {
     assertEquals((await importAt(h, one, "# one\n", true)).state, "failed");
@@ -532,7 +533,7 @@ Deno.test("two failed revisions are each retried into their own draft", async ()
   }
 });
 
-Deno.test("a new revision whose files did not change completes onto the existing version", async () => {
+test("a new revision whose files did not change completes onto the existing version", async () => {
   const h = await openHarness();
   try {
     const first = await importAt(h, one, "# same\n");
@@ -552,7 +553,7 @@ Deno.test("a new revision whose files did not change completes onto the existing
   }
 });
 
-Deno.test("after an unchanged revision lands on the existing version, the update check offers only a real change", async () => {
+test("after an unchanged revision lands on the existing version, the update check offers only a real change", async () => {
   const live = { revision: two, body: "# same\n" };
   const checked: SkillSourceAdapter = {
     fetchPinnedSource: async (request) =>
@@ -596,7 +597,7 @@ Deno.test("after an unchanged revision lands on the existing version, the update
   }
 });
 
-Deno.test("importing earlier files again as a new revision makes their version active and current", async () => {
+test("importing earlier files again as a new revision makes their version active and current", async () => {
   const live = { revision: '"fixture-revision-3"', body: "# a\n" };
   const checked: SkillSourceAdapter = {
     fetchPinnedSource: async (request) =>
