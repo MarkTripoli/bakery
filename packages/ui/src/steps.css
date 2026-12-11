@@ -1183,6 +1183,10 @@ button.ui-outline__main:focus-visible {
   letter-spacing: var(--tracking-eyebrow);
   text-transform: uppercase;
 }
+[data-ui-region="workflow-readouts"] > .ui-skeleton {
+  flex: 0 0 auto;
+  inline-size: var(--layout-item-action);
+}
 [data-ui-region="workflow-readouts"] .ui-stat-tile {
   flex: 0 0 auto;
   flex-direction: column-reverse;

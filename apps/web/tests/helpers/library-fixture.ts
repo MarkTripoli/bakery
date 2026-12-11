@@ -114,6 +114,8 @@ export type Options = {
   skills?: { items: unknown[] } | "fail";
   /** The skills the picker may offer (the skills list read): the skills, or "fail". Empty by default. */
   catalog?: unknown[] | "fail";
+  /** The editor's workflow read waits until `seen.release()`, or answers 500 until `seen.healLoad()`. */
+  editorLoad?: "hold" | "fail";
   /** Milliseconds the draft save takes to answer, so a test can edit while one is in flight. */
   saveDelayMs?: number;
   revisions?: DraftRevisionRow[];
@@ -244,8 +246,13 @@ export async function libraryFixture(page: Page, options: Options = {}) {
     releaseAgents = resolve;
   });
   let versionPages = 0;
+  let loadHealed = false;
   const seen = {
     release: () => release(),
+    loadReads: 0,
+    healLoad: () => {
+      loadHealed = true;
+    },
     draftSaves: [] as {
       versionId: string;
       ifMatch: string | null;
@@ -450,10 +457,19 @@ export async function libraryFixture(page: Page, options: Options = {}) {
     route.fulfill(problem(409, "STATE_CONFLICT"));
   await page.route(
     (url) => /^\/v1\/workflows\/[^/]+$/.test(url.pathname),
-    (route) => {
+    async (route) => {
       const id = new URL(route.request().url()).pathname.split("/")[3] ?? "";
       const target = workflows.find((item) => item.id === id);
       if (!target) return route.fulfill(problem(404, "RESOURCE_NOT_FOUND"));
+      if (
+        route.request().method() === "GET" && options.editorLoad !== undefined
+      ) {
+        seen.loadReads += 1;
+        if (options.editorLoad === "hold") await held;
+        else if (!loadHealed) {
+          return route.fulfill(problem(500, "INTERNAL_ERROR"));
+        }
+      }
       if (route.request().method() === "PATCH") {
         seen.updates.push({
           id,

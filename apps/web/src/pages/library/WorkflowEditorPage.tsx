@@ -66,7 +66,7 @@ import {
 
 import { useProtectedScope } from "../../app/query-scope-context.tsx";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
-import { LoadingArea } from "../../shell/offline-read.tsx";
+import { LoadFailed, LoadingArea } from "../../shell/offline-read.tsx";
 import { RouterLink } from "../../app/router-link.tsx";
 import { useShellViewport } from "../../app/responsive.ts";
 import { useSession } from "../../app/session-context.tsx";
@@ -580,8 +580,22 @@ export function WorkflowEditorPage(
   const forbidden = failure !== null && refuses(failure);
   const missing = !forbidden && workflow.data === undefined && status === 404;
   const offline = asyncKindForError(failure) === "offline";
-  const loading = !forbidden && !missing && !offline &&
+  const [reloading, setReloading] = useState(false);
+  const reloadFetching = workflow.isFetching || versions.isFetching;
+  const dataNeverArrived = workflow.data === undefined ||
+    versions.data === undefined;
+  const loadFailed = !forbidden && !missing && !offline && dataNeverArrived &&
+    (failure !== null || reloading);
+  const loading = !forbidden && !missing && !offline && !loadFailed &&
     (workflow.isPending || versions.isPending);
+  useEffect(() => {
+    if (reloading && !reloadFetching) setReloading(false);
+  }, [reloading, reloadFetching]);
+  const reload = () => {
+    setReloading(true);
+    void workflow.refetch();
+    void versions.refetch();
+  };
 
   // Saving the draft: one write per quiet moment, keyed so a failure is
   // reported under the operation it happened in.
@@ -2100,8 +2114,8 @@ export function WorkflowEditorPage(
     </UI.Stack>
   );
 
-  const showsSteps = !forbidden && !missing && !offline && !loading &&
-    draft !== null;
+  const showsSteps = !forbidden && !missing && !offline && !loadFailed &&
+    !loading && draft !== null;
   const panelName = panelTarget === null
     ? null
     : panelTitleOf(panelTarget, translate);
@@ -2244,12 +2258,41 @@ export function WorkflowEditorPage(
         description={translate("library.editor.offline.description" as never)}
       />
     )
+    : loadFailed
+    ? (
+      <LoadFailed
+        error={failure}
+        title={translate("library.editor.loadFailed.title" as never)}
+        description={translate(
+          "library.editor.loadFailed.description" as never,
+        )}
+        action={
+          <UI.Button
+            aria-busy={reloading || reloadFetching}
+            disabled={reloading || reloadFetching}
+            onClick={reload}
+            variant="secondary"
+          >
+            {translate("library.retry" as never)}
+          </UI.Button>
+        }
+      />
+    )
     : loading
     ? (
       <LoadingArea page>
-        <UI.Text aria-busy="true" role="status">
-          {translate("library.workflow.loading" as never)}
-        </UI.Text>
+        <UI.VisuallyHidden>
+          <span aria-busy="true" role="status">
+            {translate("library.workflow.loading" as never)}
+          </span>
+        </UI.VisuallyHidden>
+        <UI.Inline gap="standard" data-ui-region="editor-work-surface">
+          <UI.Stack gap="standard">
+            <div data-ui-region="workflow-diagram">
+              <UI.CanvasFrame loading variant="fill" />
+            </div>
+          </UI.Stack>
+        </UI.Inline>
       </LoadingArea>
     )
     : draft === null
@@ -2259,6 +2302,7 @@ export function WorkflowEditorPage(
         icon={<UI.IconGlyph name="book" size="large" />}
         title={translate("library.editor.empty.title" as never)}
         description={translate("library.editor.empty.description" as never)}
+        action={back}
       />
     )
     : (
@@ -2566,6 +2610,14 @@ export function WorkflowEditorPage(
         />
       </UI.Inline>
     )
+    : loading
+    ? (
+      <UI.Inline gap="spacious" data-ui-region="workflow-readouts">
+        <UI.Skeleton shape="row" />
+        <UI.Skeleton shape="row" />
+        <UI.Skeleton shape="row" />
+      </UI.Inline>
+    )
     : null;
   const checkRow = showsSteps
     ? (
@@ -2658,7 +2710,9 @@ export function WorkflowEditorPage(
           heroActions
           variant="list"
           title={workflow.data?.name ??
-            translate("library.editor.title" as never)}
+            (loading
+              ? <UI.Skeleton shape="text" />
+              : translate("library.editor.title" as never))}
           actions={editing ? titleActions : null}
           actionsLayout="inline"
         />
