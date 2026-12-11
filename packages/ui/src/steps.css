@@ -1183,6 +1183,15 @@ button.ui-outline__main:focus-visible {
   letter-spacing: var(--tracking-eyebrow);
   text-transform: uppercase;
 }
+[data-ui-region="workflow-editor-head"] .ui-skeleton--text {
+  block-size: 1lh;
+}
+[data-ui-region="workflow-readouts"] .ui-stat-tile__value .ui-skeleton {
+  inline-size: var(--space-12);
+}
+[data-ui-region="workflow-check-placeholder"] .ui-skeleton--control {
+  block-size: var(--size-control);
+}
 [data-ui-region="workflow-readouts"] .ui-stat-tile {
   flex: 0 0 auto;
   flex-direction: column-reverse;

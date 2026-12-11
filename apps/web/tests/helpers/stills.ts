@@ -163,12 +163,17 @@ export async function still(
   }
 }
 
-export async function windowStill(page: Page, name: string): Promise<void> {
+export async function windowStill(
+  page: Page,
+  name: string,
+  options: { readonly settle?: boolean } = {},
+): Promise<void> {
+  const settle = options.settle ?? true;
   const directory = process.env.BAKERY_EVIDENCE_DIR ??
     process.env.BAKERY_STILLS_DIR;
   if (directory === undefined || directory === "") return;
   const phone = (page.viewportSize()?.width ?? 1280) <= 743;
-  await canvasSettled(page);
+  if (settle) await canvasSettled(page);
   for (const scheme of ["light", "dark"] as const) {
     await page.emulateMedia({ colorScheme: scheme });
     await page.waitForFunction(
@@ -180,7 +185,7 @@ export async function windowStill(page: Page, name: string): Promise<void> {
         ),
       scheme,
     );
-    await canvasSettled(page);
+    if (settle) await canvasSettled(page);
     await page.screenshot({
       path: `${directory}/${name}-${phone ? "phone" : "desktop"}-${scheme}.png`,
     });
