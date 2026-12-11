@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import {
   readTestDatabaseConfig,
   readTestDatabaseResetOptions,
@@ -101,7 +102,7 @@ async function originOf(
   return result.rows;
 }
 
-Deno.test("installing a catalog workflow records its origin once", async () => {
+test("installing a catalog workflow records its origin once", async () => {
   const db = openPgDatabase(databaseUrl, 2);
   try {
     const { organizationId, principalId } = await seedOrganization(
@@ -151,7 +152,7 @@ Deno.test("installing a catalog workflow records its origin once", async () => {
   }
 });
 
-Deno.test("a preset row that predates the columns has its origin filled in", async () => {
+test("a preset row that predates the columns has its origin filled in", async () => {
   // The migration is structural only, so existing preset rows default to
   // 'authored'. The one-time repair is the 0175 data migration, not the install
   // path: an install that rewrote the origin could not tell a pre-column preset
@@ -211,7 +212,7 @@ Deno.test("a preset row that predates the columns has its origin filled in", asy
   }
 });
 
-Deno.test("installing a preset never rewrites a row a person authored", async () => {
+test("installing a preset never rewrites a row a person authored", async () => {
   // The finding this replaces: an upsert that repaired an 'authored' origin
   // silently turned a human-authored workflow into a catalog install, because
   // 'authored' means both "predates the columns" and "a person wrote this".
@@ -246,7 +247,7 @@ Deno.test("installing a preset never rewrites a row a person authored", async ()
   }
 });
 
-Deno.test("two organizations installing one catalog item get independent rows", async () => {
+test("two organizations installing one catalog item get independent rows", async () => {
   const db = openPgDatabase(databaseUrl, 2);
   try {
     const first = await seedOrganization(db, "origin-tenant-a");

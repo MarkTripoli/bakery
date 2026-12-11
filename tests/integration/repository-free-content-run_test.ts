@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import { WorkerApiClient } from "../../apps/worker/src/client.ts";
 import { executeTaskBrief } from "../../apps/worker/src/task-brief.ts";
 import { resolveMemorySources } from "../../apps/server/src/modules/knowledge/memory-source-state.ts";
@@ -236,7 +237,7 @@ async function refusal(response: Response, status: number): Promise<string> {
   return JSON.stringify(body);
 }
 
-Deno.test("a repository-free content run is admitted with the organization's default agents, and refused by name while one is missing or unusable", () =>
+test("a repository-free content run is admitted with the organization's default agents, and refused by name while one is missing or unusable", () =>
   withWorkerFixture(async (fixture) => {
     const { applicationId } = await seedPresetRepository(
       fixture.pgDatabase,
@@ -525,7 +526,7 @@ async function storagePathOf(fixture: WorkerFixture, versionId: string) {
   return found.file.path;
 }
 
-Deno.test("the answering agent is chosen apart from the writer and reviewer, kept when a save leaves it out, and refused when unusable", () =>
+test("the answering agent is chosen apart from the writer and reviewer, kept when a save leaves it out, and refused when unusable", () =>
   withWorkerFixture(async (fixture) => {
     const answerer = await activeAgent(fixture, "answerer");
     const writer = await activeAgent(fixture, "answer-writer");
@@ -564,7 +565,7 @@ Deno.test("the answering agent is chosen apart from the writer and reviewer, kep
     assertEquals((await defaults(fixture)).answering, null);
   }));
 
-Deno.test("a content run of a task with no project files its documents under the No project folder and runs to publish", () =>
+test("a content run of a task with no project files its documents under the No project folder and runs to publish", () =>
   withWorkerFixture(async (fixture) => {
     await seedPresetRepository(fixture.pgDatabase, fixture, {});
     const writer = await activeAgent(fixture, "writer");
@@ -629,7 +630,7 @@ Deno.test("a content run of a task with no project files its documents under the
     );
   }, { env: presetBudgetEnv }));
 
-Deno.test("a content run publishes the revised, approved draft as a document anyone who can read the task can open (#442)", () =>
+test("a content run publishes the revised, approved draft as a document anyone who can read the task can open (#442)", () =>
   withWorkerFixture(async (fixture) => {
     await seedPresetRepository(fixture.pgDatabase, fixture, {});
     const writer = await activeAgent(fixture, "writer");
@@ -902,7 +903,7 @@ const taskRow = async (fixture: WorkerFixture, taskId: string) =>
     [taskId],
   )).rows[0]!;
 
-Deno.test("a task whose current run failed starts a new run, and only once (#442)", () =>
+test("a task whose current run failed starts a new run, and only once (#442)", () =>
   withWorkerFixture(async (fixture) => {
     const failed = await failedContentTask(fixture);
     assertEquals(
@@ -925,7 +926,7 @@ Deno.test("a task whose current run failed starts a new run, and only once (#442
     assertEquals(again.reason, "task_not_startable");
   }, { env: presetBudgetEnv }));
 
-Deno.test("a task whose current run was canceled starts a new run, and only once (#442)", () =>
+test("a task whose current run was canceled starts a new run, and only once (#442)", () =>
   withWorkerFixture(async (fixture) => {
     const failed = await failedContentTask(fixture);
     await fixture.pgDatabase.query(
@@ -951,7 +952,7 @@ Deno.test("a task whose current run was canceled starts a new run, and only once
     assertEquals(again.reason, "task_not_startable");
   }, { env: presetBudgetEnv }));
 
-Deno.test("only a member who may start runs starts a failed task again (#442)", () =>
+test("only a member who may start runs starts a failed task again (#442)", () =>
   withWorkerFixture(async (fixture) => {
     const failed = await failedContentTask(fixture);
     const viewer = await addMember(fixture, "Vic Viewer", "viewer");
@@ -984,7 +985,7 @@ async function contentDesk(fixture: WorkerFixture) {
   return await addMember(fixture, "Dana Reed", "developer");
 }
 
-Deno.test("a publish whose approver's role can't save documents fails and says why (#442)", () =>
+test("a publish whose approver's role can't save documents fails and says why (#442)", () =>
   withWorkerFixture(async (fixture) => {
     const approver = await contentDesk(fixture);
     const roleId = crypto.randomUUID();
@@ -1020,7 +1021,7 @@ Deno.test("a publish whose approver's role can't save documents fails and says w
     assertEquals([outcome.runStatus, outcome.documents], ["failed", 0]);
   }, { env: presetBudgetEnv }));
 
-Deno.test("a publish whose approver was deactivated after approving fails and says they no longer have access (#442)", () =>
+test("a publish whose approver was deactivated after approving fails and says they no longer have access (#442)", () =>
   withWorkerFixture(async (fixture) => {
     const approver = await contentDesk(fixture);
     const outcome = await publishApprovedBy(
@@ -1042,7 +1043,7 @@ Deno.test("a publish whose approver was deactivated after approving fails and sa
     assertEquals([outcome.runStatus, outcome.documents], ["failed", 0]);
   }, { env: presetBudgetEnv }));
 
-Deno.test("a publish whose last approval was not a person's fails and says so (#442)", () =>
+test("a publish whose last approval was not a person's fails and says so (#442)", () =>
   withWorkerFixture(async (fixture) => {
     const approver = await contentDesk(fixture);
     const outcome = await publishApprovedBy(
@@ -1066,7 +1067,7 @@ Deno.test("a publish whose last approval was not a person's fails and says so (#
     assertEquals([outcome.runStatus, outcome.documents], ["failed", 0]);
   }, { env: presetBudgetEnv }));
 
-Deno.test("a repository's own agents win over the organization's default agents", () =>
+test("a repository's own agents win over the organization's default agents", () =>
   withWorkerFixture(async (fixture) => {
     const own = await activeAgent(fixture, "repository-writer");
     const repository = await seedPresetRepository(fixture.pgDatabase, fixture, {
@@ -1277,7 +1278,7 @@ const sourcesOf = async (fixture: WorkerFixture, fileId: string) =>
     200,
   )).items.map((item) => [item.revision, item.sourceTaskId]);
 
-Deno.test("an approved result is saved as the target file's next version when the file has not moved (#446)", () =>
+test("an approved result is saved as the target file's next version when the file has not moved (#446)", () =>
   withWorkerFixture(async (fixture) => {
     await targetDesk(fixture);
     const plan = await putPlan(fixture, "The old plan.");
@@ -1346,7 +1347,7 @@ Deno.test("an approved result is saved as the target file's next version when th
     );
   }, { env: presetBudgetEnv }));
 
-Deno.test("a target file that moved waits for a person to choose where the result goes (#446)", () =>
+test("a target file that moved waits for a person to choose where the result goes (#446)", () =>
   withWorkerFixture(async (fixture) => {
     await targetDesk(fixture);
     const plan = await putPlan(fixture, "The old plan.");
@@ -1415,7 +1416,7 @@ Deno.test("a target file that moved waits for a person to choose where the resul
     assertEquals(await textOf(fixture, plan.id), publishedText);
   }, { env: presetBudgetEnv }));
 
-Deno.test("a target is refused unless the person can edit the file and the workflow publishes after an approval (#446)", () =>
+test("a target is refused unless the person can edit the file and the workflow publishes after an approval (#446)", () =>
   withWorkerFixture(async (fixture) => {
     const { folderId } = await targetDesk(fixture);
     const plan = await putPlan(fixture, "The old plan.");
@@ -1558,7 +1559,7 @@ async function putAs(
   );
 }
 
-Deno.test("a target takes only text files, keeps the file's type and names the agent that wrote the version (#446)", () =>
+test("a target takes only text files, keeps the file's type and names the agent that wrote the version (#446)", () =>
   withWorkerFixture(async (fixture) => {
     await targetDesk(fixture);
     const photo = await putAs(fixture, "photo.png", "image/png");
@@ -1628,7 +1629,7 @@ const fileHolding = async (fixture: WorkerFixture, versionId: string) => ({
   currentVersionId: versionId,
 });
 
-Deno.test("a file that holds a target's base or its saved copy starts at its first version (#446)", () =>
+test("a file that holds a target's base or its saved copy starts at its first version (#446)", () =>
   withWorkerFixture(async (fixture) => {
     await targetDesk(fixture);
     const plan = await putPlan(fixture, "The old plan.");
@@ -1665,7 +1666,7 @@ Deno.test("a file that holds a target's base or its saved copy starts at its fir
     assertEquals((await readTarget(fixture, follow)).savedRevision, 2);
   }, { env: presetBudgetEnv }));
 
-Deno.test("a copy saved beside the target is named from any task title (#446)", () =>
+test("a copy saved beside the target is named from any task title (#446)", () =>
   withWorkerFixture(async (fixture) => {
     await targetDesk(fixture);
     const plan = await putPlan(fixture, "The old plan.");
@@ -1700,7 +1701,7 @@ Deno.test("a copy saved beside the target is named from any task title (#446)", 
     ]);
   }, { env: presetBudgetEnv }));
 
-Deno.test("a trashed target says so, keeps the result readable and takes it after a restore (#446)", () =>
+test("a trashed target says so, keeps the result readable and takes it after a restore (#446)", () =>
   withWorkerFixture(async (fixture) => {
     await targetDesk(fixture);
     const plan = await putPlan(fixture, "The old plan.");
@@ -1751,7 +1752,7 @@ Deno.test("a trashed target says so, keeps the result readable and takes it afte
     assertEquals((await expectJson<Target>(await save(), 200)).state, "saved");
   }, { env: presetBudgetEnv }));
 
-Deno.test("a permanently removed target says so and keeps the result readable (#446)", () =>
+test("a permanently removed target says so and keeps the result readable (#446)", () =>
   withWorkerFixture(async (fixture) => {
     await targetDesk(fixture);
     const plan = await putPlan(fixture, "The old plan.");
@@ -1800,7 +1801,7 @@ Deno.test("a permanently removed target says so and keeps the result readable (#
     assert(refused.includes("target_removed"), refused);
   }, { env: presetBudgetEnv }));
 
-Deno.test("a reader of a file who cannot read the task is not told which task wrote a version (#446)", () =>
+test("a reader of a file who cannot read the task is not told which task wrote a version (#446)", () =>
   withWorkerFixture(async (fixture) => {
     await targetDesk(fixture);
     const plan = await putPlan(fixture, "The old plan.");
@@ -2057,7 +2058,7 @@ async function copyReach(
 const allReach = (reach: Reach, open: boolean) =>
   Object.fromEntries(Object.keys(reach).map((name) => [name, open]));
 
-Deno.test("attached files follow folder access (#446)", () =>
+test("attached files follow folder access (#446)", () =>
   withWorkerFixture(async (fixture) => {
     const { folderId } = await targetDesk(fixture);
     const plan = await putPlan(fixture, "The old plan.");
@@ -2126,7 +2127,7 @@ Deno.test("attached files follow folder access (#446)", () =>
     assertEquals(await citedName(eli.principalId), null);
   }, { env: presetBudgetEnv }));
 
-Deno.test("what a run writes about a file follows that file's folder access (#446)", () =>
+test("what a run writes about a file follows that file's folder access (#446)", () =>
   withWorkerFixture(async (fixture) => {
     const { folderId } = await targetDesk(fixture);
     const plan = await putPlan(fixture, "The old plan.");
@@ -2192,7 +2193,7 @@ Deno.test("what a run writes about a file follows that file's folder access (#44
     assertEquals(await seenBy(eli.cookie), all(admin, false));
   }, { env: presetBudgetEnv }));
 
-Deno.test("a person who can no longer open the target cannot decide on its task (#446)", () =>
+test("a person who can no longer open the target cannot decide on its task (#446)", () =>
   withWorkerFixture(async (fixture) => {
     const { folderId } = await targetDesk(fixture);
     const plan = await putPlan(fixture, "The old plan.");
@@ -2328,7 +2329,7 @@ async function approvalReach(
 }
 
 for (const [how, remove] of PERMANENT_DELETES) {
-  Deno.test(`only an administrator decides once the target is ${how} (#446)`, () =>
+  test(`only an administrator decides once the target is ${how} (#446)`, () =>
     withWorkerFixture(async (fixture) => {
       await targetDesk(fixture);
       const plan = await putPlan(fixture, "The old plan.");
@@ -2376,7 +2377,7 @@ for (const [how, remove] of PERMANENT_DELETES) {
     }, { env: presetBudgetEnv }));
 }
 
-Deno.test("access lost after approving still tells the person the result was not saved (#446)", () =>
+test("access lost after approving still tells the person the result was not saved (#446)", () =>
   withWorkerFixture(async (fixture) => {
     const { folderId } = await targetDesk(fixture);
     const plan = await putPlan(fixture, "The old plan.");
@@ -2433,7 +2434,7 @@ Deno.test("access lost after approving still tells the person the result was not
     assertEquals([owned.fileState, owned.fileName], ["present", "plan.md"]);
   }, { env: presetBudgetEnv }));
 
-Deno.test("an approver who may only view the target is told they cannot save into it (#446)", () =>
+test("an approver who may only view the target is told they cannot save into it (#446)", () =>
   withWorkerFixture(async (fixture) => {
     const { folderId } = await targetDesk(fixture);
     const plan = await putPlan(fixture, "The old plan.");
@@ -2497,7 +2498,7 @@ Deno.test("an approver who may only view the target is told they cannot save int
     assertEquals((await asDana()).maySave, true);
   }, { env: presetBudgetEnv }));
 
-Deno.test("a copy saved beside the target keeps a text type, even after the file turned into an image (#446)", () =>
+test("a copy saved beside the target keeps a text type, even after the file turned into an image (#446)", () =>
   withWorkerFixture(async (fixture) => {
     await targetDesk(fixture);
     const types = [];

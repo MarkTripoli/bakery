@@ -1,5 +1,6 @@
 import { bakeryDataMigrations } from "../../apps/server/src/data-migrations.ts";
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import {
   readTestDatabaseConfig,
   readTestDatabaseResetOptions,
@@ -82,7 +83,7 @@ async function startFixture(environment: Record<string, string>): Promise<{
   throw new Error("FIXTURE_START_FAILED");
 }
 
-Deno.test("a fresh process replays a response committed before response loss", async () => {
+test("a fresh process replays a response committed before response loss", async () => {
   const owner = openDatabase(databaseUrl);
   const authDb = openPgDatabase(databaseUrl);
   const providerUserId = crypto.randomUUID();

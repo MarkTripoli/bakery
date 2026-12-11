@@ -1,4 +1,5 @@
-import { assert, assertEquals, assertRejects } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals, assertRejects } from "../helpers/assert.ts";
 import { StandardError } from "../../packages/contracts/src/http.ts";
 import { invokeIntegration } from "../../apps/server/src/modules/catalog/integration-invoke.ts";
 import { withWorkerFixture } from "../helpers/worker-execution/scenarios.ts";
@@ -55,7 +56,7 @@ async function sendOf(
   return { github, rig, input, invoke };
 }
 
-Deno.test("consumer door: a write send records the effect, dispatches and confirms", () =>
+test("consumer door: a write send records the effect, dispatches and confirms", () =>
   withWorkerFixture(async (fixture) => {
     const s = await sendOf(fixture);
     const result = await s.invoke();
@@ -77,7 +78,7 @@ Deno.test("consumer door: a write send records the effect, dispatches and confir
     );
   }));
 
-Deno.test("consumer door: a retried equal send replays one effect and never POSTs again", () =>
+test("consumer door: a retried equal send replays one effect and never POSTs again", () =>
   withWorkerFixture(async (fixture) => {
     const s = await sendOf(fixture);
     const first = await s.invoke();
@@ -94,7 +95,7 @@ Deno.test("consumer door: a retried equal send replays one effect and never POST
     assertEquals(s.github.posts(), 1);
   }));
 
-Deno.test("consumer door: an uncertain outcome reconciles read-only under the same effect", () =>
+test("consumer door: an uncertain outcome reconciles read-only under the same effect", () =>
   withWorkerFixture(async (fixture) => {
     const s = await sendOf(fixture);
     s.github.post = "stored_then_500";
@@ -116,7 +117,7 @@ Deno.test("consumer door: an uncertain outcome reconciles read-only under the sa
     assert(s.github.lists() >= 1);
   }));
 
-Deno.test("consumer door: revocation leaves an in-flight effect reconcilable and blocks fresh sends", () =>
+test("consumer door: revocation leaves an in-flight effect reconcilable and blocks fresh sends", () =>
   withWorkerFixture(async (fixture) => {
     // A dispatch whose POST hangs past the deadline stays submitted/uncertain.
     const s = await sendOf(fixture, { deadlineMs: 150 });
@@ -146,7 +147,7 @@ Deno.test("consumer door: revocation leaves an in-flight effect reconcilable and
     assertEquals(s.github.posts(), 1);
   }));
 
-Deno.test("consumer door: an explicit key replaying a different request mismatches", () =>
+test("consumer door: an explicit key replaying a different request mismatches", () =>
   withWorkerFixture(async (fixture) => {
     const s = await sendOf(fixture);
     const first = await s.invoke({
@@ -164,7 +165,7 @@ Deno.test("consumer door: an explicit key replaying a different request mismatch
   }));
 
 // Registry sanity for the consumer test world itself.
-Deno.test("the deployed registry carries the write-classified comment action", () => {
+test("the deployed registry carries the write-classified comment action", () => {
   const action = effectRegistry.findAction(
     "bakery.github",
     "github.issue.comment.create",

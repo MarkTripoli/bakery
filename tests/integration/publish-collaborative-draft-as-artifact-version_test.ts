@@ -1,4 +1,5 @@
-import { assert, assertEquals, assertExists } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals, assertExists } from "../helpers/assert.ts";
 import { sha256Hex } from "../../apps/server/src/platform/canonical-json.ts";
 import {
   createCollaborationRegistry,
@@ -140,7 +141,7 @@ async function cleanup(fixture: DraftFixture): Promise<void> {
   }
 }
 
-Deno.test("publishing freezes the checkpoint as the next version, once, and is recoverable", async () => {
+test("publishing freezes the checkpoint as the next version, once, and is recoverable", async () => {
   const registry = createCollaborationRegistry();
   const notices: [string, DraftPublicationNotice][] = [];
   const notify = registry.notifyDraftPublished.bind(registry);
@@ -299,7 +300,7 @@ Deno.test("publishing freezes the checkpoint as the next version, once, and is r
   }
 });
 
-Deno.test("a version written elsewhere while the draft is open is a conflict", async () => {
+test("a version written elsewhere while the draft is open is a conflict", async () => {
   const fixture = await openDraftFixture("alpha target omega");
   try {
     const draft = await openDraft(fixture);
@@ -318,7 +319,7 @@ Deno.test("a version written elsewhere while the draft is open is a conflict", a
   }
 });
 
-Deno.test("a viewer cannot publish and another organization cannot see the draft", async () => {
+test("a viewer cannot publish and another organization cannot see the draft", async () => {
   const fixture = await openDraftFixture("alpha target omega");
   const foreign = await openDraftFixture("foreign");
   const viewer = {
@@ -427,7 +428,7 @@ Deno.test("a viewer cannot publish and another organization cannot see the draft
   }
 });
 
-Deno.test("an agent with the grant publishes for its principal, labelled as an agent", async () => {
+test("an agent with the grant publishes for its principal, labelled as an agent", async () => {
   const fixture = await openDraftFixture("alpha target omega");
   try {
     const draft = await openDraft(fixture);

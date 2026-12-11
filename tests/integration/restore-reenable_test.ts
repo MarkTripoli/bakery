@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import {
   type BackupSettingsFixture,
   openBackupSettingsFixture,
@@ -95,7 +96,7 @@ const doors = async (o: BackupSettingsFixture) => [
   await doorAnswer(o, "workers"),
 ];
 
-Deno.test("with no restore held there is nothing to read or re-enable", () =>
+test("with no restore held there is nothing to read or re-enable", () =>
   withFixture(async (o) => {
     const read = await refusal(await o.admin("GET", GET));
     assertEquals(read.status, 409, read.text);
@@ -106,7 +107,7 @@ Deno.test("with no restore held there is nothing to read or re-enable", () =>
     assertEquals(await doors(o), [null, null, null]);
   }));
 
-Deno.test("the steps open the doors in order, and the last one releases the restore", () =>
+test("the steps open the doors in order, and the last one releases the restore", () =>
   withFixture(async (o) => {
     await seedRestore(o);
     const closed = "INSTALLATION_RESTORING";
@@ -189,7 +190,7 @@ Deno.test("the steps open the doors in order, and the last one releases the rest
     assert(again.text.includes("RESTORE_NOT_HELD"), again.text);
   }));
 
-Deno.test("each refusal is named and changes nothing", () =>
+test("each refusal is named and changes nothing", () =>
   withFixture(async (o) => {
     await seedRestore(o);
     const state = async () =>
@@ -237,7 +238,7 @@ Deno.test("each refusal is named and changes nothing", () =>
     assertEquals(unknown.status, 400);
   }));
 
-Deno.test("only an installation administrator with a session may take a step, and a refusal learns nothing", () =>
+test("only an installation administrator with a session may take a step, and a refusal learns nothing", () =>
   withFixture(async (o) => {
     await seedRestore(o);
     const developer = await o.admin(
@@ -281,7 +282,7 @@ Deno.test("only an installation administrator with a session may take a step, an
     );
   }));
 
-Deno.test("a step is audited by name and step", () =>
+test("a step is audited by name and step", () =>
   withFixture(async (o) => {
     const id = await seedRestore(o);
     assertEquals((await take(o, "intake")).status, 200);
@@ -295,7 +296,7 @@ Deno.test("a step is audited by name and step", () =>
     assert(details.includes("intake") && details.includes(NAME), details);
   }));
 
-Deno.test("a step without an Idempotency-Key is refused and opens nothing", () =>
+test("a step without an Idempotency-Key is refused and opens nothing", () =>
   withFixture(async (o) => {
     await seedRestore(o);
     const keyless = await refusal(

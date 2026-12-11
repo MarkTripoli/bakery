@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import {
   readExecutionState,
   registeredWorker,
@@ -10,7 +11,7 @@ import {
   withWorkerFixture,
 } from "../helpers/worker-execution/scenarios.ts";
 
-Deno.test(
+test(
   "worker terminal receipts accept captured output and zero session generations",
   () =>
     withWorkerFixture(async (fixture) => {

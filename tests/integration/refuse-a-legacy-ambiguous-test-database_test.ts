@@ -1,4 +1,5 @@
-import { assert, assertRejects } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertRejects } from "../helpers/assert.ts";
 import {
   closeDatabase,
   openDatabase,
@@ -76,7 +77,7 @@ async function insertUser(pg: PgDatabase, name: string): Promise<string> {
   return id;
 }
 
-Deno.test("the auth fixture refuses a legacy-ambiguous database and names the users", async () => {
+test("the auth fixture refuses a legacy-ambiguous database and names the users", async () => {
   const ids: string[] = [];
   await withSeededState(async (pg) => {
     await setLegacyMarker(pg);
@@ -100,7 +101,7 @@ Deno.test("the auth fixture refuses a legacy-ambiguous database and names the us
   });
 });
 
-Deno.test("a single user in legacy-bootstrap state is not ambiguous", async () => {
+test("a single user in legacy-bootstrap state is not ambiguous", async () => {
   await withSeededState(async (pg) => {
     await setLegacyMarker(pg);
     await pg.query(`truncate table public."user" cascade`);
@@ -114,7 +115,7 @@ Deno.test("a single user in legacy-bootstrap state is not ambiguous", async () =
   });
 });
 
-Deno.test("several users with a bootstrap identity set are not ambiguous", async () => {
+test("several users with a bootstrap identity set are not ambiguous", async () => {
   await withSeededState(async (pg) => {
     // No truncate here: the earlier cases roll back, so this starts from the
     // freshly migrated database with no users. Truncating would cascade
@@ -153,7 +154,7 @@ Deno.test("several users with a bootstrap identity set are not ambiguous", async
 // `openAuthFixture` leaves every other test green, because they call the
 // helper directly. A red-proof that cannot fail when the seam is unwired is
 // pointed at the wrong thing.
-Deno.test("openAuthFixture refuses a legacy-ambiguous database at the entry point", async () => {
+test("openAuthFixture refuses a legacy-ambiguous database at the entry point", async () => {
   const pg = await migratedDatabase();
   const seeded: string[] = [];
   const prior = await pg.query<{ principalId: string | null }>(

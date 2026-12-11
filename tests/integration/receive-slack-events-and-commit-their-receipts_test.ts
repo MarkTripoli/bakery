@@ -1,4 +1,5 @@
-import { assert, assertEquals, assertRejects } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals, assertRejects } from "../helpers/assert.ts";
 import type { Inngest } from "inngest";
 import { openInstallationFixture } from "../helpers/installation-settings.ts";
 import { postSlackEvent } from "../helpers/slack-events.ts";
@@ -185,7 +186,7 @@ async function slackDurableCounts(f: Fixture): Promise<SlackDurableCounts> {
   if (!counts) throw new Error("SLACK_DURABLE_COUNTS_MISSING");
   return counts;
 }
-Deno.test("running Slack ingress uses canonical conversation admission", async () => {
+test("running Slack ingress uses canonical conversation admission", async () => {
   await withIngressFixture(async (f) => {
     const value = installation();
     const signingSecret = `secret-${suffix()}`;
@@ -651,7 +652,7 @@ Deno.test("running Slack ingress uses canonical conversation admission", async (
   });
 });
 
-Deno.test("the Slack events ingress refuses a body over 256 KiB", async () => {
+test("the Slack events ingress refuses a body over 256 KiB", async () => {
   await withIngressFixture(async (f) => {
     const response = await f.app.fetch(
       new Request(`${f.config.publicBaseUrl}/v1/webhooks/slack/events`, {
@@ -664,7 +665,7 @@ Deno.test("the Slack events ingress refuses a body over 256 KiB", async () => {
   });
 });
 
-Deno.test("an installation belongs to one organization, and registering it again changes nothing", async () => {
+test("an installation belongs to one organization, and registering it again changes nothing", async () => {
   await withFixture(async (f) => {
     const value = installation();
     const first = await register(f, f.organizationId, value);
@@ -685,7 +686,7 @@ Deno.test("an installation belongs to one organization, and registering it again
   });
 });
 
-Deno.test("a workspace cannot serve a second organization, and the first keeps it", async () => {
+test("a workspace cannot serve a second organization, and the first keeps it", async () => {
   await withFixture(async (f) => {
     const other = await anotherOrganization(f);
     try {
@@ -706,7 +707,7 @@ Deno.test("a workspace cannot serve a second organization, and the first keeps i
   });
 });
 
-Deno.test("malformed ids are refused before the database is touched", async () => {
+test("malformed ids are refused before the database is touched", async () => {
   await withFixture(async (f) => {
     const bad: SlackInstallation[] = [
       { ...installation(), appId: "not-an-app" },
@@ -732,7 +733,7 @@ Deno.test("malformed ids are refused before the database is touched", async () =
   });
 });
 
-Deno.test("a disabled installation, like an uninstalled workspace, admits nothing", async () => {
+test("a disabled installation, like an uninstalled workspace, admits nothing", async () => {
   await withFixture(async (f) => {
     const value = installation();
     const made = await register(f, f.organizationId, value);
@@ -749,7 +750,7 @@ Deno.test("a disabled installation, like an uninstalled workspace, admits nothin
   });
 });
 
-Deno.test("an installation disabled after lookup cannot commit plaintext work", async () => {
+test("an installation disabled after lookup cannot commit plaintext work", async () => {
   await withFixture(async (f) => {
     const value = installation();
     const made = await register(f, f.organizationId, value);
@@ -807,7 +808,7 @@ async function commit(
   );
 }
 
-Deno.test("a receipt is recorded once; the same bytes again are a duplicate, different bytes a conflict", async () => {
+test("a receipt is recorded once; the same bytes again are a duplicate, different bytes a conflict", async () => {
   await withFixture(async (f) => {
     const value = installation();
     const made = await register(f, f.organizationId, value);
@@ -835,7 +836,7 @@ Deno.test("a receipt is recorded once; the same bytes again are a duplicate, dif
   });
 });
 
-Deno.test("two deliveries of one event racing: exactly one records", async () => {
+test("two deliveries of one event racing: exactly one records", async () => {
   await withFixture(async (f) => {
     const value = installation();
     const made = await register(f, f.organizationId, value);
@@ -853,7 +854,7 @@ Deno.test("two deliveries of one event racing: exactly one records", async () =>
   });
 });
 
-Deno.test("an ignored event leaves a digest-only receipt", async () => {
+test("an ignored event leaves a digest-only receipt", async () => {
   await withFixture(async (f) => {
     const value = installation();
     const made = await register(f, f.organizationId, value);
@@ -884,7 +885,7 @@ Deno.test("an ignored event leaves a digest-only receipt", async () => {
   });
 });
 
-Deno.test("retention drains terminal receipts while preserving pending work", async () => {
+test("retention drains terminal receipts while preserving pending work", async () => {
   await withFixture(async (f) => {
     const value = installation();
     const made = await register(f, f.organizationId, value);
@@ -963,7 +964,7 @@ Deno.test("retention drains terminal receipts while preserving pending work", as
     );
   });
 });
-Deno.test("the production retention function sweeps expired Slack receipts", async () => {
+test("the production retention function sweeps expired Slack receipts", async () => {
   await withFixture(async (f) => {
     const value = installation();
     const made = await register(f, f.organizationId, value);
@@ -1030,7 +1031,7 @@ Deno.test("the production retention function sweeps expired Slack receipts", asy
   });
 });
 
-Deno.test("the application role cannot rewrite what an installation or a receipt is bound to", async () => {
+test("the application role cannot rewrite what an installation or a receipt is bound to", async () => {
   await withFixture(async (f) => {
     const value = installation();
     const made = await register(f, f.organizationId, value);

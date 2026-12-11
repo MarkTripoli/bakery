@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import { openApprovalFixture } from "../helpers/scoped-approvals.ts";
 import { recordProbeResult } from "../../apps/server/src/modules/execution/provider-incidents.ts";
 
@@ -96,7 +97,7 @@ const failure = (watermark: string) => ({
   evidenceWatermark: watermark,
 });
 
-Deno.test("provider route writes: an admin creates a route that starts active and unverified", async () => {
+test("provider route writes: an admin creates a route that starts active and unverified", async () => {
   const fixture = await openApprovalFixture();
   try {
     const route = await createRoute(fixture);
@@ -111,7 +112,7 @@ Deno.test("provider route writes: an admin creates a route that starts active an
   }
 });
 
-Deno.test("provider route writes: a developer and a viewer cannot write", async () => {
+test("provider route writes: a developer and a viewer cannot write", async () => {
   const fixture = await openApprovalFixture();
   try {
     for (const principal of [fixture.fx.developer, fixture.fx.viewer]) {
@@ -129,7 +130,7 @@ Deno.test("provider route writes: a developer and a viewer cannot write", async 
   }
 });
 
-Deno.test("provider route writes: an account of another organization is refused", async () => {
+test("provider route writes: an account of another organization is refused", async () => {
   const fixture = await openApprovalFixture();
   try {
     const response = await fixture.call(
@@ -148,7 +149,7 @@ Deno.test("provider route writes: an account of another organization is refused"
   }
 });
 
-Deno.test("provider route writes: update is compare-and-swap, and revoked is final", async () => {
+test("provider route writes: update is compare-and-swap, and revoked is final", async () => {
   const fixture = await openApprovalFixture();
   try {
     const route = await createRoute(fixture);
@@ -190,7 +191,7 @@ Deno.test("provider route writes: update is compare-and-swap, and revoked is fin
   }
 });
 
-Deno.test("provider route writes: another organization's route is absent, not forbidden", async () => {
+test("provider route writes: another organization's route is absent, not forbidden", async () => {
   const fixture = await openApprovalFixture();
   try {
     const foreignOrg = crypto.randomUUID();
@@ -231,7 +232,7 @@ Deno.test("provider route writes: another organization's route is absent, not fo
   }
 });
 
-Deno.test("provider route writes: the application role cannot rewrite a route's identity or delete it", async () => {
+test("provider route writes: the application role cannot rewrite a route's identity or delete it", async () => {
   const fixture = await openApprovalFixture();
   try {
     const route = await createRoute(fixture);
@@ -262,7 +263,7 @@ Deno.test("provider route writes: the application role cannot rewrite a route's 
   }
 });
 
-Deno.test("provider incidents: a stale probe cannot close a newer incident", async () => {
+test("provider incidents: a stale probe cannot close a newer incident", async () => {
   const fixture = await openApprovalFixture();
   try {
     const route = await createRoute(fixture);
@@ -340,7 +341,7 @@ Deno.test("provider incidents: a stale probe cannot close a newer incident", asy
   }
 });
 
-Deno.test("provider incidents: two probes that read the same generation open one incident", async () => {
+test("provider incidents: two probes that read the same generation open one incident", async () => {
   const fixture = await openApprovalFixture();
   try {
     const route = await createRoute(fixture);
@@ -362,7 +363,7 @@ Deno.test("provider incidents: two probes that read the same generation open one
   }
 });
 
-Deno.test("provider incidents: a disabled route ignores a result admitted before it was withdrawn", async () => {
+test("provider incidents: a disabled route ignores a result admitted before it was withdrawn", async () => {
   const fixture = await openApprovalFixture();
   try {
     const route = await createRoute(fixture);

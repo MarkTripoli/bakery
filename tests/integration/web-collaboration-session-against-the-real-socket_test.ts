@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import { serveApp } from "../helpers/serve-app.ts";
 import {
   cleanupDraftFixture,
@@ -47,7 +48,7 @@ function waitFor(
   });
 }
 
-Deno.test("the web session syncs, saves, shares and refuses against the real server", async () => {
+test("the web session syncs, saves, shares and refuses against the real server", async () => {
   const fixture = await openDraftFixture("alpha target omega");
   const server = await serveApp(fixture.app);
   const port = server.port;

@@ -1,4 +1,5 @@
-import { assert, assertEquals, assertRejects } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals, assertRejects } from "../helpers/assert.ts";
 import { withPgTransaction } from "@bakery/persistence";
 import { recordAttemptRouteEvidence } from "../../apps/server/src/modules/execution/attempt-route-evidence.ts";
 import {
@@ -213,7 +214,7 @@ for (
     ["CODEX_HARNESS_AUTH_FILE_INVALID", "credential_invalid"],
   ] as const
 ) {
-  Deno.test(`attempt route evidence: a failed result with ${code} opens a ${reason} incident on the pinned route only`, () =>
+  test(`attempt route evidence: a failed result with ${code} opens a ${reason} incident on the pinned route only`, () =>
     withWorkerFixture(async (fixture) => {
       const seeded = await seedAttempt(fixture);
       const account = await seedAccount(fixture);
@@ -244,7 +245,7 @@ for (
     }));
 }
 
-Deno.test("attempt route evidence: a completed result closes the pinned route's open incident and proves inference", () =>
+test("attempt route evidence: a completed result closes the pinned route's open incident and proves inference", () =>
   withWorkerFixture(async (fixture) => {
     const seeded = await seedAttempt(fixture);
     const account = await seedAccount(fixture);
@@ -274,7 +275,7 @@ Deno.test("attempt route evidence: a completed result closes the pinned route's 
     );
   }));
 
-Deno.test("attempt route evidence: a fault that says nothing about the provider records nothing", () =>
+test("attempt route evidence: a fault that says nothing about the provider records nothing", () =>
   withWorkerFixture(async (fixture) => {
     const seeded = await seedAttempt(fixture);
     const account = await seedAccount(fixture);
@@ -294,7 +295,7 @@ Deno.test("attempt route evidence: a fault that says nothing about the provider 
     assertEquals(health.rows.length, 0);
   }));
 
-Deno.test("attempt route evidence: evidence written in a transaction that rolls back leaves no incident", () =>
+test("attempt route evidence: evidence written in a transaction that rolls back leaves no incident", () =>
   withWorkerFixture(async (fixture) => {
     const seeded = await seedAttempt(fixture);
     const account = await seedAccount(fixture);

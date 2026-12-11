@@ -1,5 +1,6 @@
 import { Buffer } from "node:buffer";
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import type { WorkerInputRange } from "@bakery/contracts/worker-input-read";
 import {
   LARGE_INPUT_TOOL_NAME,
@@ -11,7 +12,7 @@ import type { JobAssignment } from "../../apps/worker/src/types.ts";
 const VERSION = "33333333-3333-4333-8333-333333333333";
 const SESSION = "66666666-6666-4666-8666-666666666666";
 
-Deno.test("the session gateway serves the read tool and reads with the worker's lease", async () => {
+test("the session gateway serves the read tool and reads with the worker's lease", async () => {
   const whole = new TextEncoder().encode("read through the gateway");
   const proofs: unknown[] = [];
   const read = (range: WorkerInputRange) => ({

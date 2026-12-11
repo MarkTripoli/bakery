@@ -5,7 +5,8 @@
  * the run's steps nor the manifest.
  */
 
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import { withWorkerFixture } from "../helpers/worker-execution/scenarios.ts";
 import {
   closeWorkerOrganization,
@@ -34,7 +35,7 @@ async function stepOf(
   return step as unknown as Json;
 }
 
-Deno.test("a step shows no manifest before one is saved, then the saved one", () =>
+test("a step shows no manifest before one is saved, then the saved one", () =>
   withWorkerFixture(async (fixture) => {
     const live = await liveAttempt(fixture, "handoff-step-read");
     const stepsPath = `/v1/runs/${live.job.runId}/steps`;
@@ -64,7 +65,7 @@ Deno.test("a step shows no manifest before one is saved, then the saved one", ()
     });
   }));
 
-Deno.test("a step shows its newest manifest, and a save-time tie goes to the higher id", () =>
+test("a step shows its newest manifest, and a save-time tie goes to the higher id", () =>
   withWorkerFixture(async (fixture) => {
     const live = await liveAttempt(fixture, "handoff-step-newest");
     const created = await post(
@@ -154,7 +155,7 @@ Deno.test("a step shows its newest manifest, and a save-time tie goes to the hig
     });
   }));
 
-Deno.test("another organization reads neither the step nor its manifest", () =>
+test("another organization reads neither the step nor its manifest", () =>
   withWorkerFixture(async (fixture) => {
     const live = await liveAttempt(fixture, "handoff-step-foreign");
     const created = await post(

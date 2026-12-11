@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import {
   type GatewayTool,
   startToolGateway,
@@ -55,7 +56,7 @@ async function rpc(
   return { status: response.status, json: text ? JSON.parse(text) : null };
 }
 
-Deno.test("the gateway lists the session's effective tools and sends a call to the backend with a fresh key", async () => {
+test("the gateway lists the session's effective tools and sends a call to the backend with a fresh key", async () => {
   const fake = backend();
   const gateway = await startToolGateway(fake.value);
   try {
@@ -112,7 +113,7 @@ Deno.test("the gateway lists the session's effective tools and sends a call to t
   }
 });
 
-Deno.test("a tool the gateway did not list is refused without reaching the backend", async () => {
+test("a tool the gateway did not list is refused without reaching the backend", async () => {
   const fake = backend();
   const gateway = await startToolGateway(fake.value);
   try {
@@ -131,7 +132,7 @@ Deno.test("a tool the gateway did not list is refused without reaching the backe
   }
 });
 
-Deno.test("the gateway answers nobody without the session's bearer", async () => {
+test("the gateway answers nobody without the session's bearer", async () => {
   const fake = backend();
   const gateway = await startToolGateway(fake.value);
   try {
@@ -148,7 +149,7 @@ Deno.test("the gateway answers nobody without the session's bearer", async () =>
   }
 });
 
-Deno.test("a call the server refuses reaches the agent as a failed call, not the server's detail", async () => {
+test("a call the server refuses reaches the agent as a failed call, not the server's detail", async () => {
   const gateway = await startToolGateway({
     listTools: () => Promise.resolve([SEARCH]),
     invokeTool: () => Promise.reject(new Error("AUTH_FORBIDDEN secret detail")),
