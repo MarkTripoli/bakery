@@ -3283,7 +3283,7 @@ button.ui-activity-line__row:hover {
   inline-size: auto;
 }
 [data-ui-region="tool-simulator-message"] {
-  block-size: calc(var(--space-12) + var(--space-4));
+  min-block-size: calc(var(--space-12) + var(--space-4));
   flex: 0 0 auto;
 }
 [data-ui-region="tool-simulator"]
