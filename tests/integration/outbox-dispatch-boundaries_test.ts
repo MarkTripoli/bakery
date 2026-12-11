@@ -1,4 +1,5 @@
-import { assertEquals, assertRejects } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals, assertRejects } from "../helpers/assert.ts";
 import { createOutboxDispatcher } from "../../apps/server/src/platform/outbox-dispatcher.ts";
 import {
   createInngestEventClient,
@@ -9,7 +10,7 @@ import {
   openOutboxTestFixture,
 } from "../helpers/outbox-fixture.ts";
 
-Deno.test("Inngest event client rejects redirects before forwarding the credential", async () => {
+test("Inngest event client rejects redirects before forwarding the credential", async () => {
   let redirectedRequestReceived = false;
   const destination = Deno.serve(
     { hostname: "127.0.0.1", port: 0 },
@@ -48,7 +49,7 @@ Deno.test("Inngest event client rejects redirects before forwarding the credenti
   }
 });
 
-Deno.test("final-attempt uncertain delivery is parked for reconciliation", async () => {
+test("final-attempt uncertain delivery is parked for reconciliation", async () => {
   const fixture = await openOutboxTestFixture();
   let received = 0;
   const server = Deno.serve({ hostname: "127.0.0.1", port: 0 }, () => {
@@ -90,7 +91,7 @@ Deno.test("final-attempt uncertain delivery is parked for reconciliation", async
   }
 });
 
-Deno.test("ambiguous HTTP rejection is parked for reconciliation", async () => {
+test("ambiguous HTTP rejection is parked for reconciliation", async () => {
   const fixture = await openOutboxTestFixture();
   let responseStatus = 408;
   const server = Deno.serve(

@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import { claimOutboxRows } from "../../apps/server/src/platform/outbox-claim.ts";
 import { createOutboxDispatcher } from "../../apps/server/src/platform/outbox-dispatcher.ts";
 import {
@@ -24,7 +25,7 @@ function recordingEngine(received: EngineEvent[]) {
   };
 }
 
-Deno.test("exhausted pending rows do not consume the bounded claim scan", async () => {
+test("exhausted pending rows do not consume the bounded claim scan", async () => {
   const fixture = await openOutboxTestFixture();
   const { owner, appPg, organizationId } = fixture;
   const received: EngineEvent[] = [];
@@ -75,7 +76,7 @@ Deno.test("exhausted pending rows do not consume the bounded claim scan", async 
   }
 });
 
-Deno.test("inconsistent replay scheduling is quarantined before delivery", async () => {
+test("inconsistent replay scheduling is quarantined before delivery", async () => {
   const fixture = await openOutboxTestFixture();
   const { owner, appPg, organizationId } = fixture;
   const received: EngineEvent[] = [];
@@ -178,7 +179,7 @@ Deno.test("inconsistent replay scheduling is quarantined before delivery", async
   }
 });
 
-Deno.test("expired sending leases win against a sustained pending backlog", async () => {
+test("expired sending leases win against a sustained pending backlog", async () => {
   const fixture = await openOutboxTestFixture();
   const { owner, appPg, organizationId } = fixture;
   const received: EngineEvent[] = [];
@@ -223,7 +224,7 @@ Deno.test("expired sending leases win against a sustained pending backlog", asyn
   }
 });
 
-Deno.test("an active final-attempt lease survives a concurrent exhaustion sweep", async () => {
+test("an active final-attempt lease survives a concurrent exhaustion sweep", async () => {
   const fixture = await openOutboxTestFixture();
   const { owner, appPg, organizationId } = fixture;
   let releaseSend: (() => void) | undefined;
@@ -278,7 +279,7 @@ Deno.test("an active final-attempt lease survives a concurrent exhaustion sweep"
   }
 });
 
-Deno.test("an expired final-attempt lease is parked for reconciliation", async () => {
+test("an expired final-attempt lease is parked for reconciliation", async () => {
   const fixture = await openOutboxTestFixture();
   const { owner, appPg, organizationId } = fixture;
   const received: EngineEvent[] = [];
@@ -318,7 +319,7 @@ Deno.test("an expired final-attempt lease is parked for reconciliation", async (
   }
 });
 
-Deno.test("attempted deliveries never replay beyond their immutable deadline", async () => {
+test("attempted deliveries never replay beyond their immutable deadline", async () => {
   const fixture = await openOutboxTestFixture();
   const { owner, appPg, organizationId } = fixture;
   const received: EngineEvent[] = [];
@@ -397,7 +398,7 @@ Deno.test("attempted deliveries never replay beyond their immutable deadline", a
   }
 });
 
-Deno.test("database clock alone decides replay deadline eligibility", async () => {
+test("database clock alone decides replay deadline eligibility", async () => {
   const fixture = await openOutboxTestFixture();
   const { owner, appPg, organizationId } = fixture;
   const originalNow = Date.now;

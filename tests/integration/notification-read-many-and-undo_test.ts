@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import { authTestOrigin, cleanupAuthFixture } from "../helpers/auth.ts";
 import {
   openSocketFixture,
@@ -61,7 +62,7 @@ interface ReadMany {
   batchId: string | null;
 }
 
-Deno.test("marking a chosen set read or unread is one press with one undo", async (t) => {
+test("marking a chosen set read or unread is one press with one undo", async (t) => {
   const fixture = await openSocketFixture();
   const signals = async () =>
     (await fixture.pgDatabase.query<{ count: number }>(
@@ -80,7 +81,7 @@ Deno.test("marking a chosen set read or unread is one press with one undo", asyn
     const second = await seed(fixture);
     const third = await seed(fixture);
 
-    await t.step(
+    await t.test(
       "marks only the named rows read and signals once",
       async () => {
         const before = await signals();
@@ -100,7 +101,7 @@ Deno.test("marking a chosen set read or unread is one press with one undo", asyn
       },
     );
 
-    await t.step(
+    await t.test(
       "a row already in the wanted state is left alone",
       async () => {
         const before = await signals();
@@ -135,7 +136,7 @@ Deno.test("marking a chosen set read or unread is one press with one undo", asyn
       },
     );
 
-    await t.step(
+    await t.test(
       "undo of a mark-unread press restores the read time",
       async () => {
         const readFirst = await readAt(first);
@@ -168,7 +169,7 @@ Deno.test("marking a chosen set read or unread is one press with one undo", asyn
       },
     );
 
-    await t.step(
+    await t.test(
       "undo of a mark-read press makes those rows unread",
       async () => {
         await fixture.pgDatabase.query(
@@ -193,7 +194,7 @@ Deno.test("marking a chosen set read or unread is one press with one undo", asyn
       },
     );
 
-    await t.step(
+    await t.test(
       "an unknown id is ignored and the same key replays",
       async () => {
         const key = crypto.randomUUID();
@@ -211,7 +212,7 @@ Deno.test("marking a chosen set read or unread is one press with one undo", asyn
       },
     );
 
-    await t.step("an empty or oversized list is refused", async () => {
+    await t.test("an empty or oversized list is refused", async () => {
       for (const ids of [[], Array.from({ length: 101 }, () => first)]) {
         const refused = await post(fixture, "/v1/notifications/read-many", {
           ids,

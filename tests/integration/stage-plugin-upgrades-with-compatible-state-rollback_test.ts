@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import { call, withPluginFixture } from "../helpers/plugin-pages-fixture.ts";
 import {
   grantsOf,
@@ -24,7 +25,7 @@ import {
 
 const WIDER = ["state.read", "state.write", "jobs.schedule"];
 
-Deno.test("AC2: a version that asks for more is not activated until the caller approves exactly that", () =>
+test("AC2: a version that asks for more is not activated until the caller approves exactly that", () =>
   withPluginFixture(async (fixture, store) => {
     const first = await installFirst(fixture, store);
     const wider = await publishVersion(
@@ -91,7 +92,7 @@ Deno.test("AC2: a version that asks for more is not activated until the caller a
     assertEquals(await grantsOf(fixture, first.installId), [...WIDER].sort());
   }));
 
-Deno.test("AC2: narrowing needs no approval, and a rollback takes the added authority back", () =>
+test("AC2: narrowing needs no approval, and a rollback takes the added authority back", () =>
   withPluginFixture(async (fixture, store) => {
     const first = await installFirst(fixture, store);
     const wider = await publishVersion(
@@ -120,7 +121,7 @@ Deno.test("AC2: narrowing needs no approval, and a rollback takes the added auth
     ]);
   }));
 
-Deno.test("an approval or a restore without another version is an error, and an unknown capability is refused", () =>
+test("an approval or a restore without another version is an error, and an unknown capability is refused", () =>
   withPluginFixture(async (fixture, store) => {
     const first = await installFirst(fixture, store);
     for (
@@ -158,7 +159,7 @@ Deno.test("an approval or a restore without another version is an error, and an 
     );
   }));
 
-Deno.test("AC1: a version that reads the saved state activates and leaves every row as it was", () =>
+test("AC1: a version that reads the saved state activates and leaves every row as it was", () =>
   withPluginFixture(async (fixture, store) => {
     const first = await installFirst(fixture, store);
     await writeState(fixture, first.installId, {
@@ -191,7 +192,7 @@ Deno.test("AC1: a version that reads the saved state activates and leaves every 
     assertEquals(snapshot?.rows.map((row) => row.key), ["theme"]);
   }));
 
-Deno.test("AC1: a version that cannot read the saved state is not activated, and the install and its state are untouched", () =>
+test("AC1: a version that cannot read the saved state is not activated, and the install and its state are untouched", () =>
   withPluginFixture(async (fixture, store) => {
     const first = await installFirst(fixture, store);
     await writeState(fixture, first.installId, {
@@ -227,7 +228,7 @@ Deno.test("AC1: a version that cannot read the saved state is not activated, and
     assertEquals(await snapshotOf(fixture, first.installId), null);
   }));
 
-Deno.test("AC2: a rollback past state the old version cannot read is blocked, and a restore of the snapshot is the only way back", () =>
+test("AC2: a rollback past state the old version cannot read is blocked, and a restore of the snapshot is the only way back", () =>
   withPluginFixture(async (fixture, store) => {
     const first = await installFirst(fixture, store);
     await writeState(fixture, first.installId, {
@@ -326,7 +327,7 @@ Deno.test("AC2: a rollback past state the old version cannot read is blocked, an
     );
   }));
 
-Deno.test("a rollback with state the old version can read needs no restore", () =>
+test("a rollback with state the old version can read needs no restore", () =>
   withPluginFixture(async (fixture, store) => {
     const first = await installFirst(fixture, store);
     await writeState(fixture, first.installId, {
@@ -354,7 +355,7 @@ Deno.test("a rollback with state the old version can read needs no restore", () 
     assertEquals((await stateRows(fixture, first.installId)).length, 1);
   }));
 
-Deno.test("a restore is only for the version the snapshot was taken from", () =>
+test("a restore is only for the version the snapshot was taken from", () =>
   withPluginFixture(async (fixture, store) => {
     const first = await installFirst(fixture, store);
     const second = await publishVersion(
@@ -402,7 +403,7 @@ Deno.test("a restore is only for the version the snapshot was taken from", () =>
     );
   }));
 
-Deno.test("AC3: a state write racing a move lands whole, and the snapshot holds exactly what was there when the install left", () =>
+test("AC3: a state write racing a move lands whole, and the snapshot holds exactly what was there when the install left", () =>
   withPluginFixture(async (fixture, store) => {
     const first = await installFirst(fixture, store);
     const second = await publishVersion(
@@ -435,7 +436,7 @@ Deno.test("AC3: a state write racing a move lands whole, and the snapshot holds 
     assertEquals(snapshot.rows.length, snapshot.rowCount);
   }));
 
-Deno.test("AC3: a restore racing a state write leaves one whole outcome, never a mix", () =>
+test("AC3: a restore racing a state write leaves one whole outcome, never a mix", () =>
   withPluginFixture(async (fixture, store) => {
     const first = await installFirst(fixture, store);
     await writeState(fixture, first.installId, {
@@ -494,7 +495,7 @@ Deno.test("AC3: a restore racing a state write leaves one whole outcome, never a
     assertEquals(snapshot.fromVersionId, second.versionId);
   }));
 
-Deno.test("an uninstall keeps the install, its state and its snapshot, and removes the authority", () =>
+test("an uninstall keeps the install, its state and its snapshot, and removes the authority", () =>
   withPluginFixture(async (fixture, store) => {
     const first = await installFirst(fixture, store);
     await writeState(fixture, first.installId, {
@@ -541,7 +542,7 @@ Deno.test("an uninstall keeps the install, its state and its snapshot, and remov
     assertEquals((await read.json()).status, "uninstalled");
   }));
 
-Deno.test("a list says, for each install on the page, its own copy and its own unreadable versions", () =>
+test("a list says, for each install on the page, its own copy and its own unreadable versions", () =>
   withPluginFixture(async (fixture, store) => {
     const moved = await installFirst(fixture, store);
     await writeState(fixture, moved.installId, {
@@ -594,7 +595,7 @@ Deno.test("a list says, for each install on the page, its own copy and its own u
     assertEquals(byId.get(other.installId)?.cannotReadVersionIds, []);
   }));
 
-Deno.test("a key a restore deleted and the plugin wrote again cannot take a number a stale writer holds", () =>
+test("a key a restore deleted and the plugin wrote again cannot take a number a stale writer holds", () =>
   withPluginFixture(async (fixture, store) => {
     const first = await installFirst(fixture, store);
     const second = await publishVersion(
@@ -649,7 +650,7 @@ Deno.test("a key a restore deleted and the plugin wrote again cannot take a numb
     await stale.body?.cancel();
   }));
 
-Deno.test("a restore after a restore that emptied the state issues numbers above every one issued before", () =>
+test("a restore after a restore that emptied the state issues numbers above every one issued before", () =>
   withPluginFixture(async (fixture, store) => {
     const first = await installFirst(fixture, store);
     const second = await publishVersion(

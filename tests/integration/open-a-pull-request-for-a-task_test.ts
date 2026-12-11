@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import { call, orgHeader } from "../helpers/account-settings.ts";
 import {
   enabledConnection,
@@ -10,7 +11,7 @@ import {
 } from "../helpers/github-intake/seed.ts";
 import { pinTaskToStartBranch } from "../helpers/start-branch-pin.ts";
 
-Deno.test("a task opens a pull request from a pushed branch and registers it, once per branch", async () => {
+test("a task opens a pull request from a pushed branch and registers it, once per branch", async () => {
   const fixture = await openGitHubAppFixture();
   let seed: Awaited<ReturnType<typeof seedTaskAndRepository>> | undefined;
   try {
@@ -84,7 +85,7 @@ Deno.test("a task opens a pull request from a pushed branch and registers it, on
   }
 });
 
-Deno.test("a task cannot open a pull request when the App's token cannot write pull requests", async () => {
+test("a task cannot open a pull request when the App's token cannot write pull requests", async () => {
   const fixture = await openGitHubAppFixture();
   let seed: Awaited<ReturnType<typeof seedTaskAndRepository>> | undefined;
   try {
@@ -127,7 +128,7 @@ Deno.test("a task cannot open a pull request when the App's token cannot write p
   }
 });
 
-Deno.test("any branch name git accepts opens a pull request; a bad name or title is refused before GitHub", async () => {
+test("any branch name git accepts opens a pull request; a bad name or title is refused before GitHub", async () => {
   const fixture = await openGitHubAppFixture();
   let seed: Awaited<ReturnType<typeof seedTaskAndRepository>> | undefined;
   try {
@@ -185,7 +186,7 @@ Deno.test("any branch name git accepts opens a pull request; a bad name or title
   }
 });
 
-Deno.test("a task pinned to a start branch opens its pull request against that branch and lists it as the target", async () => {
+test("a task pinned to a start branch opens its pull request against that branch and lists it as the target", async () => {
   const fixture = await openGitHubAppFixture();
   let seed: Awaited<ReturnType<typeof seedTaskAndRepository>> | undefined;
   try {

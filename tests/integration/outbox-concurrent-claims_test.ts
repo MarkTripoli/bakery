@@ -1,11 +1,12 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import { claimOutboxRows } from "../../apps/server/src/platform/outbox-claim.ts";
 import {
   enqueueOutboxEvent,
   openOutboxTestFixture,
 } from "../helpers/outbox-fixture.ts";
 
-Deno.test("concurrent outbox claims return disjoint bounded rows", async () => {
+test("concurrent outbox claims return disjoint bounded rows", async () => {
   const fixture = await openOutboxTestFixture();
   const { owner, appPg, organizationId } = fixture;
   try {

@@ -2,7 +2,8 @@
 // in the command (enroll, inspect, register with the link code, which mints
 // the worker's own credential) and the code a terminal prints for an Admin
 // (create, look up, approve or decline, poll, register).
-import { assert, assertEquals, assertMatch } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals, assertMatch } from "../helpers/assert.ts";
 import { authTestOrigin } from "../helpers/auth.ts";
 import type { DesktopFixture } from "../helpers/desktop-sign-in.ts";
 import {
@@ -132,7 +133,7 @@ async function problem(response: Response) {
 
 const CODE = /^[2-9A-HJKMNP-Z]{4}-[2-9A-HJKMNP-Z]{4}$/;
 
-Deno.test("a link code in the command adds one machine and mints its own credential", () =>
+test("a link code in the command adds one machine and mints its own credential", () =>
   withWorkerFixture(async (fixture) => {
     await clearLinkRateLimits(fixture);
     const enrollment = await enrollForLink(fixture);
@@ -240,7 +241,7 @@ Deno.test("a link code in the command adds one machine and mints its own credent
     ]);
   }));
 
-Deno.test("an enroll retry replays the same link code", () =>
+test("an enroll retry replays the same link code", () =>
   withWorkerFixture(async (fixture) => {
     const key = crypto.randomUUID();
     const body = {
@@ -261,7 +262,7 @@ Deno.test("an enroll retry replays the same link code", () =>
     assertEquals(a.command, b.command);
   }));
 
-Deno.test("a machine with no code is approved in the browser, then links", () =>
+test("a machine with no code is approved in the browser, then links", () =>
   withWorkerFixture(async (fixture) => {
     await clearLinkRateLimits(fixture);
     const request = await createRequest(fixture);
@@ -353,7 +354,7 @@ Deno.test("a machine with no code is approved in the browser, then links", () =>
     ]);
   }));
 
-Deno.test("a poll that waits for the approval to commit still hands out the link code", () =>
+test("a poll that waits for the approval to commit still hands out the link code", () =>
   withWorkerFixture(async (fixture) => {
     await clearLinkRateLimits(fixture);
     const request = await createRequest(fixture);
@@ -406,7 +407,7 @@ Deno.test("a poll that waits for the approval to commit still hands out the link
     assertMatch(answer.linkCode, CODE);
   }));
 
-Deno.test("a computer on an unsupported system cannot be approved, only declined", () =>
+test("a computer on an unsupported system cannot be approved, only declined", () =>
   withWorkerFixture(async (fixture) => {
     await clearLinkRateLimits(fixture);
     const response = await publicPost(fixture, "/v1/worker/link-requests", {
@@ -444,7 +445,7 @@ Deno.test("a computer on an unsupported system cannot be approved, only declined
     assertEquals(declined.status, 200, await declined.clone().text());
   }));
 
-Deno.test("a declined machine stops and can no longer be approved", () =>
+test("a declined machine stops and can no longer be approved", () =>
   withWorkerFixture(async (fixture) => {
     await clearLinkRateLimits(fixture);
     const request = await createRequest(fixture);
@@ -471,7 +472,7 @@ Deno.test("a declined machine stops and can no longer be approved", () =>
     assertEquals((await problem(approve)).reason, "declined");
   }));
 
-Deno.test("set up again returns the same one command for the machine", () =>
+test("set up again returns the same one command for the machine", () =>
   withWorkerFixture(async (fixture) => {
     await clearLinkRateLimits(fixture);
     const enrollment = await enrollForLink(fixture, {
@@ -522,7 +523,7 @@ Deno.test("set up again returns the same one command for the machine", () =>
     assertEquals((await again.json()).status, "updated");
   }));
 
-Deno.test("a Claude machine enrolled before the tool gateway still registers and repairs with it", () =>
+test("a Claude machine enrolled before the tool gateway still registers and repairs with it", () =>
   withWorkerFixture(async (fixture) => {
     await clearLinkRateLimits(fixture);
     const enrollment = await enrollForLink(fixture, {
@@ -580,7 +581,7 @@ Deno.test("a Claude machine enrolled before the tool gateway still registers and
     fixture.workerHostIds.push((await registered.json()).workerHostId);
   }));
 
-Deno.test("a machine enrolled without Claude cannot claim the tool gateway", () =>
+test("a machine enrolled without Claude cannot claim the tool gateway", () =>
   withWorkerFixture(async (fixture) => {
     await clearLinkRateLimits(fixture);
     const enrollment = await enrollForLink(fixture, {
@@ -597,7 +598,7 @@ Deno.test("a machine enrolled without Claude cannot claim the tool gateway", () 
     assertEquals((await problem(refused)).code, "UNPROCESSABLE");
   }));
 
-Deno.test("the Bakery origin serves the link command as an npm tarball", () =>
+test("the Bakery origin serves the link command as an npm tarball", () =>
   withWorkerFixture(async (fixture) => {
     const response = await fixture.app.fetch(
       new Request(`${authTestOrigin}/v1/worker/link.tgz`),

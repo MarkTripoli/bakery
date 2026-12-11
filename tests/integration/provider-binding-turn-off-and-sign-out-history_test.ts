@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import { permittedAccountPlacement } from "../../packages/persistence/src/model-key-coverage.ts";
 import {
   bindingAction,
@@ -57,7 +58,7 @@ async function rowOf(
   return page.items.find((item) => item.id === bindingId);
 }
 
-Deno.test("turning a sign-in off and on records who and when, and work cannot be placed on it while off", () =>
+test("turning a sign-in off and on records who and when, and work cannot be placed on it while off", () =>
   withWorkerFixture((fixture) =>
     withMember(fixture, "Dee Turnoff", "developer", async (developer) => {
       const machine = await linkedMachine(fixture, "turnoff box");
@@ -138,7 +139,7 @@ Deno.test("turning a sign-in off and on records who and when, and work cannot be
     })
   ));
 
-Deno.test("a sign-out records who signed it out and when, for an Admin and for the owner", () =>
+test("a sign-out records who signed it out and when, for an Admin and for the owner", () =>
   withWorkerFixture((fixture) =>
     withMember(fixture, "Eve Signout", "developer", async (developer) => {
       const machine = await linkedMachine(fixture, "signout box");
@@ -177,7 +178,7 @@ Deno.test("a sign-out records who signed it out and when, for an Admin and for t
     })
   ));
 
-Deno.test("an old sign-out is not shown once the sign-in is back and a later check fails", () =>
+test("an old sign-out is not shown once the sign-in is back and a later check fails", () =>
   withWorkerFixture(async (fixture) => {
     const machine = await linkedMachine(fixture, "resign box");
     const placement = await signIn(fixture, machine, "resign@example.test");
