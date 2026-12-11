@@ -7,6 +7,7 @@ import {
   type Options,
   uuid,
 } from "./helpers/library-fixture.ts";
+import { openDraftHistory } from "./helpers/workflow-dock.ts";
 import { registerPageHealth } from "./helpers/page-health.ts";
 import { still } from "./helpers/stills.ts";
 import { goOffline } from "./helpers/go-offline.ts";
@@ -82,10 +83,7 @@ async function open(
 
 const panel = (page: Page) => page.locator("#editor-draft-history");
 const history = {
-  click: async (page: Page) => {
-    await page.getByRole("button", { name: "More", exact: true }).click();
-    await page.getByRole("button", { name: "History", exact: true }).click();
-  },
+  click: openDraftHistory,
 };
 
 test("on a phone History opens as a bottom sheet across the full width", async ({ page }) => {

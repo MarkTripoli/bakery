@@ -1,5 +1,6 @@
 import { expect, type Page, test } from "@playwright/test";
 import { definition, libraryFixture, uuid } from "./helpers/library-fixture.ts";
+import { openDraftHistory } from "./helpers/workflow-dock.ts";
 import { registerPageHealth } from "./helpers/page-health.ts";
 import { windowStill } from "./helpers/stills.ts";
 
@@ -166,8 +167,7 @@ test("a member reads a step's rows without edit controls", async ({ page }) => {
 
 test("history opens in the same place, straight away on a phone", async ({ page }) => {
   await open(page, isPhone(page) ? null : { width: 1440, height: 900 });
-  await page.getByRole("button", { name: "More", exact: true }).click();
-  await page.getByRole("button", { name: "History", exact: true }).click();
+  await openDraftHistory(page);
   if (isPhone(page)) {
     await expect(page.getByRole("dialog", { name: "Draft history" }))
       .toBeVisible();

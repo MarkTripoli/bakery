@@ -47,6 +47,7 @@ export type VersionRow = {
   /** The workflow's agent bindings by action. */
   agents?: Record<string, string>;
   createdAt?: string;
+  createdBy?: string;
   origin?: {
     kind: "person" | "definition_proposal" | "edit_proposal";
     proposalId: string | null;
@@ -218,7 +219,7 @@ const versionBody = (row: VersionRow) => ({
     ? digestOf(row.steps)
     : String(row.revision).padStart(2, "0").repeat(32),
   status: row.status,
-  createdBy: uuid(1),
+  createdBy: row.createdBy ?? uuid(1),
   createdAt: row.createdAt ?? "2026-02-0" + Math.min(row.revision, 9) +
       "T10:00:00.000Z",
   updatedAt: STAMP,
