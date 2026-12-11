@@ -281,6 +281,47 @@ test("an upload pauses offline and finishes by itself (#446)", async ({ page }) 
   expect(server.seen.parts).toEqual([1, 2, 2, 3]);
 });
 
+test("dragging files over the list says where they will go", async ({ page }) => {
+  await uploadServer(page, writable());
+  await page.goto(FOLDER);
+  await expect(page.getByRole("link", { name: "demo.webm" })).toBeVisible();
+  const dataTransfer = await page.evaluateHandle(() => {
+    const transfer = new DataTransfer();
+    transfer.items.add(new File(["dropped"], "dropped.txt"));
+    return transfer;
+  });
+  const area = page.getByTestId("file-drop-area");
+  await area.dispatchEvent("dragover", { dataTransfer });
+  await expect(
+    page.getByRole("status").filter({
+      hasText: "Drop to upload to web-app",
+    }),
+  ).toBeVisible();
+  await area.dispatchEvent("dragleave");
+  await expect(page.getByText("Drop to upload to web-app")).toHaveCount(0);
+});
+
+test("a file pasted on the page uploads into the folder", async ({ page }) => {
+  const server = await uploadServer(page, writable());
+  await page.goto(FOLDER);
+  await expect(page.getByRole("link", { name: "demo.webm" })).toBeVisible();
+  await page.evaluate(() => {
+    const transfer = new DataTransfer();
+    transfer.items.add(new File(["pasted"], "pasted.txt"));
+    document.body.dispatchEvent(
+      new ClipboardEvent("paste", {
+        bubbles: true,
+        cancelable: true,
+        clipboardData: transfer,
+      }),
+    );
+  });
+  await expect(page.getByRole("link", { name: "pasted.txt" })).toBeVisible();
+  expect(server.seen.saves).toEqual([
+    { path: "/projects/web-app/pasted.txt", ifMatch: undefined },
+  ]);
+});
+
 test("files dropped on the list upload into the folder (#446)", async ({ page }) => {
   const server = await uploadServer(page, writable());
   await page.goto(FOLDER);

@@ -636,7 +636,7 @@ export async function listStorageRoots(
     above: [],
     rows: found.rows,
   });
-  const items = [];
+  const shown = [];
   for (const key of keys) {
     const row = byKey.get(key);
     if (!row) continue;
@@ -648,12 +648,26 @@ export async function listStorageRoots(
       reader.isAdmin,
     );
     if (!visible) continue;
-    const path = key === "user:" + principalId
-      ? "/users/" + row.name
-      : "/" + row.name;
-    items.push(listed(row, path, takingFiles));
+    shown.push({
+      row,
+      path: key === "user:" + principalId
+        ? "/users/" + row.name
+        : "/" + row.name,
+    });
   }
-  return { items, nextCursor: null };
+  const totals = context.agentSession === undefined
+    ? await totalsOfFolders(
+      tx,
+      organizationId,
+      shown.filter(({ row }) => row.kind === "folder").map(({ row }) => row.id),
+    )
+    : new Map<string, FolderTotal>();
+  return {
+    items: shown.map(({ row, path }) =>
+      listed(row, path, takingFiles, new Map(), totals)
+    ),
+    nextCursor: null,
+  };
 }
 
 export type FolderSort = "name" | "size" | "modified";

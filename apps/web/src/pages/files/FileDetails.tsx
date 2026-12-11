@@ -41,7 +41,6 @@ export function FileDetails(
     onClose,
     revision,
     onRevision,
-    phone,
     backLabel,
     pager,
     onNewVersion,
@@ -52,8 +51,6 @@ export function FileDetails(
     readonly uploadRows?: ReactNode;
     readonly file: StorageFolderItem;
     readonly location: string;
-    /** On a phone the file is a page of its own, with a back link. */
-    readonly phone: boolean;
     readonly backLabel: string;
     readonly tab: FileTab;
     readonly onTab: (tab: FileTab) => void;
@@ -646,13 +643,8 @@ export function FileDetails(
     <UI.Stack
       gap="standard"
       data-testid="file-details"
-      onKeyDown={(event) => {
-        if (event.key === "Escape" && !event.defaultPrevented && !phone) {
-          onClose();
-        }
-      }}
     >
-      {phone
+      {onPhone
         ? (
           <UI.Link
             href="#back"
@@ -698,19 +690,6 @@ export function FileDetails(
                 </UI.IconButton>
               </UI.Inline>
             )}
-          {phone ? null : (
-            <UI.Tooltip
-              variant="label"
-              content={translate("files.details.close")}
-            >
-              <UI.IconButton
-                label={translate("files.details.close")}
-                onClick={onClose}
-              >
-                <UI.IconGlyph name="close" size="small" />
-              </UI.IconButton>
-            </UI.Tooltip>
-          )}
         </UI.Inline>
       </UI.Inline>
       {shown !== null

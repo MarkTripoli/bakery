@@ -649,6 +649,11 @@
     grid-template-columns: minmax(var(--space-0), 1fr);
   }
 }
+@media (min-width: 1280px) {
+  .ui-preset-tiles[data-columns="four"] {
+    grid-template-columns: repeat(4, minmax(var(--space-0), 1fr));
+  }
+}
 .ui-preset-tiles__item {
   display: flex;
   min-inline-size: 0;
@@ -673,6 +678,14 @@
 }
 .ui-preset-tiles__tile:hover {
   background-color: var(--raised);
+}
+.ui-preset-tiles__tile[aria-current="true"] {
+  background-color: var(--raised);
+  border-color: var(--ring);
+}
+.ui-preset-tiles__meta {
+  color: var(--muted-foreground);
+  font: var(--text-small);
 }
 .ui-preset-tiles__tile:focus-visible {
   outline: var(--focus-width) solid var(--accent);

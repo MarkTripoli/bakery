@@ -50,3 +50,33 @@ export const Contract: StoryObj = {
     </nav>
   ),
 };
+
+export const Folders: StoryObj = {
+  render: () => (
+    <nav aria-label="Folders">
+      <PresetTiles
+        aria-label="Folders"
+        columns="four"
+        tiles={[
+          {
+            id: "projects",
+            current: true,
+            description: "Each project's documents and run outputs",
+            href: "#projects",
+            icon: <IconGlyph name="folder" />,
+            meta: "12 files · 4.2 MB · Updated 2 hours ago",
+            title: "Projects",
+          },
+          {
+            id: "shared",
+            description: "Files for the whole organization",
+            href: "#shared",
+            icon: <IconGlyph name="folder" />,
+            meta: "3 files · 120 KB · Updated yesterday",
+            title: "Shared",
+          },
+        ]}
+      />
+    </nav>
+  ),
+};

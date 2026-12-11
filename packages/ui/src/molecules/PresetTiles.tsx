@@ -14,6 +14,8 @@ export type PresetTile =
     description?: ReactNode;
     icon?: ReactNode;
     flag?: ReactNode;
+    meta?: ReactNode;
+    current?: boolean;
   };
 
 export type PresetTilesProps =
@@ -22,19 +24,29 @@ export type PresetTilesProps =
   >
   & {
     tiles: readonly PresetTile[];
+    columns?: "two" | "four";
   };
-export function PresetTiles({ tiles, ...props }: PresetTilesProps) {
+export function PresetTiles(
+  { tiles, columns = "two", ...props }: PresetTilesProps,
+) {
   return (
     <ul
       className="ui-preset-tiles"
       {...props}
       data-state="default"
       data-ui-component="presetTiles"
+      data-columns={columns}
       data-variant="grid"
     >
-      {tiles.map(({ id, title, description, icon, flag, ...link }) => (
+      {tiles.map((
+        { id, title, description, icon, flag, meta, current, ...link },
+      ) => (
         <li className="ui-preset-tiles__item" key={id}>
-          <a className="ui-preset-tiles__tile" {...link}>
+          <a
+            className="ui-preset-tiles__tile"
+            aria-current={current ? "true" : undefined}
+            {...link}
+          >
             {icon
               ? (
                 <span aria-hidden="true" className="ui-preset-tiles__icon">
@@ -49,6 +61,9 @@ export function PresetTiles({ tiles, ...props }: PresetTilesProps) {
                   {description}
                 </span>
               )
+              : null}
+            {meta
+              ? <span className="ui-preset-tiles__meta">{meta}</span>
               : null}
             {flag
               ? <span className="ui-preset-tiles__flag">{flag}</span>
