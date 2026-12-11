@@ -3608,7 +3608,7 @@
     min-block-size: var(--target-coarse);
   }
 }
-.ui-menu button[data-tone="danger"] {
+.ui-menu button[data-tone="danger"]:not(:disabled) {
   color: var(--destructive);
 }
 
