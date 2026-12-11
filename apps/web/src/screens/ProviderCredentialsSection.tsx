@@ -63,7 +63,6 @@ export type ProviderCredentialsSectionProps = {
   readonly status: ProviderCredentialsStatus;
   /** Where the provider's OAuth application is created, if it has a page for it. */
   readonly guideUrl?: string;
-  readonly connectAvailable?: boolean;
   readonly signingSecret?: boolean;
   readonly failure?: ProviderCredentialsFailure;
   readonly onChange: (
@@ -101,7 +100,6 @@ export function ProviderCredentialsSection(
     values,
     status,
     guideUrl,
-    connectAvailable,
     signingSecret,
     failure = NO_PROVIDER_CREDENTIALS_FAILURE,
     onChange,
@@ -189,13 +187,6 @@ export function ProviderCredentialsSection(
             </UI.Inline>
           }
         />
-        {connectAvailable === false
-          ? (
-            <UI.Text variant="muted">
-              {translate(`integrations.${provider}.soon` as MessageKey)}
-            </UI.Text>
-          )
-          : null}
         {view === "loading"
           ? (
             <LoadingArea>

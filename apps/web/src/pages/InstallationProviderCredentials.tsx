@@ -22,10 +22,9 @@ import {
  * as typed until the save succeeds.
  */
 export function InstallationProviderCredentials(
-  { provider, guideUrl, connectAvailable, signingSecret }: {
+  { provider, guideUrl, signingSecret }: {
     provider: string;
     guideUrl?: string;
-    connectAvailable?: boolean;
     signingSecret?: boolean;
   },
 ) {
@@ -115,7 +114,6 @@ export function InstallationProviderCredentials(
   useArrivalScroll(provider, view === "ready");
   return (
     <ProviderCredentialsSection
-      connectAvailable={connectAvailable}
       guideUrl={guideUrl}
       onChange={(field, value) =>
         setValues((current) => ({ ...current, [field]: value }))}

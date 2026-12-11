@@ -245,7 +245,7 @@ export function InstallationAlertsScreen(
           {translate(`${A}channels.column.action`)}
         </UI.VisuallyHidden>
       ),
-      width: "100px",
+      width: "104px",
       cell: (channel) => (
         <UI.Button
           onClick={() => props.onOpenChannel(channel)}

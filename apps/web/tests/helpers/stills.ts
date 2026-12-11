@@ -93,8 +93,9 @@ export async function still(
   const directory = process.env.BAKERY_EVIDENCE_DIR ??
     process.env.BAKERY_STILLS_DIR;
   if (directory === undefined || directory === "") return;
-  const width = page.viewportSize()?.width ?? 1280;
-  const phone = width <= 743;
+  const measured = page.viewportSize()?.width ?? 1280;
+  const phone = measured <= 743;
+  const width = phone ? measured : Math.max(measured, 1440);
   // A card can be taller than a window-high pane that scrolls it, so a target
   // gets a window tall enough for the longest card.
   const windowed = !phone && process.env.BAKERY_STILLS_WINDOW === "1";

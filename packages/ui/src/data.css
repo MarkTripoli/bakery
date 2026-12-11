@@ -2427,6 +2427,17 @@
   .ui-data-table--ruled[data-inset="edge"] td {
     block-size: auto;
   }
+  .ui-settings-content[data-page="installation-alerts"]
+    .ui-data-table--ruled[data-inset="edge"]
+    tr {
+    padding-inline: var(--space-6);
+  }
+  .ui-settings-content[data-page="installation-alerts"]
+    .ui-data-table--ruled[data-inset="edge"]
+    td {
+    border: var(--border-none);
+    padding: var(--space-1) var(--space-0);
+  }
 }
 .ui-cell-stack {
   align-items: center;
@@ -3463,6 +3474,8 @@
   .ui-settings-content[data-page="installation-alert-channel"]
     .ui-inline[data-form-actions],
   .ui-settings-content[data-page="installation-alert-rule"]
+    .ui-inline[data-form-actions],
+  .ui-settings-content[data-page="installation-sandbox-provider"]
     .ui-inline[data-form-actions] {
     align-items: stretch;
     flex-direction: column;
@@ -3475,6 +3488,9 @@
     > .ui-button,
   .ui-settings-content[data-page="installation-alert-rule"]
     .ui-inline
+    > .ui-button,
+  .ui-settings-content[data-page="installation-sandbox-provider"]
+    .ui-inline[data-form-actions]
     > .ui-button {
     inline-size: 100%;
   }
