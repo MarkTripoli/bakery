@@ -136,7 +136,7 @@ export function SimulatorReady(
               {message("ready.stalled")}
             </UI.InlineNotice>
           )
-          : input.failed
+          : input.failed && !stopping
           ? (
             <UI.InlineNotice role="alert" tone="error">
               {message("ready.inputFailed")}

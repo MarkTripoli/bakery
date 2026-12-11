@@ -5344,6 +5344,7 @@ test("Simulator says the screen stopped updating, turns input off and asks for a
 async function liveSimulator(
   page: Page,
   options: {
+    holdStop?: Promise<void>;
     inputStatus?: number;
     screenAnswers?: () => boolean;
   } = {},
@@ -5422,6 +5423,22 @@ test("Simulator ignores a click on the bezel and says when an input did not reac
     "Bakery could not send that to the device. Try again.",
   );
   await windowStill(page, "task-simulator-input-failed");
+});
+
+test("Simulator drops the failed input notice once Stop is pressed", async ({ page }) => {
+  let release!: () => void;
+  const holdStop = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const { panel } = await liveSimulator(page, { holdStop, inputStatus: 409 });
+  const notice = panel.getByText("Bakery could not send that to the device");
+  await panel.getByRole("button", { name: "Back" }).click();
+  await expect(notice).toBeVisible();
+  await panel.getByRole("button", { name: "Stop" }).click();
+  await expect(panel.getByRole("status").filter({ hasText: "Stopping" }))
+    .toBeVisible();
+  await expect(notice).toHaveCount(0);
+  release();
 });
 
 test("Simulator keeps the phone the same size when a notice replaces the hint", async ({ page }) => {
