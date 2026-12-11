@@ -1,6 +1,6 @@
 import * as UI from "@bakery/ui";
+import { useNavigate } from "@tanstack/react-router";
 import { TWO_FACTOR_SETTINGS_PATH } from "../app/auth-paths.ts";
-import { RouterLink } from "../app/router-link.tsx";
 import type { TwoFactorFailure } from "../app/two-factor-failures.ts";
 import { formatWait } from "../app/retry-wait.ts";
 import { TwoFactorSteps } from "./two-factor-steps.tsx";
@@ -63,6 +63,7 @@ export function BackupCodesScreen(
   }: BackupCodesScreenProps,
 ) {
   const { locale, translate } = useI18n();
+  const navigate = useNavigate();
   const notice = failure?.kind === "notice"
     ? (
       <UI.InlineNotice tone="error">
@@ -152,9 +153,14 @@ export function BackupCodesScreen(
                         : "auth.settings.backupCodes.generateNewCodes",
                     )}
                   </UI.Button>
-                  <RouterLink to={TWO_FACTOR_SETTINGS_PATH} variant="quiet">
+                  <UI.Button
+                    onClick={() =>
+                      void navigate({ to: TWO_FACTOR_SETTINGS_PATH })}
+                    type="button"
+                    variant="quiet"
+                  >
                     {translate("auth.settings.backupCodes.cancel")}
-                  </RouterLink>
+                  </UI.Button>
                 </UI.Inline>
               </UI.Stack>
             </form>

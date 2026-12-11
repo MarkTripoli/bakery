@@ -1,6 +1,6 @@
 import * as UI from "@bakery/ui";
+import { useNavigate } from "@tanstack/react-router";
 import { TWO_FACTOR_SETTINGS_PATH } from "../app/auth-paths.ts";
-import { RouterLink } from "../app/router-link.tsx";
 import type { TwoFactorFailure } from "../app/two-factor-failures.ts";
 import { formatWait } from "../app/retry-wait.ts";
 import { useI18n } from "../i18n/I18nProvider.tsx";
@@ -43,6 +43,7 @@ export function TotpDisableScreen(
   }: TotpDisableScreenProps,
 ) {
   const { locale, translate } = useI18n();
+  const navigate = useNavigate();
 
   if (state === "disabled") {
     return (
@@ -163,9 +164,14 @@ export function TotpDisableScreen(
                       : "auth.twoFactor.disableTitle",
                   )}
                 </UI.Button>
-                <RouterLink to={TWO_FACTOR_SETTINGS_PATH} variant="quiet">
+                <UI.Button
+                  onClick={() =>
+                    void navigate({ to: TWO_FACTOR_SETTINGS_PATH })}
+                  type="button"
+                  variant="quiet"
+                >
                   {translate("auth.settings.twoFactor.disable.cancel")}
-                </RouterLink>
+                </UI.Button>
               </UI.Inline>
             </UI.Stack>
           </form>

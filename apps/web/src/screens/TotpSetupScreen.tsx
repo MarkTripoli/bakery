@@ -1,10 +1,10 @@
 import { useMemo } from "react";
 import * as UI from "@bakery/ui";
+import { useNavigate } from "@tanstack/react-router";
 import {
   SECURITY_SETTINGS_PATH,
   TWO_FACTOR_SETTINGS_PATH,
 } from "../app/auth-paths.ts";
-import { RouterLink } from "../app/router-link.tsx";
 import { totpQrModules, totpSetupKey } from "../app/totp-enrolment.ts";
 import type { TwoFactorFailure } from "../app/two-factor-failures.ts";
 import { formatWait } from "../app/retry-wait.ts";
@@ -61,6 +61,7 @@ export function TotpSetupScreen(
   }: TotpSetupScreenProps,
 ) {
   const { locale, translate } = useI18n();
+  const navigate = useNavigate();
   // The enrolment URI is fixed for the whole scan step; encode it once, not
   // on every keystroke in the code field.
   const totpUri = step.kind === "scan" ? step.totpUri : null;
@@ -99,9 +100,13 @@ export function TotpSetupScreen(
             <UI.Button onClick={onRestart}>
               {translate("auth.settings.twoFactor.setup.restartSetup")}
             </UI.Button>
-            <RouterLink to={SECURITY_SETTINGS_PATH} variant="quiet">
+            <UI.Button
+              onClick={() => void navigate({ to: SECURITY_SETTINGS_PATH })}
+              type="button"
+              variant="quiet"
+            >
               {translate("auth.settings.twoFactor.setup.backToSecurity")}
-            </RouterLink>
+            </UI.Button>
           </UI.Stack>
         </UI.Panel>
       </UI.SettingsContent>
@@ -161,9 +166,14 @@ export function TotpSetupScreen(
                         : "auth.settings.twoFactor.setup.continue",
                     )}
                   </UI.Button>
-                  <RouterLink to={TWO_FACTOR_SETTINGS_PATH} variant="quiet">
+                  <UI.Button
+                    onClick={() =>
+                      void navigate({ to: TWO_FACTOR_SETTINGS_PATH })}
+                    type="button"
+                    variant="quiet"
+                  >
                     {translate("auth.settings.twoFactor.setup.cancel")}
-                  </RouterLink>
+                  </UI.Button>
                 </UI.Inline>
               </UI.Stack>
             </form>
@@ -246,9 +256,14 @@ export function TotpSetupScreen(
                       : "auth.settings.twoFactor.setup.verifyAndTurnOn",
                   )}
                 </UI.Button>
-                <RouterLink to={TWO_FACTOR_SETTINGS_PATH} variant="quiet">
+                <UI.Button
+                  onClick={() =>
+                    void navigate({ to: TWO_FACTOR_SETTINGS_PATH })}
+                  type="button"
+                  variant="quiet"
+                >
                   {translate("auth.settings.twoFactor.setup.cancelSetup")}
-                </RouterLink>
+                </UI.Button>
               </UI.Inline>
             </UI.Stack>
           </form>

@@ -1,4 +1,5 @@
 import * as UI from "@bakery/ui";
+import { useNavigate } from "@tanstack/react-router";
 import { PASSWORD_POLICY } from "@bakery/contracts/auth-provider-client";
 import {
   SECURITY_SETTINGS_PATH,
@@ -65,6 +66,7 @@ export function ChangePasswordScreen(
   }: ChangePasswordScreenProps,
 ) {
   const { locale, translate } = useI18n();
+  const navigate = useNavigate();
   const rule = {
     minLength: PASSWORD_POLICY.minLength,
     maxLength: PASSWORD_POLICY.maxLength,
@@ -216,9 +218,14 @@ export function ChangePasswordScreen(
                           : "settings.password.save",
                       )}
                     </UI.Button>
-                    <RouterLink to={SECURITY_SETTINGS_PATH} variant="quiet">
+                    <UI.Button
+                      onClick={() =>
+                        void navigate({ to: SECURITY_SETTINGS_PATH })}
+                      type="button"
+                      variant="quiet"
+                    >
                       {translate("settings.password.cancel")}
-                    </RouterLink>
+                    </UI.Button>
                   </UI.Inline>
                 </UI.Stack>
               </form>
