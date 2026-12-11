@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import type { ActionRegistry } from "../../packages/contracts/src/action-registry.ts";
 import {
   catalogActions,
@@ -51,7 +52,7 @@ function assertDescribed(schema: JsonSchema, path: string): void {
   if (schema.items) assertDescribed(schema.items, `${path}[]`);
 }
 
-Deno.test("connected-client actions are implemented, cataloged and not exposed as MCP tools", () => {
+test("connected-client actions are implemented, cataloged and not exposed as MCP tools", () => {
   const byAction = new Map(
     catalogActions.map((entry) => [entry.action, entry]),
   );
@@ -84,7 +85,7 @@ Deno.test("connected-client actions are implemented, cataloged and not exposed a
   );
 });
 
-Deno.test("connected-client schemas are fully described and shaped as designed", () => {
+test("connected-client schemas are fully described and shaped as designed", () => {
   for (
     const name of [
       "ConnectedClient",
@@ -121,7 +122,7 @@ Deno.test("connected-client schemas are fully described and shaped as designed",
   );
 });
 
-Deno.test("the scope decision is the intersection of token and live consent scopes", () => {
+test("the scope decision is the intersection of token and live consent scopes", () => {
   for (const tool of Object.values(McpTool)) {
     assertEquals(MCP_TOOL_SCOPE[tool], ["bakery:read"]);
   }
@@ -165,7 +166,7 @@ Deno.test("the scope decision is the intersection of token and live consent scop
   assertEquals(effectiveMcpScopes(["openid"], ["bakery:admin"]), []);
 });
 
-Deno.test("resource and issuer identifiers and the protected-resource document are derived from the public origin", () => {
+test("resource and issuer identifiers and the protected-resource document are derived from the public origin", () => {
   assertEquals(mcpResourceUrl(`${ORIGIN}/`), `${ORIGIN}/mcp`);
   assertEquals(oauthIssuerUrl(`${ORIGIN}/`), `${ORIGIN}/api/auth`);
   assertEquals(
@@ -254,7 +255,7 @@ async function guarded(
   });
 }
 
-Deno.test("the guard checks in the planned order and stops at the first failure", async () => {
+test("the guard checks in the planned order and stops at the first failure", async () => {
   // Bearer only: nothing is verified or read without a credential.
   for (
     const request of [
@@ -399,7 +400,7 @@ Deno.test("the guard checks in the planned order and stops at the first failure"
   assertEquals(result.scopes, ["bakery:read", "bakery:operate"]);
 });
 
-Deno.test("tools run through the operation registry for the grant's organization", async () => {
+test("tools run through the operation registry for the grant's organization", async () => {
   const executed: {
     name: string;
     headers: string | null;
@@ -450,7 +451,7 @@ Deno.test("tools run through the operation registry for the grant's organization
   ]);
 });
 
-Deno.test("the endpoint lists only permitted tools, challenges before dispatch and never runs a refused tool", async () => {
+test("the endpoint lists only permitted tools, challenges before dispatch and never runs a refused tool", async () => {
   const ran: string[] = [];
   const build = (consentScopes: string[]) =>
     createMcpRoutes({
@@ -547,7 +548,7 @@ function unendingBody(): ReadableStream<Uint8Array> {
   });
 }
 
-Deno.test("the endpoint reads a request only up to its limit", async () => {
+test("the endpoint reads a request only up to its limit", async () => {
   const app = createMcpRoutes({
     allowedOrigins: [ORIGIN],
     guard: {
@@ -580,7 +581,7 @@ Deno.test("the endpoint reads a request only up to its limit", async () => {
   assertEquals(response.status, 413, await response.text());
 });
 
-Deno.test("a tool call over the endpoint continues the trace its request carries", async () => {
+test("a tool call over the endpoint continues the trace its request carries", async () => {
   const seen: (string | undefined)[] = [];
   const app = createMcpRoutes({
     allowedOrigins: [ORIGIN],

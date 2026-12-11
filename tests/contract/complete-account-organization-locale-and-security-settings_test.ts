@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import {
   catalogActions,
   generateContracts,
@@ -38,7 +39,7 @@ function assertDescribed(schema: JsonSchema, path: string): void {
   if (schema.items) assertDescribed(schema.items, `${path}[]`);
 }
 
-Deno.test("settings actions are implemented and match their catalog entries", () => {
+test("settings actions are implemented and match their catalog entries", () => {
   for (const action of actions) {
     assert(
       (implementedActions as readonly string[]).includes(action),
@@ -74,7 +75,7 @@ Deno.test("settings actions are implemented and match their catalog entries", ()
   }
 });
 
-Deno.test("settings schemas are fully described and shaped as designed", () => {
+test("settings schemas are fully described and shaped as designed", () => {
   for (
     const name of [
       "UserProfile",
@@ -141,7 +142,7 @@ Deno.test("settings schemas are fully described and shaped as designed", () => {
   assert(!schemaOf("OrganizationUpdate").required?.includes("defaultLocale"));
 });
 
-Deno.test("OpenAPI declares the settings paths with the right verbs", () => {
+test("OpenAPI declares the settings paths with the right verbs", () => {
   const openapi = generateContracts().openapi as {
     paths: Record<string, Record<string, unknown>>;
   };
@@ -152,7 +153,7 @@ Deno.test("OpenAPI declares the settings paths with the right verbs", () => {
   assert(openapi.paths["/v1/installation/capabilities"]?.get);
 });
 
-Deno.test("the auth router registers exactly the implemented auth actions and serves installation capabilities publicly", async () => {
+test("the auth router registers exactly the implemented auth actions and serves installation capabilities publicly", async () => {
   const app = createAuthV1Routes({
     auth: { api: { getSession: () => Promise.resolve(null) } },
     database: {} as never,

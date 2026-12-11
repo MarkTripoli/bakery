@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import {
   AgentVersionCreateConfigSchema,
   catalogActions,
@@ -46,7 +47,7 @@ const expectedCapabilities = [
   "web",
 ];
 
-Deno.test("agent registry implements exactly the twelve catalog management actions", () => {
+test("agent registry implements exactly the twelve catalog management actions", () => {
   const unavailable = () => Promise.reject(new Error("not called"));
   const registry = createAgentsActionRegistry(
     {} as PgDatabase,
@@ -78,7 +79,7 @@ Deno.test("agent registry implements exactly the twelve catalog management actio
   );
 });
 
-Deno.test("agent capabilities are the generated worker-action union plus browser, which no action requires", () => {
+test("agent capabilities are the generated worker-action union plus browser, which no action requires", () => {
   const generated = [
     ...new Set(
       Object.keys(transport.workerActions).flatMap((action) =>
@@ -97,7 +98,7 @@ Deno.test("agent capabilities are the generated worker-action union plus browser
   );
 });
 
-Deno.test("agent config accepts every declared capability and rejects names outside the capability vocabulary", () => {
+test("agent config accepts every declared capability and rejects names outside the capability vocabulary", () => {
   assertEquals(
     AgentVersionCreateConfigSchema.safeParse({
       harness: "pi",
@@ -131,7 +132,7 @@ Deno.test("agent config accepts every declared capability and rejects names outs
   );
 });
 
-Deno.test("agent caller contracts preserve revision, digest, strict config, and nullable description", () => {
+test("agent caller contracts preserve revision, digest, strict config, and nullable description", () => {
   const digest = "a".repeat(64);
   assertEquals(
     contractSchemas.AgentVersionCreate.safeParse({
@@ -155,7 +156,7 @@ Deno.test("agent caller contracts preserve revision, digest, strict config, and 
   );
 });
 
-Deno.test("agent activation is an Admin command that needs a key, If-Match and a version id", () => {
+test("agent activation is an Admin command that needs a key, If-Match and a version id", () => {
   const entry = catalogActions.find(({ action }) =>
     action === "agents.activateVersion"
   );

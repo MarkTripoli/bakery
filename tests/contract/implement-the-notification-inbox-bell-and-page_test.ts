@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import catalog from "../../docs/technical-design/api-catalog.json" with {
   type: "json",
 };
@@ -17,7 +18,7 @@ type CatalogAction = {
 const actions = (catalog as unknown as { actions: CatalogAction[] }).actions;
 const byName = (name: string) => actions.find((a) => a.action === name);
 
-Deno.test("notification inbox operations are catalogued and implemented", () => {
+test("notification inbox operations are catalogued and implemented", () => {
   const expected: Record<string, [string, string, string]> = {
     "notifications.list": [
       "GET",
@@ -68,7 +69,7 @@ Deno.test("notification inbox operations are catalogued and implemented", () => 
   }
 });
 
-Deno.test("Notification carries a typed destination and a revision, never a body", () => {
+test("Notification carries a typed destination and a revision, never a body", () => {
   const now = new Date().toISOString();
   const parsed = contractSchemas.Notification.parse({
     id: crypto.randomUUID(),
@@ -97,7 +98,7 @@ Deno.test("Notification carries a typed destination and a revision, never a body
   assertEquals(parsed.actor?.displayName, "Sam Lee");
 });
 
-Deno.test("Notification rejects an unknown kind or destination kind", () => {
+test("Notification rejects an unknown kind or destination kind", () => {
   const base = {
     id: crypto.randomUUID(),
     organizationId: crypto.randomUUID(),
@@ -127,7 +128,7 @@ Deno.test("Notification rejects an unknown kind or destination kind", () => {
   );
 });
 
-Deno.test("NotificationCount keeps an unknown count as null, never zero", () => {
+test("NotificationCount keeps an unknown count as null, never zero", () => {
   const unknown = contractSchemas.NotificationCount.parse({
     unread: null,
     revision: null,
@@ -142,7 +143,7 @@ Deno.test("NotificationCount keeps an unknown count as null, never zero", () => 
   assertEquals(zero.unread, 0);
 });
 
-Deno.test("NotificationTarget reports unavailable without a route", () => {
+test("NotificationTarget reports unavailable without a route", () => {
   const unavailable = contractSchemas.NotificationTarget.parse({
     status: "unavailable",
     targetKind: "run",
@@ -160,7 +161,7 @@ Deno.test("NotificationTarget reports unavailable without a route", () => {
   assertEquals(available.status, "available");
 });
 
-Deno.test("NotificationReadUpdate and NotificationMarkAllRead require their guards", () => {
+test("NotificationReadUpdate and NotificationMarkAllRead require their guards", () => {
   assert(
     !contractSchemas.NotificationReadUpdate.safeParse({
       id: crypto.randomUUID(),
@@ -181,7 +182,7 @@ Deno.test("NotificationReadUpdate and NotificationMarkAllRead require their guar
   );
 });
 
-Deno.test("NotificationReadMany takes one to a hundred ids and a direction", () => {
+test("NotificationReadMany takes one to a hundred ids and a direction", () => {
   const id = crypto.randomUUID();
   assert(
     contractSchemas.NotificationReadMany.safeParse({ ids: [id], read: false })
@@ -202,7 +203,7 @@ Deno.test("NotificationReadMany takes one to a hundred ids and a direction", () 
   );
 });
 
-Deno.test("NotificationCursorQuery offers exactly the three inbox views", () => {
+test("NotificationCursorQuery offers exactly the three inbox views", () => {
   for (const filter of ["all", "unread", "mentions"]) {
     assert(
       contractSchemas.NotificationCursorQuery.safeParse({ filter }).success,

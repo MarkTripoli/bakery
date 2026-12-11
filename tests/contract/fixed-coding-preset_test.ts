@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import {
   ActionKind,
   HttpMethod,
@@ -87,7 +88,7 @@ const preset = {
   acceptsTarget: false,
 };
 
-Deno.test("workflowPresets.list is a Developer read route with the generated query and page shapes", async () => {
+test("workflowPresets.list is a Developer read route with the generated query and page shapes", async () => {
   const seen: unknown[] = [];
   const handlers: TaskActionHandlers = {
     list: () => null as never,
@@ -163,7 +164,7 @@ Deno.test("workflowPresets.list is a Developer read route with the generated que
   );
 });
 
-Deno.test("runs.create accepts a preset selector and the assignment schema carries the harness session", () => {
+test("runs.create accepts a preset selector and the assignment schema carries the harness session", () => {
   assert(
     contractSchemas.RunCreate.safeParse({
       presetId: "fixed-coding",

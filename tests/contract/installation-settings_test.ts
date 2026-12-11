@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import {
   catalogActions,
   generateContracts,
@@ -8,7 +9,7 @@ import { createAuthActionRegistry } from "../../apps/server/src/modules/auth/tra
 import { OrganizationContextPolicy } from "../../packages/contracts/src/contracts.ts";
 import { createNormalizedCommandMetadata } from "../../packages/contracts/src/http.ts";
 
-Deno.test("installation catalog and shared HTTP/MCP registry require live administrator scope", () => {
+test("installation catalog and shared HTTP/MCP registry require live administrator scope", () => {
   const registry = createAuthActionRegistry({
     database: {} as never,
     secret: "a".repeat(32),
@@ -49,7 +50,7 @@ Deno.test("installation catalog and shared HTTP/MCP registry require live admini
   );
 });
 
-Deno.test("installation contract fields are described, exact and authority-free", () => {
+test("installation contract fields are described, exact and authority-free", () => {
   const schemas = generateContracts().schemas;
   for (
     const name of [
@@ -100,7 +101,7 @@ Deno.test("installation contract fields are described, exact and authority-free"
   ]);
 });
 
-Deno.test("administrator revoke metadata includes explicit DELETE CAS and stable idempotency", () => {
+test("administrator revoke metadata includes explicit DELETE CAS and stable idempotency", () => {
   const registry = createAuthActionRegistry({
     database: {} as never,
     secret: "a".repeat(32),

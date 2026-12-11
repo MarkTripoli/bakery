@@ -5,7 +5,8 @@
  * with nothing to divide is null, and an unknown cost has no amount.
  */
 
-import { assertEquals, assertFalse } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals, assertFalse } from "../helpers/assert.ts";
 import { contractSchemas } from "../../packages/contracts/src/contracts.ts";
 
 const ID = "6f1d2c3a-4b5e-4f60-8a71-92b3c4d5e6f7";
@@ -83,7 +84,7 @@ const batch = {
   version: 1,
 };
 
-Deno.test("a batch reads back its pin digest, corpus report and model budget", () => {
+test("a batch reads back its pin digest, corpus report and model budget", () => {
   const parsed = contractSchemas.EvaluationBatch.parse(batch);
   assertEquals(parsed.pinDigest, "a".repeat(64));
   assertEquals(parsed.report.unknown, 1);
@@ -93,7 +94,7 @@ Deno.test("a batch reads back its pin digest, corpus report and model budget", (
   assertEquals(parsed.scorers[0]?.required, true);
 });
 
-Deno.test("a share with nothing to divide is null, not zero, and the report has no other values", () => {
+test("a share with nothing to divide is null, not zero, and the report has no other values", () => {
   const idle = {
     ...report,
     total: 2,
@@ -124,7 +125,7 @@ Deno.test("a share with nothing to divide is null, not zero, and the report has 
   );
 });
 
-Deno.test("the budget status is one of four, and no limit is a null limit", () => {
+test("the budget status is one of four, and no limit is a null limit", () => {
   for (const status of ["none", "within", "exhausted", "unsettled"]) {
     const budget = {
       limitUsd: status === "none" ? null : "1.000000",
@@ -149,7 +150,7 @@ Deno.test("the budget status is one of four, and no limit is a null limit", () =
   );
 });
 
-Deno.test("an interrupted attempt and an unknown cost are values; an unknown cost has no amount", () => {
+test("an interrupted attempt and an unknown cost are values; an unknown cost has no amount", () => {
   const attempt = {
     id: ID,
     resultId: ID,
@@ -179,7 +180,7 @@ Deno.test("an interrupted attempt and an unknown cost are values; an unknown cos
   );
 });
 
-Deno.test("an admission may name its optional scorers", () => {
+test("an admission may name its optional scorers", () => {
   const create = {
     datasetId: ID,
     candidate: { kind: "agentVersion", id: ID, version: 2 },
@@ -199,7 +200,7 @@ Deno.test("an admission may name its optional scorers", () => {
   );
 });
 
-Deno.test("a run says how much of its spend is estimated and whether new model attempts are held", () => {
+test("a run says how much of its spend is estimated and whether new model attempts are held", () => {
   const parsed = contractSchemas.EvaluationBatch.parse(batch);
   assertEquals(parsed.budget.estimatedUsd, "0.010000");
   assertEquals(parsed.budget.blocksNewAttempts, true);
@@ -212,7 +213,7 @@ Deno.test("a run says how much of its spend is estimated and whether new model a
   );
 });
 
-Deno.test("runs can be listed by the digest of what they measured, and a result tells a sampled scorer apart by required", () => {
+test("runs can be listed by the digest of what they measured, and a result tells a sampled scorer apart by required", () => {
   assertEquals(
     contractSchemas.EvaluationBatchListQuery.safeParse({
       pinDigest: "a".repeat(64),
@@ -254,7 +255,7 @@ Deno.test("runs can be listed by the digest of what they measured, and a result 
   );
 });
 
-Deno.test("a batch's results can be asked for only the required or only the sampled ones", () => {
+test("a batch's results can be asked for only the required or only the sampled ones", () => {
   for (const required of [true, false]) {
     assertEquals(
       contractSchemas.EvaluationResultQuery.safeParse({ required }).success,

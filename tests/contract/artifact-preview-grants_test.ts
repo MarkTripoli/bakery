@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import {
   catalogActions,
   contractSchemas,
@@ -33,7 +34,7 @@ const expected = {
   ],
 } as const;
 
-Deno.test("the catalog declares the three preview operations with read authority", () => {
+test("the catalog declares the three preview operations with read authority", () => {
   for (
     const [action, [method, path, input, output]] of Object.entries(expected)
   ) {
@@ -59,7 +60,7 @@ Deno.test("the catalog declares the three preview operations with read authority
   assert((create.errors as string[]).includes("UNSUPPORTED_MEDIA_TYPE"));
 });
 
-Deno.test("the preview operations are implemented actions", () => {
+test("the preview operations are implemented actions", () => {
   assertEquals(
     [
       ArtifactImplementedAction.ArtifactPreviewsCreate,
@@ -70,7 +71,7 @@ Deno.test("the preview operations are implemented actions", () => {
   );
 });
 
-Deno.test("registration holds catalog parity with and without a preview origin", () => {
+test("registration holds catalog parity with and without a preview origin", () => {
   // Registration runs assertRegisteredActions: method, path, schemas, access
   // and organization context must equal each catalog entry.
   for (const artifactPreviewOrigin of [undefined, "http://localhost:8789"]) {
@@ -84,7 +85,7 @@ Deno.test("registration holds catalog parity with and without a preview origin",
   }
 });
 
-Deno.test("preview output schemas carry meaningful descriptions", () => {
+test("preview output schemas carry meaningful descriptions", () => {
   for (
     const name of [
       "ArtifactPreviewGrant",
@@ -110,7 +111,7 @@ Deno.test("preview output schemas carry meaningful descriptions", () => {
   }
 });
 
-Deno.test("the grant response shape is exact and rejects extras", () => {
+test("the grant response shape is exact and rejects extras", () => {
   const grant = {
     grantId: crypto.randomUUID(),
     grant: "A".repeat(43),
@@ -131,7 +132,7 @@ Deno.test("the grant response shape is exact and rejects extras", () => {
   );
 });
 
-Deno.test("availability follows the configured origin exactly", () => {
+test("availability follows the configured origin exactly", () => {
   assertEquals(previewAvailability({}), { available: false });
   assertEquals(
     previewAvailability({ previewOrigin: "http://localhost:8789" }),

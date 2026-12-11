@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import { createAuthRoutes } from "../../apps/server/src/modules/auth/transport/http/routes.ts";
 import {
   AuthProblemCode,
@@ -7,7 +8,7 @@ import {
   toProblem,
 } from "../../packages/contracts/src/http.ts";
 
-Deno.test("AUTH_FACTOR_REQUIRED renders a bounded problem+json envelope", () => {
+test("AUTH_FACTOR_REQUIRED renders a bounded problem+json envelope", () => {
   const problem = toProblem(
     new StandardError({ code: AuthProblemCode.FactorRequired }),
     {
@@ -21,7 +22,7 @@ Deno.test("AUTH_FACTOR_REQUIRED renders a bounded problem+json envelope", () => 
   assertEquals(problem.type.endsWith("auth-factor-required"), true);
 });
 
-Deno.test("the /api/auth/* passthrough strips a client-supplied remote-address header and sets it from the connection", async () => {
+test("the /api/auth/* passthrough strips a client-supplied remote-address header and sets it from the connection", async () => {
   let captured: Request | undefined;
   const app = createAuthRoutes({
     auth: {
@@ -56,7 +57,7 @@ Deno.test("the /api/auth/* passthrough strips a client-supplied remote-address h
   assertEquals(captured.headers.get("x-bakery-remote-addr"), "192.0.2.9");
 });
 
-Deno.test("provider responses at or above 500 collapse to a standard problem body", async () => {
+test("provider responses at or above 500 collapse to a standard problem body", async () => {
   const app = createAuthRoutes({
     auth: {
       handler: () =>

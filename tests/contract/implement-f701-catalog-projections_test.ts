@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import catalog from "../../docs/technical-design/api-catalog.json" with {
   type: "json",
 };
@@ -54,7 +55,7 @@ function generatedAction(
   return action;
 }
 
-Deno.test("F7.01 catalog projections are typed, implemented and scoped", () => {
+test("F7.01 catalog projections are typed, implemented and scoped", () => {
   const expected = [
     [
       "workerEnrollments.list",
