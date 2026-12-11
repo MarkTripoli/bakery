@@ -157,9 +157,9 @@ export function CheckHostsCard(
                   tabIndex={-1}
                 >
                   {translate(
-                    (archived
+                    archived
                       ? "projects.repository.hosts.archived"
-                      : "projects.repository.hosts.adminOnly") as never,
+                      : "projects.repository.hosts.adminOnly",
                   )}
                 </UI.Text>
               )}

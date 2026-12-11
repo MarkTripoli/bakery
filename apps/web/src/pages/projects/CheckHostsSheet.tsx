@@ -127,9 +127,9 @@ export function CheckHostsSheet(
             onClick={() => void save()}
           >
             {translate(
-              (writes.pending
+              writes.pending
                 ? "projects.repository.hosts.saving"
-                : "projects.repository.hosts.save") as never,
+                : "projects.repository.hosts.save",
             )}
           </UI.Button>
         </>
