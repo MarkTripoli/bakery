@@ -308,6 +308,7 @@ export function CustomRolesPanel({ organizationId }: {
           : undefined}
         description={translate("settings.roles.description")}
         flush
+        heroActions
         title={translate("settings.roles.title")}
         variant="list"
       />

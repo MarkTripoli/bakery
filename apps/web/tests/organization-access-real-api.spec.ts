@@ -248,7 +248,10 @@ function moreFor(page: Page, name: string): Locator {
 
 async function openScopedAccess(page: Page, name: string): Promise<void> {
   await moreFor(page, name).click();
-  await page.getByRole("menuitem", { name: "Apps and repositories…" }).click();
+  await page.getByRole("dialog", { name: /More actions/ }).getByRole("button", {
+    name: "Apps and repositories…",
+    exact: true,
+  }).click();
 }
 
 async function typeIntoFocusedSelect(
@@ -797,9 +800,11 @@ test.describe("organization access against the real API", () => {
           await expect(more).toBeVisible();
           await more.focus();
           await adminPage.keyboard.press("Enter");
-          const item = adminPage.getByRole("menuitem", {
-            name: "Apps and repositories…",
-          });
+          const item = adminPage.getByRole("dialog", { name: /More actions/ })
+            .getByRole("button", {
+              name: "Apps and repositories…",
+              exact: true,
+            });
           await item.focus();
           await adminPage.keyboard.press("Enter");
           const dialog = adminPage.getByTestId("org-access-scoped-dialog");

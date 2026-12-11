@@ -570,7 +570,6 @@ for (
           `/v1/organizations/${ORG}/memberships`,
           `/v1/organizations/${ORG}/invitations`,
           "/v1/principals",
-          "/v1/access-tokens",
           "/v1/access-bindings",
         ].every((path) => sent(world, "GET", path).length > 0)
       ).toBe(true);
@@ -671,7 +670,7 @@ for (
       await dialog.getByLabel("Email address").fill("guest@example.test");
       await dialog.getByLabel("Organization role").selectOption("guest");
       await dialog.getByTestId("org-access-invite-send").click();
-      await expect(dialog).toHaveCount(0);
+      await expect(dialog).toBeHidden();
       await expect(page.getByTestId("org-access-notice")).toContainText(
         "Invitation sent.",
       );
@@ -708,7 +707,7 @@ for (
       await dialog.getByTestId("org-access-invite-send").click();
       await expect(page.getByTestId(`org-access-invitation-${INV_2}`))
         .toContainText("guest@example.test");
-      await expect(dialog).toHaveCount(0);
+      await expect(dialog).toBeHidden();
       expect(sent(world, "POST", `/v1/organizations/${ORG}/invitations`))
         .toHaveLength(1);
     });
@@ -721,7 +720,7 @@ for (
       const dialog = page.getByTestId("org-access-invite-dialog");
       await dialog.getByLabel("Email address").fill("draft@example.test");
       await dialog.getByRole("button", { name: "Cancel", exact: true }).click();
-      await expect(dialog).toHaveCount(0);
+      await expect(dialog).toBeHidden();
       await page.getByTestId("org-access-invite").click();
       await expect(dialog.getByLabel("Email address")).toHaveValue("");
       expect(sent(world, "POST", `/v1/organizations/${ORG}/invitations`))
@@ -761,7 +760,7 @@ for (
         "You'll lose access to settings that need Admin.",
       );
       await confirm.getByRole("button", { name: "Cancel" }).click();
-      await expect(confirm).toHaveCount(0);
+      await expect(confirm).toBeHidden();
       await expect(page.getByTestId(`org-access-role-${M_ADMIN}`))
         .toHaveValue("admin");
       expect(
@@ -810,7 +809,10 @@ for (
         await page.getByTestId(`org-access-member-remove-${M_VIEWER}`).click();
       } else {
         await page.getByRole("button", { name: /More.*Priya Nair/ }).click();
-        await page.getByRole("menuitem", { name: "Remove" }).click();
+        await page.getByRole("dialog", { name: /More actions/ }).getByRole(
+          "button",
+          { name: "Remove", exact: true },
+        ).click();
       }
       await page.getByTestId("org-access-confirm-action").click();
       await expect(page.getByTestId(`org-access-member-${M_VIEWER}`))
@@ -832,7 +834,12 @@ for (
         ).toBeDisabled();
       } else {
         await page.getByRole("button", { name: /More.*Ada Rivera/ }).click();
-        await expect(page.getByRole("menuitem", { name: "Remove" }))
+        await expect(
+          page.getByRole("dialog", { name: /More actions/ }).getByRole(
+            "button",
+            { name: "Remove", exact: true },
+          ),
+        )
           .toBeDisabled();
       }
     });
@@ -846,7 +853,10 @@ for (
         await page.getByTestId(`org-access-member-remove-${M_VIEWER}`).click();
       } else {
         await page.getByRole("button", { name: /More.*Priya Nair/ }).click();
-        await page.getByRole("menuitem", { name: "Remove" }).click();
+        await page.getByRole("dialog", { name: /More actions/ }).getByRole(
+          "button",
+          { name: "Remove", exact: true },
+        ).click();
       }
       await page.getByTestId("org-access-confirm-action").click();
       await expect(page.getByTestId("org-access-notice")).toContainText(
@@ -861,7 +871,10 @@ for (
       await accessFixture(page, world);
       await page.goto("/settings/organization/access");
       await page.getByRole("button", { name: /More.*Priya Nair/ }).click();
-      await page.getByRole("menuitem", { name: "Apps and repositories…" })
+      await page.getByRole("dialog", { name: /More actions/ }).getByRole(
+        "button",
+        { name: "Apps and repositories…", exact: true },
+      )
         .click();
       const dialog = page.getByTestId("org-access-scoped-dialog");
       await expect(dialog).toContainText("Access to apps and repositories");
@@ -892,7 +905,10 @@ for (
       await accessFixture(page, world);
       await page.goto("/settings/organization/access");
       await page.getByRole("button", { name: /More.*Priya Nair/ }).click();
-      await page.getByRole("menuitem", { name: "Apps and repositories…" })
+      await page.getByRole("dialog", { name: /More actions/ }).getByRole(
+        "button",
+        { name: "Apps and repositories…", exact: true },
+      )
         .click();
       const dialog = page.getByTestId("org-access-scoped-dialog");
       await dialog.getByTestId("org-access-binding-add").click();

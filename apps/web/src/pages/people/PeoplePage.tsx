@@ -378,6 +378,7 @@ export function PeoplePage(
             })
             : undefined}
           flush
+          heroActions
           title={translate("settings.orgAccess.title")}
           variant="list"
         />

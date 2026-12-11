@@ -1,9 +1,11 @@
+import { useEffect } from "react";
 import * as UI from "@bakery/ui";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
 import type { InviteDraft } from "./use-people-actions.ts";
 import { ROLE_KEYS, ROLES, type Role } from "./people-shared.ts";
 
 const FORM_ID = "org-access-invite-form";
+const EMAIL_ID = "org-access-invite-email";
 
 type InviteDialogProps = {
   readonly open: boolean;
@@ -19,6 +21,9 @@ export function InviteDialog(
   { open, busy, draft, error, onChange, onSend, onClose }: InviteDialogProps,
 ) {
   const { translate } = useI18n();
+  useEffect(() => {
+    if (open) document.getElementById(EMAIL_ID)?.focus();
+  }, [open]);
   return (
     <UI.Dialog
       data-testid="org-access-invite-dialog"
@@ -62,13 +67,13 @@ export function InviteDialog(
         <UI.Stack gap="standard">
           <UI.Field
             error={error ?? undefined}
-            htmlFor="org-access-invite-email"
+            htmlFor={EMAIL_ID}
             label={translate("settings.orgAccess.invite.email")}
             state={error ? "invalid" : "default"}
           >
             <UI.TextInput
               autoComplete="off"
-              id="org-access-invite-email"
+              id={EMAIL_ID}
               invalid={error !== null}
               name="email"
               onChange={(email) => onChange({ ...draft, email })}
