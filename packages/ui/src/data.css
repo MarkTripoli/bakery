@@ -2758,6 +2758,9 @@
       var(--size-avatar-small)
       minmax(0, 1fr);
   }
+  .ui-notification-row__line {
+    flex-wrap: wrap;
+  }
   .ui-notification-row__time {
     grid-column: 3;
     justify-self: start;
