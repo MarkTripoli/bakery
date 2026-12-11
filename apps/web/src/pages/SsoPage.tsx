@@ -351,7 +351,10 @@ export function SsoPage() {
                   </UI.Button>
                 )
                 : undefined}
+              providersTitle={translate("settings.sso.connection.title")}
               providersLabel={translate("settings.sso.providers.caption")}
+              domainTitle={translate("settings.sso.verify.title")}
+              enforcementTitle={translate("settings.sso.policy.title")}
               empty={data && data.providers.length === 0
                 ? (
                   <UI.EmptyState
@@ -400,7 +403,7 @@ export function SsoPage() {
                     <UI.Button
                       id={editButtonId(provider.providerId)}
                       type="button"
-                      variant="outline"
+                      variant="secondary"
                       aria-label={translate("settings.sso.provider.editLabel", {
                         name: provider.providerId,
                       })}
@@ -430,9 +433,6 @@ export function SsoPage() {
               domain={data && tokens.some((query) => query.data)
                 ? (
                   <UI.Stack>
-                    <UI.Heading level="section">
-                      {translate("settings.sso.verify.title")}
-                    </UI.Heading>
                     {pendingProviders.map((provider, index) => {
                       const token = tokens[index]?.data;
                       return token
@@ -930,7 +930,7 @@ function ProviderForm({
           )
           : null}
         <UI.Inline variant="actions">
-          <UI.Button type="button" variant="outline" onClick={onCancel}>
+          <UI.Button type="button" variant="secondary" onClick={onCancel}>
             {translate("settings.sso.dialog.cancel")}
           </UI.Button>
           <UI.Button type="submit" loading={saving}>

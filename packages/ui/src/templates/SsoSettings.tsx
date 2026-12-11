@@ -1,46 +1,35 @@
 import type { ReactNode } from "react";
+import { Panel } from "../molecules/Panel.tsx";
+import { PanelHead } from "../molecules/PanelHead.tsx";
+import { PageHeader } from "../organisms/PageHeader.tsx";
 import "./sso-settings.css";
 
 export type SsoProviderEntry = {
   readonly id: string;
-  /** Provider name and protocol, e.g. "Okta · OIDC". */
   readonly name: string;
-  /** Issuer URL or domain under the name. */
   readonly detail: string;
-  /** The verified / not verified badge. */
   readonly status: ReactNode;
-  /** An action beside the badge, such as an Edit button. */
   readonly action?: ReactNode;
-  /** Opens the provider for editing. */
   readonly onSelect: () => void;
 };
 
 export type SsoSettingsProps = {
   readonly title: string;
   readonly description?: string;
-  /** Add actions at the right of the heading (list only). */
   readonly actions?: ReactNode;
-  /** A page notice under the heading. */
   readonly notice?: ReactNode;
-  /** `list` shows providers, domain verification and enforcement; `form` wraps an add or edit form. */
   readonly variant?: "list" | "form";
   readonly providers?: readonly SsoProviderEntry[];
+  readonly providersTitle?: string;
   readonly providersLabel?: string;
-  /** What shows when there is no provider: an `EmptyState` with its action. */
   readonly empty?: ReactNode;
-  /** Domain verification section content (list). */
+  readonly domainTitle?: string;
   readonly domain?: ReactNode;
-  /** The require-SSO control (list). */
+  readonly enforcementTitle?: string;
   readonly enforcement?: ReactNode;
-  /** The form body (form). */
   readonly children?: ReactNode;
 };
 
-/**
- * Single sign-on settings (Paper E16 mocks): heading with add actions, the
- * provider rows, the domain-verification record and the require-SSO card, or
- * the in-page provider form. Layout only; the page owns data and actions.
- */
 export function SsoSettings(
   {
     title,
@@ -49,9 +38,12 @@ export function SsoSettings(
     notice,
     variant = "list",
     providers = [],
+    providersTitle,
     providersLabel,
     empty,
+    domainTitle,
     domain,
+    enforcementTitle,
     enforcement,
     children,
   }: SsoSettingsProps,
@@ -63,55 +55,73 @@ export function SsoSettings(
       data-ui-component="ssoSettings"
       data-variant={variant}
     >
-      <div className="ui-sso-settings__header">
-        <div className="ui-sso-settings__heading">
-          <h1>{title}</h1>
-          {description ? <p>{description}</p> : null}
-        </div>
-        {actions
-          ? <div className="ui-sso-settings__actions">{actions}</div>
-          : null}
-      </div>
+      <PageHeader
+        actions={actions}
+        description={description}
+        flush
+        title={title}
+        variant="list"
+      />
       {notice}
       {variant === "form"
-        ? <div className="ui-sso-settings__form">{children}</div>
+        ? (
+          <Panel>
+            <div className="ui-sso-settings__form">{children}</div>
+          </Panel>
+        )
         : (
           <>
             {providers.length > 0
               ? (
-                <ul
-                  aria-label={providersLabel}
-                  className="ui-sso-settings__providers"
-                >
-                  {providers.map((provider) => (
-                    <li className="ui-sso-settings__provider" key={provider.id}>
-                      <div className="ui-sso-settings__provider-copy">
-                        <button
-                          className="ui-sso-settings__provider-name"
-                          onClick={provider.onSelect}
-                          type="button"
-                        >
-                          {provider.name}
-                        </button>
-                        <span>{provider.detail}</span>
-                      </div>
-                      <div className="ui-sso-settings__provider-end">
-                        {provider.status}
-                        {provider.action}
-                      </div>
-                    </li>
-                  ))}
-                </ul>
+                <Panel padding="flush">
+                  <PanelHead divided title={providersTitle} />
+                  <ul
+                    aria-label={providersLabel}
+                    className="ui-sso-settings__providers"
+                  >
+                    {providers.map((provider) => (
+                      <li
+                        className="ui-sso-settings__provider"
+                        key={provider.id}
+                      >
+                        <div className="ui-sso-settings__provider-copy">
+                          <button
+                            className="ui-sso-settings__provider-name"
+                            onClick={provider.onSelect}
+                            type="button"
+                          >
+                            {provider.name}
+                          </button>
+                          <span>{provider.detail}</span>
+                        </div>
+                        <div className="ui-sso-settings__provider-end">
+                          {provider.status}
+                          {provider.action}
+                        </div>
+                      </li>
+                    ))}
+                  </ul>
+                </Panel>
               )
-              : empty ?? null}
+              : empty
+              ? <Panel>{empty}</Panel>
+              : null}
             {domain
-              ? <section className="ui-sso-settings__domain">{domain}</section>
+              ? (
+                <Panel>
+                  <PanelHead title={domainTitle} />
+                  {domain}
+                </Panel>
+              )
               : null}
             {enforcement
               ? (
-                <section className="ui-sso-settings__enforcement">
-                  {enforcement}
-                </section>
+                <Panel>
+                  <PanelHead title={enforcementTitle} />
+                  <div className="ui-sso-settings__enforcement">
+                    {enforcement}
+                  </div>
+                </Panel>
               )
               : null}
             {children}

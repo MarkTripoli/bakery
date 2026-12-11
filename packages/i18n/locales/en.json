@@ -4092,6 +4092,8 @@
   "settings.sso.section": "Single sign-on",
   "settings.sso.title": "Single sign-on",
   "settings.sso.description": "Let members sign in with your company's identity provider instead of a password.",
+  "settings.sso.connection.title": "Connection",
+  "settings.sso.policy.title": "Sign-in policy",
   "settings.sso.loading": "Loading single sign-on settings.",
   "settings.sso.loadError": "Single sign-on settings could not be loaded.",
   "settings.sso.forbidden": "Only organization administrators can manage single sign-on.",

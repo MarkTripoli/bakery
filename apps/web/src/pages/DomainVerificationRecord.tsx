@@ -103,7 +103,7 @@ export function DomainVerificationRecord(
                   name: provider.providerId,
                 })}
                 type="button"
-                variant="outline"
+                variant="secondary"
                 onClick={onCheck}
               >
                 {translate("settings.sso.verify.checkAgain")}
@@ -122,7 +122,7 @@ export function DomainVerificationRecord(
               aria-label={checkLabel}
               loading={checking}
               type="button"
-              variant="outline"
+              variant="secondary"
               onClick={onCheck}
             >
               {translate("settings.sso.verify.check")}
