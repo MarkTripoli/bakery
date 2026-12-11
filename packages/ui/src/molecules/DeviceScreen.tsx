@@ -27,7 +27,7 @@ export function DeviceScreen(
       data-fit={fit}
       data-state={src === null ? "loading" : state}
       data-ui-component="deviceScreen"
-      data-variant="phone"
+      data-variant="default"
     >
       <div className="ui-device-screen__bezel">
         <div className="ui-device-screen__glass">

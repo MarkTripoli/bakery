@@ -2603,6 +2603,9 @@
   overflow: hidden;
   overflow-wrap: anywhere;
 }
+.ui-notification-row__waiting {
+  overflow-wrap: anywhere;
+}
 .ui-notification-row[data-unread="true"] .ui-notification-row__headline {
   font-weight: var(--weight-medium);
 }
@@ -2613,7 +2616,10 @@
   white-space: pre;
 }
 .ui-notification-row__when {
-  flex: none;
+  flex: 0 1 auto;
+  min-inline-size: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .ui-notification-row__destination {
   color: var(--ink-secondary);
@@ -3056,13 +3062,20 @@
 }
 
 .ui-stat-tile__label {
-  display: block;
+  align-items: center;
   color: var(--ink-secondary);
+  column-gap: var(--space-1);
+  display: flex;
+  flex-wrap: wrap;
   font: var(--text-body);
+  min-block-size: var(--target-min);
+}
+.ui-stat-tile__label > span:first-child {
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
 }
 .ui-stat-tile__label .ui-help-tip {
-  margin-block: calc((1lh - var(--target-min)) / 2);
-  margin-inline: calc(var(--space-1) * -1) calc(var(--space-3) * -1);
+  margin-inline-start: var(--space-0);
 }
 
 .ui-stat-tile__value {
