@@ -211,6 +211,33 @@ test("a picked file shows its progress, then takes its row marked Uploaded (#446
   await expect(page.getByRole("link", { name: "notes.txt" })).toBeVisible();
 });
 
+test.describe("at a phone width", () => {
+  test.use({ viewport: { width: 390, height: 844 } });
+
+  test("an empty folder offers one Upload and no filters (#446)", async ({ page }) => {
+    await uploadServer(page, writable().filter((entry) => entry.parent !== 20));
+    await page.goto(FOLDER);
+    await expect(page.getByText("Upload files or drop them here."))
+      .toBeVisible();
+    await expect(page.getByRole("button", { name: "Upload", exact: true }))
+      .toHaveCount(1);
+    await expect(page.getByRole("searchbox")).toHaveCount(0);
+    await still(page, "files-upload-empty-folder-phone-width");
+  });
+
+  test("a picked file shows its progress above the list (#446)", async ({ page }) => {
+    const server = await uploadServer(page, writable(), { holdPart: 2 });
+    await page.goto(FOLDER);
+    await upload(page, text("notes.txt"));
+    const list = page.getByRole("list", { name: "Uploads" });
+    await expect(list.getByRole("progressbar", { name: "Uploading notes.txt" }))
+      .toBeVisible();
+    await still(page, "files-upload-progress-phone-width");
+    server.release();
+    await expect(page.getByText("Uploaded", { exact: true })).toBeVisible();
+  });
+});
+
 test("Cancel takes a file off before it is saved (#446)", async ({ page }) => {
   const server = await uploadServer(page, writable(), { holdPart: 2 });
   await page.goto(FOLDER);
