@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import { openAuthFixture } from "../helpers/auth.ts";
 import { cleanupSeededOrganizations } from "../helpers/coordinator-turns.ts";
 import {
@@ -80,7 +81,7 @@ async function seedSessionMessages(
   return { ids, bodies };
 }
 
-Deno.test("AC: the session feed returns typed, ordered items keyed by session", () =>
+test("AC: the session feed returns typed, ordered items keyed by session", () =>
   withFixture(async (fixture) => {
     const seed = await seedOrganization(fixture, "session-feed-shaped");
     const { ids, bodies } = await seedSessionMessages(fixture, seed);
@@ -136,7 +137,7 @@ Deno.test("AC: the session feed returns typed, ordered items keyed by session", 
     }
   }));
 
-Deno.test("AC: the feed pages forward from a cursor without gap or duplicate", () =>
+test("AC: the feed pages forward from a cursor without gap or duplicate", () =>
   withFixture(async (fixture) => {
     const seed = await seedOrganization(fixture, "session-feed-paged");
     const { ids, bodies } = await seedSessionMessages(fixture, seed);
@@ -161,7 +162,7 @@ Deno.test("AC: the feed pages forward from a cursor without gap or duplicate", (
     assertEquals(sequences, bodies.length);
   }));
 
-Deno.test("AC: the feed is scoped to the caller's organization", () =>
+test("AC: the feed is scoped to the caller's organization", () =>
   withFixture(async (fixture) => {
     const owner = await seedOrganization(fixture, "session-feed-owner");
     const outsider = await seedOrganization(fixture, "session-feed-outsider");
@@ -177,7 +178,7 @@ Deno.test("AC: the feed is scoped to the caller's organization", () =>
     assertEquals(problem.code, "RESOURCE_NOT_FOUND");
   }));
 
-Deno.test("AC: a malformed cursor is refused rather than silently ignored", () =>
+test("AC: a malformed cursor is refused rather than silently ignored", () =>
   withFixture(async (fixture) => {
     const seed = await seedOrganization(fixture, "session-feed-cursor");
     const { ids } = await seedSessionMessages(fixture, seed);
@@ -193,7 +194,7 @@ Deno.test("AC: a malformed cursor is refused rather than silently ignored", () =
 
 const LEASE_SENTINEL = "lease_2f9c4d1e-8a76-4b03-9c55-SENTINEL-DO-NOT-LEAK";
 
-Deno.test("AC: the projection exposes no column it does not name", () =>
+test("AC: the projection exposes no column it does not name", () =>
   withFixture(async (fixture) => {
     const seed = await seedOrganization(fixture, "session-feed-sentinel");
     const taskId = await seedTask(fixture, seed);

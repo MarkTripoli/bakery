@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import { openAuthFixture } from "../helpers/auth.ts";
 import { cleanupSeededOrganizations } from "../helpers/coordinator-turns.ts";
 import {
@@ -44,7 +45,7 @@ async function seedSession(
   return { stepId: ids.stepId, agentSessionId: ids.agentSessionId };
 }
 
-Deno.test("AC: a run step's sessions are listed so a client can reach one by step", () =>
+test("AC: a run step's sessions are listed so a client can reach one by step", () =>
   withFixture(async (fixture) => {
     const seed = await seedOrganization(fixture, "session-list-shape");
     const { stepId, agentSessionId } = await seedSession(fixture, seed);
@@ -72,7 +73,7 @@ Deno.test("AC: a run step's sessions are listed so a client can reach one by ste
     assertEquals(page.nextCursor, null);
   }));
 
-Deno.test("AC: another organization's run step is not found rather than empty", () =>
+test("AC: another organization's run step is not found rather than empty", () =>
   withFixture(async (fixture) => {
     const mine = await seedOrganization(fixture, "session-list-mine");
     const theirs = await seedOrganization(fixture, "session-list-theirs");
@@ -89,7 +90,7 @@ Deno.test("AC: another organization's run step is not found rather than empty", 
     assertEquals(problem.code, "RESOURCE_NOT_FOUND");
   }));
 
-Deno.test("AC: a malformed session-list cursor is refused rather than ignored", () =>
+test("AC: a malformed session-list cursor is refused rather than ignored", () =>
   withFixture(async (fixture) => {
     const seed = await seedOrganization(fixture, "session-list-cursor");
     const { stepId } = await seedSession(fixture, seed);
@@ -103,7 +104,7 @@ Deno.test("AC: a malformed session-list cursor is refused rather than ignored", 
     assertEquals(problem.code, "INVALID_CURSOR");
   }));
 
-Deno.test("AC: a cursor from one run step cannot be replayed against another", () =>
+test("AC: a cursor from one run step cannot be replayed against another", () =>
   withFixture(async (fixture) => {
     const seed = await seedOrganization(fixture, "session-list-binding");
     const taskId = await seedTask(fixture, seed);

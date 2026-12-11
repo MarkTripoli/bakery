@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import { createSplitStepRunner } from "../../apps/server/src/modules/work/coordination-split-step.ts";
 import type { EngineStepRequest } from "../../apps/server/src/modules/workflow-adapter/engine-steps.ts";
 import {
@@ -56,7 +57,7 @@ const plansOf = async (fx: CoordinationFixture, parent: string) =>
     select id, status, origin from bakery.coordination_plans
      where organization_id = ${fx.organizationId} and parent_task_id = ${parent}`;
 
-Deno.test("a split step makes its plan once, materializes it, and waits while lanes run (#422)", async () => {
+test("a split step makes its plan once, materializes it, and waits while lanes run (#422)", async () => {
   const fx = await openCoordinationFixture();
   try {
     const { parent, runner, request } = await atTheSplit(fx, splitInput());
@@ -78,7 +79,7 @@ Deno.test("a split step makes its plan once, materializes it, and waits while la
   }
 });
 
-Deno.test("a split step completes once every lane of its plan has completed (#422)", async () => {
+test("a split step completes once every lane of its plan has completed (#422)", async () => {
   const fx = await openCoordinationFixture();
   try {
     const { parent, runner, request } = await atTheSplit(fx, splitInput());
@@ -113,7 +114,7 @@ Deno.test("a split step completes once every lane of its plan has completed (#42
   }
 });
 
-Deno.test("a split step fails with a fixed code when its plan is canceled (#422)", async () => {
+test("a split step fails with a fixed code when its plan is canceled (#422)", async () => {
   const fx = await openCoordinationFixture();
   try {
     const { parent, runner, request } = await atTheSplit(fx, splitInput());
@@ -137,7 +138,7 @@ Deno.test("a split step fails with a fixed code when its plan is canceled (#422)
   }
 });
 
-Deno.test("a split step refuses input that is not a split and a plan that is refused (#422)", async () => {
+test("a split step refuses input that is not a split and a plan that is refused (#422)", async () => {
   const fx = await openCoordinationFixture();
   try {
     const bad = await atTheSplit(fx, splitInput({ maxConcurrency: 0 }));

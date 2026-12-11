@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import { openApprovalFixture } from "../helpers/scoped-approvals.ts";
 import type { PgTransactionClient } from "../../apps/server/src/platform/database.ts";
 
@@ -132,7 +133,7 @@ async function read(fixture: Fixture, path: string): Promise<Response> {
   );
 }
 
-Deno.test("provider routes: a route reads back as the contract promises", async () => {
+test("provider routes: a route reads back as the contract promises", async () => {
   const fixture = await openApprovalFixture();
   try {
     const routeId = await seedRoute(fixture.fx.ownerPg, {
@@ -160,7 +161,7 @@ Deno.test("provider routes: a route reads back as the contract promises", async 
   }
 });
 
-Deno.test("provider routes: another organization's route is absent, not forbidden", async () => {
+test("provider routes: another organization's route is absent, not forbidden", async () => {
   const fixture = await openApprovalFixture();
   try {
     const foreignOrg = ORG();
@@ -189,7 +190,7 @@ Deno.test("provider routes: another organization's route is absent, not forbidde
   }
 });
 
-Deno.test("provider routes: the list pages by keyset and the cursor keeps its filters", async () => {
+test("provider routes: the list pages by keyset and the cursor keeps its filters", async () => {
   const fixture = await openApprovalFixture();
   try {
     // Three routes, oldest to newest, so a descending page is the reverse.
@@ -251,7 +252,7 @@ Deno.test("provider routes: the list pages by keyset and the cursor keeps its fi
   }
 });
 
-Deno.test("provider route health: a judged route reports its own monitoring state", async () => {
+test("provider route health: a judged route reports its own monitoring state", async () => {
   const fixture = await openApprovalFixture();
   try {
     const routeId = await seedRoute(fixture.fx.ownerPg, {
@@ -287,7 +288,7 @@ Deno.test("provider route health: a judged route reports its own monitoring stat
   }
 });
 
-Deno.test("provider route health: a route nothing has judged answers unverified, not absent", async () => {
+test("provider route health: a route nothing has judged answers unverified, not absent", async () => {
   const fixture = await openApprovalFixture();
   try {
     const routeId = await seedRoute(fixture.fx.ownerPg, {
@@ -319,7 +320,7 @@ Deno.test("provider route health: a route nothing has judged answers unverified,
   }
 });
 
-Deno.test("provider incidents: an incident reads back with its generation", async () => {
+test("provider incidents: an incident reads back with its generation", async () => {
   const fixture = await openApprovalFixture();
   try {
     const routeId = await seedRoute(fixture.fx.ownerPg, {
@@ -353,7 +354,7 @@ Deno.test("provider incidents: an incident reads back with its generation", asyn
   }
 });
 
-Deno.test("provider incidents: a route cannot hold two open incidents", async () => {
+test("provider incidents: a route cannot hold two open incidents", async () => {
   const fixture = await openApprovalFixture();
   try {
     const routeId = await seedRoute(fixture.fx.ownerPg, {
@@ -394,7 +395,7 @@ Deno.test("provider incidents: a route cannot hold two open incidents", async ()
   }
 });
 
-Deno.test("provider incidents: the list filters by route, status and severity", async () => {
+test("provider incidents: the list filters by route, status and severity", async () => {
   const fixture = await openApprovalFixture();
   try {
     const first = await seedRoute(fixture.fx.ownerPg, {

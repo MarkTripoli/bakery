@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import { connect } from "node:net";
 import {
   KEEP_ALIVE_TIMEOUT_MS,
@@ -8,7 +9,7 @@ import {
 const NODE_DEFAULT_KEEP_ALIVE_MS = 5_000;
 const IDLE_PAST_THE_DEFAULT_MS = NODE_DEFAULT_KEEP_ALIVE_MS + 1_500;
 
-Deno.test("the server keeps an idle connection past the Node default so a reused one is not reset", async () => {
+test("the server keeps an idle connection past the Node default so a reused one is not reset", async () => {
   assert(KEEP_ALIVE_TIMEOUT_MS > NODE_DEFAULT_KEEP_ALIVE_MS);
   const server = await serve(
     { hostname: "127.0.0.1", port: 0 },
