@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import { deriveRepositoryInspectionConfig } from "../../apps/server/src/modules/projects/repository-inspect.ts";
 import { RepositoryProfileConfigSchema } from "../../packages/contracts/src/repository-profile-config.ts";
 import {
@@ -35,7 +36,7 @@ import { overrideOf, titleEntry } from "../helpers/repository-rules-fixture.ts";
  *    a save that changes anything but the branches (422) or is stale (412);
  *  - a control character in a branch is a 400, which the page refuses first.
  */
-Deno.test("the page's save sequence against the real routes", async () => {
+test("the page's save sequence against the real routes", async () => {
   const fx = await openCoordinationFixture();
   try {
     const cookie = await fx.cookieFor(fx.admin);

@@ -1,9 +1,10 @@
+import { test } from "node:test";
 import {
   assert,
   assertEquals,
   assertFalse,
   assertNotEquals,
-} from "@std/assert";
+} from "../helpers/assert.ts";
 import { authTestOrigin, cleanupAuthFixture } from "../helpers/auth.ts";
 import { call, orgHeader } from "../helpers/account-settings.ts";
 import {
@@ -139,7 +140,7 @@ async function withFixture(
   }
 }
 
-Deno.test("foreign organization answers 404", async () => {
+test("foreign organization answers 404", async () => {
   await withFixture(async (f) => {
     const response = await call(
       f,
@@ -155,7 +156,7 @@ Deno.test("foreign organization answers 404", async () => {
   });
 });
 
-Deno.test("a developer cannot manage the connection", async () => {
+test("a developer cannot manage the connection", async () => {
   const f = await openInstallationFixture(true);
   openFixtureApp = f.app;
   try {
@@ -175,7 +176,7 @@ Deno.test("a developer cannot manage the connection", async () => {
   }
 });
 
-Deno.test("SCIM create, patch, group role, deactivate, reactivate and delete round trip", async () => {
+test("SCIM create, patch, group role, deactivate, reactivate and delete round trip", async () => {
   await withFixture(async (f, emails) => {
     const { token, connection } = await created(f);
     assert(token.startsWith("bsc_"));
@@ -257,7 +258,7 @@ Deno.test("SCIM create, patch, group role, deactivate, reactivate and delete rou
   });
 });
 
-Deno.test("SCIM never touches memberships it did not create and keeps the last admin", async () => {
+test("SCIM never touches memberships it did not create and keeps the last admin", async () => {
   await withFixture(async (f, emails) => {
     const { token } = await created(f);
     const address = email("admin");
@@ -295,7 +296,7 @@ Deno.test("SCIM never touches memberships it did not create and keeps the last a
   });
 });
 
-Deno.test("rotation overlaps then retires; revoke ends access; secrets never reach audit or reads", async () => {
+test("rotation overlaps then retires; revoke ends access; secrets never reach audit or reads", async () => {
   await withFixture(async (f, emails) => {
     const first = await created(f);
     const probe = email("probe");
@@ -391,7 +392,7 @@ Deno.test("rotation overlaps then retires; revoke ends access; secrets never rea
   });
 });
 
-Deno.test("a registration policy that blocks sign-up does not block SCIM provisioning", async () => {
+test("a registration policy that blocks sign-up does not block SCIM provisioning", async () => {
   await withFixture(async (f, emails) => {
     const { token } = await created(f);
     const mode = await f.pgDatabase.query<{ mode: string }>(
@@ -471,7 +472,7 @@ const memberships = (f: InstallationFixture, cookie: string) =>
     headers: orgHeader(f.organizationId),
   });
 
-Deno.test("a deactivated SCIM person is denied on the next call even if no reconcile ran", async () => {
+test("a deactivated SCIM person is denied on the next call even if no reconcile ran", async () => {
   const f = await openInstallationFixture(true);
   openFixtureApp = f.app;
   try {
@@ -497,7 +498,7 @@ Deno.test("a deactivated SCIM person is denied on the next call even if no recon
   }
 });
 
-Deno.test("the sole active administrator cannot be deprovisioned away", async () => {
+test("the sole active administrator cannot be deprovisioned away", async () => {
   const f = await openInstallationFixture(true);
   openFixtureApp = f.app;
   try {
@@ -525,7 +526,7 @@ Deno.test("the sole active administrator cannot be deprovisioned away", async ()
   }
 });
 
-Deno.test("a fired person's bearer token stops working and is revoked", async () => {
+test("a fired person's bearer token stops working and is revoked", async () => {
   const f = await openInstallationFixture(true);
   openFixtureApp = f.app;
   try {
@@ -567,7 +568,7 @@ Deno.test("a fired person's bearer token stops working and is revoked", async ()
   }
 });
 
-Deno.test("a failed projection is repaired by the next SCIM request", async () => {
+test("a failed projection is repaired by the next SCIM request", async () => {
   await withFixture(async (f, emails) => {
     const { token } = await created(f);
     const address = email("repair");

@@ -1,4 +1,5 @@
-import { assert, assertEquals, assertRejects } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals, assertRejects } from "../helpers/assert.ts";
 import type { ActionContext } from "../../packages/contracts/src/action-registry.ts";
 import { openAuthFixture } from "../helpers/auth.ts";
 import { cleanupSeededOrganizations } from "../helpers/coordinator-turns.ts";
@@ -206,7 +207,7 @@ async function libraryItems(fixture: Fixture, seed: Seed, tag: string) {
   );
 }
 
-Deno.test("AC: search finds files by name, with the matched range and the full path", () =>
+test("AC: search finds files by name, with the matched range and the full path", () =>
   withFixture(async (fixture) => {
     const seed = await seedOrganization(fixture, "search-name");
     const taskId = await seedTask(fixture, seed);
@@ -233,7 +234,7 @@ Deno.test("AC: search finds files by name, with the matched range and the full p
     assertEquals(nameMatch("Ünï Plan", "plan"), { start: 4, length: 4 });
   }));
 
-Deno.test("AC: search filters by kind, media type and group, producer and a metadata fact", () =>
+test("AC: search filters by kind, media type and group, producer and a metadata fact", () =>
   withFixture(async (fixture) => {
     const seed = await seedOrganization(fixture, "search-filters");
     const taskId = await seedTask(fixture, seed);
@@ -277,7 +278,7 @@ Deno.test("AC: search filters by kind, media type and group, producer and a meta
     assertEquals(await names({ kind: "plan", mediaGroup: "data" }), []);
   }));
 
-Deno.test("AC: a path limits the search to a folder, and a path that is not one finds nothing", () =>
+test("AC: a path limits the search to a folder, and a path that is not one finds nothing", () =>
   withFixture(async (fixture) => {
     const seed = await seedOrganization(fixture, "search-path");
     const taskA = await seedTask(fixture, seed);
@@ -319,7 +320,7 @@ Deno.test("AC: a path limits the search to a folder, and a path that is not one 
     );
   }));
 
-Deno.test("AC: the library mirror lists published items at /library/<section>/<slug>, read only", () =>
+test("AC: the library mirror lists published items at /library/<section>/<slug>, read only", () =>
   withFixture(async (fixture) => {
     const seed = await seedOrganization(fixture, "search-library");
     await libraryItems(fixture, seed, "mir");
@@ -366,7 +367,7 @@ Deno.test("AC: the library mirror lists published items at /library/<section>/<s
     );
   }));
 
-Deno.test("AC: reading files never reveals the library, and session scopes only narrow", () =>
+test("AC: reading files never reveals the library, and session scopes only narrow", () =>
   withFixture(async (fixture) => {
     const seed = await seedOrganization(fixture, "search-permission");
     const taskId = await seedTask(fixture, seed);
@@ -397,7 +398,7 @@ Deno.test("AC: reading files never reveals the library, and session scopes only 
     );
   }));
 
-Deno.test("AC: a search never counts or lists another organization's files or library", () =>
+test("AC: a search never counts or lists another organization's files or library", () =>
   withFixture(async (fixture) => {
     const mine = await seedOrganization(fixture, "search-mine");
     const theirs = await seedOrganization(fixture, "search-theirs");
@@ -413,7 +414,7 @@ Deno.test("AC: a search never counts or lists another organization's files or li
     );
   }));
 
-Deno.test("AC: pages are keyset-ordered across files and library, and a cursor is bound to its filters", () =>
+test("AC: pages are keyset-ordered across files and library, and a cursor is bound to its filters", () =>
   withFixture(async (fixture) => {
     const seed = await seedOrganization(fixture, "search-pages");
     const taskId = await seedTask(fixture, seed);
@@ -450,7 +451,7 @@ Deno.test("AC: pages are keyset-ordered across files and library, and a cursor i
     );
   }));
 
-Deno.test("AC: a search needs a filter, and a fact needs both a key and a value", () =>
+test("AC: a search needs a filter, and a fact needs both a key and a value", () =>
   withFixture(async (fixture) => {
     const seed = await seedOrganization(fixture, "search-input");
     await assertRejects(() => search(fixture, seed, {}));
@@ -458,7 +459,7 @@ Deno.test("AC: a search needs a filter, and a fact needs both a key and a value"
     await assertRejects(() => search(fixture, seed, { factValue: "high" }));
   }));
 
-Deno.test("AC: the /library folder lists only sections that have a published item, and its items by name", () =>
+test("AC: the /library folder lists only sections that have a published item, and its items by name", () =>
   withFixture(async (fixture) => {
     const seed = await seedOrganization(fixture, "library-list");
     const empty = await withPgTransaction(
@@ -543,7 +544,7 @@ Deno.test("AC: the /library folder lists only sections that have a published ite
     );
   }));
 
-Deno.test("AC: GET /v1/files/search serves the contract, library included, and refuses a search with no filter", () =>
+test("AC: GET /v1/files/search serves the contract, library included, and refuses a search with no filter", () =>
   withFixture(async (fixture) => {
     const seed = await seedOrganization(fixture, "search-route");
     await fixture.pgDatabase.query(
@@ -571,7 +572,7 @@ Deno.test("AC: GET /v1/files/search serves the contract, library included, and r
     assert((await none.text()).includes("file_search_needs_a_filter"));
   }));
 
-Deno.test("AC: through the route, a member with artifact:read but not library:read searches files and never sees the library", () =>
+test("AC: through the route, a member with artifact:read but not library:read searches files and never sees the library", () =>
   withFixture(async (fixture) => {
     const seed = await seedOrganization(fixture, "route-permission");
     await libraryItems(fixture, seed, "perm");
@@ -614,7 +615,7 @@ Deno.test("AC: through the route, a member with artifact:read but not library:re
     );
   }));
 
-Deno.test("AC: the /library section list never shows another organization's sections", () =>
+test("AC: the /library section list never shows another organization's sections", () =>
   withFixture(async (fixture) => {
     const mine = await seedOrganization(fixture, "sections-mine");
     const theirs = await seedOrganization(fixture, "sections-theirs");
@@ -646,7 +647,7 @@ type LibraryPage = {
   nextCursor: string | null;
 };
 
-Deno.test("AC: GET /v1/files/library browses /library by section, pages with a cursor bound to the path, and refuses what it should", () =>
+test("AC: GET /v1/files/library browses /library by section, pages with a cursor bound to the path, and refuses what it should", () =>
   withFixture(async (fixture) => {
     const seed = await seedOrganization(fixture, "library-route");
     // Five skills a second apart, so the keyset order is unambiguous.
@@ -729,7 +730,7 @@ Deno.test("AC: GET /v1/files/library browses /library by section, pages with a c
     }
   }));
 
-Deno.test("AC: /v1/files/library needs library:read, and an agent session the library.read scope", () =>
+test("AC: /v1/files/library needs library:read, and an agent session the library.read scope", () =>
   withFixture(async (fixture) => {
     const seed = await seedOrganization(fixture, "library-route-permission");
     await libraryItems(fixture, seed, "gate");
@@ -781,7 +782,7 @@ Deno.test("AC: /v1/files/library needs library:read, and an agent session the li
     assert((await call(undefined)).items.length > 0);
   }));
 
-Deno.test("AC: a library entry carries its catalog item's id, and a personal skill is listed to its owner only", () =>
+test("AC: a library entry carries its catalog item's id, and a personal skill is listed to its owner only", () =>
   withFixture(async (fixture) => {
     const seed = await seedOrganization(fixture, "library-personal");
     const colleague = await addMember(fixture, seed, "library-personal-b");
@@ -856,7 +857,7 @@ Deno.test("AC: a library entry carries its catalog item's id, and a personal ski
     assert(foundNames.includes("LP Shared"));
   }));
 
-Deno.test("AC: the facts list gives each key and value by kind with its file count, within the caller's reach", () =>
+test("AC: the facts list gives each key and value by kind with its file count, within the caller's reach", () =>
   withFixture(async (fixture) => {
     const seed = await seedOrganization(fixture, "facts-mine");
     const other = await seedOrganization(fixture, "facts-theirs");
@@ -924,7 +925,7 @@ Deno.test("AC: the facts list gives each key and value by kind with its file cou
     );
   }));
 
-Deno.test("AC: the facts list leaves out /system for anyone but an Admin, and is bounded", () =>
+test("AC: the facts list leaves out /system for anyone but an Admin, and is bounded", () =>
   withFixture(async (fixture) => {
     const seed = await seedOrganization(fixture, "facts-system");
     const taskId = await seedTask(fixture, seed);
@@ -981,7 +982,7 @@ Deno.test("AC: the facts list leaves out /system for anyone but an Admin, and is
     assertEquals(wide[0].key, "key-00");
   }));
 
-Deno.test("AC: GET /v1/files/facts serves the contract and needs the file read permission", () =>
+test("AC: GET /v1/files/facts serves the contract and needs the file read permission", () =>
   withFixture(async (fixture) => {
     const seed = await seedOrganization(fixture, "facts-route");
     const taskId = await seedTask(fixture, seed);
