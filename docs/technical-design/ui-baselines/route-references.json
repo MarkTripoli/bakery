@@ -13,7 +13,14 @@
       "routeId": "status",
       "path": "/status",
       "status": "no-mock",
-      "rationale": "Production health/readiness probe page (HealthPage). Searched artboards.txt (all 514 Paper artboards, 2026-10-07) for health|status|readiness|probe: only E-0 SM-0 '07 · Applications & worker health' matches, which depicts the Applications/workers surface, not the readiness probe this route renders.",
+      "rationale": "Permanent redirect to /installation/status, kept so an existing bookmark or link to the service status page does not dead-end. It renders no UI of its own, so there is no artboard to match.",
+      "frames": []
+    },
+    {
+      "routeId": "installation-status",
+      "path": "/installation/status",
+      "status": "no-mock",
+      "rationale": "Production health/readiness probe page (HealthPage), now inside the Installation section. Searched artboards.txt (all 514 Paper artboards, 2026-10-07) for health|status|readiness|probe: only E-0 SM-0 '07 · Applications & worker health' matches, which depicts the Applications/workers surface, not the readiness probe this route renders.",
       "frames": []
     },
     {

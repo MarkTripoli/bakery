@@ -75,11 +75,9 @@ export function DeliveryChart(
   }));
   const gapCount = chartMissingDays(points, to);
   return (
-    <UI.Stack data-section="delivery-over-time" gap="standard">
-      <UI.Heading level="subsection" rank={2}>
-        {translate("delivery.chart.heading")}
-      </UI.Heading>
-      <UI.Stack gap="standard" surface="card">
+    <UI.Panel data-section="delivery-over-time">
+      <UI.Stack gap="standard">
+        <UI.PanelHead title={translate("delivery.chart.heading")} />
         <UI.Inline gap="compact" variant="between">
           <UI.Inline gap="compact">{showMenu}</UI.Inline>
           <UI.Button
@@ -151,6 +149,6 @@ export function DeliveryChart(
             />
           )}
       </UI.Stack>
-    </UI.Stack>
+    </UI.Panel>
   );
 }

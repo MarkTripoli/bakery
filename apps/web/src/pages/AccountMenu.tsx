@@ -5,7 +5,12 @@ export function AccountMenu(
   { label, trigger, items, onSelect }: {
     readonly label: string;
     readonly trigger: ReactNode;
-    readonly items: { id: string; label: string; disabled: boolean }[];
+    readonly items: {
+      id: string;
+      label: string;
+      disabled: boolean;
+      href?: string;
+    }[];
     readonly onSelect: (id: string) => void;
   },
 ) {

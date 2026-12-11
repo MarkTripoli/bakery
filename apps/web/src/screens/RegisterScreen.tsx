@@ -1,63 +1,42 @@
-import type { ReactNode } from "react";
 import type { MessageKey } from "@bakery/i18n";
 import * as UI from "@bakery/ui";
 import { PASSWORD_POLICY } from "@bakery/contracts/auth-provider-client";
 import { useI18n } from "../i18n/I18nProvider.tsx";
-import { useAuthBrandProps } from "./auth-brand.tsx";
+import { useAuthEntryProps } from "./auth-brand.tsx";
+import {
+  type InvitationSubjectSummary,
+  useInvitationLead,
+} from "./invitation-lead.ts";
 
-/** `focusFirstInvalidField` targets these; the page and the screen agree. */
 export const REGISTER_NAME_FIELD_ID = "register-name";
-export const REGISTER_EMAIL_FIELD_ID = "register-email";
+const REGISTER_USERNAME_FIELD_ID = "register-username";
 export const REGISTER_PASSWORD_FIELD_ID = "register-password";
 
 export type RegisterScreenProps = {
-  /** `contextShell` summary column — the invitation card. */
-  readonly context?: ReactNode;
-  /**
-   * `form` is Paper's `register` artboard in all four of its states
-   * (`default`, `invalid`, `existing`, `loading` differ only by the notice,
-   * the password message and the pending submit). `submitted` is the
-   * anti-enumeration dead end `signUpEmail` always resolves to: it never
-   * claims an account was created, so Paper has no artboard for it.
-   */
+  readonly invitation: InvitationSubjectSummary;
   readonly state?: "form" | "submitted";
   readonly name: string;
-  /**
-   * The invited address. Fixed by the invitation, so Paper draws it
-   * read-only with the "set by your invitation" hint (`auth.js` L161).
-   */
   readonly email: string;
   readonly password: string;
   readonly nameInvalid?: boolean;
   readonly passwordInvalid?: boolean;
-  /** Field message under the password input (`register/invalid`'s policy copy). */
   readonly passwordError?: MessageKey | null;
-  /** Error notice above the form (`register/invalid`). */
   readonly failure?: MessageKey | null;
-  /** Informational notice above the form (`register/existing`). */
   readonly notice?: MessageKey | null;
-  /** Submit is disabled, `aria-busy`, and reads "Working…". */
   readonly pending?: boolean;
-  /** Signups are switched off for this installation: say so, block submit. */
   readonly registrationPaused?: boolean;
   readonly signInHref: string;
   readonly onNameChange: (value: string) => void;
   readonly onPasswordChange: (value: string) => void;
   readonly onSubmit: () => void;
-  /** `Already have an account? Sign in`, keeping the invitation return. */
   readonly onSignIn: () => void;
 };
 
-/**
- * `/register?invitation=<uuid>` (Paper `register`, `contextShell`). Pure
- * presenter — the page owns the invitation preview, `signUpEmail` and every
- * navigation.
- */
 export function RegisterScreen(
   {
-    context,
     email,
     failure = null,
+    invitation,
     name,
     nameInvalid = false,
     notice = null,
@@ -75,10 +54,11 @@ export function RegisterScreen(
   }: RegisterScreenProps,
 ) {
   const { translate } = useI18n();
-  const brand = useAuthBrandProps();
+  const entry = useAuthEntryProps();
+  const lead = useInvitationLead();
   if (state === "submitted") {
     return (
-      <UI.AuthEntry {...brand} context={context} variant="context">
+      <UI.AuthEntry {...entry}>
         <UI.AuthHeading
           data-testid="register-submitted"
           description={translate("auth.signUp.submittedDescription")}
@@ -92,11 +72,13 @@ export function RegisterScreen(
   }
 
   return (
-    <UI.AuthEntry {...brand} context={context} variant="context">
+    <UI.AuthEntry {...entry}>
       <UI.AuthHeading
         data-testid="register"
-        description={translate("auth.register.description")}
-        title={translate("auth.signUp.title")}
+        description={lead.invitedEmail({ ...invitation, email })}
+        title={translate("auth.invitation.title", {
+          organization: invitation.organizationName,
+        })}
       />
       {registrationPaused
         ? (
@@ -122,6 +104,17 @@ export function RegisterScreen(
         }}
       >
         <UI.Stack gap="standard">
+          <UI.VisuallyHidden as="div" hidden>
+            <UI.TextInput
+              autoComplete="username"
+              id={REGISTER_USERNAME_FIELD_ID}
+              name="email"
+              onChange={() => {}}
+              readOnly
+              type="email"
+              value={email}
+            />
+          </UI.VisuallyHidden>
           <UI.Field
             error={nameInvalid
               ? translate("problems.VALIDATION_FAILED.title")
@@ -139,22 +132,6 @@ export function RegisterScreen(
               required
               type="text"
               value={name}
-            />
-          </UI.Field>
-          <UI.Field
-            hint={translate("auth.signUp.emailHint")}
-            htmlFor={REGISTER_EMAIL_FIELD_ID}
-            label={translate("auth.signUp.email")}
-            state="readonly"
-          >
-            <UI.TextInput
-              autoComplete="email"
-              id={REGISTER_EMAIL_FIELD_ID}
-              name="email"
-              onChange={() => {}}
-              readOnly
-              type="email"
-              value={email}
             />
           </UI.Field>
           <UI.Field

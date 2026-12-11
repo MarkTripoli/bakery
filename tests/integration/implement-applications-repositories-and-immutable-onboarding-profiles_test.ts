@@ -3669,7 +3669,7 @@ Deno.test(
         principalType: "human" as const,
         displayName: "Legacy Job",
       };
-      const archivedAt = "2026-09-27T00:06:00Z";
+      const archivedAt = "2026-09-27T00:06:00.000Z";
       const archiveResponse = await request(
         "PATCH",
         `/v1/applications/${legacyJob.applicationId}/roles/${created.id}`,
@@ -7337,13 +7337,16 @@ Deno.test("a repository's branches are listed with its default branch first, the
       });
 
       const disconnected = await harness.createRepository(false);
-      const unreadable = await harness.memberRequest(
+      const notConnected = await harness.memberRequest(
         "POST",
         `/v1/repositories/${disconnected.repositoryId}/onboarding-runs`,
         { branch: "feature/start-here" },
       );
-      assertEquals(unreadable.status, 409);
-      assertEquals((await unreadable.json()).reason, "source_unreadable");
+      assertEquals(notConnected.status, 409);
+      assertEquals(
+        (await notConnected.json()).reason,
+        "branch_source_not_connected",
+      );
 
       const missing = await harness.memberRequest(
         "GET",

@@ -209,10 +209,7 @@ export function InstallationBackupsSettingsScreen(
     );
   }
   return (
-    <UI.SettingsContent
-      data-page="installation-backups-settings"
-      variant="wide"
-    >
+    <UI.SettingsContent data-page="installation-backups-settings">
       <UI.Stack gap="standard">
         <UI.Link
           href={BACKUPS_PATH}
@@ -245,19 +242,21 @@ export function InstallationBackupsSettingsScreen(
           : null}
         {everyReadFailed
           ? (
-            <LoadFailed
-              action={
-                <UI.Button
-                  disabled={props.offline}
-                  onClick={() => SECTIONS.forEach(props.onRetry)}
-                  variant="secondary"
-                >
-                  {translate("core.actions.retry")}
-                </UI.Button>
-              }
-              data-result="load-failed"
-              title={translate("installation.backups.settings.error")}
-            />
+            <UI.Panel>
+              <LoadFailed
+                action={
+                  <UI.Button
+                    disabled={props.offline}
+                    onClick={() => SECTIONS.forEach(props.onRetry)}
+                    variant="secondary"
+                  >
+                    {translate("core.actions.retry")}
+                  </UI.Button>
+                }
+                data-result="load-failed"
+                title={translate("installation.backups.settings.error")}
+              />
+            </UI.Panel>
           )
           : <BackupSettingsSections {...props} />}
       </UI.Stack>
@@ -346,12 +345,8 @@ function SectionPlaceholder(
 ) {
   const { translate } = useI18n();
   return (
-    <UI.SettingsSection
-      data-section={props.section}
-      data-section-load={props.load}
-      title={props.title}
-      variant="stack"
-    >
+    <UI.Panel data-section={props.section} data-section-load={props.load}>
+      <UI.PanelHead title={props.title} />
       {props.load === "error"
         ? (
           <UI.InlineNotice
@@ -384,7 +379,7 @@ function SectionPlaceholder(
             </UI.Stack>
           </LoadingArea>
         )}
-    </UI.SettingsSection>
+    </UI.Panel>
   );
 }
 
@@ -430,11 +425,10 @@ function ScheduleSection(
   };
   const timeError = hourly ? problems.minute : problems.time;
   return (
-    <UI.SettingsSection
-      data-section="schedule"
-      title={translate("installation.backups.settings.schedule")}
-      variant="stack"
-    >
+    <UI.Panel data-section="schedule">
+      <UI.PanelHead
+        title={translate("installation.backups.settings.schedule")}
+      />
       <form
         aria-busy={saving || undefined}
         data-form="schedule"
@@ -551,7 +545,7 @@ function ScheduleSection(
           />
         </UI.Stack>
       </form>
-    </UI.SettingsSection>
+    </UI.Panel>
   );
 }
 
@@ -702,11 +696,10 @@ function OffsiteSection(
     );
   };
   return (
-    <UI.SettingsSection
-      data-section="offsite"
-      title={translate("installation.backups.settings.offsite")}
-      variant="stack"
-    >
+    <UI.Panel data-section="offsite">
+      <UI.PanelHead
+        title={translate("installation.backups.settings.offsite")}
+      />
       <form
         aria-busy={saving || undefined}
         data-form="offsite"
@@ -814,7 +807,7 @@ function OffsiteSection(
           />
         </UI.Stack>
       </form>
-    </UI.SettingsSection>
+    </UI.Panel>
   );
 }
 
@@ -836,11 +829,8 @@ function PointInTimeSection(
       timeZone: "UTC",
     }).format(new Date(iso));
   return (
-    <UI.SettingsSection
-      data-section="pitr"
-      title={translate("installation.backups.settings.pitr")}
-      variant="stack"
-    >
+    <UI.Panel data-section="pitr">
+      <UI.PanelHead title={translate("installation.backups.settings.pitr")} />
       <UI.Stack gap="standard">
         <UI.Switch
           checked={saved.enabled}
@@ -917,7 +907,7 @@ function PointInTimeSection(
       >
         {translate("installation.backups.settings.pitr.confirm.body")}
       </UI.AlertDialog>
-    </UI.SettingsSection>
+    </UI.Panel>
   );
 }
 
@@ -934,11 +924,8 @@ function ServiceSection(
   const lastUsed = status.runnerLastUsedAt;
   const issuing = props.runnerKey.phase === "issuing";
   return (
-    <UI.SettingsSection
-      data-section="service"
-      title={translate("installation.backups.service.title")}
-      variant="stack"
-    >
+    <UI.Panel data-section="service">
+      <UI.PanelHead title={translate("installation.backups.service.title")} />
       <UI.DescriptionList labels="quiet">
         <UI.DescriptionItem
           data-fact="key"
@@ -1030,6 +1017,6 @@ function ServiceSection(
         {translate("installation.backups.settings.service.replace.body")}
       </UI.AlertDialog>
       <RunnerKeyDialog onDone={props.onKeyDone} runnerKey={props.runnerKey} />
-    </UI.SettingsSection>
+    </UI.Panel>
   );
 }

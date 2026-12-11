@@ -152,13 +152,17 @@ export function InstallationSettingsScreen(
         noticeTitle={translate(
           state === "conflict"
             ? "settings.installation.conflictTitle"
-            : "settings.installation.errorTitle",
+            : state === "forbidden"
+            ? "settings.installation.forbiddenTitle"
+            : draft
+            ? "settings.installation.errorTitle"
+            : "settings.installation.loadErrorTitle",
         )}
         keepEditingLabel={translate("settings.installation.keepEditing")}
         retryLabel={translate("settings.installation.retry")}
         noticeAction={state === "conflict" || (state === "error" && !draft)
           ? (
-            <UI.Button onClick={onReload}>
+            <UI.Button onClick={onReload} variant="secondary">
               {translate(
                 state === "conflict"
                   ? "settings.installation.reload"

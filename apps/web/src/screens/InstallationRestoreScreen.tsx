@@ -93,62 +93,78 @@ export function InstallationRestoreScreen(
   const { translate } = useI18n();
   const { state, restore } = props;
   return (
-    <UI.SettingsContent data-page="installation-restore" variant="wide">
+    <UI.SettingsContent data-page="installation-restore">
       <UI.Stack gap="standard">
-        <UI.Heading level="page">
-          {translate("installation.restore.title")}
-        </UI.Heading>
+        <UI.PageHeader
+          description={translate("installation.restore.description")}
+          flush
+          title={translate("installation.restore.title")}
+          variant="list"
+        />
         {state === "loading"
           ? (
             <LoadingArea page>
-              <UI.Stack
-                aria-busy="true"
-                aria-label={translate("installation.restore.loading")}
-                gap="standard"
-              >
-                <UI.Skeleton shape="row" />
-                <UI.Skeleton shape="row" />
-                <UI.Skeleton shape="row" />
-              </UI.Stack>
+              <UI.Panel>
+                <UI.Stack
+                  aria-busy="true"
+                  aria-label={translate("installation.restore.loading")}
+                  gap="standard"
+                >
+                  <UI.Skeleton shape="row" />
+                  <UI.Skeleton shape="row" />
+                  <UI.Skeleton shape="row" />
+                </UI.Stack>
+              </UI.Panel>
             </LoadingArea>
           )
           : state === "error"
           ? (
-            <LoadFailed
-              action={
-                <UI.Button onClick={props.onRetry} variant="secondary">
-                  {translate("core.actions.retry")}
-                </UI.Button>
-              }
-              title={translate("installation.restore.error")}
-            />
+            <UI.Panel>
+              <LoadFailed
+                action={
+                  <UI.Button onClick={props.onRetry} variant="secondary">
+                    {translate("core.actions.retry")}
+                  </UI.Button>
+                }
+                title={translate("installation.restore.error")}
+              />
+            </UI.Panel>
           )
           : state === "forbidden"
           ? (
-            // Nothing failed: the person may read, not finish. The neutral box of "No restore is waiting".
-            <UI.EmptyState
-              description={translate("installation.restore.forbidden.body")}
-              title={translate("installation.restore.forbidden.title")}
-            />
+            <UI.Panel>
+              <UI.EmptyState
+                description={translate("installation.restore.forbidden.body")}
+                layout="centered"
+                title={translate("installation.restore.forbidden.title")}
+              />
+            </UI.Panel>
           )
           : state === "notHeld" || restore === null
           ? (
-            <UI.EmptyState
-              action={
-                <UI.Button onClick={props.onOpenAudit} variant="secondary">
-                  {translate("installation.restore.notHeld.audit")}
-                </UI.Button>
-              }
-              description={translate("installation.restore.notHeld.body")}
-              title={translate("installation.restore.notHeld.title")}
-            />
+            <UI.Panel>
+              <UI.EmptyState
+                action={
+                  <UI.Button onClick={props.onOpenAudit} variant="secondary">
+                    {translate("installation.restore.notHeld.audit")}
+                  </UI.Button>
+                }
+                description={translate("installation.restore.notHeld.body")}
+                layout="centered"
+                title={translate("installation.restore.notHeld.title")}
+              />
+            </UI.Panel>
           )
           : (
-            // The record sits beside the steps: step 1 tells the person to read it first.
-            <UI.FormWithSummary
-              actions={state === "finished"
+            <>
+              {state === "finished"
+                ? <Finished effectsHeld={restore.effectsHeld} />
+                : null}
+              <Record finished={state === "finished"} restore={restore} />
+              <Steps {...props} restore={restore} />
+              {state === "finished"
                 ? (
-                  <>
+                  <UI.Inline gap="compact" variant="actions">
                     <UI.Button
                       onClick={props.onOpenAudit}
                       variant="secondary"
@@ -158,22 +174,10 @@ export function InstallationRestoreScreen(
                     <UI.Button onClick={props.onOpenMachines}>
                       {translate("installation.restore.finished.openMachines")}
                     </UI.Button>
-                  </>
+                  </UI.Inline>
                 )
-                : undefined}
-              aside={
-                <Record finished={state === "finished"} restore={restore} />
-              }
-            >
-              {state === "finished"
-                ? <Finished effectsHeld={restore.effectsHeld} />
-                : (
-                  <UI.Text variant="muted">
-                    {translate("installation.restore.description")}
-                  </UI.Text>
-                )}
-              <Steps {...props} restore={restore} />
-            </UI.FormWithSummary>
+                : null}
+            </>
           )}
       </UI.Stack>
     </UI.SettingsContent>
@@ -230,89 +234,90 @@ function Steps(
       timeZone,
     }).format(new Date(value));
   return (
-    <UI.Stack data-testid="restore-steps" gap="standard">
-      {props.problem !== null && props.problem.kind !== "mismatch"
-        ? (
-          <UI.InlineNotice
-            role="alert"
-            tone={props.problem.kind === "failed" ? "error" : "warning"}
-          >
-            {translate(`installation.restore.problem.${props.problem.kind}`, {
-              number: RESTORE_STEPS.findIndex((other) =>
-                other.id === restore.nextStep
-              ) + 1,
-              title: restore.nextStep === null ? "" : translate(
-                `installation.restore.step.${restore.nextStep}.title`,
-              ),
-            })}
-          </UI.InlineNotice>
-        )
-        : null}
-      <UI.StepList label={translate("installation.restore.steps.label")}>
-        {RESTORE_STEPS.map((step, index) => {
-          const doneAt = restore[step.doneAt];
-          const state = doneAt !== null
-            ? "done" as const
-            : restore.nextStep === step.id
-            ? "next" as const
-            : "later" as const;
-          const problem =
-            props.problem !== null && props.problem.step === step.id
-              ? props.problem
-              : null;
-          return (
-            <UI.StepItem
-              data-restore-state={state}
-              data-restore-step={step.id}
-              key={step.id}
-              // A done step is the tick; the others carry their number.
-              number={state === "done" ? undefined : index + 1}
-              status={state === "done"
-                ? "done"
-                : state === "next"
-                ? "waiting"
-                : "upcoming"}
-              statusLabel={translate(
-                `installation.restore.step.status.${state}`,
-              )}
-              summary={state === "done"
-                ? (
-                  <UI.Text>
-                    {restore[step.doneBy] === null
-                      ? translate("installation.restore.step.done", {
-                        when: when(doneAt!),
-                      })
-                      : translate("installation.restore.step.doneBy", {
-                        when: when(doneAt!),
-                        name: restore[step.doneBy]!.displayName,
-                      })}
-                  </UI.Text>
-                )
-                : (
-                  <UI.Stack gap="tight">
-                    <UI.Text variant="muted">
-                      {translate(`installation.restore.step.${step.id}.what`)}
-                    </UI.Text>
-                    {state === "later"
-                      ? (
-                        <UI.Text variant="muted">
-                          {translate("installation.restore.step.waits", {
-                            number: index,
-                          })}
-                        </UI.Text>
-                      )
-                      : null}
-                  </UI.Stack>
+    <UI.Panel data-testid="restore-steps">
+      <UI.PanelHead title={translate("installation.restore.steps.label")} />
+      <UI.Stack gap="standard">
+        {props.problem !== null && props.problem.kind !== "mismatch"
+          ? (
+            <UI.InlineNotice
+              role="alert"
+              tone={props.problem.kind === "failed" ? "error" : "warning"}
+            >
+              {translate(`installation.restore.problem.${props.problem.kind}`, {
+                number: RESTORE_STEPS.findIndex((other) =>
+                  other.id === restore.nextStep
+                ) + 1,
+                title: restore.nextStep === null ? "" : translate(
+                  `installation.restore.step.${restore.nextStep}.title`,
+                ),
+              })}
+            </UI.InlineNotice>
+          )
+          : null}
+        <UI.StepList label={translate("installation.restore.steps.label")}>
+          {RESTORE_STEPS.map((step, index) => {
+            const doneAt = restore[step.doneAt];
+            const state = doneAt !== null
+              ? "done" as const
+              : restore.nextStep === step.id
+              ? "next" as const
+              : "later" as const;
+            const problem =
+              props.problem !== null && props.problem.step === step.id
+                ? props.problem
+                : null;
+            return (
+              <UI.StepItem
+                data-restore-state={state}
+                data-restore-step={step.id}
+                key={step.id}
+                number={state === "done" ? undefined : index + 1}
+                status={state === "done"
+                  ? "done"
+                  : state === "next"
+                  ? "waiting"
+                  : "upcoming"}
+                statusLabel={translate(
+                  `installation.restore.step.status.${state}`,
                 )}
-              title={
-                <UI.Inline gap="compact">
-                  <span>
-                    {translate(`installation.restore.step.${step.id}.title`)}
-                  </span>
-                  {state === "next"
-                    ? null
-                    : (
-                      <UI.Badge tone={state === "done" ? "success" : "neutral"}>
+                summary={state === "done"
+                  ? (
+                    <UI.Text>
+                      {restore[step.doneBy] === null
+                        ? translate("installation.restore.step.done", {
+                          when: when(doneAt!),
+                        })
+                        : translate("installation.restore.step.doneBy", {
+                          when: when(doneAt!),
+                          name: restore[step.doneBy]!.displayName,
+                        })}
+                    </UI.Text>
+                  )
+                  : (
+                    <UI.Stack gap="tight">
+                      <UI.Text variant="muted">
+                        {translate(`installation.restore.step.${step.id}.what`)}
+                      </UI.Text>
+                      {state === "later"
+                        ? (
+                          <UI.Text variant="muted">
+                            {translate("installation.restore.step.waits", {
+                              number: index,
+                            })}
+                          </UI.Text>
+                        )
+                        : null}
+                    </UI.Stack>
+                  )}
+                title={
+                  <UI.Inline gap="compact">
+                    <span>
+                      {translate(`installation.restore.step.${step.id}.title`)}
+                    </span>
+                    {state === "next" ? null : (
+                      <UI.Badge
+                        tone={state === "done" ? "success" : "neutral"}
+                      >
                         {translate(
                           state === "done"
                             ? "installation.restore.step.on"
@@ -320,26 +325,27 @@ function Steps(
                         )}
                       </UI.Badge>
                     )}
-                </UI.Inline>
-              }
-            >
-              {state === "next"
-                ? (
-                  <NextStepForm
-                    busyStep={props.busyStep}
-                    key={step.id}
-                    onTakeStep={props.onTakeStep}
-                    problem={problem}
-                    restore={restore}
-                    step={step}
-                  />
-                )
-                : null}
-            </UI.StepItem>
-          );
-        })}
-      </UI.StepList>
-    </UI.Stack>
+                  </UI.Inline>
+                }
+              >
+                {state === "next"
+                  ? (
+                    <NextStepForm
+                      busyStep={props.busyStep}
+                      key={step.id}
+                      onTakeStep={props.onTakeStep}
+                      problem={problem}
+                      restore={restore}
+                      step={step}
+                    />
+                  )
+                  : null}
+              </UI.StepItem>
+            );
+          })}
+        </UI.StepList>
+      </UI.Stack>
+    </UI.Panel>
   );
 }
 
@@ -454,11 +460,9 @@ function Record(
     { key: "workers", count: restore.workersRevoked },
   ] as const;
   return (
-    <UI.Stack data-testid="restore-record" gap="tight">
-      <UI.Heading level="section">
-        {translate("installation.restore.record.heading")}
-      </UI.Heading>
-      <UI.DescriptionList>
+    <UI.Panel data-testid="restore-record">
+      <UI.PanelHead title={translate("installation.restore.record.heading")} />
+      <UI.DescriptionList labels="quiet">
         <UI.DescriptionItem
           description={<BackupName name={restore.backupName} />}
           title={translate("installation.restore.record.restoredFrom")}
@@ -490,6 +494,6 @@ function Record(
           />
         ))}
       </UI.DescriptionList>
-    </UI.Stack>
+    </UI.Panel>
   );
 }

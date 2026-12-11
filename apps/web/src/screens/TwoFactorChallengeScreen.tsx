@@ -2,7 +2,7 @@ import { useEffect } from "react";
 import * as UI from "@bakery/ui";
 import { RECOVERY_CODE_PATH, SIGN_IN_PATH } from "../app/auth-paths.ts";
 import { useI18n } from "../i18n/I18nProvider.tsx";
-import { useAuthBrandProps } from "./auth-brand.tsx";
+import { useAuthEntryProps } from "./auth-brand.tsx";
 
 export type TwoFactorChallengeFailure =
   | "invalid"
@@ -46,7 +46,7 @@ export function TwoFactorChallengeScreen(
   }: TwoFactorChallengeScreenProps,
 ) {
   const { translate } = useI18n();
-  const brand = useAuthBrandProps();
+  const entry = useAuthEntryProps();
 
   useEffect(() => {
     if (!focusRecoveryHeading) return;
@@ -64,7 +64,7 @@ export function TwoFactorChallengeScreen(
 
   if (failure === "expired") {
     return (
-      <UI.AuthEntry variant="brand" {...brand}>
+      <UI.AuthEntry {...entry}>
         <UI.AuthHeading
           data-testid="two-factor-expired"
           description={translate("auth.twoFactor.expiredSignIn")}
@@ -79,7 +79,7 @@ export function TwoFactorChallengeScreen(
 
   if (failure === "rate-limited") {
     return (
-      <UI.AuthEntry variant="brand" {...brand}>
+      <UI.AuthEntry {...entry}>
         <UI.AuthHeading
           data-testid="two-factor-rate-limited"
           description={translate("auth.twoFactor.locked")}
@@ -100,7 +100,7 @@ export function TwoFactorChallengeScreen(
 
   if (failure === "continuation-failed") {
     return (
-      <UI.AuthEntry variant="brand" {...brand}>
+      <UI.AuthEntry {...entry}>
         <UI.AuthHeading
           data-testid="two-factor-continuation-failed"
           description={translate("auth.signIn.continuationDescription")}
@@ -129,7 +129,7 @@ export function TwoFactorChallengeScreen(
 
   const invalid = failure === "invalid";
   return (
-    <UI.AuthEntry variant="brand" {...brand}>
+    <UI.AuthEntry {...entry}>
       <UI.AuthHeading
         data-testid="two-factor"
         description={translate("auth.twoFactor.challenge.description")}

@@ -139,6 +139,12 @@
   min-block-size: var(--size-icon-button);
   padding: var(--space-3) var(--space-4);
 }
+@media (pointer: coarse) {
+  .ui-command input {
+    box-sizing: border-box;
+    min-block-size: var(--target-coarse);
+  }
+}
 .ui-command input:focus-visible {
   outline-width: var(--border-none);
 }
@@ -3053,11 +3059,13 @@
 }
 
 .ui-stat-tile__label {
-  display: flex;
-  align-items: center;
-  gap: var(--space-1);
+  display: block;
   color: var(--ink-secondary);
   font: var(--text-body);
+}
+.ui-stat-tile__label .ui-help-tip {
+  margin-block: calc((1lh - var(--target-min)) / 2);
+  margin-inline: calc(var(--space-1) * -1) calc(var(--space-3) * -1);
 }
 
 .ui-stat-tile__value {

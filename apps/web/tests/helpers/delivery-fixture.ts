@@ -41,7 +41,7 @@ const point = (day: number, value: number | null) => ({
   unknownReason: value === null ? "no_records" : null,
 });
 
-const series = (
+export const series = (
   revision: string | null | undefined,
   name: string,
   unit: "count" | "hours" | "lines",

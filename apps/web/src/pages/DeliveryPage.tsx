@@ -221,7 +221,7 @@ export function DeliveryPage() {
 
   return (
     <>
-      <ShellActiveNavigation id="delivery" />
+      <ShellActiveNavigation id="work" />
       <DeliveryScreen
         canReconnect={access.data?.role === "admin"}
         connectHref="/projects"

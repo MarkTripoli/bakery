@@ -20,7 +20,7 @@ import {
 } from "./auth-paths.ts";
 import { handleForbidden } from "./organization-selection.ts";
 import { useQueryScopeController } from "./query-scope-context.tsx";
-import { useAuthBrandProps } from "../screens/auth-brand.tsx";
+import { useAuthEntryProps } from "../screens/auth-brand.tsx";
 
 export { AUTH_RETURN_TO_KEY, rememberCurrentReturnTo } from "./auth-return.ts";
 export {
@@ -160,9 +160,9 @@ export function ProtectedRouteError({ error, reset }: ErrorComponentProps) {
 }
 
 function EntryShellNotice({ children }: { readonly children: ReactNode }) {
-  const brand = useAuthBrandProps();
+  const entry = useAuthEntryProps();
   return (
-    <UI.AuthEntry variant="brand" {...brand}>
+    <UI.AuthEntry {...entry}>
       {children}
     </UI.AuthEntry>
   );
