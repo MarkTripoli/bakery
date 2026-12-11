@@ -50,6 +50,7 @@ export type WorkflowCanvasProps = Readonly<{
   renderAdd: (block: CanvasBlock) => ReactNode;
   selectedId: string | null;
   onClear?: (() => void) | undefined;
+  view?: string | undefined;
   labels: Readonly<
     { canvas: string; zoomIn: string; zoomOut: string; fit: string }
   >;
@@ -104,7 +105,8 @@ function estimatedHeight(graph: CanvasGraph): number {
 }
 
 function Surface(props: WorkflowCanvasProps) {
-  const { graph, labels, mode, renderAdd, renderBlock, selectedId } = props;
+  const { graph, labels, mode, renderAdd, renderBlock, selectedId, view } =
+    props;
   useFocusThroughRedraws("workflow-canvas");
   const flow = useReactFlow();
   const stores = useReactFlowStoreApi();
@@ -274,16 +276,20 @@ function Surface(props: WorkflowCanvasProps) {
     : 1;
 
   const centred = useRef(false);
+  const centredFor = useRef(view);
   useEffect(() => {
     if (laid === null || width === 0 || bounds.w === 0) return;
-    if (mode === "editor" && centred.current) return;
+    const changed = centredFor.current !== view;
+    if (mode === "editor" && centred.current && !changed) return;
+    if (changed && !settled) return;
     centred.current = true;
+    centredFor.current = view;
     flow.setViewport({
       x: Math.max(PAD, (width - bounds.w * zoom) / 2),
       y: PAD,
       zoom,
     });
-  }, [laid, width, bounds.w, zoom, mode]);
+  }, [laid, width, bounds.w, zoom, mode, view, settled]);
 
   const lastWidth = useRef(0);
   useEffect(() => {

@@ -74,6 +74,7 @@ export type DiagramProps = {
   readonly tree: Tree;
   /** The step or group whose panel is open, by id; `start` for the start card. */
   readonly selectedId: string | null;
+  readonly viewKey?: string | undefined;
   readonly start?: { readonly title: string; readonly line: string };
   /** The problems the last check reported, by step id. */
   readonly problems: ReadonlyMap<string, string>;
@@ -170,6 +171,7 @@ export function WorkflowDiagram(
     selectedId,
     start,
     tree,
+    viewKey,
     view = "diagram",
   }: DiagramProps,
 ) {
@@ -1085,6 +1087,7 @@ export function WorkflowDiagram(
             renderBlock={renderBlock}
             onClear={onClear}
             selectedId={selectedId}
+            view={viewKey}
           />
         </Suspense>
       </CanvasBoundary>

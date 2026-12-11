@@ -177,6 +177,30 @@ test("a dot clicked while a change is saving opens once the save finishes", asyn
   );
 });
 
+test("a dot clicked while the save fails stays on the draft and points at Try again", async ({ page }) => {
+  test.skip(isPhone(page), "the dots are on the bar; the phone opens a list");
+  await open(page, null);
+  await page.route(
+    (url) => /^\/v1\/workflows\/[^/]+\/versions\/[^/]+$/.test(url.pathname),
+    (route) =>
+      route.request().method() === "GET" ? route.fallback() : route.fulfill({
+        status: 500,
+        contentType: "application/problem+json",
+        body: JSON.stringify({ code: "INTERNAL_ERROR", status: 500 }),
+      }),
+  );
+  await page.getByRole("button", { name: /Add a step/ }).last().click();
+  await page.locator('[data-pick-step="human.approval"]').click();
+  await page.getByRole("textbox", { name: /What you are asking/ }).fill(
+    "Should the release go out today?",
+  );
+  await dot(page, 1).click();
+  const retry = page.locator("[data-retry-save]").first();
+  await expect(retry).toBeFocused();
+  await expect(page.getByTestId("editor-viewing")).toHaveCount(0);
+  await expect(dot(page, 4)).toHaveAttribute("aria-current", "true");
+});
+
 test("an admin makes the version they are viewing the one in use", async ({ page }) => {
   test.skip(isPhone(page), "the notice is checked beside the dots");
   await open(page, null);

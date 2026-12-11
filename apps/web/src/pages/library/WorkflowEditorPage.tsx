@@ -2266,7 +2266,7 @@ export function WorkflowEditorPage(
         <UI.Inline gap="standard" data-ui-region="editor-work-surface">
           <UI.Stack gap="standard">
             <WorkflowDiagram
-              key={draft?.id ?? ""}
+              viewKey={draft?.id ?? ""}
               workflowOf={seatCatalog.workflowOf}
               tree={showsSuggestion ? previewTree : tree}
               selectedId={reading ? null : selectedId}
@@ -2533,7 +2533,7 @@ export function WorkflowEditorPage(
       {versions.data === undefined || unlisted
         ? translate("library.editor.eyebrow.plain" as never)
         : viewed !== null
-        ? translate("library.editor.eyebrow.live" as never, {
+        ? translate("library.editor.eyebrow.live", {
           version: viewed.revision,
         })
         : inUse === null
