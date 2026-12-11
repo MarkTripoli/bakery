@@ -1,10 +1,11 @@
+import { test } from "node:test";
 import {
   assert,
   assertEquals,
   assertFalse,
   assertRejects,
   assertThrows,
-} from "@std/assert";
+} from "../helpers/assert.ts";
 import { execFileSync, execSync, spawn, spawnSync } from "node:child_process";
 import { createSocket } from "node:dgram";
 import { lookup } from "node:dns/promises";
@@ -19,13 +20,13 @@ const queryRun = (command: string) =>
 const realCliOptIn =
   (Deno.env.get("BAKERY_PROVIDER_REAL_CLI") ?? "").trim().length > 0;
 
-Deno.test({
-  name: "provider lane holds restricted run grants and no network" +
+test(
+  "provider lane holds restricted run grants and no network" +
     (realCliOptIn
       ? " [skipped: BAKERY_PROVIDER_REAL_CLI widens the grants]"
       : ""),
-  ignore: realCliOptIn,
-  fn: () => {
+  { skip: realCliOptIn },
+  () => {
     assertFalse(
       Deno.permissions.querySync({ name: "run" }).state === "granted",
       "bare --allow-run would hide an unexpected host binary",
@@ -37,7 +38,7 @@ Deno.test({
       "provider lane must not hold --allow-net",
     );
   },
-});
+);
 
 const UNROUTABLE = "192.0.2.1";
 const REFUSED = "Requires net access";
@@ -52,40 +53,38 @@ const answered = (get: typeof httpGet, url: string) =>
     );
   });
 
-Deno.test({
-  name: "provider lane refuses http, https, name lookups and udp",
-  ignore: realCliOptIn,
-  fn: async () => {
+test("provider lane refuses http, https, name lookups and udp", {
+  skip: realCliOptIn,
+}, async () => {
+  await assertRejects(
+    () => answered(httpGet, `http://${UNROUTABLE}/`),
+    Error,
+    REFUSED,
+  );
+  await assertRejects(
+    () => answered(httpsGet as typeof httpGet, `https://${UNROUTABLE}/`),
+    Error,
+    REFUSED,
+  );
+  await assertRejects(() => lookup("example.invalid"), Error, REFUSED);
+  const socket = createSocket("udp4");
+  try {
     await assertRejects(
-      () => answered(httpGet, `http://${UNROUTABLE}/`),
+      () =>
+        new Promise((resolve, reject) =>
+          socket.send(
+            "probe",
+            9,
+            UNROUTABLE,
+            (error) => error ? reject(error) : resolve(undefined),
+          )
+        ),
       Error,
       REFUSED,
     );
-    await assertRejects(
-      () => answered(httpsGet as typeof httpGet, `https://${UNROUTABLE}/`),
-      Error,
-      REFUSED,
-    );
-    await assertRejects(() => lookup("example.invalid"), Error, REFUSED);
-    const socket = createSocket("udp4");
-    try {
-      await assertRejects(
-        () =>
-          new Promise((resolve, reject) =>
-            socket.send(
-              "probe",
-              9,
-              UNROUTABLE,
-              (error) => error ? reject(error) : resolve(undefined),
-            )
-          ),
-        Error,
-        REFUSED,
-      );
-    } finally {
-      socket.close();
-    }
-  },
+  } finally {
+    socket.close();
+  }
 });
 
 const dialled = (answer: Error | null) =>
@@ -99,54 +98,46 @@ const dialled = (answer: Error | null) =>
     socket.once("error", reject);
   });
 
-Deno.test({
-  name: "provider lane lets a caller's lookup refuse before the net grant",
-  ignore: realCliOptIn,
-  fn: async () => {
-    await assertRejects(
-      () => dialled(new Error("refused by the caller")),
-      Error,
-      "refused by the caller",
-    );
-    await assertRejects(() => dialled(null), Error, REFUSED);
-  },
+test("provider lane lets a caller's lookup refuse before the net grant", {
+  skip: realCliOptIn,
+}, async () => {
+  await assertRejects(
+    () => dialled(new Error("refused by the caller")),
+    Error,
+    "refused by the caller",
+  );
+  await assertRejects(() => dialled(null), Error, REFUSED);
 });
 
-Deno.test({
-  name: "provider lane reports a missing program as missing, not refused",
-  ignore: realCliOptIn,
-  fn: () => {
-    const { error } = spawnSync("bakery-no-such-program");
-    assertEquals((error as NodeJS.ErrnoException).code, "ENOENT");
-  },
+test("provider lane reports a missing program as missing, not refused", {
+  skip: realCliOptIn,
+}, () => {
+  const { error } = spawnSync("bakery-no-such-program");
+  assertEquals((error as NodeJS.ErrnoException).code, "ENOENT");
 });
 
-Deno.test({
-  name: "provider lane refuses a worker built from a string",
-  ignore: realCliOptIn,
-  fn: () => {
-    assertThrows(
-      () => new Worker("process.exit(0)", { eval: true }),
-      Error,
-      REFUSED,
-    );
-  },
+test("provider lane refuses a worker built from a string", {
+  skip: realCliOptIn,
+}, () => {
+  assertThrows(
+    () => new Worker("process.exit(0)", { eval: true }),
+    Error,
+    REFUSED,
+  );
 });
 
-Deno.test({
-  name: "provider lane refuses node child processes outside its run grant",
-  ignore: realCliOptIn,
-  fn: () => {
-    const refused = 'Requires run access to "';
-    assertThrows(() => spawn("/usr/bin/true"), Error, refused);
-    assertThrows(() => spawnSync("/usr/bin/true", []), Error, refused);
-    assertThrows(() => execFileSync("/usr/bin/true"), Error, refused);
-    assertThrows(() => execSync("true"), Error, refused);
-    execFileSync("/usr/bin/setsid", ["--version"]);
-  },
+test("provider lane refuses node child processes outside its run grant", {
+  skip: realCliOptIn,
+}, () => {
+  const refused = 'Requires run access to "';
+  assertThrows(() => spawn("/usr/bin/true"), Error, refused);
+  assertThrows(() => spawnSync("/usr/bin/true", []), Error, refused);
+  assertThrows(() => execFileSync("/usr/bin/true"), Error, refused);
+  assertThrows(() => execSync("true"), Error, refused);
+  execFileSync("/usr/bin/setsid", ["--version"]);
 });
 
-Deno.test("ci.yml never opts the provider lane into real CLIs", async () => {
+test("ci.yml never opts the provider lane into real CLIs", async () => {
   const workflow = await Deno.readTextFile(".github/workflows/ci.yml");
   assertFalse(workflow.includes("BAKERY_PROVIDER_REAL_CLI"));
   assert(workflow.includes("pnpm test:provider"));

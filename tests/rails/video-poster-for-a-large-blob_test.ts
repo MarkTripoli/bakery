@@ -1,6 +1,7 @@
+import { test } from "node:test";
 import { readdir, rm } from "node:fs/promises";
 import { createHash } from "node:crypto";
-import { assert, assertEquals } from "@std/assert";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import { runProbeTick } from "../../apps/server/src/modules/knowledge/probe-runner.ts";
 import { posterForLargeBlob } from "../../apps/server/src/modules/knowledge/probe-large-poster.ts";
 import { forgetSandboxPreflight } from "../../apps/server/src/modules/knowledge/probe.ts";
@@ -86,7 +87,7 @@ async function withHost(
   }
 }
 
-Deno.test("a large video is copied to the spool, asked for a poster only, and the copy is removed", () =>
+test("a large video is copied to the spool, asked for a poster only, and the copy is removed", () =>
   withHost(async ({ launcherDir, spoolDir }) => {
     const launcher = await writeStub(launcherDir, "poster", {
       selfTest: SEALED,
@@ -106,7 +107,7 @@ esac`,
     assertEquals(await readdir(spoolDir), []);
   }));
 
-Deno.test("a host with no sandbox is no answer yet, and leaves nothing behind", () =>
+test("a host with no sandbox is no answer yet, and leaves nothing behind", () =>
   withHost(async ({ launcherDir, spoolDir }) => {
     const launcher = await writeStub(launcherDir, "poster", {
       selfTest: "exit:226",
@@ -152,7 +153,7 @@ function queueOfOne() {
   };
 }
 
-Deno.test("a video over the probe limit stores the size refusal with its poster beside it", () =>
+test("a video over the probe limit stores the size refusal with its poster beside it", () =>
   withHost(async ({ launcherDir, spoolDir }) => {
     const launcher = await writeStub(launcherDir, "never", {
       probe: "exit 3",

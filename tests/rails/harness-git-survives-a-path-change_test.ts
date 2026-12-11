@@ -1,6 +1,7 @@
+import { test } from "node:test";
 import process from "node:process";
 import { mkdir, writeFile } from "node:fs/promises";
-import { assertEquals } from "@std/assert";
+import { assertEquals } from "../helpers/assert.ts";
 import { join } from "node:path";
 import { removeTreeSync } from "../../scripts/ci/temp-tree.ts";
 import { startupProgram } from "../helpers/lane-program.ts";
@@ -94,7 +95,7 @@ async function withFixture(
   }
 }
 
-Deno.test("the harness spawns git under the PATH it started with", async () => {
+test("the harness spawns git under the PATH it started with", async () => {
   await withFixture(async (run) => {
     const { out, err } = await run("plain");
     assertEquals(out.startsWith("ok git version"), true, out);
@@ -102,7 +103,7 @@ Deno.test("the harness spawns git under the PATH it started with", async () => {
   });
 });
 
-Deno.test("a PATH that changes mid-run does not stop the harness spawning git", async () => {
+test("a PATH that changes mid-run does not stop the harness spawning git", async () => {
   await withFixture(async (run) => {
     const { out } = await run("shadow");
     // Before #229 was fixed this was "caught NotCapable": the bare name resolved

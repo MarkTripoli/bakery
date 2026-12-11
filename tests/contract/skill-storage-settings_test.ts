@@ -1,4 +1,5 @@
-import { assert, assertEquals, assertThrows } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals, assertThrows } from "../helpers/assert.ts";
 import { createNormalizedCommandMetadata } from "../../packages/contracts/src/http.ts";
 import { descriptionDefectKind } from "../../packages/contracts/src/description-quality.ts";
 import {
@@ -24,7 +25,7 @@ function registry() {
   });
 }
 
-Deno.test("skill storage registry implements exactly its catalog actions with catalog parity", () => {
+test("skill storage registry implements exactly its catalog actions with catalog parity", () => {
   // Registration runs assertRegisteredActions: method, path, schemas, access
   // and organization context must equal the catalog entry.
   assertEquals(
@@ -38,7 +39,7 @@ Deno.test("skill storage registry implements exactly its catalog actions with ca
   );
 });
 
-Deno.test("catalog declares the installation-administrator storage operations", () => {
+test("catalog declares the installation-administrator storage operations", () => {
   const entries = Object.fromEntries(
     catalogActions.filter(({ action }) => expectedActions.includes(action))
       .map((entry) => [entry.action, entry]),
@@ -107,7 +108,7 @@ Deno.test("catalog declares the installation-administrator storage operations", 
   }
 });
 
-Deno.test("mutations need a browser session and an Idempotency-Key; reads need neither", () => {
+test("mutations need a browser session and an Idempotency-Key; reads need neither", () => {
   const actions = registry();
   assertEquals(actions.get("skillStorageSettings.get").policy.type, "query");
   for (
@@ -120,7 +121,7 @@ Deno.test("mutations need a browser session and an Idempotency-Key; reads need n
   }
 });
 
-Deno.test("put input takes account, bucket and write-only credentials and nothing else", () => {
+test("put input takes account, bucket and write-only credentials and nothing else", () => {
   const schema = contractSchemas.SkillStorageSettingsPut;
   const full = {
     accountId: "a".repeat(32),
@@ -153,7 +154,7 @@ Deno.test("put input takes account, bucket and write-only credentials and nothin
   }
 });
 
-Deno.test("put parses If-Match only when sent and still requires an Idempotency-Key", () => {
+test("put parses If-Match only when sent and still requires an Idempotency-Key", () => {
   const action = registry().get("skillStorageSettings.put");
   const request = (headers: Record<string, string>) =>
     new Request("https://bakery.example.test/v1/installation/skill-storage", {
@@ -179,7 +180,7 @@ Deno.test("put parses If-Match only when sent and still requires an Idempotency-
   assertThrows(() => createNormalizedCommandMetadata(action, request({}), {}));
 });
 
-Deno.test("outputs carry configured flags and fixed codes, never credential material", () => {
+test("outputs carry configured flags and fixed codes, never credential material", () => {
   const settings = contractSchemas.SkillStorageSettings;
   const base = {
     backend: "filesystem",
@@ -248,7 +249,7 @@ Deno.test("outputs carry configured flags and fixed codes, never credential mate
   );
 });
 
-Deno.test("generated JSON schemas describe every storage field", async () => {
+test("generated JSON schemas describe every storage field", async () => {
   const generated = JSON.parse(
     await Deno.readTextFile(
       new URL(

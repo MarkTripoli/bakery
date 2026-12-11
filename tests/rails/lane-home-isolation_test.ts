@@ -1,5 +1,6 @@
+import { test } from "node:test";
 import process from "node:process";
-import { assert, assertEquals } from "@std/assert";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import {
   mkdir,
   mkdtemp,
@@ -48,7 +49,7 @@ async function runLane(lane: string, env: Record<string, string>) {
 }
 
 for (const lane of ["security", "integration", "e2e"]) {
-  Deno.test(`the ${lane} lane starts with an isolated HOME, whatever the operator's environment holds`, async () => {
+  test(`the ${lane} lane starts with an isolated HOME, whatever the operator's environment holds`, async () => {
     const sentinel = await mkdtemp(join(tmpdir(), "bakery-sentinel-"));
     const tmp = await mkdtemp(join(tmpdir(), "bkl-"));
     try {
@@ -86,7 +87,7 @@ for (const lane of ["security", "integration", "e2e"]) {
   });
 }
 
-Deno.test("the lane runner isolates exactly the lanes the module names", async () => {
+test("the lane runner isolates exactly the lanes the module names", async () => {
   const source = await readFile("scripts/run-tests.ts", "utf8");
   assert(source.includes("ISOLATED_HOME_LANES.includes(lane)"));
   assert(source.includes("isolatedEnv !== undefined"));
@@ -132,7 +133,7 @@ async function waitFor(
   throw new Error(`timed out waiting for ${what}`);
 }
 
-Deno.test("a lane that writes into its HOME is told how many entries it wrote", async () => {
+test("a lane that writes into its HOME is told how many entries it wrote", async () => {
   const tmp = await mkdtemp(join(tmpdir(), "bkl-"));
   try {
     const run = await commandOutput("node", {
@@ -159,7 +160,7 @@ Deno.test("a lane that writes into its HOME is told how many entries it wrote", 
 });
 
 for (const when of ["mid-run", "as soon as the root exists"] as const) {
-  Deno.test(`a runner terminated ${when} sweeps its lane root`, async () => {
+  test(`a runner terminated ${when} sweeps its lane root`, async () => {
     const tmp = await mkdtemp(join(tmpdir(), "bkl-"));
     const marker = join(tmp, "marker");
     try {
@@ -205,7 +206,7 @@ for (const when of ["mid-run", "as soon as the root exists"] as const) {
   });
 }
 
-Deno.test("the runner refuses to run when it cannot make an isolated root", async () => {
+test("the runner refuses to run when it cannot make an isolated root", async () => {
   const run = await commandOutput("node", {
     args: [
       "--disable-warning=MODULE_TYPELESS_PACKAGE_JSON",
@@ -223,7 +224,7 @@ Deno.test("the runner refuses to run when it cannot make an isolated root", asyn
   );
 });
 
-Deno.test("the root tool refuses to prepare or sweep anything that is not a lane root, and sweeps one that is", async () => {
+test("the root tool refuses to prepare or sweep anything that is not a lane root, and sweeps one that is", async () => {
   const base = await mkdtemp(join(tmpdir(), "bkl-"));
   const tool = (...args: string[]) =>
     new Deno.Command(Deno.execPath(), {
@@ -366,7 +367,7 @@ Deno.test("the root tool refuses to prepare or sweep anything that is not a lane
   }
 });
 
-Deno.test("the runner sweeps the root of a skeleton it could not make before it refuses", async () => {
+test("the runner sweeps the root of a skeleton it could not make before it refuses", async () => {
   const source = await readFile("scripts/run-tests.ts", "utf8");
   const refusal = source.indexOf("could not prepare the isolated home");
   assert(refusal > 0);
@@ -380,7 +381,7 @@ Deno.test("the runner sweeps the root of a skeleton it could not make before it 
   );
 });
 
-Deno.test("the runner removes the stacks its fixtures registered, by name, before it sweeps the root, and names what a lane wrote into its home", async () => {
+test("the runner removes the stacks its fixtures registered, by name, before it sweeps the root, and names what a lane wrote into its home", async () => {
   const source = await readFile("scripts/run-tests.ts", "utf8");
   const stacks = source.indexOf("await removeLaneStacks(");
   const sweep = source.indexOf(
@@ -419,7 +420,7 @@ async function* laneFixtureFiles(directory = "tests"): AsyncGenerator<string> {
   }
 }
 
-Deno.test("every file that brings a compose stack up registers its project name first, or says in a comment why it does not", async () => {
+test("every file that brings a compose stack up registers its project name first, or says in a comment why it does not", async () => {
   const bringsUp = /"up"|\bcompose up\b/;
   const usesCompose = /"compose"|\bcompose up\b/;
   const exemption = /^\/\/ lane-stacks: exempt - \S.*$/m;

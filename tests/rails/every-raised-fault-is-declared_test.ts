@@ -1,5 +1,6 @@
+import { test } from "node:test";
 import { readFile } from "node:fs/promises";
-import { assertEquals } from "@std/assert";
+import { assertEquals } from "../helpers/assert.ts";
 
 /**
  * The fifth hand-maintained surface: the fault codes a server raise can use.
@@ -39,7 +40,7 @@ function raisedFaults(text: string): string[] {
   ].map((match) => match[1]);
 }
 
-Deno.test("every fault the server raises is a declared fault", async () => {
+test("every fault the server raises is a declared fault", async () => {
   const spec = JSON.parse(
     await readFile(
       new URL("docs/technical-design/transport-schemas.json", root),
@@ -61,7 +62,7 @@ Deno.test("every fault the server raises is a declared fault", async () => {
   );
 });
 
-Deno.test("every fault a catalogue action names is a declared fault", async () => {
+test("every fault a catalogue action names is a declared fault", async () => {
   // The catalogue's per-action `errors` lists are written by hand, so they can
   // name a code that does not exist - a caller reading them would write a
   // handler for an impossible response.

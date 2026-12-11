@@ -10,8 +10,9 @@
  * So the server asks the one question with an answer, before it names a file: can
  * a canary be created? These tests pin the fail-closed reading of every answer.
  */
+import { test } from "node:test";
 import { readFile } from "node:fs/promises";
-import { assertEquals } from "@std/assert";
+import { assertEquals } from "../helpers/assert.ts";
 import {
   forgetSandboxPreflight,
   probeArtifactBytes,
@@ -32,7 +33,7 @@ function fresh(): void {
   forgetSandboxPreflight();
 }
 
-Deno.test("a writable sandbox refuses before a file is named", async () => {
+test("a writable sandbox refuses before a file is named", async () => {
   fresh();
   const launcher = await writeStub(dir, "writable", {
     selfTest: SEALED,
@@ -52,7 +53,7 @@ Deno.test("a writable sandbox refuses before a file is named", async () => {
   assertEquals(probed, false, "the probe branch must never have run");
 });
 
-Deno.test("a read-only sandbox describes the bytes", async () => {
+test("a read-only sandbox describes the bytes", async () => {
   fresh();
   const launcher = await writeStub(dir, "readonly", {
     selfTest: SEALED,
@@ -63,7 +64,7 @@ Deno.test("a read-only sandbox describes the bytes", async () => {
   assertEquals(result.status, "described");
 });
 
-Deno.test("an unanswerable filesystem question refuses, six ways", async () => {
+test("an unanswerable filesystem question refuses, six ways", async () => {
   // Every uncertain answer is a "no". The cost of being wrong is a missing
   // preview; the cost of the other mistake is a parser that can write to the
   // repository while it reads a stranger's file.
@@ -91,7 +92,7 @@ Deno.test("an unanswerable filesystem question refuses, six ways", async () => {
   }
 });
 
-Deno.test("a permission error is not a seal, on either question", async () => {
+test("a permission error is not a seal, on either question", async () => {
   // QA's finding on mini1: both self-tests answered false with detail
   // "NotCapable", which is Deno refusing the call because the worker had no
   // --allow-net/--allow-write. That answer arrives on every host, sealed or not,
@@ -124,7 +125,7 @@ Deno.test("a permission error is not a seal, on either question", async () => {
   }
 });
 
-Deno.test("the network refusal is still checked first, and named the same", async () => {
+test("the network refusal is still checked first, and named the same", async () => {
   // Two seals, one answer: the caller must not be able to tell which one refused,
   // because the remedy is the same and naming it would describe the host.
   fresh();

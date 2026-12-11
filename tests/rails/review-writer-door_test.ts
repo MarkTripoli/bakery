@@ -1,5 +1,6 @@
+import { test } from "node:test";
 import { readFile } from "node:fs/promises";
-import { assert, assertEquals } from "@std/assert";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import { extname, join, posix, relative } from "node:path";
 
 /**
@@ -207,7 +208,7 @@ export function reviewStoreImportViolations(
   return [...lines].sort((a, b) => a - b).map((line) => `${path}:${line}`);
 }
 
-Deno.test("only the review store writes the review and decision tables", async () => {
+test("only the review store writes the review and decision tables", async () => {
   const violations: string[] = [];
   let scanned = 0;
   for (const { repositoryPath, path } of await productionFiles()) {
@@ -224,7 +225,7 @@ Deno.test("only the review store writes the review and decision tables", async (
   assertEquals(violations, []);
 });
 
-Deno.test("only the delivery module imports the review store", async () => {
+test("only the delivery module imports the review store", async () => {
   const violations: string[] = [];
   let scanned = 0;
   for (const { repositoryPath, path } of await productionFiles()) {
@@ -241,7 +242,7 @@ Deno.test("only the delivery module imports the review store", async () => {
   assertEquals(violations, []);
 });
 
-Deno.test("the module index keeps the store writers private to the delivery module", async () => {
+test("the module index keeps the store writers private to the delivery module", async () => {
   // The import scan exempts the module's own files, and `index.ts` is one of
   // them, so a re-export of a writer there would let any caller reach it by the
   // module path. The writers stay out of the index: only `finalize-review.ts`
@@ -259,7 +260,7 @@ Deno.test("the module index keeps the store writers private to the delivery modu
   ) assert(!index.includes(writer), `index.ts re-exports ${writer}`);
 });
 
-Deno.test("the allowed writer still inserts into each guarded table", async () => {
+test("the allowed writer still inserts into each guarded table", async () => {
   for (const path of writerFiles) {
     const source = await readFile(join(root, path), "utf8");
     for (const name of guardedTables) {
@@ -271,7 +272,7 @@ Deno.test("the allowed writer still inserts into each guarded table", async () =
   }
 });
 
-Deno.test("only real test code is exempt from the scan", () => {
+test("only real test code is exempt from the scan", () => {
   for (
     const path of [
       "apps/web/tests/helpers/seed.ts",
@@ -292,7 +293,7 @@ Deno.test("only real test code is exempt from the scan", () => {
   ) assert(!isTestPath(path), path);
 });
 
-Deno.test("the detector sees a write split across lines, concatenated or escaped", () => {
+test("the detector sees a write split across lines, concatenated or escaped", () => {
   const writes = [
     'q("insert into " + "bakery.review_cycles (id) values ($1)")',
     "q(`insert into ` +\n  'bakery.review_findings (id) values ($1)')",
@@ -325,7 +326,7 @@ Deno.test("the detector sees a write split across lines, concatenated or escaped
   );
 });
 
-Deno.test("the detector flags every write form on every guarded table and ignores reads and comments", () => {
+test("the detector flags every write form on every guarded table and ignores reads and comments", () => {
   for (const name of guardedTables) {
     const flagged = [
       `insert into bakery.${name} (id) values ($1)`,
@@ -359,7 +360,7 @@ Deno.test("the detector flags every write form on every guarded table and ignore
   }
 });
 
-Deno.test("the import detector flags every way to name the store from outside the module", () => {
+test("the import detector flags every way to name the store from outside the module", () => {
   const outside = "apps/server/src/modules/work/x.ts";
   const flagged = [
     'import { insertReviewCycle } from "../delivery/review-store.ts";',
@@ -413,7 +414,7 @@ Deno.test("the import detector flags every way to name the store from outside th
   );
 });
 
-Deno.test("the import detector ignores other files, comments and bare mentions", () => {
+test("the import detector ignores other files, comments and bare mentions", () => {
   const outside = "apps/server/src/modules/work/x.ts";
   const clean = [
     'import { a } from "../delivery/index.ts";',
@@ -437,7 +438,7 @@ Deno.test("the import detector ignores other files, comments and bare mentions",
   }
 });
 
-Deno.test("only the delivery module's own files are exempt from the import scan", () => {
+test("only the delivery module's own files are exempt from the import scan", () => {
   for (
     const path of [
       "apps/server/src/modules/delivery/finalize-review.ts",
@@ -456,7 +457,7 @@ Deno.test("only the delivery module's own files are exempt from the import scan"
   ) assert(!isDeliveryModulePath(path), path);
 });
 
-Deno.test("the import detector still sees the finalizer import the store", async () => {
+test("the import detector still sees the finalizer import the store", async () => {
   // The scan above is only worth its pass if the detector reads the real
   // import: the allowed caller must still be found, at the store's own path.
   const path = "apps/server/src/modules/delivery/finalize-review.ts";

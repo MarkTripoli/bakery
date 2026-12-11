@@ -1,5 +1,6 @@
+import { test } from "node:test";
 import { readFile } from "node:fs/promises";
-import { assert, assertEquals } from "@std/assert";
+import { assert, assertEquals } from "../helpers/assert.ts";
 
 const root = new URL("../../", import.meta.url);
 
@@ -37,7 +38,7 @@ async function moduleSources(): Promise<string[]> {
 const load = (name: string) => `loadMigrations(${name})`;
 const count = (text: string, needle: string) => text.split(needle).length - 1;
 
-Deno.test("module migration sources include every server module", async () => {
+test("module migration sources include every server module", async () => {
   const sources = await moduleSources();
   for (
     const expected of [
@@ -50,7 +51,7 @@ Deno.test("module migration sources include every server module", async () => {
   ) assert(sources.includes(expected), expected);
 });
 
-Deno.test("every fixed migration list that loads the agents source loads all module sources", async () => {
+test("every fixed migration list that loads the agents source loads all module sources", async () => {
   const sources = await moduleSources();
   const anchor = load("agentsBakeryMigrationSource");
   const missing: string[] = [];

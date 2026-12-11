@@ -1,9 +1,10 @@
+import { test } from "node:test";
 import {
   type CatalogActionName,
   contractSchemas,
   generateContracts,
 } from "../../packages/contracts/src/contracts.ts";
-import { assertEquals } from "@std/assert";
+import { assertEquals } from "../helpers/assert.ts";
 import { z } from "zod";
 import { createTaskActionRegistry } from "../../apps/server/src/task-actions.ts";
 import { createApiRouter } from "../../packages/contracts/src/http.ts";
@@ -40,7 +41,7 @@ function app() {
     publicBaseUrl: "https://bakery.example",
   });
 }
-Deno.test("HTTP boundary rejects method, media, malformed and oversized requests", async () => {
+test("HTTP boundary rejects method, media, malformed and oversized requests", async () => {
   const server = app();
   for (
     const request of [
@@ -71,7 +72,7 @@ Deno.test("HTTP boundary rejects method, media, malformed and oversized requests
   );
   assertEquals((await malformed.json()).code, "MALFORMED_JSON");
 });
-Deno.test("HTTP accepts documented JSON media types with parameters", async () => {
+test("HTTP accepts documented JSON media types with parameters", async () => {
   for (
     const contentType of [
       "APPLICATION/JSON; charset=utf-8",
@@ -90,7 +91,7 @@ Deno.test("HTTP accepts documented JSON media types with parameters", async () =
     assertEquals((await response.json()).code, "MALFORMED_REQUEST");
   }
 });
-Deno.test("HTTP rejects malformed structured JSON media types", async () => {
+test("HTTP rejects malformed structured JSON media types", async () => {
   for (const contentType of ["+json", "garbage+json", "application/+json"]) {
     const response = await app().fetch(
       new Request("http://test/v1/health", {
@@ -103,7 +104,7 @@ Deno.test("HTTP rejects malformed structured JSON media types", async () => {
     assertEquals((await response.json()).code, "UNSUPPORTED_MEDIA_TYPE");
   }
 });
-Deno.test("invalid action output becomes a safe internal problem", async () => {
+test("invalid action output becomes a safe internal problem", async () => {
   const response = await app().fetch(new Request("http://test/v1/health"));
   const body = await response.json();
   assertEquals(response.status, 500);
@@ -111,7 +112,7 @@ Deno.test("invalid action output becomes a safe internal problem", async () => {
   assertEquals(body.detail, englishCatalog["problems.INTERNAL.description"]);
 });
 
-Deno.test("query numbers are coerced and path params stay out of strict bodies", async () => {
+test("query numbers are coerced and path params stay out of strict bodies", async () => {
   let seen: unknown;
   const registry = new ActionRegistry().register({
     name: "tasks.update-test" as CatalogActionName,
@@ -156,7 +157,7 @@ Deno.test("query numbers are coerced and path params stay out of strict bodies",
   assertEquals(seen, { limit: 7 });
 });
 
-Deno.test("request and trace IDs are reused by action and problem response", async () => {
+test("request and trace IDs are reused by action and problem response", async () => {
   const registry = new ActionRegistry().register({
     name: "health.fail" as CatalogActionName,
     method: HttpMethod.Get,
@@ -181,7 +182,7 @@ Deno.test("request and trace IDs are reused by action and problem response", asy
   assertEquals(body.traceId, "0123456789abcdef0123456789abcdef");
 });
 
-Deno.test("HTTP context adapter forwards the resolved principal", async () => {
+test("HTTP context adapter forwards the resolved principal", async () => {
   const principal = { principalId: "principal-1" };
   let seen: unknown;
   const registry = new ActionRegistry().register({
@@ -204,7 +205,7 @@ Deno.test("HTTP context adapter forwards the resolved principal", async () => {
   assertEquals(seen, principal);
 });
 
-Deno.test("path-only DELETE is bodyless and NoContent is an empty 204", async () => {
+test("path-only DELETE is bodyless and NoContent is an empty 204", async () => {
   let seen = "";
   const registry = new ActionRegistry().register({
     name: "health.delete-test" as CatalogActionName,
@@ -229,7 +230,7 @@ Deno.test("path-only DELETE is bodyless and NoContent is an empty 204", async ()
   assertEquals(seen, "00000000-0000-4000-8000-000000000001");
 });
 
-Deno.test("a DELETE with no route parameters and no input fields is bodyless too", async () => {
+test("a DELETE with no route parameters and no input fields is bodyless too", async () => {
   let calls = 0;
   const registry = new ActionRegistry().register({
     name: "health.delete-self-test" as CatalogActionName,
@@ -253,13 +254,13 @@ Deno.test("a DELETE with no route parameters and no input fields is bodyless too
   assertEquals(calls, 1);
 });
 
-Deno.test("unknown URLs return resource not found", async () => {
+test("unknown URLs return resource not found", async () => {
   const response = await app().fetch(new Request("http://test/v1/missing"));
   assertEquals(response.status, 404);
   assertEquals((await response.json()).code, "RESOURCE_NOT_FOUND");
 });
 
-Deno.test("GET allows implicit HEAD and DELETE with a body requires JSON", async () => {
+test("GET allows implicit HEAD and DELETE with a body requires JSON", async () => {
   const registry = new ActionRegistry().register({
     name: "health.get-test" as CatalogActionName,
     method: HttpMethod.Get,
@@ -299,7 +300,7 @@ Deno.test("GET allows implicit HEAD and DELETE with a body requires JSON", async
   assertEquals(deleteWithBody.status, 415);
 });
 
-Deno.test("Deno.serve preserves an empty DELETE body as bodyless", async () => {
+test("Deno.serve preserves an empty DELETE body as bodyless", async () => {
   const registry = new ActionRegistry().register({
     name: "health.delete-live" as CatalogActionName,
     method: HttpMethod.Delete,
@@ -323,7 +324,7 @@ Deno.test("Deno.serve preserves an empty DELETE body as bodyless", async () => {
   }
 });
 
-Deno.test("all path-only mutation methods validate supplied bodies", async () => {
+test("all path-only mutation methods validate supplied bodies", async () => {
   const calls: string[] = [];
   const registry = new ActionRegistry();
   for (const method of ["POST", "PATCH", "PUT"] as const) {
@@ -374,7 +375,7 @@ Deno.test("all path-only mutation methods validate supplied bodies", async () =>
   assertEquals(calls, []);
 });
 
-Deno.test("path-only opaque identifiers preserve UUID-shaped casing", async () => {
+test("path-only opaque identifiers preserve UUID-shaped casing", async () => {
   const opaqueId = "AAAAAAAA-AAAA-4AAA-8AAA-AAAAAAAAAAAA";
   let seen: string | undefined;
   const registry = new ActionRegistry().register({
@@ -404,7 +405,7 @@ Deno.test("path-only opaque identifiers preserve UUID-shaped casing", async () =
   assertEquals(seen, opaqueId);
 });
 
-Deno.test("every task action has one fail-closed HTTP case", async () => {
+test("every task action has one fail-closed HTTP case", async () => {
   const calls: string[] = [];
   const handlers = {
     list: () => {
@@ -613,7 +614,7 @@ Deno.test("every task action has one fail-closed HTTP case", async () => {
   assertEquals(calls, []);
 });
 
-Deno.test("RunControlCapability accepts only canonical control actions", () => {
+test("RunControlCapability accepts only canonical control actions", () => {
   const valid = ["pause", "resume", "cancel", "interrupt"] as const;
   for (const action of valid) {
     assertEquals(
@@ -653,7 +654,7 @@ Deno.test("RunControlCapability accepts only canonical control actions", () => {
   }
 });
 
-Deno.test("execution control registers the canonical generated route", async () => {
+test("execution control registers the canonical generated route", async () => {
   const app = createExecutionRunControlApp({
     database: {} as never,
     browserSession: async (_context, next) => await next(),

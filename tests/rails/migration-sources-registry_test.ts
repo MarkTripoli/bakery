@@ -1,5 +1,6 @@
+import { test } from "node:test";
 import { readFile } from "node:fs/promises";
-import { assert, assertEquals } from "@std/assert";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import { join } from "node:path";
 import {
   BAKERY_MIGRATION_SOURCES,
@@ -56,7 +57,7 @@ export function migrationDirectory(path: string): string | undefined {
     : parts.slice(0, migrations + 1).join("/");
 }
 
-Deno.test("every bakery migration directory is registered (rail B3)", async () => {
+test("every bakery migration directory is registered (rail B3)", async () => {
   // The registry stores roots relative to apps/server (which is what Deno's
   // --allow-read wants); the walk yields repo-relative paths, so compare in the
   // same space.
@@ -98,7 +99,7 @@ Deno.test("every bakery migration directory is registered (rail B3)", async () =
   );
 });
 
-Deno.test("every registered source points at a directory that exists", async () => {
+test("every registered source points at a directory that exists", async () => {
   for (const source of BAKERY_MIGRATION_SOURCES) {
     const path = new URL(source.root).pathname;
     const stat = await Deno.stat(path).catch(() => null);
@@ -106,7 +107,7 @@ Deno.test("every registered source points at a directory that exists", async () 
   }
 });
 
-Deno.test("a module is registered once and owns only bakery migrations", () => {
+test("a module is registered once and owns only bakery migrations", () => {
   const roots = BAKERY_MIGRATION_SOURCES.map((source) =>
     new URL(source.root).pathname
   );
@@ -121,7 +122,7 @@ function readGrants(launch: string): string[] {
     .flatMap((match) => match[1]!.split(","));
 }
 
-Deno.test("the allow-read list in package.json agrees with the registry", () => {
+test("the allow-read list in package.json agrees with the registry", () => {
   // This is the second copy of the same fact that rail B3 exists to remove. The
   // scripts still need a literal list because Deno takes flags, not imports, so
   // the rail holds the two equal instead of letting them drift.
@@ -160,7 +161,7 @@ Deno.test("the allow-read list in package.json agrees with the registry", () => 
   }
 });
 
-Deno.test("the compose migrate service can read every registered source", async () => {
+test("the compose migrate service can read every registered source", async () => {
   // The compose stack runs the same migration task with its own literal
   // --allow-read list, a third copy of the fact this rail exists to hold
   // together. It drifted: a module landed on main and the stack could no longer
@@ -199,7 +200,7 @@ Deno.test("the compose migrate service can read every registered source", async 
   }
 });
 
-Deno.test("no provider package ships SQL or a migration", async () => {
+test("no provider package ships SQL or a migration", async () => {
   // Section 12.1: provider packages are pure adapters. A migration in one would
   // put a table outside the core's ownership and outside this registry.
   for await (const file of sqlFiles(join(root, "packages"))) {
@@ -209,7 +210,7 @@ Deno.test("no provider package ships SQL or a migration", async () => {
   }
 });
 
-Deno.test("a provider package contains no data-changing statement", async () => {
+test("a provider package contains no data-changing statement", async () => {
   const statement = /\b(?:insert\s+into|update\s+\w+\s+set|delete\s+from)\b/i;
   for (
     const entry of await Array.fromAsync(Deno.readDir(join(root, "packages")))

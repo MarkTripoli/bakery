@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import { createHealthApp } from "../../packages/contracts/src/health-app.ts";
 import { HEALTH_API_COMPATIBILITY } from "../../packages/contracts/src/health.ts";
 
@@ -29,7 +30,7 @@ async function request(path: string): Promise<Response> {
   }
 }
 
-Deno.test("liveness is available while readiness reflects dependencies", async () => {
+test("liveness is available while readiness reflects dependencies", async () => {
   const live = await request("/health/live");
   assertEquals(live.status, 200);
   assertEquals(await live.json(), {
@@ -58,7 +59,7 @@ Deno.test("liveness is available while readiness reflects dependencies", async (
   });
 });
 
-Deno.test("health aliases preserve status and body", async () => {
+test("health aliases preserve status and body", async () => {
   const response = await request("/livez");
   assertEquals(response.status, 200);
   assertEquals(await response.json(), {
@@ -91,7 +92,7 @@ Deno.test("health aliases preserve status and body", async () => {
 // monitor reaches for. It answers readiness, not liveness, because readiness is
 // the only probe here that can report ill health — including the fail-closed
 // dependency verdict from aba2f985.
-Deno.test("the bare /health answers readiness, byte for byte", async () => {
+test("the bare /health answers readiness, byte for byte", async () => {
   const bare = await request("/health");
   const ready = await request("/health/ready");
   assertEquals(bare.status, ready.status);
@@ -103,7 +104,7 @@ Deno.test("the bare /health answers readiness, byte for byte", async () => {
   assertEquals(await bare.text(), await ready.text());
 });
 
-Deno.test("the bare /health fails closed when a dependency throws", async () => {
+test("the bare /health fails closed when a dependency throws", async () => {
   const unreachable = createHealthApp({
     service: "bakery-server",
     version: "test",
@@ -120,6 +121,6 @@ Deno.test("the bare /health fails closed when a dependency throws", async () => 
   assertEquals((await response.json()).state, "unavailable");
 });
 
-Deno.test("the bare /health does not answer a non-GET method", async () => {
+test("the bare /health does not answer a non-GET method", async () => {
   assertEquals((await app.request("/health", { method: "POST" })).status, 404);
 });

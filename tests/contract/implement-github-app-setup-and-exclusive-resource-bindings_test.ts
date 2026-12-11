@@ -1,4 +1,5 @@
-import { assert, assertEquals, assertThrows } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals, assertThrows } from "../helpers/assert.ts";
 import { createNormalizedCommandMetadata } from "../../packages/contracts/src/http.ts";
 import { descriptionDefectKind } from "../../packages/contracts/src/description-quality.ts";
 import {
@@ -72,7 +73,7 @@ const implementedIntegrationActions = [
   "externalIdentityLinks.delete",
 ].sort();
 
-Deno.test("integrations registry implements exactly its listed catalog actions with catalog parity", () => {
+test("integrations registry implements exactly its listed catalog actions with catalog parity", () => {
   // Registration runs assertRegisteredActions: method, path, schemas, access
   // and organization context must equal the catalog entry.
   const registry = createIntegrationsActionRegistry({} as PgDatabase, {
@@ -102,7 +103,7 @@ Deno.test("integrations registry implements exactly its listed catalog actions w
   assertEquals(put.explicitIdempotency, "key");
 });
 
-Deno.test("catalog declares installation-administrator operations with the design paths", () => {
+test("catalog declares installation-administrator operations with the design paths", () => {
   const entries = Object.fromEntries(
     catalogActions.filter(({ action }) => expectedActions.includes(action))
       .map((entry) => [entry.action, entry]),
@@ -171,7 +172,7 @@ Deno.test("catalog declares installation-administrator operations with the desig
   ) assert(put.errors.includes(code), code);
 });
 
-Deno.test("put input takes the App id, client id and write-only secrets and nothing else", () => {
+test("put input takes the App id, client id and write-only secrets and nothing else", () => {
   const schema = contractSchemas.IntegrationAppRegistrationPut;
   const full = {
     appId: 123,
@@ -202,7 +203,7 @@ Deno.test("put input takes the App id, client id and write-only secrets and noth
   }
 });
 
-Deno.test("put parses If-Match only when sent and still requires an Idempotency-Key", () => {
+test("put parses If-Match only when sent and still requires an Idempotency-Key", () => {
   const registry = createIntegrationsActionRegistry({} as PgDatabase, {
     publicBaseUrl: "https://bakery.example.test",
     github: createFakeGitHubApp().client,
@@ -238,7 +239,7 @@ Deno.test("put parses If-Match only when sent and still requires an Idempotency-
   assertThrows(() => createNormalizedCommandMetadata(action, request({}), {}));
 });
 
-Deno.test("begin input accepts the optional choices and rejects unsafe values", () => {
+test("begin input accepts the optional choices and rejects unsafe values", () => {
   const schema = contractSchemas.IntegrationAppRegistrationBegin;
   for (
     const valid of [
@@ -262,7 +263,7 @@ Deno.test("begin input accepts the optional choices and rejects unsafe values", 
   ) assert(!schema.safeParse(invalid).success, JSON.stringify(invalid));
 });
 
-Deno.test("callback input requires code and state and nothing else", () => {
+test("callback input requires code and state and nothing else", () => {
   const schema = contractSchemas.IntegrationManifestCallback;
   assert(schema.safeParse({ code: "abc", state: "def" }).success);
   for (
@@ -277,7 +278,7 @@ Deno.test("callback input requires code and state and nothing else", () => {
   ) assert(!schema.safeParse(invalid).success, JSON.stringify(invalid));
 });
 
-Deno.test("outputs carry configured flags, never secret material", () => {
+test("outputs carry configured flags, never secret material", () => {
   const registration = contractSchemas.IntegrationAppRegistration;
   const fields = Object.keys(
     (registration as unknown as { shape: Record<string, unknown> }).shape,
@@ -340,14 +341,14 @@ Deno.test("outputs carry configured flags, never secret material", () => {
   );
 });
 
-Deno.test("the built manifest satisfies the described manifest schema", () => {
+test("the built manifest satisfies the described manifest schema", () => {
   const manifest = buildGitHubAppManifest("https://bakery.example.test/");
   assertEquals(GitHubAppManifestSchema.parse(manifest), manifest);
   assertEquals(manifest.hook_attributes.active, true);
   assertEquals(manifest.default_events, [...GITHUB_APP_DEFAULT_EVENTS]);
 });
 
-Deno.test("the manifest schema allows exactly the five subscribed events and an active hook", () => {
+test("the manifest schema allows exactly the five subscribed events and an active hook", () => {
   const manifest = buildGitHubAppManifest("https://bakery.example.test/");
   assertEquals(manifest.default_events, [
     "issues",
@@ -429,7 +430,7 @@ Deno.test("the manifest schema allows exactly the five subscribed events and an 
   );
 });
 
-Deno.test("generated JSON schemas describe every new field", async () => {
+test("generated JSON schemas describe every new field", async () => {
   const generated = JSON.parse(
     await Deno.readTextFile(
       new URL(
@@ -472,7 +473,7 @@ Deno.test("generated JSON schemas describe every new field", async () => {
   assertEquals(defects, []);
 });
 
-Deno.test("auth attempt operations match the catalog and create needs a browser session", () => {
+test("auth attempt operations match the catalog and create needs a browser session", () => {
   const registry = createIntegrationsActionRegistry({} as PgDatabase, {
     publicBaseUrl: "https://bakery.example.test",
     github: createFakeGitHubApp().client,
@@ -519,7 +520,7 @@ Deno.test("auth attempt operations match the catalog and create needs a browser 
   );
 });
 
-Deno.test("auth attempt create input names the provider and nothing a caller could forge", () => {
+test("auth attempt create input names the provider and nothing a caller could forge", () => {
   const schema = contractSchemas.IntegrationAuthAttemptCreate;
   for (
     const valid of [
@@ -540,7 +541,7 @@ Deno.test("auth attempt create input names the provider and nothing a caller cou
   ) assert(!schema.safeParse(invalid).success, JSON.stringify(invalid));
 });
 
-Deno.test("auth attempt outputs never carry state, verifier or code material", () => {
+test("auth attempt outputs never carry state, verifier or code material", () => {
   for (
     const name of [
       "IntegrationAuthAttempt",
@@ -569,7 +570,7 @@ Deno.test("auth attempt outputs never carry state, verifier or code material", (
   );
 });
 
-Deno.test("auth attempt schemas and the verifier binding carry meaningful descriptions", () => {
+test("auth attempt schemas and the verifier binding carry meaningful descriptions", () => {
   for (
     const [name, schema] of [
       [
@@ -605,7 +606,7 @@ Deno.test("auth attempt schemas and the verifier binding carry meaningful descri
   }
 });
 
-Deno.test("GitHub callbacks are bound-attempt browser redirects and the connection read is a Developer query", () => {
+test("GitHub callbacks are bound-attempt browser redirects and the connection read is a Developer query", () => {
   const registry = createIntegrationsActionRegistry({} as PgDatabase, {
     publicBaseUrl: "https://bakery.example.test",
     github: createFakeGitHubApp().client,
@@ -672,7 +673,7 @@ Deno.test("GitHub callbacks are bound-attempt browser redirects and the connecti
   }
 });
 
-Deno.test("callback inputs carry only the provider's redirect fields", () => {
+test("callback inputs carry only the provider's redirect fields", () => {
   const setup = contractSchemas.IntegrationSetupCallback;
   assert(
     setup.safeParse({ state: "s", installationId: "1", setupAction: "install" })
@@ -699,7 +700,7 @@ Deno.test("callback inputs carry only the provider's redirect fields", () => {
   ) assert(!oauth.safeParse(invalid).success, JSON.stringify(invalid));
 });
 
-Deno.test("the connection projection names the provider, includes pending and carries no credential", () => {
+test("the connection projection names the provider, includes pending and carries no credential", () => {
   const schema = contractSchemas.IntegrationConnection as unknown as {
     shape: Record<string, unknown>;
   };
@@ -771,7 +772,7 @@ Deno.test("the connection projection names the provider, includes pending and ca
   assertEquals(Object.keys(redirect.shape).sort(), ["location", "status"]);
 });
 
-Deno.test("GitHub provider schemas drop every field Bakery does not store", () => {
+test("GitHub provider schemas drop every field Bakery does not store", () => {
   const token = GitHubOAuthTokenSchema.parse({
     access_token: "ghu_x",
     refresh_token: "ghr_x",
@@ -819,7 +820,7 @@ Deno.test("GitHub provider schemas drop every field Bakery does not store", () =
   }
 });
 
-Deno.test("connection and resource lists are Developer cursor queries with the catalog's page shapes", () => {
+test("connection and resource lists are Developer cursor queries with the catalog's page shapes", () => {
   const registry = createIntegrationsActionRegistry({} as PgDatabase, {
     publicBaseUrl: "https://bakery.example.test",
     github: createFakeGitHubApp().client,
@@ -906,7 +907,7 @@ Deno.test("connection and resource lists are Developer cursor queries with the c
   assert(page.success, JSON.stringify(page.error?.issues));
 });
 
-Deno.test("integrationConnections.create is an Admin command that names its GitHub refusal", () => {
+test("integrationConnections.create is an Admin command that names its GitHub refusal", () => {
   const registry = createIntegrationsActionRegistry({} as PgDatabase, {
     publicBaseUrl: "https://bakery.example.test",
     github: createFakeGitHubApp().client,
@@ -950,7 +951,7 @@ Deno.test("integrationConnections.create is an Admin command that names its GitH
   );
 });
 
-Deno.test("connection and resource edits are Admin PATCH commands needing Idempotency-Key and If-Match", () => {
+test("connection and resource edits are Admin PATCH commands needing Idempotency-Key and If-Match", () => {
   const registry = createIntegrationsActionRegistry({} as PgDatabase, {
     publicBaseUrl: "https://bakery.example.test",
     github: createFakeGitHubApp().client,
@@ -1030,7 +1031,7 @@ Deno.test("connection and resource edits are Admin PATCH commands needing Idempo
   assert(!resource.safeParse({ selected: "yes" }).success);
 });
 
-Deno.test("integrationConnections.check is an Admin POST command needing only Idempotency-Key and answering 200 ConnectionCheck", () => {
+test("integrationConnections.check is an Admin POST command needing only Idempotency-Key and answering 200 ConnectionCheck", () => {
   const registry = createIntegrationsActionRegistry({} as PgDatabase, {
     publicBaseUrl: "https://bakery.example.test",
     github: createFakeGitHubApp().client,

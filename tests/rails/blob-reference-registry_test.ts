@@ -1,5 +1,6 @@
+import { test } from "node:test";
 import { readFile } from "node:fs/promises";
-import { assert, assertEquals, assertThrows } from "@std/assert";
+import { assert, assertEquals, assertThrows } from "../helpers/assert.ts";
 import {
   blobReferenceKinds,
   collectableBlobQuery,
@@ -80,7 +81,7 @@ function blobForeignKeys(file: string, source: string): readonly ForeignKey[] {
   return found;
 }
 
-Deno.test("every foreign key to bakery.blobs is on the collector's registry", async () => {
+test("every foreign key to bakery.blobs is on the collector's registry", async () => {
   const files = await migrationFiles();
   const foreignKeys: ForeignKey[] = [];
   for (const file of files) {
@@ -104,7 +105,7 @@ Deno.test("every foreign key to bakery.blobs is on the collector's registry", as
   }
 });
 
-Deno.test("the registry names a constraint the schema actually declares", async () => {
+test("the registry names a constraint the schema actually declares", async () => {
   const files = await migrationFiles();
   const declared = new Set<string>();
   for (const file of files) {
@@ -127,7 +128,7 @@ Deno.test("the registry names a constraint the schema actually declares", async 
   }
 });
 
-Deno.test("both queries ask every registered table, and none when the list is empty", () => {
+test("both queries ask every registered table, and none when the list is empty", () => {
   const live = liveBlobReferenceQuery(blobReferenceKinds);
   const candidates = collectableBlobQuery(blobReferenceKinds);
   for (const kind of blobReferenceKinds) {
@@ -144,7 +145,7 @@ Deno.test("both queries ask every registered table, and none when the list is em
   assertThrows(() => collectableBlobQuery([]), TypeError);
 });
 
-Deno.test("no reference is registered twice", () => {
+test("no reference is registered twice", () => {
   const keys = blobReferenceKinds.map((kind) => `${kind.table}.${kind.column}`);
   assertEquals(new Set(keys).size, keys.length);
 });

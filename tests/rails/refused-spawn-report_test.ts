@@ -1,4 +1,9 @@
-import { assert, assertEquals, assertStringIncludes } from "@std/assert";
+import { test } from "node:test";
+import {
+  assert,
+  assertEquals,
+  assertStringIncludes,
+} from "../helpers/assert.ts";
 import { dirname, join } from "node:path";
 import process from "node:process";
 import { removeTreeSync } from "../../scripts/ci/temp-tree.ts";
@@ -115,7 +120,7 @@ async function withFixture(
   }
 }
 
-Deno.test("a PATH that changes after the start still spawns a granted bare git and prints nothing", async () => {
+test("a PATH that changes after the start still spawns a granted bare git and prints nothing", async () => {
   await withFixture(async (run) => {
     for (const method of ["output", "outputSync", "spawn"]) {
       const { out, err } = await run("shadow", method);
@@ -125,7 +130,7 @@ Deno.test("a PATH that changes after the start still spawns a granted bare git a
   });
 });
 
-Deno.test("every way of spawning reports a refusal and throws the original error", async () => {
+test("every way of spawning reports a refusal and throws the original error", async () => {
   await withFixture(async (run) => {
     for (const method of ["output", "outputSync", "spawn"]) {
       const { out, err } = await run("ungranted", method);
@@ -135,7 +140,7 @@ Deno.test("every way of spawning reports a refusal and throws the original error
   });
 });
 
-Deno.test("a refusal after a PATH change names the file and line that changed it", async () => {
+test("a refusal after a PATH change names the file and line that changed it", async () => {
   await withFixture(async (run) => {
     const { out, err } = await run("shadow-ungranted");
     assertEquals(out, "caught NotCapable");
@@ -148,7 +153,7 @@ Deno.test("a refusal after a PATH change names the file and line that changed it
   });
 });
 
-Deno.test("a deliberate refusal of a path that is not on disk throws the original error and prints nothing", async () => {
+test("a deliberate refusal of a path that is not on disk throws the original error and prints nothing", async () => {
   await withFixture(async (run) => {
     const { out, err } = await run("missing-absolute");
     assertEquals(out, "caught NotCapable");
@@ -156,7 +161,7 @@ Deno.test("a deliberate refusal of a path that is not on disk throws the origina
   });
 });
 
-Deno.test("the wrapped methods keep their own names and gain no prototype property", async () => {
+test("the wrapped methods keep their own names and gain no prototype property", async () => {
   await withFixture(async (run) => {
     const { out } = await run("shape");
     assertEquals(JSON.parse(out), [
@@ -167,7 +172,7 @@ Deno.test("the wrapped methods keep their own names and gain no prototype proper
   });
 });
 
-Deno.test("a git the PATH never changed under spawns as before and prints nothing", async () => {
+test("a git the PATH never changed under spawns as before and prints nothing", async () => {
   await withFixture(async (run) => {
     const { out, err } = await run("plain");
     assertEquals(out, "spawned");
@@ -175,7 +180,7 @@ Deno.test("a git the PATH never changed under spawns as before and prints nothin
   });
 });
 
-Deno.test("a program the grant never named is reported too, and the PATH is said not to have changed", async () => {
+test("a program the grant never named is reported too, and the PATH is said not to have changed", async () => {
   await withFixture(async (run) => {
     const { out, err } = await run("ungranted");
     assertEquals(out, "caught NotCapable");
@@ -185,7 +190,7 @@ Deno.test("a program the grant never named is reported too, and the PATH is said
   });
 });
 
-Deno.test("the lane runner hands the test process its startup PATH and its --allow-run grant", async () => {
+test("the lane runner hands the test process its startup PATH and its --allow-run grant", async () => {
   const node = resolveOnPath("node", Deno.env.get("PATH") ?? "") ?? "node";
   const marker = withLaneTools(
     `${dirname(node)}:/usr/bin:/bin:/bakery-lane-probe-marker`,

@@ -1,5 +1,6 @@
+import { test } from "node:test";
 import { readFile } from "node:fs/promises";
-import { assert } from "@std/assert";
+import { assert } from "../helpers/assert.ts";
 
 // Every entry point that runs `apps/server/src/tasks.ts migrate` (or boots the
 // server, which migrates first) does so under an explicit `--allow-read` list
@@ -98,7 +99,7 @@ async function grants(
     });
 }
 
-Deno.test("every migrate entry point may read every migrations directory", async () => {
+test("every migrate entry point may read every migrations directory", async () => {
   const roots = await migrationRoots(SERVER_SRC);
   assert(
     roots.length >= 5,
@@ -123,7 +124,7 @@ Deno.test("every migrate entry point may read every migrations directory", async
   }
 });
 
-Deno.test("the browser lane starts its server on node, so it holds no read list to keep current", async () => {
+test("the browser lane starts its server on node, so it holds no read list to keep current", async () => {
   const config = await readFile(
     new URL("tests/browser/playwright.config.ts", ROOT),
     "utf8",
@@ -132,7 +133,7 @@ Deno.test("the browser lane starts its server on node, so it holds no read list 
   assert(!config.includes("--allow-read"));
 });
 
-Deno.test("the e2e client registration reads the whole image, so it holds no read list to keep current", async () => {
+test("the e2e client registration reads the whole image, so it holds no read list to keep current", async () => {
   const helper = await readFile(
     new URL("tests/e2e/helpers/register-oauth-client.ts", ROOT),
     "utf8",
@@ -141,7 +142,7 @@ Deno.test("the e2e client registration reads the whole image, so it holds no rea
   assert(!helper.includes("migrations"));
 });
 
-Deno.test("no migrate entry point grants a migrations directory that does not exist", async () => {
+test("no migrate entry point grants a migrations directory that does not exist", async () => {
   // The other direction: a rename leaves the old path granted and the new one
   // unreadable, and the failure looks identical to the case above.
   const roots = new Set(await migrationRoots(SERVER_SRC));

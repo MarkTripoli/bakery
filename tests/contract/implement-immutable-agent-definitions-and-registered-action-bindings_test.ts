@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import {
   assertDescribedJsonSchema,
   contractSchemas,
@@ -134,7 +135,7 @@ const app = createWorkflowActionRoutes({
   browserSession: async (_context, next) => await next(),
 });
 
-Deno.test("discovery catalog entries carry exact routes, policy and errors", () => {
+test("discovery catalog entries carry exact routes, policy and errors", () => {
   const auth = [
     "AUTH_REQUIRED",
     "AUTH_INVALID",
@@ -186,7 +187,7 @@ Deno.test("discovery catalog entries carry exact routes, policy and errors", () 
   );
 });
 
-Deno.test("discovery and binding schemas are described", () => {
+test("discovery and binding schemas are described", () => {
   for (
     const name of [
       "WorkflowActionsListQuery",
@@ -255,7 +256,7 @@ async function walk(limit: number): Promise<Json[]> {
   return items;
 }
 
-Deno.test("every mounted list page parses at limits 1, 7 and 100", async () => {
+test("every mounted list page parses at limits 1, 7 and 100", async () => {
   for (const limit of [1, 7, 100]) {
     const items = await walk(limit);
     assertEquals(
@@ -266,7 +267,7 @@ Deno.test("every mounted list page parses at limits 1, 7 and 100", async () => {
   }
 });
 
-Deno.test("every mounted detail parses, including delivery.candidate_evidence", async () => {
+test("every mounted detail parses, including delivery.candidate_evidence", async () => {
   assert(
     (WORKFLOW_ACTION_NAMES as readonly string[]).includes(
       "delivery.candidate_evidence",
@@ -285,7 +286,7 @@ Deno.test("every mounted detail parses, including delivery.candidate_evidence", 
   }
 });
 
-Deno.test("not found and malformed answers are Problem bodies", async () => {
+test("not found and malformed answers are Problem bodies", async () => {
   for (
     const path of [
       "/v1/workflow-actions/rpi.plan/versions/abc",
@@ -313,7 +314,7 @@ Deno.test("not found and malformed answers are Problem bodies", async () => {
   assertEquals((body as Json).code, "INVALID_CURSOR");
 });
 
-Deno.test("ValidationReport with stepBindings parses and PlanInput resolves", () => {
+test("ValidationReport with stepBindings parses and PlanInput resolves", () => {
   const binding = {
     stepId: "implement",
     action: "harness.implement",

@@ -1,4 +1,5 @@
-import { assert, assertEquals, assertRejects } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals, assertRejects } from "../helpers/assert.ts";
 import { StandardError } from "../../packages/contracts/src/http.ts";
 import {
   createGitHubAppJwt,
@@ -34,7 +35,7 @@ function installation(count = 3) {
 
 const PERMISSIONS = { metadata: "read", contents: "write" } as const;
 
-Deno.test("mintInstallationToken presents an RS256 App JWT under ten minutes and narrows the token to stable ids and permissions", async () => {
+test("mintInstallationToken presents an RS256 App JWT under ten minutes and narrows the token to stable ids and permissions", async () => {
   const { github, app, installed } = installation();
   const ids = installed.repositories.slice(0, 2).map(({ id }) => id);
   const before = Date.now();
@@ -74,7 +75,7 @@ Deno.test("mintInstallationToken presents an RS256 App JWT under ten minutes and
   assertEquals(header, { alg: "RS256", typ: "JWT" });
 });
 
-Deno.test("mintInstallationToken reads an uncovered repository, a removed or suspended installation as refused", async () => {
+test("mintInstallationToken reads an uncovered repository, a removed or suspended installation as refused", async () => {
   const { github, app, installed } = installation();
   const jwt = await createGitHubAppJwt(app.id, fakeAppKey.pem);
   const mint = (installationId: number, repositoryIds: number[]) =>
@@ -97,7 +98,7 @@ Deno.test("mintInstallationToken reads an uncovered repository, a removed or sus
   assertEquals(github.issuedTokens.length, 0);
 });
 
-Deno.test("mintInstallationToken fails closed on a 5xx and a malformed answer, revoking a malformed answer's token, and reports a rate limit by kind", async () => {
+test("mintInstallationToken fails closed on a 5xx and a malformed answer, revoking a malformed answer's token, and reports a rate limit by kind", async () => {
   const { github, app, installed } = installation();
   const jwt = await createGitHubAppJwt(app.id, fakeAppKey.pem);
   const mint = () =>
@@ -124,7 +125,7 @@ Deno.test("mintInstallationToken fails closed on a 5xx and a malformed answer, r
   assert(!error.message.includes(github.issuedTokens[0]));
 });
 
-Deno.test("mintInstallationToken refuses an empty, oversized or invalid selection before GitHub", async () => {
+test("mintInstallationToken refuses an empty, oversized or invalid selection before GitHub", async () => {
   const { github, app, installed } = installation();
   const jwt = await createGitHubAppJwt(app.id, fakeAppKey.pem);
   for (
@@ -150,7 +151,7 @@ Deno.test("mintInstallationToken refuses an empty, oversized or invalid selectio
   assertEquals(github.calls.length, 0);
 });
 
-Deno.test("listInstallationRepositories pages the token's repositories and keeps only their ids and default branches", async () => {
+test("listInstallationRepositories pages the token's repositories and keeps only their ids and default branches", async () => {
   const { github, app, installed } = installation(5);
   github.repositoryListing.pageSize = 2;
   const ids = installed.repositories.slice(0, 3).map(({ id }) => id);
@@ -254,7 +255,7 @@ async function brokerFixture(options: { now?: () => number } = {}) {
   };
 }
 
-Deno.test("the broker decrypts the sealed key per mint and reuses a token until five minutes before GitHub expires it", async () => {
+test("the broker decrypts the sealed key per mint and reuses a token until five minutes before GitHub expires it", async () => {
   const start = Date.now();
   let clock = start;
   await using f = await brokerFixture({ now: () => clock });
@@ -294,7 +295,7 @@ Deno.test("the broker decrypts the sealed key per mint and reuses a token until 
   assertEquals(f.github.tokenRequests.length, 4);
 });
 
-Deno.test("the broker refuses pending, disabled and revoked connections with 409 before decrypting or calling GitHub", async () => {
+test("the broker refuses pending, disabled and revoked connections with 409 before decrypting or calling GitHub", async () => {
   await using f = await brokerFixture();
   for (const status of ["pending", "disabled", "revoked", "unknown"]) {
     const error = await assertRejects(
@@ -310,7 +311,7 @@ Deno.test("the broker refuses pending, disabled and revoked connections with 409
   assertEquals(f.github.calls.length, 0);
 });
 
-Deno.test("the broker refuses while an edit runs, after one settled, and when one runs through the signing", async () => {
+test("the broker refuses while an edit runs, after one settled, and when one runs through the signing", async () => {
   await using f = await brokerFixture();
   const stale = f.target();
   await f.broker.token(f.target(), signal());
@@ -351,7 +352,7 @@ Deno.test("the broker refuses while an edit runs, after one settled, and when on
   assertEquals(f.github.tokenRequests.length, 2);
 });
 
-Deno.test("a mint in flight across an edit serves only its caller and is never reused", async () => {
+test("a mint in flight across an edit serves only its caller and is never reused", async () => {
   await using f = await brokerFixture();
   f.github.hooks.beforeResponse = async (request) => {
     if (!request.url.endsWith("/access_tokens")) return;
@@ -365,7 +366,7 @@ Deno.test("a mint in flight across an edit serves only its caller and is never r
   assertEquals(f.github.tokenRequests.length, 2);
 });
 
-Deno.test("the broker passes GitHub's refusal through and caches nothing for it", async () => {
+test("the broker passes GitHub's refusal through and caches nothing for it", async () => {
   await using f = await brokerFixture();
   const refused = await f.broker.token(
     f.target({ repositoryIds: [1] }),
@@ -383,7 +384,7 @@ Deno.test("the broker passes GitHub's refusal through and caches nothing for it"
   );
 });
 
-Deno.test("serialize runs one installation's work in order and others alongside", async () => {
+test("serialize runs one installation's work in order and others alongside", async () => {
   await using f = await brokerFixture();
   const order: string[] = [];
   let releaseFirst = () => {};
@@ -409,7 +410,7 @@ Deno.test("serialize runs one installation's work in order and others alongside"
   assertEquals(order, ["a:start", "c", "a:end", "b"]);
 });
 
-Deno.test("beginEdit opens one edit window that closes once, and isCurrent follows it", async () => {
+test("beginEdit opens one edit window that closes once, and isCurrent follows it", async () => {
   await using f = await brokerFixture();
   const before = f.broker.generation(f.connectionId);
   assert(f.broker.isCurrent(f.connectionId, before));
@@ -426,7 +427,7 @@ Deno.test("beginEdit opens one edit window that closes once, and isCurrent follo
   assert((await f.broker.token(f.target(), signal())).kind === "minted");
 });
 
-Deno.test("reading generations of unknown connections creates no broker state", async () => {
+test("reading generations of unknown connections creates no broker state", async () => {
   await using f = await brokerFixture();
   assertEquals(f.broker.size, 0);
   for (let index = 0; index < 50; index++) {
@@ -440,7 +441,7 @@ Deno.test("reading generations of unknown connections creates no broker state", 
   assertEquals(f.broker.size, 1);
 });
 
-Deno.test("a forgotten token is minted afresh on the next request", async () => {
+test("a forgotten token is minted afresh on the next request", async () => {
   await using f = await brokerFixture();
   const first = await f.broker.token(f.target(), signal());
   assert(first.kind === "minted");

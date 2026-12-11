@@ -1,5 +1,6 @@
+import { test } from "node:test";
 import { readFile, stat } from "node:fs/promises";
-import { assert, assertEquals } from "@std/assert";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import {
   BOUNDARY_LEDGER_PATH,
   boundaryViolations,
@@ -110,7 +111,7 @@ const cases: readonly Case[] = [
   },
 ];
 
-Deno.test("every B1 rule fires on the source that expresses it", () => {
+test("every B1 rule fires on the source that expresses it", () => {
   for (const testCase of cases) {
     const violations = boundaryViolations(testCase.path, testCase.source);
     const rules = new Set(violations.map((violation) => violation.rule));
@@ -125,7 +126,7 @@ Deno.test("every B1 rule fires on the source that expresses it", () => {
   }
 });
 
-Deno.test("the registry files are the only allowed importer of provider entries", () => {
+test("the registry files are the only allowed importer of provider entries", () => {
   const serverEntry = "@bakery/integration-github/server";
   assertEquals(
     boundaryViolations(SERVER_REGISTRY, `import x from "${serverEntry}";`)
@@ -150,7 +151,7 @@ Deno.test("the registry files are the only allowed importer of provider entries"
   );
 });
 
-Deno.test("a provider package that follows the rules produces nothing", () => {
+test("a provider package that follows the rules produces nothing", () => {
   const clean = [
     'import { defineServerProvider } from "@bakery/integration-sdk/provider";',
     'import type { ProviderManifest } from "@bakery/integration-sdk/provider";',
@@ -163,7 +164,7 @@ Deno.test("a provider package that follows the rules produces nothing", () => {
   );
 });
 
-Deno.test("the definition tier may not reach the driver tier", () => {
+test("the definition tier may not reach the driver tier", () => {
   // The manifest is the one file three consumers share (gate, server, web), so a
   // driver import there would leak into the web bundle.
   for (
@@ -182,7 +183,7 @@ Deno.test("the definition tier may not reach the driver tier", () => {
   }
 });
 
-Deno.test("a mention in a comment is not a violation", () => {
+test("a mention in a comment is not a violation", () => {
   const commented = [
     "// We used to import pg here; the host owns the driver now.",
     "/* fetch( was removed on purpose */",
@@ -197,7 +198,7 @@ Deno.test("a mention in a comment is not a violation", () => {
   );
 });
 
-Deno.test("the ledger treats a new violation, a bigger one and a stale line differently", () => {
+test("the ledger treats a new violation, a bigger one and a stale line differently", () => {
   const recorded = {
     schemaVersion: 1 as const,
     description: "",
@@ -238,7 +239,7 @@ Deno.test("the ledger treats a new violation, a bigger one and a stale line diff
   ]);
 });
 
-Deno.test("the ledger key is rule plus file so a count can only shrink", () => {
+test("the ledger key is rule plus file so a count can only shrink", () => {
   const [violation] = boundaryViolations(
     "packages/integration-github/src/server/mod.ts",
     'const response = await fetch("https://api.example.com");',
@@ -250,7 +251,7 @@ Deno.test("the ledger key is rule plus file so a count can only shrink", () => {
   );
 });
 
-Deno.test("the committed ledger matches the tree and may only shrink", async () => {
+test("the committed ledger matches the tree and may only shrink", async () => {
   const ledgerText = await readFile(
     `${root}${BOUNDARY_LEDGER_PATH}`,
     "utf8",
@@ -268,7 +269,7 @@ Deno.test("the committed ledger matches the tree and may only shrink", async () 
   assertEquals(comparison.stale, []);
 });
 
-Deno.test("the provider-pending list may only shrink", async () => {
+test("the provider-pending list may only shrink", async () => {
   // Every entry must still exist. A lifted file disappears from this list, which
   // is a one-line deletion in the same PR as the lift; a file that vanished
   // without the list changing would mean the list is describing a tree that no
@@ -287,7 +288,7 @@ Deno.test("the provider-pending list may only shrink", async () => {
   assertEquals(new Set(PROVIDER_PENDING).size, PROVIDER_PENDING.length);
 });
 
-Deno.test("the ratchet fails from the command line, not only in process (QA finding)", async () => {
+test("the ratchet fails from the command line, not only in process (QA finding)", async () => {
   // QA planted a stale ledger row and found the script printed the right message
   // and still exited 0: `--strict` was the only non-zero route and nothing in the
   // repo passed it, so the failure branch was dead code. The comparison and the
@@ -341,7 +342,7 @@ Deno.test("the ratchet fails from the command line, not only in process (QA find
   assert(reportOnly.text.includes("no longer exists"));
 });
 
-Deno.test("no script or workflow passes a mode that ignores a regression", async () => {
+test("no script or workflow passes a mode that ignores a regression", async () => {
   // The defect QA found was not in the comparison, it was in the wiring: the
   // failing route existed and nothing called it. This pins the wiring from the
   // other side, so a future edit cannot quietly restore report-only as the

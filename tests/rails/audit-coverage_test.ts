@@ -1,5 +1,6 @@
+import { test } from "node:test";
 import { readFile } from "node:fs/promises";
-import { assert, assertEquals } from "@std/assert";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import { catalogActions } from "../../packages/contracts/src/contracts.ts";
 import { implementedActions } from "../../packages/contracts/src/implemented-actions.ts";
 import {
@@ -83,7 +84,7 @@ export function missingAuditMatrixActions(
     .sort();
 }
 
-Deno.test("every implemented auth-resource mutation appears in the audit matrix", () => {
+test("every implemented auth-resource mutation appears in the audit matrix", () => {
   const missing = missingAuditMatrixActions(
     catalogActions,
     new Set<string>(implementedActions),
@@ -98,7 +99,7 @@ Deno.test("every implemented auth-resource mutation appears in the audit matrix"
   );
 });
 
-Deno.test("the audit matrix lists only real catalog mutations", () => {
+test("the audit matrix lists only real catalog mutations", () => {
   const known = new Map(catalogActions.map((entry) => [entry.action, entry]));
   for (const action of AUDIT_MATRIX_ACTIONS) {
     const entry = known.get(action);
@@ -108,7 +109,7 @@ Deno.test("the audit matrix lists only real catalog mutations", () => {
   assertEquals(new Set(AUDIT_MATRIX_ACTIONS).size, AUDIT_MATRIX_ACTIONS.length);
 });
 
-Deno.test("the coverage rail reports an unlisted mutation by name", () => {
+test("the coverage rail reports an unlisted mutation by name", () => {
   const catalog: CatalogEntry[] = [
     { action: "members.add", method: "POST", permission: "member:manage" },
     { action: "members.list", method: "GET", permission: "member:read" },
@@ -163,7 +164,7 @@ function declaredPluginOperations(source: string): string[] {
   );
 }
 
-Deno.test("every plugin audit operation declared by an auth plugin is in the audit matrix", async () => {
+test("every plugin audit operation declared by an auth plugin is in the audit matrix", async () => {
   const root = new URL("../../apps/server/src/modules/auth/", import.meta.url);
   const files: string[] = [];
   for await (const entry of Deno.readDir(root)) {
@@ -186,7 +187,7 @@ Deno.test("every plugin audit operation declared by an auth plugin is in the aud
   );
 });
 
-Deno.test("the plugin coverage rail reports an undeclared operation by name", () => {
+test("the plugin coverage rail reports an undeclared operation by name", () => {
   const source =
     'export const OPS = { a: "auth.widget.create", b: "auth.widget.purge" };';
   assertEquals(

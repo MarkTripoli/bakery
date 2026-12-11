@@ -1,4 +1,5 @@
-import { assert, assertEquals, assertThrows } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals, assertThrows } from "../helpers/assert.ts";
 import { contractSchemas } from "../../packages/contracts/src/contracts.ts";
 
 // Issue #39: the contract for finding a conversation's workflow proposals.
@@ -30,7 +31,7 @@ const proposal = {
   targetCopyWorkflowId: null,
 };
 
-Deno.test("a proposal read carries its step changes and its built-in target's copy", () => {
+test("a proposal read carries its step changes and its built-in target's copy", () => {
   const schema = contractSchemas.WorkflowDefinitionProposal;
   const change = {
     ...proposal,
@@ -57,7 +58,7 @@ Deno.test("a proposal read carries its step changes and its built-in target's co
   assertThrows(() => schema.parse({ ...proposal, messageId: undefined }));
 });
 
-Deno.test("workflowDefinitionProposals.list reads a conversation's proposals as the conversation does", () => {
+test("workflowDefinitionProposals.list reads a conversation's proposals as the conversation does", () => {
   const entry = catalog.actions.find((action) =>
     action.action === "workflowDefinitionProposals.list"
   );
@@ -73,7 +74,7 @@ Deno.test("workflowDefinitionProposals.list reads a conversation's proposals as 
   assertEquals(entry.organizationContext, "required_authenticated_context");
 });
 
-Deno.test("a proposal page carries items and nextCursor, and each proposal names its decider", () => {
+test("a proposal page carries items and nextCursor, and each proposal names its decider", () => {
   const page = contractSchemas["Page<WorkflowDefinitionProposal>"].parse({
     items: [proposal, { ...proposal, decidedBy: null, decidedByName: null }],
     nextCursor: null,
