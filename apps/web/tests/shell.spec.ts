@@ -203,8 +203,13 @@ async function expectSelectedParent(page: Page, path: string) {
     await expect(page.locator(".bakery-section-navigation")).toHaveCount(0);
     return;
   }
-  if (path.startsWith("/settings/")) {
-    const expectedHref = path.startsWith("/settings/sessions")
+  if (
+    path.startsWith("/settings/") || path === "/organization/settings" ||
+    path === "/organization/storage"
+  ) {
+    const expectedHref = path.startsWith("/organization/")
+      ? path
+      : path.startsWith("/settings/sessions")
       ? "/settings/sessions"
       : path.startsWith("/settings/organization/integrations/clients")
       ? "/settings/organization/integrations"
@@ -852,8 +857,7 @@ test.describe("settings routes and navigation", () => {
     await expect(page).toHaveURL("/organization/settings");
     await expect(page.locator("main h1")).toHaveText("Organization settings");
     await expect(page.locator("main h1")).toBeFocused();
-    // It is organization administration, not a personal section.
-    await expect(page.locator(".bakery-section-navigation")).toHaveCount(0);
+    await expect(page.locator(".bakery-section-navigation")).toHaveCount(1);
     const breadcrumb = page.getByRole("navigation", { name: "Breadcrumb" });
     await expect(breadcrumb).toContainText("Settings");
     await expect(breadcrumb).toContainText("Organization settings");

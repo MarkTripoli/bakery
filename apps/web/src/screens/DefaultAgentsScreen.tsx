@@ -13,6 +13,8 @@ import {
   agentOptionLabel,
   type DefaultAgentRole,
   nothingToChoose,
+  sameDraft,
+  savedDraft,
   unusableWarning,
 } from "../pages/default-agents/model.ts";
 import {
@@ -199,7 +201,8 @@ function DefaultAgentsBody(
             {translate("core.actions.cancel")}
           </UI.Button>
           <UI.Button
-            disabled={isDisconnected(props.async)}
+            disabled={isDisconnected(props.async) ||
+              sameDraft(props.draft, savedDraft(defaults))}
             loading={pending}
             type="submit"
             variant="primary"

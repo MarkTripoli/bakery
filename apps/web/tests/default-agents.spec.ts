@@ -134,11 +134,13 @@ test("an administrator chooses the writing and reviewing agents (#442)", async (
   ) {
     await expect(writing(page).getByRole("option", { name })).toBeDisabled();
   }
+  await expect(save(page)).toBeDisabled();
   await writing(page).selectOption(writer.agentId);
   await reviewing(page).selectOption(reviewer.agentId);
   await answering(page).selectOption(reviewer.agentId);
   await save(page).click();
   await expect(page.getByText("Default agents saved.")).toBeVisible();
+  await expect(save(page)).toBeDisabled();
   expect(puts).toEqual([{
     ifMatch: undefined,
     body: {

@@ -136,6 +136,7 @@ export function OrganizationSettingsScreen(
                   <UI.Combobox
                     id={ORGANIZATION_LOCALE_FIELD_ID}
                     label={translate("organizationSettings.language.label")}
+                    labelHidden
                     name="default-locale"
                     onChange={(event) =>
                       onDraftChange(event.currentTarget.value)}
@@ -163,14 +164,16 @@ export function OrganizationSettingsScreen(
               </form>
             )
             : (
-              <UI.DescriptionItem
-                data-testid="organization-locale-readonly"
-                description={translate(
-                  "organizationSettings.language.readOnlyHint",
-                )}
-                icon={<UI.IconGlyph name="document" size="large" />}
-                title={savedLabel}
-              />
+              <UI.DescriptionList>
+                <UI.DescriptionItem
+                  data-testid="organization-locale-readonly"
+                  description={translate(
+                    "organizationSettings.language.readOnlyHint",
+                  )}
+                  icon={<UI.IconGlyph name="document" size="large" />}
+                  title={savedLabel}
+                />
+              </UI.DescriptionList>
             )}
         </SecurityAsyncBoundary>
       </UI.Panel>

@@ -101,11 +101,9 @@ export function OrganizationStorageScreen(
   const offline = useOffline();
   const lineSaysOffline = offline && settings === null && async === "offline";
   const kind = lineSaysOffline ? null : async;
-  const replaced = kind === "loading" || kind === "empty" || kind === "error" ||
-    kind === "forbidden";
   const boundary = (
     <SecurityAsyncBoundary
-      card={replaced}
+      framed
       emptyAction={
         <RouterLink to={ORGANIZATIONS_PATH}>
           {translate("core.actions.switchOrganization")}
@@ -149,7 +147,7 @@ export function OrganizationStorageScreen(
         title={translate("organizationStorage.title")}
         variant="list"
       />
-      {replaced ? <UI.Panel>{boundary}</UI.Panel> : boundary}
+      {boundary}
     </UI.SettingsContent>
   );
 }
@@ -193,20 +191,20 @@ function UsedNow({ settings }: { readonly settings: StorageSettings }) {
             percent,
           })}
         />
-        <UI.DescriptionList>
-          <UI.DescriptionItem
-            description={translate("organizationStorage.meter.marks", {
-              warning: Math.round(WARNING_SHARE * 100),
-              paused: Math.round(PAUSED_SHARE * 100),
-            })}
-            title={translate("organizationStorage.meter.marksTitle")}
-          />
-          <UI.DescriptionItem
-            description={translate("organizationStorage.meter.counts")}
-            title={translate("organizationStorage.meter.countsTitle")}
-          />
-        </UI.DescriptionList>
       </UI.Stack>
+      <UI.DescriptionList>
+        <UI.DescriptionItem
+          description={translate("organizationStorage.meter.marks", {
+            warning: Math.round(WARNING_SHARE * 100),
+            paused: Math.round(PAUSED_SHARE * 100),
+          })}
+          title={translate("organizationStorage.meter.marksTitle")}
+        />
+        <UI.DescriptionItem
+          description={translate("organizationStorage.meter.counts")}
+          title={translate("organizationStorage.meter.countsTitle")}
+        />
+      </UI.DescriptionList>
     </UI.Panel>
   );
 }
