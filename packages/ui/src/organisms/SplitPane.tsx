@@ -55,6 +55,7 @@ export function SplitPane(
       className="ui-split-pane"
       data-state={splitting ? "split" : "single"}
       data-ui-component="splitPane"
+      data-variant="default"
       ref={frame}
       style={splitting
         ? { gridTemplateColumns: `${listPixels}px minmax(0, 1fr)` }
