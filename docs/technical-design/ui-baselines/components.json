@@ -1,5 +1,5 @@
 {
-  "revision": "1857b8ed23889d273bf8831d2bbc04a407d1b6464c0e0d1c5cbac68fdf5734bb",
+  "revision": "035971ef4d55774018fd662107fd6e466ee7474d1a27981b4a3ca4ab8133d9a9",
   "schemaVersion": 1,
   "owner": "Mark Tripoli",
   "rules": [
@@ -7805,8 +7805,8 @@
         "default"
       ],
       "states": [
-        "idle",
-        "dragging"
+        "single",
+        "split"
       ],
       "themes": [
         "light",
@@ -7836,8 +7836,8 @@
             "default"
           ],
           "states": [
-            "idle",
-            "dragging"
+            "single",
+            "split"
           ],
           "baselineIds": []
         }

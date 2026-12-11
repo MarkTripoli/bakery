@@ -45,47 +45,52 @@ export function RevokeClientScreen(
   const { translate } = useI18n();
   return (
     <UI.SettingsContent data-testid="revoke-client">
-      <UI.FormContent>
-        <UI.AuthHeading
-          description={translate("auth.settings.clients.revoke.description", {
-            client: clientName,
-            organization: organizationName,
-          })}
-          title={translate("auth.settings.clients.revoke.title")}
-        />
-        <SecurityAsyncBoundary
-          emptyDescription={translate("auth.settings.clients.emptyDescription")}
-          emptyTitle={translate("auth.settings.clients.emptyTitle")}
-          kind={async}
-          onRefresh={onRefresh}
-          onReload={onReload}
-          onRetry={onRetry}
-        >
-          <UI.InlineNotice tone={failed ? "error" : "warning"}>
-            {translate(
-              failed
-                ? "auth.settings.clients.revoke.failed"
-                : "auth.settings.clients.revoke.warning",
-            )}
-          </UI.InlineNotice>
-          <UI.Inline variant="actions">
-            <UI.Button onClick={onCancel} variant="secondary">
-              {translate("auth.settings.clients.revoke.cancel")}
-            </UI.Button>
-            <UI.Button
-              data-testid="revoke-client-confirm"
-              disabled={isDisconnected(async)}
-              loading={pending}
-              onClick={onConfirm}
-              variant="destructive"
-            >
-              {pending
-                ? translate("auth.common.pendingAction")
-                : translate("auth.settings.clients.revoke.confirm")}
-            </UI.Button>
-          </UI.Inline>
-        </SecurityAsyncBoundary>
-      </UI.FormContent>
+      <UI.PageHeader
+        description={translate("auth.settings.clients.revoke.description", {
+          client: clientName,
+          organization: organizationName,
+        })}
+        flush
+        title={translate("auth.settings.clients.revoke.title")}
+        variant="list"
+      />
+      <SecurityAsyncBoundary
+        emptyDescription={translate("auth.settings.clients.emptyDescription")}
+        emptyTitle={translate("auth.settings.clients.emptyTitle")}
+        framed
+        kind={async}
+        onRefresh={onRefresh}
+        onReload={onReload}
+        onRetry={onRetry}
+      >
+        <UI.Panel>
+          <UI.Stack gap="standard">
+            <UI.InlineNotice tone={failed ? "error" : "warning"}>
+              {translate(
+                failed
+                  ? "auth.settings.clients.revoke.failed"
+                  : "auth.settings.clients.revoke.warning",
+              )}
+            </UI.InlineNotice>
+            <UI.Inline gap="compact">
+              <UI.Button
+                data-testid="revoke-client-confirm"
+                disabled={isDisconnected(async)}
+                loading={pending}
+                onClick={onConfirm}
+                variant="destructive"
+              >
+                {pending
+                  ? translate("auth.common.pendingAction")
+                  : translate("auth.settings.clients.revoke.confirm")}
+              </UI.Button>
+              <UI.Button onClick={onCancel} variant="quiet">
+                {translate("auth.settings.clients.revoke.cancel")}
+              </UI.Button>
+            </UI.Inline>
+          </UI.Stack>
+        </UI.Panel>
+      </SecurityAsyncBoundary>
     </UI.SettingsContent>
   );
 }

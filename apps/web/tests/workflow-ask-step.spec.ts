@@ -237,7 +237,7 @@ test.describe("workflow editor: Ask a person", () => {
     await expect(page.getByRole("alert").filter({ hasText: problem }))
       .toBeVisible();
     await still(page, "ask-step-left");
-    await page.getByRole("button", { name: "Publish" }).click();
+    await page.getByRole("button", { name: "Publish", exact: true }).click();
     const dialog = page.getByRole("alertdialog");
     await expect(dialog).toContainText(
       "Fix these first. The workflow cannot be published until you do.",
@@ -267,7 +267,7 @@ test.describe("workflow editor: Ask a person", () => {
           }),
         }),
     );
-    await page.getByRole("button", { name: "Publish" }).click();
+    await page.getByRole("button", { name: "Publish", exact: true }).click();
     const dialog = page.getByRole("alertdialog");
     await dialog.getByRole("button", { name: "Publish and use" }).click();
     await expect(dialog.getByRole("alert")).toContainText(
@@ -278,7 +278,7 @@ test.describe("workflow editor: Ask a person", () => {
 
   test("Show me on a missing question lands in the question", async ({ page }) => {
     await editor(page, { steps: [ask()] });
-    await page.getByRole("button", { name: "Publish" }).click();
+    await page.getByRole("button", { name: "Publish", exact: true }).click();
     await page.getByRole("alertdialog").getByRole("button", { name: "Show me" })
       .click();
     await expect(prompt(page)).toBeFocused();

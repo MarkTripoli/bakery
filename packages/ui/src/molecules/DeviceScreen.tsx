@@ -88,7 +88,7 @@ export function DeviceScreen(
       data-interactive={onTap === undefined ? undefined : "true"}
       data-state={placeholder ? "loading" : state}
       data-ui-component="deviceScreen"
-      data-variant="phone"
+      data-variant="default"
     >
       <div className="ui-device-screen__bezel">
         <div className="ui-device-screen__glass" onClick={tap}>

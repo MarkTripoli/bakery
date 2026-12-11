@@ -61,14 +61,8 @@ test.describe("the Preview card on a repository", () => {
     const defaultBox = (await card(page).getByRole("button", {
       name: "Use the default (pnpm dev)",
     }).boundingBox())!;
-    if (test.info().project.name === "mobile") {
-      expect(changeBox.y).toBeGreaterThan(rowBox.y + rowBox.height - 1);
-      expect(defaultBox.y).toBeGreaterThan(changeBox.y + changeBox.height - 1);
-      expect(changeBox.width).toBeGreaterThan(rowBox.width * 0.9);
-      expect(defaultBox.width).toBeGreaterThan(rowBox.width * 0.9);
-    } else {
-      expect(defaultBox.x).toBeGreaterThan(changeBox.x);
-    }
+    expect(changeBox.y + changeBox.height).toBeLessThanOrEqual(rowBox.y + 1);
+    expect(defaultBox.y).toBeGreaterThan(rowBox.y + rowBox.height - 1);
     await shot(page, "preview-card-custom");
   });
 
@@ -196,7 +190,7 @@ test.describe("changing the preview command", () => {
       expect(cancel.y).toBeGreaterThan(save.y + save.height - 1);
     } else {
       expect(save.width).toBeLessThan(cancel.width * 2);
-      expect(cancel.x).toBeGreaterThan(save.x);
+      expect(save.x).toBeGreaterThan(cancel.x);
     }
     await expect(command).toHaveCSS("font-family", /mono|Mono|monospace/i);
     await shot(page, "preview-sheet-filled", [], { windowOnly: true });

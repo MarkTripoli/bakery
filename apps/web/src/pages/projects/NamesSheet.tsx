@@ -80,12 +80,21 @@ export function NamesSheet(
   };
 
   return (
-    <UI.Sheet
+    <UI.Dialog
       open
       onOpenChange={(open) => !open && !writes.pending && onClose()}
       state={writes.pending ? "submitting" : "open"}
       title={translate("projects.repository.names.sheet" as never)}
-      variant="side"
+      variant="form"
+      footer={
+        <UI.Button
+          variant="secondary"
+          onClick={onClose}
+          disabled={writes.pending}
+        >
+          {translate("projects.repository.names.done")}
+        </UI.Button>
+      }
     >
       <UI.Stack gap="standard">
         <UI.Text variant="muted">
@@ -149,7 +158,7 @@ export function NamesSheet(
                     {isActive(binding)
                       ? (
                         <UI.Button
-                          variant="text"
+                          variant="quiet"
                           disabled={disabled}
                           aria-label={translate(
                             "projects.repository.names.row.edit" as never,
@@ -164,7 +173,7 @@ export function NamesSheet(
                       )
                       : null}
                     <UI.Button
-                      variant="text"
+                      variant="quiet"
                       disabled={disabled}
                       aria-label={translate(
                         (isActive(binding)
@@ -317,14 +326,7 @@ export function NamesSheet(
             </UI.Stack>
           )
           : null}
-        <UI.Button
-          variant="secondary"
-          onClick={onClose}
-          disabled={writes.pending}
-        >
-          {translate("projects.repository.names.done" as never)}
-        </UI.Button>
       </UI.Stack>
-    </UI.Sheet>
+    </UI.Dialog>
   );
 }

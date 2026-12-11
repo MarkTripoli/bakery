@@ -1,5 +1,6 @@
 import { expect, type Page, type Route, test } from "@playwright/test";
 import { definition, libraryFixture, uuid } from "./helpers/library-fixture.ts";
+import { openDraftHistory } from "./helpers/workflow-dock.ts";
 import { registerPageHealth } from "./helpers/page-health.ts";
 import { still, windowStill } from "./helpers/stills.ts";
 
@@ -552,11 +553,7 @@ test("History is not offered while a suggestion is open, and a History panel clo
     exact: true,
   });
   const more = page.getByRole("button", { name: "More", exact: true });
-  const history = async () => {
-    await more.click();
-    await historyButton.click();
-  };
-  await history();
+  await openDraftHistory(page);
   await expect(page.locator("#editor-draft-history"))
     .toBeVisible();
   if (phone()) {
@@ -575,7 +572,7 @@ test("History is not offered while a suggestion is open, and a History panel clo
   await expect(panel(page)).toBeHidden();
 });
 
-test("on a phone History and View as code sit in More and no toolbar label wraps", async ({ page }) => {
+test("on a phone View as code sits in More, History in the versions sheet, and no toolbar label wraps", async ({ page }) => {
   test.skip(!phone(), "phone layout only");
   await editor(page);
   await expect(
@@ -587,11 +584,11 @@ test("on a phone History and View as code sit in More and no toolbar label wraps
     expect(box.height).toBeLessThan(48);
   }
   await page.getByRole("button", { name: "More", exact: true }).click();
-  await expect(page.getByRole("button", { name: "History", exact: true }))
+  const menu = page.locator('[data-ui-component="menu"]');
+  await expect(menu.getByRole("button", { name: "History", exact: true }))
+    .toHaveCount(0);
+  await expect(menu.getByRole("button", { name: "View as code", exact: true }))
     .toBeVisible();
-  await expect(
-    page.getByRole("button", { name: "View as code", exact: true }),
-  ).toBeVisible();
   await still(page, "suggested-edit-more-menu");
 });
 

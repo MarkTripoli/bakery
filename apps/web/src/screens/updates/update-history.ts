@@ -17,14 +17,6 @@ export type UpdateBadgeTone =
   | "danger"
   | "information";
 
-/** Which value of an event fills a slot in its sentence. */
-export type UpdateSlots = {
-  readonly from: string | null;
-  readonly to: string | null;
-  readonly by: string | null;
-  readonly detail: string | null;
-};
-
 export type UpdateRow = {
   readonly event: InstallationUpdateEvent;
   readonly result:

@@ -1,4 +1,5 @@
 import * as UI from "@bakery/ui";
+import { useNavigate } from "@tanstack/react-router";
 import { PASSWORD_POLICY } from "@bakery/contracts/auth-provider-client";
 import {
   SECURITY_SETTINGS_PATH,
@@ -65,6 +66,7 @@ export function ChangePasswordScreen(
   }: ChangePasswordScreenProps,
 ) {
   const { locale, translate } = useI18n();
+  const navigate = useNavigate();
   const rule = {
     minLength: PASSWORD_POLICY.minLength,
     maxLength: PASSWORD_POLICY.maxLength,
@@ -77,7 +79,9 @@ export function ChangePasswordScreen(
   const content = state === "success"
     ? (
       <>
-        <UI.AuthHeading
+        <UI.PageHeader
+          flush
+          variant="list"
           description={translate("settings.password.successDescription")}
           title={translate("settings.password.successTitle")}
         />
@@ -91,130 +95,142 @@ export function ChangePasswordScreen(
     )
     : (
       <>
-        <UI.AuthHeading
+        <UI.PageHeader
+          flush
+          variant="list"
           description={translate("settings.password.description")}
           title={translate("settings.password.title")}
         />
         <SecurityAsyncBoundary
           emptyDescription={translate("settings.password.emptyDescription")}
           emptyTitle={translate("settings.password.emptyTitle")}
+          framed
           kind={async}
           onRefresh={onRefresh}
           onReload={onReload}
           onRetry={onRetry}
         >
-          <UI.FormContent>
-            {failure === null
-              ? null
-              : failure.kind === "notice"
-              ? (
-                <UI.InlineNotice tone="error">
-                  {failure.retryAfterSeconds === null
-                    ? translate(failure.messageKey)
-                    : translate(failure.messageKey, {
-                      wait: formatWait(failure.retryAfterSeconds, locale),
-                    })}
-                </UI.InlineNotice>
-              )
-              : failure.kind === "offline"
-              ? (
-                <UI.InlineNotice tone="warning">
-                  {translate("settings.async.offlineNotice")}
-                </UI.InlineNotice>
-              )
-              : failure.kind === "invalidPassword" ||
-                  failure.kind === "weakPassword"
-              ? null
-              : (
-                <UI.InlineNotice tone="error">
-                  {translate("settings.password.formError")}
-                </UI.InlineNotice>
-              )}
-            <form
-              onSubmit={(event) => {
-                event.preventDefault();
-                onSubmit();
-              }}
-            >
-              <UI.Stack gap="standard">
-                <UI.Field
-                  error={failure?.kind === "invalidPassword"
-                    ? translate("settings.password.currentError")
-                    : undefined}
-                  htmlFor={PASSWORD_CURRENT_INPUT_ID}
-                  label={translate("settings.password.currentLabel")}
-                >
-                  <UI.PasswordInput
-                    autoComplete="current-password"
-                    id={PASSWORD_CURRENT_INPUT_ID}
-                    invalid={failure?.kind === "invalidPassword"}
-                    name="current-password"
-                    onChange={onCurrentChange}
-                    placeholder={translate(
-                      "settings.password.currentPlaceholder",
-                    )}
-                    revealLabels={revealLabels}
-                    value={currentPassword}
-                  />
-                </UI.Field>
-                <UI.Field
-                  error={failure?.kind === "weakPassword"
-                    ? translate("settings.password.newError", rule)
-                    : undefined}
-                  hint={translate("settings.password.rule", rule)}
-                  htmlFor={PASSWORD_NEW_INPUT_ID}
-                  label={translate("settings.password.newLabel")}
-                >
-                  <UI.PasswordInput
-                    autoComplete="new-password"
-                    id={PASSWORD_NEW_INPUT_ID}
-                    invalid={failure?.kind === "weakPassword"}
-                    name="new-password"
-                    onChange={onNewChange}
-                    placeholder={translate("settings.password.newPlaceholder")}
-                    revealLabels={revealLabels}
-                    value={newPassword}
-                  />
-                </UI.Field>
-                <UI.Field
-                  error={confirmMismatch
-                    ? translate("settings.password.confirmMismatch")
-                    : undefined}
-                  htmlFor={PASSWORD_CONFIRM_INPUT_ID}
-                  label={translate("settings.password.confirmLabel")}
-                >
-                  <UI.PasswordInput
-                    autoComplete="new-password"
-                    id={PASSWORD_CONFIRM_INPUT_ID}
-                    invalid={confirmMismatch}
-                    name="confirm-password"
-                    onChange={onConfirmChange}
-                    placeholder={translate(
-                      "settings.password.confirmPlaceholder",
-                    )}
-                    revealLabels={revealLabels}
-                    value={confirmPassword}
-                  />
-                </UI.Field>
-                <UI.Inline gap="standard" variant="end">
-                  <RouterLink to={SECURITY_SETTINGS_PATH} variant="button">
-                    {translate("settings.password.cancel")}
-                  </RouterLink>
-                  <UI.Button
-                    disabled={isDisconnected(async)}
-                    loading={pending}
-                    type="submit"
+          <UI.Panel>
+            <UI.Stack gap="standard">
+              {failure === null
+                ? null
+                : failure.kind === "notice"
+                ? (
+                  <UI.InlineNotice tone="error">
+                    {failure.retryAfterSeconds === null
+                      ? translate(failure.messageKey)
+                      : translate(failure.messageKey, {
+                        wait: formatWait(failure.retryAfterSeconds, locale),
+                      })}
+                  </UI.InlineNotice>
+                )
+                : failure.kind === "offline"
+                ? (
+                  <UI.InlineNotice tone="warning">
+                    {translate("settings.async.offlineNotice")}
+                  </UI.InlineNotice>
+                )
+                : failure.kind === "invalidPassword" ||
+                    failure.kind === "weakPassword"
+                ? null
+                : (
+                  <UI.InlineNotice tone="error">
+                    {translate("settings.password.formError")}
+                  </UI.InlineNotice>
+                )}
+              <form
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  onSubmit();
+                }}
+              >
+                <UI.Stack gap="standard">
+                  <UI.Field
+                    error={failure?.kind === "invalidPassword"
+                      ? translate("settings.password.currentError")
+                      : undefined}
+                    htmlFor={PASSWORD_CURRENT_INPUT_ID}
+                    label={translate("settings.password.currentLabel")}
                   >
-                    {translate(
-                      pending
-                        ? "auth.common.pendingAction"
-                        : "settings.password.save",
-                    )}
-                  </UI.Button>
-                </UI.Inline>
-              </UI.Stack>
-            </form>
-          </UI.FormContent>
+                    <UI.PasswordInput
+                      autoComplete="current-password"
+                      id={PASSWORD_CURRENT_INPUT_ID}
+                      invalid={failure?.kind === "invalidPassword"}
+                      name="current-password"
+                      onChange={onCurrentChange}
+                      placeholder={translate(
+                        "settings.password.currentPlaceholder",
+                      )}
+                      revealLabels={revealLabels}
+                      value={currentPassword}
+                    />
+                  </UI.Field>
+                  <UI.Field
+                    error={failure?.kind === "weakPassword"
+                      ? translate("settings.password.newError", rule)
+                      : undefined}
+                    hint={translate("settings.password.rule", rule)}
+                    htmlFor={PASSWORD_NEW_INPUT_ID}
+                    label={translate("settings.password.newLabel")}
+                  >
+                    <UI.PasswordInput
+                      autoComplete="new-password"
+                      id={PASSWORD_NEW_INPUT_ID}
+                      invalid={failure?.kind === "weakPassword"}
+                      name="new-password"
+                      onChange={onNewChange}
+                      placeholder={translate(
+                        "settings.password.newPlaceholder",
+                      )}
+                      revealLabels={revealLabels}
+                      value={newPassword}
+                    />
+                  </UI.Field>
+                  <UI.Field
+                    error={confirmMismatch
+                      ? translate("settings.password.confirmMismatch")
+                      : undefined}
+                    htmlFor={PASSWORD_CONFIRM_INPUT_ID}
+                    label={translate("settings.password.confirmLabel")}
+                  >
+                    <UI.PasswordInput
+                      autoComplete="new-password"
+                      id={PASSWORD_CONFIRM_INPUT_ID}
+                      invalid={confirmMismatch}
+                      name="confirm-password"
+                      onChange={onConfirmChange}
+                      placeholder={translate(
+                        "settings.password.confirmPlaceholder",
+                      )}
+                      revealLabels={revealLabels}
+                      value={confirmPassword}
+                    />
+                  </UI.Field>
+                  <UI.Inline gap="compact">
+                    <UI.Button
+                      disabled={isDisconnected(async)}
+                      loading={pending}
+                      type="submit"
+                    >
+                      {translate(
+                        pending
+                          ? "auth.common.pendingAction"
+                          : "settings.password.save",
+                      )}
+                    </UI.Button>
+                    <UI.Button
+                      onClick={() =>
+                        void navigate({ to: SECURITY_SETTINGS_PATH })}
+                      type="button"
+                      variant="quiet"
+                    >
+                      {translate("settings.password.cancel")}
+                    </UI.Button>
+                  </UI.Inline>
+                </UI.Stack>
+              </form>
+            </UI.Stack>
+          </UI.Panel>
         </SecurityAsyncBoundary>
       </>
     );

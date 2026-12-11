@@ -180,12 +180,33 @@ export function WorkingSettingsSheet(
 
   return (
     <>
-      <UI.Sheet
+      <UI.Dialog
         open
         onOpenChange={(open) => !open && !settings.pending && onClose()}
         state={settings.pending ? "submitting" : "open"}
         title={translate("projects.repository.settings.title" as never)}
-        variant="side"
+        variant="form"
+        footer={branchesFixed ? undefined : (
+          <>
+            <UI.Button
+              variant="secondary"
+              disabled={settings.pending}
+              onClick={onClose}
+            >
+              {translate("projects.repository.settings.cancel")}
+            </UI.Button>
+            <UI.Button
+              variant="primary"
+              disabled={disabled}
+              loading={settings.pending}
+              onClick={() => void submit()}
+            >
+              {settings.pending
+                ? translate("projects.repository.settings.saving")
+                : translate("projects.repository.settings.save")}
+            </UI.Button>
+          </>
+        )}
       >
         <UI.Stack gap="standard">
           <UI.Text variant="muted">
@@ -295,7 +316,7 @@ export function WorkingSettingsSheet(
             : (
               <>
                 <UI.Button
-                  variant="text"
+                  variant="quiet"
                   aria-expanded={advanced}
                   aria-controls={`${id}-advanced`}
                   onClick={() => setAdvanced(!advanced)}
@@ -344,25 +365,6 @@ export function WorkingSettingsSheet(
                     { next, current: active.revision },
                   )}
               </UI.Text>
-              <UI.Inline gap="compact">
-                <UI.Button
-                  variant="primary"
-                  disabled={disabled}
-                  loading={settings.pending}
-                  onClick={() => void submit()}
-                >
-                  {settings.pending
-                    ? translate("projects.repository.settings.saving" as never)
-                    : translate("projects.repository.settings.save" as never)}
-                </UI.Button>
-                <UI.Button
-                  variant="secondary"
-                  disabled={settings.pending}
-                  onClick={onClose}
-                >
-                  {translate("projects.repository.settings.cancel" as never)}
-                </UI.Button>
-              </UI.Inline>
             </>
           )}
           {earlier.length === 0 ? null : (
@@ -440,7 +442,7 @@ export function WorkingSettingsSheet(
             </>
           )}
         </UI.Stack>
-      </UI.Sheet>
+      </UI.Dialog>
       {confirming === null ? null : (
         <UI.AlertDialog
           open

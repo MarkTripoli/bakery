@@ -49,6 +49,8 @@ export function EditorPanel(
 
   useEffect(() => {
     if (!wide || !latest.current?.focusTitle()) return;
+    const panel = document.getElementById(id);
+    if (panel?.contains(document.activeElement)) return;
     panelTitleElement(id)?.focus();
   }, [id, title, wide]);
 
