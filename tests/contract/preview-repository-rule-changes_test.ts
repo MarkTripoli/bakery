@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import {
   catalogActions,
   contractSchemas,
@@ -33,7 +34,7 @@ const proxy = <T>() => new Proxy({}, { get: () => unavailable }) as T;
 const find = (action: string) =>
   catalogActions.find((entry) => entry.action === action);
 
-Deno.test("catalog declares both previews as Admin side-effect-free POSTs with one new key", () => {
+test("catalog declares both previews as Admin side-effect-free POSTs with one new key", () => {
   const organization = find("repositoryRulePreviews.createForOrganization");
   assert(organization);
   assertEquals(organization.method, "POST");
@@ -105,7 +106,7 @@ Deno.test("catalog declares both previews as Admin side-effect-free POSTs with o
   assertEquals(find("repositoryRules.get")?.permission, "repositoryRule:read");
 });
 
-Deno.test("implemented-action lists and registries mount both previews as queries", () => {
+test("implemented-action lists and registries mount both previews as queries", () => {
   assert(
     repositoryRulesImplementedActions.includes(
       "repositoryRulePreviews.createForOrganization",
@@ -159,7 +160,7 @@ Deno.test("implemented-action lists and registries mount both previews as querie
   assertEquals(projects.explicitIdempotency, undefined);
 });
 
-Deno.test("organization preview input is typed, strict and bounded", () => {
+test("organization preview input is typed, strict and bounded", () => {
   const schema = contractSchemas.RepositoryRulePreviewOrganizationCreate;
   const body = { expectedRevision: 0, entries: allRuleEntries() };
   assertEquals(schema.safeParse(body).success, true);
@@ -196,7 +197,7 @@ Deno.test("organization preview input is typed, strict and bounded", () => {
   }
 });
 
-Deno.test("repository preview input is typed, strict and bounded", () => {
+test("repository preview input is typed, strict and bounded", () => {
   const schema = contractSchemas.RepositoryRulePreviewRepositoryCreate;
   const override = { ...commitsEntry(), locked: undefined };
   delete (override as Record<string, unknown>).locked;
@@ -239,7 +240,7 @@ Deno.test("repository preview input is typed, strict and bounded", () => {
   }
 });
 
-Deno.test("preview outputs are typed down to rule entries, statuses and findings", async () => {
+test("preview outputs are typed down to rule entries, statuses and findings", async () => {
   const organization = contractSchemas.RepositoryRulePreviewOrganization;
   const item = {
     repositoryId: crypto.randomUUID(),
@@ -341,7 +342,7 @@ Deno.test("preview outputs are typed down to rule entries, statuses and findings
   );
 });
 
-Deno.test("every preview schema node carries a description", () => {
+test("every preview schema node carries a description", () => {
   for (
     const name of [
       "RepositoryRulePreviewOrganizationCreate",

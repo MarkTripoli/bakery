@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import { z } from "zod";
 import {
   ActionAuthorizationError,
@@ -42,7 +43,7 @@ function request(
   });
 }
 
-Deno.test("HTTP re-emits an encoded command response byte-for-byte", async () => {
+test("HTTP re-emits an encoded command response byte-for-byte", async () => {
   let seenMetadata: unknown;
   let handlerInput: unknown;
   const committedBody = new TextEncoder().encode('{"message":"committed é"}');
@@ -101,7 +102,7 @@ Deno.test("HTTP re-emits an encoded command response byte-for-byte", async () =>
   assertEquals(handlerInput, { message: "request" });
 });
 
-Deno.test("HTTP requires bounded command headers without changing query behavior", async () => {
+test("HTTP requires bounded command headers without changing query behavior", async () => {
   let commandCalls = 0;
   let queryCalls = 0;
   let expectedVersion: unknown;
@@ -164,7 +165,7 @@ Deno.test("HTTP requires bounded command headers without changing query behavior
   assertEquals(queryCalls, 1);
 });
 
-Deno.test("HTTP emits a runner NoContent response without a body", async () => {
+test("HTTP emits a runner NoContent response without a body", async () => {
   const registry = new ActionRegistry(undefined, {
     run: ({ invokeAndEncode }) => invokeAndEncode(),
   }).register({
@@ -185,7 +186,7 @@ Deno.test("HTTP emits a runner NoContent response without a body", async () => {
   assertEquals(await response.text(), "");
 });
 
-Deno.test("HTTP fingerprints physical and generated UUID schemas identically", async () => {
+test("HTTP fingerprints physical and generated UUID schemas identically", async () => {
   const routeId = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
   const repositoryProfileId = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
   const identity = "cccccccc-cccc-4ccc-8ccc-cccccccccccc";
@@ -260,7 +261,7 @@ Deno.test("HTTP fingerprints physical and generated UUID schemas identically", a
   assertEquals(seenFingerprints[0], seenFingerprints[1]);
 });
 
-Deno.test("authorization fails before a command runner can inspect replay metadata", async () => {
+test("authorization fails before a command runner can inspect replay metadata", async () => {
   let runnerCalls = 0;
   const registry = new ActionRegistry(undefined, {
     run: () => {
@@ -290,7 +291,7 @@ Deno.test("authorization fails before a command runner can inspect replay metada
   assertEquals(runnerCalls, 0);
 });
 
-Deno.test("runner Problems retain their registered status and code", async () => {
+test("runner Problems retain their registered status and code", async () => {
   const registry = new ActionRegistry(undefined, {
     run: ({ metadata }) => {
       throw new StandardError({

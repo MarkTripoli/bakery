@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import { INNGEST_EVENT_DEFINITIONS } from "../../packages/contracts/src/events.ts";
 import { domainEventPayloadSchema } from "../../packages/contracts/src/contracts.ts";
 import { slackGateHandlers } from "../../packages/integration-slack/src/server/gate.ts";
@@ -13,7 +14,7 @@ import {
 
 const id = "6f1c1e9a-1d1b-4c9a-9b7e-2f2f6a0c4d11";
 
-Deno.test("the Slack receipt and outbound events are versioned, described and strict", () => {
+test("the Slack receipt and outbound events are versioned, described and strict", () => {
   for (
     const [name, field] of [
       [SLACK_INTERACTION_RECEIVED_EVENT, "receiptId"],
@@ -33,7 +34,7 @@ Deno.test("the Slack receipt and outbound events are versioned, described and st
   }
 });
 
-Deno.test("a Slack copy is marked delivered or failed with the outbound row, its source and its kind only", () => {
+test("a Slack copy is marked delivered or failed with the outbound row, its source and its kind only", () => {
   for (const name of [SLACK_COPY_DELIVERED_EVENT, SLACK_COPY_FAILED_EVENT]) {
     const schema = domainEventPayloadSchema(name);
     assert(schema !== null);
@@ -51,7 +52,7 @@ Deno.test("a Slack copy is marked delivered or failed with the outbound row, its
   }
 });
 
-Deno.test("the thread post takes a thread timestamp and its text always carries the reconcile marker", () => {
+test("the thread post takes a thread timestamp and its text always carries the reconcile marker", () => {
   const post = slackGateHandlers["slack.message.post@1"];
   const input = {
     channelId: "C0THREADS",
@@ -70,7 +71,7 @@ Deno.test("the thread post takes a thread timestamp and its text always carries 
   assert(!post.input.safeParse({ ...input, responseUrl: "x" }).success);
 });
 
-Deno.test("Open in Bakery goes to the conversation's task page when it has a task, and to Bakery's home otherwise", () => {
+test("Open in Bakery goes to the conversation's task page when it has a task, and to Bakery's home otherwise", () => {
   const task = "0b6f4c1e-2d1b-4c9a-9b7e-2f2f6a0c4d22";
   const withTask = slackOutboundText("https://bakery.example.test", {
     outboundId: id,

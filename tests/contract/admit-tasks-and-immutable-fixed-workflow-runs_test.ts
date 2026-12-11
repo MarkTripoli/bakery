@@ -1,9 +1,10 @@
-import { assert, assertEquals, assertThrows } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals, assertThrows } from "../helpers/assert.ts";
 import { contractSchemas } from "../../packages/contracts/src/contracts.ts";
 import { validateRunInputs } from "../../apps/server/src/modules/work/run-command.ts";
 const ID = "00000000-0000-4000-8000-000000000001";
 
-Deno.test("generated RunCreate and Run schemas enforce the public projection boundary", () => {
+test("generated RunCreate and Run schemas enforce the public projection boundary", () => {
   const runInput = contractSchemas.RunCreate.safeParse({
     workflowVersionId: ID,
     executionMode: "cloud_only",
@@ -114,7 +115,7 @@ Deno.test("generated RunCreate and Run schemas enforce the public projection bou
   assert(!rejectedStep.success);
 });
 
-Deno.test("RunStep always states its newest saved handoff manifest or null", () => {
+test("RunStep always states its newest saved handoff manifest or null", () => {
   const step = {
     id: ID,
     runId: ID,
@@ -161,7 +162,7 @@ Deno.test("RunStep always states its newest saved handoff manifest or null", () 
   );
 });
 
-Deno.test("RunCreate and runtime share serialized JSON byte bounds", () => {
+test("RunCreate and runtime share serialized JSON byte bounds", () => {
   const create = (inputs: unknown) =>
     contractSchemas.RunCreate.safeParse({
       workflowVersionId: ID,

@@ -1,4 +1,5 @@
-import { assert, assertEquals, assertRejects } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals, assertRejects } from "../helpers/assert.ts";
 import { catalogVersion } from "../../packages/i18n/src/index.ts";
 import {
   type ActionAuthorityRunner,
@@ -31,7 +32,7 @@ function fields(schema: JsonSchema): string[] {
   return Object.keys(schema.properties).sort();
 }
 
-Deno.test("live authority projections keep identity and organization access separate", () => {
+test("live authority projections keep identity and organization access separate", () => {
   const schemas = generateContracts().schemas;
   const json = (name: string) => toJsonSchema(schemas[name]) as JsonSchema;
 
@@ -133,7 +134,7 @@ Deno.test("live authority projections keep identity and organization access sepa
   );
 });
 
-Deno.test("browser identity resolves an enabled principal without membership selection", async () => {
+test("browser identity resolves an enabled principal without membership selection", async () => {
   const principalId = "00000000-0000-4000-8000-000000000001";
   const secret = "a".repeat(32);
   const sessionToken = "browser-identity-verified-session";
@@ -198,7 +199,7 @@ Deno.test("browser identity resolves an enabled principal without membership sel
   });
 });
 
-Deno.test("principal and organization reads share the registered authority boundary", async () => {
+test("principal and organization reads share the registered authority boundary", async () => {
   const principal = {
     principalId: "00000000-0000-4000-8000-000000000001",
     principalType: PrincipalType.Human,
@@ -294,7 +295,7 @@ Deno.test("principal and organization reads share the registered authority bound
   );
 });
 
-Deno.test("invitation and exact grant projections expose only bounded authority fields", () => {
+test("invitation and exact grant projections expose only bounded authority fields", () => {
   const schemas = generateContracts().schemas;
   const permissionGrant = toJsonSchema(schemas.PermissionGrant) as JsonSchema;
   assertEquals(fields(permissionGrant), [
@@ -392,7 +393,7 @@ Deno.test("invitation and exact grant projections expose only bounded authority 
   );
 });
 
-Deno.test("catalog generation preserves organization policy and REST shapes", () => {
+test("catalog generation preserves organization policy and REST shapes", () => {
   const generated = generateContracts();
   const actions = new Map(
     generated.actions.map((action) => [action.action, action]),
@@ -481,7 +482,7 @@ Deno.test("catalog generation preserves organization policy and REST shapes", ()
   );
 });
 
-Deno.test("OpenAPI emits one required organization header only for required context", () => {
+test("OpenAPI emits one required organization header only for required context", () => {
   const generated = generateContracts();
   const paths = generated.openapi.paths as Record<
     string,
@@ -515,7 +516,7 @@ Deno.test("OpenAPI emits one required organization header only for required cont
   }
 });
 
-Deno.test("HTTP validates every path ID without polluting CursorQuery or Empty", async () => {
+test("HTTP validates every path ID without polluting CursorQuery or Empty", async () => {
   const calls: Array<{ params: Record<string, string>; input: unknown }> = [];
   const runner: ActionAuthorityRunner = {
     run: (_action, context, _input, next) => next(context),
@@ -584,7 +585,7 @@ Deno.test("HTTP validates every path ID without polluting CursorQuery or Empty",
   });
 });
 
-Deno.test("every scoped action requires a runner before callbacks", async () => {
+test("every scoped action requires a runner before callbacks", async () => {
   let called = false;
   const registry = new ActionRegistry().register({
     name: "organization.public-scoped" as CatalogActionName,
@@ -619,7 +620,7 @@ Deno.test("every scoped action requires a runner before callbacks", async () => 
   assertEquals(called, false);
 });
 
-Deno.test("future adapters fail closed without a trusted authority runner", async () => {
+test("future adapters fail closed without a trusted authority runner", async () => {
   for (
     const [name, organizationContext] of [
       [

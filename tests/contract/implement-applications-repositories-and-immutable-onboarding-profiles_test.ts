@@ -1,4 +1,5 @@
-import { assert } from "@std/assert";
+import { test } from "node:test";
+import { assert } from "../helpers/assert.ts";
 import transport from "../../docs/technical-design/transport-schemas.json" with {
   type: "json",
 };
@@ -55,7 +56,7 @@ function roleBinding(): Record<string, unknown> {
   };
 }
 
-Deno.test("repository slugs accept canonical input without changing application slug semantics", () => {
+test("repository slugs accept canonical input without changing application slug semantics", () => {
   assert(parses("RepositoryCreate", repositoryCreate("a")));
   assert(
     parses(
@@ -81,7 +82,7 @@ Deno.test("repository slugs accept canonical input without changing application 
   );
 });
 
-Deno.test("repository projections expose nullable legacy slugs and exact role binding fields", () => {
+test("repository projections expose nullable legacy slugs and exact role binding fields", () => {
   const legacyRepository = {
     id: REPOSITORY_ID,
     applicationId: APPLICATION_ID,
@@ -136,7 +137,7 @@ Deno.test("repository projections expose nullable legacy slugs and exact role bi
   assert(parses("RoleBinding", { ...roleBinding(), archivedAt: TIMESTAMP }));
 });
 
-Deno.test("role selectors enforce exclusive forms, bounded aliases, and uniqueness", () => {
+test("role selectors enforce exclusive forms, bounded aliases, and uniqueness", () => {
   assert(parses("RepositoryBindingSelector", { repositoryId: REPOSITORY_ID }));
   assert(parses("RepositoryBindingSelector", { role: "build" }));
   assert(
@@ -167,7 +168,7 @@ Deno.test("role selectors enforce exclusive forms, bounded aliases, and uniquene
   assert(!parses("RepositoryBindingSelector", { role: "" }));
 });
 
-Deno.test("role resolution exposes every consumer-visible status and pin boundary", () => {
+test("role resolution exposes every consumer-visible status and pin boundary", () => {
   const resolved = {
     status: "resolved",
     binding: {
@@ -389,12 +390,12 @@ Deno.test("role resolution exposes every consumer-visible status and pin boundar
   assert(!parses("RoleBindingUpdate", {}));
 });
 
-Deno.test("inspection initiation cannot select a profile or supply worker policy", () => {
+test("inspection initiation cannot select a profile or supply worker policy", () => {
   assert(parses("RepositoryOnboardingStart", {}));
   assert(!parses("RepositoryOnboardingStart", { profileId: PROFILE_ID }));
 });
 
-Deno.test("inspection lifecycle exposes publication links only as a completed pair", () => {
+test("inspection lifecycle exposes publication links only as a completed pair", () => {
   const onboarding = {
     id: "00000000-0000-4000-8000-000000000008",
     repositoryId: REPOSITORY_ID,
@@ -420,7 +421,7 @@ Deno.test("inspection lifecycle exposes publication links only as a completed pa
   );
 });
 
-Deno.test("observation projection cannot relabel its immutable profile or source", () => {
+test("observation projection cannot relabel its immutable profile or source", () => {
   const inspectionId = "00000000-0000-4000-8000-000000000008";
   const jobId = "00000000-0000-4000-8000-000000000009";
   const workerHostId = "00000000-0000-4000-8000-000000000010";

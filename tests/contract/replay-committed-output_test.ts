@@ -1,4 +1,5 @@
-import { assert, assertEquals, assertRejects } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals, assertRejects } from "../helpers/assert.ts";
 import {
   ApiTransportError,
   createBakeryClient,
@@ -42,7 +43,7 @@ async function outputBatch() {
   });
 }
 
-Deno.test("output reader contracts pin bounded HTTP and socket surfaces", async () => {
+test("output reader contracts pin bounded HTTP and socket surfaces", async () => {
   assertEquals(OUTPUT_READER_LIMITS, {
     defaultBatches: 32,
     maxBatches: 64,
@@ -141,7 +142,7 @@ Deno.test("output reader contracts pin bounded HTTP and socket surfaces", async 
   );
 });
 
-Deno.test("generated typed client preserves output cursors and validates pages", async () => {
+test("generated typed client preserves output cursors and validates pages", async () => {
   const streamId = uuid("000000000010");
   const organizationId = uuid("000000000011");
   const applicationId = uuid("000000000012");

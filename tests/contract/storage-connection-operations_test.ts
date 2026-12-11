@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import {
   catalogActions,
   contractSchemas,
@@ -83,7 +84,7 @@ const expected = {
   ],
 } as const;
 
-Deno.test("the catalog declares every storage connection operation", () => {
+test("the catalog declares every storage connection operation", () => {
   const entries = new Map(
     catalogActions.map((entry) => [entry.action as string, entry]),
   );
@@ -132,7 +133,7 @@ Deno.test("the catalog declares every storage connection operation", () => {
   }
 });
 
-Deno.test("the server registers the storage connection actions with catalog parity", () => {
+test("the server registers the storage connection actions with catalog parity", () => {
   const { registry } = createArtifactActions({
     database: {} as PgDatabase,
     publicBaseUrl: "https://bakery.test",
@@ -153,7 +154,7 @@ Deno.test("the server registers the storage connection actions with catalog pari
   }
 });
 
-Deno.test("the no-provider error is a typed 409", () => {
+test("the no-provider error is a typed 409", () => {
   assertEquals(FAULTS.STORAGE_PROVIDER_UNAVAILABLE, [
     409,
     false,
@@ -161,7 +162,7 @@ Deno.test("the no-provider error is a typed 409", () => {
   ]);
 });
 
-Deno.test("the storage connection inputs keep their bounds", () => {
+test("the storage connection inputs keep their bounds", () => {
   const path = "/connections/drive/docs";
   const list = contractSchemas.StorageConnectionPathQuery;
   assert(list.safeParse({ path }).success);

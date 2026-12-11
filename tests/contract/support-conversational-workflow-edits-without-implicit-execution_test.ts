@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import {
   buildCoordinatorTurnJobInput,
   COORDINATOR_WORKFLOW_DRAFTS_MAX,
@@ -42,7 +43,7 @@ const drafts = (count: number) =>
     definition: index < 2 ? DEFINITION : null,
   }));
 
-Deno.test("the coordinator job carries the opened drafts within the job input bound", () => {
+test("the coordinator job carries the opened drafts within the job input bound", () => {
   const offered = drafts(COORDINATOR_WORKFLOW_DRAFTS_MAX + 3);
   const input = CoordinatorTurnJobInputSchema.parse(
     buildCoordinatorTurnJobInput(source(offered)),
@@ -54,7 +55,7 @@ Deno.test("the coordinator job carries the opened drafts within the job input bo
   assert(input.truncatedBeforeSequence !== null);
 });
 
-Deno.test("a conversation without workflows sends no draft field", () => {
+test("a conversation without workflows sends no draft field", () => {
   for (const none of [undefined, []]) {
     assertEquals(
       "workflowDrafts" in buildCoordinatorTurnJobInput(source(none)),
@@ -63,7 +64,7 @@ Deno.test("a conversation without workflows sends no draft field", () => {
   }
 });
 
-Deno.test("a draft entry refuses any field beyond what the coordinator may see", () => {
+test("a draft entry refuses any field beyond what the coordinator may see", () => {
   const input = buildCoordinatorTurnJobInput(source(drafts(1)));
   assertEquals(
     CoordinatorTurnJobInputSchema.safeParse({
@@ -77,7 +78,7 @@ Deno.test("a draft entry refuses any field beyond what the coordinator may see",
   );
 });
 
-Deno.test("the answer vocabulary has no way to publish, activate or start anything", () => {
+test("the answer vocabulary has no way to publish, activate or start anything", () => {
   const proposal = {
     type: "definitionProposal",
     name: "Flow",

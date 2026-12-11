@@ -1,8 +1,9 @@
-import { assertEquals, assertThrows } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals, assertThrows } from "../helpers/assert.ts";
 import { INNGEST_EVENT_DEFINITIONS } from "../../packages/contracts/src/events.ts";
 import { contractSchemas } from "../../packages/contracts/src/contracts.ts";
 
-Deno.test("pinned import event is separate from strict workflow request", () => {
+test("pinned import event is separate from strict workflow request", () => {
   const workflow = INNGEST_EVENT_DEFINITIONS["run.requested"];
   const imported = INNGEST_EVENT_DEFINITIONS["skill.import.requested"];
   assertEquals(workflow.name, "bakery/run.requested.v1");
@@ -27,7 +28,7 @@ Deno.test("pinned import event is separate from strict workflow request", () => 
   );
 });
 
-Deno.test("source registration and import admission contracts are strict", () => {
+test("source registration and import admission contracts are strict", () => {
   assertEquals(
     contractSchemas.SkillSourceCreate.parse({
       sourceType: "git",

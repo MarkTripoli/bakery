@@ -1,10 +1,11 @@
+import { test } from "node:test";
 import {
   assert,
   assertEquals,
   assertInstanceOf,
   assertNotEquals,
   assertRejects,
-} from "@std/assert";
+} from "../helpers/assert.ts";
 import {
   ActionKind,
   ActionRegistry,
@@ -27,7 +28,7 @@ const ORGANIZATION_ID = "00000000-0000-4000-8000-000000000001";
 const INVITATION_ID = "00000000-0000-4000-8000-000000000002";
 const REQUEST_ID = "00000000-0000-4000-8000-000000000003";
 const DEPENDENCY_ID = "00000000-0000-4000-8000-000000000004";
-Deno.test("client accepts typed readiness 503 responses from the real health router", async () => {
+test("client accepts typed readiness 503 responses from the real health router", async () => {
   const app = createHealthApp({
     service: "bakery-server",
     version: "test",
@@ -53,7 +54,7 @@ Deno.test("client accepts typed readiness 503 responses from the real health rou
   });
 });
 
-Deno.test("client serializes query input and validates real router output", async () => {
+test("client serializes query input and validates real router output", async () => {
   let received: unknown;
   const registry = new ActionRegistry().register({
     name: "tasks.list",
@@ -90,7 +91,7 @@ Deno.test("client serializes query input and validates real router output", asyn
   assertEquals(request?.headers.get("X-Request-Id"), REQUEST_ID);
 });
 
-Deno.test("client serializes path-only deletes and declared concurrency headers", async () => {
+test("client serializes path-only deletes and declared concurrency headers", async () => {
   let receivedPath: string | undefined;
   const registry = new ActionRegistry().register({
     name: "organizationInvitations.cancel",
@@ -125,7 +126,7 @@ Deno.test("client serializes path-only deletes and declared concurrency headers"
   assertEquals(request?.body, null);
 });
 
-Deno.test("typed natural DELETEs omit keys unless explicitly overridden", async () => {
+test("typed natural DELETEs omit keys unless explicitly overridden", async () => {
   const headers: Headers[] = [];
   const client = createBakeryClient({
     baseUrl: "http://test",
@@ -149,7 +150,7 @@ Deno.test("typed natural DELETEs omit keys unless explicitly overridden", async 
   assertEquals(headers[1].get("Idempotency-Key"), "dependency-delete-override");
 });
 
-Deno.test("client rejects invalid input and organization mismatches before network I/O", async () => {
+test("client rejects invalid input and organization mismatches before network I/O", async () => {
   let calls = 0;
   const client = createBakeryClient({
     baseUrl: "http://test",
@@ -174,7 +175,7 @@ Deno.test("client rejects invalid input and organization mismatches before netwo
   assertEquals(calls, 0);
 });
 
-Deno.test("client generates one idempotency key per logical command call", async () => {
+test("client generates one idempotency key per logical command call", async () => {
   const keys: string[] = [];
   const problem = {
     type: "https://bakery.example/problems/state-conflict",
@@ -221,7 +222,7 @@ Deno.test("client generates one idempotency key per logical command call", async
   assertNotEquals(keys[0], keys[1]);
 });
 
-Deno.test("client classifies abort, network, malformed, HTML, and invalid success safely", async () => {
+test("client classifies abort, network, malformed, HTML, and invalid success safely", async () => {
   const controller = new AbortController();
   controller.abort();
   const aborted = createBakeryClient({

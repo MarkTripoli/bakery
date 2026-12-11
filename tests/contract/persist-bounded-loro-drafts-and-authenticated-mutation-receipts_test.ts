@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import {
   catalogActions,
   contractSchemas,
@@ -97,7 +98,7 @@ const expected = [
   ],
 ] as const;
 
-Deno.test("generated REST and scoped MCP catalogs own the guarded draft actions", () => {
+test("generated REST and scoped MCP catalogs own the guarded draft actions", () => {
   for (const [name, method, path, mcp] of expected) {
     const action = catalogActions.find((candidate) =>
       candidate.action === name
@@ -123,7 +124,7 @@ Deno.test("generated REST and scoped MCP catalogs own the guarded draft actions"
   assertEquals([...draftImplementedActions], expected.map(([name]) => name));
 });
 
-Deno.test("draft edit is strict text-only input with no caller authority or binary field", () => {
+test("draft edit is strict text-only input with no caller authority or binary field", () => {
   const valid = {
     epoch: 1,
     sourceCheckpointId: crypto.randomUUID(),
@@ -182,7 +183,7 @@ Deno.test("draft edit is strict text-only input with no caller authority or bina
   );
 });
 
-Deno.test("readback schemas expose committed text and receipts but no Loro bytes", () => {
+test("readback schemas expose committed text and receipts but no Loro bytes", () => {
   const receipt = {
     mutationId: crypto.randomUUID(),
     draftId: crypto.randomUUID(),

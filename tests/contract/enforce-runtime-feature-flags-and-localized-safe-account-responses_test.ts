@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import {
   generateContracts,
   toJsonSchema,
@@ -14,7 +15,7 @@ type JsonSchema = {
   description?: string;
 };
 
-Deno.test("unauthenticated /v1/me carries a localized Problem title and locale headers", async () => {
+test("unauthenticated /v1/me carries a localized Problem title and locale headers", async () => {
   const app = createAuthV1Routes({
     auth: { api: { getSession: () => Promise.resolve(null) } },
     database: {} as never,
@@ -47,7 +48,7 @@ Deno.test("unauthenticated /v1/me carries a localized Problem title and locale h
   assertEquals(unsupported.headers.get("content-language"), "en");
 });
 
-Deno.test("PrincipalIdentity contract requires locale, direction, and catalogVersion", () => {
+test("PrincipalIdentity contract requires locale, direction, and catalogVersion", () => {
   const schemas = generateContracts().schemas;
   const json = toJsonSchema(schemas.PrincipalIdentity) as JsonSchema;
   assert(json.required?.includes("locale"));

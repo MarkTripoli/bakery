@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import {
   catalogActions,
   contractSchemas,
@@ -25,7 +26,7 @@ function registry() {
   });
 }
 
-Deno.test("AC4 contract: integrationDiscoveries.create is an Admin POST needing only Idempotency-Key and answering 202 with a queued receipt", () => {
+test("AC4 contract: integrationDiscoveries.create is an Admin POST needing only Idempotency-Key and answering 202 with a queued receipt", () => {
   const action = registry().get("integrationDiscoveries.create");
   assertEquals(action.method, "POST");
   assertEquals(action.path, "/v1/integration-connections/:id/discoveries");
@@ -59,7 +60,7 @@ Deno.test("AC4 contract: integrationDiscoveries.create is an Admin POST needing 
   );
 });
 
-Deno.test("AC4 contract: integration.discovery_requested reaches Inngest under the transport trigger name", () => {
+test("AC4 contract: integration.discovery_requested reaches Inngest under the transport trigger name", () => {
   const definition =
     INNGEST_EVENT_DEFINITIONS["integration.discovery_requested"];
   const event = (transport.events as Record<
@@ -80,7 +81,7 @@ Deno.test("AC4 contract: integration.discovery_requested reaches Inngest under t
   );
 });
 
-Deno.test("AC5 contract: installation reads are installation-administrator queries whose projection exposes only identity, lifecycle and counts", () => {
+test("AC5 contract: installation reads are installation-administrator queries whose projection exposes only identity, lifecycle and counts", () => {
   const actions = registry();
   for (
     const [name, path] of [

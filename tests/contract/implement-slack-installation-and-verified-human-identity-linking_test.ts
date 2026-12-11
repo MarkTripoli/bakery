@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import { descriptionDefectKind } from "../../packages/contracts/src/description-quality.ts";
 import {
   catalogActions,
@@ -99,7 +100,7 @@ const linkOperations = [
   },
 ] as const;
 
-Deno.test("the Slack link operations keep their catalog method, path, access, permission, shapes and problem codes", () => {
+test("the Slack link operations keep their catalog method, path, access, permission, shapes and problem codes", () => {
   const actions = registry();
   for (const expected of linkOperations) {
     const entry = entries[expected.action];
@@ -143,7 +144,7 @@ Deno.test("the Slack link operations keep their catalog method, path, access, pe
   assertEquals(entries["mySlackLink.delete"].mcp, null);
 });
 
-Deno.test("the Slack identity callback is a bound-attempt redirect that takes only the provider's redirect fields", () => {
+test("the Slack identity callback is a bound-attempt redirect that takes only the provider's redirect fields", () => {
   const entry = entries["integrationAuth.slackIdentityCallback"];
   assertEquals(entry.method, "GET");
   assertEquals(entry.path, "/v1/integration-auth/slack/identity-callback");
@@ -184,7 +185,7 @@ Deno.test("the Slack identity callback is a bound-attempt redirect that takes on
   }
 });
 
-Deno.test("Slack intake carries no member permission and requires a current linked human for privileged commands", () => {
+test("Slack intake carries no member permission and requires a current linked human for privileged commands", () => {
   for (
     const [action, path, input] of [
       ["intake.slack.events", "/v1/webhooks/slack/events", "SlackEvent"],
@@ -212,7 +213,7 @@ Deno.test("Slack intake carries no member permission and requires a current link
   }
 });
 
-Deno.test("every role links its own Slack account, and only an administrator reads or removes other people's links", () => {
+test("every role links its own Slack account, and only an administrator reads or removes other people's links", () => {
   for (const role of ["admin", "developer", "viewer"] as const) {
     const granted: readonly string[] = rolePermissions[role];
     assert(granted.includes("ownIdentityLink:read"), role);
@@ -229,7 +230,7 @@ Deno.test("every role links its own Slack account, and only an administrator rea
   assertEquals(rolePermissions.guest.length, 0);
 });
 
-Deno.test("the member's own link read names states only and carries no Slack id, token or email", () => {
+test("the member's own link read names states only and carries no Slack id, token or email", () => {
   const schema = contractSchemas.MySlackLink;
   const shape = (schema as unknown as { shape: Record<string, unknown> }).shape;
   assertEquals(Object.keys(shape).sort(), [
@@ -284,7 +285,7 @@ Deno.test("the member's own link read names states only and carries no Slack id,
   }
 });
 
-Deno.test("the Slack link schemas each carry a meaningful description on the schema and every field", () => {
+test("the Slack link schemas each carry a meaningful description on the schema and every field", () => {
   for (
     const name of [
       "MySlackLink",
