@@ -1280,11 +1280,13 @@ test.describe("organization settings states", () => {
     ]);
     const save = page.getByRole("button", { name: "Save default language" });
     await expect(save).toBeDisabled();
+    await still(page, "organization-settings");
     await language.selectOption("ar-XB");
     await save.click();
     await expect(
       page.getByRole("status").filter({ hasText: "Default language saved." }),
     ).toBeVisible();
+    await still(page, "organization-settings-saved");
     expect(organization.patches).toHaveLength(1);
     expect(organization.patches[0].ifMatch).toBe('"v4"');
     expect(organization.patches[0].key).toBeTruthy();
@@ -1316,6 +1318,7 @@ test.describe("organization settings states", () => {
     await expect(features).toContainText("Organization creation");
     await expect(features).toContainText("Paused");
     await expectNoAxeViolations(page, "organization settings read-only");
+    await still(page, "organization-settings-readonly");
   });
 
   test("loading reserves the page and announces itself", async ({ page }) => {
@@ -1358,6 +1361,7 @@ test.describe("organization settings states", () => {
       page.getByRole("link", { name: "Back to personal settings" }),
     ).toHaveAttribute("href", "/settings/profile");
     await expectNoAxeViolations(page, "organization settings forbidden");
+    await still(page, "organization-settings-forbidden");
   });
 
   test("a conflicting save keeps the draft and reloads on request", async ({ page }) => {

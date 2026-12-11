@@ -100,47 +100,54 @@ export function OrganizationStorageScreen(
   const { async, organizationName, settings } = props;
   const offline = useOffline();
   const lineSaysOffline = offline && settings === null && async === "offline";
+  const kind = lineSaysOffline ? null : async;
+  const boundary = (
+    <SecurityAsyncBoundary
+      framed
+      emptyAction={
+        <RouterLink to={ORGANIZATIONS_PATH}>
+          {translate("core.actions.switchOrganization")}
+        </RouterLink>
+      }
+      emptyDescription={translate("organizationStorage.empty.description")}
+      emptyTitle={translate("organizationStorage.empty.title")}
+      kind={kind}
+      onRefresh={props.onRefresh}
+      onReload={props.onReload}
+      onRetry={props.onRetry}
+    >
+      {settings === null
+        ? (
+          <LoadingArea page>
+            <UI.Skeleton shape="row" />
+          </LoadingArea>
+        )
+        : (
+          <>
+            <UsedNow settings={settings} />
+            {props.canEdit
+              ? <EditForm {...props} settings={settings} />
+              : <ReadOnly settings={settings} />}
+          </>
+        )}
+    </SecurityAsyncBoundary>
+  );
   return (
     <UI.SettingsContent
       data-page="organization-storage"
       data-testid="organization-storage"
     >
-      <UI.AuthHeading
+      <UI.PageHeader
         description={organizationName === ""
           ? translate("organizationStorage.description")
           : `${organizationName} · ${
             translate("organizationStorage.description")
           }`}
+        flush
         title={translate("organizationStorage.title")}
+        variant="list"
       />
-      <SecurityAsyncBoundary
-        emptyAction={
-          <RouterLink to={ORGANIZATIONS_PATH}>
-            {translate("core.actions.switchOrganization")}
-          </RouterLink>
-        }
-        emptyDescription={translate("organizationStorage.empty.description")}
-        emptyTitle={translate("organizationStorage.empty.title")}
-        kind={lineSaysOffline ? null : async}
-        onRefresh={props.onRefresh}
-        onReload={props.onReload}
-        onRetry={props.onRetry}
-      >
-        {settings === null
-          ? (
-            <LoadingArea page>
-              <UI.Skeleton shape="row" />
-            </LoadingArea>
-          )
-          : (
-            <>
-              <UsedNow settings={settings} />
-              {props.canEdit
-                ? <EditForm {...props} settings={settings} />
-                : <ReadOnly settings={settings} />}
-            </>
-          )}
-      </SecurityAsyncBoundary>
+      {boundary}
     </UI.SettingsContent>
   );
 }
@@ -158,44 +165,47 @@ function UsedNow({ settings }: { readonly settings: StorageSettings }) {
   const state = settings.organizationQuotaState;
   const percent = Math.round(usedShare(settings) * 100);
   return (
-    <UI.SettingsSection
-      data-testid="storage-used"
-      title={translate("organizationStorage.used.heading")}
-      variant="stack"
-    >
-      <UI.Inline gap="standard">
-        <UI.Heading level="page" rank={3}>{reading}</UI.Heading>
-        <UI.Badge
-          tone={state === "ok"
-            ? "success"
-            : state === "warning"
-            ? "warning"
-            : "danger"}
-        >
-          {translate(`organizationStorage.state.${state}` as MessageKey)}
-        </UI.Badge>
-      </UI.Inline>
-      <UI.UsageMeter
-        label={translate("organizationStorage.meter.label")}
-        limit={settings.organizationQuotaBytes}
-        marks={[{ at: WARNING_SHARE }, { at: PAUSED_SHARE }]}
-        state={state}
-        value={settings.organizationUsedBytes}
-        valueText={translate("organizationStorage.meter.value", {
-          reading,
-          percent,
-        })}
-      />
-      <UI.Text variant="muted">
-        {translate("organizationStorage.meter.marks", {
-          warning: Math.round(WARNING_SHARE * 100),
-          paused: Math.round(PAUSED_SHARE * 100),
-        })}
-      </UI.Text>
-      <UI.Text variant="muted">
-        {translate("organizationStorage.meter.counts")}
-      </UI.Text>
-    </UI.SettingsSection>
+    <UI.Panel data-testid="storage-used">
+      <UI.PanelHead title={translate("organizationStorage.used.heading")} />
+      <UI.Stack gap="standard">
+        <UI.Inline gap="standard">
+          <UI.Heading level="page" rank={3}>{reading}</UI.Heading>
+          <UI.Badge
+            tone={state === "ok"
+              ? "success"
+              : state === "warning"
+              ? "warning"
+              : "danger"}
+          >
+            {translate(`organizationStorage.state.${state}` as MessageKey)}
+          </UI.Badge>
+        </UI.Inline>
+        <UI.UsageMeter
+          label={translate("organizationStorage.meter.label")}
+          limit={settings.organizationQuotaBytes}
+          marks={[{ at: WARNING_SHARE }, { at: PAUSED_SHARE }]}
+          state={state}
+          value={settings.organizationUsedBytes}
+          valueText={translate("organizationStorage.meter.value", {
+            reading,
+            percent,
+          })}
+        />
+      </UI.Stack>
+      <UI.DescriptionList>
+        <UI.DescriptionItem
+          description={translate("organizationStorage.meter.marks", {
+            warning: Math.round(WARNING_SHARE * 100),
+            paused: Math.round(PAUSED_SHARE * 100),
+          })}
+          title={translate("organizationStorage.meter.marksTitle")}
+        />
+        <UI.DescriptionItem
+          description={translate("organizationStorage.meter.counts")}
+          title={translate("organizationStorage.meter.countsTitle")}
+        />
+      </UI.DescriptionList>
+    </UI.Panel>
   );
 }
 
@@ -256,25 +266,21 @@ function ReadOnly({ settings }: { readonly settings: StorageSettings }) {
   );
   return (
     <>
-      <UI.SettingsSection
-        data-testid="storage-limits-readonly"
-        title={translate("organizationStorage.limits.heading")}
-      >
+      <UI.Panel data-testid="storage-limits-readonly">
+        <UI.PanelHead title={translate("organizationStorage.limits.heading")} />
         {rows(LIMITS)}
-      </UI.SettingsSection>
-      <UI.SettingsSection
-        title={translate("organizationStorage.agent.heading")}
-      >
+      </UI.Panel>
+      <UI.Panel>
+        <UI.PanelHead title={translate("organizationStorage.agent.heading")} />
         <UI.Text variant="muted">
           {translate("organizationStorage.agent.description")}
         </UI.Text>
         {rows(AGENT)}
-      </UI.SettingsSection>
-      <UI.SettingsSection
-        title={translate("organizationStorage.kept.heading")}
-      >
+      </UI.Panel>
+      <UI.Panel>
+        <UI.PanelHead title={translate("organizationStorage.kept.heading")} />
         {rows(KEPT)}
-      </UI.SettingsSection>
+      </UI.Panel>
       <UI.Text variant="muted">
         {translate("organizationStorage.readOnly")}
       </UI.Text>
@@ -355,94 +361,92 @@ function EditForm(
     );
   };
   return (
-    <UI.FormContent>
-      <form
-        noValidate
-        onSubmit={(event) => {
-          event.preventDefault();
-          props.onSave();
-        }}
-      >
-        <UI.Stack gap="spacious">
-          <UI.SettingsSection
+    <form
+      noValidate
+      onSubmit={(event) => {
+        event.preventDefault();
+        props.onSave();
+      }}
+    >
+      <UI.Stack gap="standard">
+        <UI.Panel>
+          <UI.PanelHead
             title={translate("organizationStorage.limits.heading")}
-            variant="stack"
-          >
-            {LIMITS.map(field)}
-          </UI.SettingsSection>
-          <UI.SettingsSection
+          />
+          <UI.Stack gap="standard">{LIMITS.map(field)}</UI.Stack>
+        </UI.Panel>
+        <UI.Panel>
+          <UI.PanelHead
             title={translate("organizationStorage.agent.heading")}
-            variant="stack"
-          >
+          />
+          <UI.Stack gap="standard">
             <UI.Text variant="muted">
               {translate("organizationStorage.agent.description")}
             </UI.Text>
             {AGENT.map(field)}
-          </UI.SettingsSection>
-          <UI.SettingsSection
-            title={translate("organizationStorage.kept.heading")}
-            variant="stack"
+          </UI.Stack>
+        </UI.Panel>
+        <UI.Panel>
+          <UI.PanelHead title={translate("organizationStorage.kept.heading")} />
+          <UI.Stack gap="standard">{KEPT.map(field)}</UI.Stack>
+        </UI.Panel>
+        {props.conflict
+          ? (
+            <UI.InlineNotice
+              action={
+                <UI.Button
+                  onClick={props.onReload}
+                  type="button"
+                  variant="secondary"
+                >
+                  {translate("organizationStorage.reload")}
+                </UI.Button>
+              }
+              tone="error"
+            >
+              {translate("organizationStorage.conflict")}
+            </UI.InlineNotice>
+          )
+          : null}
+        {props.saved
+          ? (
+            <UI.InlineNotice tone="success">
+              {translate("organizationStorage.saved")}
+            </UI.InlineNotice>
+          )
+          : null}
+        {props.saveFailed
+          ? (
+            <UI.InlineNotice tone="error">
+              {translate("organizationStorage.saveError")}
+            </UI.InlineNotice>
+          )
+          : null}
+        <UI.Text variant="muted">
+          {translate("organizationStorage.appliesNext")}
+        </UI.Text>
+        <UI.Inline data-form-actions gap="compact" variant="end">
+          <UI.Button
+            disabled={isDisconnected(async) || props.pending}
+            onClick={props.onReset}
+            type="button"
+            variant="quiet"
           >
-            {KEPT.map(field)}
-          </UI.SettingsSection>
-          {props.conflict
-            ? (
-              <UI.InlineNotice
-                action={
-                  <UI.Button
-                    onClick={props.onReload}
-                    type="button"
-                    variant="secondary"
-                  >
-                    {translate("organizationStorage.reload")}
-                  </UI.Button>
-                }
-                tone="error"
-              >
-                {translate("organizationStorage.conflict")}
-              </UI.InlineNotice>
-            )
-            : null}
-          {props.saved
-            ? (
-              <UI.InlineNotice tone="success">
-                {translate("organizationStorage.saved")}
-              </UI.InlineNotice>
-            )
-            : null}
-          {props.saveFailed
-            ? (
-              <UI.InlineNotice tone="error">
-                {translate("organizationStorage.saveError")}
-              </UI.InlineNotice>
-            )
-            : null}
-          <UI.Inline data-form-actions gap="standard">
-            <UI.Button
-              disabled={isDisconnected(async) || props.unchanged}
-              loading={props.pending}
-              type="submit"
-            >
-              {translate(
-                props.pending
-                  ? "auth.common.pendingAction"
-                  : "organizationStorage.save",
-              )}
-            </UI.Button>
-            <UI.Button
-              disabled={isDisconnected(async) || props.pending}
-              onClick={props.onReset}
-              type="button"
-              variant="secondary"
-            >
-              {translate("organizationStorage.reset")}
-            </UI.Button>
-          </UI.Inline>
-          <UI.Text variant="muted">
-            {translate("organizationStorage.appliesNext")}
-          </UI.Text>
-        </UI.Stack>
-      </form>
-    </UI.FormContent>
+            {translate("organizationStorage.reset")}
+          </UI.Button>
+          <UI.Button
+            disabled={isDisconnected(async) || props.unchanged}
+            loading={props.pending}
+            type="submit"
+          >
+            {translate(
+              props.pending
+                ? "auth.common.pendingAction"
+                : "organizationStorage.save",
+            )}
+          </UI.Button>
+        </UI.Inline>
+      </UI.Stack>
+    </form>
   );
 }

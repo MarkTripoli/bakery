@@ -318,7 +318,11 @@ function ShellSidebar(
   );
 }
 
-/** Title the top bar shows for the presented route. */
+function isSettingsSectionPath(pathname: string): boolean {
+  return isSettingsPath(pathname) || pathname === ORGANIZATION_SETTINGS_PATH ||
+    pathname === ORGANIZATION_STORAGE_PATH;
+}
+
 function usePageTitle(pathname: string): string | undefined {
   const { translate } = useI18n();
   if (
@@ -353,15 +357,9 @@ function usePageTitle(pathname: string): string | undefined {
     return translate("shell.navigation.installation");
   }
   if (
-    isSettingsPath(pathname) || pathname === "/__fixtures__/settings" ||
+    isSettingsSectionPath(pathname) || pathname === "/__fixtures__/settings" ||
     pathname.startsWith("/__fixtures__/settings/")
   ) return translate("shell.states.settingsTitle");
-  if (pathname === ORGANIZATION_SETTINGS_PATH) {
-    return translate("shell.navigation.organizationSettings");
-  }
-  if (pathname === ORGANIZATION_STORAGE_PATH) {
-    return translate("shell.navigation.organizationStorage");
-  }
   return undefined;
 }
 
@@ -571,9 +569,7 @@ function ShellFrame() {
     pathname === INSTALLATION_INTEGRATIONS_PATH ||
     pathname === "/__fixtures__/installation/settings";
   const organizationSettings = ORGANIZATION_FIXTURE_PATHS.includes(pathname);
-  // Machines is a main-rail destination: it uses the frame Work uses (no
-  // settings list beside the page), not the settings frame.
-  const productionSettings = isSettingsPath(pathname);
+  const productionSettings = isSettingsSectionPath(pathname);
   const settingsChrome = installationSettings || organizationSettings;
   // A settings page's breadcrumb, until the page claims its own: Settings, then
   // the section, so it never reads "Workspace / Settings".
