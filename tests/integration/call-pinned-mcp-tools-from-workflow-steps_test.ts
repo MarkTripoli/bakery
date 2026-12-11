@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import { readTestDatabaseConfig } from "../../packages/config/src/env.ts";
 import {
   closeDatabase,
@@ -339,7 +340,7 @@ async function withRunner(
 const code = (result: { kind: string; code?: string }) =>
   result.kind === "failed" ? result.code : result.kind;
 
-Deno.test("a pinned read tool is called by the server's broker and its result comes back as the step's output (#435)", () =>
+test("a pinned read tool is called by the server's broker and its result comes back as the step's output (#435)", () =>
   withRunner(async (fixture, runner, server, w) => {
     // The step key in the run carries the repeat round; the pin does not.
     const result = await runner.run(request(fixture, w));
@@ -358,7 +359,7 @@ Deno.test("a pinned read tool is called by the server's broker and its result co
     assertEquals(server.calls()[0].auth, null);
   }));
 
-Deno.test("arguments the pinned schema refuses are never sent (#435)", () =>
+test("arguments the pinned schema refuses are never sent (#435)", () =>
   withRunner(async (fixture, runner, server, w) => {
     for (const args of [{}, { query: 5 }, { query: "x", extra: true }]) {
       const result = await runner.run(request(fixture, w, args));
@@ -386,7 +387,7 @@ async function ledger(fixture: WorkerFixture) {
 const noteCalls = (server: ReturnType<typeof fakeServer>, name: string) =>
   server.calls().filter((call) => call.params.name === name);
 
-Deno.test("an opaque or unclassified write is sent once through the ledger, and looking again sends nothing (#435)", async () => {
+test("an opaque or unclassified write is sent once through the ledger, and looking again sends nothing (#435)", async () => {
   for (const effectClass of [null, "write_opaque"]) {
     await withRunner(
       async (fixture, runner, server, w) => {
@@ -418,7 +419,7 @@ Deno.test("an opaque or unclassified write is sent once through the ledger, and 
   }
 });
 
-Deno.test("an opaque write whose answer cannot be read stays unknown and is never sent a second time (#435)", () =>
+test("an opaque write whose answer cannot be read stays unknown and is never sent a second time (#435)", () =>
   withRunner(
     async (fixture, runner, server, w) => {
       const req = request(
@@ -438,7 +439,7 @@ Deno.test("an opaque write whose answer cannot be read stays unknown and is neve
     () => null,
   ));
 
-Deno.test("a write the ledger's deadline gave up on is aborted at the server too (#435)", async () => {
+test("a write the ledger's deadline gave up on is aborted at the server too (#435)", async () => {
   const mcpDb = openDatabase(databaseConfig.databaseUrl);
   try {
     await withWorkerFixture(async (fixture) => {
@@ -489,7 +490,7 @@ Deno.test("a write the ledger's deadline gave up on is aborted at the server too
   }
 });
 
-Deno.test("an idempotent write whose answer cannot be read is sent again under the same effect key (#435)", () => {
+test("an idempotent write whose answer cannot be read is sent again under the same effect key (#435)", () => {
   let answered = 0;
   return withRunner(
     async (fixture, runner, server, w) => {
@@ -528,7 +529,7 @@ Deno.test("an idempotent write whose answer cannot be read is sent again under t
   );
 });
 
-Deno.test("a reconcilable write whose answer cannot be read is confirmed by its paired read, never sent again (#435)", async () => {
+test("a reconcilable write whose answer cannot be read is confirmed by its paired read, never sent again (#435)", async () => {
   const options = {
     tool: "create_note",
     effectClass: "write_reconcilable",
@@ -610,7 +611,7 @@ function polled(states: Record<string, unknown>[], submit: Answer) {
 
 const effectKeyOf = (w: { runId: string }) => `${w.runId}:lookup@2:0`;
 
-Deno.test("an async write is submitted once under the step's key and completes when its poll succeeds (#439)", () =>
+test("an async write is submitted once under the step's key and completes when its poll succeeds (#439)", () =>
   withRunner(
     async (fixture, runner, server, w) => {
       const req = request(
@@ -664,7 +665,7 @@ Deno.test("an async write is submitted once under the step's key and completes w
     ),
   ));
 
-Deno.test("an async submit whose answer is lost is polled by its key and never sent again (#439)", () =>
+test("an async submit whose answer is lost is polled by its key and never sent again (#439)", () =>
   withRunner(
     async (fixture, runner, server, w) => {
       const req = request(
@@ -687,7 +688,7 @@ Deno.test("an async submit whose answer is lost is polled by its key and never s
     polled([{ state: "not_found" }, { state: "succeeded" }], () => null),
   ));
 
-Deno.test("an async submit cut off by a crash before its answer was recorded is polled after restart, not sent again (#439)", () =>
+test("an async submit cut off by a crash before its answer was recorded is polled after restart, not sent again (#439)", () =>
   withRunner(
     async (fixture, runner, server, w) => {
       const req = request(
@@ -719,7 +720,7 @@ Deno.test("an async submit cut off by a crash before its answer was recorded is 
     ),
   ));
 
-Deno.test("an async poll that ends badly fails the step with a fixed code (#439)", async () => {
+test("an async poll that ends badly fails the step with a fixed code (#439)", async () => {
   const endings: [Record<string, unknown>, string][] = [
     [{ state: "failed" }, "async_poll_failed"],
     [{ state: "canceled" }, "async_poll_canceled"],
@@ -750,7 +751,7 @@ Deno.test("an async poll that ends badly fails the step with a fixed code (#439)
   }
 });
 
-Deno.test("an async write polls the poll frozen at publish even after an Admin repoints the classification (#439)", () =>
+test("an async write polls the poll frozen at publish even after an Admin repoints the classification (#439)", () =>
   withRunner(
     async (fixture, runner, server, w) => {
       const req = request(
@@ -773,7 +774,7 @@ Deno.test("an async write polls the poll frozen at publish even after an Admin r
     ),
   ));
 
-Deno.test("an async write whose binding has no frozen poll is not sent (#439)", () =>
+test("an async write whose binding has no frozen poll is not sent (#439)", () =>
   withRunner(
     async (fixture, runner, server, w) => {
       const result = await runner.run(
@@ -786,7 +787,7 @@ Deno.test("an async write whose binding has no frozen poll is not sent (#439)", 
     { ...ASYNC, asyncForm: undefined },
   ));
 
-Deno.test("a reconcilable write whose paired read is not pinned to the step is not sent (#435)", () =>
+test("a reconcilable write whose paired read is not pinned to the step is not sent (#435)", () =>
   withRunner(
     async (fixture, runner, server, w) => {
       const result = await runner.run(
@@ -805,7 +806,7 @@ Deno.test("a reconcilable write whose paired read is not pinned to the step is n
     },
   ));
 
-Deno.test("a write the server answers with a failure is failed, not left waiting (#435)", () =>
+test("a write the server answers with a failure is failed, not left waiting (#435)", () =>
   withRunner(
     async (fixture, runner, server, w) => {
       const result = await runner.run(
@@ -823,21 +824,21 @@ Deno.test("a write the server answers with a failure is failed, not left waiting
     () => ({ isError: true, content: [{ type: "text", text: "no" }] }),
   ));
 
-Deno.test("a classification made against another snapshot is stale and nothing is sent (#435)", () =>
+test("a classification made against another snapshot is stale and nothing is sent (#435)", () =>
   withRunner(async (fixture, runner, server, w) => {
     const result = await runner.run(request(fixture, w));
     assertEquals(code(result), "TOOL_CALL_MCP_CLASSIFICATION_STALE");
     assertEquals(server.sent.length, 0);
   }, { classifiedDigest: OTHER_DIGEST }));
 
-Deno.test("a remote schema that changed since the step was pinned refuses the call, naming the drift (#435)", () =>
+test("a remote schema that changed since the step was pinned refuses the call, naming the drift (#435)", () =>
   withRunner(async (fixture, runner, server, w) => {
     const result = await runner.run(request(fixture, w));
     assertEquals(code(result), "TOOL_CALL_MCP_REFUSED_SCHEMA_DRIFT");
     assertEquals(server.sent.length, 0);
   }, { snapshotDigest: OTHER_DIGEST }));
 
-Deno.test("an offline run sends no MCP tool, read or write (#435)", async () => {
+test("an offline run sends no MCP tool, read or write (#435)", async () => {
   await withRunner(async (fixture, runner, server, w) => {
     const result = await runner.run(request(fixture, w));
     assertEquals(code(result), "TOOL_CALL_MCP_OFFLINE");
@@ -856,14 +857,14 @@ Deno.test("an offline run sends no MCP tool, read or write (#435)", async () => 
   );
 });
 
-Deno.test("a step that was not pinned at publish is refused, not sent (#435)", () =>
+test("a step that was not pinned at publish is refused, not sent (#435)", () =>
   withRunner(async (fixture, runner, server, w) => {
     const result = await runner.run(request(fixture, w));
     assertEquals(code(result), "TOOL_CALL_MCP_NOT_PINNED");
     assertEquals(server.sent.length, 0);
   }, { pinned: false }));
 
-Deno.test("a tool that reports its own failure fails the step, and a huge result is refused (#435)", async () => {
+test("a tool that reports its own failure fails the step, and a huge result is refused (#435)", async () => {
   await withRunner(
     async (fixture, runner, _server, w) => {
       const result = await runner.run(request(fixture, w));

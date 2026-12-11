@@ -1,4 +1,9 @@
-import { assertEquals, assertNotEquals, assertRejects } from "@std/assert";
+import { test } from "node:test";
+import {
+  assertEquals,
+  assertNotEquals,
+  assertRejects,
+} from "../helpers/assert.ts";
 import { withWorkerFixture } from "../helpers/worker-execution/scenarios.ts";
 import type { WorkerFixture } from "../helpers/worker-execution.ts";
 import { withPgTransaction } from "../../apps/server/src/platform/database.ts";
@@ -196,7 +201,7 @@ async function publish(
   );
 }
 
-Deno.test("a version written with a store names a blob and carries no bytes", async () => {
+test("a version written with a store names a blob and carries no bytes", async () => {
   await withWorkerFixture(async (fixture) => {
     const seeded = await seedArtifact(fixture);
     const { store, objects, key } = memoryStore();
@@ -224,7 +229,7 @@ Deno.test("a version written with a store names a blob and carries no bytes", as
   });
 });
 
-Deno.test("a version written without a store keeps its bytes inline", async () => {
+test("a version written without a store keeps its bytes inline", async () => {
   await withWorkerFixture(async (fixture) => {
     const seeded = await seedArtifact(fixture);
     const content = new TextEncoder().encode("stored inline as before");
@@ -245,7 +250,7 @@ Deno.test("a version written without a store keeps its bytes inline", async () =
   });
 });
 
-Deno.test("a version whose bytes do not match its digest is refused before anything is written", async () => {
+test("a version whose bytes do not match its digest is refused before anything is written", async () => {
   await withWorkerFixture(async (fixture) => {
     const seeded = await seedArtifact(fixture);
     const { store, objects } = memoryStore();
@@ -296,7 +301,7 @@ Deno.test("a version whose bytes do not match its digest is refused before anyth
   });
 });
 
-Deno.test("a version never ends up with two homes for its bytes", async () => {
+test("a version never ends up with two homes for its bytes", async () => {
   const store = objectStore();
   await withWorkerFixture(async (fixture) => {
     const seeded = await seedArtifact(fixture);
@@ -394,7 +399,7 @@ function objectStore(): SkillObjectStore & {
   };
 }
 
-Deno.test("a blob-backed version serves its bytes through the content route", async () => {
+test("a blob-backed version serves its bytes through the content route", async () => {
   const store = objectStore();
   await withWorkerFixture(async (fixture) => {
     const seeded = await seedArtifact(fixture);
@@ -425,7 +430,7 @@ Deno.test("a blob-backed version serves its bytes through the content route", as
   }, { skillFileStore: store });
 });
 
-Deno.test("a range over a blob-backed version is served under the ceiling", async () => {
+test("a range over a blob-backed version is served under the ceiling", async () => {
   const store = objectStore();
   await withWorkerFixture(async (fixture) => {
     const seeded = await seedArtifact(fixture);
@@ -457,7 +462,7 @@ Deno.test("a range over a blob-backed version is served under the ceiling", asyn
   }, { skillFileStore: store });
 });
 
-Deno.test("a short range of a blob above the ceiling is served without reading it whole", async () => {
+test("a short range of a blob above the ceiling is served without reading it whole", async () => {
   const store = objectStore();
   await withWorkerFixture(async (fixture) => {
     const seeded = await seedArtifact(fixture);
@@ -492,7 +497,7 @@ Deno.test("a short range of a blob above the ceiling is served without reading i
   }, { skillFileStore: store });
 });
 
-Deno.test("a blob-backed version is collectable, and collection clears both homes", async () => {
+test("a blob-backed version is collectable, and collection clears both homes", async () => {
   const store = objectStore();
   await withWorkerFixture(async (fixture) => {
     const seeded = await seedArtifact(fixture);
@@ -539,7 +544,7 @@ Deno.test("a blob-backed version is collectable, and collection clears both home
   }, { skillFileStore: store });
 });
 
-Deno.test("a purged version reads as purged, not as a broken blob version", async () => {
+test("a purged version reads as purged, not as a broken blob version", async () => {
   const store = objectStore();
   await withWorkerFixture(async (fixture) => {
     const seeded = await seedArtifact(fixture);
@@ -579,7 +584,7 @@ Deno.test("a purged version reads as purged, not as a broken blob version", asyn
   }, { skillFileStore: store });
 });
 
-Deno.test("a version with no home and no purge is refused by the read branch itself", async () => {
+test("a version with no home and no purge is refused by the read branch itself", async () => {
   const store = objectStore();
   await withWorkerFixture(async (fixture) => {
     const seeded = await seedArtifact(fixture);
@@ -620,7 +625,7 @@ Deno.test("a version with no home and no purge is refused by the read branch its
   }, { skillFileStore: store });
 });
 
-Deno.test("a comment anchored on a blob-backed version resolves its bytes through the store", async () => {
+test("a comment anchored on a blob-backed version resolves its bytes through the store", async () => {
   const store = objectStore();
   await withWorkerFixture(async (fixture) => {
     const seeded = await seedArtifact(fixture);
@@ -672,7 +677,7 @@ Deno.test("a comment anchored on a blob-backed version resolves its bytes throug
   }, { skillFileStore: store });
 });
 
-Deno.test("a range of exactly the ceiling is served, one byte over is refused", async () => {
+test("a range of exactly the ceiling is served, one byte over is refused", async () => {
   const store = objectStore();
   await withWorkerFixture(async (fixture) => {
     const seeded = await seedArtifact(fixture);
@@ -754,7 +759,7 @@ const markdownOnly = {
   }],
 };
 
-Deno.test("a kind whose key matches the artifact refuses a document its rules reject", async () => {
+test("a kind whose key matches the artifact refuses a document its rules reject", async () => {
   await withWorkerFixture(async (fixture) => {
     await seedKind(fixture, "plan", markdownOnly);
     const seeded = await seedArtifact(fixture);
@@ -786,7 +791,7 @@ Deno.test("a kind whose key matches the artifact refuses a document its rules re
   });
 });
 
-Deno.test("the first publication pins the kind revision, and a newer one does not judge old documents", async () => {
+test("the first publication pins the kind revision, and a newer one does not judge old documents", async () => {
   await withWorkerFixture(async (fixture) => {
     const firstVersion = await seedKind(fixture, "plan", {
       ...markdownOnly,
@@ -824,7 +829,7 @@ Deno.test("the first publication pins the kind revision, and a newer one does no
   });
 });
 
-Deno.test("a blob-backed version is judged on the same bytes, not on a copy read back", async () => {
+test("a blob-backed version is judged on the same bytes, not on a copy read back", async () => {
   await withWorkerFixture(async (fixture) => {
     // The declared type is the one the kind requires, so the refusal below is
     // about the document's content and not about a helper's default type.
@@ -856,7 +861,7 @@ Deno.test("a blob-backed version is judged on the same bytes, not on a copy read
   });
 });
 
-Deno.test("a blob no live version names is collected, and one a live version names is kept", async () => {
+test("a blob no live version names is collected, and one a live version names is kept", async () => {
   await withWorkerFixture(async (fixture) => {
     const seeded = await seedArtifact(fixture);
     const skillStore = objectStore();
@@ -914,7 +919,7 @@ Deno.test("a blob no live version names is collected, and one a live version nam
   });
 });
 
-Deno.test("a completed upload is kept through a sweep until it expires, so the publish that follows still finds its bytes", async () => {
+test("a completed upload is kept through a sweep until it expires, so the publish that follows still finds its bytes", async () => {
   await withWorkerFixture(async (fixture) => {
     const seeded = await seedArtifact(fixture);
     const store = objectStore();
@@ -1003,7 +1008,7 @@ Deno.test("a completed upload is kept through a sweep until it expires, so the p
   });
 });
 
-Deno.test("an upload still in flight keeps its bytes until it expires or is abandoned", async () => {
+test("an upload still in flight keeps its bytes until it expires or is abandoned", async () => {
   await withWorkerFixture(async (fixture) => {
     const seeded = await seedArtifact(fixture);
     const store = objectStore();
@@ -1137,7 +1142,7 @@ async function publishBundle(fixture: WorkerFixture, digest: string) {
   return { packageId, versionId: (await version.json()).id };
 }
 
-Deno.test("a published plugin bundle uploaded as a blob outlives its upload session", async () => {
+test("a published plugin bundle uploaded as a blob outlives its upload session", async () => {
   const root = await Deno.makeTempDir();
   const store = new SkillFileStore(root);
   await store.initialize();

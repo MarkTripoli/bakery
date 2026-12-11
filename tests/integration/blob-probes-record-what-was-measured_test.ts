@@ -7,7 +7,8 @@
  * complete, a refused one must not describe anything, and the same bytes must
  * not acquire two answers.
  */
-import { assert, assertEquals, assertRejects } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals, assertRejects } from "../helpers/assert.ts";
 import { withWorkerFixture } from "../helpers/worker-execution/scenarios.ts";
 import type { WorkerFixture } from "../helpers/worker-execution.ts";
 import {
@@ -45,7 +46,7 @@ async function seedBlob(
   return rows[0].id;
 }
 
-Deno.test("a probe's answer is read back as it was recorded", async () => {
+test("a probe's answer is read back as it was recorded", async () => {
   await withWorkerFixture(async (fixture) => {
     const blobId = await seedBlob(fixture, "probe round trip");
     await writeBlobProbe(fixture.pgDatabase, {
@@ -76,7 +77,7 @@ Deno.test("a probe's answer is read back as it was recorded", async () => {
   });
 });
 
-Deno.test("a refusal about the file is kept, limit and all", async () => {
+test("a refusal about the file is kept, limit and all", async () => {
   await withWorkerFixture(async (fixture) => {
     const blobId = await seedBlob(fixture, "probe too large");
     await writeBlobProbe(fixture.pgDatabase, {
@@ -94,7 +95,7 @@ Deno.test("a refusal about the file is kept, limit and all", async () => {
   });
 });
 
-Deno.test("a host's bad afternoon is not written as a property of the file", async () => {
+test("a host's bad afternoon is not written as a property of the file", async () => {
   await withWorkerFixture(async (fixture) => {
     const blobId = await seedBlob(fixture, "probe unavailable");
     await writeBlobProbe(fixture.pgDatabase, {
@@ -119,7 +120,7 @@ Deno.test("a host's bad afternoon is not written as a property of the file", asy
   });
 });
 
-Deno.test("a timeout or a launcher exit is not stored as a fact about the file", async () => {
+test("a timeout or a launcher exit is not stored as a fact about the file", async () => {
   // The reviewer's finding: a probe that timed out, or a launcher that exited
   // without answering, was written to blob_probes as `unreadable` -- a permanent
   // verdict on a healthy file, produced by one bad minute on the host. Only a
@@ -180,7 +181,7 @@ Deno.test("a timeout or a launcher exit is not stored as a fact about the file",
   });
 });
 
-Deno.test("one blob has one answer, and the second write replaces the first", async () => {
+test("one blob has one answer, and the second write replaces the first", async () => {
   await withWorkerFixture(async (fixture) => {
     const blobId = await seedBlob(fixture, "probe twice");
     const input = { organizationId: fixture.organizationId, blobId };
@@ -210,7 +211,7 @@ Deno.test("one blob has one answer, and the second write replaces the first", as
   });
 });
 
-Deno.test("the schema refuses a row that describes nothing or claims both", async () => {
+test("the schema refuses a row that describes nothing or claims both", async () => {
   await withWorkerFixture(async (fixture) => {
     const blobId = await seedBlob(fixture, "probe shape");
     // A refused row that carries a description.
@@ -241,7 +242,7 @@ Deno.test("the schema refuses a row that describes nothing or claims both", asyn
   });
 });
 
-Deno.test("a probe cannot describe another organization's blob", async () => {
+test("a probe cannot describe another organization's blob", async () => {
   await withWorkerFixture(async (fixture) => {
     const blobId = await seedBlob(fixture, "probe cross tenant");
     // A made-up organization id: the foreign key carries the organization, so
@@ -259,7 +260,7 @@ Deno.test("a probe cannot describe another organization's blob", async () => {
   });
 });
 
-Deno.test("re-reading a stored row yields the same result the probe produced", async () => {
+test("re-reading a stored row yields the same result the probe produced", async () => {
   await withWorkerFixture(async (fixture) => {
     const blobId = await seedBlob(fixture, "probe stable");
     const written = {
@@ -287,7 +288,7 @@ Deno.test("re-reading a stored row yields the same result the probe produced", a
   });
 });
 
-Deno.test("a host whose sandbox is not sealed leaves no row behind", async () => {
+test("a host whose sandbox is not sealed leaves no row behind", async () => {
   await withWorkerFixture(async (fixture) => {
     const blobId = await seedBlob(fixture, "probe unsealed host");
     const dir = await Deno.makeTempDir({ prefix: "bakery-probe-unsealed-" });

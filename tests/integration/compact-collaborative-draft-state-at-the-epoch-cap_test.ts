@@ -1,4 +1,5 @@
-import { assertEquals, assertRejects } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals, assertRejects } from "../helpers/assert.ts";
 import { compactDraftEpoch } from "../../apps/server/src/modules/knowledge/draft-compaction.ts";
 import { withPgTransaction } from "../../packages/persistence/src/postgres.ts";
 import {
@@ -131,7 +132,7 @@ const WORDS = [
   "hhhhhh",
 ];
 
-Deno.test("compaction removes superseded state and expired receipts, and keeps the newest and the pinned", async () => {
+test("compaction removes superseded state and expired receipts, and keeps the newest and the pinned", async () => {
   const fixture = await openDraftFixture("alpha target omega");
   try {
     let draft = await openDraft(fixture);
@@ -201,7 +202,7 @@ Deno.test("compaction removes superseded state and expired receipts, and keeps t
   }
 });
 
-Deno.test("a retry inside the window replays its receipt after the checkpoint it names is compacted", async () => {
+test("a retry inside the window replays its receipt after the checkpoint it names is compacted", async () => {
   const fixture = await openDraftFixture("alpha target omega");
   try {
     let draft = await openDraft(fixture);
@@ -277,7 +278,7 @@ async function checkpointIds(
   return new Set(rows.rows.map((row) => row.id));
 }
 
-Deno.test("a checkpoint a publication, comment, reference or comment publication names is never compacted", async () => {
+test("a checkpoint a publication, comment, reference or comment publication names is never compacted", async () => {
   const fixture = await openDraftFixture("alpha target omega");
   try {
     let draft = await openDraft(fixture);
@@ -365,7 +366,7 @@ Deno.test("a checkpoint a publication, comment, reference or comment publication
   }
 });
 
-Deno.test("a decided suggestion no longer pins its checkpoint", async () => {
+test("a decided suggestion no longer pins its checkpoint", async () => {
   const fixture = await openDraftFixture("alpha target omega");
   try {
     let draft = await openDraft(fixture);
@@ -404,7 +405,7 @@ Deno.test("a decided suggestion no longer pins its checkpoint", async () => {
   }
 });
 
-Deno.test("a current checkpoint whose digest does not match its text stops compaction before anything is removed", async () => {
+test("a current checkpoint whose digest does not match its text stops compaction before anything is removed", async () => {
   const fixture = await openDraftFixture("alpha target omega");
   try {
     const { draft } = await eightEdits(fixture);
@@ -452,7 +453,7 @@ async function seedState(
   );
 }
 
-Deno.test("an edit that would pass the epoch cap compacts once, and is refused when nothing can go", async () => {
+test("an edit that would pass the epoch cap compacts once, and is refused when nothing can go", async () => {
   const fixture = await openDraftFixture("alpha target omega");
   try {
     let draft = await openDraft(fixture);

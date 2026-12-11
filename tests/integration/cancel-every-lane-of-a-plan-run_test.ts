@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import { withWorkerFixture } from "../helpers/worker-execution/scenarios.ts";
 import { claimAssignment } from "../helpers/worker-execution/scenarios.ts";
 import {
@@ -83,7 +84,7 @@ const jobsOf = async (fixture: WorkerFixture, seeded: Seeded) =>
     [seeded.job.runId],
   )).rows;
 
-Deno.test("a cancel reaches every live attempt of a plan run and ends its queued jobs, waits and open steps", () =>
+test("a cancel reaches every live attempt of a plan run and ends its queued jobs, waits and open steps", () =>
   withWorkerFixture(async (fixture) => {
     const seeded = await seedGroup(fixture, [
       lane("lane_a", [check("a1")]),
@@ -155,7 +156,7 @@ Deno.test("a cancel reaches every live attempt of a plan run and ends its queued
     assertEquals((await taskRead(fixture, seeded)).stopped, false);
   }));
 
-Deno.test("a cancel of a plan run that no worker holds ends its queued jobs and its waits as well", () =>
+test("a cancel of a plan run that no worker holds ends its queued jobs and its waits as well", () =>
   withWorkerFixture(async (fixture) => {
     const seeded = await seedGroup(fixture, [
       lane("lane_a", [check("a1")]),
@@ -185,7 +186,7 @@ Deno.test("a cancel of a plan run that no worker holds ends its queued jobs and 
     assertEquals((await state(fixture, seeded)).run.status, "canceled");
   }));
 
-Deno.test("a cancel reaches a lane held by a worker even when another lane's job is a retry waiting for its turn", () =>
+test("a cancel reaches a lane held by a worker even when another lane's job is a retry waiting for its turn", () =>
   withWorkerFixture(async (fixture) => {
     // The first lane carries the fixture's own model job, which no worker can
     // claim here: two more lanes give two jobs a worker holds.
@@ -310,7 +311,7 @@ const commandCount = async (fixture: WorkerFixture) =>
     )).rows[0].count,
   );
 
-Deno.test("the controls read and the action agree on a run whose lanes are on hosts with different adapters", () =>
+test("the controls read and the action agree on a run whose lanes are on hosts with different adapters", () =>
   withWorkerFixture(async (fixture) => {
     // Host A steers, host B does not.
     const seeded = await twoHostLanes(fixture, [
@@ -355,7 +356,7 @@ Deno.test("the controls read and the action agree on a run whose lanes are on ho
     assertEquals(await commandCount(fixture), 2);
   }));
 
-Deno.test("a ticket pause commands every live lane, and none when one lane's host cannot steer", () =>
+test("a ticket pause commands every live lane, and none when one lane's host cannot steer", () =>
   withWorkerFixture(async (fixture) => {
     const seeded = await twoHostLanes(fixture, [
       ["steer", "follow_up"],

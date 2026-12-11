@@ -1,4 +1,5 @@
-import { assertEquals, assertRejects } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals, assertRejects } from "../helpers/assert.ts";
 import { withWorkerFixture } from "../helpers/worker-execution/scenarios.ts";
 import type { WorkerFixture } from "../helpers/worker-execution.ts";
 import { withPgTransaction } from "../../apps/server/src/platform/database.ts";
@@ -75,7 +76,7 @@ async function uploadBundle(
   return sha256;
 }
 
-Deno.test("the blob collector waits on the object key that publishing and uploads lock", async () => {
+test("the blob collector waits on the object key that publishing and uploads lock", async () => {
   await withWorkerFixture(async (fixture) => {
     const digest = "d".repeat(64);
     const inserted = await fixture.pgDatabase.query<{ id: string }>(
@@ -108,7 +109,7 @@ Deno.test("the blob collector waits on the object key that publishing and upload
   });
 });
 
-Deno.test("publishing refuses when the bundle bytes went while it waited for the lock", async () => {
+test("publishing refuses when the bundle bytes went while it waited for the lock", async () => {
   const root = await Deno.makeTempDir();
   const store = new SkillFileStore(root);
   await store.initialize();
@@ -229,7 +230,7 @@ async function seedArtifact(fixture: WorkerFixture) {
   return { taskId, artifactId, versionId: version.rows[0].id };
 }
 
-Deno.test("publishing an artifact version refuses when its bytes went while it waited for the lock", async () => {
+test("publishing an artifact version refuses when its bytes went while it waited for the lock", async () => {
   const root = await Deno.makeTempDir();
   const store = new SkillFileStore(root);
   await store.initialize();
@@ -305,7 +306,7 @@ Deno.test("publishing an artifact version refuses when its bytes went while it w
   }
 });
 
-Deno.test("a blob sweep that arrives while a publish holds the object lock waits and keeps the bytes", async () => {
+test("a blob sweep that arrives while a publish holds the object lock waits and keeps the bytes", async () => {
   const root = await Deno.makeTempDir();
   const store = new SkillFileStore(root);
   await store.initialize();

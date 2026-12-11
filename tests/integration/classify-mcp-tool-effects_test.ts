@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import {
   call,
   openInstallationFixture,
@@ -111,7 +112,7 @@ const tools = () => [
 const path = (id: string, name?: string) =>
   `/v1/mcp-connections/${id}/tool-classifications${name ? `/${name}` : ""}`;
 
-Deno.test("mcp classification: unclassified is a write that runs at most once; a classification is created bare and changed only with its version", async () => {
+test("mcp classification: unclassified is a write that runs at most once; a classification is created bare and changed only with its version", async () => {
   const f = await openInstallationFixture();
   try {
     const id = await pinned(f, f.adminCookie, "organization", tools());
@@ -192,7 +193,7 @@ Deno.test("mcp classification: unclassified is a write that runs at most once; a
   }
 });
 
-Deno.test("mcp classification: an effect key is a declared argument, and a confirming read is a classified read", async () => {
+test("mcp classification: an effect key is a declared argument, and a confirming read is a classified read", async () => {
   const f = await openInstallationFixture();
   try {
     const id = await pinned(f, f.adminCookie, "organization", tools());
@@ -253,7 +254,7 @@ Deno.test("mcp classification: an effect key is a declared argument, and a confi
   }
 });
 
-Deno.test("mcp classification: a rediscovered connection flags what was classified against the earlier snapshot", async () => {
+test("mcp classification: a rediscovered connection flags what was classified against the earlier snapshot", async () => {
   const f = await openInstallationFixture();
   try {
     const id = await pinned(
@@ -298,7 +299,7 @@ Deno.test("mcp classification: a rediscovered connection flags what was classifi
   }
 });
 
-Deno.test("mcp classification: an Admin classifies an organization connection, the owner a personal one, nobody else", async () => {
+test("mcp classification: an Admin classifies an organization connection, the owner a personal one, nobody else", async () => {
   const f = await openInstallationFixture();
   try {
     const org = await pinned(f, f.adminCookie, "organization", tools());
@@ -352,7 +353,7 @@ Deno.test("mcp classification: an Admin classifies an organization connection, t
   }
 });
 
-Deno.test("mcp classification: the application role holds exactly the grants the writes need", async () => {
+test("mcp classification: the application role holds exactly the grants the writes need", async () => {
   const f = await openInstallationFixture();
   try {
     const can = async (sql: string) =>

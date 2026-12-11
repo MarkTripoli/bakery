@@ -14,7 +14,8 @@
  * on the foreign key for the principal half — there is no key to lean on.
  */
 
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import { withPgTransaction } from "@bakery/persistence";
 import {
   completeUploadSession,
@@ -57,7 +58,7 @@ async function seedSiblingPrincipal(
   });
 }
 
-Deno.test("a principal cannot write a part to another principal's session", () =>
+test("a principal cannot write a part to another principal's session", () =>
   withWorkerFixture(async (fixture) => {
     const session = await withPgTransaction(
       fixture.pgDatabase,
@@ -96,7 +97,7 @@ Deno.test("a principal cannot write a part to another principal's session", () =
     );
   }));
 
-Deno.test("a principal cannot complete another principal's session", () =>
+test("a principal cannot complete another principal's session", () =>
   withWorkerFixture(async (fixture) => {
     const session = await withPgTransaction(
       fixture.pgDatabase,
@@ -132,7 +133,7 @@ Deno.test("a principal cannot complete another principal's session", () =>
     );
   }));
 
-Deno.test("an organization cannot reach another organization's session", () =>
+test("an organization cannot reach another organization's session", () =>
   withWorkerFixture(async (fixture) => {
     const session = await withPgTransaction(
       fixture.pgDatabase,

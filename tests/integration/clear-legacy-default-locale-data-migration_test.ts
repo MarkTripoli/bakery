@@ -1,5 +1,6 @@
 import { bakeryDataMigrations } from "../../apps/server/src/data-migrations.ts";
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import {
   closeDatabase,
   closePgDatabase,
@@ -38,7 +39,7 @@ const { databaseUrl } = readTestDatabaseConfig(Deno.env.toObject(), {
 });
 const SCHEMA_MIGRATION = "0071_organization_default_locale_optional";
 
-Deno.test("legacy default organization locales are cleared once by a versioned data migration", async () => {
+test("legacy default organization locales are cleared once by a versioned data migration", async () => {
   const owner = openDatabase(databaseUrl);
   const provider = openPgDatabase(databaseUrl);
   try {

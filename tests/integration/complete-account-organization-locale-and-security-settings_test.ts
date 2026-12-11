@@ -1,4 +1,5 @@
-import { assert, assertEquals, assertRejects } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals, assertRejects } from "../helpers/assert.ts";
 import { AuthProviderError } from "../../packages/contracts/src/auth-provider-client.ts";
 import { createTotpOffsets, totpCode } from "../helpers/totp.ts";
 import {
@@ -26,7 +27,7 @@ import {
   seedPasswordUser,
 } from "../helpers/passkey-account.ts";
 
-Deno.test("profile round trip persists, syncs the display name, conflicts on a stale version and replays", async () => {
+test("profile round trip persists, syncs the display name, conflicts on a stale version and replays", async () => {
   const fixture = await openAuthFixture();
   const suffix = crypto.randomUUID();
   const seeded = await seed(fixture, suffix, false);
@@ -170,7 +171,7 @@ Deno.test("profile round trip persists, syncs the display name, conflicts on a s
   }
 });
 
-Deno.test("profile needs no organization membership", async () => {
+test("profile needs no organization membership", async () => {
   const fixture = await openAuthFixture();
   const suffix = crypto.randomUUID();
   const seeded = await seed(fixture, suffix, true);
@@ -209,7 +210,7 @@ Deno.test("profile needs no organization membership", async () => {
   }
 });
 
-Deno.test("preferences persist per organization, compare-and-swap, replay and write the account language", async () => {
+test("preferences persist per organization, compare-and-swap, replay and write the account language", async () => {
   const fixture = await openAuthFixture();
   const suffix = crypto.randomUUID();
   const seeded = await seed(fixture, suffix, false);
@@ -393,7 +394,7 @@ Deno.test("preferences persist per organization, compare-and-swap, replay and wr
   }
 });
 
-Deno.test("effective locale falls back preference, organization default, Accept-Language, English", async () => {
+test("effective locale falls back preference, organization default, Accept-Language, English", async () => {
   const fixture = await openAuthFixture();
   const suffix = crypto.randomUUID();
   const seeded = await seed(fixture, suffix, true);
@@ -511,7 +512,7 @@ Deno.test("effective locale falls back preference, organization default, Accept-
   }
 });
 
-Deno.test("organization default language is Admin-only, version-checked and limited to offered locales", async () => {
+test("organization default language is Admin-only, version-checked and limited to offered locales", async () => {
   const fixture = await openAuthFixture();
   const suffix = crypto.randomUUID();
   const seeded = await seed(fixture, suffix, true);
@@ -576,7 +577,7 @@ Deno.test("organization default language is Admin-only, version-checked and limi
   }
 });
 
-Deno.test("organization update without If-Match is refused with 428 and a stale one conflicts", async () => {
+test("organization update without If-Match is refused with 428 and a stale one conflicts", async () => {
   const fixture = await openAuthFixture();
   const suffix = crypto.randomUUID();
   const seeded = await seed(fixture, suffix, true);
@@ -629,7 +630,7 @@ Deno.test("organization update without If-Match is refused with 428 and a stale 
   }
 });
 
-Deno.test("installation capabilities are public and report the live policy projection", async () => {
+test("installation capabilities are public and report the live policy projection", async () => {
   const fixture = await openAuthFixture({
     installationPolicy: {
       registrationMode: "closed",
@@ -662,7 +663,7 @@ async function boundSessionCount(
   return Number(rows.rows[0].count);
 }
 
-Deno.test("the typed client registers, lists, renames and removes a passkey with public fields only", async () => {
+test("the typed client registers, lists, renames and removes a passkey with public fields only", async () => {
   const fixture = await openAuthFixture();
   const { email, password } = await seedPasswordUser(fixture, "typed-passkey");
   try {
@@ -702,7 +703,7 @@ Deno.test("the typed client registers, lists, renames and removes a passkey with
   }
 });
 
-Deno.test("deleting a passkey deletes the sessions it created and keeps every other session", async () => {
+test("deleting a passkey deletes the sessions it created and keeps every other session", async () => {
   const fixture = await openAuthFixture();
   const { email, password } = await seedPasswordUser(fixture, "bound-revoke");
   try {
@@ -759,7 +760,7 @@ Deno.test("deleting a passkey deletes the sessions it created and keeps every ot
   }
 });
 
-Deno.test("a passkey-bound session that removes its own passkey loses access in the same request path", async () => {
+test("a passkey-bound session that removes its own passkey loses access in the same request path", async () => {
   const fixture = await openAuthFixture();
   const { email, password } = await seedPasswordUser(fixture, "bound-self");
   try {
@@ -782,7 +783,7 @@ Deno.test("a passkey-bound session that removes its own passkey loses access in 
   }
 });
 
-Deno.test("password change refuses a wrong or out-of-policy password and keeps sessions as asked", async () => {
+test("password change refuses a wrong or out-of-policy password and keeps sessions as asked", async () => {
   const fixture = await openAuthFixture();
   const { email, password } = await seedPasswordUser(fixture, "pw-change");
   try {
@@ -849,7 +850,7 @@ Deno.test("password change refuses a wrong or out-of-policy password and keeps s
   }
 });
 
-Deno.test("a stale session is refused for passkey registration with the fresh-sign-in code", async () => {
+test("a stale session is refused for passkey registration with the fresh-sign-in code", async () => {
   const fixture = await openAuthFixture();
   const { email, password } = await seedPasswordUser(fixture, "stale-add");
   try {
@@ -922,7 +923,7 @@ async function insertAgedSession(
   };
 }
 
-Deno.test("reauthenticate stamps the current session and unlocks passkey register and delete without a new session", async () => {
+test("reauthenticate stamps the current session and unlocks passkey register and delete without a new session", async () => {
   const fixture = await openAuthFixture();
   const { email, password } = await seedPasswordUser(fixture, "reauth-ok");
   try {
@@ -961,7 +962,7 @@ Deno.test("reauthenticate stamps the current session and unlocks passkey registe
   }
 });
 
-Deno.test("a TOTP user re-proves the password then the factor in place and removes a passkey without losing the cookie", async () => {
+test("a TOTP user re-proves the password then the factor in place and removes a passkey without losing the cookie", async () => {
   const fixture = await openAuthFixture();
   const { email, password } = await seedPasswordUser(fixture, "reauth-totp");
   const nextOffset = createTotpOffsets();
@@ -1014,7 +1015,7 @@ Deno.test("a TOTP user re-proves the password then the factor in place and remov
   }
 });
 
-Deno.test("a TOTP user's password change that revokes other sessions keeps the calling session fully verified", async () => {
+test("a TOTP user's password change that revokes other sessions keeps the calling session fully verified", async () => {
   const fixture = await openAuthFixture();
   const { email, password } = await seedPasswordUser(fixture, "pw-totp");
   try {
@@ -1035,7 +1036,7 @@ Deno.test("a TOTP user's password change that revokes other sessions keeps the c
   }
 });
 
-Deno.test("a passwordless account adds and removes passkeys on a fresh session and is refused fresh only when stale", async () => {
+test("a passwordless account adds and removes passkeys on a fresh session and is refused fresh only when stale", async () => {
   const fixture = await openAuthFixture();
   const { email } = await seedPasswordUser(fixture, "reauth-nopw-flow");
   try {

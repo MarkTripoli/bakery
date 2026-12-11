@@ -8,7 +8,8 @@
  * together — a handler can be correct and still be wired to the wrong schema.
  */
 
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import { sha256Bytes } from "../../apps/server/src/modules/knowledge/bytes.ts";
 import { BLOB_CHUNK_BYTES } from "../../apps/server/src/modules/knowledge/reads.ts";
 import { withWorkerFixture } from "../helpers/worker-execution/scenarios.ts";
@@ -127,7 +128,7 @@ function call(
   ));
 }
 
-Deno.test("a client uploads bytes as parts and completes into a blob", () =>
+test("a client uploads bytes as parts and completes into a blob", () =>
   withBlobFixture(async (fixture, store) => {
     const first = new TextEncoder().encode("first half ");
     const second = new TextEncoder().encode("second half");
@@ -196,7 +197,7 @@ Deno.test("a client uploads bytes as parts and completes into a blob", () =>
     assertEquals(parts.rows[0].count, "0");
   }));
 
-Deno.test("while the installation is held no upload starts, takes a part or completes, so a backup's file list stays true", () =>
+test("while the installation is held no upload starts, takes a part or completes, so a backup's file list stays true", () =>
   withBlobFixture(async (fixture, store) => {
     const whole = new TextEncoder().encode("held bytes");
     const digest = await sha256Bytes(whole);
@@ -238,7 +239,7 @@ Deno.test("while the installation is held no upload starts, takes a part or comp
     assertEquals(store.objects.size, 1);
   }));
 
-Deno.test("a part whose bytes do not match its digest is refused", () =>
+test("a part whose bytes do not match its digest is refused", () =>
   withBlobFixture(async (fixture) => {
     const bytes = new TextEncoder().encode("payload");
     const digest = await sha256Bytes(bytes);
@@ -277,7 +278,7 @@ Deno.test("a part whose bytes do not match its digest is refused", () =>
     assertEquals(problem.code, "UNPROCESSABLE");
   }));
 
-Deno.test("retrying the same completion answers the same blob, not a conflict", () =>
+test("retrying the same completion answers the same blob, not a conflict", () =>
   withBlobFixture(async (fixture) => {
     const bytes = new TextEncoder().encode("idempotent");
     const digest = await sha256Bytes(bytes);
@@ -320,7 +321,7 @@ Deno.test("retrying the same completion answers the same blob, not a conflict", 
     assertEquals(replay.createdAt, blob.createdAt);
   }));
 
-Deno.test("parts whose assembled bytes miss the declared digest are refused", () =>
+test("parts whose assembled bytes miss the declared digest are refused", () =>
   withBlobFixture(async (fixture) => {
     // The session declares one digest; the parts carry different bytes that each
     // match their own claimed digest. Only assembly reveals the disagreement.
@@ -357,7 +358,7 @@ Deno.test("parts whose assembled bytes miss the declared digest are refused", ()
     assertEquals(problem.code, "UNPROCESSABLE");
   }));
 
-Deno.test("a part that pushes the running total past the declared size is refused", () =>
+test("a part that pushes the running total past the declared size is refused", () =>
   withBlobFixture(async (fixture) => {
     // The session declares 13 bytes. A part of 4,096 can never assemble into
     // that, so it is refused at the part rather than stored and discovered at
@@ -394,7 +395,7 @@ Deno.test("a part that pushes the running total past the declared size is refuse
     assertEquals(problem.code, "UNPROCESSABLE");
   }));
 
-Deno.test("a retried part replaces its own bytes rather than adding to the total", () =>
+test("a retried part replaces its own bytes rather than adding to the total", () =>
   withBlobFixture(async (fixture) => {
     // The bound must not count a part against itself, or a client that retries a
     // part it already sent would be refused for exceeding a size it is within.
@@ -422,7 +423,7 @@ Deno.test("a retried part replaces its own bytes rather than adding to the total
     }
   }));
 
-Deno.test("two sessions for one digest store one blob", () =>
+test("two sessions for one digest store one blob", () =>
   withBlobFixture(async (fixture) => {
     const bytes = new TextEncoder().encode("same bytes twice");
     const digest = await sha256Bytes(bytes);
@@ -541,7 +542,7 @@ async function seedUpload(
   return { sessionId, digest, whole };
 }
 
-Deno.test("a retry after the window closed still answers with the blob", () =>
+test("a retry after the window closed still answers with the blob", () =>
   withBlobFixture(async (fixture) => {
     // Completion is idempotent and the blob is immutable, so expiry bounds the
     // upload, not the reading back of a finished result. The old guard refused
@@ -575,7 +576,7 @@ Deno.test("a retry after the window closed still answers with the blob", () =>
     assertEquals(retried.sha256, digest);
   }));
 
-Deno.test("a reaper skips a session a completion is holding", () =>
+test("a reaper skips a session a completion is holding", () =>
   withBlobFixture(async (fixture) => {
     // The completion's lock is on the session row, not on the parts, so the
     // defence is that the reaper takes the same lock. The window has to close
@@ -609,7 +610,7 @@ Deno.test("a reaper skips a session a completion is holding", () =>
     assertEquals(await reapOnce(fixture, sessionId), true);
   }));
 
-Deno.test("a completion racing a reaper never corrupts a legitimate upload", () =>
+test("a completion racing a reaper never corrupts a legitimate upload", () =>
   withBlobFixture(async (fixture) => {
     // Ten rounds. The only outcomes allowed are a full success or a typed
     // refusal: a size or digest mismatch is the signature of the reaper
@@ -652,7 +653,7 @@ Deno.test("a completion racing a reaper never corrupts a legitimate upload", () 
     }
   }));
 
-Deno.test("a part of the advertised size is accepted and completes (#446)", () => {
+test("a part of the advertised size is accepted and completes (#446)", () => {
   const store = memoryStore();
   return withWorkerFixture(async (fixture) => {
     const limits = await (await call(fixture, "/v1/blobs/upload-limits", {
@@ -683,7 +684,7 @@ Deno.test("a part of the advertised size is accepted and completes (#446)", () =
   }, { skillFileStore: store });
 });
 
-Deno.test("the upload limit is read before sending bytes, and a larger declaration is refused (#446)", () => {
+test("the upload limit is read before sending bytes, and a larger declaration is refused (#446)", () => {
   const store = memoryStore();
   return withWorkerFixture(async (fixture) => {
     const limits = async () => {
@@ -792,7 +793,7 @@ async function upload(
   return await completed.json();
 }
 
-Deno.test("a saved upload reads back through the composed app, an empty file included (#446)", () =>
+test("a saved upload reads back through the composed app, an empty file included (#446)", () =>
   withBlobFixture(async (fixture) => {
     const files = [
       ["notes.txt", new TextEncoder().encode("twenty bytes of text")],
@@ -844,7 +845,7 @@ Deno.test("a saved upload reads back through the composed app, an empty file inc
     }
   }));
 
-Deno.test("a file larger than one chunk downloads whole while the store only hands out chunks (#446)", () =>
+test("a file larger than one chunk downloads whole while the store only hands out chunks (#446)", () =>
   withBlobFixture(async (fixture, store) => {
     const bytes = new Uint8Array(BLOB_CHUNK_BYTES + 1_048_576)
       .map((_, index) => index % 251);
@@ -918,7 +919,7 @@ Deno.test("a file larger than one chunk downloads whole while the store only han
     assertEquals((await damaged.json()).code, "ARTIFACT_CONTENT_MISMATCH");
   }));
 
-Deno.test("an uploaded file becomes a pinned version of a task attachment (#446)", () =>
+test("an uploaded file becomes a pinned version of a task attachment (#446)", () =>
   withBlobFixture(async (fixture) => {
     const taskId = await seedTask(fixture);
     const bytes = new Uint8Array(2048).map((_, index) => index % 7);

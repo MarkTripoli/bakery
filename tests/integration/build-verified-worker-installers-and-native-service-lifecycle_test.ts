@@ -1,10 +1,11 @@
+import { test } from "node:test";
 import {
   assert,
   assertEquals,
   assertFalse,
   assertRejects,
   assertStringIncludes,
-} from "@std/assert";
+} from "../helpers/assert.ts";
 import { createHash, generateKeyPairSync, sign } from "node:crypto";
 import {
   chmod,
@@ -266,7 +267,7 @@ const setup = (
   ...extra,
 ];
 
-Deno.test("a fresh host installs the signed release over HTTP, runs it, and pairs, with the code only in its protected file", async () => {
+test("a fresh host installs the signed release over HTTP, runs it, and pairs, with the code only in its protected file", async () => {
   const root = await tempRoot();
   const releases = releaseOrigin();
   const server = bakery();
@@ -305,13 +306,8 @@ Deno.test("a fresh host installs the signed release over HTTP, runs it, and pair
   }
 });
 
-Deno.test(
+test(
   "AC1: an interrupted download, a bad signature, an unsupported target or a refused permission leaves the prior working install intact",
-  {
-    // A connection destroyed mid-body leaves the socket's close to the runtime.
-    sanitizeOps: false,
-    sanitizeResources: false,
-  },
   async () => {
     const root = await tempRoot();
     const good = releaseOrigin();
@@ -408,7 +404,7 @@ Deno.test(
   },
 );
 
-Deno.test("AC2: a rerun, a second setup or a second organization in the same root creates no host and moves no ownership", async () => {
+test("AC2: a rerun, a second setup or a second organization in the same root creates no host and moves no ownership", async () => {
   const root = await tempRoot();
   const releases = releaseOrigin();
   const server = bakery();
@@ -475,7 +471,7 @@ async function bin(root: string, args: string[]) {
   };
 }
 
-Deno.test("the shipped command line runs status, doctor, drain and plan with the real probes, and setup refuses a release that is not an exact version", async () => {
+test("the shipped command line runs status, doctor, drain and plan with the real probes, and setup refuses a release that is not an exact version", async () => {
   const root = await tempRoot();
   const releases = releaseOrigin();
   const server = bakery();
@@ -573,7 +569,7 @@ Deno.test("the shipped command line runs status, doctor, drain and plan with the
   }
 });
 
-Deno.test("the real probes answer about the real machine: free space, a user id, the service manager and an unknown program", async () => {
+test("the real probes answer about the real machine: free space, a user id, the service manager and an unknown program", async () => {
   const probes = systemProbes("linux");
   const free = await probes.freeBytes(tmpdir());
   assert(free !== null && free > 0);
@@ -703,7 +699,7 @@ async function preflight(machine: Machine = {}): Promise<number> {
   }
 }
 
-Deno.test("Linux link stops before the service when the machine cannot run the worker", async () => {
+test("Linux link stops before the service when the machine cannot run the worker", async () => {
   assertEquals(await preflight(), 0);
   assertEquals(await preflight({ systemd: "254" }), 0);
   assertEquals(await preflight({ systemd: "253" }), SYSTEMD_TOO_OLD_EXIT);
@@ -724,7 +720,7 @@ Deno.test("Linux link stops before the service when the machine cannot run the w
   );
 });
 
-Deno.test("Linux link gives the worker its own Bubblewrap only where user namespaces are restricted", async () => {
+test("Linux link gives the worker its own Bubblewrap only where user namespaces are restricted", async () => {
   const open: string[] = [];
   assertEquals(await preflight({ calls: open }), 0);
   assertEquals(open, []);
@@ -829,10 +825,10 @@ async function removeWith(failing: boolean): Promise<void> {
   }
 }
 
-Deno.test("the removal script takes away everything link added for Bubblewrap", async () => {
+test("the removal script takes away everything link added for Bubblewrap", async () => {
   await removeWith(false);
 });
 
-Deno.test("the removal script still finishes when the units are gone and the profile is not loaded", async () => {
+test("the removal script still finishes when the units are gone and the profile is not loaded", async () => {
   await removeWith(true);
 });

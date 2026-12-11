@@ -10,7 +10,8 @@
  * only matched by a catch-all middleware does not.
  */
 
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import { withWorkerFixture } from "../helpers/worker-execution/scenarios.ts";
 import {
   loadLedger,
@@ -64,7 +65,7 @@ function ledgerRows(state: "served-outside-registry" | "unbuilt") {
     });
 }
 
-Deno.test("AC2: every operation the ledger says is served is mounted for its method and path", () =>
+test("AC2: every operation the ledger says is served is mounted for its method and path", () =>
   withWorkerFixture((fixture) => {
     const mounted = mountedRoutes(fixture);
     assert(mounted.size > 100, "the app route table looks empty");
@@ -79,7 +80,7 @@ Deno.test("AC2: every operation the ledger says is served is mounted for its met
     return Promise.resolve();
   }));
 
-Deno.test("AC2: every operation the ledger says is unbuilt is not mounted", () =>
+test("AC2: every operation the ledger says is unbuilt is not mounted", () =>
   withWorkerFixture((fixture) => {
     const mounted = mountedRoutes(fixture);
     const answering = ledgerRows("unbuilt")
@@ -93,7 +94,7 @@ Deno.test("AC2: every operation the ledger says is unbuilt is not mounted", () =
     return Promise.resolve();
   }));
 
-Deno.test("AC2: a mounted route is found by method and path, whatever its parameter spelling", () => {
+test("AC2: a mounted route is found by method and path, whatever its parameter spelling", () => {
   assertEquals(
     key("get", "/v1/skill-versions/:id/files/:path{.+}"),
     key("GET", "/v1/skill-versions/{id}/files/{path}"),

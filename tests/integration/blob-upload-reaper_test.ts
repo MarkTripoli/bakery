@@ -8,7 +8,8 @@
  * because each fails differently.
  */
 
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import {
   BLOB_UPLOAD_REAP_BATCH,
   reapAbandonedBlobUploads,
@@ -86,7 +87,7 @@ async function stateOf(fixture: Fixture, sessionId: string): Promise<string> {
   return found.rows[0].state;
 }
 
-Deno.test("an expired session loses its parts and keeps its record", async () => {
+test("an expired session loses its parts and keeps its record", async () => {
   await withWorkerFixture(async (fixture) => {
     const expired = await seedSession(fixture, { hours: -1, parts: 3 });
 
@@ -101,7 +102,7 @@ Deno.test("an expired session loses its parts and keeps its record", async () =>
   });
 });
 
-Deno.test("a session a client can still resume is left alone", async () => {
+test("a session a client can still resume is left alone", async () => {
   await withWorkerFixture(async (fixture) => {
     const live = await seedSession(fixture, { hours: 12, parts: 2 });
 
@@ -113,7 +114,7 @@ Deno.test("a session a client can still resume is left alone", async () => {
   });
 });
 
-Deno.test("a completed session is not reaped again", async () => {
+test("a completed session is not reaped again", async () => {
   await withWorkerFixture(async (fixture) => {
     const completed = await seedSession(fixture, { hours: -1, parts: 0 });
     await fixture.pgDatabase.query(
@@ -130,7 +131,7 @@ Deno.test("a completed session is not reaped again", async () => {
   });
 });
 
-Deno.test("a second run over the same rows reclaims nothing", async () => {
+test("a second run over the same rows reclaims nothing", async () => {
   await withWorkerFixture(async (fixture) => {
     await seedSession(fixture, { hours: -1, parts: 2 });
 
@@ -145,7 +146,7 @@ Deno.test("a second run over the same rows reclaims nothing", async () => {
   });
 });
 
-Deno.test("a batch stops at its limit, and the next run takes the rest", async () => {
+test("a batch stops at its limit, and the next run takes the rest", async () => {
   await withWorkerFixture(async (fixture) => {
     for (let index = 0; index < 3; index += 1) {
       await seedSession(fixture, { hours: -1, parts: 1 });
@@ -160,7 +161,7 @@ Deno.test("a batch stops at its limit, and the next run takes the rest", async (
   });
 });
 
-Deno.test("the batch size is bounded and the ceilings refuse nonsense", async () => {
+test("the batch size is bounded and the ceilings refuse nonsense", async () => {
   await withWorkerFixture(async (fixture) => {
     // A caller cannot ask for an unbounded run.
     let refused = false;
@@ -230,7 +231,7 @@ async function completeLikeTheHandler(
   });
 }
 
-Deno.test("a reaper skips a session a completion is holding", async () => {
+test("a reaper skips a session a completion is holding", async () => {
   await withWorkerFixture(async (fixture) => {
     // A session that is already past its deadline, so the reaper would take it
     // if it could. The completion below is the only thing standing in the way.
@@ -265,7 +266,7 @@ Deno.test("a reaper skips a session a completion is holding", async () => {
   });
 });
 
-Deno.test("a completion and a reaper racing never corrupt a legitimate upload", async () => {
+test("a completion and a reaper racing never corrupt a legitimate upload", async () => {
   await withWorkerFixture(async (fixture) => {
     // Ten rounds, each a fresh session that is expired by the time the reaper
     // looks but which a completion is already working on. The only outcomes
@@ -328,7 +329,7 @@ Deno.test("a completion and a reaper racing never corrupt a legitimate upload", 
   });
 });
 
-Deno.test("the reaper touches only the sessions it selected, across organizations", async () => {
+test("the reaper touches only the sessions it selected, across organizations", async () => {
   await withWorkerFixture(async (fixture) => {
     // The provable form of the tenancy intent. The reaper is a system sweep, so
     // it is not scoped by a caller's organization - which is exactly why the
@@ -403,7 +404,7 @@ Deno.test("the reaper touches only the sessions it selected, across organization
   });
 });
 
-Deno.test("a session with recent parts is left alone by the abandonment window", async () => {
+test("a session with recent parts is left alone by the abandonment window", async () => {
   await withWorkerFixture(async (fixture) => {
     // Inside the deadline, so only the window could reach it, and the window is
     // the lifetime, so it cannot. This pins the ordering the safety argument
@@ -418,7 +419,7 @@ Deno.test("a session with recent parts is left alone by the abandonment window",
   });
 });
 
-Deno.test("a window shorter than the session lifetime is refused, not clamped", async () => {
+test("a window shorter than the session lifetime is refused, not clamped", async () => {
   await withWorkerFixture(async (fixture) => {
     // A shorter window would reclaim an upload a client is still entitled to
     // finish. Refusing a configuration is honest; clamping it silently would
@@ -439,7 +440,7 @@ Deno.test("a window shorter than the session lifetime is refused, not clamped", 
   });
 });
 
-Deno.test("a completed session stays readable long after its window closed", async () => {
+test("a completed session stays readable long after its window closed", async () => {
   await withWorkerFixture(async (fixture) => {
     // Completion is idempotent and the blob it names is immutable, so expiry
     // bounds the upload, not the reading back of a finished result. Before the
@@ -506,7 +507,7 @@ Deno.test("a completed session stays readable long after its window closed", asy
   });
 });
 
-Deno.test("a reaped session refuses a late part with a named reason", async () => {
+test("a reaped session refuses a late part with a named reason", async () => {
   await withWorkerFixture(async (fixture) => {
     const sessionId = await seedSession(fixture, { hours: -1, parts: 1 });
     await reapAbandonedBlobUploads(fixture.pgDatabase);
@@ -533,7 +534,7 @@ Deno.test("a reaped session refuses a late part with a named reason", async () =
   });
 });
 
-Deno.test("a part cannot be written into a completed session", async () => {
+test("a part cannot be written into a completed session", async () => {
   await withWorkerFixture(async (fixture) => {
     // The lock admits a completed session so the completion path can read a
     // finished upload and answer a retry with its blob. That admission is safe

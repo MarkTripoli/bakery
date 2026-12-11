@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import type { Inngest } from "inngest";
 import { createBakeryFixedWorkflow } from "../../apps/server/src/modules/workflow-adapter/bakery-postgres-store.ts";
 import { rows, seedPlanRun, setRow, state } from "../helpers/plan-run.ts";
@@ -95,7 +96,7 @@ function recordingStep(
   };
 }
 
-Deno.test("the engine function completes a projection step itself, never waits for a job, and finishes the plan run", () =>
+test("the engine function completes a projection step itself, never waits for a job, and finishes the plan run", () =>
   withWorkerFixture(async (fixture) => {
     const seeded = await seedPlanRun(fixture, await plan());
     await setRow(fixture, seeded, seeded.firstKey, "completed", { n: 1 });
@@ -145,7 +146,7 @@ for (
     ["failed", "failed"],
   ] as const
 ) {
-  Deno.test(`a plan run the engine ends as ${status} throws in none of its durable steps (#454)`, () =>
+  test(`a plan run the engine ends as ${status} throws in none of its durable steps (#454)`, () =>
     withWorkerFixture(async (fixture) => {
       const seeded = await seedPlanRun(fixture, await plan());
       await setRow(fixture, seeded, seeded.firstKey, firstStep, { n: 1 });
