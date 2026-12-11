@@ -6,7 +6,8 @@
  * read an entry, and another member cannot see my personal folder.
  */
 
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import { withWorkerFixture } from "../helpers/worker-execution/scenarios.ts";
 import {
   closeWorkerOrganization,
@@ -156,7 +157,7 @@ function put(
 
 const items = (page: Json) => page.items as Json[];
 
-Deno.test("an inline file of the largest declared size is saved (#446)", () =>
+test("an inline file of the largest declared size is saved (#446)", () =>
   withWorkerFixture(async (fixture) => {
     const saved = await ok(
       await put(
@@ -168,7 +169,7 @@ Deno.test("an inline file of the largest declared size is saved (#446)", () =>
     assertEquals(saved.name, "one-megabyte.txt");
   }));
 
-Deno.test("the top of the tree lists my own folder, never /users, and /system only for Admins", () =>
+test("the top of the tree lists my own folder, never /users, and /system only for Admins", () =>
   withWorkerFixture(async (fixture) => {
     const roots = items(
       await ok(await call(fixture, "GET", "/v1/storage/roots")),
@@ -230,7 +231,7 @@ Deno.test("the top of the tree lists my own folder, never /users, and /system on
     assert(withConnection.some((root) => root.path === "/connections"));
   }));
 
-Deno.test("a folder lists folders first, then files by name, keyset paged", () =>
+test("a folder lists folders first, then files by name, keyset paged", () =>
   withWorkerFixture(async (fixture) => {
     for (const name of ["b.md", "a.md", "c.md"]) {
       await ok(await put(fixture, "/shared/" + name, name));
@@ -264,7 +265,7 @@ Deno.test("a folder lists folders first, then files by name, keyset paged", () =
     assertEquals(second.nextCursor, null);
   }));
 
-Deno.test("a file's versions, and bytes by range and as a download of any version", () =>
+test("a file's versions, and bytes by range and as a download of any version", () =>
   withWorkerFixture(async (fixture) => {
     let file = await ok(await put(fixture, "/shared/clip.txt", "version one"));
     file = await ok(
@@ -320,7 +321,7 @@ Deno.test("a file's versions, and bytes by range and as a download of any versio
     assertEquals([uses.items, uses.nextCursor], [[], null]);
   }));
 
-Deno.test("another organization cannot read an entry; another member cannot see my personal folder", () =>
+test("another organization cannot read an entry; another member cannot see my personal folder", () =>
   withWorkerFixture(async (fixture) => {
     const mine = await ok(
       await put(
@@ -401,7 +402,7 @@ Deno.test("another organization cannot read an entry; another member cannot see 
     }
   }));
 
-Deno.test("a version id opens its file: revision, current flag, and 404 for anyone who cannot read it", () =>
+test("a version id opens its file: revision, current flag, and 404 for anyone who cannot read it", () =>
   withWorkerFixture(async (fixture) => {
     let file = await ok(await put(fixture, "/shared/source.md", "first"));
     file = await ok(
@@ -528,7 +529,7 @@ function thumbnailPath(fixture: Fixture, fileId: unknown, suffix = "") {
     fixture.organizationId + suffix;
 }
 
-Deno.test("a file lists its thumbnail state and serves the thumbnail the probe made", () =>
+test("a file lists its thumbnail state and serves the thumbnail the probe made", () =>
   withWorkerFixture(async (fixture) => {
     const image = await putImage(fixture, "/shared/photo.png");
     const text = await ok(await put(fixture, "/shared/notes.txt", "words"));
@@ -608,7 +609,7 @@ Deno.test("a file lists its thumbnail state and serves the thumbnail the probe m
     );
   }));
 
-Deno.test("a video is pending until its poster is made, and then serves the poster as its thumbnail", () =>
+test("a video is pending until its poster is made, and then serves the poster as its thumbnail", () =>
   withWorkerFixture(async (fixture) => {
     const video = await ok(
       await call(fixture, "PUT", "/v1/storage/files", {
@@ -645,7 +646,7 @@ Deno.test("a video is pending until its poster is made, and then serves the post
     assertEquals(new Uint8Array(await served.arrayBuffer()), THUMBNAIL_BYTES);
   }));
 
-Deno.test("a thumbnail the caller may not read is the same 404 as a file that does not exist", () =>
+test("a thumbnail the caller may not read is the same 404 as a file that does not exist", () =>
   withWorkerFixture(async (fixture) => {
     const mine = await putImage(
       fixture,

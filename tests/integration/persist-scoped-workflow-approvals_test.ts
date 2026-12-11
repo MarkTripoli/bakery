@@ -1,4 +1,5 @@
-import { assert, assertEquals, assertNotEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals, assertNotEquals } from "../helpers/assert.ts";
 import {
   canonicalJson,
   sha256Hex,
@@ -44,7 +45,7 @@ const reasonOf = async (work: () => Promise<unknown>) => {
   return "no error";
 };
 
-Deno.test("a plan effect creates an immutable digest-bound revision and a bound approval", () =>
+test("a plan effect creates an immutable digest-bound revision and a bound approval", () =>
   withFixture(async (f) => {
     const task = await f.newTask({ policy: HUMAN_APPROVAL });
     await f.askAgent(task, [PLAN_EFFECT("First")]);
@@ -77,7 +78,7 @@ Deno.test("a plan effect creates an immutable digest-bound revision and a bound 
     assertEquals(update, "denied");
   }));
 
-Deno.test("an automatic policy proposes revisions without an approval request", () =>
+test("an automatic policy proposes revisions without an approval request", () =>
   withFixture(async (f) => {
     const task = await f.newTask();
     await f.askAgent(task, [PLAN_EFFECT("Auto")]);
@@ -85,7 +86,7 @@ Deno.test("an automatic policy proposes revisions without an approval request", 
     assertEquals((await f.approvalsFor(task.taskId)).length, 0);
   }));
 
-Deno.test("double decide: first wins, identical replay acknowledges, conflicting or stale fails", () =>
+test("double decide: first wins, identical replay acknowledges, conflicting or stale fails", () =>
   withFixture(async (f) => {
     const task = await f.newTask({ policy: HUMAN_APPROVAL });
     await f.askAgent(task, [PLAN_EFFECT("Race")]);
@@ -116,7 +117,7 @@ Deno.test("double decide: first wins, identical replay acknowledges, conflicting
     );
   }));
 
-Deno.test("stale expected version and missing comment are refused with no effect", () =>
+test("stale expected version and missing comment are refused with no effect", () =>
   withFixture(async (f) => {
     const task = await f.newTask({ policy: HUMAN_APPROVAL });
     await f.askAgent(task, [PLAN_EFFECT("Stale")]);
@@ -132,7 +133,7 @@ Deno.test("stale expected version and missing comment are refused with no effect
     assertEquals((await f.getApproval(approval.id)).status, "open");
   }));
 
-Deno.test("request changes yields revision N+1; approving N is refused; N+1 admits exactly once", () =>
+test("request changes yields revision N+1; approving N is refused; N+1 admits exactly once", () =>
   withFixture(async (f) => {
     const task = await f.newTask({ policy: HUMAN_APPROVAL });
     await f.askAgent(task, [PLAN_EFFECT("v1")]);
@@ -175,7 +176,7 @@ Deno.test("request changes yields revision N+1; approving N is refused; N+1 admi
     assertEquals(consumed.consumedByRunId, (await started.json()).id);
   }));
 
-Deno.test("two concurrent runs.create with one approvalId admit exactly one run", () =>
+test("two concurrent runs.create with one approvalId admit exactly one run", () =>
   withFixture(async (f) => {
     const task = await f.newTask({ policy: HUMAN_APPROVAL });
     const approval = await f.approvedPlan(task);
@@ -188,7 +189,7 @@ Deno.test("two concurrent runs.create with one approvalId admit exactly one run"
     assertEquals((await f.getApproval(approval.id)).status, "consumed");
   }));
 
-Deno.test("consumption failures name approval_unavailable and approval_required", () =>
+test("consumption failures name approval_unavailable and approval_required", () =>
   withFixture(async (f) => {
     const gated = await f.newTask({ policy: HUMAN_APPROVAL });
     const approval = await f.approvedPlan(gated);
@@ -242,7 +243,7 @@ Deno.test("consumption failures name approval_unavailable and approval_required"
     assertEquals(await f.runCount(gated.taskId), 0);
   }));
 
-Deno.test("legacy and automatic tasks start without approval; planning-only tasks start nothing", () =>
+test("legacy and automatic tasks start without approval; planning-only tasks start nothing", () =>
   withFixture(async (f) => {
     const legacy = await f.newTask();
     assertEquals((await f.startRun(legacy.taskId)).status, 201);
@@ -261,7 +262,7 @@ Deno.test("legacy and automatic tasks start without approval; planning-only task
     assertEquals((await f.startRun(planning.taskId)).status, 201);
   }));
 
-Deno.test("tasks.create stores an explicit policy, defaults to none and rejects unknown ones", () =>
+test("tasks.create stores an explicit policy, defaults to none and rejects unknown ones", () =>
   withFixture(async (f) => {
     const identity = await f.as(f.fx.developer);
     const create = (extra: Record<string, unknown>) =>
@@ -290,7 +291,7 @@ Deno.test("tasks.create stores an explicit policy, defaults to none and rejects 
     );
   }));
 
-Deno.test("an approval for task A with an identical plan cannot admit task B", () =>
+test("an approval for task A with an identical plan cannot admit task B", () =>
   withFixture(async (f) => {
     const a = await f.newTask({ policy: HUMAN_APPROVAL, title: "A" });
     const b = await f.newTask({ policy: HUMAN_APPROVAL, title: "B" });
@@ -316,7 +317,7 @@ Deno.test("an approval for task A with an identical plan cannot admit task B", (
     );
   }));
 
-Deno.test("an expired approval whose plan is still current is decided again as a new approval", () =>
+test("an expired approval whose plan is still current is decided again as a new approval", () =>
   withFixture(async (f) => {
     const task = await f.newTask({ policy: HUMAN_APPROVAL });
     await f.askAgent(task, [PLAN_EFFECT("Again")]);
@@ -357,7 +358,7 @@ Deno.test("an expired approval whose plan is still current is decided again as a
     assertEquals(started.status, 201, await started.clone().text());
   }));
 
-Deno.test("an approval that was given and then expired can be given again, and a replaced plan cannot", () =>
+test("an approval that was given and then expired can be given again, and a replaced plan cannot", () =>
   withFixture(async (f) => {
     const task = await f.newTask({ policy: HUMAN_APPROVAL });
     const given = await f.approvedPlan(task, "Given");
@@ -401,7 +402,7 @@ Deno.test("an approval that was given and then expired can be given again, and a
     assertEquals((await f.approvalsFor(second.taskId)).length, 2);
   }));
 
-Deno.test("an approval says whether the person asking may decide it", () =>
+test("an approval says whether the person asking may decide it", () =>
   withFixture(async (f) => {
     const task = await f.newTask({ policy: HUMAN_APPROVAL });
     await f.askAgent(task, [PLAN_EFFECT("Who")]);
@@ -427,7 +428,7 @@ Deno.test("an approval says whether the person asking may decide it", () =>
     assertEquals((await f.getApproval(approval.id)).mayDecide, false);
   }));
 
-Deno.test("expired or revoked approvals keep the stage paused while discussion continues", () =>
+test("expired or revoked approvals keep the stage paused while discussion continues", () =>
   withFixture(async (f) => {
     const task = await f.newTask({ policy: HUMAN_APPROVAL });
     const approval = await f.approvedPlan(task);
@@ -468,7 +469,7 @@ Deno.test("expired or revoked approvals keep the stage paused while discussion c
     assertEquals(await f.runCount(second.taskId), 0);
   }));
 
-Deno.test("revoke after consumption is approval_consumed and the run keeps its identity", () =>
+test("revoke after consumption is approval_consumed and the run keeps its identity", () =>
   withFixture(async (f) => {
     const task = await f.newTask({ policy: HUMAN_APPROVAL });
     const approval = await f.approvedPlan(task);
@@ -491,7 +492,7 @@ Deno.test("revoke after consumption is approval_consumed and the run keeps its i
     assertEquals((await f.revoke(other)).status, 200);
   }));
 
-Deno.test("approval does not override failed checks and is not consumed by them", () =>
+test("approval does not override failed checks and is not consumed by them", () =>
   withFixture(async (f) => {
     const task = await f.newTask({ policy: HUMAN_APPROVAL });
     const approval = await f.approvedPlan(task);
@@ -508,7 +509,7 @@ Deno.test("approval does not override failed checks and is not consumed by them"
     );
   }));
 
-Deno.test("merge and deploy subjects are unsupported and a reject keeps the stage paused", () =>
+test("merge and deploy subjects are unsupported and a reject keeps the stage paused", () =>
   withFixture(async (f) => {
     const task = await f.newTask({ policy: HUMAN_APPROVAL });
     await f.askAgent(task, [PLAN_EFFECT("Reject me")]);
@@ -527,7 +528,7 @@ Deno.test("merge and deploy subjects are unsupported and a reject keeps the stag
     assertEquals(await f.runCount(task.taskId), 0);
   }));
 
-Deno.test("a plan effect on a taskless conversation or non-plan flow leaves questions unaffected", () =>
+test("a plan effect on a taskless conversation or non-plan flow leaves questions unaffected", () =>
   withFixture(async (f) => {
     const task = await f.newTask({ policy: HUMAN_APPROVAL });
     await f.askAgent(task, [{
@@ -562,7 +563,7 @@ const countOf = async (
      where conversation_id = ${conversationId}`)[0].n,
   );
 
-Deno.test("request_changes on an archived conversation is refused with no message, turn or decision", () =>
+test("request_changes on an archived conversation is refused with no message, turn or decision", () =>
   withFixture(async (f) => {
     const task = await f.newTask({ policy: HUMAN_APPROVAL });
     await f.askAgent(task, [PLAN_EFFECT("Archived")]);
@@ -586,7 +587,7 @@ Deno.test("request_changes on an archived conversation is refused with no messag
     assertEquals(stored.version, approval.version);
   }));
 
-Deno.test("answering a question resumes the turn while a sibling approval from the same turn is open", () =>
+test("answering a question resumes the turn while a sibling approval from the same turn is open", () =>
   withFixture(async (f) => {
     const task = await f.newTask({ policy: HUMAN_APPROVAL });
     await f.askAgent(task, [
@@ -626,7 +627,7 @@ Deno.test("answering a question resumes the turn while a sibling approval from t
     assertEquals((await f.getApproval(approval.id)).status, "open");
   }));
 
-Deno.test("the expiry sweep labels expired approvals as approvals and queues nothing in archived scopes", () =>
+test("the expiry sweep labels expired approvals as approvals and queues nothing in archived scopes", () =>
   withFixture(async (f) => {
     const task = await f.newTask({ policy: HUMAN_APPROVAL });
     await f.askAgent(task, [PLAN_EFFECT("Sweep")]);
@@ -653,7 +654,7 @@ Deno.test("the expiry sweep labels expired approvals as approvals and queues not
     assertEquals(audits.map((a) => a.operation), ["approvals.expire"]);
   }));
 
-Deno.test("consuming an approval returns the exact approved revision, which reaches the brief and instructions", () =>
+test("consuming an approval returns the exact approved revision, which reaches the brief and instructions", () =>
   withFixture(async (f) => {
     const task = await f.newTask({ policy: HUMAN_APPROVAL });
     const approval = await f.approvedPlan(task, "Ship it");

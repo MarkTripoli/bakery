@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import { createPeopleTagStepRunner } from "../../apps/server/src/modules/work/people-tag-step.ts";
 import type { EngineStepRequest } from "../../apps/server/src/modules/workflow-adapter/engine-steps.ts";
 import { cleanupAuthFixture } from "../helpers/auth.ts";
@@ -78,7 +79,7 @@ async function open() {
   };
 }
 
-Deno.test("a Notify step tags a person once, as the workflow, and carries on", async () => {
+test("a Notify step tags a person once, as the workflow, and carries on", async () => {
   const o = await open();
   try {
     const runPath = `/v1/runs/${o.run.runId}`;
@@ -126,7 +127,7 @@ Deno.test("a Notify step tags a person once, as the workflow, and carries on", a
   }
 });
 
-Deno.test("a Notify step may tag the person who started the run", async () => {
+test("a Notify step may tag the person who started the run", async () => {
   const o = await open();
   try {
     const done = await o.runner.run(
@@ -149,7 +150,7 @@ Deno.test("a Notify step may tag the person who started the run", async () => {
   }
 });
 
-Deno.test("a waiting review step waits for the reviewer's comment, then completes responded", async () => {
+test("a waiting review step waits for the reviewer's comment, then completes responded", async () => {
   const o = await open();
   try {
     const version = await seedArtifactVersion(
@@ -192,7 +193,7 @@ Deno.test("a waiting review step waits for the reviewer's comment, then complete
   }
 });
 
-Deno.test("each iteration of a repeated review step asks anew and waits on its own request", async () => {
+test("each iteration of a repeated review step asks anew and waits on its own request", async () => {
   const o = await open();
   try {
     const version = await seedArtifactVersion(
@@ -247,7 +248,7 @@ Deno.test("each iteration of a repeated review step asks anew and waits on its o
   }
 });
 
-Deno.test("a waiting step whose request expires needs a person, never approved", async () => {
+test("a waiting step whose request expires needs a person, never approved", async () => {
   const o = await open();
   try {
     const version = await seedArtifactVersion(
@@ -323,7 +324,7 @@ async function openWithNextPerson() {
   };
 }
 
-Deno.test("a waiting step asks the next person once, after the hours it names, and completes when they answer", async () => {
+test("a waiting step asks the next person once, after the hours it names, and completes when they answer", async () => {
   const o = await openWithNextPerson();
   try {
     assertEquals(await o.runner.run(o.request), { kind: "pending" });
@@ -358,7 +359,7 @@ Deno.test("a waiting step asks the next person once, after the hours it names, a
   }
 });
 
-Deno.test("the run's requests say who is asked next and when, and mark the next ask once it is made", async () => {
+test("the run's requests say who is asked next and when, and mark the next ask once it is made", async () => {
   const o = await openWithNextPerson();
   try {
     await o.fixture.pgDatabase.query(
@@ -413,7 +414,7 @@ Deno.test("the run's requests say who is asked next and when, and mark the next 
   }
 });
 
-Deno.test("who is asked next is named only from this organization, as the ask itself names it", async () => {
+test("who is asked next is named only from this organization, as the ask itself names it", async () => {
   const o = await openWithNextPerson();
   try {
     assertEquals(await o.runner.run(o.request), { kind: "pending" });
@@ -478,7 +479,7 @@ Deno.test("who is asked next is named only from this organization, as the ask it
   }
 });
 
-Deno.test("a next ask that reaches nobody new is not shown, before or after it is due", async () => {
+test("a next ask that reaches nobody new is not shown, before or after it is due", async () => {
   const o = await openWithNextPerson();
   try {
     const again = o.step({
@@ -520,7 +521,7 @@ Deno.test("a next ask that reaches nobody new is not shown, before or after it i
   }
 });
 
-Deno.test("a next group whose members were all asked already is not shown from the start", async () => {
+test("a next group whose members were all asked already is not shown from the start", async () => {
   const o = await openWithNextPerson();
   try {
     const groupId = await seedGroup(o.fixture, [o.guest.principalId]);
@@ -557,7 +558,7 @@ Deno.test("a next group whose members were all asked already is not shown from t
   }
 });
 
-Deno.test("a step whose first and next asks both run out needs a person and records every request expired", async () => {
+test("a step whose first and next asks both run out needs a person and records every request expired", async () => {
   const o = await openWithNextPerson();
   try {
     assertEquals(await o.runner.run(o.request), { kind: "pending" });
@@ -632,7 +633,7 @@ async function pollsAfterTheNextAsk(
   assertEquals(marks.rows.length, 1);
 }
 
-Deno.test("a next ask that only reaches someone already asked is made once, not every minute", async () => {
+test("a next ask that only reaches someone already asked is made once, not every minute", async () => {
   const o = await openWithNextPerson();
   try {
     const groupId = await seedGroup(o.fixture, [o.guest.principalId]);
@@ -643,7 +644,7 @@ Deno.test("a next ask that only reaches someone already asked is made once, not 
   }
 });
 
-Deno.test("a next ask that falls back to the run's owner is made once, not every minute", async () => {
+test("a next ask that falls back to the run's owner is made once, not every minute", async () => {
   const o = await openWithNextPerson();
   try {
     await pollsAfterTheNextAsk(
@@ -656,7 +657,7 @@ Deno.test("a next ask that falls back to the run's owner is made once, not every
   }
 });
 
-Deno.test("asking someone next needs a waiting step and exactly one person", async () => {
+test("asking someone next needs a waiting step and exactly one person", async () => {
   const o = await openWithNextPerson();
   try {
     const base = {
@@ -701,7 +702,7 @@ Deno.test("asking someone next needs a waiting step and exactly one person", asy
   }
 });
 
-Deno.test("a Notify step that cannot tag fails with a fixed code and tags nobody", async () => {
+test("a Notify step that cannot tag fails with a fixed code and tags nobody", async () => {
   const o = await open();
   try {
     const code = async (request: EngineStepRequest) => {
@@ -734,7 +735,7 @@ Deno.test("a Notify step that cannot tag fails with a fixed code and tags nobody
   }
 });
 
-Deno.test("a plain second ask on a step that names someone next is not read as passed on", async () => {
+test("a plain second ask on a step that names someone next is not read as passed on", async () => {
   const o = await openWithNextPerson();
   try {
     await o.fixture.pgDatabase.query(

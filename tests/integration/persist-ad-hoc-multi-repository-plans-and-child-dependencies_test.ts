@@ -1,4 +1,5 @@
-import { assert, assertEquals, assertNotEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals, assertNotEquals } from "../helpers/assert.ts";
 import { withPgTransaction } from "../../apps/server/src/platform/database.ts";
 import { reconcileCoordinationForTerminalTask } from "../../apps/server/src/modules/work/coordination-projection.ts";
 import {
@@ -121,7 +122,7 @@ async function admission(fx: CoordinationFixture, runId: string) {
   return rows[0];
 }
 
-Deno.test("coordination plans: aliases, validation, materialization, handoffs, failure and revisions", async () => {
+test("coordination plans: aliases, validation, materialization, handoffs, failure and revisions", async () => {
   const fx = await openCoordinationFixture();
   try {
     await fx.seedAliases();
@@ -509,7 +510,7 @@ Deno.test("coordination plans: aliases, validation, materialization, handoffs, f
   }
 });
 
-Deno.test("coordination plans share one budget ceiling and retries never multiply it", async () => {
+test("coordination plans share one budget ceiling and retries never multiply it", async () => {
   const fx = await openCoordinationFixture();
   try {
     await seedProviderPricingSnapshot(fx.ownerPg);
@@ -612,7 +613,7 @@ async function planSpend(fx: CoordinationFixture, planId: string) {
   return String(Number(rows[0].total));
 }
 
-Deno.test("coordination plan ceiling includes parent task spend", async () => {
+test("coordination plan ceiling includes parent task spend", async () => {
   const fx = await openCoordinationFixture();
   try {
     await seedProviderPricingSnapshot(fx.ownerPg);
@@ -675,7 +676,7 @@ Deno.test("coordination plan ceiling includes parent task spend", async () => {
   }
 });
 
-Deno.test("coordination plans: terminal hook, typed handoff by type and cancel without a worker", async () => {
+test("coordination plans: terminal hook, typed handoff by type and cancel without a worker", async () => {
   const fx = await openCoordinationFixture();
   try {
     await fx.seedAliases();

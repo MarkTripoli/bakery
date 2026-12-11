@@ -1,4 +1,5 @@
-import { assert, assertEquals, assertExists } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals, assertExists } from "../helpers/assert.ts";
 import { createDraftIsolation } from "../../apps/server/src/modules/knowledge/draft-isolation.ts";
 import type { DraftIsolation } from "../../apps/server/src/modules/knowledge/draft-isolation.ts";
 import { DRAFT_LIMITS } from "../../apps/server/src/modules/knowledge/drafts.ts";
@@ -102,7 +103,7 @@ async function cleanup(fixture: DraftFixture): Promise<void> {
   }
 }
 
-Deno.test("mounted API opens, reads, slices, and edits an empty draft idempotently", async () => {
+test("mounted API opens, reads, slices, and edits an empty draft idempotently", async () => {
   const fixture = await openDraftFixture("");
   try {
     const draft = await openDraft(fixture);
@@ -169,7 +170,7 @@ Deno.test("mounted API opens, reads, slices, and edits an empty draft idempotent
   }
 });
 
-Deno.test("mounted API commits authenticated Loro state and exact receipts atomically", async () => {
+test("mounted API commits authenticated Loro state and exact receipts atomically", async () => {
   const fixture = await openDraftFixture();
   try {
     const draft = await openDraft(fixture);
@@ -311,7 +312,7 @@ function racingIsolation(
   };
 }
 
-Deno.test("one and two stale highwaters reload, while three discard exactly three candidates", async () => {
+test("one and two stale highwaters reload, while three discard exactly three candidates", async () => {
   for (const races of [1, 2, 3]) {
     const isolation = racingIsolation(races, () => fixture.pgDatabase);
     const fixture = await openDraftFixture("alpha target omega", {
@@ -366,7 +367,7 @@ Deno.test("one and two stale highwaters reload, while three discard exactly thre
   }
 });
 
-Deno.test("concurrent, duplicated and reordered edits from one checkpoint converge with exact receipts", async () => {
+test("concurrent, duplicated and reordered edits from one checkpoint converge with exact receipts", async () => {
   const fixture = await openDraftFixture();
   try {
     const draft = await openDraft(fixture);
@@ -432,7 +433,7 @@ Deno.test("concurrent, duplicated and reordered edits from one checkpoint conver
   }
 });
 
-Deno.test("open, slice and edit each count toward the caller's organization share (#297)", async () => {
+test("open, slice and edit each count toward the caller's organization share (#297)", async () => {
   const real = createDraftIsolation();
   const seen: [string, string | undefined][] = [];
   const isolation: DraftIsolation = {
@@ -471,7 +472,7 @@ Deno.test("open, slice and edit each count toward the caller's organization shar
   }
 });
 
-Deno.test("a duplicate whose original commits during its last stale attempt replays the exact receipt", async () => {
+test("a duplicate whose original commits during its last stale attempt replays the exact receipt", async () => {
   // The duplicate is made stale on every attempt. On its last attempt, after
   // its final preparation, the original request commits. Only the commit-time
   // receipt lookup can then answer, because the stale budget is exhausted.

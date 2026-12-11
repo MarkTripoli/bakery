@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import { withWorkerFixture } from "../helpers/worker-execution/scenarios.ts";
 import { addMember, type Member } from "../helpers/durable-questions.ts";
 import {
@@ -1001,7 +1002,7 @@ async function folderItemsSayWhetherTheCallerMayAddFiles(
   assertEquals(below.get("below")?.canAddFiles, false);
 }
 
-Deno.test("folder grants and restricted folders", async () => {
+test("folder grants and restricted folders", async () => {
   try {
     await withWorkerFixture(async (fixture) => {
       await restrictedFolderIsHiddenAndAGrantOpensItAtItsLevel(fixture);

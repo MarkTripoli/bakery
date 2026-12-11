@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import {
   EXECUTE_LABEL,
   withTicketFixture,
@@ -24,7 +25,7 @@ type Attempt = {
 type Page = { items: Attempt[]; nextCursor: string | null };
 type Host = { id: string; activeAttemptCount: number };
 
-Deno.test("a machine's attempts split into now, needs attention and finished, and its count is the scheduler's (#70)", () =>
+test("a machine's attempts split into now, needs attention and finished, and its count is the scheduler's (#70)", () =>
   withTicketFixture(async (fx) => {
     const sourceId = await fx.insertSource({ policy: fx.policy() });
     fx.reader.setIssue({ number: 961, labels: [EXECUTE_LABEL] });
