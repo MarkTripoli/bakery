@@ -646,8 +646,11 @@ export async function libraryFixture(page: Page, options: Options = {}) {
   );
   await page.route(
     (url) => /^\/v1\/workflows\/[^/]+\/versions$/.test(url.pathname),
-    (route) => {
+    async (route) => {
       const id = new URL(route.request().url()).pathname.split("/")[3] ?? "";
+      if (
+        route.request().method() === "GET" && options.editorLoad === "hold"
+      ) await held;
       if (route.request().method() === "POST") {
         seen.stepWrites += 1;
         seen.versionKeys.push(route.request().headers()["idempotency-key"]);

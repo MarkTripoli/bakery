@@ -45,6 +45,8 @@ test("a failed load says so and Try again opens the editor", async ({ page }) =>
     .toBeVisible();
   await expect(page.getByText("This workflow has no steps to edit"))
     .toHaveCount(0);
+  await expect(page.getByTestId("editor-eyebrow")).toHaveText("Workflow");
+  await expect(page.getByRole("button", { name: "Publish" })).toHaveCount(0);
   await windowStill(page, "editor-load-failed");
   seen.healLoad();
   await page.getByRole("button", { name: "Try again" }).click();
@@ -64,8 +66,12 @@ test("loading shows the editor's layout in place and the diagram replaces it", a
   await expect(page.locator('[data-ui-region="workflow-check"]'))
     .toHaveCount(0);
   await expect(page.getByTestId("editor-dock")).toHaveCount(0);
-  await expect(page.getByRole("status")).toHaveText("Loading the workflow.");
-  await windowStill(page, "editor-loading");
+  await expect(
+    page.getByRole("status").filter({ hasText: "Loading the workflow." }),
+  ).toHaveCount(1);
+  await expect(page.getByTestId("editor-eyebrow")).toHaveText("Workflow");
+  await expect(page.getByRole("button", { name: "Publish" })).toHaveCount(0);
+  await windowStill(page, "editor-loading", { settle: false });
   seen.release();
   await expect(page.locator("[data-card='research']")).toBeVisible();
   await expect(
@@ -87,5 +93,6 @@ test("a workflow with no version says it has no steps and links back", async ({ 
   ).toBeVisible();
   await expect(page.getByRole("link", { name: "Back to the workflow" }).first())
     .toHaveAttribute("href", `/library/workflows/${LIVE.id}`);
+  await expect(page.getByTestId("editor-eyebrow")).toHaveText("Workflow");
   await windowStill(page, "editor-no-version");
 });

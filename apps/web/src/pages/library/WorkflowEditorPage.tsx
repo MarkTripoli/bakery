@@ -2441,7 +2441,7 @@ export function WorkflowEditorPage(
       </EditorPanelContext.Provider>
     );
 
-  const editing = canManage && draft !== null;
+  const editing = canManage && draft !== null && !loading && !loadFailed;
   const tryAgain = (variant: "secondary" | "quiet") => (
     shownSave.kind === "failed"
       ? (
@@ -2574,7 +2574,8 @@ export function WorkflowEditorPage(
       data-testid="editor-eyebrow"
       data-ui-region="workflow-eyebrow"
     >
-      {versions.data === undefined || unlisted
+      {versions.data === undefined || unlisted || loading || loadFailed ||
+          draft === null
         ? translate("library.editor.eyebrow.plain" as never)
         : viewed !== null
         ? translate("library.editor.eyebrow.live", {
