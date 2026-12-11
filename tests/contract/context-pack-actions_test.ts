@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import {
   catalogActions,
   contractSchemas,
@@ -17,7 +18,7 @@ import { ContextPackBuildSchema } from "../../apps/server/src/modules/knowledge/
 
 const ACTION = "contextPacks.build";
 
-Deno.test("the pack action is catalogued once, as a POST that reads artifact versions", () => {
+test("the pack action is catalogued once, as a POST that reads artifact versions", () => {
   const matches = catalogActions.filter((entry) => entry.action === ACTION);
   assertEquals(matches.length, 1);
   const [entry] = matches;
@@ -31,7 +32,7 @@ Deno.test("the pack action is catalogued once, as a POST that reads artifact ver
   assertEquals(entry.output, "ContextPack");
 });
 
-Deno.test("the pack action is declared implemented and its schemas exist", () => {
+test("the pack action is declared implemented and its schemas exist", () => {
   assert(implementedActions.includes(ACTION));
   assertEquals(contextPackImplementedActions, [ACTION]);
   assertEquals(ContextPackImplementedAction.ContextPacksBuild, ACTION);
@@ -39,7 +40,7 @@ Deno.test("the pack action is declared implemented and its schemas exist", () =>
   assert(contractSchemas.ContextPack !== undefined);
 });
 
-Deno.test("the transport schema and the builder's own schema describe one shape", () => {
+test("the transport schema and the builder's own schema describe one shape", () => {
   const transport = contractSchemas.ContextPackBuild;
   const parsed = ContextPackBuildSchema.safeParse({
     envelope: {
@@ -61,7 +62,7 @@ Deno.test("the transport schema and the builder's own schema describe one shape"
   assertEquals(transport.safeParse(parsed.data).success, true);
 });
 
-Deno.test("the transport schema refuses a candidate the builder would refuse", () => {
+test("the transport schema refuses a candidate the builder would refuse", () => {
   const transport = contractSchemas.ContextPackBuild;
   const withoutEnvelope = transport.safeParse({ candidates: [] });
   assertEquals(withoutEnvelope.success, false);

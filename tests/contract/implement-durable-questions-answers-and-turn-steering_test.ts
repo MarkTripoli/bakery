@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import catalog from "../../docs/technical-design/api-catalog.json" with {
   type: "json",
 };
@@ -23,7 +24,7 @@ type CatalogAction = {
 const actions = (catalog as unknown as { actions: CatalogAction[] }).actions;
 const byName = (name: string) => actions.find((a) => a.action === name);
 
-Deno.test("question and session operations are catalogued with permission keys and implemented", () => {
+test("question and session operations are catalogued with permission keys and implemented", () => {
   const expected: Record<string, [string, string, string]> = {
     "questions.list": ["GET", "/v1/questions", "question:read"],
     "questions.get": ["GET", "/v1/questions/{id}", "question:read"],
@@ -61,7 +62,7 @@ Deno.test("question and session operations are catalogued with permission keys a
   }
 });
 
-Deno.test("question contract keeps legacy fields and adds options, audience and expiry", () => {
+test("question contract keeps legacy fields and adds options, audience and expiry", () => {
   const now = new Date().toISOString();
   const parsed = contractSchemas.Question.parse({
     id: crypto.randomUUID(),
@@ -93,7 +94,7 @@ Deno.test("question contract keeps legacy fields and adds options, audience and 
   );
 });
 
-Deno.test("steering message accepts both modes and defaults the client id", () => {
+test("steering message accepts both modes and defaults the client id", () => {
   for (const mode of ["steer", "follow_up", "append", "interrupt"]) {
     assert(
       contractSchemas.SteeringMessage.safeParse({ body: "x", mode }).success,
@@ -107,7 +108,7 @@ Deno.test("steering message accepts both modes and defaults the client id", () =
   );
 });
 
-Deno.test("run control capability reasons include explicit unsupported", () => {
+test("run control capability reasons include explicit unsupported", () => {
   const capability = contractSchemas.RunControlCapabilities.parse({
     runId: crypto.randomUUID(),
     actions: [{ action: "pause", canRequest: false, reason: "unsupported" }],
@@ -115,7 +116,7 @@ Deno.test("run control capability reasons include explicit unsupported", () => {
   assertEquals(capability.actions[0].reason, "unsupported");
 });
 
-Deno.test("question and steering domain events have registered payload schemas", () => {
+test("question and steering domain events have registered payload schemas", () => {
   const id = crypto.randomUUID();
   assert(
     domainEventPayloadSchema("question.opened")?.safeParse({

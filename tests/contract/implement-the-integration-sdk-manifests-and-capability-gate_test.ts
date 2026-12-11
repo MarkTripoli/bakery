@@ -1,4 +1,9 @@
-import { assertEquals, assertStrictEquals, assertThrows } from "@std/assert";
+import { test } from "node:test";
+import {
+  assertEquals,
+  assertStrictEquals,
+  assertThrows,
+} from "../helpers/assert.ts";
 import { z } from "zod";
 import {
   ActionAccess,
@@ -24,7 +29,7 @@ import {
 } from "../../apps/server/src/modules/catalog/integration-gate.ts";
 import { deployedIntegrations } from "../../apps/server/src/modules/catalog/integration-gate-registry.ts";
 
-Deno.test("scope operation map keys equal the scope enum", () => {
+test("scope operation map keys equal the scope enum", () => {
   assertEquals(
     Object.keys(INTEGRATION_SCOPE_OPERATIONS).sort(),
     [...IntegrationScopeSchema.options].sort(),
@@ -32,7 +37,7 @@ Deno.test("scope operation map keys equal the scope enum", () => {
   assertStrictEquals(INTEGRATION_SCOPES.length, 12);
 });
 
-Deno.test("every mapped operation is a catalog action", () => {
+test("every mapped operation is a catalog action", () => {
   const known = new Set<string>(catalogActions.map((a) => a.action));
   for (const [scope, ops] of Object.entries(INTEGRATION_SCOPE_OPERATIONS)) {
     for (const op of ops) {
@@ -43,7 +48,7 @@ Deno.test("every mapped operation is a catalog action", () => {
   assertEquals(INTEGRATION_SCOPE_OPERATIONS["events:subscribe"], []);
 });
 
-Deno.test("integrationConnections.invoke needs Developer plus action grant", () => {
+test("integrationConnections.invoke needs Developer plus action grant", () => {
   const invoke = catalogActions.find((a) =>
     a.action === "integrationConnections.invoke"
   );
@@ -51,7 +56,7 @@ Deno.test("integrationConnections.invoke needs Developer plus action grant", () 
   assertStrictEquals(invoke?.permission, "integrationConnection:invoke");
 });
 
-Deno.test("exported schemas are described in zod and JSON schema", () => {
+test("exported schemas are described in zod and JSON schema", () => {
   const schemas: Record<string, z.ZodType> = {
     IntegrationScopeSchema,
     ActionReferenceSchema,
@@ -69,7 +74,7 @@ Deno.test("exported schemas are described in zod and JSON schema", () => {
   }
 });
 
-Deno.test("action references round trip and reject loose forms", () => {
+test("action references round trip and reject loose forms", () => {
   const ref = { id: "github.issue.comment.create", version: 1 };
   assertEquals(formatActionReference(ref), "github.issue.comment.create@1");
   assertEquals(parseActionReference("github.issue.comment.create@1"), ref);
@@ -91,7 +96,7 @@ Deno.test("action references round trip and reject loose forms", () => {
   assertThrows(() => formatActionReference({ id: "a.b", version: 0 }));
 });
 
-Deno.test("resource kind and permission level reject malformed values", () => {
+test("resource kind and permission level reject malformed values", () => {
   assertStrictEquals(
     ResourceKindIdSchema.safeParse("github.repository").success,
     true,
@@ -105,7 +110,7 @@ Deno.test("resource kind and permission level reject malformed values", () => {
   );
 });
 
-Deno.test("gate capability entries parse with the transport IntegrationCapability contract", async () => {
+test("gate capability entries parse with the transport IntegrationCapability contract", async () => {
   const registry = activateDeployedIntegrations(deployedIntegrations);
   const provider = registry.integrations[0]!;
   const org = "00000000-0000-4000-8000-000000000001";
@@ -172,7 +177,7 @@ Deno.test("gate capability entries parse with the transport IntegrationCapabilit
   }
 });
 
-Deno.test("github integration schemas are described in zod and JSON schema", () => {
+test("github integration schemas are described in zod and JSON schema", () => {
   const registry = activateDeployedIntegrations(deployedIntegrations);
   const provider = registry.integrations[0]!;
   for (const action of provider.actions) {

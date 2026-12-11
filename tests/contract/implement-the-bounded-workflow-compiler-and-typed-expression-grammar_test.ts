@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import {
   canonicalJson,
   compileWorkflowDocument,
@@ -22,7 +23,7 @@ import {
 } from "../fixtures/workflow-compiler/specimen.ts";
 import { z } from "zod";
 
-Deno.test("canonical JSON and digest helpers match the server byte for byte", async () => {
+test("canonical JSON and digest helpers match the server byte for byte", async () => {
   const reordered = decodeWorkflowJson('{"b":{"y":1,"x":[2,1]},"a":true}');
   const sorted = decodeWorkflowJson('{"a":true,"b":{"x":[2,1],"y":1}}');
   assert(reordered.ok && sorted.ok);
@@ -37,7 +38,7 @@ Deno.test("canonical JSON and digest helpers match the server byte for byte", as
   );
 });
 
-Deno.test("diagnostic schema validates every code with its fixed message", () => {
+test("diagnostic schema validates every code with its fixed message", () => {
   for (const code of WORKFLOW_COMPILER_DIAGNOSTIC_CODES) {
     const parsed = WorkflowCompilerDiagnosticSchema.safeParse({
       path: "/steps/0",
@@ -63,7 +64,7 @@ Deno.test("diagnostic schema validates every code with its fixed message", () =>
   );
 });
 
-Deno.test("compile result schema separates success from failure", () => {
+test("compile result schema separates success from failure", () => {
   const failure = WorkflowCompileResultSchema.safeParse({
     ok: false,
     diagnostics: [{
@@ -79,7 +80,7 @@ Deno.test("compile result schema separates success from failure", () => {
   );
 });
 
-Deno.test("every compiler schema carries a meaningful description", () => {
+test("every compiler schema carries a meaningful description", () => {
   const schemas = [
     WorkflowCompilerDiagnosticSchema,
     WorkflowCompileResultSchema,
@@ -309,7 +310,7 @@ function step(definition: Def, id: string): Def {
   return found;
 }
 
-Deno.test("JSON, strict YAML 1.2, reordered and layout-only forms share one digest", async () => {
+test("JSON, strict YAML 1.2, reordered and layout-only forms share one digest", async () => {
   const expected = await digestOf(base());
   assertEquals(expected, PINNED_BASE_DIGEST);
 
@@ -387,7 +388,7 @@ Deno.test("JSON, strict YAML 1.2, reordered and layout-only forms share one dige
   assertEquals(await digestOf(withNumbers), expected, "number spellings");
 });
 
-Deno.test("execution-affecting edits change the digest, pairwise distinct", async () => {
+test("execution-affecting edits change the digest, pairwise distinct", async () => {
   const expected = await digestOf(base());
   const variants: [string, Mutator][] = [
     ["swap two sequence steps", (d) => {
@@ -512,7 +513,7 @@ Deno.test("execution-affecting edits change the digest, pairwise distinct", asyn
   assertEquals(seen.size, variants.length + 1);
 });
 
-Deno.test("digest equals sha256 of the canonical document under the server helper", async () => {
+test("digest equals sha256 of the canonical document under the server helper", async () => {
   const result = await compileWorkflowDocument(
     JSON.parse(JSON.stringify(base())),
   );
@@ -524,7 +525,7 @@ Deno.test("digest equals sha256 of the canonical document under the server helpe
   assertEquals(result.digest, await sha256Hex(canonicalJson(result.document)));
 });
 
-Deno.test("the strict YAML helper rejects aliases, tags, merge keys and extra documents", () => {
+test("the strict YAML helper rejects aliases, tags, merge keys and extra documents", () => {
   for (
     const text of [
       "a: &x 1\nb: *x\n",
@@ -545,7 +546,7 @@ Deno.test("the strict YAML helper rejects aliases, tags, merge keys and extra do
   }
 });
 
-Deno.test("catalog resolution leaves the semantic digest unchanged", async () => {
+test("catalog resolution leaves the semantic digest unchanged", async () => {
   const definition = JSON.parse(JSON.stringify(await specimenDefinition()));
   const bare = await compileWorkflowDocument(definition);
   const resolved = await compileWorkflowDocument(definition, {
@@ -568,7 +569,7 @@ async function specimenCopy(): Promise<
   return { definition, steps: definition["steps"] as SpecimenStep[] };
 }
 
-Deno.test("the doc 06 specimen compiles against the design catalog", async () => {
+test("the doc 06 specimen compiles against the design catalog", async () => {
   const { definition } = await specimenCopy();
   const result = await compileWorkflowDocument(definition, {
     catalog: createDesignCatalog(),
@@ -581,7 +582,7 @@ Deno.test("the doc 06 specimen compiles against the design catalog", async () =>
   );
 });
 
-Deno.test("flow and type checks reject broken specimens", async () => {
+test("flow and type checks reject broken specimens", async () => {
   const catalog = createDesignCatalog();
   const reject = async (definition: Record<string, unknown>) => {
     const result = await compileWorkflowDocument(definition, { catalog });
@@ -644,7 +645,7 @@ Deno.test("flow and type checks reject broken specimens", async () => {
   }
 });
 
-Deno.test("the specimen worst case is pinned and its plan is schema-valid", async () => {
+test("the specimen worst case is pinned and its plan is schema-valid", async () => {
   const { definition } = await specimenCopy();
   const result = await compileWorkflowDocument(definition, {
     catalog: createDesignCatalog(),

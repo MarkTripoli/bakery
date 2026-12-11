@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import { z } from "zod";
 import {
   ActionKind,
@@ -19,7 +20,7 @@ const output = z.object({
   "Minimal committed profile output for CAS transport proof.",
 );
 
-Deno.test("repository profile publication carries strong If-Match into replay metadata", async () => {
+test("repository profile publication carries strong If-Match into replay metadata", async () => {
   let expectedVersion: number | undefined;
   const registry = new ActionRegistry(undefined, {
     run: async ({ metadata, invokeAndEncode }) => {

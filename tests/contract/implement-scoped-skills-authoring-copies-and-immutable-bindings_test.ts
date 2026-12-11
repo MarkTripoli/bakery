@@ -3,7 +3,8 @@
  * names workflows and agents, so whoever may read it must be able to open what
  * it lists; and every write the page repeats on a retry is idempotent.
  */
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import { clientManifest } from "../../packages/contracts/generated/client-manifest.ts";
 import { contractSchemas } from "../../packages/contracts/src/contracts.ts";
 import { rolePermissions } from "../../apps/server/src/modules/auth/application/permissions.ts";
@@ -16,7 +17,7 @@ function action(name: string): ManifestAction {
   return found;
 }
 
-Deno.test("Used by is a cursor read of one skill, refused or not found before anything is listed", () => {
+test("Used by is a cursor read of one skill, refused or not found before anything is listed", () => {
   const usedBy = action("skills.usedBy");
   assertEquals(usedBy.method, "GET");
   assertEquals(usedBy.path, "/v1/skills/{id}/used-by");
@@ -28,7 +29,7 @@ Deno.test("Used by is a cursor read of one skill, refused or not found before an
   }
 });
 
-Deno.test("every role that may read Used by may open each workflow and agent it lists", () => {
+test("every role that may read Used by may open each workflow and agent it lists", () => {
   const usedBy = action("skills.usedBy");
   const workflow = action("workflows.get");
   const workflowVersion = action("workflowVersions.get");
@@ -50,7 +51,7 @@ Deno.test("every role that may read Used by may open each workflow and agent it 
   }
 });
 
-Deno.test("saving, copying and publishing a skill are each replay-safe writes", () => {
+test("saving, copying and publishing a skill are each replay-safe writes", () => {
   for (
     const [name, idempotency] of [
       ["skills.update", "Idempotency-Key required; PATCH also If-Match"],
@@ -65,7 +66,7 @@ Deno.test("saving, copying and publishing a skill are each replay-safe writes", 
   }
 });
 
-Deno.test("a Used by row names one workflow or agent version and the skill versions it pins", () => {
+test("a Used by row names one workflow or agent version and the skill versions it pins", () => {
   const page = contractSchemas["Page<SkillUsage>"];
   const row = {
     kind: "workflow",

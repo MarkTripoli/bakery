@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import {
   assertDescribedSchema,
   contractSchemas,
@@ -11,7 +12,7 @@ import {
 import { clientManifest } from "../../packages/contracts/generated/client-manifest.ts";
 import { createSecretsActionRegistry } from "../../apps/server/src/modules/secrets/actions.ts";
 
-Deno.test("source-described scoped contracts default deny and reject unbounded credential or authority inputs", () => {
+test("source-described scoped contracts default deny and reject unbounded credential or authority inputs", () => {
   const input = {
     applicationId: crypto.randomUUID(),
     provider: "github",
@@ -53,7 +54,7 @@ Deno.test("source-described scoped contracts default deny and reject unbounded c
     ]
   ) assertDescribedSchema(schema);
 });
-Deno.test("only complete create/list/get/revoke actions are registered and emitted in client and OpenAPI", () => {
+test("only complete create/list/get/revoke actions are registered and emitted in client and OpenAPI", () => {
   const registry = createSecretsActionRegistry({
     run: (_action, context, _input, next) => next(context),
   }, "fixture-cursor-key");
@@ -72,7 +73,7 @@ Deno.test("only complete create/list/get/revoke actions are registered and emitt
   assert(paths["/v1/secrets/{id}"]);
 });
 
-Deno.test("revoke source and generated contracts require scoped DELETE JSON and metadata precondition", () => {
+test("revoke source and generated contracts require scoped DELETE JSON and metadata precondition", () => {
   const input = { id: crypto.randomUUID(), applicationId: crypto.randomUUID() };
   assert(contractSchemas.SecretRevoke.safeParse(input).success);
   for (

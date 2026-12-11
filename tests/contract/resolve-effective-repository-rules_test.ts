@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import { z } from "zod";
 import { descriptionDefectKind } from "../../packages/contracts/src/description-quality.ts";
 import {
@@ -32,7 +33,7 @@ function walk(node: unknown, dotted: string, defects: string[]): void {
   }
 }
 
-Deno.test("every repository rules schema node carries a quality description", () => {
+test("every repository rules schema node carries a quality description", () => {
   for (
     const schema of [
       OrganizationRepositoryRulesSchema,

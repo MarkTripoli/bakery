@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import { descriptionDefectKind } from "../../packages/contracts/src/description-quality.ts";
 import { catalogActions } from "../../packages/contracts/src/contracts.ts";
 
@@ -40,7 +41,7 @@ function executionContexts(): Array<[string, JsonSchemaNode]> {
   return found;
 }
 
-Deno.test("every generated execution context carries an optional, described rules pin", () => {
+test("every generated execution context carries an optional, described rules pin", () => {
   const contexts = executionContexts();
   assert(contexts.length > 0);
   for (const [path, context] of contexts) {
@@ -79,7 +80,7 @@ Deno.test("every generated execution context carries an optional, described rule
   }
 });
 
-Deno.test("workflow publication, activation and run start document the rule behavior", async () => {
+test("workflow publication, activation and run start document the rule behavior", async () => {
   const transport = JSON.parse(
     await Deno.readTextFile(
       new URL(

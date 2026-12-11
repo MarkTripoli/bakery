@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import transport from "../../docs/technical-design/transport-schemas.json" with {
   type: "json",
 };
@@ -79,7 +80,7 @@ const _invalidAgentVersionConfig: ContractInput<"AgentVersionCreate"> = {
   digest: "a".repeat(64),
 };
 
-Deno.test("contract input map is derived from strict literal fields", () => {
+test("contract input map is derived from strict literal fields", () => {
   assertEquals(validApplication.name, "Bakery");
   assertEquals(typeof numericApplicationName.name, "number");
   assertEquals(

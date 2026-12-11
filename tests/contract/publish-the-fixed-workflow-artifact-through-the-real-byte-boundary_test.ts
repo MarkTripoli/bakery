@@ -1,9 +1,10 @@
+import { test } from "node:test";
 import {
   assertEquals,
   assertInstanceOf,
   assertRejects,
   assertThrows,
-} from "@std/assert";
+} from "../helpers/assert.ts";
 import {
   catalogActions,
   contractSchemas,
@@ -21,7 +22,7 @@ const artifactId = "00000000-0000-4000-8000-000000000001";
 const versionId = "00000000-0000-4000-8000-000000000002";
 const reference = { artifactId, versionId, sha256: "a".repeat(64) };
 
-Deno.test("worker artifact handoffs use immutable ArtifactRef tuples", () => {
+test("worker artifact handoffs use immutable ArtifactRef tuples", () => {
   const checkpoint = WORKER_EVENT_PAYLOAD_SCHEMAS["job.checkpoint"].parse({
     artifact: reference,
     resumeHandleRef: "resume-1",
@@ -53,7 +54,7 @@ Deno.test("worker artifact handoffs use immutable ArtifactRef tuples", () => {
     })
   );
 });
-Deno.test("terminal worker outputs carry immutable artifact refs", () => {
+test("terminal worker outputs carry immutable artifact refs", () => {
   const output = workerActionOutputSchema("harness.implement").parse({
     headSha: "head",
     baseSha: "base",
@@ -68,7 +69,7 @@ Deno.test("terminal worker outputs carry immutable artifact refs", () => {
   assertEquals(output.artifacts, [reference]);
 });
 
-Deno.test("publication and resource actions expose implemented typed boundaries", () => {
+test("publication and resource actions expose implemented typed boundaries", () => {
   const runStepId = "00000000-0000-4000-8000-000000000003";
   const authorId = "00000000-0000-4000-8000-000000000004";
   const timestamp = "2026-09-20T00:00:00.000Z";
@@ -223,7 +224,7 @@ Deno.test("publication and resource actions expose implemented typed boundaries"
   );
 });
 
-Deno.test("typed artifact content clients model an unsatisfiable range", async () => {
+test("typed artifact content clients model an unsatisfiable range", async () => {
   const digest = "a".repeat(64);
   const client = createBakeryClient({
     baseUrl: "https://example.test",
@@ -253,7 +254,7 @@ Deno.test("typed artifact content clients model an unsatisfiable range", async (
   assertEquals(result.contentRange, "bytes */3");
 });
 
-Deno.test("typed artifact content clients preserve stored media types", async () => {
+test("typed artifact content clients preserve stored media types", async () => {
   const digest = "b".repeat(64);
   const client = createBakeryClient({
     baseUrl: "https://example.test",
@@ -281,7 +282,7 @@ Deno.test("typed artifact content clients preserve stored media types", async ()
   assertEquals(result.content, new Uint8Array([1, 2]));
 });
 
-Deno.test("typed artifact content clients reject invalid partial ranges", async () => {
+test("typed artifact content clients reject invalid partial ranges", async () => {
   const digest = "c".repeat(64);
   for (const contentRange of ["bytes malformed", "bytes 0-2/3"]) {
     const client = createBakeryClient({
@@ -312,7 +313,7 @@ Deno.test("typed artifact content clients reject invalid partial ranges", async 
   }
 });
 
-Deno.test("artifact resource contracts keep scoped metadata and byte reads bounded", () => {
+test("artifact resource contracts keep scoped metadata and byte reads bounded", () => {
   const resourceActions = catalogActions
     .filter(({ action }) =>
       action === "artifacts.list" ||

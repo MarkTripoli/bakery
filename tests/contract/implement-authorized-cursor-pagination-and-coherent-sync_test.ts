@@ -1,11 +1,12 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import {
   contractSchemas,
   generateContracts,
   toJsonSchema,
 } from "../../packages/contracts/src/contracts.ts";
 
-Deno.test("collection and sync inputs reject offset pagination controls", () => {
+test("collection and sync inputs reject offset pagination controls", () => {
   // Given: schemas for row traversal and event synchronization.
   const cursorQuery = contractSchemas.CursorQuery;
   const syncQuery = contractSchemas.SyncQuery;
@@ -23,7 +24,7 @@ Deno.test("collection and sync inputs reject offset pagination controls", () => 
   assertEquals(syncResult.success, false);
 });
 
-Deno.test("sync snapshot contract preserves opaque and decimal boundaries", () => {
+test("sync snapshot contract preserves opaque and decimal boundaries", () => {
   // Given: a coherent snapshot containing one safe event envelope.
   const value = {
     resourceState: { tasks: [] },
@@ -52,7 +53,7 @@ Deno.test("sync snapshot contract preserves opaque and decimal boundaries", () =
   assertEquals(parsed.success, true);
 });
 
-Deno.test("generated Problem reset metadata retains recovery semantics", () => {
+test("generated Problem reset metadata retains recovery semantics", () => {
   const generated = generateContracts();
   const problem = toJsonSchema(generated.schemas.Problem);
   const properties = problem.properties as Record<
