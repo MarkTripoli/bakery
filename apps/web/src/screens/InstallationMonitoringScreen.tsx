@@ -21,6 +21,7 @@ import {
   type StateFilter,
   stateWords,
 } from "./monitoring/monitoring-display.ts";
+import { RowMenu } from "./monitoring/RowMenu.tsx";
 import { LoadFailed, LoadingArea } from "../shell/offline-read.tsx";
 
 /** What a refused change says. */
@@ -163,6 +164,20 @@ export function InstallationMonitoringScreen(
       </UI.VisuallyHidden>
     </UI.Switch>
   );
+  const rowMenu = (row: TelemetryDestination) => (
+    <RowMenu
+      items={[{
+        id: "open",
+        label: translate(
+          row.state === "failing"
+            ? "installation.monitoring.row.fix"
+            : "installation.monitoring.row.open",
+        ),
+      }]}
+      label={translate("installation.monitoring.row.more", { name: row.name })}
+      onSelect={() => props.onOpen(row)}
+    />
+  );
   /** A phone row's one detail line: what it is, when it last sent, what it lost. */
   const rowLine = (row: TelemetryDestination) => {
     const line = row.lastAcceptedAt === null
@@ -250,19 +265,7 @@ export function InstallationMonitoringScreen(
         </UI.VisuallyHidden>
       ),
       width: "104px",
-      cell: (row) => (
-        <UI.Button
-          onClick={() => props.onOpen(row)}
-          type="button"
-          variant={row.state === "failing" ? "primary" : "secondary"}
-        >
-          {translate(
-            row.state === "failing"
-              ? "installation.monitoring.row.fix"
-              : "installation.monitoring.row.open",
-          )}
-        </UI.Button>
-      ),
+      cell: rowMenu,
     },
   ];
 
@@ -313,7 +316,7 @@ export function InstallationMonitoringScreen(
           <>
             {failingCount === 1 && failing.length === 1
               ? (
-                <UI.AlertBanner
+                <UI.InlineNotice
                   action={
                     <UI.Button
                       onClick={() => props.onOpen(failing[0])}
@@ -343,11 +346,11 @@ export function InstallationMonitoringScreen(
                     })
                     : ""}{" "}
                   {translate("installation.monitoring.failing.notAffected")}
-                </UI.AlertBanner>
+                </UI.InlineNotice>
               )
               : failingCount > 1
               ? (
-                <UI.AlertBanner
+                <UI.InlineNotice
                   action={
                     <UI.Button
                       onClick={() =>
@@ -366,7 +369,7 @@ export function InstallationMonitoringScreen(
                   {translate("installation.monitoring.failing.several", {
                     count: failingCount,
                   })}
-                </UI.AlertBanner>
+                </UI.InlineNotice>
               )
               : null}
             {props.rowNotice !== null
@@ -554,6 +557,7 @@ export function InstallationMonitoringScreen(
                                     {rowLine(row)}
                                   </UI.Text>
                                   {sendingSwitch(row)}
+                                  {rowMenu(row)}
                                 </UI.Inline>
                               </UI.StackedRow>
                             </div>
@@ -562,17 +566,20 @@ export function InstallationMonitoringScreen(
                       </UI.Stack>
                     )
                     : (
-                      <UI.DataTable
-                        caption={translate("installation.monitoring.title")}
-                        captionHidden
-                        columns={columns}
-                        getRowAttributes={(row) => ({
-                          "data-destination": row.id,
-                        })}
-                        getRowKey={(row) => row.id}
-                        rows={[...shown]}
-                        variant="ruled"
-                      />
+                      <UI.Panel padding="flush">
+                        <UI.DataTable
+                          caption={translate("installation.monitoring.title")}
+                          captionHidden
+                          columns={columns}
+                          getRowAttributes={(row) => ({
+                            "data-destination": row.id,
+                          })}
+                          getRowKey={(row) => row.id}
+                          inset="edge"
+                          rows={[...shown]}
+                          variant="ruled"
+                        />
+                      </UI.Panel>
                     )}
                   {props.hasMore || shown.length < props.total
                     ? (

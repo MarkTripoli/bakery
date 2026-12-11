@@ -57,22 +57,26 @@ export function InstallationSandboxProvidersScreen(
         {header}
         {props.state === "loading"
           ? (
-            <LoadingArea page>
-              <UI.Stack aria-busy="true" gap="compact">
-                <UI.Skeleton shape="row" />
-                <UI.Skeleton shape="row" />
-              </UI.Stack>
-            </LoadingArea>
+            <UI.Panel>
+              <LoadingArea page>
+                <UI.Stack aria-busy="true" gap="compact">
+                  <UI.Skeleton shape="row" />
+                  <UI.Skeleton shape="row" />
+                </UI.Stack>
+              </LoadingArea>
+            </UI.Panel>
           )
           : (
-            <LoadFailed
-              action={
-                <UI.Button onClick={props.onRetry} type="button">
-                  {translate(`${S}retry`)}
-                </UI.Button>
-              }
-              title={translate(`${S}error`)}
-            />
+            <UI.Panel>
+              <LoadFailed
+                action={
+                  <UI.Button onClick={props.onRetry} type="button">
+                    {translate(`${S}retry`)}
+                  </UI.Button>
+                }
+                title={translate(`${S}error`)}
+              />
+            </UI.Panel>
           )}
       </UI.SettingsContent>
     );
@@ -159,44 +163,50 @@ export function InstallationSandboxProvidersScreen(
       {header}
       {phone
         ? (
-          <UI.Stack
-            aria-label={translate(`${S}title`)}
-            gap="none"
-            role="list"
-          >
-            {props.providers.map((provider) => (
-              <div
-                data-provider={provider.id}
-                key={provider.id}
-                role="listitem"
-              >
-                <UI.StackedRow
-                  flush
-                  status={columns[1].cell(provider)}
-                  title={columns[0].cell(provider)}
+          <UI.Panel padding="flush">
+            <UI.Stack
+              aria-label={translate(`${S}title`)}
+              gap="none"
+              role="list"
+            >
+              {props.providers.map((provider) => (
+                <div
+                  data-provider={provider.id}
+                  key={provider.id}
+                  role="listitem"
                 >
-                  {columns.slice(2).map((column) => (
-                    <UI.Text key={column.id} variant="caption">
-                      {column.header}: {column.cell(provider)}
-                    </UI.Text>
-                  ))}
-                </UI.StackedRow>
-              </div>
-            ))}
-          </UI.Stack>
+                  <UI.StackedRow
+                    flush
+                    status={columns[1].cell(provider)}
+                    title={columns[0].cell(provider)}
+                  >
+                    {columns.slice(2).map((column) => (
+                      <UI.Text key={column.id} variant="caption">
+                        {column.header}: {column.cell(provider)}
+                      </UI.Text>
+                    ))}
+                  </UI.StackedRow>
+                </div>
+              ))}
+            </UI.Stack>
+          </UI.Panel>
         )
         : (
-          <UI.DataTable
-            caption={translate(`${S}title`)}
-            captionHidden
-            columns={columns}
-            getRowAttributes={(provider) => ({ "data-provider": provider.id })}
-            getRowKey={(provider) => provider.id}
-            inset="edge"
-            rowSize="single"
-            rows={[...props.providers]}
-            variant="ruled"
-          />
+          <UI.Panel padding="flush">
+            <UI.DataTable
+              caption={translate(`${S}title`)}
+              captionHidden
+              columns={columns}
+              getRowAttributes={(provider) => ({
+                "data-provider": provider.id,
+              })}
+              getRowKey={(provider) => provider.id}
+              inset="edge"
+              rowSize="single"
+              rows={[...props.providers]}
+              variant="ruled"
+            />
+          </UI.Panel>
         )}
     </UI.SettingsContent>
   );

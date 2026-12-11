@@ -76,7 +76,7 @@ export function InstallationAlertsScreen(
     <UI.Button
       onClick={() => props.onTab("channels")}
       type="button"
-      variant="primary"
+      variant="secondary"
     >
       {translate(`${A}channels.add`)}
     </UI.Button>
@@ -86,6 +86,9 @@ export function InstallationAlertsScreen(
   const header = (
     <>
       <UI.PageHeader
+        actions={props.state === "ready" && props.tab === "channels"
+          ? addChannel
+          : undefined}
         description={translate("installation.monitoring.description")}
         flush
         title={translate("installation.monitoring.title")}
@@ -246,7 +249,7 @@ export function InstallationAlertsScreen(
         <UI.Button
           onClick={() => props.onOpenChannel(channel)}
           type="button"
-          variant={channel.state === "failing" ? "primary" : "secondary"}
+          variant="secondary"
         >
           {translate(
             channel.state === "failing"
@@ -388,28 +391,34 @@ export function InstallationAlertsScreen(
                 </UI.InlineNotice>
               )
               : null}
-            <UI.SettingsSection title={translate(`${A}title`)} variant="stack">
-              <UI.Text variant="muted">{translate(`${A}intro`)}</UI.Text>
-              <UI.DataTable
-                caption={translate(`${A}title`)}
-                captionHidden
-                columns={ruleColumns}
-                getRowAttributes={(rule) => ({ "data-alert-rule": rule.rule })}
-                getRowKey={(rule) => rule.rule}
-                rows={[...props.rules]}
-                variant="ruled"
-              />
-            </UI.SettingsSection>
+            <UI.Panel>
+              <UI.PanelHead title={translate(`${A}title`)} />
+              <UI.Stack gap="standard">
+                <UI.Text variant="muted">{translate(`${A}intro`)}</UI.Text>
+                <UI.DataTable
+                  caption={translate(`${A}title`)}
+                  captionHidden
+                  columns={ruleColumns}
+                  getRowAttributes={(rule) => ({
+                    "data-alert-rule": rule.rule,
+                  })}
+                  getRowKey={(rule) => rule.rule}
+                  rows={[...props.rules]}
+                  variant="ruled"
+                />
+              </UI.Stack>
+            </UI.Panel>
           </>
         )
         : null}
       {props.tab === "channels"
         ? (
           <>
-            <UI.SettingsSection
-              title={translate(`${A}channels.title`)}
-              variant="stack"
-            >
+            <UI.Panel padding="flush">
+              <UI.PanelHead
+                divided
+                title={translate(`${A}channels.title`)}
+              />
               <UI.DataTable
                 caption={translate(`${A}channels.title`)}
                 captionHidden
@@ -417,12 +426,12 @@ export function InstallationAlertsScreen(
                 emptyMessage={translate(`${A}channels.empty`)}
                 getRowAttributes={(channel) => ({ "data-channel": channel.id })}
                 getRowKey={(channel) => channel.id}
+                inset="edge"
                 rows={[...props.channels]}
                 state={props.channels.length === 0 ? "empty" : "ready"}
                 variant="ruled"
               />
-              <UI.Inline gap="standard">{addChannel}</UI.Inline>
-            </UI.SettingsSection>
+            </UI.Panel>
           </>
         )
         : null}
@@ -431,10 +440,11 @@ export function InstallationAlertsScreen(
           <>
             {props.firing.length > 0
               ? (
-                <UI.SettingsSection
-                  title={translate(`${A}happening.title`)}
-                  variant="stack"
-                >
+                <UI.Panel padding="flush">
+                  <UI.PanelHead
+                    divided
+                    title={translate(`${A}happening.title`)}
+                  />
                   <UI.DataTable
                     caption={translate(`${A}happening.title`)}
                     captionHidden
@@ -443,16 +453,15 @@ export function InstallationAlertsScreen(
                       "data-firing": `${row.rule}:${row.subject}`,
                     })}
                     getRowKey={(row) => `${row.rule}:${row.subject}`}
+                    inset="edge"
                     rows={[...props.firing]}
                     variant="ruled"
                   />
-                </UI.SettingsSection>
+                </UI.Panel>
               )
               : null}
-            <UI.SettingsSection
-              title={translate(`${A}recent.title`)}
-              variant="stack"
-            >
+            <UI.Panel>
+              <UI.PanelHead title={translate(`${A}recent.title`)} />
               {props.historyState === "loading"
                 ? (
                   <LoadingArea>
@@ -508,7 +517,7 @@ export function InstallationAlertsScreen(
                       : null}
                   </>
                 )}
-            </UI.SettingsSection>
+            </UI.Panel>
           </>
         )
         : null}

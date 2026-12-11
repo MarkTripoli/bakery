@@ -287,10 +287,8 @@ export function MonitoringDestinationScreen(
     });
 
   const testSection = (
-    <UI.SettingsSection
-      title={translate("installation.monitoring.test.heading")}
-      variant="stack"
-    >
+    <UI.Panel>
+      <UI.PanelHead title={translate("installation.monitoring.test.heading")} />
       <UI.Text variant="muted">
         {translate("installation.monitoring.test.line")}
       </UI.Text>
@@ -327,7 +325,7 @@ export function MonitoringDestinationScreen(
           words={DESTINATION_TEST_WORDS}
         />
       </div>
-    </UI.SettingsSection>
+    </UI.Panel>
   );
 
   const measurementList = (
@@ -364,10 +362,10 @@ export function MonitoringDestinationScreen(
     .map((info) => info.label)
     .join(", ");
   const measurementsSection = (
-    <UI.SettingsSection
-      title={translate("installation.monitoring.form.measurements")}
-      variant="stack"
-    >
+    <UI.Panel>
+      <UI.PanelHead
+        title={translate("installation.monitoring.form.measurements")}
+      />
       {editing === null
         ? (
           <WhatToSend
@@ -382,13 +380,15 @@ export function MonitoringDestinationScreen(
           </WhatToSend>
         )
         : measurementList}
-    </UI.SettingsSection>
+    </UI.Panel>
   );
+  const plainFields = kind.fields.filter((field) => !field.secret);
+  const secretFields = kind.fields.filter((field) => field.secret);
   const connectionSection = (
-    <UI.SettingsSection
-      title={translate("installation.monitoring.form.connection")}
-      variant="stack"
-    >
+    <UI.Panel>
+      <UI.PanelHead
+        title={translate("installation.monitoring.form.connection")}
+      />
       <UI.Field
         error={issues?.name ??
           (props.notice === "nameTaken"
@@ -408,18 +408,17 @@ export function MonitoringDestinationScreen(
           value={draft.name}
         />
       </UI.Field>
-      {kind.fields.map(fieldInput)}
-    </UI.SettingsSection>
+      {plainFields.map(fieldInput)}
+    </UI.Panel>
+  );
+  const secretSection = secretFields.length === 0 ? null : (
+    <UI.Panel>
+      <UI.PanelHead title={translate("installation.monitoring.form.secret")} />
+      {secretFields.map(fieldInput)}
+    </UI.Panel>
   );
   const actions = (
-    <UI.Inline data-form-actions gap="standard" variant="end">
-      <UI.Button
-        onClick={props.onCancel}
-        type="button"
-        variant="secondary"
-      >
-        {translate("installation.monitoring.form.cancel")}
-      </UI.Button>
+    <UI.Inline data-form-actions gap="compact">
       <UI.Button
         disabled={problem !== null}
         loading={props.saving}
@@ -432,13 +431,20 @@ export function MonitoringDestinationScreen(
             : "installation.monitoring.form.save",
         )}
       </UI.Button>
+      <UI.Button
+        onClick={props.onCancel}
+        type="button"
+        variant="quiet"
+      >
+        {translate("installation.monitoring.form.cancel")}
+      </UI.Button>
     </UI.Inline>
   );
   const removeSection = editing === null ? null : (
-    <UI.SettingsSection
-      title={translate("installation.monitoring.form.removeHeading")}
-      variant="stack"
-    >
+    <UI.Panel>
+      <UI.PanelHead
+        title={translate("installation.monitoring.form.removeHeading")}
+      />
       <UI.Text variant="muted">
         {translate("installation.monitoring.remove.body")}
       </UI.Text>
@@ -446,18 +452,18 @@ export function MonitoringDestinationScreen(
         <UI.Button
           onClick={() => props.onRemoveAsk(true)}
           type="button"
-          variant="destructive-outline"
+          variant="destructive-quiet"
         >
           {translate("installation.monitoring.form.remove")}
         </UI.Button>
       </UI.Inline>
-    </UI.SettingsSection>
+    </UI.Panel>
   );
   const statusSection = editing === null ? null : (
-    <UI.SettingsSection
-      title={translate("installation.monitoring.status.heading")}
-      variant="stack"
-    >
+    <UI.Panel>
+      <UI.PanelHead
+        title={translate("installation.monitoring.status.heading")}
+      />
       {editing.lastAcceptedAt === null && editing.lastAnswerReason === null &&
           editing.dropped === 0
         ? (
@@ -496,7 +502,7 @@ export function MonitoringDestinationScreen(
             />
           </UI.DescriptionList>
         )}
-    </UI.SettingsSection>
+    </UI.Panel>
   );
   return (
     <UI.SettingsContent data-page="installation-monitoring-destination">
@@ -541,7 +547,7 @@ export function MonitoringDestinationScreen(
       />
       {editing?.state === "failing"
         ? (
-          <UI.AlertBanner tone="error">
+          <UI.InlineNotice tone="error">
             <strong>
               {translate("installation.monitoring.failing.title", {
                 name: editing.name,
@@ -549,7 +555,7 @@ export function MonitoringDestinationScreen(
             </strong>{" "}
             {editing.lastAnswerReason ?? ""}{" "}
             {translate("installation.monitoring.failing.notAffected")}
-          </UI.AlertBanner>
+          </UI.InlineNotice>
         )
         : null}
       {props.notice !== null
@@ -577,6 +583,7 @@ export function MonitoringDestinationScreen(
           <UI.Inline gap="spacious" variant="split">
             <UI.Stack gap="spacious">
               {connectionSection}
+              {secretSection}
               {measurementsSection}
               {actions}
               {testBelowForm ? testSection : null}
@@ -601,9 +608,9 @@ export function MonitoringDestinationScreen(
                 content: (
                   <UI.Stack gap="spacious">
                     {connectionSection}
+                    {secretSection}
                     {measurementsSection}
                     {actions}
-                    <UI.Divider />
                     {removeSection}
                   </UI.Stack>
                 ),
