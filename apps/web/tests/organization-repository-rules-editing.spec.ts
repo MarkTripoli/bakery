@@ -372,6 +372,7 @@ test.describe("organization repository rules: editing", () => {
     await expect(add).toBeDisabled();
     await add.hover({ force: true });
     await expect(page.getByText("Every rule is already added.")).toBeVisible();
+    await still(page, "rules-add-disabled");
   });
 
   test("Add rule steps back to secondary once there is a draft", async ({ page }) => {
@@ -384,6 +385,7 @@ test.describe("organization repository rules: editing", () => {
     await page.getByRole("button", { name: "Apply to draft" }).click();
     await expect(draftBar(page)).toBeVisible();
     await expect(add).toHaveAttribute("data-variant", "secondary");
+    await still(page, "rules-add-secondary");
   });
 
   test("leaving the rules pages with a draft asks first", async ({ page }) => {
