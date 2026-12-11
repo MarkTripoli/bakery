@@ -1,7 +1,12 @@
+import { test } from "node:test";
 import { Readable } from "node:stream";
 import { createHash } from "node:crypto";
 import { skillObjectKey } from "../../apps/server/src/modules/catalog/identity.ts";
-import { assertEquals, assertRejects, assertThrows } from "@std/assert";
+import {
+  assertEquals,
+  assertRejects,
+  assertThrows,
+} from "../helpers/assert.ts";
 import { S3Client, S3ServiceException } from "@aws-sdk/client-s3";
 import {
   resolveR2Connection,
@@ -35,7 +40,7 @@ const stored = {
 const production = { allowLoopbackEndpoint: false };
 const testEnvironment = { allowLoopbackEndpoint: true };
 
-Deno.test("DB-sourced R2 settings pin the account endpoint and confine overrides to test", () => {
+test("DB-sourced R2 settings pin the account endpoint and confine overrides to test", () => {
   assertEquals(
     resolveR2Connection(stored, production).endpoint,
     `https://${"a".repeat(32)}.r2.cloudflarestorage.com`,
@@ -97,7 +102,7 @@ Deno.test("DB-sourced R2 settings pin the account endpoint and confine overrides
   }
 });
 
-Deno.test("runtime config no longer reads R2 or storage selection variables", () => {
+test("runtime config no longer reads R2 or storage selection variables", () => {
   const config = readRuntimeConfig({
     BAKERY_ENV: "test",
     ...legacyStorageEnvironment("/nonexistent"),
@@ -106,7 +111,7 @@ Deno.test("runtime config no longer reads R2 or storage selection variables", ()
   assertEquals(JSON.stringify(config).includes("test-bucket"), false);
 });
 
-Deno.test("probe failures map to fixed outcome codes without provider text", () => {
+test("probe failures map to fixed outcome codes without provider text", () => {
   const s3 = (name: string, status: number) =>
     new S3ServiceException({
       name,
@@ -138,7 +143,7 @@ Deno.test("probe failures map to fixed outcome codes without provider text", () 
     8,
   );
 });
-Deno.test("S3 failures expose only fixed codes and reject traversal before transport", async () => {
+test("S3 failures expose only fixed codes and reject traversal before transport", async () => {
   const error = new S3ServiceException({
     name: "Denied",
     $fault: "client",
@@ -180,7 +185,7 @@ Deno.test("S3 failures expose only fixed codes and reject traversal before trans
     client.destroy();
   }
 });
-Deno.test("the S3 store holds blob keys as it holds skill keys and sends no other shape", async () => {
+test("the S3 store holds blob keys as it holds skill keys and sends no other shape", async () => {
   const bytes = new TextEncoder().encode("blob bytes");
   const digest = createHash("sha256").update(bytes).digest("hex");
   const blobKey = blobObjectKey(crypto.randomUUID(), digest);
@@ -279,7 +284,7 @@ Deno.test("the S3 store holds blob keys as it holds skill keys and sends no othe
   }
 });
 
-Deno.test("filesystem obeys the shared immutable object contract", async () => {
+test("filesystem obeys the shared immutable object contract", async () => {
   const root = await Deno.makeTempDir();
   try {
     await mkdir(`${root}/.bakery-source-scratch`, { mode: 0o700 });
@@ -299,7 +304,7 @@ Deno.test("filesystem obeys the shared immutable object contract", async () => {
 for (
   const existing of ["matching", "different", "missing", "unavailable"] as const
 ) {
-  Deno.test(`S3 conditional conflict verifies ${existing} object before returning`, async () => {
+  test(`S3 conditional conflict verifies ${existing} object before returning`, async () => {
     const bytes = new TextEncoder().encode("conditional bytes");
     const digest = createHash("sha256").update(bytes).digest("hex");
     const key = skillObjectKey(
@@ -373,7 +378,7 @@ for (
   });
 }
 
-Deno.test("the resolving store rebuilds only on a strictly newer settings version", async () => {
+test("the resolving store rebuilds only on a strictly newer settings version", async () => {
   const roots = new Map<number, string>();
   for (const version of [3, 5, 6]) {
     roots.set(version, await Deno.makeTempDir());

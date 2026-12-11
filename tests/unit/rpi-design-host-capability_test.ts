@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import {
   hostSatisfiedCapabilities,
   WORKFLOW_ACTION_METADATA,
@@ -55,29 +56,29 @@ function claims(capabilities: readonly string[]): boolean {
   });
 }
 
-Deno.test("rpi.design requires its design tool, not only a model (#436)", () => {
+test("rpi.design requires its design tool, not only a model (#436)", () => {
   assertEquals(design.capabilities, ["model", "paper"]);
 });
 
 for (const harness of ["PI", "CODEX"] as const) {
-  Deno.test(`a ${harness} host without paper does not claim rpi.design (#436)`, () => {
+  test(`a ${harness} host without paper does not claim rpi.design (#436)`, () => {
     const capabilities = workerCapabilities(harness, "model,git,shell");
     assertEquals(capabilities.includes("tool-gateway"), false);
     assertEquals(claims(capabilities), false);
   });
 
-  Deno.test(`a ${harness} host with paper claims rpi.design (#436)`, () => {
+  test(`a ${harness} host with paper claims rpi.design (#436)`, () => {
     assertEquals(claims(workerCapabilities(harness, "model,paper")), true);
   });
 }
 
-Deno.test("a Claude host advertises the tool gateway and claims rpi.design without paper (#436)", () => {
+test("a Claude host advertises the tool gateway and claims rpi.design without paper (#436)", () => {
   const capabilities = workerCapabilities("CLAUDE", "model,git,shell");
   assertEquals(capabilities.includes("tool-gateway"), true);
   assertEquals(claims(capabilities), true);
 });
 
-Deno.test("the tool gateway stands in for paper only, never for a model (#436)", () => {
+test("the tool gateway stands in for paper only, never for a model (#436)", () => {
   assertEquals(claims(["tool-gateway"]), false);
   assertEquals(hostSatisfiedCapabilities(["tool-gateway"]).sort(), [
     "paper",

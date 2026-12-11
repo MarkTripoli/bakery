@@ -1,4 +1,10 @@
-import { assert, assertEquals, assertFalse, assertThrows } from "@std/assert";
+import { test } from "node:test";
+import {
+  assert,
+  assertEquals,
+  assertFalse,
+  assertThrows,
+} from "../helpers/assert.ts";
 import { join } from "node:path";
 import {
   ACP_KNOWN_AGENTS,
@@ -32,7 +38,7 @@ import process from "node:process";
 
 const SLUG_64 = "a".repeat(64);
 
-Deno.test("an agent key is a built-in name or acp: and a lowercase slug of at most 64", () => {
+test("an agent key is a built-in name or acp: and a lowercase slug of at most 64", () => {
   for (
     const valid of [
       "pi",
@@ -66,7 +72,7 @@ Deno.test("an agent key is a built-in name or acp: and a lowercase slug of at mo
   }
 });
 
-Deno.test("agent configs and packages keep built-in harnesses and refuse acp: keys until ACP agents can run jobs", () => {
+test("agent configs and packages keep built-in harnesses and refuse acp: keys until ACP agents can run jobs", () => {
   for (const harness of ["pi", "claude_code", "codex", "mastra"]) {
     assertEquals(
       AgentVersionCreateConfigSchema.parse({ harness }).harness,
@@ -101,7 +107,7 @@ Deno.test("agent configs and packages keep built-in harnesses and refuse acp: ke
   }
 });
 
-Deno.test("each known ACP agent has a fixed argv, a version probe and a supported range", () => {
+test("each known ACP agent has a fixed argv, a version probe and a supported range", () => {
   assertEquals(
     ACP_KNOWN_AGENTS.map((agent) => [
       agent.agentKey,
@@ -133,7 +139,7 @@ Deno.test("each known ACP agent has a fixed argv, a version probe and a supporte
   assertEquals(supportedAgentRange("acp:not-listed"), null);
 });
 
-Deno.test("an ACP agent from the registry is supported at any readable release version", () => {
+test("an ACP agent from the registry is supported at any readable release version", () => {
   assertEquals(agentVersionSupport("acp:not-listed", "9.9.9"), "supported");
   assertEquals(agentVersionSupport("acp:not-listed", "0.1.0"), "supported");
   assertEquals(
@@ -167,7 +173,7 @@ function acpComponent(overrides: Record<string, unknown> = {}) {
   };
 }
 
-Deno.test("the inventory contract accepts an acp: agent entry and refuses a malformed key", () => {
+test("the inventory contract accepts an acp: agent entry and refuses a malformed key", () => {
   assert(
     contractSchemas.WorkerInventoryComponent.safeParse(acpComponent()).success,
   );
@@ -183,7 +189,7 @@ Deno.test("the inventory contract accepts an acp: agent entry and refuses a malf
   );
 });
 
-Deno.test("the inventory stores an acp_known agent with its source, catalog features and supported range", () => {
+test("the inventory stores an acp_known agent with its source, catalog features and supported range", () => {
   assertEquals(
     agentDetectionColumns(
       acpComponent({ featureUsage: true, featureToolGateway: false }),
@@ -263,7 +269,7 @@ function acpDetector(options: {
   };
 }
 
-Deno.test("a known ACP agent found on PATH whose handshake succeeds is reported as acp_known", async () => {
+test("a known ACP agent found on PATH whose handshake succeeds is reported as acp_known", async () => {
   const { detector, handshakes } = acpDetector({
     installed: { gemini: "/usr/local/bin/gemini" },
     answers: {
@@ -307,7 +313,7 @@ Deno.test("a known ACP agent found on PATH whose handshake succeeds is reported 
   assertEquals(agentDetectionColumns(gemini!).support, "supported");
 });
 
-Deno.test("a known ACP agent whose handshake fails is not reported", async () => {
+test("a known ACP agent whose handshake fails is not reported", async () => {
   for (
     const handshake of [
       () => Promise.resolve(false),
@@ -331,7 +337,7 @@ Deno.test("a known ACP agent whose handshake fails is not reported", async () =>
   }
 });
 
-Deno.test("a known ACP agent not on PATH is not probed and not reported", async () => {
+test("a known ACP agent not on PATH is not probed and not reported", async () => {
   const { detector, handshakes, runs } = acpDetector({
     installed: {},
     answers: {},
@@ -343,7 +349,7 @@ Deno.test("a known ACP agent not on PATH is not probed and not reported", async 
   assertEquals(detector.inventoryComponents(), []);
 });
 
-Deno.test("an ACP agent installed after start appears on the next run", async () => {
+test("an ACP agent installed after start appears on the next run", async () => {
   const installed: Record<string, string> = {};
   const { detector } = acpDetector({
     installed,
@@ -362,7 +368,7 @@ Deno.test("an ACP agent installed after start appears on the next run", async ()
   );
 });
 
-Deno.test("only an initialize response with protocol version 1 counts as a handshake", () => {
+test("only an initialize response with protocol version 1 counts as a handshake", () => {
   assertEquals(
     acpInitializeAccepted(
       '{"jsonrpc":"2.0","id":1,"result":{"protocolVersion":1,"agentCapabilities":{}}}',
@@ -385,7 +391,7 @@ Deno.test("only an initialize response with protocol version 1 counts as a hands
   assertEquals(acpInitializeAccepted("starting up"), null);
 });
 
-Deno.test("the initialize request carries every field ACP requires, clientInfo.version included", () => {
+test("the initialize request carries every field ACP requires, clientInfo.version included", () => {
   const request = JSON.parse(acpInitializeRequest());
   assertEquals(request.jsonrpc, "2.0");
   assertEquals(request.method, "initialize");
@@ -413,7 +419,7 @@ function fakeTarget(executable: string, home: string): AgentProbeTarget {
   };
 }
 
-Deno.test("the real handshake speaks initialize over stdio to a fake agent process", async () => {
+test("the real handshake speaks initialize over stdio to a fake agent process", async () => {
   const dir = await Deno.makeTempDir();
   try {
     const answers = await fakeAgent(
@@ -477,7 +483,7 @@ Deno.test("the real handshake speaks initialize over stdio to a fake agent proce
   }
 });
 
-Deno.test("a handshake ends when the agent answers even if a detached child keeps stderr open", async () => {
+test("a handshake ends when the agent answers even if a detached child keeps stderr open", async () => {
   const dir = await Deno.makeTempDir();
   const pidFile = join(dir, "detached.pid");
   try {

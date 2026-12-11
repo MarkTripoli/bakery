@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import {
   AuthProviderError,
   type SignInResult,
@@ -44,7 +45,7 @@ function assertionFails(error: unknown): typeof getPasskeyAssertion {
   return () => Promise.reject(error);
 }
 
-Deno.test("a passkey sign-in posts the assertion and reports signed-in", async () => {
+test("a passkey sign-in posts the assertion and reports signed-in", async () => {
   const { auth, calls, verified } = fakeAuth({ kind: "signed-in" });
   const outcome = await signInWithPasskey({ auth, getAssertion: assertionOk });
   assertEquals(outcome, { kind: "signed-in" });
@@ -52,13 +53,13 @@ Deno.test("a passkey sign-in posts the assertion and reports signed-in", async (
   assertEquals(verified, [ASSERTION]);
 });
 
-Deno.test("a passkey sign-in for a two-factor account hands off to the challenge", async () => {
+test("a passkey sign-in for a two-factor account hands off to the challenge", async () => {
   const { auth } = fakeAuth({ kind: "two-factor-required" });
   const outcome = await signInWithPasskey({ auth, getAssertion: assertionOk });
   assertEquals(outcome, { kind: "two-factor-required" });
 });
 
-Deno.test("a dismissed passkey prompt is canceled and never verifies", async () => {
+test("a dismissed passkey prompt is canceled and never verifies", async () => {
   const { auth, calls } = fakeAuth({ kind: "signed-in" });
   const outcome = await signInWithPasskey({
     auth,
@@ -68,7 +69,7 @@ Deno.test("a dismissed passkey prompt is canceled and never verifies", async () 
   assertEquals(calls, ["generateAuthenticateOptions"]);
 });
 
-Deno.test("an aborted passkey sign-in reads as canceled", async () => {
+test("an aborted passkey sign-in reads as canceled", async () => {
   const { auth } = fakeAuth({ kind: "signed-in" });
   const controller = new AbortController();
   controller.abort();
@@ -79,7 +80,7 @@ Deno.test("an aborted passkey sign-in reads as canceled", async () => {
   assertEquals(outcome, { kind: "failed", reason: "canceled" });
 });
 
-Deno.test("a browser without passkeys reports unsupported", async () => {
+test("a browser without passkeys reports unsupported", async () => {
   const { auth } = fakeAuth({ kind: "signed-in" });
   const outcome = await signInWithPasskey({
     auth,
@@ -88,7 +89,7 @@ Deno.test("a browser without passkeys reports unsupported", async () => {
   assertEquals(outcome, { kind: "failed", reason: "unsupported" });
 });
 
-Deno.test("a rejected assertion reports failed", async () => {
+test("a rejected assertion reports failed", async () => {
   const { auth } = fakeAuth(
     new AuthProviderError("INVALID_CREDENTIALS", {
       status: 401,

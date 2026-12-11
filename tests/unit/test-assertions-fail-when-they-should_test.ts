@@ -10,6 +10,8 @@ import {
   assertLessOrEqual,
   assertMatch,
   assertNotEquals,
+  assertNotMatch,
+  assertNotStrictEquals,
   assertRejects,
   assertStrictEquals,
   assertStringIncludes,
@@ -63,7 +65,9 @@ test("every assertion passes on a true claim", async () => {
   );
   assertNotEquals(new URLSearchParams("a=1"), new URLSearchParams("a=2"));
   assertStrictEquals("a", "a");
+  assertNotStrictEquals({}, {});
   assertMatch("abc", /b/);
+  assertNotMatch("abc", /z/);
   assertStringIncludes("abc", "bc");
   assertAlmostEquals(0.1 + 0.2, 0.3);
   assertEquals(assertThrows(boom, TypeError, "boom").message, "boom happened");
@@ -133,7 +137,9 @@ test("every assertion fails on a false claim", async () => {
     () => assertEquals(new Intl.Locale("en"), new Intl.Locale("fr")),
     () => assertEquals(new WeakMap(), new WeakMap()),
     () => assertStrictEquals({}, {}),
+    () => assertNotStrictEquals("a", "a"),
     () => assertMatch("abc", /z/),
+    () => assertNotMatch("abc", /b/),
     () => assertStringIncludes("abc", "z"),
     () => assertAlmostEquals(1, 1.1),
     () => assertThrows(() => 1),

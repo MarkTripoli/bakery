@@ -1,4 +1,5 @@
-import { assert, assertEquals, assertRejects } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals, assertRejects } from "../helpers/assert.ts";
 import { join } from "node:path";
 import {
   canMove,
@@ -183,7 +184,7 @@ function lossy(
   };
 }
 
-Deno.test("a deployment closes healthy only when the running release reports the exact revision (#43 AC1)", async () => {
+test("a deployment closes healthy only when the running release reports the exact revision (#43 AC1)", async () => {
   const h = await harness();
   const driver = createDeploymentDriver({
     ledger: h.ledger,
@@ -201,7 +202,7 @@ Deno.test("a deployment closes healthy only when the running release reports the
   assertEquals(await h.served(), SHA_A);
 });
 
-Deno.test("a release that does not report the revision is not healthy, and the previous release is restored (#43 AC2)", async () => {
+test("a release that does not report the revision is not healthy, and the previous release is restored (#43 AC2)", async () => {
   // The new release never takes over: the app keeps reporting the old commit.
   const h = await harness({ probe: () => ({ version: SHA_A, state: "ok" }) });
   const driver = createDeploymentDriver({
@@ -220,7 +221,7 @@ Deno.test("a release that does not report the revision is not healthy, and the p
   assertEquals(h.evidence.at(-1)?.observedVersion, SHA_A);
 });
 
-Deno.test("a degraded release is rolled back too; a first release with nothing before it just ends degraded (#43 AC2)", async () => {
+test("a degraded release is rolled back too; a first release with nothing before it just ends degraded (#43 AC2)", async () => {
   const h = await harness({
     probe: (served) => ({ version: served ?? "none", state: "degraded" }),
   });
@@ -242,7 +243,7 @@ Deno.test("a degraded release is rolled back too; a first release with nothing b
   assertEquals(await h.served(), SHA_A);
 });
 
-Deno.test("a lost answer to deploy is unknown, is read back by the same key, and never deploys twice (#43 AC2)", async () => {
+test("a lost answer to deploy is unknown, is read back by the same key, and never deploys twice (#43 AC2)", async () => {
   const h = await harness();
   const adapter = lossy(h.target, h.calls, { deploy: "after" });
   const driver = createDeploymentDriver({ ledger: h.ledger, adapter });
@@ -262,7 +263,7 @@ Deno.test("a lost answer to deploy is unknown, is read back by the same key, and
   assertEquals(await h.served(), SHA_A);
 });
 
-Deno.test("a deploy that never reached the target settles failed and leaves the environment alone (#43 AC2)", async () => {
+test("a deploy that never reached the target settles failed and leaves the environment alone (#43 AC2)", async () => {
   const h = await harness();
   const first = await h.queue(SHA_A);
   await createDeploymentDriver({ ledger: h.ledger, adapter: h.target })
@@ -277,7 +278,7 @@ Deno.test("a deploy that never reached the target settles failed and leaves the 
   assertEquals(await h.served(), SHA_A);
 });
 
-Deno.test("a lost answer to rollback stays unknown until a read says the previous release serves (#43 AC2)", async () => {
+test("a lost answer to rollback stays unknown until a read says the previous release serves (#43 AC2)", async () => {
   const h = await harness({
     probe: (served) => ({
       version: served === SHA_B ? SHA_A : (served ?? "none"),
@@ -300,7 +301,7 @@ Deno.test("a lost answer to rollback stays unknown until a read says the previou
   assertEquals(await h.served(), SHA_A);
 });
 
-Deno.test("a lost answer to rollback that settles failed marks the going-back as failed, and a failed deploy does not (#63)", async () => {
+test("a lost answer to rollback that settles failed marks the going-back as failed, and a failed deploy does not (#63)", async () => {
   const h = await harness({
     probe: (served) => ({
       version: served === SHA_B ? SHA_A : (served ?? "none"),
@@ -333,7 +334,7 @@ Deno.test("a lost answer to rollback that settles failed marks the going-back as
   assertEquals(failed.deployment.rollbackFailed, false);
 });
 
-Deno.test("a changed artifact, a missing build and a tampered release never reach the environment (#43 AC3)", async () => {
+test("a changed artifact, a missing build and a tampered release never reach the environment (#43 AC3)", async () => {
   // The build produces other bytes than the digest the deployment was verified with.
   const changed = await harness({
     builds: (sha) => encoder.encode(`tampered ${sha}`),
@@ -380,7 +381,7 @@ Deno.test("a changed artifact, a missing build and a tampered release never reac
   assertEquals(await staged.served(), null);
 });
 
-Deno.test("the same effect key answers with the first call, and nothing from outside the target is reachable (#43 AC3)", async () => {
+test("the same effect key answers with the first call, and nothing from outside the target is reachable (#43 AC3)", async () => {
   const h = await harness();
   const prepared = await h.target.prepare({
     repositoryId: REPOSITORY,
@@ -426,7 +427,7 @@ Deno.test("the same effect key answers with the first call, and nothing from out
   assertEquals(unknownEffect.deploymentId, null);
 });
 
-Deno.test("a deploy step and a health step drive one record apart, under the step's own effect key (#43)", async () => {
+test("a deploy step and a health step drive one record apart, under the step's own effect key (#43)", async () => {
   const h = await harness();
   const driver = createDeploymentDriver({
     ledger: h.ledger,
@@ -476,7 +477,7 @@ Deno.test("a deploy step and a health step drive one record apart, under the ste
   );
 });
 
-Deno.test("a deploy step whose answer is lost settles under the step's key, and a failed health rolls back under it (#43 AC2)", async () => {
+test("a deploy step whose answer is lost settles under the step's key, and a failed health rolls back under it (#43 AC2)", async () => {
   const h = await harness({
     probe: (served) => ({
       version: served === SHA_B ? SHA_A : (served ?? "none"),
@@ -516,7 +517,7 @@ Deno.test("a deploy step whose answer is lost settles under the step's key, and 
   assertEquals(h.calls.deploy, 1);
 });
 
-Deno.test("a deployment whose digest is not sha256:<64 hex> fails before anything is prepared (#43 AC3)", async () => {
+test("a deployment whose digest is not sha256:<64 hex> fails before anything is prepared (#43 AC3)", async () => {
   const h = await harness();
   const driver = createDeploymentDriver({
     ledger: h.ledger,

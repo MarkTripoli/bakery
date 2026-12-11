@@ -1,4 +1,5 @@
-import { assert, assertStringIncludes } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertStringIncludes } from "../helpers/assert.ts";
 import { spawnSync } from "node:child_process";
 import process from "node:process";
 import { fileURLToPath } from "node:url";
@@ -17,19 +18,19 @@ function fixture(name: string): string {
   return fileURLToPath(new URL(`./fixtures/${name}`, import.meta.url));
 }
 
-Deno.test("a node test child runs its tests", () => {
+test("a node test child runs its tests", () => {
   const passed = run(nodeTestArgs(fixture("node-child-passes.fixture.ts")));
   assert(passed.status === 0, passed.stderr);
   assertStringIncludes(passed.stdout, "CHILD_TEST_RAN");
 });
 
-Deno.test("a node test child exits non-zero when its test fails", () => {
+test("a node test child exits non-zero when its test fails", () => {
   const failed = run(nodeTestArgs(fixture("node-child-fails.fixture.ts")));
   assert(failed.status !== 0, failed.stdout);
   assertStringIncludes(failed.stdout, "CHILD_TEST_FAILED");
 });
 
-Deno.test("a node eval child takes typed source from outside the repository", () => {
+test("a node eval child takes typed source from outside the repository", () => {
   const printed = spawnSync(
     "node",
     nodeEvalArgs(

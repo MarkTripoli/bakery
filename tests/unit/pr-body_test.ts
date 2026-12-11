@@ -1,4 +1,5 @@
-import { assert, assertEquals, assertThrows } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals, assertThrows } from "../helpers/assert.ts";
 import {
   buildPrBody,
   carryVerification,
@@ -30,7 +31,7 @@ const differing = (a: string, b: string): number => {
     Math.abs(left.length - right.length);
 };
 
-Deno.test("the example spec renders a body the real validator accepts", () => {
+test("the example spec renders a body the real validator accepts", () => {
   const built = buildPrBody(exampleSpec);
   assertEquals(built.errors, []);
   // Only the three open boxes are pending: ui is marked N/A in the example.
@@ -38,7 +39,7 @@ Deno.test("the example spec renders a body the real validator accepts", () => {
   assert(built.body.includes("Closes #123"));
 });
 
-Deno.test("a fully signed-off body passes with no errors at all", () => {
+test("a fully signed-off body passes with no errors at all", () => {
   let body = buildPrBody(exampleSpec).body;
   for (const item of items) {
     if (item === "ui") continue;
@@ -51,7 +52,7 @@ Deno.test("a fully signed-off body passes with no errors at all", () => {
   assertEquals(validateDescription("pr", body), []);
 });
 
-Deno.test("each limit the validator enforces is reported by the build", () => {
+test("each limit the validator enforces is reported by the build", () => {
   const long = Array.from({ length: 45 }, (_, i) => `word${i}`).join(" ");
   const cases: [Partial<PrBodySpec>, RegExp][] = [
     [{ purpose: long }, /purpose prose must be at most 40 words/],
@@ -73,7 +74,7 @@ Deno.test("each limit the validator enforces is reported by the build", () => {
   }
 });
 
-Deno.test("shape errors name the field to fix", () => {
+test("shape errors name the field to fix", () => {
   assertEquals(specErrors(exampleSpec), []);
   const broken = specErrors({
     ticket: 0,
@@ -98,7 +99,7 @@ Deno.test("shape errors name the field to fix", () => {
   assertEquals(buildPrBody({ ticket: 0 }).body, "");
 });
 
-Deno.test("five images are refused before any body is built", () => {
+test("five images are refused before any body is built", () => {
   const images = Array.from({ length: 5 }, (_, i) => ({
     alt: `state ${i}`,
     url: `https://example.test/${i}.png`,
@@ -107,7 +108,7 @@ Deno.test("five images are refused before any body is built", () => {
   assert(errors.some((error) => error.includes("at most four")));
 });
 
-Deno.test("evidence with only images does not print a stray None", () => {
+test("evidence with only images does not print a stray None", () => {
   const image = {
     alt: "work list, desktop",
     url: "https://example.test/a.png",
@@ -119,13 +120,13 @@ Deno.test("evidence with only images does not print a stray None", () => {
   assert(!section.includes("None"));
 });
 
-Deno.test("closes:false writes Refs so a slice cannot close the issue", () => {
+test("closes:false writes Refs so a slice cannot close the issue", () => {
   const { body } = buildPrBody(spec({ closes: false }));
   assert(body.includes("Refs #123"));
   assert(!/closes/i.test(body));
 });
 
-Deno.test("verify edits exactly one line and no other", () => {
+test("verify edits exactly one line and no other", () => {
   const body = buildPrBody(exampleSpec).body;
   const ticked = setVerification(body, "backend", {
     state: "tick",
@@ -147,7 +148,7 @@ Deno.test("verify edits exactly one line and no other", () => {
   );
 });
 
-Deno.test("verify refuses an empty claim, a bad sha and a not-yet N/A", () => {
+test("verify refuses an empty claim, a bad sha and a not-yet N/A", () => {
   const body = buildPrBody(exampleSpec).body;
   assertThrows(() =>
     setVerification(body, "tests", {
@@ -164,7 +165,7 @@ Deno.test("verify refuses an empty claim, a bad sha and a not-yet N/A", () => {
   );
 });
 
-Deno.test("verify fails loudly when the checklist line is missing or doubled", () => {
+test("verify fails loudly when the checklist line is missing or doubled", () => {
   const body = buildPrBody(exampleSpec).body;
   const doubled = body.replace(
     "- [ ] Tests cover",
@@ -176,7 +177,7 @@ Deno.test("verify fails loudly when the checklist line is missing or doubled", (
   );
 });
 
-Deno.test("re-publishing keeps sign-offs and refreshes open boxes", () => {
+test("re-publishing keeps sign-offs and refreshes open boxes", () => {
   const first = buildPrBody(spec({ notApplicable: {} })).body;
   const live = setVerification(first, "ui", {
     state: "tick",
@@ -198,7 +199,7 @@ Deno.test("re-publishing keeps sign-offs and refreshes open boxes", () => {
   assertEquals(carryVerification(na, na, "f".repeat(40)), na);
 });
 
-Deno.test("a lone dash after a switch is the stdin marker, not its value", () => {
+test("a lone dash after a switch is the stdin marker, not its value", () => {
   const parsed = parseArgs(["backend", "--reset", "-"]);
   assertEquals(parsed.positional, ["backend", "-"]);
   assertEquals(parsed.options.get("reset"), "true");
@@ -217,7 +218,7 @@ Deno.test("a lone dash after a switch is the stdin marker, not its value", () =>
   assertEquals(tick.options.get("pr"), "7");
 });
 
-Deno.test("CRLF bodies keep their line endings through a verify edit", () => {
+test("CRLF bodies keep their line endings through a verify edit", () => {
   const body = buildPrBody(exampleSpec).body.replace(/\n/g, "\r\n");
   const ticked = setVerification(body, "backend", {
     state: "tick",
@@ -270,7 +271,7 @@ const overlongPurpose = Array.from({ length: 45 }, (_, n) => "word" + n)
   .join(" ");
 
 for (const args of [["--pr", "123"], ["--create", "--title", "t"]]) {
-  Deno.test(`publish ${args[0]} refuses a body with a format error and calls gh zero times`, async () => {
+  test(`publish ${args[0]} refuses a body with a format error and calls gh zero times`, async () => {
     const result = await publishWithFakeGh(
       spec({ purpose: overlongPurpose }),
       ...args,
@@ -284,7 +285,7 @@ for (const args of [["--pr", "123"], ["--create", "--title", "t"]]) {
   });
 }
 
-Deno.test("createPrArgs opens a ready PR unless a draft is asked for", () => {
+test("createPrArgs opens a ready PR unless a draft is asked for", () => {
   assertEquals(createPrArgs("t", false), [
     "pr",
     "create",
@@ -304,7 +305,7 @@ Deno.test("createPrArgs opens a ready PR unless a draft is asked for", () => {
   ]);
 });
 
-Deno.test("--draft is a switch: first, in the middle or last, and --title keeps its value", () => {
+test("--draft is a switch: first, in the middle or last, and --title keeps its value", () => {
   for (
     const tail of [
       ["--create", "--title", "t", "--draft"],
@@ -322,7 +323,7 @@ Deno.test("--draft is a switch: first, in the middle or last, and --title keeps 
   );
 });
 
-Deno.test("re-publishing refuses a carried line that is a format error, and drops a tick the branch has moved past", () => {
+test("re-publishing refuses a carried line that is a format error, and drops a tick the branch has moved past", () => {
   const rendered = buildPrBody(spec({ notApplicable: {} })).body;
   const head = "a".repeat(40);
   const live = rendered.replace(

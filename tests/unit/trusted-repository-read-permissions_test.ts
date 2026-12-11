@@ -1,10 +1,11 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import {
   canonicalJson,
   sha256Hex,
 } from "../../apps/server/src/platform/canonical-json.ts";
 
-Deno.test("the repository read-permission helper runs with the one variable run-main grants it", async () => {
+test("the repository read-permission helper runs with the one variable run-main grants it", async () => {
   const mapping = {
     organizationId: crypto.randomUUID(),
     applicationId: crypto.randomUUID(),

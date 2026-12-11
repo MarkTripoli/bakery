@@ -1,4 +1,5 @@
-import { assert, assertEquals, assertRejects } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals, assertRejects } from "../helpers/assert.ts";
 import { join } from "node:path";
 import {
   CHECKSUMS_FILE,
@@ -56,7 +57,7 @@ const baseInput = (directory: string) => ({
   references: { skillFiles: 12, blobs: 3 },
 });
 
-Deno.test("the registry names every store once, each required one with a file", () => {
+test("the registry names every store once, each required one with a file", () => {
   const ids = STORES.map((store) => store.id);
   assertEquals(new Set(ids).size, ids.length);
   const files = STORES.flatMap((store) => store.file ? [store.file] : []);
@@ -88,7 +89,7 @@ Deno.test("the registry names every store once, each required one with a file", 
   ) assert(ids.includes(id), id);
 });
 
-Deno.test("a complete set gets a manifest and checksums, and verifies", async () => {
+test("a complete set gets a manifest and checksums, and verifies", async () => {
   const directory = await makeSet();
   try {
     const manifest = await writeBackupManifest(baseInput(directory));
@@ -129,7 +130,7 @@ Deno.test("a complete set gets a manifest and checksums, and verifies", async ()
   }
 });
 
-Deno.test("the plaintext manifest holds no secret and no object key", async () => {
+test("the plaintext manifest holds no secret and no object key", async () => {
   const directory = await makeSet();
   try {
     await writeBackupManifest(baseInput(directory));
@@ -152,7 +153,7 @@ Deno.test("the plaintext manifest holds no secret and no object key", async () =
   }
 });
 
-Deno.test("a missing required store makes the set incomplete and writes no manifest", async () => {
+test("a missing required store makes the set incomplete and writes no manifest", async () => {
   const directory = await makeSet(["redis.rdb.age"]);
   try {
     const error = await assertRejects(
@@ -175,7 +176,7 @@ Deno.test("a missing required store makes the set incomplete and writes no manif
   }
 });
 
-Deno.test("an empty file, a reported failure and a bad key each name their store", async () => {
+test("an empty file, a reported failure and a bad key each name their store", async () => {
   const directory = await makeSet();
   try {
     await writeFile(join(directory, "inngest.dump.age"), "");
@@ -201,7 +202,7 @@ Deno.test("an empty file, a reported failure and a bad key each name their store
   }
 });
 
-Deno.test("no configured secrets key is an explicit exclusion, an invalid key id is a failure", async () => {
+test("no configured secrets key is an explicit exclusion, an invalid key id is a failure", async () => {
   const directory = await makeSet();
   try {
     const manifest = await writeBackupManifest({
@@ -229,7 +230,7 @@ Deno.test("no configured secrets key is an explicit exclusion, an invalid key id
   }
 });
 
-Deno.test("verifying names a changed file, a short file, a missing file and an unlisted file", async () => {
+test("verifying names a changed file, a short file, a missing file and an unlisted file", async () => {
   const directory = await makeSet();
   try {
     await writeBackupManifest(baseInput(directory));
@@ -262,7 +263,7 @@ Deno.test("verifying names a changed file, a short file, a missing file and an u
   }
 });
 
-Deno.test("a tampered manifest, a bad format and missing checksums are incomplete", async () => {
+test("a tampered manifest, a bad format and missing checksums are incomplete", async () => {
   const directory = await makeSet();
   try {
     await writeBackupManifest(baseInput(directory));
@@ -324,7 +325,7 @@ Deno.test("a tampered manifest, a bad format and missing checksums are incomplet
   }
 });
 
-Deno.test("a set from before manifests is legacy and never complete", async () => {
+test("a set from before manifests is legacy and never complete", async () => {
   const directory = await makeSet();
   try {
     const result = await verifyBackupDirectory(directory);
@@ -342,7 +343,7 @@ Deno.test("a set from before manifests is legacy and never complete", async () =
   }
 });
 
-Deno.test("the key fingerprint is domain-separated, stable and changes with the key", async () => {
+test("the key fingerprint is domain-separated, stable and changes with the key", async () => {
   const key = new TextEncoder().encode(KEY_BYTES);
   const fingerprint = keyFingerprint(key);
   // 16 hex characters of SHA-256(domain || key): first 64 bits.
@@ -373,7 +374,7 @@ Deno.test("the key fingerprint is domain-separated, stable and changes with the 
   assert(plain !== fingerprint);
 });
 
-Deno.test("the manifest records the key id and fingerprint and no key bytes", async () => {
+test("the manifest records the key id and fingerprint and no key bytes", async () => {
   const directory = await makeSet();
   try {
     const manifest = await writeBackupManifest(baseInput(directory));
@@ -411,7 +412,7 @@ Deno.test("the manifest records the key id and fingerprint and no key bytes", as
   }
 });
 
-Deno.test("a key file is checked against the recorded fingerprint, and read only for that", async () => {
+test("a key file is checked against the recorded fingerprint, and read only for that", async () => {
   const directory = await makeSet();
   try {
     await writeBackupManifest(baseInput(directory));
@@ -451,7 +452,7 @@ Deno.test("a key file is checked against the recorded fingerprint, and read only
   }
 });
 
-Deno.test("a set that declares itself incomplete is refused first, and no flag excuses it", async () => {
+test("a set that declares itself incomplete is refused first, and no flag excuses it", async () => {
   const directory = await makeSet();
   try {
     // backup.sh writes this marker (and no manifest) when it cannot build one.
@@ -520,7 +521,7 @@ async function rewriteManifest(
   await writeChecksums(directory);
 }
 
-Deno.test("a database cutoff is recorded with its census, verified, and reported back", async () => {
+test("a database cutoff is recorded with its census, verified, and reported back", async () => {
   const directory = await makeSet();
   try {
     const manifest = await writeBackupManifest({
@@ -551,7 +552,7 @@ Deno.test("a database cutoff is recorded with its census, verified, and reported
   }
 });
 
-Deno.test("a host-clock cutoff is weaker: complete as a set, refused when a database cutoff is required", async () => {
+test("a host-clock cutoff is weaker: complete as a set, refused when a database cutoff is required", async () => {
   const directory = await makeSet();
   try {
     await writeBackupManifest(baseInput(directory));
@@ -570,7 +571,7 @@ Deno.test("a host-clock cutoff is weaker: complete as a set, refused when a data
   }
 });
 
-Deno.test("a format 2 manifest without a valid cutoff is invalid", async () => {
+test("a format 2 manifest without a valid cutoff is invalid", async () => {
   const directory = await makeSet();
   try {
     await writeBackupManifest({
@@ -621,7 +622,7 @@ Deno.test("a format 2 manifest without a valid cutoff is invalid", async () => {
   }
 });
 
-Deno.test("a format 1 manifest is still readable, reported without a cutoff, and refused when one is required", async () => {
+test("a format 1 manifest is still readable, reported without a cutoff, and refused when one is required", async () => {
   const directory = await makeSet();
   try {
     await writeBackupManifest(baseInput(directory));

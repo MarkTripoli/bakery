@@ -1,9 +1,10 @@
+import { test } from "node:test";
 import {
   assert,
   assertEquals,
   assertRejects,
   assertStringIncludes,
-} from "@std/assert";
+} from "../helpers/assert.ts";
 import {
   assetName,
   downloadJobLog,
@@ -499,7 +500,7 @@ const forgeEntryCrc = (
   return forged;
 };
 
-Deno.test("Release evidence binds identity and rejects unsafe declarations", async () => {
+test("Release evidence binds identity and rejects unsafe declarations", async () => {
   assertEquals(
     assetName("123", "2", "fast-unit"),
     "evidence-123-2-fast-unit.zip",
@@ -522,7 +523,7 @@ Deno.test("Release evidence binds identity and rejects unsafe declarations", asy
   );
 });
 
-Deno.test("archive bounds reject duplicate, oversized, and unsafe entries", async () => {
+test("archive bounds reject duplicate, oversized, and unsafe entries", async () => {
   await assertRejects(() =>
     Promise.resolve().then(() =>
       validateArchiveEntries([
@@ -547,7 +548,7 @@ Deno.test("archive bounds reject duplicate, oversized, and unsafe entries", asyn
   );
   assertEquals(MAX_ARCHIVE_BYTES, 64 * 1024 * 1024);
 });
-Deno.test("bounded lane logs preserve exact identity and digest", async () => {
+test("bounded lane logs preserve exact identity and digest", async () => {
   const archive = new Uint8Array([1, 2, 3, 4]);
   const log = frameGithubJobLog(await encodeLaneLog(manifest, archive));
   assert(log.startsWith(
@@ -588,7 +589,7 @@ Deno.test("bounded lane logs preserve exact identity and digest", async () => {
   );
 });
 
-Deno.test("lane logs bound each decoded chunk and cumulative archive bytes", async () => {
+test("lane logs bound each decoded chunk and cumulative archive bytes", async () => {
   const oversizedChunk = new Uint8Array(MAX_LOG_CHUNK_BYTES + 1).fill(1);
   const oversizedDigest = await sha256Hex(oversizedChunk);
   const oversizedLog = frameGithubJobLog([
@@ -651,7 +652,7 @@ Deno.test("lane logs bound each decoded chunk and cumulative archive bytes", asy
   assertEquals(maxReconstructed.archive.at(-1), 3);
 });
 
-Deno.test(
+test(
   "direct rerun publication reuses matching prior asset and evaluates evidence",
   async () => {
     const root = await mkdtemp(join(tmpdir(), "bakery-release-evidence-"));
@@ -781,7 +782,7 @@ Deno.test(
   },
 );
 
-Deno.test(
+test(
   "rerun publication ignores a failed prior job asset for a new successful job",
   async () => {
     const root = await mkdtemp(join(tmpdir(), "bakery-release-evidence-"));
@@ -929,7 +930,7 @@ Deno.test(
   },
 );
 
-Deno.test(
+test(
   "immutable publication rejects mismatched existing asset without overwrite",
   async () => {
     const root = await mkdtemp(join(tmpdir(), "bakery-release-evidence-"));
@@ -978,7 +979,7 @@ Deno.test(
   },
 );
 
-Deno.test(
+test(
   "rerun lane-log validation rejects future and invalid attempts",
   async () => {
     const archive = new Uint8Array([1, 2, 3]);
@@ -1045,7 +1046,7 @@ Deno.test(
     }
   },
 );
-Deno.test("trusted verdict preserves identity on acquisition failure", async () => {
+test("trusted verdict preserves identity on acquisition failure", async () => {
   const root = await mkdtemp(join(tmpdir(), "bakery-release-evidence-"));
   const policyPath = `${root}/required-checks.json`;
   const outputPath = `${root}/github-output`;
@@ -1093,7 +1094,7 @@ Deno.test("trusted verdict preserves identity on acquisition failure", async () 
   }
 });
 
-Deno.test(
+test(
   "verifyRunLanesOutput rejects a cross-lane replacement after a connected failure",
   async () => {
     const root = await mkdtemp(join(tmpdir(), "bakery-release-evidence-"));
@@ -1215,7 +1216,7 @@ Deno.test(
   },
 );
 
-Deno.test(
+test(
   "verifyRunLanesOutput rejects duplicate policy destinations before committing",
   async () => {
     const root = await mkdtemp(join(tmpdir(), "bakery-release-evidence-"));
@@ -1357,7 +1358,7 @@ Deno.test(
   },
 );
 
-Deno.test(
+test(
   "run lanes reject artifact destinations absent from policy",
   async () => {
     const root = await mkdtemp(join(tmpdir(), "bakery-release-evidence-"));
@@ -1395,7 +1396,7 @@ Deno.test(
   },
 );
 
-Deno.test(
+test(
   "run lanes reject nested cross-lane destinations before committing",
   async () => {
     const root = await mkdtemp(join(tmpdir(), "bakery-release-evidence-"));
@@ -1453,7 +1454,7 @@ Deno.test(
   },
 );
 
-Deno.test("ZIP directory entries are counted before metadata buffering", async () => {
+test("ZIP directory entries are counted before metadata buffering", async () => {
   const archive = await zipFixture(manifest, { directoryCount: MAX_FILES });
   const root = await mkdtemp(join(tmpdir(), "bakery-release-evidence-"));
   try {
@@ -1477,7 +1478,7 @@ Deno.test("ZIP directory entries are counted before metadata buffering", async (
     await rm(root, { recursive: true });
   }
 });
-Deno.test("an unzip that ignores SIGTERM is still stopped when the listing breaks a limit", async () => {
+test("an unzip that ignores SIGTERM is still stopped when the listing breaks a limit", async () => {
   const archive = await zipFixture(manifest, { directoryCount: 1 });
   const root = await mkdtemp(join(tmpdir(), "bakery-release-evidence-"));
   const bin = `${root}/bin`;
@@ -1526,7 +1527,7 @@ Deno.test("an unzip that ignores SIGTERM is still stopped when the listing break
   }
 });
 
-Deno.test("verbose ZIP metadata is bounded before type inspection", async () => {
+test("verbose ZIP metadata is bounded before type inspection", async () => {
   const archive = await zipFixture(manifest, {
     directoryCount: 500,
     directoryNameLength: 240,
@@ -1553,7 +1554,7 @@ Deno.test("verbose ZIP metadata is bounded before type inspection", async () => 
   }
 });
 
-Deno.test(
+test(
   "candidate archives reject wildcard members before unzip can deadlock",
   async () => {
     const wildcard = "candidate-artifacts/*";
@@ -1621,7 +1622,7 @@ Deno.test(
   },
 );
 
-Deno.test("GitHub transport rejects untrusted request origins", async () => {
+test("GitHub transport rejects untrusted request origins", async () => {
   assertEquals(
     githubRequestUrl("owner/repo", "/releases/7/assets"),
     "https://api.github.com/repos/owner/repo/releases/7/assets",
@@ -1648,7 +1649,7 @@ Deno.test("GitHub transport rejects untrusted request origins", async () => {
   );
 });
 
-Deno.test(
+test(
   "GitHub job-log redirects allow the Azure host family and reject near matches",
   async () => {
     for (const shard of ["6", "17", "18"]) {
@@ -1678,7 +1679,7 @@ Deno.test(
   },
 );
 
-Deno.test("job-log redirects omit credentials and preserve body bounds", async () => {
+test("job-log redirects omit credentials and preserve body bounds", async () => {
   const location =
     "https://productionresultssa17.blob.core.windows.net/actions/log?sig=redacted";
   const originalFetch = globalThis.fetch;
@@ -1722,7 +1723,7 @@ Deno.test("job-log redirects omit credentials and preserve body bounds", async (
   }
 });
 
-Deno.test(
+test(
   "production GitHub job-log flow separates API acquisition from Azure download",
   async () => {
     const location =
@@ -1774,7 +1775,7 @@ Deno.test(
   },
 );
 
-Deno.test("asset lookup follows pagination and release creation retries a tag race", async () => {
+test("asset lookup follows pagination and release creation retries a tag race", async () => {
   const calls: string[] = [];
   let tagLookups = 0;
   const api = {
@@ -1822,7 +1823,7 @@ Deno.test("asset lookup follows pagination and release creation retries a tag ra
   );
 });
 
-Deno.test("publication asset lookup keeps its pagination ceiling", async () => {
+test("publication asset lookup keeps its pagination ceiling", async () => {
   const api = {
     request: (path: string): Promise<Response> => {
       const page = Number(
@@ -1847,7 +1848,7 @@ Deno.test("publication asset lookup keeps its pagination ceiling", async () => {
   );
 });
 
-Deno.test("failed upload removes the partial Release asset", async () => {
+test("failed upload removes the partial Release asset", async () => {
   const state: FakeState = {
     release: true,
     assets: [],
@@ -1863,7 +1864,7 @@ Deno.test("failed upload removes the partial Release asset", async () => {
   assertEquals(state.assets, []);
 });
 
-Deno.test("ZIP symlinks are rejected before extraction and oversized streams are bounded", async () => {
+test("ZIP symlinks are rejected before extraction and oversized streams are bounded", async () => {
   const symlinkArchive = await zipFixture(manifest, { symlink: true });
   const symlinkApi = {
     request: (): Promise<Response> =>
@@ -1908,7 +1909,7 @@ Deno.test("ZIP symlinks are rejected before extraction and oversized streams are
   }
 });
 
-Deno.test("forged central-directory sizes are rejected before extraction writes", async () => {
+test("forged central-directory sizes are rejected before extraction writes", async () => {
   const archive = forgeCentralDirectorySize(
     await zipFixture(manifest),
     "evidence/fast-unit.txt",
@@ -1936,7 +1937,7 @@ Deno.test("forged central-directory sizes are rejected before extraction writes"
   }
 });
 
-Deno.test("retention prunes old inactive assets and protects active runs", async () => {
+test("retention prunes old inactive assets and protects active runs", async () => {
   const now = Date.parse("2026-10-01T00:00:00Z");
   let assets = [
     {
@@ -2004,7 +2005,7 @@ Deno.test("retention prunes old inactive assets and protects active runs", async
   assertEquals(assets.map((asset) => asset.id), [22, 33]);
 });
 
-Deno.test(
+test(
   "retention continues past a fresh endpoint after protecting an old active asset",
   async () => {
     const now = Date.parse("2026-10-01T00:00:00Z");
@@ -2089,7 +2090,7 @@ Deno.test(
   },
 );
 
-Deno.test(
+test(
   "retention continues past a fresh endpoint to reach an expired inactive middle asset",
   async () => {
     const now = Date.parse("2026-10-01T00:00:00Z");
@@ -2159,7 +2160,7 @@ Deno.test(
   },
 );
 
-Deno.test(
+test(
   "retention converges a platform-max inventory under its request budget",
   async () => {
     const now = Date.parse("2026-10-01T00:00:00Z");
@@ -2327,7 +2328,7 @@ const paginatedRetentionApi = (
   },
 });
 
-Deno.test(
+test(
   "retention preserves active assets in a platform-max mixed inventory",
   async () => {
     const now = Date.parse("2026-10-01T00:00:00Z");
@@ -2384,7 +2385,7 @@ Deno.test(
     assert(calls - callsBeforeNoOp < MAX_RETENTION_API_REQUESTS);
   },
 );
-Deno.test(
+test(
   "retention reaches inactive middle assets between active endpoint runs",
   async () => {
     const now = Date.parse("2026-10-01T00:00:00Z");
@@ -2436,7 +2437,7 @@ Deno.test(
   },
 );
 
-Deno.test(
+test(
   "retention covers every active status filter and paginates the index",
   async () => {
     const now = Date.parse("2026-10-01T00:00:00Z");
@@ -2497,7 +2498,7 @@ Deno.test(
   },
 );
 
-Deno.test(
+test(
   "retention preserves 1,000 active assets within the request ceiling",
   async () => {
     const now = Date.parse("2026-10-01T00:00:00Z");
@@ -2526,7 +2527,7 @@ Deno.test(
   },
 );
 
-Deno.test(
+test(
   "retention marks a truncated active index as an unclassified lower bound",
   async () => {
     const now = Date.parse("2026-10-01T00:00:00Z");
@@ -2563,7 +2564,7 @@ Deno.test(
   },
 );
 
-Deno.test(
+test(
   "retention rechecks a candidate that becomes active before deletion",
   async () => {
     const now = Date.parse("2026-10-01T00:00:00Z");

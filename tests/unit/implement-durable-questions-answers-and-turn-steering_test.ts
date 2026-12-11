@@ -1,4 +1,5 @@
-import { assert, assertEquals, assertThrows } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals, assertThrows } from "../helpers/assert.ts";
 import {
   adapterSupportsControl,
   adapterSupportsSteering,
@@ -24,14 +25,14 @@ const attempt = {
   sessionCurrent: true,
 };
 
-Deno.test("cancel is allowed with no advertised capabilities", () => {
+test("cancel is allowed with no advertised capabilities", () => {
   assertEquals(adapterSupportsControl("cancel", []), true);
   for (const action of ["pause", "resume", "interrupt"] as const) {
     assertEquals(adapterSupportsControl(action, []), false);
   }
 });
 
-Deno.test("pause and interrupt need steer or interrupt, resume needs follow_up or resume", () => {
+test("pause and interrupt need steer or interrupt, resume needs follow_up or resume", () => {
   assertEquals(adapterSupportsControl("pause", ["steer"]), true);
   assertEquals(adapterSupportsControl("interrupt", ["interrupt"]), true);
   assertEquals(adapterSupportsControl("pause", ["follow_up"]), false);
@@ -40,13 +41,13 @@ Deno.test("pause and interrupt need steer or interrupt, resume needs follow_up o
   assertEquals(adapterSupportsControl("resume", ["steer", "stream"]), false);
 });
 
-Deno.test("steering modes map to the matching advertised capability", () => {
+test("steering modes map to the matching advertised capability", () => {
   assertEquals(adapterSupportsSteering("steer", ["steer"]), true);
   assertEquals(adapterSupportsSteering("follow_up", ["steer"]), false);
   assertEquals(adapterSupportsSteering("follow_up", ["follow_up"]), true);
 });
 
-Deno.test("stored adapter capabilities normalize defensively", () => {
+test("stored adapter capabilities normalize defensively", () => {
   assertEquals(readAdapterCapabilities(null), []);
   assertEquals(readAdapterCapabilities({ steer: true }), []);
   assertEquals(readAdapterCapabilities(["steer", 7, "stream"]), [
@@ -55,7 +56,7 @@ Deno.test("stored adapter capabilities normalize defensively", () => {
   ]);
 });
 
-Deno.test("capability snapshot reports unsupported instead of allowed without the adapter", () => {
+test("capability snapshot reports unsupported instead of allowed without the adapter", () => {
   const unsupported = evaluateRunControlCapabilities("run", "running", {
     ...attempt,
     adapterCapabilities: [],
@@ -91,7 +92,7 @@ Deno.test("capability snapshot reports unsupported instead of allowed without th
   assertEquals(fenced.actions[0].reason, "authority_unavailable");
 });
 
-Deno.test("worker adapter capabilities default empty and reject unknown names", () => {
+test("worker adapter capabilities default empty and reject unknown names", () => {
   assertEquals(parseAdapterCapabilities(undefined), []);
   assertEquals(parseAdapterCapabilities("  "), []);
   assertEquals(parseAdapterCapabilities("steer, follow_up,steer"), [
@@ -105,7 +106,7 @@ Deno.test("worker adapter capabilities default empty and reject unknown names", 
   );
 });
 
-Deno.test("question effect accepts options, audience and expiry and rejects unknown fields", () => {
+test("question effect accepts options, audience and expiry and rejects unknown fields", () => {
   const parsed = CoordinatorEffectSchema.safeParse({
     type: "question",
     prompt: "Ship it?",
@@ -133,7 +134,7 @@ Deno.test("question effect accepts options, audience and expiry and rejects unkn
   );
 });
 
-Deno.test("scripted coordinator returns question effects from a script file", async () => {
+test("scripted coordinator returns question effects from a script file", async () => {
   const directory = await Deno.makeTempDir({
     dir: process.env.TMPDIR ?? undefined,
   });

@@ -1,4 +1,5 @@
-import { assertEquals, assertRejects } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals, assertRejects } from "../helpers/assert.ts";
 import { StandardError } from "../../packages/contracts/src/http.ts";
 import { createGitHubBranchLister } from "../../apps/server/src/modules/integrations/providers/github/branch-list.ts";
 
@@ -11,7 +12,7 @@ function answering(body: unknown, requests: Request[] = []): typeof fetch {
   };
 }
 
-Deno.test("the branch search asks GitHub's GraphQL API with the installation token and returns each branch with its newest commit date", async () => {
+test("the branch search asks GitHub's GraphQL API with the installation token and returns each branch with its newest commit date", async () => {
   const requests: Request[] = [];
   const lister = createGitHubBranchLister(answering({
     data: {
@@ -50,7 +51,7 @@ Deno.test("the branch search asks GitHub's GraphQL API with the installation tok
   });
 });
 
-Deno.test("an empty search text is sent as no search and an unreadable repository lists nothing", async () => {
+test("an empty search text is sent as no search and an unreadable repository lists nothing", async () => {
   const requests: Request[] = [];
   const lister = createGitHubBranchLister(
     answering({ data: { repository: null } }, requests),
@@ -66,7 +67,7 @@ Deno.test("an empty search text is sent as no search and an unreadable repositor
   assertEquals((await requests[0].json()).variables.query, null);
 });
 
-Deno.test("an answer that is not the expected shape is a dependency outage", async () => {
+test("an answer that is not the expected shape is a dependency outage", async () => {
   const lister = createGitHubBranchLister(answering({ errors: [{}] }));
   const error = await assertRejects(
     () =>

@@ -1,4 +1,5 @@
-import { assertEquals, assertThrows } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals, assertThrows } from "../helpers/assert.ts";
 import { ActionRegistry } from "../../packages/contracts/src/action-registry.ts";
 import { createApiRouter } from "../../packages/contracts/src/http.ts";
 import {
@@ -52,7 +53,7 @@ function ask(
   );
 }
 
-Deno.test("a newer build for the caller's target is offered with 200", async () => {
+test("a newer build for the caller's target is offered with 200", async () => {
   const response = await ask(
     feed,
     "target=linux&arch=x86_64&current_version=1.3.2",
@@ -61,7 +62,7 @@ Deno.test("a newer build for the caller's target is offered with 200", async () 
   assertEquals(await response.json(), release);
 });
 
-Deno.test("the same version answers 204 with no body", async () => {
+test("the same version answers 204 with no body", async () => {
   const response = await ask(
     feed,
     "target=linux&arch=x86_64&current_version=1.4.0",
@@ -70,7 +71,7 @@ Deno.test("the same version answers 204 with no body", async () => {
   assertEquals(await response.text(), "");
 });
 
-Deno.test("a newer app than the feed answers 204, never a downgrade", async () => {
+test("a newer app than the feed answers 204, never a downgrade", async () => {
   const response = await ask(
     feed,
     "target=linux&arch=x86_64&current_version=1.5.0",
@@ -79,7 +80,7 @@ Deno.test("a newer app than the feed answers 204, never a downgrade", async () =
   await response.body?.cancel();
 });
 
-Deno.test("a prerelease of the offered version is offered the release", async () => {
+test("a prerelease of the offered version is offered the release", async () => {
   const response = await ask(
     feed,
     "target=linux&arch=x86_64&current_version=1.4.0-beta.2",
@@ -88,7 +89,7 @@ Deno.test("a prerelease of the offered version is offered the release", async ()
   await response.body?.cancel();
 });
 
-Deno.test("a target or arch without a build answers 204", async () => {
+test("a target or arch without a build answers 204", async () => {
   for (
     const query of [
       "target=darwin&arch=aarch64&current_version=1.0.0",
@@ -101,7 +102,7 @@ Deno.test("a target or arch without a build answers 204", async () => {
   }
 });
 
-Deno.test("an unknown platform or malformed version is refused", async () => {
+test("an unknown platform or malformed version is refused", async () => {
   for (
     const query of [
       "target=solaris&arch=x86_64&current_version=1.0.0",
@@ -118,7 +119,7 @@ Deno.test("an unknown platform or malformed version is refused", async () => {
   }
 });
 
-Deno.test("a server without a feed answers 404", async () => {
+test("a server without a feed answers 404", async () => {
   const response = await ask(
     undefined,
     "target=linux&arch=x86_64&current_version=1.0.0",
@@ -130,7 +131,7 @@ Deno.test("a server without a feed answers 404", async () => {
   );
 });
 
-Deno.test("an anonymous caller is offered the same build", async () => {
+test("an anonymous caller is offered the same build", async () => {
   const response = await ask(
     feed,
     "target=linux&arch=x86_64&current_version=1.3.2",
@@ -140,7 +141,7 @@ Deno.test("an anonymous caller is offered the same build", async () => {
   assertEquals(await response.json(), release);
 });
 
-Deno.test("semver precedence follows the specification", () => {
+test("semver precedence follows the specification", () => {
   const ordered = [
     "1.0.0-alpha",
     "1.0.0-alpha.1",
@@ -162,7 +163,7 @@ Deno.test("semver precedence follows the specification", () => {
   assertThrows(() => compareSemver("1.0", "1.0.0"), Error, "SEMVER_INVALID");
 });
 
-Deno.test("the feed file is validated when it is read", () => {
+test("the feed file is validated when it is read", () => {
   const read = (text: string) => () => text;
   assertEquals(readDesktopUpdateFeed(undefined), undefined);
   assertEquals(readDesktopUpdateFeed("  "), undefined);
@@ -189,7 +190,7 @@ Deno.test("the feed file is validated when it is read", () => {
   }
 });
 
-Deno.test("RuntimeConfig carries the feed and refuses a bad one at start-up", async () => {
+test("RuntimeConfig carries the feed and refuses a bad one at start-up", async () => {
   const directory = await Deno.makeTempDir();
   try {
     const good = `${directory}/good.json`;
@@ -230,7 +231,7 @@ Deno.test("RuntimeConfig carries the feed and refuses a bad one at start-up", as
   }
 });
 
-Deno.test("the running app serves the feed to anyone, and only the feed", async () => {
+test("the running app serves the feed to anyone, and only the feed", async () => {
   const directory = await Deno.makeTempDir();
   try {
     const feedFile = `${directory}/feed.json`;

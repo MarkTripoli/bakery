@@ -1,4 +1,5 @@
-import { assert, assertEquals, assertRejects } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals, assertRejects } from "../helpers/assert.ts";
 import type { ActionContext } from "../../packages/contracts/src/action-registry.ts";
 import { MAX_ARTIFACT_BYTES } from "../../packages/contracts/src/contracts.ts";
 import {
@@ -88,7 +89,7 @@ function contentOf(store: OrganizationBlobStore) {
     .readArtifactContent(contextOver(BLOB_ID));
 }
 
-Deno.test("a large blob is served whole while the store never gets a read larger than one chunk", async () => {
+test("a large blob is served whole while the store never gets a read larger than one chunk", async () => {
   assert(SIZE > MAX_ARTIFACT_BYTES);
   const { store, asked } = chunkedStore(BYTES);
   const response = await contentOf(store);
@@ -114,14 +115,14 @@ async function refusal(store: OrganizationBlobStore) {
   return (await assertRejects(() => contentOf(store), StandardError)).code;
 }
 
-Deno.test("a large blob that disagrees with its digest is refused as a mismatch before any byte is promised", async () => {
+test("a large blob that disagrees with its digest is refused as a mismatch before any byte is promised", async () => {
   assertEquals(
     await refusal(chunkedStore(altered()).store),
     "ARTIFACT_CONTENT_MISMATCH",
   );
 });
 
-Deno.test("a large blob that changes after its check never delivers the whole file", async () => {
+test("a large blob that changes after its check never delivers the whole file", async () => {
   const response = await contentOf(chunkedStore(BYTES, altered()).store);
   let delivered = 0;
   const failure = await assertRejects(async () => {
@@ -137,7 +138,7 @@ function failingStore() {
   );
 }
 
-Deno.test("a large blob the store finds damaged is refused as a mismatch", async () => {
+test("a large blob the store finds damaged is refused as a mismatch", async () => {
   const store = { readRange: failingStore } as unknown as OrganizationBlobStore;
   assertEquals(await refusal(store), "ARTIFACT_CONTENT_MISMATCH");
 });
@@ -180,7 +181,7 @@ for (const [damage, apply] of DAMAGE) {
       ["more than one chunk", BYTES],
     ] as const
   ) {
-    Deno.test(`a stored file of ${span} that was ${damage} is refused as a mismatch`, async () => {
+    test(`a stored file of ${span} that was ${damage} is refused as a mismatch`, async () => {
       if (process.platform !== "linux") return;
       await withStoredFile(bytes, async (store, stored, path) => {
         await writeFile(path, apply(bytes));
@@ -194,7 +195,7 @@ for (const [damage, apply] of DAMAGE) {
   }
 }
 
-Deno.test("a stored file that was deleted is refused as a mismatch", async () => {
+test("a stored file that was deleted is refused as a mismatch", async () => {
   if (process.platform !== "linux") return;
   const bytes = new TextEncoder().encode("a small stored file");
   await withStoredFile(bytes, async (store, stored, path) => {
@@ -207,7 +208,7 @@ Deno.test("a stored file that was deleted is refused as a mismatch", async () =>
   });
 });
 
-Deno.test("a stored file the store refuses for its permissions is not called a mismatch", async () => {
+test("a stored file the store refuses for its permissions is not called a mismatch", async () => {
   if (process.platform !== "linux") return;
   const bytes = new TextEncoder().encode("a small stored file");
   await withStoredFile(bytes, async (store, stored, path) => {
@@ -220,7 +221,7 @@ Deno.test("a stored file the store refuses for its permissions is not called a m
   });
 });
 
-Deno.test("a large blob the store cannot read answers an error before any byte is promised", async () => {
+test("a large blob the store cannot read answers an error before any byte is promised", async () => {
   const store = {
     readRange: () => Promise.reject(new StandardError({ code: "INTERNAL" })),
   } as unknown as OrganizationBlobStore;

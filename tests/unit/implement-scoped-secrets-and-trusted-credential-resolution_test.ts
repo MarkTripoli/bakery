@@ -1,4 +1,10 @@
-import { assert, assertEquals, assertRejects, assertThrows } from "@std/assert";
+import { test } from "node:test";
+import {
+  assert,
+  assertEquals,
+  assertRejects,
+  assertThrows,
+} from "../helpers/assert.ts";
 import { readRuntimeConfig } from "@bakery/config";
 import {
   decryptSecret,
@@ -9,7 +15,7 @@ import { rejectCredentialMetadata } from "../../apps/server/src/modules/secrets/
 import { verifyGitHubCredential } from "../../apps/server/src/modules/secrets/broker.ts";
 import { writeFile, rm } from "node:fs/promises";
 
-Deno.test("mounted key availability has no auth-secret fallback and workers receive no key", async () => {
+test("mounted key availability has no auth-secret fallback and workers receive no key", async () => {
   const env = {
     BAKERY_ENV: "test",
     BETTER_AUTH_SECRET: "fixture-auth-secret".repeat(3),
@@ -36,7 +42,7 @@ Deno.test("mounted key availability has no auth-secret fallback and workers rece
   );
   await assertRejects(() => loadSecretKey());
 });
-Deno.test("AES-GCM first version authenticates scope revision key identity and immutable bytes", async () => {
+test("AES-GCM first version authenticates scope revision key identity and immutable bytes", async () => {
   const directory = await Deno.makeTempDir();
   const file = `${directory}/key`;
   const raw = crypto.getRandomValues(new Uint8Array(32));
@@ -90,7 +96,7 @@ Deno.test("AES-GCM first version authenticates scope revision key identity and i
     await rm(directory, { recursive: true });
   }
 });
-Deno.test("credential echoes and encoded variants never become display metadata", () => {
+test("credential echoes and encoded variants never become display metadata", () => {
   const value = `canary-${crypto.randomUUID()}`;
   for (
     const candidate of [
@@ -113,7 +119,7 @@ Deno.test("credential echoes and encoded variants never become display metadata"
   ) assertThrows(() => rejectCredentialMetadata(candidate));
   rejectCredentialMetadata("Deployment credential", value);
 });
-Deno.test("fixed provider discards extras and rejects redirects oversized bodies malformed identity and abort", async () => {
+test("fixed provider discards extras and rejects redirects oversized bodies malformed identity and abort", async () => {
   const credential = `canary-${crypto.randomUUID()}`;
   const signal = new AbortController().signal;
   let calls = 0;
@@ -169,7 +175,7 @@ Deno.test("fixed provider discards extras and rejects redirects oversized bodies
   );
 });
 
-Deno.test("provider body stall is bounded by request abort without another attempt", async () => {
+test("provider body stall is bounded by request abort without another attempt", async () => {
   const controller = new AbortController();
   let cancelled = false;
   let calls = 0;
@@ -193,7 +199,7 @@ Deno.test("provider body stall is bounded by request abort without another attem
   }
 });
 
-Deno.test("revoke normalized natural replay binds canonical scope and quoted metadata version", async () => {
+test("revoke normalized natural replay binds canonical scope and quoted metadata version", async () => {
   const { createSecretsActionRegistry } = await import(
     "../../apps/server/src/modules/secrets/actions.ts"
   );

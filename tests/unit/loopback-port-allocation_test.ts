@@ -1,10 +1,11 @@
+import { test } from "node:test";
+import { AssertionError } from "node:assert";
 import {
   assert,
   assertEquals,
-  AssertionError,
   assertRejects,
   assertThrows,
-} from "@std/assert";
+} from "../helpers/assert.ts";
 import {
   bindLoopbackPortWithRetry,
   isLoopbackBandPort,
@@ -24,7 +25,7 @@ const rootlessCollision = (port: number) =>
     `driver failed programming external connectivity: error while calling RootlessKit PortManager.AddPort(): listen tcp4 127.0.0.1:${port}: bind: address already in use`,
   );
 
-Deno.test("loopback allocation skips an occupied stack candidate", () => {
+test("loopback allocation skips an occupied stack candidate", () => {
   const candidates = [41_001, 41_002];
   const allocated = new Set([41_001]);
 
@@ -37,7 +38,7 @@ Deno.test("loopback allocation skips an occupied stack candidate", () => {
   assertEquals([...allocated], [41_001, 41_002]);
 });
 
-Deno.test("RootlessKit collision cleans only the owned attempt and retries a new port", async () => {
+test("RootlessKit collision cleans only the owned attempt and retries a new port", async () => {
   const candidates = [42_001, 42_002];
   const allocated = new Set<number>();
   const bound: number[] = [];
@@ -65,7 +66,7 @@ Deno.test("RootlessKit collision cleans only the owned attempt and retries a new
   assertEquals([...allocated], [42_001, 42_002]);
 });
 
-Deno.test("RootlessKit collision retries are bounded and clean every owned attempt", async () => {
+test("RootlessKit collision retries are bounded and clean every owned attempt", async () => {
   const candidates = [43_001, 43_002, 43_003];
   let ownedCleanupCount = 0;
 
@@ -93,7 +94,7 @@ Deno.test("RootlessKit collision retries are bounded and clean every owned attem
 const daemonCollision = (port: number) =>
   `Error response from daemon: failed to set up container networking: driver failed programming external connectivity on endpoint bakery-e2e-oauth-mcp-inngest-1 (398d9c6c): error while calling RootlessKit PortManager.AddPort(): listen tcp4 127.0.0.1:${port}: bind: address already in use`;
 
-Deno.test("a lost host-port bind re-runs the whole boot on fresh ports after cleaning the owned attempt", async () => {
+test("a lost host-port bind re-runs the whole boot on fresh ports after cleaning the owned attempt", async () => {
   const candidates = [44_001, 44_002, 44_003, 44_004];
   const allocated = new Set<number>();
   const drawn: number[][] = [];
@@ -133,7 +134,7 @@ Deno.test("a lost host-port bind re-runs the whole boot on fresh ports after cle
   assert(announced[0].message.includes("bind: address already in use"));
 });
 
-Deno.test("the announcement starts at the bind error when logs trail it", async () => {
+test("the announcement starts at the bind error when logs trail it", async () => {
   const announced: PortCollisionRetry[] = [];
   const logs = "container log line\n".repeat(100);
 
@@ -155,7 +156,7 @@ Deno.test("the announcement starts at the bind error when logs trail it", async 
   assert(message.length <= 301);
 });
 
-Deno.test("a lost bind race is announced on stderr by default", async () => {
+test("a lost bind race is announced on stderr by default", async () => {
   const lines: string[] = [];
   const original = console.error;
   console.error = (...parts: unknown[]) => {
@@ -182,7 +183,7 @@ Deno.test("a lost bind race is announced on stderr by default", async () => {
   assert(lines[0].includes("bind: address already in use"));
 });
 
-Deno.test("a collision is retried once per failure until the boot succeeds", async () => {
+test("a collision is retried once per failure until the boot succeeds", async () => {
   let runs = 0;
   let cleanups = 0;
 
@@ -207,7 +208,7 @@ Deno.test("a collision is retried once per failure until the boot succeeds", asy
   assertEquals(cleanups, 3);
 });
 
-Deno.test("a collision wrapped in an assertion failure still counts", async () => {
+test("a collision wrapped in an assertion failure still counts", async () => {
   // upStack reports a failed `compose up` through fail(), which wraps the
   // daemon's stderr in an AssertionError.
   let cleanups = 0;
@@ -216,11 +217,11 @@ Deno.test("a collision wrapped in an assertion failure still counts", async () =
     onCollision: quiet,
     run: (attempt) => {
       if (attempt === 1) {
-        throw new AssertionError(
-          `Failed assertion: docker compose up --wait server failed: ${
+        throw new AssertionError({
+          message: `Failed assertion: docker compose up --wait server failed: ${
             daemonCollision(33_306)
           }\n--- logs ---\n`,
-        );
+        });
       }
       return Promise.resolve(attempt);
     },
@@ -234,7 +235,7 @@ Deno.test("a collision wrapped in an assertion failure still counts", async () =
   assertEquals(cleanups, 1);
 });
 
-Deno.test("an error that is not the named collision rethrows at once without cleanup", async () => {
+test("an error that is not the named collision rethrows at once without cleanup", async () => {
   const unrelated = [
     new Error(
       "Error response from daemon: Pool overlaps with other one on this address space",
@@ -271,7 +272,7 @@ Deno.test("an error that is not the named collision rethrows at once without cle
   }
 });
 
-Deno.test("an error after one collision is not retried and the failed attempt was already cleaned", async () => {
+test("an error after one collision is not retried and the failed attempt was already cleaned", async () => {
   let runs = 0;
   let cleanups = 0;
   const later = new Error("server health endpoint did not become ready");
@@ -297,7 +298,7 @@ Deno.test("an error after one collision is not retried and the failed attempt wa
   assertEquals(cleanups, 1);
 });
 
-Deno.test("repeated collisions end in a named error that carries the last cause and leaves nothing owned", async () => {
+test("repeated collisions end in a named error that carries the last cause and leaves nothing owned", async () => {
   let cleanups = 0;
   const attempts: number[] = [];
   const announced: number[] = [];
@@ -328,7 +329,7 @@ Deno.test("repeated collisions end in a named error that carries the last cause 
   assertEquals(announced, [1, 2, 3]);
 });
 
-Deno.test("a first attempt that succeeds is neither retried nor cleaned", async () => {
+test("a first attempt that succeeds is neither retried nor cleaned", async () => {
   let runs = 0;
   let cleanups = 0;
 
@@ -348,7 +349,7 @@ Deno.test("a first attempt that succeeds is neither retried nor cleaned", async 
   assertEquals(cleanups, 0);
 });
 
-Deno.test("a cleanup that fails surfaces with the collision that caused it", async () => {
+test("a cleanup that fails surfaces with the collision that caused it", async () => {
   const cleanupFailure = new Error("docker compose down failed");
   let runs = 0;
 
@@ -371,7 +372,7 @@ Deno.test("a cleanup that fails surfaces with the collision that caused it", asy
   assertEquals(thrown.errors[1], cleanupFailure);
 });
 
-Deno.test("an attempt budget below one is rejected before any boot", async () => {
+test("an attempt budget below one is rejected before any boot", async () => {
   let runs = 0;
 
   await assertRejects(
@@ -401,12 +402,12 @@ Deno.test("an attempt budget below one is rejected before any boot", async () =>
 // bind path is covered in the integration lane, which has net.
 const freeBind = () => {};
 
-Deno.test("a drawn port comes from the band below the ephemeral range", () => {
+test("a drawn port comes from the band below the ephemeral range", () => {
   const port = probeLoopbackPort(undefined, 8, freeBind);
   assert(isLoopbackBandPort(port), `drew ${port}, outside the band`);
 });
 
-Deno.test("the band sits below the kernel's ephemeral range", async () => {
+test("the band sits below the kernel's ephemeral range", async () => {
   // Guard: if the platform's ephemeral range ever moves under the band, the
   // band stops buying anything and this test should say so rather than let the
   // allocator quietly return to the old behaviour.
@@ -426,7 +427,7 @@ Deno.test("the band sits below the kernel's ephemeral range", async () => {
   );
 });
 
-Deno.test("a held port in the band is skipped rather than returned", () => {
+test("a held port in the band is skipped rather than returned", () => {
   const held = 25_000;
   const candidates = [held, held + 1];
   const selected = probeLoopbackPort(
@@ -441,7 +442,7 @@ Deno.test("a held port in the band is skipped rather than returned", () => {
   assertEquals(selected, held + 1);
 });
 
-Deno.test("a denied network permission is not mistaken for a held port", () => {
+test("a denied network permission is not mistaken for a held port", () => {
   // The unit lane has no `--allow-net`. If the probe swallowed the permission
   // error as a conflict it would report BAND_EXHAUSTED and hide the cause, so
   // it must surface the denial instead.
@@ -458,7 +459,7 @@ Deno.test("a denied network permission is not mistaken for a held port", () => {
   );
 });
 
-Deno.test("a candidate outside the band is refused, not returned", () => {
+test("a candidate outside the band is refused, not returned", () => {
   // The band is the contract; a probe that drifts back to `:0` draws must fail
   // loudly rather than silently reintroduce the ephemeral-range race.
   assertThrows(
@@ -468,7 +469,7 @@ Deno.test("a candidate outside the band is refused, not returned", () => {
   );
 });
 
-Deno.test("concurrent draws in one process are distinct", () => {
+test("concurrent draws in one process are distinct", () => {
   const allocated = new Set<number>();
   for (let index = 0; index < 8; index++) {
     allocated.add(

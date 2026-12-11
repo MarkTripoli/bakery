@@ -1,9 +1,10 @@
+import { test } from "node:test";
 import {
   assert,
   assertEquals,
   assertNotEquals,
   assertThrows,
-} from "@std/assert";
+} from "../helpers/assert.ts";
 import {
   lstat,
   mkdir,
@@ -67,7 +68,7 @@ const read = (
   path: string,
 ) => port.read({ path, range: null, revision: null, ctx });
 
-Deno.test("a .. or relative path never leaves the connection folder", () =>
+test("a .. or relative path never leaves the connection folder", () =>
   withRoot(async (_root, folder) => {
     const port = createLocalDiskStoragePort(folder);
     for (
@@ -100,7 +101,7 @@ Deno.test("a .. or relative path never leaves the connection folder", () =>
     assertEquals((await read(port, "/docs/a.txt")).kind, "bytes");
   }));
 
-Deno.test("an absolute host path is read inside the folder, not on the host", () =>
+test("an absolute host path is read inside the folder, not on the host", () =>
   withRoot(async (_root, folder, outside) => {
     const port = createLocalDiskStoragePort(folder);
     assertEquals(await port.stat({ path: outside + "/secret.txt", ctx }), null);
@@ -108,7 +109,7 @@ Deno.test("an absolute host path is read inside the folder, not on the host", ()
     assertEquals(await port.stat({ path: "/etc/passwd", ctx }), null);
   }));
 
-Deno.test("a symbolic link that leaves the folder is neither listed nor followed", () =>
+test("a symbolic link that leaves the folder is neither listed nor followed", () =>
   withRoot(async (_root, folder, outside) => {
     await symlink(outside + "/secret.txt", folder + "/docs/link.txt");
     await symlink(outside, folder + "/docs/linkdir");
@@ -154,7 +155,7 @@ Deno.test("a symbolic link that leaves the folder is neither listed nor followed
     assertEquals(await swapped.stat({ path: "/secret.txt", ctx }), null);
   }));
 
-Deno.test("list, stat, range read, write and changes answer inside the folder", () =>
+test("list, stat, range read, write and changes answer inside the folder", () =>
   withRoot(async (_root, folder) => {
     const port = createLocalDiskStoragePort(folder);
     await writeFile(folder + "/docs/b.txt", "bravo");
@@ -263,7 +264,7 @@ Deno.test("list, stat, range read, write and changes answer inside the folder", 
     assertEquals(next.events.length, 2);
   }));
 
-Deno.test("the provider binds each connection to its own folder under the root", () =>
+test("the provider binds each connection to its own folder under the root", () =>
   withRoot(async (root, _folder, outside) => {
     const organizationId = crypto.randomUUID();
     const connectionId = crypto.randomUUID();
@@ -374,7 +375,7 @@ const writeNew = (
     ctx,
   });
 
-Deno.test("a file copied in or restored with an older modified time moves the feed and the revision", () =>
+test("a file copied in or restored with an older modified time moves the feed and the revision", () =>
   withRoot(async (_root, folder) => {
     const port = createLocalDiskStoragePort(folder);
     const restored = new Date("2020-01-01T00:00:00Z");
@@ -400,7 +401,7 @@ Deno.test("a file copied in or restored with an older modified time moves the fe
     assertNotEquals(after?.revision, before?.revision);
   }));
 
-Deno.test("a name over 255 bytes is refused, not an error", () =>
+test("a name over 255 bytes is refused, not an error", () =>
   withRoot(async (_root, folder) => {
     const port = createLocalDiskStoragePort(folder);
     for (const name of ["a".repeat(256), "\u00e9".repeat(128)]) {
@@ -423,7 +424,7 @@ Deno.test("a name over 255 bytes is refused, not an error", () =>
     assertEquals(await readdir(folder + "/docs"), ["a.txt"]);
   }));
 
-Deno.test("a file deleted while its folder is listed or walked is skipped, not an error", () =>
+test("a file deleted while its folder is listed or walked is skipped, not an error", () =>
   withRoot(async (_root, folder) => {
     const port = createLocalDiskStoragePort(folder);
     const names = Array.from(
@@ -456,7 +457,7 @@ Deno.test("a file deleted while its folder is listed or walked is skipped, not a
     }
   }));
 
-Deno.test("a symbolic link inside the folder is not followed for stat, read, list or write", () =>
+test("a symbolic link inside the folder is not followed for stat, read, list or write", () =>
   withRoot(async (_root, folder) => {
     await symlink(folder + "/docs/a.txt", folder + "/docs/alias.txt");
     await symlink(folder + "/docs", folder + "/mirror");
@@ -494,7 +495,7 @@ Deno.test("a symbolic link inside the folder is not followed for stat, read, lis
     assert((await lstat(folder + "/docs/alias.txt")).isSymbolicLink());
   }));
 
-Deno.test("a folder swapped for a link around the walk is refused for read and write", () =>
+test("a folder swapped for a link around the walk is refused for read and write", () =>
   withRoot(async (_root, folder, outside) => {
     const base = await realpath(folder);
     await writeFile(outside + "/a.txt", "secret");
@@ -519,7 +520,7 @@ Deno.test("a folder swapped for a link around the walk is refused for read and w
     assertEquals((await readdir(outside)).sort(), ["a.txt", "secret.txt"]);
   }));
 
-Deno.test("a file rewritten in place after it was opened answers stale, not bytes under the old revision", () =>
+test("a file rewritten in place after it was opened answers stale, not bytes under the old revision", () =>
   withRoot(async (_root, folder) => {
     const base = await realpath(folder);
     const walked = await lstatInside(base, "/docs/a.txt");
@@ -546,7 +547,7 @@ Deno.test("a file rewritten in place after it was opened answers stale, not byte
     }
   }));
 
-Deno.test("an unchanged rewrite is compared by size, then in bounded chunks", () =>
+test("an unchanged rewrite is compared by size, then in bounded chunks", () =>
   withRoot(async (_root, folder) => {
     const base = await realpath(folder);
     const big = Uint8Array.from(
@@ -599,7 +600,7 @@ Deno.test("an unchanged rewrite is compared by size, then in bounded chunks", ()
     assertEquals((await rewrite(flipped)).kind, "conflict");
   }));
 
-Deno.test("a folder page keeps only the names it needs, in order, across pages", () =>
+test("a folder page keeps only the names it needs, in order, across pages", () =>
   withRoot(async (_root, folder) => {
     const names = Array.from(
       { length: 250 },
@@ -634,7 +635,7 @@ Deno.test("a folder page keeps only the names it needs, in order, across pages",
     assertEquals(seen, names);
   }));
 
-Deno.test("BAKERY_STORAGE_LOCAL_ROOT is read through RuntimeConfig and fails closed", () => {
+test("BAKERY_STORAGE_LOCAL_ROOT is read through RuntimeConfig and fails closed", () => {
   assertEquals(readStorageLocalRootConfig(undefined), undefined);
   assertEquals(readStorageLocalRootConfig("  "), undefined);
   assertEquals(readStorageLocalRootConfig("/srv/bakery/storage"), {

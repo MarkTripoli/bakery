@@ -1,4 +1,5 @@
-import { assert, assertEquals, assertThrows } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals, assertThrows } from "../helpers/assert.ts";
 import {
   AMBIENT_ENV_NAMES,
   composeEnvironment,
@@ -35,14 +36,14 @@ function stackEnv(): Record<string, string> {
   };
 }
 
-Deno.test("the required key list names the sixteen first-start variables", () => {
+test("the required key list names the sixteen first-start variables", () => {
   assertEquals(
     [...REQUIRED_STACK_ENV_KEYS].sort(),
     Object.keys(stackEnv()).sort(),
   );
 });
 
-Deno.test("restartEnvironment returns every stack.env key and value unchanged", () => {
+test("restartEnvironment returns every stack.env key and value unchanged", () => {
   const source: StackEnv = {
     ...stackEnv(),
     BAKERY_S3_FIXTURE_PORT: "41004",
@@ -56,7 +57,7 @@ Deno.test("restartEnvironment returns every stack.env key and value unchanged", 
   assertEquals(source.BAKERY_ENV, "development");
 });
 
-Deno.test("restartEnvironment rejects a stack.env missing any required key", () => {
+test("restartEnvironment rejects a stack.env missing any required key", () => {
   for (const key of REQUIRED_STACK_ENV_KEYS) {
     const incomplete = stackEnv();
     delete incomplete[key];
@@ -65,7 +66,7 @@ Deno.test("restartEnvironment rejects a stack.env missing any required key", () 
   }
 });
 
-Deno.test("restartEnvironment rejects a required key held empty", () => {
+test("restartEnvironment rejects a required key held empty", () => {
   const error = assertThrows(
     () =>
       restartEnvironment({
@@ -80,7 +81,7 @@ Deno.test("restartEnvironment rejects a required key held empty", () => {
   );
 });
 
-Deno.test("restartEnvironment rejects unequal key pairs without printing values", () => {
+test("restartEnvironment rejects unequal key pairs without printing values", () => {
   const events = assertThrows(
     () => restartEnvironment({ ...stackEnv(), INNGEST_EVENT_KEY: "other-key" }),
     Error,
@@ -113,7 +114,7 @@ Deno.test("restartEnvironment rejects unequal key pairs without printing values"
   }
 });
 
-Deno.test("restartEnvironment rejects an unresolved or invalid pinned port", () => {
+test("restartEnvironment rejects an unresolved or invalid pinned port", () => {
   for (
     const key of [
       "BAKERY_WEB_PORT",
@@ -132,7 +133,7 @@ Deno.test("restartEnvironment rejects an unresolved or invalid pinned port", () 
   }
 });
 
-Deno.test("parseStackEnv keeps values verbatim and reports problems by line or key", () => {
+test("parseStackEnv keeps values verbatim and reports problems by line or key", () => {
   const parsed = parseStackEnv(
     [
       "# first-start environment",
@@ -158,7 +159,7 @@ Deno.test("parseStackEnv keeps values verbatim and reports problems by line or k
   assertEquals(duplicate.message, "M1_STACK_ENV_DUPLICATE_KEY:A");
 });
 
-Deno.test("readStackEnv reads the file and restartEnvironment round-trips it", async () => {
+test("readStackEnv reads the file and restartEnvironment round-trips it", async () => {
   const directory = await Deno.makeTempDir({ prefix: "m1-stack-env-" });
   try {
     const file = `${directory}/stack.env`;
@@ -176,7 +177,7 @@ Deno.test("readStackEnv reads the file and restartEnvironment round-trips it", a
   }
 });
 
-Deno.test("composeEnvironment takes compose variables only from stack.env", () => {
+test("composeEnvironment takes compose variables only from stack.env", () => {
   const ambient = {
     PATH: "/usr/bin",
     HOME: "/home/proof",
@@ -209,14 +210,14 @@ Deno.test("composeEnvironment takes compose variables only from stack.env", () =
   );
 });
 
-Deno.test("the approval expiry statement is the recorded operator step 3", () => {
+test("the approval expiry statement is the recorded operator step 3", () => {
   assertEquals(
     FORCE_APPROVAL_EXPIRY_SQL,
     "update bakery.questions set expires_at = now() - interval '1 minute' where id = $1 and kind = 'approval'",
   );
 });
 
-Deno.test("the owner-database child gets the allow-list and the URL only", () => {
+test("the owner-database child gets the allow-list and the URL only", () => {
   const environment = databaseHelperEnvironment({
     PATH: "/usr/bin",
     HOME: "/home/proof",
@@ -233,7 +234,7 @@ Deno.test("the owner-database child gets the allow-list and the URL only", () =>
   });
 });
 
-Deno.test("the coordinator model query is one read-only select by conversation", () => {
+test("the coordinator model query is one read-only select by conversation", () => {
   assert(/^select /i.test(COORDINATOR_TURN_MODELS_SQL));
   assert(
     !/\b(insert|update|delete|alter|drop|create|truncate)\b/i.test(

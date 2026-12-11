@@ -6,7 +6,8 @@
  * `sandbox-unavailable`. Both halves are tested here: the reading, and the
  * refusal it produces.
  */
-import { assertEquals, assertRejects } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals, assertRejects } from "../helpers/assert.ts";
 import { join } from "node:path";
 import {
   readProbeSpoolDirConfig,
@@ -47,13 +48,13 @@ function memoryProbeDatabase() {
   };
 }
 
-Deno.test("an unset spool is absent, not an empty directory", () => {
+test("an unset spool is absent, not an empty directory", () => {
   assertEquals(readProbeSpoolDirConfig(undefined), undefined);
   assertEquals(readProbeSpoolDirConfig(""), undefined);
   assertEquals(readProbeSpoolDirConfig("   "), undefined);
 });
 
-Deno.test("a relative or control-character spool path is refused", () => {
+test("a relative or control-character spool path is refused", () => {
   assertRejects(
     () => Promise.resolve().then(() => readProbeSpoolDirConfig("var/spool")),
     Error,
@@ -72,7 +73,7 @@ Deno.test("a relative or control-character spool path is refused", () => {
   });
 });
 
-Deno.test("the server config carries the spool, and workers do not", () => {
+test("the server config carries the spool, and workers do not", () => {
   const env = {
     BAKERY_ENVIRONMENT: "test",
     BAKERY_PROBE_SPOOL_DIR: "/var/lib/bakery/probe",
@@ -85,7 +86,7 @@ Deno.test("the server config carries the spool, and workers do not", () => {
   assertEquals(readRuntimeConfig(env, "worker").probeSpoolDir, undefined);
 });
 
-Deno.test("an invalid spool path is a start-up failure, not a silent default", () => {
+test("an invalid spool path is a start-up failure, not a silent default", () => {
   const config = readRuntimeConfig(
     { BAKERY_ENVIRONMENT: "test", BAKERY_PROBE_SPOOL_DIR: "relative/path" },
     "server",
@@ -93,7 +94,7 @@ Deno.test("an invalid spool path is a start-up failure, not a silent default", (
   assertEquals(config.invalidConfig.includes("BAKERY_PROBE_SPOOL_DIR"), true);
 });
 
-Deno.test("a store with no path and no spool is unavailable, not described", async () => {
+test("a store with no path and no spool is unavailable, not described", async () => {
   forgetSandboxPreflight();
   // No launcher could run here even if the call tried: the stub exits 64, and
   // the refusal must come from the missing spool before any launcher is asked.
@@ -116,7 +117,7 @@ Deno.test("a store with no path and no spool is unavailable, not described", asy
   assertEquals(db.state.writes, []);
 });
 
-Deno.test("bytes above the probe limit are refused without being read", async () => {
+test("bytes above the probe limit are refused without being read", async () => {
   let read = false;
   const db = memoryProbeDatabase();
   const result = await probeBlob(
@@ -140,7 +141,7 @@ Deno.test("bytes above the probe limit are refused without being read", async ()
   assertEquals(db.state.writes[0].includes("refused"), true);
 });
 
-Deno.test("a spool directory that cannot be used is unavailable, not a crash", async () => {
+test("a spool directory that cannot be used is unavailable, not a crash", async () => {
   const root = await Deno.makeTempDir({ prefix: "bakery-spool-config-" });
   try {
     const db = memoryProbeDatabase();

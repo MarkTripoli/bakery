@@ -6,7 +6,8 @@
  * oversize blob; and a spool that is missing or unwritable fails closed as
  * `sandbox-unavailable`. They are the four tests below.
  */
-import { assertEquals, assertRejects } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals, assertRejects } from "../helpers/assert.ts";
 import { join } from "node:path";
 import {
   ensureSpoolDir,
@@ -39,7 +40,7 @@ async function entries(dir: string): Promise<string[]> {
   return names.sort();
 }
 
-Deno.test("a successful probe leaves no copy behind", async () => {
+test("a successful probe leaves no copy behind", async () => {
   await withSpoolDir(async (dir) => {
     const spooled = await spoolBlob({
       dir,
@@ -58,7 +59,7 @@ Deno.test("a successful probe leaves no copy behind", async () => {
   });
 });
 
-Deno.test("a probe that fails still leaves no copy behind", async () => {
+test("a probe that fails still leaves no copy behind", async () => {
   await withSpoolDir(async (dir) => {
     const spooled = await spoolBlob({
       dir,
@@ -82,7 +83,7 @@ Deno.test("a probe that fails still leaves no copy behind", async () => {
   });
 });
 
-Deno.test("a probe that times out leaves no copy behind", async () => {
+test("a probe that times out leaves no copy behind", async () => {
   await withSpoolDir(async (dir) => {
     const spooled = await spoolBlob({
       dir,
@@ -104,7 +105,7 @@ Deno.test("a probe that times out leaves no copy behind", async () => {
   });
 });
 
-Deno.test("an oversize blob is never written at all", async () => {
+test("an oversize blob is never written at all", async () => {
   await withSpoolDir(async (dir) => {
     await assertRejects(
       () =>
@@ -121,7 +122,7 @@ Deno.test("an oversize blob is never written at all", async () => {
   });
 });
 
-Deno.test("a declared size above the limit refuses before writing", async () => {
+test("a declared size above the limit refuses before writing", async () => {
   await withSpoolDir(async (dir) => {
     await assertRejects(
       () =>
@@ -137,7 +138,7 @@ Deno.test("a declared size above the limit refuses before writing", async () => 
   });
 });
 
-Deno.test("a missing spool fails closed", async () => {
+test("a missing spool fails closed", async () => {
   const root = await Deno.makeTempDir({ prefix: "bakery-spool-" });
   try {
     await assertRejects(
@@ -155,7 +156,7 @@ Deno.test("a missing spool fails closed", async () => {
   }
 });
 
-Deno.test("an unwritable spool fails closed", async () => {
+test("an unwritable spool fails closed", async () => {
   await withSpoolDir(async (dir) => {
     await assertRejects(
       () =>
@@ -170,7 +171,7 @@ Deno.test("an unwritable spool fails closed", async () => {
   }, { mode: 0o500 });
 });
 
-Deno.test("the spool path never names the blob", async () => {
+test("the spool path never names the blob", async () => {
   await withSpoolDir(async (dir) => {
     const spooled = await spoolBlob({
       dir,

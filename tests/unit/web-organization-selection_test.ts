@@ -1,5 +1,6 @@
+import { test } from "node:test";
 import "../helpers/private-local-storage.ts";
-import { assert, assertEquals, assertRejects } from "@std/assert";
+import { assert, assertEquals, assertRejects } from "../helpers/assert.ts";
 import type {
   BakeryApiClient,
   OrganizationAccess,
@@ -59,6 +60,7 @@ function fakeApi(
     identity: rejecting,
     installationStatus: rejecting,
     taskTargets: { read: rejecting, save: rejecting },
+    listTaskReferences: rejecting,
     listOrganizations(cursor) {
       const index = cursor === undefined ? 0 : Number(cursor);
       const items = pages[index] ?? [];
@@ -77,6 +79,7 @@ function fakeApi(
       content: rejecting,
       probe: rejecting,
       mediaUrl: () => "",
+      thumbnailUrl: () => "",
       facts: rejecting,
       uploadLimits: rejecting,
       startUpload: rejecting,
@@ -535,7 +538,7 @@ function fakeApi(
   };
 }
 
-Deno.test("resolve selects a remembered id found on a later cursor page", async () => {
+test("resolve selects a remembered id found on a later cursor page", async () => {
   const storage = recordingStorage();
   storage.entries.set(ORGANIZATION_PREFERENCE_KEY, "org-b");
   const queryScope = new QueryScopeController(new QueryClient());
@@ -550,7 +553,7 @@ Deno.test("resolve selects a remembered id found on a later cursor page", async 
   assertEquals(queryScope.getSnapshot().organizationId, "org-b");
 });
 
-Deno.test("resolve auto-selects and remembers a sole membership", async () => {
+test("resolve auto-selects and remembers a sole membership", async () => {
   const storage = recordingStorage();
   const queryScope = new QueryScopeController(new QueryClient());
   const api = fakeApi([[membershipOf("org-only")]]);
@@ -565,7 +568,7 @@ Deno.test("resolve auto-selects and remembers a sole membership", async () => {
   );
 });
 
-Deno.test("resolve asks the principal to choose among multiple memberships", async () => {
+test("resolve asks the principal to choose among multiple memberships", async () => {
   const storage = recordingStorage();
   const queryScope = new QueryScopeController(new QueryClient());
   const api = fakeApi([[membershipOf("org-a"), membershipOf("org-b")]]);
@@ -576,7 +579,7 @@ Deno.test("resolve asks the principal to choose among multiple memberships", asy
   assertEquals(queryScope.getSnapshot().organizationId, null);
 });
 
-Deno.test("resolve asks the principal to choose when the remembered id is not a live membership", async () => {
+test("resolve asks the principal to choose when the remembered id is not a live membership", async () => {
   const storage = recordingStorage();
   storage.entries.set(ORGANIZATION_PREFERENCE_KEY, "org-gone");
   const queryScope = new QueryScopeController(new QueryClient());
@@ -588,7 +591,7 @@ Deno.test("resolve asks the principal to choose when the remembered id is not a 
   assertEquals(queryScope.getSnapshot().organizationId, null);
 });
 
-Deno.test("resolve propagates a listOrganizations failure instead of choosing", async () => {
+test("resolve propagates a listOrganizations failure instead of choosing", async () => {
   const storage = recordingStorage();
   const queryScope = new QueryScopeController(new QueryClient());
   const api: BakeryApiClient = {
@@ -604,7 +607,7 @@ Deno.test("resolve propagates a listOrganizations failure instead of choosing", 
   assertEquals(queryScope.getSnapshot().organizationId, null);
 });
 
-Deno.test("resolve does not mutate scope after cancellation", async () => {
+test("resolve does not mutate scope after cancellation", async () => {
   const storage = recordingStorage();
   const queryScope = new QueryScopeController(new QueryClient());
   const controller = new AbortController();
@@ -639,7 +642,7 @@ Deno.test("resolve does not mutate scope after cancellation", async () => {
   assertEquals(queryScope.getSnapshot().organizationId, null);
 });
 
-Deno.test("handleForbidden forgets the remembered organization and clears the scoped identity", () => {
+test("handleForbidden forgets the remembered organization and clears the scoped identity", () => {
   const queryScope = new QueryScopeController(new QueryClient());
   try {
     remember("org-a");
@@ -658,7 +661,7 @@ Deno.test("handleForbidden forgets the remembered organization and clears the sc
 });
 
 for (const replacement of ["session", "tenant"] as const) {
-  Deno.test(`resolve refuses a late membership after ${replacement} replacement`, async () => {
+  test(`resolve refuses a late membership after ${replacement} replacement`, async () => {
     const storage = recordingStorage();
     const queryScope = new QueryScopeController(new QueryClient());
     const pending = Promise.withResolvers<{
@@ -688,7 +691,7 @@ for (const replacement of ["session", "tenant"] as const) {
   });
 }
 
-Deno.test("restore: multi-organization person is not sent to choose when quiet", async () => {
+test("restore: multi-organization person is not sent to choose when quiet", async () => {
   const scope = new QueryScopeController(new QueryClient());
   const storage = recordingStorage();
   let chose = 0;
@@ -714,7 +717,7 @@ Deno.test("restore: multi-organization person is not sent to choose when quiet",
   assertEquals(chose, 1);
 });
 
-Deno.test("restore: sole membership is selected without a redirect", async () => {
+test("restore: sole membership is selected without a redirect", async () => {
   const scope = new QueryScopeController(new QueryClient());
   const storage = recordingStorage();
   let chose = 0;
@@ -732,7 +735,7 @@ Deno.test("restore: sole membership is selected without a redirect", async () =>
   assertEquals(scope.getSnapshot().organizationId, "only");
 });
 
-Deno.test("restore: remembered organization wins over choosing", async () => {
+test("restore: remembered organization wins over choosing", async () => {
   const scope = new QueryScopeController(new QueryClient());
   const storage = recordingStorage();
   storage.setItem(ORGANIZATION_PREFERENCE_KEY, "b");
@@ -747,7 +750,7 @@ Deno.test("restore: remembered organization wins over choosing", async () => {
   assertEquals(scope.getSnapshot().organizationId, "b");
 });
 
-Deno.test("the app remembers an emailed link's organization before it renders or picks one", async () => {
+test("the app remembers an emailed link's organization before it renders or picks one", async () => {
   const main = await Deno.readTextFile(
     new URL("../../apps/web/src/main.tsx", import.meta.url),
   );

@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import { join } from "node:path";
 import {
   nodePackageToolReadPaths,
@@ -38,12 +39,12 @@ function linkedWorker(
   };
 }
 
-Deno.test("the agent workspace setting is in the worker env allow-list", () => {
+test("the agent workspace setting is in the worker env allow-list", () => {
   const names: readonly string[] = WORKER_RUNTIME_ENVIRONMENT_NAMES;
   assertEquals(names.includes("BAKERY_WORKER_AGENT_WORKSPACE"), true);
 });
 
-Deno.test("a linked worker enables every supported agent it finds installed", () => {
+test("a linked worker enables every supported agent it finds installed", () => {
   const bin = binDirectoryWith(["claude", "codex", "pi"]);
   try {
     const config = readWorkerConfig(linkedWorker(`/nowhere:${bin}`));
@@ -74,7 +75,7 @@ Deno.test("a linked worker enables every supported agent it finds installed", ()
   }
 });
 
-Deno.test("the worker launch may read and run each installed agent", () => {
+test("the worker launch may read and run each installed agent", () => {
   const bin = binDirectoryWith(["claude"]);
   try {
     const permissions = readWorkerLaunchPermissions(
@@ -93,7 +94,7 @@ Deno.test("the worker launch may read and run each installed agent", () => {
   }
 });
 
-Deno.test("a worker grants the node package tools and nothing beside them", () => {
+test("a worker grants the node package tools and nothing beside them", () => {
   assertEquals(nodePackageToolReadPaths("/home/builder/node-24/bin/node"), [
     "/home/builder/node-24/bin/npm",
     "/home/builder/node-24/bin/npx",
@@ -115,7 +116,7 @@ Deno.test("a worker grants the node package tools and nothing beside them", () =
   }
 });
 
-Deno.test("an agent that is not installed stays off", () => {
+test("an agent that is not installed stays off", () => {
   const bin = binDirectoryWith(["codex"]);
   try {
     const config = readWorkerConfig(linkedWorker(bin));
@@ -128,7 +129,7 @@ Deno.test("an agent that is not installed stays off", () => {
   }
 });
 
-Deno.test("a file that cannot run is not an installed agent", () => {
+test("a file that cannot run is not an installed agent", () => {
   const bin = binDirectoryWith([]);
   writeFileSync(join(bin, "codex"), "not a program");
   chmodSync(join(bin, "codex"), 0o644);
@@ -140,7 +141,7 @@ Deno.test("a file that cannot run is not an installed agent", () => {
   }
 });
 
-Deno.test("a worker reading its own process environment finds installed agents", async () => {
+test("a worker reading its own process environment finds installed agents", async () => {
   const bin = binDirectoryWith(["claude", "codex"]);
   const script = join(bin, "read-own-environment.ts");
   const module = new URL("../../apps/worker/src/config.ts", import.meta.url);
@@ -183,7 +184,7 @@ console.log(JSON.stringify(
   }
 });
 
-Deno.test("a per-machine agent choice wins over what is installed", () => {
+test("a per-machine agent choice wins over what is installed", () => {
   const bin = binDirectoryWith(["claude", "codex"]);
   try {
     const config = readWorkerConfig(linkedWorker(bin, {
@@ -205,7 +206,7 @@ Deno.test("a per-machine agent choice wins over what is installed", () => {
   }
 });
 
-Deno.test("a worker without an agent workspace looks for no agents", () => {
+test("a worker without an agent workspace looks for no agents", () => {
   const bin = binDirectoryWith(["claude", "codex"]);
   try {
     const env = linkedWorker(bin);
