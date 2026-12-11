@@ -1,10 +1,11 @@
+import { test } from "node:test";
 import {
   assert,
   assertEquals,
   assertExists,
   assertRejects,
   assertStringIncludes,
-} from "@std/assert";
+} from "../helpers/assert.ts";
 import { SkillFileStore } from "../../apps/server/src/modules/catalog/storage.ts";
 import {
   canonicalJson,
@@ -50,7 +51,7 @@ function workerClient(fixture: WorkerFixture, credential: string) {
   });
 }
 
-Deno.test("persisted exact pins authorize staged manifest and file reads through the real worker API", async () => {
+test("persisted exact pins authorize staged manifest and file reads through the real worker API", async () => {
   const root = await Deno.makeTempDir({
     prefix: "bakery-279-authorized-reads-",
   });

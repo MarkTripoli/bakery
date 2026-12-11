@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import {
   cleanupAuthFixture,
   openAuthFixture,
@@ -65,7 +66,7 @@ async function seedWorkerAdminIdentity(
   };
 }
 
-Deno.test("AC: an artifact published by a worker appears in the tree under its work item", async () => {
+test("AC: an artifact published by a worker appears in the tree under its work item", async () => {
   const authFixture = await openAuthFixture();
   const admin = await seedWorkerAdminIdentity(authFixture);
   try {
@@ -172,7 +173,7 @@ Deno.test("AC: an artifact published by a worker appears in the tree under its w
   }
 });
 
-Deno.test("#448 S8a: a published version names the session and attempt that published it, not the step's later session", async () => {
+test("#448 S8a: a published version names the session and attempt that published it, not the step's later session", async () => {
   const authFixture = await openAuthFixture();
   const admin = await seedWorkerAdminIdentity(authFixture);
   try {
@@ -288,7 +289,7 @@ Deno.test("#448 S8a: a published version names the session and attempt that publ
   }
 });
 
-Deno.test("#448 S8a: a version published while a newer session is open on the step names the session the attempt was handed", async () => {
+test("#448 S8a: a version published while a newer session is open on the step names the session the attempt was handed", async () => {
   const authFixture = await openAuthFixture();
   const admin = await seedWorkerAdminIdentity(authFixture);
   try {

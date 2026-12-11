@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import { call, orgHeader } from "../helpers/account-settings.ts";
 import {
   enabledConnection,
@@ -9,7 +10,7 @@ import {
   seedTaskAndRepository,
 } from "../helpers/github-intake/seed.ts";
 
-Deno.test("a task registers provider-owned pull request state through the authenticated production action", async () => {
+test("a task registers provider-owned pull request state through the authenticated production action", async () => {
   const fixture = await openGitHubAppFixture();
   let seed: Awaited<ReturnType<typeof seedTaskAndRepository>> | undefined;
   try {

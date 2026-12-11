@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import { withPgTransaction } from "@bakery/persistence";
 import { appendMemorySourceChanged } from "../../apps/server/src/modules/knowledge/memory-source-state.ts";
 import { seedRun } from "../helpers/deterministic-checks/run-fixture.ts";
@@ -422,38 +423,38 @@ async function caseUnreachableForAPermittedReader(suite: Suite) {
 
 // One fixture for the file: one schema reset in and one out, rather than one
 // pair per case (see the suite in memory-source-fixture.ts).
-Deno.test("memory source state is judged per reader, and every memory write emits its event", async (t) => {
+test("memory source state is judged per reader, and every memory write emits its event", async (t) => {
   const suite = await openSuite();
   try {
-    await t.step(
+    await t.test(
       "an available source reads as available, with its id, on every read",
       () => case1(suite),
     );
-    await t.step(
+    await t.test(
       "a purged source reads as deleted after the write, not as it was written",
       () => case2(suite),
     );
-    await t.step(
+    await t.test(
       "a reader without artifact version read sees no_access and no source identity",
       () => case3(suite),
     );
-    await t.step(
+    await t.test(
       "a revision list with mixed states names the id exactly when the state is not no_access",
       () => case4(suite),
     );
-    await t.step(
+    await t.test(
       "a source that is neither purged nor holding bytes reads as unknown",
       () => case5(suite),
     );
-    await t.step(
+    await t.test(
       "every memory write emits its content-free event in the same transaction",
       () => case6(suite),
     );
-    await t.step(
+    await t.test(
       "removing a cited source emits memory.source_changed for each memory that cites it",
       () => case7(suite),
     );
-    await t.step(
+    await t.test(
       "a reader who may read artifact versions sees no_access for a version the artifact reads would not reach",
       () => caseUnreachableForAPermittedReader(suite),
     );

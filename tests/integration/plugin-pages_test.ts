@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import {
   asCookie,
   call,
@@ -48,7 +49,7 @@ function documentRead(fixture: Fixture, installId: string, pageId: string) {
   );
 }
 
-Deno.test("a version names its pages, and one missing from the bundle is refused", () =>
+test("a version names its pages, and one missing from the bundle is refused", () =>
   withPluginFixture(async (fixture, store) => {
     const published = await publishWithPages(
       fixture,
@@ -87,7 +88,7 @@ Deno.test("a version names its pages, and one missing from the bundle is refused
     );
   }));
 
-Deno.test("an available page serves its own bytes, sealed, with the render inputs", () =>
+test("an available page serves its own bytes, sealed, with the render inputs", () =>
   withPluginFixture(async (fixture, store) => {
     const published = await publishWithPages(
       fixture,
@@ -126,7 +127,7 @@ Deno.test("an available page serves its own bytes, sealed, with the render input
     assertEquals(bare.status, 400, await bare.clone().text());
   }));
 
-Deno.test("each refusal has its typed reason", () =>
+test("each refusal has its typed reason", () =>
   withPluginFixture(async (fixture, store) => {
     const published = await publishWithPages(
       fixture,
@@ -185,7 +186,7 @@ Deno.test("each refusal has its typed reason", () =>
     );
   }));
 
-Deno.test("another person's private page is no_access, and is not in my sidebar", () =>
+test("another person's private page is no_access, and is not in my sidebar", () =>
   withPluginFixture(async (fixture, store) => {
     const published = await publishWithPages(
       fixture,
@@ -226,7 +227,7 @@ Deno.test("another person's private page is no_access, and is not in my sidebar"
     assertEquals(own.items[0].scope, "personal");
   }));
 
-Deno.test("the sidebar list pages by cursor over every page without repeats", () =>
+test("the sidebar list pages by cursor over every page without repeats", () =>
   withPluginFixture(async (fixture, store) => {
     const first = await publishWithPages(
       fixture,
@@ -277,7 +278,7 @@ Deno.test("the sidebar list pages by cursor over every page without repeats", ()
     assertEquals(seen, [`${a}/checklist`, `${a}/notes`, `${b}/notes`]);
   }));
 
-Deno.test("a page file at the size limit publishes, and one byte over is refused", () =>
+test("a page file at the size limit publishes, and one byte over is refused", () =>
   withPluginFixture(async (fixture, store) => {
     const page = { id: "big", title: "Big page", file: "big.html" };
     const html = (bytes: number) => {

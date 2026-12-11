@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import { withPgTransaction } from "../../apps/server/src/platform/database.ts";
 import { seedOrganization } from "../helpers/coordinator-turns.ts";
 import {
@@ -42,7 +43,7 @@ const closed = (repositoryId: number): NeutralEvent => ({
   fields: { repositoryId },
 });
 
-Deno.test("a start answers an event only through the version in use", () =>
+test("a start answers an event only through the version in use", () =>
   withFixture(async (fixture) => {
     const seed = await seedOrganization(fixture, "live-a", { role: "admin" });
     const person = { seed };

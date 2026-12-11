@@ -1,4 +1,5 @@
-import { assertEquals, assertRejects } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals, assertRejects } from "../helpers/assert.ts";
 import { bakeryDataMigrations } from "../../apps/server/src/data-migrations.ts";
 import { BAKERY_MIGRATION_SOURCES } from "../../apps/server/src/migration-sources.ts";
 import {
@@ -192,7 +193,7 @@ async function accountOwnership(owner: Database, ids: readonly string[]) {
   );
 }
 
-Deno.test("existing provider accounts take the Admin who created them, and a kind from how they sign in", () =>
+test("existing provider accounts take the Admin who created them, and a kind from how they sign in", () =>
   withLegacyDatabase(async (owner, migrateRest) => {
     const organizationId = await seedOrganization(owner, "owner-backfill");
     await seedPerson(
@@ -302,7 +303,7 @@ Deno.test("existing provider accounts take the Admin who created them, and a kin
     );
   }));
 
-Deno.test("an account with no creator in an organization with no Admin stops the backfill by name", () =>
+test("an account with no creator in an organization with no Admin stops the backfill by name", () =>
   withLegacyDatabase(async (owner, migrateRest) => {
     const organizationId = await seedOrganization(owner, "owner-backfill-none");
     await seedPerson(

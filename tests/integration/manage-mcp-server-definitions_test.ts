@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import {
   call,
   openInstallationFixture,
@@ -67,7 +68,7 @@ async function count(f: Fixture, name: string) {
   )).rows[0].n;
 }
 
-Deno.test("mcp servers: an Admin registers a remote definition that starts disabled and is audited without its endpoint", async () => {
+test("mcp servers: an Admin registers a remote definition that starts disabled and is audited without its endpoint", async () => {
   const f = await openInstallationFixture();
   try {
     const name = slug();
@@ -106,7 +107,7 @@ Deno.test("mcp servers: an Admin registers a remote definition that starts disab
   }
 });
 
-Deno.test("mcp servers: a developer reads definitions but cannot register or change one", async () => {
+test("mcp servers: a developer reads definitions but cannot register or change one", async () => {
   const f = await openInstallationFixture();
   try {
     const name = slug();
@@ -153,7 +154,7 @@ Deno.test("mcp servers: a developer reads definitions but cannot register or cha
   }
 });
 
-Deno.test("mcp servers: a duplicate slug conflicts and a refused definition writes nothing", async () => {
+test("mcp servers: a duplicate slug conflicts and a refused definition writes nothing", async () => {
   const f = await openInstallationFixture();
   try {
     const name = slug();
@@ -188,7 +189,7 @@ Deno.test("mcp servers: a duplicate slug conflicts and a refused definition writ
   }
 });
 
-Deno.test("mcp servers: a change carries the version it read", async () => {
+test("mcp servers: a change carries the version it read", async () => {
   const f = await openInstallationFixture();
   try {
     const created = await send(f, f.adminCookie, "POST", "/v1/mcp-servers", {
@@ -247,7 +248,7 @@ Deno.test("mcp servers: a change carries the version it read", async () => {
   }
 });
 
-Deno.test("mcp servers: the list pages newest first by cursor", async () => {
+test("mcp servers: the list pages newest first by cursor", async () => {
   const f = await openInstallationFixture();
   try {
     const names = [slug(), slug(), slug()];
@@ -284,7 +285,7 @@ Deno.test("mcp servers: the list pages newest first by cursor", async () => {
   }
 });
 
-Deno.test("mcp servers: an unknown definition is absent, not forbidden", async () => {
+test("mcp servers: an unknown definition is absent, not forbidden", async () => {
   const f = await openInstallationFixture();
   try {
     const missing = crypto.randomUUID();
@@ -305,7 +306,7 @@ Deno.test("mcp servers: an unknown definition is absent, not forbidden", async (
   }
 });
 
-Deno.test("mcp servers: the application role holds exactly the grants the writes need", async () => {
+test("mcp servers: the application role holds exactly the grants the writes need", async () => {
   const f = await openInstallationFixture();
   try {
     const can = async (sql: string, ...values: unknown[]) =>

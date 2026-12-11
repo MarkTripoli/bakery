@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import {
   call,
   openInstallationFixture,
@@ -150,7 +151,7 @@ async function withFixture(
   }
 }
 
-Deno.test("mcp connections: a credential is sealed, never returned or audited, and a rotation is the next revision", async () => {
+test("mcp connections: a credential is sealed, never returned or audited, and a rotation is the next revision", async () => {
   await withFixture(async (f, secretsKey) => {
     const serverId = await enabledServer(f);
     const created = await send(
@@ -249,7 +250,7 @@ Deno.test("mcp connections: a credential is sealed, never returned or audited, a
   });
 });
 
-Deno.test("mcp connections: without a sealing key a credential is refused and nothing is written", async () => {
+test("mcp connections: without a sealing key a credential is refused and nothing is written", async () => {
   const f = await openInstallationFixture(true);
   try {
     const serverId = await enabledServer(f);
@@ -284,7 +285,7 @@ Deno.test("mcp connections: without a sealing key a credential is refused and no
   }
 });
 
-Deno.test("mcp connections: organization scope is the Admin's, personal scope is the owner's alone", async () => {
+test("mcp connections: organization scope is the Admin's, personal scope is the owner's alone", async () => {
   await withFixture(async (f) => {
     const serverId = await enabledServer(f);
     const admin = f.adminCookie;
@@ -389,7 +390,7 @@ Deno.test("mcp connections: organization scope is the Admin's, personal scope is
   });
 });
 
-Deno.test("mcp connections: a refused connection or change writes nothing", async () => {
+test("mcp connections: a refused connection or change writes nothing", async () => {
   await withFixture(async (f) => {
     const serverId = await enabledServer(f);
     const count = async () =>
@@ -470,7 +471,7 @@ Deno.test("mcp connections: a refused connection or change writes nothing", asyn
   });
 });
 
-Deno.test("mcp connections: a tool is enabled only if the pinned snapshot lists it", async () => {
+test("mcp connections: a tool is enabled only if the pinned snapshot lists it", async () => {
   await withFixture(async (f) => {
     const serverId = await enabledServer(f);
     const made = await send(f, f.adminCookie, "POST", "/v1/mcp-connections", {
@@ -520,7 +521,7 @@ Deno.test("mcp connections: a tool is enabled only if the pinned snapshot lists 
   });
 });
 
-Deno.test("mcp connections: the application role holds exactly the grants the writes need", async () => {
+test("mcp connections: the application role holds exactly the grants the writes need", async () => {
   await withFixture(async (f) => {
     const can = async (sql: string) =>
       (await f.pgDatabase.query<{ ok: boolean }>(sql)).rows[0].ok;

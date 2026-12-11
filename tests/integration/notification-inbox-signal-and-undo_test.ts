@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import { authTestOrigin, cleanupAuthFixture } from "../helpers/auth.ts";
 import {
   openSocketFixture,
@@ -67,7 +68,7 @@ async function json<T>(response: Response, status: number): Promise<T> {
   return JSON.parse(text) as T;
 }
 
-Deno.test("every inbox change signals its recipient and mark-all undo is bounded", async (t) => {
+test("every inbox change signals its recipient and mark-all undo is bounded", async (t) => {
   const fixture = await openSocketFixture();
   const signals = async () =>
     (await fixture.pgDatabase.query<{ count: number }>(
@@ -92,7 +93,7 @@ Deno.test("every inbox change signals its recipient and mark-all undo is bounded
     const first = await seed(fixture);
     const second = await seed(fixture);
 
-    await t.step("create signals, carrying no content", async () => {
+    await t.test("create signals, carrying no content", async () => {
       const before = await signals();
       await withPgTransaction(
         fixture.pgDatabase,
@@ -128,7 +129,7 @@ Deno.test("every inbox change signals its recipient and mark-all undo is bounded
       ]);
     });
 
-    await t.step(
+    await t.test(
       "read and unread signal; a same-state write does not",
       async () => {
         const before = await signals();
@@ -159,7 +160,7 @@ Deno.test("every inbox change signals its recipient and mark-all undo is bounded
       },
     );
 
-    await t.step(
+    await t.test(
       "the web client's request marks read with the version in the body and no If-Match",
       async () => {
         const current = (await fixture.pgDatabase.query<{ revision: number }>(
@@ -191,7 +192,7 @@ Deno.test("every inbox change signals its recipient and mark-all undo is bounded
       },
     );
 
-    await t.step(
+    await t.test(
       "mark all and undo signal; undo restores only untouched rows, once",
       async () => {
         assertEquals(await unread(), 2);
@@ -250,7 +251,7 @@ Deno.test("every inbox change signals its recipient and mark-all undo is bounded
       },
     );
 
-    await t.step("undo is refused after the 10-minute window", async () => {
+    await t.test("undo is refused after the 10-minute window", async () => {
       const marked = await json<{ batchId: string }>(
         await api(fixture, "POST", "/v1/notifications/read-all", {
           readBefore: new Date(Date.now() + 1_000).toISOString(),
@@ -272,7 +273,7 @@ Deno.test("every inbox change signals its recipient and mark-all undo is bounded
       assertEquals(await unread(), 0);
     });
 
-    await t.step(
+    await t.test(
       "a press with nothing unread marks nothing and signals nothing",
       async () => {
         assertEquals(await unread(), 0);

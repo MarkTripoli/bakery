@@ -14,7 +14,8 @@
  * document that names an unregistered action, active, then a run started
  * against it. Expected: 409 STATE_CONFLICT, reason workflow_plan_not_compilable.
  */
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import { apiCall, createPresetTask } from "../helpers/fixed-coding-preset.ts";
 import { withWorkerFixture } from "../helpers/worker-execution/scenarios.ts";
 import {
@@ -38,7 +39,7 @@ const UNCOMPILABLE = planDefinition({
   }],
 });
 
-Deno.test("run admission still refuses a plan document that does not compile", async () => {
+test("run admission still refuses a plan document that does not compile", async () => {
   await withWorkerFixture(async (fixture) => {
     const repository = await seedRulesRepository(fixture, fixture, "disarm");
     const workflow = await publishWorkflow(
