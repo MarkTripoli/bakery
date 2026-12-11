@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import { connect, type Socket } from "node:net";
 import {
   serve,
@@ -39,7 +40,7 @@ function closedSocket(socket: WebSocket): Promise<CloseEvent> {
   });
 }
 
-Deno.test("a response the server cannot write drops the connection instead of crashing", async () => {
+test("a response the server cannot write drops the connection instead of crashing", async () => {
   const server = await serve(
     { hostname: "127.0.0.1", port: 0 },
     () =>
@@ -64,7 +65,7 @@ Deno.test("a response the server cannot write drops the connection instead of cr
   }
 });
 
-Deno.test("a handshake the socket library refuses closes the app's socket", async () => {
+test("a handshake the socket library refuses closes the app's socket", async () => {
   let accepted: WebSocket | undefined;
   const server = await serve({ hostname: "127.0.0.1", port: 0 }, (request) => {
     const { socket, response } = upgradeWebSocket(request);
@@ -96,7 +97,7 @@ Deno.test("a handshake the socket library refuses closes the app's socket", asyn
   }
 });
 
-Deno.test("shutdown closes open sockets instead of waiting for the peer", async () => {
+test("shutdown closes open sockets instead of waiting for the peer", async () => {
   const server = await serve({ hostname: "127.0.0.1", port: 0 }, (request) => {
     const { response } = upgradeWebSocket(request);
     return response;
@@ -115,7 +116,7 @@ Deno.test("shutdown closes open sockets instead of waiting for the peer", async 
   assertEquals((await clientClosed).code, 1001);
 });
 
-Deno.test("a peer that stops answering pings is dropped after one idle timeout", async () => {
+test("a peer that stops answering pings is dropped after one idle timeout", async () => {
   let opened = 0;
   let closedAt: Promise<number> | undefined;
   const server = await serve({ hostname: "127.0.0.1", port: 0 }, (request) => {
@@ -144,7 +145,7 @@ Deno.test("a peer that stops answering pings is dropped after one idle timeout",
   }
 });
 
-Deno.test("a client that resets a refused upgrade leaves the server answering", async () => {
+test("a client that resets a refused upgrade leaves the server answering", async () => {
   const server = await serve(
     { hostname: "127.0.0.1", port: 0 },
     (request) =>
@@ -167,7 +168,7 @@ Deno.test("a client that resets a refused upgrade leaves the server answering", 
   }
 });
 
-Deno.test("a client that resets in the middle of a request body leaves the server answering", async () => {
+test("a client that resets in the middle of a request body leaves the server answering", async () => {
   const server = await serve(
     { hostname: "127.0.0.1", port: 0 },
     async (request) => {

@@ -1,6 +1,7 @@
 import { bakeryDataMigrations } from "../../apps/server/src/data-migrations.ts";
 import type { Hono } from "hono";
-import { assert, assertEquals, assertRejects } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals, assertRejects } from "../helpers/assert.ts";
 import { createApiRouter } from "../../packages/contracts/src/http.ts";
 import {
   readTestDatabaseConfig,
@@ -542,7 +543,7 @@ async function seedOrganization(
     )`;
 }
 
-Deno.test("Projects migration fails closed for wrong-repository legacy pins", async () => {
+test("Projects migration fails closed for wrong-repository legacy pins", async () => {
   const migrationError = await assertRejects(() =>
     migrateTestDatabase({ legacyIdentity: "wrong-repository" })
   );
@@ -553,7 +554,7 @@ Deno.test("Projects migration fails closed for wrong-repository legacy pins", as
   );
 });
 
-Deno.test("Projects Phase 1 persists tenant-safe identity and rejects manual observed activation", async () => {
+test("Projects Phase 1 persists tenant-safe identity and rejects manual observed activation", async () => {
   const fixture = await migrateTestDatabase();
   const { owner, appPg, legacyJob } = fixture;
   try {
@@ -2182,7 +2183,7 @@ Deno.test("Projects Phase 1 persists tenant-safe identity and rejects manual obs
   }
 });
 
-Deno.test(
+test(
   "Workflow admission preserves strict-v1/cloud-only pins and rejects malformed or unpublished observed tuples",
   async () => {
     const fixture = await migrateTestDatabase();
@@ -3151,7 +3152,7 @@ Deno.test(
   },
 );
 
-Deno.test(
+test(
   "Projects 0047 rejects existing archived cross-application slug collisions atomically",
   async () => {
     const fixture = await migrateTestDatabase({
@@ -3222,7 +3223,7 @@ Deno.test(
   },
 );
 
-Deno.test(
+test(
   "Projects 0047 migration preserves legacy NULLs and permits cross-organization slugs",
   async () => {
     const fixture = await migrateTestDatabase({
@@ -3331,7 +3332,7 @@ Deno.test(
   },
 );
 
-Deno.test(
+test(
   "Projects upgraded ledger maps concurrent cross-application slug collisions to API conflict",
   async () => {
     const fixture = await migrateTestDatabase({
@@ -3434,7 +3435,7 @@ Deno.test(
   },
 );
 
-Deno.test(
+test(
   "Projects role bindings persist normalized values and reject stale compare-and-swap updates",
   async () => {
     const fixture = await migrateTestDatabase();
@@ -3793,7 +3794,7 @@ Deno.test(
     }
   },
 );
-Deno.test(
+test(
   "Projects binding resolution hides archived applications from direct and role selectors",
   async () => {
     const fixture = await migrateTestDatabase();
@@ -3932,7 +3933,7 @@ Deno.test(
   },
 );
 
-Deno.test("Projects resolves distinct repository identities before the 32-candidate overflow bound", async () => {
+test("Projects resolves distinct repository identities before the 32-candidate overflow bound", async () => {
   const fixture = await migrateTestDatabase();
   const { owner, appPg, legacyJob } = fixture;
   try {
@@ -4058,7 +4059,7 @@ Deno.test("Projects resolves distinct repository identities before the 32-candid
   }
 });
 
-Deno.test("Projects inspection publishes exact immutable eligible and blocked evidence atomically", async () => {
+test("Projects inspection publishes exact immutable eligible and blocked evidence atomically", async () => {
   const fixture = await migrateTestDatabase();
   try {
     for (
@@ -4341,7 +4342,7 @@ Deno.test("Projects inspection publishes exact immutable eligible and blocked ev
   }
 });
 
-Deno.test("Projects overlapping publication and starts preserve one immutable pair and the new active baseline", async () => {
+test("Projects overlapping publication and starts preserve one immutable pair and the new active baseline", async () => {
   const fixture = await migrateTestDatabase();
   let concurrentPg: PgDatabase | undefined;
   try {
@@ -4516,7 +4517,7 @@ Deno.test("Projects overlapping publication and starts preserve one immutable pa
   }
 });
 
-Deno.test("Projects expired standalone inspection fails exhausted recovery and permits fresh onboarding", async () => {
+test("Projects expired standalone inspection fails exhausted recovery and permits fresh onboarding", async () => {
   const fixture = await migrateTestDatabase();
   try {
     const harness = await openRepositoryInspectionHarness(
@@ -4728,7 +4729,7 @@ Deno.test("Projects expired standalone inspection fails exhausted recovery and p
   }
 });
 
-Deno.test("Projects standalone inspection failure and cancellation retain the baseline and release onboarding", async () => {
+test("Projects standalone inspection failure and cancellation retain the baseline and release onboarding", async () => {
   for (const status of ["failed", "canceled", "unbacked"] as const) {
     const fixture = await migrateTestDatabase();
     try {
@@ -4888,7 +4889,7 @@ Deno.test("Projects standalone inspection failure and cancellation retain the ba
   }
 });
 
-Deno.test("Observed task/run/job pins survive reinspection and incapable authenticated hosts cannot claim", async () => {
+test("Observed task/run/job pins survive reinspection and incapable authenticated hosts cannot claim", async () => {
   const fixture = await migrateTestDatabase();
   let concurrentPg: PgDatabase | undefined;
   let lockObserver: ReturnType<typeof openDatabase> | undefined;
@@ -5876,7 +5877,7 @@ Deno.test("Observed task/run/job pins survive reinspection and incapable authent
   }
 });
 
-Deno.test("fixed repository policy is CAS-published, inspection-bound, pinned, enforced, and revalidated", async () => {
+test("fixed repository policy is CAS-published, inspection-bound, pinned, enforced, and revalidated", async () => {
   const fixture = await migrateTestDatabase();
   try {
     const harness = await openRepositoryInspectionHarness(
@@ -6223,7 +6224,7 @@ Deno.test("fixed repository policy is CAS-published, inspection-bound, pinned, e
   }
 });
 
-Deno.test("Data migration 0049 preserves frozen v1 execution, replay bytes and cloud contexts without repinning", async () => {
+test("Data migration 0049 preserves frozen v1 execution, replay bytes and cloud contexts without repinning", async () => {
   const fixture = await migrateTestDatabase({
     through: "0048_issue46_trusted_inspection",
     throughData: EVENT_CLOCK_DATA_BOUNDARY,
@@ -6928,7 +6929,7 @@ Deno.test("Data migration 0049 preserves frozen v1 execution, replay bytes and c
   }
 });
 
-Deno.test("new runs reject stale task policy selections atomically", async () => {
+test("new runs reject stale task policy selections atomically", async () => {
   const fixture = await migrateTestDatabase();
   try {
     const harness = await openRepositoryInspectionHarness(
@@ -7051,7 +7052,7 @@ Deno.test("new runs reject stale task policy selections atomically", async () =>
   }
 });
 
-Deno.test("a connected repository the size of Bakery finishes its readiness check and names the links and too-large manifests it skipped", async () => {
+test("a connected repository the size of Bakery finishes its readiness check and names the links and too-large manifests it skipped", async () => {
   const fixture = await migrateTestDatabase();
   const gitRoot = await Deno.makeTempDir({ prefix: "connected-large-git-" });
   const token = "ghs_connected_large_token";
@@ -7134,7 +7135,7 @@ Deno.test("a connected repository the size of Bakery finishes its readiness chec
   }
 });
 
-Deno.test("a repository connected through GitHub runs the readiness check on its default branch with no operator mapping", async () => {
+test("a repository connected through GitHub runs the readiness check on its default branch with no operator mapping", async () => {
   const fixture = await migrateTestDatabase();
   const gitRoot = await Deno.makeTempDir({ prefix: "connected-check-git-" });
   const token = "ghs_connected_check_token";
@@ -7235,7 +7236,7 @@ Deno.test("a repository connected through GitHub runs the readiness check on its
   }
 });
 
-Deno.test("a repository's branches are listed with its default branch first, then the newest, and narrowed by the search text", async () => {
+test("a repository's branches are listed with its default branch first, then the newest, and narrowed by the search text", async () => {
   const fixture = await migrateTestDatabase();
   const gitRoot = await Deno.makeTempDir({ prefix: "branch-list-git-" });
   const searches: { query: string; limit: number }[] = [];
@@ -7362,7 +7363,7 @@ Deno.test("a repository's branches are listed with its default branch first, the
   }
 });
 
-Deno.test("a start branch is inspected on its own, kept off the active profile and pinned by the task that names it", async () => {
+test("a start branch is inspected on its own, kept off the active profile and pinned by the task that names it", async () => {
   const fixture = await migrateTestDatabase();
   const gitRoot = await Deno.makeTempDir({ prefix: "branch-start-git-" });
   const token = "ghs_branch_start_token";

@@ -5,7 +5,8 @@ import {
   upgradeWebSocket,
 } from "../../apps/server/src/platform/http-serve.ts";
 import { DRAFT_LIMITS } from "../../apps/server/src/modules/knowledge/drafts.ts";
-import { assert, assertEquals, assertExists } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals, assertExists } from "../helpers/assert.ts";
 import {
   cleanupDraftFixture,
   type DraftFixture,
@@ -318,7 +319,7 @@ async function closeHarness(harness: Harness) {
   }
 }
 
-Deno.test("members join a draft room with server-derived identities and relay only validated presence", async () => {
+test("members join a draft room with server-derived identities and relay only validated presence", async () => {
   const harness = await openHarness();
   try {
     const second = await addMember(
@@ -399,7 +400,7 @@ Deno.test("members join a draft room with server-derived identities and relay on
   }
 });
 
-Deno.test("only permitted participants join: foreign organizations, unknown drafts and bad origins are refused", async () => {
+test("only permitted participants join: foreign organizations, unknown drafts and bad origins are refused", async () => {
   const harness = await openHarness();
   try {
     const outsider = await addMember(
@@ -449,7 +450,7 @@ Deno.test("only permitted participants join: foreign organizations, unknown draf
   }
 });
 
-Deno.test("presence expires after its TTL and lost sessions or access are removed at the next check", async () => {
+test("presence expires after its TTL and lost sessions or access are removed at the next check", async () => {
   const harness = await openHarness({
     presenceTtlSeconds: 1,
     sweepMilliseconds: 200,
@@ -560,7 +561,7 @@ async function observeExpiryAndRevocation(
   }
 }
 
-Deno.test("excess cursor traffic is coalesced to the rate limit and the latest state wins", async () => {
+test("excess cursor traffic is coalesced to the rate limit and the latest state wins", async () => {
   const harness = await openHarness();
   try {
     const second = await addMember(
@@ -599,7 +600,7 @@ Deno.test("excess cursor traffic is coalesced to the rate limit and the latest s
   }
 });
 
-Deno.test("a slow peer gets no presence past the buffer budget and is closed after the grace period", async () => {
+test("a slow peer gets no presence past the buffer budget and is closed after the grace period", async () => {
   let slowNext = false;
   const harness = await openHarness(
     { maxBufferedBytes: 1_024, backpressureGraceMilliseconds: 300 },
@@ -755,7 +756,7 @@ async function receiptCount(harness: Harness) {
   return rows.rows[0]!.count;
 }
 
-Deno.test("an update is acknowledged only after its receipt commits, then relayed to joined peers and replayed exactly", async () => {
+test("an update is acknowledged only after its receipt commits, then relayed to joined peers and replayed exactly", async () => {
   const harness = await openHarness();
   try {
     const second = await addMember(
@@ -829,7 +830,7 @@ Deno.test("an update is acknowledged only after its receipt commits, then relaye
   }
 });
 
-Deno.test("a collaboration update counts toward its own organization's worker share (#297)", async () => {
+test("a collaboration update counts toward its own organization's worker share (#297)", async () => {
   const real = createDraftIsolation();
   const seen: (string | undefined)[] = [];
   const isolation: DraftIsolation = {
@@ -860,7 +861,7 @@ Deno.test("a collaboration update counts toward its own organization's worker sh
   }
 });
 
-Deno.test("hostile updates are refused before anything is saved or relayed", async () => {
+test("hostile updates are refused before anything is saved or relayed", async () => {
   const harness = await openHarness();
   try {
     const second = await addMember(
@@ -975,7 +976,7 @@ Deno.test("hostile updates are refused before anything is saved or relayed", asy
   }
 });
 
-Deno.test("concurrent updates from two clients serialize, converge and match the committed text", async () => {
+test("concurrent updates from two clients serialize, converge and match the committed text", async () => {
   const harness = await openHarness();
   try {
     const second = await addMember(
@@ -1044,7 +1045,7 @@ Deno.test("concurrent updates from two clients serialize, converge and match the
   }
 });
 
-Deno.test("concurrent upgrades from one principal cannot exceed the connection cap", async () => {
+test("concurrent upgrades from one principal cannot exceed the connection cap", async () => {
   const harness = await openHarness({ maxConnectionsPerPrincipal: 4 });
   try {
     const attempts = await Promise.all(
@@ -1071,7 +1072,7 @@ Deno.test("concurrent upgrades from one principal cannot exceed the connection c
   }
 });
 
-Deno.test("a peer revoked between sweeps receives no draft bytes (AC1)", async () => {
+test("a peer revoked between sweeps receives no draft bytes (AC1)", async () => {
   // The sweep is held far away, so only the relay-time check can stop it.
   const harness = await openHarness({ sweepMilliseconds: 600_000 });
   try {
@@ -1123,7 +1124,7 @@ Deno.test("a peer revoked between sweeps receives no draft bytes (AC1)", async (
   }
 });
 
-Deno.test("a peer revoked right after a relayed update receives no later draft bytes (#174)", async () => {
+test("a peer revoked right after a relayed update receives no later draft bytes (#174)", async () => {
   // The sweep is held far away. B has just passed a relay check, so any reuse
   // of that verdict would still deliver the next update to a removed session.
   const harness = await openHarness({ sweepMilliseconds: 600_000 });
@@ -1192,7 +1193,7 @@ Deno.test("a peer revoked right after a relayed update receives no later draft b
   }
 });
 
-Deno.test("a no-op update acks without a receipt and does not reserve its mutation id (#161)", async () => {
+test("a no-op update acks without a receipt and does not reserve its mutation id (#161)", async () => {
   const harness = await openHarness();
   try {
     const a = await open(harness, harness.owner);
@@ -1302,7 +1303,7 @@ async function relayCost(members: number, tabs: number) {
   }
 }
 
-Deno.test("in one relay round the valid member gets the bytes and the revoked one gets nothing (#160)", async () => {
+test("in one relay round the valid member gets the bytes and the revoked one gets nothing (#160)", async () => {
   // The sweep is held far away, so only the relay round can stop the revoked
   // member. Both recipients share one round, the valid member first: a verdict
   // keyed by organization alone would hand the second the first's pass.
@@ -1366,7 +1367,7 @@ Deno.test("in one relay round the valid member gets the bytes and the revoked on
   }
 });
 
-Deno.test("relay access checks do not grow with the number of peers (#160)", async () => {
+test("relay access checks do not grow with the number of peers (#160)", async () => {
   const small = await relayCost(1, 2);
   // The room holds 64 participants at most: the writer and 63 peers.
   const large = await relayCost(21, 3);
@@ -1381,7 +1382,7 @@ Deno.test("relay access checks do not grow with the number of peers (#160)", asy
   );
 });
 
-Deno.test("frames queued behind a slow join are bounded and the connection is closed (AC3)", async () => {
+test("frames queued behind a slow join are bounded and the connection is closed (AC3)", async () => {
   // The rate limit is set out of reach so only the pending-frame cap applies.
   const harness = await openHarness({
     inboundFramesPerSecond: 10_000,
@@ -1427,7 +1428,7 @@ Deno.test("frames queued behind a slow join are bounded and the connection is cl
 // a joined peer receives the committed updates in commit order (#175). Relays
 // run outside admission, so the order rests on each peer's relay checks being
 // chained, not on the relay being serialized.
-Deno.test("back-to-back updates with twenty joined peers are acknowledged and relayed in order", async () => {
+test("back-to-back updates with twenty joined peers are acknowledged and relayed in order", async () => {
   const harness = await openHarness({ maxConnectionsPerPrincipal: 32 });
   try {
     const a = await open(harness, harness.owner);

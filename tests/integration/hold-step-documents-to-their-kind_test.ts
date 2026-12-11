@@ -1,4 +1,5 @@
-import { assert, assertEquals, assertRejects } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals, assertRejects } from "../helpers/assert.ts";
 import {
   answer,
   claimAt,
@@ -83,7 +84,7 @@ function refusedForGood(
   );
 }
 
-Deno.test("a Deliver step's document is held to Bakery's kind for it, and nobody else can publish under that key (#429)", () =>
+test("a Deliver step's document is held to Bakery's kind for it, and nobody else can publish under that key (#429)", () =>
   withWorkerFixture(async (fixture) => {
     const research = await deliverResearchStep(fixture);
     let refused: unknown;
@@ -125,7 +126,7 @@ Deno.test("a Deliver step's document is held to Bakery's kind for it, and nobody
     assert((await reserved.text()).includes("kind_key_reserved"));
   }, { env: presetBudgetEnv }));
 
-Deno.test("an organization's own kind holds a step whose output slot names it (#429)", () =>
+test("an organization's own kind holds a step whose output slot names it (#429)", () =>
   withWorkerFixture(async (fixture) => {
     await expectJson(await publishKind(fixture, "draft"), 201);
     const draft = await contentDraftStep(fixture);
@@ -318,7 +319,7 @@ async function assertReviewRefused(
   );
 }
 
-Deno.test("a reviewer step is refused an organization's writers-only document when it is admitted (#429)", () =>
+test("a reviewer step is refused an organization's writers-only document when it is admitted (#429)", () =>
   withWorkerFixture(async (fixture) => {
     await expectJson(
       await publishKind(fixture, "closed-note", { readableBy: "writers" }),
@@ -342,7 +343,7 @@ Deno.test("a reviewer step is refused an organization's writers-only document wh
     await assertReviewRefused(fixture, over);
   }, { env: presetBudgetEnv }));
 
-Deno.test("a later step is served the same documents its admission would allow (#429)", () =>
+test("a later step is served the same documents its admission would allow (#429)", () =>
   withWorkerFixture(async (fixture) => {
     await expectJson(
       await publishKind(fixture, "closed-note", { readableBy: "writers" }),
@@ -421,7 +422,7 @@ async function deliverPlanStep(fixture: WorkerFixture) {
   return { ...questions, ...await questions.claimNext("outline") };
 }
 
-Deno.test("a Deliver build takes one phase of the published plan at a time (#429)", () =>
+test("a Deliver build takes one phase of the published plan at a time (#429)", () =>
   withWorkerFixture(async (fixture) => {
     const plan = await deliverPlanStep(fixture);
     const { engine, owner, runId } = plan;

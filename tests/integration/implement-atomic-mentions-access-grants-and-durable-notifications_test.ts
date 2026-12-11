@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import {
   authTestOrigin,
   openAuthFixture,
@@ -218,7 +219,7 @@ async function world() {
   };
 }
 
-Deno.test("a mention's notification names its message in the anchor, so the inbox can land on it", async () => {
+test("a mention's notification names its message in the anchor, so the inbox can land on it", async () => {
   const w = await world();
   try {
     const writer = await w.human("Wren Writer", "developer");
@@ -241,7 +242,7 @@ Deno.test("a mention's notification names its message in the anchor, so the inbo
   }
 });
 
-Deno.test("duplicate sends racing one mention commit the same rows as one send", async () => {
+test("duplicate sends racing one mention commit the same rows as one send", async () => {
   const w = await world();
   try {
     const writer = await w.human("Wren Writer", "developer");
@@ -328,7 +329,7 @@ Deno.test("duplicate sends racing one mention commit the same rows as one send",
   }
 });
 
-Deno.test("two senders mentioning the same person at once give one grant and one notification each", async () => {
+test("two senders mentioning the same person at once give one grant and one notification each", async () => {
   const w = await world();
   try {
     const first = await w.human("Fay First", "developer");
@@ -351,7 +352,7 @@ Deno.test("two senders mentioning the same person at once give one grant and one
   }
 });
 
-Deno.test("a send racing the recipient's removal or the sender's demotion is all or nothing", async () => {
+test("a send racing the recipient's removal or the sender's demotion is all or nothing", async () => {
   const w = await world();
   try {
     for (const change of ["recipient", "sender"] as const) {
@@ -469,7 +470,7 @@ async function body<T>(
 
 type Row = { id: string; revision: number; readAt: string | null };
 
-Deno.test("mark all read at a cutoff leaves a racing arrival unread, and the other session's stale revision is discarded", async () => {
+test("mark all read at a cutoff leaves a racing arrival unread, and the other session's stale revision is discarded", async () => {
   const fixture = await openSocketFixture();
   try {
     const older = await arrive(fixture);
@@ -543,7 +544,7 @@ Deno.test("mark all read at a cutoff leaves a racing arrival unread, and the oth
   }
 });
 
-Deno.test("a message mention opens its task at the message, including one stored with a sequence number", async () => {
+test("a message mention opens its task at the message, including one stored with a sequence number", async () => {
   const fixture = await openSocketFixture();
   try {
     const messageId = crypto.randomUUID();
@@ -576,7 +577,7 @@ Deno.test("a message mention opens its task at the message, including one stored
   }
 });
 
-Deno.test("a deleted part opens its task with no anchor, and an unreachable task shows no title", async () => {
+test("a deleted part opens its task with no anchor, and an unreachable task shows no title", async () => {
   const fixture = await openSocketFixture();
   try {
     const secret = "SECRET-TASK-TITLE-" + crypto.randomUUID().slice(0, 8);
@@ -639,7 +640,7 @@ Deno.test("a deleted part opens its task with no anchor, and an unreachable task
   }
 });
 
-Deno.test("a cursor pages without repeats, and another organization's scope reaches nothing", async () => {
+test("a cursor pages without repeats, and another organization's scope reaches nothing", async () => {
   const fixture = await openSocketFixture();
   try {
     const made = [];

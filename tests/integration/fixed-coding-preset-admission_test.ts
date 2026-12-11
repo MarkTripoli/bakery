@@ -1,4 +1,5 @@
-import { assert, assertEquals, assertNotEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals, assertNotEquals } from "../helpers/assert.ts";
 import { contractSchemas } from "../../packages/contracts/src/contracts.ts";
 import {
   FIXED_CODING_PRESET,
@@ -91,7 +92,7 @@ async function availability(
   return page.items[0].availability;
 }
 
-Deno.test("preset runs materialize one published version per organization and replay idempotently", () =>
+test("preset runs materialize one published version per organization and replay idempotently", () =>
   withFixture(async (fixture) => {
     const agent = await seedFundedCodingAgent(fixture, fixture, "mat");
     const repository = await seedPresetRepository(fixture.pgDatabase, fixture, {
@@ -206,7 +207,7 @@ Deno.test("preset runs materialize one published version per organization and re
     }
   }));
 
-Deno.test("a tampered stored preset digest is rejected before any run exists", () =>
+test("a tampered stored preset digest is rejected before any run exists", () =>
   withFixture(async (fixture) => {
     const agent = await seedFundedCodingAgent(fixture, fixture, "tamper");
     const repository = await seedPresetRepository(fixture.pgDatabase, fixture, {
@@ -238,7 +239,7 @@ Deno.test("a tampered stored preset digest is rejected before any run exists", (
     assertEquals(runs.rows[0].count, "0");
   }));
 
-Deno.test("run inputs equal the task row and oversized job input is rejected before run creation", () =>
+test("run inputs equal the task row and oversized job input is rejected before run creation", () =>
   withFixture(async (fixture) => {
     const agent = await seedFundedCodingAgent(fixture, fixture, "inputs");
     const repository = await seedPresetRepository(fixture.pgDatabase, fixture, {
@@ -351,7 +352,7 @@ Deno.test("run inputs equal the task row and oversized job input is rejected bef
     assertEquals(edgeAfter.rows[0].runs, edgeBefore.rows[0].runs);
   }));
 
-Deno.test("a resolved job input over the transport bound is rejected though the run inputs fit", () =>
+test("a resolved job input over the transport bound is rejected though the run inputs fit", () =>
   withFixture(async (fixture) => {
     const agent = await seedFundedCodingAgent(fixture, fixture, "resolved");
     // A maximal active profile (32 branch patterns of about 250 bytes) rides
@@ -411,7 +412,7 @@ Deno.test("a resolved job input over the transport bound is rejected though the 
     );
   }));
 
-Deno.test("multi-byte descriptions at the character limit are admitted with inputs equal to the task row", () =>
+test("multi-byte descriptions at the character limit are admitted with inputs equal to the task row", () =>
   withFixture(async (fixture) => {
     const agent = await seedFundedCodingAgent(fixture, fixture, "multibyte");
     const repository = await seedPresetRepository(fixture.pgDatabase, fixture, {
@@ -474,7 +475,7 @@ Deno.test("multi-byte descriptions at the character limit are admitted with inpu
     }
   }));
 
-Deno.test("an emoji-heavy brief materializes an implement job with the whole well-formed instructions", () =>
+test("an emoji-heavy brief materializes an implement job with the whole well-formed instructions", () =>
   withFixture(async (fixture) => {
     const agent = await seedFundedCodingAgent(fixture, fixture, "emojiinst");
     const repository = await seedPresetRepository(fixture.pgDatabase, fixture, {
@@ -505,7 +506,7 @@ Deno.test("an emoji-heavy brief materializes an implement job with the whole wel
     );
   }));
 
-Deno.test("inputs with a preset are unprocessable and malformed preset selectors are malformed", () =>
+test("inputs with a preset are unprocessable and malformed preset selectors are malformed", () =>
   withFixture(async (fixture) => {
     const agent = await seedFundedCodingAgent(fixture, fixture, "reject");
     const repository = await seedPresetRepository(fixture.pgDatabase, fixture, {
@@ -562,7 +563,7 @@ const fixedPolicyDraft = (allowedEffects: readonly string[]) => ({
   decisions: [{ commandId: "format.guide", mode: "guide" }],
 });
 
-Deno.test("availability names every failing admission rule from its real cause", () =>
+test("availability names every failing admission rule from its real cause", () =>
   withFixture(async (fixture) => {
     const list = await expectJson<PresetsPage>(
       await apiCall(fixture, fixture, "GET", "/v1/workflow-presets"),
@@ -812,7 +813,7 @@ Deno.test("availability names every failing admission rule from its real cause",
     assertEquals(permitted, []);
   }));
 
-Deno.test("availability reports an unconfigured server budget policy", () =>
+test("availability reports an unconfigured server budget policy", () =>
   withFixture(async (fixture) => {
     const agent = await seedFundedCodingAgent(
       fixture,
@@ -832,7 +833,7 @@ Deno.test("availability reports an unconfigured server budget policy", () =>
     );
   }, false));
 
-Deno.test("a ready verdict admits the implement job with exactly one server-created session that claims and replays", () =>
+test("a ready verdict admits the implement job with exactly one server-created session that claims and replays", () =>
   withFixture(async (fixture) => {
     const suffix = crypto.randomUUID().slice(0, 8);
     const agent = await seedFundedCodingAgent(
@@ -943,7 +944,7 @@ Deno.test("a ready verdict admits the implement job with exactly one server-crea
     assertEquals(again.rows[0].count, "1");
   }));
 
-Deno.test("claim-time admission rejects implement instructions that drift from the snapshot by one character", () =>
+test("claim-time admission rejects implement instructions that drift from the snapshot by one character", () =>
   withFixture(async (fixture) => {
     const suffix = crypto.randomUUID().slice(0, 8);
     const agent = await seedFundedCodingAgent(
@@ -1013,7 +1014,7 @@ Deno.test("claim-time admission rejects implement instructions that drift from t
     await matched.body?.cancel();
   }));
 
-Deno.test("an organization with a materialized revision 1 preset starts a revision 3 run", () =>
+test("an organization with a materialized revision 1 preset starts a revision 3 run", () =>
   withFixture(async (fixture) => {
     const agent = await seedFundedCodingAgent(fixture, fixture, "rev1");
     const repository = await seedPresetRepository(fixture.pgDatabase, fixture, {
@@ -1076,7 +1077,7 @@ Deno.test("an organization with a materialized revision 1 preset starts a revisi
       { revision: 3, digest: FIXED_CODING_PRESET.digest },
     ]);
   }));
-Deno.test("runs.create refuses a budget below the coding reservation", () =>
+test("runs.create refuses a budget below the coding reservation", () =>
   withFixture(async (fixture) => {
     const suffix = crypto.randomUUID().slice(0, 8);
     const agent = await seedFundedCodingAgent(
@@ -1114,7 +1115,7 @@ Deno.test("runs.create refuses a budget below the coding reservation", () =>
     await accepted.body?.cancel();
   }));
 
-Deno.test("admission refused by the budget cap fails the run with that reason", () =>
+test("admission refused by the budget cap fails the run with that reason", () =>
   withFixture(async (fixture) => {
     const suffix = crypto.randomUUID().slice(0, 8);
     const agent = await seedFundedCodingAgent(
@@ -1225,7 +1226,7 @@ Deno.test("admission refused by the budget cap fails the run with that reason", 
     assert(again === "terminal" || again === "owner-lost", again);
   }));
 
-Deno.test("a budget replay mismatch is still thrown and leaves the run running", () =>
+test("a budget replay mismatch is still thrown and leaves the run running", () =>
   withFixture(async (fixture) => {
     const suffix = crypto.randomUUID().slice(0, 8);
     const agent = await seedFundedCodingAgent(

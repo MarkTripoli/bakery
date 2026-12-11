@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import {
   call,
   openInstallationFixture,
@@ -104,7 +105,7 @@ const grants = (id: string, grantId?: string) =>
     grantId ? `/${grantId}/revocation` : ""
   }`;
 
-Deno.test("mcp use grants: the owner grants and revokes; to everyone else the connection is absent", async () => {
+test("mcp use grants: the owner grants and revokes; to everyone else the connection is absent", async () => {
   const f = await openInstallationFixture();
   try {
     const wf = await workflow(f);
@@ -208,7 +209,7 @@ Deno.test("mcp use grants: the owner grants and revokes; to everyone else the co
   }
 });
 
-Deno.test("mcp use grants: an organization connection takes none, and the workflow must be the organization's", async () => {
+test("mcp use grants: an organization connection takes none, and the workflow must be the organization's", async () => {
   const f = await openInstallationFixture();
   try {
     const wf = await workflow(f);
@@ -241,7 +242,7 @@ Deno.test("mcp use grants: an organization connection takes none, and the workfl
   }
 });
 
-Deno.test("mcp use grants: the invoke path's read sees a grant only for its own workflow, and sees it end", async () => {
+test("mcp use grants: the invoke path's read sees a grant only for its own workflow, and sees it end", async () => {
   const f = await openInstallationFixture();
   try {
     const granted = await workflow(f);

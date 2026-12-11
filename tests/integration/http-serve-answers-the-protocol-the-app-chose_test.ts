@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import { Buffer } from "node:buffer";
 import { connect } from "node:net";
 import {
@@ -17,7 +18,7 @@ function openWith(
   });
 }
 
-Deno.test("the socket answers with the subprotocol the app chose, not the first one offered", async () => {
+test("the socket answers with the subprotocol the app chose, not the first one offered", async () => {
   const server = await serve({ hostname: "127.0.0.1", port: 0 }, (request) => {
     const { response } = upgradeWebSocket(request, { protocol: "second" });
     return response;
@@ -34,7 +35,7 @@ Deno.test("the socket answers with the subprotocol the app chose, not the first 
   }
 });
 
-Deno.test("with no subprotocol chosen the socket answers none of the ones offered", async () => {
+test("with no subprotocol chosen the socket answers none of the ones offered", async () => {
   const server = await serve({ hostname: "127.0.0.1", port: 0 }, (request) => {
     const { response } = upgradeWebSocket(request);
     return response;

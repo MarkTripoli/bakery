@@ -1,4 +1,5 @@
-import { assert, assertEquals, assertRejects } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals, assertRejects } from "../helpers/assert.ts";
 import {
   registeredWorker,
   seedFundedModelJob,
@@ -41,7 +42,7 @@ async function digest(bytes: Uint8Array): Promise<string> {
   ).join("");
 }
 
-Deno.test("the server byte boundary accepts rendered briefs for tag-like input and rejects the unescaped bytes", () =>
+test("the server byte boundary accepts rendered briefs for tag-like input and rejects the unescaped bytes", () =>
   withWorkerFixture(async (fixture) => {
     const worker = await registeredWorker(fixture);
     const job = await seedFundedModelJob(
@@ -138,7 +139,7 @@ Deno.test("the server byte boundary accepts rendered briefs for tag-like input a
     }
   }));
 
-Deno.test("a reclaimed attempt republishes its brief under its own fence-named artifact", () =>
+test("a reclaimed attempt republishes its brief under its own fence-named artifact", () =>
   withWorkerFixture(async (fixture) => {
     const worker = await registeredWorker(fixture);
     const job = await seedFundedModelJob(

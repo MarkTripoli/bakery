@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import { authTestOrigin } from "../helpers/auth.ts";
 import { openPersonalSkillFixture } from "../helpers/private-skill-fixture.ts";
 import {
@@ -62,7 +63,7 @@ function caller(f: Awaited<ReturnType<typeof openPersonalSkillFixture>>) {
  * time it lists its skills, as that organization's rows (scope global), pinned to
  * the digest of the bundled package, and nobody can change them.
  */
-Deno.test("an organization gets Bakery's skills on its first list, once, locked and copyable", async () => {
+test("an organization gets Bakery's skills on its first list, once, locked and copyable", async () => {
   const root = await Deno.makeTempDir({ prefix: "bakery-74-global-" });
   const f = await openPersonalSkillFixture({ skillFileRoot: root });
   try {
@@ -167,7 +168,7 @@ Deno.test("an organization gets Bakery's skills on its first list, once, locked 
   }
 });
 
-Deno.test("an organization skill that already holds the slug is not replaced by Bakery's", async () => {
+test("an organization skill that already holds the slug is not replaced by Bakery's", async () => {
   const root = await Deno.makeTempDir({ prefix: "bakery-74-global-slug-" });
   const f = await openPersonalSkillFixture({ skillFileRoot: root });
   try {
@@ -188,7 +189,7 @@ Deno.test("an organization skill that already holds the slug is not replaced by 
   }
 });
 
-Deno.test("without a skill file store nothing is installed and the list still works", async () => {
+test("without a skill file store nothing is installed and the list still works", async () => {
   const f = await openPersonalSkillFixture();
   try {
     const response = await caller(f)("GET", "/v1/skills");
@@ -199,7 +200,7 @@ Deno.test("without a skill file store nothing is installed and the list still wo
   }
 });
 
-Deno.test("a skill that takes the slug between the passes is kept, and the list still works", async () => {
+test("a skill that takes the slug between the passes is kept, and the list still works", async () => {
   const root = await Deno.makeTempDir({ prefix: "bakery-74-global-race-" });
   const f = await openPersonalSkillFixture({ skillFileRoot: root });
   try {
@@ -253,7 +254,7 @@ Deno.test("a skill that takes the slug between the passes is kept, and the list 
     await Deno.remove(root, { recursive: true });
   }
 });
-Deno.test("rolling Bakery's skill back to an earlier package after an upgrade lists that version as active", async () => {
+test("rolling Bakery's skill back to an earlier package after an upgrade lists that version as active", async () => {
   const root = await Deno.makeTempDir({ prefix: "bakery-74-global-rollback-" });
   const f = await openPersonalSkillFixture({ skillFileRoot: root });
   try {
@@ -356,7 +357,7 @@ Deno.test("rolling Bakery's skill back to an earlier package after an upgrade li
   }
 });
 
-Deno.test("many first lists at once on a fresh organization all succeed and install once", async () => {
+test("many first lists at once on a fresh organization all succeed and install once", async () => {
   const root = await Deno.makeTempDir({ prefix: "bakery-74-burst-" });
   const f = await openPersonalSkillFixture({ skillFileRoot: root });
   try {
