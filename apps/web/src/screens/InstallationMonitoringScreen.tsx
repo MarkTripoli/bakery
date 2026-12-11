@@ -510,53 +510,57 @@ export function InstallationMonitoringScreen(
                     )
                     : phone
                     ? (
-                      <UI.Stack
-                        aria-label={translate("installation.monitoring.title")}
-                        gap="none"
-                        role="list"
-                      >
-                        {shown.map((row) => {
-                          const words = stateWords(row.state);
-                          return (
-                            <div
-                              data-destination={row.id}
-                              key={row.id}
-                              role="listitem"
-                            >
-                              <UI.StackedRow
-                                status={
-                                  <UI.Badge tone={words.tone}>
-                                    {translate(words.key)}
-                                  </UI.Badge>
-                                }
-                                title={
-                                  <UI.Inline gap="compact">
-                                    <UI.ProviderMark
-                                      name={providerOf(row).name}
-                                      provider={providerOf(row).key}
-                                    />
-                                    <RouterLink
-                                      data-name="true"
-                                      params={{ destinationId: row.id }}
-                                      to="/installation/monitoring/$destinationId"
-                                      variant="quiet"
-                                    >
-                                      {row.name}
-                                    </RouterLink>
-                                  </UI.Inline>
-                                }
+                      <UI.Panel padding="flush">
+                        <UI.Stack
+                          aria-label={translate(
+                            "installation.monitoring.title",
+                          )}
+                          gap="none"
+                          role="list"
+                        >
+                          {shown.map((row) => {
+                            const words = stateWords(row.state);
+                            return (
+                              <div
+                                data-destination={row.id}
+                                key={row.id}
+                                role="listitem"
                               >
-                                <UI.Inline gap="standard">
-                                  <UI.Text variant="caption">
-                                    {rowLine(row)}
-                                  </UI.Text>
-                                  {sendingSwitch(row)}
-                                </UI.Inline>
-                              </UI.StackedRow>
-                            </div>
-                          );
-                        })}
-                      </UI.Stack>
+                                <UI.StackedRow
+                                  status={
+                                    <UI.Badge tone={words.tone}>
+                                      {translate(words.key)}
+                                    </UI.Badge>
+                                  }
+                                  title={
+                                    <UI.Inline gap="compact">
+                                      <UI.ProviderMark
+                                        name={providerOf(row).name}
+                                        provider={providerOf(row).key}
+                                      />
+                                      <RouterLink
+                                        data-name="true"
+                                        params={{ destinationId: row.id }}
+                                        to="/installation/monitoring/$destinationId"
+                                        variant="quiet"
+                                      >
+                                        {row.name}
+                                      </RouterLink>
+                                    </UI.Inline>
+                                  }
+                                >
+                                  <UI.Inline gap="standard">
+                                    <UI.Text variant="caption">
+                                      {rowLine(row)}
+                                    </UI.Text>
+                                    {sendingSwitch(row)}
+                                  </UI.Inline>
+                                </UI.StackedRow>
+                              </div>
+                            );
+                          })}
+                        </UI.Stack>
+                      </UI.Panel>
                     )
                     : (
                       <UI.Panel padding="flush">
