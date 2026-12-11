@@ -2612,9 +2612,13 @@ export function WorkflowEditorPage(
     : loading
     ? (
       <UI.Inline gap="spacious" data-ui-region="workflow-readouts">
-        <UI.Skeleton shape="row" />
-        <UI.Skeleton shape="row" />
-        <UI.Skeleton shape="row" />
+        {(["steps", "agents", "approvals"] as const).map((name) => (
+          <UI.StatTile
+            key={name}
+            label={translate(`library.editor.readout.${name}`)}
+            value={<UI.Skeleton shape="text" />}
+          />
+        ))}
       </UI.Inline>
     )
     : null;
@@ -2723,7 +2727,11 @@ export function WorkflowEditorPage(
             (loading
               ? <UI.Skeleton shape="text" />
               : translate("library.editor.title"))}
-          actions={editing ? titleActions : null}
+          actions={editing
+            ? titleActions
+            : loading
+            ? <UI.Skeleton shape={phone ? "row" : "control"} />
+            : null}
           actionsLayout="inline"
         />
         {readouts}
