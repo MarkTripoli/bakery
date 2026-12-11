@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import { withWorkerFixture } from "../helpers/worker-execution/scenarios.ts";
 import { adminRequest } from "../helpers/worker-execution.ts";
 import { type AgentFixture, agentSession } from "../helpers/agent-session.ts";
@@ -97,7 +98,7 @@ async function readEntry(fixture: AgentFixture, id: string): Promise<Entry> {
   return await response.json() as Entry;
 }
 
-Deno.test("a step's suggested fact waits for a person, who approves it", () =>
+test("a step's suggested fact waits for a person, who approves it", () =>
   withWorkerFixture(async (fixture) => {
     try {
       const session = await agentSession(fixture, { granted: null });
@@ -164,7 +165,7 @@ Deno.test("a step's suggested fact waits for a person, who approves it", () =>
     }
   }));
 
-Deno.test("a person's own fact is active at once and names no step", () =>
+test("a person's own fact is active at once and names no step", () =>
   withWorkerFixture(async (fixture) => {
     try {
       const session = await agentSession(fixture, { granted: null });

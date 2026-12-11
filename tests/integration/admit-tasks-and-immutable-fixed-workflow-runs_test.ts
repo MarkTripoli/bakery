@@ -1,5 +1,6 @@
 import { bakeryDataMigrations } from "../../apps/server/src/data-migrations.ts";
-import { assert, assertEquals, assertRejects } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals, assertRejects } from "../helpers/assert.ts";
 import { createApp } from "../../apps/server/src/app.ts";
 import { createApiRouter } from "../../packages/contracts/src/http.ts";
 import { inngestEventDefinition } from "../../packages/contracts/src/events.ts";
@@ -75,7 +76,7 @@ const organizationId = crypto.randomUUID();
 const hostileOrganizationId = crypto.randomUUID();
 const userId = crypto.randomUUID();
 const principalId = crypto.randomUUID();
-Deno.test("admit tasks and keep fixed-workflow run snapshots immutable", async () => {
+test("admit tasks and keep fixed-workflow run snapshots immutable", async () => {
   const owner = openDatabase(databaseUrl);
   const authDb = openPgDatabase(databaseUrl);
   const appPg = openPgDatabase(appDatabaseUrl);

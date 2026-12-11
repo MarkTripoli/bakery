@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import {
   admitPresetRun,
   createPresetTask,
@@ -22,7 +23,7 @@ type Problem = { code: string; reason?: string };
 const withFixture = <T>(work: (fixture: WorkerFixture) => Promise<T>) =>
   withWorkerFixture(work, { env: presetBudgetEnv });
 
-Deno.test("a run pinned to a machine is claimed by that machine alone and refuses machines it cannot use", () =>
+test("a run pinned to a machine is claimed by that machine alone and refuses machines it cannot use", () =>
   withFixture(async (fixture) => {
     const agent = await seedFundedCodingAgent(fixture, fixture, "pinned");
     const repository = await seedPresetRepository(fixture.pgDatabase, fixture, {

@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import { cleanupAuthFixture } from "../helpers/auth.ts";
 import { openInstallationFixture } from "../helpers/installation-settings.ts";
 import {
@@ -7,7 +8,7 @@ import {
   runSsoAuditMatrix,
 } from "../helpers/audit-matrix.ts";
 
-Deno.test("every auth mutation writes exactly one audit row on success and none on failure", async () => {
+test("every auth mutation writes exactly one audit row on success and none on failure", async () => {
   const key = await matrixSecretsKey();
   const f = await openInstallationFixture(true, {
     secretsKey: key.secretsKey,

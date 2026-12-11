@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import { runRunner } from "../../scripts/deploy/backup-runner.ts";
 import { readArtifact } from "../../scripts/deploy/backup-runner/backup-step.ts";
 import { authTestOrigin } from "../helpers/auth.ts";
@@ -153,7 +154,7 @@ async function start(o: BackupSettingsFixture) {
   assertEquals(response.status, 202, await response.clone().text());
 }
 
-Deno.test("an administrator's backup is claimed, taken, copied off-site and shown as protected, with one audited release of the key pair", async () => {
+test("an administrator's backup is claimed, taken, copied off-site and shown as protected, with one audited release of the key pair", async () => {
   const o = await openBackupSettingsFixture({ realProbe: true });
   try {
     await withEnvironment(o, async (e) => {
@@ -247,7 +248,7 @@ Deno.test("an administrator's backup is claimed, taken, copied off-site and show
   }
 });
 
-Deno.test("an idle poll claims nothing, reads no settings and writes no audit row", async () => {
+test("an idle poll claims nothing, reads no settings and writes no audit row", async () => {
   const o = await openBackupSettingsFixture({ realProbe: true });
   try {
     await withEnvironment(o, async (e) => {
@@ -265,7 +266,7 @@ Deno.test("an idle poll claims nothing, reads no settings and writes no audit ro
   }
 });
 
-Deno.test("a destination that refuses the upload leaves the backup completed on the host as 'not copied off-site', and a later good backup supersedes it", async () => {
+test("a destination that refuses the upload leaves the backup completed on the host as 'not copied off-site', and a later good backup supersedes it", async () => {
   const o = await openBackupSettingsFixture();
   const good = startS3Receiver();
   try {
@@ -328,7 +329,7 @@ Deno.test("a destination that refuses the upload leaves the backup completed on 
   }
 });
 
-Deno.test("a name re-pointed at a private address is withheld by the server and the backup is completed on the host, not copied off-site", async () => {
+test("a name re-pointed at a private address is withheld by the server and the backup is completed on the host, not copied off-site", async () => {
   const o = await openBackupSettingsFixture();
   try {
     await withEnvironment(o, async (e) => {

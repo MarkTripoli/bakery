@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import {
   authTestOrigin,
   openAuthFixture,
@@ -167,7 +168,7 @@ async function idempotencyCount(
   return result.rows[0]?.count ?? 0;
 }
 
-Deno.test("shared conversation admission and pages stay atomic and scoped", async () => {
+test("shared conversation admission and pages stay atomic and scoped", async () => {
   const fixture = await openAuthFixture();
   const organizationId = crypto.randomUUID();
   const otherOrganizationId = crypto.randomUUID();

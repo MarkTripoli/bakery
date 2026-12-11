@@ -1,4 +1,5 @@
-import { assert, assertEquals, assertRejects } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals, assertRejects } from "../helpers/assert.ts";
 import { StandardError } from "../../packages/contracts/src/http.ts";
 import type { ActionContext } from "../../packages/contracts/src/action-registry.ts";
 import { withPgTransaction } from "../../apps/server/src/platform/database.ts";
@@ -353,7 +354,7 @@ async function done(seeded: Seeded) {
   }
 }
 
-Deno.test("admit: without spend limits an unfunded step moves to an unpriced route", async () => {
+test("admit: without spend limits an unfunded step moves to an unpriced route", async () => {
   const fixture = await openWorkerFixture();
   const pg = database(fixture);
   const run = await seedAdmissibleRun(
@@ -399,7 +400,7 @@ Deno.test("admit: without spend limits an unfunded step moves to an unpriced rou
   }
 });
 
-Deno.test("admit: a step whose agent has no billing moves from the route of its pinned model to another subscription route", async () => {
+test("admit: a step whose agent has no billing moves from the route of its pinned model to another subscription route", async () => {
   const fixture = await openWorkerFixture();
   const pg = database(fixture);
   try {
@@ -500,7 +501,7 @@ Deno.test("admit: a step whose agent has no billing moves from the route of its 
   }
 });
 
-Deno.test("admit: a funded step is not offered a route with no price after spend limits are turned off", async () => {
+test("admit: a funded step is not offered a route with no price after spend limits are turned off", async () => {
   const seeded = await seed();
   try {
     const pg = database(seeded.fixture);
@@ -547,7 +548,7 @@ Deno.test("admit: a funded step is not offered a route with no price after spend
   }
 });
 
-Deno.test("admit: a queued step is re-pinned and re-priced in place, with one reservation and no account moved", async () => {
+test("admit: a queued step is re-pinned and re-priced in place, with one reservation and no account moved", async () => {
   const seeded = await seed();
   try {
     const before = await budgetState(seeded);
@@ -651,7 +652,7 @@ Deno.test("admit: a queued step is re-pinned and re-priced in place, with one re
   }
 });
 
-Deno.test("admit: a live attempt is fenced, and the next claim runs on the new pin", async () => {
+test("admit: a live attempt is fenced, and the next claim runs on the new pin", async () => {
   const seeded = await seed();
   try {
     const worker = await registeredWorker(seeded.fixture, { slots: 4 });
@@ -744,7 +745,7 @@ Deno.test("admit: a live attempt is fenced, and the next claim runs on the new p
   }
 });
 
-Deno.test("admit: two submissions race and exactly one wins", async () => {
+test("admit: two submissions race and exactly one wins", async () => {
   const seeded = await seed();
   try {
     const version = await runVersion(seeded.fixture, seeded.job.runId);
@@ -783,7 +784,7 @@ Deno.test("admit: two submissions race and exactly one wins", async () => {
   }
 });
 
-Deno.test("admit: a stale or refused submission commits nothing", async () => {
+test("admit: a stale or refused submission commits nothing", async () => {
   // A run that changed since the offer.
   {
     const seeded = await seed();
@@ -874,7 +875,7 @@ Deno.test("admit: a stale or refused submission commits nothing", async () => {
   }
 });
 
-Deno.test("admit: an ineligible or unpriced target is refused with its reason and commits nothing", async () => {
+test("admit: an ineligible or unpriced target is refused with its reason and commits nothing", async () => {
   const cases: [string, Parameters<typeof seedRoute>[1], string][] = [
     ["a disabled route", { status: "disabled" }, "target_route_not_active"],
     ["a revoked route", { status: "revoked" }, "target_route_not_active"],
@@ -951,7 +952,7 @@ Deno.test("admit: an ineligible or unpriced target is refused with its reason an
   }
 });
 
-Deno.test("admit: a job in a state that cannot move is refused and commits nothing", async () => {
+test("admit: a job in a state that cannot move is refused and commits nothing", async () => {
   const states: [string, string, string][] = [
     [
       "awaiting reconciliation",
@@ -985,7 +986,7 @@ Deno.test("admit: a job in a state that cannot move is refused and commits nothi
   }
 });
 
-Deno.test("admit: spend in flight is refused, because it stays reserved and reconcilable", async () => {
+test("admit: spend in flight is refused, because it stays reserved and reconcilable", async () => {
   const cases: [string, (seeded: Seeded) => Promise<void>][] = [
     [
       "a dispatched call",
@@ -1127,7 +1128,7 @@ Deno.test("admit: spend in flight is refused, because it stays reserved and reco
   }
 });
 
-Deno.test("admit: a step already continued for this generation is refused by the structure", async () => {
+test("admit: a step already continued for this generation is refused by the structure", async () => {
   const seeded = await seed();
   try {
     await database(seeded.fixture).query(
@@ -1153,7 +1154,7 @@ Deno.test("admit: a step already continued for this generation is refused by the
   }
 });
 
-Deno.test("admit: the application role has exactly the grants the admission needs", async () => {
+test("admit: the application role has exactly the grants the admission needs", async () => {
   const seeded = await seed();
   try {
     const can = async (sql: string, ...values: unknown[]) =>
@@ -1445,7 +1446,7 @@ async function cloneFundedJobOntoStep(
   });
 }
 
-Deno.test("admit: only a recorded continuation can make a job's pin differ from the frozen one", async () => {
+test("admit: only a recorded continuation can make a job's pin differ from the frozen one", async () => {
   // A job re-pinned by hand, with no continuation behind it: the claim refuses it
   // exactly as it refused any job whose configuration left the frozen one.
   {
@@ -1602,7 +1603,7 @@ async function claimCheck(seeded: Seeded, jobId: string): Promise<string> {
   );
 }
 
-Deno.test("admit: a second job on a step is refused by the claim check itself, so one continuation per step strands nothing claimable", async () => {
+test("admit: a second job on a step is refused by the claim check itself, so one continuation per step strands nothing claimable", async () => {
   // The claim check derives the one action the run's frozen snapshot authorizes for a
   // step and refuses any job whose action differs, and `jobs` is unique on
   // (run_step_id, action): a step has at most one claimable job. A continuation

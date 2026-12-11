@@ -1,4 +1,5 @@
-import { assert, assertEquals, assertRejects } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals, assertRejects } from "../helpers/assert.ts";
 import {
   type Offsite,
   OffsiteError,
@@ -85,7 +86,7 @@ const standardSet = (root: string, name: string, seed = 1) =>
     SHA256SUMS: new TextEncoder().encode("sums\n"),
   });
 
-Deno.test("a set uploads under <prefix><name>/, data first and the checksum list last, and every object is verified", async () => {
+test("a set uploads under <prefix><name>/, data first and the checksum list last, and every object is verified", async () => {
   await withTemp(async (root) => {
     const receiver = startS3Receiver();
     try {
@@ -122,7 +123,7 @@ Deno.test("a set uploads under <prefix><name>/, data first and the checksum list
   });
 });
 
-Deno.test("a file larger than one part goes up as a multipart upload and arrives byte for byte", async () => {
+test("a file larger than one part goes up as a multipart upload and arrives byte for byte", async () => {
   await withTemp(async (root) => {
     const receiver = startS3Receiver();
     try {
@@ -160,7 +161,7 @@ Deno.test("a file larger than one part goes up as a multipart upload and arrives
   });
 });
 
-Deno.test("an object the destination holds at another size is not claimed as off-site", async () => {
+test("an object the destination holds at another size is not claimed as off-site", async () => {
   await withTemp(async (root) => {
     const receiver = startS3Receiver({ headSizeDelta: -1 });
     try {
@@ -181,7 +182,7 @@ Deno.test("an object the destination holds at another size is not claimed as off
   });
 });
 
-Deno.test("a destination that answers 403 is destination_refused and the key never appears", async () => {
+test("a destination that answers 403 is destination_refused and the key never appears", async () => {
   await withTemp(async (root) => {
     const receiver = startS3Receiver({ rejectKey: KEY_ID });
     try {
@@ -204,7 +205,7 @@ Deno.test("a destination that answers 403 is destination_refused and the key nev
   });
 });
 
-Deno.test("a destination that cannot be reached is destination_unreachable", async () => {
+test("a destination that cannot be reached is destination_unreachable", async () => {
   await withTemp(async (root) => {
     const receiver = startS3Receiver();
     const endpoint = receiver.endpoint;
@@ -241,7 +242,7 @@ function connectionCounter() {
   };
 }
 
-Deno.test("a name that resolves to a private or loopback address is refused before any connection", async () => {
+test("a name that resolves to a private or loopback address is refused before any connection", async () => {
   await withTemp(async (root) => {
     for (
       const address of [
@@ -279,7 +280,7 @@ Deno.test("a name that resolves to a private or loopback address is refused befo
   });
 });
 
-Deno.test("a name re-pointed after it was checked is refused at the socket, with no connection", async () => {
+test("a name re-pointed after it was checked is refused at the socket, with no connection", async () => {
   await withTemp(async (root) => {
     const decoy = connectionCounter();
     try {
@@ -311,7 +312,7 @@ Deno.test("a name re-pointed after it was checked is refused at the socket, with
   });
 });
 
-Deno.test("a name that cannot be resolved is destination_unreachable", async () => {
+test("a name that cannot be resolved is destination_unreachable", async () => {
   await withTemp(async (root) => {
     const error = await assertRejects(
       async () =>
@@ -328,7 +329,7 @@ Deno.test("a name that cannot be resolved is destination_unreachable", async () 
   });
 });
 
-Deno.test("off-site retention removes expired sets and nothing else, and never the newest or the one just taken", async () => {
+test("off-site retention removes expired sets and nothing else, and never the newest or the one just taken", async () => {
   await withTemp(async (root) => {
     const receiver = startS3Receiver();
     try {
@@ -376,7 +377,7 @@ Deno.test("off-site retention removes expired sets and nothing else, and never t
   });
 });
 
-Deno.test("local retention reads the marker: an incomplete newest directory shields nothing and old ones are pruned", async () => {
+test("local retention reads the marker: an incomplete newest directory shields nothing and old ones are pruned", async () => {
   await withTemp(async (root) => {
     const backups = `${root}/backups`;
     await Deno.mkdir(backups);
@@ -435,7 +436,7 @@ Deno.test("local retention reads the marker: an incomplete newest directory shie
   });
 });
 
-Deno.test("settings become an off-site target, or a named failure", () => {
+test("settings become an off-site target, or a named failure", () => {
   const allow = { allowLoopbackEndpoint: false };
   assertEquals(
     offsiteFromSettings({ ...base, offsiteConfigured: false }, allow),

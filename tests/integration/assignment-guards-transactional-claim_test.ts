@@ -1,4 +1,5 @@
-import { assert, assertEquals, assertMatch } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals, assertMatch } from "../helpers/assert.ts";
 import { DEFAULT_LEASE_SECONDS } from "@bakery/persistence";
 import {
   contractSchemas,
@@ -82,7 +83,7 @@ function validationPaths(candidate: unknown): string[] {
   return parsed.error.issues.map((issue) => issue.path.join("."));
 }
 
-Deno.test("real authenticated quality.check claim leases NULL-billing work with an immutable payload", () =>
+test("real authenticated quality.check claim leases NULL-billing work with an immutable payload", () =>
   withWorkerFixture(async (fixture) => {
     const capabilities = [...workerFixtureCapabilities];
     const worker = await registeredWorker(fixture, {
@@ -186,7 +187,7 @@ Deno.test("real authenticated quality.check claim leases NULL-billing work with 
     assertEquals(state.attempts[0]?.status, "leased");
   }));
 
-Deno.test("real claim durably rejects malformed work and reaches valid quality.check", () =>
+test("real claim durably rejects malformed work and reaches valid quality.check", () =>
   withWorkerFixture(async (fixture) => {
     const capabilities = [
       ...new Set([
@@ -315,7 +316,7 @@ Deno.test("real claim durably rejects malformed work and reaches valid quality.c
     assertEquals(attempts.rows.map((row) => row.jobId), [valid.jobId]);
   }));
 
-Deno.test("authenticated claim disposes legacy agent-policy and wrong-input jobs before valid work", () =>
+test("authenticated claim disposes legacy agent-policy and wrong-input jobs before valid work", () =>
   withWorkerFixture(async (fixture) => {
     const worker = await registeredWorker(fixture, {
       name: "issue51-legacy-policy-claim",
@@ -428,7 +429,7 @@ Deno.test("authenticated claim disposes legacy agent-policy and wrong-input jobs
     }
   }));
 
-Deno.test("claim replay and pending-claim heartbeat reject a canonically restricted legacy agent", () =>
+test("claim replay and pending-claim heartbeat reject a canonically restricted legacy agent", () =>
   withWorkerFixture(async (fixture) => {
     const worker = await registeredWorker(fixture, {
       name: "issue51-legacy-policy-rebind",
@@ -557,7 +558,7 @@ Deno.test("claim replay and pending-claim heartbeat reject a canonically restric
     });
   }));
 
-Deno.test("invalid-only claim durably fails, replays, and stays attempt-free", () =>
+test("invalid-only claim durably fails, replays, and stays attempt-free", () =>
   withWorkerFixture(async (fixture) => {
     const capabilities = [
       ...new Set([
@@ -713,7 +714,7 @@ Deno.test("invalid-only claim durably fails, replays, and stays attempt-free", (
     assertEquals(replayCount.rows[0]?.count, "2");
   }));
 
-Deno.test("invalid queued retry emits job.updated for the latest terminal attempt", () =>
+test("invalid queued retry emits job.updated for the latest terminal attempt", () =>
   withWorkerFixture(async (fixture) => {
     const capabilities = [
       ...new Set([
@@ -808,7 +809,7 @@ Deno.test("invalid queued retry emits job.updated for the latest terminal attemp
     });
   }));
 
-Deno.test("invalid queue disposition is bounded and fresh claims reach valid work", () =>
+test("invalid queue disposition is bounded and fresh claims reach valid work", () =>
   withWorkerFixture(async (fixture) => {
     const capabilities = [
       ...new Set([
@@ -913,7 +914,7 @@ Deno.test("invalid queue disposition is bounded and fresh claims reach valid wor
     );
   }));
 
-Deno.test("database audit failure returns 500 and rolls back the whole rejection", () =>
+test("database audit failure returns 500 and rolls back the whole rejection", () =>
   withWorkerFixture(async (fixture) => {
     const capabilities = [
       ...new Set([
@@ -1020,7 +1021,7 @@ Deno.test("database audit failure returns 500 and rolls back the whole rejection
     }
   }));
 
-Deno.test("foreign tenant worker cannot dispose another tenant's malformed job", () =>
+test("foreign tenant worker cannot dispose another tenant's malformed job", () =>
   withWorkerFixture(async (fixture) => {
     const capabilities = [
       ...new Set([
@@ -1079,7 +1080,7 @@ Deno.test("foreign tenant worker cannot dispose another tenant's malformed job",
     }
   }));
 
-Deno.test("claim skips live attempts and terminal or superseded workflow work", () =>
+test("claim skips live attempts and terminal or superseded workflow work", () =>
   withWorkerFixture(async (fixture) => {
     const capabilities = [...workerFixtureCapabilities];
     const worker = await registeredWorker(fixture, {

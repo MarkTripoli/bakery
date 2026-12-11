@@ -1,5 +1,6 @@
 import { bakeryDataMigrations } from "../../apps/server/src/data-migrations.ts";
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import { createApiRouter } from "../../packages/contracts/src/http.ts";
 import { readTestDatabaseConfig } from "../../packages/config/src/env.ts";
 import {
@@ -133,7 +134,7 @@ async function drainAdmission(
   ]);
 }
 
-Deno.test("repository archive serializes against run admission", async () => {
+test("repository archive serializes against run admission", async () => {
   const owner = openDatabase(databaseUrl);
   const ownerPg = openPgDatabase(databaseUrl, 4);
   const adminPg = openPgDatabase(adminDatabaseUrl, 1);

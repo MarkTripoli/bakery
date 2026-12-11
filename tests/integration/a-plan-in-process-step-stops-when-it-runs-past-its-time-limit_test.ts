@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import { createBakeryPostgresWorkflowRepository } from "../../apps/server/src/modules/workflow-adapter/bakery-postgres-store.ts";
 import type {
   EngineStepResult,
@@ -83,7 +84,7 @@ const stepStatus = async (fixture: WorkerFixture, runId: string) =>
     [runId],
   )).rows[0].status;
 
-Deno.test("an in-process step that runs past its time limit stops the run with the same reason", () =>
+test("an in-process step that runs past its time limit stops the run with the same reason", () =>
   withWorkerFixture(async (fixture) => {
     const { seeded, repository, key } = await atTheSlowStep(
       fixture,
@@ -105,7 +106,7 @@ Deno.test("an in-process step that runs past its time limit stops the run with t
     );
   }));
 
-Deno.test("an in-process step does not count the time a person held the run", () =>
+test("an in-process step does not count the time a person held the run", () =>
   withWorkerFixture(async (fixture) => {
     const { seeded, repository, key } = await atTheSlowStep(
       fixture,

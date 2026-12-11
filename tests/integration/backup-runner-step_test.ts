@@ -1,4 +1,5 @@
-import { assert, assertEquals, assertRejects } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals, assertRejects } from "../helpers/assert.ts";
 import { join } from "node:path";
 import {
   readArtifact,
@@ -76,7 +77,7 @@ async function writeCompleteSet(
 
 const announce = (name: string) => `printf 'BACKUP_COMPLETED %s\\n' "${name}"`;
 
-Deno.test("a successful script's complete set is read back with sizes, sorted, and a total", async () => {
+test("a successful script's complete set is read back with sizes, sorted, and a total", async () => {
   await withRoot(async (root, script) => {
     await writeCompleteSet(`${root}/${NAME}`);
     await Deno.mkdir(`${root}/${NAME}/not-a-file`);
@@ -109,7 +110,7 @@ Deno.test("a successful script's complete set is read back with sizes, sorted, a
   });
 });
 
-Deno.test("a finished set missing a declared store is refused as incomplete_set", async () => {
+test("a finished set missing a declared store is refused as incomplete_set", async () => {
   await withRoot(async (root, script) => {
     // The script claims success, but the set is missing Redis: the runner
     // reads the manifest check, not the script's word.
@@ -126,7 +127,7 @@ Deno.test("a finished set missing a declared store is refused as incomplete_set"
   });
 });
 
-Deno.test("a set with no manifest is refused as incomplete_set", async () => {
+test("a set with no manifest is refused as incomplete_set", async () => {
   await withRoot(async (root, script) => {
     await writeCompleteSet(`${root}/${NAME}`, [], false);
     await Deno.writeTextFile(`${root}/${NAME}/SHA256SUMS`, "x");
@@ -140,7 +141,7 @@ Deno.test("a set with no manifest is refused as incomplete_set", async () => {
   });
 });
 
-Deno.test("a script that reports BACKUP_INCOMPLETE is incomplete_set, and specific causes win", async () => {
+test("a script that reports BACKUP_INCOMPLETE is incomplete_set, and specific causes win", async () => {
   await withRoot(async (root, script) => {
     const incomplete = await script(
       `echo "BACKUP_INCOMPLETE redis: store_not_captured (the capture failed)" >&2; exit 70`,
@@ -171,7 +172,7 @@ Deno.test("a script that reports BACKUP_INCOMPLETE is incomplete_set, and specif
   });
 });
 
-Deno.test("a script that kept an incomplete set because the manifest builder is missing is incomplete_set with that cause", async () => {
+test("a script that kept an incomplete set because the manifest builder is missing is incomplete_set with that cause", async () => {
   await withRoot(async (root, script) => {
     const path = await script(
       `echo "BACKUP_INCOMPLETE manifest_builder_missing: deno or /opt/bakery/background/scripts/deploy/backup-manifest.ts is not available (set kept as ${NAME}; it is not the latest backup)" >&2; exit 70`,
@@ -186,7 +187,7 @@ Deno.test("a script that kept an incomplete set because the manifest builder is 
   });
 });
 
-Deno.test("a script that fails maps to the failure code and its detail is redacted and bounded", async () => {
+test("a script that fails maps to the failure code and its detail is redacted and bounded", async () => {
   await withRoot(async (root, script) => {
     const disk = await script(
       `echo "tar: write error: No space left on device super-secret-value-123" >&2; exit 1`,
@@ -220,7 +221,7 @@ Deno.test("a script that fails maps to the failure code and its detail is redact
   });
 });
 
-Deno.test("a script that exits 0 without naming a real set is refused", async () => {
+test("a script that exits 0 without naming a real set is refused", async () => {
   await withRoot(async (root, script) => {
     const silent = await script(`true`);
     const none = await assertRejects(
@@ -259,7 +260,7 @@ Deno.test("a script that exits 0 without naming a real set is refused", async ()
   });
 });
 
-Deno.test("a script that cannot start, or is cancelled, is a runner error", async () => {
+test("a script that cannot start, or is cancelled, is a runner error", async () => {
   await withRoot(async (root) => {
     const error = await assertRejects(
       () =>
@@ -304,7 +305,7 @@ const CUTOFF: Cutoff = {
   },
 };
 
-Deno.test("the script is handed the database cutoff as one JSON value, and the set carries exactly it", async () => {
+test("the script is handed the database cutoff as one JSON value, and the set carries exactly it", async () => {
   await withRoot(async (root, script) => {
     await writeCompleteSet(`${root}/${NAME}`, [], true, CUTOFF);
     const seen = `${root}/../cutoff-seen.json`;
@@ -324,7 +325,7 @@ Deno.test("the script is handed the database cutoff as one JSON value, and the s
   });
 });
 
-Deno.test("with no cutoff the script gets none, and a host-clock set is still accepted", async () => {
+test("with no cutoff the script gets none, and a host-clock set is still accepted", async () => {
   await withRoot(async (root, script) => {
     await writeCompleteSet(`${root}/${NAME}`);
     const seen = `${root}/../cutoff-seen.txt`;
@@ -343,7 +344,7 @@ Deno.test("with no cutoff the script gets none, and a host-clock set is still ac
   });
 });
 
-Deno.test("a set whose manifest carries another cutoff than the server recorded is refused as incomplete_set", async () => {
+test("a set whose manifest carries another cutoff than the server recorded is refused as incomplete_set", async () => {
   const other: [string, Cutoff | undefined][] = [
     ["another time", { ...CUTOFF, at: "2026-11-20T03:10:00.000Z" }],
     [

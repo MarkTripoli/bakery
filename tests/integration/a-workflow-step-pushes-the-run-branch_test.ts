@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import {
   enabledConnection,
   openGitHubAppFixture,
@@ -156,7 +157,7 @@ async function remoteBranch(remote: Remote, branch: string) {
   return listed === "" ? null : listed;
 }
 
-Deno.test("a delivery.push_run_branch step pushes the run's bundle as a branch, and the pull request takes the task's title", async () => {
+test("a delivery.push_run_branch step pushes the run's bundle as a branch, and the pull request takes the task's title", async () => {
   const fixture = await openGitHubAppFixture();
   const remote = await openRemote();
   const served = serveChallengedGitRepositories(

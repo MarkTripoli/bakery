@@ -4,7 +4,8 @@
  * scoped to the caller's organization (layer 5) on a real database.
  */
 
-import { assert, assertEquals, assertRejects } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals, assertRejects } from "../helpers/assert.ts";
 import {
   claimAssignment,
   withWorkerFixture,
@@ -191,7 +192,7 @@ const file = (path: string, content = "agent bytes") => ({
   content: btoa(content),
 });
 
-Deno.test("an agent's write is audited with the person and the session, in the person's shape", () =>
+test("an agent's write is audited with the person and the session, in the person's shape", () =>
   withWorkerFixture(async (fixture) => {
     const folder = await json(
       await asPerson(fixture, "POST", "/v1/storage/folders", {
@@ -260,7 +261,7 @@ Deno.test("an agent's write is audited with the person and the session, in the p
     );
   }));
 
-Deno.test("an agent's put writes exactly one write-set row, and its version reads as the agent's", () =>
+test("an agent's put writes exactly one write-set row, and its version reads as the agent's", () =>
   withWorkerFixture(async (fixture) => {
     const folder = await json(
       await asPerson(fixture, "POST", "/v1/storage/folders", {
@@ -431,7 +432,7 @@ Deno.test("an agent's put writes exactly one write-set row, and its version read
     assertEquals(ownHit.producerSessionId, null);
   }));
 
-Deno.test("the guard reads only the caller's organization: a foreign organization sees no folder", () =>
+test("the guard reads only the caller's organization: a foreign organization sees no folder", () =>
   withWorkerFixture(async (fixture) => {
     const folder = await json(
       await asPerson(fixture, "POST", "/v1/storage/folders", {
@@ -478,7 +479,7 @@ Deno.test("the guard reads only the caller's organization: a foreign organizatio
     assertEquals(error.code, "RESOURCE_NOT_FOUND");
   }));
 
-Deno.test("a grant is bounded: a person only, a future expiry within 30 days, a revoke names the version", () =>
+test("a grant is bounded: a person only, a future expiry within 30 days, a revoke names the version", () =>
   withWorkerFixture(async (fixture) => {
     const folder = await json(
       await asPerson(fixture, "POST", "/v1/storage/folders", {
@@ -556,7 +557,7 @@ Deno.test("a grant is bounded: a person only, a future expiry within 30 days, a 
     );
   }));
 
-Deno.test("a claim with no files section mints reads only, never the write tools (#448)", () =>
+test("a claim with no files section mints reads only, never the write tools (#448)", () =>
   withWorkerFixture(async (fixture) => {
     const agent = await agentSession(
       fixture,
@@ -595,7 +596,7 @@ Deno.test("a claim with no files section mints reads only, never the write tools
     assert(!scopes.some((scope) => scope.includes("users")));
   }));
 
-Deno.test("an agent at its step's file limit is refused the next write; a person is not (O49)", () =>
+test("an agent at its step's file limit is refused the next write; a person is not (O49)", () =>
   withWorkerFixture(async (fixture) => {
     const current = await json(
       await asPerson(fixture, "GET", "/v1/storage/settings"),
@@ -755,7 +756,7 @@ async function mintedScopes(
   return stored.rows[0]!.scopes;
 }
 
-Deno.test("an inputs-only step gets no file scope from a live write grant; a default step keeps files.write", () =>
+test("an inputs-only step gets no file scope from a live write grant; a default step keeps files.write", () =>
   withWorkerFixture(async (fixture) => {
     const folder = await json(
       await asPerson(fixture, "POST", "/v1/storage/folders", {

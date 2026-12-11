@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import { sha256Bytes } from "../../apps/server/src/modules/knowledge/bytes.ts";
 import { sha256Hex } from "../../apps/server/src/platform/canonical-json.ts";
 import { prepareHarnessContext } from "../../apps/worker/src/harness-context.ts";
@@ -61,7 +62,7 @@ async function seedBrief(
   return { sha256, sizeBytes: bytes.length };
 }
 
-Deno.test("a declared input slot reaches the harness context index", () =>
+test("a declared input slot reaches the harness context index", () =>
   withWorkerFixture(async (fixture) => {
     const versionId = crypto.randomUUID();
     const document = await compiled([noop("first"), withBrief], DECLARED);

@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import {
   call,
   openInstallationFixture,
@@ -17,7 +18,7 @@ type AuditPage = {
   nextCursor: string | null;
 };
 
-Deno.test("organization and installation audit lists are scoped, newest first and cursor-paged", async () => {
+test("organization and installation audit lists are scoped, newest first and cursor-paged", async () => {
   const f = await openInstallationFixture();
   try {
     const settings = await readSettings(f);

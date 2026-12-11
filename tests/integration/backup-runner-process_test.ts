@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import { startS3Receiver } from "../helpers/s3-receiver.ts";
 
 const TOKEN = "runner-credential-0123456789abcdef0123456789";
@@ -38,7 +39,7 @@ async function entryArgs(root: string): Promise<string[]> {
   ];
 }
 
-Deno.test("the shipped permission flags are scoped: no blanket grants", async () => {
+test("the shipped permission flags are scoped: no blanket grants", async () => {
   const flags = await shippedFlags();
   const names = [...new Set(flags.map((f) => f.split("=")[0]))];
   assertEquals(names.sort(), [
@@ -193,7 +194,7 @@ async function runProcess(apiUrl: string, root: string) {
   };
 }
 
-Deno.test("under the shipped flags the runner claims, backs up, uploads, verifies and completes", async () => {
+test("under the shipped flags the runner claims, backs up, uploads, verifies and completes", async () => {
   const root = await Deno.makeTempDir({ prefix: "bakery-runner-proc-" });
   const receiver = startS3Receiver();
   const api = fakeApi({ claim: true, receiverEndpoint: receiver.endpoint });
@@ -232,7 +233,7 @@ Deno.test("under the shipped flags the runner claims, backs up, uploads, verifie
   }
 });
 
-Deno.test("under the shipped flags an idle pass makes one claim and nothing else", async () => {
+test("under the shipped flags an idle pass makes one claim and nothing else", async () => {
   const root = await Deno.makeTempDir({ prefix: "bakery-runner-proc-" });
   const receiver = startS3Receiver();
   const api = fakeApi({ claim: false, receiverEndpoint: receiver.endpoint });
@@ -250,7 +251,7 @@ Deno.test("under the shipped flags an idle pass makes one claim and nothing else
   }
 });
 
-Deno.test("a missing or short credential stops before any request", async () => {
+test("a missing or short credential stops before any request", async () => {
   const root = await Deno.makeTempDir({ prefix: "bakery-runner-proc-" });
   const api = fakeApi({ claim: true, receiverEndpoint: "http://127.0.0.1:1" });
   try {

@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import { withWorkerFixture as withBaseFixture } from "../helpers/worker-execution/scenarios.ts";
 import { cleanupAuthFixture } from "../helpers/auth.ts";
 import { adminRequest } from "../helpers/worker-execution.ts";
@@ -95,7 +96,7 @@ const ask = (
     ...args,
   });
 
-Deno.test("an agent asks the role its grant names: every member, frozen at ask time", () =>
+test("an agent asks the role its grant names: every member, frozen at ask time", () =>
   withWorkerFixture(async (fixture) => {
     const dana = await addMember(fixture, "Dana", "developer");
     const devon = await addMember(fixture, "Devon", "developer");
@@ -136,7 +137,7 @@ Deno.test("an agent asks the role its grant names: every member, frozen at ask t
     assert(!after.some((row) => row.recipient_id === late));
   }));
 
-Deno.test("an agent asks a group its grant names", () =>
+test("an agent asks a group its grant names", () =>
   withWorkerFixture(async (fixture) => {
     const gus = await addMember(fixture, "Gus", "guest");
     const groupId = crypto.randomUUID();
@@ -164,7 +165,7 @@ Deno.test("an agent asks a group its grant names", () =>
     assertEquals(asked[0].audience_name, "Release owners");
   }));
 
-Deno.test("an ask reaches at most 50 people: one more is refused and nobody is asked", () =>
+test("an ask reaches at most 50 people: one more is refused and nobody is asked", () =>
   withWorkerFixture(async (fixture) => {
     const groupId = crypto.randomUUID();
     await fixture.pgDatabase.query(
@@ -205,7 +206,7 @@ Deno.test("an ask reaches at most 50 people: one more is refused and nobody is a
     assertEquals((await requestsOn(fixture, session.own.runId)).length, 50);
   }));
 
-Deno.test("without an ask grant an agent cannot ask a role, though the tool is offered", () =>
+test("without an ask grant an agent cannot ask a role, though the tool is offered", () =>
   withWorkerFixture(async (fixture) => {
     await addMember(fixture, "Dana", "developer");
     const session = await agentSession(fixture, { granted: null });
@@ -215,7 +216,7 @@ Deno.test("without an ask grant an agent cannot ask a role, though the tool is o
     assertEquals((await requestsOn(fixture, session.own.runId)).length, 0);
   }));
 
-Deno.test("an ask grant reaches only the role it names, and its members one by one", () =>
+test("an ask grant reaches only the role it names, and its members one by one", () =>
   withWorkerFixture(async (fixture) => {
     const dana = await addMember(fixture, "Dana", "developer");
     await addMember(fixture, "Ada", "admin");
@@ -238,7 +239,7 @@ Deno.test("an ask grant reaches only the role it names, and its members one by o
     );
   }));
 
-Deno.test("an agent asks only on its own run", () =>
+test("an agent asks only on its own run", () =>
   withWorkerFixture(async (fixture) => {
     await addMember(fixture, "Dana", "developer");
     const session = await agentSession(fixture, {
@@ -258,7 +259,7 @@ Deno.test("an agent asks only on its own run", () =>
     assertEquals((await requestsOn(fixture, other.runId)).length, 0);
   }));
 
-Deno.test("an agent cannot ask the person it acts for: a role only they hold is refused", () =>
+test("an agent cannot ask the person it acts for: a role only they hold is refused", () =>
   withWorkerFixture(async (fixture) => {
     // The fixture's person is the organization's only admin, and the session
     // acts for them.
@@ -274,7 +275,7 @@ Deno.test("an agent cannot ask the person it acts for: a role only they hold is 
     assertEquals((await requestsOn(fixture, session.own.runId)).length, 0);
   }));
 
-Deno.test("an expired ask grant stops the next ask, and is never offered at claim", () =>
+test("an expired ask grant stops the next ask, and is never offered at claim", () =>
   withWorkerFixture(async (fixture) => {
     await addMember(fixture, "Dana", "developer");
     const session = await agentSession(fixture, {
@@ -296,7 +297,7 @@ Deno.test("an expired ask grant stops the next ask, and is never offered at clai
     assertEquals((await requestsOn(fixture, session.own.runId)).length, 0);
   }));
 
-Deno.test("an expired grant is not offered at claim", () =>
+test("an expired grant is not offered at claim", () =>
   withWorkerFixture(async (fixture) => {
     const session = await agentSession(fixture, {
       granted: "run_control",
@@ -305,7 +306,7 @@ Deno.test("an expired grant is not offered at claim", () =>
     assert(!(await session.tools()).includes("runs.control"));
   }));
 
-Deno.test("an expired run_control grant stops the next control; a future expiry does not", () =>
+test("an expired run_control grant stops the next control; a future expiry does not", () =>
   withWorkerFixture(async (fixture) => {
     const session = await agentSession(fixture, {
       granted: "run_control",
@@ -341,7 +342,7 @@ Deno.test("an expired run_control grant stops the next control; a future expiry 
     assert(status.rows[0].status !== "canceled");
   }));
 
-Deno.test("an agent's request rows have the same shape as a person's", () =>
+test("an agent's request rows have the same shape as a person's", () =>
   withWorkerFixture(async (fixture) => {
     await addMember(fixture, "Dana", "developer");
     const session = await agentSession(fixture, {
@@ -409,7 +410,7 @@ Deno.test("an agent's request rows have the same shape as a person's", () =>
     );
   }));
 
-Deno.test("two controls racing for a run's last transition: exactly one wins", () =>
+test("two controls racing for a run's last transition: exactly one wins", () =>
   withWorkerFixture(async (fixture) => {
     const session = await agentSession(fixture, { granted: "run_control" });
     // Three rounds: a last-slot race is the class that passes once by luck.
@@ -471,7 +472,7 @@ async function agentAsks(fixture: AgentFixture, runId: string) {
   )).rows;
 }
 
-Deno.test("without a grant an agent asks a person already involved in its run, recorded as the agent's", () =>
+test("without a grant an agent asks a person already involved in its run, recorded as the agent's", () =>
   withWorkerFixture(async (fixture) => {
     const dana = await addMember(fixture, "Dana", "developer");
     const session = await agentSession(fixture, { granted: null });
@@ -483,7 +484,7 @@ Deno.test("without a grant an agent asks a person already involved in its run, r
     assert(asked[0]!.asked_by_session_id !== null);
   }));
 
-Deno.test("without a grant an agent cannot bring in someone new", () =>
+test("without a grant an agent cannot bring in someone new", () =>
   withWorkerFixture(async (fixture) => {
     const ava = await addMember(fixture, "Ava", "developer");
     const session = await agentSession(fixture, { granted: null });
@@ -495,7 +496,7 @@ Deno.test("without a grant an agent cannot bring in someone new", () =>
     assertEquals(await agentAsks(fixture, session.own.runId), []);
   }));
 
-Deno.test("without a grant an agent cannot hand someone a power they do not already hold", () =>
+test("without a grant an agent cannot hand someone a power they do not already hold", () =>
   withWorkerFixture(async (fixture) => {
     const gus = await addMember(fixture, "Gus", "guest");
     const session = await agentSession(fixture, { granted: null });
@@ -519,7 +520,7 @@ Deno.test("without a grant an agent cannot hand someone a power they do not alre
     assertEquals(await agentAsks(fixture, session.own.runId), []);
   }));
 
-Deno.test("an agent tags at most three people from one step", () =>
+test("an agent tags at most three people from one step", () =>
   withWorkerFixture(async (fixture) => {
     const session = await agentSession(fixture, { granted: null });
     const people: string[] = [];
@@ -542,7 +543,7 @@ Deno.test("an agent tags at most three people from one step", () =>
     assertEquals((await agentAsks(fixture, session.own.runId)).length, 3);
   }));
 
-Deno.test("an agent tags at most ten people on one run", () =>
+test("an agent tags at most ten people on one run", () =>
   withWorkerFixture(async (fixture) => {
     const session = await agentSession(fixture, { granted: null });
     const earlier: string[] = [];
@@ -568,7 +569,7 @@ Deno.test("an agent tags at most ten people on one run", () =>
     );
   }));
 
-Deno.test("an agent may remind someone of a power a person already granted them", () =>
+test("an agent may remind someone of a power a person already granted them", () =>
   withWorkerFixture(async (fixture) => {
     const gus = await addMember(fixture, "Gus", "guest");
     const session = await agentSession(fixture, { granted: null });
@@ -598,7 +599,7 @@ Deno.test("an agent may remind someone of a power a person already granted them"
     assert(response.ok, await response.text());
   }));
 
-Deno.test("an agent's ask waits for another ask on the same run to finish counting", () =>
+test("an agent's ask waits for another ask on the same run to finish counting", () =>
   withWorkerFixture(async (fixture) => {
     const dana = await addMember(fixture, "Dana", "developer");
     const session = await agentSession(fixture, { granted: null });
@@ -626,7 +627,7 @@ Deno.test("an agent's ask waits for another ask on the same run to finish counti
     }
   }));
 
-Deno.test("a person who steered the run, or left a step a note, counts as involved; a plain comment does not", () =>
+test("a person who steered the run, or left a step a note, counts as involved; a plain comment does not", () =>
   withWorkerFixture(async (fixture) => {
     const ellie = await addMember(fixture, "Ellie", "developer");
     const nora = await addMember(fixture, "Nora", "developer");

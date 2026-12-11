@@ -1,4 +1,5 @@
-import { assert, assertEquals, assertRejects } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals, assertRejects } from "../helpers/assert.ts";
 import { StandardError } from "../../packages/contracts/src/http.ts";
 import type { WorkerFixture } from "../helpers/worker-execution.ts";
 import {
@@ -84,7 +85,7 @@ const jobsOf = async (fixture: WorkerFixture, runId: string, stepKey: string) =>
     [runId, stepKey],
   )).rows;
 
-Deno.test("admit builds the job from the step's dispatch: action, resolved input, requirements and declared attempts", () =>
+test("admit builds the job from the step's dispatch: action, resolved input, requirements and declared attempts", () =>
   withWorkerFixture(async (fixture) => {
     const seeded = await seedGate(fixture, {
       retry: { maxAttempts: 2, backoff: "1s", on: [] },
@@ -110,7 +111,7 @@ Deno.test("admit builds the job from the step's dispatch: action, resolved input
     assertEquals((await state(fixture, seeded)).run.status, "running");
   }));
 
-Deno.test("a step with no declared retry gets one attempt, not the repository option's three", () =>
+test("a step with no declared retry gets one attempt, not the repository option's three", () =>
   withWorkerFixture(async (fixture) => {
     const seeded = await seedGate(fixture);
     await seeded.repository.admit(seeded.key, seeded.owner);
@@ -118,7 +119,7 @@ Deno.test("a step with no declared retry gets one attempt, not the repository op
     assertEquals(jobs.map((job) => job.maxAttempts), [1]);
   }));
 
-Deno.test("admitting the same plan step again finds its job and creates no second one", () =>
+test("admitting the same plan step again finds its job and creates no second one", () =>
   withWorkerFixture(async (fixture) => {
     const seeded = await seedGate(fixture);
     const first = await seeded.repository.admit(seeded.key, seeded.owner);
@@ -127,7 +128,7 @@ Deno.test("admitting the same plan step again finds its job and creates no secon
     assertEquals((await jobsOf(fixture, seeded.job.runId, "gate")).length, 1);
   }));
 
-Deno.test("a plan row with no recorded dispatch is refused, never given a job", () =>
+test("a plan row with no recorded dispatch is refused, never given a job", () =>
   withWorkerFixture(async (fixture) => {
     const seeded = await seedGate(fixture);
     await fixture.pgDatabase.query(
@@ -148,7 +149,7 @@ Deno.test("a plan row with no recorded dispatch is refused, never given a job", 
     assertEquals((await jobsOf(fixture, seeded.job.runId, "ghost")).length, 0);
   }));
 
-Deno.test("a recorded dispatch that names an agent the run never froze is refused before any job exists", () =>
+test("a recorded dispatch that names an agent the run never froze is refused before any job exists", () =>
   withWorkerFixture(async (fixture) => {
     const seeded = await seedGate(fixture);
     await fixture.pgDatabase.query(
@@ -165,7 +166,7 @@ Deno.test("a recorded dispatch that names an agent the run never froze is refuse
     assertEquals((await jobsOf(fixture, seeded.job.runId, "gate")).length, 0);
   }));
 
-Deno.test("admission reads the dispatch recorded with the row, not a recomputation from the plan", () =>
+test("admission reads the dispatch recorded with the row, not a recomputation from the plan", () =>
   withWorkerFixture(async (fixture) => {
     const seeded = await seedGate(fixture, {
       retry: { maxAttempts: 2, backoff: "1s", on: [] },
@@ -185,7 +186,7 @@ Deno.test("admission reads the dispatch recorded with the row, not a recomputati
     assertEquals(jobs[0].maxAttempts, 2);
   }));
 
-Deno.test("a worker can claim the plan step's job: claim revalidation reads the recorded dispatch", () =>
+test("a worker can claim the plan step's job: claim revalidation reads the recorded dispatch", () =>
   withWorkerFixture(async (fixture) => {
     const seeded = await seedGate(fixture);
     const admission = await seeded.repository.admit(seeded.key, seeded.owner);

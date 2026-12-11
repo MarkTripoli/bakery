@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import { createHmac } from "node:crypto";
 import { createPublicHttpsPolicy } from "../../apps/server/src/platform/telemetry-destinations/index.ts";
 import {
@@ -65,7 +66,7 @@ function verifies(seen: Seen, secret: string): boolean {
   return parts.v1 === expected;
 }
 
-Deno.test("an administrator manages signed webhook alert channels that really receive a message", async () => {
+test("an administrator manages signed webhook alert channels that really receive a message", async () => {
   const keyFile = await Deno.makeTempFile({ prefix: "bakery-alerts-key-" });
   await Deno.writeFile(keyFile, crypto.getRandomValues(new Uint8Array(32)));
   const secretsKey = { file: keyFile, keyId: "alert-channels-v1" };

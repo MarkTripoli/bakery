@@ -1,4 +1,5 @@
-import { assert, assertEquals, assertNotEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals, assertNotEquals } from "../helpers/assert.ts";
 import {
   type BackupSettingsFixture,
   openBackupSettingsFixture,
@@ -109,7 +110,7 @@ const cutoffAudit = async (o: BackupSettingsFixture, runId: string) =>
     [CUTOFF, runId],
   )).rows;
 
-Deno.test("the cutoff is the database clock at the quiet moment, with a census of unsettled effects only", async () => {
+test("the cutoff is the database clock at the quiet moment, with a census of unsettled effects only", async () => {
   await withFixture(async (o) => {
     const run = await claimed(o);
     await holdInstallation(query(o), {
@@ -187,7 +188,7 @@ Deno.test("the cutoff is the database clock at the quiet moment, with a census o
   });
 });
 
-Deno.test("an installation with nothing unsettled has an empty census, and asking again returns the same cutoff", async () => {
+test("an installation with nothing unsettled has an empty census, and asking again returns the same cutoff", async () => {
   await withFixture(async (o) => {
     const run = await claimed(o);
     await holdInstallation(query(o), {
@@ -219,7 +220,7 @@ Deno.test("an installation with nothing unsettled has an empty census, and askin
   });
 });
 
-Deno.test("no cutoff unless the run holds the installation quiesced", async () => {
+test("no cutoff unless the run holds the installation quiesced", async () => {
   await withFixture(async (o) => {
     const run = await claimed(o);
     const refused = async (name: string) => {
@@ -279,7 +280,7 @@ Deno.test("no cutoff unless the run holds the installation quiesced", async () =
   });
 });
 
-Deno.test("only the runner that holds the claim gets a cutoff", async () => {
+test("only the runner that holds the claim gets a cutoff", async () => {
   await withFixture(async (o) => {
     const run = await claimed(o);
     await holdInstallation(query(o), {
@@ -348,7 +349,7 @@ Deno.test("only the runner that holds the claim gets a cutoff", async () => {
   });
 });
 
-Deno.test("the status shows the cutoff of the newest completed backup that recorded one", async () => {
+test("the status shows the cutoff of the newest completed backup that recorded one", async () => {
   await withFixture(async (o) => {
     const status = async () =>
       await (await o.admin("GET", "/v1/installation/backups/status"))

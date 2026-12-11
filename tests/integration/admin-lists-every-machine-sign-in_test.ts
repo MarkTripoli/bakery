@@ -1,4 +1,5 @@
-import { assert, assertEquals, assertNotEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals, assertNotEquals } from "../helpers/assert.ts";
 import {
   assertNoIdentity,
   bindingAction,
@@ -19,7 +20,7 @@ const IDENTITIES = [
   "list-dev-signin-2@example.test",
 ];
 
-Deno.test("an Admin pages every sign-in by person then machine, searches and filters, and never sees a sign-in name", () =>
+test("an Admin pages every sign-in by person then machine, searches and filters, and never sees a sign-in name", () =>
   withWorkerFixture((fixture) =>
     withMember(fixture, "Bea Listdev", "developer", async (developer) => {
       const zeta = await linkedMachine(fixture, "Zeta Box");
@@ -130,7 +131,7 @@ Deno.test("an Admin pages every sign-in by person then machine, searches and fil
     })
   ));
 
-Deno.test("a machine's sign-in read lists every person's sign-in there for an Admin and only the caller's own for a Developer", () =>
+test("a machine's sign-in read lists every person's sign-in there for an Admin and only the caller's own for a Developer", () =>
   withWorkerFixture((fixture) =>
     withMember(fixture, "Cal Machinedev", "developer", async (developer) => {
       const here = await linkedMachine(fixture, "here box");
@@ -167,7 +168,7 @@ Deno.test("a machine's sign-in read lists every person's sign-in there for an Ad
     })
   ));
 
-Deno.test("a revoked or archived machine's sign-ins leave the admin list", () =>
+test("a revoked or archived machine's sign-ins leave the admin list", () =>
   withWorkerFixture(async (fixture) => {
     const live = await linkedMachine(fixture, "live box");
     const revoked = await linkedMachine(fixture, "revoked box");

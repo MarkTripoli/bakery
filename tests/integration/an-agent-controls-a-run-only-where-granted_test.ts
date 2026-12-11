@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import { withWorkerFixture } from "../helpers/worker-execution/scenarios.ts";
 import {
   type AgentFixture,
@@ -29,7 +30,7 @@ async function runStatus(fixture: AgentFixture, runId: string) {
   return row.rows[0].status;
 }
 
-Deno.test("an agent cancels another run where its workflow is granted, labelled as an agent's action", () =>
+test("an agent cancels another run where its workflow is granted, labelled as an agent's action", () =>
   withWorkerFixture(async (fixture) => {
     const session = await agentSession(fixture, { granted: "run_control" });
     assert((await session.tools()).includes("runs.control"));
@@ -58,7 +59,7 @@ Deno.test("an agent cancels another run where its workflow is granted, labelled 
     assertEquals(audit.rows[0].details.fromRunId, session.own.runId);
   }));
 
-Deno.test("without a grant run control is not offered and not allowed", () =>
+test("without a grant run control is not offered and not allowed", () =>
   withWorkerFixture(async (fixture) => {
     const session = await agentSession(fixture, { granted: null });
     assert(!(await session.tools()).includes("runs.control"));
@@ -68,7 +69,7 @@ Deno.test("without a grant run control is not offered and not allowed", () =>
     assertEquals(await runStatus(fixture, target.runId) === "canceled", false);
   }));
 
-Deno.test("a decide grant does not give run control", () =>
+test("a decide grant does not give run control", () =>
   withWorkerFixture(async (fixture) => {
     const session = await agentSession(fixture, { granted: "decide" });
     assert(!(await session.tools()).includes("runs.control"));
@@ -77,7 +78,7 @@ Deno.test("a decide grant does not give run control", () =>
     assertEquals(response.status, 403, await response.text());
   }));
 
-Deno.test("a revoked grant stops the next control", () =>
+test("a revoked grant stops the next control", () =>
   withWorkerFixture(async (fixture) => {
     const session = await agentSession(fixture, { granted: "run_control" });
     const target = await seedOtherRun(fixture);
@@ -91,7 +92,7 @@ Deno.test("a revoked grant stops the next control", () =>
     assertEquals(await runStatus(fixture, target.runId) === "canceled", false);
   }));
 
-Deno.test("runs.retry is never offered or callable, even with run_control", () =>
+test("runs.retry is never offered or callable, even with run_control", () =>
   withWorkerFixture(async (fixture) => {
     const session = await agentSession(fixture, { granted: "run_control" });
     assert(!(await session.tools()).includes("runs.retry"));
@@ -112,7 +113,7 @@ const noControlAudit = async (fixture: AgentFixture) =>
     [fixture.organizationId],
   )).rows.length;
 
-Deno.test("an agent never controls its own run", () =>
+test("an agent never controls its own run", () =>
   withWorkerFixture(async (fixture) => {
     const session = await agentSession(fixture, { granted: "run_control" });
     // Without the own-work guard the cancel stops the agent's own session and
@@ -136,7 +137,7 @@ Deno.test("an agent never controls its own run", () =>
     assertEquals(await noControlAudit(fixture), 0);
   }));
 
-Deno.test("an agent never controls another run of its own task, such as a retry", () =>
+test("an agent never controls another run of its own task, such as a retry", () =>
   withWorkerFixture(async (fixture) => {
     const session = await agentSession(fixture, { granted: "run_control" });
     const retry = await copyRunTo(fixture, session.own.runId);
@@ -146,7 +147,7 @@ Deno.test("an agent never controls another run of its own task, such as a retry"
     assertEquals(await noControlAudit(fixture), 0);
   }));
 
-Deno.test("an agent never controls a run in its own task lineage", () =>
+test("an agent never controls a run in its own task lineage", () =>
   withWorkerFixture(async (fixture) => {
     const session = await agentSession(fixture, { granted: "run_control" });
     const child = await insertChildTask(fixture, session.own);
@@ -158,7 +159,7 @@ Deno.test("an agent never controls a run in its own task lineage", () =>
     assertEquals(await runStatus(fixture, below) === "canceled", false);
   }));
 
-Deno.test("an agent never controls a run of the task its own task hangs under", () =>
+test("an agent never controls a run of the task its own task hangs under", () =>
   withWorkerFixture(async (fixture) => {
     const session = await agentSession(fixture, { granted: "run_control" });
     const parent = await seedOtherRun(fixture);
@@ -185,7 +186,7 @@ Deno.test("an agent never controls a run of the task its own task hangs under", 
     assertEquals(await runStatus(fixture, parent.runId), "canceled");
   }));
 
-Deno.test("a run_control grant reaches only the workflows it names: the target's must be granted too", () =>
+test("a run_control grant reaches only the workflows it names: the target's must be granted too", () =>
   withWorkerFixture(async (fixture) => {
     const session = await agentSession(fixture, { granted: "run_control" });
     const target = await seedOtherRun(fixture);

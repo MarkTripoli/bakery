@@ -1,4 +1,5 @@
-import { assertEquals, assertRejects } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals, assertRejects } from "../helpers/assert.ts";
 import { openInstallationFixture } from "../helpers/installation-settings.ts";
 import {
   closePgDatabase,
@@ -24,7 +25,7 @@ async function seedAudit(
   return result.rows[0]!.id;
 }
 
-Deno.test("purge_audit_events deletes only expired, unreferenced rows of one organization within max_rows", async () => {
+test("purge_audit_events deletes only expired, unreferenced rows of one organization within max_rows", async () => {
   const f = await openInstallationFixture();
   const admin = openPgDatabase(
     readTestDatabaseConfig(Deno.env.toObject(), { requireAdmin: true })

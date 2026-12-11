@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import {
   claimAssignment,
   withWorkerFixture,
@@ -27,7 +28,7 @@ function parsed(text: string): { result?: { items?: { path: string }[] } } {
   }
 }
 
-Deno.test("an agent's /connections listing shows a mount once a live grant covers the folder", () =>
+test("an agent's /connections listing shows a mount once a live grant covers the folder", () =>
   withWorkerFixture(async (fixture) => {
     const connectionId = crypto.randomUUID();
     await seedRigIntegration(fixture.pgDatabase, {

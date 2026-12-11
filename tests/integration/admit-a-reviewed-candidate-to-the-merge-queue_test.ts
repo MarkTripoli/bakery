@@ -1,4 +1,5 @@
-import { assert, assertEquals, assertRejects } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals, assertRejects } from "../helpers/assert.ts";
 import { withPgTransaction } from "@bakery/persistence/postgres";
 import { StandardError } from "../../packages/contracts/src/http.ts";
 import {
@@ -126,7 +127,7 @@ async function reviewedCandidate(
   };
 }
 
-Deno.test("the merge queue admits only the exact reviewed candidate (#40)", async () => {
+test("the merge queue admits only the exact reviewed candidate (#40)", async () => {
   await withReviewedRun(async (world, seeded) => {
     const {
       database,
@@ -273,7 +274,7 @@ Deno.test("the merge queue admits only the exact reviewed candidate (#40)", asyn
   });
 });
 
-Deno.test("a review that requested changes and was accepted anyway admits the candidate (#57)", async () => {
+test("a review that requested changes and was accepted anyway admits the candidate (#57)", async () => {
   await withReviewedRun(async (world, seeded) => {
     const { database, organizationId, principal, cycleId, create } =
       await reviewedCandidate(world, seeded, {

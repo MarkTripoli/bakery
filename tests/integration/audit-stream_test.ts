@@ -1,4 +1,5 @@
-import { assert, assertEquals, assertNotEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals, assertNotEquals } from "../helpers/assert.ts";
 import { orgHeader } from "../helpers/account-settings.ts";
 import { cleanupAuthFixture } from "../helpers/auth.ts";
 import {
@@ -60,7 +61,7 @@ async function cleanup(f: InstallationFixture) {
   );
 }
 
-Deno.test("stream delivers every settled event once, oldest first, redacted and resumable", async () => {
+test("stream delivers every settled event once, oldest first, redacted and resumable", async () => {
   const key = await matrixSecretsKey();
   const f = await openInstallationFixture(true, {
     secretsKey: key.secretsKey,
@@ -173,7 +174,7 @@ Deno.test("stream delivers every settled event once, oldest first, redacted and 
   }
 });
 
-Deno.test("stream refuses forged, foreign-filter and oversized requests without leaking", async () => {
+test("stream refuses forged, foreign-filter and oversized requests without leaking", async () => {
   const f = await openInstallationFixture(true);
   try {
     await seed(f, "stream.a", DAY);
@@ -207,7 +208,7 @@ Deno.test("stream refuses forged, foreign-filter and oversized requests without 
   }
 });
 
-Deno.test("non-admin: the stream refuses a developer", async () => {
+test("non-admin: the stream refuses a developer", async () => {
   const f = await openInstallationFixture(true);
   try {
     const response = await read(f, {}, f.developerCookie!);
@@ -223,7 +224,7 @@ Deno.test("non-admin: the stream refuses a developer", async () => {
   }
 });
 
-Deno.test("stream: default limit over more than 64 KiB cuts by bytes, and an oversized event cannot stall it", async () => {
+test("stream: default limit over more than 64 KiB cuts by bytes, and an oversized event cannot stall it", async () => {
   const f = await openInstallationFixture(true);
   try {
     // 1000 ordinary settled events (~300 bytes per line, ~300 KB in total).

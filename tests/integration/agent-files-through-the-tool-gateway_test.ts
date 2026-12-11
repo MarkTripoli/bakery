@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import {
   claimAssignment,
   withWorkerFixture,
@@ -131,7 +132,7 @@ async function sha256Hex(bytes: Uint8Array<ArrayBuffer>): Promise<string> {
     .join("");
 }
 
-Deno.test("an agent writes and reads Bakery Files through the tool gateway, and the step records both", () =>
+test("an agent writes and reads Bakery Files through the tool gateway, and the step records both", () =>
   withWorkerFixture(async (fixture) => {
     const folder = await asPerson(fixture, "POST", "/v1/storage/folders", {
       path: "/shared/gateway-451",
@@ -229,7 +230,7 @@ Deno.test("an agent writes and reads Bakery Files through the tool gateway, and 
     }]);
   }));
 
-Deno.test("the gateway lists no write tool for a step its grants do not let write", () =>
+test("the gateway lists no write tool for a step its grants do not let write", () =>
   withWorkerFixture(async (fixture) => {
     const agent = await agentFilesTools(fixture, "gateway-451-reader", null);
     const names = agent.tools.map((tool) => tool.name);

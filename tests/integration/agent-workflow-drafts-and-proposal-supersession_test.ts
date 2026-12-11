@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import {
   canonicalJson,
   sha256Hex,
@@ -47,7 +48,7 @@ const SCHEDULED_INPUTS = {
   repositoryId: "00000000-0000-4000-8000-000000000001",
 };
 
-Deno.test("1.1-1.5: publish locks, requires If-Match, refuses stale validation, transitions the draft and names the actor", () =>
+test("1.1-1.5: publish locks, requires If-Match, refuses stale validation, transitions the draft and names the actor", () =>
   withFixture(async (fixture) => {
     const seed = await seedOrganization(fixture, "parity", { role: "admin" });
     const agent = await agentToken(fixture, seed);
@@ -155,7 +156,7 @@ Deno.test("1.1-1.5: publish locks, requires If-Match, refuses stale validation, 
     assertEquals(publishAudit.rows[0].details.actorKind, "person");
   }));
 
-Deno.test("4.14: publishing a draft settles each proposal waiting on it as superseded, naming the version", () =>
+test("4.14: publishing a draft settles each proposal waiting on it as superseded, naming the version", () =>
   withFixture(async (fixture) => {
     const seed = await seedOrganization(fixture, "supersede", {
       role: "admin",
@@ -211,7 +212,7 @@ Deno.test("4.14: publishing a draft settles each proposal waiting on it as super
     assertEquals(JSON.parse(lateBody).reason, "definition_proposal_superseded");
   }));
 
-Deno.test("4.15 and 4.16: a rejected proposal never lands and the digest is the published content's", () =>
+test("4.15 and 4.16: a rejected proposal never lands and the digest is the published content's", () =>
   withFixture(async (fixture) => {
     const seed = await seedOrganization(fixture, "rejected", { role: "admin" });
     const person = { seed };
@@ -248,7 +249,7 @@ Deno.test("4.15 and 4.16: a rejected proposal never lands and the digest is the 
     assertEquals(after.supersededByVersionId, null);
   }));
 
-Deno.test("4.18: Use this version points at a real, immutable version of this definition", () =>
+test("4.18: Use this version points at a real, immutable version of this definition", () =>
   withFixture(async (fixture) => {
     const seed = await seedOrganization(fixture, "activate", { role: "admin" });
     const person = { seed };
@@ -315,7 +316,7 @@ Deno.test("4.18: Use this version points at a real, immutable version of this de
     assertEquals(reread.digest, v1.digest);
   }));
 
-Deno.test("3.12: a run admitted on version N keeps N after a new version is published and used", () =>
+test("3.12: a run admitted on version N keeps N after a new version is published and used", () =>
   withWorkerFixture(async (fixture) => {
     const scope = fixture;
     const runnable = JSON.parse(JSON.stringify(FIXED_CODING_PRESET.spec));
@@ -428,7 +429,7 @@ Deno.test("3.12: a run admitted on version N keeps N after a new version is publ
     assertEquals(stored.rows[0].workflow_version_id, first.id);
   }, { env: presetBudgetEnv }));
 
-Deno.test("publishing a version stores its starts canonically, and an invalid start publishes nothing", () =>
+test("publishing a version stores its starts canonically, and an invalid start publishes nothing", () =>
   withFixture(async (fixture) => {
     // The unit cases prove the schema and the insert; this proves the path a
     // caller takes. Two mutants survived every PR test before it existed: the
@@ -609,7 +610,7 @@ Deno.test("publishing a version stores its starts canonically, and an invalid st
     }]);
   }));
 
-Deno.test("a draft save carries its starts, keeps them when omitted, and refuses a start no clock or matcher could run", () =>
+test("a draft save carries its starts, keeps them when omitted, and refuses a start no clock or matcher could run", () =>
   withFixture(async (fixture) => {
     // The publish case above writes the column directly because no route
     // authored starts. This is the route: a save stores the whole list, an

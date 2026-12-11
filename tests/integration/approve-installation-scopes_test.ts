@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import { activateDeployedIntegrations } from "../../apps/server/src/modules/catalog/integration-gate.ts";
 import { deployedIntegrations } from "../../apps/server/src/modules/catalog/integration-gate-registry.ts";
 import { createPostgresAuthorityPort } from "../../apps/server/src/modules/catalog/authority-snapshot-postgres.ts";
@@ -70,7 +71,7 @@ async function snapshotScopes(
   return snapshot?.install.approvedScopes;
 }
 
-Deno.test("an installation administrator approves events:subscribe and the authority snapshot carries it", async () => {
+test("an installation administrator approves events:subscribe and the authority snapshot carries it", async () => {
   await withFixture(async (f) => {
     const c = await connected(f);
     const before = await current(f, c.installation_id);
@@ -96,7 +97,7 @@ Deno.test("an installation administrator approves events:subscribe and the autho
   });
 });
 
-Deno.test("a scope the provider does not declare cannot be approved", async () => {
+test("a scope the provider does not declare cannot be approved", async () => {
   await withFixture(async (f) => {
     const c = await connected(f);
     const before = await current(f, c.installation_id);
@@ -113,7 +114,7 @@ Deno.test("a scope the provider does not declare cannot be approved", async () =
   });
 });
 
-Deno.test("a scope only another provider declares cannot be approved", async () => {
+test("a scope only another provider declares cannot be approved", async () => {
   await withFixture(async (f) => {
     const c = await connected(f);
     await f.pgDatabase.query(
@@ -132,7 +133,7 @@ Deno.test("a scope only another provider declares cannot be approved", async () 
   });
 });
 
-Deno.test("an approval needs the current version", async () => {
+test("an approval needs the current version", async () => {
   await withFixture(async (f) => {
     const c = await connected(f);
     const before = await current(f, c.installation_id);

@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import {
   chooseSeatMemory,
   SEAT_MEMORY_BODY_MAX_BYTES,
@@ -25,15 +26,10 @@ const seatTest = (
   name: string,
   body: (fixture: WorkerFixture, team: SeatTeam) => Promise<void>,
 ) =>
-  Deno.test({
-    name,
-    sanitizeResources: false,
-    sanitizeOps: false,
-    fn: () =>
-      withWorkerFixture(async (fixture) => {
-        await body(fixture, await startSeatTeam(fixture));
-      }, { env: presetBudgetEnv }),
-  });
+  test(name, () =>
+    withWorkerFixture(async (fixture) => {
+      await body(fixture, await startSeatTeam(fixture));
+    }, { env: presetBudgetEnv }));
 
 const writerSource = (
   fixture: WorkerFixture,
@@ -253,29 +249,24 @@ seatTest(
   },
 );
 
-Deno.test({
-  name: "memory.promote refuses a version from a run no person approved",
-  sanitizeResources: false,
-  sanitizeOps: false,
-  fn: () =>
-    withWorkerFixture(async (fixture) => {
-      const team = await startSeatTeam(fixture, "seat-memory-unapproved", {
-        approved: false,
-      });
-      const result = await promote(
-        fixture,
-        team,
-        await writerSource(fixture, team, "Nobody approved this."),
-        "team.writer",
-      );
-      assertEquals(result.kind, "failed");
-      assertEquals(
-        result.kind === "failed" ? result.code : null,
-        "MEMORY_SOURCE_NOT_APPROVED_BY_PERSON",
-      );
-      assertEquals(await storedSeatEntries(fixture, team.workflowId), []);
-    }, { env: presetBudgetEnv }),
-});
+test("memory.promote refuses a version from a run no person approved", () =>
+  withWorkerFixture(async (fixture) => {
+    const team = await startSeatTeam(fixture, "seat-memory-unapproved", {
+      approved: false,
+    });
+    const result = await promote(
+      fixture,
+      team,
+      await writerSource(fixture, team, "Nobody approved this."),
+      "team.writer",
+    );
+    assertEquals(result.kind, "failed");
+    assertEquals(
+      result.kind === "failed" ? result.code : null,
+      "MEMORY_SOURCE_NOT_APPROVED_BY_PERSON",
+    );
+    assertEquals(await storedSeatEntries(fixture, team.workflowId), []);
+  }, { env: presetBudgetEnv }));
 
 seatTest(
   "a version that names only its run step is promoted with that step's key",

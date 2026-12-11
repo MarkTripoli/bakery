@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import { withWorkerFixture } from "../helpers/worker-execution/scenarios.ts";
 import {
   type AgentFixture,
@@ -64,7 +65,7 @@ async function sessionFor(fixture: Fixture, options: { granted: boolean }) {
 
 const otherRun = () => seedOtherRun;
 
-Deno.test("an agent decides another run's approval where its workflow is granted", () =>
+test("an agent decides another run's approval where its workflow is granted", () =>
   withWorkerFixture(async (fixture) => {
     const { decide, tools } = await sessionFor(fixture, { granted: true });
     assert((await tools()).includes("approvals.decide"));
@@ -91,7 +92,7 @@ Deno.test("an agent decides another run's approval where its workflow is granted
     assertEquals(ledger.rows[0].detail.onBehalfOf, fixture.principalId);
   }));
 
-Deno.test("without a grant the decision is not offered and not allowed", () =>
+test("without a grant the decision is not offered and not allowed", () =>
   withWorkerFixture(async (fixture) => {
     const { decide, tools } = await sessionFor(fixture, { granted: false });
     assert(!(await tools()).includes("approvals.decide"));
@@ -100,7 +101,7 @@ Deno.test("without a grant the decision is not offered and not allowed", () =>
     assertEquals(response.status, 403, await response.text());
   }));
 
-Deno.test("a revoked grant stops the next call", () =>
+test("a revoked grant stops the next call", () =>
   withWorkerFixture(async (fixture) => {
     const { grantId, decide } = await sessionFor(fixture, { granted: true });
     const approvalId = await approvalIn(fixture, await otherRun()(fixture));
@@ -113,7 +114,7 @@ Deno.test("a revoked grant stops the next call", () =>
     assertEquals(response.status, 403, await response.text());
   }));
 
-Deno.test("an agent never decides the approval of its own run", () =>
+test("an agent never decides the approval of its own run", () =>
   withWorkerFixture(async (fixture) => {
     const { own, decide } = await sessionFor(fixture, { granted: true });
     const approvalId = await approvalIn(fixture, own);
@@ -135,7 +136,7 @@ Deno.test("an agent never decides the approval of its own run", () =>
     assertEquals(ledger.rows.length, 0);
   }));
 
-Deno.test("an agent cannot decide a stage or plan approval, only a step's", () =>
+test("an agent cannot decide a stage or plan approval, only a step's", () =>
   withWorkerFixture(async (fixture) => {
     const { decide, own } = await sessionFor(fixture, { granted: true });
     const other = await otherRun()(fixture);
@@ -185,7 +186,7 @@ Deno.test("an agent cannot decide a stage or plan approval, only a step's", () =
     assertEquals(ledger.rows.length, 0);
   }));
 
-Deno.test("a grant naming no workflow and no seat covers nobody", () =>
+test("a grant naming no workflow and no seat covers nobody", () =>
   withWorkerFixture(async (fixture) => {
     // The scope is minted from a workflow grant at claim; it is then replaced by
     // a grant with neither a workflow nor a seat, which the guard must not honor
@@ -222,7 +223,7 @@ async function assertUntouched(fixture: AgentFixture, approvalId: string) {
   assertEquals(ledger.rows.length, 0);
 }
 
-Deno.test("an agent cannot approve a later run of its own task: a retry is its own work", () =>
+test("an agent cannot approve a later run of its own task: a retry is its own work", () =>
   withWorkerFixture(async (fixture) => {
     const { decide, own } = await sessionFor(fixture, { granted: true });
     // A different run of the same task: the run id check alone lets it through.
@@ -233,7 +234,7 @@ Deno.test("an agent cannot approve a later run of its own task: a retry is its o
     await assertUntouched(fixture, approvalId);
   }));
 
-Deno.test("an agent cannot approve work in its own task lineage, below it or above it", () =>
+test("an agent cannot approve work in its own task lineage, below it or above it", () =>
   withWorkerFixture(async (fixture) => {
     const { decide, own } = await sessionFor(fixture, { granted: true });
     // Below: a run of a child task of the session's own task.
@@ -269,7 +270,7 @@ Deno.test("an agent cannot approve work in its own task lineage, below it or abo
     assertEquals((await decide(aboveApproval)).status, 200);
   }));
 
-Deno.test("a decide grant reaches only the workflows it names: the target's must be granted too", () =>
+test("a decide grant reaches only the workflows it names: the target's must be granted too", () =>
   withWorkerFixture(async (fixture) => {
     const { decide, own } = await sessionFor(fixture, { granted: true });
     // A run of another workflow, unrelated to the session's task.
@@ -292,7 +293,7 @@ Deno.test("a decide grant reaches only the workflows it names: the target's must
     assertEquals(allowed.status, 200, await allowed.text());
   }));
 
-Deno.test("a cycle in the task tree cannot hang the own-work check", () =>
+test("a cycle in the task tree cannot hang the own-work check", () =>
   withWorkerFixture(async (fixture) => {
     const { decide, own } = await sessionFor(fixture, { granted: true });
     // Two tasks that are each other's parent: the tree has no such shape, but a

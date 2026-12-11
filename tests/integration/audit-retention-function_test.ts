@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import type { Inngest } from "inngest";
 import { createDefaultInngestFunctions } from "../../apps/server/src/modules/execution/inngest-http.ts";
 import type { PgDatabase } from "../../apps/server/src/platform/database.ts";
@@ -32,7 +33,7 @@ function fakeClient() {
   return { client, registered };
 }
 
-Deno.test("retention function is an hourly cron whose run purges expired events", async () => {
+test("retention function is an hourly cron whose run purges expired events", async () => {
   const calls: string[] = [];
   const database = {
     connect: () =>
@@ -72,7 +73,7 @@ Deno.test("retention function is an hourly cron whose run purges expired events"
   assert(calls.some((sql) => sql.includes("purge_audit_events")));
 });
 
-Deno.test("one failing organization never starves the rest and the run still fails loudly", async () => {
+test("one failing organization never starves the rest and the run still fails loudly", async () => {
   const purged: string[] = [];
   const client = {
     query(sql: string, values?: unknown[]) {

@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import { withWorkerFixture } from "../helpers/worker-execution/scenarios.ts";
 import type { JobSeed } from "../helpers/worker-execution.ts";
 import { type AgentFixture, agentSession } from "../helpers/agent-session.ts";
@@ -68,7 +69,7 @@ async function giveBudget(fixture: AgentFixture, runId: string, usd: string) {
   );
 }
 
-Deno.test("an agent spawns a child run in its own tree, recorded and linked", () =>
+test("an agent spawns a child run in its own tree, recorded and linked", () =>
   withWorkerFixture(async (fixture) => {
     const session = await agentSession(fixture, { granted: "run_start" });
     await giveBudget(fixture, session.own.runId, "0.050000");
@@ -149,7 +150,7 @@ async function granted(
   return session;
 }
 
-Deno.test("without the run_start grant a spawn is not offered and is refused", () =>
+test("without the run_start grant a spawn is not offered and is refused", () =>
   withWorkerFixture(async (fixture) => {
     const session = await agentSession(fixture, { granted: null });
     assert(!(await session.tools()).includes("runs.create"));
@@ -161,7 +162,7 @@ Deno.test("without the run_start grant a spawn is not offered and is refused", (
     assertEquals(await runCount(fixture), before);
   }));
 
-Deno.test("an agent cannot start a run on a task outside its own tree", () =>
+test("an agent cannot start a run on a task outside its own tree", () =>
   withWorkerFixture(async (fixture) => {
     const session = await granted(fixture);
     // A task that hangs under no task of the session's: detached from its parent.
@@ -177,7 +178,7 @@ Deno.test("an agent cannot start a run on a task outside its own tree", () =>
     assertEquals(await runCount(fixture), before);
   }));
 
-Deno.test("the live children of one run are bounded, and a refusal writes nothing", () =>
+test("the live children of one run are bounded, and a refusal writes nothing", () =>
   withWorkerFixture(async (fixture) => {
     const session = await granted(fixture);
     // Five live children: the configured default bound.
@@ -191,7 +192,7 @@ Deno.test("the live children of one run are bounded, and a refusal writes nothin
     assertEquals(await runCount(fixture), before);
   }));
 
-Deno.test("a finished child frees its slot: the count reads live values", () =>
+test("a finished child frees its slot: the count reads live values", () =>
   withWorkerFixture(async (fixture) => {
     const session = await granted(fixture);
     const finished: string[] = [];
@@ -214,7 +215,7 @@ Deno.test("a finished child frees its slot: the count reads live values", () =>
     assertEquals(response.status, 200, await response.text());
   }));
 
-Deno.test("depth is bounded at admission: the chain stops at the limit", () =>
+test("depth is bounded at admission: the chain stops at the limit", () =>
   withWorkerFixture(async (fixture) => {
     const session = await granted(fixture);
     // Two ancestors put the session at depth 2, so a child is depth 3: allowed.
@@ -243,7 +244,7 @@ Deno.test("depth is bounded at admission: the chain stops at the limit", () =>
     assertEquals(await runCount(fixture), before);
   }));
 
-Deno.test("a child's budget must be named and fit the parent's headroom", () =>
+test("a child's budget must be named and fit the parent's headroom", () =>
   withWorkerFixture(async (fixture) => {
     await enforceSpendLimits(fixture.pgDatabase, fixture.organizationId);
     const session = await granted(fixture, "0.010000");
@@ -263,7 +264,7 @@ Deno.test("a child's budget must be named and fit the parent's headroom", () =>
     assertEquals(fits.status, 200, await fits.text());
   }));
 
-Deno.test("a child's budget is taken from what live siblings already hold", () =>
+test("a child's budget is taken from what live siblings already hold", () =>
   withWorkerFixture(async (fixture) => {
     await enforceSpendLimits(fixture.pgDatabase, fixture.organizationId);
     const session = await granted(fixture, "0.010000");
@@ -282,7 +283,7 @@ Deno.test("a child's budget is taken from what live siblings already hold", () =
     assertEquals(fits.status, 200, await fits.text());
   }));
 
-Deno.test("without spend limits a child needs no budget", () =>
+test("without spend limits a child needs no budget", () =>
   withWorkerFixture(async (fixture) => {
     const session = await granted(fixture, "0.010000");
     const child = await childTask(fixture, session.own);
@@ -318,7 +319,7 @@ async function ungrantedWorkflowVersion(
   return versionId;
 }
 
-Deno.test("a child never holds more authority than its parent", () =>
+test("a child never holds more authority than its parent", () =>
   withWorkerFixture(async (fixture) => {
     const session = await granted(fixture);
     // The session's own workflow holds run_start, but it was itself spawned by a
@@ -346,7 +347,7 @@ Deno.test("a child never holds more authority than its parent", () =>
     assertEquals(await runCount(fixture), before);
   }));
 
-Deno.test("when every workflow along the chain holds run_start the spawn proceeds", () =>
+test("when every workflow along the chain holds run_start the spawn proceeds", () =>
   withWorkerFixture(async (fixture) => {
     // The control for the intersection case: the same chain, with the ancestor's
     // workflow granted too, is allowed. Without it the refusal above would pass
@@ -384,7 +385,7 @@ Deno.test("when every workflow along the chain holds run_start the spawn proceed
     assertEquals(allowed.status, 200, await allowed.text());
   }));
 
-Deno.test("permission is checked before depth, count and budget", () =>
+test("permission is checked before depth, count and budget", () =>
   withWorkerFixture(async (fixture) => {
     // The grant is gone while every limit is also breached: the answer is the
     // permission refusal, so a caller who may not spawn learns nothing about
@@ -402,7 +403,7 @@ Deno.test("permission is checked before depth, count and budget", () =>
     assertEquals(refused, { status: 403, reason: "spawn_requires_grant" });
   }));
 
-Deno.test("a revoked run_start grant stops the next spawn", () =>
+test("a revoked run_start grant stops the next spawn", () =>
   withWorkerFixture(async (fixture) => {
     const session = await granted(fixture);
     const child = await childTask(fixture, session.own);
@@ -414,7 +415,7 @@ Deno.test("a revoked run_start grant stops the next spawn", () =>
     assertEquals(refused, { status: 403, reason: "spawn_requires_grant" });
   }));
 
-Deno.test("two spawns racing for the last slot: exactly one proceeds", () =>
+test("two spawns racing for the last slot: exactly one proceeds", () =>
   withWorkerFixture(async (fixture) => {
     const session = await granted(fixture);
     // Four live children of five: one slot left, and two spawns want it.

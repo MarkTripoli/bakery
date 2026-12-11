@@ -1,9 +1,10 @@
+import { test } from "node:test";
 import {
   assert,
   assertEquals,
   assertNotEquals,
   assertRejects,
-} from "@std/assert";
+} from "../helpers/assert.ts";
 import { previewFixture } from "../helpers/artifact-preview.ts";
 import { mainRouter } from "../../apps/server/src/main.ts";
 import { sweepExecutionRetention } from "../../packages/persistence/src/coordination.ts";
@@ -14,7 +15,7 @@ const htmlBytes = new TextEncoder().encode(
   "<!doctype html><h1>Hello</h1><script>document.title='x'</script>",
 );
 
-Deno.test("a posted one-use grant opens a sandboxed preview of the stored bytes", async () => {
+test("a posted one-use grant opens a sandboxed preview of the stored bytes", async () => {
   const fixture = await previewFixture();
   try {
     const opened = await fixture.open();
@@ -62,7 +63,7 @@ Deno.test("a posted one-use grant opens a sandboxed preview of the stored bytes"
   }
 });
 
-Deno.test("HTML and SVG render only under the script-less sandbox policy", async () => {
+test("HTML and SVG render only under the script-less sandbox policy", async () => {
   const fixture = await previewFixture();
   try {
     const html = await fixture.addVersion("text/html", htmlBytes);
@@ -90,7 +91,7 @@ Deno.test("HTML and SVG render only under the script-less sandbox policy", async
   }
 });
 
-Deno.test("a grant is consumed once and replays, expiry and bad shapes open nothing", async () => {
+test("a grant is consumed once and replays, expiry and bad shapes open nothing", async () => {
   const fixture = await previewFixture();
   try {
     const first = await fixture.create();
@@ -121,7 +122,7 @@ Deno.test("a grant is consumed once and replays, expiry and bad shapes open noth
   }
 });
 
-Deno.test("a grant never travels in a URL and never matches a JSON body", async () => {
+test("a grant never travels in a URL and never matches a JSON body", async () => {
   const fixture = await previewFixture();
   try {
     const { grant, grantId } = await (await fixture.create()).json();
@@ -166,7 +167,7 @@ Deno.test("a grant never travels in a URL and never matches a JSON body", async 
   }
 });
 
-Deno.test("a missing, wrong or foreign cookie discloses nothing", async () => {
+test("a missing, wrong or foreign cookie discloses nothing", async () => {
   const fixture = await previewFixture();
   try {
     const first = await fixture.open();
@@ -194,7 +195,7 @@ Deno.test("a missing, wrong or foreign cookie discloses nothing", async () => {
   }
 });
 
-Deno.test("revoking closes the preview, and an expired session says so", async () => {
+test("revoking closes the preview, and an expired session says so", async () => {
   const fixture = await previewFixture();
   try {
     const opened = await fixture.open();
@@ -224,7 +225,7 @@ Deno.test("revoking closes the preview, and an expired session says so", async (
   }
 });
 
-Deno.test("losing read authority or the bytes ends an open preview", async () => {
+test("losing read authority or the bytes ends an open preview", async () => {
   const fixture = await previewFixture();
   try {
     const lost = await fixture.open();
@@ -246,7 +247,7 @@ Deno.test("losing read authority or the bytes ends an open preview", async () =>
   }
 });
 
-Deno.test("a tombstoned version answers 410 on create and on an open preview", async () => {
+test("a tombstoned version answers 410 on create and on an open preview", async () => {
   const fixture = await previewFixture();
   try {
     const opened = await fixture.open();
@@ -269,7 +270,7 @@ Deno.test("a tombstoned version answers 410 on create and on an open preview", a
   }
 });
 
-Deno.test("preview routes exist only on the preview host and nothing else does", async () => {
+test("preview routes exist only on the preview host and nothing else does", async () => {
   const fixture = await previewFixture();
   try {
     const opened = await fixture.open();
@@ -315,7 +316,7 @@ Deno.test("preview routes exist only on the preview host and nothing else does",
   }
 });
 
-Deno.test("the grant secret is stored only as a hash and never replayable", async () => {
+test("the grant secret is stored only as a hash and never replayable", async () => {
   const fixture = await previewFixture();
   try {
     const created = await fixture.create();
@@ -350,7 +351,7 @@ Deno.test("the grant secret is stored only as a hash and never replayable", asyn
   }
 });
 
-Deno.test("an unconfigured deployment fails every preview operation closed", async () => {
+test("an unconfigured deployment fails every preview operation closed", async () => {
   const fixture = await previewFixture({ configured: false });
   try {
     const availability = await fixture.appRequest(
@@ -376,7 +377,7 @@ Deno.test("an unconfigured deployment fails every preview operation closed", asy
   }
 });
 
-Deno.test("availability reports a configured preview origin", async () => {
+test("availability reports a configured preview origin", async () => {
   const fixture = await previewFixture();
   try {
     const availability = await fixture.appRequest(
@@ -388,7 +389,7 @@ Deno.test("availability reports a configured preview origin", async () => {
   }
 });
 
-Deno.test("the listener dispatches the preview host before path routing", async () => {
+test("the listener dispatches the preview host before path routing", async () => {
   const fixture = await previewFixture();
   try {
     const sentinel = (route: string) => ({
@@ -469,7 +470,7 @@ Deno.test("the listener dispatches the preview host before path routing", async 
   }
 });
 
-Deno.test("expired grants and sessions are swept after the grace period", async () => {
+test("expired grants and sessions are swept after the grace period", async () => {
   const fixture = await previewFixture();
   try {
     const sweep = () =>
@@ -523,7 +524,7 @@ Deno.test("expired grants and sessions are swept after the grace period", async 
   }
 });
 
-Deno.test("grants reference their task and artifact with organization-scoped foreign keys", async () => {
+test("grants reference their task and artifact with organization-scoped foreign keys", async () => {
   const fixture = await previewFixture();
   try {
     const constraints = await fixture.pgDatabase.query<{
@@ -566,7 +567,7 @@ Deno.test("grants reference their task and artifact with organization-scoped for
   }
 });
 
-Deno.test("a staged version is not found for a preview grant; the current one is", async () => {
+test("a staged version is not found for a preview grant; the current one is", async () => {
   const fixture = await previewFixture();
   try {
     const png = new TextEncoder().encode("pretend png");
