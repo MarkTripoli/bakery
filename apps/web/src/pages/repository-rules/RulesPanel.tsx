@@ -137,6 +137,7 @@ export function RulesPanel(
         },
         {
           id: "enforcement",
+          width: "18%",
           header: (
             <UI.Inline gap="compact">
               {translate("settings.repositoryRules.column.enforcement")}
@@ -157,6 +158,7 @@ export function RulesPanel(
         },
         {
           id: "access",
+          width: "24%",
           header: (
             <UI.Inline gap="compact">
               {translate("settings.repositoryRules.column.access")}
@@ -179,6 +181,7 @@ export function RulesPanel(
           id: "actions",
           header: translate("settings.repositoryRules.column.actions"),
           align: "end",
+          width: "12%",
           cell: moreMenu,
         },
       ]}

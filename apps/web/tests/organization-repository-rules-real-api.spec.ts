@@ -11,6 +11,7 @@ import {
 } from "./helpers/real-api.ts";
 import {
   historyRows,
+  openRuleEditor,
   RULE_ENTRIES,
   type RuleEntry,
   ruleRow,
@@ -194,7 +195,7 @@ test.describe("organization repository rules against the real API", () => {
     rule: string,
     change: (page: import("@playwright/test").Page) => Promise<void>,
   ) {
-    await page.getByRole("button", { name: `Edit ${rule}` }).click();
+    await openRuleEditor(page, rule);
     await expect(
       page.getByRole("heading", { name: `Edit ${rule}`, level: 1 }),
     ).toBeVisible();

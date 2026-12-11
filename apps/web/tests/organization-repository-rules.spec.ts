@@ -4,6 +4,7 @@ import {
   mockAuthenticatedSession,
 } from "./helpers/mock-session.ts";
 import { shot } from "./helpers/real-api.ts";
+import { still } from "./helpers/stills.ts";
 import {
   historyRows,
   RULE_ENTRIES,
@@ -183,6 +184,7 @@ test.describe("organization repository rules", () => {
     await expect(history.nth(0)).not.toContainText(digest("3").slice(0, 8));
     // The table cell is the bare number; a phone row titles it "Version 3".
     await expect(history.nth(0)).toHaveText(/^(Version )?3/);
+    await still(page, "rules-list");
   });
 
   test("loads older revisions with the cursor", async ({ page }) => {
@@ -214,6 +216,7 @@ test.describe("organization repository rules", () => {
     await expect(page.getByRole("heading", { name: "History" })).toHaveCount(0);
     await expect(page.getByRole("table", { name: "Published versions" }))
       .toHaveCount(0);
+    await still(page, "rules-empty");
   });
 
   test("a member who is not an administrator sees only the notice", async ({ page }) => {
@@ -227,6 +230,7 @@ test.describe("organization repository rules", () => {
     await expect(
       rulesRegion(page),
     ).toHaveCount(0);
+    await still(page, "rules-forbidden");
   });
 
   test("a read the server answers with 404 is a refusal, not a failure", async ({ page }) => {
@@ -261,6 +265,7 @@ test.describe("organization repository rules", () => {
     await expect(loading).toHaveAttribute("aria-busy", "true");
     await expect(page.getByText("Loading repository rules.")).toHaveCount(0);
     await shot(page, "rules-loading");
+    await still(page, "rules-loading");
     release();
     await expect(loading).toHaveCount(0);
     await expect(page.getByTestId("org-rules-current")).toBeVisible();
@@ -279,6 +284,7 @@ test.describe("organization repository rules", () => {
       "server-error",
     );
     await shot(page, "rules-load-error");
+    await still(page, "rules-load-error");
     state.readStatus = 200;
     await page.getByRole("button", { name: "Try again" }).click();
     await expect(page.getByTestId("org-rules-current")).toBeVisible();
@@ -591,7 +597,7 @@ test.describe("organization repository rules", () => {
     await expect(row).toContainText("Merge descriptions");
   });
 
-  test("on a phone the long summary is described by the row and carries no title", async ({ page, isMobile }) => {
+  test("on a phone the long summary is shown whole in the row and carries no title", async ({ page, isMobile }) => {
     test.skip(!isMobile, "a wide screen shows the control in the table");
     const sections = Array.from(
       { length: 16 },
@@ -609,13 +615,10 @@ test.describe("organization repository rules", () => {
     await page.goto(PAGE_PATH);
     const row = ruleRow(page, "Merge descriptions");
     await expect(row.locator("[title]")).toHaveCount(0);
-    // The row's control is described by the summary, so it is announced whole
-    // after "Edit Merge descriptions"; there is no button inside the row button.
-    const control = row.getByRole("button");
-    await expect(control).toHaveCount(1);
-    await expect(control).toHaveAccessibleDescription(
-      /Required section number 16/,
-    );
+    await expect(row).toContainText("Required section number 16");
+    await expect(
+      row.getByRole("button", { name: "More actions for Merge descriptions" }),
+    ).toHaveCount(1);
   });
 
   test("evidence: a long rule summary cut and shown whole, and the phone row", async ({ page, isMobile }) => {

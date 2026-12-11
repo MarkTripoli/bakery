@@ -282,12 +282,10 @@ export function OrganizationRepositoryRulesPage() {
           description={translate("settings.repositoryRules.description")}
           flush
           heroActions
+          subtitle={translate("settings.repositoryRules.guide")}
           title={translate("settings.repositoryRules.title")}
           variant="list"
         />
-        <UI.Text variant="muted">
-          {translate("settings.repositoryRules.guide")}
-        </UI.Text>
         {published !== null
           ? (
             <UI.AlertBanner onDismiss={() => setPublished(null)} tone="success">

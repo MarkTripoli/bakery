@@ -5,6 +5,7 @@ import {
   mockAuthenticatedSession,
 } from "./helpers/mock-session.ts";
 import {
+  openRuleEditor,
   RULE_ENTRIES,
   type RuleEntry,
   ruleRow,
@@ -217,7 +218,7 @@ const draftBar = (page: Page) =>
 /** Edits Semantic commits to Warn and returns to the list, so there is a draft to publish. */
 async function makeDraft(page: Page) {
   await page.goto(LIST_PATH);
-  await page.getByRole("button", { name: "Edit Semantic commits" }).click();
+  await openRuleEditor(page, "Semantic commits");
   await page.getByRole("group", { name: "Enforcement" }).getByRole("radio", {
     name: "Warn",
     exact: true,
@@ -481,7 +482,7 @@ const THEIRS_UNRELATED: RuleEntry[] = RULE_ENTRIES.map((entry) =>
 
 /** A second edit, to a rule nobody else touches: Magic strings switched on. */
 async function enableMagicStrings(page: Page) {
-  await page.getByRole("button", { name: "Edit Magic strings" }).click();
+  await openRuleEditor(page, "Magic strings");
   await page.getByRole("switch", { name: "Rule enabled" }).check();
   await page.getByRole("button", { name: "Apply to draft" }).click();
   await expect(draftBar(page)).toContainText("2 unpublished changes");
