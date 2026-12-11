@@ -389,12 +389,19 @@ test.describe("organization repository rules: editing", () => {
     });
     await expect(menu).toBeVisible();
     await still(page, "rules-more-menu");
-    const menuBox = await menu.boundingBox();
+    const menuBox = await page.getByRole("dialog", {
+      name: "More actions for Semantic commits",
+    }).boundingBox();
     const moreBox = await more.boundingBox();
     const panelBox = await page.getByRole(isPhone(page) ? "list" : "table", {
       name: "Organization rules",
     }).boundingBox();
     if (!isPhone(page)) expect(menuBox!.width).toBeLessThan(240);
+    if (!isPhone(page)) {
+      expect(
+        Math.abs(menuBox!.x + menuBox!.width - (moreBox!.x + moreBox!.width)),
+      ).toBeLessThanOrEqual(2);
+    }
     expect(menuBox!.x + menuBox!.width).toBeLessThanOrEqual(
       Math.max(panelBox!.x + panelBox!.width, moreBox!.x + moreBox!.width) + 2,
     );

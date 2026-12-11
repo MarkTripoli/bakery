@@ -21,6 +21,8 @@ export type PopoverProps =
      */
     align?: "start" | "end";
     floating?: boolean;
+    floatingAlign?: "start" | "end";
+    width?: "default" | "content";
     label: string;
     onOpenChange?: (open: boolean) => void;
     open?: boolean;
@@ -55,6 +57,7 @@ export function Popover(
     children,
     defaultOpen = false,
     floating = false,
+    floatingAlign = "start",
     label,
     onOpenChange,
     open,
@@ -64,6 +67,7 @@ export function Popover(
     triggerNamedByContent = false,
     triggerTitle,
     variant = "information",
+    width = "default",
     ...unsafeProps
   }: PopoverProps,
 ) {
@@ -180,7 +184,9 @@ export function Popover(
         const room = Math.max(Math.floor(opensBelow ? below : above), 0);
         const height = Math.min(wanted, room);
         const width = content.offsetWidth;
-        const preferred = align === "end" ? anchor.right - width : anchor.left;
+        const preferred = floatingAlign === "end"
+          ? anchor.right - width
+          : anchor.left;
         const x = Math.min(
           Math.max(preferred, left + SCREEN_EDGE),
           Math.max(right - width - SCREEN_EDGE, left + SCREEN_EDGE),
@@ -205,7 +211,7 @@ export function Popover(
     };
     place();
     return () => globalThis.cancelAnimationFrame(frame);
-  }, [align, isOpen, floating]);
+  }, [floatingAlign, isOpen, floating]);
 
   /**
    * How much room the content really has, measured rather than guessed.
@@ -266,8 +272,8 @@ export function Popover(
           "nowheel",
           "nopan",
         ].filter(Boolean).join(" ")}
-        data-align={align}
         data-floating={floating ? "true" : undefined}
+        data-width={width === "content" ? "content" : undefined}
         id={contentId}
         ref={contentRef}
         role="dialog"

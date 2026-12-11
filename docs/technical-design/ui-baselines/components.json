@@ -4763,7 +4763,8 @@
         "--target-min"
       ],
       "variants": [
-        "single"
+        "single",
+        "wrap"
       ],
       "states": [
         "default",
@@ -4796,7 +4797,8 @@
           "id": "contract",
           "description": "Exercises the documented SegmentedControl variants and observable states across required contexts.",
           "variants": [
-            "single"
+            "single",
+            "wrap"
           ],
           "states": [
             "default",
