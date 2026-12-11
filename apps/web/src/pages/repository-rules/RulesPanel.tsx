@@ -46,6 +46,7 @@ export function RulesPanel(
     const name = nameOf(row);
     return (
       <AccountMenu
+        align="end"
         items={[{
           id: "edit",
           label: translate("settings.repositoryRules.edit"),

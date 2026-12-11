@@ -370,9 +370,33 @@ test.describe("organization repository rules: editing", () => {
     await expect(ruleRow(page, "Magic strings")).toBeVisible();
     const add = page.getByRole("button", { name: "Add rule" });
     await expect(add).toBeDisabled();
-    await add.hover({ force: true });
+    await expect(add).toHaveAccessibleDescription(
+      "Every rule is already added.",
+    );
     await expect(page.getByText("Every rule is already added.")).toBeVisible();
     await still(page, "rules-add-disabled");
+  });
+
+  test("the More menu opens under its button and stays within the panel", async ({ page }) => {
+    await editingFixture(page);
+    await page.goto(LIST_PATH);
+    const more = page.getByRole("button", {
+      name: "More actions for Semantic commits",
+    });
+    await more.click();
+    const menu = page.getByRole("navigation", {
+      name: "More actions for Semantic commits",
+    });
+    await expect(menu).toBeVisible();
+    await still(page, "rules-more-menu");
+    const menuBox = await menu.boundingBox();
+    const moreBox = await more.boundingBox();
+    const panelBox = await page.getByRole(isPhone(page) ? "list" : "table", {
+      name: "Organization rules",
+    }).boundingBox();
+    expect(menuBox!.x + menuBox!.width).toBeLessThanOrEqual(
+      Math.max(panelBox!.x + panelBox!.width, moreBox!.x + moreBox!.width) + 2,
+    );
   });
 
   test("Add rule steps back to secondary once there is a draft", async ({ page }) => {

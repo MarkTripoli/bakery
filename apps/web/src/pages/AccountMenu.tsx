@@ -2,7 +2,8 @@ import * as UI from "@bakery/ui";
 import { type ReactNode, useState } from "react";
 
 export function AccountMenu(
-  { label, trigger, items, onSelect }: {
+  { align, label, trigger, items, onSelect }: {
+    readonly align?: "start" | "end";
     readonly label: string;
     readonly trigger: ReactNode;
     readonly items: {
@@ -18,6 +19,7 @@ export function AccountMenu(
   const [open, setOpen] = useState(false);
   return (
     <UI.Popover
+      align={align}
       label={label}
       variant="interactive"
       floating

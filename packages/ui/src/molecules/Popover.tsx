@@ -180,8 +180,9 @@ export function Popover(
         const room = Math.max(Math.floor(opensBelow ? below : above), 0);
         const height = Math.min(wanted, room);
         const width = content.offsetWidth;
+        const preferred = align === "end" ? anchor.right - width : anchor.left;
         const x = Math.min(
-          Math.max(anchor.left, left + SCREEN_EDGE),
+          Math.max(preferred, left + SCREEN_EDGE),
           Math.max(right - width - SCREEN_EDGE, left + SCREEN_EDGE),
         );
         const y = opensBelow ? anchor.bottom + GAP : anchor.top - GAP - height;
@@ -204,7 +205,7 @@ export function Popover(
     };
     place();
     return () => globalThis.cancelAnimationFrame(frame);
-  }, [isOpen, floating]);
+  }, [align, isOpen, floating]);
 
   /**
    * How much room the content really has, measured rather than guessed.

@@ -124,8 +124,9 @@ export function OrganizationRepositoryRulesPage() {
       </UI.Button>
     )
     : (
-      <UI.Tooltip content={translate("settings.repositoryRules.add.none")}>
+      <UI.Stack gap="tight">
         <UI.Button
+          aria-describedby="org-rules-add-none"
           data-testid="org-rules-add"
           disabled
           type="button"
@@ -133,7 +134,10 @@ export function OrganizationRepositoryRulesPage() {
         >
           {translate("settings.repositoryRules.add")}
         </UI.Button>
-      </UI.Tooltip>
+        <UI.Text id="org-rules-add-none" variant="caption">
+          {translate("settings.repositoryRules.add.none")}
+        </UI.Text>
+      </UI.Stack>
     );
   const currentText = data && data.revision > 0
     ? (
