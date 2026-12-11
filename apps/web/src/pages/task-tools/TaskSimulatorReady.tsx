@@ -84,21 +84,6 @@ export function SimulatorReady(
           : message("ready.live")}
       </UI.StatusDot>
       <RunFailureNotice failure={failure} action="stop" />
-      {unanswered && !stopping
-        ? (
-          <UI.InlineNotice
-            role="alert"
-            tone="warning"
-            action={
-              <UI.Button variant="text" onClick={retry}>
-                {message("tryAgain")}
-              </UI.Button>
-            }
-          >
-            {message("ready.stalled")}
-          </UI.InlineNotice>
-        )
-        : null}
       <UI.DeviceScreen
         fit="container"
         alt={message("ready.frame", { device })}
@@ -115,6 +100,21 @@ export function SimulatorReady(
         onPaste={inputOn ? (event) => forwardPaste(event, input) : undefined}
       />
       <DeviceControls input={input} enabled={inputOn} />
+      {unanswered && !stopping
+        ? (
+          <UI.InlineNotice
+            role="alert"
+            tone="warning"
+            action={
+              <UI.Button variant="text" onClick={retry}>
+                {message("tryAgain")}
+              </UI.Button>
+            }
+          >
+            {message("ready.stalled")}
+          </UI.InlineNotice>
+        )
+        : null}
       {input.failed
         ? (
           <UI.InlineNotice role="alert" tone="error">

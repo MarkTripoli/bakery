@@ -4882,6 +4882,7 @@ async function openSimulatorTab(
     loadFails?: boolean;
     screenStatus?: number;
     screenOkFrames?: number;
+    holdScreen?: Promise<void>;
     inputStatus?: number;
   } = {},
 ) {
@@ -4976,10 +4977,11 @@ async function openSimulatorTab(
     });
   });
   const screen = phoneScreenPng(270, 585);
-  await page.context().route(`${PREVIEW_ORIGIN}/**`, (route) => {
+  await page.context().route(`${PREVIEW_ORIGIN}/**`, async (route) => {
     const url = new URL(route.request().url());
     if (url.pathname === "/screen.png") {
       seen.screens.push(url.search);
+      await options.holdScreen;
       return options.screenStatus &&
           seen.screens.length > (options.screenOkFrames ?? 0)
         ? route.fulfill({ status: options.screenStatus, body: "" })
@@ -5050,7 +5052,7 @@ test("Simulator starts the emulator, follows each step to a live screen and stop
   await expect(screenshot).toBeVisible();
   expect(
     await screenshot.evaluate((image) =>
-      (image as HTMLImageElement).naturalWidth
+      image instanceof HTMLImageElement ? image.naturalWidth : -1
     ),
   ).toBe(270);
   expect(seen.accesses).toBeGreaterThan(0);
@@ -5281,6 +5283,29 @@ test("Simulator offers a retry when the overview cannot load", async ({ page }) 
   await windowStill(page, "task-simulator-load-failed");
 });
 
+test("Simulator shows the empty phone with input off until the first frame arrives", async ({ page }) => {
+  let release!: () => void;
+  const hold = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const { panel } = await openSimulatorTab(page, {
+    overview: simulatorReady,
+    holdScreen: hold,
+  });
+  await expect(panel.getByRole("status")).toContainText(
+    "Connecting to the screen",
+  );
+  await expect(panel.locator('[data-ui-component="deviceScreen"]'))
+    .toHaveAttribute("data-state", "loading");
+  await expect(panel.getByRole("button", { name: "Back" })).toBeDisabled();
+  await page.mouse.move(1, 1);
+  await windowStill(page, "task-simulator-connecting");
+  release();
+  await expect(panel.getByRole("status").filter({ hasText: "Live" }))
+    .toBeVisible({ timeout: 20_000 });
+  await expect(panel.getByRole("button", { name: "Back" })).toBeEnabled();
+});
+
 test("Simulator says the screen stopped updating, turns input off and asks for a new grant on Try again", async ({ page }) => {
   const { seen, panel } = await openSimulatorTab(page, {
     overview: simulatorReady,
@@ -5301,9 +5326,10 @@ test("Simulator says the screen stopped updating, turns input off and asks for a
   await expect(lastFrame).toBeVisible();
   expect(
     await lastFrame.evaluate((image) =>
-      (image as HTMLImageElement).naturalWidth
+      image instanceof HTMLImageElement ? image.naturalWidth : -1
     ),
   ).toBe(270);
+  await page.mouse.move(1, 1);
   await windowStill(page, "task-simulator-not-answering");
   const accessesBefore = seen.accesses;
   await panel.getByRole("button", { name: "Try again" }).click();
