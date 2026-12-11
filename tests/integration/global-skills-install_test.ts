@@ -58,11 +58,6 @@ function caller(f: Awaited<ReturnType<typeof openPersonalSkillFixture>>) {
     );
 }
 
-/**
- * Issue 74: Bakery's own skills are installed into an organization the first
- * time it lists its skills, as that organization's rows (scope global), pinned to
- * the digest of the bundled package, and nobody can change them.
- */
 test("an organization gets Bakery's skills on its first list, once, locked and copyable", async () => {
   const root = await Deno.makeTempDir({ prefix: "bakery-74-global-" });
   const f = await openPersonalSkillFixture({ skillFileRoot: root });

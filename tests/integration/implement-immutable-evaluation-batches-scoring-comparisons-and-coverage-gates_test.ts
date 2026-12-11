@@ -641,10 +641,6 @@ function judgeReceipt(
   };
 }
 
-// Cancel locks the batch then its missing results; a worker attempt must
-// take the same order. A third transaction holds the result row, the attempt
-// queues first, the cancel second. Under the old order (result row first,
-// batch later) the two waited on each other and Postgres raised 40P01.
 test("a cancel racing a worker attempt never deadlocks", () =>
   withWorkerFixture(async (fixture) => {
     const side = openPgDatabase(readTestDatabaseConfig().databaseUrl, 4);

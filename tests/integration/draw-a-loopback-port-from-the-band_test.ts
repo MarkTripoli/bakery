@@ -6,9 +6,6 @@ import {
   probeLoopbackPort,
 } from "../fixtures/loopback-port-allocation.ts";
 
-// The unit lane grants no `--allow-net`, so its tests inject the bind. This
-// lane has net, so it proves the real path: the default bind actually opens a
-// socket, and a port held by a real listener is skipped rather than returned.
 test("the real bind draws a free port from the band", () => {
   const port = probeLoopbackPort();
   assert(isLoopbackBandPort(port), `drew ${port}, outside the band`);

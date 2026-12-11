@@ -8,11 +8,6 @@ type SkillPage = {
   nextCursor: string | null;
 };
 
-/**
- * Issue 74: the skill list can be asked for one scope. The filter happens in
- * the query, so a page is never short because other scopes filled it, and a
- * cursor from one scope's listing cannot be replayed against another's.
- */
 test("skills.list filters by scope on the server and binds the cursor to it", async () => {
   const f = await openPersonalSkillFixture();
   try {

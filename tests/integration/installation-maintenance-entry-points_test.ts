@@ -47,8 +47,6 @@ import {
  * routes wait.
  */
 
-// (b) webhook intake is the one entry point that does NOT refuse: GitHub does
-// not redeliver a delivery that got a 503, so a refused one would be lost.
 test("while the installation is held a GitHub delivery is accepted and stored, both route consumers leave its routes untouched, and both take them after the hold", () =>
   withGitHubFixture(async (f) => {
     try {
@@ -140,7 +138,6 @@ test("while the installation is held a GitHub delivery is accepted and stored, b
     }
   }));
 
-// (b) entry point: imports.
 test("while the installation is held a skill import answers 503 INSTALLATION_QUIESCED with Retry-After and starts nothing", async () => {
   const fixture = await openAuthFixture();
   const suffix = crypto.randomUUID();
@@ -265,7 +262,6 @@ test("while the installation is held an artifact version import is refused befor
   }
 });
 
-// (b) entry point: collection.
 test("while the installation is held nothing is collected, and the scheduled purge skips quietly", async () => {
   const fixture = await retentionFixture();
   try {

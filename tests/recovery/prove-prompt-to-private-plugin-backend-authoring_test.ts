@@ -392,12 +392,6 @@ for (
   });
 }
 
-/**
- * QA880 R: the person moves the install while a revision's preview runs. The
- * revision's rollback is then refused by #34, and the run says so: blocked,
- * rollback_refused with the refusal, never rolled_back, and the install stays
- * where the person put it.
- */
 test("a rollback the install refuses is recorded as rollback_refused, never rolled_back", () => {
   const generator: PluginGenerator = {
     modelId: "qa880",

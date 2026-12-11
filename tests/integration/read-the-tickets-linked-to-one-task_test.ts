@@ -1,9 +1,3 @@
-/**
- * Issue 69: the external-ticket list answers the tickets linked to one task.
- *
- * The route, the filter and the fixtures live in the issue 82 helpers, so this
- * module imports the fixture and the HTTP helpers and registers the case here.
- */
 import { test } from "node:test";
 import { assert, assertEquals, assertNotEquals } from "../helpers/assert.ts";
 import {

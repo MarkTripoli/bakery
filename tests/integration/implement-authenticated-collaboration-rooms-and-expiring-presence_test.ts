@@ -1424,10 +1424,6 @@ test("frames queued behind a slow join are bounded and the connection is closed 
   }
 });
 
-// Back-to-back updates with many joined peers: every one is acknowledged, and
-// a joined peer receives the committed updates in commit order (#175). Relays
-// run outside admission, so the order rests on each peer's relay checks being
-// chained, not on the relay being serialized.
 test("back-to-back updates with twenty joined peers are acknowledged and relayed in order", async () => {
   const harness = await openHarness({ maxConnectionsPerPrincipal: 32 });
   try {

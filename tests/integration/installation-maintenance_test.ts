@@ -179,7 +179,6 @@ async function maintenanceRow(f: WorkerFixture) {
   )).rows[0];
 }
 
-// (b) entry point: run admission.
 test("while the installation is held a run start answers 503 INSTALLATION_QUIESCED with Retry-After and commits nothing", () =>
   withFixture(async (f) => {
     const { repository, task } = await startableTask(f);
@@ -202,7 +201,6 @@ test("while the installation is held a run start answers 503 INSTALLATION_QUIESC
     assertEquals(after.taskStatus !== "draft", true);
   }));
 
-// (b) entry point: new worker claims.
 test("while the installation is held a worker claim answers 503 INSTALLATION_QUIESCED with Retry-After and leases nothing", () =>
   withFixture(async (f) => {
     const { repository, task } = await startableTask(f);
@@ -253,7 +251,6 @@ test("while the installation is held a worker claim answers 503 INSTALLATION_QUI
     assertEquals(assignment.jobId, admitted.implementJobId);
   }));
 
-// (c) reads, admin routes and the runner routes stay up.
 test("while the installation is quiesced reads, administrator routes and the runner routes stay up", () =>
   withFixture(async (f) => {
     const { task } = await startableTask(f);
@@ -298,7 +295,6 @@ test("while the installation is quiesced reads, administrator routes and the run
     await report.body?.cancel();
   }));
 
-// (a) the lease ends the hold with no runner action.
 test("a hold whose lease ends returns the installation to normal with no runner action", () =>
   withFixture(async (f) => {
     const { repository, task } = await startableTask(f);
@@ -662,7 +658,6 @@ test("the settle window keeps a just-entered hold draining even with nothing in 
     );
   }));
 
-// (d) a drain that never ends: the runner reports drain_timeout and the hold ends.
 test("a drain timeout fails the backup with its code and releases the installation", () =>
   withFixture(async (f) => {
     const { repository, task } = await startableTask(f);
@@ -783,7 +778,6 @@ test("a late report cannot revive a hold whose lease already lapsed", () =>
     assertEquals(started.status, "queued");
   }));
 
-// (e) entering and leaving are audited, and never with a secret.
 test("entering and leaving are audited with the runner credential as the actor and no secret in the rows", () =>
   withFixture(async (f) => {
     const backup = await claimedBackup(f);

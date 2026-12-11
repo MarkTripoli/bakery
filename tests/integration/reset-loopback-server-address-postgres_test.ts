@@ -9,10 +9,6 @@ import { readTestDatabaseConfig } from "../../packages/config/src/env.ts";
 
 const { databaseUrl } = readTestDatabaseConfig(Deno.env.toObject());
 
-/**
- * The reset loopback guard compares the server address to bare loopback hosts.
- * Read-only: neither query changes any state, and no reset is invoked.
- */
 test("reset loopback check reads a bare server address from Postgres", async () => {
   const database = openDatabase(databaseUrl, 1);
   try {

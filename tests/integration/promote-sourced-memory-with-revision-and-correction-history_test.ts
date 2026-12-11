@@ -534,13 +534,6 @@ async function case13(fixture: Fixture) {
   assertEquals(Number(activeBeta), 1);
 }
 
-// One fixture for the file. Opening the repository-rules fixture drops the
-// bakery schema and re-runs every migration; doing that per test churned the
-// system catalogs until autovacuum truncated them, and the exclusive lock the
-// truncation takes stalled the next test's connections and migrations (lock,
-// statement and connect timeouts in whichever test was resetting). Each step
-// seeds its own repositories and artifact versions, and every row read above
-// is scoped to the step's own repository or memory, so no step sees another's.
 test("memory promotion, correction history and conflicts through the real routes", async (t) => {
   const fixture = await openRepositoryRulesFixture();
   try {

@@ -9,8 +9,6 @@ import {
   sessionCookie,
 } from "../helpers/auth.ts";
 
-// #72: the sync snapshot route refuses the memory scope for everyone,
-// including a viewer, with MALFORMED_REQUEST, and still answers other scopes.
 test("the sync snapshot route refuses the memory scope for an admin and a viewer", async () => {
   const fixture = await openAuthFixture();
   const suffix = crypto.randomUUID();

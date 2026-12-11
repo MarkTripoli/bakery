@@ -756,10 +756,6 @@ test("AC: canceling a retry-waiting job that had an attempt leaves its reservati
     assert(Number(after.reserved) > 0, "the money is still held");
   }));
 
-// qa2's finding: two restarts at once could append their notes to the job in
-// job-lock order while the notes were stamped with their transaction start, so
-// the job's stepNotes and its recorded deliveries disagreed and the job could
-// never be admitted again.
 test("AC: simultaneous restarts keep a job's notes and deliveries in the same order", () =>
   withFixture(async (fixture) => {
     const s = await queuedBriefStep(fixture, "restart-concurrent");
@@ -798,9 +794,6 @@ test("AC: simultaneous restarts keep a job's notes and deliveries in the same or
     assertEquals(job.rows[0].n, 16);
   }));
 
-// qa2's second finding, settled as a documented rule: a funded job that has a
-// finished attempt is not restartable while its reservation is held, because
-// that attempt may already have spent against it; an unfunded job is.
 test("AC: restart of a funded job with a finished attempt is refused budget_unsettled, and changes nothing", () =>
   withFixture(async (fixture) => {
     const s = await queuedImplementStep(fixture, "restart-funded-attempted");

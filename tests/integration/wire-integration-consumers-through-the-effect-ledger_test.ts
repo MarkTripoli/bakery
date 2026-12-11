@@ -164,7 +164,6 @@ test("consumer door: an explicit key replaying a different request mismatches", 
     assertEquals(s.github.posts(), 1);
   }));
 
-// Registry sanity for the consumer test world itself.
 test("the deployed registry carries the write-classified comment action", () => {
   const action = effectRegistry.findAction(
     "bakery.github",

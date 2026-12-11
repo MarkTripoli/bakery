@@ -1169,8 +1169,6 @@ test("a requester who is no longer an Admin fails the operation unassigned", () 
     assertEquals(after.result, { reason: "authority_revoked" });
   }));
 
-// Slice C (AC3): offline revocation or archive revokes authority at once and
-// leaves host erasure explicitly unconfirmed.
 test("an offline revoke stops authority now and leaves cleanup unconfirmed", () =>
   withWorkerFixture(async (fixture) => {
     const worker = await registeredWorker(fixture, { name: "issue25-retire" });

@@ -421,8 +421,6 @@ async function caseUnreachableForAPermittedReader(suite: Suite) {
   );
 }
 
-// One fixture for the file: one schema reset in and one out, rather than one
-// pair per case (see the suite in memory-source-fixture.ts).
 test("memory source state is judged per reader, and every memory write emits its event", async (t) => {
   const suite = await openSuite();
   try {

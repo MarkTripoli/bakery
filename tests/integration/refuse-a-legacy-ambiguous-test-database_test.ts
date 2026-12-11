@@ -149,11 +149,6 @@ test("several users with a bootstrap identity set are not ambiguous", async () =
   });
 });
 
-// The three cases above prove the helper on the condition it names. This one
-// proves the fixture actually calls it: without this, deleting the call from
-// `openAuthFixture` leaves every other test green, because they call the
-// helper directly. A red-proof that cannot fail when the seam is unwired is
-// pointed at the wrong thing.
 test("openAuthFixture refuses a legacy-ambiguous database at the entry point", async () => {
   const pg = await migratedDatabase();
   const seeded: string[] = [];
