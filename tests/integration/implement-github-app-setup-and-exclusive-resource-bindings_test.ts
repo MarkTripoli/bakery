@@ -8,12 +8,13 @@ import type {
 } from "../../packages/contracts/src/contracts.ts";
 import { createPostgresAuthorityPort } from "../../apps/server/src/modules/catalog/authority-snapshot-postgres.ts";
 import { effectRegistry } from "../helpers/external-effects.ts";
+import { test } from "node:test";
 import {
   assert,
   assertEquals,
   assertNotEquals,
   assertRejects,
-} from "@std/assert";
+} from "../helpers/assert.ts";
 import {
   decryptAuthAttemptVerifier,
   decryptInstallationSecret,
@@ -84,7 +85,7 @@ async function withFixture(run: (f: GitHubAppFixture) => Promise<void>) {
   }
 }
 
-Deno.test("begin returns a manifest built from the public base URL, the GitHub registration URL and a one-hour state", async () => {
+test("begin returns a manifest built from the public base URL, the GitHub registration URL and a one-hour state", async () => {
   await withFixture(async (f) => {
     const before = Date.now();
     const start = await started(f);
@@ -165,7 +166,7 @@ Deno.test("begin returns a manifest built from the public base URL, the GitHub r
   });
 });
 
-Deno.test("begin rejects names and organization logins GitHub would refuse", async () => {
+test("begin rejects names and organization logins GitHub would refuse", async () => {
   await withFixture(async (f) => {
     for (
       const body of [
@@ -188,7 +189,7 @@ Deno.test("begin rejects names and organization logins GitHub would refuse", asy
   });
 });
 
-Deno.test("the callback converts the code once and stores the App identity and three encrypted secrets", async () => {
+test("the callback converts the code once and stores the App identity and three encrypted secrets", async () => {
   await withFixture(async (f) => {
     assertEquals(await readRegistration(f), {
       provider: "github",
@@ -305,7 +306,7 @@ Deno.test("the callback converts the code once and stores the App identity and t
   });
 });
 
-Deno.test("stored credentials are installation-scoped AES-GCM ciphertext only", async () => {
+test("stored credentials are installation-scoped AES-GCM ciphertext only", async () => {
   await withFixture(async (f) => {
     const start = await started(f);
     const { code, app } = f.github.issueCode();
@@ -394,7 +395,7 @@ Deno.test("stored credentials are installation-scoped AES-GCM ciphertext only", 
   });
 });
 
-Deno.test("a missing webhook secret stores the App without one", async () => {
+test("a missing webhook secret stores the App without one", async () => {
   await withFixture(async (f) => {
     const start = await started(f);
     const { code } = f.github.issueCode({ webhookSecret: null });
@@ -410,7 +411,7 @@ Deno.test("a missing webhook secret stores the App without one", async () => {
   });
 });
 
-Deno.test("racing callbacks register one App and record the other App for cleanup", async () => {
+test("racing callbacks register one App and record the other App for cleanup", async () => {
   await withFixture(async (f) => {
     const first = await started(f);
     const second = await started(f);
@@ -445,7 +446,7 @@ Deno.test("racing callbacks register one App and record the other App for cleanu
   });
 });
 
-Deno.test("a storage failure after conversion keeps the converted App id and slug", async () => {
+test("a storage failure after conversion keeps the converted App id and slug", async () => {
   await withFixture(async (f) => {
     const start = await started(f);
     const { code, app } = f.github.issueCode();
@@ -472,7 +473,7 @@ Deno.test("a storage failure after conversion keeps the converted App id and slu
   });
 });
 
-Deno.test("a failed conversion consumes the state and stores nothing", async () => {
+test("a failed conversion consumes the state and stores nothing", async () => {
   await withFixture(async (f) => {
     const start = await started(f);
     const response = await callback(f, {
@@ -491,7 +492,7 @@ Deno.test("a failed conversion consumes the state and stores nothing", async () 
   });
 });
 
-Deno.test("begin refuses when no secrets key is mounted", async () => {
+test("begin refuses when no secrets key is mounted", async () => {
   await withFixture(async (f) => {
     await Deno.remove(f.secretsKey.file);
     const response = await begin(f);
@@ -501,7 +502,7 @@ Deno.test("begin refuses when no secrets key is mounted", async () => {
   });
 });
 
-Deno.test("a valid state after registration records the second App for cleanup and stores none of its secrets", async () => {
+test("a valid state after registration records the second App for cleanup and stores none of its secrets", async () => {
   await withFixture(async (f) => {
     const first = await started(f);
     const second = await started(f);
@@ -538,7 +539,7 @@ Deno.test("a valid state after registration records the second App for cleanup a
   });
 });
 
-Deno.test("a browser disconnect after the claim does not cancel the one-time exchange", async () => {
+test("a browser disconnect after the claim does not cancel the one-time exchange", async () => {
   await withFixture(async (f) => {
     const start = await started(f);
     const { code, app } = f.github.issueCode();
@@ -578,7 +579,7 @@ function authorizeQuery(url: string): Record<string, string> {
   return Object.fromEntries(parsed.searchParams);
 }
 
-Deno.test("an Admin creates a GitHub auth attempt with an allowlisted authorization URL", async () => {
+test("an Admin creates a GitHub auth attempt with an allowlisted authorization URL", async () => {
   await withFixture(async (f) => {
     const app = await registerApp(f);
     const calls = f.github.calls.length;
@@ -622,7 +623,7 @@ Deno.test("an Admin creates a GitHub auth attempt with an allowlisted authorizat
   });
 });
 
-Deno.test("an auth attempt stores only the state hash and the verifier as AES-GCM ciphertext", async () => {
+test("an auth attempt stores only the state hash and the verifier as AES-GCM ciphertext", async () => {
   await withFixture(async (f) => {
     await registerApp(f);
     const created = await createdAttempt(f, {
@@ -665,7 +666,7 @@ Deno.test("an auth attempt stores only the state hash and the verifier as AES-GC
   });
 });
 
-Deno.test("a Developer or a non-member cannot create an auth attempt", async () => {
+test("a Developer or a non-member cannot create an auth attempt", async () => {
   await withFixture(async (f) => {
     await registerApp(f);
     const developer = await createAttempt(f, { cookie: f.developerCookie });
@@ -680,7 +681,7 @@ Deno.test("a Developer or a non-member cannot create an auth attempt", async () 
   });
 });
 
-Deno.test("an unregistered installation refuses an auth attempt with provider_unregistered", async () => {
+test("an unregistered installation refuses an auth attempt with provider_unregistered", async () => {
   await withFixture(async (f) => {
     const response = await createAttempt(f);
     assertEquals(response.status, 409, await response.clone().text());
@@ -691,7 +692,7 @@ Deno.test("an unregistered installation refuses an auth attempt with provider_un
   });
 });
 
-Deno.test("an auth attempt requires an Idempotency-Key, a Bakery return path and no unknown reconnect target", async () => {
+test("an auth attempt requires an Idempotency-Key, a Bakery return path and no unknown reconnect target", async () => {
   await withFixture(async (f) => {
     await registerApp(f);
     const cases: [Parameters<typeof createAttempt>[1], number][] = [
@@ -736,7 +737,7 @@ async function storedVerifier(f: GitHubAppFixture, row: AttemptRow) {
   );
 }
 
-Deno.test("replaying the Idempotency-Key returns the same attempt with a rotated state", async () => {
+test("replaying the Idempotency-Key returns the same attempt with a rotated state", async () => {
   await withFixture(async (f) => {
     await registerApp(f);
     const key = crypto.randomUUID();
@@ -779,7 +780,7 @@ Deno.test("replaying the Idempotency-Key returns the same attempt with a rotated
   });
 });
 
-Deno.test("a different body under the same Idempotency-Key is refused with IDEMPOTENCY_PAYLOAD_MISMATCH", async () => {
+test("a different body under the same Idempotency-Key is refused with IDEMPOTENCY_PAYLOAD_MISMATCH", async () => {
   await withFixture(async (f) => {
     await registerApp(f);
     const key = crypto.randomUUID();
@@ -798,7 +799,7 @@ Deno.test("a different body under the same Idempotency-Key is refused with IDEMP
   });
 });
 
-Deno.test("an Idempotency-Key replay from another session or after expiry is not replayable", async () => {
+test("an Idempotency-Key replay from another session or after expiry is not replayable", async () => {
   await withFixture(async (f) => {
     await registerApp(f);
     const key = crypto.randomUUID();
@@ -835,7 +836,7 @@ const attemptFields = [
   "version",
 ];
 
-Deno.test("the initiating principal and an Admin read the attempt status without state or verifier", async () => {
+test("the initiating principal and an Admin read the attempt status without state or verifier", async () => {
   await withFixture(async (f) => {
     await registerApp(f);
     // The Developer starts an attempt while briefly an Admin, then is demoted.
@@ -892,7 +893,7 @@ Deno.test("the initiating principal and an Admin read the attempt status without
   });
 });
 
-Deno.test("another Developer cannot read an attempt they did not start", async () => {
+test("another Developer cannot read an attempt they did not start", async () => {
   await withFixture(async (f) => {
     await registerApp(f);
     const created = await createdAttempt(f);
@@ -905,7 +906,7 @@ Deno.test("another Developer cannot read an attempt they did not start", async (
   });
 });
 
-Deno.test("a pending attempt past its expiry reads as failed with failureCode expired", async () => {
+test("a pending attempt past its expiry reads as failed with failureCode expired", async () => {
   await withFixture(async (f) => {
     await registerApp(f);
     const created = await createdAttempt(f);
@@ -924,7 +925,7 @@ Deno.test("a pending attempt past its expiry reads as failed with failureCode ex
   });
 });
 
-Deno.test("removing a member removes the auth attempts they started", async () => {
+test("removing a member removes the auth attempts they started", async () => {
   await withFixture(async (f) => {
     await registerApp(f);
     await f.pgDatabase.query(
@@ -1007,7 +1008,7 @@ async function assertOnePendingConnection(
   assertEquals(attempt.discovered_repositories, null, "repositories cleared");
 }
 
-Deno.test("setup then OAuth callback claims the attempt once and binds exactly one pending connection with a 303", async () => {
+test("setup then OAuth callback claims the attempt once and binds exactly one pending connection with a 303", async () => {
   await withFixture(async (f) => {
     const { created, state, code, installations } = await connectionFlow(f);
     const [installation] = installations;
@@ -1026,7 +1027,7 @@ Deno.test("setup then OAuth callback claims the attempt once and binds exactly o
   });
 });
 
-Deno.test("OAuth callback then setup claims the attempt once and binds exactly one pending connection with a 303", async () => {
+test("OAuth callback then setup claims the attempt once and binds exactly one pending connection with a 303", async () => {
   await withFixture(async (f) => {
     const { created, state, code, installations } = await connectionFlow(f, {
       installations: 3,
@@ -1052,7 +1053,7 @@ Deno.test("OAuth callback then setup claims the attempt once and binds exactly o
   });
 });
 
-Deno.test("racing setup and OAuth callbacks bind exactly one connection", async () => {
+test("racing setup and OAuth callbacks bind exactly one connection", async () => {
   await withFixture(async (f) => {
     const app = await registerApp(f);
     for (let round = 0; round < 3; round++) {
@@ -1088,7 +1089,7 @@ Deno.test("racing setup and OAuth callbacks bind exactly one connection", async 
   });
 });
 
-Deno.test("a hint found only on the last page of the user's installations binds", async () => {
+test("a hint found only on the last page of the user's installations binds", async () => {
   await withFixture(async (f) => {
     f.github.listing.pageSize = 2;
     const { created, state, code, installations } = await connectionFlow(f, {
@@ -1115,7 +1116,7 @@ Deno.test("a hint found only on the last page of the user's installations binds"
   });
 });
 
-Deno.test("a spoofed installation hint absent from every page binds nothing and fails the attempt", async () => {
+test("a spoofed installation hint absent from every page binds nothing and fails the attempt", async () => {
   await withFixture(async (f) => {
     f.github.listing.pageSize = 2;
     const { created, state, code, app } = await connectionFlow(f, {
@@ -1168,7 +1169,7 @@ Deno.test("a spoofed installation hint absent from every page binds nothing and 
   });
 });
 
-Deno.test("an installation of another App or a suspended installation binds nothing", async () => {
+test("an installation of another App or a suspended installation binds nothing", async () => {
   await withFixture(async (f) => {
     const { app } = await connectionFlow(f);
     const other = f.github.addInstallation({ ...app, id: app.id + 1 });
@@ -1202,7 +1203,7 @@ Deno.test("an installation of another App or a suspended installation binds noth
   });
 });
 
-Deno.test("an Admin demoted or removed before the second callback completes binds no connection", async () => {
+test("an Admin demoted or removed before the second callback completes binds no connection", async () => {
   await withFixture(async (f) => {
     const app = await registerApp(f);
     // Demote first: the removal case deletes the membership for good.
@@ -1262,7 +1263,7 @@ Deno.test("an Admin demoted or removed before the second callback completes bind
   });
 });
 
-Deno.test("a lost exchange response fails the attempt and only a fresh authorization connects", async () => {
+test("a lost exchange response fails the attempt and only a fresh authorization connects", async () => {
   await withFixture(async (f) => {
     const { created, state, code, installations, app } = await connectionFlow(
       f,
@@ -1311,7 +1312,7 @@ Deno.test("a lost exchange response fails the attempt and only a fresh authoriza
   });
 });
 
-Deno.test("a denied authorization, a refused code or a failed listing fails the attempt", async () => {
+test("a denied authorization, a refused code or a failed listing fails the attempt", async () => {
   await withFixture(async (f) => {
     const { app } = await connectionFlow(f);
     const cases = [
@@ -1353,7 +1354,7 @@ Deno.test("a denied authorization, a refused code or a failed listing fails the 
   });
 });
 
-Deno.test("a second attempt for an installation the organization already connected fails already_connected", async () => {
+test("a second attempt for an installation the organization already connected fails already_connected", async () => {
   await withFixture(async (f) => {
     const first = await connectionFlow(f);
     const [installation] = first.installations;
@@ -1387,7 +1388,7 @@ Deno.test("a second attempt for an installation the organization already connect
   });
 });
 
-Deno.test("setup without an installation id records nothing and the redirect honours the return path", async () => {
+test("setup without an installation id records nothing and the redirect honours the return path", async () => {
   await withFixture(async (f) => {
     const { created, state, code, installations } = await connectionFlow(f, {
       attempt: {
@@ -1420,7 +1421,7 @@ Deno.test("setup without an installation id records nothing and the redirect hon
   });
 });
 
-Deno.test("integrationConnections.get returns the pending connection to members and hides it elsewhere", async () => {
+test("integrationConnections.get returns the pending connection to members and hides it elsewhere", async () => {
   await withFixture(async (f) => {
     const { state, code, installations, created } = await connectionFlow(f);
     const [installation] = installations;
@@ -1509,7 +1510,7 @@ Deno.test("integrationConnections.get returns the pending connection to members 
   });
 });
 
-Deno.test("a browser disconnect during the setup-side installation read still binds", async () => {
+test("a browser disconnect during the setup-side installation read still binds", async () => {
   await withFixture(async (f) => {
     const { created, state, code, installations } = await connectionFlow(f);
     await assertOutcome(
@@ -1548,7 +1549,7 @@ Deno.test("a browser disconnect during the setup-side installation read still bi
   });
 });
 
-Deno.test("an attempt whose setup redirect never arrives reads as expired once it lapses", async () => {
+test("an attempt whose setup redirect never arrives reads as expired once it lapses", async () => {
   await withFixture(async (f) => {
     const { created, state, code, installations } = await connectionFlow(f);
     await assertOutcome(
@@ -1577,7 +1578,7 @@ Deno.test("an attempt whose setup redirect never arrives reads as expired once i
   });
 });
 
-Deno.test("a demotion held open across the binding commits first and binds nothing", async () => {
+test("a demotion held open across the binding commits first and binds nothing", async () => {
   await withFixture(async (f) => {
     const app = await registerApp(f);
     await f.pgDatabase.query(
@@ -1631,7 +1632,7 @@ Deno.test("a demotion held open across the binding commits first and binds nothi
   });
 });
 
-Deno.test("an exchanging attempt stuck mid-exchange reads as expired once it lapses", async () => {
+test("an exchanging attempt stuck mid-exchange reads as expired once it lapses", async () => {
   await withFixture(async (f) => {
     const { created } = await connectionFlow(f);
     // As if the process died after the claim and before any outcome.
@@ -1648,7 +1649,7 @@ Deno.test("an exchanging attempt stuck mid-exchange reads as expired once it lap
   });
 });
 
-Deno.test("a callback whose exchange outlives the attempt settles it expired and binds nothing", async () => {
+test("a callback whose exchange outlives the attempt settles it expired and binds nothing", async () => {
   await withFixture(async (f) => {
     const { created, state, code, installations } = await connectionFlow(f);
     await githubSetup(f, {
@@ -1679,7 +1680,7 @@ Deno.test("a callback whose exchange outlives the attempt settles it expired and
   });
 });
 
-Deno.test("a failure settled after the attempt expired is stored and redirected as expired", async () => {
+test("a failure settled after the attempt expired is stored and redirected as expired", async () => {
   await withFixture(async (f) => {
     const { created, state, code } = await connectionFlow(f);
     f.github.holdConversions(2);
@@ -1763,7 +1764,7 @@ function repositoryCalls(f: GitHubAppFixture) {
   return f.github.calls.filter((call) => call.url.includes("/repositories?"));
 }
 
-Deno.test("setup then OAuth callback records every administered repository across all pages and nothing else", async () => {
+test("setup then OAuth callback records every administered repository across all pages and nothing else", async () => {
   await withFixture(async (f) => {
     f.github.repositoryListing.pageSize = 4;
     const { created, state, code, installations } = await connectionFlow(f, {
@@ -1796,7 +1797,7 @@ Deno.test("setup then OAuth callback records every administered repository acros
   });
 });
 
-Deno.test("OAuth callback then setup records only the named installation's administered repositories", async () => {
+test("OAuth callback then setup records only the named installation's administered repositories", async () => {
   await withFixture(async (f) => {
     f.github.repositoryListing.pageSize = 3;
     const { created, state, code, installations } = await connectionFlow(f, {
@@ -1843,7 +1844,7 @@ Deno.test("OAuth callback then setup records only the named installation's admin
   });
 });
 
-Deno.test("an installation whose user administers no repository binds with no resources", async () => {
+test("an installation whose user administers no repository binds with no resources", async () => {
   await withFixture(async (f) => {
     const { created, state, code, installations } = await connectionFlow(f, {
       repositories: () =>
@@ -1868,7 +1869,7 @@ Deno.test("an installation whose user administers no repository binds with no re
   });
 });
 
-Deno.test("a failed repository scan fails the attempt with repository_listing_failed and binds nothing", async () => {
+test("a failed repository scan fails the attempt with repository_listing_failed and binds nothing", async () => {
   await withFixture(async (f) => {
     const { created, state, code, installations } = await connectionFlow(f, {
       installations: 2,
@@ -1917,7 +1918,7 @@ Deno.test("a failed repository scan fails the attempt with repository_listing_fa
   });
 });
 
-Deno.test("a repository listing longer than the page cap is never recorded in part", async () => {
+test("a repository listing longer than the page cap is never recorded in part", async () => {
   await withFixture(async (f) => {
     f.github.repositoryListing.pageSize = 1;
     const { created, state, code, installations } = await connectionFlow(f, {
@@ -1992,7 +1993,7 @@ async function walk(
   return { items, pages };
 }
 
-Deno.test("integrationResources.list pages only the connection's resources to members, with filters", async () => {
+test("integrationResources.list pages only the connection's resources to members, with filters", async () => {
   await withFixture(async (f) => {
     f.github.repositoryListing.pageSize = 4;
     const { state, code, installations } = await connectionFlow(f, {
@@ -2166,7 +2167,7 @@ Deno.test("integrationResources.list pages only the connection's resources to me
   });
 });
 
-Deno.test("integrationConnections.list pages the organization's live connections to members", async () => {
+test("integrationConnections.list pages the organization's live connections to members", async () => {
   await withFixture(async (f) => {
     const app = await registerApp(f);
     const bound: string[] = [];
@@ -2213,7 +2214,7 @@ Deno.test("integrationConnections.list pages the organization's live connections
   });
 });
 
-Deno.test("the per-callback page budget drops installations it cannot finish, and only those", async () => {
+test("the per-callback page budget drops installations it cannot finish, and only those", async () => {
   await withFixture(async (f) => {
     f.github.repositoryListing.pageSize = 1;
     // Callback first, so all three installations are scanned in order: the
@@ -2251,7 +2252,7 @@ Deno.test("the per-callback page budget drops installations it cannot finish, an
   });
 });
 
-Deno.test("integrationConnections.create refuses GitHub with STATE_CONFLICT and binds no posted installation", async () => {
+test("integrationConnections.create refuses GitHub with STATE_CONFLICT and binds no posted installation", async () => {
   await withFixture(async (f) => {
     const { installations } = await connectionFlow(f);
     const before = await connectionSnapshot(f);
@@ -2318,7 +2319,7 @@ async function connectionIdentity(f: GitHubAppFixture, id: string) {
   return result.rows[0];
 }
 
-Deno.test("a reconnect for the same installation and account keeps the connection and refreshes its authorization revision", async () => {
+test("a reconnect for the same installation and account keeps the connection and refreshes its authorization revision", async () => {
   await withFixture(async (f) => {
     const first = await connectionFlow(f, {
       repositories: () => fakeRepositories(2, ["admin"]),
@@ -2369,7 +2370,7 @@ Deno.test("a reconnect for the same installation and account keeps the connectio
   });
 });
 
-Deno.test("a same-account reinstall reconnect moves the connection and its resources to the new installation", async () => {
+test("a same-account reinstall reconnect moves the connection and its resources to the new installation", async () => {
   await withFixture(async (f) => {
     const first = await connectionFlow(f, {
       repositories: () => fakeRepositories(3, ["admin"]),
@@ -2405,7 +2406,7 @@ Deno.test("a same-account reinstall reconnect moves the connection and its resou
   });
 });
 
-Deno.test("a reconnect for a different account creates a new pending connection and leaves the original unchanged", async () => {
+test("a reconnect for a different account creates a new pending connection and leaves the original unchanged", async () => {
   await withFixture(async (f) => {
     const first = await connectionFlow(f);
     const original = (await completeFlow(f, first)).connectionId!;
@@ -2438,7 +2439,7 @@ Deno.test("a reconnect for a different account creates a new pending connection 
   });
 });
 
-Deno.test("a reconnect whose target was archived before the bind fails reconnect_unavailable and binds nothing", async () => {
+test("a reconnect whose target was archived before the bind fails reconnect_unavailable and binds nothing", async () => {
   await withFixture(async (f) => {
     const first = await connectionFlow(f);
     const original = (await completeFlow(f, first)).connectionId!;
@@ -2468,7 +2469,7 @@ Deno.test("a reconnect whose target was archived before the bind fails reconnect
   });
 });
 
-Deno.test("a same-account reinstall reconnect fails already_connected when another connection holds the new installation", async () => {
+test("a same-account reinstall reconnect fails already_connected when another connection holds the new installation", async () => {
   await withFixture(async (f) => {
     const first = await connectionFlow(f);
     const original = (await completeFlow(f, first)).connectionId!;
@@ -2524,7 +2525,7 @@ async function problem(response: Response, status: number, code: string) {
   return parsed as { code: string; reason?: string };
 }
 
-Deno.test("an Admin selects an available repository with a matching If-Match after a live narrowed recheck", async () => {
+test("an Admin selects an available repository with a matching If-Match after a live narrowed recheck", async () => {
   await withFixture(async (f) => {
     const { connectionId, resources, installation } = await pendingConnection(
       f,
@@ -2606,7 +2607,7 @@ Deno.test("an Admin selects an available repository with a matching If-Match aft
   });
 });
 
-Deno.test("an Admin deselects a repository without any GitHub call", async () => {
+test("an Admin deselects a repository without any GitHub call", async () => {
   await withFixture(async (f) => {
     const { connectionId, resources } = await pendingConnection(f);
     const [target] = resources;
@@ -2626,7 +2627,7 @@ Deno.test("an Admin deselects a repository without any GitHub call", async () =>
   });
 });
 
-Deno.test("enabling a connection with a selected repository sets it enabled and keeps its health", async () => {
+test("enabling a connection with a selected repository sets it enabled and keeps its health", async () => {
   await withFixture(async (f) => {
     const { connectionId, resources } = await pendingConnection(f);
     await (await patchResource(f, connectionId, resources[0].id, {
@@ -2660,7 +2661,7 @@ Deno.test("enabling a connection with a selected repository sets it enabled and 
   });
 });
 
-Deno.test("enabling a connection with no selected repository is 409 STATE_CONFLICT and keeps its status", async () => {
+test("enabling a connection with no selected repository is 409 STATE_CONFLICT and keeps its status", async () => {
   await withFixture(async (f) => {
     const { connectionId } = await pendingConnection(f);
     const before = await connectionSnapshot(f);
@@ -2675,7 +2676,7 @@ Deno.test("enabling a connection with no selected repository is 409 STATE_CONFLI
   });
 });
 
-Deno.test("a stale If-Match is 412 PRECONDITION_FAILED on both edits and changes nothing", async () => {
+test("a stale If-Match is 412 PRECONDITION_FAILED on both edits and changes nothing", async () => {
   await withFixture(async (f) => {
     const { connectionId, resources } = await pendingConnection(f);
     await (await patchResource(f, connectionId, resources[0].id, {
@@ -2711,7 +2712,7 @@ Deno.test("a stale If-Match is 412 PRECONDITION_FAILED on both edits and changes
   });
 });
 
-Deno.test("disabling keeps selections, a label edit renames, and an enabled connection keeps one selection", async () => {
+test("disabling keeps selections, a label edit renames, and an enabled connection keeps one selection", async () => {
   await withFixture(async (f) => {
     const { connectionId, resources } = await pendingConnection(f);
     const [first, second] = resources;
@@ -2764,7 +2765,7 @@ Deno.test("disabling keeps selections, a label edit renames, and an enabled conn
   });
 });
 
-Deno.test("edits refuse unsupported or empty input, and missing headers, before any write", async () => {
+test("edits refuse unsupported or empty input, and missing headers, before any write", async () => {
   await withFixture(async (f) => {
     const { connectionId, resources } = await pendingConnection(f);
     const [target] = resources;
@@ -2826,7 +2827,7 @@ Deno.test("edits refuse unsupported or empty input, and missing headers, before 
   });
 });
 
-Deno.test("a replayed edit returns the stored response without a second GitHub call or write", async () => {
+test("a replayed edit returns the stored response without a second GitHub call or write", async () => {
   await withFixture(async (f) => {
     const { connectionId, resources } = await pendingConnection(f);
     const [target, other] = resources;
@@ -2860,7 +2861,7 @@ Deno.test("a replayed edit returns the stored response without a second GitHub c
   });
 });
 
-Deno.test("selection is refused when the live recheck or the stored state says the repository is unavailable", async () => {
+test("selection is refused when the live recheck or the stored state says the repository is unavailable", async () => {
   await withFixture(async (f) => {
     const { connectionId, resources, installation } = await pendingConnection(
       f,
@@ -2928,7 +2929,7 @@ Deno.test("selection is refused when the live recheck or the stored state says t
   });
 });
 
-Deno.test("edits of an unknown, archived or revoked connection or an unknown resource change nothing", async () => {
+test("edits of an unknown, archived or revoked connection or an unknown resource change nothing", async () => {
   await withFixture(async (f) => {
     const { connectionId, resources } = await pendingConnection(f);
     const before = await connectionSnapshot(f);
@@ -2985,7 +2986,7 @@ Deno.test("edits of an unknown, archived or revoked connection or an unknown res
   });
 });
 
-Deno.test("a pending connection cannot be disabled, and enabling needs an available selection and an active installation", async () => {
+test("a pending connection cannot be disabled, and enabling needs an available selection and an active installation", async () => {
   await withFixture(async (f) => {
     const { connectionId, resources } = await pendingConnection(f);
     const [first, second] = resources;
@@ -3036,7 +3037,7 @@ Deno.test("a pending connection cannot be disabled, and enabling needs an availa
   });
 });
 
-Deno.test("a connection edit committed during the live recheck makes the selection 412 and writes nothing", async () => {
+test("a connection edit committed during the live recheck makes the selection 412 and writes nothing", async () => {
   await withFixture(async (f) => {
     const { connectionId, resources } = await pendingConnection(f);
     const [target] = resources;
@@ -3071,7 +3072,7 @@ Deno.test("a connection edit committed during the live recheck makes the selecti
   });
 });
 
-Deno.test("a rate-limited recheck is 503 DEPENDENCY_UNAVAILABLE, not an unavailable repository", async () => {
+test("a rate-limited recheck is 503 DEPENDENCY_UNAVAILABLE, not an unavailable repository", async () => {
   await withFixture(async (f) => {
     const { connectionId, resources, installation } = await pendingConnection(
       f,
@@ -3089,7 +3090,7 @@ Deno.test("a rate-limited recheck is 503 DEPENDENCY_UNAVAILABLE, not an unavaila
   });
 });
 
-Deno.test("an edit carrying the version from before a reconnect is 412, and the refreshed version selects", async () => {
+test("an edit carrying the version from before a reconnect is 412, and the refreshed version selects", async () => {
   await withFixture(async (f) => {
     const first = await connectionFlow(f, {
       repositories: () => fakeRepositories(2, ["admin"]),
@@ -3175,7 +3176,7 @@ async function selectedHolders(f: GitHubAppFixture, externalId: string) {
   return result.rows.map((row) => row.organization_id);
 }
 
-Deno.test("two organizations racing to select one repository: exactly one request is accepted", async () => {
+test("two organizations racing to select one repository: exactly one request is accepted", async () => {
   await withFixture(async (f) => {
     const { first, second, secondId, pair } = await sharedInstallation(f);
     const target = pair(0);
@@ -3297,7 +3298,7 @@ Deno.test("two organizations racing to select one repository: exactly one reques
   });
 });
 
-Deno.test("a repository another organization selected is refused before GitHub, and deselecting or archiving releases it", async () => {
+test("a repository another organization selected is refused before GitHub, and deselecting or archiving releases it", async () => {
   await withFixture(async (f) => {
     const { first, second, secondId, pair } = await sharedInstallation(f);
     const target = pair(0);
@@ -3349,7 +3350,7 @@ Deno.test("a repository another organization selected is refused before GitHub, 
   });
 });
 
-Deno.test("a disabled connection keeps its selected repositories reserved against other organizations", async () => {
+test("a disabled connection keeps its selected repositories reserved against other organizations", async () => {
   await withFixture(async (f) => {
     const { first, second, secondId, pair } = await sharedInstallation(f);
     const target = pair(0);
@@ -3387,7 +3388,7 @@ Deno.test("a disabled connection keeps its selected repositories reserved agains
   });
 });
 
-Deno.test("a same-account reinstall reconnect fails reconnect_unavailable when another organization holds one of its selections there", async () => {
+test("a same-account reinstall reconnect fails reconnect_unavailable when another organization holds one of its selections there", async () => {
   await withFixture(async (f) => {
     const first = await pendingConnection(f);
     const [target] = first.resources;
@@ -3439,7 +3440,7 @@ Deno.test("a same-account reinstall reconnect fails reconnect_unavailable when a
   });
 });
 
-Deno.test("an Admin removes a connection: it ends revoked, its repositories are released and no update can revive it (#68)", async () => {
+test("an Admin removes a connection: it ends revoked, its repositories are released and no update can revive it (#68)", async () => {
   await withFixture(async (f) => {
     const { connectionId, resources } = await pendingConnection(f);
     const [target] = resources;
@@ -3558,7 +3559,7 @@ async function seedConnectionEffect(
   return id;
 }
 
-Deno.test("a connection's recent activity lists its effects with their outcome, unknown included, and nothing internal (#68)", async () => {
+test("a connection's recent activity lists its effects with their outcome, unknown included, and nothing internal (#68)", async () => {
   await withFixture(async (f) => {
     const { connectionId, resources } = await pendingConnection(f);
     const [resource] = resources;
@@ -3649,7 +3650,7 @@ Deno.test("a connection's recent activity lists its effects with their outcome, 
   });
 });
 
-Deno.test("an Admin grants, lists and revokes one exact capability on a connection (#20)", async () => {
+test("an Admin grants, lists and revokes one exact capability on a connection (#20)", async () => {
   await withFixture(async (f) => {
     const { connectionId, resources } = await pendingConnection(f);
     const path = `${connectionsPath}/${connectionId}/grants`;
@@ -3775,7 +3776,7 @@ Deno.test("an Admin grants, lists and revokes one exact capability on a connecti
   });
 });
 
-Deno.test("the production authority snapshot binds a live connection exactly and answers null when it cannot (#20)", async () => {
+test("the production authority snapshot binds a live connection exactly and answers null when it cannot (#20)", async () => {
   await withFixture(async (f) => {
     const { connectionId, resources } = await pendingConnection(f);
     const [target] = resources;
@@ -3961,7 +3962,7 @@ async function canonicalPermissions(
   });
 }
 
-Deno.test("the snapshot's actor is the canonical resolver's: a SCIM-deprovisioned member holds nothing (#20)", async () => {
+test("the snapshot's actor is the canonical resolver's: a SCIM-deprovisioned member holds nothing (#20)", async () => {
   await withFixture(async (f) => {
     const developer = await developerPrincipal(f);
     const key = await liveSnapshotKey(f, developer);
@@ -3980,7 +3981,7 @@ Deno.test("the snapshot's actor is the canonical resolver's: a SCIM-deprovisione
   });
 });
 
-Deno.test("the snapshot's actor is the canonical resolver's: a custom-role member holds exactly the canonical permissions (#20)", async () => {
+test("the snapshot's actor is the canonical resolver's: a custom-role member holds exactly the canonical permissions (#20)", async () => {
   await withFixture(async (f) => {
     const developer = await developerPrincipal(f);
     const key = await liveSnapshotKey(f, developer);

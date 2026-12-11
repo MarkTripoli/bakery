@@ -1,11 +1,12 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import { contractSchemas } from "../../packages/contracts/src/contracts.ts";
 import {
   commentFixture,
   readCommentPage,
 } from "../helpers/artifact-comments.ts";
 
-Deno.test("reply mutation defeats stale resolution; pages and placement retain original anchors", async () => {
+test("reply mutation defeats stale resolution; pages and placement retain original anchors", async () => {
   const f = await commentFixture();
   try {
     const root = await f.create("review", {
@@ -61,7 +62,7 @@ Deno.test("reply mutation defeats stale resolution; pages and placement retain o
   }
 });
 
-Deno.test("explicit send captures one immutable thread and queues exactly one turn across replay", async () => {
+test("explicit send captures one immutable thread and queues exactly one turn across replay", async () => {
   const f = await commentFixture();
   try {
     const root = await f.create("root evidence");
@@ -111,7 +112,7 @@ Deno.test("explicit send captures one immutable thread and queues exactly one tu
   }
 });
 
-Deno.test("a queued reply wins the artifact lock before concurrent stale resolution", async () => {
+test("a queued reply wins the artifact lock before concurrent stale resolution", async () => {
   const f = await commentFixture();
   const blocker = await f.runtimePgDatabase.connect();
   const pending: Promise<Response>[] = [];
@@ -166,7 +167,7 @@ Deno.test("a queued reply wins the artifact lock before concurrent stale resolut
   }
 });
 
-Deno.test("oversized selected feedback rolls back the entire send", async () => {
+test("oversized selected feedback rolls back the entire send", async () => {
   const f = await commentFixture();
   try {
     const roots = [];
@@ -203,7 +204,7 @@ Deno.test("oversized selected feedback rolls back the entire send", async () => 
   }
 });
 
-Deno.test("discussion messages cannot capture selected feedback", async () => {
+test("discussion messages cannot capture selected feedback", async () => {
   const f = await commentFixture();
   try {
     const root = await f.create("feedback");

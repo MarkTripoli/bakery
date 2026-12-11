@@ -1,4 +1,5 @@
-import { assert, assertEquals, assertNotEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals, assertNotEquals } from "../helpers/assert.ts";
 import { agentVersionDigest } from "../../apps/server/src/modules/agents/postgres.ts";
 import {
   canonicalJson,
@@ -350,7 +351,7 @@ async function addProfileRevision(
   return { ...repository, profileId, profileDigest, agentVersionId };
 }
 
-Deno.test("step, workflow and profile bindings freeze v1 and survive every default change", () =>
+test("step, workflow and profile bindings freeze v1 and survive every default change", () =>
   withFixture(async (fixture) => {
     const api = makeApi(fixture);
     const database = fixture.pgDatabase;
@@ -633,7 +634,7 @@ Deno.test("step, workflow and profile bindings freeze v1 and survive every defau
     );
   }));
 
-Deno.test("a model step without a billed, model-capable agent version is refused at every binding level", () =>
+test("a model step without a billed, model-capable agent version is refused at every binding level", () =>
   withFixture(async (fixture) => {
     const api = makeApi(fixture);
     const database = fixture.pgDatabase;
@@ -743,7 +744,7 @@ Deno.test("a model step without a billed, model-capable agent version is refused
     assertEquals(Number(after.runs), Number(before.runs) + 1);
   }));
 
-Deno.test("action input carrying model or billing is refused at admission and creates no job", () =>
+test("action input carrying model or billing is refused at admission and creates no job", () =>
   withFixture(async (fixture) => {
     const api = makeApi(fixture);
     const database = fixture.pgDatabase;
@@ -781,7 +782,7 @@ Deno.test("action input carrying model or billing is refused at admission and cr
     assertEquals(Number(after.runs), Number(before.runs));
   }));
 
-Deno.test("a disabled agent blocks run creation and no job exists", () =>
+test("a disabled agent blocks run creation and no job exists", () =>
   withFixture(async (fixture) => {
     const api = makeApi(fixture);
     const database = fixture.pgDatabase;
@@ -811,7 +812,7 @@ Deno.test("a disabled agent blocks run creation and no job exists", () =>
     assertEquals(await factCounts(database, fixture.organizationId), before);
   }));
 
-Deno.test("mounted discovery answers parse with the generated schemas and unauthenticated reads are a Problem", () =>
+test("mounted discovery answers parse with the generated schemas and unauthenticated reads are a Problem", () =>
   withFixture(async (fixture) => {
     const api = makeApi(fixture);
     const page = await expectJson<{

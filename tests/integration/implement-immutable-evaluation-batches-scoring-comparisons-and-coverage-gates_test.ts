@@ -11,7 +11,8 @@ import {
  * organization cannot read a batch.
  */
 
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import { withPgTransaction } from "@bakery/persistence/postgres";
 import {
   closeWorkerOrganization,
@@ -236,7 +237,7 @@ function record(
   );
 }
 
-Deno.test("admission lists every required result; duplicates add nothing; the gate needs every measurement", () =>
+test("admission lists every required result; duplicates add nothing; the gate needs every measurement", () =>
   withWorkerFixture(async (fixture) => {
     const w = await world(fixture);
     const batch = await admit(fixture, w, [w.rubric, w.schema]);
@@ -317,7 +318,7 @@ Deno.test("admission lists every required result; duplicates add nothing; the ga
     assertEquals(read.measuredCount, 4);
   }));
 
-Deno.test("a batch read serves its repetitions and the gate's required pass rate", () =>
+test("a batch read serves its repetitions and the gate's required pass rate", () =>
   withWorkerFixture(async (fixture) => {
     const w = await world(fixture);
     const repeated = await admit(fixture, w, [w.schema], {
@@ -346,7 +347,7 @@ Deno.test("a batch read serves its repetitions and the gate's required pass rate
     assertEquals([plainRead.repetitions, plainRead.minPassRate], [1, null]);
   }));
 
-Deno.test("a batch and its results carry the names a list shows, and a cancel names who stopped it", () =>
+test("a batch and its results carry the names a list shows, and a cancel names who stopped it", () =>
   withWorkerFixture(async (fixture) => {
     const w = await world(fixture);
     const agentId = crypto.randomUUID();
@@ -467,7 +468,7 @@ Deno.test("a batch and its results carry the names a list shows, and a cancel na
     assert(canceled.canceledAt !== null);
   }));
 
-Deno.test("a pin naming another organization's definition shows no name", () =>
+test("a pin naming another organization's definition shows no name", () =>
   withWorkerFixture(async (fixture) => {
     const w = await world(fixture);
     const foreign = await createWorkerScope(
@@ -507,7 +508,7 @@ Deno.test("a pin naming another organization's definition shows no name", () =>
     }
   }));
 
-Deno.test("cancel takes If-Match and keeps completed results; compare refuses incompatible pairs; another organization cannot read", () =>
+test("cancel takes If-Match and keeps completed results; compare refuses incompatible pairs; another organization cannot read", () =>
   withWorkerFixture(async (fixture) => {
     const w = await world(fixture);
     const left = await admit(fixture, w, [w.schema]);
@@ -644,7 +645,7 @@ function judgeReceipt(
 // take the same order. A third transaction holds the result row, the attempt
 // queues first, the cancel second. Under the old order (result row first,
 // batch later) the two waited on each other and Postgres raised 40P01.
-Deno.test("a cancel racing a worker attempt never deadlocks", () =>
+test("a cancel racing a worker attempt never deadlocks", () =>
   withWorkerFixture(async (fixture) => {
     const side = openPgDatabase(readTestDatabaseConfig().databaseUrl, 4);
     try {
@@ -686,7 +687,7 @@ Deno.test("a cancel racing a worker attempt never deadlocks", () =>
     }
   }));
 
-Deno.test("an evaluation.score result settles its judge receipt against the reservation", () =>
+test("an evaluation.score result settles its judge receipt against the reservation", () =>
   withWorkerFixture(async (fixture) => {
     const db = fixture.pgDatabase;
     const w = await world(fixture);
@@ -933,7 +934,7 @@ Deno.test("an evaluation.score result settles its judge receipt against the rese
     });
   }));
 
-Deno.test("running a batch admits one offline run, reuses it, and refuses an external effect under it", () =>
+test("running a batch admits one offline run, reuses it, and refuses an external effect under it", () =>
   withWorkerFixture(async (fixture) => {
     const w = await world(fixture);
     const batch = await admit(fixture, w, [w.schema]);
@@ -1009,7 +1010,7 @@ Deno.test("running a batch admits one offline run, reuses it, and refuses an ext
     assertEquals(claim.failureCode, "environment_offline");
   }));
 
-Deno.test("canceling a running batch ends its offline run canceled, and run reads refuse the evaluation run", () =>
+test("canceling a running batch ends its offline run canceled, and run reads refuse the evaluation run", () =>
   withWorkerFixture(async (fixture) => {
     const w = await world(fixture);
     const batch = await admit(fixture, w, [w.schema]);

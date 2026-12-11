@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import { openAuthFixture } from "../helpers/auth.ts";
 import {
   cleanupSeededOrganizations,
@@ -64,7 +65,7 @@ async function turnCount(fixture: Fixture, seed: Seed): Promise<number> {
   return rows.rows[0].count;
 }
 
-Deno.test("question effect creates a durable question bound to the asking turn and generation", () =>
+test("question effect creates a durable question bound to the asking turn and generation", () =>
   withFixture(async (fixture) => {
     const { seed, taskId, questionId } = await askedQuestion(fixture, "create");
     const response = await request(
@@ -99,7 +100,7 @@ Deno.test("question effect creates a durable question bound to the asking turn a
     );
   }));
 
-Deno.test("question without a task fails the turn instead of creating a question", () =>
+test("question without a task fails the turn instead of creating a question", () =>
   withFixture(async (fixture) => {
     const seed = await seedOrganization(fixture, "notask");
     await sendMessage(fixture, seed, "agent_request", "ask");
@@ -119,7 +120,7 @@ Deno.test("question without a task fails the turn instead of creating a question
     assertEquals(questions.rows.length, 0);
   }));
 
-Deno.test("AC1: racing clients commit one answer, identical replay acknowledges, conflicting fails", () =>
+test("AC1: racing clients commit one answer, identical replay acknowledges, conflicting fails", () =>
   withFixture(async (fixture) => {
     const { seed, questionId } = await askedQuestion(fixture, "race");
     const other = await addMember(fixture, seed, "second-client");
@@ -191,7 +192,7 @@ Deno.test("AC1: racing clients commit one answer, identical replay acknowledges,
     assertEquals(queued.rows.map((r) => r.intent), ["agent_request"]);
   }));
 
-Deno.test("AC2: stale generation records the answer but queues no follow-up turn", () =>
+test("AC2: stale generation records the answer but queues no follow-up turn", () =>
   withFixture(async (fixture) => {
     const { seed, questionId } = await askedQuestion(fixture, "stale");
     // A newer request starts a newer generation before the answer arrives.
@@ -210,7 +211,7 @@ Deno.test("AC2: stale generation records the answer but queues no follow-up turn
     assertEquals(system.rows.length, 0);
   }));
 
-Deno.test("AC2: expired questions refuse answers and the sweep marks them expired", () =>
+test("AC2: expired questions refuse answers and the sweep marks them expired", () =>
   withFixture(async (fixture) => {
     const { seed, questionId } = await askedQuestion(fixture, "expiry");
     await fixture.pgDatabase.query(
@@ -243,7 +244,7 @@ Deno.test("AC2: expired questions refuse answers and the sweep marks them expire
     assertEquals(events.rows.length, 1);
   }));
 
-Deno.test("AC2: an unbound free-text yes in chat never answers a question or resumes a run", () =>
+test("AC2: an unbound free-text yes in chat never answers a question or resumes a run", () =>
   withFixture(async (fixture) => {
     const { seed, questionId } = await askedQuestion(fixture, "chatyes");
     assertEquals(
@@ -258,7 +259,7 @@ Deno.test("AC2: an unbound free-text yes in chat never answers a question or res
     assertEquals(await turnCount(fixture, seed), 1);
   }));
 
-Deno.test("answers are validated against options and free-text policy", () =>
+test("answers are validated against options and free-text policy", () =>
   withFixture(async (fixture) => {
     const { seed, questionId } = await askedQuestion(fixture, "validate");
     for (
@@ -281,7 +282,7 @@ Deno.test("answers are validated against options and free-text policy", () =>
     assertEquals(still.status, "open");
   }));
 
-Deno.test("explicit-principal audience excludes other participants", () =>
+test("explicit-principal audience excludes other participants", () =>
   withFixture(async (fixture) => {
     const base = await seedOrganization(fixture, "audience");
     await seedTask(fixture, base);
@@ -342,7 +343,7 @@ Deno.test("explicit-principal audience excludes other participants", () =>
     assertEquals(outsiderOther.status, 404);
   }));
 
-Deno.test("AC3: unsupported steer modes are explicit and create no message or command", () =>
+test("AC3: unsupported steer modes are explicit and create no message or command", () =>
   withFixture(async (fixture) => {
     const seed = await seedOrganization(fixture, "unsupported-steer");
     const taskId = await seedTask(fixture, seed);
@@ -403,7 +404,7 @@ Deno.test("AC3: unsupported steer modes are explicit and create no message or co
     );
   }));
 
-Deno.test("AC3: a duplicate steering request yields one acknowledged delivery and one command", () =>
+test("AC3: a duplicate steering request yields one acknowledged delivery and one command", () =>
   withFixture(async (fixture) => {
     const seed = await seedOrganization(fixture, "dup-steer");
     const taskId = await seedTask(fixture, seed);
@@ -477,7 +478,7 @@ Deno.test("AC3: a duplicate steering request yields one acknowledged delivery an
     assertEquals(types.rows.map((r) => r.command_type), ["steer", "follow_up"]);
   }));
 
-Deno.test("advertised capabilities allow pause while cancel stays always allowed", () =>
+test("advertised capabilities allow pause while cancel stays always allowed", () =>
   withFixture(async (fixture) => {
     const seed = await seedOrganization(fixture, "advertised");
     const taskId = await seedTask(fixture, seed);
@@ -507,7 +508,7 @@ Deno.test("advertised capabilities allow pause while cancel stays always allowed
     assertEquals(paused.status, 201);
   }));
 
-Deno.test("cancelling a conversation turn never cancels a run, and cancelling a run never cancels a turn", () =>
+test("cancelling a conversation turn never cancels a run, and cancelling a run never cancels a turn", () =>
   withFixture(async (fixture) => {
     const seed = await seedOrganization(fixture, "distinct-cancel");
     const taskId = await seedTask(fixture, seed);
@@ -575,7 +576,7 @@ Deno.test("cancelling a conversation turn never cancels a run, and cancelling a 
     assertEquals(secondStatus.rows[0].status, "queued");
   }));
 
-Deno.test("answering a question in an archived conversation is refused", () =>
+test("answering a question in an archived conversation is refused", () =>
   withFixture(async (fixture) => {
     const { seed, questionId } = await askedQuestion(fixture, "archived");
     await fixture.pgDatabase.query(
@@ -596,7 +597,7 @@ Deno.test("answering a question in an archived conversation is refused", () =>
     assertEquals(stored.rows[0].status, "open");
   }));
 
-Deno.test("sibling questions from one turn queue one follow-up after the last answer", () =>
+test("sibling questions from one turn queue one follow-up after the last answer", () =>
   withFixture(async (fixture) => {
     const seed = await seedOrganization(fixture, "siblings");
     await seedTask(fixture, seed);
@@ -646,7 +647,7 @@ Deno.test("sibling questions from one turn queue one follow-up after the last an
     assert(body[0].body.includes("First?") && body[0].body.includes("Second?"));
   }));
 
-Deno.test("F8: one answered and one expired sibling queue one follow-up from the sweep", () =>
+test("F8: one answered and one expired sibling queue one follow-up from the sweep", () =>
   withFixture(async (fixture) => {
     const seed = await seedOrganization(fixture, "sibling-expiry");
     await seedTask(fixture, seed);
@@ -696,7 +697,7 @@ Deno.test("F8: one answered and one expired sibling queue one follow-up from the
     );
   }));
 
-Deno.test("ADV-003: the expiry sweep takes the conversation lock before it expires and queues", () =>
+test("ADV-003: the expiry sweep takes the conversation lock before it expires and queues", () =>
   withFixture(async (fixture) => {
     const { seed, questionId } = await askedQuestion(fixture, "sweep-lock");
     await fixture.pgDatabase.query(
@@ -746,7 +747,7 @@ Deno.test("ADV-003: the expiry sweep takes the conversation lock before it expir
     assertEquals(after.rows[0].status, "expired");
   }));
 
-Deno.test("ADV-003: the expiry sweep leaves due questions while the turn queue is full", () =>
+test("ADV-003: the expiry sweep leaves due questions while the turn queue is full", () =>
   withFixture(async (fixture) => {
     const { seed, questionId } = await askedQuestion(fixture, "sweep-cap");
     await fixture.pgDatabase.query(

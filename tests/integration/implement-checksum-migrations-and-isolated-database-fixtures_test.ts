@@ -1,5 +1,6 @@
 import { bakeryDataMigrations } from "../../apps/server/src/data-migrations.ts";
-import { assertEquals, assertRejects } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals, assertRejects } from "../helpers/assert.ts";
 import {
   closeDatabase,
   closePgDatabase,
@@ -74,7 +75,7 @@ async function waitForAdvisoryMigrationLock(
 const FIRST_0049_SOURCE_CHECKSUM =
   "e994061283f131da01f951f22b9f2e1124317495bf895783c093d7d302e70d3e";
 
-Deno.test("a database that ran the first 0049 backfill upgrades past the column rename (#438)", async () => {
+test("a database that ran the first 0049 backfill upgrades past the column rename (#438)", async () => {
   const db = openDatabase(url);
   const pg = openPgDatabase(url);
   const version = "0049_issue46_frozen_execution_context";
@@ -119,7 +120,7 @@ Deno.test("a database that ran the first 0049 backfill upgrades past the column 
   }
 });
 
-Deno.test("a database migrated while a late-landed migration was missing upgrades", async () => {
+test("a database migrated while a late-landed migration was missing upgrades", async () => {
   const db = openDatabase(url);
   const pg = openPgDatabase(url);
   const reset = () =>
@@ -167,7 +168,7 @@ Deno.test("a database migrated while a late-landed migration was missing upgrade
   }
 });
 
-Deno.test("checksum migrations and tenant context use real Postgres", async () => {
+test("checksum migrations and tenant context use real Postgres", async () => {
   const db = openDatabase(url);
   const authDb = openPgDatabase(url);
   const appPg = openPgDatabase(appUrl);
@@ -545,7 +546,7 @@ Deno.test("checksum migrations and tenant context use real Postgres", async () =
   }
 });
 
-Deno.test("canonical lifecycle preserves populated upgrades and rolls back mappings", async () => {
+test("canonical lifecycle preserves populated upgrades and rolls back mappings", async () => {
   const db = openDatabase(url);
   const authDb = openPgDatabase(url);
   const admin = openDatabase(adminUrl);
@@ -882,7 +883,7 @@ Deno.test("canonical lifecycle preserves populated upgrades and rolls back mappi
   }
 });
 
-Deno.test("provider migration preserves pending inviter state for canonical cutover", async () => {
+test("provider migration preserves pending inviter state for canonical cutover", async () => {
   const db = openDatabase(url);
   const authDb = openPgDatabase(url);
   try {
@@ -996,7 +997,7 @@ Deno.test("provider migration preserves pending inviter state for canonical cuto
   }
 });
 
-Deno.test("confirmed reset removes provider and Bakery state", async () => {
+test("confirmed reset removes provider and Bakery state", async () => {
   const db = openDatabase(url);
   const authDb = openPgDatabase(url);
   try {
@@ -1079,7 +1080,7 @@ Deno.test("confirmed reset removes provider and Bakery state", async () => {
   }
 });
 
-Deno.test("budget provenance upgrade preserves legacy measurements and their reserved month", async () => {
+test("budget provenance upgrade preserves legacy measurements and their reserved month", async () => {
   const db = openDatabase(url);
   const pg = openPgDatabase(url);
   try {

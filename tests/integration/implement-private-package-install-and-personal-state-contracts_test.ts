@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import { sha256Bytes } from "../../apps/server/src/modules/knowledge/bytes.ts";
 import {
   blobObjectKey,
@@ -239,7 +240,7 @@ function versionBody(
   };
 }
 
-Deno.test("a package is created private and unlisted, and reads back", () =>
+test("a package is created private and unlisted, and reads back", () =>
   withPluginFixture(async (fixture) => {
     const created = await call(fixture, "/v1/plugin-packages", {
       method: "POST",
@@ -268,7 +269,7 @@ Deno.test("a package is created private and unlisted, and reads back", () =>
     assert(page.items.some((item: { id: string }) => item.id === pkg.id));
   }));
 
-Deno.test("a second package with the same name in one organization is refused", () =>
+test("a second package with the same name in one organization is refused", () =>
   withPluginFixture(async (fixture) => {
     const first = await call(fixture, "/v1/plugin-packages", {
       method: "POST",
@@ -294,7 +295,7 @@ Deno.test("a second package with the same name in one organization is refused", 
     assertEquals(rows.rows[0].count, "1");
   }));
 
-Deno.test("a version records the blob it verified and refuses a digest mismatch", () =>
+test("a version records the blob it verified and refuses a digest mismatch", () =>
   withPluginFixture(async (fixture, store) => {
     const pkg = await (await call(fixture, "/v1/plugin-packages", {
       method: "POST",
@@ -381,7 +382,7 @@ Deno.test("a version records the blob it verified and refuses a digest mismatch"
     );
   }));
 
-Deno.test("a bundle ref outside the organization's own key is refused", () =>
+test("a bundle ref outside the organization's own key is refused", () =>
   withPluginFixture(async (fixture, store) => {
     const pkg = await (await call(fixture, "/v1/plugin-packages", {
       method: "POST",
@@ -414,7 +415,7 @@ Deno.test("a bundle ref outside the organization's own key is refused", () =>
     assertEquals(problem.code, "VALIDATION_FAILED");
   }));
 
-Deno.test("an unreadable SDK range is refused before it is stored", () =>
+test("an unreadable SDK range is refused before it is stored", () =>
   withPluginFixture(async (fixture, store) => {
     const pkg = await (await call(fixture, "/v1/plugin-packages", {
       method: "POST",
@@ -538,7 +539,7 @@ async function removeColleague(
   );
 }
 
-Deno.test("another organization's package is not found rather than forbidden", () =>
+test("another organization's package is not found rather than forbidden", () =>
   withPluginFixture(async (fixture, store) => {
     const pkg = await (await call(fixture, "/v1/plugin-packages", {
       method: "POST",
@@ -626,7 +627,7 @@ Deno.test("another organization's package is not found rather than forbidden", (
     assert(version.id.length > 0);
   }));
 
-Deno.test("personal state is private to its own principal inside one organization", () =>
+test("personal state is private to its own principal inside one organization", () =>
   withWorkerFixture(async (fixture) => {
     // AC1's preference half. `user_preferences` is already keyed by
     // (organization_id, principal_id), so what a test must prove is that the
@@ -744,7 +745,7 @@ Deno.test("personal state is private to its own principal inside one organizatio
     await removeColleague(fixture.pgDatabase, colleagueEmail);
   }));
 
-Deno.test("a package list pages by cursor without repeating or losing a row", () =>
+test("a package list pages by cursor without repeating or losing a row", () =>
   withPluginFixture(async (fixture) => {
     const created: string[] = [];
     // Three packages is the smallest count that exercises a cursor: with a
@@ -800,7 +801,7 @@ Deno.test("a package list pages by cursor without repeating or losing a row", ()
     assertEquals(cursor, null);
   }));
 
-Deno.test("a cursor cannot be replayed against another package or filter", () =>
+test("a cursor cannot be replayed against another package or filter", () =>
   withPluginFixture(async (fixture, store) => {
     // Two packages, each with enough versions to page. A cursor issued while
     // paging one must not be accepted by the other: a bare row id re-anchored
@@ -872,7 +873,7 @@ Deno.test("a cursor cannot be replayed against another package or filter", () =>
     assertEquals(continued.status, 200, await continued.clone().text());
   }));
 
-Deno.test("a list cursor is bound to the organization that issued it", () =>
+test("a list cursor is bound to the organization that issued it", () =>
   withPluginFixture(async (fixture) => {
     // The package list carries no filters, so `organizationId` is the only
     // thing separating one tenant's page from another's in the cursor binding.
@@ -923,7 +924,7 @@ Deno.test("a list cursor is bound to the organization that issued it", () =>
     assertEquals(problem.code, "INVALID_CURSOR");
   }));
 
-Deno.test("a malformed cursor is a client error, not a server error", () =>
+test("a malformed cursor is a client error, not a server error", () =>
   withPluginFixture(async (fixture) => {
     // A cursor is a value a caller can type. Before it was signed, a
     // non-uuid reached a `::uuid` cast and the request answered 500, which
@@ -1076,7 +1077,7 @@ function asCookie(fixture: Fixture, cookie: string) {
     ));
 }
 
-Deno.test("an organization install needs Admin, and a Developer is refused", () =>
+test("an organization install needs Admin, and a Developer is refused", () =>
   withPluginFixture(async (fixture, store) => {
     const published = await publishInstallable(fixture, store);
 
@@ -1133,7 +1134,7 @@ Deno.test("an organization install needs Admin, and a Developer is refused", () 
     assertEquals((await shared.json()).ownerPrincipalId, null);
   }));
 
-Deno.test("a personal install names its owner from the session, never the body", () =>
+test("a personal install names its owner from the session, never the body", () =>
   withPluginFixture(async (fixture, store) => {
     const published = await publishInstallable(fixture, store);
     const someoneElse = crypto.randomUUID();
@@ -1163,7 +1164,7 @@ Deno.test("a personal install names its owner from the session, never the body",
     assertEquals(withOwner.status, 422, await withOwner.clone().text());
   }));
 
-Deno.test("installing a version of another package is refused", () =>
+test("installing a version of another package is refused", () =>
   withPluginFixture(async (fixture, store) => {
     const first = await publishInstallable(fixture, store);
     const second = await publishInstallable(fixture, store);
@@ -1181,7 +1182,7 @@ Deno.test("installing a version of another package is refused", () =>
     assertEquals(refused.status, 404, await refused.clone().text());
   }));
 
-Deno.test("an incompatible SDK fails activation, and no install row is written", () =>
+test("an incompatible SDK fails activation, and no install row is written", () =>
   withPluginFixture(async (fixture, store) => {
     const pkg = await (await call(fixture, "/v1/plugin-packages", {
       method: "POST",
@@ -1222,7 +1223,7 @@ Deno.test("an incompatible SDK fails activation, and no install row is written",
     assertEquals(rows.rows[0].count, "0");
   }));
 
-Deno.test("a manifest asking for a capability the host does not grant fails activation", () =>
+test("a manifest asking for a capability the host does not grant fails activation", () =>
   withPluginFixture(async (fixture, store) => {
     // Published, because publishing stores the manifest; refused at activation,
     // because that is when it would become authority.
@@ -1245,7 +1246,7 @@ Deno.test("a manifest asking for a capability the host does not grant fails acti
     );
   }));
 
-Deno.test("shared state is written once by CAS and a stale write is refused", () =>
+test("shared state is written once by CAS and a stale write is refused", () =>
   withPluginFixture(async (fixture, store) => {
     const published = await publishInstallable(fixture, store);
     const install = await (await call(fixture, "/v1/plugin-installs", {
@@ -1305,7 +1306,7 @@ Deno.test("shared state is written once by CAS and a stale write is refused", ()
     assertEquals(stored.rows[0].cas_version, 1);
   }));
 
-Deno.test("state under a namespace the manifest did not declare is refused", () =>
+test("state under a namespace the manifest did not declare is refused", () =>
   withPluginFixture(async (fixture, store) => {
     const published = await publishInstallable(fixture, store);
     const install = await (await call(fixture, "/v1/plugin-installs", {
@@ -1336,7 +1337,7 @@ Deno.test("state under a namespace the manifest did not declare is refused", () 
     assertEquals(refused.status, 422, await refused.clone().text());
   }));
 
-Deno.test("disabling revokes the grants in the same write and refuses later state", () =>
+test("disabling revokes the grants in the same write and refuses later state", () =>
   withPluginFixture(async (fixture, store) => {
     const published = await publishInstallable(fixture, store);
     const install = await (await call(fixture, "/v1/plugin-installs", {
@@ -1383,7 +1384,7 @@ Deno.test("disabling revokes the grants in the same write and refuses later stat
     assertEquals(write.status, 409, await write.clone().text());
   }));
 
-Deno.test("a personal install's state is invisible to a colleague", () =>
+test("a personal install's state is invisible to a colleague", () =>
   withPluginFixture(async (fixture, store) => {
     const published = await publishInstallable(fixture, store);
     const colleagueCookie = await inviteColleague(fixture, "developer");
@@ -1435,7 +1436,7 @@ Deno.test("a personal install's state is invisible to a colleague", () =>
     assertEquals(page.items[0].value.theme, "dark");
   }));
 
-Deno.test("a colleague gets not found on every route to somebody else's personal install", () =>
+test("a colleague gets not found on every route to somebody else's personal install", () =>
   withPluginFixture(async (fixture, store) => {
     const published = await publishInstallable(fixture, store);
     const ownerCookie = await inviteColleague(fixture, "developer");
@@ -1506,7 +1507,7 @@ Deno.test("a colleague gets not found on every route to somebody else's personal
     assertEquals(mine.status, 200, await mine.clone().text());
   }));
 
-Deno.test("a PUT to a disabled personal install answers not found, not a status conflict", () =>
+test("a PUT to a disabled personal install answers not found, not a status conflict", () =>
   withPluginFixture(async (fixture, store) => {
     const published = await publishInstallable(fixture, store);
     const owner = asCookie(
@@ -1555,7 +1556,7 @@ Deno.test("a PUT to a disabled personal install answers not found, not a status 
     );
   }));
 
-Deno.test("re-enabling an install restores the grants its manifest declares", () =>
+test("re-enabling an install restores the grants its manifest declares", () =>
   withPluginFixture(async (fixture, store) => {
     const published = await publishInstallable(fixture, store);
     const install = await (await call(fixture, "/v1/plugin-installs", {
@@ -1600,7 +1601,7 @@ Deno.test("re-enabling an install restores the grants its manifest declares", ()
     );
   }));
 
-Deno.test("an uninstalled install cannot be reactivated", () =>
+test("an uninstalled install cannot be reactivated", () =>
   withPluginFixture(async (fixture, store) => {
     const published = await publishInstallable(fixture, store);
     const install = await (await call(fixture, "/v1/plugin-installs", {
@@ -1642,7 +1643,7 @@ Deno.test("an uninstalled install cannot be reactivated", () =>
     );
   }));
 
-Deno.test("a Developer cannot change an organization install", () =>
+test("a Developer cannot change an organization install", () =>
   withPluginFixture(async (fixture, store) => {
     const published = await publishInstallable(fixture, store);
     const shared = await (await call(fixture, "/v1/plugin-installs", {
@@ -1681,7 +1682,7 @@ Deno.test("a Developer cannot change an organization install", () =>
     );
   }));
 
-Deno.test("a list cursor is signed and bound, so it cannot be forged or replayed", () =>
+test("a list cursor is signed and bound, so it cannot be forged or replayed", () =>
   withPluginFixture(async (fixture, store) => {
     const published = await publishInstallable(fixture, store);
     await call(fixture, "/v1/plugin-installs", {
@@ -1752,7 +1753,7 @@ Deno.test("a list cursor is signed and bound, so it cannot be forged or replayed
     }
   }));
 
-Deno.test("another organization cannot reach an install by id, and its list is empty", () =>
+test("another organization cannot reach an install by id, and its list is empty", () =>
   withPluginFixture(async (fixture, store) => {
     const published = await publishInstallable(fixture, store);
     const install = await (await call(fixture, "/v1/plugin-installs", {
@@ -1855,7 +1856,7 @@ Deno.test("another organization cannot reach an install by id, and its list is e
     assertEquals(mine.status, 200, await mine.clone().text());
   }));
 
-Deno.test("a list shows your own personal installs and never a colleague's", () =>
+test("a list shows your own personal installs and never a colleague's", () =>
   withPluginFixture(async (fixture, store) => {
     const published = await publishInstallable(fixture, store);
     const developer = asCookie(
@@ -1926,7 +1927,7 @@ Deno.test("a list shows your own personal installs and never a colleague's", () 
     );
   }));
 
-Deno.test("an install cannot grow state keys without limit", () =>
+test("an install cannot grow state keys without limit", () =>
   withPluginFixture(async (fixture, store) => {
     const published = await publishInstallable(fixture, store);
     const install = await (await call(fixture, "/v1/plugin-installs", {
@@ -1991,7 +1992,7 @@ Deno.test("an install cannot grow state keys without limit", () =>
     );
   }));
 
-Deno.test("an uninstalled install cannot be repointed at another version", () =>
+test("an uninstalled install cannot be repointed at another version", () =>
   withPluginFixture(async (fixture, store) => {
     const published = await publishInstallable(fixture, store);
     const install = await (await call(fixture, "/v1/plugin-installs", {
@@ -2026,7 +2027,7 @@ Deno.test("an uninstalled install cannot be repointed at another version", () =>
     );
   }));
 
-Deno.test("an install refuses a draft version and a withdrawn package", () =>
+test("an install refuses a draft version and a withdrawn package", () =>
   withPluginFixture(async (fixture, store) => {
     const published = await publishInstallable(fixture, store);
 
@@ -2092,7 +2093,7 @@ Deno.test("an install refuses a draft version and a withdrawn package", () =>
     assertEquals(grants.rows[0].count, "0");
   }));
 
-Deno.test("an upgrade refuses a draft version and a withdrawn package", () =>
+test("an upgrade refuses a draft version and a withdrawn package", () =>
   withPluginFixture(async (fixture, store) => {
     // The install site is covered above. This is the upgrade site, which is the
     // one that could launder a draft's or a withdrawn package's authority
@@ -2186,7 +2187,7 @@ Deno.test("an upgrade refuses a draft version and a withdrawn package", () =>
     assertEquals(after.rows[0], before.rows[0]);
   }));
 
-Deno.test("a concurrent upgrade cannot undo a disable and restore its grants", () =>
+test("a concurrent upgrade cannot undo a disable and restore its grants", () =>
   withPluginFixture(async (fixture, store) => {
     const published = await publishInstallable(fixture, store);
     const second = await publishSecondVersion(fixture, store, published);
@@ -2243,7 +2244,7 @@ Deno.test("a concurrent upgrade cannot undo a disable and restore its grants", (
     );
   }));
 
-Deno.test("the upgrade read holds the install row lock until the write", () =>
+test("the upgrade read holds the install row lock until the write", () =>
   withPluginFixture(async (fixture, store) => {
     // This asserts the lock is HELD in the window, which the source rail cannot
     // do: it would pass with the argument present but the lock never taken.
@@ -2368,7 +2369,7 @@ const grantCount = async (fixture: Fixture, installId: string) =>
     [fixture.organizationId, installId],
   )).rows[0].n;
 
-Deno.test("an update that does not start is remembered, and the install keeps running", () =>
+test("an update that does not start is remembered, and the install keeps running", () =>
   withPluginFixture(async (fixture, store) => {
     const published = await publishInstallable(fixture, store);
     const install = await (await call(fixture, "/v1/plugin-installs", {
@@ -2450,7 +2451,7 @@ Deno.test("an update that does not start is remembered, and the install keeps ru
     assertEquals(done.lastUpdateFailure ?? null, null);
   }));
 
-Deno.test("a person can dismiss a remembered failure, and only one who may change the install", () =>
+test("a person can dismiss a remembered failure, and only one who may change the install", () =>
   withPluginFixture(async (fixture, store) => {
     const published = await publishInstallable(fixture, store);
     const install = await (await call(fixture, "/v1/plugin-installs", {
@@ -2500,7 +2501,7 @@ Deno.test("a person can dismiss a remembered failure, and only one who may chang
     assertEquals(body.status, "enabled");
   }));
 
-Deno.test("a refused update in the same request as a disable still disables and revokes", () =>
+test("a refused update in the same request as a disable still disables and revokes", () =>
   withPluginFixture(async (fixture, store) => {
     const published = await publishInstallable(fixture, store);
     const install = await (await call(fixture, "/v1/plugin-installs", {
@@ -2544,7 +2545,7 @@ Deno.test("a refused update in the same request as a disable still disables and 
     assertEquals(kept.status, "disabled");
   }));
 
-Deno.test("a removed install does not remember an update, and a draft version is still not found", () =>
+test("a removed install does not remember an update, and a draft version is still not found", () =>
   withPluginFixture(async (fixture, store) => {
     const published = await publishInstallable(fixture, store);
     const install = await (await call(fixture, "/v1/plugin-installs", {
@@ -2578,7 +2579,7 @@ Deno.test("a removed install does not remember an update, and a draft version is
     assertEquals(row.rows[0].f, null);
   }));
 
-Deno.test("a state read says how big each saved item is, and the write answers with it too", () =>
+test("a state read says how big each saved item is, and the write answers with it too", () =>
   withPluginFixture(async (fixture, store) => {
     const published = await publishInstallable(fixture, store);
     const install = await (await call(fixture, "/v1/plugin-installs", {
@@ -2645,7 +2646,7 @@ Deno.test("a state read says how big each saved item is, and the write answers w
     );
   }));
 
-Deno.test("each install lists only its own saved items, and a size counts bytes, not characters", () =>
+test("each install lists only its own saved items, and a size counts bytes, not characters", () =>
   withPluginFixture(async (fixture, store) => {
     const install = async () => {
       const published = await publishInstallable(fixture, store);
@@ -2746,7 +2747,7 @@ Deno.test("each install lists only its own saved items, and a size counts bytes,
     }
   }));
 
-Deno.test("the values-free state read carries no saved value, pages, and is authorized like the full read", () =>
+test("the values-free state read carries no saved value, pages, and is authorized like the full read", () =>
   withPluginFixture(async (fixture, store) => {
     const published = await publishInstallable(fixture, store);
     const ownerCookie = await inviteColleague(fixture, "developer");

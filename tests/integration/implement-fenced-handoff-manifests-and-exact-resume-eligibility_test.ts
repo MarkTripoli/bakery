@@ -6,7 +6,8 @@
  * stands per attempt, and nothing crosses an organization.
  */
 
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import { withWorkerFixture } from "../helpers/worker-execution/scenarios.ts";
 import { createWorkerScope } from "../helpers/worker-execution.ts";
 import {
@@ -19,7 +20,7 @@ import {
   SHA,
 } from "../helpers/handoff-manifests.ts";
 
-Deno.test("the worker of a live attempt stores one manifest, and a person reads it back", () =>
+test("the worker of a live attempt stores one manifest, and a person reads it back", () =>
   withWorkerFixture(async (fixture) => {
     const live = await liveAttempt(fixture, "handoff-store");
     const manifest = await manifestFor(fixture, live.job);
@@ -50,7 +51,7 @@ Deno.test("the worker of a live attempt stores one manifest, and a person reads 
     assertEquals((await body(read)).digest, record.digest);
   }));
 
-Deno.test("the same bytes replay after the server's view of the step has changed", () =>
+test("the same bytes replay after the server's view of the step has changed", () =>
   withWorkerFixture(async (fixture) => {
     const live = await liveAttempt(fixture, "handoff-replay-after-change");
     const manifest = await manifestFor(fixture, live.job);
@@ -92,7 +93,7 @@ Deno.test("the same bytes replay after the server's view of the step has changed
     await different.body?.cancel();
   }));
 
-Deno.test("the server's journal and effect ledger decide the safe boundary, not the source", () =>
+test("the server's journal and effect ledger decide the safe boundary, not the source", () =>
   withWorkerFixture(async (fixture) => {
     const beyond = await liveAttempt(fixture, "handoff-beyond");
     // The source says it is safe at sequence 5, but the journal holds none.
@@ -112,7 +113,7 @@ Deno.test("the server's journal and effect ledger decide the safe boundary, not 
     );
   }));
 
-Deno.test("a fenced, foreign or malformed write stores nothing", () =>
+test("a fenced, foreign or malformed write stores nothing", () =>
   withWorkerFixture(async (fixture) => {
     const live = await liveAttempt(fixture, "handoff-refused");
     const manifest = await manifestFor(fixture, live.job);
@@ -164,7 +165,7 @@ Deno.test("a fenced, foreign or malformed write stores nothing", () =>
     assertEquals(await stored(), 0);
   }));
 
-Deno.test("another organization cannot read a manifest", () =>
+test("another organization cannot read a manifest", () =>
   withWorkerFixture(async (fixture) => {
     const live = await liveAttempt(fixture, "handoff-tenant");
     const created = await post(
@@ -191,7 +192,7 @@ Deno.test("another organization cannot read a manifest", () =>
     }
   }));
 
-Deno.test("a staged artifact version cannot be handed off; once current it can", () =>
+test("a staged artifact version cannot be handed off; once current it can", () =>
   withWorkerFixture(async (fixture) => {
     const live = await liveAttempt(fixture, "handoff-staged");
     const manifest = await manifestFor(fixture, live.job);

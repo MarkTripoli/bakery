@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import { withPgTransaction } from "../../apps/server/src/platform/database.ts";
 import {
   assertNotQuiesced,
@@ -92,7 +93,7 @@ const doors = async (database: WorkerFixture["pgDatabase"]) => [
   await doorAnswer(database, "workers"),
 ];
 
-Deno.test("AC1: a drain that never finishes gives no cutoff, fails the run and the run can never be reported complete", () =>
+test("AC1: a drain that never finishes gives no cutoff, fails the run and the run can never be reported complete", () =>
   withBackupFixture(async (o) => {
     const credential = await o.issueCredential();
     const asked = await o.admin("POST", "/v1/installation/backups", {}, {
@@ -242,7 +243,7 @@ const withEffectFixture = <T>(work: (fixture: WorkerFixture) => Promise<T>) =>
     }
   });
 
-Deno.test("AC2: a write the provider confirmed after the backup is reconciled after the restore, never sent again", () =>
+test("AC2: a write the provider confirmed after the backup is reconciled after the restore, never sent again", () =>
   withEffectFixture(async (fixture) => {
     const staged = await stageEffectRun(fixture, "b1503-confirmed");
     // The backup holds the effect as prepared.
@@ -295,7 +296,7 @@ Deno.test("AC2: a write the provider confirmed after the backup is reconciled af
     );
   }));
 
-Deno.test("AC2: while reconciliation is unavailable the restored effect stays held and is never sent", () =>
+test("AC2: while reconciliation is unavailable the restored effect stays held and is never sent", () =>
   withEffectFixture(async (fixture) => {
     const staged = await stageEffectRun(fixture, "b1503-unavailable");
     const backedUp = await effectRow(staged.db, staged.effectId);
@@ -372,7 +373,7 @@ async function tableDigests(
   return digests;
 }
 
-Deno.test("AC3: ordered re-enable of a healthy restore preserves tasks, artifacts, run state, engine records, budgets and auth", () =>
+test("AC3: ordered re-enable of a healthy restore preserves tasks, artifacts, run state, engine records, budgets and auth", () =>
   withBackupFixture(async (o) => {
     const database = o.f.pgDatabase;
     // A restored installation with real self-development state in it.

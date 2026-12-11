@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import { contractSchemas } from "../../packages/contracts/src/contracts.ts";
 import {
   adminRequest,
@@ -43,7 +44,7 @@ function isEnrollmentPage(value: unknown): value is EnrollmentPage {
   );
 }
 
-Deno.test("worker enrollment inventory is a safe organization projection", () =>
+test("worker enrollment inventory is a safe organization projection", () =>
   withWorkerFixture(async (fixture) => {
     const consumed = await registeredWorker(fixture, {
       name: "f701-consumed",
@@ -151,7 +152,7 @@ Deno.test("worker enrollment inventory is a safe organization projection", () =>
     }
   }));
 
-Deno.test("worker enrollment cursor retains microsecond ordering", () =>
+test("worker enrollment cursor retains microsecond ordering", () =>
   withWorkerFixture(async (fixture) => {
     const enrollmentIds: string[] = [];
     for (const name of ["f701-cursor-a", "f701-cursor-b", "f701-cursor-c"]) {
@@ -210,7 +211,7 @@ Deno.test("worker enrollment cursor retains microsecond ordering", () =>
     );
   }));
 
-Deno.test("dispatch blockers use the same fresh gate as worker claims", () =>
+test("dispatch blockers use the same fresh gate as worker claims", () =>
   withWorkerFixture(async (fixture) => {
     const worker = await registeredWorker(fixture, {
       name: "f701-blocked",
@@ -341,7 +342,7 @@ Deno.test("dispatch blockers use the same fresh gate as worker claims", () =>
     assertEquals(assignment.jobId, job.jobId);
   }));
 
-Deno.test("stale, offline and paused hosts are refused by claims and named by both projections", () =>
+test("stale, offline and paused hosts are refused by claims and named by both projections", () =>
   withWorkerFixture(async (fixture) => {
     const worker = await registeredWorker(fixture, {
       name: "f704-connectivity",

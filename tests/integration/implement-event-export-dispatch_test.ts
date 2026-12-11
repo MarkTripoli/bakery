@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import { openPgDatabase } from "../../apps/server/src/platform/database.ts";
 import { openAuthFixture } from "../helpers/auth.ts";
 import type { AuthoritySnapshot } from "../../apps/server/src/modules/catalog/integration-gate.ts";
@@ -544,7 +545,7 @@ async function dispatch(
   return { result, ledger, transport };
 }
 
-Deno.test("an authorized export writes one delivery row and sends one request", async () => {
+test("an authorized export writes one delivery row and sends one request", async () => {
   const admin = openPgDatabase(adminUrl);
   const app = openPgDatabase(appUrl);
   await ensureMigrated();
@@ -573,7 +574,7 @@ Deno.test("an authorized export writes one delivery row and sends one request", 
   }
 });
 
-Deno.test("a revoked subscription sends nothing and writes no delivery row", async () => {
+test("a revoked subscription sends nothing and writes no delivery row", async () => {
   const admin = openPgDatabase(adminUrl);
   const app = openPgDatabase(appUrl);
   await ensureMigrated();
@@ -600,7 +601,7 @@ Deno.test("a revoked subscription sends nothing and writes no delivery row", asy
   }
 });
 
-Deno.test("a private source resource sends nothing and writes no delivery row", async () => {
+test("a private source resource sends nothing and writes no delivery row", async () => {
   const admin = openPgDatabase(adminUrl);
   const app = openPgDatabase(appUrl);
   await ensureMigrated();
@@ -623,7 +624,7 @@ Deno.test("a private source resource sends nothing and writes no delivery row", 
   }
 });
 
-Deno.test("an install re-approved without events:subscribe sends nothing", async () => {
+test("an install re-approved without events:subscribe sends nothing", async () => {
   const admin = openPgDatabase(adminUrl);
   const app = openPgDatabase(appUrl);
   await ensureMigrated();
@@ -644,7 +645,7 @@ Deno.test("an install re-approved without events:subscribe sends nothing", async
   }
 });
 
-Deno.test("an uncertain acknowledgement keeps the delivery and retries under the same identity", async () => {
+test("an uncertain acknowledgement keeps the delivery and retries under the same identity", async () => {
   const admin = openPgDatabase(adminUrl);
   const app = openPgDatabase(appUrl);
   await ensureMigrated();
@@ -737,7 +738,7 @@ Deno.test("an uncertain acknowledgement keeps the delivery and retries under the
   }
 });
 
-Deno.test("a destination resolving to a private address sends nothing", async () => {
+test("a destination resolving to a private address sends nothing", async () => {
   const admin = openPgDatabase(adminUrl);
   const app = openPgDatabase(appUrl);
   await ensureMigrated();
@@ -775,7 +776,7 @@ Deno.test("a destination resolving to a private address sends nothing", async ()
   }
 });
 
-Deno.test("the transport is told the addresses that were checked", async () => {
+test("the transport is told the addresses that were checked", async () => {
   const admin = openPgDatabase(adminUrl);
   const app = openPgDatabase(appUrl);
   await ensureMigrated();
@@ -793,7 +794,7 @@ Deno.test("the transport is told the addresses that were checked", async () => {
   }
 });
 
-Deno.test("a non-https destination sends nothing", async () => {
+test("a non-https destination sends nothing", async () => {
   const admin = openPgDatabase(adminUrl);
   const app = openPgDatabase(appUrl);
   await ensureMigrated();
@@ -814,7 +815,7 @@ Deno.test("a non-https destination sends nothing", async () => {
   }
 });
 
-Deno.test("the worker dispatches a recorded event to its subscriber", async () => {
+test("the worker dispatches a recorded event to its subscriber", async () => {
   const admin = openPgDatabase(adminUrl);
   const app = openPgDatabase(appUrl);
   await ensureMigrated();
@@ -864,7 +865,7 @@ Deno.test("the worker dispatches a recorded event to its subscriber", async () =
   }
 });
 
-Deno.test("a second run of the same event is a new attempt, not a new delivery", async () => {
+test("a second run of the same event is a new attempt, not a new delivery", async () => {
   const admin = openPgDatabase(adminUrl);
   const app = openPgDatabase(appUrl);
   await ensureMigrated();
@@ -911,7 +912,7 @@ Deno.test("a second run of the same event is a new attempt, not a new delivery",
   }
 });
 
-Deno.test("the worker refuses a subscription whose authority lapsed", async () => {
+test("the worker refuses a subscription whose authority lapsed", async () => {
   const admin = openPgDatabase(adminUrl);
   const app = openPgDatabase(appUrl);
   await ensureMigrated();
@@ -954,7 +955,7 @@ Deno.test("the worker refuses a subscription whose authority lapsed", async () =
   }
 });
 
-Deno.test("the worker does not send to a private address either", async () => {
+test("the worker does not send to a private address either", async () => {
   const admin = openPgDatabase(adminUrl);
   const app = openPgDatabase(appUrl);
   await ensureMigrated();
@@ -992,7 +993,7 @@ Deno.test("the worker does not send to a private address either", async () => {
   }
 });
 
-Deno.test("the sweep does not export the same event twice", async () => {
+test("the sweep does not export the same event twice", async () => {
   const admin = openPgDatabase(adminUrl);
   const app = openPgDatabase(appUrl);
   await ensureMigrated();
@@ -1032,7 +1033,7 @@ Deno.test("the sweep does not export the same event twice", async () => {
   }
 });
 
-Deno.test("an uncertain attempt is retried, but not before its backoff", async () => {
+test("an uncertain attempt is retried, but not before its backoff", async () => {
   const admin = openPgDatabase(adminUrl);
   const app = openPgDatabase(appUrl);
   await ensureMigrated();
@@ -1234,7 +1235,7 @@ async function withRetryHarness(
   }
 }
 
-Deno.test("an uncertain attempt is not resent once a later attempt is acknowledged", async () => {
+test("an uncertain attempt is not resent once a later attempt is acknowledged", async () => {
   await withRetryHarness(async (h) => {
     await h.exportOnce({ kind: "uncertain", reason: "no_response" });
     await h.makeDue();
@@ -1248,7 +1249,7 @@ Deno.test("an uncertain attempt is not resent once a later attempt is acknowledg
   });
 });
 
-Deno.test("a retry goes only to the subscription whose attempt is uncertain", async () => {
+test("a retry goes only to the subscription whose attempt is uncertain", async () => {
   await withRetryHarness(async (h) => {
     const other = crypto.randomUUID();
     await q(
@@ -1298,7 +1299,7 @@ Deno.test("a retry goes only to the subscription whose attempt is uncertain", as
   });
 });
 
-Deno.test("a changed payload is never resent under the old delivery identity", async () => {
+test("a changed payload is never resent under the old delivery identity", async () => {
   await withRetryHarness(async (h) => {
     await h.exportOnce({ kind: "uncertain", reason: "no_response" });
     await q(
@@ -1317,7 +1318,7 @@ Deno.test("a changed payload is never resent under the old delivery identity", a
   });
 });
 
-Deno.test("an event routed to no resource of this subscription is not retried", async () => {
+test("an event routed to no resource of this subscription is not retried", async () => {
   await withRetryHarness(
     async (h) => {
       await h.exportOnce({ kind: "uncertain", reason: "no_response" });
@@ -1328,7 +1329,7 @@ Deno.test("an event routed to no resource of this subscription is not retried", 
   );
 });
 
-Deno.test("a recorded source event becomes exactly one delivery through the sweep", async () => {
+test("a recorded source event becomes exactly one delivery through the sweep", async () => {
   const admin = openPgDatabase(adminUrl);
   const app = openPgDatabase(appUrl);
   await ensureMigrated();
@@ -1398,7 +1399,7 @@ async function settledRefusals(
   return rows.map((row) => row.outcome_code);
 }
 
-Deno.test("a retry whose authority lapsed settles instead of staying due", async () => {
+test("a retry whose authority lapsed settles instead of staying due", async () => {
   await withRetryHarness(async (h) => {
     await h.exportOnce({ kind: "uncertain", reason: "no_response" });
     await h.makeDue();
@@ -1411,7 +1412,7 @@ Deno.test("a retry whose authority lapsed settles instead of staying due", async
   });
 });
 
-Deno.test("a send interrupted before it settled is retried under the same delivery", async () => {
+test("a send interrupted before it settled is retried under the same delivery", async () => {
   await withRetryHarness(async (h) => {
     await h.exportOnce({ kind: "uncertain", reason: "no_response" });
     await q(
@@ -1430,7 +1431,7 @@ Deno.test("a send interrupted before it settled is retried under the same delive
   });
 });
 
-Deno.test("a destination that does not resolve once is deferred and then delivered", async () => {
+test("a destination that does not resolve once is deferred and then delivered", async () => {
   await withRetryHarness(async (h) => {
     await h.exportOnce({ kind: "acknowledged", status: 202 }, {
       resolve: () => Promise.resolve([]),
@@ -1450,7 +1451,7 @@ Deno.test("a destination that does not resolve once is deferred and then deliver
   });
 });
 
-Deno.test("a secret that cannot sign once is deferred and then delivered", async () => {
+test("a secret that cannot sign once is deferred and then delivered", async () => {
   await withRetryHarness(async (h) => {
     await h.exportOnce({ kind: "acknowledged", status: 202 }, {
       secretFor: () => Promise.resolve(""),
@@ -1467,7 +1468,7 @@ Deno.test("a secret that cannot sign once is deferred and then delivered", async
   });
 });
 
-Deno.test("a retry that throws after its claim is deferred, not orphaned", async () => {
+test("a retry that throws after its claim is deferred, not orphaned", async () => {
   await withRetryHarness(async (h) => {
     await h.exportOnce({ kind: "uncertain", reason: "no_response" });
     await h.makeDue();
@@ -1494,7 +1495,7 @@ Deno.test("a retry that throws after its claim is deferred, not orphaned", async
   });
 });
 
-Deno.test("a claim left behind by a crashed retry is picked up again", async () => {
+test("a claim left behind by a crashed retry is picked up again", async () => {
   await withRetryHarness(async (h) => {
     await h.exportOnce({ kind: "uncertain", reason: "no_response" });
     await q(
@@ -1512,7 +1513,7 @@ Deno.test("a claim left behind by a crashed retry is picked up again", async () 
   });
 });
 
-Deno.test("two overlapping retry passes send a due delivery once", async () => {
+test("two overlapping retry passes send a due delivery once", async () => {
   await withRetryHarness(async (h) => {
     await h.exportOnce({ kind: "uncertain", reason: "no_response" });
     await h.makeDue();
@@ -1525,7 +1526,7 @@ Deno.test("two overlapping retry passes send a due delivery once", async () => {
   });
 });
 
-Deno.test("refused deliveries leave the due set, so a later event still goes out", async () => {
+test("refused deliveries leave the due set, so a later event still goes out", async () => {
   const admin = openPgDatabase(adminUrl);
   const app = openPgDatabase(appUrl);
   await ensureMigrated();
@@ -1646,7 +1647,7 @@ async function eventsWithLastForOther(admin: Db, count: number) {
   return { busy: ids, other };
 }
 
-Deno.test("first sends take the oldest events first and no destination fills the batch", async () => {
+test("first sends take the oldest events first and no destination fills the batch", async () => {
   const admin = openPgDatabase(adminUrl);
   const app = openPgDatabase(appUrl);
   await ensureMigrated();
@@ -1682,7 +1683,7 @@ Deno.test("first sends take the oldest events first and no destination fills the
   }
 });
 
-Deno.test("retries take the oldest due first and no destination fills the batch", async () => {
+test("retries take the oldest due first and no destination fills the batch", async () => {
   const admin = openPgDatabase(adminUrl);
   const app = openPgDatabase(appUrl);
   await ensureMigrated();
@@ -1805,7 +1806,7 @@ const oldestFirstBounds = [
 ];
 
 for (const { bound, limit, perDestination } of oldestFirstBounds) {
-  Deno.test(`first sends cut at ${bound} keep the oldest events, not the lowest ids`, async () => {
+  test(`first sends cut at ${bound} keep the oldest events, not the lowest ids`, async () => {
     const admin = openPgDatabase(adminUrl);
     const app = openPgDatabase(appUrl);
     await ensureMigrated();
@@ -1829,7 +1830,7 @@ for (const { bound, limit, perDestination } of oldestFirstBounds) {
     }
   });
 
-  Deno.test(`retries cut at ${bound} keep the oldest due, not the lowest ids`, async () => {
+  test(`retries cut at ${bound} keep the oldest due, not the lowest ids`, async () => {
     const admin = openPgDatabase(adminUrl);
     const app = openPgDatabase(appUrl);
     await ensureMigrated();
@@ -1909,7 +1910,7 @@ async function workerRun(sourceEventId: string) {
   }
 }
 
-Deno.test("the worker sends nothing once the sender's grant is revoked", async () => {
+test("the worker sends nothing once the sender's grant is revoked", async () => {
   const admin = openPgDatabase(adminUrl);
   await ensureMigrated();
   try {
@@ -1935,7 +1936,7 @@ Deno.test("the worker sends nothing once the sender's grant is revoked", async (
   }
 });
 
-Deno.test("the worker sends nothing once the sender is no longer an active member", async () => {
+test("the worker sends nothing once the sender is no longer an active member", async () => {
   const admin = openPgDatabase(adminUrl);
   await ensureMigrated();
   try {
@@ -1956,7 +1957,7 @@ Deno.test("the worker sends nothing once the sender is no longer an active membe
   }
 });
 
-Deno.test("the worker sends nothing for a grant on another action version", async () => {
+test("the worker sends nothing for a grant on another action version", async () => {
   const admin = openPgDatabase(adminUrl);
   await ensureMigrated();
   try {
@@ -1975,7 +1976,7 @@ Deno.test("the worker sends nothing for a grant on another action version", asyn
   }
 });
 
-Deno.test("a retry after the sender's grant is revoked settles and sends nothing", async () => {
+test("a retry after the sender's grant is revoked settles and sends nothing", async () => {
   await withRetryHarness(async (h) => {
     await h.exportOnce({ kind: "uncertain", reason: "no_response" });
     await h.makeDue();
