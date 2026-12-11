@@ -660,8 +660,7 @@
   inset-inline-start: auto;
 }
 
-.ui-popover[data-align="end"]
-  > .ui-popover__content--interactive:has(> .ui-menu) {
+.ui-popover__content--interactive[data-align="end"]:has(> .ui-menu) {
   inline-size: max-content;
   min-inline-size: calc(var(--target-min) * 4);
 }

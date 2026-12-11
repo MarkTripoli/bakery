@@ -266,6 +266,7 @@ export function Popover(
           "nowheel",
           "nopan",
         ].filter(Boolean).join(" ")}
+        data-align={align}
         data-floating={floating ? "true" : undefined}
         id={contentId}
         ref={contentRef}

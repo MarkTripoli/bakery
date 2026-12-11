@@ -394,6 +394,7 @@ test.describe("organization repository rules: editing", () => {
     const panelBox = await page.getByRole(isPhone(page) ? "list" : "table", {
       name: "Organization rules",
     }).boundingBox();
+    if (!isPhone(page)) expect(menuBox!.width).toBeLessThan(240);
     expect(menuBox!.x + menuBox!.width).toBeLessThanOrEqual(
       Math.max(panelBox!.x + panelBox!.width, moreBox!.x + moreBox!.width) + 2,
     );
