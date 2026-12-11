@@ -291,6 +291,12 @@ async function accessFixture(page: Page, world: World) {
       Object.assign(row, body, { version: Number(row.version) + 1 });
       return route.fulfill(json(row));
     }
+    if (key === `PATCH /v1/organizations/${ORG}/memberships/${M_ADMIN}`) {
+      const row = world.memberships.find((item) => item.id === M_ADMIN)!;
+      Object.assign(row, body, { version: Number(row.version) + 1 });
+      world.role = "developer";
+      return route.fulfill(json(row));
+    }
     if (key.startsWith(`DELETE /v1/organizations/${ORG}/memberships/`)) {
       if (world.lastAdminConflict) {
         return route.fulfill(problem(409, "STATE_CONFLICT"));
@@ -534,7 +540,7 @@ for (
       await expect(page.getByTestId("org-access-clients"))
         .toContainText("No connected apps");
       await expect(page.getByTestId("org-access-clients"))
-        .toContainText("Apps appear here after a member signs in");
+        .toContainText("Apps appear here after you sign in");
       await page.getByRole("tab", { name: "Invitations", exact: true }).click();
       await expect(page.getByTestId("org-access-invitations"))
         .toContainText("No pending invitations");

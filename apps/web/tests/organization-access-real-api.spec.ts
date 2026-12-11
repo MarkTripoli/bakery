@@ -801,7 +801,7 @@ test.describe("organization access against the real API", () => {
           const dialog = adminPage.getByTestId("org-access-scoped-dialog");
           await expect(dialog).toBeVisible();
           await typeIntoFocusedSelect(
-            dialog.getByLabel("Role", { exact: true }),
+            dialog.getByRole("combobox", { name: "Role", exact: true }),
             "Developer",
             "developer",
           );
@@ -938,9 +938,10 @@ test.describe("organization access against the real API", () => {
           await openAccess(adminPage);
           await openScopedAccess(adminPage, "Access Guest");
           const dialog = adminPage.getByTestId("org-access-scoped-dialog");
-          await dialog.getByLabel("Role", { exact: true }).selectOption(
-            "viewer",
-          );
+          await dialog.getByRole("combobox", { name: "Role", exact: true })
+            .selectOption(
+              "viewer",
+            );
           await dialog.getByLabel("Give access to").selectOption("application");
           await dialog.getByLabel("Application or repository").selectOption(
             app2,
