@@ -1060,6 +1060,7 @@
   justify-items: start;
   margin: var(--space-1) var(--space-8) var(--space-8);
   max-inline-size: var(--layout-content);
+  text-align: start;
 }
 .ui-empty-state[data-inset="page"] .ui-empty-state__icon {
   color: var(--ink-secondary);

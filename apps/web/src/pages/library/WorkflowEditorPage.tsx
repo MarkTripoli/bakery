@@ -2262,10 +2262,8 @@ export function WorkflowEditorPage(
     ? (
       <LoadFailed
         error={failure}
-        title={translate("library.editor.loadFailed.title" as never)}
-        description={translate(
-          "library.editor.loadFailed.description" as never,
-        )}
+        title={translate("library.editor.loadFailed.title")}
+        description={translate("library.editor.loadFailed.description")}
         action={
           <UI.Button
             aria-busy={reloading || reloadFetching}
@@ -2273,7 +2271,7 @@ export function WorkflowEditorPage(
             onClick={reload}
             variant="secondary"
           >
-            {translate("library.retry" as never)}
+            {translate("library.retry")}
           </UI.Button>
         }
       />
@@ -2283,7 +2281,7 @@ export function WorkflowEditorPage(
       <LoadingArea page>
         <UI.VisuallyHidden>
           <span aria-busy="true" role="status">
-            {translate("library.workflow.loading" as never)}
+            {translate("library.workflow.loading")}
           </span>
         </UI.VisuallyHidden>
         <UI.Inline gap="standard" data-ui-region="editor-work-surface">
@@ -2633,6 +2631,17 @@ export function WorkflowEditorPage(
           : <DiagramViewSwitch onChange={setDiagramView} view={diagramView} />}
       </UI.Inline>
     )
+    : loading
+    ? (
+      <UI.Inline
+        gap="standard"
+        variant="between"
+        data-ui-region="workflow-check-placeholder"
+      >
+        <UI.Skeleton shape="text" />
+        {phone ? null : <UI.Skeleton shape="control" />}
+      </UI.Inline>
+    )
     : null;
   const notices = forbidden
     ? null
@@ -2713,7 +2722,7 @@ export function WorkflowEditorPage(
           title={workflow.data?.name ??
             (loading
               ? <UI.Skeleton shape="text" />
-              : translate("library.editor.title" as never))}
+              : translate("library.editor.title"))}
           actions={editing ? titleActions : null}
           actionsLayout="inline"
         />

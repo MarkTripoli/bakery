@@ -65,7 +65,11 @@ test("loading shows the editor's layout in place and the diagram replaces it", a
     .toHaveCount(3);
   await expect(page.locator('[data-ui-region="workflow-check"]'))
     .toHaveCount(0);
+  await expect(page.locator('[data-ui-region="workflow-check-placeholder"]'))
+    .toBeVisible();
   await expect(page.getByTestId("editor-dock")).toHaveCount(0);
+  const diagram = page.locator('[data-ui-region="workflow-diagram"]');
+  const loadingTop = (await diagram.boundingBox())?.y ?? 0;
   await expect(
     page.getByRole("status").filter({ hasText: "Loading the workflow." }),
   ).toHaveCount(1);
@@ -79,6 +83,10 @@ test("loading shows the editor's layout in place and the diagram replaces it", a
   )
     .toHaveCount(0);
   await expect(page.locator('[data-ui-region="workflow-check"]')).toBeVisible();
+  await expect(page.locator('[data-ui-region="workflow-check-placeholder"]'))
+    .toHaveCount(0);
+  const readyTop = (await diagram.boundingBox())?.y ?? 0;
+  expect(Math.abs(readyTop - loadingTop)).toBeLessThanOrEqual(2);
 });
 
 test("a workflow with no version says it has no steps and links back", async ({ page }) => {
