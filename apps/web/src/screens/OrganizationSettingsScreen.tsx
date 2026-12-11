@@ -82,67 +82,70 @@ export function OrganizationSettingsScreen(
       savedLocale;
   return (
     <UI.SettingsContent data-testid="organization-settings">
-      <UI.AuthHeading
+      <UI.PageHeader
         description={organizationName === ""
           ? translate("organizationSettings.description")
           : `${organizationName} · ${
             translate("organizationSettings.description")
           }`}
+        flush
         title={translate("organizationSettings.title")}
+        variant="list"
       />
-      <SecurityAsyncBoundary
-        emptyAction={
-          <RouterLink to={ORGANIZATIONS_PATH}>
-            {translate("core.actions.switchOrganization")}
-          </RouterLink>
-        }
-        emptyDescription={translate("organizationSettings.empty.description")}
-        emptyTitle={translate("organizationSettings.empty.title")}
-        kind={async}
-        onRefresh={onRefresh}
-        onReload={onReload}
-        onRetry={onRetry}
-      >
-        <UI.SettingsSection
+      <UI.Panel>
+        <UI.PanelHead
           title={translate("organizationSettings.language.heading")}
-          variant="stack"
+        />
+        <SecurityAsyncBoundary
+          card
+          emptyAction={
+            <RouterLink to={ORGANIZATIONS_PATH}>
+              {translate("core.actions.switchOrganization")}
+            </RouterLink>
+          }
+          emptyDescription={translate("organizationSettings.empty.description")}
+          emptyTitle={translate("organizationSettings.empty.title")}
+          kind={async}
+          onRefresh={onRefresh}
+          onReload={onReload}
+          onRetry={onRetry}
         >
           {canEdit
             ? (
-              <UI.FormContent>
-                {saved
-                  ? (
-                    <UI.InlineNotice tone="success">
-                      {translate("organizationSettings.language.saved")}
-                    </UI.InlineNotice>
-                  )
-                  : null}
-                {saveFailed
-                  ? (
-                    <UI.InlineNotice tone="error">
-                      {translate("organizationSettings.language.saveError")}
-                    </UI.InlineNotice>
-                  )
-                  : null}
-                <form
-                  onSubmit={(event) => {
-                    event.preventDefault();
-                    onSave();
-                  }}
-                >
-                  <UI.Stack gap="standard">
-                    <UI.Combobox
-                      id={ORGANIZATION_LOCALE_FIELD_ID}
-                      label={translate("organizationSettings.language.label")}
-                      name="default-locale"
-                      onChange={(event) =>
-                        onDraftChange(event.currentTarget.value)}
-                      options={[...localeOptions]}
-                      value={draftLocale}
-                    />
-                    <UI.Text variant="muted">
-                      {translate("organizationSettings.language.hint")}
-                    </UI.Text>
+              <form
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  onSave();
+                }}
+              >
+                <UI.Stack gap="standard">
+                  {saved
+                    ? (
+                      <UI.InlineNotice tone="success">
+                        {translate("organizationSettings.language.saved")}
+                      </UI.InlineNotice>
+                    )
+                    : null}
+                  {saveFailed
+                    ? (
+                      <UI.InlineNotice tone="error">
+                        {translate("organizationSettings.language.saveError")}
+                      </UI.InlineNotice>
+                    )
+                    : null}
+                  <UI.Combobox
+                    id={ORGANIZATION_LOCALE_FIELD_ID}
+                    label={translate("organizationSettings.language.label")}
+                    name="default-locale"
+                    onChange={(event) =>
+                      onDraftChange(event.currentTarget.value)}
+                    options={[...localeOptions]}
+                    value={draftLocale}
+                  />
+                  <UI.Text variant="muted">
+                    {translate("organizationSettings.language.hint")}
+                  </UI.Text>
+                  <UI.Inline gap="compact" variant="end">
                     <UI.Button
                       disabled={isDisconnected(async) ||
                         draftLocale === savedLocale}
@@ -155,9 +158,9 @@ export function OrganizationSettingsScreen(
                           : "organizationSettings.language.save",
                       )}
                     </UI.Button>
-                  </UI.Stack>
-                </form>
-              </UI.FormContent>
+                  </UI.Inline>
+                </UI.Stack>
+              </form>
             )
             : (
               <UI.DescriptionItem
@@ -169,9 +172,10 @@ export function OrganizationSettingsScreen(
                 title={savedLabel}
               />
             )}
-        </UI.SettingsSection>
-      </SecurityAsyncBoundary>
-      <UI.SettingsSection title={translate("features.heading")}>
+        </SecurityAsyncBoundary>
+      </UI.Panel>
+      <UI.Panel>
+        <UI.PanelHead title={translate("features.heading")} />
         <UI.Text variant="muted">{translate("features.description")}</UI.Text>
         {offline && availability === null
           ? <OfflineRead />
@@ -191,7 +195,7 @@ export function OrganizationSettingsScreen(
               />
             </UI.DescriptionList>
           )}
-      </UI.SettingsSection>
+      </UI.Panel>
     </UI.SettingsContent>
   );
 }

@@ -69,31 +69,36 @@ export function DefaultAgentsScreen(props: DefaultAgentsScreenProps) {
   const { async, defaults, onRetry } = props;
   return (
     <UI.SettingsContent data-testid="default-agents">
-      <UI.AuthHeading
+      <UI.PageHeader
         description={translate("settings.defaultAgents.intro")}
+        flush
         title={translate("settings.defaultAgents.title")}
+        variant="list"
       />
-      {async === "forbidden" ? <NoAccess /> : (
-        <SecurityAsyncBoundary
-          emptyAction={
-            <RouterLink to={ORGANIZATIONS_PATH}>
-              {translate("core.actions.switchOrganization")}
-            </RouterLink>
-          }
-          emptyDescription={translate(
-            "organizationSettings.empty.description",
-          )}
-          emptyTitle={translate("organizationSettings.empty.title")}
-          kind={async}
-          onRefresh={onRetry}
-          onReload={onRetry}
-          onRetry={onRetry}
-        >
-          {defaults === undefined
-            ? null
-            : <DefaultAgentsBody {...props} defaults={defaults} />}
-        </SecurityAsyncBoundary>
-      )}
+      <UI.Panel>
+        {async === "forbidden" ? <NoAccess /> : (
+          <SecurityAsyncBoundary
+            card
+            emptyAction={
+              <RouterLink to={ORGANIZATIONS_PATH}>
+                {translate("core.actions.switchOrganization")}
+              </RouterLink>
+            }
+            emptyDescription={translate(
+              "organizationSettings.empty.description",
+            )}
+            emptyTitle={translate("organizationSettings.empty.title")}
+            kind={async}
+            onRefresh={onRetry}
+            onReload={onRetry}
+            onRetry={onRetry}
+          >
+            {defaults === undefined
+              ? null
+              : <DefaultAgentsBody {...props} defaults={defaults} />}
+          </SecurityAsyncBoundary>
+        )}
+      </UI.Panel>
     </UI.SettingsContent>
   );
 }
@@ -169,43 +174,41 @@ function DefaultAgentsBody(
   }
   const notice = outcome === "idle" ? null : OUTCOME_NOTICE[outcome];
   return (
-    <UI.FormContent>
-      <form
-        onSubmit={(event) => {
-          event.preventDefault();
-          props.onSave();
-        }}
-      >
-        <UI.Stack gap="standard">
-          {notice === null ? null : (
-            <UI.InlineNotice tone={notice.tone}>
-              {translate(notice.message)}
-            </UI.InlineNotice>
-          )}
-          {DEFAULT_AGENT_ROLES.map((role) => (
-            <AgentField {...props} key={role} role={role} />
-          ))}
-          <UI.Inline gap="compact">
-            <UI.Button
-              disabled={pending}
-              onClick={props.onCancel}
-              type="button"
-              variant="secondary"
-            >
-              {translate("core.actions.cancel")}
-            </UI.Button>
-            <UI.Button
-              disabled={isDisconnected(props.async)}
-              loading={pending}
-              type="submit"
-              variant="primary"
-            >
-              {translate("settings.defaultAgents.save")}
-            </UI.Button>
-          </UI.Inline>
-        </UI.Stack>
-      </form>
-    </UI.FormContent>
+    <form
+      onSubmit={(event) => {
+        event.preventDefault();
+        props.onSave();
+      }}
+    >
+      <UI.Stack gap="standard">
+        {notice === null ? null : (
+          <UI.InlineNotice tone={notice.tone}>
+            {translate(notice.message)}
+          </UI.InlineNotice>
+        )}
+        {DEFAULT_AGENT_ROLES.map((role) => (
+          <AgentField {...props} key={role} role={role} />
+        ))}
+        <UI.Inline gap="compact" variant="end">
+          <UI.Button
+            disabled={pending}
+            onClick={props.onCancel}
+            type="button"
+            variant="quiet"
+          >
+            {translate("core.actions.cancel")}
+          </UI.Button>
+          <UI.Button
+            disabled={isDisconnected(props.async)}
+            loading={pending}
+            type="submit"
+            variant="primary"
+          >
+            {translate("settings.defaultAgents.save")}
+          </UI.Button>
+        </UI.Inline>
+      </UI.Stack>
+    </form>
   );
 }
 
