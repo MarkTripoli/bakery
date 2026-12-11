@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import { openSecretsFixture } from "../helpers/secrets.ts";
 import {
   registeredWorker,
@@ -25,7 +26,7 @@ function workerFixture(
   };
 }
 
-Deno.test("prepared secret route authenticates W and rejects caller-controlled selector fields without I/O", async () => {
+test("prepared secret route authenticates W and rejects caller-controlled selector fields without I/O", async () => {
   const f = await openSecretsFixture();
   try {
     const fixture = workerFixture(f);

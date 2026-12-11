@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import { withPgTransaction } from "../../packages/persistence/src/postgres.ts";
 import { assertMayPublishDefinition } from "../../apps/server/src/modules/auth/application/definition-publish-grants.ts";
 import { StandardError } from "../../packages/contracts/src/http.ts";
@@ -51,7 +52,7 @@ const publishedCount = (
     [organizationId, versionId],
   );
 
-Deno.test("3.8-3.13: agents author freely, publish only under a grant, and never decide", () =>
+test("3.8-3.13: agents author freely, publish only under a grant, and never decide", () =>
   withFixture(async (fixture) => {
     const seed = await seedOrganization(fixture, "matrix", { role: "admin" });
     const person = { seed };
@@ -260,7 +261,7 @@ Deno.test("3.8-3.13: agents author freely, publish only under a grant, and never
     assertEquals(write.rows[0].details.actorKind, "person");
   }));
 
-Deno.test("2: a decision that loses a held-lock race answers 409 and writes nothing", () =>
+test("2: a decision that loses a held-lock race answers 409 and writes nothing", () =>
   withFixture(async (fixture) => {
     const seed = await seedOrganization(fixture, "race", { role: "admin" });
     const person = { seed };
@@ -343,7 +344,7 @@ Deno.test("2: a decision that loses a held-lock race answers 409 and writes noth
     assert(!gone.events.includes("workflowDefinitionProposal.decided"));
   }));
 
-Deno.test("4.17: accept racing publish has exactly the two legal outcomes", () =>
+test("4.17: accept racing publish has exactly the two legal outcomes", () =>
   withFixture(async (fixture) => {
     const seed = await seedOrganization(fixture, "accept-publish", {
       role: "admin",
@@ -418,7 +419,7 @@ Deno.test("4.17: accept racing publish has exactly the two legal outcomes", () =
     }
   }));
 
-Deno.test("5.19-5.21: grants and publishes are organization-scoped and leak nothing", () =>
+test("5.19-5.21: grants and publishes are organization-scoped and leak nothing", () =>
   withFixture(async (fixture) => {
     const a = await seedOrganization(fixture, "tenant-a", { role: "admin" });
     const b = await seedOrganization(fixture, "tenant-b", { role: "admin" });
@@ -531,7 +532,7 @@ Deno.test("5.19-5.21: grants and publishes are organization-scoped and leak noth
     );
   }));
 
-Deno.test("an artifact kind grant names the kind's row id, so a new kind under the same key inherits nothing", () =>
+test("an artifact kind grant names the kind's row id, so a new kind under the same key inherits nothing", () =>
   withFixture(async (fixture) => {
     const seed = await seedOrganization(fixture, "kind-key", { role: "admin" });
     const agent = await agentToken(fixture, seed);
@@ -590,7 +591,7 @@ Deno.test("an artifact kind grant names the kind's row id, so a new kind under t
     assertEquals((await check(kindA)).actorKind, "agent");
   }));
 
-Deno.test("an agent's first publish of a kind with no row yet needs a seat grant on every kind", () =>
+test("an agent's first publish of a kind with no row yet needs a seat grant on every kind", () =>
   withFixture(async (fixture) => {
     const seed = await seedOrganization(fixture, "kind-new", { role: "admin" });
     const agent = await agentToken(fixture, seed);

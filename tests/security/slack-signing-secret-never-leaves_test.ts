@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import { call } from "../helpers/installation-settings.ts";
 import {
   APP_ID,
@@ -60,7 +61,7 @@ async function signature(timestamp: string, body: string, secret: string) {
   }`;
 }
 
-Deno.test("the Slack signing secret is in no response, audit row, stored plaintext or log line", async () => {
+test("the Slack signing secret is in no response, audit row, stored plaintext or log line", async () => {
   const log = captureConsole();
   const startedAt = new Date();
   const o = await open(fakeSlack(), { signingSecret: SIGNING_SECRET });

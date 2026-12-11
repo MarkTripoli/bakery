@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import { join } from "node:path";
 import { withPgTransaction } from "../../apps/server/src/platform/database.ts";
 import {
@@ -103,7 +104,7 @@ async function withHeldRestore(
   }
 }
 
-Deno.test("only an installation administrator's session takes a restore step; a developer, no one and the runner credential open nothing", () =>
+test("only an installation administrator's session takes a restore step; a developer, no one and the runner credential open nothing", () =>
   withHeldRestore(async (o) => {
     const database = o.f.pgDatabase;
     const body = { step: "intake", confirmation: SET };
@@ -164,7 +165,7 @@ Deno.test("only an installation administrator's session takes a restore step; a 
     assertEquals(await doors(database), [null, CLOSED, CLOSED]);
   }));
 
-Deno.test("while a restore is held a run start and a worker claim are refused, and a worker from before the restore is locked out", () =>
+test("while a restore is held a run start and a worker claim are refused, and a worker from before the restore is locked out", () =>
   withWorkerFixture(async (f) => {
     const clear = () =>
       f.pgDatabase.query("delete from bakery.installation_restores");
@@ -241,7 +242,7 @@ Deno.test("while a restore is held a run start and a worker claim are refused, a
     }
   }, { env: presetBudgetEnv }));
 
-Deno.test("the secrets key is never in a backup set: the set holds its id and fingerprint, and only the operator's key matches", async () => {
+test("the secrets key is never in a backup set: the set holds its id and fingerprint, and only the operator's key matches", async () => {
   // The declared stores never put host keys in a set.
   const host = STORES.find((store) => store.id === "host-configuration");
   assertEquals(host?.file, null);

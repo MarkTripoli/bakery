@@ -1,9 +1,10 @@
+import { test } from "node:test";
 import {
   assert,
   assertEquals,
   assertRejects,
   assertStrictEquals,
-} from "@std/assert";
+} from "../helpers/assert.ts";
 import { catalogVersion } from "../../packages/i18n/src/index.ts";
 import {
   assertApplicationDatabase,
@@ -39,7 +40,7 @@ const persistence: AuthPersistence = {
   upsertHumanPrincipalForProviderUser: () => Promise.resolve(),
 };
 
-Deno.test(
+test(
   "server startup refuses an unreachable application database",
   async () => {
     const pgDatabase = openPgDatabase("postgres://127.0.0.1:1/bakery");
@@ -55,7 +56,7 @@ Deno.test(
   },
 );
 
-Deno.test("the auth module exposes one configured Better Auth factory", async () => {
+test("the auth module exposes one configured Better Auth factory", async () => {
   const pgDatabase = openPgDatabase("postgres://127.0.0.1:1/bakery");
   try {
     const auth = await createReadyAuthProvider({
@@ -146,7 +147,7 @@ Deno.test("the auth module exposes one configured Better Auth factory", async ()
   }
 });
 
-Deno.test("app composition isolates provider, identity, health, and task routes", async () => {
+test("app composition isolates provider, identity, health, and task routes", async () => {
   const principalId = "00000000-0000-4000-8000-000000000001";
   const secret = "a".repeat(32);
   const sessionToken = "app-composition-verified-session";
@@ -318,7 +319,7 @@ Deno.test("app composition isolates provider, identity, health, and task routes"
   assertEquals(sessionCalls, 2);
 });
 
-Deno.test("real provider envelopes remain separate from Bakery identity responses", async () => {
+test("real provider envelopes remain separate from Bakery identity responses", async () => {
   const fixture = await openAuthFixture();
   const suffix = crypto.randomUUID();
   const adminEmail = `contract-admin-${suffix}@example.test`;

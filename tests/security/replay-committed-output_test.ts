@@ -1,4 +1,5 @@
-import { assert, assertEquals, assertRejects } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals, assertRejects } from "../helpers/assert.ts";
 import {
   ApiProblemError,
   createBakeryClient,
@@ -118,7 +119,7 @@ async function openBackpressuredSocket(
   };
 }
 
-Deno.test("reader cursors bind principal organization stream and filters while archived scope is denied", () =>
+test("reader cursors bind principal organization stream and filters while archived scope is denied", () =>
   withWorkerFixture(async (fixture) => {
     const first = await setup(fixture);
     const firstBatch = await batch(first.binding, "first");
@@ -234,7 +235,7 @@ Deno.test("reader cursors bind principal organization stream and filters while a
     assertEquals(archivedCode, "RESOURCE_NOT_FOUND");
   }));
 
-Deno.test("pending output frame is reauthorized and slow reader never blocks producer commits", () =>
+test("pending output frame is reauthorized and slow reader never blocks producer commits", () =>
   withWorkerFixture(async (fixture) => {
     const own = await setup(fixture);
     const first = await batch(own.binding, "withheld");
@@ -289,7 +290,7 @@ Deno.test("pending output frame is reauthorized and slow reader never blocks pro
     }
   }));
 
-Deno.test("pending reset frame is reauthorized before transmission", () =>
+test("pending reset frame is reauthorized before transmission", () =>
   withWorkerFixture(async (fixture) => {
     const own = await setup(fixture);
     const initial = await openBackpressuredSocket(fixture, false);

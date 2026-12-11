@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import {
   openSocketFixture,
   type SocketFixture,
@@ -80,7 +81,7 @@ const MEMORY_TYPES = [
   "memory.source_changed",
 ];
 
-Deno.test("the memory scope is the organization's and delivers only memory signals, in order", async () => {
+test("the memory scope is the organization's and delivers only memory signals, in order", async () => {
   const fixture = await openSocketFixture();
   try {
     const client = await open(fixture);
@@ -107,7 +108,7 @@ Deno.test("the memory scope is the organization's and delivers only memory signa
   }
 });
 
-Deno.test("a cursor taken from the memory scope resumes it", async () => {
+test("a cursor taken from the memory scope resumes it", async () => {
   const fixture = await openSocketFixture();
   try {
     const first = await open(fixture);
@@ -132,7 +133,7 @@ Deno.test("a cursor taken from the memory scope resumes it", async () => {
   }
 });
 
-Deno.test("memory signals never ride another scope, whatever columns they carry", async () => {
+test("memory signals never ride another scope, whatever columns they carry", async () => {
   const fixture = await openSocketFixture();
   try {
     const client = await open(fixture);
@@ -157,7 +158,7 @@ Deno.test("memory signals never ride another scope, whatever columns they carry"
   }
 });
 
-Deno.test("a viewer, who may read memory but not the events stream, gets the memory scope and nothing else", async () => {
+test("a viewer, who may read memory but not the events stream, gets the memory scope and nothing else", async () => {
   const fixture = await openSocketFixture();
   try {
     await fixture.pgDatabase.query(
@@ -194,7 +195,7 @@ Deno.test("a viewer, who may read memory but not the events stream, gets the mem
   }
 });
 
-Deno.test("a member who may read the events stream but not memory cannot subscribe to it and is sent none", async () => {
+test("a member who may read the events stream but not memory cannot subscribe to it and is sent none", async () => {
   const fixture = await openSocketFixture();
   try {
     const role = await fixture.pgDatabase.query<{ id: string }>(

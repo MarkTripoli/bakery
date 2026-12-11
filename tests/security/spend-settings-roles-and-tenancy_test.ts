@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import {
   call,
   openInstallationFixture,
@@ -46,7 +47,7 @@ async function stored(f: Fixture, organizationId: string) {
   )).rows[0];
 }
 
-Deno.test("members read spend limits, only an admin changes them, and only for their own organization", async () => {
+test("members read spend limits, only an admin changes them, and only for their own organization", async () => {
   const f = await openInstallationFixture(true);
   try {
     const other = await seedOrganization(f, "spend-other", {

@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import { sha256Hex } from "../../apps/server/src/platform/canonical-json.ts";
 import {
   commitsEntry,
@@ -12,7 +13,7 @@ function problemShape(body: Record<string, unknown>) {
   return stable;
 }
 
-Deno.test("organization rule versions hold tenant isolation and role limits", async (test) => {
+test("organization rule versions hold tenant isolation and role limits", async (test) => {
   const f = await openRepositoryRulesFixture();
   const { send, runtime, organizationAId, organizationBId } = f;
   const rulesA = f.rulesPath(organizationAId);
@@ -29,7 +30,7 @@ Deno.test("organization rule versions hold tenant isolation and role limits", as
     assertEquals(seeded.status, 201);
     const baseline = await ruleFactCounts(runtime, organizationAId);
 
-    await test.step("cross-tenant path access answers as an unknown organization", async () => {
+    await test.test("cross-tenant path access answers as an unknown organization", async () => {
       const cases: Array<
         [string, (organizationId: string) => Promise<Response> | Response]
       > = [
@@ -59,7 +60,7 @@ Deno.test("organization rule versions hold tenant isolation and role limits", as
       assertEquals(await ruleFactCounts(runtime, organizationAId), baseline);
     });
 
-    await test.step("a non-member answers exactly like an unknown organization", async () => {
+    await test.test("a non-member answers exactly like an unknown organization", async () => {
       const header = {
         cookie: f.cookies.adminB,
         organizationId: organizationAId,
@@ -103,7 +104,7 @@ Deno.test("organization rule versions hold tenant isolation and role limits", as
       assertEquals(await ruleFactCounts(runtime, organizationAId), baseline);
     });
 
-    await test.step("viewer, guest and inactive members cannot read, list or publish", async () => {
+    await test.test("viewer, guest and inactive members cannot read, list or publish", async () => {
       const body = { expectedRevision: 1, entries: [titleEntry()] };
       const cases: Array<[string, string, number, number]> = [
         ["viewer", f.cookies.viewerA, 404, 403],
@@ -135,7 +136,7 @@ Deno.test("organization rule versions hold tenant isolation and role limits", as
       assertEquals(await ruleFactCounts(runtime, organizationAId), baseline);
     });
 
-    await test.step("real access tokens of every scope never reach these operations", async () => {
+    await test.test("real access tokens of every scope never reach these operations", async () => {
       const mint = async (scopes: string[]) => {
         const body = btoa(
           String.fromCharCode(...crypto.getRandomValues(new Uint8Array(32))),
@@ -190,14 +191,14 @@ Deno.test("organization rule versions hold tenant isolation and role limits", as
       assertEquals(await ruleFactCounts(runtime, organizationAId), baseline);
     });
 
-    await test.step("organization B never sees organization A revisions", async () => {
+    await test.test("organization B never sees organization A revisions", async () => {
       const read = await send("GET", f.rulesPath(organizationBId), adminB);
       assertEquals((await read.json() as { revision: number }).revision, 0);
       const list = await send("GET", f.versionsPath(organizationBId), adminB);
       assertEquals(await list.json(), { items: [], nextCursor: null });
     });
 
-    await test.step("a developer cannot escalate to publish or read", async () => {
+    await test.test("a developer cannot escalate to publish or read", async () => {
       const developer = {
         cookie: f.cookies.developerA,
         organizationId: organizationAId,
@@ -213,7 +214,7 @@ Deno.test("organization rule versions hold tenant isolation and role limits", as
       assertEquals(await ruleFactCounts(runtime, organizationAId), baseline);
     });
 
-    await test.step("callers cannot smuggle revision, organization or author", async () => {
+    await test.test("callers cannot smuggle revision, organization or author", async () => {
       for (
         const extra of [
           { revision: 9 },
@@ -240,7 +241,7 @@ Deno.test("organization rule versions hold tenant isolation and role limits", as
       ]);
     });
 
-    await test.step("unauthenticated and cross-origin requests are refused", async () => {
+    await test.test("unauthenticated and cross-origin requests are refused", async () => {
       assertEquals(
         (await send("GET", rulesA, { organizationId: organizationAId })).status,
         401,
@@ -265,12 +266,12 @@ Deno.test("organization rule versions hold tenant isolation and role limits", as
       assertEquals(await ruleFactCounts(runtime, organizationAId), baseline);
     });
 
-    await test.step("malformed path organization ids never reach the database", async () => {
+    await test.test("malformed path organization ids never reach the database", async () => {
       const response = await send("GET", f.rulesPath("not-a-uuid"), adminA);
       assert(response.status >= 400 && response.status < 500);
       assertEquals(await ruleFactCounts(runtime, organizationAId), baseline);
     });
-    await test.step("a demoted admin cannot replay an earlier idempotency key", async () => {
+    await test.test("a demoted admin cannot replay an earlier idempotency key", async () => {
       const options = {
         cookie: f.cookies.replayA,
         organizationId: organizationAId,

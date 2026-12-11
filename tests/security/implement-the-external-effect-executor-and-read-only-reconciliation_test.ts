@@ -1,4 +1,5 @@
-import { assert, assertEquals, assertRejects } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals, assertRejects } from "../helpers/assert.ts";
 import { StandardError } from "../../packages/contracts/src/http.ts";
 import { readTestDatabaseConfig } from "../../packages/config/src/env.ts";
 import {
@@ -127,7 +128,7 @@ function revoked(snapshot: AuthoritySnapshot): AuthoritySnapshot {
 
 // 1. Revocation ---------------------------------------------------------------
 
-Deno.test("revocation before the claim abandons the effect with no request", () =>
+test("revocation before the claim abandons the effect with no request", () =>
   withWorkerFixture(async (fixture) => {
     const rig = await seededEffectRig(
       fixture.pgDatabase,
@@ -146,7 +147,7 @@ Deno.test("revocation before the claim abandons the effect with no request", () 
     assertEquals(github.calls.length, 0);
   }));
 
-Deno.test("revocation after the claim commits is never a second write and reconcile is denied before any send", () =>
+test("revocation after the claim commits is never a second write and reconcile is denied before any send", () =>
   withWorkerFixture(async (fixture) => {
     const rig = await seededEffectRig(
       fixture.pgDatabase,
@@ -180,7 +181,7 @@ Deno.test("revocation after the claim commits is never a second write and reconc
     assertEquals(evidence.outcome, "denied");
   }));
 
-Deno.test("reconcile: a grant revoked between the executor's admission and the broker's own re-check sends nothing", () =>
+test("reconcile: a grant revoked between the executor's admission and the broker's own re-check sends nothing", () =>
   withWorkerFixture(async (fixture) => {
     const rig = await seededEffectRig(
       fixture.pgDatabase,
@@ -218,7 +219,7 @@ Deno.test("reconcile: a grant revoked between the executor's admission and the b
     assertEquals(github.calls.length, 0);
   }));
 
-Deno.test("dispatch: a grant revoked between the executor's admission and the broker's pre-send re-check fails the effect with zero POST", () =>
+test("dispatch: a grant revoked between the executor's admission and the broker's pre-send re-check fails the effect with zero POST", () =>
   withWorkerFixture(async (fixture) => {
     const rig = await seededEffectRig(
       fixture.pgDatabase,
@@ -283,7 +284,7 @@ async function assertOnlyReconcilable(
 }
 
 for (const order of CANCEL_ORDERS) {
-  Deno.test(`live-attempt cancel (${order}): the claim and the cancel never deadlock and agree on one outcome`, () =>
+  test(`live-attempt cancel (${order}): the claim and the cancel never deadlock and agree on one outcome`, () =>
     withWorkerFixture((fixture) =>
       withSide(async (side) => {
         const worker = await registeredWorker(fixture, {
@@ -362,7 +363,7 @@ for (const order of CANCEL_ORDERS) {
 }
 
 for (const order of CANCEL_ORDERS) {
-  Deno.test(`queued-run cancel (${order}): the direct cancel and the claim never deadlock`, () =>
+  test(`queued-run cancel (${order}): the direct cancel and the claim never deadlock`, () =>
     withWorkerFixture((fixture) =>
       withSide(async (side) => {
         const staged = await stageEffectRun(fixture, `cancel-queued-${order}`);
@@ -427,7 +428,7 @@ for (const order of CANCEL_ORDERS) {
 
 // 3. Approvals ----------------------------------------------------------------
 
-Deno.test("an approval superseded by a newer plan revision is stale and nothing is sent", () =>
+test("an approval superseded by a newer plan revision is stale and nothing is sent", () =>
   withWorkerFixture(async (fixture) => {
     const staged = await stageEffectRun(fixture, "approval-stale");
     const approval = await seedPlanApproval(staged.db, staged.run, {
@@ -454,7 +455,7 @@ Deno.test("an approval superseded by a newer plan revision is stale and nothing 
   }));
 
 for (const order of ["revoke-first", "claim-first"] as const) {
-  Deno.test(`SYNTHETIC approval revoke race (${order}): exactly one of revoke and consume wins`, () =>
+  test(`SYNTHETIC approval revoke race (${order}): exactly one of revoke and consume wins`, () =>
     withWorkerFixture((fixture) =>
       withSide(async (side) => {
         const staged = await stageEffectRun(fixture, `approval-race-${order}`);
@@ -614,7 +615,7 @@ const pageCases: PageCase[] = [
 ];
 
 for (const pageCase of pageCases) {
-  Deno.test(`reconcile page adversary: ${pageCase.name}`, () =>
+  test(`reconcile page adversary: ${pageCase.name}`, () =>
     withWorkerFixture(async (fixture) => {
       const rig = await seededEffectRig(
         fixture.pgDatabase,
@@ -664,7 +665,7 @@ for (const pageCase of pageCases) {
 
 // 5. Column grants and tenant isolation ---------------------------------------
 
-Deno.test("the application role cannot rewrite an effect's identity or delete it", () =>
+test("the application role cannot rewrite an effect's identity or delete it", () =>
   withWorkerFixture(async (fixture) => {
     const rig = await seededEffectRig(
       fixture.pgDatabase,
@@ -726,7 +727,7 @@ Deno.test("the application role cannot rewrite an effect's identity or delete it
     assertEquals(row.operation, GITHUB_ACTION);
   }));
 
-Deno.test("every executor entry point treats another organization's effect as not found", () =>
+test("every executor entry point treats another organization's effect as not found", () =>
   withWorkerFixture(async (fixture) => {
     const rig = await seededEffectRig(
       fixture.pgDatabase,
@@ -778,7 +779,7 @@ Deno.test("every executor entry point treats another organization's effect as no
 
 // 6. Marker injection and oversize arguments ----------------------------------
 
-Deno.test("marker injection and oversize arguments are refused at prepare and write no row", () =>
+test("marker injection and oversize arguments are refused at prepare and write no row", () =>
   withWorkerFixture(async (fixture) => {
     const rig = await seededEffectRig(
       fixture.pgDatabase,
@@ -819,7 +820,7 @@ Deno.test("marker injection and oversize arguments are refused at prepare and wr
 
 // 7. Identity drift -----------------------------------------------------------
 
-Deno.test("a repository or installation swapped under the effect blocks the claim and the reconcile sends nothing", () =>
+test("a repository or installation swapped under the effect blocks the claim and the reconcile sends nothing", () =>
   withWorkerFixture(async (fixture) => {
     for (const drift of ["repositoryId", "installationId"] as const) {
       const rig = await seededEffectRig(
@@ -870,7 +871,7 @@ Deno.test("a repository or installation swapped under the effect blocks the clai
 
 // 8. Reservation ownership ----------------------------------------------------
 
-Deno.test("another run's or a run-less reservation never backs an effect", () =>
+test("another run's or a run-less reservation never backs an effect", () =>
   withWorkerFixture(async (fixture) => {
     const mine = await stageEffectRun(fixture, "ownership-mine");
     const foreign = await stageEffectRun(fixture, "ownership-foreign");

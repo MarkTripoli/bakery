@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import { sha256Hex } from "../../apps/server/src/modules/integrations/intake-signature.ts";
 import { receiveSlackEvent } from "../../apps/server/src/modules/integrations/slack-intake.ts";
 import type { SlackInstallationRecord } from "../../apps/server/src/modules/integrations/slack-receipts.ts";
@@ -76,7 +77,7 @@ async function postSlackEvent(
   );
 }
 
-Deno.test("a Slack app signature cannot authorize another app", async () => {
+test("a Slack app signature cannot authorize another app", async () => {
   const signedAppId = "A0APP";
   const namedAppInstallation: SlackInstallationRecord = {
     installationId: "11111111-1111-4111-8111-111111111111",
@@ -135,7 +136,7 @@ Deno.test("a Slack app signature cannot authorize another app", async () => {
   assertEquals(requestedAppIds, [namedAppInstallation.appId]);
 });
 
-Deno.test("a Slack receipt cannot bind one app to another app's installation", async () => {
+test("a Slack receipt cannot bind one app to another app's installation", async () => {
   const fixture = await openInstallationFixture();
   try {
     const suffix = crypto.randomUUID().replaceAll("-", "").toUpperCase();
@@ -245,7 +246,7 @@ async function authorityCounts(
   return counts;
 }
 
-Deno.test("Slack coordinator admission requires live human action authority", async () => {
+test("Slack coordinator admission requires live human action authority", async () => {
   const directory = await makeTempDir({ prefix: "bakery-slack-auth-" });
   const keyFile = `${directory}/key`;
   await writeFile(keyFile, crypto.getRandomValues(new Uint8Array(32)), {
@@ -609,7 +610,7 @@ async function raceAdmission<C, O>(
   }
 }
 
-Deno.test("Slack intake serializes identity revocation and principal disable", async () => {
+test("Slack intake serializes identity revocation and principal disable", async () => {
   const directory = await makeTempDir({ prefix: "bakery-slack-race-" });
   const keyFile = `${directory}/key`;
   await writeFile(keyFile, crypto.getRandomValues(new Uint8Array(32)), {

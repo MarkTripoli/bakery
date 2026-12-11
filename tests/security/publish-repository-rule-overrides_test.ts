@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import { sha256Hex } from "../../apps/server/src/platform/canonical-json.ts";
 import {
   allRuleEntries,
@@ -21,7 +22,7 @@ const titleOverride = (maxSubjectLength: number) => ({
   mode: "require",
 });
 
-Deno.test("repository rule overrides and effective reads hold tenant isolation and role limits", async (test) => {
+test("repository rule overrides and effective reads hold tenant isolation and role limits", async (test) => {
   const f = await openRepositoryRulesFixture();
   const { runtime, organizationAId, organizationBId } = f;
   // Override publications are guarded by the repository If-Match (they
@@ -102,7 +103,7 @@ Deno.test("repository rule overrides and effective reads hold tenant isolation a
     assertEquals(first.status, 201);
     const baseline = await counts();
 
-    await test.step("organization locks and revisions never cross tenants", async () => {
+    await test.test("organization locks and revisions never cross tenants", async () => {
       const read = await send(
         "GET",
         f.effectivePath(repoA.repositoryId),
@@ -153,7 +154,7 @@ Deno.test("repository rule overrides and effective reads hold tenant isolation a
     const afterIsolation = await counts();
     assertEquals(afterIsolation.profiles, baseline.profiles + 1);
 
-    await test.step("a foreign repository id answers exactly like an unknown one", async () => {
+    await test.test("a foreign repository id answers exactly like an unknown one", async () => {
       const body = await profileBody(
         9,
         withOverrides([titleOverride(70)]),
@@ -187,7 +188,7 @@ Deno.test("repository rule overrides and effective reads hold tenant isolation a
       assertEquals(await counts(), afterIsolation);
     });
 
-    await test.step("a foreign or unknown repository answers 404 before any missing-If-Match 428", async () => {
+    await test.test("a foreign or unknown repository answers 404 before any missing-If-Match 428", async () => {
       const before = await counts();
       const body = await profileBody(9, withOverrides([titleOverride(70)]), 1);
       const call = (repositoryId: string, options: Record<string, unknown>) =>
@@ -217,7 +218,7 @@ Deno.test("repository rule overrides and effective reads hold tenant isolation a
       assertEquals(await counts(), before);
     });
 
-    await test.step("the fixed-policy missing-If-Match 428 reveals nothing about the repository", async () => {
+    await test.test("the fixed-policy missing-If-Match 428 reveals nothing about the repository", async () => {
       const before = await counts();
       const body = await profileBody(9, {
         ...baseProfileConfig,
@@ -255,7 +256,7 @@ Deno.test("repository rule overrides and effective reads hold tenant isolation a
       assertEquals(await counts(), before);
     });
 
-    await test.step("a non-member header answers exactly like an unknown organization", async () => {
+    await test.test("a non-member header answers exactly like an unknown organization", async () => {
       const header = { cookie: f.cookies.adminB };
       const body = await profileBody(9, withOverrides([titleOverride(70)]), 1);
       const cases: Array<
@@ -294,7 +295,7 @@ Deno.test("repository rule overrides and effective reads hold tenant isolation a
       assertEquals(await counts(), afterIsolation);
     });
 
-    await test.step("one principal in both organizations is scoped by the organization header", async () => {
+    await test.test("one principal in both organizations is scoped by the organization header", async () => {
       const both = (organizationId: string) => ({
         cookie: f.cookies.adminAB,
         organizationId,
@@ -333,7 +334,7 @@ Deno.test("repository rule overrides and effective reads hold tenant isolation a
       assertEquals(await counts(), afterIsolation);
     });
 
-    await test.step("viewer, guest and inactive members cannot publish overrides and only a viewer reads", async () => {
+    await test.test("viewer, guest and inactive members cannot publish overrides and only a viewer reads", async () => {
       const cases: Array<[string, string, number, number]> = [
         // Viewers hold every Developer-minimum `:read` key by platform design,
         // exactly like repositoryProfile:read; they still cannot publish.
@@ -364,7 +365,7 @@ Deno.test("repository rule overrides and effective reads hold tenant isolation a
       assertEquals(await counts(), afterIsolation);
     });
 
-    await test.step("a developer reads but cannot publish overrides or reach admin rule reads", async () => {
+    await test.test("a developer reads but cannot publish overrides or reach admin rule reads", async () => {
       const developer = {
         cookie: f.cookies.developerA,
         organizationId: organizationAId,
@@ -390,7 +391,7 @@ Deno.test("repository rule overrides and effective reads hold tenant isolation a
       assertEquals(await counts(), afterIsolation);
     });
 
-    await test.step("real access tokens: scope decides, other organizations stay 404", async () => {
+    await test.test("real access tokens: scope decides, other organizations stay 404", async () => {
       const mint = async (scopes: string[]) => {
         const body = btoa(
           String.fromCharCode(...crypto.getRandomValues(new Uint8Array(32))),
@@ -484,7 +485,7 @@ Deno.test("repository rule overrides and effective reads hold tenant isolation a
       }
     });
 
-    await test.step("a demoted admin cannot replay an earlier override publication", async () => {
+    await test.test("a demoted admin cannot replay an earlier override publication", async () => {
       const options = {
         cookie: f.cookies.replayA,
         organizationId: organizationAId,
@@ -519,7 +520,7 @@ Deno.test("repository rule overrides and effective reads hold tenant isolation a
       assertEquals(await counts(), after);
     });
 
-    await test.step("malformed and smuggled input is refused before any write", async () => {
+    await test.test("malformed and smuggled input is refused before any write", async () => {
       const before = await counts();
       const revision = before.profiles + 1;
       const good = overrideOf(titleEntry(70));
@@ -594,7 +595,7 @@ Deno.test("repository rule overrides and effective reads hold tenant isolation a
       assert(notUuid.status >= 400 && notUuid.status < 500);
     });
 
-    await test.step("unauthenticated and cross-origin requests are refused", async () => {
+    await test.test("unauthenticated and cross-origin requests are refused", async () => {
       assertEquals(
         (await send("GET", f.effectivePath(repoA.repositoryId), {
           organizationId: organizationAId,
@@ -624,7 +625,7 @@ Deno.test("repository rule overrides and effective reads hold tenant isolation a
       assertEquals(await counts(), before);
     });
 
-    await test.step("the effective read exposes only this repository and organization", async () => {
+    await test.test("the effective read exposes only this repository and organization", async () => {
       const response = await send(
         "GET",
         f.effectivePath(repoA.repositoryId),

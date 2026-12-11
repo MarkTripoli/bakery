@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import {
   commitsEntry,
   titleEntry,
@@ -28,7 +29,7 @@ import {
   unboundNumbersRule,
 } from "../helpers/pinned-rules.ts";
 
-Deno.test("run admission pins only its own organization's rules, even when another organization is ahead and locked", () =>
+test("run admission pins only its own organization's rules, even when another organization is ahead and locked", () =>
   withWorkerFixture(async (fixture) => {
     const db = fixture.pgDatabase;
     // Organization B shares the principal but is a distinct tenant.
@@ -104,7 +105,7 @@ Deno.test("run admission pins only its own organization's rules, even when anoth
     }
   }, { env: presetBudgetEnv }));
 
-Deno.test("workflow rule guard reads only the caller's organization; roles and unauthenticated callers never reach it", async (test) => {
+test("workflow rule guard reads only the caller's organization; roles and unauthenticated callers never reach it", async (test) => {
   const f = await openRepositoryRulesFixture();
   const { send, runtime, organizationAId, organizationBId } = f;
   const as = (cookie: string, organizationId: string) => ({
@@ -174,7 +175,7 @@ Deno.test("workflow rule guard reads only the caller's organization; roles and u
   );
 
   try {
-    await test.step("another organization's higher-revision require rule does not bind this organization", async () => {
+    await test.test("another organization's higher-revision require rule does not bind this organization", async () => {
       await publishRules(adminA, organizationAId, 0, [titleEntry()]);
       await publishRules(adminB, organizationBId, 0, [titleEntry()]);
       await publishRules(adminB, organizationBId, 1, [titleEntry()]);
@@ -191,7 +192,7 @@ Deno.test("workflow rule guard reads only the caller's organization; roles and u
       await refused.body?.cancel();
     });
 
-    await test.step("role matrix is unchanged: only Admin passes, and nobody else learns the rule", async () => {
+    await test.test("role matrix is unchanged: only Admin passes, and nobody else learns the rule", async () => {
       await publishRules(adminA, organizationAId, 1, [numbersRule()]);
       const target = await draftIn(adminA, "matrix", definitionA);
       const countBefore = await countRows(
@@ -236,7 +237,7 @@ Deno.test("workflow rule guard reads only the caller's organization; roles and u
       assert((await admin.text()).includes("code.magicNumbers"));
     });
 
-    await test.step("activation: non-admins get 403 before any rule is evaluated", async () => {
+    await test.test("activation: non-admins get 403 before any rule is evaluated", async () => {
       // A version published when no rule required anything, then a rule appears.
       await publishRules(adminA, organizationAId, 2, []);
       const target = await draftIn(adminA, "matrix-activate", definitionA);

@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import { createPeopleTagStepRunner } from "../../apps/server/src/modules/work/people-tag-step.ts";
 import { cleanupAuthFixture } from "../helpers/auth.ts";
 import { openSocketFixture } from "../helpers/events-socket.ts";
@@ -21,7 +22,7 @@ type Request = {
   nextAsk: { who: string | null } | null;
 };
 
-Deno.test("a person in another organization is never named on this organization's requests", async () => {
+test("a person in another organization is never named on this organization's requests", async () => {
   const fixture = await openSocketFixture();
   const dev = await addMember(fixture, "Asker", "developer");
   const guest = await addMember(fixture, "Asked", "guest");

@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import { generateContracts } from "../../packages/contracts/src/contracts.ts";
 import { createSuperuser } from "../../apps/server/src/modules/auth/index.ts";
 import {
@@ -34,7 +35,7 @@ function del(cookie: string, path: string, origin: string | null): Request {
   });
 }
 
-Deno.test("installation status, browser session list, revoke, and revoke-others hold their documented shape", async () => {
+test("installation status, browser session list, revoke, and revoke-others hold their documented shape", async () => {
   const fixture = await openAuthFixture();
   const suffix = crypto.randomUUID();
   const email = `contract-session-${suffix}@example.test`;
@@ -120,7 +121,7 @@ Deno.test("installation status, browser session list, revoke, and revoke-others 
   }
 });
 
-Deno.test("browserSessions.revoke OpenAPI path declares id as a path parameter", () => {
+test("browserSessions.revoke OpenAPI path declares id as a path parameter", () => {
   const generated = generateContracts();
   const openapi = generated.openapi as {
     paths: Record<string, unknown>;
@@ -136,7 +137,7 @@ Deno.test("browserSessions.revoke OpenAPI path declares id as a path parameter",
   assertEquals(idParameter?.in, "path");
 });
 
-Deno.test("GET /v1/installation/status returns its boolean body even with an unparseable session cookie", async () => {
+test("GET /v1/installation/status returns its boolean body even with an unparseable session cookie", async () => {
   const fixture = await openAuthFixture();
   try {
     const response = await fixture.app.fetch(
@@ -154,7 +155,7 @@ Deno.test("GET /v1/installation/status returns its boolean body even with an unp
   }
 });
 
-Deno.test("GET /v1/invitations/{invitationId} previews only a pending, unexpired invitation and hides every other state as one not-found", async () => {
+test("GET /v1/invitations/{invitationId} previews only a pending, unexpired invitation and hides every other state as one not-found", async () => {
   const fixture = await openAuthFixture();
   const suffix = crypto.randomUUID();
   const email = `contract-preview-${suffix}@example.test`;

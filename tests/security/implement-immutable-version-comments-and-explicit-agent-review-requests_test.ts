@@ -1,15 +1,16 @@
+import { test } from "node:test";
 import {
   verifyCommentModeration,
   verifyDeletedAnchorReads,
 } from "./artifact-comment-moderation.ts";
-import { assertEquals } from "@std/assert";
+import { assertEquals } from "../helpers/assert.ts";
 import { contractSchemas } from "../../packages/contracts/src/contracts.ts";
 import {
   commentFixture,
   readCommentPage,
 } from "../helpers/artifact-comments.ts";
 
-Deno.test("comments never enqueue turns; deleted and foreign references cannot enter new context", async () => {
+test("comments never enqueue turns; deleted and foreign references cannot enter new context", async () => {
   const f = await commentFixture();
   try {
     const root = await f.create("private root");
@@ -89,7 +90,7 @@ Deno.test("comments never enqueue turns; deleted and foreign references cannot e
   }
 });
 
-Deno.test("another tenant's real comments cannot be listed, changed or captured", async () => {
+test("another tenant's real comments cannot be listed, changed or captured", async () => {
   const local = await commentFixture();
   const foreign = await commentFixture();
   try {
@@ -132,7 +133,7 @@ Deno.test("another tenant's real comments cannot be listed, changed or captured"
   }
 });
 
-Deno.test("nonauthors cannot edit bodies and revoked membership cannot capture feedback", async () => {
+test("nonauthors cannot edit bodies and revoked membership cannot capture feedback", async () => {
   const owner = await commentFixture();
   const member = await commentFixture();
   try {
@@ -178,11 +179,11 @@ Deno.test("nonauthors cannot edit bodies and revoked membership cannot capture f
   }
 });
 
-Deno.test(
+test(
   "Admin moderation preserves authorship and deletion ownership",
   verifyCommentModeration,
 );
-Deno.test(
+test(
   "deleted anchors redact quotes in original and mapped reads",
   verifyDeletedAnchorReads,
 );

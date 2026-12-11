@@ -2,7 +2,8 @@
 // that every git command the server issues maps onto a launcher operation,
 // that the launcher runs it, and that nothing else gets through: no `-c`, no
 // alias, no upload-pack, no other transport, no environment.
-import { assert, assertEquals, assertThrows } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals, assertThrows } from "../helpers/assert.ts";
 import { serveGitRepositories } from "../helpers/git-http-server.ts";
 import { serveRefusingGit } from "../helpers/git-refusing-server.ts";
 import {
@@ -118,7 +119,7 @@ async function bareRepository() {
   };
 }
 
-Deno.test("a refused ref and an unreachable server both fail the fetch, and only the refusal names the ref", async () => {
+test("a refused ref and an unreachable server both fail the fetch, and only the refusal names the ref", async () => {
   const refusing = serveRefusingGit();
   const repo = await bareRepository();
   try {
@@ -172,7 +173,7 @@ async function objectFiles(gitDirectory: string) {
   return names.sort();
 }
 
-Deno.test("a snapshot fetch keeps a blob of exactly 1 MiB and leaves out one byte more", async () => {
+test("a snapshot fetch keeps a blob of exactly 1 MiB and leaves out one byte more", async () => {
   const root = await makeTempDir({ prefix: "bakery-git-blob-limit-" });
   const served = serveGitRepositories(`${root}/served`, null);
   try {
@@ -214,7 +215,7 @@ Deno.test("a snapshot fetch keeps a blob of exactly 1 MiB and leaves out one byt
   }
 });
 
-Deno.test("a snapshot fetch leaves its objects in place: git does not repack them in the background", async () => {
+test("a snapshot fetch leaves its objects in place: git does not repack them in the background", async () => {
   const root = await makeTempDir({ prefix: "bakery-git-maintenance-" });
   const served = serveGitRepositories(`${root}/served`, null);
   try {
@@ -247,7 +248,7 @@ Deno.test("a snapshot fetch leaves its objects in place: git does not repack the
   }
 });
 
-Deno.test("a remote written as a bracketed address reaches git with its pin", async () => {
+test("a remote written as a bracketed address reaches git with its pin", async () => {
   const repo = await bareRepository();
   try {
     const pinned = await launchForErrors([
@@ -264,7 +265,7 @@ Deno.test("a remote written as a bracketed address reaches git with its pin", as
   }
 });
 
-Deno.test("every git command the server issues maps onto a launcher operation", () => {
+test("every git command the server issues maps onto a launcher operation", () => {
   const dir = "/srv/r.git";
   const oid = "a".repeat(40);
   const cases: [string[], string[]][] = [
@@ -435,7 +436,7 @@ Deno.test("every git command the server issues maps onto a launcher operation", 
   }
 });
 
-Deno.test("the git launcher runs the server's reads against a real repository", async () => {
+test("the git launcher runs the server's reads against a real repository", async () => {
   const repo = await bareRepository();
   try {
     assertEquals(await launch(["is-bare", repo.dir]), {
@@ -475,7 +476,7 @@ Deno.test("the git launcher runs the server's reads against a real repository", 
   }
 });
 
-Deno.test("the git launcher refuses every argument list it does not define", async () => {
+test("the git launcher refuses every argument list it does not define", async () => {
   const repo = await bareRepository();
   try {
     const { dir, blob } = repo;
@@ -814,7 +815,7 @@ Deno.test("the git launcher refuses every argument list it does not define", asy
   }
 });
 
-Deno.test("neither the caller's environment nor the repository's config can run a command", async () => {
+test("neither the caller's environment nor the repository's config can run a command", async () => {
   const repo = await bareRepository();
   try {
     const marker = `${repo.root}/ran`;
@@ -843,7 +844,7 @@ Deno.test("neither the caller's environment nor the repository's config can run 
   }
 });
 
-Deno.test("the git launcher is an executable file with no caller-chosen command", async () => {
+test("the git launcher is an executable file with no caller-chosen command", async () => {
   const source = await readFile(SERVER_GIT_LAUNCHER, "utf8");
   assert(((await stat(SERVER_GIT_LAUNCHER)).mode! & 0o111) !== 0);
   const launcher = await import(new URL(`file://${SERVER_GIT_LAUNCHER}`).href);

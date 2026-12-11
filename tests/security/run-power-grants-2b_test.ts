@@ -1,4 +1,5 @@
-import { assertEquals, assertNotEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals, assertNotEquals } from "../helpers/assert.ts";
 import { cleanupAuthFixture } from "../helpers/auth.ts";
 import { openSocketFixture } from "../helpers/events-socket.ts";
 import { withPgTransaction } from "../../apps/server/src/platform/database.ts";
@@ -70,7 +71,7 @@ async function open() {
   };
 }
 
-Deno.test("a take-over power reaches exactly its one step and its session", async () => {
+test("a take-over power reaches exactly its one step and its session", async () => {
   const o = await open();
   try {
     const note = (cookie: string, runId: string, step: string) =>
@@ -111,7 +112,7 @@ Deno.test("a take-over power reaches exactly its one step and its session", asyn
   }
 });
 
-Deno.test("a take-over power is not a review or approve power", async () => {
+test("a take-over power is not a review or approve power", async () => {
   const o = await open();
   try {
     assertEquals(
@@ -132,7 +133,7 @@ Deno.test("a take-over power is not a review or approve power", async () => {
   }
 });
 
-Deno.test("a review power comments on exactly its one artifact version", async () => {
+test("a review power comments on exactly its one artifact version", async () => {
   const o = await open();
   try {
     const comment = (cookie: string, version: string) =>
@@ -167,7 +168,7 @@ Deno.test("a review power comments on exactly its one artifact version", async (
   }
 });
 
-Deno.test("an observer reads only the granted session's own messages, never the task's whole conversation", async () => {
+test("an observer reads only the granted session's own messages, never the task's whole conversation", async () => {
   const o = await open();
   const developer = await addMember(o.fixture, "Dev", "developer");
   try {
@@ -256,7 +257,7 @@ Deno.test("an observer reads only the granted session's own messages, never the 
   }
 });
 
-Deno.test("one member's review or take-over ends the whole group's ask and its powers", async () => {
+test("one member's review or take-over ends the whole group's ask and its powers", async () => {
   const o = await open();
   try {
     const groupId = crypto.randomUUID();
@@ -331,7 +332,7 @@ Deno.test("one member's review or take-over ends the whole group's ask and its p
   }
 });
 
-Deno.test("a Viewer asked to take over can read the session it may steer", async () => {
+test("a Viewer asked to take over can read the session it may steer", async () => {
   const o = await open();
   const viewer = await addMember(o.fixture, "Viewer", "viewer");
   try {
@@ -351,7 +352,7 @@ Deno.test("a Viewer asked to take over can read the session it may steer", async
   }
 });
 
-Deno.test("an observer's feed shows the steers sent to that session", async () => {
+test("an observer's feed shows the steers sent to that session", async () => {
   const o = await open();
   try {
     assertEquals(

@@ -1,4 +1,5 @@
-import { assert, assertEquals, assertNotEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals, assertNotEquals } from "../helpers/assert.ts";
 import { installProblemErrorReporter } from "../../packages/contracts/src/http.ts";
 import {
   sanitizeSentryError,
@@ -12,7 +13,7 @@ import {
   previewSessionCookie,
 } from "../../apps/server/src/modules/knowledge/previews/shared.ts";
 
-Deno.test("another tenant can neither mint, close nor open a preview", async () => {
+test("another tenant can neither mint, close nor open a preview", async () => {
   const fixture = await previewFixture();
   try {
     const owned = await fixture.open();
@@ -48,7 +49,7 @@ Deno.test("another tenant can neither mint, close nor open a preview", async () 
   }
 });
 
-Deno.test("only the grantor or an administrator closes a preview", async () => {
+test("only the grantor or an administrator closes a preview", async () => {
   const fixture = await previewFixture();
   const developer = await fixture.addDeveloper();
   try {
@@ -106,7 +107,7 @@ Deno.test("only the grantor or an administrator closes a preview", async () => {
   }
 });
 
-Deno.test("the preview host sends one exact header set and no CORS or cookie", async () => {
+test("the preview host sends one exact header set and no CORS or cookie", async () => {
   const fixture = await previewFixture();
   try {
     const opened = await fixture.open();
@@ -139,7 +140,7 @@ Deno.test("the preview host sends one exact header set and no CORS or cookie", a
   }
 });
 
-Deno.test("the preview origin is never a trusted or CORS origin of the app", async () => {
+test("the preview origin is never a trusted or CORS origin of the app", async () => {
   const fixture = await previewFixture();
   try {
     const trusted = fixture.config.auth!.trustedOrigins;
@@ -167,7 +168,7 @@ Deno.test("the preview origin is never a trusted or CORS origin of the app", asy
   }
 });
 
-Deno.test("a session maps only to stored version bytes and offers no SSRF surface", async () => {
+test("a session maps only to stored version bytes and offers no SSRF surface", async () => {
   const fixture = await previewFixture();
   try {
     const opened = await fixture.open();
@@ -204,7 +205,7 @@ Deno.test("a session maps only to stored version bytes and offers no SSRF surfac
   }
 });
 
-Deno.test("grants and session cookies never reach logs, reports or monitoring", async () => {
+test("grants and session cookies never reach logs, reports or monitoring", async () => {
   const fixture = await previewFixture();
   const captured: string[] = [];
   const originals = {
@@ -284,7 +285,7 @@ Deno.test("grants and session cookies never reach logs, reports or monitoring", 
   }
 });
 
-Deno.test("monitoring keeps no cookies, headers or request bodies", () => {
+test("monitoring keeps no cookies, headers or request bodies", () => {
   const options = sentryPrivacyOptions("server", {
     enabled: true,
     environment: "test",
@@ -296,7 +297,7 @@ Deno.test("monitoring keeps no cookies, headers or request bodies", () => {
   assertEquals(options.dataCollection.urlQueryParams, false);
 });
 
-Deno.test("the session cookie is HttpOnly, host only and bound to its own view path", () => {
+test("the session cookie is HttpOnly, host only and bound to its own view path", () => {
   const id = crypto.randomUUID();
   for (
     const origin of ["https://preview.bakery.example", "http://localhost:8789"]
@@ -310,7 +311,7 @@ Deno.test("the session cookie is HttpOnly, host only and bound to its own view p
   }
 });
 
-Deno.test("the exchange refuses a post that did not come from the app page", async () => {
+test("the exchange refuses a post that did not come from the app page", async () => {
   const fixture = await previewFixture();
   try {
     const planted = async (headers: Record<string, string>) => {

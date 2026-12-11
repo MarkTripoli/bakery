@@ -1,4 +1,10 @@
-import { assert, assertEquals, assertFalse, assertThrows } from "@std/assert";
+import { test } from "node:test";
+import {
+  assert,
+  assertEquals,
+  assertFalse,
+  assertThrows,
+} from "../helpers/assert.ts";
 import {
   contractSchemas,
   workerActionOutputSchema,
@@ -22,7 +28,7 @@ import { registerLoopSecurityCases } from "../helpers/review-repair/loop-securit
 // the finalizer and the application role.
 registerLoopSecurityCases();
 
-Deno.test("a review report carries findings and counts only: approvals and pass claims are rejected", () => {
+test("a review report carries findings and counts only: approvals and pass claims are rejected", () => {
   const schema = workerActionOutputSchema("review.independent");
   const honest = reviewOutput([finding({ severity: "blocker" })]);
   assert(schema.safeParse(honest).success);
@@ -48,7 +54,7 @@ Deno.test("a review report carries findings and counts only: approvals and pass 
   }
 });
 
-Deno.test("a repair input carries check run ids and outcomes: output text and pass claims are rejected", () => {
+test("a repair input carries check run ids and outcomes: output text and pass claims are rejected", () => {
   const schema = contractSchemas.RepairInput;
   const honest = repairInput({ failedChecks: [failedCheck()] });
   assert(schema.safeParse(honest).success);
@@ -81,7 +87,7 @@ Deno.test("a repair input carries check run ids and outcomes: output text and pa
   }
 });
 
-Deno.test("review.independent runs only under a policy that allows the review_evidence effect", () => {
+test("review.independent runs only under a policy that allows the review_evidence effect", () => {
   const profile = (allowedEffects: readonly string[]) =>
     ({
       config: { fixedPolicy: { allowedEffects } },

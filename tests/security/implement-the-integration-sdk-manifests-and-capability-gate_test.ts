@@ -1,9 +1,10 @@
+import { test } from "node:test";
 import {
   assert,
   assertEquals,
   assertInstanceOf,
   assertRejects,
-} from "@std/assert";
+} from "../helpers/assert.ts";
 import { z } from "zod";
 import { defineAction, defineIntegration } from "@bakery/integration-sdk";
 import { StandardError } from "../../packages/contracts/src/http.ts";
@@ -226,7 +227,7 @@ async function denied(
   assertEquals(port.loads <= 1, true);
 }
 
-Deno.test("authorize: baseline succeeds and returns a frozen binding", async () => {
+test("authorize: baseline succeeds and returns a frozen binding", async () => {
   const port = portOf(() => snapshotFor());
   const bound = await authorizeInvocation(registry, port, ENVELOPE, input());
   assertEquals(port.loads, 1);
@@ -238,7 +239,7 @@ Deno.test("authorize: baseline succeeds and returns a frozen binding", async () 
   assertEquals(bound.manifestDigest, DIGEST);
 });
 
-Deno.test("authorize 404: foreign org, connection, resource and kind", async () => {
+test("authorize 404: foreign org, connection, resource and kind", async () => {
   await denied("RESOURCE_NOT_FOUND", () => null);
   await denied("RESOURCE_NOT_FOUND", () => snapshotFor({ org: "other-org" }));
   const otherConnection = snapshotFor();
@@ -261,7 +262,7 @@ Deno.test("authorize 404: foreign org, connection, resource and kind", async () 
   );
 });
 
-Deno.test("authorize 404: unknown provider, unknown action, undeclared version", async () => {
+test("authorize 404: unknown provider, unknown action, undeclared version", async () => {
   await denied(
     "RESOURCE_NOT_FOUND",
     () => snapshotFor({ providerId: "nope.nope" }),
@@ -278,7 +279,7 @@ Deno.test("authorize 404: unknown provider, unknown action, undeclared version",
   );
 });
 
-Deno.test("authorize 403: inactive actor, missing invoke permission with exact grant", async () => {
+test("authorize 403: inactive actor, missing invoke permission with exact grant", async () => {
   await denied(
     "AUTH_FORBIDDEN",
     () => snapshotFor({ actor: { active: false } }),
@@ -289,7 +290,7 @@ Deno.test("authorize 403: inactive actor, missing invoke permission with exact g
   );
 });
 
-Deno.test("authorize 409: connection, install, digest and resource state", async () => {
+test("authorize 409: connection, install, digest and resource state", async () => {
   const cases: [string, Overrides, string][] = [
     [
       "disabled connection",
@@ -349,7 +350,7 @@ Deno.test("authorize 409: connection, install, digest and resource state", async
   }
 });
 
-Deno.test("authorize 403: missing, revoked, expired and foreign grants", async () => {
+test("authorize 403: missing, revoked, expired and foreign grants", async () => {
   await denied("AUTH_FORBIDDEN", () => snapshotFor({ grants: [] }));
   await denied(
     "AUTH_FORBIDDEN",
@@ -393,7 +394,7 @@ Deno.test("authorize 403: missing, revoked, expired and foreign grants", async (
   );
 });
 
-Deno.test("authorize: malformed grants never match", async () => {
+test("authorize: malformed grants never match", async () => {
   const malformed: Partial<IntegrationGrantRecord>[] = [
     { capability: "*" },
     { capability: "github.*" },
@@ -423,7 +424,7 @@ Deno.test("authorize: malformed grants never match", async () => {
   }
 });
 
-Deno.test("authorize 412: grant for another version of the same action", async () => {
+test("authorize 412: grant for another version of the same action", async () => {
   const base = githubIntegration.manifest;
   const v1 = githubIntegration.handlers[`${ACTION}@1`]!;
   const v2 = defineAction({ ...v1, version: 2 } as never);
@@ -444,7 +445,7 @@ Deno.test("authorize 412: grant for another version of the same action", async (
   await authorizeInvocation(twoVersions, port, ENVELOPE, input());
 });
 
-Deno.test("authorize: a role-subject grant matches only the snapshot role key", async () => {
+test("authorize: a role-subject grant matches only the snapshot role key", async () => {
   const roleGrant = outbound({
     subjectType: "organization_role",
     subjectPrincipalId: undefined,
@@ -466,7 +467,7 @@ Deno.test("authorize: a role-subject grant matches only the snapshot role key", 
   }
 });
 
-Deno.test("authorize: automation grants need the automation definition", async () => {
+test("authorize: automation grants need the automation definition", async () => {
   const automation = outbound({
     subjectType: "automation",
     subjectPrincipalId: undefined,
@@ -489,7 +490,7 @@ Deno.test("authorize: automation grants need the automation definition", async (
   );
 });
 
-Deno.test("authorize 422: bad, extra, oversize and structurally invalid input", async () => {
+test("authorize 422: bad, extra, oversize and structurally invalid input", async () => {
   await denied("UNPROCESSABLE", () => snapshotFor(), input({ arguments: {} }));
   await denied(
     "UNPROCESSABLE",
@@ -521,7 +522,7 @@ Deno.test("authorize 422: bad, extra, oversize and structurally invalid input", 
   assertEquals(bad.code, "UNPROCESSABLE");
 });
 
-Deno.test("authorize: reloads the snapshot on every call and honors revocation", async () => {
+test("authorize: reloads the snapshot on every call and honors revocation", async () => {
   let grants = [outbound()];
   const port = portOf(() => snapshotFor({ grants }));
   await authorizeInvocation(registry, port, ENVELOPE, input());
@@ -573,7 +574,7 @@ const withBakery = (over: Overrides = {}): AuthoritySnapshot =>
     ...over,
   });
 
-Deno.test("bakery.call: allowed with scope, target grant and permission; reloads per call", async () => {
+test("bakery.call: allowed with scope, target grant and permission; reloads per call", async () => {
   const { ctx, port, s } = await scoped({ snapshot: () => withBakery() });
   const before = port.loads;
   assertEquals(await ctx.bakery.call("tasks.get", { id: "t1" }), {
@@ -589,7 +590,7 @@ Deno.test("bakery.call: allowed with scope, target grant and permission; reloads
   assertEquals(port.loads, before + 2);
 });
 
-Deno.test("bakery.call: a repository-bound grant matches only the record it names", async () => {
+test("bakery.call: a repository-bound grant matches only the record it names", async () => {
   // qa-qa's #640 Low at its cause. A grant's `repositoryId` names a Bakery
   // repository record and the gate matches it against the record the snapshot
   // names, so a snapshot naming a different record must refuse: otherwise an
@@ -625,7 +626,7 @@ Deno.test("bakery.call: a repository-bound grant matches only the record it name
   assertEquals(unnamed.calls, 0);
 });
 
-Deno.test("bakery.call: grant revoked between calls denies the second call", async () => {
+test("bakery.call: grant revoked between calls denies the second call", async () => {
   let live = true;
   const state = {
     snapshot: () =>
@@ -649,7 +650,7 @@ Deno.test("bakery.call: grant revoked between calls denies the second call", asy
   assertEquals(s.bakery.calls.length, 1);
 });
 
-Deno.test("bakery.call: revoked invocation grant, disabled connection and drift deny", async () => {
+test("bakery.call: revoked invocation grant, disabled connection and drift deny", async () => {
   let mode: "ok" | "revoked" | "disabled" | "drift" = "ok";
   const state = {
     snapshot: () => {
@@ -683,7 +684,7 @@ Deno.test("bakery.call: revoked invocation grant, disabled connection and drift 
   assertEquals(s.bakery.calls.length, 1);
 });
 
-Deno.test("bakery.call: cross-target grant is denied", async () => {
+test("bakery.call: cross-target grant is denied", async () => {
   const { ctx, s } = await scoped({
     snapshot: () =>
       withBakery({
@@ -718,7 +719,7 @@ Deno.test("bakery.call: cross-target grant is denied", async () => {
   assertEquals(app.s.bakery.calls.length, 0);
 });
 
-Deno.test("bakery.call: app target matches only an app-bound resource", async () => {
+test("bakery.call: app target matches only an app-bound resource", async () => {
   const { ctx, s } = await scoped({
     snapshot: () =>
       withBakery({
@@ -741,7 +742,7 @@ Deno.test("bakery.call: app target matches only an app-bound resource", async ()
   });
 });
 
-Deno.test("bakery.call: integrationConnections.invoke is denied even with scope and grant", async () => {
+test("bakery.call: integrationConnections.invoke is denied even with scope and grant", async () => {
   const { ctx, s } = await scoped({
     snapshot: () =>
       withBakery({
@@ -756,7 +757,7 @@ Deno.test("bakery.call: integrationConnections.invoke is denied even with scope 
   assertEquals(s.bakery.calls.length, 0);
 });
 
-Deno.test("bakery.call: scope, permission and operation gates", async () => {
+test("bakery.call: scope, permission and operation gates", async () => {
   const noPermission = await scoped({
     snapshot: () =>
       withBakery({ actor: { permissions: ["integrationConnection:invoke"] } }),
@@ -786,7 +787,7 @@ Deno.test("bakery.call: scope, permission and operation gates", async () => {
   }
 });
 
-Deno.test("bakery.call: default port denies even when everything else allows", async () => {
+test("bakery.call: default port denies even when everything else allows", async () => {
   const { reg, digest } = bakeryRegistry(["tasks:read"]);
   const port = portOf(() => ({
     ...withBakery({ approved: ["tasks:read"] }),
@@ -805,7 +806,7 @@ Deno.test("bakery.call: default port denies even when everything else allows", a
   assertEquals(error.code, "AUTH_FORBIDDEN");
 });
 
-Deno.test("bakery.call: bakery.github declares no scopes so every operation is denied", async () => {
+test("bakery.call: bakery.github declares no scopes so every operation is denied", async () => {
   const s = spies();
   const port = portOf(() =>
     snapshotFor({
@@ -844,7 +845,7 @@ Deno.test("bakery.call: bakery.github declares no scopes so every operation is d
   assertEquals(s.bakery.calls.length, 0);
 });
 
-Deno.test("context: exactly the fixed keys, no credential or installation accessor", async () => {
+test("context: exactly the fixed keys, no credential or installation accessor", async () => {
   const s = spies();
   const port = portOf(() => snapshotFor());
   const b = await authorizeInvocation(registry, port, ENVELOPE, input());
@@ -902,7 +903,7 @@ Deno.test("context: exactly the fixed keys, no credential or installation access
   assertEquals(b.resource.binding.installationId, 987654);
 });
 
-Deno.test("context: provider.request is limited to the action's declared requests", async () => {
+test("context: provider.request is limited to the action's declared requests", async () => {
   const s = spies();
   const port = portOf(() => snapshotFor());
   const b = await authorizeInvocation(registry, port, ENVELOPE, input());
@@ -934,7 +935,7 @@ Deno.test("context: provider.request is limited to the action's declared request
   assertEquals(s.provider.calls.length, 1);
 });
 
-Deno.test("reconciliation context: read-only provider, no bakery, frozen input", async () => {
+test("reconciliation context: read-only provider, no bakery, frozen input", async () => {
   const s = spies();
   const port = portOf(() => snapshotFor());
   const b = await authorizeInvocation(registry, port, ENVELOPE, input());
@@ -984,7 +985,7 @@ Deno.test("reconciliation context: read-only provider, no bakery, frozen input",
   );
 });
 
-Deno.test("default provider port denies and sends nothing", async () => {
+test("default provider port denies and sends nothing", async () => {
   const port = portOf(() => snapshotFor());
   const b = await authorizeInvocation(registry, port, ENVELOPE, input());
   const ctx = createActionContext(b, { registry, snapshots: port });
@@ -1145,7 +1146,7 @@ function untouched(w: World) {
   assertEquals(w.credentials.calls.length, 0);
 }
 
-Deno.test("broker: request goes to the template URL with fixed headers and the bearer only", async () => {
+test("broker: request goes to the template URL with fixed headers and the bearer only", async () => {
   const w = await world();
   const ctx = createActionContext(w.bound, w.deps);
   assertEquals(
@@ -1187,7 +1188,7 @@ Deno.test("broker: request goes to the template URL with fixed headers and the b
   });
 });
 
-Deno.test("broker: every request reloads the snapshot", async () => {
+test("broker: every request reloads the snapshot", async () => {
   const w = await world();
   const before = w.port.loads;
   await w.broker.request(w.bound, COMMENT_REF, { issue_number: 7, body: "a" });
@@ -1195,7 +1196,7 @@ Deno.test("broker: every request reloads the snapshot", async () => {
   assertEquals(w.port.loads, before + 2);
 });
 
-Deno.test("broker: grant revoked after discovery denies the next request before any credential", async () => {
+test("broker: grant revoked after discovery denies the next request before any credential", async () => {
   let grants = [outbound()];
   const state = { snapshot: () => snapshotFor({ grants }) };
   const w = await world({ state });
@@ -1209,7 +1210,7 @@ Deno.test("broker: grant revoked after discovery denies the next request before 
   untouched(w);
 });
 
-Deno.test("broker: disabled connection and lost provider permission deny before any credential", async () => {
+test("broker: disabled connection and lost provider permission deny before any credential", async () => {
   let mode: "ok" | "disabled" | "noperm" = "ok";
   const state = {
     snapshot: () =>
@@ -1232,7 +1233,7 @@ Deno.test("broker: disabled connection and lost provider permission deny before 
   }
 });
 
-Deno.test("broker: path escapes in the host binding are rejected before fetch", async () => {
+test("broker: path escapes in the host binding are rejected before fetch", async () => {
   const bad = [
     "..",
     ".",
@@ -1266,7 +1267,7 @@ Deno.test("broker: path escapes in the host binding are rejected before fetch", 
   }
 });
 
-Deno.test("broker: missing or mistyped binding value is a 409 with no fetch", async () => {
+test("broker: missing or mistyped binding value is a 409 with no fetch", async () => {
   for (
     const binding of [
       {
@@ -1291,7 +1292,7 @@ Deno.test("broker: missing or mistyped binding value is a 409 with no fetch", as
   }
 });
 
-Deno.test("broker: numeric overflow and non-integers never reach the path", async () => {
+test("broker: numeric overflow and non-integers never reach the path", async () => {
   const w = await world();
   for (
     const issue_number of [
@@ -1314,7 +1315,7 @@ Deno.test("broker: numeric overflow and non-integers never reach the path", asyn
   untouched(w);
 });
 
-Deno.test("broker: input naming host-bound or transport fields is rejected", async () => {
+test("broker: input naming host-bound or transport fields is rejected", async () => {
   const w = await world();
   for (
     const key of [
@@ -1348,7 +1349,7 @@ Deno.test("broker: input naming host-bound or transport fields is rejected", asy
   untouched(w);
 });
 
-Deno.test("broker: string path input is segment-checked and query is allowlisted and encoded", async () => {
+test("broker: string path input is segment-checked and query is allowlisted and encoded", async () => {
   const w = await world({
     probe: true,
     respond: () => Response.json({ ok: true }),
@@ -1398,7 +1399,7 @@ Deno.test("broker: string path input is segment-checked and query is allowlisted
   );
 });
 
-Deno.test("broker: request references must be exact declared objects", async () => {
+test("broker: request references must be exact declared objects", async () => {
   const w = await world();
   const bad: unknown[] = [
     "https://evil.example/steal",
@@ -1439,7 +1440,7 @@ Deno.test("broker: request references must be exact declared objects", async () 
   untouched(w);
 });
 
-Deno.test("broker: the reconcile context cannot send the POST template", async () => {
+test("broker: the reconcile context cannot send the POST template", async () => {
   const w = await world({
     respond: () => Response.json([]),
   });
@@ -1478,7 +1479,7 @@ Deno.test("broker: the reconcile context cannot send the POST template", async (
   );
 });
 
-Deno.test("broker: redirects are never followed", async () => {
+test("broker: redirects are never followed", async () => {
   const redirected = await world({
     respond: () =>
       Object.defineProperty(Response.json(COMMENT_OK), "redirected", {
@@ -1528,7 +1529,7 @@ Deno.test("broker: redirects are never followed", async () => {
   );
 });
 
-Deno.test("broker: oversize responses are rejected, streamed or declared", async () => {
+test("broker: oversize responses are rejected, streamed or declared", async () => {
   const big = '{"id":1,"body":"' + "a".repeat(600_000) + '","user":null}';
   const cases: (() => Response)[] = [
     () => new Response(big),
@@ -1551,7 +1552,7 @@ Deno.test("broker: oversize responses are rejected, streamed or declared", async
   }
 });
 
-Deno.test("broker: an oversize reconcile page never yields confirmed", async () => {
+test("broker: an oversize reconcile page never yields confirmed", async () => {
   const w = await world({
     respond: () => new Response("[" + "0,".repeat(5_000_000) + "0]"),
   });
@@ -1565,7 +1566,7 @@ Deno.test("broker: an oversize reconcile page never yields confirmed", async () 
   assert(!("value" in outcome));
 });
 
-Deno.test("broker: responses are parsed with the template schema", async () => {
+test("broker: responses are parsed with the template schema", async () => {
   for (const body of ["not json", '{"id":"x"}', "[]", ""]) {
     const w = await world({ respond: () => new Response(body) });
     assertEquals(
@@ -1586,7 +1587,7 @@ Deno.test("broker: responses are parsed with the template schema", async () => {
   );
 });
 
-Deno.test("broker: a canary credential never appears in errors, results or the context", async () => {
+test("broker: a canary credential never appears in errors, results or the context", async () => {
   const variants = [
     CANARY,
     encodeURIComponent(CANARY),
@@ -1636,7 +1637,7 @@ Deno.test("broker: a canary credential never appears in errors, results or the c
   assert(!failure.message.includes(CANARY));
 });
 
-Deno.test("broker: an empty credential fails closed without a fetch", async () => {
+test("broker: an empty credential fails closed without a fetch", async () => {
   const w = await world();
   const broker = createBroker({
     registry: w.reg,
@@ -1651,7 +1652,7 @@ Deno.test("broker: an empty credential fails closed without a fetch", async () =
   assertEquals(w.fetcher.calls.length, 0);
 });
 
-Deno.test("broker: a slow provider is aborted by the deadline", async () => {
+test("broker: a slow provider is aborted by the deadline", async () => {
   const w = await world();
   const broker = createBroker({
     registry: w.reg,
@@ -1681,7 +1682,7 @@ const profile = (origin: string, over: Partial<HostAuthProfile> = {}) =>
     ...over,
   }) as HostAuthProfile;
 
-Deno.test("profiles: production assertions reject http, userinfo, path, query and hash", () => {
+test("profiles: production assertions reject http, userinfo, path, query and hash", () => {
   assertHostProfile(HOST_AUTH_PROFILES["github-app"]!);
   for (
     const origin of [
@@ -1708,7 +1709,7 @@ Deno.test("profiles: production assertions reject http, userinfo, path, query an
   assertEquals(createBroker.length, 1);
 });
 
-Deno.test("profiles: only the testing factory accepts a bare loopback http origin", async () => {
+test("profiles: only the testing factory accepts a bare loopback http origin", async () => {
   const w = await world();
   const deps = {
     registry: w.reg,
@@ -1748,7 +1749,7 @@ Deno.test("profiles: only the testing factory accepts a bare loopback http origi
   }
 });
 
-Deno.test("profiles: a manifest naming a test profile id fails activation", () => {
+test("profiles: a manifest naming a test profile id fails activation", () => {
   let failed = false;
   try {
     activateDeployedIntegrations([
@@ -1785,7 +1786,7 @@ const FORBIDDEN_CALLS = [
   /\bDeno\.readTextFile\b/,
 ];
 
-Deno.test("static scan: integration gate and SDK have no dynamic code, env or file access", () => {
+test("static scan: integration gate and SDK have no dynamic code, env or file access", () => {
   const catalog = "apps/server/src/modules/catalog";
   const gate = sourceFiles(catalog).filter((p) => /\/integration-/.test(p));
   const sdk = sourceFiles("packages/integration-sdk");
@@ -1803,7 +1804,7 @@ Deno.test("static scan: integration gate and SDK have no dynamic code, env or fi
   }
 });
 
-Deno.test("static scan: no production code imports the broker testing module", () => {
+test("static scan: no production code imports the broker testing module", () => {
   const importers = sourceFiles("apps/server/src").filter((path) =>
     readFileSync(path, "utf8").includes("integration-gate-broker-testing")
   );
@@ -1816,7 +1817,7 @@ Deno.test("static scan: no production code imports the broker testing module", (
   }
 });
 
-Deno.test("bakery.call: resource with both ids dispatches only the matched grant's target", async () => {
+test("bakery.call: resource with both ids dispatches only the matched grant's target", async () => {
   const { ctx, s } = await scoped({
     snapshot: () =>
       withBakery({
@@ -1836,7 +1837,7 @@ Deno.test("bakery.call: resource with both ids dispatches only the matched grant
   });
 });
 
-Deno.test("authorize: a principal grant never matches an automation actor with the same id", async () => {
+test("authorize: a principal grant never matches an automation actor with the same id", async () => {
   const error = await assertRejects(
     () =>
       authorizeInvocation(
@@ -1857,7 +1858,7 @@ Deno.test("authorize: a principal grant never matches an automation actor with t
   assertEquals(error.code, "AUTH_FORBIDDEN");
 });
 
-Deno.test("broker: install or manifest drift on the bound invocation denies before any credential", async () => {
+test("broker: install or manifest drift on the bound invocation denies before any credential", async () => {
   const w = await world();
   for (
     const bound of [
@@ -1879,7 +1880,7 @@ Deno.test("broker: install or manifest drift on the bound invocation denies befo
   untouched(w);
 });
 
-Deno.test("broker: the caller's abort signal cancels the provider fetch", async () => {
+test("broker: the caller's abort signal cancels the provider fetch", async () => {
   const w = await world();
   const controller = new AbortController();
   controller.abort();
@@ -1895,7 +1896,7 @@ Deno.test("broker: the caller's abort signal cancels the provider fetch", async 
   assert(error instanceof StandardError);
 });
 
-Deno.test("broker: a credential with control or non-ASCII characters fails closed without leaking", async () => {
+test("broker: a credential with control or non-ASCII characters fails closed without leaking", async () => {
   const secret = "ghs_SECRETCANARY";
   for (
     const bad of [
@@ -1925,7 +1926,7 @@ Deno.test("broker: a credential with control or non-ASCII characters fails close
   }
 });
 
-Deno.test("authorize: a grant with an unparseable expiry never authorizes", async () => {
+test("authorize: a grant with an unparseable expiry never authorizes", async () => {
   for (const expiresAt of ["garbage", "", "NaN"]) {
     await denied(
       "AUTH_FORBIDDEN",
@@ -1934,7 +1935,7 @@ Deno.test("authorize: a grant with an unparseable expiry never authorizes", asyn
   }
 });
 
-Deno.test("authorize: an organization_role grant never matches an automation actor", async () => {
+test("authorize: an organization_role grant never matches an automation actor", async () => {
   const roleGrant = outbound({
     subjectType: "organization_role",
     subjectPrincipalId: undefined,
@@ -1954,7 +1955,7 @@ Deno.test("authorize: an organization_role grant never matches an automation act
   );
 });
 
-Deno.test("bakery.call: a read-effect action cannot reach mutating Bakery operations", async () => {
+test("bakery.call: a read-effect action cannot reach mutating Bakery operations", async () => {
   const base = probeIntegration.manifest;
   const reg = activateDeployedIntegrations([
     defineIntegration(

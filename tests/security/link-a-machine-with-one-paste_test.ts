@@ -3,7 +3,8 @@
 // capability escalation at registration, brute force against the rate
 // limits, a wrong device secret, and an unsupported system that must not use
 // the code up.
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import { authTestOrigin } from "../helpers/auth.ts";
 import type { DesktopFixture } from "../helpers/desktop-sign-in.ts";
 import {
@@ -154,7 +155,7 @@ const CODEX_AND_CLAUDE = [
   "tool-gateway",
 ];
 
-Deno.test("a link code cannot register a second machine after the first", () =>
+test("a link code cannot register a second machine after the first", () =>
   withWorkerFixture(async (fixture) => {
     await clearLinkRateLimits(fixture);
     const { linkCode } = await enrollForLink(fixture);
@@ -183,7 +184,7 @@ Deno.test("a link code cannot register a second machine after the first", () =>
     assertEquals(JSON.stringify(body).includes("organization"), false);
   }));
 
-Deno.test("an approved request hands out no code once its machine registered", () =>
+test("an approved request hands out no code once its machine registered", () =>
   withWorkerFixture(async (fixture) => {
     await clearLinkRateLimits(fixture);
     const request = await createRequest(fixture);
@@ -217,7 +218,7 @@ Deno.test("an approved request hands out no code once its machine registered", (
     assertEquals(reuse.status, 409);
   }));
 
-Deno.test("an expired link code says expired and registers nothing", () =>
+test("an expired link code says expired and registers nothing", () =>
   withWorkerFixture(async (fixture) => {
     await clearLinkRateLimits(fixture);
     const { enrollmentId, linkCode } = await enrollForLink(fixture);
@@ -236,7 +237,7 @@ Deno.test("an expired link code says expired and registers nothing", () =>
     assertEquals(registered.status, 404);
   }));
 
-Deno.test("another organization's Admin cannot see or decide a request this one decided", () =>
+test("another organization's Admin cannot see or decide a request this one decided", () =>
   withWorkerFixture(async (fixture) => {
     await clearLinkRateLimits(fixture);
     const other = await createWorkerScope(
@@ -278,7 +279,7 @@ Deno.test("another organization's Admin cannot see or decide a request this one 
     assertEquals(enrollments.rows[0]!.count, 0);
   }));
 
-Deno.test("registration cannot raise the slots or capabilities a link code binds", () =>
+test("registration cannot raise the slots or capabilities a link code binds", () =>
   withWorkerFixture(async (fixture) => {
     await clearLinkRateLimits(fixture);
     const { enrollmentId, linkCode } = await enrollForLink(fixture, {
@@ -309,7 +310,7 @@ Deno.test("registration cannot raise the slots or capabilities a link code binds
     assertEquals(row.rows[0]!.consumed, false);
   }));
 
-Deno.test("a machine linked without naming an agent registers every agent it runs", () =>
+test("a machine linked without naming an agent registers every agent it runs", () =>
   withWorkerFixture(async (fixture) => {
     await clearLinkRateLimits(fixture);
     const { linkCode } = await enrollForLink(fixture, {
@@ -334,7 +335,7 @@ Deno.test("a machine linked without naming an agent registers every agent it run
     assertEquals(registered.status, 200, await registered.clone().text());
   }));
 
-Deno.test("a machine that runs no Claude Code cannot claim the tool gateway", () =>
+test("a machine that runs no Claude Code cannot claim the tool gateway", () =>
   withWorkerFixture(async (fixture) => {
     await clearLinkRateLimits(fixture);
     const { linkCode } = await enrollForLink(fixture, {
@@ -353,7 +354,7 @@ Deno.test("a machine that runs no Claude Code cannot claim the tool gateway", ()
     assertEquals(refused.status, 422);
   }));
 
-Deno.test("a machine linked with Codex claims with Claude Code once it is installed", () =>
+test("a machine linked with Codex claims with Claude Code once it is installed", () =>
   withWorkerFixture(async (fixture) => {
     await clearLinkRateLimits(fixture);
     const { linkCode } = await enrollForLink(fixture, {
@@ -393,7 +394,7 @@ Deno.test("a machine linked with Codex claims with Claude Code once it is instal
     assertEquals((await problem(gatewayWithoutClaude)).code, "AUTH_FORBIDDEN");
   }));
 
-Deno.test("a repaired machine claims with every agent it registers", () =>
+test("a repaired machine claims with every agent it registers", () =>
   withWorkerFixture(async (fixture) => {
     await clearLinkRateLimits(fixture);
     const { linkCode } = await enrollForLink(fixture, {
@@ -442,7 +443,7 @@ Deno.test("a repaired machine claims with every agent it registers", () =>
     assertEquals((await problem(outsideTheHost)).code, "AUTH_FORBIDDEN");
   }));
 
-Deno.test("guessing codes hits RATE_LIMITED", () =>
+test("guessing codes hits RATE_LIMITED", () =>
   withWorkerFixture(async (fixture) => {
     await clearLinkRateLimits(fixture);
     // One code tried over and over: the per-code limit.
@@ -486,7 +487,7 @@ Deno.test("guessing codes hits RATE_LIMITED", () =>
     assertEquals(lookup, 429);
   }));
 
-Deno.test("a poll with the wrong device secret learns nothing", () =>
+test("a poll with the wrong device secret learns nothing", () =>
   withWorkerFixture(async (fixture) => {
     await clearLinkRateLimits(fixture);
     const mine = await createRequest(fixture);
@@ -514,7 +515,7 @@ Deno.test("a poll with the wrong device secret learns nothing", () =>
     assertEquals(right.state, "approved");
   }));
 
-Deno.test("an unsupported system does not use the code up", () =>
+test("an unsupported system does not use the code up", () =>
   withWorkerFixture(async (fixture) => {
     await clearLinkRateLimits(fixture);
     const { enrollmentId, linkCode } = await enrollForLink(fixture);
@@ -557,7 +558,7 @@ Deno.test("an unsupported system does not use the code up", () =>
     fixture.workerHostIds.push((await supported.json()).workerHostId);
   }));
 
-Deno.test("a Linux x86_64 machine is supported: inspection says so and it registers", () =>
+test("a Linux x86_64 machine is supported: inspection says so and it registers", () =>
   withWorkerFixture(async (fixture) => {
     await clearLinkRateLimits(fixture);
     const { linkCode } = await enrollForLink(fixture);
@@ -609,7 +610,7 @@ function decline(fixture: Fixture, requestId: string) {
   );
 }
 
-Deno.test("Admins deciding one request at once make exactly one decision", () =>
+test("Admins deciding one request at once make exactly one decision", () =>
   withWorkerFixture(async (fixture) => {
     await clearLinkRateLimits(fixture);
     const request = await createRequest(fixture);
@@ -642,7 +643,7 @@ Deno.test("Admins deciding one request at once make exactly one decision", () =>
     );
   }));
 
-Deno.test("an expired request cannot be approved, declined or polled for a code", () =>
+test("an expired request cannot be approved, declined or polled for a code", () =>
   withWorkerFixture(async (fixture) => {
     await clearLinkRateLimits(fixture);
     const request = await createRequest(fixture);
@@ -668,7 +669,7 @@ Deno.test("an expired request cannot be approved, declined or polled for a code"
     assertEquals(await enrollmentCount(fixture), before);
   }));
 
-Deno.test("registration guesses at one code are limited per code", () =>
+test("registration guesses at one code are limited per code", () =>
   withWorkerFixture(async (fixture) => {
     await clearLinkRateLimits(fixture);
     const statuses: number[] = [];
@@ -691,7 +692,7 @@ Deno.test("registration guesses at one code are limited per code", () =>
     assertEquals(other.status, 404);
   }));
 
-Deno.test("a link request names only a system Bakery knows", () =>
+test("a link request names only a system Bakery knows", () =>
   withWorkerFixture(async (fixture) => {
     for (
       const os of [
@@ -716,7 +717,7 @@ Deno.test("a link request names only a system Bakery knows", () =>
     assertEquals(mac.status, 201);
   }));
 
-Deno.test("a machine name with control characters is refused at approve and enroll", () =>
+test("a machine name with control characters is refused at approve and enroll", () =>
   withWorkerFixture(async (fixture) => {
     await clearLinkRateLimits(fixture);
     const request = await createRequest(fixture);
@@ -778,7 +779,7 @@ const CONTROL_TEXT = [
   "\ufeff",
 ];
 
-Deno.test("a machine cannot put control characters in front of an Admin", () =>
+test("a machine cannot put control characters in front of an Admin", () =>
   withWorkerFixture(async (fixture) => {
     const requestRows = async () =>
       (await fixture.pgDatabase.query<{ n: number }>(

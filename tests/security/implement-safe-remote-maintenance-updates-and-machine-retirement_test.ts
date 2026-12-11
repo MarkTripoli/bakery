@@ -1,7 +1,8 @@
 // Remote maintenance security suite (issue #25, slice A): another
 // organization's Admin cannot see, request or cancel maintenance on a machine
 // it does not own, and learns nothing about it.
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import {
   createWorkerScope,
   problemCode,
@@ -19,7 +20,7 @@ import {
   setFixtureRole,
 } from "../helpers/worker-maintenance.ts";
 
-Deno.test("another organization's Admin gets 404 on every maintenance route", () =>
+test("another organization's Admin gets 404 on every maintenance route", () =>
   withWorkerFixture(async (fixture) => {
     const worker = await registeredWorker(fixture, { name: "issue25-sec" });
     const hostId = worker.registration.workerHostId;
@@ -75,7 +76,7 @@ Deno.test("another organization's Admin gets 404 on every maintenance route", ()
     assertEquals(rows.rows.map((row) => row.phase), ["queued"]);
   }));
 
-Deno.test("an operation ID is only visible under its own machine", () =>
+test("an operation ID is only visible under its own machine", () =>
   withWorkerFixture(async (fixture) => {
     const first = await registeredWorker(fixture, { name: "issue25-sec-a" });
     const second = await registeredWorker(fixture, { name: "issue25-sec-b" });
@@ -99,7 +100,7 @@ Deno.test("an operation ID is only visible under its own machine", () =>
     await malformed.body?.cancel();
   }));
 
-Deno.test("another organization's Admin cannot archive or see a retired machine", () =>
+test("another organization's Admin cannot archive or see a retired machine", () =>
   withWorkerFixture(async (fixture) => {
     const worker = await registeredWorker(fixture, { name: "issue25-sec-c" });
     const hostId = worker.registration.workerHostId;
@@ -134,7 +135,7 @@ Deno.test("another organization's Admin cannot archive or see a retired machine"
     assertEquals(row.rows[0]?.archived_at, null);
   }));
 
-Deno.test("a Developer cannot archive a revoked machine", () =>
+test("a Developer cannot archive a revoked machine", () =>
   withWorkerFixture(async (fixture) => {
     const worker = await registeredWorker(fixture, { name: "issue25-sec-dev" });
     const hostId = worker.registration.workerHostId;

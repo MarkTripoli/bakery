@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import {
   BROKER_MAX_REMEMBERED_REQUESTS,
   BROKER_MAX_REQUEST_BYTES,
@@ -80,7 +81,7 @@ function setup(
   };
 }
 
-Deno.test("a token the broker did not sign is refused, and nothing runs", async () => {
+test("a token the broker did not sign is refused, and nothing runs", async () => {
   const t = setup();
   const other = crypto.getRandomValues(new Uint8Array(32));
   const { token } = await mintBrokerToken(other, {
@@ -101,7 +102,7 @@ Deno.test("a token the broker did not sign is refused, and nothing runs", async 
   assertEquals(t.ran, []);
 });
 
-Deno.test("an edited token (a different install in the claims) is refused", async () => {
+test("an edited token (a different install in the claims) is refused", async () => {
   const t = setup();
   const { token } = await t.mint();
   const [body, mac] = token.split(".") as [string, string];
@@ -124,7 +125,7 @@ Deno.test("an edited token (a different install in the claims) is refused", asyn
   assertEquals(t.ran, []);
 });
 
-Deno.test("a token for one install cannot act for another, whatever the caller says", async () => {
+test("a token for one install cannot act for another, whatever the caller says", async () => {
   const t = setup();
   const { token } = await t.mint("install-1");
   const outcome = await t.broker.call({
@@ -136,7 +137,7 @@ Deno.test("a token for one install cannot act for another, whatever the caller s
   assertEquals(t.ran, []);
 });
 
-Deno.test("an expired token is refused, and a token cannot outlive the cap", async () => {
+test("an expired token is refused, and a token cannot outlive the cap", async () => {
   const t = setup();
   const { token } = await t.mint(INSTALL, 1_000);
   t.advance(1_000);
@@ -154,7 +155,7 @@ Deno.test("an expired token is refused, and a token cannot outlive the cap", asy
   assertEquals(t.ran, []);
 });
 
-Deno.test("a replayed or reused sequence number is refused", async () => {
+test("a replayed or reused sequence number is refused", async () => {
   const t = setup();
   const { token } = await t.mint();
   const call = (sequence: number) =>
@@ -170,7 +171,7 @@ Deno.test("a replayed or reused sequence number is refused", async () => {
   assertEquals(t.ran.length, 2);
 });
 
-Deno.test("a repeated request id returns the recorded result and runs the effect once", async () => {
+test("a repeated request id returns the recorded result and runs the effect once", async () => {
   const t = setup();
   const { token } = await t.mint();
   const requestId = "req-1";
@@ -198,7 +199,7 @@ Deno.test("a repeated request id returns the recorded result and runs the effect
   );
 });
 
-Deno.test("a request over the size cap, or not the typed shape, is refused unread", async () => {
+test("a request over the size cap, or not the typed shape, is refused unread", async () => {
   const t = setup();
   const { token } = await t.mint();
   const huge = t.body({ args: { key: "x".repeat(BROKER_MAX_REQUEST_BYTES) } });
@@ -229,7 +230,7 @@ Deno.test("a request over the size cap, or not the typed shape, is refused unrea
   assertEquals(t.ran, []);
 });
 
-Deno.test("an operation the install is not granted, or the host does not offer, is refused", async () => {
+test("an operation the install is not granted, or the host does not offer, is refused", async () => {
   const t = setup();
   const { token } = await t.mint();
   assertEquals(
@@ -259,7 +260,7 @@ Deno.test("an operation the install is not granted, or the host does not offer, 
   assertEquals(t.ran.concat(granted.ran), []);
 });
 
-Deno.test("turning the plugin off, removing a grant or uninstalling stops the very next call", async () => {
+test("turning the plugin off, removing a grant or uninstalling stops the very next call", async () => {
   let authority: InstallAuthority | null = {
     status: "enabled",
     grants: ["state.read"],
@@ -284,7 +285,7 @@ Deno.test("turning the plugin off, removing a grant or uninstalling stops the ve
   assertEquals(t.ran, ["a"]);
 });
 
-Deno.test("a revoked install cannot replay a recorded request either", async () => {
+test("a revoked install cannot replay a recorded request either", async () => {
   let authority: InstallAuthority = {
     status: "enabled",
     grants: ["state.read"],
@@ -308,7 +309,7 @@ Deno.test("a revoked install cannot replay a recorded request either", async () 
   );
 });
 
-Deno.test("a flood is cut off at the rate limit and recovers after the window", async () => {
+test("a flood is cut off at the rate limit and recovers after the window", async () => {
   const t = setup();
   const { token } = await t.mint(INSTALL, BROKER_TOKEN_MAX_TTL_MS);
   let accepted = 0;
@@ -333,7 +334,7 @@ Deno.test("a flood is cut off at the rate limit and recovers after the window", 
   );
 });
 
-Deno.test("the broker remembers a bounded number of request ids per token", async () => {
+test("the broker remembers a bounded number of request ids per token", async () => {
   const t = setup();
   const { token } = await t.mint(INSTALL, BROKER_TOKEN_MAX_TTL_MS);
   const total = BROKER_MAX_REMEMBERED_REQUESTS + 5;
@@ -365,7 +366,7 @@ function twoGranted() {
   }));
 }
 
-Deno.test("a request id cannot be reused for another operation, even when both are granted", async () => {
+test("a request id cannot be reused for another operation, even when both are granted", async () => {
   const t = twoGranted();
   const { token } = await t.mint();
   const requestId = "req-bound";
@@ -388,7 +389,7 @@ Deno.test("a request id cannot be reused for another operation, even when both a
   assertEquals(t.ran, ["a"]);
 });
 
-Deno.test("one request id runs its effect once even while the first call is still running", async () => {
+test("one request id runs its effect once even while the first call is still running", async () => {
   let runs = 0;
   let release!: () => void;
   const gate = new Promise<void>((resolve) => (release = resolve));
@@ -448,7 +449,7 @@ Deno.test("one request id runs its effect once even while the first call is stil
   assertEquals(runs, 1);
 });
 
-Deno.test("an operation that throws gives the caller a typed denial and no raw error, and is not re-run", async () => {
+test("an operation that throws gives the caller a typed denial and no raw error, and is not re-run", async () => {
   let runs = 0;
   const broker = createPluginBroker({
     key: KEY,
@@ -496,7 +497,7 @@ Deno.test("an operation that throws gives the caller a typed denial and no raw e
   assertEquals(runs, 2);
 });
 
-Deno.test("a token from before a restart is refused, so a spent request cannot replay", async () => {
+test("a token from before a restart is refused, so a spent request cannot replay", async () => {
   let runs = 0;
   const build = (epoch: string) =>
     createPluginBroker({
@@ -542,7 +543,7 @@ Deno.test("a token from before a restart is refused, so a spent request cannot r
   assertEquals(runs, 1);
 });
 
-Deno.test("a lease renewal keeps an attempt's replay and sequence state past the first expiry", async () => {
+test("a lease renewal keeps an attempt's replay and sequence state past the first expiry", async () => {
   let clock = 1_000_000;
   let ran = 0;
   const broker = createPluginBroker({
@@ -633,7 +634,7 @@ Deno.test("a lease renewal keeps an attempt's replay and sequence state past the
   assertEquals(ran, 6);
 });
 
-Deno.test("state of an attempt that went quiet past its expiry is released when another attempt calls", async () => {
+test("state of an attempt that went quiet past its expiry is released when another attempt calls", async () => {
   let clock = 1_000_000;
   let ran = 0;
   const broker = createPluginBroker({

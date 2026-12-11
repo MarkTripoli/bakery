@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import { catalogs, englishCatalog } from "../../packages/i18n/src/index.ts";
 import { AuthProblemCode } from "../../packages/contracts/src/http.ts";
 import { buildBetterAuthOptions } from "../../apps/server/src/modules/auth/adapters/better-auth.ts";
@@ -19,7 +20,7 @@ import {
 } from "../helpers/auth.ts";
 
 // 1. A web request cannot claim the CLI exception.
-Deno.test("a web request cannot claim the CLI signups exception", async () => {
+test("a web request cannot claim the CLI signups exception", async () => {
   const logs: string[] = [];
   const persistence: AuthPersistence = {
     hasLiveInvitation: () => {
@@ -100,7 +101,7 @@ Deno.test("a web request cannot claim the CLI signups exception", async () => {
 
 // 2. An invited sign-up under a non-default locale ends up scoped to
 //    exactly the role and organization it was invited into.
-Deno.test("invited sign-up accepted under a non-default locale yields exactly the invited role and one organization", async () => {
+test("invited sign-up accepted under a non-default locale yields exactly the invited role and one organization", async () => {
   const fixture = await openAuthFixture({
     installationPolicy: {
       registrationMode: "invitation",
@@ -228,7 +229,7 @@ Deno.test("invited sign-up accepted under a non-default locale yields exactly th
 });
 
 // 3. Locale input cannot change identity or authority.
-Deno.test("hostile Accept-Language input cannot change identity or bypass authorization", async () => {
+test("hostile Accept-Language input cannot change identity or bypass authorization", async () => {
   const fixture = await openAuthFixture();
   const suffix = crypto.randomUUID();
   const adminEmail = `locale-admin-${suffix}@example.test`;
@@ -314,7 +315,7 @@ Deno.test("hostile Accept-Language input cannot change identity or bypass author
 });
 
 // 4. Accept-Language is never logged.
-Deno.test("Accept-Language header value is never logged", async () => {
+test("Accept-Language header value is never logged", async () => {
   const providerLogs: string[] = [];
   const consoleLogs: unknown[][] = [];
   const originalConsoleError = console.error;
@@ -369,7 +370,7 @@ Deno.test("Accept-Language header value is never logged", async () => {
 });
 
 // 5. The non-disclosing invitation-lookup 404 is localized.
-Deno.test("the invitation-lookup 404 stays localized and discloses nothing about invitation existence", async () => {
+test("the invitation-lookup 404 stays localized and discloses nothing about invitation existence", async () => {
   const fixture = await openAuthFixture();
   const suffix = crypto.randomUUID();
   const adminEmail = `invitation-lookup-admin-${suffix}@example.test`;

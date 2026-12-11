@@ -1,4 +1,5 @@
-import { assert, assertEquals, assertNotEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals, assertNotEquals } from "../helpers/assert.ts";
 import {
   authRequest,
   call,
@@ -225,7 +226,7 @@ async function assertNotFoundLikeForeign(
   assertEquals(a.status, b.status);
 }
 
-Deno.test("a guest bound on a repository acts on that repository's tasks only", async () => {
+test("a guest bound on a repository acts on that repository's tasks only", async () => {
   const f = await openInstallationFixture();
   try {
     const w = await buildWorld(f);
@@ -343,7 +344,7 @@ Deno.test("a guest bound on a repository acts on that repository's tasks only", 
   }
 });
 
-Deno.test("a developer binding on an application covers its repositories, tasks and runs, and nothing else", async () => {
+test("a developer binding on an application covers its repositories, tasks and runs, and nothing else", async () => {
   const f = await openInstallationFixture();
   try {
     const w = await buildWorld(f);
@@ -424,7 +425,7 @@ Deno.test("a developer binding on an application covers its repositories, tasks 
   }
 });
 
-Deno.test("a binding adds to an organization role and never lowers it", async () => {
+test("a binding adds to an organization role and never lowers it", async () => {
   const f = await openInstallationFixture();
   try {
     const w = await buildWorld(f);
@@ -463,7 +464,7 @@ Deno.test("a binding adds to an organization role and never lowers it", async ()
   }
 });
 
-Deno.test("a token of a bound service account sees only the bound resource", async () => {
+test("a token of a bound service account sees only the bound resource", async () => {
   const f = await openInstallationFixture();
   try {
     const w = await buildWorld(f);
@@ -493,7 +494,7 @@ Deno.test("a token of a bound service account sees only the bound resource", asy
   }
 });
 
-Deno.test("bindings are access-management mutations: bearer tokens get SESSION_REQUIRED", async () => {
+test("bindings are access-management mutations: bearer tokens get SESSION_REQUIRED", async () => {
   const f = await openInstallationFixture();
   try {
     const w = await buildWorld(f);
@@ -525,7 +526,7 @@ Deno.test("bindings are access-management mutations: bearer tokens get SESSION_R
   }
 });
 
-Deno.test("creating a binding is validated and anti-escalation capped", async () => {
+test("creating a binding is validated and anti-escalation capped", async () => {
   const f = await openInstallationFixture();
   try {
     const w = await buildWorld(f);
@@ -565,7 +566,7 @@ Deno.test("creating a binding is validated and anti-escalation capped", async ()
   }
 });
 
-Deno.test("removing a member removes their bindings", async () => {
+test("removing a member removes their bindings", async () => {
   const f = await openInstallationFixture();
   try {
     const w = await buildWorld(f);
@@ -595,7 +596,7 @@ Deno.test("removing a member removes their bindings", async () => {
   }
 });
 
-Deno.test("the last organization admin cannot be demoted, removed or deactivated, with or without bindings", async () => {
+test("the last organization admin cannot be demoted, removed or deactivated, with or without bindings", async () => {
   const f = await openInstallationFixture();
   try {
     const w = await buildWorld(f);
@@ -687,7 +688,7 @@ async function insertRun(f: InstallationFixture, taskId: string) {
   return runId;
 }
 
-Deno.test("a run is reached through its task's binding and no other", async () => {
+test("a run is reached through its task's binding and no other", async () => {
   const f = await openInstallationFixture();
   try {
     const w = await buildWorld(f);
@@ -768,7 +769,7 @@ async function joinAs(f: InstallationFixture, role: string) {
   return { email, cookie, principalId: principal.rows[0].id };
 }
 
-Deno.test("an invited guest lands with no access, then reaches only what a binding gives them", async () => {
+test("an invited guest lands with no access, then reaches only what a binding gives them", async () => {
   const f = await openInstallationFixture();
   const extra: string[] = [];
   try {
@@ -812,7 +813,7 @@ Deno.test("an invited guest lands with no access, then reaches only what a bindi
   }
 });
 
-Deno.test("task reads follow the repository binding", async () => {
+test("task reads follow the repository binding", async () => {
   const f = await openInstallationFixture();
   try {
     const w = await buildWorld(f);
@@ -969,7 +970,7 @@ async function seedSessionAndStream(
   ];
 }
 
-Deno.test("a task's session and output reads follow the repository binding", async () => {
+test("a task's session and output reads follow the repository binding", async () => {
   const f = await openInstallationFixture();
   try {
     const w = await buildWorld(f);

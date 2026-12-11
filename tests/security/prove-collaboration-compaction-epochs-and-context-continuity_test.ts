@@ -1,7 +1,8 @@
 // #38 B12.07: security proofs for collaboration compaction, epochs and context
 // continuity (AC3: revoked access reuses no private state; exhausted budgets do
 // not loop). Through the mounted API and a real database.
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import { sha256Hex } from "../../apps/server/src/platform/canonical-json.ts";
 import {
   cleanupDraftFixture,
@@ -130,7 +131,7 @@ async function cleanup(fixture: DraftFixture): Promise<void> {
   }
 }
 
-Deno.test("a revoked token or a read-only token reuses no draft state and records nothing", async () => {
+test("a revoked token or a read-only token reuses no draft state and records nothing", async () => {
   const fixture = await openDraftFixture("alpha target omega");
   try {
     const draft = await openDraft(fixture);
@@ -181,7 +182,7 @@ Deno.test("a revoked token or a read-only token reuses no draft state and record
   }
 });
 
-Deno.test("another organization can neither roll over nor propose on a draft", async () => {
+test("another organization can neither roll over nor propose on a draft", async () => {
   const fixture = await openDraftFixture("alpha target omega");
   try {
     const draft = await openDraft(fixture);
@@ -212,7 +213,7 @@ Deno.test("another organization can neither roll over nor propose on a draft", a
   }
 });
 
-Deno.test("an epoch at its cap is refused every time without looping, and its rows do not change", async () => {
+test("an epoch at its cap is refused every time without looping, and its rows do not change", async () => {
   const fixture = await openDraftFixture("alpha target omega");
   try {
     const draft = await openDraft(fixture);

@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import { processAutomationRoute } from "../../apps/server/src/modules/workflows/automations/event-intake.ts";
 import { secondOrganization } from "../helpers/github-app-registration.ts";
 import {
@@ -28,7 +29,7 @@ const issues = {
   filter: {},
 };
 
-Deno.test("another organization's automation, bound to the same repository id and listening for the same event, earns no route and never fires", () =>
+test("another organization's automation, bound to the same repository id and listening for the same event, earns no route and never fires", () =>
   withFixture(async (f) => {
     const r = await enabledReceiver(f);
     const task = await seedTaskAndRepository(f, r.resource);
@@ -97,7 +98,7 @@ Deno.test("another organization's automation, bound to the same repository id an
     assert(foreign.definitionId !== mine.definitionId);
   }));
 
-Deno.test("a route another organization holds for the same event names no firing of ours", () =>
+test("a route another organization holds for the same event names no firing of ours", () =>
   withFixture(async (f) => {
     const r = await enabledReceiver(f);
     const task = await seedTaskAndRepository(f, r.resource);

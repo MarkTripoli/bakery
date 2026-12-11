@@ -1,4 +1,5 @@
-import { assert, assertEquals, assertNotEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals, assertNotEquals } from "../assert.ts";
 import { StandardError } from "../../../packages/contracts/src/http.ts";
 import {
   expireAndSupersedeAttempt,
@@ -353,9 +354,9 @@ async function assertRefused(entry: Case): Promise<void> {
 
 function registerRefusals(title: string, cases: readonly Case[]): void {
   // One database per group keeps the lane short; each case seeds its own job.
-  Deno.test(title, async (test) => {
+  test(title, async (test) => {
     for (const entry of cases) {
-      await test.step(entry.name, () => assertRefused(entry));
+      await test.test(entry.name, () => assertRefused(entry));
     }
   });
 }
@@ -382,7 +383,7 @@ export function registerFinalizerSecurityCases(): void {
     POLICY_CASES,
   );
 
-  Deno.test("a replayed checkRunId or a repeated (job, fence, check) cannot record", async () => {
+  test("a replayed checkRunId or a repeated (job, fence, check) cannot record", async () => {
     await withCheckFixture(async (fixture) => {
       const accepted = await seedCheckScenario(fixture);
       const first = await accepted.honest();
@@ -435,7 +436,7 @@ export function registerFinalizerSecurityCases(): void {
     });
   });
 
-  Deno.test("a result from a superseded fence cannot record", async () => {
+  test("a result from a superseded fence cannot record", async () => {
     await withCheckFixture(async (fixture) => {
       const scenario = await seedCheckScenario(fixture);
       const { report } = await scenario.honest();
@@ -452,7 +453,7 @@ export function registerFinalizerSecurityCases(): void {
     });
   });
 
-  Deno.test("a harness.implement result cannot create check rows, whatever it claims", async () => {
+  test("a harness.implement result cannot create check rows, whatever it claims", async () => {
     await withCheckFixture(async (fixture) => {
       const scenario = await seedCheckScenario(fixture);
       const { report } = await scenario.honest();
@@ -509,7 +510,7 @@ export function registerFinalizerSecurityCases(): void {
     });
   });
 
-  Deno.test("a result may cite only check rows of its own run, not those of another run of the same task or of another task", async () => {
+  test("a result may cite only check rows of its own run, not those of another run of the same task or of another task", async () => {
     await withCheckFixture(async (fixture) => {
       const { worker, job, assignment, harness } = await leasedHarnessJob(
         fixture,
@@ -580,7 +581,7 @@ export function registerFinalizerSecurityCases(): void {
     });
   });
 
-  Deno.test("a refused report leaves one denied audit entry naming the comparison, no row and the same job state, and the job can still finish", async () => {
+  test("a refused report leaves one denied audit entry naming the comparison, no row and the same job state, and the job can still finish", async () => {
     await withCheckFixture(async (fixture) => {
       const scenario = await seedCheckScenario(fixture);
       const { report } = await scenario.honest({ unit: "fail" });

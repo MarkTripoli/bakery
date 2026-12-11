@@ -2,7 +2,8 @@
 // capability through the readiness gate; AC3 — auth replay and cross-binding
 // completion are rejected, protected challenge delivery is no-store and
 // credential material is never echoed.
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import { authTestOrigin, cleanupAuthFixture } from "../helpers/auth.ts";
 import { addMember } from "../helpers/run-requests.ts";
 import {
@@ -135,7 +136,7 @@ async function claimRaw(
   return response;
 }
 
-Deno.test("a failed capability check blocks only that capability", () =>
+test("a failed capability check blocks only that capability", () =>
   withWorkerFixture(async (fixture) => {
     const failing = await registeredWorker(fixture, {
       name: "issue59-sec-capability",
@@ -179,7 +180,7 @@ Deno.test("a failed capability check blocks only that capability", () =>
     assertEquals(assignment.attemptId.length > 0, true);
   }));
 
-Deno.test("a failed non-capability isolation check blocks every capability", () =>
+test("a failed non-capability isolation check blocks every capability", () =>
   withWorkerFixture(async (fixture) => {
     const worker = await registeredWorker(fixture, {
       name: "issue59-sec-global",
@@ -203,7 +204,7 @@ Deno.test("a failed non-capability isolation check blocks every capability", () 
     assertEquals(claim.status, 204);
   }));
 
-Deno.test("protected challenges are delivered once, no-store, without secrets", () =>
+test("protected challenges are delivered once, no-store, without secrets", () =>
   withWorkerFixture(async (fixture) => {
     const worker = await registeredWorker(fixture, {
       name: "issue59-sec-challenge",
@@ -248,7 +249,7 @@ Deno.test("protected challenges are delivered once, no-store, without secrets", 
     assert(typeof nonce === "string" && nonce.length > 0);
   }));
 
-Deno.test("cross-binding completion is rejected and attempts cannot be replayed across workers", () =>
+test("cross-binding completion is rejected and attempts cannot be replayed across workers", () =>
   withWorkerFixture(async (fixture) => {
     const worker = await registeredWorker(fixture, {
       name: "issue59-sec-cross",
@@ -457,7 +458,7 @@ async function withSecondAdmin(
   }
 }
 
-Deno.test("an account's sign-in can be started only by the person who owns it", () =>
+test("an account's sign-in can be started only by the person who owns it", () =>
   withWorkerFixture((fixture) =>
     withSecondAdmin(fixture, async (other) => {
       const { worker, hostId, binding } = await signInReadyWorker(
@@ -497,7 +498,7 @@ Deno.test("an account's sign-in can be started only by the person who owns it", 
     })
   ));
 
-Deno.test("a sign-in that reports another person's account does not take it over", () =>
+test("a sign-in that reports another person's account does not take it over", () =>
   withWorkerFixture((fixture) =>
     withSecondAdmin(fixture, async (other) => {
       const mine = await signInReadyWorker(fixture, "issue1137-sec-mine");
@@ -635,7 +636,7 @@ async function patchBinding(
   );
 }
 
-Deno.test("a placement can be pointed only at an account its editor owns", () =>
+test("a placement can be pointed only at an account its editor owns", () =>
   withWorkerFixture((fixture) =>
     withSecondAdmin(fixture, async (other) => {
       const mine = await signInReadyWorker(
@@ -676,7 +677,7 @@ Deno.test("a placement can be pointed only at an account its editor owns", () =>
     })
   ));
 
-Deno.test("only the person who started a sign-in can read or cancel it", () =>
+test("only the person who started a sign-in can read or cancel it", () =>
   withWorkerFixture((fixture) =>
     withSecondAdmin(fixture, async (other) => {
       const mine = await signInReadyWorker(fixture, "issue1137-sec-pending");
@@ -719,7 +720,7 @@ Deno.test("only the person who started a sign-in can read or cancel it", () =>
     })
   ));
 
-Deno.test("a second sign-in waits for the open one and an expired one makes room", () =>
+test("a second sign-in waits for the open one and an expired one makes room", () =>
   withWorkerFixture(async (fixture) => {
     const mine = await signInReadyWorker(fixture, "issue1137-sec-second");
     await createAttempt(fixture, mine.hostId, mine.binding.id);
@@ -748,7 +749,7 @@ Deno.test("a second sign-in waits for the open one and an expired one makes room
     assertEquals(states.rows.map((row) => row.state), ["expired", "pending"]);
   }));
 
-Deno.test("my sign-in ends another person's open one on a placement with no owner, and theirs stays hidden", () =>
+test("my sign-in ends another person's open one on a placement with no owner, and theirs stays hidden", () =>
   withWorkerFixture((fixture) =>
     withSecondAdmin(fixture, async (other) => {
       const mine = await signInReadyWorker(fixture, "issue1137-sec-supersede");
@@ -877,7 +878,7 @@ async function heartbeat(
   );
 }
 
-Deno.test("re-pair rotation refuses non-revoked hosts and stale generations", () =>
+test("re-pair rotation refuses non-revoked hosts and stale generations", () =>
   withWorkerFixture(async (fixture) => {
     // (a) host no longer revoked when the re-pair enrollment is redeemed.
     const notRevoked = await registeredWorker(fixture, {
@@ -1005,7 +1006,7 @@ async function accountOwners(response: Response) {
   return page.items.map((item) => item.ownerPrincipalId);
 }
 
-Deno.test("a Developer adds, signs in and checks their own account", () =>
+test("a Developer adds, signs in and checks their own account", () =>
   withWorkerFixture((fixture) =>
     withDeveloper(fixture, async (developer) => {
       const admins = await signInReadyWorker(fixture, "issue1137-dev-admin");
@@ -1089,7 +1090,7 @@ Deno.test("a Developer adds, signs in and checks their own account", () =>
     })
   ));
 
-Deno.test("a Developer cannot sign in to another person's account or change the machine", () =>
+test("a Developer cannot sign in to another person's account or change the machine", () =>
   withWorkerFixture((fixture) =>
     withDeveloper(fixture, async (developer) => {
       const { worker, hostId, binding } = await signInReadyWorker(
@@ -1165,7 +1166,7 @@ Deno.test("a Developer cannot sign in to another person's account or change the 
     })
   ));
 
-Deno.test("an agent's sign-in state is a state word only: token-shaped or misplaced detection fields are refused and never stored", () =>
+test("an agent's sign-in state is a state word only: token-shaped or misplaced detection fields are refused and never stored", () =>
   withWorkerFixture(async (fixture) => {
     const worker = await registeredWorker(fixture, {
       name: "issue1136-sign-in-state-only",
@@ -1233,7 +1234,7 @@ Deno.test("an agent's sign-in state is a state word only: token-shaped or mispla
     assertEquals(stored.rows[0]?.rows, 0);
   }));
 
-Deno.test("a revoked or archived machine refuses a new sign-in", () =>
+test("a revoked or archived machine refuses a new sign-in", () =>
   withWorkerFixture((fixture) =>
     withDeveloper(fixture, async (developer) => {
       const { hostId, binding } = await signInReadyWorker(
@@ -1302,7 +1303,7 @@ async function readPlacements(
   );
 }
 
-Deno.test("a machine reads only its own placements, each named by its agent", () =>
+test("a machine reads only its own placements, each named by its agent", () =>
   withWorkerFixture(async (fixture) => {
     const mine = await signInReadyWorker(fixture, "issue1137-placements-mine");
     const theirs = await signInReadyWorker(
@@ -1321,7 +1322,7 @@ Deno.test("a machine reads only its own placements, each named by its agent", ()
     assert(!JSON.stringify(body).includes(theirs.binding.id));
   }));
 
-Deno.test("a placement reads signedOut after Sign out until someone asks to sign in again", () =>
+test("a placement reads signedOut after Sign out until someone asks to sign in again", () =>
   withWorkerFixture(async (fixture) => {
     const placement = await signedInPlacement(
       fixture,
@@ -1352,7 +1353,7 @@ Deno.test("a placement reads signedOut after Sign out until someone asks to sign
     assertEquals(await signedOutFlags(), [false]);
   }));
 
-Deno.test("the placement list refuses a request without a machine credential", () =>
+test("the placement list refuses a request without a machine credential", () =>
   withWorkerFixture(async (fixture) => {
     const read = await readPlacements(fixture, "not-a-worker-credential");
     assertEquals(read.status, 403, await read.clone().text());
@@ -1486,7 +1487,7 @@ async function signedInPlacement(
   return { ...ready, accountId };
 }
 
-Deno.test("an owner checks their own placement from the machine's sign-in report; nobody else can", () =>
+test("an owner checks their own placement from the machine's sign-in report; nobody else can", () =>
   withWorkerFixture((fixture) =>
     withDeveloper(fixture, async (developer) => {
       const mine = await signedInPlacement(
@@ -1556,7 +1557,7 @@ Deno.test("an owner checks their own placement from the machine's sign-in report
     })
   ));
 
-Deno.test("an owner signs out their own placement; an Admin may sign out anyone's, another member may not", () =>
+test("an owner signs out their own placement; an Admin may sign out anyone's, another member may not", () =>
   withWorkerFixture((fixture) =>
     withDeveloper(fixture, async (developer) => {
       const mine = await signedInPlacement(
@@ -1691,7 +1692,7 @@ Deno.test("an owner signs out their own placement; an Admin may sign out anyone'
     })
   ));
 
-Deno.test("an owner points their placement only at their own account, and the machine does not change", () =>
+test("an owner points their placement only at their own account, and the machine does not change", () =>
   withWorkerFixture((fixture) =>
     withDeveloper(fixture, async (developer) => {
       const mine = await signedInPlacement(
@@ -1800,7 +1801,7 @@ Deno.test("an owner points their placement only at their own account, and the ma
     })
   ));
 
-Deno.test("a revoked or archived machine refuses a check, a sign-out and an account choice", () =>
+test("a revoked or archived machine refuses a check, a sign-out and an account choice", () =>
   withWorkerFixture((fixture) =>
     withDeveloper(fixture, async (developer) => {
       const mine = await signedInPlacement(
@@ -1859,7 +1860,7 @@ Deno.test("a revoked or archived machine refuses a check, a sign-out and an acco
     })
   ));
 
-Deno.test("a second sign-out still ends a sign-in started after the first", () =>
+test("a second sign-out still ends a sign-in started after the first", () =>
   withWorkerFixture((fixture) =>
     withDeveloper(fixture, async (developer) => {
       const mine = await signedInPlacement(
@@ -1913,7 +1914,7 @@ Deno.test("a second sign-out still ends a sign-in started after the first", () =
     })
   ));
 
-Deno.test("choosing an account ends open sign-ins and drops the old account's sign-in state", () =>
+test("choosing an account ends open sign-ins and drops the old account's sign-in state", () =>
   withWorkerFixture((fixture) =>
     withDeveloper(fixture, async (developer) => {
       const first = await signedInPlacement(fixture, "issue1137-choose-first");
@@ -1985,7 +1986,7 @@ Deno.test("choosing an account ends open sign-ins and drops the old account's si
     })
   ));
 
-Deno.test("placement actions need an Idempotency-Key and replay it instead of acting twice", () =>
+test("placement actions need an Idempotency-Key and replay it instead of acting twice", () =>
   withWorkerFixture(async (fixture) => {
     const first = await signedInPlacement(fixture, "issue1137-idem-first");
     const second = await signedInPlacement(fixture, "issue1137-idem-second");
@@ -2044,7 +2045,7 @@ Deno.test("placement actions need an Idempotency-Key and replay it instead of ac
     );
   }));
 
-Deno.test("a sign-out survives choosing another account and back, and an old report does not undo it", () =>
+test("a sign-out survives choosing another account and back, and an old report does not undo it", () =>
   withWorkerFixture((fixture) =>
     withDeveloper(fixture, async (developer) => {
       const placement = await signedInPlacement(
@@ -2094,7 +2095,7 @@ Deno.test("a sign-out survives choosing another account and back, and an old rep
     })
   ));
 
-Deno.test("an account never signed in on this machine is not ready after a check", () =>
+test("an account never signed in on this machine is not ready after a check", () =>
   withWorkerFixture((fixture) =>
     withDeveloper(fixture, async (developer) => {
       const placement = await signedInPlacement(
@@ -2139,7 +2140,7 @@ Deno.test("an account never signed in on this machine is not ready after a check
     })
   ));
 
-Deno.test("after a sign-out or account choice, only a report observed after a new sign-in request makes the placement ready", () =>
+test("after a sign-out or account choice, only a report observed after a new sign-in request makes the placement ready", () =>
   withWorkerFixture((fixture) =>
     withDeveloper(fixture, async (developer) => {
       const placement = await signedInPlacement(
@@ -2208,7 +2209,7 @@ Deno.test("after a sign-out or account choice, only a report observed after a ne
     })
   ));
 
-Deno.test("a repeat sign-out still undoes a sign-in request made before it", () =>
+test("a repeat sign-out still undoes a sign-in request made before it", () =>
   withWorkerFixture((fixture) =>
     withDeveloper(fixture, async (developer) => {
       const placement = await signedInPlacement(
@@ -2247,7 +2248,7 @@ Deno.test("a repeat sign-out still undoes a sign-in request made before it", () 
     })
   ));
 
-Deno.test("a sign-in request the person cancels does not count as asked", () =>
+test("a sign-in request the person cancels does not count as asked", () =>
   withWorkerFixture((fixture) =>
     withDeveloper(fixture, async (developer) => {
       const placement = await signedInPlacement(
@@ -2297,7 +2298,7 @@ Deno.test("a sign-in request the person cancels does not count as asked", () =>
     })
   ));
 
-Deno.test("a check with no sign-in report from the machine changes nothing and announces nothing", () =>
+test("a check with no sign-in report from the machine changes nothing and announces nothing", () =>
   withWorkerFixture((fixture) =>
     withDeveloper(fixture, async (developer) => {
       const placement = await signedInPlacement(

@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import {
   admin,
   as,
@@ -16,7 +17,7 @@ import {
  * artifact, its task and its title. The state is judged per reader, so the
  * same memory read by an admin still names its source.
  */
-Deno.test("memory reads leak no source identity to a reader without artifact version read", async () => {
+test("memory reads leak no source identity to a reader without artifact version read", async () => {
   const seeded = await seed();
   try {
     const created = await promote(seeded, "guarded");

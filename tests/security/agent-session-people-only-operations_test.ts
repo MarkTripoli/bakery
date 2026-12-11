@@ -8,7 +8,8 @@
  * to the people's HTTP route as a bearer is not a credential there at all.
  */
 
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import {
   claimAssignment,
   withWorkerFixture,
@@ -111,7 +112,7 @@ async function count(fixture: Fixture, table: string): Promise<number> {
   return Number(found.rows[0]?.n ?? "0");
 }
 
-Deno.test("an agent session asking for secrets, consent, grants, restore or purge is refused by name", () =>
+test("an agent session asking for secrets, consent, grants, restore or purge is refused by name", () =>
   withWorkerFixture(async (fixture) => {
     const folder = await json(
       await asPerson(fixture, "POST", "/v1/storage/folders", {

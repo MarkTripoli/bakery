@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import {
   adminRequest,
   closeWorkerScope,
@@ -7,7 +8,7 @@ import {
 } from "../helpers/worker-execution.ts";
 import { withWorkerFixture } from "../helpers/worker-execution/scenarios.ts";
 
-Deno.test("F7.01 projections are permission bounded and organization scoped", () =>
+test("F7.01 projections are permission bounded and organization scoped", () =>
   withWorkerFixture(async (fixture) => {
     const worker = await registeredWorker(fixture, {
       name: "f701-security-worker",

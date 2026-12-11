@@ -1,4 +1,5 @@
-import { assertEquals, assertRejects } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals, assertRejects } from "../helpers/assert.ts";
 import {
   canonicalJson,
   sha256Hex,
@@ -599,7 +600,7 @@ async function assertNoImportFacts(
   });
 }
 
-Deno.test("import denies unlinked, roleless, inactive, disabled, cross-tenant, stale and unverified requests but admits an active Developer with a revoked exact grant", async () => {
+test("import denies unlinked, roleless, inactive, disabled, cross-tenant, stale and unverified requests but admits an active Developer with a revoked exact grant", async () => {
   const tenantA: TenantSeed = {
     organizationId: crypto.randomUUID(),
     applicationId: crypto.randomUUID(),
@@ -1215,7 +1216,7 @@ async function cleanupTenantGraph(
   }
 }
 
-Deno.test("live validators and extraction enforce authority before bytes and unsafe media stays attached", async () => {
+test("live validators and extraction enforce authority before bytes and unsafe media stays attached", async () => {
   const tenant: TenantSeed = {
     organizationId: crypto.randomUUID(),
     applicationId: crypto.randomUUID(),
@@ -1424,7 +1425,7 @@ Deno.test("live validators and extraction enforce authority before bytes and uns
   }
 });
 
-Deno.test("exact import grant without active Developer membership is denied before repository probe", async () => {
+test("exact import grant without active Developer membership is denied before repository probe", async () => {
   const tenant: TenantSeed = {
     organizationId: crypto.randomUUID(),
     applicationId: crypto.randomUUID(),
@@ -1499,7 +1500,7 @@ Deno.test("exact import grant without active Developer membership is denied befo
   }
 });
 
-Deno.test("import rejects a missing promised Git blob without lazy fetch or persistence", async () => {
+test("import rejects a missing promised Git blob without lazy fetch or persistence", async () => {
   const tenant: TenantSeed = {
     organizationId: crypto.randomUUID(),
     applicationId: crypto.randomUUID(),

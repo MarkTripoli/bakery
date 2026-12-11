@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import { Hono } from "hono";
 import { problemResponse } from "../../packages/contracts/src/http.ts";
 import { withPgTransaction } from "../../packages/persistence/src/postgres.ts";
@@ -193,7 +194,7 @@ function press(workspace: SlackInstallation, actionTs: string): string {
   }).toString();
 }
 
-Deno.test("an interaction signed by one Slack app cannot act for another app", async () => {
+test("an interaction signed by one Slack app cannot act for another app", async () => {
   const w = await world();
   try {
     assertEquals(await w.post(press(w.two, "1700000001.1"), w.one.secret), 401);
@@ -209,7 +210,7 @@ Deno.test("an interaction signed by one Slack app cannot act for another app", a
   }
 });
 
-Deno.test("an interaction signed with a secret no active installation holds is refused", async () => {
+test("an interaction signed with a secret no active installation holds is refused", async () => {
   const w = await world();
   try {
     assertEquals(await w.post("payload=%7Bnot-json", "unknown-secret"), 401);
@@ -221,7 +222,7 @@ Deno.test("an interaction signed with a secret no active installation holds is r
   }
 });
 
-Deno.test("a disabled installation's secret no longer admits an interaction", async () => {
+test("a disabled installation's secret no longer admits an interaction", async () => {
   const w = await world();
   try {
     await w.fixture.pgDatabase.query(
@@ -235,7 +236,7 @@ Deno.test("a disabled installation's secret no longer admits an interaction", as
   }
 });
 
-Deno.test("every active Slack app's press is admitted, however many apps are active", async () => {
+test("every active Slack app's press is admitted, however many apps are active", async () => {
   const w = await world(18);
   try {
     for (const [index, workspace] of w.workspaces.entries()) {
@@ -256,7 +257,7 @@ Deno.test("every active Slack app's press is admitted, however many apps are act
   }
 });
 
-Deno.test("a press's expiring response URL is never kept by the receipt, its event or the outbox", async () => {
+test("a press's expiring response URL is never kept by the receipt, its event or the outbox", async () => {
   const w = await world(1);
   const secretUrl =
     "https://hooks.slack.com/actions/T0SECRET/1234567890/SeCrEtReSpOnSeToKeN";
@@ -286,7 +287,7 @@ Deno.test("a press's expiring response URL is never kept by the receipt, its eve
   }
 });
 
-Deno.test("a Slack copy goes only to its bound thread, and a post Slack places anywhere else is never recorded as delivered", async () => {
+test("a Slack copy goes only to its bound thread, and a post Slack places anywhere else is never recorded as delivered", async () => {
   const w = await openSlackThreadWorld();
   try {
     assertAccepted(

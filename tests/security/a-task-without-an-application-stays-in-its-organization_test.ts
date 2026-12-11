@@ -1,10 +1,11 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import {
   call,
   openInstallationFixture,
 } from "../helpers/installation-settings.ts";
 
-Deno.test("a task with no application is unreachable from another organization", async () => {
+test("a task with no application is unreachable from another organization", async () => {
   const f = await openInstallationFixture(false);
   const otherOrganization = crypto.randomUUID();
   const conversationId = crypto.randomUUID();

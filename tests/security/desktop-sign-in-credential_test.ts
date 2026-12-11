@@ -1,4 +1,5 @@
-import { assert, assertEquals, assertExists } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals, assertExists } from "../helpers/assert.ts";
 import {
   type InstallationFixture,
   openInstallationFixture,
@@ -43,7 +44,7 @@ async function problemCode(response: Response): Promise<string> {
   return ((await response.json()) as { code: string }).code;
 }
 
-Deno.test("a desktop credential is denied in an organization its person does not belong to", async () => {
+test("a desktop credential is denied in an organization its person does not belong to", async () => {
   await withFixture(async (f) => {
     const created = await call(f, "POST", "/v1/organizations", f.adminCookie, {
       body: {
@@ -75,7 +76,7 @@ Deno.test("a desktop credential is denied in an organization its person does not
   });
 });
 
-Deno.test("a revoked desktop sign-in is refused by the page API", async () => {
+test("a revoked desktop sign-in is refused by the page API", async () => {
   await withFixture(async (f) => {
     const issued = await signInDesktop(f, f.developerCookie);
     assertEquals(
@@ -97,7 +98,7 @@ Deno.test("a revoked desktop sign-in is refused by the page API", async () => {
   });
 });
 
-Deno.test("forged, malformed and expired desktop credentials are refused", async () => {
+test("forged, malformed and expired desktop credentials are refused", async () => {
   await withFixture(async (f) => {
     const forged = await f.app.fetch(
       bearerGet("/v1/me", `bkd_${"A".repeat(43)}`),
@@ -117,7 +118,7 @@ Deno.test("forged, malformed and expired desktop credentials are refused", async
   });
 });
 
-Deno.test("live updates accept a desktop credential and close when it is revoked", async () => {
+test("live updates accept a desktop credential and close when it is revoked", async () => {
   // Re-authorization runs on the heartbeat and on each subscribed tick, as for
   // a cookie session: a short heartbeat and a subscription make it prompt.
   const f = await openSocketFixture({
@@ -180,7 +181,7 @@ Deno.test("live updates accept a desktop credential and close when it is revoked
   }
 });
 
-Deno.test("a web-view socket carries the desktop credential as a subprotocol, from the app's own origin", async () => {
+test("a web-view socket carries the desktop credential as a subprotocol, from the app's own origin", async () => {
   const f = await openSocketFixture();
   let client: WsClient | undefined;
   try {
@@ -233,7 +234,7 @@ Deno.test("a web-view socket carries the desktop credential as a subprotocol, fr
   }
 });
 
-Deno.test("the collaboration socket accepts the carrier from any origin, never echoes it, and refuses it once revoked", async () => {
+test("the collaboration socket accepts the carrier from any origin, never echoes it, and refuses it once revoked", async () => {
   const fixture = await openDraftFixture("alpha target omega", {
     collaborationSocket: { limits: {} },
   });
@@ -283,7 +284,7 @@ Deno.test("the collaboration socket accepts the carrier from any origin, never e
   }
 });
 
-Deno.test("a plain request never authenticates with the carrier, even with upgrade headers", async () => {
+test("a plain request never authenticates with the carrier, even with upgrade headers", async () => {
   await withFixture(async (f) => {
     const issued = await signInDesktop(f, f.developerCookie);
     const response = await f.app.fetch(
@@ -300,7 +301,7 @@ Deno.test("a plain request never authenticates with the carrier, even with upgra
   });
 });
 
-Deno.test("no credential, code or verifier reaches the logs", async () => {
+test("no credential, code or verifier reaches the logs", async () => {
   const lines: string[] = [];
   const original = {
     log: console.log,

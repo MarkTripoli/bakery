@@ -1,4 +1,5 @@
-import { assert, assertEquals, assertRejects } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals, assertRejects } from "../helpers/assert.ts";
 import {
   assertRetained,
   retentionFixture,
@@ -40,7 +41,7 @@ async function runStatus(
   );
 }
 
-Deno.test("a run pin outlives a person unpinning the artifact", async () => {
+test("a run pin outlives a person unpinning the artifact", async () => {
   const fixture = await retentionFixture();
   try {
     await runStatus(fixture, "running");
@@ -63,7 +64,7 @@ Deno.test("a run pin outlives a person unpinning the artifact", async () => {
   }
 });
 
-Deno.test("a person's hold survives the run ending", async () => {
+test("a person's hold survives the run ending", async () => {
   const fixture = await retentionFixture();
   try {
     await fixture.pgDatabase.query(
@@ -77,7 +78,7 @@ Deno.test("a person's hold survives the run ending", async () => {
   }
 });
 
-Deno.test("retention spares a version a live run pinned", async () => {
+test("retention spares a version a live run pinned", async () => {
   const fixture = await retentionFixture();
   try {
     await runStatus(fixture, "running");
@@ -103,7 +104,7 @@ Deno.test("retention spares a version a live run pinned", async () => {
   }
 });
 
-Deno.test("a run pin is released when the run ends, so collection can proceed", async () => {
+test("a run pin is released when the run ends, so collection can proceed", async () => {
   const fixture = await retentionFixture();
   try {
     await runStatus(fixture, "running");
@@ -124,7 +125,7 @@ Deno.test("a run pin is released when the run ends, so collection can proceed", 
   }
 });
 
-Deno.test("a served pin cannot be rewritten after admission", async () => {
+test("a served pin cannot be rewritten after admission", async () => {
   const fixture = await retentionFixture();
   try {
     await runStatus(fixture, "running");
@@ -168,7 +169,7 @@ Deno.test("a served pin cannot be rewritten after admission", async () => {
   }
 });
 
-Deno.test("a pin is scoped to its run: another run cannot see or reuse it", async () => {
+test("a pin is scoped to its run: another run cannot see or reuse it", async () => {
   const fixture = await retentionFixture();
   try {
     await runStatus(fixture, "running");
@@ -206,7 +207,7 @@ Deno.test("a pin is scoped to its run: another run cannot see or reuse it", asyn
   }
 });
 
-Deno.test("a pin cannot point at another organization's version", async () => {
+test("a pin cannot point at another organization's version", async () => {
   const fixture = await retentionFixture();
   try {
     await runStatus(fixture, "running");
@@ -233,7 +234,7 @@ Deno.test("a pin cannot point at another organization's version", async () => {
   }
 });
 
-Deno.test("the pin carries the digest the version had, not a recomputed one", async () => {
+test("the pin carries the digest the version had, not a recomputed one", async () => {
   const fixture = await retentionFixture();
   try {
     await runStatus(fixture, "running");

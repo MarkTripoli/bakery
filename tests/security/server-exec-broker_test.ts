@@ -1,4 +1,10 @@
-import { assert, assertEquals, assertRejects, assertThrows } from "@std/assert";
+import { test } from "node:test";
+import {
+  assert,
+  assertEquals,
+  assertRejects,
+  assertThrows,
+} from "../helpers/assert.ts";
 import { spawnSync } from "node:child_process";
 import {
   mkdtempSync,
@@ -32,7 +38,7 @@ import { brokerRequest, startBroker } from "../helpers/exec-broker.ts";
 const request = (launcher: unknown, args: unknown, extra = {}) =>
   JSON.stringify({ launcher, args, ...extra });
 
-Deno.test("the broker refuses an unlisted launcher, extra keys, unknown or wrong-typed arguments", async () => {
+test("the broker refuses an unlisted launcher, extra keys, unknown or wrong-typed arguments", async () => {
   const broker = await startBroker();
   try {
     const refused = async (header: string) =>
@@ -95,7 +101,7 @@ Deno.test("the broker refuses an unlisted launcher, extra keys, unknown or wrong
   }
 });
 
-Deno.test("the broker runs a listed launcher under node and returns its output and exit", async () => {
+test("the broker runs a listed launcher under node and returns its output and exit", async () => {
   const broker = await startBroker();
   const scratch = mkdtempSync(join(tmpdir(), "bakery-broker-git-"));
   try {
@@ -135,7 +141,7 @@ Deno.test("the broker runs a listed launcher under node and returns its output a
   }
 });
 
-Deno.test("an authenticated git operation hands its token through the broker", async () => {
+test("an authenticated git operation hands its token through the broker", async () => {
   const token = "ghs_brokeredTokenForThisTestOnly0123456789";
   const presented: string[] = [];
   const server = createHttpServer((incoming, response) => {
@@ -182,7 +188,7 @@ Deno.test("an authenticated git operation hands its token through the broker", a
   }
 });
 
-Deno.test("a missing broker socket makes the fixed launchers unavailable", async () => {
+test("a missing broker socket makes the fixed launchers unavailable", async () => {
   const command = fixedLauncherCommand(SERVER_GIT_LAUNCHER, {
     args: ["is-bare", "/tmp"],
   }, "/nonexistent/exec.sock");
@@ -197,7 +203,7 @@ Deno.test("a missing broker socket makes the fixed launchers unavailable", async
   await assertRejects(() => command.output());
 });
 
-Deno.test("the broker runs the draft worker launcher for one uuid and refuses anything else", async () => {
+test("the broker runs the draft worker launcher for one uuid and refuses anything else", async () => {
   const broker = await startBroker();
   try {
     for (
@@ -226,7 +232,7 @@ Deno.test("the broker runs the draft worker launcher for one uuid and refuses an
   }
 });
 
-Deno.test("the broker runs the ancestor check on one path's parent folders only", async () => {
+test("the broker runs the ancestor check on one path's parent folders only", async () => {
   const broker = await startBroker();
   try {
     for (
@@ -261,7 +267,7 @@ Deno.test("the broker runs the ancestor check on one path's parent folders only"
   }
 });
 
-Deno.test("the broker typechecks one plugin check folder and nothing else", async () => {
+test("the broker typechecks one plugin check folder and nothing else", async () => {
   const broker = await startBroker();
   const base = realpathSync(mkdtempSync(join(tmpdir(), "bakery-typecheck-")));
   const folder = mkdtempSync(join(base, "bakery-plugin-check-"));
@@ -315,7 +321,7 @@ Deno.test("the broker typechecks one plugin check folder and nothing else", asyn
   }
 });
 
-Deno.test("a typecheck the host cannot run raises and never becomes the author's diagnostic", async () => {
+test("a typecheck the host cannot run raises and never becomes the author's diagnostic", async () => {
   const base = mkdtempSync(join(tmpdir(), "bakery-broker-down-"));
   const socket = join(base, "exec.sock");
   const previous = process.env.BAKERY_SERVER_EXEC_BROKER;

@@ -3,13 +3,14 @@
  * cannot read, author, copy, draft, grant or trace it, and every refusal is
  * the not-found an unknown id gets, so it reveals neither the skill nor its name.
  */
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import { authTestOrigin } from "../helpers/auth.ts";
 import { openPersonalSkillFixture } from "../helpers/private-skill-fixture.ts";
 import { makeTempDir } from "../helpers/temp.ts";
 import { rm } from "node:fs/promises";
 
-Deno.test("another member's personal skill answers every probe exactly like an unknown id", async () => {
+test("another member's personal skill answers every probe exactly like an unknown id", async () => {
   const f = await openPersonalSkillFixture();
   try {
     const created = await f.post(f.ownerCookie, "/v1/skills", {
@@ -80,7 +81,7 @@ Deno.test("another member's personal skill answers every probe exactly like an u
   }
 });
 
-Deno.test("an Admin cannot change a Bakery skill, nor rename or switch off the source that carries it", async () => {
+test("an Admin cannot change a Bakery skill, nor rename or switch off the source that carries it", async () => {
   const root = await makeTempDir({ prefix: "bakery-42-global-source-" });
   const f = await openPersonalSkillFixture({ skillFileRoot: root });
   const send = (

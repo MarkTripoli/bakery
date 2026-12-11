@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import { fakeAppKey, fakeRepositories } from "../helpers/fake-github-app.ts";
 import {
   count,
@@ -98,7 +99,7 @@ async function assertRedacted(
   }
 }
 
-Deno.test("the installation token and the App key stay out of rows, responses, audit, events and logs on every check path", async () => {
+test("the installation token and the App key stay out of rows, responses, audit, events and logs on every check path", async () => {
   await withFixture(async (f) => {
     const { connectionId, installation } = await enabledConnection(f, {
       repositories: fakeRepositories(3, ["admin"]),
@@ -166,7 +167,7 @@ Deno.test("the installation token and the App key stay out of rows, responses, a
   });
 });
 
-Deno.test("audit and the health event carry only safe identifiers and codes", async () => {
+test("audit and the health event carry only safe identifiers and codes", async () => {
   await withFixture(async (f) => {
     const { connectionId } = await enabledConnection(f);
     const response = await postCheck(f, connectionId);
@@ -198,7 +199,7 @@ Deno.test("audit and the health event carry only safe identifiers and codes", as
   });
 });
 
-Deno.test("another organization's Admin learns nothing about a connection it cannot see", async () => {
+test("another organization's Admin learns nothing about a connection it cannot see", async () => {
   await withFixture(async (f) => {
     const { connectionId } = await enabledConnection(f);
     const unknown = await postCheck(f, crypto.randomUUID());

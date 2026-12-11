@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import { authTestOrigin, openAuthFixture } from "../helpers/auth.ts";
 import { registeredWorker } from "../helpers/worker-execution.ts";
 import {
@@ -48,7 +49,7 @@ async function openQuestion(fixture: Fixture, label: string) {
   return { seed, taskId, id };
 }
 
-Deno.test("a foreign tenant can neither read, list, answer nor steer another tenant's work", () =>
+test("a foreign tenant can neither read, list, answer nor steer another tenant's work", () =>
   withFixture(async (fixture) => {
     const { seed, taskId, id } = await openQuestion(fixture, "tenant-a");
     const foreign = await seedOrganization(fixture, "tenant-b");
@@ -110,7 +111,7 @@ Deno.test("a foreign tenant can neither read, list, answer nor steer another ten
     assertEquals(commands.rows.length, 0);
   }));
 
-Deno.test("viewers read questions but cannot answer them or steer sessions", () =>
+test("viewers read questions but cannot answer them or steer sessions", () =>
   withFixture(async (fixture) => {
     const { seed, taskId, id } = await openQuestion(fixture, "viewer-base");
     const { addMember } = await import("../helpers/durable-questions.ts");
@@ -146,7 +147,7 @@ Deno.test("viewers read questions but cannot answer them or steer sessions", () 
     assertEquals(state.status, "open");
   }));
 
-Deno.test("unauthenticated and cross-site answers are refused", () =>
+test("unauthenticated and cross-site answers are refused", () =>
   withFixture(async (fixture) => {
     const { seed, id } = await openQuestion(fixture, "anonymous");
     const anonymous = await fixture.app.fetch(
@@ -183,7 +184,7 @@ Deno.test("unauthenticated and cross-site answers are refused", () =>
     assertEquals(stored.rows[0].status, "open");
   }));
 
-Deno.test("the application role cannot rewrite a question's identity, prompt, options or audience", () =>
+test("the application role cannot rewrite a question's identity, prompt, options or audience", () =>
   withFixture(async (fixture) => {
     const { id } = await openQuestion(fixture, "grants");
     for (
@@ -214,7 +215,7 @@ Deno.test("the application role cannot rewrite a question's identity, prompt, op
     );
   }));
 
-Deno.test("only the closed adapter capability vocabulary is stored by the heartbeat path", async () => {
+test("only the closed adapter capability vocabulary is stored by the heartbeat path", async () => {
   const { ADAPTER_CAPABILITIES } = await import(
     "../../packages/persistence/src/heartbeat.ts"
   );
@@ -227,7 +228,7 @@ Deno.test("only the closed adapter capability vocabulary is stored by the heartb
   ]);
 });
 
-Deno.test("a heartbeat advertising an unknown adapter capability is rejected and stores nothing", () =>
+test("a heartbeat advertising an unknown adapter capability is rejected and stores nothing", () =>
   withWorkerFixture(async (fixture) => {
     const worker = await registeredWorker(fixture, {
       name: "unknown-adapter-capability",

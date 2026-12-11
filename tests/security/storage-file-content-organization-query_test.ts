@@ -7,7 +7,8 @@
  * differ are refused, and no other action reads the query.
  */
 
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import { withWorkerFixture } from "../helpers/worker-execution/scenarios.ts";
 import {
   closeWorkerOrganization,
@@ -77,7 +78,7 @@ async function refused(response: Response, code: string, bytes: string) {
 const own = (fixture: Fixture) =>
   "/users/" + fixture.principalId + "/uploads/clip.txt";
 
-Deno.test("a cookie and ?organizationId= read my file whole, by range, and 416 past the end", () =>
+test("a cookie and ?organizationId= read my file whole, by range, and 416 past the end", () =>
   withWorkerFixture(async (fixture) => {
     const id = await putFile(
       fixture,
@@ -134,7 +135,7 @@ Deno.test("a cookie and ?organizationId= read my file whole, by range, and 416 p
     assert(!badHeaderText.includes("hello, media"), badHeaderText);
   }));
 
-Deno.test("the query organization is membership-checked and must agree with the header", () =>
+test("the query organization is membership-checked and must agree with the header", () =>
   withWorkerFixture(async (fixture) => {
     const id = await putFile(
       fixture,
@@ -252,7 +253,7 @@ Deno.test("the query organization is membership-checked and must agree with the 
     }
   }));
 
-Deno.test("an action that does not declare the query never reads it", () =>
+test("an action that does not declare the query never reads it", () =>
   withWorkerFixture(async (fixture) => {
     await putFile(fixture, fixture.organizationId, own(fixture), "mine");
     const roots = await fixture.pgDatabase.query<{ id: string }>(

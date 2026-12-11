@@ -1,4 +1,5 @@
-import { assertEquals, assertNotEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals, assertNotEquals } from "../helpers/assert.ts";
 import { cleanupAuthFixture } from "../helpers/auth.ts";
 import { openSocketFixture } from "../helpers/events-socket.ts";
 import {
@@ -54,7 +55,7 @@ async function open() {
   };
 }
 
-Deno.test("a grant reads exactly the run, its steps and its task", async () => {
+test("a grant reads exactly the run, its steps and its task", async () => {
   const o = await open();
   try {
     const status = async (path: string) =>
@@ -75,7 +76,7 @@ Deno.test("a grant reads exactly the run, its steps and its task", async () => {
   }
 });
 
-Deno.test("a grant reaches no other run, task or person", async () => {
+test("a grant reaches no other run, task or person", async () => {
   const o = await open();
   try {
     const denied = async (cookie: string, path: string) =>
@@ -101,7 +102,7 @@ Deno.test("a grant reaches no other run, task or person", async () => {
   }
 });
 
-Deno.test("a grant reads the artifact versions its run produced, and no others", async () => {
+test("a grant reads the artifact versions its run produced, and no others", async () => {
   const o = await open();
   try {
     const mine = await seedArtifactVersion(
@@ -166,7 +167,7 @@ Deno.test("a grant reads the artifact versions its run produced, and no others",
   }
 });
 
-Deno.test("a grant ends when access is removed, and the asked person loses the run at once", async () => {
+test("a grant ends when access is removed, and the asked person loses the run at once", async () => {
   const o = await open();
   try {
     const path = `/v1/runs/${o.granted.runId}`;
@@ -190,7 +191,7 @@ Deno.test("a grant ends when access is removed, and the asked person loses the r
   }
 });
 
-Deno.test("a grant-holder cannot do anything with the run they can see", async () => {
+test("a grant-holder cannot do anything with the run they can see", async () => {
   const o = await open();
   try {
     const run = o.granted.runId;

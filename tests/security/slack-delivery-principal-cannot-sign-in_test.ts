@@ -1,4 +1,5 @@
-import { assert, assertEquals, assertRejects } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals, assertRejects } from "../helpers/assert.ts";
 import { StandardError } from "../../packages/contracts/src/http.ts";
 import type {
   OrganizationId,
@@ -37,7 +38,7 @@ async function deliveryState(f: Fixture, principalId: string) {
   )).rows[0];
 }
 
-Deno.test("the Slack delivery principal has no sign-in identity and the database refuses to give it one", async () => {
+test("the Slack delivery principal has no sign-in identity and the database refuses to give it one", async () => {
   const o = await open(fakeSlack());
   const userId = crypto.randomUUID();
   try {
@@ -73,7 +74,7 @@ Deno.test("the Slack delivery principal has no sign-in identity and the database
   }
 });
 
-Deno.test("an admin cannot enrol, mint a token for, edit, widen or narrow the Slack delivery principal", async () => {
+test("an admin cannot enrol, mint a token for, edit, widen or narrow the Slack delivery principal", async () => {
   const o = await open(fakeSlack());
   try {
     const f = o.fixture;
@@ -188,7 +189,7 @@ Deno.test("an admin cannot enrol, mint a token for, edit, widen or narrow the Sl
   }
 });
 
-Deno.test("the Slack delivery principal acts only through the grants it holds", async () => {
+test("the Slack delivery principal acts only through the grants it holds", async () => {
   const o = await open(fakeSlack());
   try {
     const f = o.fixture;

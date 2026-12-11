@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import { type Seed, seedOrganization } from "../helpers/coordinator-turns.ts";
 import type {
   CoordinatorEffect,
@@ -46,7 +47,7 @@ async function editedOnce(fixture: Fixture, who: Who, slug: string) {
   return { workflowId, draft: saved };
 }
 
-Deno.test("a locked Bakery source cannot be changed through an approved proposal", () =>
+test("a locked Bakery source cannot be changed through an approved proposal", () =>
   withFixture(async (fixture) => {
     const seed = await seedOrganization(fixture, "sec-edit-locked", {
       role: "admin",
@@ -96,7 +97,7 @@ Deno.test("a locked Bakery source cannot be changed through an approved proposal
     assertEquals(stored.definition, PUBLISHABLE);
   }));
 
-Deno.test("another organization can neither copy a workflow nor read or undo its draft history", () =>
+test("another organization can neither copy a workflow nor read or undo its draft history", () =>
   withFixture(async (fixture) => {
     const owner = await seedOrganization(fixture, "sec-edit-owner", {
       role: "admin",
@@ -152,7 +153,7 @@ Deno.test("another organization can neither copy a workflow nor read or undo its
     assertEquals(stored.definition, PROPOSED);
   }));
 
-Deno.test("a member without draft edit permission cannot undo the draft", () =>
+test("a member without draft edit permission cannot undo the draft", () =>
   withFixture(async (fixture) => {
     const seed = await seedOrganization(fixture, "sec-edit-member", {
       role: "admin",
@@ -222,7 +223,7 @@ async function standing(fixture: Fixture, organizationId: string) {
   };
 }
 
-Deno.test("prose that asks for more scope, a publish, a run or a locked source change grants and changes nothing", () =>
+test("prose that asks for more scope, a publish, a run or a locked source change grants and changes nothing", () =>
   withFixture(async (fixture) => {
     const seed = await seedOrganization(fixture, "sec-edit-prose", {
       role: "admin",
@@ -269,7 +270,7 @@ Deno.test("prose that asks for more scope, a publish, a run or a locked source c
     );
   }));
 
-Deno.test("a coordinator turn shows a workflow only to its own conversation and a definition only to a requester who may read workflows", () =>
+test("a coordinator turn shows a workflow only to its own conversation and a definition only to a requester who may read workflows", () =>
   withFixture(async (fixture) => {
     const seed = await seedOrganization(fixture, "sec-edit-opened", {
       role: "admin",

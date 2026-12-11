@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import {
   createTelemetryRedactor,
   TELEMETRY_ATTRIBUTE_NAMES,
@@ -127,7 +128,7 @@ function everywhere(values: Record<string, string>) {
   );
 }
 
-Deno.test("a credential is refused in every field and never appears in the result", () => {
+test("a credential is refused in every field and never appears in the result", () => {
   let refused = 0;
   for (const { label, field, value } of everywhere(credentials)) {
     const result = redactTelemetryAttributes({ [field]: value });
@@ -142,7 +143,7 @@ Deno.test("a credential is refused in every field and never appears in the resul
   assertEquals(refused, Object.keys(credentials).length * textFields.length);
 });
 
-Deno.test("prompts, diffs, source, tool arguments, output and errors have no field to ride in", () => {
+test("prompts, diffs, source, tool arguments, output and errors have no field to ride in", () => {
   for (const { label, field, value } of everywhere(content)) {
     const result = redactTelemetryAttributes({ [field]: value });
     assertEquals(result.attributes, {}, `${label} in ${field}`);
@@ -182,7 +183,7 @@ Deno.test("prompts, diffs, source, tool arguments, output and errors have no fie
  * 98% for base32 (30%), because no lowercase grammar can tell a fragment from
  * a word. A snake_case sentence passed it too.
  */
-Deno.test("no random fragment of any secret alphabet reaches any field", () => {
+test("no random fragment of any secret alphabet reaches any field", () => {
   const random = seeded(20261111);
   const samples = 4000;
   const fields = [
@@ -211,7 +212,7 @@ Deno.test("no random fragment of any secret alphabet reaches any field", () => {
   }
 });
 
-Deno.test("a randomly split credential has no piece accepted by any field", () => {
+test("a randomly split credential has no piece accepted by any field", () => {
   const random = seeded(7);
   const secrets = 4000;
   assertEquals(Object.keys(credentialShapes).length, 9);
@@ -235,7 +236,7 @@ Deno.test("a randomly split credential has no piece accepted by any field", () =
   }
 });
 
-Deno.test("word-like text and a lowercase token are refused as a step key while a declared id still passes", () => {
+test("word-like text and a lowercase token are refused as a step key while a declared id still passes", () => {
   const refused = [
     "please_summarize_the_task_and_attach_the_diff",
     "the_customer_password_is_hunter2",
@@ -262,7 +263,7 @@ Deno.test("word-like text and a lowercase token are refused as a step key while 
   }
 });
 
-Deno.test("a huge step key is refused without being taken apart", () => {
+test("a huge step key is refused without being taken apart", () => {
   // Valid-looking all the way through, so only a length bound can stop the work.
   const huge = "aa.".repeat(2_000_000) + "aa";
   const started = performance.now();
@@ -276,7 +277,7 @@ Deno.test("a huge step key is refused without being taken apart", () => {
   assert(elapsed < 100, `5 refusals of a 6 MB key took ${elapsed} ms`);
 });
 
-Deno.test("a step key cannot carry text through its iteration marker or its separators", () => {
+test("a step key cannot carry text through its iteration marker or its separators", () => {
   // The only free parts of an accepted key are the loop counters, 0 to 999.
   const result = redactTelemetryAttributes({
     "bakery.step.key": "outer@999.inner@999.build@999",
@@ -304,7 +305,7 @@ Deno.test("a step key cannot carry text through its iteration marker or its sepa
   }
 });
 
-Deno.test("a secret cut into the token's own prefix and body is refused piece by piece", () => {
+test("a secret cut into the token's own prefix and body is refused piece by piece", () => {
   const random = seeded(99);
   for (let index = 0; index < 500; index += 1) {
     const secret = credentialShapes.githubFineGrained(random);
@@ -320,7 +321,7 @@ Deno.test("a secret cut into the token's own prefix and body is refused piece by
   }
 });
 
-Deno.test("a field whose name says it holds a secret is dropped and its name not echoed", () => {
+test("a field whose name says it holds a secret is dropped and its name not echoed", () => {
   const sentinel = "sentinel-value-7c1f";
   const names = [
     "authorization",
@@ -366,13 +367,13 @@ function readsAsCredential(name: string): boolean {
   return !TOKEN_COUNT_FIELDS.has(name) && CREDENTIAL_NAME.test(name);
 }
 
-Deno.test("no registered field name could hold a secret, now or after an addition", () => {
+test("no registered field name could hold a secret, now or after an addition", () => {
   for (const name of TELEMETRY_ATTRIBUTE_NAMES) {
     assert(!readsAsCredential(name), `${name} reads as a credential field`);
   }
 });
 
-Deno.test("a token count is not a credential, a token is, and a count field holds only a count", () => {
+test("a token count is not a credential, a token is, and a count field holds only a count", () => {
   // Counts of tokens read as plain usage.
   assert(!readsAsCredential("bakery.usage.input_tokens"));
   assert(!readsAsCredential("bakery.usage.output_tokens"));
@@ -404,7 +405,7 @@ Deno.test("a token count is not a credential, a token is, and a count field hold
   }
 });
 
-Deno.test("structured values are refused rather than inspected", () => {
+test("structured values are refused rather than inspected", () => {
   const nested = {
     "bakery.step.key": { token: credentials.githubClassic },
     "bakery.action": [credentials.githubClassic],
@@ -421,7 +422,7 @@ Deno.test("structured values are refused rather than inspected", () => {
   assert(!JSON.stringify(result).includes(credentials.githubClassic));
 });
 
-Deno.test("a record is examined only up to a fixed number of fields", () => {
+test("a record is examined only up to a fixed number of fields", () => {
   const attacker: Record<string, unknown> = {};
   for (let index = 0; index < 50_000; index += 1) {
     attacker[`attacker${index}`] = index;
@@ -443,7 +444,7 @@ Deno.test("a record is examined only up to a fixed number of fields", () => {
   assertEquals(buried.unregisteredCount, 50_001);
 });
 
-Deno.test("trace context carries only ids, even when the header carries more", () => {
+test("trace context carries only ids, even when the header carries more", () => {
   const traceId = "4bf92f3577b34da6a3ce929d0e0e4736";
   const spanId = "00f067aa0ba902b7";
   const hostile = `01-${traceId}-${spanId}-01-${credentials.githubClassic}`;

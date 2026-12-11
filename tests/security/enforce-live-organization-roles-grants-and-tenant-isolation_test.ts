@@ -1,4 +1,5 @@
-import { assert, assertEquals, assertRejects } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals, assertRejects } from "../helpers/assert.ts";
 import {
   ActionRegistry,
   ActionRegistryError,
@@ -209,7 +210,7 @@ function browserAuthorityApp(
   });
 }
 
-Deno.test("REST organization scope rejects absent, malformed, duplicate, and conflicting headers", async () => {
+test("REST organization scope rejects absent, malformed, duplicate, and conflicting headers", async () => {
   const principal: AuthenticatedSubject = {
     principalId,
     principalType: PrincipalType.Human,
@@ -292,7 +293,7 @@ Deno.test("REST organization scope rejects absent, malformed, duplicate, and con
   assertEquals(resolvedOrganization, organizationA);
 });
 
-Deno.test("every scoped REST action rejects hostile organization headers before its handler", async () => {
+test("every scoped REST action rejects hostile organization headers before its handler", async () => {
   const principal: AuthenticatedSubject = {
     principalId,
     principalType: PrincipalType.Human,
@@ -440,7 +441,7 @@ Deno.test("every scoped REST action rejects hostile organization headers before 
   }
 });
 
-Deno.test("cookie-authenticated mutations reject missing and foreign origins", async () => {
+test("cookie-authenticated mutations reject missing and foreign origins", async () => {
   const principal: AuthenticatedSubject = {
     principalId,
     principalType: PrincipalType.Human,
@@ -467,7 +468,7 @@ Deno.test("cookie-authenticated mutations reject missing and foreign origins", a
   assertEquals(fixture.statements, []);
 });
 
-Deno.test("runner reloads per-organization roles and exact service grants", async () => {
+test("runner reloads per-organization roles and exact service grants", async () => {
   const human: AuthenticatedSubject = {
     principalId,
     principalType: PrincipalType.Human,
@@ -651,7 +652,7 @@ Deno.test("runner reloads per-organization roles and exact service grants", asyn
   );
 });
 
-Deno.test("installation administration stays separate from organization authority", async () => {
+test("installation administration stays separate from organization authority", async () => {
   const principal: AuthenticatedSubject = {
     principalId,
     principalType: PrincipalType.Human,
@@ -702,7 +703,7 @@ Deno.test("installation administration stays separate from organization authorit
   assertEquals(organizationCalls, 0);
 });
 
-Deno.test("authenticated principal scope reloads the subject without inventing an organization", async () => {
+test("authenticated principal scope reloads the subject without inventing an organization", async () => {
   const principal: AuthenticatedSubject = {
     principalId,
     principalType: PrincipalType.Human,
@@ -746,7 +747,7 @@ Deno.test("authenticated principal scope reloads the subject without inventing a
   assertEquals(calls, 1);
 });
 
-Deno.test("REST reloads session, membership, and principal revocation before the next handler", async () => {
+test("REST reloads session, membership, and principal revocation before the next handler", async () => {
   const principal: AuthenticatedSubject = {
     principalId,
     principalType: PrincipalType.Human,
@@ -810,7 +811,7 @@ Deno.test("REST reloads session, membership, and principal revocation before the
   assert(fixture.statements.includes("rollback"));
 });
 
-Deno.test("absent and foreign REST resources return identical bounded problems", async () => {
+test("absent and foreign REST resources return identical bounded problems", async () => {
   const principal: AuthenticatedSubject = {
     principalId,
     principalType: PrincipalType.Human,
@@ -938,7 +939,7 @@ Deno.test("absent and foreign REST resources return identical bounded problems",
   }
 });
 
-Deno.test("read routes reject cursor confusion and redact corrupt or foreign rows", async () => {
+test("read routes reject cursor confusion and redact corrupt or foreign rows", async () => {
   const principal: AuthenticatedSubject = {
     principalId,
     principalType: PrincipalType.Human,
@@ -1160,7 +1161,7 @@ Deno.test("read routes reject cursor confusion and redact corrupt or foreign row
   }
 });
 
-Deno.test("effective access reflects exact service grant revocation on the next action", async () => {
+test("effective access reflects exact service grant revocation on the next action", async () => {
   const service: AuthenticatedSubject = {
     principalId,
     principalType: PrincipalType.Service,
@@ -1239,7 +1240,7 @@ Deno.test("effective access reflects exact service grant revocation on the next 
   assertEquals(await problemCode(disabled), "AUTH_FORBIDDEN");
 });
 
-Deno.test("runner rolls back before commit on output failure and abort", async () => {
+test("runner rolls back before commit on output failure and abort", async () => {
   const principal: AuthenticatedSubject = {
     principalId,
     principalType: PrincipalType.Human,

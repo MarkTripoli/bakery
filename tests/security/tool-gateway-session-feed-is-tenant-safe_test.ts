@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import { allocateConversationFeedSequence } from "../../apps/server/src/modules/conversation/feed-sequence.ts";
 import { withPgTransaction } from "../../packages/persistence/src/postgres.ts";
 import { openAuthFixture } from "../helpers/auth.ts";
@@ -115,7 +116,7 @@ async function seedToolLifecycle(
   return callId;
 }
 
-Deno.test("a tool feed discloses no other tenant, session, arguments or result", () =>
+test("a tool feed discloses no other tenant, session, arguments or result", () =>
   withFixture(async (fixture) => {
     const owner = await seedOrganization(fixture, "tool-feed-security-owner");
     const outsider = await seedOrganization(

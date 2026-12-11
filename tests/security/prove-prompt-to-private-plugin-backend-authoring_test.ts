@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import { PLUGIN_AUTHORING_KIT_FILES } from "@bakery/contracts/plugin-authoring-kit";
 import { PLUGIN_PACKAGE_CHECK_IDS } from "../../apps/server/src/modules/workflows/plugin-authoring/checks.ts";
 import {
@@ -39,7 +40,7 @@ const ESCAPES: Record<string, string> = {
 };
 
 for (const [name, job] of Object.entries(ESCAPES)) {
-  Deno.test(`an isolation escape is blocked and nothing is published: ${name}`, () => {
+  test(`an isolation escape is blocked and nothing is published: ${name}`, () => {
     const generator = scriptedGenerator([counterPackage({ "job.ts": job })]);
     const preview = previewRunner(localDenoRuntime());
     return withAuthoringFixture({ generator, preview }, async ({ fixture }) => {
@@ -58,7 +59,7 @@ for (const [name, job] of Object.entries(ESCAPES)) {
   });
 }
 
-Deno.test("a capability beyond the authorized set is refused on every attempt", () => {
+test("a capability beyond the authorized set is refused on every attempt", () => {
   const generator = scriptedGenerator([
     counterPackage({
       "manifest.json": manifest({
@@ -82,7 +83,7 @@ Deno.test("a capability beyond the authorized set is refused on every attempt", 
   });
 });
 
-Deno.test("policy fields a generator writes are ignored: the request's authorization decides", () => {
+test("policy fields a generator writes are ignored: the request's authorization decides", () => {
   const generator = scriptedGenerator([
     counterPackage({
       "policy.json": JSON.stringify({
@@ -110,7 +111,7 @@ Deno.test("policy fields a generator writes are ignored: the request's authoriza
   });
 });
 
-Deno.test("repair attempts are checked by the identical check list", () => {
+test("repair attempts are checked by the identical check list", () => {
   const generator = scriptedGenerator([
     counterPackage({ "job.ts": `eval("1");\n${JOB}` }),
     counterPackage({ "manifest.json": "{ not json" }),
@@ -130,7 +131,7 @@ Deno.test("repair attempts are checked by the identical check list", () => {
   });
 });
 
-Deno.test("a run is its author's: a colleague and another organization cannot read or revise it", () => {
+test("a run is its author's: a colleague and another organization cannot read or revise it", () => {
   const generator = scriptedGenerator([counterPackage()]);
   const preview = previewRunner(localDenoRuntime());
   return withAuthoringFixture({ generator, preview }, async ({ fixture }) => {
@@ -180,7 +181,7 @@ Deno.test("a run is its author's: a colleague and another organization cannot re
   });
 });
 
-Deno.test("more than three attempts is refused before anything runs", () =>
+test("more than three attempts is refused before anything runs", () =>
   withAuthoringFixture({
     generator: scriptedGenerator([counterPackage()]),
     preview: previewRunner(localDenoRuntime()),
@@ -212,7 +213,7 @@ function postWithKey(
   ));
 }
 
-Deno.test("a retried POST returns the same run and never pays for a second one", () => {
+test("a retried POST returns the same run and never pays for a second one", () => {
   const generator = scriptedGenerator([counterPackage()], 0.01);
   const preview = previewRunner(localDenoRuntime());
   return withAuthoringFixture({ generator, preview }, async ({ fixture }) => {
@@ -261,7 +262,7 @@ Deno.test("a retried POST returns the same run and never pays for a second one",
   });
 });
 
-Deno.test("a parent-directory import cannot read a host file back through diagnostics (QA880 P1)", () => {
+test("a parent-directory import cannot read a host file back through diagnostics (QA880 P1)", () => {
   const dir = makeTempDirSync({ prefix: "bakery-qa880-" });
   const secretPath = `${dir}/qa880-route-secret.ts`;
   writeFileSync(
@@ -306,7 +307,7 @@ for (
     ],
   ] as const
 ) {
-  Deno.test(`a compiler directive cannot read a host file back through diagnostics: ${name}`, () => {
+  test(`a compiler directive cannot read a host file back through diagnostics: ${name}`, () => {
     const dir = makeTempDirSync({ prefix: "bakery-qa880-p7-" });
     writeFileSync(
       `${dir}/qa880-p7-types.d.ts`,

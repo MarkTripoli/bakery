@@ -4,7 +4,8 @@
  * nothing); replacing rules is an Admin's; a rule can never name another
  * organization's repository; another organization finds nothing.
  */
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import {
   cleanupSeededOrganizations,
   seedOrganization,
@@ -43,7 +44,7 @@ async function ruleCount(fx: TicketFixture, sourceId: string) {
   return result.rows[0].n;
 }
 
-Deno.test("#31 security: Developers read the rules, only Admins replace them, viewers and guests learn nothing", () =>
+test("#31 security: Developers read the rules, only Admins replace them, viewers and guests learn nothing", () =>
   withTicketFixture(async (fx) => {
     const sourceId = await fx.insertSource();
     const path = `${SOURCES}/${sourceId}/routing-rules`;
@@ -102,7 +103,7 @@ Deno.test("#31 security: Developers read the rules, only Admins replace them, vi
     }
   }));
 
-Deno.test("#31 security: a rule cannot name another organization's repository, and another organization finds no rules", () =>
+test("#31 security: a rule cannot name another organization's repository, and another organization finds no rules", () =>
   withTicketFixture(async (fx) => {
     const sourceId = await fx.insertSource();
     const path = `${SOURCES}/${sourceId}/routing-rules`;

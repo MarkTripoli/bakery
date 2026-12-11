@@ -1,4 +1,5 @@
-import { assertEquals, assertRejects } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals, assertRejects } from "../helpers/assert.ts";
 import { StandardError } from "../../packages/contracts/src/http.ts";
 import { withPgTransaction } from "../../apps/server/src/platform/database.ts";
 import { assertAgentMayExercise } from "../../apps/server/src/modules/auth/application/agent-power-grants.ts";
@@ -16,7 +17,7 @@ import {
 
 type Grant = { id: string; version: number; power: string };
 
-Deno.test("only a person grants a bounded power, and a revoke names the version", () =>
+test("only a person grants a bounded power, and a revoke names the version", () =>
   withFixture(async (fixture) => {
     const seed = await seedOrganization(fixture, "powers", { role: "admin" });
     const person = { seed };
@@ -104,7 +105,7 @@ Deno.test("only a person grants a bounded power, and a revoke names the version"
     );
   }));
 
-Deno.test("an ask grant names exactly one role or group, and an expiry must lie ahead", () =>
+test("an ask grant names exactly one role or group, and an expiry must lie ahead", () =>
   withFixture(async (fixture) => {
     const seed = await seedOrganization(fixture, "ask-bounds", {
       role: "admin",
@@ -177,7 +178,7 @@ Deno.test("an ask grant names exactly one role or group, and an expiry must lie 
     );
   }));
 
-Deno.test("a lapsed grant is refused live with its own named reason", () =>
+test("a lapsed grant is refused live with its own named reason", () =>
   withFixture(async (fixture) => {
     const seed = await seedOrganization(fixture, "lapse", { role: "admin" });
     const agent = await agentToken(fixture, seed);

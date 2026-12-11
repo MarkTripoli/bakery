@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import {
   call,
   CHECKLIST_HTML,
@@ -115,7 +116,7 @@ const request = (sequence: number, over: Record<string, unknown> = {}) => ({
   ...over,
 });
 
-Deno.test("a leased job's request reaches the broker as the install its job names", () => {
+test("a leased job's request reaches the broker as the install its job names", () => {
   const rec = recorder();
   return withPluginFixture(async (fixture, store) => {
     const { installId, worker, assignment } = await setup(fixture, store);
@@ -140,7 +141,7 @@ Deno.test("a leased job's request reaches the broker as the install its job name
   }, { pluginBrokerOperations: [rec.operation] });
 });
 
-Deno.test("a worker without the lease, or with the wrong fence, speaks for nothing", () => {
+test("a worker without the lease, or with the wrong fence, speaks for nothing", () => {
   const rec = recorder();
   return withPluginFixture(async (fixture, store) => {
     const { worker, assignment } = await setup(fixture, store);
@@ -174,7 +175,7 @@ Deno.test("a worker without the lease, or with the wrong fence, speaks for nothi
   }, { pluginBrokerOperations: [rec.operation] });
 });
 
-Deno.test("another worker cannot use an attempt it was not given", () => {
+test("another worker cannot use an attempt it was not given", () => {
   const rec = recorder();
   return withPluginFixture(async (fixture, store) => {
     const { assignment } = await setup(fixture, store);
@@ -186,7 +187,7 @@ Deno.test("another worker cannot use an attempt it was not given", () => {
   }, { pluginBrokerOperations: [rec.operation] });
 });
 
-Deno.test("an attempt whose job is not a plugin job cannot reach the broker", () => {
+test("an attempt whose job is not a plugin job cannot reach the broker", () => {
   const rec = recorder();
   return withPluginFixture(async (fixture, store) => {
     const { worker, assignment } = await setup(fixture, store);
@@ -204,7 +205,7 @@ Deno.test("an attempt whose job is not a plugin job cannot reach the broker", ()
   }, { pluginBrokerOperations: [rec.operation] });
 });
 
-Deno.test("turning the install off stops the very next relayed call", () => {
+test("turning the install off stops the very next relayed call", () => {
   const rec = recorder();
   return withPluginFixture(async (fixture, store) => {
     const { installId, worker, assignment } = await setup(fixture, store);
@@ -227,7 +228,7 @@ Deno.test("turning the install off stops the very next relayed call", () => {
   }, { pluginBrokerOperations: [rec.operation] });
 });
 
-Deno.test("sequence and replay hold across a job's calls, and an oversized body is refused", () => {
+test("sequence and replay hold across a job's calls, and an oversized body is refused", () => {
   const rec = recorder();
   return withPluginFixture(async (fixture, store) => {
     const { worker, assignment } = await setup(fixture, store);
@@ -258,7 +259,7 @@ Deno.test("sequence and replay hold across a job's calls, and an oversized body 
   }, { pluginBrokerOperations: [rec.operation] });
 });
 
-Deno.test("with no operations registered every request is refused as unknown", () =>
+test("with no operations registered every request is refused as unknown", () =>
   withPluginFixture(async (fixture, store) => {
     const { worker, assignment } = await setup(fixture, store);
     assertEquals(
@@ -267,7 +268,7 @@ Deno.test("with no operations registered every request is refused as unknown", (
     );
   }));
 
-Deno.test("a chunked body with no declared length is cut off at the cap, not buffered whole", () => {
+test("a chunked body with no declared length is cut off at the cap, not buffered whole", () => {
   const rec = recorder();
   return withPluginFixture(async (fixture, store) => {
     const { worker, assignment } = await setup(fixture, store);

@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import {
   asCookie,
   call,
@@ -57,7 +58,7 @@ async function onePage(
   return { published, installId: await install(fixture, published) };
 }
 
-Deno.test("the document cannot reach the session: opaque origin, no cookie set, none without one", () =>
+test("the document cannot reach the session: opaque origin, no cookie set, none without one", () =>
   withPluginFixture(async (fixture, store) => {
     const { installId } = await onePage(fixture, store);
     const path =
@@ -94,7 +95,7 @@ Deno.test("the document cannot reach the session: opaque origin, no cookie set, 
     assert(!(await anonymous.text()).includes("Release checklist"));
   }));
 
-Deno.test("the document's policy blocks the network and every other origin", () =>
+test("the document's policy blocks the network and every other origin", () =>
   withPluginFixture(async (fixture, store) => {
     const { installId } = await onePage(fixture, store);
     const served = await call(
@@ -127,7 +128,7 @@ Deno.test("the document's policy blocks the network and every other origin", () 
     assert(served.headers.get("Permissions-Policy")?.includes("camera=()"));
   }));
 
-Deno.test("another tenant's context cannot read an install's page", () =>
+test("another tenant's context cannot read an install's page", () =>
   withPluginFixture(async (fixture, store) => {
     const { installId } = await onePage(fixture, store);
     const other = await secondOrganization(fixture);
@@ -173,7 +174,7 @@ Deno.test("another tenant's context cannot read an install's page", () =>
     assertEquals((await sidebar.json()).items, []);
   }));
 
-Deno.test("a non-member naming an organization in the query is refused", () =>
+test("a non-member naming an organization in the query is refused", () =>
   withPluginFixture(async (fixture, store) => {
     const { installId } = await onePage(fixture, store);
     const other = await secondOrganization(fixture);
@@ -196,7 +197,7 @@ Deno.test("a non-member naming an organization in the query is refused", () =>
     assertEquals(allowed.status, 200, await allowed.clone().text());
   }));
 
-Deno.test("one plugin's install never serves another plugin's page", () =>
+test("one plugin's install never serves another plugin's page", () =>
   withPluginFixture(async (fixture, store) => {
     const { installId } = await onePage(fixture, store);
     const SECRET = "<p>other plugin's secret page</p>";

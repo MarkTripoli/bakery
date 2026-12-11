@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import { Buffer } from "node:buffer";
 import { getEventListeners } from "node:events";
 import { mkdtemp, rm } from "node:fs/promises";
@@ -40,7 +41,7 @@ async function withBroker(
 
 const quiet = { stdin: "null", stdout: "piped", stderr: "piped" } as const;
 
-Deno.test("a brokered child killed by a signal reports 128 plus the signal number", async () => {
+test("a brokered child killed by a signal reports 128 plus the signal number", async () => {
   await withBroker({ code: null, signal: "SIGTERM" }, async (socketPath) => {
     const result = await brokeredChild(socketPath, "launcher", {}, quiet)
       .output();
@@ -50,7 +51,7 @@ Deno.test("a brokered child killed by a signal reports 128 plus the signal numbe
   });
 });
 
-Deno.test("a finished brokered child stops listening to its abort signal", async () => {
+test("a finished brokered child stops listening to its abort signal", async () => {
   await withBroker({ code: 0, signal: null }, async (socketPath) => {
     const abort = new AbortController();
     const result = await brokeredChild(

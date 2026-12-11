@@ -1,7 +1,8 @@
 // Machine readiness contract suite: the 15 new machine-readiness/provider-binding
 // action entries round-trip through the real server routes with input and
 // output validated against the generated contract schemas.
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import { contractSchemas } from "../../packages/contracts/src/contracts.ts";
 import {
   adminRequest,
@@ -26,7 +27,7 @@ import {
 
 const OBSERVED = "2026-09-20T00:00:00.000Z";
 
-Deno.test("enrollment contract entries round-trip status, cancel and replace", () =>
+test("enrollment contract entries round-trip status, cancel and replace", () =>
   withWorkerFixture(async (fixture) => {
     const enrollmentResponse = await enrollWorker(fixture, {
       name: "issue59-contract-enroll",
@@ -173,7 +174,7 @@ async function replaceAndRegister(
   return successor;
 }
 
-Deno.test("a canceled setup gets a new working command", () =>
+test("a canceled setup gets a new working command", () =>
   withWorkerFixture(async (fixture) => {
     const enrolled = contractSchemas.WorkerEnrollment.parse(
       await (await enrollWorker(fixture, { name: "issue1175-canceled" }))
@@ -193,7 +194,7 @@ Deno.test("a canceled setup gets a new working command", () =>
     );
   }));
 
-Deno.test("an expired setup gets a new working command after the retention sweep", () =>
+test("an expired setup gets a new working command after the retention sweep", () =>
   withWorkerFixture(async (fixture) => {
     const enrolled = contractSchemas.WorkerEnrollment.parse(
       await (await enrollWorker(fixture, { name: "issue1175-expired" }))
@@ -231,7 +232,7 @@ Deno.test("an expired setup gets a new working command after the retention sweep
     );
   }));
 
-Deno.test("an old repair setup cannot get a new command once another repair took over", () =>
+test("an old repair setup cannot get a new command once another repair took over", () =>
   withWorkerFixture(async (fixture) => {
     const worker = await registeredWorker(fixture, {
       name: "issue1175-old-repair",
@@ -284,7 +285,7 @@ Deno.test("an old repair setup cannot get a new command once another repair took
     assertEquals(await problemCode(afterRepair), "STATE_CONFLICT");
   }));
 
-Deno.test("inspection schema reports the organization intent before registration", () =>
+test("inspection schema reports the organization intent before registration", () =>
   withWorkerFixture(async (fixture) => {
     const enrollmentResponse = await enrollWorker(fixture, {
       name: "issue59-contract-inspect",
@@ -312,7 +313,7 @@ Deno.test("inspection schema reports the organization intent before registration
     assertEquals(inspection.state, "pending");
   }));
 
-Deno.test("inventory report, components list and host projection match schemas", () =>
+test("inventory report, components list and host projection match schemas", () =>
   withWorkerFixture(async (fixture) => {
     const worker = await registeredWorker(fixture, {
       name: "issue59-contract-inventory",
@@ -450,7 +451,7 @@ Deno.test("inventory report, components list and host projection match schemas",
     assertEquals(bareHost.status, 200, await bareHost.clone().text());
   }));
 
-Deno.test("coding agents serve their payment methods; bindings keep to them (#68)", () =>
+test("coding agents serve their payment methods; bindings keep to them (#68)", () =>
   withWorkerFixture(async (fixture) => {
     const worker = await registeredWorker(fixture, {
       name: "issue68-payment-methods",
@@ -663,7 +664,7 @@ Deno.test("coding agents serve their payment methods; bindings keep to them (#68
     );
   }));
 
-Deno.test("provider auth attempt entries round-trip create, read, report and cancel", () =>
+test("provider auth attempt entries round-trip create, read, report and cancel", () =>
   withWorkerFixture(async (fixture) => {
     const worker = await registeredWorker(fixture, {
       name: "issue59-contract-auth",
@@ -771,7 +772,7 @@ Deno.test("provider auth attempt entries round-trip create, read, report and can
     );
   }));
 
-Deno.test("a signed-in provider account reads back with its owner, kind and plan and no credential", () =>
+test("a signed-in provider account reads back with its owner, kind and plan and no credential", () =>
   withWorkerFixture(async (fixture) => {
     const worker = await registeredWorker(fixture, {
       name: "issue1137-contract-account",
@@ -897,7 +898,7 @@ Deno.test("a signed-in provider account reads back with its owner, kind and plan
     );
   }));
 
-Deno.test("revocation and re-pair enrollment entries round-trip through registered workers", () =>
+test("revocation and re-pair enrollment entries round-trip through registered workers", () =>
   withWorkerFixture(async (fixture) => {
     const worker = await registeredWorker(fixture, {
       name: "issue59-contract-repair",
@@ -941,7 +942,7 @@ Deno.test("revocation and re-pair enrollment entries round-trip through register
     assertEquals(rePairBody.workerHostId, hostId);
   }));
 
-Deno.test("malformed machine entries carry the contract problem codes", () =>
+test("malformed machine entries carry the contract problem codes", () =>
   withWorkerFixture(async (fixture) => {
     const worker = await registeredWorker(fixture, {
       name: "issue59-contract-errors",
@@ -1030,7 +1031,7 @@ function detectedAgent(
   };
 }
 
-Deno.test("a known ACP agent is stored with its source and features and reads back with its supported range", () =>
+test("a known ACP agent is stored with its source and features and reads back with its supported range", () =>
   withWorkerFixture(async (fixture) => {
     const worker = await registeredWorker(fixture, {
       name: "issue1136-acp-known-agent",
@@ -1114,7 +1115,7 @@ Deno.test("a known ACP agent is stored with its source and features and reads ba
     );
   }));
 
-Deno.test("a detected coding agent reads back with its sign-in state and whether its version is supported", () =>
+test("a detected coding agent reads back with its sign-in state and whether its version is supported", () =>
   withWorkerFixture(async (fixture) => {
     const worker = await registeredWorker(fixture, {
       name: "issue1136-detected-agents",
@@ -1287,7 +1288,7 @@ Deno.test("a detected coding agent reads back with its sign-in state and whether
     );
   }));
 
-Deno.test("detected agents get settings an Admin can turn off, reorder and make default", () =>
+test("detected agents get settings an Admin can turn off, reorder and make default", () =>
   withWorkerFixture(async (fixture) => {
     const worker = await registeredWorker(fixture, {
       name: "issue1136-agent-settings",
@@ -1493,7 +1494,7 @@ async function getJson(
   return await adminRequest(fixture, path, undefined, { method: "GET" });
 }
 
-Deno.test("the agent list pages one agent at a time and refuses a cursor it did not issue", () =>
+test("the agent list pages one agent at a time and refuses a cursor it did not issue", () =>
   withWorkerFixture(async (fixture) => {
     const worker = await registeredWorker(fixture, {
       name: "issue1136-agent-paging",
@@ -1534,7 +1535,7 @@ Deno.test("the agent list pages one agent at a time and refuses a cursor it did 
     assertEquals(await problemCode(garbage), "INVALID_CURSOR");
   }));
 
-Deno.test("a page limit that is not a whole number from 1 to 100 is refused on every machine list", () =>
+test("a page limit that is not a whole number from 1 to 100 is refused on every machine list", () =>
   withWorkerFixture(async (fixture) => {
     const worker = await registeredWorker(fixture, {
       name: "issue1136-limit-parsing",
@@ -1562,7 +1563,7 @@ Deno.test("a page limit that is not a whole number from 1 to 100 is refused on e
     }
   }));
 
-Deno.test("a default agent the latest report leaves out moves to the next agent that is on and detected", () =>
+test("a default agent the latest report leaves out moves to the next agent that is on and detected", () =>
   withWorkerFixture(async (fixture) => {
     const worker = await registeredWorker(fixture, {
       name: "issue1136-default-removed",
@@ -1603,7 +1604,7 @@ Deno.test("a default agent the latest report leaves out moves to the next agent 
     );
   }));
 
-Deno.test("changing an agent or a machine honours Idempotency-Key", () =>
+test("changing an agent or a machine honours Idempotency-Key", () =>
   withWorkerFixture(async (fixture) => {
     const worker = await registeredWorker(fixture, {
       name: "issue1136-agent-idempotency",
@@ -1664,7 +1665,7 @@ Deno.test("changing an agent or a machine honours Idempotency-Key", () =>
     );
   }));
 
-Deno.test("repeating a report whose ACP feature flags differ from the catalog is no inventory change", () =>
+test("repeating a report whose ACP feature flags differ from the catalog is no inventory change", () =>
   withWorkerFixture(async (fixture) => {
     const worker = await registeredWorker(fixture, {
       name: "issue1136-acp-repeat-report",
@@ -1692,7 +1693,7 @@ Deno.test("repeating a report whose ACP feature flags differ from the catalog is
     assertEquals(revisions, [2, 2, 2]);
   }));
 
-Deno.test("sign-in reads and turn-off routes round-trip their contract schemas and carry no sign-in identity", () =>
+test("sign-in reads and turn-off routes round-trip their contract schemas and carry no sign-in identity", () =>
   withWorkerFixture(async (fixture) => {
     const machine = await linkedMachine(fixture, "contract sign-ins");
     const placement = await signIn(

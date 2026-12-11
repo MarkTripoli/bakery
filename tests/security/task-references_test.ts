@@ -1,4 +1,9 @@
-import { assert, assertEquals, assertStringIncludes } from "@std/assert";
+import { test } from "node:test";
+import {
+  assert,
+  assertEquals,
+  assertStringIncludes,
+} from "../helpers/assert.ts";
 import {
   adminJson,
   bearerCall,
@@ -181,7 +186,7 @@ async function fileText(fixture: GitHubAppFixture, versionId: string) {
   return found.rows[0]!.row;
 }
 
-Deno.test("a link resolves only through a repository shared with Bakery (#1531)", () =>
+test("a link resolves only through a repository shared with Bakery (#1531)", () =>
   withDesk(async ({ fixture, github, shared, unshared }) => {
     const { items } = await expectBody<{ items: Resolved[] }>(
       await adminJson(fixture, "POST", "/v1/references/resolve", {
@@ -213,7 +218,7 @@ Deno.test("a link resolves only through a repository shared with Bakery (#1531)"
     }
   }));
 
-Deno.test("a task keeps what it referred to as files marked as outside content (#1531)", () =>
+test("a task keeps what it referred to as files marked as outside content (#1531)", () =>
   withDesk(async ({ fixture, github, shared, unshared, applicationId }) => {
     const key = crypto.randomUUID();
     const body = task(applicationId, [issue(shared), issue(unshared)]);
@@ -301,7 +306,7 @@ Deno.test("a task keeps what it referred to as files marked as outside content (
     }
   }));
 
-Deno.test("references are read with the creator's own repository access (#1531)", () =>
+test("references are read with the creator's own repository access (#1531)", () =>
   withDesk(async (desk) => {
     const { fixture, github, shared, applicationId } = desk;
     const elsewhere = await application(fixture, "refs-b");
@@ -397,7 +402,7 @@ Deno.test("references are read with the creator's own repository access (#1531)"
     assertEquals((await resolve()).title, "Checkout drops the coupon");
   }));
 
-Deno.test("only a person may send references (#1531)", () =>
+test("only a person may send references (#1531)", () =>
   withDesk(async ({ fixture, github, shared, applicationId }) => {
     const account = await createServiceAccount(
       fixture,
@@ -415,7 +420,7 @@ Deno.test("only a person may send references (#1531)", () =>
     assertEquals(github.requests, []);
   }));
 
-Deno.test("an MCP connection a task refers to is granted to that task only when its creator owns it (#1531)", () =>
+test("an MCP connection a task refers to is granted to that task only when its creator owns it (#1531)", () =>
   withDesk(async ({ fixture, applicationId }) => {
     const db = fixture.pgDatabase;
     const serverId = crypto.randomUUID();
@@ -751,7 +756,7 @@ async function connectTracker(
   return Object.assign(drop, { registrationId });
 }
 
-Deno.test("a Linear issue resolves, is kept as outside content and is offered by @ only once Linear is connected (#1531)", async () => {
+test("a Linear issue resolves, is kept as outside content and is offered by @ only once Linear is connected (#1531)", async () => {
   const linear = referenceLinear();
   const fixture = await openGitHubAppFixture({
     referenceFetch: linear.fetcher,
@@ -864,7 +869,7 @@ Deno.test("a Linear issue resolves, is kept as outside content and is offered by
   }
 });
 
-Deno.test("a Linear read stops at every boundary and says why (#1531)", async () => {
+test("a Linear read stops at every boundary and says why (#1531)", async () => {
   const linear = referenceLinear();
   const fixture = await openGitHubAppFixture({
     referenceFetch: linear.fetcher,
@@ -1207,7 +1212,7 @@ function referenceJira() {
   return { requests, state, fetcher };
 }
 
-Deno.test("a Jira issue resolves, is kept as outside content and is offered by @ once Jira is connected (#1531)", async () => {
+test("a Jira issue resolves, is kept as outside content and is offered by @ once Jira is connected (#1531)", async () => {
   const jira = referenceJira();
   const linear = referenceLinear();
   const fixture = await openGitHubAppFixture({
@@ -1462,7 +1467,7 @@ Deno.test("a Jira issue resolves, is kept as outside content and is offered by @
   }
 });
 
-Deno.test("a Jira site read with an API token goes to the site and a connection that cannot be named is refused (#1531)", async () => {
+test("a Jira site read with an API token goes to the site and a connection that cannot be named is refused (#1531)", async () => {
   const jira = referenceJira();
   const fixture = await openGitHubAppFixture({ referenceFetch: jira.fetcher });
   const cleanups: (() => Promise<void>)[] = [];

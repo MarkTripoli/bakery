@@ -1,4 +1,5 @@
-import { assert, assertEquals, assertRejects } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals, assertRejects } from "../helpers/assert.ts";
 import { openAuthFixture } from "../helpers/auth.ts";
 import {
   cleanupSeededOrganizations,
@@ -149,7 +150,7 @@ async function setConfig(
   );
 }
 
-Deno.test("admission accepts the funded, pinned, subscription job", () =>
+test("admission accepts the funded, pinned, subscription job", () =>
   withFixture(async (fixture) => {
     const { scope, jobId } = await funded(fixture, "cjs-ok");
     assertEquals(
@@ -158,7 +159,7 @@ Deno.test("admission accepts the funded, pinned, subscription job", () =>
     );
   }));
 
-Deno.test("agent pin rules: version differs, not active, definition disabled, config drift", () =>
+test("agent pin rules: version differs, not active, definition disabled, config drift", () =>
   withFixture(async (fixture) => {
     const differs = await funded(fixture, "cjs-pin-differs");
     const other = await addVersion(
@@ -224,7 +225,7 @@ Deno.test("agent pin rules: version differs, not active, definition disabled, co
     );
   }));
 
-Deno.test("policy rules: no billing, no model capability, wrong harness", () =>
+test("policy rules: no billing, no model capability, wrong harness", () =>
   withFixture(async (fixture) => {
     const noBilling = await funded(fixture, "cjs-no-billing");
     await setConfig(fixture, noBilling.scope, noBilling.jobId, {
@@ -263,7 +264,7 @@ Deno.test("policy rules: no billing, no model capability, wrong harness", () =>
     );
   }));
 
-Deno.test("billing rules: job billing drift and non-subscription route", () =>
+test("billing rules: job billing drift and non-subscription route", () =>
   withFixture(async (fixture) => {
     const drift = await funded(fixture, "cjs-billing-drift");
     await fixture.pgDatabase.query(
@@ -295,7 +296,7 @@ Deno.test("billing rules: job billing drift and non-subscription route", () =>
     );
   }));
 
-Deno.test("turn and input rules: inactive turn, turn id mismatch, malformed input", () =>
+test("turn and input rules: inactive turn, turn id mismatch, malformed input", () =>
   withFixture(async (fixture) => {
     const inactive = await funded(fixture, "cjs-turn-inactive");
     await fixture.pgDatabase.query(
@@ -338,7 +339,7 @@ Deno.test("turn and input rules: inactive turn, turn id mismatch, malformed inpu
     );
   }));
 
-Deno.test("funding rules: missing, released, wrong dedupe key, wrong amount, other org", () =>
+test("funding rules: missing, released, wrong dedupe key, wrong amount, other org", () =>
   withFixture(async (fixture) => {
     const missing = await funded(fixture, "cjs-fund-missing");
     await fixture.pgDatabase.query(
@@ -407,7 +408,7 @@ Deno.test("funding rules: missing, released, wrong dedupe key, wrong amount, oth
     );
   }));
 
-Deno.test("cross-org admission finds nothing and bakery_app cannot move a job to another turn", () =>
+test("cross-org admission finds nothing and bakery_app cannot move a job to another turn", () =>
   withFixture(async (fixture) => {
     const mine = await funded(fixture, "cjs-xorg-mine");
     const theirs = await funded(fixture, "cjs-xorg-theirs");
@@ -427,7 +428,7 @@ Deno.test("cross-org admission finds nothing and bakery_app cannot move a job to
     assertEquals(code, "42501");
   }));
 
-Deno.test("enqueue rejects a run or repository pin in TypeScript", () =>
+test("enqueue rejects a run or repository pin in TypeScript", () =>
   withFixture(async (fixture) => {
     const seed = await (fixture as Seeded).seed("cjs-pin");
     const scope = await seedAgentAndTurn(fixture.pgDatabase, seed, billing);
@@ -458,7 +459,7 @@ Deno.test("enqueue rejects a run or repository pin in TypeScript", () =>
     }
   }));
 
-Deno.test("claim leaves a drifted job queued with no attempt, and another org's host never sees it", () =>
+test("claim leaves a drifted job queued with no attempt, and another org's host never sees it", () =>
   withCoordinatorWorker(async (fixture) => {
     const worker = await registeredWorker(fixture, { name: "cjs-claim" });
     const mineSeed = await seedConversation(
@@ -547,7 +548,7 @@ const output = {
   claudeCodeVersion: "2.1.296",
 };
 
-Deno.test("a usage receipt on a coordinator result is refused and nothing settles", () =>
+test("a usage receipt on a coordinator result is refused and nothing settles", () =>
   withCoordinatorWorker(async (fixture) => {
     const { worker, scope, assignment } = await claimedCoordinator(
       fixture,
@@ -586,7 +587,7 @@ Deno.test("a usage receipt on a coordinator result is refused and nothing settle
     assertEquals(usage.rows.length, 0);
   }));
 
-Deno.test("an output binding for a coordinator attempt is refused", () =>
+test("an output binding for a coordinator attempt is refused", () =>
   withCoordinatorWorker(async (fixture) => {
     const { assignment } = await claimedCoordinator(fixture, "cjs-binding");
     const attempt = await fixture.pgDatabase.query<{
@@ -624,7 +625,7 @@ Deno.test("an output binding for a coordinator attempt is refused", () =>
     assertEquals(streams.rows.length, 0);
   }));
 
-Deno.test("a coordinator event naming an effect, artifact or session is refused", () =>
+test("a coordinator event naming an effect, artifact or session is refused", () =>
   withCoordinatorWorker(async (fixture) => {
     const { worker, scope, assignment } = await claimedCoordinator(
       fixture,
@@ -651,7 +652,7 @@ Deno.test("a coordinator event naming an effect, artifact or session is refused"
     assertEquals(events.rows.length, 0);
   }));
 
-Deno.test("another organization's host cannot submit a coordinator result", () =>
+test("another organization's host cannot submit a coordinator result", () =>
   withCoordinatorWorker(async (fixture) => {
     const { scope, assignment } = await claimedCoordinator(
       fixture,

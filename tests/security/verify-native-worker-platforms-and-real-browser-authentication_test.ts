@@ -1,4 +1,5 @@
-import { assertEquals, assertInstanceOf } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals, assertInstanceOf } from "../helpers/assert.ts";
 import { createSuperuser } from "../../apps/server/src/modules/auth/index.ts";
 import {
   authRequest,
@@ -138,7 +139,7 @@ function verify(
   ));
 }
 
-Deno.test("an assertion signed for one challenge is refused under another ceremony's challenge", async () => {
+test("an assertion signed for one challenge is refused under another ceremony's challenge", async () => {
   await withPerson(async ({ fixture, userId, authenticator }) => {
     const first = await ceremony(fixture);
     const second = await ceremony(fixture);
@@ -154,7 +155,7 @@ Deno.test("an assertion signed for one challenge is refused under another ceremo
   });
 });
 
-Deno.test("an assertion that already signed in is refused when replayed under a fresh challenge", async () => {
+test("an assertion that already signed in is refused when replayed under a fresh challenge", async () => {
   await withPerson(async ({ fixture, userId, authenticator }) => {
     const first = await ceremony(fixture);
     const assertion = await authenticator.authenticate({
@@ -171,7 +172,7 @@ Deno.test("an assertion that already signed in is refused when replayed under a 
   });
 });
 
-Deno.test("a sign-in request from another origin is refused and changes nothing", async () => {
+test("a sign-in request from another origin is refused and changes nothing", async () => {
   await withPerson(async ({ fixture, userId, authenticator }) => {
     const before = await state(fixture.pgDatabase, userId);
     const options = await ceremony(fixture);
@@ -184,7 +185,7 @@ Deno.test("a sign-in request from another origin is refused and changes nothing"
   });
 });
 
-Deno.test("client data from a sibling port on the same host is a different origin and is refused", async () => {
+test("client data from a sibling port on the same host is a different origin and is refused", async () => {
   await withPerson(async ({ fixture, userId, authenticator }) => {
     const before = await state(fixture.pgDatabase, userId);
     const sibling = new URL(authTestOrigin);
@@ -209,7 +210,7 @@ Deno.test("client data from a sibling port on the same host is a different origi
 // exactly that job. The rule is the job's stored `requirements.platform`
 // matched against the host's enrolled OS, in the claim query and again in the
 // claim's admission recheck.
-Deno.test("an iOS-only job stays queued while only a Linux host with free capacity claims, and a Mac host gets it", async () => {
+test("an iOS-only job stays queued while only a Linux host with free capacity claims, and a Mac host gets it", async () => {
   await withWorkerFixture(async (fixture) => {
     // Admitted through the production path, then pinned to macOS the way an
     // iOS build step's stored requirements name it.
@@ -263,7 +264,7 @@ Deno.test("an iOS-only job stays queued while only a Linux host with free capaci
 // still meets the job's platform. The claim SQL cannot see this case, so the
 // recheck in the rebind path is the only guard: a host whose enrolled OS no
 // longer matches `requirements.platform` is refused with AUTH_FORBIDDEN.
-Deno.test("rebinding a macOS-only attempt is refused once the host's enrolled OS is not macOS", async () => {
+test("rebinding a macOS-only attempt is refused once the host's enrolled OS is not macOS", async () => {
   await withWorkerFixture(async (fixture) => {
     const job = await seedFundedModelJob(
       fixture.pgDatabase,
@@ -324,7 +325,7 @@ Deno.test("rebinding a macOS-only attempt is refused once the host's enrolled OS
 // its stored requirements say, so a turn job whose stored requirements were
 // emptied passes the SQL for a host without "model"; the recheck in claims.ts
 // is the only guard that keeps it queued. A host that has "model" gets it.
-Deno.test("a claim is refused when the host lacks a capability the admitted job needs but its stored requirements omit", () =>
+test("a claim is refused when the host lacks a capability the admitted job needs but its stored requirements omit", () =>
   withCoordinatorWorker(async (fixture) => {
     const seed = await seedConversation(
       fixture.pgDatabase,

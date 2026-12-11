@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import {
   FAKE_PROVIDER_CANARY,
   type FakeFailureScript,
@@ -70,7 +71,7 @@ const PROVIDER_TEXT = [
   "x-github-request-id",
 ];
 
-Deno.test("no provider status text, body, header or message reaches a response, problem, row, audit, event or log on any scripted failure", async () => {
+test("no provider status text, body, header or message reaches a response, problem, row, audit, event or log on any scripted failure", async () => {
   await withFixture(async (f) => {
     const { connectionId, installation } = await enabledConnection(f);
     await capturing(async (lines) => {
@@ -145,7 +146,7 @@ Deno.test("no provider status text, body, header or message reaches a response, 
   });
 });
 
-Deno.test("a provider 401 never answers the Admin with a Bakery-session 401 and leaves the session valid", async () => {
+test("a provider 401 never answers the Admin with a Bakery-session 401 and leaves the session valid", async () => {
   await withFixture(async (f) => {
     const { connectionId, installation } = await enabledConnection(f);
     f.github.failures.tokenListingScripts.set(installation.id, "unauthorized");
@@ -161,7 +162,7 @@ Deno.test("a provider 401 never answers the Admin with a Bakery-session 401 and 
   });
 });
 
-Deno.test("audit and events for provider failures carry only safe codes and identifiers", async () => {
+test("audit and events for provider failures carry only safe codes and identifiers", async () => {
   await withFixture(async (f) => {
     const { connectionId, installation } = await enabledConnection(f);
     f.github.failures.tokenListingScripts.set(installation.id, "forbidden");

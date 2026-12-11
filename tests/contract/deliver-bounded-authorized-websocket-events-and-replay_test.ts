@@ -1,4 +1,5 @@
-import { assert, assertEquals, assertRejects } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals, assertRejects } from "../helpers/assert.ts";
 import { assertFrame, openSocketFixture } from "../helpers/events-socket.ts";
 import { generateContracts } from "../../packages/contracts/src/contracts.ts";
 import type {
@@ -9,7 +10,7 @@ import type {
 } from "../helpers/ws-client.ts";
 import { connectWebSocket } from "../helpers/ws-client.ts";
 
-Deno.test(
+test(
   "SocketClient preserves delayed frames after timeout and closes cleanly",
   async () => {
     let resolvePort: (port: number) => void = () => {};
@@ -60,7 +61,7 @@ Deno.test(
   },
 );
 
-Deno.test(
+test(
   "rejects too many and duplicate scopes while keeping the socket open",
   async () => {
     const fixture = await openSocketFixture();
@@ -119,7 +120,7 @@ Deno.test(
   },
 );
 
-Deno.test(
+test(
   "resumes in-band from a subscribe cursor and replays the next event",
   async () => {
     const fixture = await openSocketFixture();
@@ -169,7 +170,7 @@ Deno.test(
   },
 );
 
-Deno.test(
+test(
   "inbound executor closes when pending subscribe frames exceed the bound",
   async () => {
     const fixture = await openSocketFixture({
@@ -323,7 +324,7 @@ function tamper(cursor: string): string {
   return `${cursor.slice(0, -1)}${last === "A" ? "B" : "A"}`;
 }
 
-Deno.test("events OpenAPI organization authority accepts header or query", () => {
+test("events OpenAPI organization authority accepts header or query", () => {
   const generated = generateContracts();
   const openapi = generated.openapi as {
     paths: Record<string, unknown>;
@@ -349,7 +350,7 @@ Deno.test("events OpenAPI organization authority accepts header or query", () =>
   assert(organizationQuery);
 });
 
-Deno.test("bounded authorized websocket events and replay contract", async () => {
+test("bounded authorized websocket events and replay contract", async () => {
   const fixture = await openSocketFixture();
   try {
     const socket = client(await fixture.connect({ cookie: fixture.cookie }));

@@ -1,4 +1,5 @@
-import { assertEquals, assertStringIncludes } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals, assertStringIncludes } from "../helpers/assert.ts";
 import {
   createApiRouter,
   StandardError,
@@ -14,7 +15,7 @@ import {
 import { z } from "zod";
 import { englishCatalog } from "../../packages/i18n/src/index.ts";
 
-Deno.test("output validation prevents secret projection leaks", async () => {
+test("output validation prevents secret projection leaks", async () => {
   const registry = new ActionRegistry().register({
     name: "safe.read" as CatalogActionName,
     method: HttpMethod.Get,
@@ -31,7 +32,7 @@ Deno.test("output validation prevents secret projection leaks", async () => {
   assertEquals((await response.json()).code, "INTERNAL");
 });
 
-Deno.test("protected actions fail closed without an authorization guard", async () => {
+test("protected actions fail closed without an authorization guard", async () => {
   const registry = new ActionRegistry().register({
     name: "protected.read" as CatalogActionName,
     method: HttpMethod.Get,
@@ -50,7 +51,7 @@ Deno.test("protected actions fail closed without an authorization guard", async 
   assertEquals((await response.json()).code, "AUTH_FORBIDDEN");
 });
 
-Deno.test("unknown issue shaped errors remain internal and bounded", async () => {
+test("unknown issue shaped errors remain internal and bounded", async () => {
   const error = { issues: [{ message: "password=secret".repeat(100) }] };
   const response = await createApiRouter({
     registry: new ActionRegistry().register({
@@ -75,7 +76,7 @@ Deno.test("unknown issue shaped errors remain internal and bounded", async () =>
   );
 });
 
-Deno.test("deadline aborts a body read", async () => {
+test("deadline aborts a body read", async () => {
   let timer: ReturnType<typeof setTimeout>;
   const stream = new ReadableStream<Uint8Array>({
     cancel() {
@@ -113,7 +114,7 @@ Deno.test("deadline aborts a body read", async () => {
   assertEquals((await response.json()).code, "DEPENDENCY_TIMEOUT");
 });
 
-Deno.test("pre-aborted request signal is honored", async () => {
+test("pre-aborted request signal is honored", async () => {
   const signal = new AbortController();
   signal.abort("client");
   const registry = new ActionRegistry().register({
@@ -139,7 +140,7 @@ Deno.test("pre-aborted request signal is honored", async () => {
   assertEquals(await response.text(), "");
 });
 
-Deno.test("pre-aborted GET does not call authorization or handler", async () => {
+test("pre-aborted GET does not call authorization or handler", async () => {
   const signal = new AbortController();
   signal.abort("client");
   let calls = 0;
@@ -169,7 +170,7 @@ Deno.test("pre-aborted GET does not call authorization or handler", async () => 
   assertEquals(calls, 0);
 });
 
-Deno.test("cancellation after authorization prevents handler dispatch", async () => {
+test("cancellation after authorization prevents handler dispatch", async () => {
   let release!: () => void;
   const authorization = new Promise<void>((resolve) => release = resolve);
   let handlerCalls = 0;
@@ -202,7 +203,7 @@ Deno.test("cancellation after authorization prevents handler dispatch", async ()
   await new Promise((resolve) => setTimeout(resolve, 0));
   assertEquals(handlerCalls, 0);
 });
-Deno.test("a caller abort during synchronous authorization ends as caller closed", async () => {
+test("a caller abort during synchronous authorization ends as caller closed", async () => {
   const requestController = new AbortController();
   const registry = new ActionRegistry().register({
     name: "cancel.sync" as CatalogActionName,
@@ -228,7 +229,7 @@ Deno.test("a caller abort during synchronous authorization ends as caller closed
   assertEquals(await response.text(), "");
 });
 
-Deno.test("non-UUID route slugs use string fallback validation", async () => {
+test("non-UUID route slugs use string fallback validation", async () => {
   const SlugPath = z.object({
     slug: z.string().describe("A human-readable route slug."),
   }).describe("A route slug input.");
@@ -252,7 +253,7 @@ Deno.test("non-UUID route slugs use string fallback validation", async () => {
   assertEquals(seen, "my-slug");
 });
 
-Deno.test("path parameters are validated before authorization and handler", async () => {
+test("path parameters are validated before authorization and handler", async () => {
   let authCalls = 0;
   let handlerCalls = 0;
   const registry = new ActionRegistry().register({
@@ -285,7 +286,7 @@ Deno.test("path parameters are validated before authorization and handler", asyn
   assertEquals(handlerCalls, 0);
 });
 
-Deno.test("standard error issues use the bounded public allowlist", async () => {
+test("standard error issues use the bounded public allowlist", async () => {
   const issueMessage = "x".repeat(1000);
   const response = await createApiRouter({
     registry: new ActionRegistry().register({
@@ -324,7 +325,7 @@ Deno.test("standard error issues use the bounded public allowlist", async () => 
   assertEquals(JSON.stringify(body).includes("secret"), false);
 });
 
-Deno.test("provider fault issues are redacted", async () => {
+test("provider fault issues are redacted", async () => {
   const response = await createApiRouter({
     registry: new ActionRegistry().register({
       name: "provider.fail" as CatalogActionName,

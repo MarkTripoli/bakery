@@ -1,4 +1,5 @@
-import { assert, assertEquals, assertNotEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals, assertNotEquals } from "../helpers/assert.ts";
 import {
   authRequest,
   call,
@@ -29,7 +30,7 @@ async function problem(response: Response) {
   };
 }
 
-Deno.test("scope miss and permission miss are distinct, and the challenge names the minimal bundle", async () => {
+test("scope miss and permission miss are distinct, and the challenge names the minimal bundle", async () => {
   const f = await openInstallationFixture();
   try {
     const adminAccount = await createServiceAccount(f, "Admin bot", "admin");
@@ -90,7 +91,7 @@ Deno.test("scope miss and permission miss are distinct, and the challenge names 
   }
 });
 
-Deno.test("a role removed from the principal takes the token's power on the next call", async () => {
+test("a role removed from the principal takes the token's power on the next call", async () => {
   const f = await openInstallationFixture();
   try {
     const account = await createServiceAccount(f, "Role bot", "developer");
@@ -124,7 +125,7 @@ Deno.test("a role removed from the principal takes the token's power on the next
   }
 });
 
-Deno.test("a token used in another organization answers exactly like a foreign organization", async () => {
+test("a token used in another organization answers exactly like a foreign organization", async () => {
   const f = await openInstallationFixture();
   try {
     const account = await createServiceAccount(f, "Org bot", "developer");
@@ -168,7 +169,7 @@ Deno.test("a token used in another organization answers exactly like a foreign o
   }
 });
 
-Deno.test("a token of a disabled principal, a revoked token and an expired token are refused", async () => {
+test("a token of a disabled principal, a revoked token and an expired token are refused", async () => {
   const f = await openInstallationFixture();
   try {
     const account = await createServiceAccount(f, "Disabled bot", "developer");
@@ -236,7 +237,7 @@ Deno.test("a token of a disabled principal, a revoked token and an expired token
   }
 });
 
-Deno.test("non-admins and tokens cannot mint stronger service accounts, grants or tokens", async () => {
+test("non-admins and tokens cannot mint stronger service accounts, grants or tokens", async () => {
   const f = await openInstallationFixture();
   try {
     // Since #534 a developer may create the service accounts and tokens they
@@ -396,7 +397,7 @@ Deno.test("non-admins and tokens cannot mint stronger service accounts, grants o
   }
 });
 
-Deno.test("grants always record their grantor and the token secret is stored only as a digest", async () => {
+test("grants always record their grantor and the token secret is stored only as a digest", async () => {
   const f = await openInstallationFixture();
   try {
     const account = await createServiceAccount(f, "Grantee", null);
@@ -458,7 +459,7 @@ Deno.test("grants always record their grantor and the token secret is stored onl
   }
 });
 
-Deno.test("a member's token never reaches another organization they also belong to", async () => {
+test("a member's token never reaches another organization they also belong to", async () => {
   const f = await openInstallationFixture();
   try {
     const suffix = crypto.randomUUID().slice(0, 8);
@@ -556,7 +557,7 @@ async function secondDeveloper(f: InstallationFixture) {
   return { email, cookie };
 }
 
-Deno.test("a member reaches only the service accounts and tokens they created", async () => {
+test("a member reaches only the service accounts and tokens they created", async () => {
   const f = await openInstallationFixture();
   let emailB: string | undefined;
   try {

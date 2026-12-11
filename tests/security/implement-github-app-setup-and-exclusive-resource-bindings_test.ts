@@ -1,4 +1,5 @@
-import { assert, assertEquals, assertRejects } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals, assertRejects } from "../helpers/assert.ts";
 import {
   decryptAuthAttemptVerifier,
   loadSecretKey,
@@ -69,7 +70,7 @@ async function assertRefused(
   assertEquals(after.consumed, before.consumed);
 }
 
-Deno.test("an unknown state is refused without a GitHub call", async () => {
+test("an unknown state is refused without a GitHub call", async () => {
   await withFixture(async (f) => {
     await started(f);
     const before = await registrationFacts(f);
@@ -82,7 +83,7 @@ Deno.test("an unknown state is refused without a GitHub call", async () => {
   });
 });
 
-Deno.test("an expired state is refused without a GitHub call", async () => {
+test("an expired state is refused without a GitHub call", async () => {
   await withFixture(async (f) => {
     const start = await started(f);
     await f.pgDatabase.query(
@@ -99,7 +100,7 @@ Deno.test("an expired state is refused without a GitHub call", async () => {
   });
 });
 
-Deno.test("an already used state is refused without a GitHub call", async () => {
+test("an already used state is refused without a GitHub call", async () => {
   await withFixture(async (f) => {
     const start = await started(f);
     const first = await callback(f, {
@@ -122,7 +123,7 @@ Deno.test("an already used state is refused without a GitHub call", async () => 
   });
 });
 
-Deno.test("a state issued to another session of the same administrator is refused", async () => {
+test("a state issued to another session of the same administrator is refused", async () => {
   await withFixture(async (f) => {
     const start = await started(f);
     const otherSession = await signIn(f, f.adminEmail, f.password);
@@ -140,7 +141,7 @@ Deno.test("a state issued to another session of the same administrator is refuse
   });
 });
 
-Deno.test("a state issued to another administrator is refused", async () => {
+test("a state issued to another administrator is refused", async () => {
   await withFixture(async (f) => {
     const granted = await grant(f);
     assertEquals(granted.status, 201, await granted.clone().text());
@@ -155,7 +156,7 @@ Deno.test("a state issued to another administrator is refused", async () => {
   });
 });
 
-Deno.test("a malformed code is refused before the state is claimed", async () => {
+test("a malformed code is refused before the state is claimed", async () => {
   await withFixture(async (f) => {
     const start = await started(f);
     for (const code of ["..", ".", "a/b", "a?b"]) {
@@ -171,7 +172,7 @@ Deno.test("a malformed code is refused before the state is claimed", async () =>
   });
 });
 
-Deno.test("non-administrators are refused begin, get and the callback and create no attempt", async () => {
+test("non-administrators are refused begin, get and the callback and create no attempt", async () => {
   await withFixture(async (f) => {
     const developer = f.developerCookie!;
     const refusedBegin = await begin(f, developer);
@@ -230,7 +231,7 @@ Deno.test("non-administrators are refused begin, get and the callback and create
   });
 });
 
-Deno.test("secrets never appear in responses, logs, audit rows or attempt rows", async () => {
+test("secrets never appear in responses, logs, audit rows or attempt rows", async () => {
   await withFixture(async (f) => {
     const captured: string[] = [];
     const methods = ["log", "info", "warn", "error", "debug"] as const;
@@ -313,7 +314,7 @@ Deno.test("secrets never appear in responses, logs, audit rows or attempt rows",
   });
 });
 
-Deno.test("begin and the callback refuse a live administrator access token", async () => {
+test("begin and the callback refuse a live administrator access token", async () => {
   await withFixture(async (f) => {
     const token = (await mintToken(f, undefined, ["bakery:admin"])).secret;
     const viaToken = (path: string, method: string) =>
@@ -355,7 +356,7 @@ Deno.test("begin and the callback refuse a live administrator access token", asy
   });
 });
 
-Deno.test("swallowed failures log one structured line without the code or state", async () => {
+test("swallowed failures log one structured line without the code or state", async () => {
   await withFixture(async (f) => {
     const captured: string[] = [];
     const warn = console.warn;
@@ -409,7 +410,7 @@ Deno.test("swallowed failures log one structured line without the code or state"
   });
 });
 
-Deno.test("auth attempts never persist or log the state or the PKCE verifier", async () => {
+test("auth attempts never persist or log the state or the PKCE verifier", async () => {
   await withFixture(async (f) => {
     await registerApp(f);
     const captured: string[] = [];
@@ -482,7 +483,7 @@ Deno.test("auth attempts never persist or log the state or the PKCE verifier", a
   });
 });
 
-Deno.test("an auth attempt verifier decrypts only under its own organization, attempt and state", async () => {
+test("an auth attempt verifier decrypts only under its own organization, attempt and state", async () => {
   await withFixture(async (f) => {
     await registerApp(f);
     await createdAttempt(f);
@@ -512,7 +513,7 @@ Deno.test("an auth attempt verifier decrypts only under its own organization, at
   });
 });
 
-Deno.test("auth attempts refuse access tokens, cross-origin posts and other organizations", async () => {
+test("auth attempts refuse access tokens, cross-origin posts and other organizations", async () => {
   await withFixture(async (f) => {
     await registerApp(f);
     const token = (await mintToken(f, undefined, ["bakery:admin"])).secret;
@@ -609,7 +610,7 @@ async function assertConnectionRefused(
   assertEquals(await connectionSnapshot(f), before, "no stored record changed");
 }
 
-Deno.test("replayed consumed, expired or unknown states are refused and change no stored record", async () => {
+test("replayed consumed, expired or unknown states are refused and change no stored record", async () => {
   await withFixture(async (f) => {
     // Consumed: a completed attempt replayed through both callbacks.
     const done = await connectionFlow(f);
@@ -706,7 +707,7 @@ Deno.test("replayed consumed, expired or unknown states are refused and change n
   });
 });
 
-Deno.test("a state presented by another session or another member changes nothing", async () => {
+test("a state presented by another session or another member changes nothing", async () => {
   await withFixture(async (f) => {
     const flow = await connectionFlow(f);
     const otherSession = await signIn(f, f.adminEmail, f.password);
@@ -739,7 +740,7 @@ Deno.test("a state presented by another session or another member changes nothin
   });
 });
 
-Deno.test("the callbacks refuse bearer tokens, anonymous requests and malformed input without a claim", async () => {
+test("the callbacks refuse bearer tokens, anonymous requests and malformed input without a claim", async () => {
   await withFixture(async (f) => {
     const flow = await connectionFlow(f);
     const token = (await mintToken(f, undefined, ["bakery:admin"])).secret;
@@ -811,7 +812,7 @@ function hex(value: string): string {
   ).join("");
 }
 
-Deno.test("no GitHub user token is held in any table or log once setup completes or fails", async () => {
+test("no GitHub user token is held in any table or log once setup completes or fails", async () => {
   await withFixture(async (f) => {
     const captured: string[] = [];
     const methods = ["log", "info", "warn", "error", "debug"] as const;
@@ -969,7 +970,7 @@ async function problemCode(response: Response, status: number) {
   return (await response.json()).code;
 }
 
-Deno.test("connection and resource lists never cross organizations", async () => {
+test("connection and resource lists never cross organizations", async () => {
   await withFixture(async (f) => {
     const app = await registerApp(f);
     const secondId = await secondOrganization(f);
@@ -1040,7 +1041,7 @@ Deno.test("connection and resource lists never cross organizations", async () =>
   });
 });
 
-Deno.test("a cursor replayed against another connection, other filters or another organization is 400 INVALID_CURSOR", async () => {
+test("a cursor replayed against another connection, other filters or another organization is 400 INVALID_CURSOR", async () => {
   await withFixture(async (f) => {
     const app = await registerApp(f);
     const secondId = await secondOrganization(f);
@@ -1132,7 +1133,7 @@ Deno.test("a cursor replayed against another connection, other filters or anothe
   });
 });
 
-Deno.test("pasted credentials never appear in responses, problems, logs, audit or idempotency rows", async () => {
+test("pasted credentials never appear in responses, problems, logs, audit or idempotency rows", async () => {
   await withFixture(async (f) => {
     const captured: string[] = [];
     const methods = ["log", "info", "warn", "error", "debug"] as const;
@@ -1238,7 +1239,7 @@ Deno.test("pasted credentials never appear in responses, problems, logs, audit o
   });
 });
 
-Deno.test("non-administrators and access tokens are refused put before any GitHub call", async () => {
+test("non-administrators and access tokens are refused put before any GitHub call", async () => {
   await withFixture(async (f) => {
     const app = await f.github.createExistingApp();
     const before = await registrationFacts(f);
@@ -1297,7 +1298,7 @@ Deno.test("non-administrators and access tokens are refused put before any GitHu
   });
 });
 
-Deno.test("a reconnect target in another organization is RESOURCE_NOT_FOUND and creates no attempt", async () => {
+test("a reconnect target in another organization is RESOURCE_NOT_FOUND and creates no attempt", async () => {
   await withFixture(async (f) => {
     const app = await registerApp(f);
     const secondId = await secondOrganization(f);
@@ -1355,7 +1356,7 @@ Deno.test("a reconnect target in another organization is RESOURCE_NOT_FOUND and 
   });
 });
 
-Deno.test("the database refuses to point a connection at another account's installation or change its account", async () => {
+test("the database refuses to point a connection at another account's installation or change its account", async () => {
   await withFixture(async (f) => {
     const app = await registerApp(f);
     const first = await boundConnection(f, { app });
@@ -1420,7 +1421,7 @@ async function assertEditRefused(
   assertEquals(await connectionSnapshot(f), before, "nothing changed");
 }
 
-Deno.test("a Developer cannot select repositories or enable, disable or rename a connection", async () => {
+test("a Developer cannot select repositories or enable, disable or rename a connection", async () => {
   await withFixture(async (f) => {
     const { connectionId, resources } = await pendingConnection(f);
     const before = await connectionSnapshot(f);
@@ -1442,7 +1443,7 @@ Deno.test("a Developer cannot select repositories or enable, disable or rename a
   });
 });
 
-Deno.test("another organization's connection and resource are 404 to an Admin of a different organization", async () => {
+test("another organization's connection and resource are 404 to an Admin of a different organization", async () => {
   await withFixture(async (f) => {
     const { app, connectionId, resources } = await pendingConnection(f);
     const secondId = await secondOrganization(f);
@@ -1508,7 +1509,7 @@ Deno.test("another organization's connection and resource are 404 to an Admin of
   });
 });
 
-Deno.test("a stale If-Match changes nothing and asks GitHub nothing, even for a selectable repository", async () => {
+test("a stale If-Match changes nothing and asks GitHub nothing, even for a selectable repository", async () => {
   await withFixture(async (f) => {
     const { connectionId, resources } = await pendingConnection(f);
     const before = await connectionSnapshot(f);
@@ -1524,7 +1525,7 @@ Deno.test("a stale If-Match changes nothing and asks GitHub nothing, even for a 
   });
 });
 
-Deno.test("the narrowed recheck token never reaches a response, the audit trail, events or idempotency records", async () => {
+test("the narrowed recheck token never reaches a response, the audit trail, events or idempotency records", async () => {
   await withFixture(async (f) => {
     const { connectionId, resources } = await pendingConnection(f);
     const response = await patchResource(f, connectionId, resources[0].id, {
@@ -1582,7 +1583,7 @@ async function refusalShape(response: Response) {
   };
 }
 
-Deno.test("a repository another organization holds is refused exactly like an unselectable one and names nobody", async () => {
+test("a repository another organization holds is refused exactly like an unselectable one and names nobody", async () => {
   await withFixture(async (f) => {
     const first = await pendingConnection(f, {
       repositories: fakeRepositories(5, ["admin"]),
