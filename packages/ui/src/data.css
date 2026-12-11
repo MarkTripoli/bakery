@@ -3574,35 +3574,6 @@
   }
 }
 
-/* Usage's two filters share the title's row: the description beside the title
-   yields, and the filters keep their one line. */
-.ui-settings-content[data-page="installation-usage"]
-  .ui-access-settings__actions {
-  flex-shrink: 0;
-}
-
-/* On a phone the empty state's action sits inside the dashed box, as it does on
-   a desktop: the box is the panel, not the copy alone. */
-@media (max-width: 743px) {
-  .ui-settings-content[data-page="installation-usage"]
-    .ui-access-settings__actions
-    > .ui-stack {
-    flex: 1 1 100%;
-  }
-  .ui-settings-content[data-page="installation-usage"]
-    .ui-access-settings__panel[data-tone="empty"] {
-    border: var(--border-default) dashed var(--control-edge);
-    border-radius: var(--radius-lg);
-    padding: var(--space-5);
-  }
-  .ui-settings-content[data-page="installation-usage"]
-    .ui-access-settings__panel[data-tone="empty"]
-    .ui-access-settings__panel-copy {
-    border: var(--border-none);
-    padding: var(--space-0);
-  }
-}
-
 /* How much of a limit is used: a bar, a fill that changes tone with the state,
    and ticks where the state changes. The fill is plain, then warning, then
    destructive; the page also writes the state, so colour is not the only cue.

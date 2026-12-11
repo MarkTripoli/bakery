@@ -90,7 +90,7 @@ import {
 import { parseIntegrationsTab } from "./screens/InstallationIntegrationsScreen.tsx";
 import { ScimConnectionPage } from "./pages/ScimConnectionPage.tsx";
 import { AuditEventsPage } from "./pages/AuditEventsPage.tsx";
-import { OrganizationAccessPage } from "./pages/OrganizationAccessPage.tsx";
+import { ServiceAccountsPage } from "./pages/service-accounts/ServiceAccountsPage.tsx";
 import { PeoplePage } from "./pages/people/PeoplePage.tsx";
 import { OrganizationRepositoryRuleEditorPage } from "./pages/OrganizationRepositoryRuleEditorPage.tsx";
 import { OrganizationRepositoryRulesPage } from "./pages/OrganizationRepositoryRulesPage.tsx";
@@ -2612,7 +2612,7 @@ const organizationServiceAccountsRoute = createRoute({
   path: "/settings/organization/service-accounts",
   beforeLoad: ({ context, location }) =>
     requireSession(context.session, location),
-  component: OrganizationAccessPage,
+  component: ServiceAccountsPage,
   errorComponent: ProtectedRouteError,
 });
 

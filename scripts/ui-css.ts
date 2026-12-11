@@ -107,14 +107,6 @@ const structuralLines = [
   /^grid-template-columns: 12.5rem minmax\(0, 1fr\)$/,
   /^inline-size: 1.125rem$/,
   /^block-size: 1.125rem$/,
-  // AccessSettings template: Paper 820px column and fixed value/skeleton/fade measures.
-  /^max-inline-size: 820px$/,
-  /^inline-size: 160px$/, // access row cell
-  /^inline-size: 340px$/, // access detail cell
-  /^inline-size: 56px$/, // access row fade
-  /^inline-size: 260px$/, // access skeleton line
-  /^inline-size: 200px$/, // access skeleton line, phone
-  /^block-size: 56px$/, // access skeleton row, phone
 ];
 
 const allowedMediaQueries = new Set([

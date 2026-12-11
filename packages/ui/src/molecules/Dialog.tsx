@@ -84,13 +84,13 @@ export function Dialog(
         onCancel?.(event);
         if (!event.defaultPrevented) {
           event.preventDefault();
-          setOpen(false);
+          if (!dismissDisabled) setOpen(false);
         }
       }}
       onClose={(event) => {
         onClose?.(event);
         if (!isOpen) return;
-        setOpen(false);
+        if (!dismissDisabled) setOpen(false);
         reopenIfStillOpen();
       }}
       ref={dialogRef}

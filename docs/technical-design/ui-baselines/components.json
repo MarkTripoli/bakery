@@ -1,5 +1,5 @@
 {
-  "revision": "1ef9312aa01a2d9f55e4a4a01a4fc55e9421dc3cd39146d57961f5cb2491cb16",
+  "revision": "5552f3bd9520f10ef51195e06809063fe4e738e453a636050cedcd341a526401",
   "schemaVersion": 1,
   "owner": "Mark Tripoli",
   "rules": [
@@ -12747,13 +12747,13 @@
     {
       "id": "template.accessSettings",
       "name": "AccessSettings",
-      "description": "Organization access layout: heading with the invite action, sections of one-line rows (who, scope and role, resource, one action) that stack on a phone, a one-time token callout, and the loading, error and first-invite states.",
+      "description": "Organization settings layout: a heading with its description and one page action, a page notice, then the page's own content.",
       "level": "template",
       "owner": "Mark Tripoli",
       "storyTitle": "Bakery/Templates/AccessSettings",
       "usage": {
-        "whenToUse": "Present an organization's members, invitations, service accounts and connected clients as rows with one action each inside the organization settings column.",
-        "whenNotToUse": "Do not use for authentication or caller authorization; the page and the server own those decisions, and do not use it for forms or free-form content.",
+        "whenToUse": "Frame an organization or installation log page: one heading, one action, a notice and the page content inside the settings column.",
+        "whenNotToUse": "Do not use for authentication or caller authorization; the page and the server own those decisions, and do not use it for list pages that need tabs or panels.",
         "ruleIds": [
           "ui.semantic-import",
           "ui.layout-containment",
@@ -12779,7 +12779,7 @@
           "Enter"
         ],
         "targetSize": "min 44px (coarse pointer)",
-        "notes": "Sections are labelled regions with a heading, rows are list items, each row action is a named native button whose hit area covers the row, and the one-time token value is announced as a status."
+        "notes": "The page title is the level one heading, and the page action is a named native button that fills the line on a phone."
       },
       "tokens": [
         "--color-border",
@@ -12826,7 +12826,7 @@
       "requiredCases": [
         {
           "id": "contract",
-          "description": "Exercises the member, invitation, service account and connected client rows with a one-time token callout, and the first-invite, error and loading states.",
+          "description": "Exercises the heading, description, page action, notice and content.",
           "variants": [
             "default"
           ],
