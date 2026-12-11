@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import { call, seedOrganization } from "../helpers/coordinator-turns.ts";
 import {
   json,
@@ -25,7 +26,7 @@ type Page = { items: Proposal[]; nextCursor: string | null };
 const path = (conversationId: string) =>
   `/v1/conversations/${conversationId}/workflow-definition-proposals`;
 
-Deno.test("a conversation lists its proposals oldest first, paged, naming who decided", () =>
+test("a conversation lists its proposals oldest first, paged, naming who decided", () =>
   withFixture(async (fixture) => {
     const seed = await seedOrganization(fixture, "proposer", { role: "admin" });
     for (const name of ["First flow", "Second flow", "Third flow"]) {
@@ -98,7 +99,7 @@ Deno.test("a conversation lists its proposals oldest first, paged, naming who de
     assertEquals(read.decidedByName, "proposer");
   }));
 
-Deno.test("another organization and a non-member get 404, as reading the conversation does", () =>
+test("another organization and a non-member get 404, as reading the conversation does", () =>
   withFixture(async (fixture) => {
     const owner = await seedOrganization(fixture, "owner", { role: "admin" });
     await runTurn(fixture, owner, [

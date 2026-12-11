@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import { orgHeader } from "../helpers/account-settings.ts";
 import { adminJson, bearerCall, mintToken } from "../helpers/access-tokens.ts";
 import {
@@ -94,7 +95,7 @@ function developerPermissions(): string[] {
   return [...rolePermissions.developer];
 }
 
-Deno.test("create validates the handle and permissions and rejects duplicates", async () => {
+test("create validates the handle and permissions and rejects duplicates", async () => {
   const f = await open();
   try {
     const role = await createRole(f, "auditors", ["principal:read"]);
@@ -151,7 +152,7 @@ Deno.test("create validates the handle and permissions and rejects duplicates", 
   }
 });
 
-Deno.test("an assigned role takes effect on the next request and replaces the system role", async () => {
+test("an assigned role takes effect on the next request and replaces the system role", async () => {
   const f = await open();
   try {
     const before = await asDeveloper(f, "GET", "/v1/workers");
@@ -196,7 +197,7 @@ Deno.test("an assigned role takes effect on the next request and replaces the sy
   }
 });
 
-Deno.test("a creator cannot exceed their own permissions", async () => {
+test("a creator cannot exceed their own permissions", async () => {
   const f = await open();
   try {
     const manager = await createRole(f, "role-manager", [
@@ -222,7 +223,7 @@ Deno.test("a creator cannot exceed their own permissions", async () => {
   }
 });
 
-Deno.test("a custom role never counts as an admin and cannot demote the last one", async () => {
+test("a custom role never counts as an admin and cannot demote the last one", async () => {
   const f = await open();
   try {
     const everything = allPermissions();
@@ -264,7 +265,7 @@ Deno.test("a custom role never counts as an admin and cannot demote the last one
   }
 });
 
-Deno.test("role writes refuse bearer tokens and a foreign role id answers not found", async () => {
+test("role writes refuse bearer tokens and a foreign role id answers not found", async () => {
   const f = await open();
   try {
     const token = await mintToken(f, undefined, ["bakery:admin"]);
@@ -296,7 +297,7 @@ Deno.test("role writes refuse bearer tokens and a foreign role id answers not fo
   }
 });
 
-Deno.test("role mutations are audited with identifiers only", async () => {
+test("role mutations are audited with identifiers only", async () => {
   const f = await open();
   try {
     const role = await createRole(f, "audited", ["principal:read"]);
@@ -335,7 +336,7 @@ async function membershipOf(
   return row.rows[0];
 }
 
-Deno.test("a custom-role holder cannot remove or demote the last system admin through member paths (#322 AC3)", async () => {
+test("a custom-role holder cannot remove or demote the last system admin through member paths (#322 AC3)", async () => {
   const f = await open();
   try {
     const wide = await createRole(f, "wide", developerPermissions());
@@ -371,7 +372,7 @@ Deno.test("a custom-role holder cannot remove or demote the last system admin th
   }
 });
 
-Deno.test("setting a system role on a holder drops the custom role; removing a holder leaves the role intact", async () => {
+test("setting a system role on a holder drops the custom role; removing a holder leaves the role intact", async () => {
   const f = await open();
   try {
     const role = await createRole(f, "directory", ["principal:read"]);

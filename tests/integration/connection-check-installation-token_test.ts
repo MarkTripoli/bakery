@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import { contractSchemas } from "../../packages/contracts/src/contracts.ts";
 import {
   connectionVersion,
@@ -71,7 +72,7 @@ function healthEvents(f: GitHubAppFixture, connectionId: string) {
   );
 }
 
-Deno.test("an Admin's check mints a token narrowed to the selected repositories and granted permissions and returns a ConnectionCheck", async () => {
+test("an Admin's check mints a token narrowed to the selected repositories and granted permissions and returns a ConnectionCheck", async () => {
   await withFixture(async (f) => {
     const { connectionId, installation, selected } = await enabledConnection(
       f,
@@ -127,7 +128,7 @@ Deno.test("an Admin's check mints a token narrowed to the selected repositories 
   });
 });
 
-Deno.test("a second check reuses the cached token and moves neither version nor event while health holds", async () => {
+test("a second check reuses the cached token and moves neither version nor event while health holds", async () => {
   await withFixture(async (f) => {
     const { connectionId } = await enabledConnection(f);
     await ok(await postCheck(f, connectionId));
@@ -144,7 +145,7 @@ Deno.test("a second check reuses the cached token and moves neither version nor 
   });
 });
 
-Deno.test("a replayed Idempotency-Key returns the stored check without a GitHub call", async () => {
+test("a replayed Idempotency-Key returns the stored check without a GitHub call", async () => {
   await withFixture(async (f) => {
     const { connectionId } = await enabledConnection(f);
     const key = crypto.randomUUID();
@@ -162,7 +163,7 @@ Deno.test("a replayed Idempotency-Key returns the stored check without a GitHub 
   });
 });
 
-Deno.test("a repository the installation no longer covers makes the check unhealthy and the connection degraded", async () => {
+test("a repository the installation no longer covers makes the check unhealthy and the connection degraded", async () => {
   await withFixture(async (f) => {
     const { connectionId, installation, selected } = await enabledConnection(
       f,
@@ -186,7 +187,7 @@ Deno.test("a repository the installation no longer covers makes the check unheal
   });
 });
 
-Deno.test("a repository removed after the token was minted reads as missing on the next check", async () => {
+test("a repository removed after the token was minted reads as missing on the next check", async () => {
   await withFixture(async (f) => {
     const { connectionId, installation, selected } = await enabledConnection(
       f,
@@ -205,7 +206,7 @@ Deno.test("a repository removed after the token was minted reads as missing on t
   });
 });
 
-Deno.test("permissions GitHub granted below the connection's grant make the check unhealthy", async () => {
+test("permissions GitHub granted below the connection's grant make the check unhealthy", async () => {
   await withFixture(async (f) => {
     const { connectionId, installation } = await enabledConnection(f);
     f.github.failures.downgraded.add(installation.id);
@@ -223,7 +224,7 @@ Deno.test("permissions GitHub granted below the connection's grant make the chec
   });
 });
 
-Deno.test("a provider outage returns a redacted fault and leaves health unchanged", async () => {
+test("a provider outage returns a redacted fault and leaves health unchanged", async () => {
   await withFixture(async (f) => {
     const { connectionId, installation } = await enabledConnection(f);
     await ok(await postCheck(f, connectionId));
@@ -254,7 +255,7 @@ Deno.test("a provider outage returns a redacted fault and leaves health unchange
   });
 });
 
-Deno.test("a pending connection refuses the check with 409 before any GitHub call", async () => {
+test("a pending connection refuses the check with 409 before any GitHub call", async () => {
   await withFixture(async (f) => {
     const pending = await pendingConnection(f);
     const refused = await problem(
@@ -267,7 +268,7 @@ Deno.test("a pending connection refuses the check with 409 before any GitHub cal
   });
 });
 
-Deno.test("a disabled connection refuses the check with 409 before any key or GitHub call", async () => {
+test("a disabled connection refuses the check with 409 before any key or GitHub call", async () => {
   await withFixture(async (f) => {
     const { connectionId } = await enabledConnection(f);
     await patchConnection(f, connectionId, { enabled: false }).then((r) =>
@@ -287,7 +288,7 @@ Deno.test("a disabled connection refuses the check with 409 before any key or Gi
   });
 });
 
-Deno.test("a revoked connection or an inactive installation refuses the check with 409", async () => {
+test("a revoked connection or an inactive installation refuses the check with 409", async () => {
   await withFixture(async (f) => {
     const { connectionId } = await enabledConnection(f);
     // No API revokes yet (#488); the row is set as GitHub revocation will.
@@ -323,7 +324,7 @@ Deno.test("a revoked connection or an inactive installation refuses the check wi
   });
 });
 
-Deno.test("a disable committed while a queued check waits behind another mints nothing for it", async () => {
+test("a disable committed while a queued check waits behind another mints nothing for it", async () => {
   await withFixture(async (f) => {
     const { connectionId } = await enabledConnection(f);
     // Check A holds the installation's queue inside its mint; check B reads
@@ -362,7 +363,7 @@ Deno.test("a disable committed while a queued check waits behind another mints n
   });
 });
 
-Deno.test("changing the selection stops reuse of the token minted for the previous selection", async () => {
+test("changing the selection stops reuse of the token minted for the previous selection", async () => {
   await withFixture(async (f) => {
     const { connectionId, resources, installation } = await enabledConnection(
       f,
@@ -406,7 +407,7 @@ Deno.test("changing the selection stops reuse of the token minted for the previo
   });
 });
 
-Deno.test("a selection edit committed while GitHub mints keeps that token out of reuse", async () => {
+test("a selection edit committed while GitHub mints keeps that token out of reuse", async () => {
   await withFixture(async (f) => {
     const { connectionId, resources } = await enabledConnection(f, {
       repositories: fakeRepositories(3, ["admin"]),
@@ -445,7 +446,7 @@ Deno.test("a selection edit committed while GitHub mints keeps that token out of
   });
 });
 
-Deno.test("a Developer cannot check, and another organization's connection is hidden", async () => {
+test("a Developer cannot check, and another organization's connection is hidden", async () => {
   await withFixture(async (f) => {
     const { connectionId } = await enabledConnection(f);
     await problem(
@@ -464,7 +465,7 @@ Deno.test("a Developer cannot check, and another organization's connection is hi
   });
 });
 
-Deno.test("an unauthorized edit attempt while GitHub mints does not disturb the check", async () => {
+test("an unauthorized edit attempt while GitHub mints does not disturb the check", async () => {
   await withFixture(async (f) => {
     const { connectionId } = await enabledConnection(f);
     let refused: Response | null = null;
@@ -484,7 +485,7 @@ Deno.test("an unauthorized edit attempt while GitHub mints does not disturb the 
   });
 });
 
-Deno.test("a token GitHub fails a probe with is not reused by the next check", async () => {
+test("a token GitHub fails a probe with is not reused by the next check", async () => {
   await withFixture(async (f) => {
     const { connectionId, installation } = await enabledConnection(f);
     await ok(await postCheck(f, connectionId));

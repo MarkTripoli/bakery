@@ -1,4 +1,5 @@
-import { assert, assertEquals, assertRejects } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals, assertRejects } from "../helpers/assert.ts";
 import { openAuthFixture } from "../helpers/auth.ts";
 import {
   cleanupSeededOrganizations,
@@ -158,7 +159,7 @@ async function reservationCount(fixture: Fixture, scope: Scope) {
   )).rows[0].count;
 }
 
-Deno.test("enqueue twice gives one job, one reservation and one attempt", () =>
+test("enqueue twice gives one job, one reservation and one attempt", () =>
   withFixture(async (fixture) => {
     const scope = await seedScope(fixture, "cj-once");
     const before = await installationReserved(fixture);
@@ -186,7 +187,7 @@ Deno.test("enqueue twice gives one job, one reservation and one attempt", () =>
     assert(await release(fixture, scope));
   }));
 
-Deno.test("application and repository scoped conversation enqueues without a repository pin", () =>
+test("application and repository scoped conversation enqueues without a repository pin", () =>
   withFixture(async (fixture) => {
     const scope = await seedScope(fixture, "cj-scope");
     const scoped = await fixture.pgDatabase.query<{ a: string; r: string }>(
@@ -206,7 +207,7 @@ Deno.test("application and repository scoped conversation enqueues without a rep
     assert(await release(fixture, scope));
   }));
 
-Deno.test("subscription route reserves exactly the ceiling and zero is allowed", () =>
+test("subscription route reserves exactly the ceiling and zero is allowed", () =>
   withFixture(async (fixture) => {
     const exact = await seedScope(fixture, "cj-exact");
     const before = Number(await installationReserved(fixture));
@@ -234,7 +235,7 @@ Deno.test("subscription route reserves exactly the ceiling and zero is allowed",
     assert(await release(fixture, zero));
   }));
 
-Deno.test("api route, missing policy and over-cap fund nothing and enqueue nothing", () =>
+test("api route, missing policy and over-cap fund nothing and enqueue nothing", () =>
   withFixture(async (fixture) => {
     const apiBilling = {
       ...billing,
@@ -279,7 +280,7 @@ Deno.test("api route, missing policy and over-cap fund nothing and enqueue nothi
     assertEquals(await installationReserved(fixture), before);
   }));
 
-Deno.test("release is idempotent and restores the installation account", () =>
+test("release is idempotent and restores the installation account", () =>
   withFixture(async (fixture) => {
     const scope = await seedScope(fixture, "cj-release");
     const before = Number(await installationReserved(fixture));
@@ -299,7 +300,7 @@ Deno.test("release is idempotent and restores the installation account", () =>
     assertEquals(await release(fixture, turn), false);
   }));
 
-Deno.test("cancel changes a queued job and zero rows once a worker holds it", () =>
+test("cancel changes a queued job and zero rows once a worker holds it", () =>
   withFixture(async (fixture) => {
     const queued = await seedScope(fixture, "cj-cancel-queued");
     await fund(fixture, queued);
@@ -370,7 +371,7 @@ Deno.test("cancel changes a queued job and zero rows once a worker holds it", ()
     assert(await release(fixture, claimed));
   }));
 
-Deno.test("enqueue refuses run and repository pins and mismatched input", () =>
+test("enqueue refuses run and repository pins and mismatched input", () =>
   withFixture(async (fixture) => {
     const scope = await seedScope(fixture, "cj-pins");
     const reservation = await withPgTransaction(
@@ -450,7 +451,7 @@ async function seedWorkerScope(
   return scope;
 }
 
-Deno.test("a host advertising coordinator.turn with model claims the job once", () =>
+test("a host advertising coordinator.turn with model claims the job once", () =>
   withCoordinatorWorker(async (fixture) => {
     const worker = await registeredWorker(fixture, {
       name: "coordinator-claim",
@@ -483,7 +484,7 @@ Deno.test("a host advertising coordinator.turn with model claims the job once", 
     assertEquals(input.turnId, scope.turnId);
   }));
 
-Deno.test("a host without the action or the model capability does not claim", () =>
+test("a host without the action or the model capability does not claim", () =>
   withCoordinatorWorker(async (fixture) => {
     const full = await registeredWorker(fixture, { name: "cj-no-action" });
     const gitOnly = await registeredWorker(fixture, {
@@ -510,7 +511,7 @@ Deno.test("a host without the action or the model capability does not claim", ()
     assertEquals(attempts.rows.length, 0);
   }));
 
-Deno.test("a canceled or terminal turn makes the job unclaimable", () =>
+test("a canceled or terminal turn makes the job unclaimable", () =>
   withCoordinatorWorker(async (fixture) => {
     const worker = await registeredWorker(fixture, { name: "cj-turn-state" });
     const scope = await seedWorkerScope(fixture, "cj-turnstate");
@@ -536,7 +537,7 @@ Deno.test("a canceled or terminal turn makes the job unclaimable", () =>
     assertEquals(job.rows[0].status, "queued");
   }));
 
-Deno.test("after one failed attempt the job is not offered again", () =>
+test("after one failed attempt the job is not offered again", () =>
   withCoordinatorWorker(async (fixture) => {
     const worker = await registeredWorker(fixture, { name: "cj-one-shot" });
     await seedWorkerScope(fixture, "cj-oneshot");
@@ -650,7 +651,7 @@ async function submit(
   );
 }
 
-Deno.test("a completed coordinator result ends the job and releases funding", () =>
+test("a completed coordinator result ends the job and releases funding", () =>
   withCoordinatorWorker(async (fixture) => {
     const claimed = await claimCoordinator(fixture, "cj-done");
     assertEquals(
@@ -692,7 +693,7 @@ Deno.test("a completed coordinator result ends the job and releases funding", ()
     assertEquals(read?.attempt?.status, "completed");
   }));
 
-Deno.test("a failed coordinator result ends the job and releases funding", () =>
+test("a failed coordinator result ends the job and releases funding", () =>
   withCoordinatorWorker(async (fixture) => {
     const claimed = await claimCoordinator(fixture, "cj-failed");
     const response = await submit(
@@ -715,7 +716,7 @@ Deno.test("a failed coordinator result ends the job and releases funding", () =>
     );
   }));
 
-Deno.test("a canceled coordinator result ends the job and releases funding", () =>
+test("a canceled coordinator result ends the job and releases funding", () =>
   withCoordinatorWorker(async (fixture) => {
     const claimed = await claimCoordinator(fixture, "cj-canceled");
     const response = await submit(
@@ -742,7 +743,7 @@ Deno.test("a canceled coordinator result ends the job and releases funding", () 
     );
   }));
 
-Deno.test("a retryable fault still ends the job failed with one attempt", () =>
+test("a retryable fault still ends the job failed with one attempt", () =>
   withCoordinatorWorker(async (fixture) => {
     const claimed = await claimCoordinator(fixture, "cj-retryable");
     const response = await submit(
@@ -774,7 +775,7 @@ Deno.test("a retryable fault still ends the job failed with one attempt", () =>
     await again.body?.cancel();
   }));
 
-Deno.test("an expired coordinator lease ends the job failed with no second attempt", () =>
+test("an expired coordinator lease ends the job failed with no second attempt", () =>
   withCoordinatorWorker(async (fixture) => {
     const claimed = await claimCoordinator(fixture, "cj-expired");
     await updateAttemptExpiry(fixture.pgDatabase, claimed.assignment.attemptId);
@@ -803,7 +804,7 @@ Deno.test("an expired coordinator lease ends the job failed with no second attem
     assertEquals((await jobState(fixture, claimed.scope.turnId)).attempts, 1);
   }));
 
-Deno.test("a stale fence on a coordinator result gives LEASE_FENCED", () =>
+test("a stale fence on a coordinator result gives LEASE_FENCED", () =>
   withCoordinatorWorker(async (fixture) => {
     const claimed = await claimCoordinator(fixture, "cj-fenced");
     await fixture.pgDatabase.query(
@@ -824,7 +825,7 @@ Deno.test("a stale fence on a coordinator result gives LEASE_FENCED", () =>
     );
   }));
 
-Deno.test("an invalid coordinator payload at claim fails the job and releases funding", () =>
+test("an invalid coordinator payload at claim fails the job and releases funding", () =>
   withCoordinatorWorker(async (fixture) => {
     const worker = await registeredWorker(fixture, { name: "cj-invalid" });
     const scope = await seedWorkerScope(fixture, "cj-invalid");
@@ -859,7 +860,7 @@ Deno.test("an invalid coordinator payload at claim fails the job and releases fu
     await claim.body?.cancel();
   }));
 
-Deno.test("attempt budget exhaustion fails a coordinator job and releases funding", () =>
+test("attempt budget exhaustion fails a coordinator job and releases funding", () =>
   withCoordinatorWorker(async (fixture) => {
     const claimed = await claimCoordinator(fixture, "cj-budget");
     await fixture.pgDatabase.query(
@@ -898,7 +899,7 @@ Deno.test("attempt budget exhaustion fails a coordinator job and releases fundin
     await claim.body?.cancel();
   }));
 
-Deno.test("a live coordinator attempt survives a heartbeat from its host", () =>
+test("a live coordinator attempt survives a heartbeat from its host", () =>
   withCoordinatorWorker(async (fixture) => {
     const claimed = await claimCoordinator(fixture, "cj-rebind");
     const response = await heartbeatRequest(fixture, claimed.worker, {
@@ -913,7 +914,7 @@ Deno.test("a live coordinator attempt survives a heartbeat from its host", () =>
     assert(["leased", "running"].includes(attempt.rows[0].status));
   }));
 
-Deno.test("attempt read answers for a coordinator attempt without run fields", () =>
+test("attempt read answers for a coordinator attempt without run fields", () =>
   withCoordinatorWorker(async (fixture) => {
     const claimed = await claimCoordinator(fixture, "cj-read");
     const taskId = crypto.randomUUID();
@@ -964,7 +965,7 @@ Deno.test("attempt read answers for a coordinator attempt without run fields", (
     }
   }));
 
-Deno.test("a turn whose agent is turned off on every machine says why it waits", () =>
+test("a turn whose agent is turned off on every machine says why it waits", () =>
   withCoordinatorWorker(async (fixture) => {
     const worker = await registeredWorker(fixture, {
       name: "coordinator-agent-off",

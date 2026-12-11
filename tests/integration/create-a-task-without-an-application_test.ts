@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import {
   call,
   openInstallationFixture,
@@ -17,7 +18,7 @@ async function create(
   });
 }
 
-Deno.test("a task can be created with no application, and reads back with none", async () => {
+test("a task can be created with no application, and reads back with none", async () => {
   const f = await openInstallationFixture(false);
   try {
     const created = await create(f, {
@@ -50,7 +51,7 @@ Deno.test("a task can be created with no application, and reads back with none",
   }
 });
 
-Deno.test("a repository without an application is refused before anything is written", async () => {
+test("a repository without an application is refused before anything is written", async () => {
   const f = await openInstallationFixture(false);
   try {
     const refused = await create(f, {

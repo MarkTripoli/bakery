@@ -1,4 +1,10 @@
-import { assert, assertEquals, assertExists, assertRejects } from "@std/assert";
+import { test } from "node:test";
+import {
+  assert,
+  assertEquals,
+  assertExists,
+  assertRejects,
+} from "../helpers/assert.ts";
 import { StandardError } from "../../packages/contracts/src/http.ts";
 import { claimEffect } from "../../apps/server/src/modules/effects/claim.ts";
 import { prepareEffect } from "../../apps/server/src/modules/effects/index.ts";
@@ -276,7 +282,7 @@ async function planStatus(database: PgDatabase, planId: string) {
   )).rows[0].status;
 }
 
-Deno.test("coordination cancel and an in-flight worker result never deadlock", () =>
+test("coordination cancel and an in-flight worker result never deadlock", () =>
   withWorkerFixture(async (fixture) => {
     const side = openPgDatabase(readTestDatabaseConfig().databaseUrl, 4);
     try {
@@ -371,7 +377,7 @@ Deno.test("coordination cancel and an in-flight worker result never deadlock", (
     }
   }));
 
-Deno.test("coordination cancel falls back to the durable cancel only without live worker authority", () =>
+test("coordination cancel falls back to the durable cancel only without live worker authority", () =>
   withWorkerFixture(async (fixture) => {
     try {
       const worker = await registeredWorker(fixture, {
@@ -419,7 +425,7 @@ async function blockedBy(database: PgDatabase, pid: number): Promise<number> {
   return result.rows[0].count;
 }
 
-Deno.test("coordination cancel retakes host locks for an attempt leased after its host read", () =>
+test("coordination cancel retakes host locks for an attempt leased after its host read", () =>
   withWorkerFixture(async (fixture) => {
     const db = fixture.pgDatabase;
     const side = openPgDatabase(readTestDatabaseConfig().databaseUrl, 4);
@@ -566,7 +572,7 @@ async function publishProviderReceipt(
   });
 }
 
-Deno.test("a budgeted lane reservation and a sibling's settling result never deadlock", () =>
+test("a budgeted lane reservation and a sibling's settling result never deadlock", () =>
   withWorkerFixture(async (fixture) => {
     const db = fixture.pgDatabase;
     const side = openPgDatabase(readTestDatabaseConfig().databaseUrl, 4);
@@ -797,7 +803,7 @@ async function cancelJob(
   );
 }
 
-Deno.test("budget recovery and a sibling lane reservation never deadlock", () =>
+test("budget recovery and a sibling lane reservation never deadlock", () =>
   withWorkerFixture(async (fixture) => {
     const db = fixture.pgDatabase;
     const side = openPgDatabase(readTestDatabaseConfig().databaseUrl, 6);
@@ -886,7 +892,7 @@ Deno.test("budget recovery and a sibling lane reservation never deadlock", () =>
     }
   }));
 
-Deno.test("budget recovery and the next step's reservation on the same run never deadlock", () =>
+test("budget recovery and the next step's reservation on the same run never deadlock", () =>
   withWorkerFixture(async (fixture) => {
     const db = fixture.pgDatabase;
     const side = openPgDatabase(readTestDatabaseConfig().databaseUrl, 6);
@@ -1026,7 +1032,7 @@ function claimOn(
   });
 }
 
-Deno.test("an effect claim and a settling worker result never deadlock in either order", () =>
+test("an effect claim and a settling worker result never deadlock in either order", () =>
   withWorkerFixture(async (fixture) => {
     const db = fixture.pgDatabase;
     const side = openPgDatabase(readTestDatabaseConfig().databaseUrl, 6);
@@ -1137,7 +1143,7 @@ Deno.test("an effect claim and a settling worker result never deadlock in either
     }
   }));
 
-Deno.test("an effect claim and a budget release never deadlock in either order", () =>
+test("an effect claim and a budget release never deadlock in either order", () =>
   withWorkerFixture(async (fixture) => {
     const db = fixture.pgDatabase;
     const side = openPgDatabase(readTestDatabaseConfig().databaseUrl, 6);
@@ -1209,7 +1215,7 @@ Deno.test("an effect claim and a budget release never deadlock in either order",
     }
   }));
 
-Deno.test("budget recovery skips a candidate an effect pins mid-flight", () =>
+test("budget recovery skips a candidate an effect pins mid-flight", () =>
   withWorkerFixture(async (fixture) => {
     const db = fixture.pgDatabase;
     const side = openPgDatabase(readTestDatabaseConfig().databaseUrl, 6);
@@ -1298,7 +1304,7 @@ async function usageMeasurement(
   return rows.rows[0]!.measurement;
 }
 
-Deno.test("a receipt settles nothing once an effect turns live after candidate selection", () =>
+test("a receipt settles nothing once an effect turns live after candidate selection", () =>
   withWorkerFixture(async (fixture) => {
     const db = fixture.pgDatabase;
     const side = openPgDatabase(readTestDatabaseConfig().databaseUrl, 6);
@@ -1390,7 +1396,7 @@ Deno.test("a receipt settles nothing once an effect turns live after candidate s
     }
   }));
 
-Deno.test("children reserving at once never exceed their plan's budget cap", () =>
+test("children reserving at once never exceed their plan's budget cap", () =>
   withWorkerFixture(async (fixture) => {
     const db = fixture.pgDatabase;
     const side = openPgDatabase(readTestDatabaseConfig().databaseUrl, 8);

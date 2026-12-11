@@ -1,4 +1,5 @@
-import { assert, assertEquals, assertRejects } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals, assertRejects } from "../helpers/assert.ts";
 import {
   closeDatabase,
   type Database,
@@ -113,7 +114,7 @@ async function withBootstrapFixture(
   }
 }
 
-Deno.test("bootstrap creates roles and databases, then a second run changes nothing", async () => {
+test("bootstrap creates roles and databases, then a second run changes nothing", async () => {
   await withBootstrapFixture(
     async ({ admin, names, passwords, bootstrap, loginAs }) => {
       const first = await bootstrap();
@@ -218,7 +219,7 @@ async function explicitConnect(
   return rows[0]!.granted;
 }
 
-Deno.test("bootstrap leaves CONNECT to a pending migration drain", async () => {
+test("bootstrap leaves CONNECT to a pending migration drain", async () => {
   await withBootstrapFixture(async ({ admin, names, bootstrap }) => {
     await bootstrap();
     assert(await explicitConnect(admin, names));
@@ -261,7 +262,7 @@ Deno.test("bootstrap leaves CONNECT to a pending migration drain", async () => {
   });
 });
 
-Deno.test("bootstrap repairs drifted attributes, passwords and database owners", async () => {
+test("bootstrap repairs drifted attributes, passwords and database owners", async () => {
   await withBootstrapFixture(
     async ({ admin, names, passwords, bootstrap, loginAs }) => {
       await bootstrap();
@@ -290,7 +291,7 @@ Deno.test("bootstrap repairs drifted attributes, passwords and database owners",
   );
 });
 
-Deno.test("bootstrap refuses a bakery_app role with memberships", async () => {
+test("bootstrap refuses a bakery_app role with memberships", async () => {
   await withBootstrapFixture(async ({ admin, names, bootstrap }) => {
     await bootstrap();
     await admin.unsafe(`grant ${names.inngest} to ${names.app}`);
@@ -302,7 +303,7 @@ Deno.test("bootstrap refuses a bakery_app role with memberships", async () => {
   });
 });
 
-Deno.test("bootstrap refuses a connection that is not a superuser", async () => {
+test("bootstrap refuses a connection that is not a superuser", async () => {
   await withBootstrapFixture(async ({ names, passwords, bootstrap }) => {
     await bootstrap();
     const owner = openDatabase(
