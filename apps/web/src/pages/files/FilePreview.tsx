@@ -452,7 +452,7 @@ export function FilePreview(
       size={full ? "full" : "panel"}
       state="content"
       footer={footer}
-      frame={textMode === "text" ? "bare" : undefined}
+      frame={textMode === "text" || image ? "bare" : undefined}
       label={translate("files.preview.title")}
       content={image && imageUrl !== null
         ? {

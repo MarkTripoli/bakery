@@ -2677,6 +2677,9 @@ a.bakery-application-rail__link:hover {
   align-items: center;
   display: flex;
 }
+.bakery-top-bar .ui-breadcrumbs li:has(.ui-popover):not(:last-child)::after {
+  margin-inline-start: var(--space-0);
+}
 
 /* p-18-0 frames: quiet rail glyphs, 14px account name, subtle initials disc. */
 .bakery-app-shell:is([data-main-inset="page"], [data-main-inset="pageWide"])

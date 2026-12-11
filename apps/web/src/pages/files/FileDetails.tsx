@@ -1,6 +1,6 @@
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
-import { formatDate, formatNumber } from "@bakery/i18n";
+import { formatDate } from "@bakery/i18n";
 import * as UI from "@bakery/ui";
 import { useBakeryApi } from "../../api/context.tsx";
 import type {
@@ -21,7 +21,8 @@ import {
   OfflineRead,
   useOffline,
 } from "../../shell/offline-read.tsx";
-import { itemKindText, sizeParts } from "./files-state.ts";
+import { formatFileSize } from "../file-size.ts";
+import { itemKindText } from "./files-state.ts";
 import { copyFileLink, downloadStoredFile } from "./file-actions.ts";
 import { FilePreview } from "./FilePreview.tsx";
 import { durationText } from "../media-format.ts";
@@ -41,7 +42,6 @@ export function FileDetails(
     onClose,
     revision,
     onRevision,
-    phone,
     backLabel,
     pager,
     onNewVersion,
@@ -52,8 +52,6 @@ export function FileDetails(
     readonly uploadRows?: ReactNode;
     readonly file: StorageFolderItem;
     readonly location: string;
-    /** On a phone the file is a page of its own, with a back link. */
-    readonly phone: boolean;
     readonly backLabel: string;
     readonly tab: FileTab;
     readonly onTab: (tab: FileTab) => void;
@@ -165,14 +163,7 @@ export function FileDetails(
       timeStyle: "short",
       timeZone,
     });
-  const size = (bytes: number) => {
-    const { value, unit } = sizeParts(bytes);
-    return translate(`files.size.${unit}` as never, {
-      value: formatNumber(value, locale, {
-        maximumFractionDigits: unit === "bytes" ? 0 : 1,
-      }),
-    });
-  };
+  const size = (bytes: number) => formatFileSize(bytes, locale, translate);
   const taskLink = (taskId: string, title: string): ReactNode => (
     <UI.Link
       href={`/tasks/${taskId}`}
@@ -547,76 +538,56 @@ export function FileDetails(
       search: { file: file.id, version: changeFrom.id },
     });
   };
-  const deskToolbar = (
-    <UI.Inline gap="compact" data-toolbar="file">
-      {downloadButton}
-      {artifactTarget !== null
-        ? (
-          <UI.Button
-            variant="secondary"
-            onClick={openArtifact}
-          >
-            {translate("files.action.open")}
-          </UI.Button>
-        )
-        : null}
-      <UI.Button variant="secondary" onClick={() => void copyLink()}>
-        {linkCopy === "copied"
-          ? translate("files.viewer.linkCopied")
-          : translate("files.viewer.copyLink")}
-      </UI.Button>
-      <UI.Tooltip
-        variant="description"
-        align="end"
-        content={translate("files.action.copyPathHelp")}
-      >
-        <UI.Button
-          variant="secondary"
-          aria-label={translate("files.action.copyPathLabel", {
-            name: file.name,
-          })}
-          onClick={() => void copyPath()}
-        >
-          {copy === "copied"
-            ? translate("files.action.copied")
-            : translate("files.action.copyPath")}
-        </UI.Button>
-      </UI.Tooltip>
-      {onNewVersion === undefined
-        ? null
-        : (
-          <UI.Button variant="secondary" onClick={onNewVersion}>
-            {translate("files.upload.newVersion")}
-          </UI.Button>
-        )}
-      {canStartTasks && changeFrom !== null
-        ? (
-          <UI.Button
-            variant="secondary"
-            onClick={changeThis}
-          >
-            {translate("files.action.changeThis")}
-          </UI.Button>
-        )
-        : null}
-    </UI.Inline>
-  );
   const moreActions = [
     ...(artifactTarget === null
       ? []
       : [{ id: "open", label: translate("files.action.open") }]),
     { id: "link", label: translate("files.viewer.copyLink") },
     { id: "path", label: translate("files.action.copyPath") },
-    ...(onNewVersion === undefined
+    ...(onNewVersion === undefined || !onPhone
       ? []
       : [{ id: "version", label: translate("files.upload.newVersion") }]),
     ...(canStartTasks && changeFrom !== null
       ? [{ id: "change", label: translate("files.action.changeThis") }]
       : []),
   ];
-  const phoneToolbar = (
-    <UI.Inline gap="compact" data-toolbar="file">
+  const kindLabel = itemKindText(file, translate);
+  const pagerNode = pager === undefined
+    ? undefined
+    : (
+      <UI.Inline gap="compact" data-pager="true">
+        <UI.IconButton
+          label={translate("files.viewer.previous")}
+          aria-disabled={pager.onPrevious === undefined}
+          onClick={pager.onPrevious}
+        >
+          <UI.IconGlyph name="chevron-left" size="small" />
+        </UI.IconButton>
+        <UI.Text variant="muted">
+          {translate("files.viewer.position", {
+            index: pager.index,
+            count: pager.count,
+          })}
+        </UI.Text>
+        <UI.IconButton
+          label={translate("files.viewer.next")}
+          aria-disabled={pager.onNext === undefined}
+          onClick={pager.onNext}
+        >
+          <UI.IconGlyph name="chevron-right" size="small" />
+        </UI.IconButton>
+      </UI.Inline>
+    );
+  const toolbar = (
+    <UI.Inline gap="compact" data-toolbar="file" data-trailing-popover="true">
       {downloadButton}
+      {onNewVersion === undefined || onPhone
+        ? null
+        : (
+          <UI.Button variant="secondary" onClick={onNewVersion}>
+            {translate("files.upload.newVersion")}
+          </UI.Button>
+        )}
       <UI.Popover
         label={translate("files.action.moreLabel")}
         variant="interactive"
@@ -631,11 +602,17 @@ export function FileDetails(
           items={moreActions}
           onSelect={(id) => {
             setMoreOpen(false);
-            if (id === "open") openArtifact();
-            else if (id === "link") void copyLink();
-            else if (id === "path") void copyPath();
-            else if (id === "version") onNewVersion?.();
-            else if (id === "change") changeThis();
+            if (id === "open") {
+              openArtifact();
+            } else if (id === "link") {
+              void copyLink();
+            } else if (id === "path") {
+              void copyPath();
+            } else if (id === "version") {
+              onNewVersion?.();
+            } else if (id === "change") {
+              changeThis();
+            }
           }}
         />
       </UI.Popover>
@@ -646,13 +623,8 @@ export function FileDetails(
     <UI.Stack
       gap="standard"
       data-testid="file-details"
-      onKeyDown={(event) => {
-        if (event.key === "Escape" && !event.defaultPrevented && !phone) {
-          onClose();
-        }
-      }}
     >
-      {phone
+      {onPhone
         ? (
           <UI.Link
             href="#back"
@@ -667,52 +639,20 @@ export function FileDetails(
           </UI.Link>
         )
         : null}
-      <UI.Inline variant="between" gap="compact" data-header="named">
-        <UI.Heading level="section">
-          {file.displayName ?? file.name}
-        </UI.Heading>
-        <UI.Inline gap="compact">
-          {pager === undefined
-            ? null
-            : (
-              <UI.Inline gap="compact" data-pager="true">
-                <UI.IconButton
-                  label={translate("files.viewer.previous")}
-                  aria-disabled={pager.onPrevious === undefined}
-                  onClick={pager.onPrevious}
-                >
-                  <UI.IconGlyph name="chevron-left" size="small" />
-                </UI.IconButton>
-                <UI.Text variant="muted">
-                  {translate("files.viewer.position", {
-                    index: pager.index,
-                    count: pager.count,
-                  })}
-                </UI.Text>
-                <UI.IconButton
-                  label={translate("files.viewer.next")}
-                  aria-disabled={pager.onNext === undefined}
-                  onClick={pager.onNext}
-                >
-                  <UI.IconGlyph name="chevron-right" size="small" />
-                </UI.IconButton>
-              </UI.Inline>
-            )}
-          {phone ? null : (
-            <UI.Tooltip
-              variant="label"
-              content={translate("files.details.close")}
-            >
-              <UI.IconButton
-                label={translate("files.details.close")}
-                onClick={onClose}
-              >
-                <UI.IconGlyph name="close" size="small" />
-              </UI.IconButton>
-            </UI.Tooltip>
-          )}
-        </UI.Inline>
-      </UI.Inline>
+      <UI.PageHeader
+        variant="list"
+        flush
+        heroActions
+        actionsLayout="inline"
+        title={file.displayName ?? file.name}
+        subtitle={
+          <UI.Inline gap="compact" data-header="named">
+            <UI.Text variant="muted">{kindLabel}</UI.Text>
+            {pagerNode}
+          </UI.Inline>
+        }
+        actions={toolbar}
+      />
       {shown !== null
         ? (
           <UI.Stack gap="compact">
@@ -734,7 +674,6 @@ export function FileDetails(
           </UI.Stack>
         )
         : null}
-      {onPhone ? phoneToolbar : deskToolbar}
       <FilePreview
         file={file}
         version={shown}
@@ -743,7 +682,7 @@ export function FileDetails(
         downloadRefused={bytesMismatch}
       />
       {uploadRows}
-      {onPhone && (linkCopy === "copied" || copy === "copied")
+      {linkCopy === "copied" || copy === "copied"
         ? (
           <UI.Text variant="muted" role="status">
             {translate(

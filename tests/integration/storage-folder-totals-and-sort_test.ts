@@ -271,3 +271,15 @@ Deno.test("the backfill counts folders that have no total yet", () =>
     );
     assertEquals([row.rows[0].size_bytes, row.rows[0].file_count], ["6", 1]);
   }));
+
+Deno.test("the top folders carry their own totals for the folder cards", () =>
+  withWorkerFixture(async (fixture) => {
+    await makeFolder(fixture, "/shared/box");
+    await ok(await put(fixture, "/shared/box/a.txt", 3));
+    await ok(await put(fixture, "/shared/box/b.txt", 4));
+    const shared = items(
+      await ok(await call(fixture, "GET", "/v1/storage/roots")),
+    )
+      .find((item) => item.name === "shared")!;
+    assertEquals([shared.totalBytes, shared.fileCount], [7, 2]);
+  }));

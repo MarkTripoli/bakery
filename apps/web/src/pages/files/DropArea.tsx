@@ -6,8 +6,9 @@ function carriesFiles(event: DragEvent): boolean {
 }
 
 export function DropArea(
-  { children, onFiles }: {
+  { children, hint, onFiles }: {
     readonly children: ReactNode;
+    readonly hint?: string;
     readonly onFiles: ((files: readonly File[]) => void) | null;
   },
 ) {
@@ -35,6 +36,13 @@ export function DropArea(
         onFiles([...event.dataTransfer.files]);
       }}
     >
+      {over && hint !== undefined
+        ? (
+          <UI.Text variant="muted" role="status" data-drop-hint="true">
+            {hint}
+          </UI.Text>
+        )
+        : null}
       {children}
     </UI.Stack>
   );

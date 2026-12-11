@@ -44,6 +44,11 @@ export function rootNoteKey(item: StorageFolderItem) {
   }
 }
 
+export function isOtherRoot(item: Pick<StorageFolderItem, "path">): boolean {
+  const top = item.path.split("/").filter((part) => part !== "")[0];
+  return top === "trash" || top === "system";
+}
+
 /** The designed name of a top-level folder, by where it sits. */
 export function rootNameKey(item: StorageFolderItem) {
   return topNameKey(

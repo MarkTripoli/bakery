@@ -137,8 +137,21 @@
   min-inline-size: 0;
 }
 .ui-stack[data-drop-active="true"] {
-  outline: var(--border-emphasis) dashed var(--ink-primary);
-  outline-offset: var(--space-2);
+  border-radius: var(--radius-md);
+  outline: var(--border-emphasis) dashed var(--accent);
+  outline-offset: var(--space-0);
+  background: var(--accent-wash);
+  position: relative;
+}
+.ui-stack[data-drop-active="true"] > [data-drop-hint] {
+  background: var(--card);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-card);
+  inset-block-start: 50%;
+  inset-inline-start: 50%;
+  padding: var(--space-2) var(--space-4);
+  position: absolute;
+  transform: translate(-50%, -50%);
 }
 .ui-stack[hidden] {
   display: none;

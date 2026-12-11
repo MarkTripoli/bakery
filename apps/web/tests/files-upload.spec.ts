@@ -1,4 +1,10 @@
-import { expect, type Page, type Route, test } from "@playwright/test";
+import {
+  expect,
+  type Locator,
+  type Page,
+  type Route,
+  test,
+} from "@playwright/test";
 import { type Entry, filesFixture, TREE } from "./helpers/files-fixture.ts";
 import { uuid } from "./helpers/issues-fixture.ts";
 import { goOffline } from "./helpers/go-offline.ts";
@@ -7,7 +13,11 @@ import { still } from "./helpers/stills.ts";
 
 registerPageHealth(test);
 
-test.use({ timezoneId: "UTC", locale: "en-US" });
+test.use({
+  timezoneId: "UTC",
+  locale: "en-US",
+  viewport: { width: 1440, height: 900 },
+});
 
 const PART = 8;
 const STAMP = "2026-01-06T10:00:00.000Z";
@@ -211,6 +221,33 @@ test("a picked file shows its progress, then takes its row marked Uploaded (#446
   await expect(page.getByRole("link", { name: "notes.txt" })).toBeVisible();
 });
 
+test.describe("at a phone width", () => {
+  test.use({ viewport: { width: 390, height: 844 } });
+
+  test("an empty folder offers one Upload and no filters (#446)", async ({ page }) => {
+    await uploadServer(page, writable().filter((entry) => entry.parent !== 20));
+    await page.goto(FOLDER);
+    await expect(page.getByText("Upload files or drop them here."))
+      .toBeVisible();
+    await expect(page.getByRole("button", { name: "Upload", exact: true }))
+      .toHaveCount(1);
+    await expect(page.getByRole("searchbox")).toHaveCount(0);
+    await still(page, "files-upload-empty-folder-phone-width");
+  });
+
+  test("a picked file shows its progress above the list (#446)", async ({ page }) => {
+    const server = await uploadServer(page, writable(), { holdPart: 2 });
+    await page.goto(FOLDER);
+    await upload(page, text("notes.txt"));
+    const list = page.getByRole("list", { name: "Uploads" });
+    await expect(list.getByRole("progressbar", { name: "Uploading notes.txt" }))
+      .toBeVisible();
+    await still(page, "files-upload-progress-phone-width");
+    server.release();
+    await expect(page.getByText("Uploaded", { exact: true })).toBeVisible();
+  });
+});
+
 test("Cancel takes a file off before it is saved (#446)", async ({ page }) => {
   const server = await uploadServer(page, writable(), { holdPart: 2 });
   await page.goto(FOLDER);
@@ -279,6 +316,58 @@ test("an upload pauses offline and finishes by itself (#446)", async ({ page }) 
   await page.context().setOffline(false);
   await expect(page.getByText("Uploaded", { exact: true })).toBeVisible();
   expect(server.seen.parts).toEqual([1, 2, 2, 3]);
+});
+
+const topOf = async (target: Locator): Promise<number> => {
+  const box = await target.boundingBox();
+  if (box === null) throw new Error("the element has no box");
+  return box.y;
+};
+
+test("dragging files over the list says where they will go", async ({ page }) => {
+  await uploadServer(page, writable());
+  await page.goto(FOLDER);
+  await expect(page.getByRole("link", { name: "demo.webm" })).toBeVisible();
+  const dataTransfer = await page.evaluateHandle(() => {
+    const transfer = new DataTransfer();
+    transfer.items.add(new File(["dropped"], "dropped.txt"));
+    return transfer;
+  });
+  const area = page.getByTestId("file-drop-area");
+  const table = page.getByRole("table");
+  const tableTop = await topOf(table);
+  await area.dispatchEvent("dragover", { dataTransfer });
+  await expect(
+    page.getByRole("status").filter({
+      hasText: "Drop to upload to web-app",
+    }),
+  ).toBeVisible();
+  expect(await topOf(table)).toBe(tableTop);
+  await page.mouse.move(5, 5);
+  await still(page, "files-upload-drag-over");
+  await area.dispatchEvent("dragleave");
+  await expect(page.getByText("Drop to upload to web-app")).toHaveCount(0);
+});
+
+test("a file pasted on the page uploads into the folder", async ({ page }) => {
+  const server = await uploadServer(page, writable());
+  await page.goto(FOLDER);
+  await expect(page.getByRole("link", { name: "demo.webm" })).toBeVisible();
+  await page.evaluate(() => {
+    const transfer = new DataTransfer();
+    transfer.items.add(new File(["pasted"], "pasted.txt"));
+    document.body.dispatchEvent(
+      new ClipboardEvent("paste", {
+        bubbles: true,
+        cancelable: true,
+        clipboardData: transfer,
+      }),
+    );
+  });
+  await expect(page.getByRole("link", { name: "pasted.txt" })).toBeVisible();
+  expect(server.seen.saves).toEqual([
+    { path: "/projects/web-app/pasted.txt", ifMatch: undefined },
+  ]);
 });
 
 test("files dropped on the list upload into the folder (#446)", async ({ page }) => {
@@ -369,6 +458,9 @@ test("an empty folder says how to add files (#446)", async ({ page }) => {
   await uploadServer(page, writable().filter((entry) => entry.parent !== 20));
   await page.goto(FOLDER);
   await expect(page.getByText("Upload files or drop them here.")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Upload", exact: true }))
+    .toHaveCount(1);
+  await expect(page.getByRole("searchbox")).toHaveCount(0);
   await still(page, "files-upload-empty-folder");
 });
 
