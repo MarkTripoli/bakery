@@ -1,9 +1,10 @@
+import { test } from "node:test";
 import {
   assert,
   assertEquals,
   assertExists,
   assertNotEquals,
-} from "@std/assert";
+} from "../helpers/assert.ts";
 import { type ChildProcess, spawn } from "node:child_process";
 import { accessSync, constants as fsConstants } from "node:fs";
 import { delimiter, join } from "node:path";
@@ -736,277 +737,265 @@ async function assertUncertainReplay(
   return [first.body, stable.body];
 }
 
-Deno.test({
-  name:
-    "fixed secret identity recovery survives killed production-app processes without repeating provider I/O",
-  sanitizeResources: false,
-  sanitizeOps: false,
-  fn: async () => {
-    const fixture = await openSecretsFixture();
-    const provider = await createControlledProvider();
-    const children: ChildServer[] = [];
-    const invocations: Invocation[] = [];
-    let heldLock: Awaited<ReturnType<typeof lockOperation>> | undefined;
-    try {
-      const workerFixture = asWorkerFixture(fixture);
-      const worker = await registeredWorker(workerFixture, {
-        capabilities: ["secret.identity"],
-        slots: 3,
-      });
-      assertNotEquals(worker.registration.principalId, fixture.principalId);
+test("fixed secret identity recovery survives killed production-app processes without repeating provider I/O", async () => {
+  const fixture = await openSecretsFixture();
+  const provider = await createControlledProvider();
+  const children: ChildServer[] = [];
+  const invocations: Invocation[] = [];
+  let heldLock: Awaited<ReturnType<typeof lockOperation>> | undefined;
+  try {
+    const workerFixture = asWorkerFixture(fixture);
+    const worker = await registeredWorker(workerFixture, {
+      capabilities: ["secret.identity"],
+      slots: 3,
+    });
+    assertNotEquals(worker.registration.principalId, fixture.principalId);
 
-      // Admission loss: receipt follows committed admission, while the provider
-      // response and verifier remain live in the process that is killed.
-      const admissionCanary = providerCanary();
-      const admissionProvider = provider.addCase(admissionCanary);
-      const admissionRequest = await createIdentityRequest(
-        fixture,
-        workerFixture,
-        worker,
-        admissionCanary,
-      );
-      const admissionChild = await startChild(
-        fixture,
-        provider.url,
-        worker.credential,
-        admissionCanary,
-      );
-      children.push(admissionChild);
-      const admissionInvocation = invoke(admissionChild, admissionRequest);
-      invocations.push(admissionInvocation);
-      await withTimeout(
-        admissionProvider.receipt,
-        BARRIER_TIMEOUT_MS,
-        "ADMISSION_PROVIDER_RECEIPT_TIMEOUT",
-      );
-      assertInFlightRow(
-        await waitForInFlight(fixture, admissionRequest.operationId),
-      );
-      const admissionTelemetry = await readTelemetry(admissionChild);
-      assertEquals(admissionTelemetry.targetAccepted, true);
-      assertEquals(admissionTelemetry.responseStatus, null);
-      assertEquals(admissionTelemetry.responseEof, false);
-      assertEquals(admissionTelemetry.upstreamCancelled, false);
-      assertEquals(admissionTelemetry.signalAborted, false);
-      await killChild(admissionChild);
-      const admissionInterrupted = await withTimeout(
-        admissionInvocation.result,
-        BARRIER_TIMEOUT_MS,
-        "ADMISSION_REQUEST_DID_NOT_END",
-      );
-      assertEquals(admissionInterrupted.kind, "error");
-      admissionProvider.release();
-      const admissionReplayChild = await startChild(
-        fixture,
-        provider.url,
-        worker.credential,
-        admissionCanary,
-      );
-      children.push(admissionReplayChild);
-      const admissionReplaySurfaces = await assertUncertainReplay(
-        admissionReplayChild,
-        admissionRequest,
-      );
-      assertEquals(admissionProvider.acceptedCount(), 1);
-      provider.assertValid();
-      const admissionTerminal = await readOperation(
-        fixture,
-        admissionRequest.operationId,
-      );
-      assertEquals(admissionTerminal.safe_result, {
-        status: "uncertain",
-        code: "OPERATION_RECOVERY_UNCERTAIN",
-      });
-      assertNoCanary(admissionCanary, [
-        admissionTelemetry,
-        admissionTerminal.safe_result,
-        admissionReplaySurfaces,
-        admissionChild.output(),
-        admissionReplayChild.output(),
-      ]);
-      await stopChild(admissionReplayChild);
+    const admissionCanary = providerCanary();
+    const admissionProvider = provider.addCase(admissionCanary);
+    const admissionRequest = await createIdentityRequest(
+      fixture,
+      workerFixture,
+      worker,
+      admissionCanary,
+    );
+    const admissionChild = await startChild(
+      fixture,
+      provider.url,
+      worker.credential,
+      admissionCanary,
+    );
+    children.push(admissionChild);
+    const admissionInvocation = invoke(admissionChild, admissionRequest);
+    invocations.push(admissionInvocation);
+    await withTimeout(
+      admissionProvider.receipt,
+      BARRIER_TIMEOUT_MS,
+      "ADMISSION_PROVIDER_RECEIPT_TIMEOUT",
+    );
+    assertInFlightRow(
+      await waitForInFlight(fixture, admissionRequest.operationId),
+    );
+    const admissionTelemetry = await readTelemetry(admissionChild);
+    assertEquals(admissionTelemetry.targetAccepted, true);
+    assertEquals(admissionTelemetry.responseStatus, null);
+    assertEquals(admissionTelemetry.responseEof, false);
+    assertEquals(admissionTelemetry.upstreamCancelled, false);
+    assertEquals(admissionTelemetry.signalAborted, false);
+    await killChild(admissionChild);
+    const admissionInterrupted = await withTimeout(
+      admissionInvocation.result,
+      BARRIER_TIMEOUT_MS,
+      "ADMISSION_REQUEST_DID_NOT_END",
+    );
+    assertEquals(admissionInterrupted.kind, "error");
+    admissionProvider.release();
+    const admissionReplayChild = await startChild(
+      fixture,
+      provider.url,
+      worker.credential,
+      admissionCanary,
+    );
+    children.push(admissionReplayChild);
+    const admissionReplaySurfaces = await assertUncertainReplay(
+      admissionReplayChild,
+      admissionRequest,
+    );
+    assertEquals(admissionProvider.acceptedCount(), 1);
+    provider.assertValid();
+    const admissionTerminal = await readOperation(
+      fixture,
+      admissionRequest.operationId,
+    );
+    assertEquals(admissionTerminal.safe_result, {
+      status: "uncertain",
+      code: "OPERATION_RECOVERY_UNCERTAIN",
+    });
+    assertNoCanary(admissionCanary, [
+      admissionTelemetry,
+      admissionTerminal.safe_result,
+      admissionReplaySurfaces,
+      admissionChild.output(),
+      admissionReplayChild.output(),
+    ]);
+    await stopChild(admissionReplayChild);
 
-      // Completion loss: exact response bytes reach EOF and the verifier remains
-      // un-aborted before the real completion transaction blocks on our row lock.
-      const completionCanary = providerCanary();
-      const completionProvider = provider.addCase(completionCanary);
-      const completionRequest = await createIdentityRequest(
-        fixture,
-        workerFixture,
-        worker,
-        completionCanary,
-      );
-      const completionChild = await startChild(
-        fixture,
-        provider.url,
-        worker.credential,
-        completionCanary,
-      );
-      children.push(completionChild);
-      const completionInvocation = invoke(completionChild, completionRequest);
-      invocations.push(completionInvocation);
-      await withTimeout(
-        completionProvider.receipt,
-        BARRIER_TIMEOUT_MS,
-        "COMPLETION_PROVIDER_RECEIPT_TIMEOUT",
-      );
-      assertInFlightRow(
-        await waitForInFlight(fixture, completionRequest.operationId),
-      );
-      heldLock = await lockOperation(fixture, completionRequest.operationId);
-      completionProvider.release();
-      const blockedBackendPid = await waitForBlockedCompletion(
-        fixture,
-        heldLock.pid,
-      );
-      const completionTelemetry = await readTelemetry(completionChild);
-      assertSuccessTelemetry(completionTelemetry);
-      await killChild(completionChild);
-      const completionInterrupted = await withTimeout(
-        completionInvocation.result,
-        BARRIER_TIMEOUT_MS,
-        "COMPLETION_REQUEST_DID_NOT_END",
-      );
-      assertEquals(completionInterrupted.kind, "error");
-      const lockedRowResult = await heldLock.client.query<OperationRow>(
-        `select status, io_attempt, request_digest, safe_result, safe_code,
+    const completionCanary = providerCanary();
+    const completionProvider = provider.addCase(completionCanary);
+    const completionRequest = await createIdentityRequest(
+      fixture,
+      workerFixture,
+      worker,
+      completionCanary,
+    );
+    const completionChild = await startChild(
+      fixture,
+      provider.url,
+      worker.credential,
+      completionCanary,
+    );
+    children.push(completionChild);
+    const completionInvocation = invoke(completionChild, completionRequest);
+    invocations.push(completionInvocation);
+    await withTimeout(
+      completionProvider.receipt,
+      BARRIER_TIMEOUT_MS,
+      "COMPLETION_PROVIDER_RECEIPT_TIMEOUT",
+    );
+    assertInFlightRow(
+      await waitForInFlight(fixture, completionRequest.operationId),
+    );
+    heldLock = await lockOperation(fixture, completionRequest.operationId);
+    completionProvider.release();
+    const blockedBackendPid = await waitForBlockedCompletion(
+      fixture,
+      heldLock.pid,
+    );
+    const completionTelemetry = await readTelemetry(completionChild);
+    assertSuccessTelemetry(completionTelemetry);
+    await killChild(completionChild);
+    const completionInterrupted = await withTimeout(
+      completionInvocation.result,
+      BARRIER_TIMEOUT_MS,
+      "COMPLETION_REQUEST_DID_NOT_END",
+    );
+    assertEquals(completionInterrupted.kind, "error");
+    const lockedRowResult = await heldLock.client.query<OperationRow>(
+      `select status, io_attempt, request_digest, safe_result, safe_code,
                 result_digest, completed_at::text
            from bakery.prepared_operations where id = $1`,
-        [completionRequest.operationId],
-      );
-      assertExists(lockedRowResult.rows[0]);
-      assertInFlightRow(lockedRowResult.rows[0]);
-      await heldLock.release();
-      heldLock = undefined;
-      await waitForBackendExit(fixture, blockedBackendPid);
-      const completionReplayChild = await startChild(
-        fixture,
-        provider.url,
-        worker.credential,
-        completionCanary,
-      );
-      children.push(completionReplayChild);
-      const completionReplaySurfaces = await assertUncertainReplay(
-        completionReplayChild,
-        completionRequest,
-      );
-      assertEquals(completionProvider.acceptedCount(), 1);
-      provider.assertValid();
-      const completionTerminal = await readOperation(
-        fixture,
-        completionRequest.operationId,
-      );
-      assertEquals(completionTerminal.safe_result, {
-        status: "uncertain",
-        code: "OPERATION_RECOVERY_UNCERTAIN",
-      });
-      assertNoCanary(completionCanary, [
-        completionTelemetry,
-        completionTerminal.safe_result,
-        completionReplaySurfaces,
-        completionChild.output(),
-        completionReplayChild.output(),
-      ]);
-      await stopChild(completionReplayChild);
+      [completionRequest.operationId],
+    );
+    assertExists(lockedRowResult.rows[0]);
+    assertInFlightRow(lockedRowResult.rows[0]);
+    await heldLock.release();
+    heldLock = undefined;
+    await waitForBackendExit(fixture, blockedBackendPid);
+    const completionReplayChild = await startChild(
+      fixture,
+      provider.url,
+      worker.credential,
+      completionCanary,
+    );
+    children.push(completionReplayChild);
+    const completionReplaySurfaces = await assertUncertainReplay(
+      completionReplayChild,
+      completionRequest,
+    );
+    assertEquals(completionProvider.acceptedCount(), 1);
+    provider.assertValid();
+    const completionTerminal = await readOperation(
+      fixture,
+      completionRequest.operationId,
+    );
+    assertEquals(completionTerminal.safe_result, {
+      status: "uncertain",
+      code: "OPERATION_RECOVERY_UNCERTAIN",
+    });
+    assertNoCanary(completionCanary, [
+      completionTelemetry,
+      completionTerminal.safe_result,
+      completionReplaySurfaces,
+      completionChild.output(),
+      completionReplayChild.output(),
+    ]);
+    await stopChild(completionReplayChild);
 
-      // Genuine completion: the first response and durable terminal row exist
-      // before process loss; the replacement process replays without provider I/O.
-      const completedCanary = providerCanary();
-      const completedProvider = provider.addCase(completedCanary);
-      const completedRequest = await createIdentityRequest(
-        fixture,
-        workerFixture,
-        worker,
-        completedCanary,
-      );
-      const completedChild = await startChild(
-        fixture,
-        provider.url,
-        worker.credential,
-        completedCanary,
-      );
-      children.push(completedChild);
-      const completedInvocation = invoke(completedChild, completedRequest);
-      invocations.push(completedInvocation);
-      await withTimeout(
-        completedProvider.receipt,
-        BARRIER_TIMEOUT_MS,
-        "COMPLETED_PROVIDER_RECEIPT_TIMEOUT",
-      );
-      completedProvider.release();
-      const completedResult = await withTimeout(
-        completedInvocation.result,
-        REQUEST_TIMEOUT_MS,
-        "COMPLETED_REQUEST_WAIT_TIMEOUT",
-      );
-      if (completedResult.kind === "error") throw completedResult.error;
-      assertEquals(completedResult.response.status, 200);
-      assertEquals(
-        completedResult.response.headers.get("idempotent-replayed"),
-        null,
-      );
-      const completedBody = SecretIdentityToolResultSchema.parse(
-        JSON.parse(completedResult.body),
-      );
-      assertEquals(completedBody, {
-        status: "completed",
-        accountId: "12345",
-        login: "fixture-user",
-      });
-      const completedTelemetry = await readTelemetry(completedChild);
-      assertSuccessTelemetry(completedTelemetry);
-      const completedRow = await readOperation(
-        fixture,
-        completedRequest.operationId,
-      );
-      assertEquals(completedRow.status, "completed");
-      assertEquals(completedRow.io_attempt, 1);
-      assert(completedRow.request_digest !== null);
-      assertEquals(completedRow.safe_result, completedBody);
-      assert(completedRow.result_digest !== null);
-      assert(completedRow.completed_at !== null);
-      await killChild(completedChild);
-      const completedReplayChild = await startChild(
-        fixture,
-        provider.url,
-        worker.credential,
-        completedCanary,
-      );
-      children.push(completedReplayChild);
-      const replayedCompleted = await invokeCompleted(
-        completedReplayChild,
-        completedRequest,
-      );
-      assertEquals(replayedCompleted.response.status, 200);
-      assertEquals(
-        replayedCompleted.response.headers.get("idempotent-replayed"),
-        "true",
-      );
-      assertEquals(
-        SecretIdentityToolResultSchema.parse(
-          JSON.parse(replayedCompleted.body),
-        ),
-        completedBody,
-      );
-      assertEquals(completedProvider.acceptedCount(), 1);
-      provider.assertValid();
-      assertNoCanary(completedCanary, [
-        completedResult.body,
-        replayedCompleted.body,
-        completedRow.safe_result,
-        completedTelemetry,
-        completedChild.output(),
-        completedReplayChild.output(),
-      ]);
-      await stopChild(completedReplayChild);
-    } finally {
-      for (const invocation of invocations) invocation.controller.abort();
-      await heldLock?.release().catch(() => undefined);
-      await Promise.all(
-        children.map((child) => stopChild(child).catch(() => undefined)),
-      );
-      await provider.close().catch(() => undefined);
-      await fixture.cleanup();
-    }
-  },
+    const completedCanary = providerCanary();
+    const completedProvider = provider.addCase(completedCanary);
+    const completedRequest = await createIdentityRequest(
+      fixture,
+      workerFixture,
+      worker,
+      completedCanary,
+    );
+    const completedChild = await startChild(
+      fixture,
+      provider.url,
+      worker.credential,
+      completedCanary,
+    );
+    children.push(completedChild);
+    const completedInvocation = invoke(completedChild, completedRequest);
+    invocations.push(completedInvocation);
+    await withTimeout(
+      completedProvider.receipt,
+      BARRIER_TIMEOUT_MS,
+      "COMPLETED_PROVIDER_RECEIPT_TIMEOUT",
+    );
+    completedProvider.release();
+    const completedResult = await withTimeout(
+      completedInvocation.result,
+      REQUEST_TIMEOUT_MS,
+      "COMPLETED_REQUEST_WAIT_TIMEOUT",
+    );
+    if (completedResult.kind === "error") throw completedResult.error;
+    assertEquals(completedResult.response.status, 200);
+    assertEquals(
+      completedResult.response.headers.get("idempotent-replayed"),
+      null,
+    );
+    const completedBody = SecretIdentityToolResultSchema.parse(
+      JSON.parse(completedResult.body),
+    );
+    assertEquals(completedBody, {
+      status: "completed",
+      accountId: "12345",
+      login: "fixture-user",
+    });
+    const completedTelemetry = await readTelemetry(completedChild);
+    assertSuccessTelemetry(completedTelemetry);
+    const completedRow = await readOperation(
+      fixture,
+      completedRequest.operationId,
+    );
+    assertEquals(completedRow.status, "completed");
+    assertEquals(completedRow.io_attempt, 1);
+    assert(completedRow.request_digest !== null);
+    assertEquals(completedRow.safe_result, completedBody);
+    assert(completedRow.result_digest !== null);
+    assert(completedRow.completed_at !== null);
+    await killChild(completedChild);
+    const completedReplayChild = await startChild(
+      fixture,
+      provider.url,
+      worker.credential,
+      completedCanary,
+    );
+    children.push(completedReplayChild);
+    const replayedCompleted = await invokeCompleted(
+      completedReplayChild,
+      completedRequest,
+    );
+    assertEquals(replayedCompleted.response.status, 200);
+    assertEquals(
+      replayedCompleted.response.headers.get("idempotent-replayed"),
+      "true",
+    );
+    assertEquals(
+      SecretIdentityToolResultSchema.parse(
+        JSON.parse(replayedCompleted.body),
+      ),
+      completedBody,
+    );
+    assertEquals(completedProvider.acceptedCount(), 1);
+    provider.assertValid();
+    assertNoCanary(completedCanary, [
+      completedResult.body,
+      replayedCompleted.body,
+      completedRow.safe_result,
+      completedTelemetry,
+      completedChild.output(),
+      completedReplayChild.output(),
+    ]);
+    await stopChild(completedReplayChild);
+  } finally {
+    for (const invocation of invocations) invocation.controller.abort();
+    await heldLock?.release().catch(() => undefined);
+    await Promise.all(
+      children.map((child) => stopChild(child).catch(() => undefined)),
+    );
+    await provider.close().catch(() => undefined);
+    await fixture.cleanup();
+  }
 });

@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import { createApp } from "../../apps/server/src/app.ts";
 import { createReadyAuthProvider } from "../../apps/server/src/modules/auth/index.ts";
 import { createPostgresAuthPersistence } from "../../apps/server/src/modules/auth/adapters/postgres.ts";
@@ -60,7 +61,7 @@ async function buildApp(secret: string) {
   };
 }
 
-Deno.test("the app boots: the catalog and the registered action policy agree", async () => {
+test("the app boots: the catalog and the registered action policy agree", async () => {
   const server = await buildApp("a".repeat(32));
   try {
     // Reaching here at all is the assertion: createApp validates every
@@ -71,7 +72,7 @@ Deno.test("the app boots: the catalog and the registered action policy agree", a
   }
 });
 
-Deno.test("the invoke route answers on the mounted app instead of 404", async () => {
+test("the invoke route answers on the mounted app instead of 404", async () => {
   const server = await buildApp("b".repeat(32));
   try {
     const response = await server.app.request(

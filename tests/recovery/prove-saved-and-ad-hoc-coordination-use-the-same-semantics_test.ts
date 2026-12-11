@@ -1,4 +1,5 @@
-import { assert, assertEquals, assertNotEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals, assertNotEquals } from "../helpers/assert.ts";
 import { spawn } from "node:child_process";
 import process from "node:process";
 import {
@@ -40,7 +41,7 @@ async function taskStatus(fx: CoordinationFixture, taskId: string) {
   return rows[0].status as string;
 }
 
-Deno.test("restart mid-plan, partial delivery and reuse of completed children", async () => {
+test("restart mid-plan, partial delivery and reuse of completed children", async () => {
   const fx = await openCoordinationFixture();
   try {
     await fx.seedAliases();
@@ -131,7 +132,7 @@ Deno.test("restart mid-plan, partial delivery and reuse of completed children", 
   }
 });
 
-Deno.test("a new upstream output makes dependants stale, blocks completion and is reworked once", async () => {
+test("a new upstream output makes dependants stale, blocks completion and is reworked once", async () => {
   const fx = await openCoordinationFixture();
   try {
     await fx.seedAliases();
@@ -238,7 +239,7 @@ Deno.test("a new upstream output makes dependants stale, blocks completion and i
   }
 });
 
-Deno.test("revision R3 reuses what R2 completed while R2 is still in flight", async () => {
+test("revision R3 reuses what R2 completed while R2 is still in flight", async () => {
   const fx = await openCoordinationFixture();
   try {
     await fx.seedAliases();
@@ -303,7 +304,7 @@ Deno.test("revision R3 reuses what R2 completed while R2 is still in flight", as
   }
 });
 
-Deno.test("admission refuses a run when any upstream lane is stale, direct or transitive", async () => {
+test("admission refuses a run when any upstream lane is stale, direct or transitive", async () => {
   const fx = await openCoordinationFixture();
   try {
     await fx.seedAliases();
@@ -363,7 +364,7 @@ Deno.test("admission refuses a run when any upstream lane is stale, direct or tr
   }
 });
 
-Deno.test("a lane completed without recorded inputs is stale and never reused", async () => {
+test("a lane completed without recorded inputs is stale and never reused", async () => {
   const fx = await openCoordinationFixture();
   try {
     await fx.seedAliases();
@@ -415,7 +416,7 @@ const childArgs = (stage: string) => [
   stage,
 ];
 
-Deno.test("a plan process killed mid-operation is continued by a fresh process", async () => {
+test("a plan process killed mid-operation is continued by a fresh process", async () => {
   // Process one builds the plan, admits a lane run and holds the parent and
   // plan row locks in an open transaction; it is killed with SIGKILL there.
   const seed = spawn("node", childArgs("seed"), {

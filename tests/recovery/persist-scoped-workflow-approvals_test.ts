@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import { createApp } from "../../apps/server/src/app.ts";
 import { createReadyAuthProvider } from "../../apps/server/src/modules/auth/index.ts";
 import { createPostgresAuthPersistence } from "../../apps/server/src/modules/auth/adapters/postgres.ts";
@@ -51,7 +52,7 @@ async function restartedApp(secret: string) {
   };
 }
 
-Deno.test("a pending and an approved approval survive a server restart and still gate exactly one run", async () => {
+test("a pending and an approved approval survive a server restart and still gate exactly one run", async () => {
   const f = await openApprovalFixture();
   try {
     const pendingTask = await f.newTask({ policy: HUMAN_APPROVAL });

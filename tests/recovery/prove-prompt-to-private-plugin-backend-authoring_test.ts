@@ -1,4 +1,5 @@
-import { assert, assertEquals, assertNotEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals, assertNotEquals } from "../helpers/assert.ts";
 import type {
   AuthoringBoundary,
   PluginGenerator,
@@ -96,7 +97,7 @@ for (
     ],
   ] as const
 ) {
-  Deno.test(`AC3: ${name} is rolled back to the prior version and state content, with CAS counters advanced`, () => {
+  test(`AC3: ${name} is rolled back to the prior version and state content, with CAS counters advanced`, () => {
     const generator = scriptedGenerator([counterPackage(), revision]);
     const preview = previewRunner(localDenoRuntime());
     return withAuthoringFixture({ generator, preview }, async ({ fixture }) => {
@@ -137,7 +138,7 @@ for (
   });
 }
 
-Deno.test("a new install whose preview fails is uninstalled and its package withdrawn", () => {
+test("a new install whose preview fails is uninstalled and its package withdrawn", () => {
   const generator = scriptedGenerator([
     counterPackage({ "job.ts": CRASHING_JOB }),
   ]);
@@ -175,7 +176,7 @@ function crashOnce() {
 }
 
 for (const boundary of ["run_created", "attempt_recorded"] as const) {
-  Deno.test(`a crash at ${boundary} leaves nothing published and settles as interrupted`, () => {
+  test(`a crash at ${boundary} leaves nothing published and settles as interrupted`, () => {
     const crash = crashOnce();
     const generator = scriptedGenerator([counterPackage()]);
     const preview = previewRunner(localDenoRuntime());
@@ -204,7 +205,7 @@ for (const boundary of ["run_created", "attempt_recorded"] as const) {
   });
 }
 
-Deno.test("a crash after publish, before preview, of a new install is explained and undone", () => {
+test("a crash after publish, before preview, of a new install is explained and undone", () => {
   const crash = crashOnce();
   const generator = scriptedGenerator([counterPackage()]);
   const preview = previewRunner(localDenoRuntime());
@@ -246,7 +247,7 @@ Deno.test("a crash after publish, before preview, of a new install is explained 
   );
 });
 
-Deno.test("a crash after a revision's move, before preview, is rolled back when read", () => {
+test("a crash after a revision's move, before preview, is rolled back when read", () => {
   const crash = crashOnce();
   const generator = scriptedGenerator([
     counterPackage(),
@@ -285,7 +286,7 @@ Deno.test("a crash after a revision's move, before preview, is rolled back when 
   );
 });
 
-Deno.test("a write that fails mid-run leaves nothing published and settles as interrupted", () => {
+test("a write that fails mid-run leaves nothing published and settles as interrupted", () => {
   const generator = scriptedGenerator([counterPackage()]);
   const preview = previewRunner(localDenoRuntime());
   return withAuthoringFixture({ generator, preview }, async ({ fixture }) => {
@@ -338,7 +339,7 @@ for (
     ["same schema (H2)", { "job.ts": counterPackage()["job.ts"] + "\n// A\n" }],
   ] as const
 ) {
-  Deno.test(`a revision whose install moved under it is refused, never rolled back across: ${name}`, () => {
+  test(`a revision whose install moved under it is refused, never rolled back across: ${name}`, () => {
     let releaseB!: () => void;
     const gate = new Promise<void>((resolve) => (releaseB = resolve));
     const generator: PluginGenerator = {
@@ -397,7 +398,7 @@ for (
  * rollback_refused with the refusal, never rolled_back, and the install stays
  * where the person put it.
  */
-Deno.test("a rollback the install refuses is recorded as rollback_refused, never rolled_back", () => {
+test("a rollback the install refuses is recorded as rollback_refused, never rolled_back", () => {
   const generator: PluginGenerator = {
     modelId: "qa880",
     generate(input) {

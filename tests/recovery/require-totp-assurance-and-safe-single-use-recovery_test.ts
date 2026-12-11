@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import { createSuperuser } from "../../apps/server/src/modules/auth/index.ts";
 import {
   authRequest,
@@ -17,7 +18,7 @@ function twoFactorChallengeCookie(response: Response): string {
   return cookie.split(";", 1)[0];
 }
 
-Deno.test("a database restored under a different secret fails closed without leaking material, and the original secret still verifies after restart", async () => {
+test("a database restored under a different secret fails closed without leaking material, and the original secret still verifies after restart", async () => {
   const suffix = crypto.randomUUID();
   const email = `totp-recovery-${suffix}@example.test`;
   const password = `Totp-Recovery-${suffix}`;

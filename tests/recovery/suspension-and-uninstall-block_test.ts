@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import {
   count,
   enabledConnection,
@@ -37,7 +38,7 @@ async function installation(f: GitHubAppFixture, connectionId: string) {
 const INSTALLATION_READ =
   /^https:\/\/api\.github\.com\/app\/installations\/[0-9]+$/;
 
-Deno.test("concurrent reconciles of one suspension transition the installation once and fan out once", async () => {
+test("concurrent reconciles of one suspension transition the installation once and fan out once", async () => {
   await withFixture(async (f) => {
     const { connectionId, installation: fake } = await enabledConnection(f);
     const before = await installation(f, connectionId);
@@ -86,7 +87,7 @@ Deno.test("concurrent reconciles of one suspension transition the installation o
   });
 });
 
-Deno.test("a token GitHub mints while a suspension commits is never cached or used", async () => {
+test("a token GitHub mints while a suspension commits is never cached or used", async () => {
   await withFixture(async (f) => {
     const { connectionId, installation: fake } = await enabledConnection(f);
     const row = await installation(f, connectionId);
@@ -121,7 +122,7 @@ Deno.test("a token GitHub mints while a suspension commits is never cached or us
   });
 });
 
-Deno.test("a stale unsuspend observation never overwrites a newer revoke", async () => {
+test("a stale unsuspend observation never overwrites a newer revoke", async () => {
   await withFixture(async (f) => {
     const { connectionId, installation: fake } = await enabledConnection(f);
     const row = await installation(f, connectionId);
@@ -169,7 +170,7 @@ async function availability(f: GitHubAppFixture, connectionId: string) {
   )).rows;
 }
 
-Deno.test("a partial scan that fails midway leaves the inventory untouched", async () => {
+test("a partial scan that fails midway leaves the inventory untouched", async () => {
   await withFixture(async (f) => {
     const { connectionId, installation: fake } = await enabledConnection(f, {
       repositories: fakeRepositories(4, ["admin"]),
@@ -185,7 +186,7 @@ Deno.test("a partial scan that fails midway leaves the inventory untouched", asy
   });
 });
 
-Deno.test("an edit committed during a scan keeps the scan from writing availability", async () => {
+test("an edit committed during a scan keeps the scan from writing availability", async () => {
   await withFixture(async (f) => {
     const { connectionId, installation: fake, resources } =
       await enabledConnection(f, {
@@ -221,7 +222,7 @@ Deno.test("an edit committed during a scan keeps the scan from writing availabil
   });
 });
 
-Deno.test("a discovery left running by a crash is sent again and resumed", async () => {
+test("a discovery left running by a crash is sent again and resumed", async () => {
   await withFixture(async (f) => {
     const { connectionId, installation: fake } = await enabledConnection(f, {
       repositories: fakeRepositories(2, ["admin"]),
@@ -249,7 +250,7 @@ Deno.test("a discovery left running by a crash is sent again and resumed", async
   });
 });
 
-Deno.test("a failed scan token request finishes the discovery instead of leaving it running", async () => {
+test("a failed scan token request finishes the discovery instead of leaving it running", async () => {
   await withFixture(async (f) => {
     const { connectionId, installation: fake } = await enabledConnection(f);
     const before = await availability(f, connectionId);
@@ -272,7 +273,7 @@ Deno.test("a failed scan token request finishes the discovery instead of leaving
   });
 });
 
-Deno.test("an edit another server process commits during a scan keeps the scan from writing availability", async () => {
+test("an edit another server process commits during a scan keeps the scan from writing availability", async () => {
   await withFixture(async (f) => {
     const { connectionId, installation: fake } = await enabledConnection(f, {
       repositories: fakeRepositories(3, ["admin"]),

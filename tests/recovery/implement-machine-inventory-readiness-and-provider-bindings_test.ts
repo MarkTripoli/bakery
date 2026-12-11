@@ -1,7 +1,8 @@
 // Machine readiness recovery suite: replay ledgers make retried enrollment mutations,
 // inventory reports and provider auth reports idempotent; re-pairing
 // invalidates the old host generation; terminal-only fallback stays explicit.
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import {
   adminRequest,
   enrollWorker,
@@ -68,7 +69,7 @@ async function reportInventory(
   );
 }
 
-Deno.test("inventory report replays return the original receipt without mutating state", () =>
+test("inventory report replays return the original receipt without mutating state", () =>
   withWorkerFixture(async (fixture) => {
     const worker = await registeredWorker(fixture, {
       name: "issue59-rec-inventory",
@@ -111,7 +112,7 @@ Deno.test("inventory report replays return the original receipt without mutating
     );
   }));
 
-Deno.test("enrollment mutation replays return the stored response", () =>
+test("enrollment mutation replays return the stored response", () =>
   withWorkerFixture(async (fixture) => {
     const enrollmentResponse = await enrollWorker(fixture, {
       name: "issue59-rec-enrollment",
@@ -182,7 +183,7 @@ Deno.test("enrollment mutation replays return the stored response", () =>
     assertEquals(await problemCode(superseded), "STATE_CONFLICT");
   }));
 
-Deno.test("provider auth report replays re-deliver the active challenge and store no nonce", () =>
+test("provider auth report replays re-deliver the active challenge and store no nonce", () =>
   withWorkerFixture(async (fixture) => {
     const worker = await registeredWorker(fixture, {
       name: "issue59-rec-auth",
@@ -262,7 +263,7 @@ Deno.test("provider auth report replays re-deliver the active challenge and stor
     assertEquals(ledgerResponse.challenge ?? null, null);
   }));
 
-Deno.test("unchanged inventory reports neither bump revisions nor emit events", () =>
+test("unchanged inventory reports neither bump revisions nor emit events", () =>
   withWorkerFixture(async (fixture) => {
     const worker = await registeredWorker(fixture, {
       name: "issue59-rec-noop",
@@ -353,7 +354,7 @@ Deno.test("unchanged inventory reports neither bump revisions nor emit events", 
     assertEquals(events.rows[0].count, "1");
   }));
 
-Deno.test("challenge replay after a terminal state returns the attempt without a nonce", () =>
+test("challenge replay after a terminal state returns the attempt without a nonce", () =>
   withWorkerFixture(async (fixture) => {
     const worker = await registeredWorker(fixture, {
       name: "issue59-rec-terminal-replay",
@@ -439,7 +440,7 @@ Deno.test("challenge replay after a terminal state returns the attempt without a
     assert(!JSON.stringify(replayBody).includes(nonce));
   }));
 
-Deno.test("repair enrollment replays the original outcome for a retried key", () =>
+test("repair enrollment replays the original outcome for a retried key", () =>
   withWorkerFixture(async (fixture) => {
     const worker = await registeredWorker(fixture, {
       name: "issue59-rec-repair-retry",
@@ -488,7 +489,7 @@ Deno.test("repair enrollment replays the original outcome for a retried key", ()
     assertEquals(await problemCode(otherKey), "STATE_CONFLICT");
   }));
 
-Deno.test("re-pairing invalidates the old host generation and credential", () =>
+test("re-pairing invalidates the old host generation and credential", () =>
   withWorkerFixture(async (fixture) => {
     const worker = await registeredWorker(fixture, {
       name: "issue59-rec-repair",
@@ -575,7 +576,7 @@ Deno.test("re-pairing invalidates the old host generation and credential", () =>
     assertEquals(currentGeneration.status, 200);
   }));
 
-Deno.test("terminal-only fallback records an explicit handoff and never fabricates a challenge", () =>
+test("terminal-only fallback records an explicit handoff and never fabricates a challenge", () =>
   withWorkerFixture(async (fixture) => {
     const worker = await registeredWorker(fixture, {
       name: "issue59-rec-terminal",

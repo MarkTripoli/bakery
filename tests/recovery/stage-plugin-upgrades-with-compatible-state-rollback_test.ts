@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import { withPluginFixture } from "../helpers/plugin-pages-fixture.ts";
 import {
   grantsOf,
@@ -25,7 +26,7 @@ import {
 
 const WIDER = ["state.read", "state.write", "jobs.schedule"];
 
-Deno.test("a move whose snapshot cannot be written changes nothing, and works once it can", () =>
+test("a move whose snapshot cannot be written changes nothing, and works once it can", () =>
   withPluginFixture(async (fixture, store) => {
     const first = await installFirst(fixture, store);
     await writeState(fixture, first.installId, {
@@ -93,7 +94,7 @@ Deno.test("a move whose snapshot cannot be written changes nothing, and works on
     );
   }));
 
-Deno.test("a restore that cannot finish leaves the state and the version it had", () =>
+test("a restore that cannot finish leaves the state and the version it had", () =>
   withPluginFixture(async (fixture, store) => {
     const first = await installFirst(fixture, store);
     await writeState(fixture, first.installId, {

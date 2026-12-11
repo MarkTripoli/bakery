@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import { spawn } from "node:child_process";
 import process from "node:process";
 import { readTestDatabaseConfig } from "../../packages/config/src/env.ts";
@@ -177,7 +178,7 @@ async function row(staged: Awaited<ReturnType<typeof stageEffectRun>>) {
   };
 }
 
-Deno.test("V1: a crash after the claim and before the send never writes; recovery only lists", () =>
+test("V1: a crash after the claim and before the send never writes; recovery only lists", () =>
   withWorkerFixture(async (fixture) => {
     const github = await startGithub("ok");
     try {
@@ -224,7 +225,7 @@ Deno.test("V1: a crash after the claim and before the send never writes; recover
     }
   }));
 
-Deno.test("V2: a write the provider stored before the kill is found by reconcile and never repeated", () =>
+test("V2: a write the provider stored before the kill is found by reconcile and never repeated", () =>
   withWorkerFixture(async (fixture) => {
     const github = await startGithub("store_then_hold");
     try {
@@ -269,7 +270,7 @@ Deno.test("V2: a write the provider stored before the kill is found by reconcile
     }
   }));
 
-Deno.test("V3: a timeout, then a restart, only reconciles", () =>
+test("V3: a timeout, then a restart, only reconciles", () =>
   withWorkerFixture(async (fixture) => {
     const github = await startGithub("store_then_hold");
     try {

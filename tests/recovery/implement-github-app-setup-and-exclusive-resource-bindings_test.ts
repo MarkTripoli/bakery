@@ -1,4 +1,9 @@
-import { assertEquals, assertNotEquals, assertRejects } from "@std/assert";
+import { test } from "node:test";
+import {
+  assertEquals,
+  assertNotEquals,
+  assertRejects,
+} from "../helpers/assert.ts";
 import {
   completeFlow,
   connectionFlow,
@@ -64,7 +69,7 @@ async function sqlState(run: () => Promise<unknown>): Promise<string> {
   return String(Reflect.get(error as object, "code"));
 }
 
-Deno.test("effect rows keep their connection, resource and external identities across suspend, revoke and account change", async () => {
+test("effect rows keep their connection, resource and external identities across suspend, revoke and account change", async () => {
   await withFixture(async (f) => {
     const first = await connectionFlow(f, {
       repositories: () => fakeRepositories(2, ["admin"]),
