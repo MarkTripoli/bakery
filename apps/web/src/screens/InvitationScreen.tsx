@@ -7,15 +7,6 @@ import {
   useInvitationLead,
 } from "./invitation-lead.ts";
 
-export type InvitationScreenState =
-  | "default"
-  | "authenticated"
-  | "wrong-account"
-  | "accepted"
-  | "joined"
-  | "declined"
-  | "revoked";
-
 type InvitationActions = {
   readonly onCreateAccount: () => void;
   readonly onSignIn: () => void;

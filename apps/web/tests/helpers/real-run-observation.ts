@@ -963,7 +963,7 @@ export async function assertCompleted(
       item.id === artifact.currentVersionId
     );
     if (!version || version.sizeBytes > 8 * 1024 * 1024) continue;
-    const card = page.locator('[data-ui-component="runArtifactSummary"]')
+    const card = page.locator("[data-artifact]")
       .filter({ hasText: artifact.name });
     await expect(card.first(), `card for ${artifact.name}`).toBeVisible();
     const bytes = await downloadOf(

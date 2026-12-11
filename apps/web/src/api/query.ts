@@ -183,7 +183,6 @@ import type {
   SyncResponse,
   TaskCursorQuery,
   TaskListResponse,
-  TaskRepositoryListResponse,
   TaskResponse,
   TaskTarget,
   TelemetryDestinationDetail,
@@ -1284,34 +1283,6 @@ export function tasksPagesQueryOptions(
           signal,
         }),
       ),
-    retry: retryNetworkOnce,
-  });
-}
-
-export function notificationsListQueryOptions(
-  client: Pick<BakeryApiClient, "listNotifications">,
-  scope: ApiScope,
-  input: Readonly<NotificationCursorQuery>,
-) {
-  const normalizedInput = {
-    filter: input.filter,
-    cursor: input.cursor ?? null,
-    limit: input.limit ?? null,
-  };
-  return queryOptions<NotificationListResponse, ApiFailure>({
-    queryKey: protectedQueryKey(scope, "notifications.list", normalizedInput),
-    queryFn: async ({ signal }) => {
-      if (!scope.organizationId) {
-        throw { kind: "invalid-response", status: 0 } satisfies ApiFailure;
-      }
-      return unwrap(
-        await client.listNotifications({
-          organizationId: scope.organizationId,
-          ...input,
-          signal,
-        }),
-      );
-    },
     retry: retryNetworkOnce,
   });
 }
@@ -3191,34 +3162,6 @@ export function skillStorageQueryOptions(
   });
 }
 
-export function applicationsListQueryOptions(
-  client: Pick<BakeryApiClient, "listApplications">,
-  scope: ApiScope,
-  input: Readonly<{ cursor?: string; limit?: number }> = {},
-) {
-  const normalizedInput = {
-    cursor: input.cursor ?? null,
-    limit: input.limit ?? null,
-  };
-  return queryOptions<ApplicationListResponse, ApiFailure>({
-    queryKey: protectedQueryKey(scope, "applications.list", normalizedInput),
-    queryFn: async ({ signal }) => {
-      if (!scope.organizationId) {
-        throw { kind: "invalid-response", status: 0 } satisfies ApiFailure;
-      }
-      return unwrap(
-        await client.listApplications({
-          organizationId: scope.organizationId,
-          cursor: input.cursor,
-          limit: input.limit,
-          signal,
-        }),
-      );
-    },
-    retry: retryNetworkOnce,
-  });
-}
-
 export function repositoriesListQueryOptions(
   client: Pick<BakeryApiClient, "listRepositories">,
   scope: ApiScope,
@@ -3648,51 +3591,6 @@ export function workflowQueryOptions(
       );
     },
     retry: retryNetworkOnce,
-  });
-}
-
-export function repositoryOnboardingQueryOptions(
-  client: Pick<BakeryApiClient, "getRepositoryOnboarding">,
-  scope: ApiScope,
-  repositoryId: string,
-  id: string,
-  jobId: string,
-) {
-  return queryOptions<RepositoryOnboardingResponse, ApiFailure>({
-    queryKey: protectedQueryKey(scope, "repositoryOnboardings.get", {
-      repositoryId,
-      id,
-      jobId,
-    }),
-    queryFn: async ({ signal }) => {
-      if (!scope.organizationId || !repositoryId || !id || !jobId) {
-        throw { kind: "invalid-response", status: 0 } satisfies ApiFailure;
-      }
-      const onboarding = unwrap(
-        await client.getRepositoryOnboarding({
-          organizationId: scope.organizationId,
-          id,
-          signal,
-        }),
-      );
-      if (
-        signal.aborted || onboarding.id !== id ||
-        onboarding.repositoryId !== repositoryId || onboarding.jobId !== jobId
-      ) {
-        throw { kind: "invalid-response", status: 200 } satisfies ApiFailure;
-      }
-      return onboarding;
-    },
-    retry: retryNetworkOnce,
-    refetchInterval: (query) =>
-      query.state.status !== "error" &&
-        (query.state.data?.status === "queued" ||
-          query.state.data?.status === "running")
-        ? 1_500
-        : false,
-    refetchOnWindowFocus: false,
-    refetchOnReconnect: false,
-    staleTime: Infinity,
   });
 }
 
@@ -5260,25 +5158,6 @@ export function coordinationPlansQueryOptions(
           organizationId: requireOrganization(scope),
           parentTaskId,
           limit: 10,
-          signal,
-        }),
-      ),
-    retry: retryNetworkOnce,
-  });
-}
-
-export function taskRepositoriesQueryOptions(
-  client: Pick<BakeryApiClient, "listTaskRepositories">,
-  scope: ApiScope,
-  taskId: string,
-) {
-  return queryOptions<TaskRepositoryListResponse, ApiFailure>({
-    queryKey: protectedQueryKey(scope, "taskRepositories.list", { taskId }),
-    queryFn: async ({ signal }) =>
-      unwrap(
-        await client.listTaskRepositories({
-          organizationId: requireOrganization(scope),
-          taskId,
           signal,
         }),
       ),

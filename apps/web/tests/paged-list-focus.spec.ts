@@ -220,9 +220,7 @@ for (
   test.describe(`${viewport.name}: machines`, () => {
     test.use({ viewport: { width: viewport.width, height: viewport.height } });
     const added = (page: Page) =>
-      viewport.name === "phone"
-        ? page.getByRole("listitem").filter({ hasText: "builder-11" })
-        : page.getByRole("row").filter({ hasText: "builder-11" });
+      page.getByRole("listitem").filter({ hasText: "builder-11" });
 
     test("the last page of machines puts focus on the first machine it added", async ({ page }) => {
       await machinesFixture(page);

@@ -490,7 +490,7 @@ export function TaskArtifactPane(
           onClose={() => setOpened(null)}
           pinned={opened?.version}
           taskId={taskId}
-          titleOf={() => opened?.title}
+          titleOf={() => opened?.title ?? paneTitle}
           viewing={opened?.artifact ?? null}
         />
       )}

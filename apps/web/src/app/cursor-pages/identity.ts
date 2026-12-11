@@ -15,14 +15,6 @@ export function mergeCursorItems<Item extends Identified>(
   return merged;
 }
 
-export function findExactById<Item extends Identified>(
-  items: readonly Item[],
-  id: string | null,
-): Item | null {
-  if (id === null) return null;
-  return items.find((item) => item.id === id) ?? null;
-}
-
 export type ProfileRevisionState =
   | "legacy-v1"
   | "v2-observation-unavailable";
@@ -52,22 +44,3 @@ export type ReadOnlyProfileHistoryRow<
   action: "read-only";
   state: ProfileRevisionState;
 }>;
-
-export function readOnlyProfileHistoryRows<
-  Profile extends Readonly<
-    { id: string; repositoryId: string; config: unknown }
-  >,
->(
-  repositoryId: string,
-  activeProfileId: string | null,
-  profiles: readonly Profile[],
-): readonly ReadOnlyProfileHistoryRow<Profile>[] {
-  return profiles
-    .filter((profile) => profile.repositoryId === repositoryId)
-    .map((profile) => ({
-      action: "read-only" as const,
-      active: profile.id === activeProfileId,
-      profile,
-      state: profileRevisionState(profile),
-    }));
-}

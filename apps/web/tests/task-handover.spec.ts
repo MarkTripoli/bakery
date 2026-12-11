@@ -1506,7 +1506,8 @@ test.describe("what a step was given", () => {
 
   test("a step that ran no agent offers nothing", async ({ page }) => {
     await open(page, world({ stepHasManifest: false }));
-    await expect(page.getByText("Running").first()).toBeVisible();
+    await expect(page.getByText("Running", { exact: true }).first())
+      .toBeVisible();
     await page.waitForLoadState("networkidle");
     await expect(givenButton(page)).toHaveCount(0);
   });

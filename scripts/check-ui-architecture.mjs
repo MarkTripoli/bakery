@@ -132,6 +132,7 @@ const APP_ROUTE_STATES = new Set([
   "long-copy",
   "no-access",
   "no-codes",
+  "no-passkey",
   "offline",
   "organization-admin",
   "partial",
