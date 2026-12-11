@@ -117,7 +117,7 @@ export function CheckHostsSheet(
       footer={
         <>
           <UI.Button variant="secondary" disabled={disabled} onClick={onClose}>
-            {translate("projects.repository.hosts.cancel" as never)}
+            {translate("projects.repository.hosts.cancel")}
           </UI.Button>
           <UI.Button
             id={saveId}

@@ -17,10 +17,10 @@ export function PreviewCommandSheet(
   const { translate } = useI18n();
   return (
     <PreviewCommandForm
-      dialogTitle={translate("projects.repository.preview.sheet" as never)}
+      dialogTitle={translate("projects.repository.preview.sheet")}
       repository={repository}
       saved={saved}
-      submitLabel={translate("projects.repository.preview.save" as never)}
+      submitLabel={translate("projects.repository.preview.save")}
       onSaved={onClose}
       onReset={onReset}
       onCancel={onClose}

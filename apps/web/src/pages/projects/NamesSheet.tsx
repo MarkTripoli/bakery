@@ -92,7 +92,7 @@ export function NamesSheet(
           onClick={onClose}
           disabled={writes.pending}
         >
-          {translate("projects.repository.names.done" as never)}
+          {translate("projects.repository.names.done")}
         </UI.Button>
       }
     >

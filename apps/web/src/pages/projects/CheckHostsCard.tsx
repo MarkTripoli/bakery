@@ -74,17 +74,17 @@ export function CheckHostsCard(
   return (
     <UI.Panel data-testid={CHECK_HOSTS_CARD}>
       <UI.PanelHead
-        title={translate("projects.repository.hosts.title" as never)}
+        title={translate("projects.repository.hosts.title")}
         action={editable && saved !== undefined
           ? (
             <UI.Button variant="secondary" onClick={() => show([])}>
-              {translate("projects.repository.hosts.change" as never)}
+              {translate("projects.repository.hosts.change")}
             </UI.Button>
           )
           : undefined}
       />
       <UI.Text variant="muted">
-        {translate("projects.repository.hosts.intro" as never)}
+        {translate("projects.repository.hosts.intro")}
       </UI.Text>
       {state === "loading"
         ? (
@@ -132,7 +132,7 @@ export function CheckHostsCard(
                 tone="information"
                 data-testid="check-hosts-unreadable"
               >
-                {translate("projects.repository.hosts.unreadable" as never)}
+                {translate("projects.repository.hosts.unreadable")}
               </UI.InlineNotice>
             )}
             <UI.Stack gap="compact">
@@ -140,14 +140,14 @@ export function CheckHostsCard(
                 ? null
                 : (
                   <UI.Text variant="muted" data-testid="check-hosts-removed">
-                    {translate("projects.repository.hosts.removed" as never, {
+                    {translate("projects.repository.hosts.removed", {
                       hosts: saved.removedDefaults.join(", "),
                       count: saved.removedDefaults.length,
                     })}
                   </UI.Text>
                 )}
               <UI.Text variant="muted">
-                {translate("projects.repository.hosts.cache" as never)}
+                {translate("projects.repository.hosts.cache")}
               </UI.Text>
               {editable ? null : (
                 <UI.Text

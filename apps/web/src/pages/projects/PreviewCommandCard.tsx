@@ -105,7 +105,7 @@ export function PreviewCommandCard(
           disabled={writes.pending}
           onClick={useDefault}
         >
-          {translate("projects.repository.preview.useDefault" as never, {
+          {translate("projects.repository.preview.useDefault", {
             command: saved.defaultCommand,
           })}
         </UI.Button>
@@ -116,17 +116,17 @@ export function PreviewCommandCard(
     <>
       <UI.Panel data-testid={PREVIEW_COMMAND_CARD}>
         <UI.PanelHead
-          title={translate("projects.repository.preview.title" as never)}
+          title={translate("projects.repository.preview.title")}
           action={canChange
             ? (
               <UI.Button variant="secondary" onClick={show}>
-                {translate("projects.repository.preview.change" as never)}
+                {translate("projects.repository.preview.change")}
               </UI.Button>
             )
             : undefined}
         />
         <UI.Text variant="muted">
-          {translate("projects.repository.preview.intro" as never)}
+          {translate("projects.repository.preview.intro")}
         </UI.Text>
         {state === "loading"
           ? (

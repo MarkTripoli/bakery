@@ -193,7 +193,7 @@ export function WorkingSettingsSheet(
               disabled={settings.pending}
               onClick={onClose}
             >
-              {translate("projects.repository.settings.cancel" as never)}
+              {translate("projects.repository.settings.cancel")}
             </UI.Button>
             <UI.Button
               variant="primary"
@@ -202,8 +202,8 @@ export function WorkingSettingsSheet(
               onClick={() => void submit()}
             >
               {settings.pending
-                ? translate("projects.repository.settings.saving" as never)
-                : translate("projects.repository.settings.save" as never)}
+                ? translate("projects.repository.settings.saving")
+                : translate("projects.repository.settings.save")}
             </UI.Button>
           </>
         )}

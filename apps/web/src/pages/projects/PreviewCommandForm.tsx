@@ -138,7 +138,7 @@ export function PreviewCommandForm(
   );
   const cancelButton = (
     <UI.Button variant="secondary" disabled={disabled} onClick={onCancel}>
-      {translate("projects.repository.preview.cancel" as never)}
+      {translate("projects.repository.preview.cancel")}
     </UI.Button>
   );
   const form = (
