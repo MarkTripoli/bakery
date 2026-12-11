@@ -370,7 +370,7 @@ for (
         .toHaveCount(0);
       await expect(
         panel.getByText(
-          "Build a role with exactly the permissions you choose, then give it to members in Members.",
+          "Build a role with exactly the permissions you choose, then give it to members in People.",
         ),
       ).toBeVisible();
       await expect(

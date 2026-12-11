@@ -6,11 +6,12 @@ import type {
 import { useI18n } from "../../i18n/I18nProvider.tsx";
 import { AccountMenu } from "../AccountMenu.tsx";
 import {
+  isRole,
   ROLE_KEYS,
+  roleLabel,
   ROLES,
   type Role,
-  SCOPE_TYPE_KEYS,
-  type ScopeType,
+  scopeTypeLabel,
 } from "./people-shared.ts";
 
 type MembersPanelProps = {
@@ -29,18 +30,12 @@ type MembersPanelProps = {
 export function MembersPanel(props: MembersPanelProps) {
   const { translate } = useI18n();
   const { rows, phone, busy, myPrincipalId, nameOf } = props;
-  const roleLabel = (role: string | null) =>
-    role === null
-      ? translate("settings.orgAccess.role.none")
-      : ROLE_KEYS[role as Role]
-      ? translate(ROLE_KEYS[role as Role])
-      : role;
   const isMe = (membership: Membership) =>
     membership.principalId === myPrincipalId;
 
   const scopeLine = (binding: AccessBindingRecord) =>
-    `${translate(SCOPE_TYPE_KEYS[binding.scopeType as ScopeType])} · ${
-      roleLabel(binding.roleKey)
+    `${scopeTypeLabel(translate, binding.scopeType)} · ${
+      roleLabel(translate, binding.roleKey)
     } · ${props.resourceName(binding.scopeType, binding.scopeId)}`;
 
   const appliesTo = (membership: Membership) => {
@@ -105,7 +100,7 @@ export function MembersPanel(props: MembersPanelProps) {
   const roleControl = (membership: Membership) => {
     const name = nameOf(membership.principalId);
     if (membership.role === null) {
-      return <span>{roleLabel(null)}</span>;
+      return <span>{roleLabel(translate, null)}</span>;
     }
     return (
       <UI.Combobox
@@ -113,8 +108,10 @@ export function MembersPanel(props: MembersPanelProps) {
         disabled={busy}
         label={translate("settings.orgAccess.member.roleFor", { name })}
         labelHidden
-        onChange={(event) =>
-          props.onRole(membership, event.target.value as Role)}
+        onChange={(event) => {
+          const role = event.target.value;
+          if (isRole(role)) props.onRole(membership, role);
+        }}
         options={ROLES.map((role) => ({
           value: role,
           label: translate(ROLE_KEYS[role]),
@@ -201,7 +198,7 @@ export function MembersPanel(props: MembersPanelProps) {
             key={membership.id}
             role="listitem"
           >
-            <UI.StackedRow flush title={identity(membership)}>
+            <UI.StackedRow title={identity(membership)}>
               {appliesCell(membership)}
               <UI.Inline gap="compact">
                 {roleControl(membership)}

@@ -1,4 +1,7 @@
 import type { MessageKey } from "@bakery/i18n";
+import type { useI18n } from "../../i18n/I18nProvider.tsx";
+
+type Translate = ReturnType<typeof useI18n>["translate"];
 
 export const PAGE_LIMIT = 100;
 export const MAX_EMAIL_LENGTH = 254;
@@ -20,6 +23,22 @@ export const SCOPE_TYPE_KEYS: Readonly<Record<ScopeType, MessageKey>> = {
   application: "settings.orgAccess.scope.application",
   repository: "settings.orgAccess.scope.repository",
 };
+
+export const isRole = (value: string): value is Role =>
+  (ROLES as readonly string[]).includes(value);
+export const isBindingRole = (value: string): value is BindingRole =>
+  (BINDING_ROLES as readonly string[]).includes(value);
+export const isScopeType = (value: string): value is ScopeType =>
+  (SCOPE_TYPES as readonly string[]).includes(value);
+
+export function roleLabel(translate: Translate, role: string | null): string {
+  if (role === null) return translate("settings.orgAccess.role.none");
+  return isRole(role) ? translate(ROLE_KEYS[role]) : role;
+}
+
+export function scopeTypeLabel(translate: Translate, type: string): string {
+  return isScopeType(type) ? translate(SCOPE_TYPE_KEYS[type]) : type;
+}
 
 export function shortId(id: string): string {
   return id.slice(0, 8);

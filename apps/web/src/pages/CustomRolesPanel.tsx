@@ -128,7 +128,7 @@ export function CustomRolesPanel({ organizationId }: {
   >(null);
   const [invalid, setInvalid] = useState(false);
   const [permissionFocus, setPermissionFocus] = useState(0);
-  const permissionsGroup = useRef<HTMLFieldSetElement>(null);
+  const permissionsGroup = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (permissionFocus === 0) return;
     permissionsGroup.current?.querySelector<HTMLInputElement>(
@@ -142,6 +142,7 @@ export function CustomRolesPanel({ organizationId }: {
 
   const inFlight = useRef(false);
   const permissionsErrorId = useId();
+  const permissionsLabelId = useId();
   const [busy, setBusy] = useState(false);
   /** One write at a time: a second click while one runs is ignored. */
   const guard = async (run: () => Promise<void>) => {
@@ -379,6 +380,7 @@ export function CustomRolesPanel({ organizationId }: {
                     role="listitem"
                   >
                     <UI.ObjectRow
+                      aligned
                       identity={
                         <>
                           <UI.Text>{role.name}</UI.Text>
@@ -432,75 +434,135 @@ export function CustomRolesPanel({ organizationId }: {
                         </UI.Inline>
                       }
                     />
-                    {holders.length > 0
+                    {holders.length > 0 || candidates.length > 0
                       ? (
-                        <UI.Text variant="strong">
-                          {translate("settings.roles.members.label")}
-                        </UI.Text>
-                      )
-                      : null}
-                    {holders.length > 0
-                      ? (
-                        <UI.DescriptionList
-                          aria-label={translate("settings.roles.holders", {
-                            role: role.name,
-                          })}
-                        >
-                          {holders.map((id) => (
-                            <UI.DescriptionItem
-                              action={
-                                <UI.Button
-                                  variant="quiet"
-                                  disabled={busy}
-                                  aria-label={translate(
-                                    "settings.roles.unassign",
-                                    { member: names.get(id) ?? id },
+                        <UI.StackedRow
+                          title={holders.length > 0
+                            ? (
+                              <UI.Text variant="strong">
+                                {translate("settings.roles.members.label")}
+                              </UI.Text>
+                            )
+                            : (
+                              <UI.Inline gap="compact">
+                                <UI.Combobox
+                                  label={translate(
+                                    "settings.roles.assign.label",
+                                    {
+                                      role: role.name,
+                                    },
                                   )}
-                                  onClick={() => void unassign(role, id)}
+                                  value={assignTo[role.id] ?? ""}
+                                  onChange={(event) =>
+                                    setAssignTo((current) => ({
+                                      ...current,
+                                      [role.id]: event.target.value,
+                                    }))}
+                                  options={[
+                                    {
+                                      value: "",
+                                      label: translate(
+                                        "settings.roles.assign.none",
+                                      ),
+                                    },
+                                    ...candidates.map(([id, label]) => ({
+                                      value: id,
+                                      label,
+                                    })),
+                                  ]}
+                                />
+                                <UI.Button
+                                  variant="secondary"
+                                  disabled={busy || !assignTo[role.id]}
+                                  onClick={() => void assign(role)}
                                 >
-                                  {translate("settings.roles.unassignAction")}
+                                  {translate("settings.roles.assign.action")}
                                 </UI.Button>
-                              }
-                              key={id}
-                              title={names.get(id) ??
-                                translate("settings.roles.unknownMember")}
-                            />
-                          ))}
-                        </UI.DescriptionList>
-                      )
-                      : null}
-                    {candidates.length > 0
-                      ? (
-                        <UI.Inline gap="compact">
-                          <UI.Combobox
-                            label={translate("settings.roles.assign.label", {
-                              role: role.name,
-                            })}
-                            value={assignTo[role.id] ?? ""}
-                            onChange={(event) =>
-                              setAssignTo((current) => ({
-                                ...current,
-                                [role.id]: event.target.value,
-                              }))}
-                            options={[
-                              {
-                                value: "",
-                                label: translate("settings.roles.assign.none"),
-                              },
-                              ...candidates.map(([id, label]) => ({
-                                value: id,
-                                label,
-                              })),
-                            ]}
-                          />
-                          <UI.Button
-                            variant="secondary"
-                            disabled={busy || !assignTo[role.id]}
-                            onClick={() => void assign(role)}
-                          >
-                            {translate("settings.roles.assign.action")}
-                          </UI.Button>
-                        </UI.Inline>
+                              </UI.Inline>
+                            )}
+                        >
+                          {holders.length > 0
+                            ? (
+                              <>
+                                <UI.DescriptionList
+                                  aria-label={translate(
+                                    "settings.roles.holders",
+                                    {
+                                      role: role.name,
+                                    },
+                                  )}
+                                >
+                                  {holders.map((id) => (
+                                    <UI.DescriptionItem
+                                      action={
+                                        <UI.Button
+                                          variant="quiet"
+                                          disabled={busy}
+                                          aria-label={translate(
+                                            "settings.roles.unassign",
+                                            { member: names.get(id) ?? id },
+                                          )}
+                                          onClick={() =>
+                                            void unassign(role, id)}
+                                        >
+                                          {translate(
+                                            "settings.roles.unassignAction",
+                                          )}
+                                        </UI.Button>
+                                      }
+                                      key={id}
+                                      title={names.get(id) ??
+                                        translate(
+                                          "settings.roles.unknownMember",
+                                        )}
+                                    />
+                                  ))}
+                                </UI.DescriptionList>
+                                {candidates.length > 0
+                                  ? (
+                                    <UI.Inline gap="compact">
+                                      <UI.Combobox
+                                        label={translate(
+                                          "settings.roles.assign.label",
+                                          {
+                                            role: role.name,
+                                          },
+                                        )}
+                                        value={assignTo[role.id] ?? ""}
+                                        onChange={(event) =>
+                                          setAssignTo((current) => ({
+                                            ...current,
+                                            [role.id]: event.target.value,
+                                          }))}
+                                        options={[
+                                          {
+                                            value: "",
+                                            label: translate(
+                                              "settings.roles.assign.none",
+                                            ),
+                                          },
+                                          ...candidates.map(([id, label]) => ({
+                                            value: id,
+                                            label,
+                                          })),
+                                        ]}
+                                      />
+                                      <UI.Button
+                                        variant="secondary"
+                                        disabled={busy || !assignTo[role.id]}
+                                        onClick={() => void assign(role)}
+                                      >
+                                        {translate(
+                                          "settings.roles.assign.action",
+                                        )}
+                                      </UI.Button>
+                                    </UI.Inline>
+                                  )
+                                  : null}
+                              </>
+                            )
+                            : null}
+                        </UI.StackedRow>
                       )
                       : null}
                   </div>
@@ -578,17 +640,19 @@ export function CustomRolesPanel({ organizationId }: {
                   onChange={setDescription}
                 />
               </UI.Field>
-              <fieldset
+              <UI.Stack
                 aria-describedby={invalid && selected.size === 0
                   ? permissionsErrorId
                   : undefined}
-                data-group="plain"
+                aria-labelledby={permissionsLabelId}
                 data-testid="custom-role-permissions"
+                gap="tight"
                 ref={permissionsGroup}
+                role="group"
               >
-                <legend>
+                <UI.Text id={permissionsLabelId} variant="strong">
                   {translate("settings.roles.field.permissions")}
-                </legend>
+                </UI.Text>
                 {invalid && selected.size === 0
                   ? (
                     <UI.Text
@@ -608,6 +672,7 @@ export function CustomRolesPanel({ organizationId }: {
                       key={`${editorKey}-${area}-${needsChoice}`}
                       data-testid={`permission-area-${area}`}
                       defaultOpen={chosen > 0 || needsChoice}
+                      variant="leading"
                       summary={
                         <span>
                           {translate(`settings.roles.area.${area}`)} ·{" "}
@@ -618,64 +683,63 @@ export function CustomRolesPanel({ organizationId }: {
                         </span>
                       }
                     >
-                      <fieldset
+                      <UI.Stack
                         aria-label={translate(`settings.roles.area.${area}`)}
-                        data-group="plain"
+                        gap="compact"
+                        role="group"
                       >
-                        <UI.Stack gap="compact">
-                          <UI.Inline gap="compact">
-                            <UI.Button
-                              type="button"
-                              variant="quiet"
-                              onClick={() =>
-                                setSelected((current) =>
-                                  new Set([...current, ...keys])
-                                )}
-                            >
-                              {translate("settings.roles.area.chooseAll")}
-                            </UI.Button>
-                            <UI.Button
-                              type="button"
-                              variant="quiet"
-                              onClick={() =>
-                                setSelected((current) =>
-                                  new Set(
-                                    [...current].filter((key) =>
-                                      !keys.includes(key)
-                                    ),
-                                  )
-                                )}
-                            >
-                              {translate("settings.roles.area.clear")}
-                            </UI.Button>
-                          </UI.Inline>
-                          {keys.map((permission) => (
-                            <UI.Checkbox
-                              key={permission}
-                              checked={selected.has(permission)}
-                              onChange={(event) =>
-                                setSelected((current) => {
-                                  const next = new Set(current);
-                                  if (event.target.checked) {
-                                    next.add(permission);
-                                  } else next.delete(permission);
-                                  return next;
-                                })}
-                            >
-                              <span>
-                                {sentence(permission)}{" "}
-                                <UI.DataText translate="no" variant="code">
-                                  {permission}
-                                </UI.DataText>
-                              </span>
-                            </UI.Checkbox>
-                          ))}
-                        </UI.Stack>
-                      </fieldset>
+                        <UI.Inline gap="compact">
+                          <UI.Button
+                            type="button"
+                            variant="quiet"
+                            onClick={() =>
+                              setSelected((current) =>
+                                new Set([...current, ...keys])
+                              )}
+                          >
+                            {translate("settings.roles.area.chooseAll")}
+                          </UI.Button>
+                          <UI.Button
+                            type="button"
+                            variant="quiet"
+                            onClick={() =>
+                              setSelected((current) =>
+                                new Set(
+                                  [...current].filter((key) =>
+                                    !keys.includes(key)
+                                  ),
+                                )
+                              )}
+                          >
+                            {translate("settings.roles.area.clear")}
+                          </UI.Button>
+                        </UI.Inline>
+                        {keys.map((permission) => (
+                          <UI.Checkbox
+                            key={permission}
+                            checked={selected.has(permission)}
+                            onChange={(event) =>
+                              setSelected((current) => {
+                                const next = new Set(current);
+                                if (event.target.checked) {
+                                  next.add(permission);
+                                } else next.delete(permission);
+                                return next;
+                              })}
+                          >
+                            <span>
+                              {sentence(permission)}{" "}
+                              <UI.DataText translate="no" variant="code">
+                                {permission}
+                              </UI.DataText>
+                            </span>
+                          </UI.Checkbox>
+                        ))}
+                      </UI.Stack>
                     </UI.Disclosure>
                   );
                 })}
-              </fieldset>
+              </UI.Stack>
               <UI.Inline data-form-actions="" gap="compact">
                 <UI.Button type="submit" loading={busy}>
                   {translate("settings.roles.save")}

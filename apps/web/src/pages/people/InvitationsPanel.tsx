@@ -1,7 +1,7 @@
 import * as UI from "@bakery/ui";
 import type { Invitation } from "../../api/access-client.ts";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
-import { ROLE_KEYS, type Role } from "./people-shared.ts";
+import { roleLabel } from "./people-shared.ts";
 
 type InvitationsPanelProps = {
   readonly rows: readonly Invitation[];
@@ -25,9 +25,7 @@ export function InvitationsPanel(
     whenShort.format(new Date(invitation.expiresAt));
   const roleOf = (invitation: Invitation) =>
     `${translate("settings.orgAccess.scope.organization")} · ${
-      ROLE_KEYS[invitation.role as Role]
-        ? translate(ROLE_KEYS[invitation.role as Role])
-        : invitation.role
+      roleLabel(translate, invitation.role)
     }`;
   const cancelButton = (invitation: Invitation) => (
     <UI.Button
@@ -57,7 +55,7 @@ export function InvitationsPanel(
             key={invitation.id}
             role="listitem"
           >
-            <UI.StackedRow flush title={invitation.email}>
+            <UI.StackedRow title={invitation.email}>
               <UI.Text variant="caption">{roleOf(invitation)}</UI.Text>
               <UI.Text variant="caption">
                 {translate("settings.orgAccess.invitation.sentBy", {

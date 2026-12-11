@@ -31,11 +31,12 @@ import {
 } from "../shell/offline-read.tsx";
 import {
   PAGE_LIMIT,
+  isRole,
   ROLE_KEYS,
+  roleLabel,
   ROLES,
   type Role,
-  SCOPE_TYPE_KEYS,
-  type ScopeType,
+  scopeTypeLabel,
   shortId,
 } from "./people/people-shared.ts";
 
@@ -385,12 +386,6 @@ export function OrganizationAccessPage() {
     (bindings.data?.items ?? []).filter((item) =>
       item.principalId === principalId
     );
-  const roleLabel = (role: string | null) =>
-    role === null
-      ? translate("settings.orgAccess.role.none")
-      : ROLE_KEYS[role as Role]
-      ? translate(ROLE_KEYS[role as Role])
-      : role;
   const organizationName = organization.data?.name ?? "";
 
   const reloadAll = () => {
@@ -468,10 +463,10 @@ export function OrganizationAccessPage() {
     : "default";
   const tokenEnding = (prefix: string) => prefix.slice(-4);
   const scopeText = (type: string, role: string) =>
-    `${translate(SCOPE_TYPE_KEYS[type as ScopeType])} · ${roleLabel(role)}`;
+    `${scopeTypeLabel(translate, type)} · ${roleLabel(translate, role)}`;
   const organizationText = (role: string | null, inactive: boolean) =>
     `${translate("settings.orgAccess.scope.organization")} · ${
-      roleLabel(role)
+      roleLabel(translate, role)
     }${
       inactive ? ` · ${translate("settings.orgAccess.member.inactive")}` : ""
     }`;
@@ -658,11 +653,12 @@ export function OrganizationAccessPage() {
         </UI.Field>
         <UI.Combobox
           label={translate("settings.orgAccess.account.role")}
-          onChange={(event) =>
-            setAccountDraft((value) => ({
-              ...value,
-              role: event.target.value as Role | "none",
-            }))}
+          onChange={(event) => {
+            const next = event.target.value;
+            if (next === "none" || isRole(next)) {
+              setAccountDraft((value) => ({ ...value, role: next }));
+            }
+          }}
           options={[
             ...ROLES.map((role) => ({
               value: role,

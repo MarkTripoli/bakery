@@ -6,11 +6,13 @@ import type {
 import { useI18n } from "../../i18n/I18nProvider.tsx";
 import {
   BINDING_ROLES,
-  type BindingRole,
+  isBindingRole,
+  isScopeType,
   ROLE_KEYS,
-  type Role,
+  roleLabel,
   SCOPE_TYPE_KEYS,
   SCOPE_TYPES,
+  scopeTypeLabel,
   type ScopeType,
 } from "./people-shared.ts";
 import type { BindingDraft } from "./use-people-actions.ts";
@@ -39,8 +41,6 @@ type ScopedAccessDialogProps = {
 export function ScopedAccessDialog(props: ScopedAccessDialogProps) {
   const { translate } = useI18n();
   const { membership, draft } = props;
-  const roleName = (role: string) =>
-    ROLE_KEYS[role as Role] ? translate(ROLE_KEYS[role as Role]) : role;
   return (
     <UI.Dialog
       data-testid="org-access-scoped-dialog"
@@ -81,11 +81,9 @@ export function ScopedAccessDialog(props: ScopedAccessDialogProps) {
               variant="between"
             >
               <UI.Text>
-                {`${
-                  translate(SCOPE_TYPE_KEYS[binding.scopeType as ScopeType])
-                } · ${roleName(binding.roleKey)} · ${
-                  props.resourceName(binding.scopeType, binding.scopeId)
-                }`}
+                {`${scopeTypeLabel(translate, binding.scopeType)} · ${
+                  roleLabel(translate, binding.roleKey)
+                } · ${props.resourceName(binding.scopeType, binding.scopeId)}`}
               </UI.Text>
               <UI.Button
                 aria-label={`${
@@ -102,11 +100,10 @@ export function ScopedAccessDialog(props: ScopedAccessDialogProps) {
           ))}
           <UI.Combobox
             label={translate("settings.orgAccess.binding.role")}
-            onChange={(event) =>
-              props.onDraft({
-                ...draft,
-                role: event.target.value as BindingRole,
-              })}
+            onChange={(event) => {
+              const role = event.target.value;
+              if (isBindingRole(role)) props.onDraft({ ...draft, role });
+            }}
             options={BINDING_ROLES.map((role) => ({
               value: role,
               label: translate(ROLE_KEYS[role]),
@@ -115,12 +112,12 @@ export function ScopedAccessDialog(props: ScopedAccessDialogProps) {
           />
           <UI.Combobox
             label={translate("settings.orgAccess.binding.type")}
-            onChange={(event) =>
-              props.onDraft({
-                ...draft,
-                type: event.target.value as ScopeType,
-                scopeId: "",
-              })}
+            onChange={(event) => {
+              const type = event.target.value;
+              if (isScopeType(type)) {
+                props.onDraft({ ...draft, type, scopeId: "" });
+              }
+            }}
             options={SCOPE_TYPES.map((type) => ({
               value: type,
               label: translate(SCOPE_TYPE_KEYS[type]),
@@ -147,7 +144,7 @@ export function ScopedAccessDialog(props: ScopedAccessDialogProps) {
               loading={props.busy}
               onClick={props.onAdd}
               type="button"
-              variant="secondary"
+              variant="primary"
             >
               {translate("settings.orgAccess.binding.add")}
             </UI.Button>

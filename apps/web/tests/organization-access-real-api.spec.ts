@@ -561,7 +561,7 @@ test.describe("organization access against the real API", () => {
         await test.step("1. an organization with only the admin shows the empty state", async () => {
           await adminPage.goto(ACCESS_PATH);
           await expect(adminPage.locator("main h1")).toHaveText(
-            "Members",
+            "People",
           );
           // No page-wide empty card any more (#534): the Members section lists
           // the one person in it, and the header's Invite member is the action.
@@ -598,7 +598,7 @@ test.describe("organization access against the real API", () => {
             const loading = probe.getByTestId("org-access-members-loading");
             await expect(loading).toBeVisible();
             await expect(probe.locator("main h1")).toHaveText(
-              "Members",
+              "People",
             );
             await shot(probe, "01b-desktop-loading");
             await expectNoAxeViolations(probe);

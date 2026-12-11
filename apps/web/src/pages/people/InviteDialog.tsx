@@ -2,7 +2,7 @@ import { useEffect } from "react";
 import * as UI from "@bakery/ui";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
 import type { InviteDraft } from "./use-people-actions.ts";
-import { ROLE_KEYS, ROLES, type Role } from "./people-shared.ts";
+import { isRole, ROLE_KEYS, ROLES } from "./people-shared.ts";
 
 const FORM_ID = "org-access-invite-form";
 const EMAIL_ID = "org-access-invite-email";
@@ -83,8 +83,10 @@ export function InviteDialog(
           </UI.Field>
           <UI.Combobox
             label={translate("settings.orgAccess.invite.role")}
-            onChange={(event) =>
-              onChange({ ...draft, role: event.target.value as Role })}
+            onChange={(event) => {
+              const role = event.target.value;
+              if (isRole(role)) onChange({ ...draft, role });
+            }}
             options={ROLES.map((role) => ({
               value: role,
               label: translate(ROLE_KEYS[role]),

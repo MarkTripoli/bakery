@@ -445,7 +445,7 @@ for (
     test("lists people with their role, scope and connected apps", async ({ page }) => {
       await accessFixture(page, fullWorld());
       await page.goto("/settings/organization/access");
-      await expect(page.locator("main h1")).toHaveText("Members");
+      await expect(page.locator("main h1")).toHaveText("People");
       const members = page.getByTestId("org-access-members");
       await expect(members).toContainText("Ada Rivera");
       await expect(members).toContainText("Jon Okafor");

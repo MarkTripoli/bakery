@@ -14,7 +14,7 @@ import { ConnectedAppsPanel } from "./ConnectedAppsPanel.tsx";
 import { InvitationsPanel } from "./InvitationsPanel.tsx";
 import { InviteDialog } from "./InviteDialog.tsx";
 import { MembersPanel } from "./MembersPanel.tsx";
-import { ROLE_KEYS, type Role, type ScopeType } from "./people-shared.ts";
+import { roleLabel, type ScopeType } from "./people-shared.ts";
 import { ScopedAccessDialog } from "./ScopedAccessDialog.tsx";
 import { usePeopleActions } from "./use-people-actions.ts";
 import { usePeopleData } from "./use-people-data.ts";
@@ -291,10 +291,6 @@ export function PeoplePage(
     );
 
   const confirm = actions.confirm;
-  const roleLabel = (role: string | null) =>
-    role !== null && ROLE_KEYS[role as Role]
-      ? translate(ROLE_KEYS[role as Role])
-      : role ?? translate("settings.orgAccess.role.none");
   const confirmCopy = (() => {
     if (confirm === null) return null;
     switch (confirm.kind) {
@@ -337,7 +333,7 @@ export function PeoplePage(
         return {
           title: translate("settings.orgAccess.confirm.changeOwnRole.title"),
           body: translate("settings.orgAccess.confirm.changeOwnRole.body", {
-            role: roleLabel(confirm.membership.role),
+            role: roleLabel(translate, confirm.membership.role),
           }),
           action: translate("settings.orgAccess.confirm.changeOwnRole.action"),
         };
