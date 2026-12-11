@@ -149,11 +149,20 @@ export function PreviewCommandCard(
           ? <OfflineRead />
           : state === "error" || saved === undefined
           ? (
-            <UI.InlineNotice tone="error" role="alert">
-              {translate("projects.repository.preview.error" as never)}{" "}
-              <UI.Button variant="quiet" onClick={() => void query.refetch()}>
-                {translate("projects.repository.preview.retry" as never)}
-              </UI.Button>
+            <UI.InlineNotice
+              tone="error"
+              role="alert"
+              actionLayout="below"
+              action={
+                <UI.Button
+                  variant="quiet"
+                  onClick={() => void query.refetch()}
+                >
+                  {translate("projects.repository.preview.retry")}
+                </UI.Button>
+              }
+            >
+              {translate("projects.repository.preview.error")}
             </UI.InlineNotice>
           )
           : (

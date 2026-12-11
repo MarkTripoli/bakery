@@ -99,11 +99,20 @@ export function CheckHostsCard(
         ? <OfflineRead />
         : state === "error" || saved === undefined
         ? (
-          <UI.InlineNotice tone="error" role="alert">
-            {translate("projects.repository.hosts.error" as never)}{" "}
-            <UI.Button variant="quiet" onClick={() => void query.refetch()}>
-              {translate("projects.repository.hosts.retry" as never)}
-            </UI.Button>
+          <UI.InlineNotice
+            tone="error"
+            role="alert"
+            actionLayout="below"
+            action={
+              <UI.Button
+                variant="quiet"
+                onClick={() => void query.refetch()}
+              >
+                {translate("projects.repository.hosts.retry")}
+              </UI.Button>
+            }
+          >
+            {translate("projects.repository.hosts.error")}
           </UI.InlineNotice>
         )
         : (

@@ -101,11 +101,20 @@ export function NamesCard(
         )
         : roles.state === "error"
         ? (
-          <UI.InlineNotice tone="error" role="alert">
-            {translate("projects.repository.names.error" as never)}{" "}
-            <UI.Button variant="quiet" onClick={() => void query.refetch()}>
-              {translate("projects.repository.names.retry" as never)}
-            </UI.Button>
+          <UI.InlineNotice
+            tone="error"
+            role="alert"
+            actionLayout="below"
+            action={
+              <UI.Button
+                variant="quiet"
+                onClick={() => void query.refetch()}
+              >
+                {translate("projects.repository.names.retry")}
+              </UI.Button>
+            }
+          >
+            {translate("projects.repository.names.error")}
           </UI.InlineNotice>
         )
         : (
