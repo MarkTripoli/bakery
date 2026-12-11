@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import { withWorkerFixture } from "../helpers/worker-execution/scenarios.ts";
 import { registeredWorker } from "../helpers/worker-execution.ts";
 import {
@@ -129,7 +130,7 @@ const takeOver = (
     { body },
   );
 
-Deno.test("AC: a person completes a queued artifact step, and the engine goes on to the next step", () =>
+test("AC: a person completes a queued artifact step, and the engine goes on to the next step", () =>
   withFixture(async (fixture) => {
     const s = await queuedBriefStep(fixture, "takeover-ok");
     const artifact = await artifactFor(fixture, s.taskId);
@@ -189,7 +190,7 @@ Deno.test("AC: a person completes a queued artifact step, and the engine goes on
     assertEquals(next.stepKey.endsWith("implement"), true);
   }));
 
-Deno.test("AC: a step with a live attempt, another task's artifact or a non-artifact action is refused and nothing changes", () =>
+test("AC: a step with a live attempt, another task's artifact or a non-artifact action is refused and nothing changes", () =>
   withFixture(async (fixture) => {
     const s = await queuedBriefStep(fixture, "takeover-refuse");
     const artifact = await artifactFor(fixture, s.taskId);
@@ -295,7 +296,7 @@ const jobRow = async (fixture: Fixture, jobId: string) =>
     [jobId],
   )).rows[0];
 
-Deno.test("AC: a person restarts a queued step with a note: one more fresh attempt, same agent, note delivered", () =>
+test("AC: a person restarts a queued step with a note: one more fresh attempt, same agent, note delivered", () =>
   withFixture(async (fixture) => {
     const s = await queuedImplementStep(fixture, "restart-ok");
     const before = await jobRow(fixture, s.implementJobId);
@@ -357,7 +358,7 @@ Deno.test("AC: a person restarts a queued step with a note: one more fresh attem
     );
   }));
 
-Deno.test("AC: a restart whose budget reservation is no longer held, or whose step has a live attempt, is refused by name and changes nothing", () =>
+test("AC: a restart whose budget reservation is no longer held, or whose step has a live attempt, is refused by name and changes nothing", () =>
   withFixture(async (fixture) => {
     const s = await queuedImplementStep(fixture, "restart-refuse");
     const before = await jobRow(fixture, s.implementJobId);
@@ -419,7 +420,7 @@ async function held(fixture: Fixture, runId: string, jobId: string) {
   return reservation.rows[0];
 }
 
-Deno.test("AC: taking over a queued step gives back its held budget in the same transaction", () =>
+test("AC: taking over a queued step gives back its held budget in the same transaction", () =>
   withFixture(async (fixture) => {
     const s = await queuedImplementStep(fixture, "takeover-release");
     const before = await held(fixture, s.run.id, s.implementJobId);
@@ -450,7 +451,7 @@ Deno.test("AC: taking over a queued step gives back its held budget in the same 
     assertEquals(Number(after.reserved), 0);
   }));
 
-Deno.test("AC: canceling a run with a queued funded job gives back its held budget", () =>
+test("AC: canceling a run with a queued funded job gives back its held budget", () =>
   withFixture(async (fixture) => {
     const s = await queuedImplementStep(fixture, "cancel-release");
     const before = await held(fixture, s.run.id, s.implementJobId);
@@ -470,7 +471,7 @@ Deno.test("AC: canceling a run with a queued funded job gives back its held budg
     assertEquals(Number(after.reserved), 0);
   }));
 
-Deno.test("AC: cancelQueuedJobsOfRun gives back the held budget of the queued jobs it cancels", () =>
+test("AC: cancelQueuedJobsOfRun gives back the held budget of the queued jobs it cancels", () =>
   withFixture(async (fixture) => {
     const s = await queuedImplementStep(fixture, "queued-release");
     const before = await held(fixture, s.run.id, s.implementJobId);
@@ -505,7 +506,7 @@ const looksDispatched = (fixture: Fixture, jobId: string) =>
     [jobId],
   );
 
-Deno.test("AC: canceling a run still succeeds when a job's reservation cannot be released, and leaves it held", () =>
+test("AC: canceling a run still succeeds when a job's reservation cannot be released, and leaves it held", () =>
   withFixture(async (fixture) => {
     const s = await queuedImplementStep(fixture, "cancel-unreleasable");
     await looksDispatched(fixture, s.implementJobId);
@@ -529,7 +530,7 @@ Deno.test("AC: canceling a run still succeeds when a job's reservation cannot be
     assertEquals([after.reservation, after.intent], ["held", "held"]);
   }));
 
-Deno.test("AC: canceling a run whose job's reservation is already released still succeeds", () =>
+test("AC: canceling a run whose job's reservation is already released still succeeds", () =>
   withFixture(async (fixture) => {
     const s = await queuedImplementStep(fixture, "cancel-released");
     await fixture.pgDatabase.query(
@@ -548,7 +549,7 @@ Deno.test("AC: canceling a run whose job's reservation is already released still
     assert(response.status < 300, await response.clone().text());
   }));
 
-Deno.test("AC: a takeover refuses by name when releasing the job's budget is in doubt, and changes nothing", () =>
+test("AC: a takeover refuses by name when releasing the job's budget is in doubt, and changes nothing", () =>
   withFixture(async (fixture) => {
     const s = await queuedImplementStep(fixture, "takeover-doubt");
     await fixture.pgDatabase.query(
@@ -576,7 +577,7 @@ Deno.test("AC: a takeover refuses by name when releasing the job's budget is in 
     assertEquals([after.reservation, after.intent], ["held", "held"]);
   }));
 
-Deno.test("AC: a takeover of a retry-waiting job is refused while its reservation is unsettled, and goes through once it is", () =>
+test("AC: a takeover of a retry-waiting job is refused while its reservation is unsettled, and goes through once it is", () =>
   withFixture(async (fixture) => {
     const s = await queuedImplementStep(fixture, "takeover-retry");
     await fixture.pgDatabase.query(
@@ -684,7 +685,7 @@ async function addAttempt(fixture: Fixture, jobId: string, status: string) {
   );
 }
 
-Deno.test("AC: the sweep releases the held budget of a canceled job that never ran", () =>
+test("AC: the sweep releases the held budget of a canceled job that never ran", () =>
   withFixture(async (fixture) => {
     const s = await canceledHeld(fixture, "sweep-unclaimed");
     const swept = await reconcileBudgetLedger(fixture.pgDatabase);
@@ -694,7 +695,7 @@ Deno.test("AC: the sweep releases the held budget of a canceled job that never r
     assertEquals(Number(after.reserved), 0);
   }));
 
-Deno.test("AC: the sweep waits for the reservation to expire before releasing a canceled job that had an attempt", () =>
+test("AC: the sweep waits for the reservation to expire before releasing a canceled job that had an attempt", () =>
   withFixture(async (fixture) => {
     const s = await canceledHeld(fixture, "sweep-attempted");
     await addAttempt(fixture, s.implementJobId, "failed");
@@ -710,7 +711,7 @@ Deno.test("AC: the sweep waits for the reservation to expire before releasing a 
     assertEquals(Number(late.reserved), 0);
   }));
 
-Deno.test("AC: the sweep never releases a canceled job with a live attempt or a dispatched provider call", () =>
+test("AC: the sweep never releases a canceled job with a live attempt or a dispatched provider call", () =>
   withFixture(async (fixture) => {
     const live = await canceledHeld(fixture, "sweep-live");
     await addAttempt(fixture, live.implementJobId, "running");
@@ -727,7 +728,7 @@ Deno.test("AC: the sweep never releases a canceled job with a live attempt or a 
     }
   }));
 
-Deno.test("AC: canceling a retry-waiting job that had an attempt leaves its reservation held for reconciliation", () =>
+test("AC: canceling a retry-waiting job that had an attempt leaves its reservation held for reconciliation", () =>
   withFixture(async (fixture) => {
     const s = await queuedImplementStep(fixture, "cancel-attempted");
     // One attempt already ended, so the job waits for a retry. That attempt may
@@ -759,7 +760,7 @@ Deno.test("AC: canceling a retry-waiting job that had an attempt leaves its rese
 // job-lock order while the notes were stamped with their transaction start, so
 // the job's stepNotes and its recorded deliveries disagreed and the job could
 // never be admitted again.
-Deno.test("AC: simultaneous restarts keep a job's notes and deliveries in the same order", () =>
+test("AC: simultaneous restarts keep a job's notes and deliveries in the same order", () =>
   withFixture(async (fixture) => {
     const s = await queuedBriefStep(fixture, "restart-concurrent");
     const admit = () =>
@@ -800,7 +801,7 @@ Deno.test("AC: simultaneous restarts keep a job's notes and deliveries in the sa
 // qa2's second finding, settled as a documented rule: a funded job that has a
 // finished attempt is not restartable while its reservation is held, because
 // that attempt may already have spent against it; an unfunded job is.
-Deno.test("AC: restart of a funded job with a finished attempt is refused budget_unsettled, and changes nothing", () =>
+test("AC: restart of a funded job with a finished attempt is refused budget_unsettled, and changes nothing", () =>
   withFixture(async (fixture) => {
     const s = await queuedImplementStep(fixture, "restart-funded-attempted");
     await addAttempt(fixture, s.implementJobId, "failed");
@@ -822,7 +823,7 @@ Deno.test("AC: restart of a funded job with a finished attempt is refused budget
     assertEquals(notes.rows[0].n, "0");
   }));
 
-Deno.test("AC: restart of an unfunded job after an ended attempt gives it one more attempt and the note", () =>
+test("AC: restart of an unfunded job after an ended attempt gives it one more attempt and the note", () =>
   withFixture(async (fixture) => {
     const s = await queuedBriefStep(fixture, "restart-unfunded-attempted");
     await addAttempt(fixture, s.jobId, "failed");
