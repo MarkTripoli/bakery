@@ -474,10 +474,13 @@ test.describe("channels", () => {
     await page.getByRole("textbox", { name: "Name" }).fill("Ops hook 2");
     const field = (await page.getByRole("textbox", { name: "Name" })
       .boundingBox())!;
+    const panel = (await page.getByRole("textbox", { name: "Name" })
+      .locator('xpath=ancestor::*[@data-ui-component="panel"][1]')
+      .boundingBox())!;
     for (const name of ["Save", "Cancel"]) {
       const button = (await page.getByRole("button", { name, exact: true })
         .boundingBox())!;
-      expect(Math.abs(button.width - field.width)).toBeLessThan(2);
+      expect(Math.abs(button.width - panel.width)).toBeLessThan(2);
     }
     await page.getByRole("tab", { name: /^Test/ }).click();
     await page.getByRole("button", { name: "Send a test alert" }).focus();

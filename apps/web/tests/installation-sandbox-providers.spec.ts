@@ -329,10 +329,13 @@ for (
           range.selectNodeContents(node);
           return range.getBoundingClientRect().left;
         });
+      const panelLeft = (locator: Locator) =>
+        locator.locator('xpath=ancestor::*[@data-ui-component="panel"][1]')
+          .evaluate((element) => element.getBoundingClientRect().left);
       await page.goto(`${LIST}/${E2B_ID}`);
       const title = page.getByRole("heading", { name: "E2B", level: 1 });
       await expect(title).toBeVisible();
-      const formStart = await textLeft(page.getByText("API key").first());
+      const formStart = await panelLeft(page.getByText("API key").first());
       expect(Math.abs(await textLeft(title) - formStart)).toBeLessThanOrEqual(
         1,
       );
@@ -342,7 +345,7 @@ for (
         level: 1,
       });
       await expect(addTitle).toBeVisible();
-      const addFormStart = await textLeft(
+      const addFormStart = await panelLeft(
         page.getByText("Spend cap per sandbox (USD)").first(),
       );
       expect(Math.abs(await textLeft(addTitle) - addFormStart))

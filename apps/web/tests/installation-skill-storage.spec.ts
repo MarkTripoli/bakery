@@ -1,6 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, type Page, test } from "@playwright/test";
 import { mockAuthenticatedSession } from "./helpers/mock-session.ts";
+import { still } from "./helpers/stills.ts";
 
 /**
  * Object storage section of the installation Integrations page (E05, #49).
@@ -222,6 +223,7 @@ test("unconfigured: the section explains R2, shows the filesystem and offers an 
   await expect(saveButton(page)).toBeDisabled();
   // Nothing is stored yet, so nothing can be verified.
   await expect(verifyButton(page)).toHaveCount(0);
+  await still(page, "storage-not-set-up");
   expect(await noHorizontalScroll(page)).toBe(true);
 });
 
@@ -476,6 +478,7 @@ test("verify shows the verifying state, then success", async ({ page }) => {
       "Verified: the bucket accepted a test object and returned it intact.",
     ),
   ).toBeVisible();
+  await still(page, "storage-verified");
   expect(f.verifies).toBe(1);
 });
 
@@ -535,6 +538,7 @@ test("R2 active: account and bucket are read-only and the note explains the swit
   await expect(
     section(page).getByRole("button", { name: /switch|activate|use r2/i }),
   ).toHaveCount(0);
+  await still(page, "storage-set-up");
 });
 
 test("forbidden: a viewer who is not an installation administrator sees no form", async ({ page }) => {
@@ -589,6 +593,7 @@ test("the configured section has no axe violations and does not scroll sideways"
       exact: false,
     }),
   ).toBeVisible();
+  await still(page, "storage-check-failed");
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
   expect(await noHorizontalScroll(page)).toBe(true);
 });

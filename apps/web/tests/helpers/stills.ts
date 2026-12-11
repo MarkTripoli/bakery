@@ -22,7 +22,7 @@ export async function settleForShot(page: Page): Promise<void> {
   if (height > size.height) {
     await page.setViewportSize({
       width: size.width,
-      height: Math.min(height, 6000),
+      height: Math.min(Math.ceil(height), 6000),
     });
   }
 }

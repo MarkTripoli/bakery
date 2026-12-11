@@ -3459,13 +3459,13 @@
 }
 @media (max-width: 743px) {
   .ui-settings-content[data-page="installation-monitoring-destination"]
-    .ui-inline--end[data-form-actions],
+    .ui-inline[data-form-actions],
   .ui-settings-content[data-page="installation-alert-channel"]
-    .ui-inline--end[data-form-actions],
+    .ui-inline[data-form-actions],
   .ui-settings-content[data-page="installation-alert-rule"]
-    .ui-inline--end[data-form-actions] {
+    .ui-inline[data-form-actions] {
     align-items: stretch;
-    flex-direction: column-reverse;
+    flex-direction: column;
   }
   .ui-settings-content[data-page="installation-monitoring-destination"]
     .ui-inline
