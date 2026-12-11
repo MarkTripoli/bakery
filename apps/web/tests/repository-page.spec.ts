@@ -2088,6 +2088,7 @@ test.describe("names, testing a name, and details for support", () => {
     // No check is known, so those rows are not there.
     await expect(details.getByText("Not known")).toHaveCount(0);
     await expect(details).not.toContainText("Check job");
+    await shot(page, "repository-support-details");
   });
 
   test("with a check in the address its job and result are in the details", async ({ page }) => {

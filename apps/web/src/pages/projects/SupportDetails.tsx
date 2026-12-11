@@ -70,7 +70,7 @@ export function SupportDetails(
   return (
     <UI.Stack gap="compact" data-testid="support-details">
       <UI.Button
-        variant="text"
+        variant="quiet"
         aria-expanded={open}
         aria-controls={`${id}-details`}
         onClick={() => setOpen(!open)}
@@ -78,7 +78,7 @@ export function SupportDetails(
         {translate("projects.repository.support.title" as never)}
       </UI.Button>
       <div id={`${id}-details`} hidden={!open}>
-        <UI.Stack gap="compact">
+        <UI.Panel>
           <UI.Text variant="muted">
             {translate(
               (known.length === 0
@@ -112,7 +112,7 @@ export function SupportDetails(
               ))}
             </UI.DescriptionList>
           )}
-        </UI.Stack>
+        </UI.Panel>
       </div>
     </UI.Stack>
   );
