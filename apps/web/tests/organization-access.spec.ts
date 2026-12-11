@@ -1114,6 +1114,26 @@ for (
         .toEqual([BOT_PRINCIPAL, SECOND_BOT]);
     });
 
+    test("Escape keeps the new token dialog open while the token is being created", async ({ page }) => {
+      await accessFixture(page, fullWorld());
+      const held = Promise.withResolvers<void>();
+      await page.route("**/v1/access-tokens", async (route) => {
+        if (route.request().method() === "POST") await held.promise;
+        await route.fallback();
+      });
+      await page.goto("/settings/organization/service-accounts");
+      await page.getByTestId(`org-access-new-token-${BOT_PRINCIPAL}`).click();
+      await page.getByLabel("Token name").fill("release");
+      await page.getByTestId("org-access-token-create").click();
+      const dialog = page.getByTestId("org-access-token-dialog");
+      await expect(dialog).toHaveAttribute("aria-busy", "true");
+      await page.keyboard.press("Escape");
+      await page.keyboard.press("Escape");
+      await expect(dialog).toBeVisible();
+      held.resolve();
+      await expect(page.getByTestId("org-access-token-secret")).toBeVisible();
+    });
+
     test("an unnamed token is refused in the dialog before anything is sent", async ({ page }) => {
       const world = fullWorld();
       await accessFixture(page, world);
@@ -1157,6 +1177,8 @@ for (
       await expect(
         page.getByRole("tab", { name: "Your personal tokens" }),
       ).toHaveCount(0);
+      await expect(page.getByTestId(`org-access-account-${BOT_PRINCIPAL}`))
+        .toContainText("Created by");
       await page.getByRole("tab", { name: "Personal tokens", exact: true })
         .click();
       await expect(page.getByTestId(`org-access-personal-token-${TOK_MINE}`))
@@ -1182,6 +1204,9 @@ for (
       await page.goto("/settings/organization/service-accounts");
       await expect(page.getByTestId("org-access-accounts")).toContainText(
         "You see the service accounts you created. Admins see all of them.",
+      );
+      await expect(page.getByTestId("org-access-accounts")).not.toContainText(
+        "Created by",
       );
       await page.getByRole("tab", { name: "Your personal tokens" }).click();
       const row = page.getByTestId(`org-access-personal-token-${TOK_MINE}`);

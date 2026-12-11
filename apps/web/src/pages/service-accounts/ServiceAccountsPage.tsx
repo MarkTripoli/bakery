@@ -257,8 +257,8 @@ export function ServiceAccountsPage() {
         item.principalId === account.id
       )?.role ?? null;
     const own = bindingsOf(account.id);
-    const scoped = (role === null || role === "guest") && own.length > 0;
-    const grant = scoped
+    const resourceOnly = (role === null || role === "guest") && own.length > 0;
+    const grant = resourceOnly
       ? own.map((binding) => bindingLine(translate, binding, resourceName))
         .join(", ")
       : `${translate("settings.orgAccess.scope.organization")} · ${
