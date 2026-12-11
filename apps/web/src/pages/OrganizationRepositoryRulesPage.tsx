@@ -1,7 +1,6 @@
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
-import type { MessageKey } from "@bakery/i18n";
 import * as UI from "@bakery/ui";
 import { useBakeryApi } from "../api/context.tsx";
 import {
@@ -11,7 +10,17 @@ import {
 import { failureStatus, isForbiddenFailure } from "../app/async-state.ts";
 import { useShellViewport } from "../app/responsive.ts";
 import { useI18n } from "../i18n/I18nProvider.tsx";
+import { LoadingRows } from "../shell/loading-rows.tsx";
 import { ShellActiveNavigation, ShellSlot } from "../shell/shell-slots.tsx";
+import { AddRuleDialog } from "./repository-rules/AddRuleDialog.tsx";
+import { useRulesDraft } from "./repository-rules/draft.ts";
+import {
+  focusAfterPaint,
+  nextAfterConflict,
+  pageHeading,
+} from "./repository-rules/focus.ts";
+import { HistoryPanel } from "./repository-rules/HistoryPanel.tsx";
+import { LeaveGuard } from "./repository-rules/leave-guard.tsx";
 import {
   accessOf,
   enforcementOf,
@@ -20,14 +29,8 @@ import {
   type RuleEntry,
   summarize,
 } from "./repository-rules/presentation.ts";
-import { useRulesDraft } from "./repository-rules/draft.ts";
-import {
-  focusAfterPaint,
-  nextAfterConflict,
-  pageHeading,
-} from "./repository-rules/focus.ts";
-import { LeaveGuard } from "./repository-rules/leave-guard.tsx";
 import { ReviewPublishDialog } from "./repository-rules/ReviewPublishDialog.tsx";
+import { RulesPanel } from "./repository-rules/RulesPanel.tsx";
 import { useRulesScope } from "./repository-rules/use-rules-scope.ts";
 import {
   LoadFailed,
@@ -36,21 +39,10 @@ import {
   useOffline,
 } from "../shell/offline-read.tsx";
 
-/**
- * An organization read the server refuses. Besides 403, the server answers a
- * person who may not read an organization's rules with the same 404 it gives a
- * foreign or unknown organization, so that nothing can be probed.
- */
 function isRefusedRead(error: unknown): boolean {
   return isForbiddenFailure(error) || failureStatus(error) === 404;
 }
 
-/**
- * `/settings/organization/repository-rules`: the organization's published
- * repository rules baseline, rule by rule, and the history of its revisions.
- * Read only: the server decides who may read (administrators) and what the
- * baseline is; nothing here is policy of the page's own.
- */
 export function OrganizationRepositoryRulesPage() {
   const api = useBakeryApi();
   const { translate, locale, timeZone } = useI18n();
@@ -78,9 +70,7 @@ export function OrganizationRepositoryRulesPage() {
   const [discarding, setDiscarding] = useState(false);
   const [adding, setAdding] = useState(false);
   const [reviewing, setReviewing] = useState(false);
-  // The revision just published, until the banner is dismissed.
   const [published, setPublished] = useState<number | null>(null);
-  // After a publish the heading takes focus: it replaces what the person was doing.
   useEffect(() => {
     if (published === null) return;
     const heading = document.querySelector<HTMLElement>(
@@ -89,13 +79,11 @@ export function OrganizationRepositoryRulesPage() {
     heading?.setAttribute("tabindex", "-1");
     heading?.focus();
   }, [published]);
-  // A newer revision than the one the draft was made on: move the draft onto it.
   useEffect(() => {
     if (data && drafts.draft && drafts.draft.baseRevision !== data.revision) {
       drafts.rebase(data.revision, data.entries);
     }
   }, [data?.revision, drafts.draft?.baseRevision]);
-  // The notice replaces what the person was doing, so it takes focus.
   const staleRevision = drafts.draft?.staleRevision ?? null;
   useEffect(() => {
     if (staleRevision === null) return;
@@ -105,7 +93,6 @@ export function OrganizationRepositoryRulesPage() {
     notice?.setAttribute("tabindex", "-1");
     notice?.focus();
   }, [staleRevision]);
-  // The rules as they would be once the draft is published.
   const shown = data ? drafts.entries : [];
   const changedKeys = new Set<string>(drafts.changed);
   const publishedBy = new Map(
@@ -119,68 +106,27 @@ export function OrganizationRepositoryRulesPage() {
       to: "/settings/organization/repository-rules/$ruleKey",
       params: { ruleKey },
     });
-  /** What a changed cell used to say, as text, so the change never rests on colour. */
-  const was = (row: RuleEntry, read: (entry: RuleEntry) => MessageKey) => {
-    const before = publishedBy.get(row.ruleKey);
-    if (!before || !changedKeys.has(row.ruleKey)) return null;
-    if (read(before) === read(row)) return null;
-    return (
-      <UI.Text variant="muted">
-        {translate("settings.repositoryRules.was", {
-          value: translate(read(before)),
-        })}
-      </UI.Text>
-    );
-  };
-  /** A rule on one line, for comparing two versions of it. */
   const describe = (entry: RuleEntry) =>
     [
       translate(enforcementOf(entry)),
       translate(accessOf(entry)),
       summarize(entry, translate),
     ].join(" · ");
-  const editedBadge = (row: RuleEntry) =>
-    changedKeys.has(row.ruleKey)
-      ? <UI.Badge>{translate("settings.repositoryRules.edited")}</UI.Badge>
-      : null;
-  const addControl = data && missing.length > 0
+  const addButton = data && missing.length > 0
     ? (
-      <UI.Popover
-        label={translate("settings.repositoryRules.add.menu")}
-        onOpenChange={setAdding}
-        open={adding}
-        trigger={translate("settings.repositoryRules.add")}
-        triggerAppearance="toolbar"
-        variant="interactive"
+      <UI.Button
+        data-testid="org-rules-add"
+        onClick={() => setAdding(true)}
+        type="button"
       >
-        <UI.Menu
-          aria-label={translate("settings.repositoryRules.add.menu")}
-          items={missing.map((key) => ({
-            id: key,
-            label: translate(RULE_NAME[key]),
-          }))}
-          onSelect={(key) => {
-            setAdding(false);
-            openEditor(key);
-          }}
-        />
-      </UI.Popover>
+        {translate("settings.repositoryRules.add")}
+      </UI.Button>
     )
     : null;
-  const refusal = waiting && forbidden
-    ? translate("settings.repositoryRules.forbidden")
-    : null;
-  // Rows already loaded stay on screen whatever a later read does.
+  const refusal = waiting && forbidden;
   const history = versions.data?.pages.flatMap((page) => page.items) ?? [];
-  const firstReadFailed = versions.isError && !versions.data;
-  const moreFailed = versions.isFetchNextPageError;
-  /**
-   * Loads the next page of the History. The button that had focus is gone when
-   * that was the last page, or becomes a notice when it failed: either way
-   * focus goes to what replaced it, never to the page body.
-   */
   const loadMoreHistory = async () => {
-    const shown = history.length;
+    const before = history.length;
     const result = await versions.fetchNextPage();
     focusAfterPaint(() => {
       if (result.isError) {
@@ -193,12 +139,131 @@ export function OrganizationRepositoryRulesPage() {
           '[data-testid="org-rules-history-more"]',
         );
       }
-      // The last page: the first row it added, so a reader goes on from where they were.
       return document.querySelector<HTMLElement>(
         '[data-testid="org-rules-history-rows"]',
-      )?.querySelectorAll<HTMLElement>('tbody tr, [role="listitem"]')[shown];
+      )?.querySelectorAll<HTMLElement>('tbody tr, [role="listitem"]')[before];
     });
   };
+  const pageBody = offline && organizationId !== null && rules.isPending
+    ? <OfflineRead page />
+    : waiting && rules.isPending
+    ? (
+      <LoadingArea page>
+        <UI.Panel>
+          <LoadingRows
+            data-testid="org-rules-loading"
+            label={translate("settings.repositoryRules.loading")}
+            rows={5}
+          />
+        </UI.Panel>
+      </LoadingArea>
+    )
+    : refusal
+    ? (
+      <UI.Panel data-testid="org-rules-forbidden">
+        <UI.EmptyState
+          layout="centered"
+          title={translate("settings.repositoryRules.forbidden")}
+          variant="filtered"
+        />
+      </UI.Panel>
+    )
+    : waiting && rules.isError
+    ? (
+      <UI.Panel data-testid="org-rules-error">
+        <LoadFailed
+          action={
+            <UI.Button
+              loading={rules.isFetching}
+              onClick={() => void rules.refetch()}
+              type="button"
+              variant="secondary"
+            >
+              {translate("core.actions.retry")}
+            </UI.Button>
+          }
+          error={rules.error}
+          layout="centered"
+          title={translate("settings.repositoryRules.loadError")}
+        />
+      </UI.Panel>
+    )
+    : data && shown.length === 0
+    ? (
+      <UI.Panel data-testid="org-rules-empty">
+        <UI.EmptyState
+          action={addButton}
+          description={translate("settings.repositoryRules.empty.description")}
+          layout="centered"
+          title={translate("settings.repositoryRules.empty.title")}
+        />
+      </UI.Panel>
+    )
+    : data
+    ? (
+      <>
+        {phone
+          ? (
+            <UI.Disclosure
+              summary={translate("settings.repositoryRules.help.phoneSummary")}
+            >
+              <UI.Stack gap="compact">
+                <UI.Text>
+                  {translate("repository.rules.column.enforcement.help")}
+                </UI.Text>
+                <UI.Text>
+                  {translate("settings.repositoryRules.help.access")}
+                </UI.Text>
+              </UI.Stack>
+            </UI.Disclosure>
+          )
+          : null}
+        <UI.Panel padding="flush">
+          <UI.PanelHead
+            action={data.revision > 0
+              ? (
+                <UI.Text data-testid="org-rules-current" variant="muted">
+                  {translate("settings.repositoryRules.current", {
+                    revision: data.revision,
+                    published: data.createdAt
+                      ? when.format(new Date(data.createdAt))
+                      : "",
+                  })}
+                </UI.Text>
+              )
+              : undefined}
+            divided
+            title={translate("settings.repositoryRules.table.caption")}
+          />
+          <RulesPanel
+            changed={changedKeys}
+            onEdit={openEditor}
+            phone={phone}
+            published={publishedBy}
+            rows={shown}
+          />
+        </UI.Panel>
+        {data.revision > 0
+          ? (
+            <HistoryPanel
+              fetching={versions.isFetching}
+              fetchingNext={versions.isFetchingNextPage}
+              firstReadFailed={versions.isError && !versions.data}
+              hasNext={versions.hasNextPage}
+              moreFailed={versions.isFetchNextPageError}
+              offline={offline}
+              onMore={() => void loadMoreHistory()}
+              onRetry={() => void versions.refetch()}
+              pending={versions.isPending}
+              phone={phone}
+              rows={history}
+            />
+          )
+          : null}
+      </>
+    )
+    : null;
+
   return (
     <>
       <ShellActiveNavigation id="settings" />
@@ -211,21 +276,18 @@ export function OrganizationRepositoryRulesPage() {
           ]}
         />
       </ShellSlot>
-      <UI.SettingsContent data-testid="org-repository-rules">
-        <UI.Inline variant="between">
-          <UI.Stack gap="tight">
-            <UI.Heading level="page">
-              {translate("settings.repositoryRules.title")}
-            </UI.Heading>
-            <UI.Text variant="muted">
-              {translate("settings.repositoryRules.description")}
-            </UI.Text>
-            <UI.Text variant="muted">
-              {translate("settings.repositoryRules.guide")}
-            </UI.Text>
-          </UI.Stack>
-          {shown.length > 0 ? addControl : null}
-        </UI.Inline>
+      <UI.SettingsContent data-testid="org-repository-rules" variant="wide">
+        <UI.PageHeader
+          actions={shown.length > 0 ? addButton : undefined}
+          description={translate("settings.repositoryRules.description")}
+          flush
+          heroActions
+          title={translate("settings.repositoryRules.title")}
+          variant="list"
+        />
+        <UI.Text variant="muted">
+          {translate("settings.repositoryRules.guide")}
+        </UI.Text>
         {published !== null
           ? (
             <UI.AlertBanner onDismiss={() => setPublished(null)} tone="success">
@@ -335,456 +397,7 @@ export function OrganizationRepositoryRulesPage() {
             </UI.Stack>
           )
           : null}
-        {refusal
-          ? <UI.AlertBanner tone="information">{refusal}</UI.AlertBanner>
-          : null}
-        {waiting && rules.isPending
-          ? (
-            <LoadingArea page>
-              <div
-                aria-busy="true"
-                aria-label={translate("settings.repositoryRules.loading")}
-                data-testid="org-rules-loading"
-                role="status"
-              >
-                <UI.Stack gap="compact">
-                  {[0, 1, 2, 3, 4].map((row) => (
-                    <UI.Skeleton key={row} shape="row" />
-                  ))}
-                </UI.Stack>
-              </div>
-            </LoadingArea>
-          )
-          : null}
-        {waiting && rules.isError && !forbidden
-          ? (
-            <LoadFailed
-              error={rules.error}
-              action={
-                <UI.Button
-                  loading={rules.isFetching}
-                  onClick={() => void rules.refetch()}
-                  type="button"
-                >
-                  {translate("core.actions.retry")}
-                </UI.Button>
-              }
-              title={translate("settings.repositoryRules.loadError")}
-            />
-          )
-          : null}
-        {data
-          ? (
-            <>
-              {shown.length === 0
-                ? (
-                  <UI.EmptyState
-                    description={translate(
-                      "settings.repositoryRules.empty.description",
-                    )}
-                    title={translate("settings.repositoryRules.empty.title")}
-                    action={addControl}
-                  />
-                )
-                : (
-                  <>
-                    {data.revision > 0
-                      ? (
-                        <UI.Text
-                          variant="muted"
-                          data-testid="org-rules-current"
-                        >
-                          {translate("settings.repositoryRules.current", {
-                            revision: data.revision,
-                            published: data.createdAt
-                              ? when.format(new Date(data.createdAt))
-                              : "",
-                          })}
-                        </UI.Text>
-                      )
-                      : null}
-                    {phone
-                      ? (
-                        <UI.Disclosure
-                          summary={translate(
-                            "settings.repositoryRules.help.phoneSummary",
-                          )}
-                        >
-                          <UI.Stack gap="compact">
-                            <UI.Text>
-                              {translate(
-                                "repository.rules.column.enforcement.help",
-                              )}
-                            </UI.Text>
-                            <UI.Text>
-                              {translate(
-                                "settings.repositoryRules.help.access",
-                              )}
-                            </UI.Text>
-                          </UI.Stack>
-                        </UI.Disclosure>
-                      )
-                      : null}
-                    {phone
-                      ? (
-                        <div
-                          role="list"
-                          aria-label={translate(
-                            "settings.repositoryRules.table.caption",
-                          )}
-                        >
-                          {shown.map((row) => (
-                            <div key={row.ruleKey} role="listitem">
-                              <UI.ListRow
-                                badge={editedBadge(row)}
-                                controlLabel={translate(
-                                  "settings.repositoryRules.edit.named",
-                                  { rule: translate(RULE_NAME[row.ruleKey]) },
-                                )}
-                                detail={
-                                  <UI.Stack gap="tight">
-                                    <UI.Text variant="caption">
-                                      {translate(
-                                        "settings.repositoryRules.enforcementAccess",
-                                        {
-                                          enforcement: translate(
-                                            enforcementOf(row),
-                                          ),
-                                          access: translate(
-                                            row.locked
-                                              ? "settings.repositoryRules.access.lockedShort"
-                                              : "settings.repositoryRules.access.overrideShort",
-                                          ),
-                                        },
-                                      )}
-                                    </UI.Text>
-                                    <UI.Text variant="caption">
-                                      {summarize(row, translate)}
-                                    </UI.Text>
-                                  </UI.Stack>
-                                }
-                                onSelect={() =>
-                                  openEditor(row.ruleKey)}
-                                title={translate(RULE_NAME[row.ruleKey])}
-                                trailing={
-                                  <>
-                                    {was(row, enforcementOf)}
-                                    {was(row, accessOf)}
-                                  </>
-                                }
-                              />
-                            </div>
-                          ))}
-                        </div>
-                      )
-                      : (
-                        <UI.DataTable<RuleEntry>
-                          caption={translate(
-                            "settings.repositoryRules.table.caption",
-                          )}
-                          captionHidden
-                          columns={[
-                            {
-                              id: "rule",
-                              header: translate(
-                                "settings.repositoryRules.column.rule",
-                              ),
-                              cell: (row) => (
-                                <UI.Stack gap="tight">
-                                  <UI.Inline>
-                                    <UI.Text>
-                                      {translate(RULE_NAME[row.ruleKey])}
-                                    </UI.Text>
-                                    {editedBadge(row)}
-                                  </UI.Inline>
-                                  <UI.ExpandableText
-                                    hideControlLabel={translate(
-                                      "repository.rules.summary.hide.named",
-                                      {
-                                        rule: translate(RULE_NAME[row.ruleKey]),
-                                      },
-                                    )}
-                                    hideLabel={translate(
-                                      "core.actions.showLess",
-                                    )}
-                                    showControlLabel={translate(
-                                      "repository.rules.summary.show.named",
-                                      {
-                                        rule: translate(RULE_NAME[row.ruleKey]),
-                                      },
-                                    )}
-                                    showLabel={translate(
-                                      "core.actions.showAll",
-                                    )}
-                                  >
-                                    {summarize(row, translate)}
-                                  </UI.ExpandableText>
-                                </UI.Stack>
-                              ),
-                            },
-                            {
-                              id: "enforcement",
-                              header: (
-                                <UI.Inline gap="compact">
-                                  {translate(
-                                    "settings.repositoryRules.column.enforcement",
-                                  )}
-                                  <UI.HelpTip
-                                    closeLabel={translate(
-                                      "repository.rules.help.close",
-                                    )}
-                                    label={translate(
-                                      "repository.rules.help.enforcement",
-                                    )}
-                                  >
-                                    {translate(
-                                      "repository.rules.column.enforcement.help",
-                                    )}
-                                  </UI.HelpTip>
-                                </UI.Inline>
-                              ),
-                              cell: (row) => (
-                                <UI.Stack gap="tight">
-                                  <UI.Text>
-                                    {translate(enforcementOf(row))}
-                                  </UI.Text>
-                                  {was(row, enforcementOf)}
-                                </UI.Stack>
-                              ),
-                            },
-                            {
-                              id: "access",
-                              header: (
-                                <UI.Inline gap="compact">
-                                  {translate(
-                                    "settings.repositoryRules.column.access",
-                                  )}
-                                  <UI.HelpTip
-                                    closeLabel={translate(
-                                      "repository.rules.help.close",
-                                    )}
-                                    label={translate(
-                                      "settings.repositoryRules.help.accessLabel",
-                                    )}
-                                  >
-                                    {translate(
-                                      "settings.repositoryRules.help.access",
-                                    )}
-                                  </UI.HelpTip>
-                                </UI.Inline>
-                              ),
-                              cell: (row) => (
-                                <UI.Stack gap="tight">
-                                  <UI.Text>{translate(accessOf(row))}</UI.Text>
-                                  {was(row, accessOf)}
-                                </UI.Stack>
-                              ),
-                            },
-                            {
-                              id: "actions",
-                              header: translate(
-                                "settings.repositoryRules.column.actions",
-                              ),
-                              cell: (row) => (
-                                <UI.Button
-                                  aria-label={translate(
-                                    "settings.repositoryRules.edit.named",
-                                    { rule: translate(RULE_NAME[row.ruleKey]) },
-                                  )}
-                                  onClick={() => openEditor(row.ruleKey)}
-                                  type="button"
-                                  variant="outline"
-                                >
-                                  {translate("settings.repositoryRules.edit")}
-                                </UI.Button>
-                              ),
-                            },
-                          ]}
-                          emptyMessage={translate(
-                            "settings.repositoryRules.empty.title",
-                          )}
-                          error={translate(
-                            "settings.repositoryRules.loadError",
-                          )}
-                          getRowKey={(row) => row.ruleKey}
-                          rows={shown}
-                          state="ready"
-                          variant="table"
-                        />
-                      )}
-                    {data.revision > 0
-                      ? (
-                        <>
-                          <UI.Heading
-                            data-testid="org-rules-history-title"
-                            level="section"
-                          >
-                            {translate(
-                              "settings.repositoryRules.history.title",
-                            )}
-                          </UI.Heading>
-                          {offline && versions.isPending
-                            ? <OfflineRead />
-                            : phone && versions.isPending
-                            ? (
-                              <div
-                                aria-busy="true"
-                                aria-label={translate(
-                                  "settings.repositoryRules.history.loading",
-                                )}
-                                data-testid="org-rules-history-loading"
-                                role="status"
-                              >
-                                <UI.Stack gap="compact">
-                                  {[0, 1, 2].map((row) => (
-                                    <UI.Skeleton key={row} shape="row" />
-                                  ))}
-                                </UI.Stack>
-                              </div>
-                            )
-                            : firstReadFailed
-                            ? (
-                              <UI.ErrorState
-                                action={
-                                  <UI.Button
-                                    loading={versions.isFetching}
-                                    onClick={() => void versions.refetch()}
-                                    type="button"
-                                  >
-                                    {translate("core.actions.retry")}
-                                  </UI.Button>
-                                }
-                                title={translate(
-                                  "settings.repositoryRules.history.loadError",
-                                )}
-                              />
-                            )
-                            : phone && history.length > 0
-                            ? (
-                              <div
-                                aria-label={translate(
-                                  "settings.repositoryRules.history.caption",
-                                )}
-                                data-testid="org-rules-history-rows"
-                                role="list"
-                              >
-                                {history.map((row) => (
-                                  <div key={row.id} role="listitem">
-                                    <UI.ListRow
-                                      detail={translate(
-                                        "settings.repositoryRules.history.detail",
-                                        {
-                                          published: when.format(
-                                            new Date(row.createdAt),
-                                          ),
-                                          count: row.entries.length,
-                                        },
-                                      )}
-                                      title={translate(
-                                        "settings.repositoryRules.history.revision",
-                                        { revision: row.revision },
-                                      )}
-                                    />
-                                  </div>
-                                ))}
-                              </div>
-                            )
-                            : (
-                              <div data-testid="org-rules-history-rows">
-                                <UI.DataTable<
-                                  NonNullable<typeof history>[number]
-                                >
-                                  caption={translate(
-                                    "settings.repositoryRules.history.caption",
-                                  )}
-                                  captionHidden
-                                  columns={[
-                                    {
-                                      id: "revision",
-                                      header: translate(
-                                        "settings.repositoryRules.history.column.revision",
-                                      ),
-                                      cell: (row) => String(row.revision),
-                                    },
-                                    {
-                                      id: "published",
-                                      header: translate(
-                                        "settings.repositoryRules.history.column.published",
-                                      ),
-                                      cell: (row) =>
-                                        when.format(new Date(row.createdAt)),
-                                    },
-                                    {
-                                      id: "rules",
-                                      header: translate(
-                                        "settings.repositoryRules.history.column.rules",
-                                      ),
-                                      cell: (row) => String(row.entries.length),
-                                    },
-                                  ]}
-                                  emptyMessage={translate(
-                                    "settings.repositoryRules.history.empty",
-                                  )}
-                                  error={translate(
-                                    "settings.repositoryRules.history.loadError",
-                                  )}
-                                  getRowKey={(row) => row.id}
-                                  rows={history}
-                                  state={versions.isPending
-                                    ? "loading"
-                                    : history.length === 0
-                                    ? "empty"
-                                    : "ready"}
-                                  variant="table"
-                                />
-                              </div>
-                            )}
-                          {moreFailed
-                            ? (
-                              <UI.InlineNotice
-                                action={
-                                  <UI.Button
-                                    data-testid="org-rules-history-retry"
-                                    loading={versions.isFetchingNextPage}
-                                    onClick={() => void loadMoreHistory()}
-                                    type="button"
-                                    variant="secondary"
-                                  >
-                                    {translate("core.actions.retry")}
-                                  </UI.Button>
-                                }
-                                tone="error"
-                              >
-                                {translate(
-                                  "settings.repositoryRules.history.loadMoreError",
-                                )}
-                              </UI.InlineNotice>
-                            )
-                            : versions.hasNextPage
-                            ? (
-                              <UI.Inline>
-                                <UI.Button
-                                  data-testid="org-rules-history-more"
-                                  loading={versions.isFetchingNextPage}
-                                  onClick={() => void loadMoreHistory()}
-                                  type="button"
-                                  variant="outline"
-                                >
-                                  {translate(
-                                    "settings.repositoryRules.history.loadMore",
-                                  )}
-                                </UI.Button>
-                              </UI.Inline>
-                            )
-                            : null}
-                        </>
-                      )
-                      : null}
-                  </>
-                )}
-            </>
-          )
-          : null}
+        {pageBody}
         {drafts.count > 0 && drafts.draft
           ? (
             <UI.DraftBar
@@ -809,7 +422,7 @@ export function OrganizationRepositoryRulesPage() {
                 <UI.Button
                   onClick={() => setDiscarding(true)}
                   type="button"
-                  variant="outline"
+                  variant="secondary"
                 >
                   {translate("settings.repositoryRules.draft.discard")}
                 </UI.Button>
@@ -837,6 +450,15 @@ export function OrganizationRepositoryRulesPage() {
             />
           )
           : null}
+        <AddRuleDialog
+          missing={missing}
+          onClose={() => setAdding(false)}
+          onSelect={(key) => {
+            setAdding(false);
+            openEditor(key);
+          }}
+          open={adding}
+        />
         <UI.AlertDialog
           cancelAction={
             <UI.Button
@@ -852,7 +474,6 @@ export function OrganizationRepositoryRulesPage() {
               onClick={() => {
                 drafts.discard();
                 setDiscarding(false);
-                // The draft bar that held Discard is gone: start from the top of the page.
                 focusAfterPaint(pageHeading);
               }}
               type="button"
