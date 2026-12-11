@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import { z } from "zod";
 import {
   assertDescribedJsonSchema,
@@ -12,7 +13,7 @@ import { CoordinationPlanOriginSchema } from "../../apps/server/src/modules/work
 const PARENT = crypto.randomUUID();
 const VERSION = crypto.randomUUID();
 
-Deno.test("the saved-workflow entry is a registered coordination operation with a described input", () => {
+test("the saved-workflow entry is a registered coordination operation with a described input", () => {
   assertEquals(
     CoordinationImplementedAction.CoordinationPlansCreateFromWorkflow,
     "coordinationPlans.createFromWorkflow",
@@ -58,7 +59,7 @@ Deno.test("the saved-workflow entry is a registered coordination operation with 
   }
 });
 
-Deno.test("plan create takes an optional origin and the plan output carries one", () => {
+test("plan create takes an optional origin and the plan output carries one", () => {
   const input = contractSchemas.CoordinationPlanCreate.safeParse({
     parentTaskId: PARENT,
     spec: {},
@@ -80,7 +81,7 @@ Deno.test("plan create takes an optional origin and the plan output carries one"
   assert(outputJson.required.includes("origin"));
 });
 
-Deno.test("every node of the origin schema carries a meaningful description", () => {
+test("every node of the origin schema carries a meaningful description", () => {
   assertDescribedJsonSchema(
     z.toJSONSchema(CoordinationPlanOriginSchema),
     "CoordinationPlanOrigin",

@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import type { ZodType } from "zod";
 import {
   ConversationImplementedAction,
@@ -19,7 +20,7 @@ const catalog = JSON.parse(
   await Deno.readTextFile("docs/technical-design/api-catalog.json"),
 ) as { actions: Array<Record<string, unknown>> };
 
-Deno.test("every implemented conversation action is a catalog action with permission and organization context", () => {
+test("every implemented conversation action is a catalog action with permission and organization context", () => {
   assertEquals(conversationImplementedActions.length, 19);
   for (const name of Object.values(ConversationImplementedAction)) {
     const entry = catalog.actions.find((action) => action.action === name);
@@ -29,7 +30,7 @@ Deno.test("every implemented conversation action is a catalog action with permis
   }
 });
 
-Deno.test("coordinator effect schemas carry meaningful descriptions", () => {
+test("coordinator effect schemas carry meaningful descriptions", () => {
   const schemas: ZodType[] = [
     CoordinatorEffectSchema,
     CoordinatorReplyEffectSchema,
@@ -53,7 +54,7 @@ Deno.test("coordinator effect schemas carry meaningful descriptions", () => {
   assert(!CoordinatorEffectSchema.safeParse({ type: "decide" }).success);
 });
 
-Deno.test("conversation turn contract exposes the closed lifecycle", async () => {
+test("conversation turn contract exposes the closed lifecycle", async () => {
   const schemas = JSON.parse(
     await Deno.readTextFile("docs/technical-design/transport-schemas.json"),
   ) as { outputs: { ConversationTurn: { fieldTypes: { status: string } } } };
@@ -63,7 +64,7 @@ Deno.test("conversation turn contract exposes the closed lifecycle", async () =>
   );
 });
 
-Deno.test("the production executor never fabricates output", async () => {
+test("the production executor never fabricates output", async () => {
   const result = await createUnavailableCoordinatorExecutor().execute(
     {} as never,
     new AbortController().signal,

@@ -1,7 +1,8 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import { commandOutput } from "../helpers/command-output.ts";
 
-Deno.test(
+test(
   "production GitHub client strips authorization across a real local redirect",
   async () => {
     const apiAuthorizations: (string | null)[] = [];

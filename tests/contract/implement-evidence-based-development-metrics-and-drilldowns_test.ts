@@ -4,7 +4,8 @@
  * named reason the client can show.
  */
 
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import { contractSchemas } from "../../packages/contracts/src/contracts.ts";
 import {
   METRIC_DEFINITIONS,
@@ -14,7 +15,7 @@ import {
 
 const KEYS = Object.values(MetricKey);
 
-Deno.test("both metric reads accept exactly the server's metric keys", () => {
+test("both metric reads accept exactly the server's metric keys", () => {
   for (
     const schema of [
       contractSchemas.MetricsQuery,
@@ -31,7 +32,7 @@ Deno.test("both metric reads accept exactly the server's metric keys", () => {
     }
   }
 });
-Deno.test("the metric series read accepts weekly buckets", () => {
+test("the metric series read accepts weekly buckets", () => {
   assert(
     contractSchemas.MetricsQuery.safeParse({
       metric: MetricKey.Merged,
@@ -40,7 +41,7 @@ Deno.test("the metric series read accepts weekly buckets", () => {
   );
 });
 
-Deno.test("every metric key has a definition with a unit and a cohort", () => {
+test("every metric key has a definition with a unit and a cohort", () => {
   assertEquals(Object.keys(METRIC_DEFINITIONS).sort(), [...KEYS].sort());
   for (const key of KEYS) {
     const definition = METRIC_DEFINITIONS[key];
@@ -52,7 +53,7 @@ Deno.test("every metric key has a definition with a unit and a cohort", () => {
   }
 });
 
-Deno.test("the production delivery metrics are the five DORA measures, placed by deployment", () => {
+test("the production delivery metrics are the five DORA measures, placed by deployment", () => {
   assertEquals([...PRODUCTION_DELIVERY_METRICS].sort(), [
     "delivery.changeFailRate",
     "delivery.changeLeadTimeHours",

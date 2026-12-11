@@ -6,7 +6,8 @@
  * real drift in the tree fails only the AC3 tests.
  */
 
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import {
   catalogActions,
   loadLedger,
@@ -23,7 +24,7 @@ import {
 
 // ---------------------------------------------------------------- the real tree
 
-Deno.test("AC3: every catalog operation is registered, served with evidence, or owned", () => {
+test("AC3: every catalog operation is registered, served with evidence, or owned", () => {
   const ledger = loadLedger().operations;
   assert(Object.keys(ledger).length > 0, "the ledger lists no operation");
   assertEquals(
@@ -37,7 +38,7 @@ Deno.test("AC3: every catalog operation is registered, served with evidence, or 
   );
 });
 
-Deno.test("AC3: every modeled and every migrated table resolves to a migration or a ledger row", () => {
+test("AC3: every modeled and every migrated table resolves to a migration or a ledger row", () => {
   assertEquals(
     reconcileTables({
       modeled: modeledTables(),
@@ -115,12 +116,12 @@ const tables = (
     ledger: overrides.ledger ?? tablesLedger(),
   });
 
-Deno.test("AC1: the fixed world is consistent", () => {
+test("AC1: the fixed world is consistent", () => {
   assertEquals(operations(), []);
   assertEquals(tables(), []);
 });
 
-Deno.test("AC1: a newly added operation with no registration and no owner fails", () => {
+test("AC1: a newly added operation with no registration and no owner fails", () => {
   const problems = operations({
     catalogActions: [
       "a.registered",
@@ -133,7 +134,7 @@ Deno.test("AC1: a newly added operation with no registration and no owner fails"
   assert(problems[0].includes("widgets.explode"), problems[0]);
 });
 
-Deno.test("AC1: an operation whose ledger row is removed fails", () => {
+test("AC1: an operation whose ledger row is removed fails", () => {
   const ledger = operationsLedger();
   delete ledger["c.unbuilt"];
   const problems = operations({ ledger });
@@ -141,13 +142,13 @@ Deno.test("AC1: an operation whose ledger row is removed fails", () => {
   assert(problems[0].includes("c.unbuilt"), problems[0]);
 });
 
-Deno.test("AC1: a ledger row for an operation that became registered must be removed", () => {
+test("AC1: a ledger row for an operation that became registered must be removed", () => {
   const problems = operations({ implemented: ["a.registered", "c.unbuilt"] });
   assertEquals(problems.length, 1);
   assert(problems[0].includes("now registered"), problems[0]);
 });
 
-Deno.test("AC1: an unbuilt row without a real issue owner fails", () => {
+test("AC1: an unbuilt row without a real issue owner fails", () => {
   const ledger = operationsLedger();
   ledger["c.unbuilt"] = { state: "unbuilt", owner: "later", reason: REASON };
   const problems = operations({ ledger });
@@ -155,7 +156,7 @@ Deno.test("AC1: an unbuilt row without a real issue owner fails", () => {
   assert(problems[0].includes("owner"), problems[0]);
 });
 
-Deno.test("AC1: an unbuilt operation or table with a thin reason fails", () => {
+test("AC1: an unbuilt operation or table with a thin reason fails", () => {
   const ledger = operationsLedger();
   ledger["c.unbuilt"] = { state: "unbuilt", owner: "#12", reason: "later" };
   const operationProblems = operations({ ledger });
@@ -174,7 +175,7 @@ Deno.test("AC1: an unbuilt operation or table with a thin reason fails", () => {
   assert(tableProblems[0].includes("plain reason"), tableProblems[0]);
 });
 
-Deno.test("AC2: a route that is only commented out is not served", () => {
+test("AC2: a route that is only commented out is not served", () => {
   const problems = operations({
     read: (path) =>
       path === "routes.ts"
@@ -188,7 +189,7 @@ Deno.test("AC2: a route that is only commented out is not served", () => {
   );
 });
 
-Deno.test("AC1: a served row whose test no longer mentions the route fails", () => {
+test("AC1: a served row whose test no longer mentions the route fails", () => {
   const problems = operations({
     read: (path) => path === "served_test.ts" ? "nothing here" : read(path),
   });
@@ -199,7 +200,7 @@ Deno.test("AC1: a served row whose test no longer mentions the route fails", () 
   );
 });
 
-Deno.test("AC1: a newly migrated table the model and the ledger do not know fails", () => {
+test("AC1: a newly migrated table the model and the ledger do not know fails", () => {
   const problems = tables({
     migrated: {
       t_ok: "m/0001_ok.sql",
@@ -212,7 +213,7 @@ Deno.test("AC1: a newly migrated table the model and the ledger do not know fail
   assert(problems[0].includes("widget_audit"), problems[0]);
 });
 
-Deno.test("AC1: a newly modeled table with no migration and no owner fails", () => {
+test("AC1: a newly modeled table with no migration and no owner fails", () => {
   const problems = tables({
     modeled: ["t_ok", "t_unbuilt", "t_renamed", "widgets"],
   });
@@ -220,7 +221,7 @@ Deno.test("AC1: a newly modeled table with no migration and no owner fails", () 
   assert(problems[0].includes("widgets"), problems[0]);
 });
 
-Deno.test("AC1: a ledger row for a table that is now modeled must be removed", () => {
+test("AC1: a ledger row for a table that is now modeled must be removed", () => {
   const problems = tables({
     modeled: ["t_ok", "t_unbuilt", "t_renamed", "t_extra"],
   });

@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import { catalogActions } from "../../packages/contracts/src/contracts.ts";
 import { implementedActions } from "../../packages/contracts/src/implemented-actions.ts";
 
@@ -95,7 +96,7 @@ function enumOf(schema: JsonSchema, where: string): string[] {
   return [...branch.enum].sort();
 }
 
-Deno.test("the route reads are catalogued and served", () => {
+test("the route reads are catalogued and served", () => {
   const catalogue = catalogActions as unknown as {
     action: string;
     method: string;
@@ -133,7 +134,7 @@ Deno.test("the route reads are catalogued and served", () => {
   }
 });
 
-Deno.test("a route carries the fence a paused decision is judged against", () => {
+test("a route carries the fence a paused decision is judged against", () => {
   const route = propertiesOf("ProviderRoute");
 
   // The generation is what makes a stale choice refusable: a continuation
@@ -203,7 +204,7 @@ Deno.test("a route carries the fence a paused decision is judged against", () =>
   }
 });
 
-Deno.test("route health separates the probe schedule from the evidence", () => {
+test("route health separates the probe schedule from the evidence", () => {
   const health = propertiesOf("RouteHealth");
 
   // One lease field is what makes duplicate wakes take one probe rather than
@@ -224,7 +225,7 @@ Deno.test("route health separates the probe schedule from the evidence", () => {
   );
 });
 
-Deno.test("an incident is one record per generation, not one per failure", () => {
+test("an incident is one record per generation, not one per failure", () => {
   const incident = propertiesOf("ProviderIncident");
 
   assertEquals(incident.generation?.type, "integer");
@@ -252,7 +253,7 @@ Deno.test("an incident is one record per generation, not one per failure", () =>
   }
 });
 
-Deno.test("the health states and reason codes cannot drift apart", () => {
+test("the health states and reason codes cannot drift apart", () => {
   const route = propertiesOf("ProviderRoute");
   const health = propertiesOf("RouteHealth");
   const incident = propertiesOf("ProviderIncident");
@@ -299,7 +300,7 @@ Deno.test("the health states and reason codes cannot drift apart", () => {
   }
 });
 
-Deno.test("both lists page by cursor only", () => {
+test("both lists page by cursor only", () => {
   const routePage = schemas["Page<ProviderRoute>"];
   const incidentPage = schemas["Page<ProviderIncident>"];
   for (

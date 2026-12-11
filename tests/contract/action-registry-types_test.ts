@@ -1,4 +1,5 @@
-import { assertStrictEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertStrictEquals } from "../helpers/assert.ts";
 import { z } from "zod";
 import {
   ActionKind,
@@ -65,13 +66,13 @@ function compileTimeFailures() {
 }
 void compileTimeFailures;
 
-Deno.test("action registrations carry physical schemas and infer the handler contract", () => {
+test("action registrations carry physical schemas and infer the handler contract", () => {
   const action = typedRegistry().get("health.read");
   assertStrictEquals(action.input, TestInput);
   assertStrictEquals(action.output, TestOutput);
 });
 
-Deno.test("contractSchemas exposes the identical physical schema registered handlers receive", () => {
+test("contractSchemas exposes the identical physical schema registered handlers receive", () => {
   const registry = new ActionRegistry().register({
     name: "identity.get" as CatalogActionName,
     method: HttpMethod.Get,
