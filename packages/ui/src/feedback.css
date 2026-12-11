@@ -1058,9 +1058,13 @@
   border-radius: var(--radius-lg);
   gap: var(--space-2);
   justify-items: start;
-  margin: var(--space-1) var(--space-8) var(--space-8);
+  margin: var(--space-1) var(--space-0) var(--space-8);
   max-inline-size: var(--layout-content);
+  padding-inline: var(--space-0);
   text-align: start;
+}
+.ui-empty-state[data-inset="page"] .ui-link--back {
+  padding-inline: var(--space-0);
 }
 .ui-empty-state[data-inset="page"] .ui-empty-state__icon {
   color: var(--ink-secondary);

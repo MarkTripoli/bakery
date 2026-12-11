@@ -1,4 +1,4 @@
-import { expect, type Page, test } from "@playwright/test";
+import { expect, type Locator, type Page, test } from "@playwright/test";
 import {
   definition,
   libraryFixture,
@@ -23,6 +23,12 @@ const VERSIONS: VersionRow[] = [{
   status: "published",
   steps: STEPS,
 }];
+
+async function topOf(locator: Locator) {
+  const box = await locator.boundingBox();
+  if (box === null) throw new Error("the diagram has no box");
+  return box.y;
+}
 
 async function open(
   page: Page,
@@ -69,7 +75,7 @@ test("loading shows the editor's layout in place and the diagram replaces it", a
     .toBeVisible();
   await expect(page.getByTestId("editor-dock")).toHaveCount(0);
   const diagram = page.locator('[data-ui-region="workflow-diagram"]');
-  const loadingTop = (await diagram.boundingBox())?.y ?? 0;
+  const loadingTop = await topOf(diagram);
   await expect(
     page.getByRole("status").filter({ hasText: "Loading the workflow." }),
   ).toHaveCount(1);
@@ -85,7 +91,7 @@ test("loading shows the editor's layout in place and the diagram replaces it", a
   await expect(page.locator('[data-ui-region="workflow-check"]')).toBeVisible();
   await expect(page.locator('[data-ui-region="workflow-check-placeholder"]'))
     .toHaveCount(0);
-  const readyTop = (await diagram.boundingBox())?.y ?? 0;
+  const readyTop = await topOf(diagram);
   expect(Math.abs(readyTop - loadingTop)).toBeLessThanOrEqual(2);
 });
 
