@@ -20,10 +20,6 @@ const REPO = new URL("../../", import.meta.url).pathname;
 nodeTest(
   "the real gate, run with no opt-in, skips without reading the login or starting anything",
   async () => {
-    // A subprocess that may read the repository and nothing else and may run no
-    // program. HOME and the other login variables name directories outside that
-    // read grant, so the runtime itself fails the process on any read of them or
-    // any spawn. Nothing is created: the paths need not exist.
     const sentinel = "/nonexistent-operator-sentinel";
     const helper = new URL("tests/helpers/codex-harness.ts", `file://${REPO}`);
     const code = `import { codexHarnessAvailable } from ${
@@ -197,7 +193,6 @@ nodeTest(
     const drops = (source: string, needle: string) =>
       assert(!withoutComments(source).includes(needle), `kept ${needle}`);
 
-    // A comment marker inside a string is not a comment: the code after it stays.
     keeps(`const glob = "src/**/*.ts"; reachLogin();`, "reachLogin();");
     keeps(
       `const glob = 'a/*b'; reachLogin(); const c = "*/";`,
@@ -209,15 +204,12 @@ nodeTest(
     keeps(`const re = /["'\\/*]/g; reachLogin();`, "reachLogin();");
     keeps(`const x = a / b; /* c */ reachLogin();`, "reachLogin();");
     keeps(`return /x\\/\\*/.test(s); reachLogin();`, "reachLogin();");
-    // A comment, however it hides the pattern, is dropped.
     drops(`// reachLogin();\nother();`, "reachLogin");
     drops(`/* reachLogin(); */ other();`, "reachLogin");
     drops(`other(); // reachLogin();`, "reachLogin");
     drops(`/**\n * reachLogin();\n */\nother();`, "reachLogin");
-    // Line numbers survive, and a string that merely looks like a comment stays.
     assertEquals(withoutComments("a\n/* x\ny */\nb").split("\n").length, 4);
     keeps(`const s = "// reachLogin();";`, "reachLogin");
-    // Anything it cannot scan to the end is an error, not a pass.
     for (
       const broken of [
         "/* never closed",
@@ -626,7 +618,6 @@ nodeTest(
         `not seen: ${name}: ${code}`,
       );
     }
-    // The same shapes in a comment are nothing, and ordinary code is nothing.
     for (const [, code] of shapes) {
       assertEquals(operatorLoginReasons(withoutComments(`// ${code}\n`)), []);
     }
@@ -659,7 +650,6 @@ nodeTest(
 nodeTest(
   "a helper that reads the environment, imported into a harness-enabling test, is seen",
   () => {
-    // The helper-file split: the test reads nothing itself.
     const files: Record<string, string> = {
       "tests/helpers/env.ts": 'export const home = Deno.env.get("HOME");',
       "tests/helpers/deep.ts":
@@ -691,14 +681,12 @@ nodeTest(
       !test('import { z } from "../helpers/missing.ts";'),
       "a missing file",
     );
-    // And through the whole file check: enabling the harness plus such an import.
     const enabling =
       'import { home } from "../helpers/env.ts";\nreadWorkerConfig({ BAKERY_CODEX_HARNESS: "1", HOME: home });';
     assertEquals(
       offendersOfSource("tests/unit/some_test.ts", enabling, read),
       ["tests/unit/some_test.ts: environment"],
     );
-    // The same import without the harness is nothing; with the door it is nothing.
     assertEquals(
       offendersOfSource(
         "tests/unit/some_test.ts",
@@ -756,7 +744,6 @@ const ACCOUNT_HOME_SCRIPT = `import { accountHomeDirectory } from ${
 nodeTest(
   "the account home is the one the account database gives this uid (#257)",
   async () => {
-    // An independent answer: getent, not this lookup's own reading of the file.
     const uid = Deno.uid();
     assert(uid !== null, "no uid on this platform");
     const entry = new TextDecoder().decode(
