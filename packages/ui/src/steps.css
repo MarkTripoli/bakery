@@ -580,7 +580,7 @@
   border-style: dashed;
 }
 [data-dock-dot][aria-current="true"] [data-dock-mark] {
-  outline: calc(var(--border-default) * 2) solid var(--foreground);
+  outline: var(--border-emphasis) solid var(--foreground);
   outline-offset: var(--space-0-5);
 }
 [data-dock-dot][data-kind="draft"] {
