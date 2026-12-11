@@ -193,15 +193,19 @@ function UsedNow({ settings }: { readonly settings: StorageSettings }) {
             percent,
           })}
         />
-        <UI.Text variant="muted">
-          {translate("organizationStorage.meter.marks", {
-            warning: Math.round(WARNING_SHARE * 100),
-            paused: Math.round(PAUSED_SHARE * 100),
-          })}
-        </UI.Text>
-        <UI.Text variant="muted">
-          {translate("organizationStorage.meter.counts")}
-        </UI.Text>
+        <UI.DescriptionList>
+          <UI.DescriptionItem
+            description={translate("organizationStorage.meter.marks", {
+              warning: Math.round(WARNING_SHARE * 100),
+              paused: Math.round(PAUSED_SHARE * 100),
+            })}
+            title={translate("organizationStorage.meter.marksTitle")}
+          />
+          <UI.DescriptionItem
+            description={translate("organizationStorage.meter.counts")}
+            title={translate("organizationStorage.meter.countsTitle")}
+          />
+        </UI.DescriptionList>
       </UI.Stack>
     </UI.Panel>
   );
