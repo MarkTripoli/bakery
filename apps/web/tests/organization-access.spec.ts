@@ -551,10 +551,16 @@ for (
       await expect(page.getByTestId("org-access-new-account-empty"))
         .toHaveCount(0);
       await page.getByTestId("org-access-new-account").click();
-      const form = page.getByTestId("org-access-account-form");
-      await form.getByLabel("Name").fill("release-bot");
-      await form.getByRole("button", { name: "Create service account" })
+      const dialog = page.getByTestId("org-access-account-dialog");
+      await dialog.getByRole("button", { name: "Create service account" })
         .click();
+      await expect(dialog).toContainText(
+        "Enter a name for the service account.",
+      );
+      await dialog.getByLabel("Name").fill("release-bot");
+      await dialog.getByRole("button", { name: "Create service account" })
+        .click();
+      await expect(dialog).toBeHidden();
       await expect(page.getByTestId("org-access-accounts")).toContainText(
         "release-bot",
       );
@@ -1006,40 +1012,24 @@ for (
     test("a service account token is shown once, then revoked", async ({ page }) => {
       const world = fullWorld();
       await accessFixture(page, world);
-      // Tokens live on the service accounts page (issue 233, split).
       await page.goto("/settings/organization/service-accounts");
-      await page.getByTestId("org-access-new-token-action").click();
+      await page.getByTestId(`org-access-new-token-${BOT_PRINCIPAL}`).click();
       await page.getByLabel("Token name").fill("release");
       await page.getByLabel("Scope").selectOption("bakery:read");
+      await expect(page.getByTestId("org-access-token-dialog")).toContainText(
+        "Can only read. A scope never adds access.",
+      );
       await page.getByTestId("org-access-token-create").click();
       await expect(page.getByTestId("org-access-token-secret")).toHaveText(
         "bk_live_4c81SECRET_e07a",
       );
-      // A touch screen always shows the dismiss, so it must not cover the
-      // one-time value.
-      const callout = page.getByTestId("org-access-new-token");
-      if (await page.evaluate(() => matchMedia("(hover: none)").matches)) {
-        const value = await callout.locator("code").boundingBox();
-        const dismiss = await callout.getByRole("button", { name: /dismiss/i })
-          .boundingBox();
-        expect(value).not.toBeNull();
-        expect(dismiss).not.toBeNull();
-        const overlaps = value!.x < dismiss!.x + dismiss!.width &&
-          dismiss!.x < value!.x + value!.width &&
-          value!.y < dismiss!.y + dismiss!.height &&
-          dismiss!.y < value!.y + value!.height;
-        expect(overlaps).toBe(false);
-      }
       const posted = sent(world, "POST", "/v1/access-tokens")[0];
       expect(posted.body).toMatchObject({
         principalId: BOT_PRINCIPAL,
         name: "release",
         scopes: ["bakery:read"],
       });
-      // The secret is gone once dismissed and never comes back from the list.
-      await page.getByTestId("org-access-new-token").getByRole("button", {
-        name: /dismiss/i,
-      }).click();
+      await page.getByTestId("org-access-token-done").click();
       await expect(page.getByTestId("org-access-token-secret")).toHaveCount(0);
       await page.reload();
       await expect(page.getByText("bk_live_4c81SECRET_e07a")).toHaveCount(0);
@@ -1050,6 +1040,9 @@ for (
       await expect(page.getByTestId(`org-access-token-${TOK_1}`)).toHaveCount(
         0,
       );
+      await expect(page.getByTestId("org-access-notice")).toContainText(
+        "Token revoked.",
+      );
       const revoke = sent(world, "DELETE", `/v1/access-tokens/${TOK_1}`)[0];
       expect(revoke.headers["if-match"]).toBe('"v1"');
     });
@@ -1058,82 +1051,60 @@ for (
       const world = fullWorld();
       await accessFixture(page, world);
       await page.goto("/settings/organization/service-accounts");
+      await page.getByRole("tab", { name: "Personal tokens" }).click();
       await page.getByTestId("org-access-new-personal-token").click();
-      const sectionOf = (testId: string) =>
-        page.locator("section").filter({ has: page.getByTestId(testId) });
-      const form = sectionOf("org-access-personal-tokens").getByTestId(
-        "org-access-token-form",
-      );
-      await expect(form).toBeVisible();
-      await expect(
-        sectionOf("org-access-accounts").getByTestId("org-access-token-form"),
-      ).toHaveCount(0);
-      await expect(form.getByLabel("Service account")).toHaveCount(0);
-      await form.getByLabel("Token name").fill("laptop");
+      const dialog = page.getByTestId("org-access-token-dialog");
+      await expect(dialog).toContainText("New personal token");
+      await expect(dialog.getByLabel("Service account")).toHaveCount(0);
+      await dialog.getByLabel("Token name").fill("laptop");
       await page.getByTestId("org-access-token-create").click();
       await expect(page.getByTestId("org-access-token-secret")).toBeVisible();
       const posted = sent(world, "POST", "/v1/access-tokens")[0];
       expect(posted.body).not.toHaveProperty("principalId");
     });
 
-    test("a new token form takes focus, and Cancel closes it and returns focus to its button", async ({ page }) => {
+    test("a new token dialog takes focus, and Cancel closes it and returns focus to its button", async ({ page }) => {
       await accessFixture(page, fullWorld());
       await page.goto("/settings/organization/service-accounts");
-      const form = page.getByTestId("org-access-token-form");
+      const dialog = page.getByTestId("org-access-token-dialog");
+      const service = page.getByTestId(`org-access-new-token-${BOT_PRINCIPAL}`);
+      await service.click();
+      await expect(dialog.getByLabel("Token name")).toBeFocused();
+      await dialog.getByRole("button", { name: "Cancel", exact: true }).click();
+      await expect(dialog).toBeHidden();
+      await expect(service).toBeFocused();
+      await page.getByRole("tab", { name: "Personal tokens" }).click();
       const personal = page.getByTestId("org-access-new-personal-token");
       await personal.click();
-      await expect(form.getByLabel("Token name")).toBeFocused();
+      await expect(dialog.getByLabel("Token name")).toBeFocused();
       await still(page, "personal-token-form");
-      await form.getByRole("button", { name: "Cancel", exact: true }).click();
-      await expect(form).toHaveCount(0);
+      await dialog.getByRole("button", { name: "Cancel", exact: true }).click();
+      await expect(dialog).toBeHidden();
       await expect(personal).toBeFocused();
-      const service = page.getByTestId("org-access-new-token-action");
-      await service.click();
-      await expect(form.getByLabel("Service account")).toBeFocused();
-      await form.getByRole("button", { name: "Cancel", exact: true }).click();
-      await expect(form).toHaveCount(0);
-      await expect(service).toBeFocused();
     });
 
-    test("New token after a personal token starts reset", async ({ page }) => {
-      const world = fullWorld();
-      await accessFixture(page, world);
-      await page.goto("/settings/organization/service-accounts");
-      await page.getByTestId("org-access-new-personal-token").click();
-      const form = page.getByTestId("org-access-token-form");
-      await form.getByLabel("Token name").fill("laptop");
-      await page.getByTestId("org-access-new-token-action").click();
-      await expect(form).toBeVisible();
-      await expect(form.getByLabel("Service account")).toHaveValue(
-        BOT_PRINCIPAL,
-      );
-      await expect(form.getByLabel("Token name")).toHaveValue("");
-    });
-
-    test("a token is created for the service account the form shows", async ({ page }) => {
+    test("a token is created for the account whose button opened the dialog", async ({ page }) => {
       const world = fullWorld();
       world.principals.push(
         principal(SECOND_BOT, "nightly-runner", "service", ADMIN_PRINCIPAL),
       );
       await accessFixture(page, world);
       await page.goto("/settings/organization/service-accounts");
-      await page.getByTestId("org-access-new-personal-token").click();
-      await page.getByTestId("org-access-new-token-action").click();
-      const form = page.getByTestId("org-access-token-form");
-      const account = form.getByLabel("Service account");
-      const shown = await account.inputValue();
-      expect(shown).toBe(BOT_PRINCIPAL);
-      await form.getByLabel("Token name").fill("release");
-      await page.getByTestId("org-access-token-create").click();
-      await expect(page.getByTestId("org-access-token-secret")).toBeVisible();
-      await page.getByTestId("org-access-new-token").getByRole("button", {
-        name: /dismiss/i,
-      }).click();
-      await page.getByTestId("org-access-new-token-action").click();
-      await account.selectOption(SECOND_BOT);
-      await form.getByLabel("Token name").fill("nightly");
-      await page.getByTestId("org-access-token-create").click();
-      await expect(page.getByTestId("org-access-token-secret")).toBeVisible();
+      const dialog = page.getByTestId("org-access-token-dialog");
+      for (
+        const [bot, account, name] of [
+          [BOT_PRINCIPAL, "ci-deployer", "release"],
+          [SECOND_BOT, "nightly-runner", "nightly"],
+        ]
+      ) {
+        await page.getByTestId(`org-access-new-token-${bot}`).click();
+        await expect(dialog).toContainText(`New token for ${account}`);
+        await expect(dialog.getByLabel("Token name")).toHaveValue("");
+        await dialog.getByLabel("Token name").fill(name);
+        await page.getByTestId("org-access-token-create").click();
+        await expect(page.getByTestId("org-access-token-secret")).toBeVisible();
+        await page.getByTestId("org-access-token-done").click();
+      }
       const posts = sent(world, "POST", "/v1/access-tokens");
       expect(
         posts.map((item) =>
@@ -1141,6 +1112,38 @@ for (
         ),
       )
         .toEqual([BOT_PRINCIPAL, SECOND_BOT]);
+    });
+
+    test("an unnamed token is refused in the dialog before anything is sent", async ({ page }) => {
+      const world = fullWorld();
+      await accessFixture(page, world);
+      await page.goto("/settings/organization/service-accounts");
+      await page.getByTestId(`org-access-new-token-${BOT_PRINCIPAL}`).click();
+      await page.getByTestId("org-access-token-create").click();
+      await expect(page.getByTestId("org-access-token-dialog")).toContainText(
+        "Name the token.",
+      );
+      expect(sent(world, "POST", "/v1/access-tokens")).toHaveLength(0);
+    });
+
+    test("an expired token that was never used says both and can still be revoked", async ({ page }) => {
+      const world = fullWorld();
+      world.tokens = [{
+        ...personalToken(TOK_MINE, ADMIN_PRINCIPAL, "laptop"),
+        expiresAt: "2020-01-01T00:00:00.000Z",
+      }];
+      await accessFixture(page, world);
+      await page.goto("/settings/organization/service-accounts");
+      await expect(
+        page.getByTestId(`org-access-account-${BOT_PRINCIPAL}`),
+      ).toContainText("No live tokens");
+      await page.getByRole("tab", { name: "Personal tokens" }).click();
+      const row = page.getByTestId(`org-access-personal-token-${TOK_MINE}`);
+      await expect(row).toContainText("Expired");
+      await expect(row).toContainText("Never");
+      await expect(
+        page.getByTestId(`org-access-revoke-personal-${TOK_MINE}`),
+      ).toBeEnabled();
     });
 
     test("an Admin sees everyone's personal tokens with their owner", async ({ page }) => {
@@ -1152,11 +1155,10 @@ for (
       await accessFixture(page, world);
       await page.goto("/settings/organization/service-accounts");
       await expect(
-        page.getByRole("heading", { name: "Personal tokens", exact: true }),
-      ).toBeVisible();
-      await expect(
-        page.getByRole("heading", { name: "Your personal tokens" }),
+        page.getByRole("tab", { name: "Your personal tokens" }),
       ).toHaveCount(0);
+      await page.getByRole("tab", { name: "Personal tokens", exact: true })
+        .click();
       await expect(page.getByTestId(`org-access-personal-token-${TOK_MINE}`))
         .toContainText("You");
       const theirs = page.getByTestId(
@@ -1178,21 +1180,20 @@ for (
       world.tokens.push(personalToken(TOK_MINE, ADMIN_PRINCIPAL, "laptop"));
       await accessFixture(page, world);
       await page.goto("/settings/organization/service-accounts");
-      await expect(
-        page.getByRole("heading", { name: "Your personal tokens" }),
-      ).toBeVisible();
-      await expect(page.getByTestId(`org-access-personal-token-${TOK_MINE}`))
-        .toContainText("laptop");
-      await expect(page.getByTestId(`org-access-personal-token-${TOK_MINE}`))
-        .not.toContainText("You");
-      await expect(
-        page.getByTestId("org-access-personal-tokens-columns").locator(
-          ":scope > div",
-        ),
-      ).toHaveText(["Token", "Expires", "", ""]);
-      await expect(
-        page.getByTestId("org-access-accounts-columns").locator(":scope > div"),
-      ).toHaveText(["Account", "Role", "Token", ""]);
+      await expect(page.getByTestId("org-access-accounts")).toContainText(
+        "You see the service accounts you created. Admins see all of them.",
+      );
+      await page.getByRole("tab", { name: "Your personal tokens" }).click();
+      const row = page.getByTestId(`org-access-personal-token-${TOK_MINE}`);
+      await expect(row).toContainText("laptop");
+      await expect(row).not.toContainText("You");
+      if (viewport.name === "desktop") {
+        await expect(
+          page.getByTestId("org-access-personal-tokens").getByRole(
+            "columnheader",
+          ),
+        ).toHaveText(["Token", "Scope", "Expires", "Last used", "Actions"]);
+      }
     });
   });
 }

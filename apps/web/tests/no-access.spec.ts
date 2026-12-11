@@ -157,7 +157,7 @@ const MORE = [
   { path: `/tasks/issues/${ID}`, name: "From issues" },
   { path: `/projects/repositories/${ID}/rules`, name: "Repositories" },
   { path: `/files/versions/${ID}`, name: "Files" },
-  { path: "/settings/organization/access", name: "Members" },
+  { path: "/settings/organization/access", name: "People" },
   {
     path: "/settings/organization/service-accounts",
     name: "Service accounts & tokens",
