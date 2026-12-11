@@ -1,5 +1,10 @@
 import { bakeryDataMigrations } from "../../apps/server/src/data-migrations.ts";
-import { assertEquals, assertRejects, assertStringIncludes } from "@std/assert";
+import { test } from "node:test";
+import {
+  assertEquals,
+  assertRejects,
+  assertStringIncludes,
+} from "../helpers/assert.ts";
 import {
   closeDatabase,
   closePgDatabase,
@@ -60,7 +65,7 @@ async function loadBakeryMigrations() {
   ];
 }
 
-Deno.test("nontransactional index migrations recover wrong same-name indexes", async () => {
+test("nontransactional index migrations recover wrong same-name indexes", async () => {
   const owner = openDatabase(databaseUrl);
   const provider = openPgDatabase(databaseUrl);
   try {
@@ -129,7 +134,7 @@ Deno.test("nontransactional index migrations recover wrong same-name indexes", a
   }
 });
 
-Deno.test("TypeScript outbox repair retries locked work before recording completion", async () => {
+test("TypeScript outbox repair retries locked work before recording completion", async () => {
   const fixture = await openOutboxTestFixture();
   const { owner, appPg, organizationId } = fixture;
   const lockClient = await appPg.connect();

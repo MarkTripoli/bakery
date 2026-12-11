@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import {
   EXECUTE_LABEL,
   recordOpenIssues,
@@ -55,7 +56,7 @@ async function runPreset(fx: TicketFixture, runId: string): Promise<string> {
   return result.rows[0]?.slug ?? "none";
 }
 
-Deno.test("issue 61: Start work judges and pins the built-in workflow a person chose for that issue", () =>
+test("issue 61: Start work judges and pins the built-in workflow a person chose for that issue", () =>
   withTicketFixture(async (fx) => {
     const sourceId = await fx.insertSource();
     for (const number of [1, 2]) {
@@ -120,7 +121,7 @@ Deno.test("issue 61: Start work judges and pins the built-in workflow a person c
     assertEquals((await fx.counts(sourceId)).requests, 1);
   }, { budget: true }));
 
-Deno.test("issue 61: a source policy's built-in workflow is the one admission judges", () =>
+test("issue 61: a source policy's built-in workflow is the one admission judges", () =>
   withTicketFixture(async (fx) => {
     const sourceId = await fx.insertSource({
       policy: { ...fx.policy(), preset: "fixed-coding-reviewed" },
@@ -138,7 +139,7 @@ Deno.test("issue 61: a source policy's built-in workflow is the one admission ju
     assertEquals(admitted.report.preset?.id, "fixed-coding-reviewed");
   }, { budget: true }));
 
-Deno.test("issue 61: a ready reviewed workflow is admitted and its run is that workflow", () =>
+test("issue 61: a ready reviewed workflow is admitted and its run is that workflow", () =>
   withTicketFixture(async (fx) => {
     const sourceId = await fx.insertSource({
       policy: { ...fx.policy(), preset: "fixed-coding-reviewed" },

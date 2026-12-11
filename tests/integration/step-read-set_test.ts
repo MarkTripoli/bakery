@@ -6,7 +6,8 @@
  * (worker claim, session credential, /session-call).
  */
 
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import {
   claimAssignment,
   withWorkerFixture,
@@ -92,7 +93,7 @@ async function sessionContent(response: Response): Promise<string> {
   );
 }
 
-Deno.test("a declared input reads pinned after a newer version lands; a non-input reads latest", () =>
+test("a declared input reads pinned after a newer version lands; a non-input reads latest", () =>
   withWorkerFixture(async (fixture) => {
     const db = fixture.pgDatabase;
     const worker = await registeredWorker(fixture, {

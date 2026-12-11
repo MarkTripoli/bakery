@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import {
   canonicalJson,
   sha256Hex,
@@ -116,7 +117,7 @@ async function finishLane(
   await reconcileTask(fx, taskId);
 }
 
-Deno.test("materializing a plan starts the lane with nothing before it, and each lane that becomes ready once it ends (#422)", async () => {
+test("materializing a plan starts the lane with nothing before it, and each lane that becomes ready once it ends (#422)", async () => {
   const fx = await openCoordinationFixture();
   try {
     await fx.seedAliases();
@@ -158,7 +159,7 @@ Deno.test("materializing a plan starts the lane with nothing before it, and each
   }
 });
 
-Deno.test("a plan's capacity bounds how many of its lanes run at once (#422)", async () => {
+test("a plan's capacity bounds how many of its lanes run at once (#422)", async () => {
   const fx = await openCoordinationFixture();
   try {
     await fx.seedAliases();
@@ -185,7 +186,7 @@ Deno.test("a plan's capacity bounds how many of its lanes run at once (#422)", a
   }
 });
 
-Deno.test("a plan whose lanes name nothing to run asks for nothing and starts nothing (#422)", async () => {
+test("a plan whose lanes name nothing to run asks for nothing and starts nothing (#422)", async () => {
   const fx = await openCoordinationFixture();
   try {
     await fx.seedAliases();
@@ -203,7 +204,7 @@ Deno.test("a plan whose lanes name nothing to run asks for nothing and starts no
   }
 });
 
-Deno.test("a lane that names a workflow the organization does not have refuses the plan (#422)", async () => {
+test("a lane that names a workflow the organization does not have refuses the plan (#422)", async () => {
   const fx = await openCoordinationFixture();
   try {
     await fx.seedAliases();
@@ -218,7 +219,7 @@ Deno.test("a lane that names a workflow the organization does not have refuses t
   }
 });
 
-Deno.test("a lane that names another organization's published workflow refuses the plan, naming nothing of that organization (#422)", async () => {
+test("a lane that names another organization's published workflow refuses the plan, naming nothing of that organization (#422)", async () => {
   const fx = await openCoordinationFixture();
   const otherOrganizationId = crypto.randomUUID();
   const workflowId = crypto.randomUUID();
@@ -279,7 +280,7 @@ Deno.test("a lane that names another organization's published workflow refuses t
   }
 });
 
-Deno.test("a plan canceled after its dispatch was requested starts no lane (#422)", async () => {
+test("a plan canceled after its dispatch was requested starts no lane (#422)", async () => {
   const fx = await openCoordinationFixture();
   try {
     await fx.seedAliases();

@@ -11,7 +11,8 @@
  * everything, so the positive case comes first and asserts the facts; the
  * refusals below it say what may not be read.
  */
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import {
   canonicalJson,
   sha256Hex,
@@ -191,7 +192,7 @@ async function addViewer(fixture: Fixture): Promise<string> {
   return await signSessionCookie(token, fixture.fixture.config.auth!.secret);
 }
 
-Deno.test("a person reads one version and one file, and nothing they may not", async () => {
+test("a person reads one version and one file, and nothing they may not", async () => {
   const root = await Deno.makeTempDir({ prefix: "bakery-74-reads-" });
   const fixture = await openPersonalSkillFixture({ skillFileRoot: root });
   try {

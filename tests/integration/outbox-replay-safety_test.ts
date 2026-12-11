@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import { createOutboxDispatcher } from "../../apps/server/src/platform/outbox-dispatcher.ts";
 import {
   type EngineEvent,
@@ -20,7 +21,7 @@ function recordingEngine(received: EngineEvent[]) {
   };
 }
 
-Deno.test("legacy unattempted sending rows resume after lease expiry", async () => {
+test("legacy unattempted sending rows resume after lease expiry", async () => {
   const fixture = await openOutboxTestFixture();
   const { owner, appPg, organizationId } = fixture;
   const received: EngineEvent[] = [];
@@ -54,7 +55,7 @@ Deno.test("legacy unattempted sending rows resume after lease expiry", async () 
   }
 });
 
-Deno.test("attempted rows stop before provider timeout can cross replay deadline", async () => {
+test("attempted rows stop before provider timeout can cross replay deadline", async () => {
   const fixture = await openOutboxTestFixture();
   const { owner, appPg, organizationId } = fixture;
   const received: EngineEvent[] = [];
@@ -85,7 +86,7 @@ Deno.test("attempted rows stop before provider timeout can cross replay deadline
   }
 });
 
-Deno.test("claimed replay is parked when its deadline expires before provider send", async () => {
+test("claimed replay is parked when its deadline expires before provider send", async () => {
   const fixture = await openOutboxTestFixture();
   const { owner, appPg, organizationId } = fixture;
   const received: EngineEvent[] = [];

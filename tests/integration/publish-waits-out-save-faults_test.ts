@@ -1,4 +1,5 @@
-import { assert, assertEquals, assertNotEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals, assertNotEquals } from "../helpers/assert.ts";
 import { WorkerApiClient } from "../../apps/worker/src/client.ts";
 import { executeTaskBrief } from "../../apps/worker/src/task-brief.ts";
 import type { WorkerResultRequest } from "../../apps/worker/src/types.ts";
@@ -131,7 +132,7 @@ async function completeNextJob(
 type Fault = "none" | "storage-full" | "backup-hold";
 
 for (const fault of ["none", "storage-full", "backup-hold"] as Fault[]) {
-  Deno.test(`a publish by an approver who may save waits out a ${fault} fault and then publishes (#442)`, () =>
+  test(`a publish by an approver who may save waits out a ${fault} fault and then publishes (#442)`, () =>
     withWorkerFixture(async (fixture) => {
       await seedPresetRepository(fixture.pgDatabase, fixture, {});
       const writer = await activeAgent(fixture, "writer");

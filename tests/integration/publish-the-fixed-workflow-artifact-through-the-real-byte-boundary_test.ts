@@ -1,4 +1,9 @@
-import { assertEquals, assertExists, assertRejects } from "@std/assert";
+import { test } from "node:test";
+import {
+  assertEquals,
+  assertExists,
+  assertRejects,
+} from "../helpers/assert.ts";
 import { createBakeryClient } from "../../packages/contracts/src/client.ts";
 import {
   generateContracts,
@@ -34,7 +39,7 @@ import {
   withWorkerFixture,
 } from "../helpers/worker-execution/scenarios.ts";
 
-Deno.test(
+test(
   "publishes artifact content Range transport as a header with 206",
   () => {
     const generated = generateContracts();
@@ -54,7 +59,7 @@ Deno.test(
   },
 );
 
-Deno.test("route bounds multipart overflow and rejects ignored parts without state", async () => {
+test("route bounds multipart overflow and rejects ignored parts without state", async () => {
   await withWorkerFixture(async (fixture) => {
     const worker = await registeredWorker(fixture);
     const job = await seedFundedModelJob(
@@ -176,7 +181,7 @@ Deno.test("route bounds multipart overflow and rejects ignored parts without sta
     assertEquals(state.rows, [{ versions: 0, replays: 0 }]);
   });
 });
-Deno.test("rejects malformed prototype and overlong uploads without facts", async () => {
+test("rejects malformed prototype and overlong uploads without facts", async () => {
   await withArtifactWorkerFixture(async (fixture) => {
     const worker = await registeredWorker(fixture);
     const job = await seedFundedModelJob(
@@ -461,7 +466,7 @@ async function withArtifactWorkerFixture<T>(
   });
 }
 
-Deno.test(
+test(
   "deleting a run step cascades versions and clears current pointer",
   async () => {
     await withArtifactWorkerFixture(async (fixture) => {
@@ -600,7 +605,7 @@ Deno.test(
   },
 );
 
-Deno.test("publishes fixed workflow artifact bytes through the live route", async () => {
+test("publishes fixed workflow artifact bytes through the live route", async () => {
   await withArtifactWorkerFixture(async (fixture) => {
     const worker = await registeredWorker(fixture);
     const job = await seedFundedModelJob(
@@ -1401,7 +1406,7 @@ Deno.test("publishes fixed workflow artifact bytes through the live route", asyn
   });
 });
 
-Deno.test(
+test(
   "paginates artifacts with task, repository, and type filters",
   async () => {
     await withArtifactWorkerFixture(async (fixture) => {
@@ -1499,7 +1504,7 @@ Deno.test(
   },
 );
 
-Deno.test(
+test(
   "continues version pagination across same-millisecond microseconds",
   async () => {
     await withArtifactWorkerFixture(async (fixture) => {
@@ -1605,7 +1610,7 @@ Deno.test(
   },
 );
 
-Deno.test("admits an immutable ArtifactRef after a later run-step promotion", async () => {
+test("admits an immutable ArtifactRef after a later run-step promotion", async () => {
   await withArtifactWorkerFixture(async (fixture) => {
     const worker = await registeredWorker(fixture, { slots: 2 });
     const [firstJob, laterJob] = await seedRelatedFundedModelJobs(fixture);
@@ -1849,7 +1854,7 @@ Deno.test("admits an immutable ArtifactRef after a later run-step promotion", as
   });
 });
 
-Deno.test("fences artifact publication from a stale worker process session", async () => {
+test("fences artifact publication from a stale worker process session", async () => {
   await withArtifactWorkerFixture(async (fixture) => {
     const worker = await registeredWorker(fixture);
     const job = await seedFundedModelJob(
@@ -1943,7 +1948,7 @@ Deno.test("fences artifact publication from a stale worker process session", asy
   });
 });
 
-Deno.test("replays the original upload after a worker gets a new session", async () => {
+test("replays the original upload after a worker gets a new session", async () => {
   await withArtifactWorkerFixture(async (fixture) => {
     const worker = await registeredWorker(fixture);
     const job = await seedFundedModelJob(
@@ -2056,7 +2061,7 @@ Deno.test("replays the original upload after a worker gets a new session", async
   });
 });
 
-Deno.test("rejects stale fences and serializes concurrent publishers without partial versions", async () => {
+test("rejects stale fences and serializes concurrent publishers without partial versions", async () => {
   await withArtifactWorkerFixture(async (fixture) => {
     const worker = await registeredWorker(fixture);
     const job = await seedFundedModelJob(
@@ -2213,7 +2218,7 @@ Deno.test("rejects stale fences and serializes concurrent publishers without par
   });
 });
 
-Deno.test(
+test(
   "distinct authorized attempts race one parent with one conflict winner",
   async () => {
     await withArtifactWorkerFixture(async (fixture) => {
@@ -2404,7 +2409,7 @@ Deno.test(
   },
 );
 
-Deno.test("delivers artifact events to every declared scope and no unrelated scope", async () => {
+test("delivers artifact events to every declared scope and no unrelated scope", async () => {
   await withArtifactWorkerFixture(async (fixture) => {
     const worker = await registeredWorker(fixture);
     const repositoryId = crypto.randomUUID();
@@ -2517,7 +2522,7 @@ Deno.test("delivers artifact events to every declared scope and no unrelated sco
   });
 });
 
-Deno.test(
+test(
   "rejects wrong and foreign immutable references without terminal facts",
   async () => {
     await withArtifactWorkerFixture(async (fixture) => {
@@ -2720,7 +2725,7 @@ Deno.test(
   },
 );
 
-Deno.test(
+test(
   "validates rpi.design singular artifact refs at the result route",
   async () => {
     await withArtifactWorkerFixture(async (fixture) => {
@@ -2922,7 +2927,7 @@ Deno.test(
   },
 );
 
-Deno.test("revalidates an expired lease after publication lock contention", async () => {
+test("revalidates an expired lease after publication lock contention", async () => {
   await withArtifactWorkerFixture(async (fixture) => {
     const worker = await registeredWorker(fixture);
     const job = await seedFundedModelJob(
