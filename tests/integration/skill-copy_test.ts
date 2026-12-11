@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import { canonicalJson } from "../../apps/server/src/platform/canonical-json.ts";
 import { SkillFileStore } from "../../apps/server/src/modules/catalog/storage.ts";
 import { createSuperuser } from "../../apps/server/src/modules/auth/index.ts";
@@ -46,7 +47,7 @@ async function sha256(value: string | Uint8Array): Promise<string> {
   ).join("");
 }
 
-Deno.test("copying a skill carries its active version and records where it came from", async () => {
+test("copying a skill carries its active version and records where it came from", async () => {
   const root = await Deno.makeTempDir({ prefix: "bakery-42-skill-copy-" });
   const fixture = await openAuthFixture({ skillFileRoot: root });
   const suffix = crypto.randomUUID();

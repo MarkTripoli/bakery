@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import { createBakeryPostgresWorkflowRepository } from "../../apps/server/src/modules/workflow-adapter/bakery-postgres-store.ts";
 import {
   composeEngineStepRunners,
@@ -132,7 +133,7 @@ const reservationsOf = async (fixture: WorkerFixture, runId: string) =>
     [runId],
   )).rows;
 
-Deno.test("a tool.call write is settled by the engine through one keyed ledger effect (#435)", () =>
+test("a tool.call write is settled by the engine through one keyed ledger effect (#435)", () =>
   withWorkerFixture(async (fixture) => {
     const github = fakeGithub();
     const { seeded, repository } = await atTheToolCall(fixture, github);
@@ -170,7 +171,7 @@ Deno.test("a tool.call write is settled by the engine through one keyed ledger e
     ]);
   }));
 
-Deno.test("without spend limits a tool.call with a cost ceiling reserves nothing", () =>
+test("without spend limits a tool.call with a cost ceiling reserves nothing", () =>
   withWorkerFixture(async (fixture) => {
     const github = fakeGithub();
     const { seeded, repository } = await atTheToolCall(fixture, github);
@@ -189,7 +190,7 @@ Deno.test("without spend limits a tool.call with a cost ceiling reserves nothing
     assertEquals(await reservationsOf(fixture, seeded.job.runId), []);
   }));
 
-Deno.test("a tool.call step replayed after a crash finds its effect and sends nothing twice (#435)", () =>
+test("a tool.call step replayed after a crash finds its effect and sends nothing twice (#435)", () =>
   withWorkerFixture(async (fixture) => {
     const github = fakeGithub();
     const { runner, request } = await atTheToolCall(fixture, github);
@@ -206,7 +207,7 @@ Deno.test("a tool.call step replayed after a crash finds its effect and sends no
     assertEquals((await effectsOf(fixture)).length, 2);
   }));
 
-Deno.test("a tool.call write whose outcome is not known leaves the step pending, not done (#435)", () =>
+test("a tool.call write whose outcome is not known leaves the step pending, not done (#435)", () =>
   withWorkerFixture(async (fixture) => {
     const github = fakeGithub();
     github.post = "hang";
@@ -226,7 +227,7 @@ Deno.test("a tool.call write whose outcome is not known leaves the step pending,
     ]);
   }));
 
-Deno.test("canceling a pending tool.call settles both cost reservations before the plan halts", () =>
+test("canceling a pending tool.call settles both cost reservations before the plan halts", () =>
   withWorkerFixture(async (fixture) => {
     const github = fakeGithub();
     github.post = "hang";
@@ -255,7 +256,7 @@ Deno.test("canceling a pending tool.call settles both cost reservations before t
     ]);
   }));
 
-Deno.test("a tool.call write the provider refuses with a 422 fails the step and charges nothing (#435)", () =>
+test("a tool.call write the provider refuses with a 422 fails the step and charges nothing (#435)", () =>
   withWorkerFixture(async (fixture) => {
     const github = fakeGithub();
     github.post = { status: 422 };
@@ -276,7 +277,7 @@ Deno.test("a tool.call write the provider refuses with a 422 fails the step and 
     ]);
   }));
 
-Deno.test("a tool.call the broker refuses before writing the request frees the hold", () =>
+test("a tool.call the broker refuses before writing the request frees the hold", () =>
   withWorkerFixture(async (fixture) => {
     const github = fakeGithub();
     const { seeded, repository } = await atTheToolCall(

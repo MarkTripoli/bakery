@@ -1,9 +1,10 @@
+import { test } from "node:test";
 import {
   assert,
   assertEquals,
   assertMatch,
   assertStringIncludes,
-} from "@std/assert";
+} from "../helpers/assert.ts";
 import { dirname } from "node:path";
 import process from "node:process";
 
@@ -59,7 +60,7 @@ function captured(output: Deno.CommandOutput): LaunchCapture {
   return JSON.parse(decoder.decode(output.stdout)) as LaunchCapture;
 }
 
-Deno.test("production launcher preserves only validated scoped skill storage", async () => {
+test("production launcher preserves only validated scoped skill storage", async () => {
   const fixture = await Deno.makeTempDir({
     prefix: "bakery-skill-launcher-",
   });
@@ -164,7 +165,7 @@ async function assertRejectsNotFound(path: string): Promise<void> {
   }
 }
 
-Deno.test("production launcher rejects unsafe skill roots before Node", async () => {
+test("production launcher rejects unsafe skill roots before Node", async () => {
   const fixture = await Deno.makeTempDir({
     prefix: "bakery-skill-launcher-invalid-",
   });

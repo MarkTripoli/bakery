@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import { canonicalJson } from "../../apps/server/src/platform/canonical-json.ts";
 import { authTestOrigin } from "../helpers/auth.ts";
 import { openPersonalSkillFixture } from "../helpers/private-skill-fixture.ts";
@@ -114,7 +115,7 @@ function api(f: Fx, cookie: string) {
   return { call };
 }
 
-Deno.test("a skill's draft starts from its active version, is edited and checked file by file, and is discarded", async () => {
+test("a skill's draft starts from its active version, is edited and checked file by file, and is discarded", async () => {
   const root = await Deno.makeTempDir({ prefix: "bakery-74-drafts-" });
   const f = await openPersonalSkillFixture({ skillFileRoot: root });
   try {
@@ -393,7 +394,7 @@ Deno.test("a skill's draft starts from its active version, is edited and checked
   }
 });
 
-Deno.test("a draft refuses a save past its file count or its size", async () => {
+test("a draft refuses a save past its file count or its size", async () => {
   const root = await Deno.makeTempDir({ prefix: "bakery-74-caps-" });
   const f = await openPersonalSkillFixture({ skillFileRoot: root });
   try {
@@ -465,7 +466,7 @@ Deno.test("a draft refuses a save past its file count or its size", async () => 
   }
 });
 
-Deno.test("two people opening a draft at the same moment both get the one draft", async () => {
+test("two people opening a draft at the same moment both get the one draft", async () => {
   const root = await Deno.makeTempDir({ prefix: "bakery-74-race-" });
   const f = await openPersonalSkillFixture({ skillFileRoot: root });
   const holder = await f.fixture.pgDatabase.connect();
@@ -532,7 +533,7 @@ Deno.test("two people opening a draft at the same moment both get the one draft"
   }
 });
 
-Deno.test("a stray percent sign in a link is a problem the check reports, not a server error", async () => {
+test("a stray percent sign in a link is a problem the check reports, not a server error", async () => {
   const root = await Deno.makeTempDir({ prefix: "bakery-74-percent-" });
   const f = await openPersonalSkillFixture({ skillFileRoot: root });
   try {
@@ -575,7 +576,7 @@ Deno.test("a stray percent sign in a link is a problem the check reports, not a 
   }
 });
 
-Deno.test("an angle-bracket link, a ./ link and a link differing only in case each name the right missing path, or none", async () => {
+test("an angle-bracket link, a ./ link and a link differing only in case each name the right missing path, or none", async () => {
   const root = await Deno.makeTempDir({ prefix: "bakery-74-forms-" });
   const f = await openPersonalSkillFixture({ skillFileRoot: root });
   try {
@@ -623,7 +624,7 @@ Deno.test("an angle-bracket link, a ./ link and a link differing only in case ea
   }
 });
 
-Deno.test("a draft publishes as the next version once; a stale or flawed draft publishes nothing", async () => {
+test("a draft publishes as the next version once; a stale or flawed draft publishes nothing", async () => {
   const root = await Deno.makeTempDir({ prefix: "bakery-74-publish-" });
   const f = await openPersonalSkillFixture({ skillFileRoot: root });
   try {
@@ -743,7 +744,7 @@ Deno.test("a draft publishes as the next version once; a stale or flawed draft p
   }
 });
 
-Deno.test("a publish carries the settings version it saw: a licence saved since is refused, the current one publishes it", async () => {
+test("a publish carries the settings version it saw: a licence saved since is refused, the current one publishes it", async () => {
   const root = await Deno.makeTempDir({ prefix: "bakery-1171-licence-" });
   const f = await openPersonalSkillFixture({ skillFileRoot: root });
   try {
@@ -822,7 +823,7 @@ Deno.test("a publish carries the settings version it saw: a licence saved since 
   }
 });
 
-Deno.test("a draft whose licence differs from the published one publishes as the next version under the new licence", async () => {
+test("a draft whose licence differs from the published one publishes as the next version under the new licence", async () => {
   const root = await Deno.makeTempDir({ prefix: "bakery-1171-relicence-" });
   const f = await openPersonalSkillFixture({ skillFileRoot: root });
   try {
@@ -877,7 +878,7 @@ Deno.test("a draft whose licence differs from the published one publishes as the
   }
 });
 
-Deno.test("a draft that matches an older version, not the newest, is refused as unchanged", async () => {
+test("a draft that matches an older version, not the newest, is refused as unchanged", async () => {
   const root = await Deno.makeTempDir({ prefix: "bakery-1171-older-match-" });
   const f = await openPersonalSkillFixture({ skillFileRoot: root });
   try {
@@ -930,7 +931,7 @@ Deno.test("a draft that matches an older version, not the newest, is refused as 
   }
 });
 
-Deno.test("an administrator publishes an organization skill's draft with no grant", async () => {
+test("an administrator publishes an organization skill's draft with no grant", async () => {
   const root = await Deno.makeTempDir({ prefix: "bakery-74-org-publish-" });
   const f = await openPersonalSkillFixture({ skillFileRoot: root });
   try {
@@ -1021,7 +1022,7 @@ async function openNewSkillDraft(f: Fx, slug: string) {
   };
 }
 
-Deno.test("a SKILL.md with no front matter is a problem on line 1 and the draft publishes nothing", async () => {
+test("a SKILL.md with no front matter is a problem on line 1 and the draft publishes nothing", async () => {
   const root = await Deno.makeTempDir({
     prefix: "bakery-1145-no-front-matter-",
   });
@@ -1060,7 +1061,7 @@ Deno.test("a SKILL.md with no front matter is a problem on line 1 and the draft 
   }
 });
 
-Deno.test("a SKILL.md whose front matter has no description is a problem the check reports", async () => {
+test("a SKILL.md whose front matter has no description is a problem the check reports", async () => {
   const root = await Deno.makeTempDir({
     prefix: "bakery-1145-no-description-",
   });
@@ -1081,7 +1082,7 @@ Deno.test("a SKILL.md whose front matter has no description is a problem the che
   }
 });
 
-Deno.test("a name that is not valid is an error with the fixed name, and the draft publishes nothing", async () => {
+test("a name that is not valid is an error with the fixed name, and the draft publishes nothing", async () => {
   const root = await Deno.makeTempDir({ prefix: "bakery-1147-name-" });
   const f = await openPersonalSkillFixture({ skillFileRoot: root });
   try {
@@ -1110,7 +1111,7 @@ Deno.test("a name that is not valid is an error with the fixed name, and the dra
   }
 });
 
-Deno.test("an unknown field and a link two files deep are warnings, and the draft still publishes", async () => {
+test("an unknown field and a link two files deep are warnings, and the draft still publishes", async () => {
   const root = await Deno.makeTempDir({ prefix: "bakery-1147-warnings-" });
   const f = await openPersonalSkillFixture({ skillFileRoot: root });
   try {
@@ -1170,7 +1171,7 @@ Deno.test("an unknown field and a link two files deep are warnings, and the draf
   }
 });
 
-Deno.test("a server with no skill file folder refuses a publish and says why", async () => {
+test("a server with no skill file folder refuses a publish and says why", async () => {
   const f = await openPersonalSkillFixture();
   try {
     const owner = api(f, f.ownerCookie);

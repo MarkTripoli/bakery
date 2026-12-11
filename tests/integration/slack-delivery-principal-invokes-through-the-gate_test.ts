@@ -1,4 +1,9 @@
-import { assertEquals, assertNotEquals, assertRejects } from "@std/assert";
+import { test } from "node:test";
+import {
+  assertEquals,
+  assertNotEquals,
+  assertRejects,
+} from "../helpers/assert.ts";
 import { StandardError } from "../../packages/contracts/src/http.ts";
 import { invokeIntegration } from "../../apps/server/src/modules/catalog/integration-invoke.ts";
 import {
@@ -27,7 +32,7 @@ function answer(request: SentSlackRequest) {
   return { ok: false, error: "unknown_method" };
 }
 
-Deno.test("the delivery principal opens a DM and posts to the connected workspace through the gate, and nothing it holds no grant for", async () => {
+test("the delivery principal opens a DM and posts to the connected workspace through the gate, and nothing it holds no grant for", async () => {
   const o = await open(fakeSlack());
   try {
     const connectionId = await connectOnce(o);
@@ -115,7 +120,7 @@ Deno.test("the delivery principal opens a DM and posts to the connected workspac
   }
 });
 
-Deno.test("a post Slack refuses with ok false fails with Slack's code, and a new key sends again", async () => {
+test("a post Slack refuses with ok false fails with Slack's code, and a new key sends again", async () => {
   const o = await open(fakeSlack());
   try {
     const connectionId = await connectOnce(o);
@@ -168,7 +173,7 @@ Deno.test("a post Slack refuses with ok false fails with Slack's code, and a new
   }
 });
 
-Deno.test("a workspace resource whose stored team is not the installation's account is refused before Slack is called", async () => {
+test("a workspace resource whose stored team is not the installation's account is refused before Slack is called", async () => {
   const o = await open(fakeSlack());
   try {
     const connectionId = await connectOnce(o);
@@ -204,7 +209,7 @@ Deno.test("a workspace resource whose stored team is not the installation's acco
   }
 });
 
-Deno.test("a post Slack answers fatal_error stays uncertain for reconcile, and invalid_auth still fails", async () => {
+test("a post Slack answers fatal_error stays uncertain for reconcile, and invalid_auth still fails", async () => {
   const o = await open(fakeSlack());
   try {
     const connectionId = await connectOnce(o);

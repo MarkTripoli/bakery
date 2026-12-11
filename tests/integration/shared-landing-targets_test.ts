@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import {
   authTestOrigin,
   authTestSecret,
@@ -16,7 +17,7 @@ import type { NotificationRow } from "../../apps/server/src/modules/work/notific
 
 type Person = { principalId: string; cookie: string };
 
-Deno.test("a grant-only reader lands on the shared page and nowhere else", async (t) => {
+test("a grant-only reader lands on the shared page and nowhere else", async (t) => {
   const f = await commentFixture();
   const db = f.pgDatabase;
   const emails: string[] = [];
@@ -215,7 +216,7 @@ Deno.test("a grant-only reader lands on the shared page and nowhere else", async
       [f.organizationId, f.conversationId, ben.principalId, f.principalId],
     );
 
-    await t.step("a document grant lands on the shared document", async () => {
+    await t.test("a document grant lands on the shared document", async () => {
       assertEquals(
         withoutTime(await resolve(ben, row("comment", sharedComment))),
         {
@@ -243,7 +244,7 @@ Deno.test("a grant-only reader lands on the shared page and nowhere else", async
       );
     });
 
-    await t.step(
+    await t.test(
       "a conversation grant lands on the shared conversation",
       async () => {
         assertEquals(
@@ -264,7 +265,7 @@ Deno.test("a grant-only reader lands on the shared page and nowhere else", async
       },
     );
 
-    await t.step(
+    await t.test(
       "the grant never reaches another document, conversation or organization",
       async () => {
         for (
@@ -303,7 +304,7 @@ Deno.test("a grant-only reader lands on the shared page and nowhere else", async
       },
     );
 
-    await t.step(
+    await t.test(
       "a reader who can open the task keeps the task route",
       async () => {
         assertEquals(await resolve(dee, row("comment", sharedComment)), {
@@ -324,7 +325,7 @@ Deno.test("a grant-only reader lands on the shared page and nowhere else", async
       },
     );
 
-    await t.step(
+    await t.test(
       "the inbox title is the shared thing's own name, never the task's",
       async () => {
         const title = (targetKind: string, targetId: string) =>
@@ -351,7 +352,7 @@ Deno.test("a grant-only reader lands on the shared page and nowhere else", async
       },
     );
 
-    await t.step(
+    await t.test(
       "the grant alone reads the document, its versions and comments, and no other",
       async () => {
         assertEquals(await get(ben, `/v1/artifacts/${f.artifactId}`), 200);
@@ -380,7 +381,7 @@ Deno.test("a grant-only reader lands on the shared page and nowhere else", async
       },
     );
 
-    await t.step(
+    await t.test(
       "a deleted comment opens the document without it",
       async () => {
         await db.query(
@@ -402,7 +403,7 @@ Deno.test("a grant-only reader lands on the shared page and nowhere else", async
       },
     );
 
-    await t.step(
+    await t.test(
       "a revoked grant says no longer shared and names who shared it",
       async () => {
         await db.query(
@@ -438,7 +439,7 @@ Deno.test("a grant-only reader lands on the shared page and nowhere else", async
       },
     );
 
-    await t.step(
+    await t.test(
       "a deleted target is gone, and an unknown one is unknown",
       async () => {
         assertEquals(

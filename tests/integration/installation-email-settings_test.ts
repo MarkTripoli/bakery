@@ -1,4 +1,5 @@
-import { assert, assertEquals, assertNotEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals, assertNotEquals } from "../helpers/assert.ts";
 import { authTestOrigin } from "../helpers/auth.ts";
 import {
   call,
@@ -181,7 +182,7 @@ async function projection(response: Response, status = 200) {
   return JSON.parse(text) as Projection;
 }
 
-Deno.test("email is off until an installation administrator sets it up", async () => {
+test("email is off until an installation administrator sets it up", async () => {
   const o = await open();
   try {
     const off = await projection(await get(o));
@@ -208,7 +209,7 @@ Deno.test("email is off until an installation administrator sets it up", async (
   }
 });
 
-Deno.test("a save is validated and never returns or stores the password in the clear", async () => {
+test("a save is validated and never returns or stores the password in the clear", async () => {
   const o = await open();
   try {
     for (
@@ -251,7 +252,7 @@ Deno.test("a save is validated and never returns or stores the password in the c
   }
 });
 
-Deno.test("a save needs the current version and clears the last test", async () => {
+test("a save needs the current version and clears the last test", async () => {
   const o = await open();
   try {
     const first = await projection(await put(o, body({ password: secret })));
@@ -279,7 +280,7 @@ Deno.test("a save needs the current version and clears the last test", async () 
   }
 });
 
-Deno.test("the test email goes only to the administrator and reports a fixed outcome", async () => {
+test("the test email goes only to the administrator and reports a fixed outcome", async () => {
   const o = await open();
   try {
     // Nothing set up: no mail is sent and the answer says so.
@@ -313,7 +314,7 @@ Deno.test("the test email goes only to the administrator and reports a fixed out
   }
 });
 
-Deno.test("turning email off removes the password from use", async () => {
+test("turning email off removes the password from use", async () => {
   const o = await open();
   try {
     const saved = await projection(await put(o, body({ password: secret })));
@@ -338,7 +339,7 @@ Deno.test("turning email off removes the password from use", async () => {
   }
 });
 
-Deno.test("the same key sent again while its test email is sending sends no second email (#866)", async () => {
+test("the same key sent again while its test email is sending sends no second email (#866)", async () => {
   const o = await open();
   try {
     await projection(await put(o, body({ password: secret })));

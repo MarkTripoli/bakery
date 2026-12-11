@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import { authTestOrigin } from "../helpers/auth.ts";
 import { openPersonalSkillFixture } from "../helpers/private-skill-fixture.ts";
 
@@ -64,7 +65,7 @@ async function publishedWorkflow(
   return { workflowId, versionId: (await publish.json() as { id: string }).id };
 }
 
-Deno.test("a skill's Used by lists the published workflow versions and agent versions that pin it, and only to someone who can see the skill", async () => {
+test("a skill's Used by lists the published workflow versions and agent versions that pin it, and only to someone who can see the skill", async () => {
   const f = await openPersonalSkillFixture();
   try {
     const created = await f.post(
@@ -198,7 +199,7 @@ Deno.test("a skill's Used by lists the published workflow versions and agent ver
   }
 });
 
-Deno.test("a Used by cursor belongs to its skill, and a row lists each pinned version once, oldest revision first", async () => {
+test("a Used by cursor belongs to its skill, and a row lists each pinned version once, oldest revision first", async () => {
   const f = await openPersonalSkillFixture();
   try {
     const make = async (slug: string) => {

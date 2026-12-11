@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import {
   EXECUTE_LABEL,
   withTicketFixture,
@@ -44,7 +45,7 @@ async function adminName(
   return row.rows[0]!.display_name;
 }
 
-Deno.test("issue 61: a request stopped before its run names who stopped it", () =>
+test("issue 61: a request stopped before its run names who stopped it", () =>
   withTicketFixture(async (fx) => {
     const sourceId = await fx.insertSource();
     fx.reader.setIssue({ number: 615, labels: [EXECUTE_LABEL] });
@@ -71,7 +72,7 @@ Deno.test("issue 61: a request stopped before its run names who stopped it", () 
     assertEquals(await viewOf(fx, request.id), canceled);
   }));
 
-Deno.test("issue 61: a request whose run was stopped names who stopped it", () =>
+test("issue 61: a request whose run was stopped names who stopped it", () =>
   withTicketFixture(async (fx) => {
     const sourceId = await fx.insertSource();
     fx.reader.setIssue({ number: 616, labels: [EXECUTE_LABEL] });

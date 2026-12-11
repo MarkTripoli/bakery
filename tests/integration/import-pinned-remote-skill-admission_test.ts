@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import { createSuperuser } from "../../apps/server/src/modules/auth/index.ts";
 import { rearmStaleSkillImports } from "../../apps/server/src/modules/catalog/import-persistence.ts";
 import { withPgTransaction } from "../../apps/server/src/platform/database.ts";
@@ -9,7 +10,7 @@ import {
   sessionCookie,
 } from "../helpers/auth.ts";
 
-Deno.test("Admin API admits one PostgreSQL-backed pinned import Run", async () => {
+test("Admin API admits one PostgreSQL-backed pinned import Run", async () => {
   const fixture = await openAuthFixture();
   const suffix = crypto.randomUUID();
   const email = `skill-import-${suffix}@example.test`;

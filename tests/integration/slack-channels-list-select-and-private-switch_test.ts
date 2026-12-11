@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import { call } from "../helpers/installation-settings.ts";
 import {
   changeConnection,
@@ -192,7 +193,7 @@ async function selectNow(
   assertEquals(response.status, 200, await response.clone().text());
 }
 
-Deno.test("discovering a Slack connection lists its channels in keyset pages with their facts", async () => {
+test("discovering a Slack connection lists its channels in keyset pages with their facts", async () => {
   const slack = fakeSlack();
   slack.answers.channels = WORKSPACE_CHANNELS;
   const o = await open(slack);
@@ -233,7 +234,7 @@ Deno.test("discovering a Slack connection lists its channels in keyset pages wit
   }
 });
 
-Deno.test("an administrator ticks Slack channels under If-Match", async () => {
+test("an administrator ticks Slack channels under If-Match", async () => {
   const slack = fakeSlack();
   slack.answers.channels = WORKSPACE_CHANNELS;
   const o = await open(slack);
@@ -283,7 +284,7 @@ Deno.test("an administrator ticks Slack channels under If-Match", async () => {
   }
 });
 
-Deno.test("a private channel is refused until the private-channels switch is on, and the switch is audited", async () => {
+test("a private channel is refused until the private-channels switch is on, and the switch is audited", async () => {
   const slack = fakeSlack();
   slack.answers.channels = WORKSPACE_CHANNELS;
   const o = await open(slack);
@@ -365,7 +366,7 @@ Deno.test("a private channel is refused until the private-channels switch is on,
   }
 });
 
-Deno.test("an enabled Slack connection keeps its last channel, and a vanished channel stays ticked but unavailable", async () => {
+test("an enabled Slack connection keeps its last channel, and a vanished channel stays ticked but unavailable", async () => {
   const slack = fakeSlack();
   slack.answers.channels = WORKSPACE_CHANNELS;
   const o = await open(slack);
