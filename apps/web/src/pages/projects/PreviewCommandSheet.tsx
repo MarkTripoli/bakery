@@ -1,4 +1,3 @@
-import * as UI from "@bakery/ui";
 import type {
   RepositoryPreviewCommandResponse,
   RepositoryResponse,
@@ -17,21 +16,15 @@ export function PreviewCommandSheet(
 ) {
   const { translate } = useI18n();
   return (
-    <UI.Dialog
-      open
-      onOpenChange={(open) => !open && onClose()}
-      title={translate("projects.repository.preview.sheet" as never)}
-      variant="form"
-    >
-      <PreviewCommandForm
-        repository={repository}
-        saved={saved}
-        submitLabel={translate("projects.repository.preview.save" as never)}
-        onSaved={onClose}
-        onReset={onReset}
-        onCancel={onClose}
-        onReload={onReload}
-      />
-    </UI.Dialog>
+    <PreviewCommandForm
+      dialogTitle={translate("projects.repository.preview.sheet" as never)}
+      repository={repository}
+      saved={saved}
+      submitLabel={translate("projects.repository.preview.save" as never)}
+      onSaved={onClose}
+      onReset={onReset}
+      onCancel={onClose}
+      onReload={onReload}
+    />
   );
 }

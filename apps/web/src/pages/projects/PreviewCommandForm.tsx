@@ -30,6 +30,7 @@ export type PreviewCommandFormProps = Readonly<{
   onReload: () => Promise<RepositoryPreviewCommandResponse | undefined>;
   focusPort?: boolean;
   repositoryLabel?: string;
+  dialogTitle?: string;
 }>;
 
 export function PreviewCommandForm(
@@ -43,6 +44,7 @@ export function PreviewCommandForm(
     onReload,
     focusPort = false,
     repositoryLabel = repository.name,
+    dialogTitle,
   }: PreviewCommandFormProps,
 ) {
   const { translate } = useI18n();
@@ -122,8 +124,26 @@ export function PreviewCommandForm(
       )
     }`;
 
-  return (
+  const formId = `${id}-form`;
+  const submitButton = (
+    <UI.Button
+      variant="primary"
+      type="submit"
+      form={formId}
+      disabled={disabled}
+      loading={writes.pending}
+    >
+      {submitLabel}
+    </UI.Button>
+  );
+  const cancelButton = (
+    <UI.Button variant="secondary" disabled={disabled} onClick={onCancel}>
+      {translate("projects.repository.preview.cancel" as never)}
+    </UI.Button>
+  );
+  const form = (
     <form
+      id={formId}
       noValidate
       onSubmit={(event) => {
         event.preventDefault();
@@ -210,20 +230,33 @@ export function PreviewCommandForm(
             />
           </UI.Field>
         </UI.Disclosure>
-        <UI.Inline gap="compact" variant="stack">
-          <UI.Button
-            variant="primary"
-            type="submit"
-            disabled={disabled}
-            loading={writes.pending}
-          >
-            {submitLabel}
-          </UI.Button>
-          <UI.Button variant="secondary" disabled={disabled} onClick={onCancel}>
-            {translate("projects.repository.preview.cancel" as never)}
-          </UI.Button>
-        </UI.Inline>
+        {dialogTitle === undefined
+          ? (
+            <UI.Inline gap="compact" variant="stack">
+              {submitButton}
+              {cancelButton}
+            </UI.Inline>
+          )
+          : null}
       </UI.Stack>
     </form>
+  );
+  if (dialogTitle === undefined) return form;
+  return (
+    <UI.Dialog
+      open
+      onOpenChange={(open) => !open && !disabled && onCancel()}
+      state={disabled ? "submitting" : "open"}
+      title={dialogTitle}
+      variant="form"
+      footer={
+        <>
+          {cancelButton}
+          {submitButton}
+        </>
+      }
+    >
+      {form}
+    </UI.Dialog>
   );
 }
