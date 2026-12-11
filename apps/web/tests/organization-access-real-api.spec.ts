@@ -242,6 +242,16 @@ async function selectOrganization(page: Page, name: string): Promise<void> {
   await expect(page).toHaveURL("/tasks/new");
 }
 
+function appsFor(page: Page, name: string): Locator {
+  return page.getByRole("button", {
+    name: `Apps and repositories for ${name}`,
+  });
+}
+
+async function openScopedAccess(page: Page, name: string): Promise<void> {
+  await appsFor(page, name).click();
+}
+
 async function typeIntoFocusedSelect(
   select: Locator,
   text: string,
@@ -549,7 +559,7 @@ test.describe("organization access against the real API", () => {
         await test.step("1. an organization with only the admin shows the empty state", async () => {
           await adminPage.goto(ACCESS_PATH);
           await expect(adminPage.locator("main h1")).toHaveText(
-            "Members",
+            "People",
           );
           // No page-wide empty card any more (#534): the Members section lists
           // the one person in it, and the header's Invite member is the action.
@@ -586,10 +596,7 @@ test.describe("organization access against the real API", () => {
             const loading = probe.getByTestId("org-access-members-loading");
             await expect(loading).toBeVisible();
             await expect(probe.locator("main h1")).toHaveText(
-              "Members",
-            );
-            await expect(probe.getByTestId("org-access-members")).toHaveCount(
-              0,
+              "People",
             );
             await shot(probe, "01b-desktop-loading");
             await expectNoAxeViolations(probe);
@@ -617,7 +624,7 @@ test.describe("organization access against the real API", () => {
 
         await test.step("2. the admin invites a guest through the page", async () => {
           await adminPage.getByTestId("org-access-invite").click();
-          const form = adminPage.getByTestId("org-access-invite-form");
+          const form = adminPage.getByTestId("org-access-invite-dialog");
           await form.getByLabel("Email address").fill(guestEmail);
           await form.getByLabel("Organization role").selectOption("guest");
           const [response] = await Promise.all([
@@ -786,22 +793,20 @@ test.describe("organization access against the real API", () => {
         let appBindingId = "";
         let appBindingVersion: unknown = 1;
         await test.step("6. the admin binds a Repository Developer by keyboard", async () => {
-          const edit = adminPage.getByTestId(
-            `org-access-edit-${guestMembership.id}`,
-          );
-          await openAccess(adminPage, { until: edit });
-          await expect(edit).toBeVisible();
-          await edit.focus();
+          const apps = appsFor(adminPage, "Access Guest");
+          await openAccess(adminPage, { until: apps });
+          await expect(apps).toBeVisible();
+          await apps.focus();
           await adminPage.keyboard.press("Enter");
-          const dialog = adminPage.getByTestId("org-access-edit-dialog");
+          const dialog = adminPage.getByTestId("org-access-scoped-dialog");
           await expect(dialog).toBeVisible();
           await typeIntoFocusedSelect(
-            dialog.getByLabel("Role on the scope"),
+            dialog.getByRole("combobox", { name: "Role", exact: true }),
             "Developer",
             "developer",
           );
           await typeIntoFocusedSelect(
-            dialog.getByLabel("Kind of scope"),
+            dialog.getByLabel("Give access to"),
             "Repository",
             "repository",
           );
@@ -931,11 +936,13 @@ test.describe("organization access against the real API", () => {
 
         await test.step("8. an application Viewer binding widens reads only; Escape closes the dialog", async () => {
           await openAccess(adminPage);
-          await adminPage.getByTestId(`org-access-edit-${guestMembership.id}`)
-            .click();
-          const dialog = adminPage.getByTestId("org-access-edit-dialog");
-          await dialog.getByLabel("Role on the scope").selectOption("viewer");
-          await dialog.getByLabel("Kind of scope").selectOption("application");
+          await openScopedAccess(adminPage, "Access Guest");
+          const dialog = adminPage.getByTestId("org-access-scoped-dialog");
+          await dialog.getByRole("combobox", { name: "Role", exact: true })
+            .selectOption(
+              "viewer",
+            );
+          await dialog.getByLabel("Give access to").selectOption("application");
           await dialog.getByLabel("Application or repository").selectOption(
             app2,
           );
@@ -972,15 +979,14 @@ test.describe("organization access against the real API", () => {
             "viewer binding cannot write task two",
           );
           await adminPage.keyboard.press("Escape");
-          await expect(adminPage.getByTestId("org-access-edit-dialog"))
+          await expect(adminPage.getByTestId("org-access-scoped-dialog"))
             .not.toBeVisible();
           await expect(adminPage.locator("dialog:modal")).toHaveCount(0);
         });
 
         await test.step("9. removing the repository binding in the edit dialog revokes access on the next request", async () => {
-          await adminPage.getByTestId(`org-access-edit-${guestMembership.id}`)
-            .click();
-          const dialog = adminPage.getByTestId("org-access-edit-dialog");
+          await openScopedAccess(adminPage, "Access Guest");
+          const dialog = adminPage.getByTestId("org-access-scoped-dialog");
           const row = dialog.getByTestId(
             `org-access-edit-binding-${repoBindingId}`,
           );
@@ -1009,9 +1015,8 @@ test.describe("organization access against the real API", () => {
         });
 
         await test.step("10. a stale removal shows the real server refusal in the dialog", async () => {
-          await adminPage.getByTestId(`org-access-edit-${guestMembership.id}`)
-            .click();
-          const dialog = adminPage.getByTestId("org-access-edit-dialog");
+          await openScopedAccess(adminPage, "Access Guest");
+          const dialog = adminPage.getByTestId("org-access-scoped-dialog");
           const row = dialog.getByTestId(
             `org-access-edit-binding-${appBindingId}`,
           );
@@ -1044,56 +1049,39 @@ test.describe("organization access against the real API", () => {
           );
         });
 
-        await test.step("11. the last admin cannot be demoted or removed; the refusal is perceivable in the open dialog", async () => {
+        await test.step("11. the last admin cannot be demoted or removed; the refusal is perceivable on the page", async () => {
           const own = (await memberships()).find((item) =>
             item.principalId === adminPrincipalId
           )!;
           expect(own.role).toBe("admin");
           await openAccess(adminPage);
-          await adminPage.getByTestId(`org-access-edit-${own.id}`).click();
-          const dialog = adminPage.getByTestId("org-access-edit-dialog");
-          await expect(dialog).toBeVisible();
-          // A notice from an earlier row action must not follow into a new dialog.
-          await expect(dialog.getByTestId("org-access-notice")).toHaveCount(0);
-          await dialog.getByLabel("Organization role").selectOption("viewer");
+          const role = adminPage.getByTestId(`org-access-role-${own.id}`);
+          await role.selectOption("viewer");
           const [demote] = await Promise.all([
             adminPage.waitForResponse((r) =>
               r.url().endsWith(`/memberships/${own.id}`) &&
               r.request().method() === "PATCH"
             ),
-            dialog.getByTestId("org-access-role-save").click(),
+            adminPage.getByTestId("org-access-confirm-action").click(),
           ]);
           expect(demote.status(), await demote.text()).toBe(409);
           expect(((await demote.json()) as { code: string }).code).toBe(
             "STATE_CONFLICT",
           );
-          await expectPerceivable(
-            dialog.getByText(
-              "is the only admin. Make someone else an admin first.",
-            ),
+          const notice = adminPage.getByTestId("org-access-notice");
+          await expectPerceivable(notice);
+          await expect(notice).toContainText(
+            "is the only admin. Make someone else an admin first.",
           );
-          await shot(adminPage, "11-desktop-refusal-in-dialog");
-
-          await dialog.getByTestId("org-access-member-remove").click();
-          const [removal] = await Promise.all([
-            adminPage.waitForResponse((r) =>
-              r.url().endsWith(`/memberships/${own.id}`) &&
-              r.request().method() === "DELETE"
-            ),
-            adminPage.getByTestId("org-access-confirm-action").click(),
-          ]);
-          expect(removal.status(), await removal.text()).toBe(409);
-          await expect(dialog).toBeVisible();
-          await expectPerceivable(adminPage.getByTestId("org-access-notice"));
-          await expect(dialog.getByTestId("org-access-notice")).toContainText(
-            "without an admin",
-          );
-
-          await adminPage.keyboard.press("Escape");
-          await expect(adminPage.locator("dialog:modal")).toHaveCount(0);
+          await expect(role).toHaveValue("admin");
+          await shot(adminPage, "11-desktop-refusal");
+          await expect(
+            adminPage.getByTestId(`org-access-member-remove-${own.id}`),
+          ).toBeDisabled();
           await openAccess(adminPage);
-          await expect(adminPage.getByTestId(`org-access-member-${own.id}`))
-            .toContainText("Organization · Admin");
+          await expect(
+            adminPage.getByTestId(`org-access-role-${own.id}`),
+          ).toHaveValue("admin");
           const after = (await memberships()).find((item) =>
             item.id === own.id
           )!;
@@ -1163,9 +1151,8 @@ test.describe("organization access against the real API", () => {
           await expect(adminPage.getByTestId("org-access-members"))
             .toBeVisible();
           await expectNoAxeViolations(adminPage);
-          await adminPage.getByTestId(`org-access-edit-${guestMembership.id}`)
-            .click();
-          await expect(adminPage.getByTestId("org-access-edit-dialog"))
+          await openScopedAccess(adminPage, "Access Guest");
+          await expect(adminPage.getByTestId("org-access-scoped-dialog"))
             .toBeVisible();
           await expectNoAxeViolations(adminPage);
           await adminPage.keyboard.press("Escape");

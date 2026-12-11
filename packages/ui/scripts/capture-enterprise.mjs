@@ -903,12 +903,6 @@ export function accessCapturePage(page, designCase) {
       return response;
     }
     await page.waitForSelector('[data-testid="org-access-members"]');
-    if (state === "members") {
-      await page.getByTestId("org-access-new-token-action").click();
-      await page.getByLabel("Token name").fill("deploy");
-      await page.getByTestId("org-access-token-create").click();
-      await page.waitForSelector('[data-testid="org-access-new-token"]');
-    }
     return response;
   };
   clipPhoneScreenshotToFrame(page, designCase);

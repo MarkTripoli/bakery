@@ -33,14 +33,6 @@
   color: var(--ink-secondary);
   font: var(--text-body);
 }
-.ui-access-settings__summary {
-  position: absolute;
-  visibility: hidden;
-  inline-size: 0;
-  block-size: 0;
-  margin: 0;
-  overflow: hidden;
-}
 .ui-access-settings__actions {
   display: flex;
   flex-wrap: wrap;
@@ -233,13 +225,6 @@
   .ui-access-settings__aside {
     display: flex;
     inline-size: 100%;
-  }
-  .ui-access-settings__summary {
-    position: static;
-    visibility: visible;
-    inline-size: auto;
-    block-size: auto;
-    overflow: visible;
   }
   .ui-access-settings__header {
     flex-direction: column;

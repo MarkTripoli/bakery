@@ -356,6 +356,11 @@ input:not([type="hidden"], [type="radio"], [type="checkbox"]) {
   inline-size: var(--size-checkbox);
   margin: var(--space-0);
 }
+.ui-checkbox > span:only-of-type {
+  flex: 1 1 0%;
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
 .ui-switch input {
   appearance: none;
   background: transparent;
@@ -1259,8 +1264,7 @@ input.ui-password-input__field {
   padding-inline: var(--space-2);
   text-decoration: none;
 }
-/* Text-only destructive action, such as the phone "Cancel plan". */
-.ui-button--destructive-quiet {
+.ui-button.ui-button--destructive-quiet {
   background: transparent;
   border: var(--border-none);
   color: var(--status-red);
