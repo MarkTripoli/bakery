@@ -2622,10 +2622,7 @@
   white-space: pre;
 }
 .ui-notification-row__when {
-  flex: 0 1 auto;
-  min-inline-size: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  flex: none;
 }
 .ui-notification-row__destination {
   color: var(--ink-secondary);
@@ -2771,6 +2768,12 @@
     grid-template-columns:
       var(--size-avatar-small)
       minmax(0, 1fr);
+  }
+  .ui-notification-row__when {
+    flex: 0 1 auto;
+    min-inline-size: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
   .ui-notification-row__time {
     grid-column: 3;
