@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import * as UI from "@bakery/ui";
 import { formatDate } from "@bakery/i18n";
 import { RouterLink } from "../app/router-link.tsx";
@@ -76,7 +77,7 @@ export function InstallationAlertsScreen(
     <UI.Button
       onClick={() => props.onTab("channels")}
       type="button"
-      variant="primary"
+      variant="secondary"
     >
       {translate(`${A}channels.add`)}
     </UI.Button>
@@ -86,8 +87,13 @@ export function InstallationAlertsScreen(
   const header = (
     <>
       <UI.PageHeader
+        actions={props.state === "ready" && props.tab === "channels"
+          ? addChannel
+          : undefined}
         description={translate("installation.monitoring.description")}
         flush
+        heroActions
+        ruled={false}
         title={translate("installation.monitoring.title")}
         variant="list"
       />
@@ -241,12 +247,12 @@ export function InstallationAlertsScreen(
           {translate(`${A}channels.column.action`)}
         </UI.VisuallyHidden>
       ),
-      width: "100px",
+      width: "104px",
       cell: (channel) => (
         <UI.Button
           onClick={() => props.onOpenChannel(channel)}
           type="button"
-          variant={channel.state === "failing" ? "primary" : "secondary"}
+          variant="secondary"
         >
           {translate(
             channel.state === "failing"
@@ -368,6 +374,23 @@ export function InstallationAlertsScreen(
     },
   ];
 
+  const phoneRows = (
+    label: string,
+    rows: readonly {
+      readonly key: string;
+      readonly attributes: Record<`data-${string}`, string>;
+      readonly node: ReactNode;
+    }[],
+  ) => (
+    <UI.Stack aria-label={label} gap="none" role="list">
+      {rows.map((row) => (
+        <div {...row.attributes} key={row.key} role="listitem">
+          {row.node}
+        </div>
+      ))}
+    </UI.Stack>
+  );
+
   return (
     <UI.SettingsContent data-page="installation-alerts" variant="wide">
       {header}
@@ -388,41 +411,70 @@ export function InstallationAlertsScreen(
                 </UI.InlineNotice>
               )
               : null}
-            <UI.SettingsSection title={translate(`${A}title`)} variant="stack">
-              <UI.Text variant="muted">{translate(`${A}intro`)}</UI.Text>
-              <UI.DataTable
-                caption={translate(`${A}title`)}
-                captionHidden
-                columns={ruleColumns}
-                getRowAttributes={(rule) => ({ "data-alert-rule": rule.rule })}
-                getRowKey={(rule) => rule.rule}
-                rows={[...props.rules]}
-                variant="ruled"
-              />
-            </UI.SettingsSection>
+            <UI.Panel>
+              <UI.PanelHead title={translate(`${A}title`)} />
+              <UI.Stack gap="standard">
+                <UI.Text variant="muted">{translate(`${A}intro`)}</UI.Text>
+                <UI.DataTable
+                  caption={translate(`${A}title`)}
+                  captionHidden
+                  columns={ruleColumns}
+                  getRowAttributes={(rule) => ({
+                    "data-alert-rule": rule.rule,
+                  })}
+                  getRowKey={(rule) => rule.rule}
+                  rows={[...props.rules]}
+                  variant="ruled"
+                />
+              </UI.Stack>
+            </UI.Panel>
           </>
         )
         : null}
       {props.tab === "channels"
         ? (
           <>
-            <UI.SettingsSection
-              title={translate(`${A}channels.title`)}
-              variant="stack"
-            >
-              <UI.DataTable
-                caption={translate(`${A}channels.title`)}
-                captionHidden
-                columns={channelColumns}
-                emptyMessage={translate(`${A}channels.empty`)}
-                getRowAttributes={(channel) => ({ "data-channel": channel.id })}
-                getRowKey={(channel) => channel.id}
-                rows={[...props.channels]}
-                state={props.channels.length === 0 ? "empty" : "ready"}
-                variant="ruled"
+            <UI.Panel padding="flush">
+              <UI.PanelHead
+                divided
+                title={translate(`${A}channels.title`)}
               />
-              <UI.Inline gap="standard">{addChannel}</UI.Inline>
-            </UI.SettingsSection>
+              {phone && props.channels.length > 0
+                ? phoneRows(
+                  translate(`${A}channels.title`),
+                  props.channels.map((channel) => ({
+                    key: channel.id,
+                    attributes: { "data-channel": channel.id },
+                    node: (
+                      <UI.StackedRow
+                        linked
+                        status={channelColumns[2].cell(channel)}
+                        title={channelColumns[0].cell(channel)}
+                      >
+                        <UI.Text variant="caption">
+                          {channelColumns[1].cell(channel)}
+                        </UI.Text>
+                      </UI.StackedRow>
+                    ),
+                  })),
+                )
+                : (
+                  <UI.DataTable
+                    caption={translate(`${A}channels.title`)}
+                    captionHidden
+                    columns={channelColumns}
+                    emptyMessage={translate(`${A}channels.empty`)}
+                    getRowAttributes={(channel) => ({
+                      "data-channel": channel.id,
+                    })}
+                    getRowKey={(channel) => channel.id}
+                    inset="edge"
+                    rows={[...props.channels]}
+                    state={props.channels.length === 0 ? "empty" : "ready"}
+                    variant="ruled"
+                  />
+                )}
+            </UI.Panel>
           </>
         )
         : null}
@@ -431,28 +483,53 @@ export function InstallationAlertsScreen(
           <>
             {props.firing.length > 0
               ? (
-                <UI.SettingsSection
-                  title={translate(`${A}happening.title`)}
-                  variant="stack"
-                >
-                  <UI.DataTable
-                    caption={translate(`${A}happening.title`)}
-                    captionHidden
-                    columns={firingColumns}
-                    getRowAttributes={(row) => ({
-                      "data-firing": `${row.rule}:${row.subject}`,
-                    })}
-                    getRowKey={(row) => `${row.rule}:${row.subject}`}
-                    rows={[...props.firing]}
-                    variant="ruled"
+                <UI.Panel padding="flush">
+                  <UI.PanelHead
+                    divided
+                    title={translate(`${A}happening.title`)}
                   />
-                </UI.SettingsSection>
+                  {phone
+                    ? phoneRows(
+                      translate(`${A}happening.title`),
+                      props.firing.map((row) => ({
+                        key: `${row.rule}:${row.subject}`,
+                        attributes: {
+                          "data-firing": `${row.rule}:${row.subject}`,
+                        },
+                        node: (
+                          <UI.StackedRow
+                            status={firingColumns[2].cell(row)}
+                            title={nameOf(row.rule)}
+                          >
+                            <UI.Text variant="muted">{row.text}</UI.Text>
+                            {firingColumns[1].cell(row)}
+                          </UI.StackedRow>
+                        ),
+                      })),
+                    )
+                    : (
+                      <UI.DataTable
+                        caption={translate(`${A}happening.title`)}
+                        captionHidden
+                        columns={firingColumns}
+                        getRowAttributes={(row) => ({
+                          "data-firing": `${row.rule}:${row.subject}`,
+                        })}
+                        getRowKey={(row) => `${row.rule}:${row.subject}`}
+                        inset="edge"
+                        rows={[...props.firing]}
+                        rowSize="auto"
+                        variant="ruled"
+                      />
+                    )}
+                </UI.Panel>
               )
               : null}
-            <UI.SettingsSection
-              title={translate(`${A}recent.title`)}
-              variant="stack"
-            >
+            <UI.Panel padding="flush">
+              <UI.PanelHead
+                divided
+                title={translate(`${A}recent.title`)}
+              />
               {props.historyState === "loading"
                 ? (
                   <LoadingArea>
@@ -481,17 +558,39 @@ export function InstallationAlertsScreen(
                 )
                 : (
                   <>
-                    <UI.DataTable
-                      caption={translate(`${A}recent.title`)}
-                      captionHidden
-                      columns={eventColumns}
-                      emptyMessage={translate(`${A}recent.empty`)}
-                      getRowAttributes={(event) => ({ "data-event": event.id })}
-                      getRowKey={(event) => event.id}
-                      rows={[...props.events]}
-                      state={props.events.length === 0 ? "empty" : "ready"}
-                      variant="ruled"
-                    />
+                    {phone && props.events.length > 0
+                      ? phoneRows(
+                        translate(`${A}recent.title`),
+                        props.events.map((event) => ({
+                          key: event.id,
+                          attributes: { "data-event": event.id },
+                          node: (
+                            <UI.StackedRow title={nameOf(event.rule)}>
+                              <UI.Text variant="muted">{event.text}</UI.Text>
+                              {eventColumns[0].cell(event)}
+                              {eventColumns[2].cell(event)}
+                              {eventColumns[3].cell(event)}
+                            </UI.StackedRow>
+                          ),
+                        })),
+                      )
+                      : (
+                        <UI.DataTable
+                          caption={translate(`${A}recent.title`)}
+                          captionHidden
+                          columns={eventColumns}
+                          emptyMessage={translate(`${A}recent.empty`)}
+                          getRowAttributes={(event) => ({
+                            "data-event": event.id,
+                          })}
+                          getRowKey={(event) => event.id}
+                          inset="edge"
+                          rows={[...props.events]}
+                          rowSize="auto"
+                          state={props.events.length === 0 ? "empty" : "ready"}
+                          variant="ruled"
+                        />
+                      )}
                     {props.hasMore
                       ? (
                         <UI.Inline gap="standard">
@@ -508,7 +607,7 @@ export function InstallationAlertsScreen(
                       : null}
                   </>
                 )}
-            </UI.SettingsSection>
+            </UI.Panel>
           </>
         )
         : null}

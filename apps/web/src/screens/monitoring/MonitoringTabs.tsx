@@ -29,7 +29,7 @@ export function MonitoringTabs(
       {happening > 0
         ? (
           <UI.InlineNotice
-            action={
+            action={selected === "history" ? undefined : (
               <UI.Button
                 onClick={() => onSelect("history")}
                 type="button"
@@ -37,7 +37,7 @@ export function MonitoringTabs(
               >
                 {translate(`${A}tabs.seeHistory`)}
               </UI.Button>
-            }
+            )}
             tone="error"
           >
             {translate(`${A}tabs.happeningNow`, { count: happening })}

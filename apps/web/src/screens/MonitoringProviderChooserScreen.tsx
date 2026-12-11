@@ -22,6 +22,10 @@ export function MonitoringProviderChooserScreen(
   props: MonitoringProviderChooserScreenProps,
 ) {
   const { translate } = useI18n();
+  const ordered = [
+    ...props.providers.filter((entry) => UI.providerHasMark(entry.key)),
+    ...props.providers.filter((entry) => !UI.providerHasMark(entry.key)),
+  ];
   return (
     <UI.SettingsContent data-page="installation-monitoring-chooser">
       <UI.PageHeader
@@ -54,56 +58,47 @@ export function MonitoringProviderChooserScreen(
         : null}
       {props.state === "ready"
         ? (
-          <UI.Stack
-            aria-label={translate("installation.monitoring.add")}
-            gap="none"
-            role="list"
-          >
-            {/* Vendors with a mark first, the lettered tiles after, each in the server's order. */}
-            {[
-              ...props.providers.filter((entry) =>
-                UI.providerHasMark(entry.key)
-              ),
-              ...props.providers.filter((entry) =>
-                !UI.providerHasMark(entry.key)
-              ),
-            ].map((provider) => (
-              <div
-                data-provider={provider.key}
-                key={provider.key}
-                role="listitem"
-              >
-                <UI.Link
-                  href={`/installation/monitoring/new?provider=${
-                    encodeURIComponent(provider.key)
-                  }`}
-                  onClick={(event) => {
-                    event.preventDefault();
-                    props.onChoose(provider.key);
-                  }}
-                  variant="quiet"
+          <UI.Panel padding="flush">
+            <UI.Stack
+              aria-label={translate("installation.monitoring.add")}
+              gap="none"
+              role="list"
+            >
+              {ordered.map((provider) => (
+                <div
+                  data-provider={provider.key}
+                  key={provider.key}
+                  role="listitem"
                 >
-                  <UI.ProviderMark
-                    name={provider.name}
-                    provider={provider.key}
-                    size="header"
+                  <UI.SettingsIndexRow
+                    description={provider.description}
+                    href={`/installation/monitoring/new?provider=${
+                      encodeURIComponent(provider.key)
+                    }`}
+                    icon={
+                      <UI.ProviderMark
+                        name={provider.name}
+                        provider={provider.key}
+                        size="header"
+                      />
+                    }
+                    onClick={(event) => {
+                      event.preventDefault();
+                      props.onChoose(provider.key);
+                    }}
+                    title={provider.name}
                   />
-                  <UI.Stack gap="none">
-                    <UI.Text>{provider.name}</UI.Text>
-                    <UI.Text variant="muted">{provider.description}</UI.Text>
-                  </UI.Stack>
-                  <UI.IconGlyph name="chevron-right" size="small" />
-                </UI.Link>
-              </div>
-            ))}
-          </UI.Stack>
+                </div>
+              ))}
+            </UI.Stack>
+          </UI.Panel>
         )
         : null}
       <UI.Text variant="muted">
         {translate("installation.monitoring.chooser.note")}
       </UI.Text>
-      <UI.Inline gap="standard" variant="end">
-        <UI.Button onClick={props.onCancel} type="button" variant="secondary">
+      <UI.Inline gap="compact">
+        <UI.Button onClick={props.onCancel} type="button" variant="quiet">
           {translate("installation.monitoring.form.cancel")}
         </UI.Button>
       </UI.Inline>

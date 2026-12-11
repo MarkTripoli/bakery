@@ -171,21 +171,27 @@ export async function mockAuthenticatedSession(page: Page): Promise<void> {
   // route, which wins because the latest route matches first.
   await page.route(
     "**/v1/integration-client-credentials/*",
-    (route) =>
-      route.fulfill({
+    (route) => {
+      const provider = new URL(route.request().url()).pathname.split("/")
+        .at(-1) ?? "linear";
+      const callbackName = provider === "slack"
+        ? "install-callback"
+        : "callback";
+      return route.fulfill({
         status: 200,
         contentType: "application/json",
         body: JSON.stringify({
-          provider: "linear",
+          provider,
           configured: false,
           clientId: null,
           clientSecretSavedAt: null,
           signingSecretSavedAt: null,
           callbackUrl:
-            "https://bakery.example/v1/integration-auth/linear/callback",
+            `https://bakery.example/v1/integration-auth/${provider}/${callbackName}`,
           version: 0,
         }),
-      }),
+      });
+    },
   );
   await page.route("**/v1/me", (route) =>
     route.fulfill({

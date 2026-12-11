@@ -149,10 +149,8 @@ export function AlertChannelScreen(props: AlertChannelScreenProps) {
   const words = editing === null ? null : CHANNEL_STATE_WORDS[editing.state];
   const missing = draft.name.trim() === "" || draft.address.trim() === "";
   const secretPanel = props.issued === null ? null : (
-    <UI.SettingsSection
-      title={translate(`${A}channel.secretHeading`)}
-      variant="stack"
-    >
+    <UI.Panel>
+      <UI.PanelHead title={translate(`${A}channel.secretHeading`)} />
       <UI.Text>{translate(`${A}channel.secretLine`)}</UI.Text>
       <UI.DataText>{props.issued.secret}</UI.DataText>
       <UI.Text variant="muted">{translate(`${A}channel.secretOnce`)}</UI.Text>
@@ -168,7 +166,7 @@ export function AlertChannelScreen(props: AlertChannelScreenProps) {
           {translate(`${A}channel.secretDone`)}
         </UI.Button>
       </UI.Inline>
-    </UI.SettingsSection>
+    </UI.Panel>
   );
 
   if (props.issued?.created === true) {
@@ -181,10 +179,8 @@ export function AlertChannelScreen(props: AlertChannelScreenProps) {
   }
 
   const testSection = editing === null ? null : (
-    <UI.SettingsSection
-      title={translate(`${A}channel.test.heading`)}
-      variant="stack"
-    >
+    <UI.Panel>
+      <UI.PanelHead title={translate(`${A}channel.test.heading`)} />
       <UI.Text variant="muted">{translate(`${A}channel.test.line`)}</UI.Text>
       <UI.Inline gap="standard">
         <UI.Button
@@ -214,14 +210,12 @@ export function AlertChannelScreen(props: AlertChannelScreenProps) {
           words={CHANNEL_TEST_WORDS}
         />
       </div>
-    </UI.SettingsSection>
+    </UI.Panel>
   );
 
   const fields = (
-    <UI.SettingsSection
-      title={translate(`${A}channel.connection`)}
-      variant="stack"
-    >
+    <UI.Panel>
+      <UI.PanelHead title={translate(`${A}channel.connection`)} />
       <UI.Field
         error={issues?.name}
         hint={translate(`${A}channel.nameHelp`)}
@@ -254,17 +248,10 @@ export function AlertChannelScreen(props: AlertChannelScreenProps) {
           value={draft.address}
         />
       </UI.Field>
-    </UI.SettingsSection>
+    </UI.Panel>
   );
   const actions = (
-    <UI.Inline data-form-actions gap="standard" variant="end">
-      <UI.Button
-        onClick={props.onCancel}
-        type="button"
-        variant="secondary"
-      >
-        {translate(`${A}channel.cancel`)}
-      </UI.Button>
+    <UI.Inline data-form-actions gap="compact">
       <UI.Button
         disabled={missing || (editing !== null && !props.dirty)}
         loading={props.saving}
@@ -275,13 +262,18 @@ export function AlertChannelScreen(props: AlertChannelScreenProps) {
           editing === null ? `${A}channel.save` : `${A}channel.saveEdit`,
         )}
       </UI.Button>
+      <UI.Button
+        onClick={props.onCancel}
+        type="button"
+        variant="quiet"
+      >
+        {translate(`${A}channel.cancel`)}
+      </UI.Button>
     </UI.Inline>
   );
   const removeSection = editing === null ? null : (
-    <UI.SettingsSection
-      title={translate(`${A}channel.removeHeading`)}
-      variant="stack"
-    >
+    <UI.Panel>
+      <UI.PanelHead title={translate(`${A}channel.removeHeading`)} />
       <UI.Text variant="muted">
         {translate(`${A}channel.removeBody`)}
       </UI.Text>
@@ -289,18 +281,16 @@ export function AlertChannelScreen(props: AlertChannelScreenProps) {
         <UI.Button
           onClick={() => props.onRemoveAsk(true)}
           type="button"
-          variant="destructive-outline"
+          variant="destructive-quiet"
         >
           {translate(`${A}channel.remove`)}
         </UI.Button>
       </UI.Inline>
-    </UI.SettingsSection>
+    </UI.Panel>
   );
   const secretSection = editing === null ? null : (
-    <UI.SettingsSection
-      title={translate(`${A}channel.secretHeading`)}
-      variant="stack"
-    >
+    <UI.Panel>
+      <UI.PanelHead title={translate(`${A}channel.secretHeading`)} />
       <UI.Text variant="muted">
         {translate(`${A}channel.secretLine`)}
       </UI.Text>
@@ -320,13 +310,11 @@ export function AlertChannelScreen(props: AlertChannelScreenProps) {
           {translate(`${A}channel.secretNew`)}
         </UI.Button>
       </UI.Inline>
-    </UI.SettingsSection>
+    </UI.Panel>
   );
   const statusSection = editing === null ? null : (
-    <UI.SettingsSection
-      title={translate(`${A}channel.status.sectionHeading`)}
-      variant="stack"
-    >
+    <UI.Panel>
+      <UI.PanelHead title={translate(`${A}channel.status.sectionHeading`)} />
       <UI.DescriptionList>
         <UI.DescriptionItem
           description={editing.lastAnswerAt === null
@@ -339,7 +327,7 @@ export function AlertChannelScreen(props: AlertChannelScreenProps) {
           title={translate(`${A}channel.status.heading`)}
         />
       </UI.DescriptionList>
-    </UI.SettingsSection>
+    </UI.Panel>
   );
   return (
     <UI.SettingsContent data-page="installation-alert-channel">
@@ -418,7 +406,6 @@ export function AlertChannelScreen(props: AlertChannelScreenProps) {
                   <UI.Stack gap="spacious">
                     {fields}
                     {actions}
-                    <UI.Divider />
                     {removeSection}
                   </UI.Stack>
                 ),

@@ -170,46 +170,48 @@ export function ProviderCredentialsSection(
     hide: translate("settings.storage.hide"),
   };
   return (
-    <section
+    <UI.Panel
       aria-labelledby={`${ids.clientId}-heading`}
       data-testid={`${provider}-credentials`}
       id={provider}
     >
       <UI.Stack gap="standard">
-        <UI.Heading id={`${ids.clientId}-heading`} level="section">
-          <UI.ProviderMark
-            name={translate(`integrations.${provider}.name` as MessageKey)}
-            provider={provider}
-            size="header"
-          />
-          {translate(`integrations.${provider}.name` as MessageKey)}
-        </UI.Heading>
+        <UI.PanelHead
+          headingProps={{ id: `${ids.clientId}-heading` }}
+          title={
+            <UI.Inline gap="compact">
+              <UI.ProviderMark
+                name={translate(`integrations.${provider}.name` as MessageKey)}
+                provider={provider}
+                size="header"
+              />
+              {translate(`integrations.${provider}.name` as MessageKey)}
+            </UI.Inline>
+          }
+        />
         {connectAvailable === false
-          ? (
-            <UI.Text variant="muted">
-              {translate(`integrations.${provider}.soon` as MessageKey)}
-            </UI.Text>
-          )
+          ? <UI.Text variant="muted">{translate(key("soon"))}</UI.Text>
           : null}
         {view === "loading"
           ? (
             <LoadingArea>
-              <UI.AlertBanner aria-busy="true" tone="information">
-                {translate(key("loading"))}
-              </UI.AlertBanner>
+              <UI.Stack aria-busy="true" gap="compact">
+                <UI.Skeleton shape="row" />
+                <UI.Skeleton shape="row" />
+              </UI.Stack>
             </LoadingArea>
           )
           : null}
         {view === "forbidden"
           ? (
-            <UI.AlertBanner tone="information">
+            <UI.InlineNotice tone="information">
               {translate("settings.integrations.forbidden")}
-            </UI.AlertBanner>
+            </UI.InlineNotice>
           )
           : null}
         {view === "error"
           ? (
-            <UI.AlertBanner
+            <UI.InlineNotice
               action={
                 <UI.Button onClick={onReload} type="button">
                   {translate("settings.integrations.retry")}
@@ -218,7 +220,7 @@ export function ProviderCredentialsSection(
               tone="error"
             >
               {translate(key("loadError"))}
-            </UI.AlertBanner>
+            </UI.InlineNotice>
           )
           : null}
         {view === "ready" && saved
@@ -255,9 +257,13 @@ export function ProviderCredentialsSection(
                 )
                 : (
                   <>
-                    <UI.Text variant="muted">
-                      {translate(key("notSet"))}
-                    </UI.Text>
+                    {connectAvailable === false
+                      ? null
+                      : (
+                        <UI.Text variant="muted">
+                          {translate(key("notSet"))}
+                        </UI.Text>
+                      )}
                     {guideUrl
                       ? (
                         <UI.Text>
@@ -271,7 +277,7 @@ export function ProviderCredentialsSection(
                 )}
               {status === "failed"
                 ? (
-                  <UI.AlertBanner tone="error">
+                  <UI.InlineNotice tone="error">
                     {translate(
                       key(
                         failure.signingSecretSent
@@ -279,14 +285,14 @@ export function ProviderCredentialsSection(
                           : "saveFailed",
                       ),
                     )}
-                  </UI.AlertBanner>
+                  </UI.InlineNotice>
                 )
                 : null}
               {status === "stale"
                 ? (
-                  <UI.AlertBanner tone="warning">
+                  <UI.InlineNotice tone="warning">
                     {translate(key("stale"))}
-                  </UI.AlertBanner>
+                  </UI.InlineNotice>
                 )
                 : null}
               {showForm
@@ -423,6 +429,7 @@ export function ProviderCredentialsSection(
                           disabled={saving}
                           loading={saving}
                           type="submit"
+                          variant="secondary"
                         >
                           {translate("settings.integrations.credentials.save")}
                         </UI.Button>
@@ -436,7 +443,7 @@ export function ProviderCredentialsSection(
                                 onCancel();
                               }}
                               type="button"
-                              variant="secondary"
+                              variant="quiet"
                             >
                               {translate(
                                 "settings.integrations.credentials.cancel",
@@ -463,6 +470,6 @@ export function ProviderCredentialsSection(
           )
           : null}
       </UI.Stack>
-    </section>
+    </UI.Panel>
   );
 }

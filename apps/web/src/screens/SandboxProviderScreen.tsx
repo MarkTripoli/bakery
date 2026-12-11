@@ -173,56 +173,32 @@ export function SandboxProviderScreen(props: SandboxProviderScreenProps) {
     props.onChange({ ...draft, [field]: value });
   const words = editing === null ? null : SANDBOX_STATUS_WORDS[editing.status];
 
-  const fields = (
-    <UI.SettingsSection
-      title={translate(`${S}form.heading`)}
-      variant="stack"
-    >
-      {editing === null
-        ? (
-          <UI.Combobox
-            error={issues.provider}
-            id="sandbox-provider"
-            label={translate(`${S}form.provider`)}
-            onChange={(event) => set("provider", event.target.value)}
-            options={[
-              { value: "", label: translate(`${S}form.providerPick`) },
-              ...props.choices.map((entry) => ({
-                value: entry.slug,
-                label: entry.name,
-              })),
-            ]}
-            required
-            value={draft.provider}
-            width="short"
-          />
-        )
-        : null}
-      {showKey
-        ? (
-          <UI.Field
-            error={issues.apiKey}
-            hint={keySaved
-              ? translate(`${S}form.apiKeySaved`)
-              : translate(`${S}form.apiKeyHelp`)}
-            htmlFor="sandbox-api-key"
-            label={translate(`${S}form.apiKey`)}
-          >
-            <UI.PasswordInput
-              autoComplete="new-password"
-              id="sandbox-api-key"
-              invalid={issues.apiKey !== undefined}
-              name="apiKey"
-              onChange={(value) => set("apiKey", value)}
-              revealLabels={{
-                hide: translate(`${S}form.hide`),
-                show: translate(`${S}form.show`),
-              }}
-              value={draft.apiKey}
-            />
-          </UI.Field>
-        )
-        : null}
+  const providerSection = editing === null
+    ? (
+      <UI.Panel>
+        <UI.PanelHead title={translate(`${S}form.heading`)} />
+        <UI.Combobox
+          error={issues.provider}
+          id="sandbox-provider"
+          label={translate(`${S}form.provider`)}
+          onChange={(event) => set("provider", event.target.value)}
+          options={[
+            { value: "", label: translate(`${S}form.providerPick`) },
+            ...props.choices.map((entry) => ({
+              value: entry.slug,
+              label: entry.name,
+            })),
+          ]}
+          required
+          value={draft.provider}
+          width="short"
+        />
+      </UI.Panel>
+    )
+    : null;
+  const limitsSection = (
+    <UI.Panel>
+      <UI.PanelHead title={translate(`${S}form.limits`)} />
       <UI.Field
         error={issues.region}
         hint={translate(`${S}form.regionHelp`)}
@@ -281,13 +257,10 @@ export function SandboxProviderScreen(props: SandboxProviderScreenProps) {
           value={draft.spendCapUsd}
         />
       </UI.Field>
-    </UI.SettingsSection>
+    </UI.Panel>
   );
   const actions = (
-    <UI.Inline data-form-actions gap="standard" variant="end">
-      <UI.Button onClick={props.onCancel} type="button" variant="secondary">
-        {translate(`${S}form.cancel`)}
-      </UI.Button>
+    <UI.Inline data-form-actions gap="compact">
       <UI.Button
         disabled={editing !== null && !props.dirty}
         loading={props.saving}
@@ -296,33 +269,73 @@ export function SandboxProviderScreen(props: SandboxProviderScreenProps) {
       >
         {translate(`${S}form.save`)}
       </UI.Button>
+      <UI.Button onClick={props.onCancel} type="button" variant="quiet">
+        {translate(`${S}form.cancel`)}
+      </UI.Button>
     </UI.Inline>
   );
-  const testSection = editing === null ? null : (
-    <UI.SettingsSection
-      title={translate(`${S}test.heading`)}
-      variant="stack"
-    >
-      <UI.Text variant="muted">{translate(`${S}test.line`)}</UI.Text>
-      <UI.Inline gap="standard">
-        <UI.Button
-          disabled={props.test?.state === "testing" || props.dirty}
-          loading={props.test?.state === "testing"}
-          onClick={props.onTest}
-          type="button"
-          variant="secondary"
-        >
-          {translate(`${S}test.button`)}
-        </UI.Button>
-      </UI.Inline>
-      {props.dirty
-        ? <UI.Text variant="muted">{translate(`${S}test.needsSave`)}</UI.Text>
-        : null}
-      <div aria-live="polite" role="status">
-        <TestLine test={props.test} />
-      </div>
-    </UI.SettingsSection>
-  );
+  const credentialsSection = showKey || editing !== null
+    ? (
+      <UI.Panel>
+        <UI.PanelHead
+          title={translate(
+            showKey ? `${S}form.credentials` : `${S}test.heading`,
+          )}
+        />
+        {showKey
+          ? (
+            <UI.Field
+              error={issues.apiKey}
+              hint={keySaved
+                ? translate(`${S}form.apiKeySaved`)
+                : translate(`${S}form.apiKeyHelp`)}
+              htmlFor="sandbox-api-key"
+              label={translate(`${S}form.apiKey`)}
+            >
+              <UI.PasswordInput
+                autoComplete="new-password"
+                id="sandbox-api-key"
+                invalid={issues.apiKey !== undefined}
+                name="apiKey"
+                onChange={(value) => set("apiKey", value)}
+                revealLabels={{
+                  hide: translate(`${S}form.hide`),
+                  show: translate(`${S}form.show`),
+                }}
+                value={draft.apiKey}
+              />
+            </UI.Field>
+          )
+          : null}
+        {editing === null ? null : (
+          <>
+            <UI.Text variant="muted">{translate(`${S}test.line`)}</UI.Text>
+            <UI.Inline gap="standard">
+              <UI.Button
+                disabled={props.test?.state === "testing" || props.dirty}
+                loading={props.test?.state === "testing"}
+                onClick={props.onTest}
+                type="button"
+                variant="secondary"
+              >
+                {translate(`${S}test.button`)}
+              </UI.Button>
+            </UI.Inline>
+            {props.dirty
+              ? (
+                <UI.Text variant="muted">
+                  {translate(`${S}test.needsSave`)}
+                </UI.Text>
+              )
+              : null}
+            <div aria-live="polite" role="status">
+              <TestLine test={props.test} />
+            </div>
+          </>
+        )}
+      </UI.Panel>
+    )
+    : null;
 
   return (
     <UI.SettingsContent data-page="installation-sandbox-provider">
@@ -358,10 +371,10 @@ export function SandboxProviderScreen(props: SandboxProviderScreenProps) {
         )
         : null}
       <UI.Stack gap="spacious">
-        {fields}
+        {providerSection}
+        {credentialsSection}
+        {limitsSection}
         {actions}
-        {testSection === null ? null : <UI.Divider />}
-        {testSection}
       </UI.Stack>
     </UI.SettingsContent>
   );

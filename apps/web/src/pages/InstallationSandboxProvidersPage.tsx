@@ -27,6 +27,11 @@ export function InstallationSandboxProvidersPage() {
     <InstallationSandboxProvidersScreen
       canAdd={addableChoices(choices, providers).length > 0}
       onAdd={() => void navigate({ to: "/installation/sandbox-providers/new" })}
+      onOpen={(provider) =>
+        void navigate({
+          to: "/installation/sandbox-providers/$providerId",
+          params: { providerId: provider.id },
+        })}
       onRetry={() => void read.refetch()}
       providers={providers}
       state={state}

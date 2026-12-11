@@ -202,7 +202,11 @@ test("a provider whose connect is off has its reason and label in every locale",
     if (module.connectAvailable !== false) continue;
     const slug = module.manifest.slug;
     for (
-      const key of [`integrations.${slug}.soon`, `integrations.${slug}.connect`]
+      const key of [
+        `integrations.${slug}.soon`,
+        `integrations.${slug}.connect`,
+        `integrations.${slug}.credentials.soon`,
+      ]
     ) {
       assert(
         key in englishCatalog,

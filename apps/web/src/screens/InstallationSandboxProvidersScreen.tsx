@@ -14,6 +14,7 @@ export type InstallationSandboxProvidersScreenProps = {
   readonly providers: readonly SandboxProvider[];
   readonly canAdd: boolean;
   readonly onAdd: () => void;
+  readonly onOpen: (provider: SandboxProvider) => void;
   readonly onRetry: () => void;
 };
 
@@ -53,33 +54,43 @@ export function InstallationSandboxProvidersScreen(
   }
   if (props.state !== "ready") {
     return (
-      <UI.SettingsContent data-page="installation-sandbox-providers">
+      <UI.SettingsContent
+        data-page="installation-sandbox-providers"
+        variant="wide"
+      >
         {header}
         {props.state === "loading"
           ? (
-            <LoadingArea page>
-              <UI.Stack aria-busy="true" gap="compact">
-                <UI.Skeleton shape="row" />
-                <UI.Skeleton shape="row" />
-              </UI.Stack>
-            </LoadingArea>
+            <UI.Panel>
+              <LoadingArea page>
+                <UI.Stack aria-busy="true" gap="compact">
+                  <UI.Skeleton shape="row" />
+                  <UI.Skeleton shape="row" />
+                </UI.Stack>
+              </LoadingArea>
+            </UI.Panel>
           )
           : (
-            <LoadFailed
-              action={
-                <UI.Button onClick={props.onRetry} type="button">
-                  {translate(`${S}retry`)}
-                </UI.Button>
-              }
-              title={translate(`${S}error`)}
-            />
+            <UI.Panel>
+              <LoadFailed
+                action={
+                  <UI.Button onClick={props.onRetry} type="button">
+                    {translate(`${S}retry`)}
+                  </UI.Button>
+                }
+                title={translate(`${S}error`)}
+              />
+            </UI.Panel>
           )}
       </UI.SettingsContent>
     );
   }
   if (props.providers.length === 0) {
     return (
-      <UI.SettingsContent data-page="installation-sandbox-providers">
+      <UI.SettingsContent
+        data-page="installation-sandbox-providers"
+        variant="wide"
+      >
         {header}
         <UI.EmptyState
           action={props.canAdd
@@ -116,7 +127,7 @@ export function InstallationSandboxProvidersScreen(
     {
       id: "status",
       header: translate(`${S}column.status`),
-      width: "150px",
+      width: "120px",
       cell: (provider) => {
         const words = SANDBOX_STATUS_WORDS[provider.status];
         return <UI.Badge tone={words.tone}>{translate(words.key)}</UI.Badge>;
@@ -125,14 +136,14 @@ export function InstallationSandboxProvidersScreen(
     {
       id: "timeLimit",
       header: translate(`${S}column.timeLimit`),
-      width: "130px",
+      width: "100px",
       cell: (provider) =>
         translate(`${S}hours`, { count: provider.timeLimitHours }),
     },
     {
       id: "spendCap",
       header: translate(`${S}column.spendCap`),
-      width: "130px",
+      width: "100px",
       cell: (provider) =>
         formatNumber(provider.spendCapUsdCents / 100, locale, {
           style: "currency",
@@ -142,7 +153,7 @@ export function InstallationSandboxProvidersScreen(
     {
       id: "lastUsed",
       header: translate(`${S}column.lastUsed`),
-      width: "180px",
+      width: "170px",
       cell: (provider) =>
         provider.lastUsedAt === null
           ? translate(`${S}neverUsed`)
@@ -153,50 +164,76 @@ export function InstallationSandboxProvidersScreen(
           }),
     },
   ];
+  const actionColumn: UI.DataTableColumn<SandboxProvider> = {
+    id: "action",
+    header: (
+      <UI.VisuallyHidden>{translate(`${S}column.action`)}</UI.VisuallyHidden>
+    ),
+    width: "104px",
+    cell: (provider) => (
+      <UI.Button
+        onClick={() => props.onOpen(provider)}
+        type="button"
+        variant="secondary"
+      >
+        {translate(
+          provider.status === "key_rejected" ? `${S}row.fix` : `${S}row.open`,
+        )}
+      </UI.Button>
+    ),
+  };
 
   return (
-    <UI.SettingsContent data-page="installation-sandbox-providers">
+    <UI.SettingsContent
+      data-page="installation-sandbox-providers"
+      variant="wide"
+    >
       {header}
       {phone
         ? (
-          <UI.Stack
-            aria-label={translate(`${S}title`)}
-            gap="none"
-            role="list"
-          >
-            {props.providers.map((provider) => (
-              <div
-                data-provider={provider.id}
-                key={provider.id}
-                role="listitem"
-              >
-                <UI.StackedRow
-                  flush
-                  status={columns[1].cell(provider)}
-                  title={columns[0].cell(provider)}
+          <UI.Panel padding="flush">
+            <UI.Stack
+              aria-label={translate(`${S}title`)}
+              gap="none"
+              role="list"
+            >
+              {props.providers.map((provider) => (
+                <div
+                  data-provider={provider.id}
+                  key={provider.id}
+                  role="listitem"
                 >
-                  {columns.slice(2).map((column) => (
-                    <UI.Text key={column.id} variant="caption">
-                      {column.header}: {column.cell(provider)}
-                    </UI.Text>
-                  ))}
-                </UI.StackedRow>
-              </div>
-            ))}
-          </UI.Stack>
+                  <UI.StackedRow
+                    status={columns[1].cell(provider)}
+                    title={columns[0].cell(provider)}
+                  >
+                    {columns.slice(2).map((column) => (
+                      <UI.Text key={column.id} variant="caption">
+                        {column.header}: {column.cell(provider)}
+                      </UI.Text>
+                    ))}
+                  </UI.StackedRow>
+                </div>
+              ))}
+            </UI.Stack>
+          </UI.Panel>
         )
         : (
-          <UI.DataTable
-            caption={translate(`${S}title`)}
-            captionHidden
-            columns={columns}
-            getRowAttributes={(provider) => ({ "data-provider": provider.id })}
-            getRowKey={(provider) => provider.id}
-            inset="edge"
-            rowSize="single"
-            rows={[...props.providers]}
-            variant="ruled"
-          />
+          <UI.Panel padding="flush">
+            <UI.DataTable
+              caption={translate(`${S}title`)}
+              captionHidden
+              columns={[...columns, actionColumn]}
+              getRowAttributes={(provider) => ({
+                "data-provider": provider.id,
+              })}
+              getRowKey={(provider) => provider.id}
+              inset="edge"
+              rowSize="single"
+              rows={[...props.providers]}
+              variant="ruled"
+            />
+          </UI.Panel>
         )}
     </UI.SettingsContent>
   );

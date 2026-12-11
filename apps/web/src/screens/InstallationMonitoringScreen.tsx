@@ -4,7 +4,6 @@ import type { MessageKey } from "@bakery/i18n";
 import type { TelemetryDestination } from "../api/client.ts";
 import { RouterLink } from "../app/router-link.tsx";
 import { useShellViewport } from "../app/responsive.ts";
-import { ShellSlot } from "../shell/shell-slots.tsx";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 import {
   type MonitoringTab,
@@ -163,6 +162,19 @@ export function InstallationMonitoringScreen(
       </UI.VisuallyHidden>
     </UI.Switch>
   );
+  const rowAction = (row: TelemetryDestination) => (
+    <UI.Button
+      onClick={() => props.onOpen(row)}
+      type="button"
+      variant="secondary"
+    >
+      {translate(
+        row.state === "failing"
+          ? "installation.monitoring.row.fix"
+          : "installation.monitoring.row.open",
+      )}
+    </UI.Button>
+  );
   /** A phone row's one detail line: what it is, when it last sent, what it lost. */
   const rowLine = (row: TelemetryDestination) => {
     const line = row.lastAcceptedAt === null
@@ -250,33 +262,20 @@ export function InstallationMonitoringScreen(
         </UI.VisuallyHidden>
       ),
       width: "104px",
-      cell: (row) => (
-        <UI.Button
-          onClick={() => props.onOpen(row)}
-          type="button"
-          variant={row.state === "failing" ? "primary" : "secondary"}
-        >
-          {translate(
-            row.state === "failing"
-              ? "installation.monitoring.row.fix"
-              : "installation.monitoring.row.open",
-          )}
-        </UI.Button>
-      ),
+      cell: rowAction,
     },
   ];
 
   return (
     <UI.SettingsContent data-page="installation-monitoring" variant="wide">
-      {state === "ready" && (counts?.all ?? 0) > 0 && !phone
-        ? <ShellSlot name="actions">{addControl}</ShellSlot>
-        : null}
       <UI.PageHeader
-        actions={state === "ready" && (counts?.all ?? 0) > 0 && phone
+        actions={state === "ready" && (counts?.all ?? 0) > 0
           ? addControl
           : undefined}
         description={translate("installation.monitoring.description")}
         flush
+        heroActions
+        ruled={false}
         title={translate("installation.monitoring.title")}
         variant="list"
       />
@@ -313,7 +312,7 @@ export function InstallationMonitoringScreen(
           <>
             {failingCount === 1 && failing.length === 1
               ? (
-                <UI.AlertBanner
+                <UI.InlineNotice
                   action={
                     <UI.Button
                       onClick={() => props.onOpen(failing[0])}
@@ -343,11 +342,11 @@ export function InstallationMonitoringScreen(
                     })
                     : ""}{" "}
                   {translate("installation.monitoring.failing.notAffected")}
-                </UI.AlertBanner>
+                </UI.InlineNotice>
               )
               : failingCount > 1
               ? (
-                <UI.AlertBanner
+                <UI.InlineNotice
                   action={
                     <UI.Button
                       onClick={() =>
@@ -366,7 +365,7 @@ export function InstallationMonitoringScreen(
                   {translate("installation.monitoring.failing.several", {
                     count: failingCount,
                   })}
-                </UI.AlertBanner>
+                </UI.InlineNotice>
               )
               : null}
             {props.rowNotice !== null
@@ -513,66 +512,73 @@ export function InstallationMonitoringScreen(
                     )
                     : phone
                     ? (
-                      <UI.Stack
-                        aria-label={translate("installation.monitoring.title")}
-                        gap="none"
-                        role="list"
-                      >
-                        {shown.map((row) => {
-                          const words = stateWords(row.state);
-                          return (
-                            <div
-                              data-destination={row.id}
-                              key={row.id}
-                              role="listitem"
-                            >
-                              <UI.StackedRow
-                                status={
-                                  <UI.Badge tone={words.tone}>
-                                    {translate(words.key)}
-                                  </UI.Badge>
-                                }
-                                title={
-                                  <UI.Inline gap="compact">
-                                    <UI.ProviderMark
-                                      name={providerOf(row).name}
-                                      provider={providerOf(row).key}
-                                    />
-                                    <RouterLink
-                                      data-name="true"
-                                      params={{ destinationId: row.id }}
-                                      to="/installation/monitoring/$destinationId"
-                                      variant="quiet"
-                                    >
-                                      {row.name}
-                                    </RouterLink>
-                                  </UI.Inline>
-                                }
+                      <UI.Panel padding="flush">
+                        <UI.Stack
+                          aria-label={translate(
+                            "installation.monitoring.title",
+                          )}
+                          gap="none"
+                          role="list"
+                        >
+                          {shown.map((row) => {
+                            const words = stateWords(row.state);
+                            return (
+                              <div
+                                data-destination={row.id}
+                                key={row.id}
+                                role="listitem"
                               >
-                                <UI.Inline gap="standard">
-                                  <UI.Text variant="caption">
-                                    {rowLine(row)}
-                                  </UI.Text>
-                                  {sendingSwitch(row)}
-                                </UI.Inline>
-                              </UI.StackedRow>
-                            </div>
-                          );
-                        })}
-                      </UI.Stack>
+                                <UI.StackedRow
+                                  status={
+                                    <UI.Badge tone={words.tone}>
+                                      {translate(words.key)}
+                                    </UI.Badge>
+                                  }
+                                  title={
+                                    <UI.Inline gap="compact">
+                                      <UI.ProviderMark
+                                        name={providerOf(row).name}
+                                        provider={providerOf(row).key}
+                                      />
+                                      <RouterLink
+                                        data-name="true"
+                                        params={{ destinationId: row.id }}
+                                        to="/installation/monitoring/$destinationId"
+                                        variant="quiet"
+                                      >
+                                        {row.name}
+                                      </RouterLink>
+                                    </UI.Inline>
+                                  }
+                                >
+                                  <UI.Inline gap="standard">
+                                    <UI.Text variant="caption">
+                                      {rowLine(row)}
+                                    </UI.Text>
+                                    {sendingSwitch(row)}
+                                  </UI.Inline>
+                                </UI.StackedRow>
+                              </div>
+                            );
+                          })}
+                        </UI.Stack>
+                      </UI.Panel>
                     )
                     : (
-                      <UI.DataTable
-                        caption={translate("installation.monitoring.title")}
-                        captionHidden
-                        columns={columns}
-                        getRowAttributes={(row) => ({
-                          "data-destination": row.id,
-                        })}
-                        getRowKey={(row) => row.id}
-                        rows={[...shown]}
-                        variant="ruled"
-                      />
+                      <UI.Panel padding="flush">
+                        <UI.DataTable
+                          caption={translate("installation.monitoring.title")}
+                          captionHidden
+                          columns={columns}
+                          getRowAttributes={(row) => ({
+                            "data-destination": row.id,
+                          })}
+                          getRowKey={(row) => row.id}
+                          inset="edge"
+                          rows={[...shown]}
+                          variant="ruled"
+                        />
+                      </UI.Panel>
                     )}
                   {props.hasMore || shown.length < props.total
                     ? (

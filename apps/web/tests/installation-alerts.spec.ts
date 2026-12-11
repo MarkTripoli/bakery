@@ -1,5 +1,6 @@
 import { expect, type Page, test } from "@playwright/test";
 import { registerPageHealth } from "./helpers/page-health.ts";
+import { stillReadStates } from "./helpers/read-states.ts";
 import { still } from "./helpers/stills.ts";
 import {
   alertChannel,
@@ -305,6 +306,16 @@ for (
         .toHaveCount(0);
     });
 
+    test("its loading, failed and refused reads each say so", async ({ page }) => {
+      await alertsFixture(page);
+      await stillReadStates(page, "alerts", {
+        path: TAB,
+        endpoint: "/v1/installation/alert-rules",
+        failed: "Alerts could not be loaded.",
+        refused: "This page was not found.",
+      });
+    });
+
     test("an unknown alert says it was not found", async ({ page }) => {
       await alertsFixture(page);
       await open(page, `${TAB}/not_a_rule`);
@@ -314,6 +325,10 @@ for (
 }
 
 test.describe("channels", () => {
+  test.beforeEach(async ({ page, isMobile }) => {
+    if (!isMobile) await page.setViewportSize({ width: 1440, height: 900 });
+  });
+
   test("adding a webhook shows its signing secret once, then lists it", async ({ page }) => {
     const { seen } = await alertsFixture(page);
     await page.goto(`${TAB}/channels/new`);
@@ -415,7 +430,7 @@ test.describe("channels", () => {
     await expect(page.getByText("No channels yet.")).toBeVisible();
   });
 
-  test("a failing channel says so on its row and its page", async ({ page }) => {
+  test("a failing channel says so on its row and its page", async ({ page, isMobile }) => {
     await alertsFixture(page, {
       channels: [alertChannel(1, {
         name: "Ops hook",
@@ -432,9 +447,11 @@ test.describe("channels", () => {
       },
     });
     await page.goto(`${TAB}?tab=channels`);
-    await expect(page.getByRole("button", { name: "Fix", exact: true }))
-      .toBeVisible();
-    await page.getByRole("button", { name: "Fix", exact: true }).click();
+    const opener = isMobile
+      ? page.getByRole("link", { name: "Ops hook" })
+      : page.getByRole("button", { name: "Fix", exact: true });
+    await expect(opener).toBeVisible();
+    await opener.click();
     await expect(page.getByText("Ops hook did not accept the last message."))
       .toBeVisible();
     await expect(page.getByRole("tab", { name: "Test", selected: true }))
@@ -474,10 +491,13 @@ test.describe("channels", () => {
     await page.getByRole("textbox", { name: "Name" }).fill("Ops hook 2");
     const field = (await page.getByRole("textbox", { name: "Name" })
       .boundingBox())!;
+    const panel = (await page.getByRole("textbox", { name: "Name" })
+      .locator('xpath=ancestor::*[@data-ui-component="panel"][1]')
+      .boundingBox())!;
     for (const name of ["Save", "Cancel"]) {
       const button = (await page.getByRole("button", { name, exact: true })
         .boundingBox())!;
-      expect(Math.abs(button.width - field.width)).toBeLessThan(2);
+      expect(Math.abs(button.width - panel.width)).toBeLessThan(2);
     }
     await page.getByRole("tab", { name: /^Test/ }).click();
     await page.getByRole("button", { name: "Send a test alert" }).focus();
