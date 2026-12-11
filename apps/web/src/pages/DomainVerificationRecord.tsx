@@ -39,7 +39,7 @@ export function DomainVerificationRecord(
       <UI.Text variant="muted">
         {translate("settings.sso.verify.help", { domain: provider.domain })}
       </UI.Text>
-      <UI.DescriptionList>
+      <UI.DescriptionList labels="quiet">
         <UI.DescriptionItem
           action={
             <CopyValueButton

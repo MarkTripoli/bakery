@@ -255,14 +255,8 @@ export function SsoPage() {
 
   const pageNotice: Notice | null = organizationId === null
     ? { tone: "information", key: "settings.sso.noOrganization" }
-    : forbidden
-    ? { tone: "information", key: "settings.sso.forbidden" }
-    : sessionRequired
-    ? { tone: "error", key: "settings.sso.sessionRequired" }
-    : overview.isError
-    ? { tone: "error", key: "settings.sso.loadError" }
-    : overview.isPending
-    ? { tone: "information", key: "settings.sso.loading" }
+    : overview.isError || overview.isPending
+    ? null
     : notice;
   const title = view.kind === "add"
     ? "settings.sso.dialog.add.title"
@@ -282,6 +276,65 @@ export function SsoPage() {
         </UI.AlertBanner>
       )
       : undefined;
+  const showingOffline = offline && organizationId !== null &&
+    overview.isPending;
+  const stateNode = organizationId === null || showingOffline
+    ? undefined
+    : forbidden
+    ? (
+      <UI.EmptyState
+        description={translate("settings.sso.forbidden")}
+        layout="centered"
+        title={translate("settings.sso.forbiddenTitle")}
+        variant="filtered"
+      />
+    )
+    : sessionRequired
+    ? <UI.ErrorState title={translate("settings.sso.sessionRequired")} />
+    : overview.isError
+    ? (
+      <UI.ErrorState
+        action={
+          <UI.Button
+            onClick={() => void overview.refetch()}
+            variant="secondary"
+          >
+            {translate("core.actions.retry")}
+          </UI.Button>
+        }
+        title={translate("settings.sso.loadError")}
+      />
+    )
+    : overview.isPending
+    ? (
+      <UI.Stack
+        aria-busy="true"
+        aria-label={translate("settings.sso.loading")}
+        gap="standard"
+        role="status"
+      >
+        <UI.Skeleton shape="row" />
+        <UI.Skeleton shape="row" />
+        <UI.Skeleton shape="row" />
+      </UI.Stack>
+    )
+    : data && data.providers.length === 0
+    ? (
+      <UI.EmptyState
+        action={
+          <UI.Button
+            id={ADD_PROVIDER_ID}
+            type="button"
+            onClick={() => setView({ kind: "add" })}
+          >
+            {translate("settings.sso.add")}
+          </UI.Button>
+        }
+        description={translate("settings.sso.empty.description")}
+        title={translate("settings.sso.empty.title")}
+      />
+    )
+    : undefined;
   const noticeNode = offline && organizationId !== null && overview.isPending
     ? <OfflineRead page />
     : banner(pageNotice);
@@ -355,23 +408,7 @@ export function SsoPage() {
               providersLabel={translate("settings.sso.providers.caption")}
               domainTitle={translate("settings.sso.verify.title")}
               enforcementTitle={translate("settings.sso.policy.title")}
-              empty={data && data.providers.length === 0
-                ? (
-                  <UI.EmptyState
-                    action={
-                      <UI.Button
-                        id={ADD_PROVIDER_ID}
-                        type="button"
-                        onClick={() => setView({ kind: "add" })}
-                      >
-                        {translate("settings.sso.add")}
-                      </UI.Button>
-                    }
-                    description={translate("settings.sso.empty.description")}
-                    title={translate("settings.sso.empty.title")}
-                  />
-                )
-                : undefined}
+              empty={stateNode}
               providers={(data?.providers ?? []).map((provider) => ({
                 id: provider.providerId,
                 name: `${provider.providerId} · ${
@@ -481,6 +518,8 @@ export function SsoPage() {
                           {translate(
                             canRequire
                               ? "settings.sso.require.help"
+                              : data.providers.length > 0
+                              ? "settings.sso.enforce.needsVerified"
                               : "settings.sso.enforce.needsProvider",
                           )}
                         </UI.Text>
@@ -620,6 +659,12 @@ function ProviderForm({
   const [issuerError, setIssuerError] = useState<MessageKey | null>(null);
   const [metadataError, setMetadataError] = useState<MessageKey | null>(null);
   const [saving, setSaving] = useState(false);
+  const unchanged = editing !== null &&
+    domain.trim() === editing.domain &&
+    (kind === "oidc"
+      ? issuer.trim() === editing.issuer && clientId.trim() === "" &&
+        clientSecret === ""
+      : metadata.trim() === "");
   const fail = (
     result: { status: number; code: string },
     fallback: MessageKey,
@@ -909,9 +954,7 @@ function ProviderForm({
         {showTxt
           ? (
             <UI.Stack gap="compact">
-              <UI.Heading level="section">
-                {translate("settings.sso.verify.heading")}
-              </UI.Heading>
+              <UI.PanelHead title={translate("settings.sso.verify.title")} />
               <DomainVerificationRecord
                 checkFailed={checkFailed}
                 checking={checking || saving}
@@ -933,7 +976,7 @@ function ProviderForm({
           <UI.Button type="button" variant="secondary" onClick={onCancel}>
             {translate("settings.sso.dialog.cancel")}
           </UI.Button>
-          <UI.Button type="submit" loading={saving}>
+          <UI.Button type="submit" loading={saving} disabled={unchanged}>
             {translate("settings.sso.dialog.save")}
           </UI.Button>
         </UI.Inline>

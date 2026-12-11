@@ -510,7 +510,7 @@ test.describe("single sign-on settings", () => {
       await expect(page.getByRole("heading", { name: "Add provider" }))
         .toBeVisible();
       await page.getByRole("radio", { name: protocol }).check();
-      await expect(page.getByText("Verify your domain")).toHaveCount(0);
+      await expect(page.getByText("Domain verification")).toHaveCount(0);
       await expect(page.getByRole("button", { name: "Check domain" }))
         .toHaveCount(0);
       await expect(
@@ -1000,6 +1000,12 @@ test.describe("single sign-on settings", () => {
     await expect(secretHint).toBeVisible();
     await expect(idHint).toBeVisible();
     await shot(page, "sso-edit-oidc-keep-secret");
+    const save = page.getByRole("button", { name: "Save provider" });
+    await expect(save).toBeDisabled();
+    await page.getByLabel("Email domain").fill("changed.example");
+    await expect(save).toBeEnabled();
+    await page.getByLabel("Email domain").fill("acme.example");
+    await expect(save).toBeDisabled();
     await expect(page.getByLabel("Client secret", { exact: true }))
       .toHaveAccessibleDescription(
         /Leave blank to keep the current secret\.$/,
@@ -1055,5 +1061,22 @@ test.describe("single sign-on settings", () => {
     await expect(
       page.getByText("A browser session is required to manage single sign-on."),
     ).toBeVisible();
+  });
+
+  test("a failed load shows a panel with Try again that asks again", async ({ page }) => {
+    await mockAuthenticatedSession(page);
+    let requests = 0;
+    await page.route("**/api/auth/bakery-sso/providers**", (route) => {
+      requests += 1;
+      return route.fulfill(json({ code: "INTERNAL_ERROR" }, 500));
+    });
+    await page.goto("/settings/organization/sso");
+    await expect(
+      page.getByText("Single sign-on settings could not be loaded."),
+    ).toBeVisible();
+    await still(page, "sso-load-error");
+    const before = requests;
+    await page.getByRole("button", { name: "Try again" }).click();
+    await expect.poll(() => requests).toBeGreaterThan(before);
   });
 });
