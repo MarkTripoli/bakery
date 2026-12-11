@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import { withWorkerFixture } from "../helpers/worker-execution/scenarios.ts";
 import type { JobSeed } from "../helpers/worker-execution.ts";
 import { type AgentFixture, agentSession } from "../helpers/agent-session.ts";
@@ -87,7 +88,7 @@ async function parentIs(fixture: AgentFixture, runId: string, env: string) {
   );
 }
 
-Deno.test("an offline parent's spawned child is offline (row and response)", () =>
+test("an offline parent's spawned child is offline (row and response)", () =>
   withWorkerFixture(async (fixture) => {
     const session = await agentSession(fixture, { granted: "run_start" });
     await giveBudget(fixture, session.own.runId, "0.050000");
@@ -103,7 +104,7 @@ Deno.test("an offline parent's spawned child is offline (row and response)", () 
     assertEquals(run.environment, "offline");
   }));
 
-Deno.test("an offline parent cannot open a live child, and nothing is written", () =>
+test("an offline parent cannot open a live child, and nothing is written", () =>
   withWorkerFixture(async (fixture) => {
     const session = await agentSession(fixture, { granted: "run_start" });
     await giveBudget(fixture, session.own.runId, "0.050000");
@@ -119,7 +120,7 @@ Deno.test("an offline parent cannot open a live child, and nothing is written", 
     assertEquals(await runCount(fixture), before);
   }));
 
-Deno.test("a live parent's child is live", () =>
+test("a live parent's child is live", () =>
   withWorkerFixture(async (fixture) => {
     const session = await agentSession(fixture, { granted: "run_start" });
     await giveBudget(fixture, session.own.runId, "0.050000");
@@ -131,7 +132,7 @@ Deno.test("a live parent's child is live", () =>
     assertEquals(await envOf(fixture, run.id), "live");
   }));
 
-Deno.test("a live parent may open an offline child, stored as asked", () =>
+test("a live parent may open an offline child, stored as asked", () =>
   withWorkerFixture(async (fixture) => {
     const session = await agentSession(fixture, { granted: "run_start" });
     await giveBudget(fixture, session.own.runId, "0.050000");

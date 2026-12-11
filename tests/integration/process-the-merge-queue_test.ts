@@ -1,4 +1,5 @@
-import { assert, assertEquals, assertRejects } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals, assertRejects } from "../helpers/assert.ts";
 import { withPgTransaction } from "@bakery/persistence/postgres";
 import { StandardError } from "../../packages/contracts/src/http.ts";
 import {
@@ -58,7 +59,7 @@ function scripted(...steps: Step[]) {
   return { dispatch, calls };
 }
 
-Deno.test("the merge queue works each entry once and says why it stopped (#57)", async () => {
+test("the merge queue works each entry once and says why it stopped (#57)", async () => {
   await withReviewedRun(async (world, seeded) => {
     const database = world.fixture.pgDatabase;
     const organizationId = world.repository.organizationId;

@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import { sha256Bytes } from "../../apps/server/src/modules/knowledge/bytes.ts";
 import type { WorkerFixture } from "../helpers/worker-execution.ts";
 import {
@@ -120,7 +121,7 @@ async function claimGate(
   return await claimAssignment(fixture, worker);
 }
 
-Deno.test("admission pins a declared slot onto the job and the claim hands it to the worker", () =>
+test("admission pins a declared slot onto the job and the claim hands it to the worker", () =>
   withWorkerFixture(async (fixture) => {
     const versionId = crypto.randomUUID();
     const seeded = await seedGate(fixture, withBrief, versionId);
@@ -167,7 +168,7 @@ Deno.test("admission pins a declared slot onto the job and the claim hands it to
     );
   }));
 
-Deno.test("a job stored without a kind on its slot is handed out as a file pin", () =>
+test("a job stored without a kind on its slot is handed out as a file pin", () =>
   withWorkerFixture(async (fixture) => {
     const versionId = crypto.randomUUID();
     const seeded = await seedGate(fixture, withBrief, versionId);
@@ -187,7 +188,7 @@ Deno.test("a job stored without a kind on its slot is handed out as a file pin",
     assertEquals(handed?.map((pin) => pin.entryKind), ["file"]);
   }));
 
-Deno.test("a step with no declared slot has no pins and an assignment without the field", () =>
+test("a step with no declared slot has no pins and an assignment without the field", () =>
   withWorkerFixture(async (fixture) => {
     const seeded = await seedGate(fixture, gate(), crypto.randomUUID());
     await seeded.repository.admit(seeded.key, seeded.owner);
@@ -197,7 +198,7 @@ Deno.test("a step with no declared slot has no pins and an assignment without th
     assertEquals(Object.hasOwn(assignment, "contextInputs"), false);
   }));
 
-Deno.test("a slot whose artifact version does not exist fails the step and creates no job", () =>
+test("a slot whose artifact version does not exist fails the step and creates no job", () =>
   withWorkerFixture(async (fixture) => {
     const seeded = await seedGate(fixture, withBrief, crypto.randomUUID());
     const admission = await seeded.repository.admit(seeded.key, seeded.owner);
@@ -224,7 +225,7 @@ Deno.test("a slot whose artifact version does not exist fails the step and creat
   }));
 
 for (const status of ["staged", "refused"]) {
-  Deno.test(`a slot naming a ${status} artifact version fails the step and pins nothing`, () =>
+  test(`a slot naming a ${status} artifact version fails the step and pins nothing`, () =>
     withWorkerFixture(async (fixture) => {
       const versionId = crypto.randomUUID();
       const seeded = await seedGate(fixture, withBrief, versionId);

@@ -6,7 +6,8 @@
  * hidden) on an organization skill, and library.search shows a person only
  * their own personal skills.
  */
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import {
   registeredWorker,
   workerRequest,
@@ -47,7 +48,7 @@ async function sha256(value: string | Uint8Array): Promise<string> {
     .join("");
 }
 
-Deno.test("a personal skill is a 404 to other members, and only its owner can publish to it", async () => {
+test("a personal skill is a 404 to other members, and only its owner can publish to it", async () => {
   const fixture = await openAuthFixture();
   const suffix = crypto.randomUUID();
   const ownerEmail = "skillvis-owner-" + suffix + "@example.test";
@@ -284,7 +285,7 @@ Deno.test("a personal skill is a 404 to other members, and only its owner can pu
   }
 });
 
-Deno.test("a session's library.search shows its person only their own personal skills", () =>
+test("a session's library.search shows its person only their own personal skills", () =>
   withWorkerFixture(async (fixture) => {
     const worker = await registeredWorker(fixture, { slots: 1 });
     await seedEligibleNonmodelJob(

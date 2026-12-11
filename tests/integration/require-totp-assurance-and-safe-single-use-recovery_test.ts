@@ -1,4 +1,5 @@
-import { assert, assertEquals, assertExists } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals, assertExists } from "../helpers/assert.ts";
 import { AuthProblemCode } from "../../packages/contracts/src/http.ts";
 import { createSuperuser } from "../../apps/server/src/modules/auth/index.ts";
 import {
@@ -16,7 +17,7 @@ function get(path: string, cookie: string): Request {
   return new Request(`${authTestOrigin}${path}`, { headers: { cookie } });
 }
 
-Deno.test("password sign-in for an enrolled user pends until the factor is verified", async () => {
+test("password sign-in for an enrolled user pends until the factor is verified", async () => {
   const fixture = await openAuthFixture();
   const suffix = crypto.randomUUID();
   const email = `totp-password-${suffix}@example.test`;
@@ -78,7 +79,7 @@ Deno.test("password sign-in for an enrolled user pends until the factor is verif
   }
 });
 
-Deno.test("a session with no recorded factor evidence is rejected everywhere except recovery and sign-out", async () => {
+test("a session with no recorded factor evidence is rejected everywhere except recovery and sign-out", async () => {
   const fixture = await openAuthFixture();
   const suffix = crypto.randomUUID();
   const email = `totp-pending-${suffix}@example.test`;
@@ -175,7 +176,7 @@ Deno.test("a session with no recorded factor evidence is rejected everywhere exc
   }
 });
 
-Deno.test("completing enrollment revokes every other session of the user", async () => {
+test("completing enrollment revokes every other session of the user", async () => {
   const fixture = await openAuthFixture();
   const suffix = crypto.randomUUID();
   const email = `totp-revoke-${suffix}@example.test`;
@@ -206,7 +207,7 @@ Deno.test("completing enrollment revokes every other session of the user", async
   }
 });
 
-Deno.test("backup code regeneration replaces the whole set after a fresh factor proof", async () => {
+test("backup code regeneration replaces the whole set after a fresh factor proof", async () => {
   const fixture = await openAuthFixture();
   const suffix = crypto.randomUUID();
   const email = `totp-regen-${suffix}@example.test`;
@@ -261,7 +262,7 @@ Deno.test("backup code regeneration replaces the whole set after a fresh factor 
   }
 });
 
-Deno.test("disabling two-factor requires a fresh factor proof and revokes other sessions", async () => {
+test("disabling two-factor requires a fresh factor proof and revokes other sessions", async () => {
   const fixture = await openAuthFixture();
   const suffix = crypto.randomUUID();
   const email = `totp-disable-${suffix}@example.test`;
@@ -353,7 +354,7 @@ Deno.test("disabling two-factor requires a fresh factor proof and revokes other 
   }
 });
 
-Deno.test("passwordless accounts require a recent sign-in before managing two-factor", async () => {
+test("passwordless accounts require a recent sign-in before managing two-factor", async () => {
   const fixture = await openAuthFixture();
   const suffix = crypto.randomUUID();
   const email = `totp-passwordless-${suffix}@example.test`;
@@ -426,7 +427,7 @@ Deno.test("passwordless accounts require a recent sign-in before managing two-fa
   }
 });
 
-Deno.test("verifying a pending session older than the refresh window still stamps factor evidence", async () => {
+test("verifying a pending session older than the refresh window still stamps factor evidence", async () => {
   // Regression coverage for the policy hook's own `getSessionFromCtx` read
   // (adapters/session-assurance.ts) triggering Better Auth's session
   // refresh once a session is older than `session.updateAge` (24h default):

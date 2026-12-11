@@ -1,4 +1,5 @@
-import { assertEquals, assertExists } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals, assertExists } from "../helpers/assert.ts";
 import { sha256Hex } from "../../apps/server/src/platform/canonical-json.ts";
 import {
   cleanupDraftFixture,
@@ -182,7 +183,7 @@ function bearerHeaders(bearer: string): HeadersInit {
   return { authorization: `Bearer ${bearer}` };
 }
 
-Deno.test("a waiting suggestion is listed, accepted and applied as an edit", async () => {
+test("a waiting suggestion is listed, accepted and applied as an edit", async () => {
   const fixture = await openDraftFixture("alpha target omega");
   try {
     const draft = await openDraft(fixture);
@@ -253,7 +254,7 @@ Deno.test("a waiting suggestion is listed, accepted and applied as an edit", asy
   }
 });
 
-Deno.test("a suggestion whose anchored text changed no longer fits and applies nothing", async () => {
+test("a suggestion whose anchored text changed no longer fits and applies nothing", async () => {
   const fixture = await openDraftFixture("alpha target omega");
   try {
     const draft = await openDraft(fixture);
@@ -300,7 +301,7 @@ Deno.test("a suggestion whose anchored text changed no longer fits and applies n
   }
 });
 
-Deno.test("a suggestion from a moved-on draft is refused when proposed", async () => {
+test("a suggestion from a moved-on draft is refused when proposed", async () => {
   const fixture = await openDraftFixture("alpha target omega");
   try {
     const draft = await openDraft(fixture);
@@ -335,7 +336,7 @@ Deno.test("a suggestion from a moved-on draft is refused when proposed", async (
   }
 });
 
-Deno.test("a retried proposal answers with the same suggestion, a changed payload does not", async () => {
+test("a retried proposal answers with the same suggestion, a changed payload does not", async () => {
   const fixture = await openDraftFixture("alpha target omega");
   try {
     const draft = await openDraft(fixture);
@@ -373,7 +374,7 @@ Deno.test("a retried proposal answers with the same suggestion, a changed payloa
   }
 });
 
-Deno.test("an agent proposes suggestions and may never decide or edit one", async () => {
+test("an agent proposes suggestions and may never decide or edit one", async () => {
   const fixture = await openDraftFixture("alpha target omega");
   try {
     const draft = await openDraft(fixture);
@@ -453,7 +454,7 @@ Deno.test("an agent proposes suggestions and may never decide or edit one", asyn
   }
 });
 
-Deno.test("the suggestion list pages by keyset and a cursor is bound to its listing", async () => {
+test("the suggestion list pages by keyset and a cursor is bound to its listing", async () => {
   const fixture = await openDraftFixture("alpha target omega");
   try {
     const draft = await openDraft(fixture);
@@ -497,7 +498,7 @@ Deno.test("the suggestion list pages by keyset and a cursor is bound to its list
   }
 });
 
-Deno.test("a stored state this build does not know reads as unknown and is never re-decided", async () => {
+test("a stored state this build does not know reads as unknown and is never re-decided", async () => {
   const fixture = await openDraftFixture("alpha target omega");
   try {
     const draft = await openDraft(fixture);
@@ -547,7 +548,7 @@ Deno.test("a stored state this build does not know reads as unknown and is never
   }
 });
 
-Deno.test("an accept applies nothing when a concurrent reject settles the suggestion first", async () => {
+test("an accept applies nothing when a concurrent reject settles the suggestion first", async () => {
   const fixture = await openDraftFixture("alpha target omega");
   const lockHolder = await fixture.pgDatabase.connect();
   let open = false;
