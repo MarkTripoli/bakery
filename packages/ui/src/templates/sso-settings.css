@@ -72,9 +72,9 @@
   display: flex;
   flex-direction: column;
   gap: var(--space-1-5);
-  padding: var(--space-4);
+  margin-inline: calc(var(--space-3) * -1);
+  padding: var(--space-3);
   border-radius: var(--radius-lg);
-  background: var(--bg-workspace);
 }
 .ui-sso-settings__enforcement:has(.ui-switch input:checked) {
   background: var(--bg-amber-soft);

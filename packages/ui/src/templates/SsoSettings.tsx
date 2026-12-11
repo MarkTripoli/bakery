@@ -59,6 +59,7 @@ export function SsoSettings(
         actions={actions}
         description={description}
         flush
+        heroActions
         title={title}
         variant="list"
       />
