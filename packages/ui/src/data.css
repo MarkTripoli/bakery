@@ -388,7 +388,7 @@
 }
 .ui-panel .ui-data-table tbody tr:last-child td,
 .ui-panel [role="listitem"]:last-child > .ui-stacked-row {
-  border-block-end-width: 0;
+  border-block-end: var(--border-none);
 }
 [role="listitem"] > .ui-object-row + .ui-stacked-row {
   padding-inline: var(--space-3);
@@ -396,7 +396,7 @@
 .ui-stacked-row
   .ui-description-list:last-child
   > .ui-description-item:last-child {
-  border-block-end-width: 0;
+  border-block-end: var(--border-none);
 }
 .ui-object-row {
   align-items: center;

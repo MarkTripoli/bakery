@@ -135,7 +135,6 @@ export function MembersPanel(props: MembersPanelProps) {
     const own = isMe(membership);
     const button = (
       <UI.Button
-        aria-describedby={own ? selfHintId : undefined}
         aria-label={translate("settings.orgAccess.member.removeNamed", {
           name,
         })}
@@ -261,13 +260,10 @@ export function MembersPanel(props: MembersPanelProps) {
           align: "end",
           width: "36%",
           cell: (membership) => (
-            <UI.Stack gap="tight">
-              <UI.Inline gap="compact" variant="end">
-                {removeButton(membership)}
-                {appsButton(membership)}
-              </UI.Inline>
-              {selfHint(membership)}
-            </UI.Stack>
+            <UI.Inline gap="compact" variant="end">
+              {removeButton(membership)}
+              {appsButton(membership)}
+            </UI.Inline>
           ),
         },
       ]}

@@ -209,66 +209,69 @@ export function usePeopleActions(data: PeopleData) {
   const runConfirmed = async () => {
     if (confirm === null || organizationId === null) return;
     const action = confirm;
-    await (async () => {
-      switch (action.kind) {
-        case "removeMember":
-          return await act(
-            () =>
-              api.access.members.remove({
-                organizationId,
-                membershipId: action.membership.id,
-                version: action.membership.version,
-                idempotencyKey: intent.keyFor(`remove:${action.membership.id}`),
-              }),
-            "settings.orgAccess.member.removed",
-            "settings.orgAccess.member.removeFailed",
-            ["members", "bindings", "principals"],
-          );
-        case "cancelInvitation":
-          return await act(
-            () =>
-              api.access.invitations.cancel({
-                organizationId,
-                invitationId: action.invitation.id,
-                idempotencyKey: intent.keyFor(
-                  `cancel:${action.invitation.id}`,
-                ),
-              }),
-            "settings.orgAccess.invitation.canceled",
-            "settings.orgAccess.invitation.cancelFailed",
-            ["invitations"],
-          );
-        case "removeBinding":
-          return await act(
-            () =>
-              api.access.bindings.delete({
-                organizationId,
-                bindingId: action.binding.id,
-                version: action.binding.version,
-                idempotencyKey: intent.keyFor(`unbind:${action.binding.id}`),
-              }),
-            "settings.orgAccess.binding.removed",
-            "settings.orgAccess.binding.removeFailed",
-            ["bindings"],
-          );
-        case "revokeClient":
-          return await act(
-            async () => {
-              const result = await api.connectedClients.revoke(action.id);
-              await queryClient.invalidateQueries({
-                queryKey: connectedClientsListQueryOptions(api, scoped)
-                  .queryKey,
-              });
-              return result;
-            },
-            "settings.orgAccess.client.revoked",
-            "settings.orgAccess.client.revokeFailed",
-            [],
-          );
-        case "changeOwnRole":
-          return await saveRole(action.membership, action.role);
-      }
-    })();
+    switch (action.kind) {
+      case "removeMember":
+        await act(
+          () =>
+            api.access.members.remove({
+              organizationId,
+              membershipId: action.membership.id,
+              version: action.membership.version,
+              idempotencyKey: intent.keyFor(`remove:${action.membership.id}`),
+            }),
+          "settings.orgAccess.member.removed",
+          "settings.orgAccess.member.removeFailed",
+          ["members", "bindings", "principals"],
+        );
+        break;
+      case "cancelInvitation":
+        await act(
+          () =>
+            api.access.invitations.cancel({
+              organizationId,
+              invitationId: action.invitation.id,
+              idempotencyKey: intent.keyFor(
+                `cancel:${action.invitation.id}`,
+              ),
+            }),
+          "settings.orgAccess.invitation.canceled",
+          "settings.orgAccess.invitation.cancelFailed",
+          ["invitations"],
+        );
+        break;
+      case "removeBinding":
+        await act(
+          () =>
+            api.access.bindings.delete({
+              organizationId,
+              bindingId: action.binding.id,
+              version: action.binding.version,
+              idempotencyKey: intent.keyFor(`unbind:${action.binding.id}`),
+            }),
+          "settings.orgAccess.binding.removed",
+          "settings.orgAccess.binding.removeFailed",
+          ["bindings"],
+        );
+        break;
+      case "revokeClient":
+        await act(
+          async () => {
+            const result = await api.connectedClients.revoke(action.id);
+            await queryClient.invalidateQueries({
+              queryKey: connectedClientsListQueryOptions(api, scoped)
+                .queryKey,
+            });
+            return result;
+          },
+          "settings.orgAccess.client.revoked",
+          "settings.orgAccess.client.revokeFailed",
+          [],
+        );
+        break;
+      case "changeOwnRole":
+        await saveRole(action.membership, action.role);
+        break;
+    }
     setConfirm(null);
   };
 

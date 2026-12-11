@@ -81,17 +81,19 @@ export function ScopedAccessDialog(props: ScopedAccessDialogProps) {
               <UI.Text>
                 {bindingLine(translate, binding, props.resourceName)}
               </UI.Text>
-              <UI.Button
-                aria-label={`${
-                  translate("settings.orgAccess.binding.remove")
-                } ${props.resourceName(binding.scopeType, binding.scopeId)}`}
-                disabled={props.busy}
-                onClick={() => props.onRemove(binding)}
-                type="button"
-                variant="destructive-quiet"
-              >
-                {translate("settings.orgAccess.binding.remove")}
-              </UI.Button>
+              <UI.Inline gap="compact">
+                <UI.Button
+                  aria-label={`${
+                    translate("settings.orgAccess.binding.remove")
+                  } ${props.resourceName(binding.scopeType, binding.scopeId)}`}
+                  disabled={props.busy}
+                  onClick={() => props.onRemove(binding)}
+                  type="button"
+                  variant="destructive-quiet"
+                >
+                  {translate("settings.orgAccess.binding.remove")}
+                </UI.Button>
+              </UI.Inline>
             </UI.Inline>
           ))}
           <UI.Combobox

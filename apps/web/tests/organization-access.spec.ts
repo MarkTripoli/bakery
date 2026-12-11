@@ -944,7 +944,7 @@ for (
       await page.goto("/settings/organization/access");
       await page.getByRole("button", { name: "Revoke Bakery CLI" }).click();
       await expect(page.getByTestId("org-access-confirm")).toContainText(
-        "This client can no longer act as you in this organization.",
+        "This app can no longer act as you in this organization.",
       );
       await page.getByTestId("org-access-confirm-action").click();
       await expect(page.getByTestId("org-access-clients")).toContainText(
