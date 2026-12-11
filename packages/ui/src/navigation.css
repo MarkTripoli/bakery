@@ -1813,6 +1813,9 @@ a.bakery-application-rail__link:hover {
   padding: var(--space-2-5) var(--space-3);
   padding-inline-end: var(--space-8);
 }
+.ui-auth-entry__column .ui-combobox--field > .ui-icon {
+  block-size: var(--size-row);
+}
 .ui-auth-entry .ui-capability-list__item {
   align-items: flex-start;
   gap: var(--space-4);

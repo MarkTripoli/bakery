@@ -62,7 +62,7 @@ test("a body that outgrows its advertised size is cancelled at the preview bound
   await page.goto(PATH);
   await content;
   // Only a probe answer says "too large"; a body that outgrows its size fails the read.
-  await expect(page.getByText("The preview did not load."))
+  await expect(page.getByText("Can't load the preview"))
     .toBeVisible({ timeout: 20_000 });
   await expect(page.getByText("BBBBBBBB")).toHaveCount(0);
   await expect(page.locator('[data-ui-component="artifactViewer"] pre'))

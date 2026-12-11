@@ -199,17 +199,29 @@ for (
       ).first();
       await expect(skeleton).toBeVisible();
       const [fill, ground] = await skeleton.evaluate((node) => {
-        const opaque = (element: Element | null): string => {
+        const layersUnder = (element: Element | null) => {
+          const layers: { r: number; g: number; b: number; a: number }[] = [];
           for (let up = element; up; up = up.parentElement) {
-            const color = getComputedStyle(up).backgroundColor;
-            if (!/rgba\(.*,\s*0\)|transparent/.test(color)) return color;
+            const [r = 0, g = 0, b = 0, a = 1] = (
+              getComputedStyle(up).backgroundColor.match(/[\d.]+/g) ?? []
+            ).map(Number);
+            if (a > 0) layers.push({ r, g, b, a });
+            if (a === 1) break;
           }
-          return "rgb(0, 0, 0)";
+          return layers.reverse();
         };
-        return [
-          getComputedStyle(node).backgroundColor,
-          opaque(node.parentElement),
-        ];
+        const flatten = (element: Element | null) => {
+          const base = layersUnder(element).reduce(
+            (under, over) => ({
+              r: over.r * over.a + under.r * (1 - over.a),
+              g: over.g * over.a + under.g * (1 - over.a),
+              b: over.b * over.a + under.b * (1 - over.a),
+            }),
+            { r: 0, g: 0, b: 0 },
+          );
+          return `rgb(${base.r}, ${base.g}, ${base.b})`;
+        };
+        return [flatten(node), flatten(node.parentElement)];
       });
       const luminance = (color: string) => {
         const [r, g, b] = (color.match(/[\d.]+/g) ?? ["0", "0", "0"]).slice(

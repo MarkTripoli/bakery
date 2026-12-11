@@ -339,7 +339,7 @@ test.describe("Linear credentials on installation settings", () => {
 });
 
 test.describe("Linear on the organization Integrations page", () => {
-  test("is listed as Soon, with Connect disabled and pointing at the reason", async ({ page }) => {
+  test("is listed as Soon, with no Connect offered and the reason on its row", async ({ page }) => {
     await mockAuthenticatedSession(page);
     // The page reads the organization's role and its connections: an administrator
     // with none connected, so only the Available group has anything to show.
@@ -369,12 +369,7 @@ test.describe("Linear on the organization Integrations page", () => {
     await expect(list).toContainText(
       "Connecting Linear is not available in this version of Bakery yet.",
     );
-    const connect = list.getByRole("button", { name: "Connect Linear" });
-    await expect(connect).toBeDisabled();
-    const reason = await connect.getAttribute("aria-describedby");
-    await expect(page.locator(`[id="${reason}"]`)).toContainText(
-      "Connecting Linear is not available in this version of Bakery yet.",
-    );
-    await expect(connect).not.toHaveAttribute("title", /.+/);
+    await expect(list.getByRole("button", { name: "Connect Linear" }))
+      .toHaveCount(0);
   });
 });

@@ -517,7 +517,7 @@ test(
     ).toEqual([]);
 
     // (b) a 9 MiB artifact cannot be downloaded from its card.
-    const big = page.locator('[data-ui-component="runArtifactSummary"]').filter(
+    const big = page.locator("[data-artifact]").filter(
       {
         hasText: seeded.artifacts.card.name,
       },

@@ -156,6 +156,10 @@
     "path": "/status"
   },
   {
+    "id": "installation-status",
+    "path": "/installation/status"
+  },
+  {
     "id": "settings-index",
     "path": "/settings"
   },
@@ -404,6 +408,14 @@
     "path": "/account/reauthenticate"
   },
   {
+    "id": "issues-redirect",
+    "path": "/issues"
+  },
+  {
+    "id": "issues-redirect-deep",
+    "path": "/issues/$"
+  },
+  {
     "id": "clients-redirect",
     "path": "/settings/clients"
   },
@@ -600,6 +612,10 @@
     "path": "/__fixtures__/auth/setup-ready"
   },
   {
+    "id": "fixture-auth:setup-unavailable",
+    "path": "/__fixtures__/auth/setup-unavailable"
+  },
+  {
     "id": "fixture-auth:login-default",
     "path": "/__fixtures__/auth/login-default"
   },
@@ -690,10 +706,6 @@
   {
     "id": "fixture-auth:invite-accepted",
     "path": "/__fixtures__/auth/invite-accepted"
-  },
-  {
-    "id": "fixture-auth:setup-unavailable",
-    "path": "/__fixtures__/auth/setup-unavailable"
   },
   {
     "id": "fixture-auth:invite-joined",

@@ -637,7 +637,8 @@ test("search finds models across providers, says how many, and can be cleared", 
   await expect(page.getByTestId("route-waiting-search-none")).toContainText(
     'No models match "llama".',
   );
-  await chooser(page).getByRole("button", { name: "Clear search" }).click();
+  await page.getByTestId("route-waiting-search-none")
+    .getByRole("button", { name: "Clear search" }).click();
   await expect(page.getByTestId("route-waiting-search")).toHaveValue("");
   await expect(modelRadio(chooser(page), "claude-sonnet")).toBeVisible();
 });
