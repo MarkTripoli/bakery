@@ -344,10 +344,11 @@ export function WorkflowEditorPage(
     workflowVersionsQueryOptions(api, scope, workflowId),
   );
 
-  // The version being edited is the workflow's draft when there is one, else
-  // the version in use, else the newest version.
   const [publishedOnly, setPublishedOnly] = useState<string | null>(null);
   const [viewing, setViewing] = useState<string | null>(null);
+  const [viewAfterSave, setViewAfterSave] = useState<
+    WorkflowVersionResponse | null
+  >(null);
   const viewed = useMemo(
     () =>
       viewing === null
@@ -1049,11 +1050,12 @@ export function WorkflowEditorPage(
     if (!changed || save.isPending) return;
     const timer = setTimeout(
       () => save.mutate(steps),
-      publishAfterSave ? 0 : SAVE_AFTER_MS,
+      publishAfterSave || viewAfterSave !== null ? 0 : SAVE_AFTER_MS,
     );
     return () => clearTimeout(timer);
   }, [
     publishAfterSave,
+    viewAfterSave,
     changed,
     steps,
     editor.edits,
@@ -2132,10 +2134,8 @@ export function WorkflowEditorPage(
         ?.displayName ?? translate("library.workflow.editor.history.someone");
   const allVersions = newestFirst(versions.data?.items ?? []);
   const hasDraft = allVersions.some((item) => item.status === "draft");
-  const versionsSaving = canEdit &&
-    (changed || save.isPending || waits(saveState.kind));
   const activeVersionId = workflow.data?.activeVersionId ?? null;
-  const showVersion = (version: WorkflowVersionResponse) => {
+  const openVersion = (version: WorkflowVersionResponse) => {
     setVersionsOpen(false);
     if (version.id === draft?.id) return;
     setHistoryOpen(false);
@@ -2144,6 +2144,27 @@ export function WorkflowEditorPage(
     setStepSheetOpen(false);
     setViewing(version.id === home?.id ? null : version.id);
   };
+  const showVersion = (version: WorkflowVersionResponse) => {
+    if (canEdit && (changed || save.isPending || waits(saveState.kind))) {
+      setVersionsOpen(false);
+      setViewAfterSave(version);
+      return;
+    }
+    openVersion(version);
+  };
+  useEffect(() => {
+    if (viewAfterSave === null) return;
+    if (waits(saveState.kind)) {
+      setViewAfterSave(null);
+      globalThis.document.querySelector<HTMLElement>("[data-retry-save]")
+        ?.focus();
+      return;
+    }
+    if (saveState.kind === "saved" && !changed && !save.isPending) {
+      setViewAfterSave(null);
+      openVersion(viewAfterSave);
+    }
+  }, [viewAfterSave, saveState.kind, changed, save.isPending]);
   const openHistory = () => {
     setVersionsOpen(false);
     setViewing(null);
@@ -2307,7 +2328,6 @@ export function WorkflowEditorPage(
             />
             <WorkflowDock
               activeId={activeVersionId}
-              busy={versionsSaving}
               canvasId={draft.id}
               footer={versionsFooter}
               list={versionList}
@@ -2511,6 +2531,10 @@ export function WorkflowEditorPage(
     >
       {versions.data === undefined || unlisted
         ? translate("library.editor.eyebrow.plain" as never)
+        : viewed !== null
+        ? translate("library.editor.eyebrow.live" as never, {
+          version: viewed.revision,
+        })
         : inUse === null
         ? translate("library.editor.eyebrow.draft" as never)
         : translate("library.editor.eyebrow.live" as never, {

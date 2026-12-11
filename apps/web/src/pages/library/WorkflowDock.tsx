@@ -49,7 +49,6 @@ export function WorkflowDock(
     unlisted,
     canvasId,
     phone,
-    busy,
     nameOf,
     open,
     onOpenChange,
@@ -66,7 +65,6 @@ export function WorkflowDock(
     readonly unlisted: boolean;
     readonly canvasId: string | null;
     readonly phone: boolean;
-    readonly busy: boolean;
     readonly nameOf: (principalId: string) => string;
     readonly open: boolean;
     readonly onOpenChange: (open: boolean) => void;
@@ -78,7 +76,6 @@ export function WorkflowDock(
   },
 ) {
   const { translate, locale, timeZone } = useI18n();
-  const now = useMemo(() => new Date(), [versions]);
   const day = (iso: string) =>
     new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeZone }).format(
       new Date(iso),
@@ -130,7 +127,7 @@ export function WorkflowDock(
       : translate("library.editor.dock.notLiveHelp")
     : translate("library.editor.dock.by", {
       name: nameOf(live.createdBy),
-      when: changedWhen(live.createdAt, now, locale, timeZone),
+      when: changedWhen(live.createdAt, new Date(), locale, timeZone),
     });
   const tone = live === undefined || unlisted || !workflowOn
     ? "neutral"
@@ -249,11 +246,7 @@ export function WorkflowDock(
         )}
         {dots.map((dot) => (
           <span key={dot.version.id} role="listitem">
-            <UI.Tooltip
-              content={busy
-                ? translate("library.editor.dock.saving")
-                : dotTip(dot)}
-            >
+            <UI.Tooltip content={dotTip(dot)}>
               <UI.Button
                 aria-current={dot.version.id === canvasId ? "true" : undefined}
                 aria-label={dotTip(dot)}
@@ -264,7 +257,6 @@ export function WorkflowDock(
                   activeId,
                   workflowOn,
                 )}
-                disabled={busy}
                 onClick={() => onView(dot.version)}
                 variant="quiet"
               >

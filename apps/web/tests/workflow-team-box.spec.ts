@@ -78,6 +78,13 @@ async function editor(
   await expect(page.getByText("Team: Draft and review").first()).toBeVisible();
 }
 
+async function selectTeam(page: Page) {
+  await page.getByText("Team: Draft and review").first().click();
+  if (page.viewportSize()!.width < 744) {
+    await page.getByTestId("editor-step-bar").click();
+  }
+}
+
 async function expectClearOfPanel(page: Page, holds: string) {
   const canvas = page.locator("[data-ui-region='workflow-canvas']");
   const box = canvas.locator(".react-flow__node").filter({ hasText: holds });
@@ -93,7 +100,7 @@ async function expectClearOfPanel(page: Page, holds: string) {
 
 test("a team's side panel says how many handoffs two seats get, and covers none of the team", async ({ page }) => {
   await editor(page, "agent.freeform");
-  await page.getByText("Team: Draft and review").first().click();
+  await selectTeam(page);
   await expect(
     page.getByText(
       "Up to 3 handoffs between the same two seats.",
@@ -113,13 +120,14 @@ async function zoomOf(page: Page) {
 }
 
 for (const width of [820, 1024, 1440]) {
-  test(`at ${width} wide the team never shrinks under the floor`, async ({ page }) => {
+  test(`at ${width} wide the team never shrinks under the floor and the zoom comes back`, async ({ page }) => {
     test.skip(page.viewportSize()!.width <= 700, "a phone shows the outline");
     await page.setViewportSize({ width, height: 900 });
     await editor(page, "agent.freeform");
     await expect(page.locator(".react-flow__node").first()).toBeVisible();
     await expect.poll(() => zoomOf(page)).toBe(1);
-    await page.getByText("Team: Draft and review").first().click();
+    await selectTeam(page);
+    if (width === 820) await expect.poll(() => zoomOf(page)).toBeLessThan(1);
     const box = page.locator(".react-flow__node").filter({
       hasText: "Up to 4 handoffs, then Writer decides.",
     });
@@ -133,6 +141,8 @@ for (const width of [820, 1024, 1440]) {
     await still(page, `team-selected-${width}`);
     await page.keyboard.press("Escape");
     await expect(box).toBeVisible();
+    await canvas.click({ position: { x: 12, y: 12 } });
+    await expect.poll(() => zoomOf(page)).toBe(1);
     await still(page, `team-panel-closed-${width}`);
   });
 }
@@ -209,7 +219,7 @@ test("a gated exit and seat read only after, on the box and in the side panel", 
       page.getByText("Gets work only after Writer.").first(),
     ).toBeVisible();
   }
-  await page.getByText("Team: Draft and review").first().click();
+  await selectTeam(page);
   await expect(
     page.getByText(
       "If a seat hands work on too early, Bakery sends it to the first seat still owed a turn.",
@@ -228,7 +238,7 @@ test("a gated exit and seat read only after, on the box and in the side panel", 
 
 test("a team without gates adds no Only after column", async ({ page }) => {
   await editor(page, "agent.freeform");
-  await page.getByText("Team: Draft and review").first().click();
+  await selectTeam(page);
   await expect(
     page.getByText("Up to 3 handoffs between the same two seats.").locator(
       "visible=true",
@@ -260,7 +270,7 @@ test("a seat limit reads up to n at once on the box, the panel and the outline",
         .first(),
     ).toBeVisible();
   }
-  await page.getByText("Team: Draft and review").first().click();
+  await selectTeam(page);
   await expect(page.locator("tr[data-seat='writer']")).toContainText(
     "Up to 3 at once",
   );
@@ -293,7 +303,7 @@ test("team limits and counter waits read on the panel and on the seats they hold
         : "Waits at 5 open pull requests",
     ).locator("visible=true").first(),
   ).toBeVisible();
-  await page.getByText("Team: Draft and review").first().click();
+  await selectTeam(page);
   await expect(page.locator("tr[data-seat='writer']")).toContainText(
     "Up to 3 at once · waits at 5 open pull requests",
   );
@@ -325,7 +335,7 @@ test("team limits and counter waits read on the panel and on the seats they hold
 
 test("a team with no seat limit says nothing about places", async ({ page }) => {
   await editor(page, "agent.freeform", GATES);
-  await page.getByText("Team: Draft and review").first().click();
+  await selectTeam(page);
   await expect(page.getByText("at once")).toHaveCount(0);
   await expect(
     page.getByRole("button", { name: "About seat limits" }),

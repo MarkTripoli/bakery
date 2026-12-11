@@ -53,7 +53,11 @@ async function open(
   size: { width: number; height: number } | null,
   options: Parameters<typeof libraryFixture>[1] = {},
 ) {
-  if (size !== null) await page.setViewportSize(size);
+  const shown = size ??
+    ((page.viewportSize()?.width ?? 0) >= 744
+      ? { width: 1440, height: 900 }
+      : null);
+  if (shown !== null) await page.setViewportSize(shown);
   await libraryFixture(page, {
     workflows: [LIVE],
     versions: FOUR,
@@ -95,7 +99,7 @@ const dot = (page: Page, revision: number) =>
 test("the dock says which version is live, who published it and when", async ({ page }) => {
   await open(page, null);
   await expect(dock(page)).toContainText("Version 3 is live");
-  await expect(dock(page)).toContainText("Published by Dana Okafor");
+  await expect(dock(page)).toContainText("By Dana Okafor");
   await dock(page).scrollIntoViewIfNeeded();
   await windowStill(page, "editor-dock-live");
   if (isPhone(page)) {
@@ -113,11 +117,11 @@ test("the dock says which version is live, who published it and when", async ({ 
   await expect(dot(page, 4)).toHaveAttribute("aria-current", "true");
 });
 
-test("a person who published says you", async ({ page }) => {
+test("a version made by the viewer says you", async ({ page }) => {
   await open(page, null, {
     versions: [published(3, { createdBy: uuid(1) }), draft(4)],
   });
-  await expect(dock(page)).toContainText("Published by you");
+  await expect(dock(page)).toContainText("By you");
 });
 
 test("a dot opens that version read-only and Back to the draft returns", async ({ page }) => {
@@ -129,6 +133,9 @@ test("a dot opens that version read-only and Back to the draft returns", async (
     "You're viewing version 1. It can't be changed.",
   );
   await expect(page.locator("[data-card='review']")).toHaveCount(0);
+  await expect(page.getByTestId("editor-eyebrow")).toHaveText(
+    "Workflow · Version 1",
+  );
   await expect(page.getByRole("button", { name: "Publish", exact: true }))
     .toHaveCount(0);
   await expect(dot(page, 1)).toHaveAttribute("aria-current", "true");
@@ -146,6 +153,28 @@ test("a dot opens that version read-only and Back to the draft returns", async (
   await expect(notice).toBeVisible();
   await dot(page, 4).click();
   await expect(notice).toHaveCount(0);
+});
+
+test("a dot clicked while a change is saving opens once the save finishes", async ({ page }) => {
+  test.skip(isPhone(page), "the dots are on the bar; the phone opens a list");
+  const saved: string[] = [];
+  page.on("requestfinished", (request) => {
+    if (request.method() !== "GET") saved.push(request.url());
+  });
+  await open(page, null, { saveDelayMs: 1500 });
+  await page.getByRole("button", { name: /Add a step/ }).last().click();
+  await page.locator('[data-pick-step="human.approval"]').click();
+  await page.getByRole("textbox", { name: /What you are asking/ }).fill(
+    "Should the release go out today?",
+  );
+  const notice = page.getByTestId("editor-viewing");
+  await dot(page, 1).click();
+  await expect(notice).toHaveCount(0);
+  await expect(notice).toBeVisible({ timeout: 15000 });
+  expect(saved.length).toBeGreaterThan(0);
+  await expect(page.getByTestId("editor-eyebrow")).toHaveText(
+    "Workflow · Version 1",
+  );
 });
 
 test("an admin makes the version they are viewing the one in use", async ({ page }) => {
@@ -254,7 +283,14 @@ test("versions that fail to reload say so and offer Try again", async ({ page })
   await page.getByRole("alertdialog")
     .getByRole("button", { name: "Use version 1" }).click();
   await expect(dock(page)).toContainText("Versions didn't load.");
+  await page.getByTestId("editor-viewing")
+    .getByRole("button", { name: "Back to the draft" }).click();
+  await expect(page.getByTestId("editor-viewing")).toHaveCount(0);
+  await expect(page.getByText(/is published and in use/)).toHaveCount(0, {
+    timeout: 15000,
+  });
   await expect(page.locator("[data-card='research']")).toBeVisible();
+  await page.mouse.move(0, 0);
   await windowStill(page, "editor-dock-error");
   failing = false;
   await dock(page).getByRole("button", { name: "Try again" }).click();
