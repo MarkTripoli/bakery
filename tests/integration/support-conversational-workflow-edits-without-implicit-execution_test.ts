@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import {
   type Seed,
   seedOrganization,
@@ -142,7 +143,7 @@ async function nothingRan(
   );
 }
 
-Deno.test("propose validates against the current draft, records the diff and diagnostics, and never writes the draft", () =>
+test("propose validates against the current draft, records the diff and diagnostics, and never writes the draft", () =>
   withFixture(async (fixture) => {
     const seed = await seedOrganization(fixture, "edit-propose", {
       role: "admin",
@@ -230,7 +231,7 @@ Deno.test("propose validates against the current draft, records the diff and dia
     assertEquals(facts.events, ["workflowEditProposal.proposed"]);
   }));
 
-Deno.test("a proposal on a stale base draft version is refused", () =>
+test("a proposal on a stale base draft version is refused", () =>
   withFixture(async (fixture) => {
     const seed = await seedOrganization(fixture, "edit-stale", {
       role: "admin",
@@ -259,7 +260,7 @@ Deno.test("a proposal on a stale base draft version is refused", () =>
     );
   }));
 
-Deno.test("a locked preset workflow refuses a proposal", () =>
+test("a locked preset workflow refuses a proposal", () =>
   withFixture(async (fixture) => {
     const seed = await seedOrganization(fixture, "edit-locked", {
       role: "admin",
@@ -284,7 +285,7 @@ Deno.test("a locked preset workflow refuses a proposal", () =>
     assertEquals(JSON.parse(text).reason, "workflow_locked");
   }));
 
-Deno.test("approve applies through the draft write, bumps the draft version and runs, publishes and activates nothing", () =>
+test("approve applies through the draft write, bumps the draft version and runs, publishes and activates nothing", () =>
   withFixture(async (fixture) => {
     const seed = await seedOrganization(fixture, "edit-approve", {
       role: "admin",
@@ -349,7 +350,7 @@ Deno.test("approve applies through the draft write, bumps the draft version and 
     assertEquals(again, { status: 409, code: "STATE_CONFLICT" });
   }));
 
-Deno.test("a draft edited after the proposal makes approve conflict and leaves the draft untouched", () =>
+test("a draft edited after the proposal makes approve conflict and leaves the draft untouched", () =>
   withFixture(async (fixture) => {
     const seed = await seedOrganization(fixture, "edit-race", {
       role: "admin",
@@ -402,7 +403,7 @@ Deno.test("a draft edited after the proposal makes approve conflict and leaves t
     assertEquals(unchanged.version, proposal.version);
   }));
 
-Deno.test("a member without draft edit permission can neither propose nor approve", () =>
+test("a member without draft edit permission can neither propose nor approve", () =>
   withFixture(async (fixture) => {
     const seed = await seedOrganization(fixture, "edit-member", {
       role: "admin",
@@ -449,7 +450,7 @@ Deno.test("a member without draft edit permission can neither propose nor approv
     assertEquals(stored.definition, PUBLISHABLE);
   }));
 
-Deno.test("reject records the decision and leaves the draft untouched", () =>
+test("reject records the decision and leaves the draft untouched", () =>
   withFixture(async (fixture) => {
     const seed = await seedOrganization(fixture, "edit-reject", {
       role: "admin",
@@ -480,7 +481,7 @@ Deno.test("reject records the decision and leaves the draft untouched", () =>
     await nothingRan(fixture, seed.organizationId, workflowId);
   }));
 
-Deno.test("an agent may propose an edit but can neither approve nor reject it", () =>
+test("an agent may propose an edit but can neither approve nor reject it", () =>
   withFixture(async (fixture) => {
     const seed = await seedOrganization(fixture, "edit-agent", {
       role: "admin",
@@ -598,7 +599,7 @@ const THIRD = Object.freeze({
   steps: [{ id: "third", uses: "workflow.noop" }],
 });
 
-Deno.test("the draft keeps every replaced revision, newest first, in keyset pages", () =>
+test("the draft keeps every replaced revision, newest first, in keyset pages", () =>
   withFixture(async (fixture) => {
     const seed = await seedOrganization(fixture, "edit-history", {
       role: "admin",
@@ -652,7 +653,7 @@ Deno.test("the draft keeps every replaced revision, newest first, in keyset page
     assertEquals(next.nextCursor, null);
   }));
 
-Deno.test("undo restores the revision an approved proposal replaced, through the draft compare-and-set, with attribution", () =>
+test("undo restores the revision an approved proposal replaced, through the draft compare-and-set, with attribution", () =>
   withFixture(async (fixture) => {
     const seed = await seedOrganization(fixture, "edit-undo", {
       role: "admin",
@@ -751,7 +752,7 @@ Deno.test("undo restores the revision an approved proposal replaced, through the
     );
   }));
 
-Deno.test("a locked source refuses a proposal's approval and names the organization's copy", () =>
+test("a locked source refuses a proposal's approval and names the organization's copy", () =>
   withFixture(async (fixture) => {
     const seed = await seedOrganization(fixture, "edit-copy", {
       role: "admin",
@@ -818,7 +819,7 @@ async function response(pending: Promise<Response>) {
   return { status: settled.status, text: await settled.text() };
 }
 
-Deno.test("a revision an accepted definition proposal wrote names that proposal and its conversation", () =>
+test("a revision an accepted definition proposal wrote names that proposal and its conversation", () =>
   withFixture(async (fixture) => {
     const seed = await seedOrganization(fixture, "edit-origin", {
       role: "admin",
@@ -927,7 +928,7 @@ function acceptDefinition(fixture: Fixture, who: Who, proposal: Proposal) {
   );
 }
 
-Deno.test("a coordinator turn is bound to the draft it opened, so accepting never overwrites an edit made while it ran", () =>
+test("a coordinator turn is bound to the draft it opened, so accepting never overwrites an edit made while it ran", () =>
   withFixture(async (fixture) => {
     const seed = await seedOrganization(fixture, "edit-mid-turn", {
       role: "admin",
@@ -960,7 +961,7 @@ Deno.test("a coordinator turn is bound to the draft it opened, so accepting neve
     assertEquals((await draftRow(fixture, workflowId)).definition, TYPED);
   }));
 
-Deno.test("a proposal made against a draft published while its turn ran is superseded and cannot overwrite the next draft", () =>
+test("a proposal made against a draft published while its turn ran is superseded and cannot overwrite the next draft", () =>
   withFixture(async (fixture) => {
     const seed = await seedOrganization(fixture, "edit-mid-publish", {
       role: "admin",
@@ -995,7 +996,7 @@ Deno.test("a proposal made against a draft published while its turn ran is super
     });
   }));
 
-Deno.test("a proposal made against a published workflow is superseded when a newer version is published while its turn ran", () =>
+test("a proposal made against a published workflow is superseded when a newer version is published while its turn ran", () =>
   withFixture(async (fixture) => {
     const seed = await seedOrganization(fixture, "edit-mid-republish", {
       role: "admin",
@@ -1038,7 +1039,7 @@ Deno.test("a proposal made against a published workflow is superseded when a new
     );
   }));
 
-Deno.test("a turn claimed again after its lease expired keeps the draft it first opened", () =>
+test("a turn claimed again after its lease expired keeps the draft it first opened", () =>
   withFixture(async (fixture) => {
     const seed = await seedOrganization(fixture, "edit-reclaim", {
       role: "admin",
@@ -1076,7 +1077,7 @@ Deno.test("a turn claimed again after its lease expired keeps the draft it first
     );
   }));
 
-Deno.test("publishing while a replying turn proposes a change lets both finish (#39)", () =>
+test("publishing while a replying turn proposes a change lets both finish (#39)", () =>
   withFixture(async (fixture) => {
     const seed = await seedOrganization(fixture, "edit-publish-race", {
       role: "admin",
@@ -1132,7 +1133,7 @@ Deno.test("publishing while a replying turn proposes a change lets both finish (
     );
   }));
 
-Deno.test("a turn claimed again follows the requester's current role (#39)", () =>
+test("a turn claimed again follows the requester's current role (#39)", () =>
   withFixture(async (fixture) => {
     const seed = await seedOrganization(fixture, "edit-reclaim-role", {
       role: "admin",
@@ -1178,7 +1179,7 @@ Deno.test("a turn claimed again follows the requester's current role (#39)", () 
     );
   }));
 
-Deno.test("a re-claim under a narrower role keeps the unmasked draft it first pinned (#39)", () =>
+test("a re-claim under a narrower role keeps the unmasked draft it first pinned (#39)", () =>
   withFixture(async (fixture) => {
     const seed = await seedOrganization(fixture, "edit-reclaim-pin", {
       role: "admin",

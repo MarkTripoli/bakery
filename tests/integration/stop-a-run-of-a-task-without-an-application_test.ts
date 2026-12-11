@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import { withWorkerFixture } from "../helpers/worker-execution/scenarios.ts";
 import { adminRequest } from "../helpers/worker-execution.ts";
 import { seedPlanRun } from "../helpers/plan-run.ts";
@@ -44,7 +45,7 @@ async function control(
   };
 }
 
-Deno.test("a run of a task with no application answers its controls and can be cancelled", () =>
+test("a run of a task with no application answers its controls and can be cancelled", () =>
   withWorkerFixture(async (fixture) => {
     const runId = await appLessWaitingRun(fixture);
     const paused = await control(fixture, runId, "pause");

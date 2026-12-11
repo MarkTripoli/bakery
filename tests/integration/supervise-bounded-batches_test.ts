@@ -7,7 +7,8 @@
  * ports are faked (start and cancel) so each case can say exactly what the
  * supervisor asked for and as whom.
  */
-import { assert, assertEquals, assertRejects } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals, assertRejects } from "../helpers/assert.ts";
 import {
   closePgDatabase,
   openPgDatabase,
@@ -297,7 +298,7 @@ async function setRunStatus(
   );
 }
 
-Deno.test("batches: the structure keeps one live batch per repository and fixes identity", () =>
+test("batches: the structure keeps one live batch per repository and fixes identity", () =>
   withBatches(async (fx) => {
     const first = await insertBatch(fx);
 
@@ -340,7 +341,7 @@ Deno.test("batches: the structure keeps one live batch per repository and fixes 
     assertEquals((await batchRow(fx, second)).state, "running");
   }));
 
-Deno.test("batches: a tick starts one issue as the starter, waits while it runs, and records how it ended", () =>
+test("batches: a tick starts one issue as the starter, waits while it runs, and records how it ended", () =>
   withBatches(async (fx) => {
     const sourceId = await fx.insertSource({ policy: automaticPolicy(fx) });
     seedLabeler(fx);
@@ -385,7 +386,7 @@ Deno.test("batches: a tick starts one issue as the starter, waits while it runs,
     assertEquals(calls.start.length, 2, "nothing starts after the limit");
   }));
 
-Deno.test("batches: a workflow that cannot start pauses the batch with its own reason and nothing is asked after it", () =>
+test("batches: a workflow that cannot start pauses the batch with its own reason and nothing is asked after it", () =>
   withBatches(async (fx) => {
     await fx.insertSource({ policy: automaticPolicy(fx) });
     seedLabeler(fx);
@@ -411,7 +412,7 @@ Deno.test("batches: a workflow that cannot start pauses the batch with its own r
     assertEquals(asked, 1, "a paused batch asks nothing more");
   }));
 
-Deno.test("batches: a failed or cancelled issue ends the batch with that reason and starts nothing more", () =>
+test("batches: a failed or cancelled issue ends the batch with that reason and starts nothing more", () =>
   withBatches(async (fx) => {
     const sourceId = await fx.insertSource({ policy: automaticPolicy(fx) });
     seedLabeler(fx);
@@ -441,7 +442,7 @@ Deno.test("batches: a failed or cancelled issue ends the batch with that reason 
     }
   }));
 
-Deno.test("batches: ask first starts the first issue, then waits for a person's yes after each merge, and the yes is used once", () =>
+test("batches: ask first starts the first issue, then waits for a person's yes after each merge, and the yes is used once", () =>
   withBatches(async (fx) => {
     const sourceId = await fx.insertSource({ policy: automaticPolicy(fx) });
     seedLabeler(fx);
@@ -489,7 +490,7 @@ Deno.test("batches: ask first starts the first issue, then waits for a person's 
     assertEquals((await batchRow(fx, batchId)).state, "waiting");
   }));
 
-Deno.test("batches: a starter who lost authority ends the batch and starts nothing", () =>
+test("batches: a starter who lost authority ends the batch and starts nothing", () =>
   withBatches(async (fx) => {
     const sourceId = await fx.insertSource({ policy: automaticPolicy(fx) });
     seedLabeler(fx);
@@ -509,7 +510,7 @@ Deno.test("batches: a starter who lost authority ends the batch and starts nothi
     assertEquals(ended.finish_reason, "authority_lost");
   }));
 
-Deno.test("batches: a stop that cancels stays Stopping until the issue has ended", () =>
+test("batches: a stop that cancels stays Stopping until the issue has ended", () =>
   withBatches(async (fx) => {
     const sourceId = await fx.insertSource({ policy: automaticPolicy(fx) });
     seedLabeler(fx);
@@ -542,7 +543,7 @@ Deno.test("batches: a stop that cancels stays Stopping until the issue has ended
     assertEquals(calls.start.length, 1, "nothing started while stopping");
   }));
 
-Deno.test("batches: spend is derived from the issues' usage, and reaching the limit finishes the batch after the running issue", () =>
+test("batches: spend is derived from the issues' usage, and reaching the limit finishes the batch after the running issue", () =>
   withBatches(async (fx) => {
     const sourceId = await fx.insertSource({ policy: automaticPolicy(fx) });
     seedLabeler(fx);
@@ -576,7 +577,7 @@ Deno.test("batches: spend is derived from the issues' usage, and reaching the li
     assertEquals(Number((await issueRows(fx, batchId))[0].cost_usd), 10);
   }));
 
-Deno.test("batches: a batch is invisible to another organization, by id and in the list", () =>
+test("batches: a batch is invisible to another organization, by id and in the list", () =>
   withBatches(async (fx) => {
     const id = await insertBatch(fx);
     const other = crypto.randomUUID();
@@ -603,7 +604,7 @@ Deno.test("batches: a batch is invisible to another organization, by id and in t
     assertEquals((await list(other)).items.length, 0);
   }));
 
-Deno.test("batches: a tick skips a batch another tick holds, and acts once it is free", () =>
+test("batches: a tick skips a batch another tick holds, and acts once it is free", () =>
   withBatches(async (fx) => {
     const sourceId = await fx.insertSource({ policy: automaticPolicy(fx) });
     seedLabeler(fx);
@@ -657,7 +658,7 @@ Deno.test("batches: a tick skips a batch another tick holds, and acts once it is
     assertEquals((await issueRows(fx, batchId)).length, 1);
   }));
 
-Deno.test("batches: every way a run can end is an end, and a run waiting on its merge is not", () =>
+test("batches: every way a run can end is an end, and a run waiting on its merge is not", () =>
   withBatches(async (fx) => {
     const sourceId = await fx.insertSource({ policy: automaticPolicy(fx) });
     seedLabeler(fx);
@@ -761,7 +762,7 @@ Deno.test("batches: every way a run can end is an end, and a run waiting on its 
     assertEquals(await outcome(), "merged");
   }));
 
-Deno.test("batches: a stop that cancels ends once the run has completed without merging", () =>
+test("batches: a stop that cancels ends once the run has completed without merging", () =>
   withBatches(async (fx) => {
     const sourceId = await fx.insertSource({ policy: automaticPolicy(fx) });
     seedLabeler(fx);
@@ -786,7 +787,7 @@ Deno.test("batches: a stop that cancels ends once the run has completed without 
     assertEquals(calls.start.length, 1, "nothing started while stopping");
   }));
 
-Deno.test("batches: a stop that cancels ends when its starter has lost authority", () =>
+test("batches: a stop that cancels ends when its starter has lost authority", () =>
   withBatches(async (fx) => {
     const sourceId = await fx.insertSource({ policy: automaticPolicy(fx) });
     seedLabeler(fx);
@@ -819,7 +820,7 @@ Deno.test("batches: a stop that cancels ends when its starter has lost authority
     );
   }));
 
-Deno.test("batches: a tick that fails says which batch and why, and the batch is tried again", () =>
+test("batches: a tick that fails says which batch and why, and the batch is tried again", () =>
   withBatches(async (fx) => {
     const sourceId = await fx.insertSource({ policy: automaticPolicy(fx) });
     seedLabeler(fx);
@@ -899,7 +900,7 @@ async function requestCount(fx: TicketFixture): Promise<number> {
   return Number(result.rows[0].n);
 }
 
-Deno.test("batches: a request this batch admitted before its tick failed is taken back, not passed over", () =>
+test("batches: a request this batch admitted before its tick failed is taken back, not passed over", () =>
   withBatches(async (fx) => {
     const sourceId = await fx.insertSource({ policy: automaticPolicy(fx) });
     seedLabeler(fx);
@@ -922,7 +923,7 @@ Deno.test("batches: a request this batch admitted before its tick failed is take
     assertEquals((await batchRow(fx, batchId)).state, "running");
   }));
 
-Deno.test("batches: a request a person made for the issue is not taken, only passed over", () =>
+test("batches: a request a person made for the issue is not taken, only passed over", () =>
   withBatches(async (fx) => {
     const sourceId = await fx.insertSource({ policy: automaticPolicy(fx) });
     seedLabeler(fx);
@@ -941,7 +942,7 @@ Deno.test("batches: a request a person made for the issue is not taken, only pas
     );
   }));
 
-Deno.test("issue 442: a content-factory batch admits its issue through the real port and starts a cloud_only run", () =>
+test("issue 442: a content-factory batch admits its issue through the real port and starts a cloud_only run", () =>
   withBatches(async (fx) => {
     await seedDefaultAgents(fx);
     const sourceId = await fx.insertSource({
@@ -977,7 +978,7 @@ Deno.test("issue 442: a content-factory batch admits its issue through the real 
     );
   }));
 
-Deno.test("issue 442: a content-factory batch without default agents pauses for them, and a resume while still missing pauses again", () =>
+test("issue 442: a content-factory batch without default agents pauses for them, and a resume while still missing pauses again", () =>
   withBatches(async (fx) => {
     const sourceId = await fx.insertSource({
       policy: { ...automaticPolicy(fx), preset: "content-factory" },
@@ -1019,7 +1020,7 @@ Deno.test("issue 442: a content-factory batch without default agents pauses for 
     );
   }));
 
-Deno.test("issue 442: a content-factory batch in a repository that binds its own writing agent starts with no organization defaults", () =>
+test("issue 442: a content-factory batch in a repository that binds its own writing agent starts with no organization defaults", () =>
   withBatches(async (fx) => {
     await bindRepositoryWriter(fx);
     const sourceId = await fx.insertSource({
@@ -1061,7 +1062,7 @@ function actionContext(fx: TicketFixture, principalId = fx.adminId) {
   return context as never;
 }
 
-Deno.test("batches: the startable list is what a batch would take, lowest number first, and pages by keyset", () =>
+test("batches: the startable list is what a batch would take, lowest number first, and pages by keyset", () =>
   withBatches(async (fx) => {
     const sourceId = await fx.insertSource({ policy: automaticPolicy(fx) });
     seedLabeler(fx);
@@ -1136,7 +1137,7 @@ Deno.test("batches: the startable list is what a batch would take, lowest number
     assertEquals((stranger as { code?: string }).code, "RESOURCE_NOT_FOUND");
   }));
 
-Deno.test("batches: the smallest spend is the preset's minimum, and a start below it is refused", () =>
+test("batches: the smallest spend is the preset's minimum, and a start below it is refused", () =>
   withBatches(async (fx) => {
     await fx.insertSource({ policy: automaticPolicy(fx) });
     const smallest = await smallestBatchSpend(
@@ -1189,7 +1190,7 @@ Deno.test("batches: the smallest spend is the preset's minimum, and a start belo
     );
   }));
 
-Deno.test("batches: turning spend limits on ends a batch that has none after the running issue", () =>
+test("batches: turning spend limits on ends a batch that has none after the running issue", () =>
   withBatches(async (fx) => {
     const sourceId = await fx.insertSource({ policy: automaticPolicy(fx) });
     seedLabeler(fx);
@@ -1225,7 +1226,7 @@ Deno.test("batches: turning spend limits on ends a batch that has none after the
     assertEquals(calls.start.length, 1);
   }));
 
-Deno.test("batches: a spend limit is needed only when the organization enforces spend limits", () =>
+test("batches: a spend limit is needed only when the organization enforces spend limits", () =>
   withBatches(async (fx) => {
     await fx.insertSource({ policy: automaticPolicy(fx) });
     const setLimits = (enforce: boolean) =>
@@ -1264,7 +1265,7 @@ Deno.test("batches: a spend limit is needed only when the organization enforces 
     assertEquals([accepted.state, accepted.maxSpendUsd], ["running", null]);
   }));
 
-Deno.test("batches: the list filters by state, keeps its cursor to that filter, and each issue names its ticket", () =>
+test("batches: the list filters by state, keeps its cursor to that filter, and each issue names its ticket", () =>
   withBatches(async (fx) => {
     const sourceId = await fx.insertSource({ policy: automaticPolicy(fx) });
     seedLabeler(fx);
@@ -1330,7 +1331,7 @@ Deno.test("batches: the list filters by state, keeps its cursor to that filter, 
     assertEquals(loaded.issues[0].issueTitle, "Fourth");
   }));
 
-Deno.test("batches: a batch says what the issue being worked on waits for, and clears it when answered", () =>
+test("batches: a batch says what the issue being worked on waits for, and clears it when answered", () =>
   withBatches(async (fx) => {
     const sourceId = await fx.insertSource({ policy: automaticPolicy(fx) });
     seedLabeler(fx);
@@ -1480,7 +1481,7 @@ async function getBatchAs(
   return await getBatch(context as never);
 }
 
-Deno.test("batches: get and list show a private question only to the people it was put to", () =>
+test("batches: get and list show a private question only to the people it was put to", () =>
   withBatches(async (fx) => {
     const { batchId, runId, taskId } = await startedIssue(fx);
     const outsider = crypto.randomUUID();
@@ -1525,7 +1526,7 @@ Deno.test("batches: get and list show a private question only to the people it w
     assertEquals((await getAs(fx.adminId))?.questionId, privateId);
   }));
 
-Deno.test("batches: the batch waits for the oldest open question of this issue's task and run, names three people, and stops when the issue ends", () =>
+test("batches: the batch waits for the oldest open question of this issue's task and run, names three people, and stops when the issue ends", () =>
   withBatches(async (fx) => {
     const { batchId, runId, taskId, ports } = await startedIssue(fx);
     const reader = fx.adminId;
@@ -1602,7 +1603,7 @@ Deno.test("batches: the batch waits for the oldest open question of this issue's
     }
   }));
 
-Deno.test("batches: a sign-off left open on an ended run is not what the batch waits for (#429)", () =>
+test("batches: a sign-off left open on an ended run is not what the batch waits for (#429)", () =>
   withBatches(async (fx) => {
     const { batchId, runId, taskId } = await startedIssue(fx);
     const waiting = async () =>
@@ -1623,7 +1624,7 @@ Deno.test("batches: a sign-off left open on an ended run is not what the batch w
     }
   }));
 
-Deno.test("batches: an item the viewer may see is found behind more than a page of older private ones", () =>
+test("batches: an item the viewer may see is found behind more than a page of older private ones", () =>
   withBatches(async (fx) => {
     const { batchId, runId, taskId } = await startedIssue(fx);
     const outsider = crypto.randomUUID();

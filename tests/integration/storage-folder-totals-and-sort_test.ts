@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import { withWorkerFixture } from "../helpers/worker-execution/scenarios.ts";
 import { storageFolderTotalsBackfill } from "../../apps/server/src/modules/knowledge/migrations/data/0440_storage_folder_totals_backfill.ts";
 import { readDatabaseConfig } from "../../packages/config/src/env.ts";
@@ -86,7 +87,7 @@ async function listAll(
   return names;
 }
 
-Deno.test("a folder's total follows every write beneath it", () =>
+test("a folder's total follows every write beneath it", () =>
   withWorkerFixture(async (fixture) => {
     await makeFolder(fixture, "/shared/box");
     await makeFolder(fixture, "/shared/box/sub");
@@ -124,7 +125,7 @@ Deno.test("a folder's total follows every write beneath it", () =>
     assertEquals(await totalOf(), [14, 2]);
   }));
 
-Deno.test("a restricted sub-folder stays out of its parent's total", () =>
+test("a restricted sub-folder stays out of its parent's total", () =>
   withWorkerFixture(async (fixture) => {
     await makeFolder(fixture, "/shared/outer");
     const inner = await makeFolder(fixture, "/shared/outer/inner");
@@ -147,7 +148,7 @@ Deno.test("a restricted sub-folder stays out of its parent's total", () =>
     assertEquals((await read()).totalBytes, 2);
   }));
 
-Deno.test("sorting by name, size or modified keeps folders first and pages without gaps", () =>
+test("sorting by name, size or modified keeps folders first and pages without gaps", () =>
   withWorkerFixture(async (fixture) => {
     await makeFolder(fixture, "/shared/big");
     await makeFolder(fixture, "/shared/small");
@@ -213,7 +214,7 @@ Deno.test("sorting by name, size or modified keeps folders first and pages witho
     await reused.body?.cancel();
   }));
 
-Deno.test("a size sort over more than fifty folders pages without a gap or a repeat", () =>
+test("a size sort over more than fifty folders pages without a gap or a repeat", () =>
   withWorkerFixture(async (fixture) => {
     await makeFolder(fixture, "/shared/many");
     const names = Array.from(
@@ -241,7 +242,7 @@ Deno.test("a size sort over more than fifty folders pages without a gap or a rep
     );
   }));
 
-Deno.test("the backfill counts folders that have no total yet", () =>
+test("the backfill counts folders that have no total yet", () =>
   withWorkerFixture(async (fixture) => {
     await makeFolder(fixture, "/shared/counted");
     await ok(await put(fixture, "/shared/counted/a.txt", 6));
@@ -272,7 +273,7 @@ Deno.test("the backfill counts folders that have no total yet", () =>
     assertEquals([row.rows[0].size_bytes, row.rows[0].file_count], ["6", 1]);
   }));
 
-Deno.test("the top folders carry their own totals for the folder cards", () =>
+test("the top folders carry their own totals for the folder cards", () =>
   withWorkerFixture(async (fixture) => {
     await makeFolder(fixture, "/shared/box");
     await ok(await put(fixture, "/shared/box/a.txt", 3));

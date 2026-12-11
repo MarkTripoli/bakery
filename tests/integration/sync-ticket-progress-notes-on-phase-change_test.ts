@@ -1,4 +1,9 @@
-import { assert, assertEquals, assertStringIncludes } from "@std/assert";
+import { test } from "node:test";
+import {
+  assert,
+  assertEquals,
+  assertStringIncludes,
+} from "../helpers/assert.ts";
 import {
   EXECUTE_LABEL,
   type TicketFixture,
@@ -115,7 +120,7 @@ const setVisibility = (fx: TicketFixture, visibility: string) =>
     [fx.organizationId, visibility],
   );
 
-Deno.test("the note is written on a phase change only, rewritten in place, and the public one carries no task title", () =>
+test("the note is written on a phase change only, rewritten in place, and the public one carries no task title", () =>
   withTicketFixture(async (fx) => {
     const { sourceId, request, ticketId } = await admitted(fx, 1101);
     await setVisibility(fx, "public");
@@ -163,7 +168,7 @@ Deno.test("the note is written on a phase change only, rewritten in place, and t
     void ticketId;
   }));
 
-Deno.test("a finished run waits for its pull request and the merge, then reads delivered", () =>
+test("a finished run waits for its pull request and the merge, then reads delivered", () =>
   withTicketFixture(async (fx) => {
     const { sourceId, request } = await admitted(fx, 1102);
     await setRun(fx, request.workflowRunId, "completed", 0);
@@ -191,7 +196,7 @@ Deno.test("a finished run waits for its pull request and the merge, then reads d
     assertStringIncludes(fx.notes.posts.at(-1)!.body, "Delivered.");
   }));
 
-Deno.test("a run that failed because the review asked for changes says so on the ticket (#429)", () =>
+test("a run that failed because the review asked for changes says so on the ticket (#429)", () =>
   withTicketFixture(async (fx) => {
     const { sourceId, request } = await admitted(fx, 1150);
     for (
@@ -217,7 +222,7 @@ Deno.test("a run that failed because the review asked for changes says so on the
     );
   }));
 
-Deno.test("a run Bakery stopped on its own says its sentence on the ticket and keeps it blocked (#429)", () =>
+test("a run Bakery stopped on its own says its sentence on the ticket and keeps it blocked (#429)", () =>
   withTicketFixture(async (fx) => {
     const { sourceId, request } = await admitted(fx, 1151);
     const labels = memoryLabels();
@@ -250,7 +255,7 @@ Deno.test("a run Bakery stopped on its own says its sentence on the ticket and k
     });
   }));
 
-Deno.test("a note that did not post keeps the request and the last good phase, and is retried after the wait", () =>
+test("a note that did not post keeps the request and the last good phase, and is retried after the wait", () =>
   withTicketFixture(async (fx) => {
     const { sourceId, request } = await admitted(fx, 1103);
     const labels = memoryLabels();
@@ -312,7 +317,7 @@ Deno.test("a note that did not post keeps the request and the last good phase, a
     );
   }));
 
-Deno.test("Bakery's progress label follows the phase: the new one is added before the old one comes off, and only Bakery's labels change", () =>
+test("Bakery's progress label follows the phase: the new one is added before the old one comes off, and only Bakery's labels change", () =>
   withTicketFixture(async (fx) => {
     const { sourceId, request } = await admitted(fx, 1104);
     const labels = memoryLabels();
@@ -343,7 +348,7 @@ Deno.test("Bakery's progress label follows the phase: the new one is added befor
     ]);
   }));
 
-Deno.test("a label that did not change leaves the one comment alone, and the next sync writes the label again", () =>
+test("a label that did not change leaves the one comment alone, and the next sync writes the label again", () =>
   withTicketFixture(async (fx) => {
     const { sourceId, request } = await admitted(fx, 1105);
     const labels = memoryLabels();
@@ -378,7 +383,7 @@ Deno.test("a label that did not change leaves the one comment alone, and the nex
     });
   }));
 
-Deno.test("a first note that posted but whose label failed is rewritten in place on the retry, never posted twice", () =>
+test("a first note that posted but whose label failed is rewritten in place on the retry, never posted twice", () =>
   withTicketFixture(async (fx) => {
     const { sourceId } = await admitted(fx, 1106);
     const labels = memoryLabels();
@@ -405,7 +410,7 @@ Deno.test("a first note that posted but whose label failed is rewritten in place
     assertEquals(labels.changes.at(-1), { add: ["bakery:queued"], remove: [] });
   }));
 
-Deno.test("two syncs at once write one note and one label change", () =>
+test("two syncs at once write one note and one label change", () =>
   withTicketFixture(async (fx) => {
     const { sourceId } = await admitted(fx, 1107);
     const labels = memoryLabels();
@@ -422,7 +427,7 @@ Deno.test("two syncs at once write one note and one label change", () =>
     assertEquals(labels.changes.length, 1);
   }));
 
-Deno.test("deployed_healthy: a closed pull request, a merged one with no deployment and a closed issue are never read as delivered", () =>
+test("deployed_healthy: a closed pull request, a merged one with no deployment and a closed issue are never read as delivered", () =>
   withTicketFixture(async (fx) => {
     const { sourceId, request, ticketId } = await admitted(
       fx,
@@ -518,7 +523,7 @@ async function deliverOnce(
   return { request, statuses };
 }
 
-Deno.test("a delivered request sets the policy's delivered status once, and none without it", () =>
+test("a delivered request sets the policy's delivered status once, and none without it", () =>
   withTicketFixture(async (fx) => {
     const named = await deliverOnce(fx, 1201, {
       delivered: "closed:completed",

@@ -1,4 +1,5 @@
-import { assert, assertEquals, assertRejects } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals, assertRejects } from "../helpers/assert.ts";
 import { createBakeryPostgresWorkflowRepository } from "../../apps/server/src/modules/workflow-adapter/bakery-postgres-store.ts";
 import { seedFundedModelJob } from "../helpers/funded-model-job.ts";
 import type { WorkerFixture } from "../helpers/worker-execution.ts";
@@ -79,7 +80,7 @@ async function snapshotOf(
 }
 
 for (const outcome of ["completed", "failed", "canceled"] as Outcome[]) {
-  Deno.test(`the engine ends a pinned plan run as ${outcome}: run, task, events and owner together`, () =>
+  test(`the engine ends a pinned plan run as ${outcome}: run, task, events and owner together`, () =>
     withWorkerFixture(async (fixture) => {
       const { job, repository, owner } = await seedRun(fixture, { plan: true });
       const before = await snapshotOf(fixture, job);
@@ -109,7 +110,7 @@ for (const outcome of ["completed", "failed", "canceled"] as Outcome[]) {
     }));
 }
 
-Deno.test("the engine refuses to end a flat run: its rows decide that", () =>
+test("the engine refuses to end a flat run: its rows decide that", () =>
   withWorkerFixture(async (fixture) => {
     const { job, repository, owner } = await seedRun(fixture, { plan: false });
     await assertRejects(
@@ -122,7 +123,7 @@ Deno.test("the engine refuses to end a flat run: its rows decide that", () =>
     assertEquals(after.task.status, "active");
   }));
 
-Deno.test("an engine that lost its ownership cannot end the run, and says so by name", () =>
+test("an engine that lost its ownership cannot end the run, and says so by name", () =>
   withWorkerFixture(async (fixture) => {
     const { job, repository, owner } = await seedRun(fixture, { plan: true });
     const lost = "WORKFLOW_ENGINE_OWNER_LOST";
@@ -162,7 +163,7 @@ Deno.test("an engine that lost its ownership cannot end the run, and says so by 
   }));
 
 for (const outcome of ["completed", "failed"] as Outcome[]) {
-  Deno.test(`ending a pinned plan run as ${outcome} reconciles the coordination lane its task belongs to`, () =>
+  test(`ending a pinned plan run as ${outcome} reconciles the coordination lane its task belongs to`, () =>
     withWorkerFixture(async (fixture) => {
       const db = fixture.pgDatabase;
       const org = fixture.organizationId;
@@ -257,7 +258,7 @@ for (const outcome of ["completed", "failed"] as Outcome[]) {
     }));
 }
 
-Deno.test("an outcome that is not a string but coerces to one is refused, not coerced", () =>
+test("an outcome that is not a string but coerces to one is refused, not coerced", () =>
   withWorkerFixture(async (fixture) => {
     const { job, repository, owner } = await seedRun(fixture, { plan: true });
     for (
@@ -276,7 +277,7 @@ Deno.test("an outcome that is not a string but coerces to one is refused, not co
     assertEquals((await snapshotOf(fixture, job)).run.status, "running");
   }));
 
-Deno.test("a task that was already canceled is not overwritten: the end rolls back whole", () =>
+test("a task that was already canceled is not overwritten: the end rolls back whole", () =>
   withWorkerFixture(async (fixture) => {
     const { job, repository, owner } = await seedRun(fixture, { plan: true });
     await fixture.pgDatabase.query(
@@ -296,7 +297,7 @@ Deno.test("a task that was already canceled is not overwritten: the end rolls ba
     assertEquals(after.events, before.events);
   }));
 
-Deno.test("a task that no longer points at this run is not ended by it", () =>
+test("a task that no longer points at this run is not ended by it", () =>
   withWorkerFixture(async (fixture) => {
     const { job, repository, owner } = await seedRun(fixture, { plan: true });
     await fixture.pgDatabase.query(
@@ -313,7 +314,7 @@ Deno.test("a task that no longer points at this run is not ended by it", () =>
     assertEquals(after.task.status, "active");
   }));
 
-Deno.test("an outcome outside the three ends is refused before anything is read", () =>
+test("an outcome outside the three ends is refused before anything is read", () =>
   withWorkerFixture(async (fixture) => {
     const { job, repository, owner } = await seedRun(fixture, { plan: true });
     await assertRejects(
@@ -324,7 +325,7 @@ Deno.test("an outcome outside the three ends is refused before anything is read"
     assertEquals((await snapshotOf(fixture, job)).run.status, "running");
   }));
 
-Deno.test("an unknown run is not found", () =>
+test("an unknown run is not found", () =>
   withWorkerFixture(async (fixture) => {
     const { repository, owner } = await seedRun(fixture, { plan: true });
     await assertRejects(

@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import { call } from "../helpers/installation-settings.ts";
 import {
   connectionsPath,
@@ -188,7 +189,7 @@ async function grantSender(f: GitHubAppFixture, s: Setup) {
   );
 }
 
-Deno.test("an Admin creates a disabled subscription over many sources, and members read it", async () => {
+test("an Admin creates a disabled subscription over many sources, and members read it", async () => {
   await withFixture(async (f) => {
     const s = await setup(f);
     const body = createBody(s, f.adminId);
@@ -239,7 +240,7 @@ Deno.test("an Admin creates a disabled subscription over many sources, and membe
   });
 });
 
-Deno.test("a subscription naming another connection's resources or a non-member sender is refused", async () => {
+test("a subscription naming another connection's resources or a non-member sender is refused", async () => {
   await withFixture(async (f) => {
     const s = await setup(f);
     const other = await setup(f, s.app);
@@ -267,7 +268,7 @@ Deno.test("a subscription naming another connection's resources or a non-member 
   });
 });
 
-Deno.test("activation is refused until the sender holds the exact destination grant", async () => {
+test("activation is refused until the sender holds the exact destination grant", async () => {
   await withFixture(async (f) => {
     const s = await setup(f);
     const created = await call(f, "POST", s.path, f.adminCookie, {
@@ -335,7 +336,7 @@ Deno.test("activation is refused until the sender holds the exact destination gr
   });
 });
 
-Deno.test("another organization cannot read or change a connection's subscriptions", async () => {
+test("another organization cannot read or change a connection's subscriptions", async () => {
   await withFixture(async (f) => {
     const s = await setup(f);
     const other = await secondOrganization(f);
@@ -360,7 +361,7 @@ Deno.test("another organization cannot read or change a connection's subscriptio
   });
 });
 
-Deno.test("activation needs a grant on the subscription's action version", async () => {
+test("activation needs a grant on the subscription's action version", async () => {
   await withFixture(async (f) => {
     const s = await setup(f);
     const created = await call(f, "POST", s.path, f.adminCookie, {
@@ -385,7 +386,7 @@ Deno.test("activation needs a grant on the subscription's action version", async
   });
 });
 
-Deno.test("a subscription with delivery history keeps its destination", async () => {
+test("a subscription with delivery history keeps its destination", async () => {
   await withFixture(async (f) => {
     const s = await setup(f);
     const second = await call(

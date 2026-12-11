@@ -1,4 +1,5 @@
-import { assert, assertEquals, assertMatch } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals, assertMatch } from "../helpers/assert.ts";
 import { createBakeryClient } from "../../packages/contracts/src/client.ts";
 import { authTestOrigin } from "../helpers/auth.ts";
 import { call, signIn } from "../helpers/installation-settings.ts";
@@ -74,7 +75,7 @@ async function auditCount(o: Linking, operation: string) {
   )).rows;
 }
 
-Deno.test("starting a link returns Slack's sign-in address with state, nonce and the connected workspace", async () => {
+test("starting a link returns Slack's sign-in address with state, nonce and the connected workspace", async () => {
   await withLinking(async (o) => {
     await connectWorkspace(o);
     const started = await startedLink(o.fixture, o.fixture.developerCookie);
@@ -107,7 +108,7 @@ Deno.test("starting a link returns Slack's sign-in address with state, nonce and
   });
 });
 
-Deno.test("the connection state reads none, setup_unfinished, working and not_working, and start refuses unless working", async () => {
+test("the connection state reads none, setup_unfinished, working and not_working, and start refuses unless working", async () => {
   await withLinking(async (o) => {
     const cookie = o.fixture.developerCookie;
     await clearLinking(o.fixture);
@@ -177,7 +178,7 @@ Deno.test("the connection state reads none, setup_unfinished, working and not_wo
   });
 });
 
-Deno.test("start refuses when the workspace has no recorded Slack app", async () => {
+test("start refuses when the workspace has no recorded Slack app", async () => {
   await withLinking(async (o) => {
     await connectWorkspace(o);
     await o.fixture.pgDatabase.query(
@@ -191,7 +192,7 @@ Deno.test("start refuses when the workspace has no recorded Slack app", async ()
   });
 });
 
-Deno.test("the callback verifies Slack's identity token and links the member who started", async () => {
+test("the callback verifies Slack's identity token and links the member who started", async () => {
   await withLinking(async (o) => {
     await connectWorkspace(o);
     const cookie = o.fixture.developerCookie;
@@ -243,7 +244,7 @@ Deno.test("the callback verifies Slack's identity token and links the member who
   });
 });
 
-Deno.test("a state presented by another session or another member, replayed, expired or superseded links nothing", async () => {
+test("a state presented by another session or another member, replayed, expired or superseded links nothing", async () => {
   await withLinking(async (o) => {
     await connectWorkspace(o);
     const cookie = o.fixture.developerCookie;
@@ -323,7 +324,7 @@ Deno.test("a state presented by another session or another member, replayed, exp
   });
 });
 
-Deno.test("a token that fails verification is token_invalid, another workspace is wrong_workspace, and nothing links", async () => {
+test("a token that fails verification is token_invalid, another workspace is wrong_workspace, and nothing links", async () => {
   await withLinking(async (o) => {
     await connectWorkspace(o);
     const cookie = o.fixture.developerCookie;
@@ -374,7 +375,7 @@ Deno.test("a token that fails verification is token_invalid, another workspace i
   });
 });
 
-Deno.test("a denial in Slack, a failed exchange and an unreadable nonce each end the attempt without a link", async () => {
+test("a denial in Slack, a failed exchange and an unreadable nonce each end the attempt without a link", async () => {
   await withLinking(async (o) => {
     await connectWorkspace(o);
     const cookie = o.fixture.developerCookie;
@@ -426,7 +427,7 @@ Deno.test("a denial in Slack, a failed exchange and an unreadable nonce each end
   });
 });
 
-Deno.test("a Slack account another member holds is link_refused, and a member made inactive is not_a_member", async () => {
+test("a Slack account another member holds is link_refused, and a member made inactive is not_a_member", async () => {
   await withLinking(async (o) => {
     await connectWorkspace(o);
     assertEquals(await completeLink(o, o.fixture.adminCookie), "linked");
@@ -465,7 +466,7 @@ Deno.test("a Slack account another member holds is link_refused, and a member ma
   });
 });
 
-Deno.test("a connection removed while the member is in Slack ends the attempt as expired", async () => {
+test("a connection removed while the member is in Slack ends the attempt as expired", async () => {
   await withLinking(async (o) => {
     await connectWorkspace(o);
     const cookie = o.fixture.developerCookie;
@@ -492,7 +493,7 @@ Deno.test("a connection removed while the member is in Slack ends the attempt as
   });
 });
 
-Deno.test("my link reads removed_by_admin after an administrator removes it, and linked again after relinking", async () => {
+test("my link reads removed_by_admin after an administrator removes it, and linked again after relinking", async () => {
   await withLinking(async (o) => {
     await connectWorkspace(o);
     const cookie = o.fixture.developerCookie;
@@ -524,7 +525,7 @@ Deno.test("my link reads removed_by_admin after an administrator removes it, and
   });
 });
 
-Deno.test("unlinking revokes the member's link with unlinked_by_member, is audited, and repeats as a read", async () => {
+test("unlinking revokes the member's link with unlinked_by_member, is audited, and repeats as a read", async () => {
   await withLinking(async (o) => {
     await connectWorkspace(o);
     const cookie = o.fixture.developerCookie;
@@ -553,7 +554,7 @@ Deno.test("unlinking revokes the member's link with unlinked_by_member, is audit
   });
 });
 
-Deno.test("linking a second Slack account replaces the member's first one, and the replacement is audited", async () => {
+test("linking a second Slack account replaces the member's first one, and the replacement is audited", async () => {
   await withLinking(async (o) => {
     await connectWorkspace(o);
     const cookie = o.fixture.developerCookie;
@@ -587,7 +588,7 @@ Deno.test("linking a second Slack account replaces the member's first one, and t
   });
 });
 
-Deno.test("a viewer reads, links and unlinks their own Slack account but still cannot list other members' links", async () => {
+test("a viewer reads, links and unlinks their own Slack account but still cannot list other members' links", async () => {
   await withLinking(async (o) => {
     await connectWorkspace(o);
     await o.fixture.pgDatabase.query(
@@ -622,7 +623,7 @@ Deno.test("a viewer reads, links and unlinks their own Slack account but still c
   });
 });
 
-Deno.test("the generated client unlinks with a body-less DELETE", async () => {
+test("the generated client unlinks with a body-less DELETE", async () => {
   await withLinking(async (o) => {
     await connectWorkspace(o);
     const cookie = o.fixture.developerCookie;

@@ -1,7 +1,8 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import { openSecretsFixture } from "../helpers/secrets.ts";
 
-Deno.test("a coding agent's model API key is checked once against its provider and stored without an identity", async () => {
+test("a coding agent's model API key is checked once against its provider and stored without an identity", async () => {
   const f = await openSecretsFixture();
   try {
     f.setProvider(() => Promise.resolve(Response.json({ data: [] })));
@@ -56,7 +57,7 @@ Deno.test("a coding agent's model API key is checked once against its provider a
   }
 });
 
-Deno.test("a model API key its provider refuses is not stored", async () => {
+test("a model API key its provider refuses is not stored", async () => {
   const f = await openSecretsFixture();
   try {
     f.setProvider(() => Promise.resolve(new Response("{}", { status: 401 })));
@@ -76,7 +77,7 @@ Deno.test("a model API key its provider refuses is not stored", async () => {
   }
 });
 
-Deno.test("an unknown provider is refused before anything is sent", async () => {
+test("an unknown provider is refused before anything is sent", async () => {
   const f = await openSecretsFixture();
   try {
     const refused = await f.request("/v1/secrets", {
@@ -93,7 +94,7 @@ Deno.test("an unknown provider is refused before anything is sent", async () => 
   }
 });
 
-Deno.test("rotating a model API key checks the new key with the same provider", async () => {
+test("rotating a model API key checks the new key with the same provider", async () => {
   const f = await openSecretsFixture();
   try {
     f.setProvider(() => Promise.resolve(Response.json({ data: [] })));
@@ -149,7 +150,7 @@ Deno.test("rotating a model API key checks the new key with the same provider", 
   }
 });
 
-Deno.test("a model API key longer than the worker can redact is refused on save and rotation", async () => {
+test("a model API key longer than the worker can redact is refused on save and rotation", async () => {
   const f = await openSecretsFixture();
   try {
     f.setProvider(() => Promise.resolve(Response.json({ data: [] })));

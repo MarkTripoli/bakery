@@ -1,4 +1,5 @@
-import { assert, assertEquals, assertRejects } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals, assertRejects } from "../helpers/assert.ts";
 import { StandardError } from "../../packages/contracts/src/http.ts";
 import {
   connectionFlow,
@@ -147,7 +148,7 @@ async function sharedInstallation(
   return { first, second, secondId };
 }
 
-Deno.test("AC1: WHEN reconciliation observes the installation suspended, the server marks it suspended and refuses token minting for every connection on it", async () => {
+test("AC1: WHEN reconciliation observes the installation suspended, the server marks it suspended and refuses token minting for every connection on it", async () => {
   await withFixture(async (f) => {
     const { first, second, secondId } = await sharedInstallation(f);
     // A cached token exists for the first connection before the suspension.
@@ -227,7 +228,7 @@ Deno.test("AC1: WHEN reconciliation observes the installation suspended, the ser
   });
 });
 
-Deno.test("AC2: WHEN reconciliation observes the installation unsuspended, the server revalidates its connections and leaves each Admin-disabled connection disabled", async () => {
+test("AC2: WHEN reconciliation observes the installation unsuspended, the server revalidates its connections and leaves each Admin-disabled connection disabled", async () => {
   await withFixture(async (f) => {
     const { first, second, secondId } = await sharedInstallation(f);
     const disabled = await patchConnection(f, second.connectionId, {
@@ -300,7 +301,7 @@ Deno.test("AC2: WHEN reconciliation observes the installation unsuspended, the s
   });
 });
 
-Deno.test("an unsuspend whose revalidation probe fails leaves health unknown for the next check", async () => {
+test("an unsuspend whose revalidation probe fails leaves health unknown for the next check", async () => {
   await withFixture(async (f) => {
     const { connectionId, installation: fake } = await enabledConnection(f);
     const installation = await installationOf(f, connectionId);
@@ -346,7 +347,7 @@ Deno.test("an unsuspend whose revalidation probe fails leaves health unknown for
   });
 });
 
-Deno.test("a setup that finds a suspended installation active again clears its connections' suspension and leaves them for revalidation", async () => {
+test("a setup that finds a suspended installation active again clears its connections' suspension and leaves them for revalidation", async () => {
   await withFixture(async (f) => {
     const { connectionId, installation: fake, app } = await enabledConnection(
       f,
@@ -414,7 +415,7 @@ Deno.test("a setup that finds a suspended installation active again clears its c
   });
 });
 
-Deno.test("a fan-out names its actor only on audit rows of the actor's own organization", async () => {
+test("a fan-out names its actor only on audit rows of the actor's own organization", async () => {
   await withFixture(async (f) => {
     const { first, second, secondId } = await sharedInstallation(f);
     const installation = await installationOf(f, first.connectionId);
@@ -469,7 +470,7 @@ Deno.test("a fan-out names its actor only on audit rows of the actor's own organ
   });
 });
 
-Deno.test("AC3: WHEN reconciliation observes the installation deleted, the server sets each affected connection to revoked and releases no organization's selections", async () => {
+test("AC3: WHEN reconciliation observes the installation deleted, the server sets each affected connection to revoked and releases no organization's selections", async () => {
   await withFixture(async (f) => {
     const { first, second, secondId } = await sharedInstallation(f);
     // A connection of the first organization on another installation is
@@ -523,7 +524,7 @@ Deno.test("AC3: WHEN reconciliation observes the installation deleted, the serve
   });
 });
 
-Deno.test("a setup never brings a revoked installation row back", async () => {
+test("a setup never brings a revoked installation row back", async () => {
   await withFixture(async (f) => {
     const { connectionId, installation: fake, app } = await enabledConnection(
       f,
@@ -563,7 +564,7 @@ Deno.test("a setup never brings a revoked installation row back", async () => {
   });
 });
 
-Deno.test("reconciliation with no state change only stamps last_checked_at", async () => {
+test("reconciliation with no state change only stamps last_checked_at", async () => {
   await withFixture(async (f) => {
     const { connectionId } = await enabledConnection(f);
     const installation = await installationOf(f, connectionId);
@@ -585,7 +586,7 @@ Deno.test("reconciliation with no state change only stamps last_checked_at", asy
   });
 });
 
-Deno.test("a provider failure reading the installation transitions nothing", async () => {
+test("a provider failure reading the installation transitions nothing", async () => {
   await withFixture(async (f) => {
     const { connectionId, installation: fake } = await enabledConnection(f);
     const installation = await installationOf(f, connectionId);
@@ -658,7 +659,7 @@ async function availability(f: GitHubAppFixture, connectionId: string) {
   );
 }
 
-Deno.test("AC4: WHEN an Admin calls integrationDiscoveries.create, the server returns 202 and schedules one bounded discovery", async () => {
+test("AC4: WHEN an Admin calls integrationDiscoveries.create, the server returns 202 and schedules one bounded discovery", async () => {
   await withFixture(async (f) => {
     const { connectionId } = await enabledConnection(f);
     const discoveryId = await accepted(await postDiscovery(f, connectionId));
@@ -705,7 +706,7 @@ Deno.test("AC4: WHEN an Admin calls integrationDiscoveries.create, the server re
   });
 });
 
-Deno.test("AC4: a complete successful scan marks unlisted resources unavailable and listed ones available", async () => {
+test("AC4: a complete successful scan marks unlisted resources unavailable and listed ones available", async () => {
   await withFixture(async (f) => {
     const { connectionId, installation, resources } = await enabledConnection(
       f,
@@ -761,7 +762,7 @@ Deno.test("AC4: a complete successful scan marks unlisted resources unavailable 
   });
 });
 
-Deno.test("#65: a complete scan refreshes a renamed default branch and keeps a known one when GitHub gives none", async () => {
+test("#65: a complete scan refreshes a renamed default branch and keeps a known one when GitHub gives none", async () => {
   await withFixture(async (f) => {
     const { connectionId, installation, resources } = await enabledConnection(
       f,
@@ -809,7 +810,7 @@ Deno.test("#65: a complete scan refreshes a renamed default branch and keeps a k
   });
 });
 
-Deno.test("AC4: a scan rate limited midway marks nothing unavailable", async () => {
+test("AC4: a scan rate limited midway marks nothing unavailable", async () => {
   await withFixture(async (f) => {
     const { connectionId, installation } = await enabledConnection(f, {
       repositories: fakeRepositories(3, ["admin"]),
@@ -842,7 +843,7 @@ Deno.test("AC4: a scan rate limited midway marks nothing unavailable", async () 
   });
 });
 
-Deno.test("AC4: discoveries of one installation are paced in Postgres across connections", async () => {
+test("AC4: discoveries of one installation are paced in Postgres across connections", async () => {
   await withFixture(async (f) => {
     const { first, second, secondId } = await sharedInstallation(f);
     const one = await accepted(await postDiscovery(f, first.connectionId));
@@ -861,7 +862,7 @@ Deno.test("AC4: discoveries of one installation are paced in Postgres across con
   });
 });
 
-Deno.test("AC4: discovery refuses a disabled connection, a suspended installation, a Developer and another organization", async () => {
+test("AC4: discovery refuses a disabled connection, a suspended installation, a Developer and another organization", async () => {
   await withFixture(async (f) => {
     const { connectionId, installation } = await enabledConnection(f);
     const developer = await problem(
@@ -910,7 +911,7 @@ Deno.test("AC4: discovery refuses a disabled connection, a suspended installatio
   });
 });
 
-Deno.test("AC5: WHEN an installation administrator calls integrationInstallations.list or .get, the server returns safe identity, lifecycle and aggregate impact", async () => {
+test("AC5: WHEN an installation administrator calls integrationInstallations.list or .get, the server returns safe identity, lifecycle and aggregate impact", async () => {
   await withFixture(async (f) => {
     const { first } = await sharedInstallation(f, { secondEnabled: false });
     const installation = await installationOf(f, first.connectionId);
@@ -973,7 +974,7 @@ Deno.test("AC5: WHEN an installation administrator calls integrationInstallation
   });
 });
 
-Deno.test("AC5: installation pages are keyset cursors bound to the caller and filters", async () => {
+test("AC5: installation pages are keyset cursors bound to the caller and filters", async () => {
   await withFixture(async (f) => {
     // Two installations of the registered App.
     const first = await enabledConnection(f);
@@ -1051,7 +1052,7 @@ function capture(): {
   };
 }
 
-Deno.test("the lifecycle sweep reconciles due installations through the API's broker", async () => {
+test("the lifecycle sweep reconciles due installations through the API's broker", async () => {
   await withFixture(async (f) => {
     const { connectionId, installation: fake } = await enabledConnection(f);
     await healthy(await postCheck(f, connectionId));
@@ -1081,7 +1082,7 @@ Deno.test("the lifecycle sweep reconciles due installations through the API's br
   });
 });
 
-Deno.test("an installation whose reconcile keeps failing yields the sweep's batch", async () => {
+test("an installation whose reconcile keeps failing yields the sweep's batch", async () => {
   await withFixture(async (f) => {
     const { connectionId, installation: fake } = await enabledConnection(f);
     const row = await installationOf(f, connectionId);
@@ -1097,7 +1098,7 @@ Deno.test("an installation whose reconcile keeps failing yields the sweep's batc
   });
 });
 
-Deno.test("a reconcile backfills the App's bot user id when the registration has none (#20)", async () => {
+test("a reconcile backfills the App's bot user id when the registration has none (#20)", async () => {
   await withFixture(async (f) => {
     const { first } = await sharedInstallation(f);
     const installation = await installationOf(f, first.connectionId);

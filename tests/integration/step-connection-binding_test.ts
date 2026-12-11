@@ -1,4 +1,5 @@
-import { assert, assertEquals, assertRejects } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals, assertRejects } from "../helpers/assert.ts";
 import { mkdir, writeFile } from "node:fs/promises";
 import type { ActionContext } from "../../packages/contracts/src/action-registry.ts";
 import { StandardError } from "../../packages/contracts/src/http.ts";
@@ -157,7 +158,7 @@ function personContext(
 
 const root = await Deno.makeTempDir({ prefix: "bakery-bound-connections-" });
 
-Deno.test("a bound connection is read through the session; an unbound one is refused", () =>
+test("a bound connection is read through the session; an unbound one is refused", () =>
   withWorkerFixture(async (fixture) => {
     const bound = await localConnection(
       fixture.pgDatabase,
@@ -207,7 +208,7 @@ Deno.test("a bound connection is read through the session; an unbound one is ref
     }
   }, { env: { BAKERY_STORAGE_LOCAL_ROOT: root } }));
 
-Deno.test("a binding to another organization's connection is refused at admission", () =>
+test("a binding to another organization's connection is refused at admission", () =>
   withWorkerFixture(async (fixture) => {
     const own = await localConnection(
       fixture.pgDatabase,
@@ -274,6 +275,6 @@ Deno.test("a binding to another organization's connection is refused at admissio
     }
   }));
 
-Deno.test("cleanup: the temporary storage root is removed", async () => {
+test("cleanup: the temporary storage root is removed", async () => {
   await Deno.remove(root, { recursive: true });
 });

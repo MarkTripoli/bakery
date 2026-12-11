@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import { buildPackage } from "../../packages/contracts/src/library-packages.ts";
 import { canonicalJson } from "../../packages/contracts/src/workflow-compiler/canonical.ts";
 import {
@@ -146,7 +147,7 @@ async function publishWorkflow(org: Org, slug: string): Promise<string> {
   return source.id;
 }
 
-Deno.test("a package leaves one organization and arrives whole in another, with lineage", async () => {
+test("a package leaves one organization and arrives whole in another, with lineage", async () => {
   await resetDatabase();
   const fixture = await openAuthFixture({ databaseConfig });
   const owner = fixture.database;
@@ -256,7 +257,7 @@ async function sha256(value: string | Uint8Array): Promise<string> {
   ).join("");
 }
 
-Deno.test("skills and agents travel, workflows are rebound to the new ids, and nothing from the source leaks", async () => {
+test("skills and agents travel, workflows are rebound to the new ids, and nothing from the source leaks", async () => {
   await resetDatabase();
   const root = await Deno.makeTempDir({ prefix: "bakery-426-skill-store-" });
   const fixture = await openAuthFixture({
@@ -542,7 +543,7 @@ const publish = async (org: Org, workflowId: string, draftId: string) =>
     200,
   );
 
-Deno.test("a real workflow that names a skill and an agent goes through export and import by id, and another organization cannot export it", async () => {
+test("a real workflow that names a skill and an agent goes through export and import by id, and another organization cannot export it", async () => {
   await resetDatabase();
   const root = await Deno.makeTempDir({ prefix: "bakery-426-real-flow-" });
   const fixture = await openAuthFixture({

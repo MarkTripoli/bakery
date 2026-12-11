@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import {
   readTestDatabaseConfig,
   readTestDatabaseResetOptions,
@@ -33,7 +34,7 @@ async function resetDatabase(): Promise<void> {
   }
 }
 
-Deno.test("an organization cannot edit, draft or publish a catalog definition, and can still edit its own", async () => {
+test("an organization cannot edit, draft or publish a catalog definition, and can still edit its own", async () => {
   await resetDatabase();
   const fixture = await openAuthFixture({ databaseConfig });
   const owner = fixture.database;

@@ -1,5 +1,10 @@
 import { bakeryDataMigrations } from "../../apps/server/src/data-migrations.ts";
-import { assertEquals, assertRejects, assertStringIncludes } from "@std/assert";
+import { test } from "node:test";
+import {
+  assertEquals,
+  assertRejects,
+  assertStringIncludes,
+} from "../helpers/assert.ts";
 import {
   assertApplicationDatabase,
   closeDatabase,
@@ -83,7 +88,7 @@ async function resetAndMigrate(
   await migrate(database, migrations);
 }
 
-Deno.test("outbox online migrations preserve populated delivery state", async () => {
+test("outbox online migrations preserve populated delivery state", async () => {
   const database = openDatabase(databaseUrl);
   const providerDatabase = openPgDatabase(databaseUrl);
   try {
@@ -300,7 +305,7 @@ Deno.test("outbox online migrations preserve populated delivery state", async ()
   }
 });
 
-Deno.test("event clock cutover drains writers and resumes bounded batches", async () => {
+test("event clock cutover drains writers and resumes bounded batches", async () => {
   const database = openDatabase(databaseUrl);
   const providerDatabase = openPgDatabase(databaseUrl);
   try {
@@ -649,7 +654,7 @@ Deno.test("event clock cutover drains writers and resumes bounded batches", asyn
     await closeDatabase(database);
   }
 });
-Deno.test("outbox constraint validation permits concurrent writes", async () => {
+test("outbox constraint validation permits concurrent writes", async () => {
   const database = openDatabase(databaseUrl);
   const providerDatabase = openPgDatabase(databaseUrl);
   const applicationDatabase = openPgDatabase(appDatabaseUrl);
@@ -715,7 +720,7 @@ Deno.test("outbox constraint validation permits concurrent writes", async () => 
   }
 });
 
-Deno.test("outbox claim predicates use bounded queue indexes", async () => {
+test("outbox claim predicates use bounded queue indexes", async () => {
   const database = openDatabase(databaseUrl);
   const providerDatabase = openPgDatabase(databaseUrl);
   try {

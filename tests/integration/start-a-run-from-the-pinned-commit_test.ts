@@ -1,4 +1,5 @@
-import { assert, assertEquals, assertRejects } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals, assertRejects } from "../helpers/assert.ts";
 import type { WorkerFixture } from "../helpers/worker-execution.ts";
 import { withPgTransaction } from "../../apps/server/src/platform/database.ts";
 import { admitRepositoryExecutionJob } from "../../packages/persistence/src/repository-admission.ts";
@@ -54,7 +55,7 @@ async function startedRun(startFresh: boolean) {
   return result;
 }
 
-Deno.test("a run that asks to start fresh tells its coding step so, and a plain run does not", async () => {
+test("a run that asks to start fresh tells its coding step so, and a plain run does not", async () => {
   const fresh = await startedRun(true);
   assertEquals(fresh.input.startFresh, true);
   assertEquals(
@@ -66,7 +67,7 @@ Deno.test("a run that asks to start fresh tells its coding step so, and a plain 
   assertEquals("startFresh" in (plain.snapshot as object), false);
 });
 
-Deno.test("starting fresh is refused for a run that has no repository", () =>
+test("starting fresh is refused for a run that has no repository", () =>
   withWorkerFixture(async (fixture) => {
     const agent = await seedFundedCodingAgent(fixture, fixture, "cloud");
     const repository = await seedPresetRepository(fixture.pgDatabase, fixture, {
@@ -91,7 +92,7 @@ Deno.test("starting fresh is refused for a run that has no repository", () =>
     assert(text.includes("start_fresh_needs_repository"), text);
   }, { env: presetBudgetEnv }));
 
-Deno.test("a coding job that asks to start fresh for a run that did not is refused at admission", () =>
+test("a coding job that asks to start fresh for a run that did not is refused at admission", () =>
   withWorkerFixture(async (fixture) => {
     const agent = await seedFundedCodingAgent(fixture, fixture, "forged");
     const repository = await seedPresetRepository(fixture.pgDatabase, fixture, {

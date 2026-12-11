@@ -1,4 +1,5 @@
-import { assert, assertEquals, assertRejects } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals, assertRejects } from "../helpers/assert.ts";
 import { apiCall, expectJson } from "../helpers/fixed-coding-preset.ts";
 import { rows, seedPlanRun, setRow, state } from "../helpers/plan-run.ts";
 import { withWorkerFixture } from "../helpers/worker-execution/scenarios.ts";
@@ -58,7 +59,7 @@ const ledger = async (fixture: WorkerFixture, runId: string) =>
     [runId],
   )).rows;
 
-Deno.test("a workflow.stop step ends the run with the outcome it named", () =>
+test("a workflow.stop step ends the run with the outcome it named", () =>
   withWorkerFixture(async (fixture) => {
     const seeded = await atTheStop(
       fixture,
@@ -111,7 +112,7 @@ Deno.test("a workflow.stop step ends the run with the outcome it named", () =>
     );
   }));
 
-Deno.test("a workflow.stop step that names no outcome still ends the run", () =>
+test("a workflow.stop step that names no outcome still ends the run", () =>
   withWorkerFixture(async (fixture) => {
     const seeded = await atTheStop(fixture, () =>
       compiled([
@@ -152,7 +153,7 @@ const settle = async (
   return seeded;
 };
 
-Deno.test("the run read names the step and reason of a workflow stop (#429)", () =>
+test("the run read names the step and reason of a workflow stop (#429)", () =>
   withWorkerFixture(async (fixture) => {
     const seeded = await settle(fixture, "needs_human", "Two phases.");
     const step = (await fixture.pgDatabase.query<{ id: string }>(
@@ -179,7 +180,7 @@ Deno.test("the run read names the step and reason of a workflow stop (#429)", ()
     });
   }));
 
-Deno.test("a stop whose outcome is done ends the run as completed, not stopped (#429)", () =>
+test("a stop whose outcome is done ends the run as completed, not stopped (#429)", () =>
   withWorkerFixture(async (fixture) => {
     const seeded = await settle(fixture, "done");
     assertEquals((await runRow(fixture, seeded.job.runId)).outcome, "done");
@@ -194,7 +195,7 @@ for (
     ["done", "completed"],
   ]
 ) {
-  Deno.test(`a stop with outcome ${outcome} ends the task with its run and announces both (#429)`, () =>
+  test(`a stop with outcome ${outcome} ends the task with its run and announces both (#429)`, () =>
     withWorkerFixture(async (fixture) => {
       const seeded = await settle(fixture, outcome);
       const ended = await state(fixture, seeded);
@@ -223,7 +224,7 @@ for (
     }));
 }
 
-Deno.test("a stop and a rejection end a run with different names", () =>
+test("a stop and a rejection end a run with different names", () =>
   withWorkerFixture(async (fixture) => {
     // The reason a person needs is the difference between "somebody decided no"
     // and "the workflow decided there was nothing to do". A single generic
@@ -258,7 +259,7 @@ Deno.test("a stop and a rejection end a run with different names", () =>
     );
   }));
 
-Deno.test("settling a stop twice records the ledger entry once", () =>
+test("settling a stop twice records the ledger entry once", () =>
   withWorkerFixture(async (fixture) => {
     const seeded = await atTheStop(
       fixture,
@@ -291,7 +292,7 @@ Deno.test("settling a stop twice records the ledger entry once", () =>
     assertEquals(events.rows[0].count, "1");
   }));
 
-Deno.test("a stop refuses a run that has already ended", () =>
+test("a stop refuses a run that has already ended", () =>
   withWorkerFixture(async (fixture) => {
     const seeded = await atTheStop(fixture, () => namedPlan("nothing_to_do"));
     const key = await seeded.repository.findNext(
