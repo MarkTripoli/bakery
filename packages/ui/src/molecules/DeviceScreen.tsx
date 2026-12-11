@@ -53,12 +53,13 @@ export function DeviceScreen(
   const root = useRef<HTMLDivElement>(null);
   const image = useRef<HTMLImageElement>(null);
   const [ring, setRing] = useState<Ring | null>(null);
+  const [shown, setShown] = useState<string | null>(null);
   useEffect(() => {
     if (ring === null) return;
     const timer = setTimeout(() => setRing(null), TAP_RING_MILLISECONDS);
     return () => clearTimeout(timer);
   }, [ring]);
-  const placeholder = src === null || loading;
+  const placeholder = src === null || loading || shown === null;
   const tap = (event: MouseEvent<HTMLDivElement>) => {
     root.current?.focus();
     if (onTap === undefined || placeholder) return;
@@ -92,13 +93,24 @@ export function DeviceScreen(
     >
       <div className="ui-device-screen__bezel">
         <div className="ui-device-screen__glass" onClick={tap}>
-          {src === null ? null : (
+          {shown === null ? null : (
             <img
               alt={alt}
               className="ui-device-screen__image"
-              onError={onError}
-              onLoad={onLoad}
               ref={image}
+              src={shown}
+            />
+          )}
+          {src === null ? null : (
+            <img
+              alt=""
+              className="ui-device-screen__incoming"
+              key={src}
+              onError={onError}
+              onLoad={(event) => {
+                setShown(src);
+                onLoad?.(event);
+              }}
               src={src}
             />
           )}

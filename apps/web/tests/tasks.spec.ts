@@ -5295,6 +5295,15 @@ test("Simulator says the screen stopped updating, turns input off and asks for a
   await expect(panel.getByRole("button", { name: "Back" })).toBeDisabled();
   await expect(panel.locator('[data-ui-component="deviceScreen"]'))
     .toHaveAttribute("data-state", "dimmed");
+  const lastFrame = panel.getByRole("img", {
+    name: `Screen of the ${SIMULATOR_DEVICE} emulator`,
+  });
+  await expect(lastFrame).toBeVisible();
+  expect(
+    await lastFrame.evaluate((image) =>
+      (image as HTMLImageElement).naturalWidth
+    ),
+  ).toBe(270);
   await windowStill(page, "task-simulator-not-answering");
   const accessesBefore = seen.accesses;
   await panel.getByRole("button", { name: "Try again" }).click();

@@ -108,6 +108,13 @@
   transition: opacity var(--duration-transition) var(--ease-standard);
 }
 
+.ui-device-screen__incoming {
+  inset: var(--space-0);
+  opacity: 0;
+  pointer-events: none;
+  position: absolute;
+}
+
 .ui-device-screen[data-state="dimmed"] .ui-device-screen__image {
   opacity: 0.4;
 }
