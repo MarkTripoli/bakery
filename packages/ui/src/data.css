@@ -380,10 +380,6 @@
   border-color: var(--accent-fill);
   color: var(--accent-ink);
 }
-.ui-data-table button.ui-button--destructive-quiet {
-  background: transparent;
-  color: var(--status-red);
-}
 .ui-data-table td .ui-inline--end {
   flex-wrap: nowrap;
 }

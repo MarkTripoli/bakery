@@ -1259,8 +1259,7 @@ input.ui-password-input__field {
   padding-inline: var(--space-2);
   text-decoration: none;
 }
-/* Text-only destructive action, such as the phone "Cancel plan". */
-.ui-button--destructive-quiet {
+.ui-button.ui-button--destructive-quiet {
   background: transparent;
   border: var(--border-none);
   color: var(--status-red);

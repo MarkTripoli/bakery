@@ -184,15 +184,27 @@ export function PeoplePage(
       />
     );
 
+  const listPadding = (pending: boolean, count: number) =>
+    pending || count === 0 ? "padded" : "flush";
+
   const content = tab === "invitations"
     ? (
-      <UI.Panel data-testid="org-access-invitations" padding="flush">
+      <UI.Panel
+        data-testid="org-access-invitations"
+        padding={listPadding(
+          invitationsPending,
+          data.pendingInvitations.length,
+        )}
+      >
         {invitationsBody}
       </UI.Panel>
     )
     : (
       <>
-        <UI.Panel data-testid="org-access-members" padding="flush">
+        <UI.Panel
+          data-testid="org-access-members"
+          padding={listPadding(membersPending, data.humans.length)}
+        >
           {membersBody}
         </UI.Panel>
         <UI.Text variant="muted">
