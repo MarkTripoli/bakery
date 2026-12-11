@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import { withPgTransaction } from "../../apps/server/src/platform/database.ts";
 import { stepSkillIssues } from "../../apps/server/src/modules/workflows/version-skills.ts";
 import { openPersonalSkillFixture } from "../helpers/private-skill-fixture.ts";
@@ -102,7 +103,7 @@ const copyOf = async (
   return { copy, copyDraft: list.items.find((i) => i.status === "draft")! };
 };
 
-Deno.test("publishing a copied workflow is refused while a skill slot is open, and goes through once it is resolved", async () => {
+test("publishing a copied workflow is refused while a skill slot is open, and goes through once it is resolved", async () => {
   const w = await world();
   const f = w.f;
   try {
@@ -148,7 +149,7 @@ Deno.test("publishing a copied workflow is refused while a skill slot is open, a
   }
 });
 
-Deno.test("validating a workflow flags another person's personal skill and passes its owner", async () => {
+test("validating a workflow flags another person's personal skill and passes its owner", async () => {
   const w = await world();
   const f = w.f;
   try {
@@ -172,7 +173,7 @@ Deno.test("validating a workflow flags another person's personal skill and passe
   }
 });
 
-Deno.test("a switched-off skill or source reads as unavailable and is refused", async () => {
+test("a switched-off skill or source reads as unavailable and is refused", async () => {
   const w = await world();
   const f = w.f;
   try {
@@ -217,7 +218,7 @@ Deno.test("a switched-off skill or source reads as unavailable and is refused", 
   }
 });
 
-Deno.test("only a personal skill's owner learns that a published version uses it", async () => {
+test("only a personal skill's owner learns that a published version uses it", async () => {
   const w = await world();
   const f = w.f;
   try {
@@ -248,7 +249,7 @@ Deno.test("only a personal skill's owner learns that a published version uses it
   }
 });
 
-Deno.test("the workflow skills read answers no other organization, no session and no foreign workflow", async () => {
+test("the workflow skills read answers no other organization, no session and no foreign workflow", async () => {
   const w = await world();
   const f = w.f;
   try {
@@ -286,7 +287,7 @@ Deno.test("the workflow skills read answers no other organization, no session an
   }
 });
 
-Deno.test("a workflow copied by someone other than the owner carries no personal skill", async () => {
+test("a workflow copied by someone other than the owner carries no personal skill", async () => {
   const w = await world();
   const f = w.f;
   try {
@@ -314,7 +315,7 @@ Deno.test("a workflow copied by someone other than the owner carries no personal
   }
 });
 
-Deno.test("a copy of a step that names two personal skills keeps both names in its slot", async () => {
+test("a copy of a step that names two personal skills keeps both names in its slot", async () => {
   const f = await openPersonalSkillFixture();
   try {
     const make = async (slug: string, name: string) => {
@@ -380,7 +381,7 @@ Deno.test("a copy of a step that names two personal skills keeps both names in i
   }
 });
 
-Deno.test("a published version that only mentions a skill's id is not reported as using it", async () => {
+test("a published version that only mentions a skill's id is not reported as using it", async () => {
   const w = await world();
   const f = w.f;
   try {

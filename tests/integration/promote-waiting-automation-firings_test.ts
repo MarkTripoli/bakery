@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import { admitDueAutomations } from "../../apps/server/src/modules/workflows/automations/tick.ts";
 import { promoteWaitingFirings } from "../../apps/server/src/modules/workflows/automations/promote.ts";
 import { withWorkerFixture } from "../helpers/worker-execution/scenarios.ts";
@@ -79,7 +80,7 @@ async function setUp(fixture: Fixture, overlapPolicy: "skip" | "queue_one") {
   return { s, version, due, tick, firings, endRuns, promote };
 }
 
-Deno.test("a free automation: the due occurrence waits as a queued firing and the next promotion starts it, once", () =>
+test("a free automation: the due occurrence waits as a queued firing and the next promotion starts it, once", () =>
   withWorkerFixture(async (fixture) => {
     const t = await setUp(fixture, "skip");
     await t.due("2026-11-10T03:00:00Z");
@@ -108,7 +109,7 @@ Deno.test("a free automation: the due occurrence waits as a queued firing and th
     });
   }));
 
-Deno.test("skip: an occurrence that comes due while a run is active is recorded as skipped and runs nothing", () =>
+test("skip: an occurrence that comes due while a run is active is recorded as skipped and runs nothing", () =>
   withWorkerFixture(async (fixture) => {
     const t = await setUp(fixture, "skip");
     await t.due("2026-11-10T03:00:00Z");
@@ -139,7 +140,7 @@ Deno.test("skip: an occurrence that comes due while a run is active is recorded 
     assertEquals((await t.s.counts()).runs, "2");
   }));
 
-Deno.test("queue_one: one firing waits behind the active run, further occurrences are skipped, and it starts when the run ends", () =>
+test("queue_one: one firing waits behind the active run, further occurrences are skipped, and it starts when the run ends", () =>
   withWorkerFixture(async (fixture) => {
     const t = await setUp(fixture, "queue_one");
     await t.due("2026-11-10T03:00:00Z");
@@ -176,7 +177,7 @@ Deno.test("queue_one: one firing waits behind the active run, further occurrence
     );
   }));
 
-Deno.test("a waiting firing the workflow refuses is marked failed with its code, and the pass goes on", () =>
+test("a waiting firing the workflow refuses is marked failed with its code, and the pass goes on", () =>
   withWorkerFixture(async (fixture) => {
     // A budget of 0 cannot reserve for the workflow's model step.
     const s = await setUpAutomation(fixture, { budgetLimitUsd: "0" });
@@ -207,7 +208,7 @@ Deno.test("a waiting firing the workflow refuses is marked failed with its code,
     assertEquals((await s.counts()).runs, "0");
   }));
 
-Deno.test("held firings ahead of a startable one do not fill the batch: the pass always reaches a firing it can start", () =>
+test("held firings ahead of a startable one do not fill the batch: the pass always reaches a firing it can start", () =>
   withWorkerFixture(async (fixture) => {
     const t = await setUp(fixture, "queue_one");
     // One real run, still active, which the held automations point at.

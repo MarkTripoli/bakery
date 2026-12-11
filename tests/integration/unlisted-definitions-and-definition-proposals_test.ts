@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import { FIXED_CODING_PRESET } from "../../packages/contracts/src/workflow-presets.ts";
 import { sha256Hex } from "../../apps/server/src/platform/canonical-json.ts";
 import { authTestOrigin, openAuthFixture } from "../helpers/auth.ts";
@@ -189,7 +190,7 @@ async function decide(
   );
 }
 
-Deno.test("a coordinator proposes an unlisted definition, a person decides it and saves it as a workflow", () =>
+test("a coordinator proposes an unlisted definition, a person decides it and saves it as a workflow", () =>
   withFixture(async (fixture) => {
     const seed = await seedOrganization(fixture, "unlisted-a", {
       role: "admin",
@@ -441,7 +442,7 @@ Deno.test("a coordinator proposes an unlisted definition, a person decides it an
     );
   }));
 
-Deno.test("the proposal read places it under its message, lists the changed steps and flags a built-in target", () =>
+test("the proposal read places it under its message, lists the changed steps and flags a built-in target", () =>
   withFixture(async (fixture) => {
     const seed = await seedOrganization(fixture, "proposal-read", {
       role: "admin",
@@ -628,7 +629,7 @@ Deno.test("the proposal read places it under its message, lists the changed step
     assertEquals((await read()).state, "waiting");
   }));
 
-Deno.test("an unlisted definition runs at its exact published version through normal admission", () =>
+test("an unlisted definition runs at its exact published version through normal admission", () =>
   withWorkerFixture(async (fixture) => {
     const scope = fixture;
     const agent = await seedFundedCodingAgent(fixture, scope, "unlisted");
