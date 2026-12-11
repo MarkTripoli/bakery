@@ -562,9 +562,7 @@ for (
       await filesFixture(page);
       await page.goto(`/files/projects/web-app?file=${uuid(40)}`);
       const panel = page.getByTestId("file-details");
-      if (viewport.name === "phone") {
-        await panel.getByRole("button", { name: "More actions" }).click();
-      }
+      await panel.getByRole("button", { name: "More actions" }).click();
       const change = page.getByRole("button", { name: "Change this" });
       await expect(change).toBeVisible();
       await page.mouse.move(700, 700);
@@ -632,9 +630,7 @@ for (
       await page.goto(
         `/files/projects/web-app?file=${uuid(40)}&tab=details&version=1`,
       );
-      if (viewport.name === "phone") {
-        await page.getByRole("button", { name: "More actions" }).click();
-      }
+      await page.getByRole("button", { name: "More actions" }).click();
       await page.getByRole("button", { name: "Change this" }).click();
       await expect(page).toHaveURL(
         new RegExp(`/tasks/new\\?file=${uuid(40)}&version=${uuid(501)}`),
@@ -1137,7 +1133,7 @@ for (
 
     test("All files searches beyond the folder, and no match says so", async ({ page }) => {
       const { seen } = await filesFixture(page);
-      await page.goto("/files/projects/api");
+      await page.goto("/files/projects/web-app/media");
       await withFilters(
         page,
         (filters) => filters.getByLabel("Where").selectOption("all"),
@@ -1246,10 +1242,8 @@ for (
         .toHaveAttribute("data-variant", "primary");
       await expect(page).not.toHaveURL(/view=/);
       await expect(page.locator("[data-entry-id]")).toHaveCount(0);
-      if (viewport.name !== "phone") {
-        await expect(details.getByRole("button", { name: /Copy the path of/ }))
-          .toBeVisible();
-      }
+      await expect(details.getByRole("button", { name: "More actions" }))
+        .toBeVisible();
       await page.mouse.move(700, 700);
       await still(
         page,
@@ -1658,9 +1652,7 @@ for (
         panel.getByRole("link", { name: "Open Fix the login redirect" }),
       )
         .toHaveAttribute("href", `/tasks/${uuid(602)}`);
-      if (viewport.name === "phone") {
-        await panel.getByRole("button", { name: "More actions" }).click();
-      }
+      await panel.getByRole("button", { name: "More actions" }).click();
       await page.getByRole("button", { name: "Open in task", exact: true })
         .click();
       await expect(page).toHaveURL(
@@ -1786,23 +1778,10 @@ for (
       const panel = page.getByTestId("file-details");
       await expect(panel).toContainText("Your files / notes.txt");
       await expect(panel).not.toContainText("/users/me");
-      if (viewport.name === "phone") {
-        await still(page, "files-location");
-        await panel.getByRole("button", { name: "More actions" }).click();
-        await page.getByRole("button", { name: "Copy path", exact: true })
-          .click();
-      } else {
-        await panel.getByRole("button", { name: /Copy the path of/ }).hover();
-        const help = panel.getByText("Copies the path agents and the API use.");
-        await expect(help).toBeVisible();
-        const bounds = (await help.boundingBox())!;
-        expect(bounds.x).toBeGreaterThanOrEqual(0);
-        expect(bounds.x + bounds.width).toBeLessThanOrEqual(
-          page.viewportSize()!.width,
-        );
-        await still(page, "files-location");
-        await panel.getByRole("button", { name: /Copy the path of/ }).click();
-      }
+      await still(page, "files-location");
+      await panel.getByRole("button", { name: "More actions" }).click();
+      await page.getByRole("button", { name: "Copy path", exact: true })
+        .click();
       await expect(page.locator("html")).toHaveAttribute(
         "data-copied",
         "/users/me/notes.txt",
@@ -1818,7 +1797,7 @@ for (
       await expect(page.getByRole("heading", { name: "Files", level: 1 }))
         .toHaveCount(0);
       await expect(page.getByRole("button", { name: "Close" })).toHaveCount(0);
-      await expect(page.getByRole("button", { name: /Copy the path of/ }))
+      await expect(page.getByRole("button", { name: "Copy path", exact: true }))
         .toHaveCount(0);
       await page.getByRole("button", { name: "More actions" }).click();
       await expect(page.getByRole("button", { name: "Copy path", exact: true }))
@@ -1864,15 +1843,24 @@ for (
       await still(page, "files-search-rows");
     });
 
-    test("on a desktop the button says Copy path", async ({ page }) => {
+    test("on a desktop the file page keeps Download and a new version beside a More actions menu", async ({ page }) => {
       test.skip(viewport.name !== "desktop");
       await filesFixture(page);
       await page.goto(`/files/projects/web-app?file=${uuid(40)}`);
-      await expect(
-        page.getByTestId("file-details").getByRole("button", {
-          name: /Copy the path of plan\.md/,
-        }),
-      ).toHaveText("Copy path");
+      const panel = page.getByTestId("file-details");
+      await expect(panel.getByRole("heading", { name: "plan.md", level: 1 }))
+        .toBeVisible();
+      await expect(panel.getByRole("button", { name: "Download" }))
+        .toBeVisible();
+      await expect(panel.getByRole("button", { name: "Copy path" }))
+        .toHaveCount(0);
+      await expect(panel.getByRole("button", { name: "Copy link" }))
+        .toHaveCount(0);
+      await panel.getByRole("button", { name: "More actions" }).click();
+      await expect(page.getByRole("button", { name: "Copy path", exact: true }))
+        .toBeVisible();
+      await expect(page.getByRole("button", { name: "Copy link", exact: true }))
+        .toBeVisible();
     });
 
     test("a use that came through a folder says which folder (#446)", async ({ page }) => {

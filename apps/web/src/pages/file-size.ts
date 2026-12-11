@@ -1,6 +1,13 @@
 import { formatNumber, type SupportedLocale } from "@bakery/i18n";
 import { sizeParts } from "./files/files-state.ts";
 
+type FileSizeTranslate = {
+  bivariant(
+    key: string,
+    values?: Readonly<Record<string, string | number>>,
+  ): string;
+}["bivariant"];
+
 /**
  * A byte count in the wording the Files screens already use (#437).
  *
@@ -13,10 +20,7 @@ import { sizeParts } from "./files/files-state.ts";
 export function formatFileSize(
   bytes: number,
   locale: SupportedLocale,
-  t: (
-    key: string,
-    values?: Readonly<Record<string, string | number>>,
-  ) => string,
+  t: FileSizeTranslate,
 ): string {
   const { value, unit } = sizeParts(bytes);
   return t(`files.size.${unit}`, {

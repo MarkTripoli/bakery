@@ -46,12 +46,12 @@ import {
   itemKindText,
   rootNameKey,
   runFolderName,
-  sizeText,
   topNameKey,
 } from "./files/files-state.ts";
 import { FolderCards, splitRoots } from "./files/FolderCards.tsx";
 import { LoadingArea } from "../shell/offline-read.tsx";
 import { durationText } from "./media-format.ts";
+import { formatFileSize } from "./file-size.ts";
 import { chooseFiles } from "./files/choose-files.ts";
 import { DropArea } from "./files/DropArea.tsx";
 import { UploadList } from "./files/UploadList.tsx";
@@ -329,7 +329,7 @@ function StorageFilesPage({ path }: { readonly path: string }) {
       {name(item)}
     </UI.Inline>
   );
-  const bytesText = (bytes: number) => sizeText(translate, locale, bytes);
+  const bytesText = (bytes: number) => formatFileSize(bytes, locale, translate);
   const totalsKnown = (item: StorageFolderItem) =>
     item.kind === "folder" && typeof item.totalBytes === "number" &&
     typeof item.fileCount === "number";
@@ -508,6 +508,8 @@ function StorageFilesPage({ path }: { readonly path: string }) {
     upload.folderId === folder?.id &&
     !(upload.state.step === "saved" && shownIds.has(upload.state.fileId))
   );
+  const emptyFolder = !atTop && !loading && !failed && !missing && !searching &&
+    !filePage && rows.length === 0 && waiting.length === 0;
   const replaceable = selected === null || selected.artifactId !== null ||
       selected.version === undefined
     ? null
@@ -628,10 +630,12 @@ function StorageFilesPage({ path }: { readonly path: string }) {
           phoneTitle={atTop ? "hidden" : undefined}
           title={atTop ? translate("files.title") : folderTitle}
           subtitle={atTop ? translate("files.description") : undefined}
-          actions={phone ? uploadButton("files-upload") : undefined}
+          actions={phone && !emptyFolder
+            ? uploadButton("files-upload")
+            : undefined}
         />
       )}
-      {filePage || missing ? null : (
+      {filePage || missing || emptyFolder ? null : (
         <FileSearchControls
           state={searchState}
           atTop={atTop}
@@ -941,7 +945,7 @@ function StorageFilesPage({ path }: { readonly path: string }) {
   return (
     <>
       <ShellActiveNavigation id="files" />
-      {filePage || phone || dropFiles === null
+      {filePage || phone || emptyFolder || dropFiles === null
         ? null
         : (
           <ShellSlot name="actions">

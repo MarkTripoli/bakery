@@ -1,8 +1,4 @@
-import {
-  formatNumber,
-  type SupportedLocale,
-  type Translator,
-} from "@bakery/i18n";
+import type { Translator } from "@bakery/i18n";
 import type { FileSearchHit, StorageFolderItem } from "../../api/client.ts";
 import { stepTitle } from "../task-timeline.ts";
 
@@ -51,19 +47,6 @@ export function rootNoteKey(item: StorageFolderItem) {
 export function isOtherRoot(item: Pick<StorageFolderItem, "path">): boolean {
   const top = item.path.split("/").filter((part) => part !== "")[0];
   return top === "trash" || top === "system";
-}
-
-export function sizeText(
-  translate: Translator,
-  locale: SupportedLocale,
-  bytes: number,
-): string {
-  const { value, unit } = sizeParts(bytes);
-  return translate(`files.size.${unit}` as never, {
-    value: formatNumber(value, locale, {
-      maximumFractionDigits: unit === "bytes" ? 0 : 1,
-    }),
-  });
 }
 
 /** The designed name of a top-level folder, by where it sits. */

@@ -3,12 +3,8 @@ import { formatNumber } from "@bakery/i18n";
 import { useNavigate } from "@tanstack/react-router";
 import type { StorageFolderItem } from "../../api/client.ts";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
-import {
-  filesHref,
-  isOtherRoot,
-  rootNoteKey,
-  sizeText,
-} from "./files-state.ts";
+import { filesHref, isOtherRoot, rootNoteKey } from "./files-state.ts";
+import { formatFileSize } from "../file-size.ts";
 import { relativeTime } from "./relative-time.ts";
 
 export function FolderCards(
@@ -29,7 +25,7 @@ export function FolderCards(
       ? translate("files.size.emptyFolder")
       : translate("files.size.folderPhone", {
         count: formatNumber(item.fileCount, locale),
-        size: sizeText(translate, locale, item.totalBytes),
+        size: formatFileSize(item.totalBytes, locale, translate),
       });
   };
   return (

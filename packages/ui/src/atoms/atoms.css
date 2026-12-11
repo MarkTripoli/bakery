@@ -137,8 +137,9 @@
   min-inline-size: 0;
 }
 .ui-stack[data-drop-active="true"] {
-  outline: var(--border-emphasis) dashed var(--ink-primary);
-  outline-offset: var(--space-2);
+  border-radius: var(--radius-md);
+  outline: var(--border-emphasis) dashed var(--accent);
+  outline-offset: var(--space-0);
 }
 .ui-stack[hidden] {
   display: none;
