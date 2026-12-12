@@ -5,7 +5,8 @@
  * the artifact versions + uses SQL, conditional/range headers, cursor binding,
  * custom-role permission gate, /system descendants.
  */
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import { withWorkerFixture } from "../helpers/worker-execution/scenarios.ts";
 import {
   closeWorkerOrganization,
@@ -259,7 +260,7 @@ async function world(fixture: Fixture) {
   return { own, file, other };
 }
 
-Deno.test("record-area file: versions, uses, bytes and conditional headers", () =>
+test("record-area file: versions, uses, bytes and conditional headers", () =>
   withWorkerFixture(async (fixture) => {
     const { own, file } = await world(fixture);
     const db = fixture.pgDatabase;
@@ -453,7 +454,7 @@ Deno.test("record-area file: versions, uses, bytes and conditional headers", () 
     assertEquals(after.find((v) => v.revision === 3)!.contentRemoved, false);
   }));
 
-Deno.test("cursor binding: folder, versions, uses; other file, action, principal, organization, tamper, stale", () =>
+test("cursor binding: folder, versions, uses; other file, action, principal, organization, tamper, stale", () =>
   withWorkerFixture(async (fixture) => {
     const { file, other } = await world(fixture);
     const db = fixture.pgDatabase;
@@ -680,7 +681,7 @@ Deno.test("cursor binding: folder, versions, uses; other file, action, principal
     );
   }));
 
-Deno.test("tenancy, permission gate, /system descendants, validation", () =>
+test("tenancy, permission gate, /system descendants, validation", () =>
   withWorkerFixture(async (fixture) => {
     const { file } = await world(fixture);
     const db = fixture.pgDatabase;
@@ -874,7 +875,7 @@ Deno.test("tenancy, permission gate, /system descendants, validation", () =>
     }
   }));
 
-Deno.test("record-area file: an artifact version id opens its file with that revision", () =>
+test("record-area file: an artifact version id opens its file with that revision", () =>
   withWorkerFixture(async (fixture) => {
     const { file } = await world(fixture);
     const first = await ok(
@@ -897,7 +898,7 @@ Deno.test("record-area file: an artifact version id opens its file with that rev
     assertEquals([last.revision, last.isCurrent], [3, true]);
   }));
 
-Deno.test("pin: a token with the admin scope pins a record file by its id; read and operate scopes, a developer, a working-area file and another organization are refused", () =>
+test("pin: a token with the admin scope pins a record file by its id; read and operate scopes, a developer, a working-area file and another organization are refused", () =>
   withWorkerFixture(async (fixture) => {
     const { file } = await world(fixture);
     const path = "/v1/storage/files/" + file.entryId + "/pin";

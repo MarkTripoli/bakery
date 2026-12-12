@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import { batch, setup } from "../helpers/output-ingestion.ts";
 import { withWorkerFixture } from "../helpers/worker-execution/scenarios.ts";
 import { addMember, api, seedRun } from "../helpers/run-requests.ts";
@@ -30,7 +31,7 @@ async function publish(own: Own, text: string): Promise<void> {
   );
 }
 
-Deno.test("an observer reads the transcript status of their run's stream only, until access is removed", () =>
+test("an observer reads the transcript status of their run's stream only, until access is removed", () =>
   withWorkerFixture(async (fixture) => {
     const own = await setup(fixture);
     await publish(own, "the granted run's transcript");

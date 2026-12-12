@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import { serveApp } from "../helpers/serve-app.ts";
 import { createBakeryClient } from "../../packages/contracts/src/client.ts";
 import { contractSchemas } from "../../packages/contracts/src/contracts.ts";
@@ -101,7 +102,7 @@ async function readOutputFrames(
   return { batches, cursor };
 }
 
-Deno.test("mounted worker output replays exact bytes over typed HTTP and sockets across replacement and restart", () =>
+test("mounted worker output replays exact bytes over typed HTTP and sockets across replacement and restart", () =>
   withWorkerFixture(async (fixture) => {
     const own = await setup(fixture);
     const first = await batch(own.binding, "old-prefix");
@@ -229,7 +230,7 @@ Deno.test("mounted worker output replays exact bytes over typed HTTP and sockets
     assertEquals(staleCode, "LEASE_FENCED");
   }));
 
-Deno.test("taskless native inspection output is discoverable through existing project authority", () =>
+test("taskless native inspection output is discoverable through existing project authority", () =>
   withWorkerFixture(async (fixture) => {
     const harness = await openRepositoryInspectionHarness(
       { authDb: fixture.pgDatabase, appPg: fixture.runtimePgDatabase },

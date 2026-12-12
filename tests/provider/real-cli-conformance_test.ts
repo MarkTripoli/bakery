@@ -1,6 +1,7 @@
+import { test } from "node:test";
 import { tmpdir } from "node:os";
 import { mkdtemp, rm } from "node:fs/promises";
-import { assert, assertEquals } from "@std/assert";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import { join } from "node:path";
 import { createClaudeHarnessExecutor } from "../../apps/worker/src/claude-harness.ts";
 import { createCodexHarnessExecutor } from "../../apps/worker/src/codex-harness.ts";
@@ -11,7 +12,6 @@ import {
   workerActionOutputSchema,
 } from "../../packages/contracts/src/contracts.ts";
 import {
-  CONFORMANCE_TEST_OPTIONS,
   conformanceAssignment,
   nativeCaptureFixture,
   publishFor,
@@ -151,11 +151,10 @@ for (const adapter of REAL_ADAPTERS) {
   const suffix = skipped ? ` [skipped: ${gate}]` : "";
   if (skipped) console.warn(`real-cli [${adapter}] skipped: ${gate}`);
 
-  Deno.test({
-    name: `real CLI [${adapter}] bounded no-op run${suffix}`,
-    ignore: skipped,
-    ...CONFORMANCE_TEST_OPTIONS,
-    fn: async () => {
+  test(
+    `real CLI [${adapter}] bounded no-op run${suffix}`,
+    { skip: skipped },
+    async () => {
       await withRealRun(adapter, NO_OP_BOUND_MS, async (run) => {
         const outcome = await run.execute(
           AbortSignal.timeout(NO_OP_BOUND_MS + 30_000),
@@ -191,14 +190,12 @@ for (const adapter of REAL_ADAPTERS) {
         }
       });
     },
-  });
+  );
 
-  Deno.test({
-    name:
-      `real CLI [${adapter}] abort after 5 s returns canceled evidence${suffix}`,
-    ignore: skipped,
-    ...CONFORMANCE_TEST_OPTIONS,
-    fn: async () => {
+  test(
+    `real CLI [${adapter}] abort after 5 s returns canceled evidence${suffix}`,
+    { skip: skipped },
+    async () => {
       await withRealRun(adapter, NO_OP_BOUND_MS, async (run) => {
         const controller = new AbortController();
         const timer = setTimeout(() => controller.abort(), ABORT_AFTER_MS);
@@ -231,5 +228,5 @@ for (const adapter of REAL_ADAPTERS) {
         console.warn(`real-cli [${adapter}] abort returned in ${elapsed} ms`);
       });
     },
-  });
+  );
 }

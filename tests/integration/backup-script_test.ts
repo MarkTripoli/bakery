@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import { join } from "node:path";
 import { toolsWithoutNode } from "../helpers/backup-sandbox-release.ts";
 import {
@@ -24,7 +25,7 @@ import type { Cutoff } from "../../apps/server/src/modules/backups/cutoff-rules.
  * never becomes a backup: no `latest`, no set directory, exit 70.
  */
 
-Deno.test("the referenced files are listed before the files are captured, so every listed file is in the set", async () => {
+test("the referenced files are listed before the files are captured, so every listed file is in the set", async () => {
   await withSandbox({}, async (box) => {
     const result = await box.run({
       FAKE_REFERENCES_BEFORE_FILES_IN: box.backups,
@@ -34,7 +35,7 @@ Deno.test("the referenced files are listed before the files are captured, so eve
   });
 });
 
-Deno.test("a complete set holds every declared store, a manifest and verifies", async () => {
+test("a complete set holds every declared store, a manifest and verifies", async () => {
   await withSandbox({}, async (box) => {
     const result = await box.run();
     assertEquals(result.code, 0, result.stderr);
@@ -105,7 +106,7 @@ Deno.test("a complete set holds every declared store, a manifest and verifies", 
   });
 });
 
-Deno.test("with Restore to any minute on, the set also holds a base backup; off, the manifest records it excluded", async () => {
+test("with Restore to any minute on, the set also holds a base backup; off, the manifest records it excluded", async () => {
   await withSandbox({}, async (box) => {
     const on = await box.run({ BAKERY_POINT_IN_TIME: "1" });
     assertEquals(on.code, 0, on.stderr);
@@ -140,7 +141,7 @@ Deno.test("with Restore to any minute on, the set also holds a base backup; off,
   });
 });
 
-Deno.test("with Restore to any minute on, a failed base backup is reported, and the set still completes", async () => {
+test("with Restore to any minute on, a failed base backup is reported, and the set still completes", async () => {
   await withSandbox({}, async (box) => {
     const result = await box.run({
       BAKERY_POINT_IN_TIME: "1",
@@ -160,7 +161,7 @@ Deno.test("with Restore to any minute on, a failed base backup is reported, and 
   });
 });
 
-Deno.test("a failed Redis save leaves no set, no latest and exits 70", async () => {
+test("a failed Redis save leaves no set, no latest and exits 70", async () => {
   await withSandbox({}, async (box) => {
     await Deno.mkdir(box.backups, { recursive: true });
     await Deno.writeTextFile(join(box.backups, "latest"), "/previous-set\n");
@@ -180,7 +181,7 @@ Deno.test("a failed Redis save leaves no set, no latest and exits 70", async () 
   });
 });
 
-Deno.test("a dump that dies halfway is not kept just because it left a file", async () => {
+test("a dump that dies halfway is not kept just because it left a file", async () => {
   await withSandbox({}, async (box) => {
     const result = await box.run({ FAKE_FAIL_DUMP: "inngest" });
     assertEquals(result.code, 70, result.stderr);
@@ -189,7 +190,7 @@ Deno.test("a dump that dies halfway is not kept just because it left a file", as
   });
 });
 
-Deno.test("every missing store is reported together, not only the first", async () => {
+test("every missing store is reported together, not only the first", async () => {
   await withSandbox({}, async (box) => {
     const result = await box.run({
       FAKE_FAIL_DUMP: "bakery",
@@ -204,7 +205,7 @@ Deno.test("every missing store is reported together, not only the first", async 
   });
 });
 
-Deno.test("a host with no secrets key records the exclusion and still completes", async () => {
+test("a host with no secrets key records the exclusion and still completes", async () => {
   await withSandbox({ infraEnv: "POSTGRES_PASSWORD=x\n" }, async (box) => {
     const result = await box.run();
     assertEquals(result.code, 0, result.stderr);
@@ -218,7 +219,7 @@ Deno.test("a host with no secrets key records the exclusion and still completes"
   });
 });
 
-Deno.test("a half-configured secrets key makes the set incomplete", async () => {
+test("a half-configured secrets key makes the set incomplete", async () => {
   await withSandbox(
     { infraEnv: "BAKERY_SECRETS_KEY_ID=key-2026\n" },
     async (box) => {
@@ -230,7 +231,7 @@ Deno.test("a half-configured secrets key makes the set incomplete", async () => 
   );
 });
 
-Deno.test("the verify command accepts a finished set and refuses a tampered one", async () => {
+test("the verify command accepts a finished set and refuses a tampered one", async () => {
   await withSandbox({}, async (box) => {
     const done = await box.run();
     assertEquals(done.code, 0, done.stderr);
@@ -269,7 +270,7 @@ Deno.test("the verify command accepts a finished set and refuses a tampered one"
   });
 });
 
-Deno.test("the sandbox is honoured only when BAKERY_ENV=test, and refused before anything is touched", async () => {
+test("the sandbox is honoured only when BAKERY_ENV=test, and refused before anything is touched", async () => {
   await withSandbox({}, async (box) => {
     for (const env of [null, "", "production", "staging"]) {
       const result = await box.run({ BAKERY_ENV: env });
@@ -361,7 +362,7 @@ async function assertKeptIncomplete(
   return name;
 }
 
-Deno.test("with the release checkout missing the dumps are still taken, kept as an incomplete set, never latest", async () => {
+test("with the release checkout missing the dumps are still taken, kept as an incomplete set, never latest", async () => {
   await withSandbox({}, async (box) => {
     await Deno.mkdir(box.backups, { recursive: true });
     await Deno.writeTextFile(
@@ -374,7 +375,7 @@ Deno.test("with the release checkout missing the dumps are still taken, kept as 
   });
 });
 
-Deno.test("with Node missing the dumps are still taken, kept as an incomplete set, never latest", async () => {
+test("with Node missing the dumps are still taken, kept as an incomplete set, never latest", async () => {
   await withSandbox({}, async (box) => {
     await Deno.remove(join(box.bin, "node"));
     const tools = await toolsWithoutNode(box.dir);
@@ -383,7 +384,7 @@ Deno.test("with Node missing the dumps are still taken, kept as an incomplete se
   });
 });
 
-Deno.test("an incomplete set names the stores that also failed", async () => {
+test("an incomplete set names the stores that also failed", async () => {
   await withSandbox({}, async (box) => {
     await Deno.remove(join(box.opt, "background"), { recursive: true });
     const result = await box.run({ FAKE_REDIS_SAVE: "ERR" });
@@ -397,7 +398,7 @@ Deno.test("an incomplete set names the stores that also failed", async () => {
   });
 });
 
-Deno.test("the verify command can check a key file against the recorded fingerprint", async () => {
+test("the verify command can check a key file against the recorded fingerprint", async () => {
   await withSandbox({}, async (box) => {
     const done = await box.run();
     assertEquals(done.code, 0, done.stderr);
@@ -452,7 +453,7 @@ const RUNNER_CUTOFF: Cutoff = {
   },
 };
 
-Deno.test("a database cutoff from the runner is recorded in the manifest, with its census", async () => {
+test("a database cutoff from the runner is recorded in the manifest, with its census", async () => {
   await withSandbox({}, async (box) => {
     const result = await box.run({
       BAKERY_BACKUP_CUTOFF: JSON.stringify(RUNNER_CUTOFF),
@@ -475,7 +476,7 @@ Deno.test("a database cutoff from the runner is recorded in the manifest, with i
   });
 });
 
-Deno.test("with no runner cutoff the manifest records the host clock, marked weaker", async () => {
+test("with no runner cutoff the manifest records the host clock, marked weaker", async () => {
   await withSandbox({}, async (box) => {
     const before = Date.now();
     const result = await box.run();
@@ -500,7 +501,7 @@ Deno.test("with no runner cutoff the manifest records the host clock, marked wea
   });
 });
 
-Deno.test("a cutoff that is not valid fails the backup loudly, leaves no set and keeps the previous latest", async () => {
+test("a cutoff that is not valid fails the backup loudly, leaves no set and keeps the previous latest", async () => {
   const bad: [string, string, string][] = [
     ["not JSON", "{nope", "not valid JSON"],
     [

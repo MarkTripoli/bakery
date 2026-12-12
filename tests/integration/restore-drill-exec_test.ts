@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import {
   CHILD_ENV_NAMES,
   defaultExec,
@@ -9,7 +10,7 @@ import {
  * the integration lane because it spawns a process; the unit lane may not.
  */
 
-Deno.test("the real exec reports exit codes, output and stdin, and hands a child only the allow-listed environment", async () => {
+test("the real exec reports exit codes, output and stdin, and hands a child only the allow-listed environment", async () => {
   const exec = defaultExec();
   assertEquals(await exec(["bash", "-c", "echo out; echo err >&2; exit 3"]), {
     code: 3,

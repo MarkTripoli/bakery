@@ -30,12 +30,6 @@ import {
 import { localAssignment } from "./worker-execution/recovery-support.ts";
 import { gitText, prepareScratchRepository } from "./harness.ts";
 
-/** Deno test options for cases that spawn real child processes. */
-export const CONFORMANCE_TEST_OPTIONS = {
-  sanitizeResources: false,
-  sanitizeOps: false,
-} as const;
-
 /** Stable native session id every fake reports. */
 export const FAKE_NATIVE_SESSION_ID = "00000000-0000-4000-8000-000000000002";
 

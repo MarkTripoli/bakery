@@ -1,3 +1,4 @@
+import { test } from "node:test";
 import type { Dirent } from "node:fs";
 import { tmpdir } from "node:os";
 import {
@@ -9,13 +10,12 @@ import {
   readFile,
   rm,
 } from "node:fs/promises";
-import { assert, assertEquals, assertFalse } from "@std/assert";
+import { assert, assertEquals, assertFalse } from "../helpers/assert.ts";
 import { join, relative } from "node:path";
 import {
   assertBoundedRedactedCapture,
   assertCompletedConformance,
   CONFORMANCE_ADAPTERS,
-  CONFORMANCE_TEST_OPTIONS,
   type ConformanceAdapter,
   type ConformanceRun,
   FAKE_NATIVE_SESSION_ID,
@@ -162,57 +162,94 @@ function assertNoneOf(text: string, needles: readonly string[], where: string) {
 }
 
 for (const adapter of CONFORMANCE_ADAPTERS) {
-  Deno.test({
-    name:
-      `[${adapter.name}] child env is the cleared allowlist, with no parent secret`,
-    ...CONFORMANCE_TEST_OPTIONS,
-    fn: async () => {
-      await withParentSecrets(async (secrets) => {
-        await withConformanceRun(
-          adapter,
-          "isolation-probe",
-          { prepare: ({ markers }) => writeDecoys(adapter, markers) },
-          async (run) => {
-            await assertCompletedConformance(run);
-            const dump = await readFile(join(run.markers, "env"), "utf8");
-            const variables = parseEnv(dump);
-            for (const name of SHELL_NOISE) variables.delete(name);
-            // HOME is always the attempt's isolated home; TMPDIR passes
-            // through only when the parent has it.
-            const expected = new Set(["PATH", "DENO_DIR", "HOME"]);
-            if (Deno.env.get("TMPDIR") !== undefined) expected.add("TMPDIR");
-            expected.add(adapter.stateEnv);
-            assertEquals([...variables.keys()].sort(), [...expected].sort());
-            const home = variables.get("HOME")!;
-            assert(
-              home.startsWith(join(run.markers, "state") + "/"),
-              `${home} is not under the worker state dir`,
-            );
-            assert(
-              home !== Deno.env.get("HOME"),
-              "child inherited parent HOME",
-            );
-            // The adapter's own state variable is rewritten, never inherited.
-            const inherited = secrets.filter((secret) =>
-              secret.name !== adapter.stateEnv
-            );
-            assertNoneOf(dump, fresh(inherited), "child env");
-            for (const secret of secrets) {
-              if (secret.name === adapter.stateEnv) {
-                assert(variables.get(adapter.stateEnv!) !== secret.value);
-              }
+  test(`[${adapter.name}] child env is the cleared allowlist, with no parent secret`, async () => {
+    await withParentSecrets(async (secrets) => {
+      await withConformanceRun(
+        adapter,
+        "isolation-probe",
+        { prepare: ({ markers }) => writeDecoys(adapter, markers) },
+        async (run) => {
+          await assertCompletedConformance(run);
+          const dump = await readFile(join(run.markers, "env"), "utf8");
+          const variables = parseEnv(dump);
+          for (const name of SHELL_NOISE) variables.delete(name);
+          // HOME is always the attempt's isolated home; TMPDIR passes
+          // through only when the parent has it.
+          const expected = new Set(["PATH", "DENO_DIR", "HOME"]);
+          if (Deno.env.get("TMPDIR") !== undefined) expected.add("TMPDIR");
+          expected.add(adapter.stateEnv);
+          assertEquals([...variables.keys()].sort(), [...expected].sort());
+          const home = variables.get("HOME")!;
+          assert(
+            home.startsWith(join(run.markers, "state") + "/"),
+            `${home} is not under the worker state dir`,
+          );
+          assert(
+            home !== Deno.env.get("HOME"),
+            "child inherited parent HOME",
+          );
+          // The adapter's own state variable is rewritten, never inherited.
+          const inherited = secrets.filter((secret) =>
+            secret.name !== adapter.stateEnv
+          );
+          assertNoneOf(dump, fresh(inherited), "child env");
+          for (const secret of secrets) {
+            if (secret.name === adapter.stateEnv) {
+              assert(variables.get(adapter.stateEnv!) !== secret.value);
             }
-          },
-        );
-      });
-    },
+          }
+        },
+      );
+    });
   });
 
-  Deno.test({
-    name:
-      `[${adapter.name}] adapter state dir is private, minimal and removed after the run`,
-    ...CONFORMANCE_TEST_OPTIONS,
-    fn: async () => {
+  test(`[${adapter.name}] adapter state dir is private, minimal and removed after the run`, async () => {
+    await withConformanceRun(
+      adapter,
+      "isolation-probe",
+      {
+        prepare: ({ markers }) => writeDecoys(adapter, markers),
+        assignmentFor: retentionAssignment,
+      },
+      async (run) => {
+        await assertCompletedConformance(run);
+        const stateRoot = join(run.markers, "state");
+        const env = parseEnv(
+          await readFile(join(run.markers, "env"), "utf8"),
+        );
+        const stateDir = env.get(adapter.stateEnv)!;
+        const home = env.get("HOME")!;
+        assert(
+          stateDir.startsWith(stateRoot + "/"),
+          `${stateDir} is not under the worker state dir`,
+        );
+        assertFalse(
+          stateDir.startsWith(join(run.markers, "auth-source")),
+          "the child must not run inside the credential source",
+        );
+        assertEquals(
+          (await readFile(join(run.markers, "state-mode"), "utf8")).trim(),
+          "700",
+        );
+        // The child sees exactly the auth allowlist; decoys stay behind.
+        const listing = (await readFile(
+          join(run.markers, "state-listing"),
+          "utf8",
+        )).split("\n").filter(Boolean);
+        assertEquals(listing, [`./${adapter.authFile}`]);
+        // The per-attempt directories are gone once the run returns.
+        for (const path of [stateDir, home]) {
+          await stat(path).then(
+            () => assert(false, `${path} survived the run`),
+            () => undefined,
+          );
+        }
+      },
+    );
+  });
+
+  test(`[${adapter.name}] retained state holds no auth file and no secret bytes`, async () => {
+    await withParentSecrets(async (secrets) => {
       await withConformanceRun(
         adapter,
         "isolation-probe",
@@ -222,115 +259,58 @@ for (const adapter of CONFORMANCE_ADAPTERS) {
         },
         async (run) => {
           await assertCompletedConformance(run);
-          const stateRoot = join(run.markers, "state");
-          const env = parseEnv(
-            await readFile(join(run.markers, "env"), "utf8"),
-          );
-          const stateDir = env.get(adapter.stateEnv)!;
-          const home = env.get("HOME")!;
-          assert(
-            stateDir.startsWith(stateRoot + "/"),
-            `${stateDir} is not under the worker state dir`,
-          );
-          assertFalse(
-            stateDir.startsWith(join(run.markers, "auth-source")),
-            "the child must not run inside the credential source",
-          );
-          assertEquals(
-            (await readFile(join(run.markers, "state-mode"), "utf8")).trim(),
-            "700",
-          );
-          // The child sees exactly the auth allowlist; decoys stay behind.
-          const listing = (await readFile(
-            join(run.markers, "state-listing"),
-            "utf8",
-          )).split("\n").filter(Boolean);
-          assertEquals(listing, [`./${adapter.authFile}`]);
-          // The per-attempt directories are gone once the run returns.
-          for (const path of [stateDir, home]) {
-            await stat(path).then(
-              () => assert(false, `${path} survived the run`),
-              () => undefined,
+          const retained = await walkFiles(join(run.markers, "state"));
+          if (adapter.resumeFlag === undefined) {
+            assertEquals(retained.size, 0, "codex retains no adapter state");
+            return;
+          }
+          assert(retained.size > 0, "the adapter retained no session state");
+          for (const [path, bytes] of retained) {
+            const name = path.split("/").pop()!;
+            assertFalse(
+              AUTH_NAMES.includes(name),
+              `auth file retained at ${path}`,
+            );
+            assertNoneOf(
+              bytes,
+              [
+                run.sentinel,
+                fakeAuthBytes(run.sentinel),
+                "DECOY_SETTINGS",
+                "DECOY_HISTORY",
+                "DECOY_OTHER_HARNESS_AUTH",
+                ...fresh(secrets),
+              ],
+              `retained file ${path}`,
             );
           }
         },
       );
-    },
+    });
   });
 
-  Deno.test({
-    name:
-      `[${adapter.name}] retained state holds no auth file and no secret bytes`,
-    ...CONFORMANCE_TEST_OPTIONS,
-    fn: async () => {
-      await withParentSecrets(async (secrets) => {
-        await withConformanceRun(
-          adapter,
-          "isolation-probe",
-          {
-            prepare: ({ markers }) => writeDecoys(adapter, markers),
-            assignmentFor: retentionAssignment,
-          },
-          async (run) => {
-            await assertCompletedConformance(run);
-            const retained = await walkFiles(join(run.markers, "state"));
-            if (adapter.resumeFlag === undefined) {
-              assertEquals(retained.size, 0, "codex retains no adapter state");
-              return;
-            }
-            assert(retained.size > 0, "the adapter retained no session state");
-            for (const [path, bytes] of retained) {
-              const name = path.split("/").pop()!;
-              assertFalse(
-                AUTH_NAMES.includes(name),
-                `auth file retained at ${path}`,
-              );
-              assertNoneOf(
-                bytes,
-                [
-                  run.sentinel,
-                  fakeAuthBytes(run.sentinel),
-                  "DECOY_SETTINGS",
-                  "DECOY_HISTORY",
-                  "DECOY_OTHER_HARNESS_AUTH",
-                  ...fresh(secrets),
-                ],
-                `retained file ${path}`,
-              );
-            }
-          },
-        );
-      });
-    },
-  });
-
-  Deno.test({
-    name:
-      `[${adapter.name}] capture and outcome carry no sentinel or credential`,
-    ...CONFORMANCE_TEST_OPTIONS,
-    fn: async () => {
-      await withParentSecrets(async (secrets) => {
-        await withConformanceRun(
-          adapter,
-          "isolation-probe",
-          { prepare: ({ markers }) => writeDecoys(adapter, markers) },
-          async (run) => {
-            await assertCompletedConformance(run);
-            await assertBoundedRedactedCapture(run);
-            const persisted = JSON.stringify(run.fixture.spool.records());
-            const outcome = JSON.stringify(run.outcome);
-            const needles = [
-              run.sentinel,
-              fakeAuthBytes(run.sentinel),
-              "DECOY_OTHER_HARNESS_AUTH",
-              ...fresh(secrets),
-            ];
-            assertNoneOf(persisted, needles, "native output");
-            assertNoneOf(outcome, needles, "outcome");
-          },
-        );
-      });
-    },
+  test(`[${adapter.name}] capture and outcome carry no sentinel or credential`, async () => {
+    await withParentSecrets(async (secrets) => {
+      await withConformanceRun(
+        adapter,
+        "isolation-probe",
+        { prepare: ({ markers }) => writeDecoys(adapter, markers) },
+        async (run) => {
+          await assertCompletedConformance(run);
+          await assertBoundedRedactedCapture(run);
+          const persisted = JSON.stringify(run.fixture.spool.records());
+          const outcome = JSON.stringify(run.outcome);
+          const needles = [
+            run.sentinel,
+            fakeAuthBytes(run.sentinel),
+            "DECOY_OTHER_HARNESS_AUTH",
+            ...fresh(secrets),
+          ];
+          assertNoneOf(persisted, needles, "native output");
+          assertNoneOf(outcome, needles, "outcome");
+        },
+      );
+    });
   });
 }
 
@@ -347,63 +327,58 @@ const HOME_AUTH_FILES = [
 ] as const;
 
 for (const adapter of CONFORMANCE_ADAPTERS) {
-  Deno.test({
-    name:
-      `[${adapter.name}] HOME is the attempt's isolated home and exposes no operator credential`,
-    ...CONFORMANCE_TEST_OPTIONS,
-    fn: async () => {
-      const home = await mkdtemp(join(tmpdir(), "bakery-isolation-home-"));
-      const previous = Deno.env.get("HOME");
-      const decoys: string[] = [];
-      try {
-        for (const [path, owner] of HOME_AUTH_FILES) {
-          const bytes = `HOME_DECOY_${owner}_${crypto.randomUUID()}`;
-          decoys.push(bytes);
-          await mkdir(join(home, path, ".."), { recursive: true });
-          await writeFile(join(home, path), bytes);
-        }
-        Deno.env.set("HOME", home);
-        await withConformanceRun(
-          adapter,
-          "isolation-probe",
-          {
-            prepare: ({ markers }) => writeDecoys(adapter, markers),
-            assignmentFor: retentionAssignment,
-          },
-          async (run: ConformanceRun) => {
-            await assertCompletedConformance(run);
-            const childHome = (await readFile(
-              join(run.markers, "home"),
-              "utf8",
-            )).trim().replace(/^home:/, "");
-            assert(childHome !== home, "child HOME is the operator HOME");
-            assert(childHome.startsWith(join(run.markers, "state") + "/"));
-            // Nothing under the operator HOME is readable through the child's.
-            const readable = await readFile(
-              join(run.markers, "home-readable"),
-              "utf8",
-            ).catch(() => "");
-            assertEquals(readable.trim(), "", "an operator credential leaked");
-            // The isolated home is gone once the run returns.
-            await stat(childHome).then(
-              () => assert(false, `${childHome} survived the run`),
-              () => undefined,
-            );
-            // Bytes stay out of every durable surface.
-            await assertBoundedRedactedCapture(run);
-            const surfaces = [
-              JSON.stringify(run.outcome),
-              JSON.stringify(run.fixture.spool.records()),
-              ...(await walkFiles(join(run.markers, "state"))).values(),
-            ].join("\n");
-            assertNoneOf(surfaces, decoys, "durable output");
-          },
-        );
-      } finally {
-        if (previous === undefined) Deno.env.delete("HOME");
-        else Deno.env.set("HOME", previous);
-        await rm(home, { recursive: true }).catch(() => undefined);
+  test(`[${adapter.name}] HOME is the attempt's isolated home and exposes no operator credential`, async () => {
+    const home = await mkdtemp(join(tmpdir(), "bakery-isolation-home-"));
+    const previous = Deno.env.get("HOME");
+    const decoys: string[] = [];
+    try {
+      for (const [path, owner] of HOME_AUTH_FILES) {
+        const bytes = `HOME_DECOY_${owner}_${crypto.randomUUID()}`;
+        decoys.push(bytes);
+        await mkdir(join(home, path, ".."), { recursive: true });
+        await writeFile(join(home, path), bytes);
       }
-    },
+      Deno.env.set("HOME", home);
+      await withConformanceRun(
+        adapter,
+        "isolation-probe",
+        {
+          prepare: ({ markers }) => writeDecoys(adapter, markers),
+          assignmentFor: retentionAssignment,
+        },
+        async (run: ConformanceRun) => {
+          await assertCompletedConformance(run);
+          const childHome = (await readFile(
+            join(run.markers, "home"),
+            "utf8",
+          )).trim().replace(/^home:/, "");
+          assert(childHome !== home, "child HOME is the operator HOME");
+          assert(childHome.startsWith(join(run.markers, "state") + "/"));
+          // Nothing under the operator HOME is readable through the child's.
+          const readable = await readFile(
+            join(run.markers, "home-readable"),
+            "utf8",
+          ).catch(() => "");
+          assertEquals(readable.trim(), "", "an operator credential leaked");
+          // The isolated home is gone once the run returns.
+          await stat(childHome).then(
+            () => assert(false, `${childHome} survived the run`),
+            () => undefined,
+          );
+          // Bytes stay out of every durable surface.
+          await assertBoundedRedactedCapture(run);
+          const surfaces = [
+            JSON.stringify(run.outcome),
+            JSON.stringify(run.fixture.spool.records()),
+            ...(await walkFiles(join(run.markers, "state"))).values(),
+          ].join("\n");
+          assertNoneOf(surfaces, decoys, "durable output");
+        },
+      );
+    } finally {
+      if (previous === undefined) Deno.env.delete("HOME");
+      else Deno.env.set("HOME", previous);
+      await rm(home, { recursive: true }).catch(() => undefined);
+    }
   });
 }

@@ -183,6 +183,10 @@ export function assertFalse(
   nodeAssert.ok(!expression, message);
 }
 
+export function fail(message?: string): never {
+  nodeAssert.fail(message);
+}
+
 export function assertEquals<T>(
   actual: T,
   expected: T,

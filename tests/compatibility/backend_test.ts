@@ -1,3 +1,4 @@
+import { test } from "node:test";
 import { createTool } from "@mastra/core/tools";
 import {
   Client,
@@ -15,7 +16,7 @@ import {
   assertExists,
   assertRejects,
   assertThrows,
-} from "@std/assert";
+} from "../helpers/assert.ts";
 import { assertDescribedJsonSchema } from "../../packages/contracts/src/contracts.ts";
 
 const dependencyBoundarySchema = z.strictObject({
@@ -166,7 +167,7 @@ function isIpv4(value: string): boolean {
   });
 }
 
-Deno.test("recursive schema checker rejects missing and whitespace descriptions", () => {
+test("recursive schema checker rejects missing and whitespace descriptions", () => {
   assertThrows(() =>
     assertDescribedJsonSchema({
       description: "Root object",
@@ -228,7 +229,7 @@ Deno.test("recursive schema checker rejects missing and whitespace descriptions"
   );
 });
 
-Deno.test("pinned Deno dependency boundary is explicit", () => {
+test("pinned Deno dependency boundary is explicit", () => {
   const boundary = dependencyBoundarySchema.parse({
     runtime: Deno.version.deno,
     packages: [
@@ -332,7 +333,7 @@ Deno.test("pinned Deno dependency boundary is explicit", () => {
   assertDescribedJsonSchema(z.toJSONSchema(dependencyBoundarySchema));
 });
 
-Deno.test("CIMD Deno transport rejects non-HTTPS and special-use addresses", async () => {
+test("CIMD Deno transport rejects non-HTTPS and special-use addresses", async () => {
   await assertRejects(
     () => fetchCimdClientMetadata("http://example.com/client.json"),
     TypeError,
@@ -358,7 +359,7 @@ Deno.test("CIMD Deno transport rejects non-HTTPS and special-use addresses", asy
   }
 });
 
-Deno.test("CIMD DNS resolution aborts before a pending resolver completes", async () => {
+test("CIMD DNS resolution aborts before a pending resolver completes", async () => {
   const controller = new AbortController();
   let finishResolution!: (addresses: string[]) => void;
   const pendingResolution = new Promise<string[]>((resolve) => {
@@ -378,67 +379,63 @@ Deno.test("CIMD DNS resolution aborts before a pending resolver completes", asyn
   finishResolution(["203.0.113.1"]);
 });
 
-Deno.test({
-  name: "Better Auth serves the composed JWT MCP/CIMD profile",
-  permissions: { env: true },
-  fn: async () => {
-    const { betterAuth } = await import("better-auth");
-    const { jwt } = await import("better-auth/plugins");
-    const { cimd } = await import("@better-auth/cimd");
-    const { mcp } = await import("@better-auth/mcp");
-    const auth = betterAuth({
-      secret: "bakery-compatibility-secret-32-bytes",
-      baseURL: "https://bakery.example",
-      plugins: [
-        jwt(),
-        mcp({
-          consentPage: "/consent",
-          loginPage: "/login",
-          resource: "https://bakery.example/mcp",
-        }),
-        cimd({
-          fetchClientMetadataResource: fetchCimdClientMetadata,
-          metadataProfile: "mcp-2026-07-28",
-        }),
-      ],
-    });
+test("Better Auth serves the composed JWT MCP/CIMD profile", async () => {
+  const { betterAuth } = await import("better-auth");
+  const { jwt } = await import("better-auth/plugins");
+  const { cimd } = await import("@better-auth/cimd");
+  const { mcp } = await import("@better-auth/mcp");
+  const auth = betterAuth({
+    secret: "bakery-compatibility-secret-32-bytes",
+    baseURL: "https://bakery.example",
+    plugins: [
+      jwt(),
+      mcp({
+        consentPage: "/consent",
+        loginPage: "/login",
+        resource: "https://bakery.example/mcp",
+      }),
+      cimd({
+        fetchClientMetadataResource: fetchCimdClientMetadata,
+        metadataProfile: "mcp-2026-07-28",
+      }),
+    ],
+  });
 
-    const metadata = await auth.handler(
-      new Request(
-        "https://bakery.example/.well-known/oauth-protected-resource/mcp",
-      ),
-    );
-    assertEquals(metadata.status, 200);
-    const metadataBody = await metadata.json();
-    assertEquals(metadataBody.resource, "https://bakery.example/mcp");
-    assertEquals(metadataBody.authorization_servers, [
-      "https://bakery.example/api/auth",
-    ]);
-    assertEquals(metadataBody.bearer_methods_supported, ["header"]);
+  const metadata = await auth.handler(
+    new Request(
+      "https://bakery.example/.well-known/oauth-protected-resource/mcp",
+    ),
+  );
+  assertEquals(metadata.status, 200);
+  const metadataBody = await metadata.json();
+  assertEquals(metadataBody.resource, "https://bakery.example/mcp");
+  assertEquals(metadataBody.authorization_servers, [
+    "https://bakery.example/api/auth",
+  ]);
+  assertEquals(metadataBody.bearer_methods_supported, ["header"]);
 
-    const authorizationMetadata = await auth.handler(
-      new Request(
-        "https://bakery.example/api/auth/.well-known/openid-configuration",
-      ),
-    );
-    assertEquals(authorizationMetadata.status, 200);
-    assertEquals(
-      (await authorizationMetadata.json())
-        .client_id_metadata_document_supported,
-      true,
-    );
+  const authorizationMetadata = await auth.handler(
+    new Request(
+      "https://bakery.example/api/auth/.well-known/openid-configuration",
+    ),
+  );
+  assertEquals(authorizationMetadata.status, 200);
+  assertEquals(
+    (await authorizationMetadata.json())
+      .client_id_metadata_document_supported,
+    true,
+  );
 
-    const jwks = await auth.handler(
-      new Request("https://bakery.example/api/auth/jwks"),
-    );
-    assertEquals(jwks.status, 200);
-    const jwksBody = await jwks.json();
-    assert(Array.isArray(jwksBody.keys) && jwksBody.keys.length > 0);
-    assertExists(jwksBody.keys[0].alg);
-  },
+  const jwks = await auth.handler(
+    new Request("https://bakery.example/api/auth/jwks"),
+  );
+  assertEquals(jwks.status, 200);
+  const jwksBody = await jwks.json();
+  assert(Array.isArray(jwksBody.keys) && jwksBody.keys.length > 0);
+  assertExists(jwksBody.keys[0].alg);
 });
 
-Deno.test("Hono serves Inngest discovery over direct HTTP without model billing", async () => {
+test("Hono serves Inngest discovery over direct HTTP without model billing", async () => {
   const inngest = new Inngest({ id: "bakery-compatibility", isDev: true });
   const fn = inngest.createFunction(
     { id: "echo", triggers: [{ event: "bakery/compat.echo" }] },
@@ -460,7 +457,7 @@ Deno.test("Hono serves Inngest discovery over direct HTTP without model billing"
   assertEquals(body.schema_version, "2024-05-24");
 });
 
-Deno.test("Mastra executes through a bounded real Deno HTTP stream", async () => {
+test("Mastra executes through a bounded real Deno HTTP stream", async () => {
   const echoTool = createTool({
     id: "compat.echo",
     description: "Echoes validated input without calling a model provider.",
@@ -631,48 +628,44 @@ Deno.test("Mastra executes through a bounded real Deno HTTP stream", async () =>
   assertDescribedJsonSchema(z.toJSONSchema(toolOutputSchema));
 });
 
-Deno.test({
-  name: "Better Auth plugins and generated OpenAPI handler survive under Deno",
-  permissions: { env: true },
-  fn: async () => {
-    const { passkey } = await import("@better-auth/passkey");
-    const { betterAuth } = await import("better-auth");
-    const { genericOAuth, openAPI, organization, twoFactor } = await import(
-      "better-auth/plugins"
-    );
-    const auth = betterAuth({
-      secret: "bakery-compatibility-secret-32-bytes",
-      baseURL: "http://localhost:3000",
-      plugins: [
-        organization(),
-        genericOAuth({
-          config: [{
-            providerId: "bakery-oauth",
-            clientId: "client-id",
-            clientSecret: "client-secret",
-            authorizationUrl: "https://identity.example/authorize",
-            tokenUrl: "https://identity.example/token",
-          }],
-        }),
-        twoFactor(),
-        passkey(),
-        openAPI({ disableDefaultReference: true }),
-      ],
-    });
+test("Better Auth plugins and generated OpenAPI handler survive under Deno", async () => {
+  const { passkey } = await import("@better-auth/passkey");
+  const { betterAuth } = await import("better-auth");
+  const { genericOAuth, openAPI, organization, twoFactor } = await import(
+    "better-auth/plugins"
+  );
+  const auth = betterAuth({
+    secret: "bakery-compatibility-secret-32-bytes",
+    baseURL: "http://localhost:3000",
+    plugins: [
+      organization(),
+      genericOAuth({
+        config: [{
+          providerId: "bakery-oauth",
+          clientId: "client-id",
+          clientSecret: "client-secret",
+          authorizationUrl: "https://identity.example/authorize",
+          tokenUrl: "https://identity.example/token",
+        }],
+      }),
+      twoFactor(),
+      passkey(),
+      openAPI({ disableDefaultReference: true }),
+    ],
+  });
 
-    const response = await auth.handler(
-      new Request("http://localhost:3000/api/auth/open-api/generate-schema"),
-    );
-    assertEquals(response.status, 200);
-    const schema = await response.json();
-    assertEquals(schema.openapi, "3.1.1");
-    assertExists(schema.paths["/organization/create"]);
-    assertExists(schema.paths["/two-factor/enable"]);
-    assertExists(schema.paths["/passkey/generate-register-options"]);
-  },
+  const response = await auth.handler(
+    new Request("http://localhost:3000/api/auth/open-api/generate-schema"),
+  );
+  assertEquals(response.status, 200);
+  const schema = await response.json();
+  assertEquals(schema.openapi, "3.1.1");
+  assertExists(schema.paths["/organization/create"]);
+  assertExists(schema.paths["/two-factor/enable"]);
+  assertExists(schema.paths["/passkey/generate-register-options"]);
 });
 
-Deno.test("MCP v2 probes and invokes the pinned 2026-07-28 HTTP profile", async () => {
+test("MCP v2 probes and invokes the pinned 2026-07-28 HTTP profile", async () => {
   const handler = createMcpHandler(() => {
     const server = new McpServer({ name: "bakery-compat", version: "1.0.0" });
     server.registerTool(
@@ -729,7 +722,7 @@ Deno.test("MCP v2 probes and invokes the pinned 2026-07-28 HTTP profile", async 
   }
 });
 
-Deno.test("Postgres boundary imports without substituting runtimes", async () => {
+test("Postgres boundary imports without substituting runtimes", async () => {
   const sql = postgres("postgres://127.0.0.1:1/bakery", {
     connect_timeout: 1,
     max: 1,
