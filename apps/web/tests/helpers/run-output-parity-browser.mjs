@@ -105,6 +105,11 @@ try {
         '[data-ui-component="runOutputView"][data-variant="section"]',
       );
       await expect(core).toBeVisible();
+      const rawOutput = page.locator("details", { hasText: "Raw output" });
+      await rawOutput.waitFor({ state: "visible", timeout: 45_000 });
+      if ((await rawOutput.getAttribute("open")) === null) {
+        await rawOutput.locator("summary").click();
+      }
       await expect(core.locator('[data-ui-component="runIdentity"]'))
         .toBeVisible();
       const expectedOutputState = {
@@ -139,9 +144,11 @@ try {
         )
           .toBeVisible();
       }
+      const files = page.locator("#task-run-artifacts");
       await expect(
-        core.locator('[data-ui-component="runArtifactSummary"]').first(),
-      ).toHaveAttribute("data-state", "ready");
+        files.getByRole("heading", { name: "Files from this task", level: 2 }),
+      ).toBeVisible();
+      await expect(files.getByRole("article")).toHaveCount(1);
       await expect(outputPanel).toContainText("waiting for next output…");
       await page.evaluate(async () => {
         await document.fonts.ready;
@@ -151,10 +158,19 @@ try {
       const controls = await page.getByRole("button", {
         name: /^(Run actions|Resume run)$/,
       }).count();
-      assert(
-        controls > 0,
-        "Run actions disappeared during parity composition",
-      );
+      const runFinished = state === "exit" || state === "timeout";
+      if (runFinished) {
+        assert.equal(
+          controls,
+          0,
+          "A finished run must not offer run actions",
+        );
+      } else {
+        assert(
+          controls > 0,
+          "Run actions disappeared during parity composition",
+        );
+      }
       const phone = baseline.design.device === "phone";
       const region = {
         x: phone ? 16 : 240,

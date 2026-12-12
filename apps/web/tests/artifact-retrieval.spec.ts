@@ -79,7 +79,7 @@ test.describe("protected artifact retrieval", () => {
       await submitUntilAccepted(page, "/sign-in", async () => {
         await page.getByLabel(/Email/).fill(email);
         await page.getByLabel(/Password/).fill(password);
-        await page.getByRole("button", { name: "Sign in", exact: true })
+        await page.getByRole("button", { name: "⟪Sign in⟫", exact: true })
           .click();
       });
       await expect(page).not.toHaveURL(/\/sign-in(?:\?|$)/);

@@ -295,6 +295,8 @@ test("startup, migration, and dispatch tasks are explicitly uncached", async () 
       "BAKERY_BUDGET_MAX_RUN_DURATION_SECONDS",
       "BAKERY_INNGEST_PRIVATE_HOST_SUFFIX",
       "BAKERY_TRUSTED_PROXY_CIDRS",
+      "BAKERY_DRAFT_ISOLATION",
+      "BAKERY_DRAFT_WORKER_POOL_SIZE",
       "BAKERY_RETURNED_FILE_INLINE_MAX_BYTES",
       "BAKERY_RETURNED_FILE_FETCH_MAX_BYTES",
     ]

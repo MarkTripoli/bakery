@@ -168,9 +168,11 @@ async function proveIntake(page, baseUrl, organizationId) {
   assert.deepEqual(await replay.json(), task);
   await page.goto(`${baseUrl}/tasks/${task.id}`);
   await expect(page).toHaveURL(`${baseUrl}/tasks/${task.id}`);
-  await expect(page.getByText(title, { exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: title, level: 1 }))
+    .toBeVisible();
   await page.reload();
-  await expect(page.getByText(title, { exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: title, level: 1 }))
+    .toBeVisible();
   // A draft task offers the fixed-preset start; its run state is the server's.
   await expect(page.getByText("Start a run", { exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "Start run", exact: true }))
@@ -209,7 +211,8 @@ async function proveIntake(page, baseUrl, organizationId) {
   });
   inbox.stop();
   await search.fill(title);
-  await page.getByRole("link", { name: title, exact: true }).click();
+  await page.getByTestId("task-list").getByRole("link", { name: title })
+    .click();
   await expect(page).toHaveURL(`${baseUrl}/tasks/${task.id}`);
   assert.equal(
     await page.evaluate(() =>
@@ -221,6 +224,11 @@ async function proveIntake(page, baseUrl, organizationId) {
     "REAL_PHONE_INTAKE=created,replayed-once,pins-retained,reloaded,inbox-linked",
   );
 }
+
+const inspectStep = (page) =>
+  page.getByRole("list", { name: "Run steps" }).getByRole("listitem").filter({
+    hasText: "Inspect",
+  });
 
 async function run() {
   const {
@@ -271,13 +279,12 @@ async function run() {
       await page.goto(`${baseUrl}/tasks/${taskId}`, {
         waitUntil: "domcontentloaded",
       });
-      await page.getByText("Seeded durable task").waitFor({
-        state: "visible",
-        timeout: 20_000,
-      });
-      assert.equal(await page.getByText("Seeded durable task").count(), 1);
-      await expect(page.getByText(runId, { exact: true })).toHaveCount(1);
-      await expect(page.getByText("inspect", { exact: true })).toHaveCount(1);
+      await page.getByRole("heading", { name: "Seeded durable task", level: 1 })
+        .waitFor({ state: "visible", timeout: 20_000 });
+      await expect(page.getByTestId("run-id-row")).toContainText(
+        runId.slice(0, 8),
+      );
+      await expect(inspectStep(page)).toHaveCount(1);
       console.error("SEEDED_BROWSER_STEP", phase, "loaded-run-and-step");
       // One "Run actions" menu lists only what the server allows; a finished
       // run offers nothing, so there is no menu at all.
@@ -288,10 +295,13 @@ async function run() {
       if (phase !== "terminal") await trigger.waitFor({ state: "visible" });
       if (phase === "terminal") {
         await page.reload({ waitUntil: "domcontentloaded" });
-        await expect(page.getByText(runId, { exact: true })).toHaveCount(1);
-        await expect(page.getByText("inspect", { exact: true })).toHaveCount(1);
-        await expect(page.getByRole("status", { name: "Run updates" }))
-          .toHaveText("Current run: Completed");
+        await expect(page.getByTestId("run-id-row")).toContainText(
+          runId.slice(0, 8),
+        );
+        await expect(inspectStep(page)).toHaveCount(1);
+        await expect(page.getByText(/^Current run: /)).toHaveText(
+          "Current run: Completed",
+        );
         const runResponse = await page.request.get(
           `${baseUrl}/v1/runs/${runId}`,
           {

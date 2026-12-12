@@ -59,7 +59,15 @@ try {
       // networkidle is not render: the panel arrives through chained run,
       // step and stream queries, 1-2.5 s after idle on a fast host. The stream
       // selector renders with it, so count it only once the panel is there.
+      const rawOutput = page.locator("details", { hasText: "Raw output" });
+      const openRawOutput = async () => {
+        await rawOutput.waitFor({ state: "visible", timeout: 45_000 });
+        if ((await rawOutput.getAttribute("open")) === null) {
+          await rawOutput.locator("summary").click();
+        }
+      };
       const selectStream = async () => {
+        await openRawOutput();
         await panel.waitFor({ state: "attached", timeout: 45_000 });
         if (await selector.count()) await selector.selectOption(streamId);
       };
@@ -81,7 +89,7 @@ try {
             exact: true,
           }),
         ).toHaveCount(1);
-        await page.reload({ waitUntil: "networkidle" });
+        await page.reload({ waitUntil: "domcontentloaded" });
         await selectStream();
         // 8 MiB replays in <=256 KiB pages at the server's 500 ms cadence:
         // at least 16 seconds before the terminal marker can arrive.

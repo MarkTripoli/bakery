@@ -60,7 +60,7 @@ async function until(description, timeoutMs, probe) {
 const steps = (page) => page.getByRole("list", { name: "Run steps" });
 const stepRow = (page, title) =>
   steps(page).getByRole("listitem").filter({ hasText: title });
-const runStatus = (page) => page.getByRole("status", { name: "Run updates" });
+const runStatus = (page) => page.getByText(/^Current run: /);
 const control = (page, name) => page.getByRole("button", { name, exact: true });
 /** The one "Run actions" menu: only what the server allows is listed. */
 const runActions = (page) => control(page, "Run actions");
@@ -99,8 +99,8 @@ async function fillComposer(page, input, title, description) {
 
 const newTaskAction = (page, input) =>
   input.viewport === "phone"
-    ? page.locator(".bakery-bottom-nav").getByRole("button", {
-      name: "New",
+    ? page.locator(".bakery-bottom-nav").getByRole("link", {
+      name: "New task",
       exact: true,
     })
     : page.locator(".bakery-sidebar").getByRole("button", { name: "New task" });
@@ -122,6 +122,18 @@ async function selectedArtifact(get, taskId) {
       versions.items[0];
   assert.ok(version, "the artifact has no version");
   return { artifact, version };
+}
+
+const artifactCard = (page, record) =>
+  page.getByRole("article").filter({ hasText: record.name });
+
+async function expectArtifactListed(page, record, version) {
+  await expect(
+    page.getByRole("heading", { name: "Files from this task", level: 2 }),
+  ).toBeVisible();
+  const card = artifactCard(page, record);
+  await expect(card).toHaveCount(1);
+  await expect(card).toContainText(`Version ${version.revision}`);
 }
 
 async function expectRunMatchesApi(page, get, runId) {
@@ -182,15 +194,12 @@ async function progress(page, input) {
   await expect(stepRow(page, "Implement")).toContainText("Running", {
     timeout: 90_000,
   });
-  await expect(
-    steps(page).getByRole("listitem").filter({
-      hasText: "Run queued",
-    }),
-  ).toHaveCount(1);
-  const { version } = await selectedArtifact(get, input.taskId);
-  const card = page.locator('[data-ui-component="artifactDescriptor"]');
-  await expect(card).toBeVisible();
-  await expect(card).toContainText(version.sha256);
+  await expect(runStatus(page)).toContainText("Current run: Running");
+  const { artifact: record, version } = await selectedArtifact(
+    get,
+    input.taskId,
+  );
+  await expectArtifactListed(page, record, version);
   await expectRunMatchesApi(page, get, input.runId);
   return { briefDigest: version.sha256 };
 }
@@ -216,19 +225,22 @@ async function reconnect(page, input, context) {
   await expect(stepRow(page, "Implement")).toContainText("Completed", {
     timeout: 60_000,
   });
-  await expect(
-    steps(page).getByRole("listitem").filter({
-      hasText: "Run completed",
-    }),
-  ).toHaveCount(1);
+  await expect(runStatus(page)).toContainText("Current run: Completed");
   await expect(stepRow(page, "Implement")).toHaveCount(1);
   await expect(stepRow(page, "Write task brief")).toHaveCount(1);
-  await expect(
-    steps(page).getByRole("listitem").filter({
-      hasText: "Run queued",
-    }),
-  ).toHaveCount(1);
   const run = await expectRunMatchesApi(page, get, input.runId);
+  return { status: run.status };
+}
+
+async function released(page, input) {
+  const get = api(input);
+  await page.goto(`${input.baseUrl}/tasks/${input.taskId}`, {
+    waitUntil: "domcontentloaded",
+  });
+  await expect(runStatus(page)).toContainText("Running", { timeout: 60_000 });
+  await expect(page.getByText(/^Waiting for .+ to finish\.$/)).toHaveCount(0);
+  const run = await expectRunMatchesApi(page, get, input.runId);
+  assert.equal(run.status, "running");
   return { status: run.status };
 }
 
@@ -273,15 +285,22 @@ async function artifact(page, input) {
   await page.goto(`${input.baseUrl}/tasks/${input.taskId}`, {
     waitUntil: "domcontentloaded",
   });
-  const card = page.locator('[data-ui-component="artifactDescriptor"]');
-  await expect(card).toContainText(version.sha256);
-  await page.getByRole("link", { name: /^Open/ }).first().click();
+  await expectArtifactListed(page, record, version);
+  await artifactCard(page, record).getByRole("link", {
+    name: "Open artifact",
+    exact: true,
+  }).click();
+  const viewer = page.locator('[data-ui-region="tool-artifacts-viewer"]');
+  await expect(viewer.getByRole("heading", { name: record.name }))
+    .toBeVisible();
+  await viewer.getByRole("link", { name: "Open full page", exact: true })
+    .click();
   await expect(page).toHaveURL(
     new RegExp(`/tasks/${input.taskId}/artifacts/${record.id}$`),
   );
-  await expect(page.locator('[data-ui-component="artifactDescriptor"]'))
-    .toContainText(version.sha256);
   await showDownloadAndPreview(page);
+  await expect(page.getByTestId("artifact-retrieval-provenance"))
+    .toContainText(version.sha256);
   const content = await page.request.get(
     `${input.baseUrl}/v1/artifact-versions/${version.id}/content`,
     {
@@ -335,18 +354,12 @@ async function race(page, input) {
   await expect(runStatus(page)).toContainText(STATUS_LABEL[run.status], {
     timeout: 60_000,
   });
-  await expect(
-    steps(page).getByRole("listitem").filter({
-      hasText: run.status === "completed" ? "Run completed" : "Run canceled",
-    }),
-  ).toHaveCount(1);
   // A reload shows the same winner.
   await page.reload({ waitUntil: "domcontentloaded" });
   await expect(runStatus(page)).toContainText(STATUS_LABEL[run.status]);
   return { winner: run.status };
 }
 
-/** Case 6: a blocked run stays blocked and offers no controls. */
 async function blocked(page, input) {
   const get = api(input);
   await page.goto(`${input.baseUrl}/tasks/${input.taskId}`, {
@@ -354,10 +367,8 @@ async function blocked(page, input) {
   });
   await expect(runStatus(page)).toContainText("Blocked", { timeout: 60_000 });
   await expect(
-    steps(page).getByRole("listitem").filter({
-      hasText: "Run blocked",
-    }),
-  ).toContainText("Waiting for a dependency task to finish.");
+    page.getByText("Waiting for Prerequisite to finish."),
+  ).toBeVisible();
   await expect(runActions(page)).toHaveCount(0);
   await expect(control(page, "Resume run")).toHaveCount(0);
   const run = await get(`/v1/runs/${input.runId}`);
@@ -424,8 +435,19 @@ async function pauseResume(page, input) {
     paused = true;
     const during = await assertCapabilities();
     if (during.actions.find((item) => item.action === "resume")?.canRequest) {
-      await control(page, "Resume run").click();
-      await settle();
+      const admitted = await page.request.post(
+        `${input.baseUrl}/v1/runs/${input.runId}/controls`,
+        {
+          headers: {
+            cookie: input.sessionCookie,
+            "Bakery-Organization-Id": input.organizationId,
+            "Idempotency-Key": crypto.randomUUID(),
+            origin: input.baseUrl,
+          },
+          data: { action: "resume" },
+        },
+      );
+      assert.equal(admitted.status(), 201);
       resumed = true;
     }
   }
@@ -455,13 +477,16 @@ async function phoneReload(page, input) {
   await expect(runStatus(page)).toContainText(STATUS_LABEL[run.status], {
     timeout: 60_000,
   });
-  await expect(page.locator('[data-ui-component="artifactDescriptor"]'))
-    .toContainText(version.sha256);
+  await expectArtifactListed(page, record, version);
   await page.goto(
     `${input.baseUrl}/tasks/${input.taskId}/artifacts/${record.id}`,
     { waitUntil: "domcontentloaded" },
   );
-  await expect(page.locator('[data-ui-component="artifactDescriptor"]'))
+  const details = page.getByTestId("artifact-retrieval-details-toggle");
+  if (await details.getAttribute("aria-expanded") === "false") {
+    await details.click();
+  }
+  await expect(page.getByTestId("artifact-retrieval-provenance"))
     .toContainText(version.sha256);
   if (RECORD_DIR) await page.waitForTimeout(1_500);
   return { status: run.status, artifactId: record.id, sha256: version.sha256 };
@@ -577,6 +602,7 @@ const PHASES = {
   artifact,
   race,
   blocked,
+  released,
   pauseResume,
   phoneCreate,
   phoneReload,

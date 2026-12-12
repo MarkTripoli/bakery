@@ -317,7 +317,6 @@ async function main() {
     const raceFinal = await runAndTaskStatus(web, world, raced);
     assertEquals(raceFinal.run_status, race.winner);
 
-    // Case 6: a run that depends on an incomplete task stays blocked.
     const prerequisite = await startPresetTaskRun(web, world, {
       title: "Prerequisite",
     });
@@ -370,14 +369,27 @@ async function main() {
       taskId: dependentId,
       runId: String(dependentRun.id),
     };
-    await browser("blocked", blockedInput);
+    const blocked = await browser("blocked", blockedInput);
+    assertEquals(blocked.status, "blocked");
     await release(prerequisiteJob);
     assertEquals(await terminal(prerequisite), {
       run_status: "completed",
       task_status: "completed",
     });
-    const stillBlocked = await browser("blocked", blockedInput);
-    assertEquals(stillBlocked.status, "blocked");
+    const dependent = await presetRun(
+      web,
+      world,
+      dependentId,
+      blockedInput.runId,
+    );
+    const dependentJob = await started(dependent);
+    const released = await browser("released", blockedInput);
+    assertEquals(released.status, "running");
+    await release(dependentJob);
+    assertEquals(await terminal(dependent), {
+      run_status: "completed",
+      task_status: "completed",
+    });
 
     // Case 7: pause and resume are admitted and acknowledged in order.
     const controlled = await startPresetTaskRun(web, world, {
@@ -508,7 +520,8 @@ async function main() {
         reconnect,
         artifact,
         cancelRace: { runId: raced.runId, uiAndApiWinner: race.winner },
-        blocked: stillBlocked,
+        blocked,
+        released,
         pauseResume,
         phone: { create: phoneCreated, reload: phoneReload },
       },

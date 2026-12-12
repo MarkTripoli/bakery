@@ -76,6 +76,15 @@ async function run() {
         `/tasks/${fixture.taskId}/artifacts/${fixture.artifactId}`,
       );
       await artifactLink.click();
+      const viewer = page.locator('[data-ui-region="tool-artifacts-viewer"]');
+      await expect(
+        viewer.getByRole("heading", { name: fixture.artifactName }),
+      ).toBeVisible();
+      await expect(page).toHaveURL(`${baseUrl}/tasks/${fixture.taskId}`);
+      await viewer.getByRole("button", { name: "File actions", exact: true })
+        .click();
+      await page.getByRole("navigation", { name: "File actions", exact: true })
+        .getByRole("link", { name: "Open full page", exact: true }).click();
       await expect(page).toHaveURL(deepLink);
       await assertArtifactPage(page, fixture);
 
