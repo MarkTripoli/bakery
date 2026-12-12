@@ -277,14 +277,17 @@ test.describe("account security journey", () => {
         /^Connected clients\b/,
       ]
     ) {
-      await expect(page.getByRole("link", { name })).toBeVisible();
+      await expect(page.getByRole("main").getByRole("link", { name }))
+        .toBeVisible();
     }
     await expect(page.getByText("Connected clients").first()).toBeVisible();
     await expect(page.getByText("Passkeys").first()).toBeVisible();
     // The hub row reaches the client list. Connected clients live under
     // Integrations (the issue 233 split); the old /settings/clients address
     // redirects there.
-    await page.getByRole("link", { name: /^Connected clients\b/ }).click();
+    await page.getByRole("main").getByRole("link", {
+      name: /^Connected clients\b/,
+    }).click();
     await expect(page).toHaveURL(
       /\/settings\/organization\/integrations\/clients$/,
     );

@@ -79,7 +79,8 @@ test.describe("protected artifact retrieval", () => {
       await submitUntilAccepted(page, "/sign-in", async () => {
         await page.getByLabel(/Email/).fill(email);
         await page.getByLabel(/Password/).fill(password);
-        await page.getByRole("button", { name: /Sign in/ }).click();
+        await page.getByRole("button", { name: "Sign in", exact: true })
+          .click();
       });
       await expect(page).not.toHaveURL(/\/sign-in(?:\?|$)/);
 
@@ -480,7 +481,7 @@ test.describe("artifact retrieval states", () => {
     await page.goto("/sign-in");
     await page.getByLabel(/Email/).fill("member@example.com");
     await page.getByLabel(/Password/).fill("correct horse battery staple");
-    await page.getByRole("button", { name: /Sign in/ }).click();
+    await page.getByRole("button", { name: "Sign in", exact: true }).click();
 
     await expect(page.getByTestId("sign-in-continuation-failed")).toBeVisible();
     await expect(
@@ -559,7 +560,7 @@ test.describe("artifact retrieval states", () => {
 
       await page.getByLabel(/Email/).fill("member@example.com");
       await page.getByLabel(/Password/).fill("correct horse battery staple");
-      await page.getByRole("button", { name: /Sign in/ }).click();
+      await page.getByRole("button", { name: "Sign in", exact: true }).click();
 
       await expect(page).toHaveURL(continuationFailure.path);
       await expect.poll(() =>
@@ -574,7 +575,7 @@ test.describe("artifact retrieval states", () => {
 
       await page.getByLabel(/Email/).fill("member@example.com");
       await page.getByLabel(/Password/).fill("new credential");
-      await page.getByRole("button", { name: /Sign in/ }).click();
+      await page.getByRole("button", { name: "Sign in", exact: true }).click();
 
       await expect(page).toHaveURL(ARTIFACT_PATH);
       await expect(page.getByTestId("artifact-retrieval-page")).toBeVisible();
@@ -859,7 +860,7 @@ test.describe("artifact retrieval states", () => {
         path: "/sign-in",
         value: "member@example.com",
         password: true,
-        submit: /Sign in/,
+        submit: /^Sign in$/,
         nextPath: "/register",
         arrived: () =>
           page.getByRole("heading", { name: "You need an invitation" }),

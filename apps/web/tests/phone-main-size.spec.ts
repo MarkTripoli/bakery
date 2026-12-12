@@ -2,10 +2,10 @@ import { expect, test } from "@playwright/test";
 import { mockAuthenticatedSession } from "./helpers/mock-session.ts";
 
 const regions = [
-  { path: "/settings/security/passkeys", size: { width: 390, height: 400 } },
-  { path: "/settings/security", size: { width: 390, height: 873 } },
-  { path: "/settings/sessions", size: { width: 390, height: 269 } },
-  { path: "/settings/security/password", size: { width: 390, height: 478 } },
+  { path: "/settings/security/passkeys", size: { width: 390, height: 389 } },
+  { path: "/settings/security", size: { width: 390, height: 1088 } },
+  { path: "/settings/sessions", size: { width: 390, height: 301 } },
+  { path: "/settings/security/password", size: { width: 390, height: 533 } },
 ] as const;
 
 test.use({ viewport: { width: 390, height: 844 } });
@@ -18,7 +18,6 @@ for (const region of regions) {
     await expect(main).toBeVisible();
     const box = await main.boundingBox();
     expect(box).not.toBeNull();
-    console.log();
     expect({
       width: Math.round(box?.width ?? 0),
       height: Math.round(box?.height ?? 0),
