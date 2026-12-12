@@ -56,7 +56,11 @@ export function AuditExportDialog({ organizationId }: {
 
   return (
     <div>
-      <UI.Button type="button" onClick={() => setOpen(true)}>
+      <UI.Button
+        type="button"
+        variant="secondary"
+        onClick={() => setOpen(true)}
+      >
         {translate("settings.audit.export.action")}
       </UI.Button>
       <UI.Dialog
