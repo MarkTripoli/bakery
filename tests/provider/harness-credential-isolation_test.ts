@@ -173,8 +173,6 @@ for (const adapter of CONFORMANCE_ADAPTERS) {
           const dump = await readFile(join(run.markers, "env"), "utf8");
           const variables = parseEnv(dump);
           for (const name of SHELL_NOISE) variables.delete(name);
-          // HOME is always the attempt's isolated home; TMPDIR passes
-          // through only when the parent has it.
           const expected = new Set(["PATH", "DENO_DIR", "HOME"]);
           if (Deno.env.get("TMPDIR") !== undefined) expected.add("TMPDIR");
           expected.add(adapter.stateEnv);
@@ -188,7 +186,6 @@ for (const adapter of CONFORMANCE_ADAPTERS) {
             home !== Deno.env.get("HOME"),
             "child inherited parent HOME",
           );
-          // The adapter's own state variable is rewritten, never inherited.
           const inherited = secrets.filter((secret) =>
             secret.name !== adapter.stateEnv
           );
@@ -231,13 +228,11 @@ for (const adapter of CONFORMANCE_ADAPTERS) {
           (await readFile(join(run.markers, "state-mode"), "utf8")).trim(),
           "700",
         );
-        // The child sees exactly the auth allowlist; decoys stay behind.
         const listing = (await readFile(
           join(run.markers, "state-listing"),
           "utf8",
         )).split("\n").filter(Boolean);
         assertEquals(listing, [`./${adapter.authFile}`]);
-        // The per-attempt directories are gone once the run returns.
         for (const path of [stateDir, home]) {
           await stat(path).then(
             () => assert(false, `${path} survived the run`),
@@ -354,18 +349,15 @@ for (const adapter of CONFORMANCE_ADAPTERS) {
           )).trim().replace(/^home:/, "");
           assert(childHome !== home, "child HOME is the operator HOME");
           assert(childHome.startsWith(join(run.markers, "state") + "/"));
-          // Nothing under the operator HOME is readable through the child's.
           const readable = await readFile(
             join(run.markers, "home-readable"),
             "utf8",
           ).catch(() => "");
           assertEquals(readable.trim(), "", "an operator credential leaked");
-          // The isolated home is gone once the run returns.
           await stat(childHome).then(
             () => assert(false, `${childHome} survived the run`),
             () => undefined,
           );
-          // Bytes stay out of every durable surface.
           await assertBoundedRedactedCapture(run);
           const surfaces = [
             JSON.stringify(run.outcome),

@@ -1,8 +1,6 @@
 {
   "version": "5",
   "specifiers": {
-    "jsr:@std/assert@1.0.19": "1.0.19",
-    "jsr:@std/internal@^1.0.12": "1.0.14",
     "npm:@better-auth/cimd@1.7.29": "1.7.29_better-auth@1.7.29_@opentelemetry+api@1.10.0_zod@4.6.7",
     "npm:@better-auth/mcp@1.7.29": "1.7.29_better-auth@1.7.29_@opentelemetry+api@1.10.0_zod@4.6.7",
     "npm:@better-auth/passkey@1.7.29": "1.7.29_better-auth@1.7.29_@opentelemetry+api@1.10.0",
@@ -14,17 +12,6 @@
     "npm:inngest@4.27.0": "4.27.0_hono@4.13.23_zod@4.6.7_@opentelemetry+core@3.1.1",
     "npm:postgres@4.1.1": "4.1.1",
     "npm:zod@4.6.7": "4.6.7"
-  },
-  "jsr": {
-    "@std/assert@1.0.19": {
-      "integrity": "eaada96ee120cb980bc47e040f82814d786fe8162ecc53c91d8df60b8755991e",
-      "dependencies": [
-        "jsr:@std/internal"
-      ]
-    },
-    "@std/internal@1.0.14": {
-      "integrity": "291516b3d4c35024d6ffbc0a9df5bf4c64116e05b50012cf846710152d2ffdf7"
-    }
   },
   "npm": {
     "@a2a-js/sdk@0.3.14": {
@@ -87,7 +74,7 @@
         "better-call"
       ]
     },
-    "@better-auth/core@1.7.29_@opentelemetry+api@1.10.0_better-call@1.4.6__zod@4.6.7": {
+    "@better-auth/core@1.7.29_@opentelemetry+api@1.10.0_better-call@1.4.6": {
       "integrity": "sha512-zLDC4nUtBz7t3uPM+TG6OukkALYQYi+IxWjBNX59ynSiyHomXLj0q2dDe6k61y3mFzhSAdDYhjZ/0D0W/LGcyw==",
       "dependencies": [
         "@better-auth/utils",
@@ -104,14 +91,14 @@
         "@opentelemetry/api"
       ]
     },
-    "@better-auth/drizzle-adapter@1.7.29_@better-auth+core@1.7.29__@opentelemetry+api@1.10.0__better-call@1.4.6___zod@4.6.7_@better-auth+utils@0.5.1_@opentelemetry+api@1.10.0": {
+    "@better-auth/drizzle-adapter@1.7.29_@better-auth+core@1.7.29_@better-auth+utils@0.5.1_@opentelemetry+api@1.10.0": {
       "integrity": "sha512-CiIWG+ahxEhVAKgOVHoclzPFrDEGJhTOPk/CvHRCnFS/06bVdk/bTXFd4U5NUfjeXnaA5W2A4A2+zOMCR9walg==",
       "dependencies": [
         "@better-auth/core",
         "@better-auth/utils"
       ]
     },
-    "@better-auth/kysely-adapter@1.7.29_@better-auth+core@1.7.29__@opentelemetry+api@1.10.0__better-call@1.4.6___zod@4.6.7_@better-auth+utils@0.5.1_kysely@0.29.9_@opentelemetry+api@1.10.0": {
+    "@better-auth/kysely-adapter@1.7.29_@better-auth+core@1.7.29_@better-auth+utils@0.5.1_kysely@0.29.9_@opentelemetry+api@1.10.0": {
       "integrity": "sha512-jPYkt84dAvsVTyBSEQ8o7hyYnpXxhvsa53AP8sRzvxC1M9BrBWFr+2YQposy+4SgfcPVJCbwlLhTl8YN8pAGqg==",
       "dependencies": [
         "@better-auth/core",
@@ -132,21 +119,21 @@
         "jose"
       ]
     },
-    "@better-auth/memory-adapter@1.7.29_@better-auth+core@1.7.29__@opentelemetry+api@1.10.0__better-call@1.4.6___zod@4.6.7_@better-auth+utils@0.5.1_@opentelemetry+api@1.10.0": {
+    "@better-auth/memory-adapter@1.7.29_@better-auth+core@1.7.29_@better-auth+utils@0.5.1_@opentelemetry+api@1.10.0": {
       "integrity": "sha512-uMqyezB5wNuB+E0MjDQwh8XxnJgrYB3kw4eDIWCeFDhxwEI/Vxop8Qz8MIu31BN21ivP01FAwuuTvegmRVRjuQ==",
       "dependencies": [
         "@better-auth/core",
         "@better-auth/utils"
       ]
     },
-    "@better-auth/mongo-adapter@1.7.29_@better-auth+core@1.7.29__@opentelemetry+api@1.10.0__better-call@1.4.6___zod@4.6.7_@better-auth+utils@0.5.1_@opentelemetry+api@1.10.0": {
+    "@better-auth/mongo-adapter@1.7.29_@better-auth+core@1.7.29_@better-auth+utils@0.5.1_@opentelemetry+api@1.10.0": {
       "integrity": "sha512-oTxEGVpqkGT1maS49+5l66+w1Ly9Qxe0rR1hZxM+j6csgBR/9jhhB4L+9MTUp7HensdFsFrahs8YJZ0AF4DSjw==",
       "dependencies": [
         "@better-auth/core",
         "@better-auth/utils"
       ]
     },
-    "@better-auth/oauth-provider@1.7.29_@better-auth+core@1.7.29__@opentelemetry+api@1.10.0__better-call@1.4.6___zod@4.6.7_better-auth@1.7.29_better-call@1.4.6__zod@4.6.7_@opentelemetry+api@1.10.0": {
+    "@better-auth/oauth-provider@1.7.29_@better-auth+core@1.7.29_better-auth@1.7.29_better-call@1.4.6_@opentelemetry+api@1.10.0": {
       "integrity": "sha512-uY+jUZ+0uKclgaqH0TWbb9/h/O0Pa1S+h6gGH6NFMwF0yVard8kSjAPJcm6px4ox0OHRS215wPX1XBt4oxyjkA==",
       "dependencies": [
         "@better-auth/core",
@@ -172,14 +159,14 @@
         "zod"
       ]
     },
-    "@better-auth/prisma-adapter@1.7.29_@better-auth+core@1.7.29__@opentelemetry+api@1.10.0__better-call@1.4.6___zod@4.6.7_@better-auth+utils@0.5.1_@opentelemetry+api@1.10.0": {
+    "@better-auth/prisma-adapter@1.7.29_@better-auth+core@1.7.29_@better-auth+utils@0.5.1_@opentelemetry+api@1.10.0": {
       "integrity": "sha512-0hslQE28c8CF3p1hIf1D/vVBQOm8DO40JLPV4uGLXSZlB1wqmuLOBOZ7wbPiw2NHggJm8WBRbO1WJ9JYL7ROYQ==",
       "dependencies": [
         "@better-auth/core",
         "@better-auth/utils"
       ]
     },
-    "@better-auth/telemetry@1.7.29_@better-auth+core@1.7.29__@opentelemetry+api@1.10.0__better-call@1.4.6___zod@4.6.7_@better-auth+utils@0.5.1_@better-fetch+fetch@1.3.3_@opentelemetry+api@1.10.0": {
+    "@better-auth/telemetry@1.7.29_@better-auth+core@1.7.29_@better-auth+utils@0.5.1_@better-fetch+fetch@1.3.3_@opentelemetry+api@1.10.0": {
       "integrity": "sha512-0XVUsU6Gr+v0QaF6VK9Lu+EOn/fMLCWR/YvCXSZvoqimn7+8WDXNdJcfREXCIaLTnDDmS8a+lFNNzBVQt+3r2w==",
       "dependencies": [
         "@better-auth/core",
@@ -2800,7 +2787,6 @@
   },
   "workspace": {
     "dependencies": [
-      "jsr:@std/assert@1.0.19",
       "npm:@better-auth/cimd@1.7.29",
       "npm:@better-auth/mcp@1.7.29",
       "npm:@better-auth/passkey@1.7.29",
