@@ -86,6 +86,17 @@ function installedTypescriptCompiler(): string {
 function denoBinary(): string {
   return resolveOnPath("deno", process.env.PATH ?? "") ?? "deno";
 }
+function installedDenoCacheDirectory(): string | undefined {
+  const deno = resolveOnPath("deno", process.env.PATH ?? "");
+  if (deno === undefined) return undefined;
+  const info = spawnSync(deno, ["info", "--json"], {
+    encoding: "utf8",
+    stdio: ["ignore", "pipe", "ignore"],
+  });
+  if (info.status !== 0) return undefined;
+  const directory: unknown = JSON.parse(info.stdout).denoDir;
+  return typeof directory === "string" ? directory : undefined;
+}
 function serverLauncher(name: string): string {
   return new URL(`../infra/server-exec/${name}`, import.meta.url).pathname;
 }
@@ -214,14 +225,7 @@ if (ISOLATED_HOME_LANES.includes(lane)) {
   const askDeno = (operator.DENO_DIR ?? "").length === 0;
   const pinned = pinnedCaches({
     environment: operator,
-    denoInfoDir: askDeno
-      ? JSON.parse(
-        spawnSync(denoBinary(), ["info", "--json"], {
-          encoding: "utf8",
-          stdio: ["ignore", "pipe", "ignore"],
-        }).stdout,
-      ).denoDir
-      : undefined,
+    denoInfoDir: askDeno ? installedDenoCacheDirectory() : undefined,
   });
   isolatedEnv = isolatedLaneEnvironment({
     lane,
