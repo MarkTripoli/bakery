@@ -1228,6 +1228,149 @@ for (const scenario of STILL_SCENARIOS) {
   }
 }
 
+test("a connection with no repositories says so and offers to add them on GitHub", async ({ page }) => {
+  await fixture(
+    page,
+    newWorld({ connections: [connection(1, "enabled")], resources: [] }),
+  );
+  await page.goto(pageFor(ID(1)));
+  const panel = page.getByTestId("repositories");
+  await expect(
+    panel.getByRole("heading", { name: "Repositories", exact: true }),
+  )
+    .toBeVisible();
+  await expect(
+    panel.getByRole("heading", { name: "No repositories to choose yet" }),
+  )
+    .toBeVisible();
+  await expect(
+    panel.getByRole("button", { name: "Add repositories on GitHub" }),
+  )
+    .toBeVisible();
+  await expect(panel).not.toContainText("0 selected");
+});
+
+test("choosing a repository says it applies on save, and Discard changes drops it", async ({ page }) => {
+  await fixture(
+    page,
+    newWorld({
+      connections: [connection(1, "enabled")],
+      resources: [repository(1, true), repository(2)],
+    }),
+  );
+  await page.goto(pageFor(ID(1)));
+  const panel = page.getByTestId("repositories");
+  await expect(panel.getByRole("button", { name: "Save selection" }))
+    .toHaveCount(0);
+  await page.getByLabel("acme-org/repo-2").check();
+  await expect(panel).toContainText("Your selection applies when you save it.");
+  await expect(panel.getByRole("button", { name: "Save selection" }))
+    .toHaveAttribute("data-variant", "primary");
+  await expect(panel.getByRole("button", { name: "Discard changes" }))
+    .toHaveAttribute("data-variant", "secondary");
+  await panel.getByRole("button", { name: "Discard changes" }).click();
+  await expect(page.getByLabel("acme-org/repo-2")).not.toBeChecked();
+  await expect(panel).not.toContainText("Your selection applies");
+});
+
+test("a long repository list filters with a placeholder and a hint in the standard size", async ({ page }) => {
+  await fixture(
+    page,
+    newWorld({
+      connections: [connection(1, "enabled")],
+      resources: manyRepositories(12),
+      pageSize: 11,
+    }),
+  );
+  await page.goto(pageFor(ID(1)));
+  const search = page.getByRole("searchbox", { name: "Search repositories" });
+  await expect(search).toHaveAttribute("placeholder", "Search repositories");
+  await expect(page.getByText("Filtering the repositories loaded so far."))
+    .toBeVisible();
+});
+
+test("Turn off sits in its own panel and its confirmation is destructive", async ({ page }) => {
+  await fixture(
+    page,
+    newWorld({
+      connections: [connection(1, "enabled")],
+      resources: [repository(1, true)],
+    }),
+  );
+  await page.goto(pageFor(ID(1)));
+  const panel = page.getByTestId("connection-turn-off");
+  await expect(panel).toContainText("Turn off this connection");
+  await expect(panel).toContainText("Nothing is deleted.");
+  await panel.getByRole("button", { name: "Turn off" }).click();
+  await expect(
+    page.getByRole("alertdialog").getByRole("button", { name: "Turn off" }),
+  ).toHaveAttribute("data-variant", "destructive");
+});
+
+test("a connection that does not exist keeps the frame and goes back to the list", async ({ page, isMobile }) => {
+  await fixture(page, newWorld());
+  await page.goto(pageFor(ID(1)));
+  const frame = page.getByTestId("connection-page");
+  await expect(frame.getByRole("heading", { level: 1 })).toHaveText(
+    "Connection",
+  );
+  await expect(page.getByTestId("connection-not-found")).toContainText(
+    "This connection does not exist",
+  );
+  const back = frame.getByRole("link", { name: "Connections" });
+  if (isMobile) await expect(back).toBeVisible();
+  else await expect(back).toHaveCount(0);
+  await page.getByRole("button", { name: "Back to Connections" }).click();
+  await expect.poll(() => new URL(page.url()).pathname).toBe(PAGE_PATH);
+});
+
+test("a connection that fails to load says so in a banner, and Try again loads it", async ({ page }) => {
+  const world = newWorld({
+    connections: [connection(1, "enabled")],
+    resources: [repository(1, true)],
+  });
+  await fixture(page, world);
+  let failing = true;
+  await page.route(
+    `**/v1/integration-connections/${ID(1)}`,
+    (route) =>
+      failing
+        ? route.fulfill(problem(500, "INTERNAL_ERROR"))
+        : route.fallback(),
+  );
+  await page.goto(pageFor(ID(1)));
+  const banner = page.getByRole("alert").filter({
+    hasText: "Connections could not be loaded.",
+  });
+  await expect(banner).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(
+    "Connection",
+  );
+  failing = false;
+  await banner.getByRole("button", { name: "Try again" }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(
+    "GitHub · acme-org",
+  );
+});
+
+test("a Developer reads the connection under a note, in panels, with nothing to change", async ({ page }) => {
+  await fixture(
+    page,
+    newWorld({
+      role: "developer",
+      connections: [connection(1, "enabled")],
+      resources: [repository(1, true)],
+    }),
+  );
+  await page.goto(pageFor(ID(1)));
+  await expect(page.getByTestId("connection-read-only")).toContainText(
+    "Only organization administrators can change connections.",
+  );
+  await expect(page.getByTestId("repositories")).toBeVisible();
+  await expect(page.getByTestId("connection-details")).toBeVisible();
+  await expect(page.getByTestId("connection-turn-off")).toHaveCount(0);
+});
+
 test("evidence: the connection page in each state", async ({ page }) => {
   test.skip(
     !process.env.BAKERY_EVIDENCE_DIR,

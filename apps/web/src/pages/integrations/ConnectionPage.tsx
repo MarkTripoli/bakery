@@ -186,7 +186,7 @@ function Frame(
   const { translate } = useI18n();
   return (
     <>
-      <Crumbs title={translate("settings.connections.title")} />
+      <Crumbs title={translate("settings.connections.page.heading")} />
       <ConnectionView
         {...NOTHING}
         formatTime={String}

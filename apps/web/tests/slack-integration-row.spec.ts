@@ -846,9 +846,48 @@ test("a check Slack does not answer says so and can be repeated", async ({ page 
     "Slack is not answering right now. Try again in a few minutes.",
   );
   await still(page, "slack-check-no-answer");
-  await connectionBody(page).getByRole("button", { name: "Check again" })
+  await expect(page.getByRole("button", { name: "Check now" })).toHaveCount(1);
+  await expect(page.getByRole("button", { name: "Check again" })).toHaveCount(
+    0,
+  );
+  await connectionBody(page).getByRole("button", { name: "Check now" })
     .click();
   await expect.poll(() => asked.length).toBe(2);
+});
+
+test("a turned-off Slack connection offers Turn on and no Reconnect beside the permissions", async ({ page }) => {
+  await connected(page, { status: "disabled" });
+  await page.goto(`${ORGANIZATION_PATH}/${CONNECTION_ID}`);
+  const problem = page.getByTestId("connection-problem");
+  await expect(problem.getByRole("button", { name: "Turn on" })).toBeVisible();
+  await expect(
+    page.getByTestId("permissions").getByRole("button", {
+      name: "Reconnect",
+    }),
+  ).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Check now" })).toHaveCount(0);
+});
+
+test("someone who cannot change connections reads a note under the header and gets no controls", async ({ page }) => {
+  await connected(page, { lastCheckedAt: checked, health: "healthy" });
+  await page.route(
+    "**/v1/organizations/*/effective-access",
+    (route) =>
+      route.fulfill({
+        json: {
+          organizationId: MOCK_ORGANIZATION_ID,
+          role: "member",
+          capabilities: [],
+        },
+      }),
+  );
+  await page.goto(`${ORGANIZATION_PATH}/${CONNECTION_ID}`);
+  await expect(page.getByTestId("connection-read-only")).toContainText(
+    "Only organization administrators can change connections.",
+  );
+  await expect(page.getByRole("button", { name: "Check now" })).toHaveCount(0);
+  await expect(page.getByTestId("connection-remove")).toHaveCount(0);
+  await expect(page.getByTestId("connection-turn-off")).toHaveCount(0);
 });
 
 for (const state of ["not_linked", "linked"] as const) {
@@ -899,18 +938,30 @@ test("removing asks first, removes and says so on the list", async ({ page }) =>
       }),
   );
   await page.goto(`${ORGANIZATION_PATH}/${CONNECTION_ID}`);
-  await connectionBody(page).getByRole("button", { name: "Remove" }).click();
+  const panel = page.getByTestId("connection-remove");
+  await expect(panel).toContainText("Disconnect from Slack");
+  await expect(panel.getByRole("button", { name: "Disconnect" }))
+    .toHaveAttribute(
+      "data-variant",
+      "destructive",
+    );
+  await panel.getByRole("button", { name: "Disconnect" }).click();
   const dialog = page.getByRole("alertdialog", {
-    name: "Remove Slack · Test Workspace?",
+    name: "Disconnect Slack · Test Workspace?",
   });
   await expect(dialog).toContainText("also remove the Bakery app in Slack.");
   await expect(dialog.getByRole("button", { name: "Cancel" })).toBeFocused();
   await still(page, "slack-remove-dialog");
   expect(sent).toEqual([]);
-  await dialog.getByRole("button", { name: "Remove" }).click();
+  await expect(dialog.getByRole("button", { name: "Disconnect" }))
+    .toHaveAttribute(
+      "data-variant",
+      "destructive",
+    );
+  await dialog.getByRole("button", { name: "Disconnect" }).click();
   await expect.poll(() => new URL(page.url()).pathname).toBe(ORGANIZATION_PATH);
   await expect(page.getByTestId("returned-notice")).toContainText(
-    "Slack · Test Workspace was removed.",
+    "Slack · Test Workspace was disconnected.",
   );
   await expect(page.getByTestId("returned-notice")).toBeFocused();
   await still(page, "slack-removed-notice");

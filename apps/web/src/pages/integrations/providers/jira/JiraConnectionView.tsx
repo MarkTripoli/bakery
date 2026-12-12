@@ -61,7 +61,7 @@ export function JiraConnectionView(props: JiraConnectionViewProps) {
                 type="button"
                 variant="secondary"
               >
-                {translate("integrations.jira.check.again")}
+                {translate("settings.connections.action.checkNow")}
               </UI.Button>
               <JiraReplaceTokenButton
                 connection={connection}
@@ -71,9 +71,6 @@ export function JiraConnectionView(props: JiraConnectionViewProps) {
             </UI.Inline>
           )
           : undefined}
-        description={canManage
-          ? undefined
-          : translate("settings.connections.readOnly")}
         flush
         heroActions
         subtitle={
@@ -96,6 +93,14 @@ export function JiraConnectionView(props: JiraConnectionViewProps) {
         title={title}
         variant="list"
       />
+      {canManage ? null : (
+        <UI.AlertBanner
+          data-testid="connection-read-only"
+          tone="information"
+        >
+          {translate("settings.connections.readOnly")}
+        </UI.AlertBanner>
+      )}
       {props.announcement === null ? null : (
         <UI.AlertBanner
           data-testid="connection-announcement"
@@ -126,7 +131,7 @@ export function JiraConnectionView(props: JiraConnectionViewProps) {
         : null}
       {checkFailed
         ? (
-          <UI.AlertBanner tone="warning">
+          <UI.AlertBanner role="alert" tone="warning">
             {translate("integrations.jira.check.failed")}
           </UI.AlertBanner>
         )
@@ -182,15 +187,15 @@ export function JiraConnectionView(props: JiraConnectionViewProps) {
         ? (
           <ConnectionPanel
             testId="connection-remove"
-            title={translate("integrations.jira.remove.panelTitle")}
+            title={translate("integrations.jira.disconnect.panelTitle")}
           >
             <UI.Text variant="hint">
-              {translate("integrations.jira.remove.help")}
+              {translate("integrations.jira.disconnect.help")}
             </UI.Text>
             {props.removeStatus === "failed"
               ? (
                 <UI.InlineNotice role="alert" tone="error">
-                  {translate("integrations.jira.remove.failed")}
+                  {translate("integrations.jira.disconnect.failed")}
                 </UI.InlineNotice>
               )
               : null}
@@ -202,7 +207,7 @@ export function JiraConnectionView(props: JiraConnectionViewProps) {
                 type="button"
                 variant="destructive"
               >
-                {translate("integrations.jira.remove.action")}
+                {translate("integrations.jira.disconnect.action")}
               </UI.Button>
             </UI.Inline>
             <UI.AlertDialog
@@ -224,16 +229,18 @@ export function JiraConnectionView(props: JiraConnectionViewProps) {
                   type="button"
                   variant="destructive"
                 >
-                  {translate("integrations.jira.remove.action")}
+                  {translate("integrations.jira.disconnect.action")}
                 </UI.Button>
               }
               onOpenChange={setRemoving}
               open={removing}
-              title={translate("integrations.jira.remove.title", {
+              title={translate("integrations.jira.disconnect.title", {
                 name: title,
               })}
             >
-              <UI.Text>{translate("integrations.jira.remove.body")}</UI.Text>
+              <UI.Text>
+                {translate("integrations.jira.disconnect.body")}
+              </UI.Text>
             </UI.AlertDialog>
           </ConnectionPanel>
         )

@@ -374,8 +374,11 @@ test("a member sees Jira without Connect, Replace token or Remove", async ({ pag
   await expect(page.getByRole("button", { name: "Replace token" })).toHaveCount(
     0,
   );
-  await expect(page.getByRole("button", { name: "Remove", exact: true }))
+  await expect(page.getByRole("button", { name: "Disconnect", exact: true }))
     .toHaveCount(0);
+  await expect(page.getByTestId("connection-read-only")).toContainText(
+    "Only organization administrators can change connections.",
+  );
   await expect(page.getByTestId("connection-problem")).toContainText(
     "Ask an organization administrator to replace it.",
   );
@@ -472,6 +475,23 @@ test("a Jira connection whose token stopped working is replaced from its page", 
   await still(page, "jira-replaced");
 });
 
+test("a Jira check that fails says so as an alert and can be repeated", async ({ page }) => {
+  await fixture(page, {
+    stored: { health: "healthy", status: "enabled", version: 1 },
+  });
+  await page.route(
+    "**/v1/integration-connections/*/check",
+    (route) => route.fulfill(problem(500, "INTERNAL_ERROR", {})),
+  );
+  await page.goto(ORGANIZATION_PATH + "/" + CONNECTION_ID);
+  await page.getByRole("button", { name: "Check now" }).click();
+  const failed = page.getByRole("alert").filter({
+    hasText: "Bakery could not check Jira right now.",
+  });
+  await expect(failed).toBeVisible();
+  await expect(page.getByRole("button", { name: "Check now" })).toHaveCount(1);
+});
+
 test("removing a Jira connection asks first and says what stays", async ({ page }) => {
   await fixture(page, {
     stored: { health: "healthy", status: "enabled", version: 1 },
@@ -483,12 +503,21 @@ test("removing a Jira connection asks first and says what stays", async ({ page 
   await expect(page.getByTestId("connection-details")).toContainText(
     "ada@example.com",
   );
-  await page.getByRole("button", { name: "Remove", exact: true }).click();
+  const panel = page.getByTestId("connection-remove");
+  await expect(panel).toContainText("Disconnect from Jira");
+  await expect(page.getByRole("button", { name: "Check now" })).toHaveCount(1);
+  await expect(page.getByRole("button", { name: "Check again" })).toHaveCount(
+    0,
+  );
+  await expect(panel.getByRole("button", { name: "Disconnect", exact: true }))
+    .toHaveAttribute("data-variant", "destructive");
+  await panel.getByRole("button", { name: "Disconnect", exact: true }).click();
   const confirm = page.getByRole("alertdialog");
   await expect(confirm).toContainText(
     "revoke the token in your Atlassian account",
   );
   await still(page, "jira-remove-confirm");
-  await confirm.getByRole("button", { name: "Remove", exact: true }).click();
+  await confirm.getByRole("button", { name: "Disconnect", exact: true })
+    .click();
   await expect.poll(() => new URL(page.url()).pathname).toBe(ORGANIZATION_PATH);
 });
