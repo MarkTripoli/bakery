@@ -557,6 +557,9 @@ test.describe("organization audit log", () => {
     const log = page.getByTestId("audit-log");
     await expect(log.locator('[data-paged-list="audit"]')).toBeVisible();
     await expect(log).toHaveAttribute("data-ui-component", "panel");
+    const system = eventRow(page, "System");
+    await expect(system).toContainText("Organization role");
+    await expect(system).toContainText("7c1d4a52");
     await expect(page.getByTestId("audit-retention")).toHaveAttribute(
       "data-ui-component",
       "panel",
@@ -646,6 +649,31 @@ test.describe("organization audit log", () => {
     await expect(detail).toContainText("admin");
     await expect(detail).not.toContainText("No reason was recorded.");
     await shot(page, "audit-failed-reason", [], { windowOnly: true });
+  });
+
+  test("the reason comes from the reason key before the code and an unknown member is not a service account", async ({ page }) => {
+    await organizationAuditFixture(page, {
+      items: [
+        orgRow(3, {
+          outcome: "failed" as never,
+          principalId: "00000000-0000-4000-8000-0000000000ff",
+          details: {
+            code: "ROLE_MISSING",
+            reason: "The role was not found",
+          } as never,
+        }),
+      ],
+    });
+    await page.goto("/settings/audit");
+    await eventRow(page, "Failed").getByRole("button").first().click();
+    const detail = page.getByTestId("audit-event-detail");
+    const reason = detail.getByText("Reason", { exact: true }).locator("..");
+    await expect(reason).toContainText("The role was not found");
+    await expect(reason).not.toContainText("ROLE_MISSING");
+    await expect(detail).toContainText("Code");
+    await expect(detail).toContainText("ROLE_MISSING");
+    await expect(detail).toContainText("Unknown member");
+    await expect(detail).not.toContainText("Service account");
   });
 
   test("an empty result sits in a panel with a bold title and its next step", async ({ page }) => {

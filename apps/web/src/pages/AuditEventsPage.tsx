@@ -176,12 +176,10 @@ function failed(row: AuditEventItem): boolean {
 }
 
 function reasonOf(row: AuditEventItem): readonly [string, string] | null {
-  for (const [key, value] of Object.entries(row.details ?? {})) {
-    if (
-      REASON_KEYS.includes(key) && typeof value === "string" && value !== ""
-    ) {
-      return [key, value];
-    }
+  const details = new Map(Object.entries(row.details ?? {}));
+  for (const key of REASON_KEYS) {
+    const value = details.get(key);
+    if (typeof value === "string" && value !== "") return [key, value];
   }
   return null;
 }
@@ -343,20 +341,27 @@ export function AuditEventsPage({ scope: audience }: {
   /** A person, a service account or the system, by name; never a bare identifier. */
   const actorOf = (row: AuditEventItem) => {
     if (!row.principalId) {
-      return { name: translate("settings.audit.actor.system"), detail: null };
+      return {
+        name: translate("settings.audit.actor.system"),
+        detail: null,
+        serviceAccount: false,
+      };
     }
     const person = people.get(row.principalId);
     if (!person) {
       return {
         name: translate("settings.audit.actor.unknown"),
         detail: shortId(row.principalId),
+        serviceAccount: false,
       };
     }
+    const serviceAccount = person.principalType !== "human";
     return {
       name: person.displayName,
-      detail: person.principalType === "human"
-        ? null
-        : translate("settings.audit.actor.serviceAccount"),
+      detail: serviceAccount
+        ? translate("settings.audit.actor.serviceAccount")
+        : null,
+      serviceAccount,
     };
   };
   /** The kind and the name of what changed; the kind and a short identifier when the name is not known. */
@@ -632,9 +637,11 @@ export function AuditEventsPage({ scope: audience }: {
                               columnOf(
                                 "when",
                                 (row: AuditEventItem) => (
-                                  <time dateTime={row.createdAt}>
-                                    {when.format(new Date(row.createdAt))}
-                                  </time>
+                                  <UI.Text>
+                                    <time dateTime={row.createdAt}>
+                                      {when.format(new Date(row.createdAt))}
+                                    </time>
+                                  </UI.Text>
                                 ),
                               ),
                               columnOf("actor", (row: AuditEventItem) => {
@@ -644,10 +651,10 @@ export function AuditEventsPage({ scope: audience }: {
                                     gap="none"
                                     title={row.principalId ?? ""}
                                   >
-                                    <span>{actor.name}</span>
+                                    <UI.Text>{actor.name}</UI.Text>
                                     {actor.detail
                                       ? (
-                                        <UI.DataText variant="code">
+                                        <UI.DataText variant="timestamp">
                                           {actor.detail}
                                         </UI.DataText>
                                       )
@@ -657,21 +664,24 @@ export function AuditEventsPage({ scope: audience }: {
                               }),
                               columnOf(
                                 "action",
-                                (row: AuditEventItem) =>
-                                  label(OPERATION_KEYS, row.operation),
+                                (row: AuditEventItem) => (
+                                  <UI.Text>
+                                    {label(OPERATION_KEYS, row.operation)}
+                                  </UI.Text>
+                                ),
                               ),
                               columnOf("target", (row: AuditEventItem) => {
                                 const target = targetOf(row);
                                 return (
                                   <UI.Stack gap="none" title={row.resourceId}>
-                                    <span>
+                                    <UI.Text>
                                       {target.kind}
                                       {target.name ? ` · ${target.name}` : null}
-                                    </span>
+                                    </UI.Text>
                                     {target.name
                                       ? null
                                       : (
-                                        <UI.DataText variant="code">
+                                        <UI.DataText variant="timestamp">
                                           {target.id}
                                         </UI.DataText>
                                       )}
@@ -750,16 +760,16 @@ export function AuditEventsPage({ scope: audience }: {
                   const actor = actorOf(selected);
                   return (
                     <UI.Stack gap="none">
-                      <span>
-                        {actor.detail && selected.principalId
+                      <UI.Text>
+                        {actor.serviceAccount
                           ? `${actor.name} · ${
                             translate("settings.audit.actor.serviceAccount")
                           }`
                           : actor.name}
-                      </span>
+                      </UI.Text>
                       {selected.principalId
                         ? (
-                          <UI.DataText translate="no" variant="code">
+                          <UI.DataText translate="no" variant="timestamp">
                             {selected.principalId}
                           </UI.DataText>
                         )
@@ -774,12 +784,12 @@ export function AuditEventsPage({ scope: audience }: {
                   const target = targetOf(selected);
                   return (
                     <UI.Stack gap="none">
-                      <span>
+                      <UI.Text>
                         {target.name
                           ? `${target.kind} · ${target.name}`
                           : target.kind}
-                      </span>
-                      <UI.DataText translate="no" variant="code">
+                      </UI.Text>
+                      <UI.DataText translate="no" variant="timestamp">
                         {selected.resourceId}
                       </UI.DataText>
                     </UI.Stack>
