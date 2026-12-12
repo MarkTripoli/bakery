@@ -487,7 +487,6 @@ test.describe("organization audit log", () => {
           resourceId: "7c1d4a52-1111-4111-8111-aaaaaaaaaaaa",
         }),
       ],
-      retentionDays: 90,
     });
     const hang = () => new Promise<void>(() => undefined);
     await page.route("**/v1/audit-events?**", hang);
@@ -505,7 +504,7 @@ test.describe("organization audit log", () => {
     await page.unroute("**/v1/audit-events?**", hang);
     await page.reload();
     const log = page.getByTestId("audit-log");
-    await expect(log.locator('[data-ui-component="dataTable"]')).toBeVisible();
+    await expect(log.locator('[data-paged-list="audit"]')).toBeVisible();
     await expect(log).toHaveAttribute("data-ui-component", "panel");
     await expect(page.getByTestId("audit-retention")).toHaveAttribute(
       "data-ui-component",

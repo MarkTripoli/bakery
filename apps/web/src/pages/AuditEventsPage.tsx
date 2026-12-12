@@ -561,6 +561,8 @@ export function AuditEventsPage({ scope: audience }: {
                             columns={[
                               {
                                 id: "when",
+                                nowrap: true,
+                                width: "20%",
                                 header: translate("settings.audit.column.when"),
                                 cell: (row) => (
                                   <time dateTime={row.createdAt}>
@@ -570,6 +572,7 @@ export function AuditEventsPage({ scope: audience }: {
                               },
                               {
                                 id: "actor",
+                                width: "20%",
                                 header: translate(
                                   "settings.audit.column.actor",
                                 ),
@@ -594,6 +597,7 @@ export function AuditEventsPage({ scope: audience }: {
                               },
                               {
                                 id: "action",
+                                width: "22%",
                                 header: translate(
                                   "settings.audit.column.action",
                                 ),
@@ -628,6 +632,7 @@ export function AuditEventsPage({ scope: audience }: {
                               },
                               {
                                 id: "outcome",
+                                width: "12%",
                                 header: translate(
                                   "settings.audit.column.outcome",
                                 ),
