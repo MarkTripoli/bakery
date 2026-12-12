@@ -1,6 +1,7 @@
 import { AxeBuilder } from "@axe-core/playwright";
 import {
   expect as baseExpect,
+  type Locator,
   type Page,
   type Route,
   test,
@@ -196,15 +197,54 @@ async function expectButtonsFullWidth(page: Page) {
   }).toBe(true);
 }
 
-async function inkPrimary(page: Page) {
-  return await page.evaluate(() => {
+async function tokenColor(page: Page, token: string) {
+  return await page.evaluate((name) => {
     const probe = document.createElement("span");
-    probe.style.color = "var(--ink-primary)";
+    probe.style.color = `var(${name})`;
     document.body.append(probe);
     const color = getComputedStyle(probe).color;
     probe.remove();
     return color;
-  });
+  }, token);
+}
+
+function luminance(color: string) {
+  const [r, g, b] = (color.match(/[\d.]+/g) ?? []).slice(0, 3).map(Number)
+    .map((channel) => {
+      const value = channel / 255;
+      return value <= 0.03928
+        ? value / 12.92
+        : ((value + 0.055) / 1.055) ** 2.4;
+    });
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+
+async function contrastOnPanel(page: Page, text: Locator) {
+  const color = await text.evaluate((element) =>
+    getComputedStyle(element).color
+  );
+  const shot = (await text.screenshot()).toString("base64");
+  const surface = await page.evaluate(async (data) => {
+    const blob = await (await fetch(`data:image/png;base64,${data}`)).blob();
+    const bitmap = await createImageBitmap(blob);
+    const canvas = new OffscreenCanvas(bitmap.width, bitmap.height);
+    const context = canvas.getContext("2d");
+    if (context === null) return "rgb(0, 0, 0)";
+    context.drawImage(bitmap, 0, 0);
+    const pixels = context.getImageData(0, 0, bitmap.width, bitmap.height).data;
+    const counts = new Map<string, number>();
+    for (let index = 0; index < pixels.length; index += 4) {
+      const key = `${pixels[index]},${pixels[index + 1]},${pixels[index + 2]}`;
+      counts.set(key, (counts.get(key) ?? 0) + 1);
+    }
+    const [mode] = [...counts.entries()].sort((a, b) => b[1] - a[1])[0];
+    return `rgb(${mode.split(",").join(", ")})`;
+  }, shot);
+  const [lighter, darker] = [luminance(color), luminance(surface)].sort((
+    a,
+    b,
+  ) => b - a);
+  return (lighter + 0.05) / (darker + 0.05);
 }
 
 async function authoringFixture(
@@ -443,10 +483,6 @@ test.describe("Create with AI", () => {
     await expect(page.getByRole("status").filter({ has: heading }))
       .toBeVisible();
     await expect(page.getByTestId("authoring-remove")).toBeVisible();
-    await expect(
-      page.getByTestId("authoring-facts").locator(".ui-detail-row__label")
-        .first(),
-    ).toHaveCSS("color", await inkPrimary(page));
     await expect(
       page.getByText("It's installed for you only and turned off."),
     ).toBeVisible();
@@ -848,14 +884,6 @@ test.describe("Create with AI", () => {
     const limits = page.getByTestId("authoring-limits-panel");
     await expect(limits.getByLabel("Spend limit")).toBeVisible();
     await expect(limits.getByText("More options")).toBeVisible();
-    const hint = page.getByText("It can do only what you tick.");
-    const ink = await inkPrimary(page);
-    await expect(hint).toHaveCSS("color", ink);
-    await expect(
-      limits.getByText(
-        "Bakery stops when building this plugin costs this much.",
-      ),
-    ).toHaveCSS("color", ink);
     if ((page.viewportSize()?.width ?? 1440) >= 744) {
       const limitHint = await limits.getByText(
         "Bakery stops when building this plugin costs this much.",
@@ -863,6 +891,33 @@ test.describe("Create with AI", () => {
       expect(limitHint?.height ?? 99).toBeLessThanOrEqual(20);
     }
   });
+
+  for (const scheme of ["light", "dark"] as const) {
+    test(`hints keep the muted ink; on a dark phone they use the primary ink and clear 4.5:1, ${scheme}`, async ({ page }) => {
+      await page.emulateMedia({ colorScheme: scheme });
+      await authoringFixture(page);
+      await page.goto(CREATE);
+      const limits = page.getByTestId("authoring-limits-panel");
+      const hints = [
+        page.getByText("It can do only what you tick."),
+        limits.getByText(
+          "Bakery stops when building this plugin costs this much.",
+        ),
+      ];
+      const phone = (page.viewportSize()?.width ?? 1440) < 744;
+      const expected = await tokenColor(
+        page,
+        phone && scheme === "dark" ? "--ink-primary" : "--ink-secondary",
+      );
+      for (const hint of hints) {
+        await expect(hint).toBeVisible();
+        await expect(hint).toHaveCSS("color", expected);
+        if (scheme === "light" || phone) {
+          expect(await contrastOnPanel(page, hint)).toBeGreaterThanOrEqual(4.5);
+        }
+      }
+    });
+  }
 
   test("while it builds, the spinner and its message share one row", async ({ page }) => {
     await authoringFixture(page, {

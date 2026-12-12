@@ -66,7 +66,7 @@ function BuildingStatus() {
       <UI.Stack gap="standard">
         <div ref={status} role="status" tabIndex={-1}>
           <UI.Stack gap="tight">
-            <UI.Inline gap="compact" data-layout="spinner-line">
+            <UI.Inline gap="compact" data-line="status">
               <UI.Spinner />
               <UI.Text>
                 {translate("settings.plugins.create.building.status")}
@@ -472,7 +472,7 @@ export function PluginAuthoringPage(
                     ref={checklist}
                   >
                     <UI.Stack gap="compact">
-                      <UI.Text variant="hintInk" id="authoring-may-hint">
+                      <UI.Text variant="hint" id="authoring-may-hint">
                         {translate("settings.plugins.create.may.hint")}
                       </UI.Text>
                       {PLUGIN_CAPABILITIES.map((capability) => (

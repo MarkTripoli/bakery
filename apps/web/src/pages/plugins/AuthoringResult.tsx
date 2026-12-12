@@ -366,7 +366,7 @@ export function AuthoringResult(
             <UI.PanelHead
               title={translate("settings.plugins.page.removeHeading")}
             />
-            <UI.Text variant="hintInk">
+            <UI.Text variant="hint">
               {translate("settings.plugins.remove.help", {
                 name,
                 who: translate("settings.plugins.remove.whoYou"),
