@@ -1287,6 +1287,49 @@ test("a long repository list filters with a placeholder and a hint in the standa
   await expect(search).toHaveAttribute("placeholder", "Search repositories");
   await expect(page.getByText("Filtering the repositories loaded so far."))
     .toBeVisible();
+  const clearance = await search.evaluate((input) => {
+    const icon = input.parentElement!.querySelector(
+      ".ui-search-field__icon",
+    )!.getBoundingClientRect();
+    const box = input.getBoundingClientRect();
+    return {
+      iconEnd: icon.right - box.left,
+      textStart: parseFloat(getComputedStyle(input).paddingInlineStart),
+    };
+  });
+  expect(clearance.textStart).toBeGreaterThan(clearance.iconEnd);
+});
+
+test("the repositories heading shows a count only once the list has loaded", async ({ page }) => {
+  const hang = () => new Promise<void>(() => undefined);
+  const resourceRead = `**/v1/integration-connections/${ID(1)}/resources**`;
+  const heading = (name: string) =>
+    page.getByTestId("repositories").getByRole("heading", { name });
+  await fixture(
+    page,
+    newWorld({ connections: [connection(1, "enabled")] }),
+  );
+  await page.route(resourceRead, hang);
+  await page.goto(pageFor(ID(1)));
+  await expect(page.getByRole("status", { name: "Loading repositories." }))
+    .toBeVisible();
+  await expect(heading("Repositories")).toBeVisible();
+  await expect(page.getByTestId("repositories")).not.toContainText("selected)");
+  await page.unroute(resourceRead, hang);
+
+  const failing = newWorld({
+    connections: [connection(1, "enabled")],
+    resources: [repository(1, true)],
+    failFirstRead: true,
+  });
+  await fixture(page, failing);
+  await page.goto(pageFor(ID(1)));
+  await expect(page.getByText("Repositories could not be loaded."))
+    .toBeVisible();
+  await expect(page.getByTestId("repositories")).not.toContainText("selected)");
+  failing.failFirstRead = false;
+  await page.getByRole("button", { name: "Try again" }).click();
+  await expect(heading("Repositories (1 selected)")).toBeVisible();
 });
 
 test("Turn off sits in its own panel and its confirmation is destructive", async ({ page }) => {

@@ -168,7 +168,7 @@ export function ConnectionView(props: ConnectionViewProps) {
   const checkNow = ready && hasHealthCheck(props.provider) &&
       props.canManage && props.status !== "pending" &&
       props.status !== "disabled" &&
-      props.status !== "revoked" && !offersCheck(props)
+      props.status !== "revoked" && !checkNoticeShown(props)
     ? (
       <UI.Button
         disabled={props.checkStatus === "checking"}
@@ -276,14 +276,13 @@ export function ConnectionView(props: ConnectionViewProps) {
   );
 }
 
-function offersCheck(props: ConnectionViewProps): boolean {
-  if (props.checkStatus === "checking") return false;
-  if (hasSetupPages(props.provider)) {
-    return CHECK_NOTICE[props.checkStatus] !== undefined;
-  }
+function checkNoticeShown(
+  props: Pick<ConnectionViewProps, "provider" | "checkStatus" | "checkFaulted">,
+): boolean {
+  const noticed = CHECK_NOTICE[props.checkStatus] !== undefined;
+  if (hasSetupPages(props.provider)) return noticed;
   return hasHealthCheck(props.provider) &&
-    (props.checkFaulted && props.checkStatus === "idle" ||
-      CHECK_NOTICE[props.checkStatus] !== undefined);
+    (props.checkFaulted && props.checkStatus === "idle" || noticed);
 }
 
 function connectionTitle(
@@ -317,9 +316,7 @@ function OtherProviderContent(props: ConnectionViewProps) {
   const connecting = props.connectStatus === "starting" ||
     props.connectStatus === "redirecting";
   const checkable = hasHealthCheck(props.provider);
-  const unanswered = checkable &&
-    (props.checkFaulted && props.checkStatus === "idle" ||
-      CHECK_NOTICE[props.checkStatus] !== undefined);
+  const unanswered = checkNoticeShown(props);
   const bannerKey = fix?.body ??
     providerBanner(props.provider, props.health.kind) ?? banner;
   return (
@@ -497,7 +494,9 @@ function ReadyContent(props: ConnectionViewProps) {
   const fixing = health.action === "turnOn"
     ? props.switchStatus === "saving"
     : connecting;
-  const checkNotice = CHECK_NOTICE[props.checkStatus];
+  const checkNotice = checkNoticeShown(props)
+    ? CHECK_NOTICE[props.checkStatus]
+    : undefined;
   const switchNotice = SWITCH_NOTICE[props.switchStatus];
   return (
     <>
@@ -694,7 +693,7 @@ function RepositoriesSection(
       <UI.PanelHead
         data-paged-heading="repositories"
         headingProps={{ tabIndex: -1 }}
-        title={nothingToChoose
+        title={nothingToChoose || repositories.state !== "ready"
           ? translate("settings.connections.repositories.headingPlain")
           : translate("settings.connections.repositories.heading", {
             count: items.filter((item) => item.ticked).length,
@@ -756,14 +755,14 @@ function RepositoriesSection(
           <>
             {searchable
               ? (
-                <UI.Field
-                  hint={repositories.hasMore
-                    ? translate("settings.connections.repositories.filtering")
-                    : undefined}
-                  htmlFor="repository-search"
-                  label={translate("settings.connections.repositories.search")}
-                >
+                <UI.Stack gap="tight">
                   <UI.SearchField
+                    aria-describedby={repositories.hasMore
+                      ? "repository-search-hint"
+                      : undefined}
+                    aria-label={translate(
+                      "settings.connections.repositories.search",
+                    )}
                     clearLabel={translate("core.actions.clearSearch")}
                     id="repository-search"
                     maxLength={200}
@@ -773,7 +772,16 @@ function RepositoriesSection(
                     )}
                     value={search}
                   />
-                </UI.Field>
+                  {repositories.hasMore
+                    ? (
+                      <UI.Text id="repository-search-hint" variant="hint">
+                        {translate(
+                          "settings.connections.repositories.filtering",
+                        )}
+                      </UI.Text>
+                    )
+                    : null}
+                </UI.Stack>
               )
               : null}
             {shown.length === 0
