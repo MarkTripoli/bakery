@@ -109,6 +109,8 @@
 }
 
 .ui-device-screen__incoming {
+  block-size: 100%;
+  inline-size: 100%;
   inset: var(--space-0);
   opacity: 0;
   pointer-events: none;

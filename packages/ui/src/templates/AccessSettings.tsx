@@ -15,6 +15,7 @@ export function AccessSettings(
   return (
     <div
       className="ui-access-settings"
+      data-state="default"
       data-variant="default"
       data-ui-component="accessSettings"
     >

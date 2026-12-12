@@ -18,6 +18,7 @@ export function AuthEntry(
       className="ui-auth-entry"
       data-state="default"
       data-ui-component="authEntry"
+      data-variant={context ? "context" : "brand"}
     >
       <header className="ui-auth-entry__header">
         {themeToggle
