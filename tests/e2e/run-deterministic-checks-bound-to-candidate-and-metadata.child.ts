@@ -201,8 +201,6 @@ test("a real worker runs the profile's fixed checks and the server records only 
       candidate.headSha,
     );
 
-    // A placeholder auth source: the Codex adapter wraps the executor but
-    // this proof never runs a model action.
     await Deno.mkdir(authSource, { mode: 0o700 });
     await Deno.writeTextFile(
       `${authSource}/auth.json`,
@@ -263,7 +261,6 @@ test("a real worker runs the profile's fixed checks and the server records only 
       JSON.stringify(step.error),
     );
 
-    // 1. One row per check over the real HTTP read.
     const first = await callJson<Page>(
       clients.consumer,
       "GET",
@@ -296,7 +293,6 @@ test("a real worker runs the profile's fixed checks and the server records only 
       assertEquals(row.kind, "command");
       assertEquals(row.runId, run.runId);
       assertEquals(row.runStepId, run.stepId);
-      // Bound to the candidate head and the profile's inspected base.
       assertEquals(row.headSha, candidate.headSha);
       assertEquals(row.baseSha, candidate.baseSha);
       assertEquals(row.profileDigest, profileRows[0]!.digest);
@@ -316,7 +312,6 @@ test("a real worker runs the profile's fixed checks and the server records only 
     assertEquals(policyDigests.size, 1);
     assertEquals(subjects.size, PROOF_COMMANDS.length);
 
-    // 2. The step output is the server-verified verdict, not the forged one.
     const output = step.output!;
     const failedIds = ["fail", "forge", "absent"].map((id) =>
       byCheck.get(id)!.id
@@ -337,8 +332,6 @@ test("a real worker runs the profile's fixed checks and the server records only 
       !(output.failedCheckIds as string[]).includes(byCheck.get("pass")!.id),
     );
 
-    // 3. Evidence: retained bytes match their digest; the forged text is
-    // evidence only and the command is recorded as failed.
     for (const command of PROOF_COMMANDS) {
       const row = byCheck.get(command.id)!;
       const response = await call(
@@ -410,8 +403,6 @@ test("a real worker runs the profile's fixed checks and the server records only 
     );
     assertEquals(Number(audits[0]!.count), 1);
 
-    // 4. Nothing is left behind: the scratch repository lists only its own
-    // worktree, the attempt root is gone and the repository is still clean.
     assertEquals(await listWorktrees(candidate.repository), [
       candidate.repository,
     ]);
@@ -434,8 +425,6 @@ test("a real worker runs the profile's fixed checks and the server records only 
     );
 
     progress("http rows, output, evidence and cleanup asserted");
-    // 5. The delivery gate over the real rows: the forged pass does not
-    // pass, and exactly the affected checks go stale when one part changes.
     const jobs = await stack.psql<{ input: unknown }>(
       `select input from bakery.jobs
           where organization_id = $1 and run_step_id = $2`,
@@ -464,8 +453,6 @@ test("a real worker runs the profile's fixed checks and the server records only 
       "description:changeRequest.description",
     ];
     assertEquals(rejudged.metadataRows.length, metadataKeys.length);
-    // The fixed policy and the bound magic rule both name `pass`; the merged
-    // list has one requirement per check.
     assertEquals(new Set(everyKey).size, everyKey.length);
     assertEquals(
       [...everyKey].sort(),
@@ -530,7 +517,6 @@ test("a real worker runs the profile's fixed checks and the server records only 
       }
       assertEquals(scenario.blocked, true);
     };
-    // Same head, changed text: only the check that judged that text moves.
     expectStale("title", ["title:changeRequest.semanticTitle"], "title");
     expectStale("body", ["description:changeRequest.description"], "body");
     expectStale(
@@ -538,10 +524,6 @@ test("a real worker runs the profile's fixed checks and the server records only 
       ["merge_message:commits.semantic"],
       "merge_message",
     );
-    // A different head or base invalidates every recorded pass: the command
-    // that passed and the three metadata checks. A row that did not pass
-    // keeps its own status, so the failed and unavailable checks stay
-    // visible, and every required check still blocks.
     const passedKeys = ["command:pass", ...metadataKeys];
     for (
       const [name, part] of [["head", "head"], ["base", "base"]] as const
@@ -553,7 +535,6 @@ test("a real worker runs the profile's fixed checks and the server records only 
       assertEquals(moved.statuses["command:absent"], "unavailable", name);
       assertEquals(moved.verdict.blockedChecks.length, everyKey.length, name);
     }
-    // A changed command or rule entry moves only the check that enforces it.
     expectStale("commandSubject", ["command:pass"], "subject");
     expectStale(
       "ruleSubject",
@@ -562,7 +543,6 @@ test("a real worker runs the profile's fixed checks and the server records only 
     );
 
     progress("delivery gate and staleness asserted");
-    // 6. The HTTP read now lists command and metadata rows and pages them.
     const all = await listAll(clients.consumer, run.runId);
     assertEquals(
       all.items.length,

@@ -142,7 +142,6 @@ test("fixed coding preset executes through real Inngest and the production worke
     const worker = scriptedWorker;
     stateDirs.push(worker.stateDir);
 
-    // Completion: brief artifact, held implement, then the released patch.
     const completion = await startPresetTaskRun(stack, world, {
       title: "<script>Completion</script>",
     });
@@ -206,7 +205,6 @@ test("fixed coding preset executes through real Inngest and the production worke
     assertEquals(briefVersions[0].id, briefOutput.artifact.versionId);
     assertEquals(patchVersions[0].id, implementOutput.artifacts[0].versionId);
 
-    // The immutable brief round-trips through the byte boundary unchanged.
     const contentResponse = await stack.fetch(
       new Request(
         `${stack.origin}/v1/artifact-versions/${briefVersions[0].id}/content`,
@@ -260,7 +258,6 @@ test("fixed coding preset executes through real Inngest and the production worke
       "nosniff",
     );
 
-    // Cancel race: cancel and release fire together; the server picks one winner.
     const raceOnce = async (index: number) => {
       const run = await startPresetTaskRun(stack!, world, {
         title: `Cancel race ${index}`,
@@ -286,7 +283,6 @@ test("fixed coding preset executes through real Inngest and the production worke
       );
       return { run, control, controlText, terminal };
     };
-    // Batches keep the single Inngest dev server from starving admissions.
     const outcomes: Awaited<ReturnType<typeof raceOnce>>[] = [];
     for (let start = 0; start < CANCEL_RACE_ITERATIONS; start += 5) {
       outcomes.push(
@@ -324,7 +320,6 @@ test("fixed coding preset executes through real Inngest and the production worke
         assertEquals(implement.status, "completed");
         assertEquals(jobs[0].status, "completed");
         assertEquals(terminal.task_status, "completed");
-        // The cancel arrived after the winning result and was refused.
         assertEquals(control.status, 409, controlText);
         assert(
           controlText.includes("ALREADY_TERMINAL") ||
@@ -344,7 +339,6 @@ test("fixed coding preset executes through real Inngest and the production worke
       assertEquals(final, terminal, "terminal state is stable");
     }
 
-    // Deterministic orders prove both winners the concurrent loop may not hit.
     const cancelRun = (run: PresetRun, reason: string) =>
       postJson(
         world.clients.producer,
@@ -418,7 +412,6 @@ test("fixed coding preset executes through real Inngest and the production worke
     await stopPresetWorker(scriptedWorker);
     scriptedWorker = undefined;
 
-    // Production fault: no scripted harness, so implement fails honestly.
     faultWorker = await launchPresetWorker(stack, world, {
       cgroupRoot: lease.root,
     });

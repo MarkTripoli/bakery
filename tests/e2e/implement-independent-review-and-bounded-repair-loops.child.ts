@@ -101,8 +101,6 @@ test("a real worker runs the checks and the server records and decides the revie
     const { commits } = repository;
     progress("agents funded, profile observed, commits created");
 
-    // A placeholder auth source: the Codex adapter wraps the executor but
-    // this proof never runs a model action in the production worker.
     await Deno.mkdir(authSource, { mode: 0o700 });
     await Deno.writeTextFile(
       `${authSource}/auth.json`,
@@ -119,8 +117,6 @@ test("a real worker runs the checks and the server records and decides the revie
     const productionCapabilities = ["git", "shell", "browser"];
     production = await launchPresetWorker(stack, world, {
       cgroupRoot: lease.root,
-      // No model, web or reviewer: this process claims quality.check and
-      // task.brief only, so the substitute below cannot race it.
       capabilities: productionCapabilities,
       environment: {
         BAKERY_CODEX_HARNESS: "1",
@@ -145,8 +141,6 @@ test("a real worker runs the checks and the server records and decides the revie
       clients,
       substituteCapabilities,
     );
-    // The production worker registers itself a moment after it starts. Its
-    // host holds none of the capabilities of a model job.
     const productionName = production.name;
     const productionHost = await until(
       "production worker registered",
@@ -187,8 +181,6 @@ test("a real worker runs the checks and the server records and decides the revie
       progress(`scenario done: ${scenarios.at(-1)!.scenario}`);
     }
 
-    // Nothing is left behind: the operator repository lists only its own
-    // worktree, no attempt root remains and it is still clean on its tip.
     assertEquals(await listWorktrees(commits.repository), [
       commits.repository,
     ]);
