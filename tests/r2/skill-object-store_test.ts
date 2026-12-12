@@ -1,3 +1,5 @@
+import { test } from "node:test";
+import process from "node:process";
 import { PutObjectCommand } from "@aws-sdk/client-s3";
 import { S3SkillObjectStore } from "../../apps/server/src/modules/catalog/s3-store.ts";
 import { createSkillS3Client } from "../../apps/server/src/modules/catalog/storage-backend.ts";
@@ -21,8 +23,8 @@ import { skillObjectStoreContract } from "../helpers/skill-object-store-contract
  * live proof. The lane still blocks (exit 78) without BAKERY_LANE_AUTHORIZED
  * and a prerequisite manifest.
  */
-Deno.test("authorized live R2 obeys the immutable object contract", async () => {
-  const env = Deno.env.toObject();
+test("authorized live R2 obeys the immutable object contract", async () => {
+  const env = { ...process.env };
   const database = openPgDatabase(readTestDatabaseConfig(env).databaseUrl, 2);
   try {
     const settings = await readSkillStorageSettings(database);
