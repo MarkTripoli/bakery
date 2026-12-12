@@ -224,27 +224,43 @@ async function contrastOnPanel(page: Page, text: Locator) {
     getComputedStyle(element).color
   );
   const shot = (await text.screenshot()).toString("base64");
-  const surface = await page.evaluate(async (data) => {
+  const rowSurfaces = await page.evaluate(async ({ data, ink }) => {
     const blob = await (await fetch(`data:image/png;base64,${data}`)).blob();
     const bitmap = await createImageBitmap(blob);
     const canvas = new OffscreenCanvas(bitmap.width, bitmap.height);
     const context = canvas.getContext("2d");
-    if (context === null) return "rgb(0, 0, 0)";
+    if (context === null) return [];
     context.drawImage(bitmap, 0, 0);
     const pixels = context.getImageData(0, 0, bitmap.width, bitmap.height).data;
-    const counts = new Map<string, number>();
-    for (let index = 0; index < pixels.length; index += 4) {
-      const key = `${pixels[index]},${pixels[index + 1]},${pixels[index + 2]}`;
-      counts.set(key, (counts.get(key) ?? 0) + 1);
+    const inkChannels = (ink.match(/[\d.]+/g) ?? []).slice(0, 3).map(Number);
+    const surfaces: string[] = [];
+    for (let row = 0; row < bitmap.height; row += 1) {
+      const counts = new Map<string, number>();
+      for (let column = 0; column < bitmap.width; column += 1) {
+        const index = (row * bitmap.width + column) * 4;
+        const key = `${pixels[index]},${pixels[index + 1]},${
+          pixels[index + 2]
+        }`;
+        counts.set(key, (counts.get(key) ?? 0) + 1);
+      }
+      const [mode] = [...counts.entries()].sort((a, b) => b[1] - a[1])[0];
+      const channels = mode.split(",").map(Number);
+      const distance = Math.max(
+        ...channels.map((channel, at) => Math.abs(channel - inkChannels[at])),
+      );
+      if (distance > 24) surfaces.push(`rgb(${channels.join(", ")})`);
     }
-    const [mode] = [...counts.entries()].sort((a, b) => b[1] - a[1])[0];
-    return `rgb(${mode.split(",").join(", ")})`;
-  }, shot);
-  const [lighter, darker] = [luminance(color), luminance(surface)].sort((
-    a,
-    b,
-  ) => b - a);
-  return (lighter + 0.05) / (darker + 0.05);
+    return surfaces;
+  }, { data: shot, ink: color });
+  expect(rowSurfaces.length).toBeGreaterThan(0);
+  const ratios = rowSurfaces.map((surface) => {
+    const [lighter, darker] = [luminance(color), luminance(surface)].sort((
+      a,
+      b,
+    ) => b - a);
+    return (lighter + 0.05) / (darker + 0.05);
+  });
+  return Math.min(...ratios);
 }
 
 async function authoringFixture(
@@ -893,7 +909,7 @@ test.describe("Create with AI", () => {
   });
 
   for (const scheme of ["light", "dark"] as const) {
-    test(`hints keep the muted ink; on a dark phone they use the primary ink and clear 4.5:1, ${scheme}`, async ({ page }) => {
+    test(`hints use the muted ink in light and the primary ink in dark, at 4.5:1 behind every line, ${scheme}`, async ({ page }) => {
       await page.emulateMedia({ colorScheme: scheme });
       await authoringFixture(page);
       await page.goto(CREATE);
@@ -904,18 +920,44 @@ test.describe("Create with AI", () => {
           "Bakery stops when building this plugin costs this much.",
         ),
       ];
-      const phone = (page.viewportSize()?.width ?? 1440) < 744;
       const expected = await tokenColor(
         page,
-        phone && scheme === "dark" ? "--ink-primary" : "--ink-secondary",
+        scheme === "dark" ? "--ink-primary" : "--ink-secondary",
       );
       for (const hint of hints) {
         await expect(hint).toBeVisible();
         await expect(hint).toHaveCSS("color", expected);
-        if (scheme === "light" || phone) {
-          expect(await contrastOnPanel(page, hint)).toBeGreaterThanOrEqual(4.5);
-        }
+        expect(await contrastOnPanel(page, hint)).toBeGreaterThanOrEqual(4.5);
       }
+    });
+  }
+
+  for (const scheme of ["light", "dark"] as const) {
+    test(`the ready page hints clear 4.5:1 behind every line, ${scheme}`, async ({ page }) => {
+      await page.emulateMedia({ colorScheme: scheme });
+      const fixture = await authoringFixture(page, {
+        answer: () => {
+          fixture.installs = [install("disabled", VERSION_1)];
+          return Promise.resolve(run());
+        },
+      });
+      await page.goto(CREATE);
+      await fill(page, "Show my meetings", ["Run on a schedule"]);
+      await page.getByRole("button", { name: "Build plugin" }).click();
+      await expect(page.getByRole("heading", { name: "Meetings is ready." }))
+        .toBeVisible();
+      const expected = await tokenColor(
+        page,
+        scheme === "dark" ? "--ink-primary" : "--ink-secondary",
+      );
+      const removeHelp = page.getByTestId("authoring-remove").getByText(
+        /^Removing stops /,
+      );
+      await expect(removeHelp).toBeVisible();
+      await expect(removeHelp).toHaveCSS("color", expected);
+      expect(await contrastOnPanel(page, removeHelp)).toBeGreaterThanOrEqual(
+        4.5,
+      );
     });
   }
 
@@ -951,9 +993,9 @@ test.describe("Create with AI", () => {
     if ((page.viewportSize()?.width ?? 1440) >= 744) return;
     expect(await page.evaluate(() => matchMedia("(pointer: coarse)").matches))
       .toBe(true);
-    const heights = await page.getByTestId("authoring-capabilities").locator(
-      "label",
-    ).evaluateAll((labels) =>
+    const rows = page.getByTestId("authoring-capabilities").locator("label");
+    await expect(rows).toHaveCount(7);
+    const heights = await rows.evaluateAll((labels) =>
       labels.map((label) => label.getBoundingClientRect().height)
     );
     expect(heights.length).toBe(7);

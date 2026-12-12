@@ -3585,12 +3585,10 @@
   font: var(--type-auth-body);
   font-weight: var(--weight-medium);
 }
-@media (max-width: 743px) {
-  [data-theme="dark"]
-    .ui-settings-content[data-page="plugin-authoring"]
-    :is(.ui-field__hint, .ui-detail-row__label, .ui-text--hint, .ui-text--muted) {
-    color: var(--ink-primary);
-  }
+[data-theme="dark"]
+  .ui-settings-content[data-page="plugin-authoring"]
+  :is(.ui-field__hint, .ui-detail-row__label, .ui-text--hint, .ui-text--muted) {
+  color: var(--ink-primary);
 }
 @media (min-width: 744px) {
   .ui-settings-content[data-page="plugin-authoring"]
