@@ -1847,10 +1847,10 @@ a.bakery-application-rail__link:hover {
 }
 @container (max-width: 240px) {
   .ui-auth-entry__column > .ui-panel[data-state="padded"] {
-    padding-inline: var(--space-2);
+    padding-inline: var(--space-1);
   }
   .ui-auth-entry .ui-auth-entry__column .ui-heading--page {
-    font: var(--text-list);
+    font: var(--text-title);
   }
 }
 

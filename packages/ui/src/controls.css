@@ -451,6 +451,7 @@ input:not([type="hidden"], [type="radio"], [type="checkbox"]) {
   flex: 0 1 auto;
 }
 .ui-segmented-control--wrap .ui-segmented-control__item {
+  box-sizing: border-box;
   padding-block: var(--space-1-5);
   white-space: normal;
 }
