@@ -33,6 +33,7 @@ export function NewWorkflowDialog(
   const chosen = preset === undefined ? BLANK : picked;
   const empty = name.trim() === "";
   const { failure, made } = draft;
+  const retrying = made !== null && failure !== null;
   const nameFailed = failure === "nameTaken" || failure === "nameRejected";
   const presetTitle = preset === undefined
     ? ""
@@ -109,7 +110,7 @@ export function NewWorkflowDialog(
             disabled={draft.pending}
           >
             {translate(
-              made !== null
+              retrying
                 ? "library.copy.retry"
                 : preset === undefined
                 ? "library.workflow.new.submit.blank"
@@ -133,7 +134,7 @@ export function NewWorkflowDialog(
             label={translate("library.workflow.new.name")}
             htmlFor="new-workflow-name"
             width="short"
-            hint={made !== null ? translate("library.copy.locked") : undefined}
+            hint={retrying ? translate("library.copy.locked") : undefined}
             error={tried && empty
               ? translate("library.workflow.new.empty")
               : nameFailed

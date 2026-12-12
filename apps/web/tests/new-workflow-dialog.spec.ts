@@ -32,6 +32,31 @@ test.describe("new workflow dialog", () => {
   const name = (page: Page) =>
     dialog(page).getByRole("textbox", { name: "Name" });
 
+  test("while the steps are saved the dialog does not flash a retry state", async ({ page }) => {
+    let letStepsThrough: () => void = () => {};
+    const stepsHeld = new Promise<void>((resolve) => {
+      letStepsThrough = resolve;
+    });
+    await open(page);
+    await page.route(/\/v1\/workflows\/[^/]+\/versions$/, async (route) => {
+      if (route.request().method() === "POST") await stepsHeld;
+      await route.fallback();
+    });
+    await name(page).fill("Release notes");
+    const submit = dialog(page).getByRole("button", {
+      name: "Create blank workflow",
+    });
+    await submit.click();
+    await expect(submit).toBeDisabled();
+    await expect(dialog(page)).not.toContainText(
+      "The copy already has this name.",
+    );
+    await expect(dialog(page).getByRole("button", { name: "Try again" }))
+      .toHaveCount(0);
+    letStepsThrough();
+    await expect(page).toHaveURL(/\/library\/workflows\/[0-9a-f-]{36}$/);
+  });
+
   test("a blank workflow is offered first, selected, and creates a draft that compiles", async ({ page }) => {
     const seen = await open(page);
     const cards = dialog(page).getByRole("radio");
