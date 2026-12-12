@@ -11,6 +11,7 @@ import { dirname } from "node:path";
 import process from "node:process";
 import { allowRunFlags } from "./ci/lane-allow-run.ts";
 import { resolveOnPath } from "./node-test/spawn-allow.mjs";
+import { installedDenoCacheDirectory } from "./ci/deno-cache-directory.ts";
 import {
   ISOLATED_HOME_LANES,
   isolatedLaneEnvironment,
@@ -215,12 +216,7 @@ if (ISOLATED_HOME_LANES.includes(lane)) {
   const pinned = pinnedCaches({
     environment: operator,
     denoInfoDir: askDeno
-      ? JSON.parse(
-        spawnSync(denoBinary(), ["info", "--json"], {
-          encoding: "utf8",
-          stdio: ["ignore", "pipe", "ignore"],
-        }).stdout,
-      ).denoDir
+      ? installedDenoCacheDirectory(process.env.PATH ?? "")
       : undefined,
   });
   isolatedEnv = isolatedLaneEnvironment({

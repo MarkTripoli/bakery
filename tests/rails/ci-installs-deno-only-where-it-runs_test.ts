@@ -15,9 +15,6 @@ test("only the CI jobs that still start Deno install it", async () => {
     )
     .map(([name]) => name);
   assertEquals(installing.sort(), [
-    "contract",
-    "contract_shard_b",
-    "contract_shard_c",
     "e2e",
     "integration",
     "load",
@@ -26,8 +23,5 @@ test("only the CI jobs that still start Deno install it", async () => {
     "recovery",
     "security",
     "typecheck",
-    "ui_quality",
-    "unit",
-    "unit_shard_b",
   ]);
 });
