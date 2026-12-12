@@ -897,7 +897,7 @@ for (
       await page.getByRole("button", { name: "Review update of Notes" })
         .click();
       await page.getByRole("dialog").getByRole("button", {
-        name: "Update and allow 1",
+        name: "Update to 1.1.0 and allow 1 new permission",
       }).click();
       await page.getByRole("dialog").getByRole("button", { name: "Not now" })
         .click();
@@ -966,7 +966,9 @@ for (
         windowOnly: true,
       });
       await still(page, "plugin-update-approve");
-      await dialog.getByRole("button", { name: "Update and allow 1" }).click();
+      await dialog.getByRole("button", {
+        name: "Update to 1.1.0 and allow 1 new permission",
+      }).click();
       await expect(page.getByRole("dialog")).toHaveCount(0);
       expect(state.writes).toHaveLength(1);
       expect(state.writes[0].method).toBe("PATCH");
@@ -985,7 +987,9 @@ for (
       await page.getByRole("button", { name: "Review update of Notes" })
         .click();
       const dialog = page.getByRole("dialog");
-      await dialog.getByRole("button", { name: "Update and allow 1" }).click();
+      await dialog.getByRole("button", {
+        name: "Update to 1.1.0 and allow 1 new permission",
+      }).click();
       await expect(dialog.getByText("The update to 1.1.0 did not start."))
         .toBeVisible();
       await expect(
@@ -1274,7 +1278,9 @@ for (
         "Run on a schedule",
       ]);
       await expect(
-        dialog.getByRole("button", { name: "Go back, restore and allow 1" }),
+        dialog.getByRole("button", {
+          name: "Go back to 1.1.0, restore its data and allow 1 new permission",
+        }),
       ).toHaveAttribute("data-variant", "destructive");
       // Three blocks at the Update dialog's gap: the sentences, the permission
       // and its label together, then the caption.
@@ -1301,7 +1307,9 @@ for (
       });
       await still(page, "plugin-restore");
       // The version it goes back to asks for a permission the installed one lacks: the button says so.
-      await dialog.getByRole("button", { name: "Go back, restore and allow 1" })
+      await dialog.getByRole("button", {
+        name: "Go back to 1.1.0, restore its data and allow 1 new permission",
+      })
         .click();
       expect(state.writes[0].body).toMatchObject({
         versionId: NOTES_V2,
@@ -1348,7 +1356,7 @@ for (
         addedCapabilities: ["jobs.schedule"],
       };
       const confirm = dialog.getByRole("button", {
-        name: "Go back, restore and allow 1",
+        name: "Go back to 1.1.0, restore its data and allow 1 new permission",
       });
       await confirm.click();
       await expect(dialog).toBeVisible();
@@ -1415,7 +1423,9 @@ for (
       await page.getByRole("button", { name: "Review update of Notes" })
         .click();
       const update = page.getByRole("dialog");
-      await update.getByRole("button", { name: "Update and allow 3" }).click();
+      await update.getByRole("button", {
+        name: "Update to 1.1.0 and allow 3 new permissions",
+      }).click();
       await expect(update).toContainText(
         "The installed version is still running and nothing was lost. Bakery checked 1.1.0 before switching and it did not pass.",
       );
@@ -1495,7 +1505,9 @@ for (
         reason: "plugin_capabilities_not_approved",
         addedCapabilities: ["jobs.schedule", "state.write"],
       };
-      await dialog.getByRole("button", { name: "Update and allow 1" }).click();
+      await dialog.getByRole("button", {
+        name: "Update to 1.1.0 and allow 1 new permission",
+      }).click();
       await expect(dialog).toBeVisible();
       await expect(dialog.getByRole("alert")).toHaveCount(1);
       await expect(dialog.getByRole("alert")).toHaveText(
@@ -1550,7 +1562,9 @@ for (
       await expect(dialog.getByText("It will no longer: Run on a schedule."))
         .toBeVisible();
       // 1.0.0 can do something 1.1.0 cannot, so the button says it allows it.
-      await dialog.getByRole("button", { name: "Go back and allow 1" }).click();
+      await dialog.getByRole("button", {
+        name: "Go back to 1.0.0 and allow 1 new permission",
+      }).click();
       expect(state.writes[0].body).toEqual({
         versionId: NOTES_V1,
         approveCapabilities: ["state.write"],

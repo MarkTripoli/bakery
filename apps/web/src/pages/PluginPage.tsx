@@ -680,7 +680,9 @@ export function PluginPage({ installId }: { readonly installId: string }) {
                       </UI.DetailRow>
                     </UI.DescriptionList>
                     <UI.Text variant="hint">
-                      {translate("settings.plugins.about.checked")}{" "}
+                      {translate("settings.plugins.about.checked")}
+                    </UI.Text>
+                    <UI.Text variant="hint">
                       <UI.Link
                         href="#where-it-came-from"
                         variant="sentence"
