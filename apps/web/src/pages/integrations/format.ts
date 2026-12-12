@@ -11,6 +11,8 @@ export function connectionTimeFormatter(
     }).format(new Date(iso));
 }
 
+export const INTEGRATIONS_PATH = "/settings/organization/integrations";
+
 /** The path of one connection's own page. */
 export function connectionPath(connectionId: string): string {
   return `/settings/organization/integrations/${connectionId}`;

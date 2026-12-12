@@ -7,6 +7,12 @@ import {
 import { laneBudgetMs } from "./helpers/lane-budget.ts";
 import { still } from "./helpers/stills.ts";
 
+test.beforeEach(async ({ page, isMobile }) => {
+  if (process.env.BAKERY_EVIDENCE_DIR && !isMobile) {
+    await page.setViewportSize({ width: 1440, height: 900 });
+  }
+});
+
 /**
  * Mocked proof of the organization Integrations pages: the list that every
  * GitHub connection callback returns to, and one connection's own page. The
@@ -1018,8 +1024,9 @@ test("a failed first read of the repositories, retried from the keyboard, puts f
   await retry.focus();
   await page.keyboard.press("Enter");
   await expect(page.getByLabel("acme-org/repo-1")).toBeVisible();
-  await expect(page.locator('[data-paged-heading="repositories"]'))
-    .toBeFocused();
+  await expect(
+    page.locator('[data-paged-heading="repositories"]').getByRole("heading"),
+  ).toBeFocused();
 });
 
 test("both pages have no accessibility violations", async ({ page }) => {
@@ -1220,6 +1227,119 @@ for (const scenario of STILL_SCENARIOS) {
     }
   }
 }
+
+test("evidence: the connection page in each state", async ({ page }) => {
+  test.skip(
+    !process.env.BAKERY_EVIDENCE_DIR,
+    "only captures stills when asked to",
+  );
+  test.setTimeout(240_000);
+  const hang = () => new Promise<void>(() => undefined);
+  const connectionRead = `**/v1/integration-connections/${ID(1)}`;
+  const resourceRead = `**/v1/integration-connections/${ID(1)}/resources**`;
+  const open = async (world: World, path = pageFor(ID(1))) => {
+    await fixture(page, world);
+    await page.goto(path);
+  };
+  const settled = async () => {
+    await expect(page.getByTestId("connection-page")).toBeVisible();
+    await expect(page.getByRole("status", { name: "Loading repositories." }))
+      .toHaveCount(0);
+  };
+
+  await fixture(page, newWorld({ connections: [connection(1, "enabled")] }));
+  await page.route(connectionRead, hang);
+  await page.goto(pageFor(ID(1)));
+  await expect(page.getByRole("status", { name: "Loading connections." }))
+    .toBeVisible();
+  await still(page, "connection-loading");
+  await page.unroute(connectionRead, hang);
+
+  await fixture(page, newWorld());
+  await page.goto(pageFor(ID(1)));
+  await expect(page.getByTestId("connection-not-found")).toBeVisible();
+  await still(page, "connection-not-found");
+
+  await fixture(page, newWorld({ connections: [connection(1, "enabled")] }));
+  await page.route(
+    connectionRead,
+    (route) => route.fulfill(problem(500, "INTERNAL_ERROR")),
+  );
+  await page.goto(pageFor(ID(1)));
+  await expect(page.getByTestId("connection-load-error")).toBeVisible();
+  await still(page, "connection-error");
+
+  for (
+    const [name, status, selected] of [
+      ["working", "enabled", 1],
+      ["finish-setup", "pending", 0],
+      ["needs-attention", "degraded", 1],
+      ["turned-off", "disabled", 1],
+      ["removed", "revoked", 1],
+    ] as const
+  ) {
+    await open(newWorld({
+      connections: [connection(1, status)],
+      resources: manyRepositories(3, selected),
+    }));
+    await settled();
+    await expect(page.getByLabel("acme-org/repo-1")).toBeVisible();
+    await still(page, `connection-${name}`);
+  }
+
+  await open(newWorld({
+    connections: [connection(1, "enabled")],
+    resources: manyRepositories(3),
+    role: "developer",
+  }));
+  await settled();
+  await still(page, "connection-read-only");
+
+  await fixture(
+    page,
+    newWorld({ connections: [connection(1, "enabled")] }),
+  );
+  await page.route(resourceRead, hang);
+  await page.goto(pageFor(ID(1)));
+  await expect(page.getByRole("status", { name: "Loading repositories." }))
+    .toBeVisible();
+  await still(page, "connection-repositories-loading");
+  await page.unroute(resourceRead, hang);
+
+  await open(newWorld({ connections: [connection(1, "enabled")] }));
+  await settled();
+  await expect(page.getByText("No repositories to choose yet")).toBeVisible();
+  await still(page, "connection-repositories-empty");
+
+  await open(newWorld({
+    connections: [connection(1, "enabled")],
+    resources: manyRepositories(3),
+    failFirstRead: true,
+  }));
+  await expect(page.getByText("Repositories could not be loaded."))
+    .toBeVisible();
+  await still(page, "connection-repositories-error");
+
+  await open(newWorld({
+    connections: [connection(1, "enabled")],
+    resources: manyRepositories(12),
+    pageSize: 11,
+  }));
+  await settled();
+  await page.getByLabel("acme-org/repo-2").check();
+  await expect(page.getByRole("button", { name: "Save selection" }))
+    .toBeVisible();
+  await still(page, "connection-repositories-changed");
+
+  await open(newWorld({
+    connections: [connection(1, "enabled")],
+    resources: manyRepositories(3),
+  }));
+  await settled();
+  await page.getByRole("button", { name: "Turn off", exact: true }).click();
+  await expect(page.getByRole("alertdialog")).toBeVisible();
+  await still(page, "connection-turn-off");
+});
 
 test("a workspace another organization holds gets its own plain message", async ({ page }) => {
   await fixture(page, newWorld());

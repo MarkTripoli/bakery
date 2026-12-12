@@ -4,8 +4,14 @@ import type { MessageKey } from "@bakery/i18n";
 import { useShellViewport } from "../../app/responsive.ts";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
 import { NoAccess } from "../../app/no-access.tsx";
+import { LoadingRows } from "../../shell/loading-rows.tsx";
 import { LoadFailed, LoadingArea } from "../../shell/offline-read.tsx";
-import { ShellSlot } from "../../shell/shell-slots.tsx";
+import {
+  BackToConnections,
+  BackToConnectionsButton,
+  ConnectionHeaderLine,
+  ConnectionPanel,
+} from "./ConnectionPanels.tsx";
 import {
   type ConnectionStatus,
   filterRepositories,
@@ -158,11 +164,8 @@ export function ConnectionView(props: ConnectionViewProps) {
   const { state } = props;
   const guided = hasSetupPages(props.provider);
   const title = connectionTitle(props, translate);
-  // The page's one secondary action: in the shell's action slot on desktop,
-  // under the title on a phone.
-  // The server checks only a connection that is on, so Check now is shown only
-  // then: not while setup is unfinished, not turned off, not removed.
-  const checkNow = state === "ready" && hasHealthCheck(props.provider) &&
+  const ready = state === "ready";
+  const checkNow = ready && hasHealthCheck(props.provider) &&
       props.canManage && props.status !== "pending" &&
       props.status !== "disabled" &&
       props.status !== "revoked"
@@ -177,71 +180,87 @@ export function ConnectionView(props: ConnectionViewProps) {
         {translate("settings.connections.action.checkNow")}
       </UI.Button>
     )
-    : null;
+    : undefined;
+  const purpose = guided
+    ? translate("settings.connections.page.purpose")
+    : hasHealthCheck(props.provider)
+    ? translate("integrations.slack.page.purpose")
+    : undefined;
+  const badge = healthBadge(props.provider, props.health);
   return (
-    <UI.SettingsContent data-testid="connection-page">
-      {checkNow && !phone
-        ? <ShellSlot name="actions">{checkNow}</ShellSlot>
-        : null}
+    <UI.SettingsContent
+      back={phone ? <BackToConnections /> : undefined}
+      data-testid="connection-page"
+    >
       <UI.PageHeader
-        actions={phone ? checkNow : undefined}
+        actions={checkNow}
+        description={ready && !props.canManage
+          ? translate("settings.connections.readOnly")
+          : undefined}
         flush
-        subtitle={state !== "ready"
-          ? undefined
-          : guided
-          ? translate("settings.connections.page.purpose")
-          : hasHealthCheck(props.provider)
-          ? translate("integrations.slack.page.purpose")
-          : undefined}
-        summary={state === "ready"
+        heroActions
+        subtitle={ready
           ? (
-            <UI.Badge tone={healthBadge(props.provider, props.health).tone}>
-              {translate(healthBadge(props.provider, props.health).key)}
-            </UI.Badge>
+            <ConnectionHeaderLine
+              badge={
+                <UI.Badge tone={badge.tone}>{translate(badge.key)}</UI.Badge>
+              }
+            >
+              {purpose}
+            </ConnectionHeaderLine>
           )
+          : state === "loading"
+          ? <UI.Skeleton shape="text" />
           : undefined}
-        title={state === "ready"
-          ? title
-          : translate("settings.connections.title")}
+        title={ready ? title : translate("settings.connections.title")}
         variant="list"
       />
       {state === "loading"
         ? (
           <LoadingArea page>
-            <UI.Stack
-              aria-label={translate("settings.connections.loading")}
-              gap="compact"
-              role="status"
-            >
-              <UI.Skeleton shape="row" />
-              <UI.Skeleton shape="row" />
-            </UI.Stack>
+            <UI.Panel>
+              <LoadingRows
+                label={translate("settings.connections.loading")}
+                rows={3}
+              />
+            </UI.Panel>
           </LoadingArea>
         )
         : state === "forbidden"
-        ? <NoAccess page={translate("settings.connections.title")} />
+        ? (
+          <UI.Panel>
+            <NoAccess page={translate("settings.connections.title")} />
+          </UI.Panel>
+        )
         : state === "notFound"
         ? (
-          <UI.EmptyState
-            description={translate("settings.connections.page.notFound.body")}
-            title={translate("settings.connections.page.notFound.title")}
-          />
+          <UI.Panel data-testid="connection-not-found">
+            <UI.EmptyState
+              action={<BackToConnectionsButton />}
+              description={translate("settings.connections.page.notFound.body")}
+              layout="centered"
+              title={translate("settings.connections.page.notFound.title")}
+              titleStyle="heading"
+            />
+          </UI.Panel>
         )
         : state === "error"
         ? (
-          <LoadFailed
-            action={
-              <UI.Button
-                onClick={props.onReload}
-                type="button"
-                variant="secondary"
-              >
-                {translate("settings.connections.retry")}
-              </UI.Button>
-            }
-            description={translate("settings.connections.loadError")}
-            title={translate("settings.connections.title")}
-          />
+          <UI.Panel data-testid="connection-load-error">
+            <LoadFailed
+              action={
+                <UI.Button
+                  onClick={props.onReload}
+                  type="button"
+                  variant="secondary"
+                >
+                  {translate("settings.connections.retry")}
+                </UI.Button>
+              }
+              layout="centered"
+              title={translate("settings.connections.loadError")}
+            />
+          </UI.Panel>
         )
         : guided
         ? <ReadyContent {...props} />
@@ -293,7 +312,7 @@ function OtherProviderContent(props: ConnectionViewProps) {
           props.connectStatus === "failed" ||
           props.connectStatus === "unregistered"
         ? (
-          <UI.InlineNotice
+          <UI.AlertBanner
             tone={props.connectStatus === "redirecting"
               ? "information"
               : "error"}
@@ -301,7 +320,7 @@ function OtherProviderContent(props: ConnectionViewProps) {
             {translate(
               `integrations.${props.provider}.${props.connectStatus}` as MessageKey,
             )}
-          </UI.InlineNotice>
+          </UI.AlertBanner>
         )
         : null}
       {banner !== undefined && tone !== null
@@ -341,7 +360,7 @@ function OtherProviderContent(props: ConnectionViewProps) {
         : null}
       {unanswered
         ? (
-          <UI.InlineNotice
+          <UI.AlertBanner
             action={
               <UI.Button
                 onClick={props.onCheck}
@@ -354,26 +373,27 @@ function OtherProviderContent(props: ConnectionViewProps) {
             tone="warning"
           >
             {translate("integrations.slack.check.noAnswer")}
-          </UI.InlineNotice>
+          </UI.AlertBanner>
         )
         : null}
       {props.ownLinkNotice}
       {switchNotice
         ? (
-          <UI.InlineNotice tone="error">
+          <UI.AlertBanner tone="error">
             {props.switchStatus === "noSelection"
               ? translate("settings.connections.other.noResource", { provider })
               : translate(switchNotice)}
-          </UI.InlineNotice>
+          </UI.AlertBanner>
         )
         : null}
-      <UI.Stack data-testid="permissions" gap="compact">
-        <UI.Heading level="section">
-          {translate("settings.connections.other.can", { provider })}
-          <UI.HelpTip label={translate("settings.connections.can.helpLabel")}>
-            {translate("settings.connections.can.help")}
-          </UI.HelpTip>
-        </UI.Heading>
+      <ConnectionPanel
+        help={{
+          label: translate("settings.connections.can.helpLabel"),
+          text: translate("settings.connections.can.help"),
+        }}
+        testId="permissions"
+        title={translate("settings.connections.other.can", { provider })}
+      >
         {checkable
           ? (
             <SlackAbilities
@@ -405,7 +425,7 @@ function OtherProviderContent(props: ConnectionViewProps) {
               ))}
             </UI.Stack>
           )}
-      </UI.Stack>
+      </ConnectionPanel>
       <DetailsSection {...props} />
     </>
   );
@@ -447,12 +467,10 @@ function ReadyContent(props: ConnectionViewProps) {
   const connecting = props.connectStatus === "starting" ||
     props.connectStatus === "redirecting" || props.continuing;
   const bannerTone = BANNER_TONE[health.kind];
-  // While setup is unfinished the banner says what the open step is.
   const bannerKey = health.kind === "finishSetup" &&
       props.steps?.[1]?.status === "done"
     ? "finishSetupTurnOn"
     : health.kind;
-  // The one button a problem banner carries; Finish setup is the steps below.
   const fixLabel = health.action === "reconnect" ||
       health.action === "turnOn" || health.action === "connectAgain"
     ? translate(`settings.connections.action.${health.action}` as MessageKey)
@@ -478,20 +496,20 @@ function ReadyContent(props: ConnectionViewProps) {
         : null}
       {props.connectStatus === "unregistered"
         ? (
-          <UI.InlineNotice tone="warning">
+          <UI.AlertBanner tone="warning">
             {translate("settings.connections.connect.unregistered")}
-          </UI.InlineNotice>
+          </UI.AlertBanner>
         )
         : props.connectStatus === "storageUnavailable" ||
             props.connectStatus === "failed"
         ? (
-          <UI.InlineNotice tone="error">
+          <UI.AlertBanner tone="error">
             {translate(
               props.connectStatus === "failed"
                 ? "settings.connections.connect.failed"
                 : "settings.connections.connect.storageUnavailable",
             )}
-          </UI.InlineNotice>
+          </UI.AlertBanner>
         )
         : null}
       {bannerTone !== null
@@ -528,7 +546,7 @@ function ReadyContent(props: ConnectionViewProps) {
         : null}
       {checkNotice
         ? (
-          <UI.InlineNotice
+          <UI.AlertBanner
             action={
               <UI.Button
                 onClick={props.onCheck}
@@ -541,21 +559,21 @@ function ReadyContent(props: ConnectionViewProps) {
             tone="warning"
           >
             {translate(checkNotice)}
-          </UI.InlineNotice>
+          </UI.AlertBanner>
         )
         : null}
       {props.checkFaulted && props.checkStatus === "idle"
         ? (
-          <UI.InlineNotice tone="warning">
+          <UI.AlertBanner tone="warning">
             {translate("settings.connections.check.faulted")}
-          </UI.InlineNotice>
+          </UI.AlertBanner>
         )
         : null}
       {switchNotice
         ? (
-          <UI.InlineNotice tone="error">
+          <UI.AlertBanner tone="error">
             {translate(switchNotice)}
-          </UI.InlineNotice>
+          </UI.AlertBanner>
         )
         : null}
       {props.steps ? <Steps {...props} steps={props.steps} /> : null}
@@ -591,26 +609,31 @@ function Steps(props: ConnectionViewProps & { steps: readonly SetupStep[] }) {
       )
       : undefined;
   return (
-    <UI.StepList label={translate("settings.connections.step.label")}>
-      {props.steps.map((step) => (
-        <UI.StepItem
-          action={turnOnAction(step)}
-          key={step.id}
-          status={STEP_MARK[step.status]}
-          statusLabel={label(step.status)}
-          summary={step.id === "turnOn" && step.status === "upcoming"
-            ? translate("settings.connections.step.turnOn.blocked")
-            : translate(
-              `settings.connections.step.${step.id}.${
-                step.status === "done" ? "done" : "help"
-              }` as MessageKey,
+    <ConnectionPanel
+      testId="connection-steps"
+      title={translate("settings.connections.step.panelTitle")}
+    >
+      <UI.StepList label={translate("settings.connections.step.label")}>
+        {props.steps.map((step) => (
+          <UI.StepItem
+            action={turnOnAction(step)}
+            key={step.id}
+            status={STEP_MARK[step.status]}
+            statusLabel={label(step.status)}
+            summary={step.id === "turnOn" && step.status === "upcoming"
+              ? translate("settings.connections.step.turnOn.blocked")
+              : translate(
+                `settings.connections.step.${step.id}.${
+                  step.status === "done" ? "done" : "help"
+                }` as MessageKey,
+              )}
+            title={translate(
+              `settings.connections.step.${step.id}.title` as MessageKey,
             )}
-          title={translate(
-            `settings.connections.step.${step.id}.title` as MessageKey,
-          )}
-        />
-      ))}
-    </UI.StepList>
+          />
+        ))}
+      </UI.StepList>
+    </ConnectionPanel>
   );
 }
 
@@ -618,7 +641,6 @@ function RepositoriesSection(
   { repositories, canManage, removed }: {
     readonly repositories: RepositoriesProps;
     readonly canManage: boolean;
-    /** Bakery has no access, so nothing here can change until it is connected again. */
     readonly removed: boolean;
   },
 ) {
@@ -628,13 +650,35 @@ function RepositoriesSection(
   const searchable = items.length > SEARCH_AFTER;
   const shown = searchable ? filterRepositories(items, search) : items;
   const notice = SELECTION_NOTICE[repositories.status];
+  const nothingToChoose = repositories.state === "ready" && items.length === 0;
+  const addOnProvider = canManage && !removed && repositories.onAddOnProvider
+    ? (
+      <UI.Stack gap="tight">
+        <div>
+          <UI.Button
+            data-testid="add-repositories-on-provider"
+            onClick={repositories.onAddOnProvider}
+            type="button"
+            variant="secondary"
+          >
+            {translate("settings.connections.repositories.addOnProvider")}
+          </UI.Button>
+        </div>
+        <UI.Text variant="muted">
+          {translate("settings.connections.repositories.addOnProviderHint")}
+        </UI.Text>
+      </UI.Stack>
+    )
+    : null;
   return (
-    <UI.Stack data-testid="repositories" gap="compact">
-      <UI.Heading data-paged-heading="repositories" level="section">
-        {translate("settings.connections.repositories.heading", {
+    <UI.Panel data-testid="repositories">
+      <UI.PanelHead
+        data-paged-heading="repositories"
+        headingProps={{ tabIndex: -1 }}
+        title={translate("settings.connections.repositories.heading", {
           count: items.filter((item) => item.ticked).length,
         })}
-      </UI.Heading>
+      />
       <UI.Text variant="muted">
         {translate("settings.connections.repositories.intro")}
       </UI.Text>
@@ -648,9 +692,10 @@ function RepositoriesSection(
       {repositories.state === "loading"
         ? (
           <LoadingArea>
-            <UI.Text aria-busy="true" role="status">
-              {translate("settings.connections.repositories.loading")}
-            </UI.Text>
+            <LoadingRows
+              label={translate("settings.connections.repositories.loading")}
+              rows={3}
+            />
           </LoadingArea>
         )
         : repositories.state === "error"
@@ -671,15 +716,19 @@ function RepositoriesSection(
             {translate("settings.connections.repositories.loadError")}
           </UI.InlineNotice>
         )
-        : items.length === 0
+        : nothingToChoose
         ? (
-          <UI.Text>
-            {translate(
+          <UI.EmptyState
+            action={addOnProvider ?? undefined}
+            description={translate(
               repositories.onAddOnProvider
                 ? "settings.connections.repositories.emptyAdd"
                 : "settings.connections.repositories.empty",
             )}
-          </UI.Text>
+            layout="centered"
+            title={translate("settings.connections.repositories.emptyTitle")}
+            titleStyle="heading"
+          />
         )
         : (
           <>
@@ -751,48 +800,35 @@ function RepositoriesSection(
       {notice
         ? <UI.InlineNotice tone="warning">{translate(notice)}</UI.InlineNotice>
         : null}
-      {canManage && !removed && repositories.onAddOnProvider
+      {nothingToChoose ? null : addOnProvider}
+      {canManage && !removed && repositories.changed
         ? (
-          <UI.Stack gap="tight">
-            <div>
+          <>
+            <UI.Text variant="hint">
+              {translate("settings.connections.repositories.saveHint")}
+            </UI.Text>
+            <UI.Inline gap="compact">
               <UI.Button
-                data-testid="add-repositories-on-provider"
-                onClick={repositories.onAddOnProvider}
+                disabled={repositories.saving}
+                loading={repositories.saving}
+                onClick={repositories.onSave}
+                type="button"
+              >
+                {translate("settings.connections.action.saveSelection")}
+              </UI.Button>
+              <UI.Button
+                disabled={repositories.saving}
+                onClick={repositories.onDiscard}
                 type="button"
                 variant="secondary"
               >
-                {translate("settings.connections.repositories.addOnProvider")}
+                {translate("settings.connections.action.discard")}
               </UI.Button>
-            </div>
-            <UI.Text variant="muted">
-              {translate("settings.connections.repositories.addOnProviderHint")}
-            </UI.Text>
-          </UI.Stack>
+            </UI.Inline>
+          </>
         )
         : null}
-      {canManage && !removed && repositories.changed
-        ? (
-          <UI.Inline gap="compact">
-            <UI.Button
-              disabled={repositories.saving}
-              loading={repositories.saving}
-              onClick={repositories.onSave}
-              type="button"
-            >
-              {translate("settings.connections.action.saveSelection")}
-            </UI.Button>
-            <UI.Button
-              disabled={repositories.saving}
-              onClick={repositories.onDiscard}
-              type="button"
-              variant="quiet"
-            >
-              {translate("settings.connections.action.discard")}
-            </UI.Button>
-          </UI.Inline>
-        )
-        : null}
-    </UI.Stack>
+    </UI.Panel>
   );
 }
 
@@ -802,13 +838,14 @@ function PermissionsSection(
   const { translate } = useI18n();
   const [names, setNames] = useState(false);
   return (
-    <UI.Stack data-testid="permissions" gap="compact">
-      <UI.Heading level="section">
-        {translate("settings.connections.can.heading")}
-        <UI.HelpTip label={translate("settings.connections.can.helpLabel")}>
-          {translate("settings.connections.can.help")}
-        </UI.HelpTip>
-      </UI.Heading>
+    <ConnectionPanel
+      help={{
+        label: translate("settings.connections.can.helpLabel"),
+        text: translate("settings.connections.can.help"),
+      }}
+      testId="permissions"
+      title={translate("settings.connections.can.heading")}
+    >
       {permissions.length === 0
         ? (
           <UI.Text variant="muted">
@@ -833,21 +870,23 @@ function PermissionsSection(
         )}
       {permissions.some((permission) => permission.known)
         ? (
-          <UI.Button
-            aria-expanded={names}
-            onClick={() => setNames(!names)}
-            type="button"
-            variant="text"
-          >
-            {translate(
-              names
-                ? "settings.connections.permission.hide"
-                : "settings.connections.permission.show",
-            )}
-          </UI.Button>
+          <div>
+            <UI.Button
+              aria-expanded={names}
+              onClick={() => setNames(!names)}
+              type="button"
+              variant="text"
+            >
+              {translate(
+                names
+                  ? "settings.connections.permission.hide"
+                  : "settings.connections.permission.show",
+              )}
+            </UI.Button>
+          </div>
         )
         : null}
-    </UI.Stack>
+    </ConnectionPanel>
   );
 }
 
@@ -864,38 +903,43 @@ function DetailsSection(props: ConnectionViewProps) {
   const name = connectionTitle(props, translate);
   const [removing, setRemoving] = useState(false);
   return (
-    <UI.Stack data-testid="connection-details" gap="compact">
-      <UI.Heading level="section">
-        {translate("settings.connections.details.heading")}
-      </UI.Heading>
-      <UI.DescriptionList>
-        {own
-          ? (
-            <UI.DescriptionItem
-              description={props.account}
-              title={translate("integrations.slack.details.workspace")}
-            />
-          )
-          : null}
-        <UI.DescriptionItem
-          description={props.formatTime(props.createdAt)}
-          title={translate("settings.connections.details.connected")}
-        />
-        {hasHealthCheck(props.provider)
-          ? (
-            <UI.DescriptionItem
-              description={props.lastCheckedAt === null
-                ? translate("settings.connections.row.notChecked")
-                : props.formatTime(props.lastCheckedAt)}
-              title={translate("settings.connections.lastChecked")}
-            />
-          )
-          : null}
-      </UI.DescriptionList>
+    <>
+      <ConnectionPanel
+        testId="connection-details"
+        title={translate("settings.connections.details.heading")}
+      >
+        <UI.DescriptionList>
+          {own
+            ? (
+              <UI.DescriptionItem
+                description={props.account}
+                title={translate("integrations.slack.details.workspace")}
+              />
+            )
+            : null}
+          <UI.DescriptionItem
+            description={props.formatTime(props.createdAt)}
+            title={translate("settings.connections.details.connected")}
+          />
+          {hasHealthCheck(props.provider)
+            ? (
+              <UI.DescriptionItem
+                description={props.lastCheckedAt === null
+                  ? translate("settings.connections.row.notChecked")
+                  : props.formatTime(props.lastCheckedAt)}
+                title={translate("settings.connections.lastChecked")}
+              />
+            )
+            : null}
+        </UI.DescriptionList>
+      </ConnectionPanel>
       {canTurnOff
         ? (
-          <>
-            <UI.Text variant="muted">
+          <ConnectionPanel
+            testId="connection-turn-off"
+            title={translate("settings.connections.turnOff.panelTitle")}
+          >
+            <UI.Text variant="hint">
               {guided
                 ? translate("settings.connections.turnOff.explain")
                 : own
@@ -941,7 +985,7 @@ function DetailsSection(props: ConnectionViewProps) {
               onOpenChange={setConfirming}
               open={confirming}
               title={translate("settings.connections.turnOff.title", {
-                name: connectionTitle(props, translate),
+                name,
               })}
             >
               <UI.Text>
@@ -952,12 +996,18 @@ function DetailsSection(props: ConnectionViewProps) {
                 )}
               </UI.Text>
             </UI.AlertDialog>
-          </>
+          </ConnectionPanel>
         )
         : null}
       {removable
         ? (
-          <>
+          <ConnectionPanel
+            testId="connection-remove"
+            title={translate("integrations.slack.remove.panelTitle")}
+          >
+            <UI.Text variant="hint">
+              {translate("integrations.slack.remove.help")}
+            </UI.Text>
             {props.removeStatus === "failed"
               ? (
                 <UI.InlineNotice role="alert" tone="error">
@@ -971,7 +1021,7 @@ function DetailsSection(props: ConnectionViewProps) {
                 loading={props.removeStatus === "removing"}
                 onClick={() => setRemoving(true)}
                 type="button"
-                variant="destructive-outline"
+                variant="destructive"
               >
                 {translate("integrations.slack.remove.action")}
               </UI.Button>
@@ -1008,9 +1058,9 @@ function DetailsSection(props: ConnectionViewProps) {
                 })}
               </UI.Text>
             </UI.AlertDialog>
-          </>
+          </ConnectionPanel>
         )
         : null}
-    </UI.Stack>
+    </>
   );
 }
