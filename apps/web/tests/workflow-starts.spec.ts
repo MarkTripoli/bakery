@@ -619,3 +619,56 @@ test.describe("workflow editor: a published workflow", () => {
     await still(page, "starts-workflow-page");
   });
 });
+
+const THREE_STARTS = [1, 2, 3].map((number) => ({
+  ...SCHEDULE,
+  id: `nightly-${number}`,
+  inputs: { repositoryId: API.id },
+}));
+const SIZES = [
+  { width: 1280, height: 720 },
+  { width: 1024, height: 768 },
+  { width: 390, height: 844 },
+];
+
+test.describe("workflow editor: the start panel is reachable", () => {
+  for (const size of SIZES) {
+    test(`the last control of the panel scrolls into view and is not covered at ${size.width}x${size.height}`, async ({ page }) => {
+      await page.setViewportSize(size);
+      await editor(page, { starts: THREE_STARTS });
+      await openStart(page);
+      const bar = page.getByTestId("editor-step-bar");
+      if (await bar.isVisible()) await bar.click();
+      const panel = page.locator(
+        "[data-ui-component='sidePanel'], [data-ui-component='sheet'][open]",
+      );
+      await expect(panel).toBeVisible();
+      const last = panel.getByRole("button", {
+        name: "Remove automatic start 3",
+      });
+      const box = await panel.boundingBox();
+      await page.mouse.move(box!.x + box!.width / 2, box!.y + 120);
+      for (let step = 0; step < 12; step += 1) {
+        if (await last.isVisible() && await last.evaluate(inView)) break;
+        await page.mouse.wheel(0, 400);
+        await page.waitForTimeout(100);
+      }
+      await expect(last).toBeInViewport({ ratio: 1 });
+      expect(await last.evaluate(topmost)).toBe(true);
+    });
+  }
+});
+
+function inView(element: Element): boolean {
+  const box = element.getBoundingClientRect();
+  return box.top >= 0 && box.bottom <= innerHeight;
+}
+
+function topmost(element: Element): boolean {
+  const box = element.getBoundingClientRect();
+  const hit = document.elementFromPoint(
+    box.left + box.width / 2,
+    box.top + box.height / 2,
+  );
+  return hit !== null && element.contains(hit);
+}

@@ -492,9 +492,10 @@
   align-items: flex-start;
 }
 [data-ui-region="editor-work-surface"] > .ui-side-panel {
-  align-self: stretch;
-  position: sticky;
+  align-self: flex-start;
   inset-block-start: var(--space-0);
+  max-block-size: 100dvb;
+  position: sticky;
 }
 [data-ui-region="workflow-step-bar"] {
   background: var(--background);
