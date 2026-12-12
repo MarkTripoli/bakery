@@ -66,6 +66,12 @@ type Dialog =
   }
   | null;
 
+/**
+ * One plugin of the organization (design-ux, #76 rev 3). What it can do is a
+ * read-only list taken from the version it runs: installing gave it all of it,
+ * turning it off takes it away, turning it on gives it back. Updating or going
+ * back shows what changes first. Removing cannot be undone.
+ */
 export function PluginPage({ installId }: { readonly installId: string }) {
   const api = useBakeryApi();
   const scope = useProtectedScope();
@@ -91,7 +97,9 @@ export function PluginPage({ installId }: { readonly installId: string }) {
   const [notice, setNotice] = useState<
     "on" | { readonly restored: string; readonly when: string } | null
   >(null);
+  /** The version whose "Where it came from" is open. */
   const [origin, setOrigin] = useState<PluginVersion | null>(null);
+  /** Versions this page tried to move to and that did not start. */
   const [didNotStart, setDidNotStart] = useState<ReadonlySet<string>>(
     new Set(),
   );
@@ -186,8 +194,11 @@ export function PluginPage({ installId }: { readonly installId: string }) {
             ...(restore ? { restoreState: true } : {}),
           },
         }).then((result) => {
+          // A refused version comes back as the install with the failure on it.
           const refused = updateFailureOf(result);
           if (refused?.versionId === version.id) {
+            // A changed list of new permissions, or a missing copy of the data,
+            // keeps the dialog open with one line; the rest is the page notice.
             throw new Error(
               isApprovalRefusal(refused.reason)
                 ? APPROVAL_CHANGED
@@ -224,7 +235,10 @@ export function PluginPage({ installId }: { readonly installId: string }) {
       organization: organization.data?.name ?? "",
     })
     : translate("settings.plugins.remove.whoYou");
+  // The failure the server remembers, or one this page just saw.
   const recorded = row?.updateFailure ?? null;
+  // The permission refusals never raise a page notice (the dialog says it), and a
+  // version that cannot read the saved data has its own notice below.
   const incompatible = recorded?.reason === "plugin_state_incompatible"
     ? recorded
     : null;
@@ -239,6 +253,7 @@ export function PluginPage({ installId }: { readonly installId: string }) {
   const copyVersion = row?.stateCopy == null
     ? undefined
     : versions.find((item) => item.id === row.stateCopy?.versionId);
+  // The version the last update tried, offered again from the notice.
   const retryVersion = row?.updateFailure === null || row === undefined
     ? undefined
     : versions.find((item) => item.id === row.updateFailure?.versionId);
@@ -257,7 +272,7 @@ export function PluginPage({ installId }: { readonly installId: string }) {
     ? "success"
     : row?.state === "notWorking"
     ? "danger"
-    : "neutral";
+    : "plain";
   const headerActions = row === undefined || !mayChange
     ? undefined
     : (
@@ -471,7 +486,7 @@ export function PluginPage({ installId }: { readonly installId: string }) {
                           next: failedNext,
                         })}
                       </UI.Text>
-                      <UI.Text>
+                      <UI.Text variant="hintInk">
                         {row.versionName === ""
                           ? translate(
                             "settings.plugins.update.failed.bodyUnknown",
@@ -590,6 +605,8 @@ export function PluginPage({ installId }: { readonly installId: string }) {
                 />
                 {row.versionName === ""
                   ? (
+                    // The installed version is not in the loaded list: its
+                    // permissions cannot be listed, and none is claimed.
                     <UI.Text>
                       {translate("settings.plugins.page.cannotShow")}
                     </UI.Text>
@@ -703,10 +720,16 @@ export function PluginPage({ installId }: { readonly installId: string }) {
                   title={translate("settings.plugins.versions.heading")}
                 />
                 {(() => {
+                  // A version that cannot read the data the install holds now: said on its
+                  // row, with the one thing to do, and no button drawn. The version Bakery
+                  // holds a copy for keeps its Go back.
                   const cannotRead = (version: PluginVersion) =>
                     version.id !== row.versionId &&
                     row.cannotReadVersionIds.includes(version.id) &&
                     row.stateCopy?.versionId !== version.id;
+                  // The chip follows the unreadable list alone, so the version Bakery
+                  // keeps a copy for says the same thing as the notice above it
+                  // and not "Did not start"; its Go back stays (see cannotRead).
                   const failedBadge = (version: PluginVersion) =>
                     version.id !== row.versionId &&
                       row.cannotReadVersionIds.includes(version.id)
@@ -737,6 +760,8 @@ export function PluginPage({ installId }: { readonly installId: string }) {
                     if (cannotRead(version)) return null;
                     const newer = current?.publishedAt != null &&
                       version.publishedAt! > current.publishedAt;
+                    // The version Bakery holds a copy for opens the restore dialog,
+                    // so the button says that, in the notice's words.
                     const restoring = keptCopy(version) &&
                       row.cannotReadVersionIds.includes(version.id);
                     return (
@@ -758,6 +783,8 @@ export function PluginPage({ installId }: { readonly installId: string }) {
                           })}
                         onClick={() => {
                           setFailure(null);
+                          // The version Bakery holds a copy for opens the restore
+                          // dialog when it cannot read today's data.
                           setDialog(
                             restoring ? { kind: "restore", version } : {
                               kind: "version",
@@ -863,6 +890,8 @@ export function PluginPage({ installId }: { readonly installId: string }) {
                             id: "action",
                             align: "end",
                             header: translate("settings.plugins.column.action"),
+                            // The installed version has no button, so its badge
+                            // sits where the other rows' buttons are.
                             cell: (version) =>
                               installedBadge(version) ?? action(version),
                           },
@@ -880,6 +909,7 @@ export function PluginPage({ installId }: { readonly installId: string }) {
                     <UI.Text variant="hint">
                       {translate("settings.plugins.remove.help", {
                         name: row.name,
+                        who,
                       })}
                     </UI.Text>
                     <UI.Inline gap="compact">

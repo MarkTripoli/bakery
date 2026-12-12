@@ -3,11 +3,19 @@ import * as UI from "@bakery/ui";
 import type { PluginPageEntry } from "../../api/client.ts";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
 
+/**
+ * The pages one plugin adds to Bakery (design-ux, #76 revision 5): a ruled list
+ * like the versions list below it, each page's title at the start of its row
+ * and Open at the end. While the plugin is off its pages are hidden, and a
+ * version that adds none says so.
+ */
 export function PagesItAdds(
   { installId, on, pages, phone }: {
     readonly installId: string;
+    /** Whether the plugin is on; only then does the server list its pages. */
     readonly on: boolean;
     readonly pages: readonly PluginPageEntry[];
+    /** The phone form of the list: a stacked row with Open on the title line. */
     readonly phone: boolean;
   },
 ) {

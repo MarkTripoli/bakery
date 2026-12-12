@@ -485,7 +485,7 @@
   padding: var(--space-0) var(--space-2);
   white-space: nowrap;
 }
-[data-theme="dark"] .ui-badge[data-variant="neutral"] {
+.ui-badge--plain {
   color: var(--ink-primary);
 }
 .ui-badge--success {

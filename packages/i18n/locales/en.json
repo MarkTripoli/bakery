@@ -9243,7 +9243,7 @@
   "settings.plugins.page.notFound": "This plugin could not be found.",
   "settings.plugins.page.removeHeading": "Remove plugin",
   "settings.plugins.remove.panelAction": "Remove plugin",
-  "settings.plugins.remove.help": "Removing stops {name} for everyone and hides its pages. A removed plugin cannot be turned back on; install it again to use it.",
+  "settings.plugins.remove.help": "Removing stops {name} and hides its pages for {who}. A removed plugin cannot be turned back on; install it again to use it.",
   "settings.plugins.turnOff.action": "Turn off",
   "settings.plugins.turnOff.title": "Turn off {name}?",
   "settings.plugins.turnOff.bodyUnknown": "It stops for everyone and loses all its permissions. Its saved data is kept. You can turn it on again.",

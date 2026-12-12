@@ -811,6 +811,48 @@ for (
       }
     });
 
+    test("a private plugin says removing affects only you", async ({ page }) => {
+      await pluginsFixture(page);
+      await page.goto(`/settings/organization/plugins/${DASH_INSTALL}`);
+      await expect(
+        page.getByTestId("plugin-more").getByText(
+          "Removing stops Dash and hides its pages for you. A removed plugin cannot be turned back on; install it again to use it.",
+        ),
+      ).toBeVisible();
+    });
+
+    test("loading rows and the Off pill keep their stronger ink", async ({ page }) => {
+      const hang = () => new Promise<void>(() => undefined);
+      const resolved = (property: string, value: string) =>
+        page.evaluate(([name, token]) => {
+          const probe = document.createElement("span");
+          probe.style.setProperty(name!, token!);
+          document.body.append(probe);
+          const computed = getComputedStyle(probe).getPropertyValue(name!);
+          probe.remove();
+          return computed;
+        }, [property, value]);
+      await pluginsFixture(page);
+      await page.route("**/v1/plugin-packages?**", hang);
+      await page.goto("/settings/organization/plugins");
+      const skeleton = page.locator(".ui-skeleton").first();
+      await expect(skeleton).toBeVisible();
+      await expect(skeleton).toHaveCSS(
+        "background-color",
+        await resolved("background-color", "var(--input)"),
+      );
+      await page.unroute("**/v1/plugin-packages?**", hang);
+      await page.goto("/settings/organization/plugins");
+      const off = page.getByTestId("plugins-installed").getByText("Off", {
+        exact: true,
+      });
+      await expect(off).toBeVisible();
+      await expect(off).toHaveCSS(
+        "color",
+        await resolved("color", "var(--ink-primary)"),
+      );
+    });
+
     test("evidence: the list and the plugin page in each state", async ({ page }) => {
       test.skip(
         !process.env.BAKERY_EVIDENCE_DIR,
@@ -864,6 +906,12 @@ for (
       await expect(page.getByRole("status", { name: "Loading plugins" }))
         .toBeVisible();
       await still(page, "plugin-page-loading");
+
+      await page.route("**/effective-access", hang);
+      await page.goto("/settings/organization/service-accounts");
+      await expect(page.locator(".ui-skeleton").first()).toBeVisible();
+      await still(page, "other-service-accounts-loading");
+      await page.unroute("**/effective-access", hang);
 
       const state = await pluginsFixture(page);
       await page.goto(`/settings/organization/plugins/${NOTES_INSTALL}`);
@@ -1129,7 +1177,10 @@ for (
         page.getByTestId("plugin-more").getByRole("button", {
           name: "Remove plugin",
         }),
-      ).toBeVisible();
+      ).toHaveAttribute("data-variant", "destructive");
+      await expect(
+        versions.getByRole("button", { name: "Review update to 1.1.0" }),
+      ).toHaveAttribute("data-variant", "primary");
       await expect(
         page.getByTestId("plugin-more").getByRole("heading", {
           name: "Remove plugin",
@@ -1137,7 +1188,7 @@ for (
       ).toBeVisible();
       await expect(
         page.getByTestId("plugin-more").getByText(
-          "Removing stops Notes for everyone and hides its pages. A removed plugin cannot be turned back on; install it again to use it.",
+          "Removing stops Notes and hides its pages for everyone in Fixture Org. A removed plugin cannot be turned back on; install it again to use it.",
         ),
       ).toBeVisible();
       await expect(
@@ -1554,6 +1605,7 @@ for (
       await shot(page, `plugin-go-back-${viewport.name}`, [], {
         windowOnly: true,
       });
+      await still(page, "plugin-go-back");
       await expect(dialog.getByText("New in 1.0.0: it also asks to"))
         .toBeVisible();
       await expect(dialog.getByRole("listitem")).toHaveText([

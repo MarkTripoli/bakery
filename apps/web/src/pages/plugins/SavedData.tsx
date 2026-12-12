@@ -12,11 +12,17 @@ import { useCursorPages } from "../../app/cursor-pages/useCursorPages.ts";
 import { formatBytes } from "../../app/plugins.ts";
 import { useProtectedScope } from "../../app/query-scope-context.tsx";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
-import { LoadingArea } from "../../shell/offline-read.tsx";
+import { LoadingRows } from "../../shell/loading-rows.tsx";
 
+/**
+ * "Saved data": what a plugin has kept for itself, as a read-only list. Where it
+ * is kept, how big it is and when it was last saved; never what is inside, and
+ * nothing here can be changed. The read carries no value, so there is none to hide.
+ */
 export function SavedData(
   { installId, name, phone }: {
     readonly installId: string;
+    /** The plugin's name, for the caption. */
     readonly name: string;
     readonly phone: boolean;
   },
@@ -66,20 +72,10 @@ export function SavedData(
     return (
       <UI.Stack gap="standard" data-testid="plugin-saved">
         {panel(
-          <LoadingArea>
-            <UI.Stack
-              gap="standard"
-              role="list"
-              aria-busy="true"
-              aria-label={translate("settings.plugins.saved.loading")}
-            >
-              {[0, 1, 2].map((index) => (
-                <div key={index} role="listitem">
-                  <UI.Skeleton shape="row" />
-                </div>
-              ))}
-            </UI.Stack>
-          </LoadingArea>,
+          <LoadingRows
+            label={translate("settings.plugins.saved.loading")}
+            rows={3}
+          />,
         )}
       </UI.Stack>
     );

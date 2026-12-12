@@ -2,14 +2,15 @@ import * as UI from "@bakery/ui";
 import type { AvailablePlugin, InstalledPlugin } from "../../app/plugins.ts";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
 
-type Tone = "success" | "neutral" | "danger" | "information";
+type Tone = "success" | "neutral" | "plain" | "danger" | "information";
 const BADGE_TONE = {
   on: "success",
-  off: "neutral",
+  off: "plain",
   notWorking: "danger",
   updateFailed: "danger",
 } as const satisfies Record<string, Tone>;
 
+/** What one installed row shows. `failedUpdate` is set after an update did not start. */
 export type InstalledRow = InstalledPlugin & {
   readonly failedUpdate: string | null;
   readonly mayChange: boolean;
@@ -20,10 +21,12 @@ function badgeKey(row: InstalledRow) {
   return row.failedUpdate !== null && row.state !== "notWorking"
     ? "updateFailed" as const
     : row.state === "ready"
+    // A new install is simply on; a staged one reads as off until it is turned on.
     ? "off" as const
     : row.state;
 }
 
+/** The row's one control, in the order the design gives. */
 function InstalledAction(
   { row, onManage, onTurnOn, onReviewUpdate }: {
     readonly row: InstalledRow;
@@ -93,6 +96,7 @@ function installedLine(
   row: InstalledRow,
   translate: ReturnType<typeof useI18n>["translate"],
 ): string {
+  // The installed version is not in the loaded list: no sentence names it.
   const unknown = row.versionName === "";
   if (row.failedUpdate !== null) {
     return unknown
@@ -121,6 +125,7 @@ function installedLine(
         next: row.update.versionName,
       });
   }
+  // Nothing to say about a version that has no name: the line is left out.
   return unknown ? "" : translate("settings.plugins.line.version", {
     version: row.versionName,
   });
@@ -137,6 +142,7 @@ function scopeLabel(
     : translate("settings.plugins.scope.personalOf", { name: row.ownerLabel });
 }
 
+/** Installed plugins: a table on a wide screen, stacked rows on a phone. */
 export function InstalledList(
   { rows, phone, onManage, onTurnOn, onReviewUpdate }: {
     readonly rows: readonly InstalledRow[];
@@ -247,6 +253,7 @@ export function InstalledList(
   );
 }
 
+/** Plugins published here and not installed for the organization yet. */
 export function AvailableList(
   { rows, phone, mayInstall, onInstall }: {
     readonly rows: readonly AvailablePlugin[];

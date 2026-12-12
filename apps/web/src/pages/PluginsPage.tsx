@@ -55,6 +55,12 @@ type Dialog =
   | { readonly kind: "update"; readonly row: InstalledRow }
   | null;
 
+/**
+ * `/settings/organization/plugins` (design-ux, #76 rev 3). The plugins published
+ * to the organization: the ones installed, then the ones that can be. Installing
+ * gives a plugin everything its version asks for, at once; the dialog lists it
+ * first. Turning on and off, versions and removing are on the plugin's page.
+ */
 export function PluginsPage() {
   const api = useBakeryApi();
   const scope = useProtectedScope();
@@ -82,7 +88,9 @@ export function PluginsPage() {
   const changes = usePluginChanges();
   const [dialog, setDialog] = useState<Dialog>(null);
   const [failure, setFailure] = useState<ChangeFailure | null>(null);
+  /** The version whose "Where it came from" is open over the update dialog. */
   const [origin, setOrigin] = useState<PluginVersion | null>(null);
+  /** Updates that did not start, by install, with the version that was tried. */
   const [failedUpdates, setFailedUpdates] = useState<
     ReadonlyMap<string, string>
   >(
@@ -111,6 +119,8 @@ export function PluginsPage() {
     failedUpdate: row.updateFailure?.versionName ??
       failedUpdates.get(row.installId) ?? null,
     mayChange: mayChangeInstall(row, actor),
+    // The server returns no display name for another person, so a private
+    // install reads as just "Private".
     ownerLabel: null,
   }));
   const available = availablePlugins(
@@ -205,8 +215,12 @@ export function PluginsPage() {
             : { approveCapabilities: [...approval] }),
         },
       });
+      // The server answers a refused update as the install with the failure
+      // recorded on it, so a 200 is not yet a success.
       const refused = updateFailureOf(result);
       if (refused?.versionId === row.update.versionId) {
+        // A changed list of new permissions keeps the dialog open with one line;
+        // any other refusal is the notice the page already has.
         setFailure(isApprovalRefusal(refused.reason) ? "changed" : "failed");
         return;
       }

@@ -22,6 +22,7 @@ export const Contract: StoryObj = {
       <Inline>
         <Badge tone="danger">Blocked</Badge>
         <Badge tone="information">In progress</Badge>
+        <Badge tone="plain">Off</Badge>
       </Inline>
     </Stack>
   ),
