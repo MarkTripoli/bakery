@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import { nativeOutputChildFailureMessage } from "./helpers/native-output-child-diagnostics.ts";
 import { nodeTestArgs } from "../helpers/node-child.ts";
 
@@ -35,7 +36,7 @@ async function runBounded(
   }
 }
 
-Deno.test("real worker main captures bounded native output through API and PostgreSQL", async () => {
+test("real worker main captures bounded native output through API and PostgreSQL", async () => {
   const retainedReport = Deno.env.get("BAKERY_NATIVE_OUTPUT_REPORT")?.trim();
   const reportPath = retainedReport || await Deno.makeTempFile({
     prefix: "bakery-native-output-report-",

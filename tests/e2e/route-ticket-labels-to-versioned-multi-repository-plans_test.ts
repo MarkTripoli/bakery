@@ -10,7 +10,8 @@
  * admission, plan and child-task paths rest on the integration lane with the
  * in-memory provider reader.
  */
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import { defaultTicketSourcePolicy } from "../../packages/contracts/src/ticket-admission.ts";
 import { upStack } from "./helpers/stack.ts";
 import {
@@ -35,9 +36,8 @@ type RuleSet = {
   rules: { id: string; labelId: string; labelName: string; version: number }[];
 };
 
-Deno.test(
+test(
   "#31 e2e: routing rules are read and replaced under If-Match on a real stack",
-  { sanitizeResources: false, sanitizeOps: false },
   async (t) => {
     const stack = await upStack("ticket-routing");
     const owner = openPgDatabase(stack.ownerDatabaseUrl);
@@ -97,7 +97,7 @@ Deno.test(
         role: "backend",
       }];
 
-      await t.step(
+      await t.test(
         "an empty set reads back with the source version",
         async () => {
           const empty = await send(admin, "GET", path);
@@ -111,7 +111,7 @@ Deno.test(
         },
       );
 
-      await t.step(
+      await t.test(
         "replace needs If-Match and advances the revision once",
         async () => {
           const unconditional = await send(admin, "PUT", path, { rules }, {
@@ -150,7 +150,7 @@ Deno.test(
         },
       );
 
-      await t.step(
+      await t.test(
         "an unbound role is refused and a Viewer learns nothing",
         async () => {
           const current = await (await send(admin, "GET", path))
@@ -171,7 +171,7 @@ Deno.test(
         },
       );
 
-      await t.step(
+      await t.test(
         "a request on the old revision is refused with 412",
         async () => {
           const ticketId = await seedTicket(stack, authority, source.id, 31);

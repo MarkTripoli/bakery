@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import {
   call,
   type Fixture,
@@ -49,7 +50,7 @@ async function dockerReady(): Promise<boolean> {
 }
 const ready = await dockerReady();
 const dockerTest = (name: string, fn: () => Promise<void>) =>
-  Deno.test({ name, ignore: !ready, fn });
+  test(name, { skip: !ready }, fn);
 
 /** What the broker's `state.read` does in these tests, and what it saw. */
 function stateRead(onCall: (claims: BrokerClaims) => Promise<void> | void) {

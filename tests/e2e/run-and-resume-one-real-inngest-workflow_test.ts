@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import {
   createRealInngestStack,
   type RealInngestStack,
@@ -29,7 +30,7 @@ async function assertInvocationCount(
   }
 }
 
-Deno.test("engine restart resumes an active wait without redispatch", async () => {
+test("engine restart resumes an active wait without redispatch", async () => {
   // The owner lease is twice this timeout. The wait expires with the engine
   // down, so the engine restart must finish inside the other half; 10s left a
   // loaded 4-CPU runner too little room and recovery rearmed the run.
@@ -83,7 +84,7 @@ Deno.test("engine restart resumes an active wait without redispatch", async () =
   }
 });
 
-Deno.test("bounded wait handoff survives an Inngest restart", async () => {
+test("bounded wait handoff survives an Inngest restart", async () => {
   // The owner lease is twice this timeout and the run renews it around each of
   // its eight waits. A run stalled past the 6s lease that the default 3s leaves
   // is rearmed by the recovery cron, and the extra invocation makes the count
@@ -145,7 +146,7 @@ Deno.test("bounded wait handoff survives an Inngest restart", async () => {
   }
 });
 
-Deno.test("retry exhaustion rearms the same persisted action", async () => {
+test("retry exhaustion rearms the same persisted action", async () => {
   // Same lease arithmetic as the handoff test above: a 1s timeout left the 3s
   // minimum lease, and a run stalled past it is rearmed by the recovery cron,
   // which reads as an extra invocation (seen once as 2 for 1). At 5s the lease

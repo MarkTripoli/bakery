@@ -1,7 +1,8 @@
 // The containerized server opens and edits drafts through its bounded
 // process launcher (no systemd in the image): nothing is seeded but the
 // draft source, and every write goes through the real isolated worker.
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import { readFile } from "node:fs/promises";
 import { seedCollaborationWorld } from "../helpers/collaboration-world.ts";
 import { RUN_MAIN, runMainStarting } from "../helpers/run-main-boundary.ts";
@@ -29,9 +30,8 @@ function request(
   );
 }
 
-Deno.test(
+test(
   "the containerized server opens and edits a draft in a bounded worker process",
-  { sanitizeResources: false, sanitizeOps: false },
   async () => {
     const stack = await upStack("draft-isolation");
     const query = (sql: string, params: unknown[]) => stack.psql(sql, params);

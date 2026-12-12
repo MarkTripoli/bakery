@@ -1,4 +1,9 @@
-import { assert, assertEquals, assertStringIncludes } from "@std/assert";
+import { test } from "node:test";
+import {
+  assert,
+  assertEquals,
+  assertStringIncludes,
+} from "../helpers/assert.ts";
 import {
   boundaryArgs,
   BWRAP_CODE_MOUNT,
@@ -38,9 +43,9 @@ const LIMITS: PluginJobLimits = {
 const probe = await createBwrapRuntime({ env: ENV }).probe();
 const supported = probe.supported;
 const bwrapTest = (name: string, fn: () => Promise<void>) =>
-  Deno.test({ name, ignore: !supported, fn });
+  test(name, { skip: !supported }, fn);
 
-Deno.test("off by default, and a host that cannot contain says why instead of running bare", async () => {
+test("off by default, and a host that cannot contain says why instead of running bare", async () => {
   const off = await createBwrapRuntime({ env: {} }).probe();
   assertEquals(off.supported, false);
   assertStringIncludes(

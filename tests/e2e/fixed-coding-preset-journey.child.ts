@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import { upDurableCoreStack } from "../helpers/durable-core/stack.ts";
 import {
   postJson,
@@ -537,9 +538,7 @@ async function main() {
   }
 }
 
-Deno.test({
-  name: "fixed coding preset journey runs from the web app to a durable result",
-  sanitizeResources: false,
-  sanitizeOps: false,
-  fn: main,
-});
+test(
+  "fixed coding preset journey runs from the web app to a durable result",
+  main,
+);

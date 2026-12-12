@@ -1,4 +1,5 @@
-import { assert, assertEquals, assertRejects } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals, assertRejects } from "../helpers/assert.ts";
 import {
   observeOwnedSystemdUnitStatus,
   ownedSystemdUnitMainRunning,
@@ -63,7 +64,7 @@ async function waitForPath(path: string): Promise<void> {
   throw new Error(`PATH_WAIT_TIMEOUT: ${path}`);
 }
 
-Deno.test("owned systemd status publication never exposes staged content", async () => {
+test("owned systemd status publication never exposes staged content", async () => {
   const directory = await Deno.makeTempDir();
   const binDirectory = `${directory}/bin`;
   const statusPath = `${directory}/status`;
@@ -138,7 +139,7 @@ Deno.test("owned systemd status publication never exposes staged content", async
   }
 });
 
-Deno.test("owned systemd status observer rejects invalid published status", async () => {
+test("owned systemd status observer rejects invalid published status", async () => {
   const directory = await Deno.makeTempDir();
   try {
     const statusPath = `${directory}/status`;
@@ -153,7 +154,7 @@ Deno.test("owned systemd status observer rejects invalid published status", asyn
   }
 });
 
-Deno.test("owned systemd unit stages its status outside the working directory", async () => {
+test("owned systemd unit stages its status outside the working directory", async () => {
   const directory = await Deno.makeTempDir();
   try {
     // A ".tmp" directory in the unit's working directory turns a status staged
@@ -174,7 +175,7 @@ Deno.test("owned systemd unit stages its status outside the working directory", 
   }
 });
 
-Deno.test("owned systemd unit drains and reaps a graceful process", async () => {
+test("owned systemd unit drains and reaps a graceful process", async () => {
   const unit = await startOwnedProcess(`
     Deno.addSignalListener("SIGTERM", () => {
       console.log("OWNED_PROCESS_TERM");
@@ -197,7 +198,7 @@ Deno.test("owned systemd unit drains and reaps a graceful process", async () => 
   assert(output().includes("OWNED_PROCESS_TERM"), output());
 });
 
-Deno.test("owned systemd unit rejects status 143 without a worker receipt", async () => {
+test("owned systemd unit rejects status 143 without a worker receipt", async () => {
   const directory = await Deno.makeTempDir();
   const launchId = crypto.randomUUID();
   try {
@@ -229,7 +230,7 @@ Deno.test("owned systemd unit rejects status 143 without a worker receipt", asyn
   }
 });
 
-Deno.test("owned systemd unit accepts status 143 only with a matching shutdown receipt", async () => {
+test("owned systemd unit accepts status 143 only with a matching shutdown receipt", async () => {
   const directory = await Deno.makeTempDir();
   const launchId = crypto.randomUUID();
   const workerHostId = crypto.randomUUID();
@@ -285,7 +286,7 @@ Deno.test("owned systemd unit accepts status 143 only with a matching shutdown r
   }
 });
 
-Deno.test("owned systemd unit rejects a receipt for another launch", async () => {
+test("owned systemd unit rejects a receipt for another launch", async () => {
   const directory = await Deno.makeTempDir();
   const launchId = crypto.randomUUID();
   const receiptPath = `${directory}/shutdown-complete.json`;
@@ -335,7 +336,7 @@ Deno.test("owned systemd unit rejects a receipt for another launch", async () =>
   }
 });
 
-Deno.test("owned systemd unit rejects an unexpected pre-stop SIGTERM exit", async () => {
+test("owned systemd unit rejects an unexpected pre-stop SIGTERM exit", async () => {
   const directory = await Deno.makeTempDir();
   const releasePath = `${directory}/release`;
   let unit: Awaited<ReturnType<typeof startOwnedProcess>> | undefined;
@@ -377,7 +378,7 @@ Deno.test("owned systemd unit rejects an unexpected pre-stop SIGTERM exit", asyn
   }
 });
 
-Deno.test("natural status 143 wins the stop race in 50 iterations", async () => {
+test("natural status 143 wins the stop race in 50 iterations", async () => {
   const directory = await Deno.makeTempDir();
   try {
     for (let iteration = 0; iteration < 50; iteration += 1) {
@@ -406,7 +407,7 @@ Deno.test("natural status 143 wins the stop race in 50 iterations", async () => 
   }
 });
 
-Deno.test("owned systemd unit force-cleans an owned descendant", async () => {
+test("owned systemd unit force-cleans an owned descendant", async () => {
   const descendant = `
     Deno.addSignalListener("SIGTERM", () => {});
     console.log("OWNED_DESCENDANT_READY");
@@ -436,7 +437,7 @@ Deno.test("owned systemd unit force-cleans an owned descendant", async () => {
   assertEquals(stopped.workerShutdownReceipt, undefined);
 });
 
-Deno.test(
+test(
   "exited owned launcher with a retained pipe does not signal an unrelated sentinel",
   async () => {
     const directory = await Deno.makeTempDir();
@@ -516,7 +517,7 @@ Deno.test(
   },
 );
 
-Deno.test("owned systemd unit cleanup runs after a test exception", async () => {
+test("owned systemd unit cleanup runs after a test exception", async () => {
   const unit = await startOwnedProcess(`
     Deno.addSignalListener("SIGTERM", () => {
       console.log("EXCEPTION_CLEANUP_TERM");

@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import {
   SLACK_COPY_DELIVERED_EVENT,
   SLACK_COPY_FAILED_EVENT,
@@ -13,7 +14,7 @@ import {
 const eventId = () =>
   `Ev${crypto.randomUUID().replaceAll("-", "").slice(0, 12).toUpperCase()}`;
 
-Deno.test("a Slack mention reaches the coordinator and its reply lands in the bound thread only after Slack confirms it", async () => {
+test("a Slack mention reaches the coordinator and its reply lands in the bound thread only after Slack confirms it", async () => {
   const w = await openSlackThreadWorld();
   try {
     assertAccepted(
@@ -91,7 +92,7 @@ Deno.test("a Slack mention reaches the coordinator and its reply lands in the bo
   }
 });
 
-Deno.test("with Slack unavailable the reply stays durable and the Slack copy fails explicitly with nothing recorded as sent", async () => {
+test("with Slack unavailable the reply stays durable and the Slack copy fails explicitly with nothing recorded as sent", async () => {
   const w = await openSlackThreadWorld();
   try {
     assertAccepted(

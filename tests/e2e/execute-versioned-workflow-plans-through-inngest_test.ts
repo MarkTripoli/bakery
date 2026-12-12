@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import {
   createRealInngestStack,
   type RealInngestStack,
@@ -47,7 +48,7 @@ async function assertOneEngineInvocation(
   assertEquals(await stack.requestEventCount(seed), 1);
 }
 
-Deno.test("a parallel group's lanes are admitted together and joined before the next step", () =>
+test("a parallel group's lanes are admitted together and joined before the next step", () =>
   withStack(async (stack) => {
     const seed = await stack.seedWorkflow(crypto.randomUUID(), {
       slots: 2,
@@ -101,7 +102,7 @@ Deno.test("a parallel group's lanes are admitted together and joined before the 
     await assertOneEngineInvocation(stack, seed);
   }));
 
-Deno.test("a duration wait is a durable row without a job, and the plan goes on after it", () =>
+test("a duration wait is a durable row without a job, and the plan goes on after it", () =>
   withStack(async (stack) => {
     const seed = await stack.seedWorkflow(crypto.randomUUID(), {
       plan: plan([
@@ -146,7 +147,7 @@ Deno.test("a duration wait is a durable row without a job, and the plan goes on 
     await assertOneEngineInvocation(stack, seed);
   }));
 
-Deno.test("a cancel reaches every live lane and the engine does not run the plan again", () =>
+test("a cancel reaches every live lane and the engine does not run the plan again", () =>
   withStack(async (stack) => {
     const seed = await stack.seedWorkflow(crypto.randomUUID(), {
       slots: 3,

@@ -6,7 +6,8 @@
  * upgrade a workflow step. Existing references retain the old version."): a new
  * workflow version that names v2, which leaves the old one on v1.
  */
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import { SkillFileStore } from "../../apps/server/src/modules/catalog/storage.ts";
 import { canonicalJson } from "../../apps/server/src/platform/canonical-json.ts";
 import { WorkerApiClient } from "../../apps/worker/src/client.ts";
@@ -115,7 +116,7 @@ async function pinnedSkills(
   return result.rows[0]?.skills;
 }
 
-Deno.test("a workflow version and a job pinned to v1 keep v1 after v2 is published; only a new workflow version moves to v2", async () => {
+test("a workflow version and a job pinned to v1 keep v1 after v2 is published; only a new workflow version moves to v2", async () => {
   const names = [
     "DATABASE_URL",
     "BAKERY_APP_DATABASE_URL",

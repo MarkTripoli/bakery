@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import { nodeTestArgs } from "../helpers/node-child.ts";
 
 const CHILD_TIMEOUT_MS = 360_000;
@@ -30,7 +31,7 @@ async function runBounded(command: Deno.Command): Promise<Deno.CommandStatus> {
   }
 }
 
-Deno.test(
+test(
   "authenticated repository run reaches fixed identity through real Inngest and production worker",
   async () => {
     const dockerHost = Deno.env.get("DOCKER_HOST")?.trim();

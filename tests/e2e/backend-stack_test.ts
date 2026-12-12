@@ -3,7 +3,8 @@
 // `createApp(...)` in-process. A test belongs here only if the in-process
 // lanes (contract/integration/security/recovery) cannot observe the failure
 // it defends against.
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import { upStack } from "./helpers/stack.ts";
 
 const MIGRATION_VERSIONS = [
@@ -22,13 +23,12 @@ const MIGRATION_VERSIONS = [
   "0013_rate_limit_timestamp_double_precision",
 ];
 
-Deno.test(
+test(
   "backend e2e stack boots, migrates and fails closed on bad config",
-  { sanitizeResources: false, sanitizeOps: false },
   async (t) => {
     const stack = await upStack("stack");
     try {
-      await t.step("boots and serves health", async () => {
+      await t.test("boots and serves health", async () => {
         const live = await fetch(`${stack.origin}/health/live`);
         assertEquals(live.status, 200);
         const ready = await fetch(`${stack.origin}/health/ready`);
@@ -42,7 +42,7 @@ Deno.test(
         assertEquals(postgres?.state, "ok");
       });
 
-      await t.step(
+      await t.test(
         "shipped migrations ran as owner, server runs as app role",
         async () => {
           const migrations = await stack.psql<{ version: string }>(
@@ -71,7 +71,7 @@ Deno.test(
         },
       );
 
-      await t.step("process is fail-closed on startup config", async () => {
+      await t.test("process is fail-closed on startup config", async () => {
         const result = await stack.runOneOff([
           "run",
           "--rm",

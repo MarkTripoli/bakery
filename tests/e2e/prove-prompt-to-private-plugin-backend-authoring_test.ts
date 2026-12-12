@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import { PLUGIN_AUTHORING_KIT_DIGEST } from "@bakery/contracts/plugin-authoring-kit";
 import {
   createDockerRuntime,
@@ -51,7 +52,21 @@ async function versionRow(
   return result.rows[0];
 }
 
-Deno.test("AC1: a counter plugin is authored, published privately, installed for its author and revised with its state", () => {
+async function dockerReady(): Promise<boolean> {
+  try {
+    const out = await new Deno.Command("docker", {
+      args: ["image", "inspect", DEFAULT_JOB_IMAGE],
+      stdout: "null",
+      stderr: "null",
+    }).output();
+    return out.code === 0;
+  } catch {
+    return false;
+  }
+}
+const dockerAvailable = await dockerReady();
+
+test("AC1: a counter plugin is authored, published privately, installed for its author and revised with its state", () => {
   const generator = scriptedGenerator([
     counterPackage(),
     counterPackage({
@@ -180,7 +195,7 @@ async function statusOf(fixture: AuthoringFixture, installId: string) {
   return result.rows[0].status;
 }
 
-Deno.test("a revision of an install its author turned on keeps it on, granted what the new version declares", () => {
+test("a revision of an install its author turned on keeps it on, granted what the new version declares", () => {
   const generator = scriptedGenerator([
     counterPackage(),
     counterPackage({
@@ -222,7 +237,7 @@ Deno.test("a revision of an install its author turned on keeps it on, granted wh
   });
 });
 
-Deno.test("a revision whose package is byte-identical is unchanged, not a crash", () => {
+test("a revision whose package is byte-identical is unchanged, not a crash", () => {
   const generator = scriptedGenerator([counterPackage(), counterPackage()]);
   const preview = previewRunner(localDenoRuntime());
   return withAuthoringFixture({ generator, preview }, async ({ fixture }) => {
@@ -243,7 +258,7 @@ Deno.test("a revision whose package is byte-identical is unchanged, not a crash"
   });
 });
 
-Deno.test("AC2: a package that does not type-check is repaired on the next attempt", () => {
+test("AC2: a package that does not type-check is repaired on the next attempt", () => {
   const generator = scriptedGenerator([
     counterPackage({ "job.ts": TYPE_ERROR_JOB }),
     counterPackage(),
@@ -277,7 +292,7 @@ Deno.test("AC2: a package that does not type-check is repaired on the next attem
   });
 });
 
-Deno.test("a generator that keeps asking for authority is blocked after maxAttempts with nothing published", () => {
+test("a generator that keeps asking for authority is blocked after maxAttempts with nothing published", () => {
   const generator = scriptedGenerator([
     counterPackage({
       "manifest.json": manifest({
@@ -313,7 +328,7 @@ Deno.test("a generator that keeps asking for authority is blocked after maxAttem
   });
 });
 
-Deno.test("a run that would go over its budget stops before the attempt", () => {
+test("a run that would go over its budget stops before the attempt", () => {
   const generator = scriptedGenerator([
     counterPackage({ "job.ts": TYPE_ERROR_JOB }),
     counterPackage(),
@@ -329,7 +344,7 @@ Deno.test("a run that would go over its budget stops before the attempt", () => 
   });
 });
 
-Deno.test("without a generator a run is refused as unavailable, not faked", () =>
+test("without a generator a run is refused as unavailable, not faked", () =>
   withAuthoringFixture({}, async ({ fixture }) => {
     const before = await count(fixture, "plugin_authoring_runs");
     const response = await startRun(fixture, {});
@@ -341,24 +356,10 @@ Deno.test("without a generator a run is refused as unavailable, not faked", () =
     assertEquals(await count(fixture, "plugin_authoring_runs"), before);
   }));
 
-async function dockerReady(): Promise<boolean> {
-  try {
-    const out = await new Deno.Command("docker", {
-      args: ["image", "inspect", DEFAULT_JOB_IMAGE],
-      stdout: "null",
-      stderr: "null",
-    }).output();
-    return out.code === 0;
-  } catch {
-    return false;
-  }
-}
-
-Deno.test({
-  name:
-    "AC1 in the Docker job runtime: the authored job runs contained and reaches state only through the host",
-  ignore: !(await dockerReady()),
-  fn: () => {
+test(
+  "AC1 in the Docker job runtime: the authored job runs contained and reaches state only through the host",
+  { skip: !dockerAvailable },
+  () => {
     const generator = scriptedGenerator([counterPackage()]);
     const preview = previewRunner(
       createDockerRuntime({ env: { [DOCKER_FLAG]: "1" } }),
@@ -372,4 +373,4 @@ Deno.test({
       assertEquals(state[0].value, 1);
     });
   },
-});
+);

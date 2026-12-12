@@ -3,7 +3,8 @@
 // Raw HTTP JSON-RPC drives `/mcp` because tests import only `@bakery/*` and
 // repository modules, never the MCP SDK (the SDK client is exercised by the
 // compatibility spike).
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import { createSuperuser } from "../../apps/server/src/modules/auth/index.ts";
 import {
   closePgDatabase,
@@ -47,9 +48,8 @@ async function seedSuperuser(
   }
 }
 
-Deno.test(
+test(
   "OAuth-protected MCP survives restarts and revocation stays effective through the real process",
-  { sanitizeResources: false, sanitizeOps: false },
   async (t) => {
     const stack = await upStack("oauth-mcp");
     const suffix = crypto.randomUUID();
@@ -61,7 +61,7 @@ Deno.test(
     let clientId = "";
     let accessToken = "";
     try {
-      await t.step(
+      await t.test(
         "the task registers a client and prints only its id",
         async () => {
           await seedSuperuser(stack, email, password);
@@ -82,7 +82,7 @@ Deno.test(
         },
       );
 
-      await t.step(
+      await t.test(
         "discovery, PKCE flow and both tools work over TCP",
         async () => {
           const prm = await stack.fetch(
@@ -122,7 +122,7 @@ Deno.test(
         },
       );
 
-      await t.step(
+      await t.test(
         "a server restart keeps the grant and the same token",
         async () => {
           await stack.restartServer({});
@@ -143,7 +143,7 @@ Deno.test(
         },
       );
 
-      await t.step(
+      await t.test(
         "revoke is effective at once, after a restart and after re-consent",
         async () => {
           const grants = await stack.fetch(
