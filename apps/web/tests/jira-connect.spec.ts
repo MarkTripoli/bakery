@@ -5,6 +5,12 @@ import {
 } from "./helpers/mock-session.ts";
 import { still } from "./helpers/stills.ts";
 
+test.beforeEach(async ({ page, isMobile }) => {
+  if (process.env.BAKERY_EVIDENCE_DIR && !isMobile) {
+    await page.setViewportSize({ width: 1440, height: 900 });
+  }
+});
+
 test.use({
   video: process.env.BAKERY_EVIDENCE_VIDEO === "1"
     ? { mode: "on", size: { width: 1440, height: 900 } }

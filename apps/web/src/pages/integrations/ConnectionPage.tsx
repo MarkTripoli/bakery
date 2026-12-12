@@ -22,7 +22,11 @@ import {
   type ConnectionViewProps,
   type ConnectionViewState,
 } from "./ConnectionView.tsx";
-import { connectionPath, connectionTimeFormatter } from "./format.ts";
+import {
+  connectionPath,
+  connectionTimeFormatter,
+  INTEGRATIONS_PATH,
+} from "./format.ts";
 import {
   connectionHealth,
   type ConnectionStatus,
@@ -44,8 +48,6 @@ import {
   useOAuthConnect,
   useProviderConnect,
 } from "./providers/index.ts";
-
-const INTEGRATIONS_PATH = "/settings/organization/integrations";
 
 /** One connection's own page. */
 export function ConnectionPage(

@@ -16,11 +16,11 @@ export function SlackOwnLinkNotice() {
     link.data.state === "linked"
   ) return null;
   return (
-    <UI.InlineNotice data-testid="own-slack-link" tone="information">
+    <UI.AlertBanner data-testid="own-slack-link" tone="information">
       {translate("integrations.slack.ownLink.text")}{" "}
       <RouterLink hash="slack" to="/settings/security">
         {translate("integrations.slack.ownLink.action")}
       </RouterLink>
-    </UI.InlineNotice>
+    </UI.AlertBanner>
   );
 }
