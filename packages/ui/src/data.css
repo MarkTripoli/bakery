@@ -3585,6 +3585,20 @@
   font: var(--type-auth-body);
   font-weight: var(--weight-medium);
 }
+.ui-settings-content[data-page="plugin-authoring"]
+  .ui-inline[data-layout="spinner-line"] {
+  flex-wrap: nowrap;
+}
+.ui-settings-content[data-page="plugin-authoring"]
+  .ui-inline[data-layout="spinner-line"]
+  .ui-text {
+  flex: 1;
+  min-inline-size: 0;
+}
+.ui-settings-content[data-page="plugin-authoring"]
+  :is(.ui-field__hint, .ui-detail-row__label, .ui-text--hint, .ui-text--muted) {
+  color: var(--ink-primary);
+}
 @media (min-width: 744px) {
   .ui-settings-content[data-page="plugin-authoring"]
     .ui-alert-banner:has(> .ui-alert-banner__action) {

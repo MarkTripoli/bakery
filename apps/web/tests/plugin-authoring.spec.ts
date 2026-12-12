@@ -179,20 +179,32 @@ type Fixture = {
 async function expectButtonsFullWidth(page: Page) {
   const viewportWidth = page.viewportSize()?.width ?? 1440;
   if (viewportWidth >= 744) return;
-  const gaps = await page.locator(
-    ".ui-alert-banner__action button, .bakery-page-header__actions button, [data-form-actions] button",
-  ).evaluateAll((buttons) =>
-    buttons.map((button) =>
-      Math.abs(
-        button.getBoundingClientRect().width -
-          (button.closest(
-            ".ui-alert-banner__action, .bakery-page-header__actions, [data-form-actions]",
-          )?.getBoundingClientRect().width ?? -1),
+  await expect.poll(async () => {
+    const gaps = await page.locator(
+      ".ui-alert-banner__action button, .bakery-page-header__actions button, [data-form-actions] button",
+    ).evaluateAll((buttons) =>
+      buttons.map((button) =>
+        Math.abs(
+          button.getBoundingClientRect().width -
+            (button.closest(
+              ".ui-alert-banner__action, .bakery-page-header__actions, [data-form-actions]",
+            )?.getBoundingClientRect().width ?? -1),
+        )
       )
-    )
-  );
-  expect(gaps.length).toBeGreaterThan(0);
-  expect(gaps.every((gap) => gap <= 1)).toBe(true);
+    );
+    return gaps.length > 0 && gaps.every((gap) => gap <= 1);
+  }).toBe(true);
+}
+
+async function inkPrimary(page: Page) {
+  return await page.evaluate(() => {
+    const probe = document.createElement("span");
+    probe.style.color = "var(--ink-primary)";
+    document.body.append(probe);
+    const color = getComputedStyle(probe).color;
+    probe.remove();
+    return color;
+  });
 }
 
 async function authoringFixture(
@@ -431,6 +443,10 @@ test.describe("Create with AI", () => {
     await expect(page.getByRole("status").filter({ has: heading }))
       .toBeVisible();
     await expect(page.getByTestId("authoring-remove")).toBeVisible();
+    await expect(
+      page.getByTestId("authoring-facts").locator(".ui-detail-row__label")
+        .first(),
+    ).toHaveCSS("color", await inkPrimary(page));
     await expect(
       page.getByText("It's installed for you only and turned off."),
     ).toBeVisible();
@@ -833,21 +849,45 @@ test.describe("Create with AI", () => {
     await expect(limits.getByLabel("Spend limit")).toBeVisible();
     await expect(limits.getByText("More options")).toBeVisible();
     const hint = page.getByText("It can do only what you tick.");
-    const ink = await page.evaluate(() => {
-      const probe = document.createElement("span");
-      probe.style.color = "var(--ink-primary)";
-      document.body.append(probe);
-      const color = getComputedStyle(probe).color;
-      probe.remove();
-      return color;
-    });
+    const ink = await inkPrimary(page);
     await expect(hint).toHaveCSS("color", ink);
+    await expect(
+      limits.getByText(
+        "Bakery stops when building this plugin costs this much.",
+      ),
+    ).toHaveCSS("color", ink);
     if ((page.viewportSize()?.width ?? 1440) >= 744) {
       const limitHint = await limits.getByText(
         "Bakery stops when building this plugin costs this much.",
       ).boundingBox();
       expect(limitHint?.height ?? 99).toBeLessThanOrEqual(20);
     }
+  });
+
+  test("while it builds, the spinner and its message share one row", async ({ page }) => {
+    await authoringFixture(page, {
+      answer: () => new Promise<never>(() => undefined),
+    });
+    await page.goto(CREATE);
+    await fill(page, "Show my meetings", ["Run on a schedule"]);
+    await page.getByRole("button", { name: "Build plugin" }).click();
+    const building = page.getByTestId("authoring-building");
+    await expect(building).toBeVisible();
+    const [spinner, message] = await Promise.all([
+      building.locator(".ui-spinner").boundingBox(),
+      building.getByText("Bakery is writing and checking your plugin")
+        .boundingBox(),
+    ]);
+    expect(spinner).not.toBeNull();
+    expect(message).not.toBeNull();
+    const spinnerMiddle = (spinner?.y ?? 0) + (spinner?.height ?? 0) / 2;
+    expect(spinnerMiddle).toBeGreaterThan(message?.y ?? 0);
+    expect(spinnerMiddle).toBeLessThan(
+      (message?.y ?? 0) + (message?.height ?? 0),
+    );
+    expect((spinner?.x ?? 0) + (spinner?.width ?? 0)).toBeLessThanOrEqual(
+      message?.x ?? 0,
+    );
   });
 
   test("on a phone every permission row is a 44px touch target", async ({ page }) => {
