@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import { readInngestRuntimeConfig } from "@bakery/config";
 import type { Inngest } from "inngest";
 import type { OrganizationBlobStore } from "../../apps/server/src/modules/catalog/storage-port.ts";
@@ -52,7 +53,7 @@ function personContext(
   return context as unknown as ActionContext;
 }
 
-Deno.test("a local-disk connection mounts, reads, ingests, syncs and exports on disk", () =>
+test("a local-disk connection mounts, reads, ingests, syncs and exports on disk", () =>
   withWorkerFixture(async (fixture) => {
     const root = await Deno.makeTempDir({ prefix: "bakery-local-disk-it-" });
     const db = fixture.runtimePgDatabase;
@@ -268,7 +269,7 @@ function exportSweep(
   return sweep;
 }
 
-Deno.test("the background export sweep carries the blob store to a blob-backed export", () =>
+test("the background export sweep carries the blob store to a blob-backed export", () =>
   withWorkerFixture(async (fixture) => {
     const root = await Deno.makeTempDir({ prefix: "bakery-local-disk-blob-" });
     const db = fixture.runtimePgDatabase;

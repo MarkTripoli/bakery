@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import { join } from "node:path";
 import { installNodeWrapper } from "../helpers/backup-sandbox-release.ts";
 
@@ -247,7 +248,7 @@ const args = (s: Sandbox, target = TARGET, confirm = SET_NAME) => [
   confirm,
 ];
 
-Deno.test("a retry after a short-WAL attempt is not mistaken for another one", async () => {
+test("a retry after a short-WAL attempt is not mistaken for another one", async () => {
   // docker logs keep every earlier start of the same container, so the old FATAL line is still there on a retry.
   await withSandbox({ replay: "stale" }, async (s) => {
     const result = await s.run(...args(s));
@@ -256,7 +257,7 @@ Deno.test("a retry after a short-WAL attempt is not mistaken for another one", a
   });
 });
 
-Deno.test("a failed drill refuses with 71 and nothing else runs", async () => {
+test("a failed drill refuses with 71 and nothing else runs", async () => {
   await withSandbox({ drill: "fail" }, async (s) => {
     const result = await s.run(...args(s));
     assertEquals(result.code, 71, result.stderr);
@@ -273,7 +274,7 @@ Deno.test("a failed drill refuses with 71 and nothing else runs", async () => {
   });
 });
 
-Deno.test("no pre-restore backup refuses with 67 before anything is stopped", async () => {
+test("no pre-restore backup refuses with 67 before anything is stopped", async () => {
   await withSandbox({ backup: "fail" }, async (s) => {
     const result = await s.run(...args(s));
     assertEquals(result.code, 67, result.stderr);
@@ -290,7 +291,7 @@ Deno.test("no pre-restore backup refuses with 67 before anything is stopped", as
   });
 });
 
-Deno.test("a half-copied spool file is not given to recovery", async () => {
+test("a half-copied spool file is not given to recovery", async () => {
   await withSandbox({}, async (s) => {
     await Deno.writeTextFile(
       join(s.state, "wal-spool/00000001000000000000000A.tmp"),
@@ -305,7 +306,7 @@ Deno.test("a half-copied spool file is not given to recovery", async () => {
   });
 });
 
-Deno.test("an unrelated Postgres startup failure ends the wait quickly", async () => {
+test("an unrelated Postgres startup failure ends the wait quickly", async () => {
   await withSandbox({ replay: "crash", timeoutMs: 15000 }, async (s) => {
     const t0 = Date.now();
     const result = await s.run(...args(s));
@@ -321,7 +322,7 @@ Deno.test("an unrelated Postgres startup failure ends the wait quickly", async (
   });
 });
 
-Deno.test("pitr-prepare refuses bad input before writing anything", async () => {
+test("pitr-prepare refuses bad input before writing anything", async () => {
   const dir = await Deno.makeTempDir({ prefix: "qa868-prep-" });
   try {
     const script = join(REPO, "scripts/deploy/pitr-prepare.sh");
@@ -364,8 +365,8 @@ Deno.test("pitr-prepare refuses bad input before writing anything", async () => 
   }
 });
 
-Deno.test("restore to a minute refuses before touching anything", async (t) => {
-  await t.step("without the set's own name typed", async () => {
+test("restore to a minute refuses before touching anything", async (t) => {
+  await t.test("without the set's own name typed", async () => {
     await withSandbox({}, async (s) => {
       const result = await s.run(...args(s, TARGET, "nope"));
       assertEquals(result.code, 65);
@@ -373,7 +374,7 @@ Deno.test("restore to a minute refuses before touching anything", async (t) => {
       assertEquals(await s.calls(), []);
     });
   });
-  await t.step("when the set has no base backup", async () => {
+  await t.test("when the set has no base backup", async () => {
     await withSandbox({ base: false }, async (s) => {
       const result = await s.run(...args(s));
       assertEquals(result.code, 66);
@@ -381,7 +382,7 @@ Deno.test("restore to a minute refuses before touching anything", async (t) => {
       assertEquals(await s.calls(), []);
     });
   });
-  await t.step("when the target is not a UTC instant", async () => {
+  await t.test("when the target is not a UTC instant", async () => {
     await withSandbox({}, async (s) => {
       const result = await s.run(...args(s, "2026-11-21 10:15"));
       assertEquals(result.code, 68);
@@ -389,7 +390,7 @@ Deno.test("restore to a minute refuses before touching anything", async (t) => {
       assertEquals(await s.calls(), []);
     });
   });
-  await t.step("when the target is before the set finished", async () => {
+  await t.test("when the target is before the set finished", async () => {
     await withSandbox({}, async (s) => {
       const result = await s.run(...args(s, "2026-11-21T03:00:00Z"));
       assertEquals(result.code, 68);
@@ -397,7 +398,7 @@ Deno.test("restore to a minute refuses before touching anything", async (t) => {
       assertEquals(await s.calls(), []);
     });
   });
-  await t.step("without --wal", async () => {
+  await t.test("without --wal", async () => {
     await withSandbox({}, async (s) => {
       const result = await s.run(
         s.set,
@@ -413,7 +414,7 @@ Deno.test("restore to a minute refuses before touching anything", async (t) => {
   });
 });
 
-Deno.test("a restore to a minute replays, fences at the target and leaves only the api running", async () => {
+test("a restore to a minute replays, fences at the target and leaves only the api running", async () => {
   await withSandbox({}, async (s) => {
     const result = await s.run(...args(s));
     assertEquals(result.code, 0, result.stderr);
@@ -475,7 +476,7 @@ Deno.test("a restore to a minute replays, fences at the target and leaves only t
   });
 });
 
-Deno.test("when the WAL stops short of the target, the old database is put back and it exits 69", async () => {
+test("when the WAL stops short of the target, the old database is put back and it exits 69", async () => {
   await withSandbox({ replay: "short" }, async (s) => {
     const result = await s.run(...args(s));
     assertEquals(result.code, 69, result.stderr);
@@ -497,14 +498,14 @@ Deno.test("when the WAL stops short of the target, the old database is put back 
   });
 });
 
-Deno.test("a target exactly at the set's finish is accepted", async () => {
+test("a target exactly at the set's finish is accepted", async () => {
   await withSandbox({}, async (s) => {
     const result = await s.run(...args(s, "2026-11-21T03:01:00Z"));
     assertEquals(result.code, 0, result.stderr);
   });
 });
 
-Deno.test("a Postgres that restarts by itself (restart: unless-stopped) after refusing the target is still judged", async () => {
+test("a Postgres that restarts by itself (restart: unless-stopped) after refusing the target is still judged", async () => {
   // The container is running again, but its restart count rose: that start
   // ended, and its log says why.
   await withSandbox({ replay: "restarting", timeoutMs: 15000 }, async (s) => {
@@ -518,7 +519,7 @@ Deno.test("a Postgres that restarts by itself (restart: unless-stopped) after re
   });
 });
 
-Deno.test("a failure after the database was moved aside names where the old one is", async () => {
+test("a failure after the database was moved aside names where the old one is", async () => {
   await withSandbox({ prepare: "fail" }, async (s) => {
     const result = await s.run(...args(s));
     assertEquals(result.code, 1, result.stderr);
@@ -530,7 +531,7 @@ Deno.test("a failure after the database was moved aside names where the old one 
   });
 });
 
-Deno.test("an impossible calendar date is refused as invalid, not as too early", async () => {
+test("an impossible calendar date is refused as invalid, not as too early", async () => {
   for (const target of ["2026-13-01T00:00:00Z", "2026-02-30T10:15:00Z"]) {
     await withSandbox({}, async (s) => {
       const result = await s.run(...args(s, target));

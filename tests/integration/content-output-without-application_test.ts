@@ -1,4 +1,5 @@
-import { assert, assertEquals, assertRejects } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals, assertRejects } from "../helpers/assert.ts";
 import { batch } from "../helpers/output-ingestion.ts";
 import { StandardError } from "../../packages/contracts/src/http.ts";
 import { openOutputBinding } from "../../packages/persistence/src/session-output.ts";
@@ -106,7 +107,7 @@ async function claimBrief(fixture: WorkerFixture) {
   return { task, client, session, assignment, worker };
 }
 
-Deno.test("a content task made without an application opens its brief's output and stays in its organization (#442)", async () => {
+test("a content task made without an application opens its brief's output and stays in its organization (#442)", async () => {
   await withWorkerFixture(async (fixture) => {
     try {
       await seedPresetRepository(fixture.pgDatabase, fixture, {});
@@ -159,7 +160,7 @@ Deno.test("a content task made without an application opens its brief's output a
   }, { env: presetBudgetEnv });
 });
 
-Deno.test("a content task made without an application shows its agent session and archives the closed transcript (#442)", async () => {
+test("a content task made without an application shows its agent session and archives the closed transcript (#442)", async () => {
   await withWorkerFixture(async (fixture) => {
     await seedPresetRepository(fixture.pgDatabase, fixture, {});
     const writer = await activeAgent(fixture, "writer");

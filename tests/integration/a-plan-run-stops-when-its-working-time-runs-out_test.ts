@@ -1,4 +1,4 @@
-import { assert, assertEquals } from "@std/assert";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import { finding, fingerprintOf } from "../helpers/review-repair/fixtures.ts";
 import {
   HEADS,

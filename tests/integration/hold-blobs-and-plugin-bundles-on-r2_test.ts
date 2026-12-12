@@ -1,4 +1,5 @@
-import { assertEquals, assertRejects } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals, assertRejects } from "../helpers/assert.ts";
 import { GetObjectCommand } from "@aws-sdk/client-s3";
 import { ScopedOrganizationBlobStore } from "../../apps/server/src/modules/catalog/blob-store.ts";
 import { resolveR2Connection } from "../../apps/server/src/modules/catalog/skill-storage-config.ts";
@@ -134,7 +135,7 @@ async function publishStoredBundle(
   return { packageId, versionId: (await version.json()).id, bytes, digest };
 }
 
-Deno.test("a blob uploaded through the real routes completes on r2 and reads back from the bucket", () =>
+test("a blob uploaded through the real routes completes on r2 and reads back from the bucket", () =>
   withR2(({ s3, r2 }) =>
     withWorkerFixture(async (fixture) => {
       const bytes = new TextEncoder().encode("blob bytes that live on r2\n");
@@ -157,7 +158,7 @@ Deno.test("a blob uploaded through the real routes completes on r2 and reads bac
     }, { skillFileStore: r2 })
   ));
 
-Deno.test("a plugin bundle stored on r2 publishes and serves its page from r2", () =>
+test("a plugin bundle stored on r2 publishes and serves its page from r2", () =>
   withR2(({ r2 }) =>
     withWorkerFixture(async (fixture) => {
       const published = await publishStoredBundle(
@@ -175,7 +176,7 @@ Deno.test("a plugin bundle stored on r2 publishes and serves its page from r2", 
     }, { skillFileStore: r2 })
   ));
 
-Deno.test("the migration copies blobs and plugin bundles to r2 and refuses an inventory missing either", () =>
+test("the migration copies blobs and plugin bundles to r2 and refuses an inventory missing either", () =>
   withR2(async ({ r2 }) => {
     const root = await Deno.makeTempDir();
     const filesystem = new SkillFileStore(root);

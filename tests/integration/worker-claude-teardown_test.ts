@@ -1,4 +1,5 @@
-import { assert, assertEquals, assertExists } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals, assertExists } from "../helpers/assert.ts";
 import { WorkerApiClient } from "../../apps/worker/src/client.ts";
 import { createClaudeHarnessExecutor } from "../../apps/worker/src/claude-harness.ts";
 import { EventSpool } from "../../apps/worker/src/spool.ts";
@@ -335,15 +336,15 @@ async function runTeardownScenario(
     await Deno.remove(directory, { recursive: true }).catch(() => undefined);
   }
 }
-Deno.test("output close 422 does not kill real Claude worker teardown", () =>
+test("output close 422 does not kill real Claude worker teardown", () =>
   runTeardownScenario(false));
 
-Deno.test(
+test(
   "terminal result force-closes output after close 422 before mutation",
   () => runTeardownScenario(true),
 );
 
-Deno.test(
+test(
   "a model key the worker cannot read fails the attempt and keeps the worker up",
   () => runTeardownScenario(false, false),
 );

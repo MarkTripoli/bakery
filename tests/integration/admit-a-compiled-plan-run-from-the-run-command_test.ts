@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import { createBakeryPostgresWorkflowRepository } from "../../apps/server/src/modules/workflow-adapter/bakery-postgres-store.ts";
 import {
   planRuntimeFromSnapshot,
@@ -295,7 +296,7 @@ async function stepRows(fixture: WorkerFixture, runId: string) {
   )).rows;
 }
 
-Deno.test("a published plan is admitted as a plan: frozen sections, no step rows, the task queued", () =>
+test("a published plan is admitted as a plan: frozen sections, no step rows, the task queued", () =>
   withWorkerFixture(async (fixture) => {
     const { agent, repository } = await repositoryWithAgent(fixture, "plan");
     const { versionId } = await publishWorkflow(
@@ -344,7 +345,7 @@ Deno.test("a published plan is admitted as a plan: frozen sections, no step rows
     });
   }));
 
-Deno.test("the engine runs the admitted plan on: it appends each step, and the fallback agent rides the dispatch", () =>
+test("the engine runs the admitted plan on: it appends each step, and the fallback agent rides the dispatch", () =>
   withWorkerFixture(async (fixture) => {
     const { agent, repository } = await repositoryWithAgent(fixture, "engine");
     const { versionId } = await publishWorkflow(
@@ -418,7 +419,7 @@ Deno.test("the engine runs the admitted plan on: it appends each step, and the f
     assertEquals(job, { action: "harness.implement", agentVersionId: agent });
   }));
 
-Deno.test("a step's own agent is the one frozen and dispatched; a profile binding nothing uses is not frozen", () =>
+test("a step's own agent is the one frozen and dispatched; a profile binding nothing uses is not frozen", () =>
   withWorkerFixture(async (fixture) => {
     const { repository } = await repositoryWithAgent(fixture, "profile");
     const stepAgent = await seedFundedCodingAgent(fixture, fixture, "step");
@@ -461,7 +462,7 @@ async function refused(
   };
 }
 
-Deno.test("the workflow's own agents map wins over the profile's binding, and only the winner is frozen", () =>
+test("the workflow's own agents map wins over the profile's binding, and only the winner is frozen", () =>
   withWorkerFixture(async (fixture) => {
     const { repository } = await repositoryWithAgent(fixture, "profile");
     const workflowAgent = await seedFundedCodingAgent(fixture, fixture, "wf");
@@ -480,7 +481,7 @@ Deno.test("the workflow's own agents map wins over the profile's binding, and on
     });
   }));
 
-Deno.test("a step keeps its own agent while a later step of the same action takes the fallback", () =>
+test("a step keeps its own agent while a later step of the same action takes the fallback", () =>
   withWorkerFixture(async (fixture) => {
     const { agent, repository } = await repositoryWithAgent(fixture, "profile");
     const stepAgent = await seedFundedCodingAgent(fixture, fixture, "step");
@@ -533,7 +534,7 @@ Deno.test("a step keeps its own agent while a later step of the same action take
     });
   }));
 
-Deno.test("a run whose fallback-agent section is malformed ends failed by name when the engine reaches it, never half dispatched", () =>
+test("a run whose fallback-agent section is malformed ends failed by name when the engine reaches it, never half dispatched", () =>
   withWorkerFixture(async (fixture) => {
     const { repository } = await repositoryWithAgent(fixture, "malformed");
     const { versionId } = await publishWorkflow(
@@ -572,7 +573,7 @@ Deno.test("a run whose fallback-agent section is malformed ends failed by name w
     assertEquals(codes, ["plan_snapshot_invalid"]);
   }));
 
-Deno.test("inputs the plan cannot start with are refused at their own path and leave nothing behind", () =>
+test("inputs the plan cannot start with are refused at their own path and leave nothing behind", () =>
   withWorkerFixture(async (fixture) => {
     const { repository } = await repositoryWithAgent(fixture, "inputs");
     const full = runInputs(repository);
@@ -598,7 +599,7 @@ Deno.test("inputs the plan cannot start with are refused at their own path and l
     }
   }));
 
-Deno.test("inputs that fit the run but not the job once the profile rides along are refused up front", () =>
+test("inputs that fit the run but not the job once the profile rides along are refused up front", () =>
   withWorkerFixture(async (fixture) => {
     const { repository } = await repositoryWithAgent(fixture, "toolarge");
     const { versionId } = await publishWorkflow(
@@ -625,7 +626,7 @@ Deno.test("inputs that fit the run but not the job once the profile rides along 
     await expectJson<RunBody>(response, 201);
   }));
 
-Deno.test("a model step with no agent anywhere is refused", () =>
+test("a model step with no agent anywhere is refused", () =>
   withWorkerFixture(async (fixture) => {
     const bare = await seedPresetRepository(fixture.pgDatabase, fixture, {});
     const { versionId } = await publishWorkflow(
@@ -640,7 +641,7 @@ Deno.test("a model step with no agent anywhere is refused", () =>
     );
   }));
 
-Deno.test("a step agent that does not exist is refused when the plan is published, and a budget below its reservation at admission", () =>
+test("a step agent that does not exist is refused when the plan is published, and a budget below its reservation at admission", () =>
   withWorkerFixture(async (fixture) => {
     const { repository } = await repositoryWithAgent(fixture, "refuse");
     // A definition naming an agent version that does not exist is refused when
@@ -696,7 +697,7 @@ Deno.test("a step agent that does not exist is refused when the plan is publishe
     );
   }));
 
-Deno.test("a published plan that no longer compiles is refused, not half started", () =>
+test("a published plan that no longer compiles is refused, not half started", () =>
   withWorkerFixture(async (fixture) => {
     const { repository } = await repositoryWithAgent(fixture, "stale");
     const { versionId } = await publishWorkflow(
@@ -760,7 +761,7 @@ const checkedPlan = (over: { guarded?: boolean; before?: boolean } = {}) => {
   };
 };
 
-Deno.test("a repository rule that requires a check is read against a plan's shape: a plan with its check after the last revision is admitted, and one without is refused naming the rule", () =>
+test("a repository rule that requires a check is read against a plan's shape: a plan with its check after the last revision is admitted, and one without is refused naming the rule", () =>
   withWorkerFixture(async (fixture) => {
     const governed = await seedRulesRepository(fixture, fixture, "governed", {
       entries: [asOverride(numbersRule())],
@@ -820,7 +821,7 @@ Deno.test("a repository rule that requires a check is read against a plan's shap
     // (The same plan without a check is admitted where no rule requires one: the first test.)
   }));
 
-Deno.test("a bare list of steps is admitted as a plan, not kept on a fixed executor", () =>
+test("a bare list of steps is admitted as a plan, not kept on a fixed executor", () =>
   withWorkerFixture(async (fixture) => {
     const { repository } = await repositoryWithAgent(fixture, "bare");
     const { versionId } = await publishWorkflow(
@@ -917,7 +918,7 @@ async function admittedCloudOnlyJob(fixture: WorkerFixture) {
   return { agent, repository, task, jobId: admission.jobId! };
 }
 
-Deno.test("a cloud-only plan run with a model agent admits a real job that carries no repository pins", () =>
+test("a cloud-only plan run with a model agent admits a real job that carries no repository pins", () =>
   withWorkerFixture(async (fixture) => {
     const { agent, jobId } = await admittedCloudOnlyJob(fixture);
     const job = (await fixture.pgDatabase.query<Record<string, unknown>>(
@@ -943,7 +944,7 @@ Deno.test("a cloud-only plan run with a model agent admits a real job that carri
     });
   }));
 
-Deno.test("a worker opens output for a cloud-only model job under its task's application", () =>
+test("a worker opens output for a cloud-only model job under its task's application", () =>
   withWorkerFixture(async (fixture) => {
     const { repository, task } = await admittedCloudOnlyJob(fixture);
     const worker = await registeredWorker(fixture, { slots: 1 });
@@ -1011,7 +1012,7 @@ Deno.test("a worker opens output for a cloud-only model job under its task's app
     assertEquals(attempts.status, 200, await attempts.clone().text());
   }));
 
-Deno.test("a plan with a duration wait is admitted, and the engine puts the wait between its steps as a row without a job", () =>
+test("a plan with a duration wait is admitted, and the engine puts the wait between its steps as a row without a job", () =>
   withWorkerFixture(async (fixture) => {
     const { repository } = await repositoryWithAgent(fixture, "duration");
     const { versionId } = await publishWorkflow(
@@ -1083,7 +1084,7 @@ Deno.test("a plan with a duration wait is admitted, and the engine puts the wait
     assertEquals(rows[2].dispatch?.action, "harness.implement");
   }));
 
-Deno.test("a plan with an event wait, which the engine cannot run yet, is refused as the fixed executor refused it", () =>
+test("a plan with an event wait, which the engine cannot run yet, is refused as the fixed executor refused it", () =>
   withWorkerFixture(async (fixture) => {
     const { repository } = await repositoryWithAgent(fixture, "wait");
     const { versionId } = await publishWorkflow(
@@ -1098,7 +1099,7 @@ Deno.test("a plan with an event wait, which the engine cannot run yet, is refuse
     );
   }));
 
-Deno.test("a preset run is admitted as a plan: plan sections written, no flat step agents", () =>
+test("a preset run is admitted as a plan: plan sections written, no flat step agents", () =>
   withWorkerFixture(async (fixture) => {
     const { repository } = await repositoryWithAgent(fixture, "flat");
     // A bare list of steps, not a sequence: the fixed executor runs this one, so
@@ -1137,7 +1138,7 @@ const reviewedDocument = (name: string, agent: string) =>
     repairs: 3,
   });
 
-Deno.test("a plan that reviews is refused when the profile cannot run a review loop", () =>
+test("a plan that reviews is refused when the profile cannot run a review loop", () =>
   withWorkerFixture(async (fixture) => {
     // A v1 profile has no fixed policy and no trusted checker, so it cannot run
     // checks or a review. The refusal is the point: the plan's review loop is
@@ -1155,7 +1156,7 @@ Deno.test("a plan that reviews is refused when the profile cannot run a review l
     );
   }));
 
-Deno.test("a plan that reviews is admitted on a server-derived v2 profile with its review loop frozen, and a plan that does not review freezes none", () =>
+test("a plan that reviews is admitted on a server-derived v2 profile with its review loop frozen, and a plan that does not review freezes none", () =>
   withWorkerFixture(async (fixture) => {
     const { agent, repository } = await observedRepositoryWithAgent(
       fixture,
@@ -1183,7 +1184,7 @@ Deno.test("a plan that reviews is admitted on a server-derived v2 profile with i
     );
   }));
 
-Deno.test("a workflow that names a projection action is admitted as a compiled plan, even as a bare list the fixed executor would take", () =>
+test("a workflow that names a projection action is admitted as a compiled plan, even as a bare list the fixed executor would take", () =>
   withWorkerFixture(async (fixture) => {
     const { repository } = await repositoryWithAgent(fixture, "projection");
     const evidence = {

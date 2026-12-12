@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import { join } from "node:path";
 import {
   installNodeWrapper,
@@ -141,7 +142,7 @@ async function withCheck(
   }
 }
 
-Deno.test("a complete set passes the gate and reaches the restore", async () => {
+test("a complete set passes the gate and reaches the restore", async () => {
   await withCheck(async (check) => {
     await writeSet(check.set);
     const result = await check.run();
@@ -152,7 +153,7 @@ Deno.test("a complete set passes the gate and reaches the restore", async () => 
   });
 });
 
-Deno.test("a set that lost a declared store's file stops at the gate with no container started", async () => {
+test("a set that lost a declared store's file stops at the gate with no container started", async () => {
   await withCheck(async (check) => {
     await writeSet(check.set);
     await Deno.remove(join(check.set, "redis.rdb.age"));
@@ -163,7 +164,7 @@ Deno.test("a set that lost a declared store's file stops at the gate with no con
   });
 });
 
-Deno.test("a file changed after the backup stops at the gate", async () => {
+test("a file changed after the backup stops at the gate", async () => {
   await withCheck(async (check) => {
     await writeSet(check.set);
     await Deno.writeTextFile(join(check.set, "inngest.dump.age"), "tampered");
@@ -174,7 +175,7 @@ Deno.test("a file changed after the backup stops at the gate", async () => {
   });
 });
 
-Deno.test("a set with no manifest fails closed, and --allow-legacy lets the old checks run", async () => {
+test("a set with no manifest fails closed, and --allow-legacy lets the old checks run", async () => {
   await withCheck(async (check) => {
     await writeSet(check.set, { manifest: false });
     const closed = await check.run();
@@ -188,7 +189,7 @@ Deno.test("a set with no manifest fails closed, and --allow-legacy lets the old 
   });
 });
 
-Deno.test("--allow-legacy never excuses a set that has a manifest and does not match it", async () => {
+test("--allow-legacy never excuses a set that has a manifest and does not match it", async () => {
   await withCheck(async (check) => {
     await writeSet(check.set);
     await Deno.writeTextFile(join(check.set, "bakery.dump.age"), "tampered");
@@ -198,7 +199,7 @@ Deno.test("--allow-legacy never excuses a set that has a manifest and does not m
   });
 });
 
-Deno.test("an unknown third argument is refused", async () => {
+test("an unknown third argument is refused", async () => {
   await withCheck(async (check) => {
     await writeSet(check.set);
     const result = await check.run("--whatever");
@@ -207,7 +208,7 @@ Deno.test("an unknown third argument is refused", async () => {
   });
 });
 
-Deno.test("the sandbox is honoured only when BAKERY_ENV=test, and refused before anything runs", async () => {
+test("the sandbox is honoured only when BAKERY_ENV=test, and refused before anything runs", async () => {
   await withCheck(async (check) => {
     await writeSet(check.set);
     for (const env of [null, "", "production"]) {
@@ -226,7 +227,7 @@ Deno.test("the sandbox is honoured only when BAKERY_ENV=test, and refused before
   });
 });
 
-Deno.test("a set that declares itself incomplete is refused with its cause, even with --allow-legacy", async () => {
+test("a set that declares itself incomplete is refused with its cause, even with --allow-legacy", async () => {
   await withCheck(async (check) => {
     await writeSet(check.set, { manifest: false });
     await Deno.writeTextFile(
@@ -250,7 +251,7 @@ Deno.test("a set that declares itself incomplete is refused with its cause, even
   });
 });
 
-Deno.test("on a host without Node it says what to install, exits 70 and starts nothing", async () => {
+test("on a host without Node it says what to install, exits 70 and starts nothing", async () => {
   await withCheck(async (check) => {
     await writeSet(check.set);
     await Deno.remove(join(check.bin, "node"));
@@ -263,7 +264,7 @@ Deno.test("on a host without Node it says what to install, exits 70 and starts n
   });
 });
 
-Deno.test("on a host without the release checkout it names the checkout, exits 70 and starts nothing", async () => {
+test("on a host without the release checkout it names the checkout, exits 70 and starts nothing", async () => {
   await withCheck(async (check) => {
     await writeSet(check.set);
     await Deno.remove(join(check.opt, "background"), { recursive: true });

@@ -1,4 +1,4 @@
-import { assert, assertEquals } from "@std/assert";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import { apiCall, expectJson } from "../helpers/fixed-coding-preset.ts";
 import { deriveReviewPins } from "../../apps/server/src/modules/delivery/review-pins.ts";
 import {

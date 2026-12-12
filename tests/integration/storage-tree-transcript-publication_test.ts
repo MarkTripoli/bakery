@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import { batch, setup } from "../helpers/output-ingestion.ts";
 import { withWorkerFixture } from "../helpers/worker-execution/scenarios.ts";
 import {
@@ -10,7 +11,7 @@ import {
 // code path (execution/output-transcript.ts), not by publishArtifact. It must
 // appear in the storage tree under its work item in the same transaction.
 
-Deno.test("AC: a session transcript published on close appears in the tree under its work item", () =>
+test("AC: a session transcript published on close appears in the tree under its work item", () =>
   withWorkerFixture(async (fixture) => {
     const own = await setup(fixture);
     const output = await batch(own.binding, "transcript text for the tree");
@@ -94,7 +95,7 @@ Deno.test("AC: a session transcript published on close appears in the tree under
     assertEquals(resolved?.id, entry.id);
   }));
 
-Deno.test("#448 S8a: a transcript version names the session its attempt was handed, not a newer session on the step", () =>
+test("#448 S8a: a transcript version names the session its attempt was handed, not a newer session on the step", () =>
   withWorkerFixture(async (fixture) => {
     const own = await setup(fixture);
     const handed = own.assignment.agentSessionId;

@@ -1,15 +1,16 @@
+import { test } from "node:test";
 import {
   bindProviderCallIntent,
   recordProviderUsageReceipt,
 } from "../../apps/server/src/modules/work/budget.ts";
 import { withPgTransaction } from "../../apps/server/src/platform/database.ts";
-import { assert, assertEquals } from "@std/assert";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import { attemptBrowserClient } from "../helpers/attempt-read.ts";
 import { workerRequest } from "../helpers/worker-execution.ts";
 import { setup } from "../helpers/output-ingestion.ts";
 import { withWorkerFixture } from "../helpers/worker-execution/scenarios.ts";
 
-Deno.test("task attempt reads expose trusted current identity and bounded authoritative outcome", () =>
+test("task attempt reads expose trusted current identity and bounded authoritative outcome", () =>
   withWorkerFixture(async (fixture) => {
     const seeded = await setup(fixture);
     const reader = attemptBrowserClient(fixture);
@@ -129,7 +130,7 @@ Deno.test("task attempt reads expose trusted current identity and bounded author
     assertEquals(timedOut?.resultStatus, "timed_out");
   }));
 
-Deno.test("attempt history uses stable authenticated cursor pagination without returning fencing tokens", () =>
+test("attempt history uses stable authenticated cursor pagination without returning fencing tokens", () =>
   withWorkerFixture(async (fixture) => {
     const seeded = await setup(fixture);
     assert(seeded.binding.taskId);
@@ -158,7 +159,7 @@ Deno.test("attempt history uses stable authenticated cursor pagination without r
     assertEquals(second.nextCursor, null);
   }));
 
-Deno.test("attempt usage requires a matching authoritative provider receipt", () =>
+test("attempt usage requires a matching authoritative provider receipt", () =>
   withWorkerFixture(async (fixture) => {
     const seeded = await setup(fixture);
     assert(seeded.binding.taskId);
@@ -247,7 +248,7 @@ Deno.test("attempt usage requires a matching authoritative provider receipt", ()
     );
   }));
 
-Deno.test("attempt reads project only real harness timeout faults as timeout", () =>
+test("attempt reads project only real harness timeout faults as timeout", () =>
   withWorkerFixture(async (fixture) => {
     const seeded = await setup(fixture);
     const reader = attemptBrowserClient(fixture);
