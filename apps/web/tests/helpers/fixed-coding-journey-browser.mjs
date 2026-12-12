@@ -232,7 +232,6 @@ async function reconnect(page, input, context) {
   return { status: run.status };
 }
 
-/** Case 6, after the prerequisite completes: the run is released and running. */
 async function released(page, input) {
   const get = api(input);
   await page.goto(`${input.baseUrl}/tasks/${input.taskId}`, {
@@ -361,7 +360,6 @@ async function race(page, input) {
   return { winner: run.status };
 }
 
-/** Case 6: a blocked run says what it waits for and offers no controls. */
 async function blocked(page, input) {
   const get = api(input);
   await page.goto(`${input.baseUrl}/tasks/${input.taskId}`, {
