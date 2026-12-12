@@ -11,6 +11,7 @@ import { dirname } from "node:path";
 import process from "node:process";
 import { allowRunFlags } from "./ci/lane-allow-run.ts";
 import { resolveOnPath } from "./node-test/spawn-allow.mjs";
+import { installedDenoCacheDirectory } from "./ci/deno-cache-directory.ts";
 import {
   ISOLATED_HOME_LANES,
   isolatedLaneEnvironment,
@@ -85,17 +86,6 @@ function installedTypescriptCompiler(): string {
 }
 function denoBinary(): string {
   return resolveOnPath("deno", process.env.PATH ?? "") ?? "deno";
-}
-function installedDenoCacheDirectory(): string | undefined {
-  const deno = resolveOnPath("deno", process.env.PATH ?? "");
-  if (deno === undefined) return undefined;
-  const info = spawnSync(deno, ["info", "--json"], {
-    encoding: "utf8",
-    stdio: ["ignore", "pipe", "ignore"],
-  });
-  if (info.status !== 0) return undefined;
-  const directory: unknown = JSON.parse(info.stdout).denoDir;
-  return typeof directory === "string" ? directory : undefined;
 }
 function serverLauncher(name: string): string {
   return new URL(`../infra/server-exec/${name}`, import.meta.url).pathname;
@@ -225,7 +215,9 @@ if (ISOLATED_HOME_LANES.includes(lane)) {
   const askDeno = (operator.DENO_DIR ?? "").length === 0;
   const pinned = pinnedCaches({
     environment: operator,
-    denoInfoDir: askDeno ? installedDenoCacheDirectory() : undefined,
+    denoInfoDir: askDeno
+      ? installedDenoCacheDirectory(process.env.PATH ?? "")
+      : undefined,
   });
   isolatedEnv = isolatedLaneEnvironment({
     lane,
