@@ -211,6 +211,12 @@ test.describe("new workflow dialog", () => {
       "The templates could not be loaded. You can still create a blank workflow.",
     );
     await expect(dialog(page).getByRole("radio")).toHaveCount(1);
+    const card = await dialog(page).getByRole("radio").boundingBox();
+    const notice = await dialog(page).getByText(
+      "The templates could not be loaded",
+    )
+      .boundingBox();
+    expect(notice!.y - (card!.y + card!.height)).toBeLessThan(48);
     seen.failing = null;
     await dialog(page).getByRole("button", { name: "Try again" }).click();
     await expect(dialog(page).getByRole("radio")).toHaveCount(9);

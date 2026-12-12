@@ -206,7 +206,7 @@ test.describe("the Library against the real API", () => {
     const after = await workflowsAs("admin");
     expect(after).toHaveLength(before.length + 1);
     expect(after.map((item) => item.name)).toContain("Release notes");
-    await shot(page, "new-workflow-real-created");
+    await shot(page, "new-workflow-real-created", [], { windowOnly: true });
   });
 
   test("New workflow from a template card creates that template as a draft on the real server", async ({ page, baseURL }) => {
