@@ -83,6 +83,12 @@
       "artifacts": []
     },
     {
+      "lane": "ui_reachability",
+      "job": "ui / reachability sweep",
+      "pullRequestRequired": true,
+      "artifacts": []
+    },
+    {
       "lane": "ui_architecture",
       "job": "ui / architecture rules and debt",
       "pullRequestRequired": false,

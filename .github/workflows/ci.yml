@@ -58,6 +58,7 @@ jobs:
     outputs:
       route: ${{ steps.classify.outputs.route }}
       lanes: ${{ steps.classify.outputs.lanes }}
+      browser_surface: ${{ steps.classify.outputs.browser_surface }}
       base_sha: ${{ steps.base.outputs.base_sha }}
     runs-on: ubuntu-24.04
     steps:
@@ -1271,6 +1272,60 @@ jobs:
           ARTIFACT_DIR: ${{ env.ARTIFACT_DIR }}
           SCRATCH_DIR: ${{ env.HANDOFF_DIR }}
         run: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/ci/release-evidence.ts emit-log ui_quality
+  ui_reachability:
+    name: ui / reachability sweep
+    if: ${{ needs.changes.result == 'success' && (needs.changes.outputs.route == 'full' || needs.changes.outputs.route == 'gate' || needs.changes.outputs.route == 'affected') }}
+    needs: [changes]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      BAKERY_ENV: test
+      BAKERY_BROWSER_NEEDED: ${{ needs.changes.outputs.route == 'full' || needs.changes.outputs.browser_surface != 'false' }}
+    steps:
+      - name: Select per-runner handoff directories
+        shell: bash
+        run: |
+          root="$RUNNER_TEMP/bakery-ci-$RUN_ID-$RUN_ATTEMPT"
+          {
+            echo "HANDOFF_ROOT=$root"
+            echo "HANDOFF_DIR=$root/$GITHUB_JOB"
+            echo "EVIDENCE_DIR=$root/$GITHUB_JOB/evidence"
+            echo "ARTIFACT_DIR=$root/$GITHUB_JOB/candidate-artifacts"
+          } >> "$GITHUB_ENV"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413
+        with: { version: "${{ env.PNPM_VERSION }}" }
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with: { node-version-file: .tool-versions, cache: pnpm }
+      - if: ${{ env.BAKERY_BROWSER_NEEDED == 'true' }}
+        run: pnpm install --frozen-lockfile --ignore-scripts --ignore-pnpmfile
+      - if: ${{ env.BAKERY_BROWSER_NEEDED == 'true' }}
+        run: pnpm exec playwright install --with-deps chromium
+      - name: Sweep every routed page for unreachable controls
+        if: ${{ env.BAKERY_BROWSER_NEEDED == 'true' }}
+        env:
+          CI: "1"
+        run: node scripts/ci/run-browser-checks.mjs reachability
+      - name: Print browser failure diagnostics to the job log
+        if: ${{ failure() && env.BAKERY_BROWSER_NEEDED == 'true' }}
+        run: node scripts/ci/print-playwright-failures.mjs artifacts/ui-baseline/test-results
+      - name: Write ui_reachability evidence
+        if: always()
+        env:
+          JOB_STATUS: ${{ job.status }}
+          CANDIDATE_SHA: ${{ env.CANDIDATE_SHA }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.sha }}
+          WORKFLOW_SHA: ${{ github.workflow_sha }}
+        run: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/ci/write-evidence.ts ui_reachability "node scripts/ci/run-browser-checks.mjs reachability" "fixture-only sweep of every routed page at 1280x720 and 390x844 for controls that cannot be reached by scrolling, covered controls, panels taller than the viewport and content under the top bar; a diff outside the browser surface runs nothing"
+      - name: Emit changed-path browser evidence handoff to job log
+        if: always()
+        env:
+          EVIDENCE_DIR: ${{ env.EVIDENCE_DIR }}
+          ARTIFACT_DIR: ${{ env.ARTIFACT_DIR }}
+          SCRATCH_DIR: ${{ env.HANDOFF_DIR }}
+        run: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/ci/release-evidence.ts emit-log ui_reachability
   ui_architecture:
     name: ui / architecture rules and debt
     if: ${{ needs.changes.result == 'success' && (needs.changes.outputs.route == 'full' || (needs.changes.outputs.route == 'affected' && contains(fromJSON(needs.changes.outputs.lanes), 'ui_architecture'))) }}
@@ -2818,6 +2873,7 @@ jobs:
       e2e,
       ui_catalog,
       ui_quality,
+      ui_reachability,
       ui_architecture,
       ui_storybook_browser,
       ui_web,
@@ -2882,6 +2938,7 @@ jobs:
           LANE_PROVIDER_TESTS: "${{ needs.provider.result }}"
           LANE_UI_CATALOG: "${{ needs.ui_catalog.result }}"
           LANE_UI_QUALITY: "${{ needs.ui_quality.result }}"
+          LANE_UI_REACHABILITY: "${{ needs.ui_reachability.result }}"
           LANE_UI_ARCHITECTURE: "${{ needs.ui_architecture.result }}"
           LANE_UI_STORYBOOK_BROWSER: "${{ needs.ui_storybook_browser.result }}"
           LANE_INTEGRATION_TESTS: "${{ needs.integration.result }}"
@@ -2932,7 +2989,8 @@ jobs:
               "$LANE_FOCUSED_UNIT_TESTS_B" \
               "$LANE_PROVIDER_TESTS" \
               "$LANE_UI_CATALOG" \
-              "$LANE_UI_QUALITY"
+              "$LANE_UI_QUALITY" \
+              "$LANE_UI_REACHABILITY"
             do
               if [[ "$lane_result" != success ]]; then
                 echo "gate lane did not succeed: $lane_result" >&2
@@ -2979,7 +3037,8 @@ jobs:
               "$LANE_FOCUSED_UNIT_TESTS_B" \
               "$LANE_PROVIDER_TESTS" \
               "$LANE_UI_CATALOG" \
-              "$LANE_UI_QUALITY"
+              "$LANE_UI_QUALITY" \
+              "$LANE_UI_REACHABILITY"
             do
               if [[ "$lane_result" != success ]]; then
                 echo "affected fast lane did not succeed: $lane_result" >&2
@@ -3033,6 +3092,7 @@ jobs:
             "$LANE_PROVIDER_TESTS" \
             "$LANE_UI_CATALOG" \
             "$LANE_UI_QUALITY" \
+              "$LANE_UI_REACHABILITY" \
             "$LANE_UI_ARCHITECTURE" \
             "$LANE_UI_STORYBOOK_BROWSER" \
             "$LANE_INTEGRATION_TESTS" \

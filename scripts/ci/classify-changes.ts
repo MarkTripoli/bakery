@@ -359,6 +359,25 @@ export function affectedLanes(
   return [...lanes];
 }
 
+const BROWSER_SURFACE_PREFIXES = [
+  "apps/web/",
+  "packages/ui/",
+  "packages/i18n/",
+  "scripts/ci/browser-",
+  "scripts/ci/run-browser-checks.mjs",
+  ".github/workflows/ci.yml",
+];
+
+const isBrowserSurfacePath = (path: string): boolean =>
+  /\.(css|scss)$/.test(path) ||
+  BROWSER_SURFACE_PREFIXES.some((prefix) => path.startsWith(prefix));
+
+export function touchesBrowserSurface(
+  entries: readonly ChangeEntry[],
+): boolean {
+  return entries.some((entry) => entry.paths.some(isBrowserSurfacePath));
+}
+
 export type Route = "docs" | "gate" | "full" | "affected" | "metadata";
 
 /**
@@ -407,6 +426,7 @@ async function run(): Promise<void> {
   const base = process.env["BASE_SHA"];
   const head = process.env["HEAD_SHA"];
   const outputPath = process.env["GITHUB_OUTPUT"];
+  let browserSurface = true;
   const emit = (route: Exclude<Route, "gate">, reason: string): void => {
     const action = process.env["GITHUB_EVENT_ACTION"];
     const routed = routeForEventAction(
@@ -416,7 +436,10 @@ async function run(): Promise<void> {
     );
     console.error(`ci routing: ${routed} (${reason})`);
     if (outputPath) {
-      writeFileSync(outputPath, `route=${routed}\n`);
+      writeFileSync(
+        outputPath,
+        `route=${routed}\nbrowser_surface=${browserSurface}\n`,
+      );
     }
   };
   const full = (reason: string): void => emit("full", reason);
@@ -445,12 +468,14 @@ async function run(): Promise<void> {
     return;
   }
   const decoded = new TextDecoder().decode(result.stdout);
+  const changed = parseNameStatusZ(decoded);
+  browserSurface = changed === null || touchesBrowserSurface(changed);
   const route = classifyNameStatusZ(decoded);
   if (route !== "full") {
     const routed = routeForEvent(route, event);
     writeFileSync(
       output,
-      `route=${routed}\nlanes=[]\n`,
+      `route=${routed}\nlanes=[]\nbrowser_surface=${browserSurface}\n`,
     );
     console.log(`ci routing: ${routed}`);
     return;
@@ -469,7 +494,9 @@ async function run(): Promise<void> {
   const routed = routeForEvent(classifiedRoute, event);
   writeFileSync(
     output,
-    `route=${routed}\nlanes=${JSON.stringify(lanes)}\n`,
+    `route=${routed}\nlanes=${
+      JSON.stringify(lanes)
+    }\nbrowser_surface=${browserSurface}\n`,
   );
   console.log(`ci routing: ${routed}`);
 }
