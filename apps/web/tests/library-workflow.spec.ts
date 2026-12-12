@@ -39,6 +39,9 @@ async function cardsInside(group: Locator): Promise<string[]> {
 const saveStatus = (page: Page) =>
   page.getByRole("status").filter({ hasText: /\S/ });
 
+const publishButton = (page: Page) =>
+  page.getByRole("button", { name: "Publish", exact: true });
+
 registerPageHealth(test);
 
 const stepPanel = (page: Page) => page.locator("#editor-step-panel");
@@ -1205,7 +1208,7 @@ for (
 
     test("publish offers both forms when the draft differs from the version in use", async ({ page }) => {
       await openEditor(page);
-      await page.getByRole("button", { name: "Publish" }).click();
+      await publishButton(page).click();
       const dialog = page.getByRole("alertdialog", {
         name: /Publish version/,
       });
@@ -1224,7 +1227,7 @@ for (
       await expect(page.locator("[data-card='start']")).toBeVisible();
       await expect(page.getByRole("button", { name: /Add a step after/ }))
         .toHaveCount(0);
-      await expect(page.getByRole("button", { name: "Publish" })).toHaveCount(
+      await expect(publishButton(page)).toHaveCount(
         0,
       );
       await shot(page, "workflow-editor-read-only");
@@ -1250,7 +1253,7 @@ test("a draft that matches the version in use has nothing to publish", async ({ 
   await libraryFixture(page, { ...WORLD, versions: same });
   await page.goto(`/library/workflows/${WORKFLOW.id}/edit`);
   await expect(page.locator("[data-card='start']")).toBeVisible();
-  await page.getByRole("button", { name: "Publish" }).click();
+  await publishButton(page).click();
   const nothing = page.getByRole("alertdialog", { name: "Nothing to publish" });
   await expect(nothing).toBeVisible();
   await nothing.getByRole("button", { name: "Close" }).click();
@@ -1667,7 +1670,7 @@ test.describe("Publish and the save", () => {
       .toHaveAttribute("data-layout", "ready");
     await page.locator("[data-connector='brief'] button").click();
     await page.locator("[data-pick-step='review.independent']").click();
-    const publish = page.getByRole("button", { name: "Publish" });
+    const publish = publishButton(page);
     await publish.click();
     await expect(publish).toHaveAttribute("aria-busy", "true");
     await expect(page.getByRole("alertdialog")).toHaveCount(0);
@@ -1689,7 +1692,7 @@ test.describe("Publish and the save", () => {
     await libraryFixture(page, { ...WORLD, validation: "errors" });
     await page.goto(editorUrl + "?state=save-failed");
     await expect(saveStatus(page)).toContainText("Not saved");
-    const publish = page.getByRole("button", { name: "Publish" });
+    const publish = publishButton(page);
     await expect(publish).not.toHaveAttribute("aria-disabled", "true");
     await expect(publish).toBeEnabled();
     await expect(page.getByTestId("editor-problems")).toHaveText(
@@ -1744,7 +1747,7 @@ test.describe("Publish and the save", () => {
 
   test("after a failed save, Publish saves again and then opens the dialog with the new digest", async ({ page }) => {
     const { state, seen } = await failingSaves(page);
-    const publish = page.getByRole("button", { name: "Publish" });
+    const publish = publishButton(page);
     await expect(publish).not.toHaveAttribute("aria-disabled", "true");
     const savesBefore = seen.draftSaves.length;
     state.failing = false;
@@ -1759,7 +1762,7 @@ test.describe("Publish and the save", () => {
 
   test("when the save fails again, Publish opens no dialog and sends nothing, Not saved stays and Try again has focus", async ({ page }) => {
     const { state } = await failingSaves(page);
-    await page.getByRole("button", { name: "Publish" }).click();
+    await publishButton(page).click();
     await expect(page.getByRole("button", { name: "Try again" }))
       .toBeFocused();
     await expect(saveStatus(page)).toContainText("Not saved");
@@ -1889,7 +1892,7 @@ test.describe("the editor header on a phone", () => {
     await page.goto(`/library/workflows/${WORKFLOW.id}/edit`);
     await expect(header(page)).toContainText("Workflow · Version 3");
     await expect(actions(page)).toHaveCount(0);
-    await expect(page.getByRole("button", { name: "Publish" })).toHaveCount(0);
+    await expect(publishButton(page)).toHaveCount(0);
     await page.mouse.move(5, 5);
     await still(page, "editor-header-member");
   });
