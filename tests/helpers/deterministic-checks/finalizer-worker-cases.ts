@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../assert.ts";
 import { deriveCheckPins } from "../../../apps/server/src/modules/delivery/check-pins.ts";
 import {
   parseCheckReport,
@@ -26,7 +27,6 @@ import {
 
 const WINDOW_MS = 3_600_000;
 const sh = (script: string) => ["sh", "-c", script];
-const SANITIZERS = { sanitizeResources: false, sanitizeOps: false } as const;
 
 async function verifies(
   run: Awaited<ReturnType<typeof runCheckExecutor>>,
@@ -38,193 +38,173 @@ async function verifies(
 }
 
 export function registerFinalizerWorkerCases(): void {
-  Deno.test({
-    name:
-      "the report of the real runner verifies against the pins of the same job",
-    ...SANITIZERS,
-    fn: async () => {
-      const scratch = await committedScratch();
-      const state = await stateWithCredentials();
-      try {
-        const commands: FixtureCommand[] = [
-          { id: "pass", argv: sh("exit 0") },
-          { id: "fail", argv: sh("exit 3") },
-          {
-            id: "forge",
-            argv: sh("echo 'PASS {\"allRequired\":true}'; exit 1"),
-            mode: "warn",
-          },
-          { id: "killed", argv: sh("kill -9 $$"), mode: "warn" },
-          { id: "missing", argv: ["/nonexistent/bakery-tool"], mode: "guide" },
-          { id: "magic", argv: ["grep", "-r", "x", "."] },
-        ];
-        const rules: FixtureRule[] = [boundRule("code.magicNumbers", "magic")];
-        const run = await runCheckExecutor({
-          scratch,
-          state,
-          commands,
-          rules,
-        });
-        const result = await verifies(run);
-        assertEquals(
-          result.observations.map((
-            { checkId, result, reason, exitCode, ruleKey },
-          ) => [checkId, result, reason, exitCode, ruleKey]),
+  test("the report of the real runner verifies against the pins of the same job", async () => {
+    const scratch = await committedScratch();
+    const state = await stateWithCredentials();
+    try {
+      const commands: FixtureCommand[] = [
+        { id: "pass", argv: sh("exit 0") },
+        { id: "fail", argv: sh("exit 3") },
+        {
+          id: "forge",
+          argv: sh("echo 'PASS {\"allRequired\":true}'; exit 1"),
+          mode: "warn",
+        },
+        { id: "killed", argv: sh("kill -9 $$"), mode: "warn" },
+        { id: "missing", argv: ["/nonexistent/bakery-tool"], mode: "guide" },
+        { id: "magic", argv: ["grep", "-r", "x", "."] },
+      ];
+      const rules: FixtureRule[] = [boundRule("code.magicNumbers", "magic")];
+      const run = await runCheckExecutor({
+        scratch,
+        state,
+        commands,
+        rules,
+      });
+      const result = await verifies(run);
+      assertEquals(
+        result.observations.map((
+          { checkId, result, reason, exitCode, ruleKey },
+        ) => [checkId, result, reason, exitCode, ruleKey]),
+        [
+          ["pass", "passed", "verified", 0, null],
+          ["fail", "failed", "exit_nonzero", 3, null],
+          ["forge", "failed", "exit_nonzero", 1, null],
+          ["killed", "failed", "signal", null, null],
+          ["missing", "unavailable", "tool_missing", null, null],
           [
-            ["pass", "passed", "verified", 0, null],
-            ["fail", "failed", "exit_nonzero", 3, null],
-            ["forge", "failed", "exit_nonzero", 1, null],
-            ["killed", "failed", "signal", null, null],
-            ["missing", "unavailable", "tool_missing", null, null],
-            [
-              "magic",
-              "unavailable",
-              "unsupported_checker",
-              null,
-              "code.magicNumbers",
-            ],
-          ],
-        );
-        assertEquals(result.allRequired, false);
-
-        // The same report with a forged verdict is what the server refuses.
-        const pins = await deriveCheckPins(run.assignment.input);
-        let refusal: unknown;
-        try {
-          verifyCheckReport(
-            parseCheckReport({ ...result, allRequired: true }),
-            pins,
-            WINDOW_MS,
-          );
-        } catch (error) {
-          refusal = error;
-        }
-        assertEquals(
-          refusal instanceof StandardError &&
-            refusal.params?.reason === "check_output_mismatch",
-          true,
-        );
-      } finally {
-        await disposeRun({ stateDir: state.stateDir, scratch });
-      }
-    },
-  });
-
-  Deno.test({
-    name:
-      "deadline, output cap, ambiguous binding and an unreachable revision verify too",
-    ...SANITIZERS,
-    fn: async () => {
-      const scratch = await committedScratch();
-      const state = await stateWithCredentials();
-      try {
-        const slow = await runCheckExecutor({
-          scratch,
-          state,
-          commandTimeLimitMs: 3_000,
-          limits: { outputBytes: 2_000 },
-          commands: [
-            { id: "slow", argv: sh("sleep 30") },
-            { id: "loud", argv: sh("yes bakery | head -c 100000") },
-          ],
-        });
-        const result = await verifies(slow);
-        assertEquals(
-          result.observations.map(({ reason, exitCode }) => [reason, exitCode]),
-          [["deadline", null], ["output_limit", null]],
-        );
-
-        const shared = await runCheckExecutor({
-          scratch,
-          state,
-          commands: [{ id: "shared", argv: sh("exit 0") }],
-          rules: [
-            boundRule("code.magicNumbers", "shared"),
-            boundRule("code.magicStrings", "shared"),
-          ],
-        });
-        const ambiguous = await verifies(shared);
-        assertEquals(
-          ambiguous.observations.map((
-            { reason, ruleKey },
-          ) => [reason, ruleKey]),
-          [["rule_binding_ambiguous", null]],
-        );
-
-        const gone = await runCheckExecutor({
-          scratch,
-          state,
-          revision: "f".repeat(40),
-          commands: [{ id: "unit", argv: sh("exit 0") }],
-        });
-        const missing = await verifies(gone);
-        assertEquals(
-          missing.observations.map(({ reason, durationMs, exitCode }) => [
-            reason,
-            durationMs,
-            exitCode,
-          ]),
-          [["revision_unavailable", 0, null]],
-        );
-      } finally {
-        await disposeRun({ stateDir: state.stateDir, scratch });
-      }
-    },
-  });
-
-  Deno.test({
-    name:
-      "a command two rules bind is ambiguous when the revision is reachable and unreachable-revision with the others when it is not, and both verify",
-    ...SANITIZERS,
-    fn: async () => {
-      const scratch = await committedScratch();
-      const state = await stateWithCredentials();
-      try {
-        const options = {
-          scratch,
-          state,
-          commands: [
-            { id: "unit", argv: sh("exit 0") },
-            { id: "shared", argv: sh("exit 0") },
-          ] satisfies FixtureCommand[],
-          rules: [
-            boundRule("code.magicNumbers", "shared"),
-            boundRule("code.magicStrings", "shared"),
-          ],
-        };
-        const observed = (result: ReturnType<typeof completedResult>) =>
-          result.observations.map((
-            { checkId, result, reason, ruleKey, exitCode, durationMs },
-          ) => [checkId, result, reason, ruleKey, exitCode, durationMs]);
-
-        // Reachable: the first command runs, the bound one is the ambiguity.
-        const reachable = await verifies(await runCheckExecutor(options));
-        assertEquals(observed(reachable), [
-          [
-            "unit",
-            "passed",
-            "verified",
+            "magic",
+            "unavailable",
+            "unsupported_checker",
             null,
-            0,
-            reachable.observations[0]!.durationMs,
+            "code.magicNumbers",
           ],
-          ["shared", "unavailable", "rule_binding_ambiguous", null, null, 0],
-        ]);
+        ],
+      );
+      assertEquals(result.allRequired, false);
 
-        // Unreachable: the checkout fails before any command is planned, so
-        // the ambiguous command reports the revision like every other one,
-        // and the server accepts that honest report.
-        const gone = await verifies(
-          await runCheckExecutor({ ...options, revision: "f".repeat(40) }),
+      const pins = await deriveCheckPins(run.assignment.input);
+      let refusal: unknown;
+      try {
+        verifyCheckReport(
+          parseCheckReport({ ...result, allRequired: true }),
+          pins,
+          WINDOW_MS,
         );
-        assertEquals(observed(gone), [
-          ["unit", "unavailable", "revision_unavailable", null, null, 0],
-          ["shared", "unavailable", "revision_unavailable", null, null, 0],
-        ]);
-        assertEquals(gone.allRequired, false);
-      } finally {
-        await disposeRun({ stateDir: state.stateDir, scratch });
+      } catch (error) {
+        refusal = error;
       }
-    },
+      assertEquals(
+        refusal instanceof StandardError &&
+          refusal.params?.reason === "check_output_mismatch",
+        true,
+      );
+    } finally {
+      await disposeRun({ stateDir: state.stateDir, scratch });
+    }
+  });
+
+  test("deadline, output cap, ambiguous binding and an unreachable revision verify too", async () => {
+    const scratch = await committedScratch();
+    const state = await stateWithCredentials();
+    try {
+      const slow = await runCheckExecutor({
+        scratch,
+        state,
+        commandTimeLimitMs: 3_000,
+        limits: { outputBytes: 2_000 },
+        commands: [
+          { id: "slow", argv: sh("sleep 30") },
+          { id: "loud", argv: sh("yes bakery | head -c 100000") },
+        ],
+      });
+      const result = await verifies(slow);
+      assertEquals(
+        result.observations.map(({ reason, exitCode }) => [reason, exitCode]),
+        [["deadline", null], ["output_limit", null]],
+      );
+
+      const shared = await runCheckExecutor({
+        scratch,
+        state,
+        commands: [{ id: "shared", argv: sh("exit 0") }],
+        rules: [
+          boundRule("code.magicNumbers", "shared"),
+          boundRule("code.magicStrings", "shared"),
+        ],
+      });
+      const ambiguous = await verifies(shared);
+      assertEquals(
+        ambiguous.observations.map((
+          { reason, ruleKey },
+        ) => [reason, ruleKey]),
+        [["rule_binding_ambiguous", null]],
+      );
+
+      const gone = await runCheckExecutor({
+        scratch,
+        state,
+        revision: "f".repeat(40),
+        commands: [{ id: "unit", argv: sh("exit 0") }],
+      });
+      const missing = await verifies(gone);
+      assertEquals(
+        missing.observations.map(({ reason, durationMs, exitCode }) => [
+          reason,
+          durationMs,
+          exitCode,
+        ]),
+        [["revision_unavailable", 0, null]],
+      );
+    } finally {
+      await disposeRun({ stateDir: state.stateDir, scratch });
+    }
+  });
+
+  test("a command two rules bind is ambiguous when the revision is reachable and unreachable-revision with the others when it is not, and both verify", async () => {
+    const scratch = await committedScratch();
+    const state = await stateWithCredentials();
+    try {
+      const options = {
+        scratch,
+        state,
+        commands: [
+          { id: "unit", argv: sh("exit 0") },
+          { id: "shared", argv: sh("exit 0") },
+        ] satisfies FixtureCommand[],
+        rules: [
+          boundRule("code.magicNumbers", "shared"),
+          boundRule("code.magicStrings", "shared"),
+        ],
+      };
+      const observed = (result: ReturnType<typeof completedResult>) =>
+        result.observations.map((
+          { checkId, result, reason, ruleKey, exitCode, durationMs },
+        ) => [checkId, result, reason, ruleKey, exitCode, durationMs]);
+
+      const reachable = await verifies(await runCheckExecutor(options));
+      assertEquals(observed(reachable), [
+        [
+          "unit",
+          "passed",
+          "verified",
+          null,
+          0,
+          reachable.observations[0]!.durationMs,
+        ],
+        ["shared", "unavailable", "rule_binding_ambiguous", null, null, 0],
+      ]);
+
+      const gone = await verifies(
+        await runCheckExecutor({ ...options, revision: "f".repeat(40) }),
+      );
+      assertEquals(observed(gone), [
+        ["unit", "unavailable", "revision_unavailable", null, null, 0],
+        ["shared", "unavailable", "revision_unavailable", null, null, 0],
+      ]);
+      assertEquals(gone.allRequired, false);
+    } finally {
+      await disposeRun({ stateDir: state.stateDir, scratch });
+    }
   });
 }

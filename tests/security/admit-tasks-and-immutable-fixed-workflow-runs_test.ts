@@ -1,4 +1,5 @@
-import { assertEquals, assertRejects } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals, assertRejects } from "../helpers/assert.ts";
 import type {
   PgDatabase,
   PgTransactionClient,
@@ -374,7 +375,7 @@ async function cleanupSecurityFixture(
   }
 }
 
-Deno.test("production run and step reads isolate real PostgreSQL organizations", async () => {
+test("production run and step reads isolate real PostgreSQL organizations", async () => {
   const fixture = await openAuthFixture();
   const suffix = crypto.randomUUID();
   const email = `issue36-security-${suffix}@example.test`;
@@ -1006,7 +1007,7 @@ async function assertAppRolePreservesPublishedWorkflowVersions(): Promise<
   }
 }
 
-Deno.test(
+test(
   "application role preserves immutable published workflow versions",
   async () => {
     // This test builds its own schema instead of reading what the test above

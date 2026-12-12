@@ -11,7 +11,8 @@
  * repeated; this file adds the automation path, the link-creation gaps and the
  * reasons the operation lane cannot reach.
  */
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../assert.ts";
 import { readWebhookSecret } from "../../../apps/server/src/modules/integrations/intake-receipts.ts";
 import type { AdmissionDeps } from "../../../apps/server/src/modules/work/ticket-admission.ts";
 import type { TicketSourceReader } from "../../../apps/server/src/modules/work/ticket-source-reader.ts";
@@ -292,7 +293,7 @@ function repair(a: AutomationFixture, number: number) {
   });
 }
 
-Deno.test("issue 82 security depth: a label applied by an actor off the allowlist, without write role or with an identity GitHub does not confirm admits nothing, by webhook and by poll", () =>
+test("issue 82 security depth: a label applied by an actor off the allowlist, without write role or with an identity GitHub does not confirm admits nothing, by webhook and by poll", () =>
   withAutomation(async (a) => {
     for (const scenario of ACTOR_CASES) {
       const label = scenario.name;
@@ -410,7 +411,7 @@ const setLost = (
 ) =>
   a.fx.owner.query(loss.sql, [...loss.ids(a, sourceId), lost]).then(() => {});
 
-Deno.test("issue 82 security depth: a deactivated or demoted delegation principal admits nothing, and suspends the request it already admitted", () =>
+test("issue 82 security depth: a deactivated or demoted delegation principal admits nothing, and suspends the request it already admitted", () =>
   withAutomation(async (a) => {
     for (const [index, loss] of LOSSES.slice(0, 2).entries()) {
       const label = loss.name;
@@ -499,7 +500,7 @@ function racing(
   return { reader: proxy, ran: () => ran };
 }
 
-Deno.test("issue 82 security depth: authority lost after the provider was read and before the write admits nothing, by webhook and by poll", () =>
+test("issue 82 security depth: authority lost after the provider was read and before the write admits nothing, by webhook and by poll", () =>
   withAutomation(async (a) => {
     for (const [index, loss] of LOSSES.entries()) {
       const label = loss.name;
@@ -665,7 +666,7 @@ async function connectSecondOrganization(a: AutomationFixture) {
   return { organizationId, repositoryId: Number(resource.external_id) };
 }
 
-Deno.test("issue 82 security depth: a signed delivery about another organization's repository reads and writes nothing of this organization's, whatever the issue number", () =>
+test("issue 82 security depth: a signed delivery about another organization's repository reads and writes nothing of this organization's, whatever the issue number", () =>
   withAutomation(async (a) => {
     const { fx } = a;
     const sourceId = await freshSource(a);
@@ -724,7 +725,7 @@ async function visible(response: Response) {
   return [response.status, body];
 }
 
-Deno.test("issue 82 security depth: another organization's admin naming this organization's ticket gets the answer an unknown id gets, and links nothing", () =>
+test("issue 82 security depth: another organization's admin naming this organization's ticket gets the answer an unknown id gets, and links nothing", () =>
   withAutomation(async (a) => {
     const { fx } = a;
     try {
@@ -813,7 +814,7 @@ Deno.test("issue 82 security depth: another organization's admin naming this org
 // Issue text, and claims in the payload.
 // ---------------------------------------------------------------------------
 
-Deno.test("issue 82 security depth: issue title and body stay out of audit rows, domain events, reports and logs on the webhook and poll paths", () =>
+test("issue 82 security depth: issue title and body stay out of audit rows, domain events, reports and logs on the webhook and poll paths", () =>
   withAutomation(async (a) => {
     const { fx } = a;
     const marker = `TEXT-MARKER-${crypto.randomUUID()}`;
@@ -901,7 +902,7 @@ Deno.test("issue 82 security depth: issue title and body stay out of audit rows,
     }
   }));
 
-Deno.test("issue 82 security depth: author_association in a payload decides nothing; the verified role and allowlist do", () =>
+test("issue 82 security depth: author_association in a payload decides nothing; the verified role and allowlist do", () =>
   withAutomation(async (a) => {
     const sourceId = await freshSource(a);
     const claims = (association: string) => ({
@@ -971,7 +972,7 @@ Deno.test("issue 82 security depth: author_association in a payload decides noth
 // The hold label.
 // ---------------------------------------------------------------------------
 
-Deno.test("issue 82 security depth: the hold label wins over the execute label, the planning label and an adoption, by webhook, poll and adoption", () =>
+test("issue 82 security depth: the hold label wins over the execute label, the planning label and an adoption, by webhook, poll and adoption", () =>
   withAutomation(async (a) => {
     const { fx } = a;
     const adoption: AdmissionDeps = { ...fx.automationDeps(), reader: a.live };

@@ -1,4 +1,10 @@
-import { assert, assertEquals, assertRejects, assertThrows } from "@std/assert";
+import { test } from "node:test";
+import {
+  assert,
+  assertEquals,
+  assertRejects,
+  assertThrows,
+} from "../assert.ts";
 import { StandardError } from "../../../packages/contracts/src/http.ts";
 import {
   createFetchGitHubAppClient,
@@ -235,7 +241,7 @@ function liveReads(f: Fixture): [FakeReadRoute, () => Promise<unknown>][] {
   ];
 }
 
-Deno.test("issue 82 provider reads: readIssueDetail returns the text, labels, parent and link counts the wire reports", async () => {
+test("issue 82 provider reads: readIssueDetail returns the text, labels, parent and link counts the wire reports", async () => {
   const { github, repository, fullName, token } = await fixture();
   const [issue] = github.seedIssues(repository.id, [
     {
@@ -284,7 +290,7 @@ Deno.test("issue 82 provider reads: readIssueDetail returns the text, labels, pa
   );
 });
 
-Deno.test("issue 82 provider reads: an unseeded issue reads with the fake's default text, no parent and zero counts, and a pull request reads as a pull request", async () => {
+test("issue 82 provider reads: an unseeded issue reads with the fake's default text, no parent and zero counts, and a pull request reads as a pull request", async () => {
   const { github, repository, fullName, token } = await fixture();
   github.seedIssues(repository.id, [{ number: 1, state: "closed" }]);
   const pull = github.seedPullRequest(repository.id, { number: 2 });
@@ -311,7 +317,7 @@ Deno.test("issue 82 provider reads: an unseeded issue reads with the fake's defa
   assertEquals(asPull.kind, "pull_request");
 });
 
-Deno.test("issue 82 provider reads: readIssueDetail reports a missing summary, parent or body as unknown or empty and refuses malformed ones", async () => {
+test("issue 82 provider reads: readIssueDetail reports a missing summary, parent or body as unknown or empty and refuses malformed ones", async () => {
   const read = (wire: Record<string, unknown>) =>
     clientFor(() => Response.json(wire)).readIssueDetail(
       { token: "t", fullName: "o/r", number: 7 },
@@ -395,7 +401,7 @@ Deno.test("issue 82 provider reads: readIssueDetail reports a missing summary, p
   }
 });
 
-Deno.test("issue 82 provider reads: a title is cut to 500 units without splitting a surrogate pair and label names stay bounded", async () => {
+test("issue 82 provider reads: a title is cut to 500 units without splitting a surrogate pair and label names stay bounded", async () => {
   const { github, repository, fullName, token } = await fixture();
   github.seedIssues(repository.id, [{ number: 1 }, { number: 2 }, {
     number: 3,
@@ -437,7 +443,7 @@ Deno.test("issue 82 provider reads: a title is cut to 500 units without splittin
   assertEquals(labelled.labelsTruncated, true);
 });
 
-Deno.test("issue 82 provider reads: a label list past the bound is flagged, so a hold label past position 50 is never read as absent", async () => {
+test("issue 82 provider reads: a label list past the bound is flagged, so a hold label past position 50 is never read as absent", async () => {
   const { github, repository, fullName, token } = await fixture();
   const areas = (count: number) =>
     Array.from({ length: count }, (_, index) => `area-${index + 1}`);
@@ -490,7 +496,7 @@ Deno.test("issue 82 provider reads: a label list past the bound is flagged, so a
   assertEquals([few.labels, few.labelsTruncated], [["a", "b"], false]);
 });
 
-Deno.test("issue 82 provider reads: a body of 65,536 code points is kept whole, one more sets bodyTooLarge and keeps no text", async () => {
+test("issue 82 provider reads: a body of 65,536 code points is kept whole, one more sets bodyTooLarge and keeps no text", async () => {
   const { github, repository, fullName, token } = await fixture();
   github.seedIssues(repository.id, [{ number: 1 }]);
   const body = async (text: string | null) => {
@@ -538,7 +544,7 @@ Deno.test("issue 82 provider reads: a body of 65,536 code points is kept whole, 
   assert(!JSON.stringify(tooLarge).includes("😀"));
 });
 
-Deno.test("issue 82 provider reads: an issue answer is read up to 524,288 bytes and a larger one is a dependency failure", async () => {
+test("issue 82 provider reads: an issue answer is read up to 524,288 bytes and a larger one is a dependency failure", async () => {
   assertEquals(MAX_ISSUE_DETAIL_BYTES, 524_288);
   const respondWith = (text: string) =>
     clientFor(() =>
@@ -623,7 +629,7 @@ const PAGE_CAPS: {
 ];
 
 for (const { read, cap, wire, call } of PAGE_CAPS) {
-  Deno.test(`issue 82 provider reads: ${read} reads a page of exactly ${cap.toLocaleString("en-US")} bytes and a page one byte larger is a dependency failure`, async () => {
+  test(`issue 82 provider reads: ${read} reads a page of exactly ${cap.toLocaleString("en-US")} bytes and a page one byte larger is a dependency failure`, async () => {
     const respondWith = (text: string) =>
       clientFor(() =>
         new Response(text, { headers: { "content-type": "application/json" } })
@@ -643,7 +649,7 @@ for (const { read, cap, wire, call } of PAGE_CAPS) {
   });
 }
 
-Deno.test("issue 82 provider reads: readIssueDetail maps 301 and 308 to moved, 404 and 410 to gone, nothing else to absent", async () => {
+test("issue 82 provider reads: readIssueDetail maps 301 and 308 to moved, 404 and 410 to gone, nothing else to absent", async () => {
   const { github, repository, other, fullName, otherFullName, token } =
     await fixture();
   github.seedIssues(repository.id, [{ number: 1 }, { number: 2 }, {
@@ -695,7 +701,7 @@ Deno.test("issue 82 provider reads: readIssueDetail maps 301 and 308 to moved, 4
   }
 });
 
-Deno.test("issue 82 provider reads: listBlockedBy pages 100 at a time and names each blocker's repository", async () => {
+test("issue 82 provider reads: listBlockedBy pages 100 at a time and names each blocker's repository", async () => {
   const { github, repository, fullName, token } = await fixture();
   github.seedIssues(repository.id, [{ number: 1 }]);
   const first = github.seedBlockedBy(repository.id, 1, [
@@ -784,7 +790,7 @@ Deno.test("issue 82 provider reads: listBlockedBy pages 100 at a time and names 
   );
 });
 
-Deno.test("issue 82 provider reads: listBlockedBy derives the repository from repository_url, falls back to the repository object and refuses a blocker with neither", async () => {
+test("issue 82 provider reads: listBlockedBy derives the repository from repository_url, falls back to the repository object and refuses a blocker with neither", async () => {
   const page = (items: Record<string, unknown>[]) =>
     clientFor(() => Response.json(items)).listBlockedBy(
       { token: "t", fullName: "o/r", number: 5, page: 1 },
@@ -849,7 +855,7 @@ Deno.test("issue 82 provider reads: listBlockedBy derives the repository from re
   );
 });
 
-Deno.test("issue 82 provider reads: listIssueEvents keeps only labeled, unlabeled and closed events with their actor, label and closing commit", async () => {
+test("issue 82 provider reads: listIssueEvents keeps only labeled, unlabeled and closed events with their actor, label and closing commit", async () => {
   const { github, repository, fullName, token } = await fixture();
   github.seedIssues(repository.id, [{ number: 1 }, { number: 2 }]);
   const commit = fakeCommitSha();
@@ -976,7 +982,7 @@ Deno.test("issue 82 provider reads: listIssueEvents keeps only labeled, unlabele
   );
 });
 
-Deno.test("issue 82 provider reads: a close past the first 100 events is found by paging, and a page of other events keeps nothing but still points on", async () => {
+test("issue 82 provider reads: a close past the first 100 events is found by paging, and a page of other events keeps nothing but still points on", async () => {
   const { github, repository, fullName, token } = await fixture();
   github.seedIssues(repository.id, [{ number: 1 }, { number: 2 }]);
   for (let index = 0; index < 120; index++) {
@@ -1021,7 +1027,7 @@ Deno.test("issue 82 provider reads: a close past the first 100 events is found b
   ]);
 });
 
-Deno.test("issue 82 provider reads: listIssueEvents drops unknown kinds whatever their shape and refuses a malformed kept event", async () => {
+test("issue 82 provider reads: listIssueEvents drops unknown kinds whatever their shape and refuses a malformed kept event", async () => {
   const page = (items: unknown) =>
     clientFor(() => Response.json(items)).listIssueEvents(
       { token: "t", fullName: "o/r", number: 5, page: 1 },
@@ -1100,7 +1106,7 @@ Deno.test("issue 82 provider reads: listIssueEvents drops unknown kinds whatever
   );
 });
 
-Deno.test("issue 82 provider reads: listCommitPullRequests maps merge state from merged_at and keeps a test merge commit out of mergeCommitSha", async () => {
+test("issue 82 provider reads: listCommitPullRequests maps merge state from merged_at and keeps a test merge commit out of mergeCommitSha", async () => {
   const { github, repository, fullName, token } = await fixture();
   const mergeSha = fakeCommitSha();
   const mergedAt = "2026-10-30T09:30:00Z";
@@ -1168,7 +1174,7 @@ Deno.test("issue 82 provider reads: listCommitPullRequests maps merge state from
   ], false]);
 });
 
-Deno.test("issue 82 provider reads: listCommitPullRequests reads merged_at, not a merged flag, and refuses a malformed pull request", async () => {
+test("issue 82 provider reads: listCommitPullRequests reads merged_at, not a merged flag, and refuses a malformed pull request", async () => {
   const page = (items: unknown) =>
     clientFor(() => Response.json(items)).listCommitPullRequests(
       { token: "t", fullName: "o/r", sha: SHA, page: 1 },
@@ -1203,7 +1209,7 @@ Deno.test("issue 82 provider reads: listCommitPullRequests reads merged_at, not 
   }
 });
 
-Deno.test("issue 82 provider reads: readCollaboratorPermission returns the user id and permission, gone for a user GitHub does not know", async () => {
+test("issue 82 provider reads: readCollaboratorPermission returns the user id and permission, gone for a user GitHub does not know", async () => {
   const { github, repository, fullName, token } = await fixture();
   github.seedCollaborator(repository.id, "Octocat", {
     id: 5,
@@ -1279,7 +1285,7 @@ Deno.test("issue 82 provider reads: readCollaboratorPermission returns the user 
   }
 });
 
-Deno.test("issue 82 provider reads: readRepositoryIdentity reports the default branch only when asked and leaves the plain answer as it was", async () => {
+test("issue 82 provider reads: readRepositoryIdentity reports the default branch only when asked and leaves the plain answer as it was", async () => {
   const { github, repository, fullName, token } = await fixture();
   assertEquals(
     await github.client.readRepositoryIdentity({ token, fullName }, signal()),
@@ -1329,7 +1335,7 @@ Deno.test("issue 82 provider reads: readRepositoryIdentity reports the default b
   );
 });
 
-Deno.test("issue 82 provider reads: the request path and query are built from validated inputs and the token travels only in the Authorization header", async () => {
+test("issue 82 provider reads: the request path and query are built from validated inputs and the token travels only in the Authorization header", async () => {
   const token = "ghs_path-test-token-1f4a";
   const requests: Request[] = [];
   const client = clientFor(() => new Response(null, { status: 404 }), requests);
@@ -1455,7 +1461,7 @@ const BAD_INPUTS: Record<keyof typeof GOOD_INPUT, unknown[]> = {
   ],
 };
 
-Deno.test("issue 82 provider reads: invalid inputs are refused before any request so they cannot select another endpoint", async () => {
+test("issue 82 provider reads: invalid inputs are refused before any request so they cannot select another endpoint", async () => {
   for (const read of READS) {
     for (const field of read.fields) {
       for (const bad of BAD_INPUTS[field]) {
@@ -1483,7 +1489,7 @@ Deno.test("issue 82 provider reads: invalid inputs are refused before any reques
   assertEquals(requests.length, 1);
 });
 
-Deno.test("issue 82 provider reads: logins of one to 39 letters, digits and inner or trailing hyphens are sent as given", async () => {
+test("issue 82 provider reads: logins of one to 39 letters, digits and inner or trailing hyphens are sent as given", async () => {
   const requests: Request[] = [];
   const client = clientFor(() => new Response(null, { status: 404 }), requests);
   const logins = [
@@ -1512,7 +1518,7 @@ Deno.test("issue 82 provider reads: logins of one to 39 letters, digits and inne
   );
 });
 
-Deno.test("issue 82 provider reads: numbers and pages that are positive safe integers are accepted at the edges", async () => {
+test("issue 82 provider reads: numbers and pages that are positive safe integers are accepted at the edges", async () => {
   const requests: Request[] = [];
   const client = clientFor(() => Response.json([]), requests);
   await client.listBlockedBy(
@@ -1537,7 +1543,7 @@ Deno.test("issue 82 provider reads: numbers and pages that are positive safe int
   );
 });
 
-Deno.test("issue 82 provider reads: the fake needs a token minted for the repository and the permission each ticket read names, like GitHub", async () => {
+test("issue 82 provider reads: the fake needs a token minted for the repository and the permission each ticket read names, like GitHub", async () => {
   const f = await fixture();
   const { github, repository, other, fullName, otherFullName, mint } = f;
   github.seedIssues(repository.id, [{ number: 1 }]);
@@ -1650,7 +1656,7 @@ Deno.test("issue 82 provider reads: the fake needs a token minted for the reposi
   assertEquals(error.kind, "rejected");
 });
 
-Deno.test("issue 82 provider reads: every ticket read reports rate limits with a bounded wait and keeps other failures redacted", async () => {
+test("issue 82 provider reads: every ticket read reports rate limits with a bounded wait and keeps other failures redacted", async () => {
   const f = await fixture(200);
   f.github.seedIssues(f.repository.id, [{ number: 1 }]);
   for (const [route, call] of liveReads(f)) {
@@ -1700,7 +1706,7 @@ Deno.test("issue 82 provider reads: every ticket read reports rate limits with a
   }
 });
 
-Deno.test("issue 82 provider reads: failNext scripts one failure per matching ticket route and leaves the others alone", async () => {
+test("issue 82 provider reads: failNext scripts one failure per matching ticket route and leaves the others alone", async () => {
   const f = await fixture();
   f.github.seedIssues(f.repository.id, [{ number: 1 }]);
   const reads = new Map(liveReads(f));
@@ -1732,7 +1738,7 @@ Deno.test("issue 82 provider reads: failNext scripts one failure per matching ti
   await reads.get("issue")!();
 });
 
-Deno.test("issue 82 provider reads: ticket reads on a deleted, transferred or missing issue answer like the issue path, and seeding an unknown issue throws", async () => {
+test("issue 82 provider reads: ticket reads on a deleted, transferred or missing issue answer like the issue path, and seeding an unknown issue throws", async () => {
   const { github, repository, fullName, token } = await fixture();
   github.seedIssues(repository.id, [{ number: 1 }, { number: 2 }, {
     number: 3,
@@ -1791,7 +1797,7 @@ Deno.test("issue 82 provider reads: ticket reads on a deleted, transferred or mi
   }
 });
 
-Deno.test("issue 82 provider reads: the read token carries only the stated permissions and one repository id and never appears in the call log or a result", async () => {
+test("issue 82 provider reads: the read token carries only the stated permissions and one repository id and never appears in the call log or a result", async () => {
   const f = await fixture();
   const { github, repository, fullName, token } = f;
   github.seedIssues(repository.id, [{
@@ -1869,7 +1875,7 @@ Deno.test("issue 82 provider reads: the read token carries only the stated permi
   );
 });
 
-Deno.test("issue 82 provider reads: failures and malformed answers of ticket reads never echo the token or the provider body", async () => {
+test("issue 82 provider reads: failures and malformed answers of ticket reads never echo the token or the provider body", async () => {
   const token = "ghs_secret-token-value-77ab";
   const leaked = "provider-body-secret-value";
   const answers: [string, () => Response][] = [
@@ -1921,7 +1927,7 @@ Deno.test("issue 82 provider reads: failures and malformed answers of ticket rea
   }
 });
 
-Deno.test("issue 82 provider reads: a caller that goes away is not a provider timeout for a ticket read", async () => {
+test("issue 82 provider reads: a caller that goes away is not a provider timeout for a ticket read", async () => {
   const { github, repository, fullName, token } = await fixture(5_000);
   github.seedIssues(repository.id, [{ number: 1 }]);
   github.failNext("issue-events", "hang");

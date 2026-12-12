@@ -1,4 +1,5 @@
-import { assert, assertEquals, assertExists } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals, assertExists } from "../helpers/assert.ts";
 import { join } from "node:path";
 import { nodeFixtureArguments } from "../helpers/native-fixture-runtime.ts";
 import { agentVersionDigest } from "../../apps/server/src/modules/agents/postgres.ts";
@@ -167,7 +168,7 @@ async function committedTree(stateDir: string): Promise<string> {
   return join(root, "objects", record.keyHash, record.stageId, "tree");
 }
 
-Deno.test("authenticated pins reach the real supervisor and native cgroup child", async () => {
+test("authenticated pins reach the real supervisor and native cgroup child", async () => {
   const skillRoot = await Deno.makeTempDir({ prefix: "bakery-279-store-" });
   const stateDir = await Deno.makeTempDir({ prefix: "bakery-279-worker-" });
   const realStore = new SkillFileStore(skillRoot);

@@ -1,4 +1,5 @@
-import { assert, assertEquals, assertNotEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals, assertNotEquals } from "../assert.ts";
 import {
   OrganizationRole,
   PrincipalType,
@@ -110,7 +111,7 @@ function seedFor(fx: TicketFixture) {
   };
 }
 
-Deno.test("issue 82 ops security: viewers and Developers read but change nothing, guests learn nothing", async () => {
+test("issue 82 ops security: viewers and Developers read but change nothing, guests learn nothing", async () => {
   await withTicketFixture(async (fx) => {
     try {
       const { sourceId, ticketId } = await seededSource(fx);
@@ -189,7 +190,7 @@ Deno.test("issue 82 ops security: viewers and Developers read but change nothing
   });
 });
 
-Deno.test("issue 82 ops security: another organization sees and changes nothing, whatever id it names", async () => {
+test("issue 82 ops security: another organization sees and changes nothing, whatever id it names", async () => {
   await withTicketFixture(async (fx) => {
     try {
       const { sourceId, ticketId } = await seededSource(fx);
@@ -261,7 +262,7 @@ Deno.test("issue 82 ops security: another organization sees and changes nothing,
   });
 });
 
-Deno.test("issue 82 ops security: an access token can do no more than its scopes and its principal allow", async () => {
+test("issue 82 ops security: an access token can do no more than its scopes and its principal allow", async () => {
   await withTicketFixture(async (fx) => {
     const { sourceId, ticketId } = await seededSource(fx);
     const { reads, writes, memberWrites } = operations(sourceId, ticketId);
@@ -330,7 +331,7 @@ Deno.test("issue 82 ops security: an access token can do no more than its scopes
   });
 });
 
-Deno.test("issue 82 ops security: a body cannot choose the organization or the acting principal", async () => {
+test("issue 82 ops security: a body cannot choose the organization or the acting principal", async () => {
   await withTicketFixture(async (fx) => {
     try {
       const { sourceId, ticketId } = await seededSource(fx);
@@ -398,7 +399,7 @@ Deno.test("issue 82 ops security: a body cannot choose the organization or the a
   });
 });
 
-Deno.test("issue 82 ops security: issue text stays out of logs, audit rows and events", async () => {
+test("issue 82 ops security: issue text stays out of logs, audit rows and events", async () => {
   const marker = `BODY-MARKER-${crypto.randomUUID()}`;
   const lines: string[] = [];
   const methods = ["log", "info", "warn", "error", "debug"] as const;
@@ -502,7 +503,7 @@ Deno.test("issue 82 ops security: issue text stays out of logs, audit rows and e
   });
 });
 
-Deno.test("issue 82 ops security: ticketRequests.create needs task:write and run:write, whatever else grants the action", async () => {
+test("issue 82 ops security: ticketRequests.create needs task:write and run:write, whatever else grants the action", async () => {
   await withTicketFixture(async (fx) => {
     try {
       const { ticketId } = await seededSource(fx);
@@ -559,7 +560,7 @@ Deno.test("issue 82 ops security: ticketRequests.create needs task:write and run
   });
 });
 
-Deno.test("issue 82 ops security: a link shows the caller a task, so it needs task:read besides the link permission", async () => {
+test("issue 82 ops security: a link shows the caller a task, so it needs task:read besides the link permission", async () => {
   await withTicketFixture(async (fx) => {
     try {
       const { ticketId } = await seededSource(fx);
@@ -618,7 +619,7 @@ Deno.test("issue 82 ops security: a link shows the caller a task, so it needs ta
   });
 });
 
-Deno.test("issue 82 ops security: the admission guard checks run:write by itself", () => {
+test("issue 82 ops security: the admission guard checks run:write by itself", () => {
   const actor = (
     permissions: OrganizationActor["customRole"] extends infer Role
       ? Role extends { permissions: infer P } ? P : never
@@ -649,7 +650,7 @@ Deno.test("issue 82 ops security: the admission guard checks run:write by itself
   }
 });
 
-Deno.test("issue 69 note security: a read-only role cannot resync Bakery's note, and the write permission is the only difference", async () => {
+test("issue 69 note security: a read-only role cannot resync Bakery's note, and the write permission is the only difference", async () => {
   await withTicketFixture(async (fx) => {
     try {
       const { ticketId } = await seededSource(fx);

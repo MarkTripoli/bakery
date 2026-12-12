@@ -1,4 +1,5 @@
-import { assert, assertEquals, assertRejects } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals, assertRejects } from "../assert.ts";
 import {
   type PgTransactionClient,
   withPgTransaction,
@@ -215,7 +216,7 @@ function withIdentityId(
 
 // ---------------------------------------------------------------- readIssue
 
-Deno.test("issue 82 reader: readIssue returns the bounded snapshot and calls the repository public only when GitHub says so", async () => {
+test("issue 82 reader: readIssue returns the bounded snapshot and calls the repository public only when GitHub says so", async () => {
   await withSource(async (s) => {
     const [issue] = seedIssues(s, {
       number: 1,
@@ -288,7 +289,7 @@ Deno.test("issue 82 reader: readIssue returns the bounded snapshot and calls the
   });
 });
 
-Deno.test("issue 82 reader: readStatuses names GitHub's own state vocabulary, not display text", async () => {
+test("issue 82 reader: readStatuses names GitHub's own state vocabulary, not display text", async () => {
   await withSource(async (s) => {
     // A source policy names these ids, so they are an interface: `open`,
     // `closed:completed` and `closed:not_planned` must survive anybody
@@ -340,7 +341,7 @@ Deno.test("issue 82 reader: readStatuses names GitHub's own state vocabulary, no
   });
 });
 
-Deno.test("issue 82 reader: a status read given the snapshot costs no second provider call", async () => {
+test("issue 82 reader: a status read given the snapshot costs no second provider call", async () => {
   await withSource(async (s) => {
     // Admission reads the issue first and then asks for its statuses. Handing
     // that snapshot back means one provider call for both answers; asking again
@@ -375,7 +376,7 @@ Deno.test("issue 82 reader: a status read given the snapshot costs no second pro
   });
 });
 
-Deno.test("issue 82 reader: an oversized body is reported and kept as no text", async () => {
+test("issue 82 reader: an oversized body is reported and kept as no text", async () => {
   await withSource(async (s) => {
     seedIssues(s, { number: 1 });
     s.f.github.seedIssueDetail(s.repositoryId, 1, {
@@ -451,7 +452,7 @@ function manualStartInput(
   };
 }
 
-Deno.test("issue 82 reader: a label list past the bound is unavailable, so a hold label past position 50 never reads as not held", async () => {
+test("issue 82 reader: a label list past the bound is unavailable, so a hold label past position 50 never reads as not held", async () => {
   await withSource(async (s) => {
     const areas = (count: number) =>
       Array.from({ length: count }, (_, index) => `area-${index + 1}`);
@@ -514,7 +515,7 @@ Deno.test("issue 82 reader: a label list past the bound is unavailable, so a hol
   });
 });
 
-Deno.test("issue 82 reader: a pull request, a deleted, a missing and a transferred issue read as their own answers", async () => {
+test("issue 82 reader: a pull request, a deleted, a missing and a transferred issue read as their own answers", async () => {
   await withSource(async (s) => {
     seedIssues(s, { number: 1, pullRequest: true }, { number: 2 }, {
       number: 3,
@@ -536,7 +537,7 @@ Deno.test("issue 82 reader: a pull request, a deleted, a missing and a transferr
   });
 });
 
-Deno.test("issue 82 reader: a renamed repository is unavailable, not a gone or moved ticket", async () => {
+test("issue 82 reader: a renamed repository is unavailable, not a gone or moved ticket", async () => {
   await withSource(async (s) => {
     seedIssues(s, { number: 1 });
     // GitHub answers the stored name with a redirect until discovery learns
@@ -553,7 +554,7 @@ Deno.test("issue 82 reader: a renamed repository is unavailable, not a gone or m
   });
 });
 
-Deno.test("issue 82 reader: a gone or moved issue is unavailable when the repository answers another numeric id", async () => {
+test("issue 82 reader: a gone or moved issue is unavailable when the repository answers another numeric id", async () => {
   await withSource(async (s) => {
     const [live, deleted, transferred] = seedIssues(
       s,
@@ -642,7 +643,7 @@ Deno.test("issue 82 reader: a gone or moved issue is unavailable when the reposi
 
 // ---------------------------------------------------------------- readLinks
 
-Deno.test("issue 82 reader: readLinks returns the parent with its id, the blockers, the sub-issue count and the blocking count", async () => {
+test("issue 82 reader: readLinks returns the parent with its id, the blockers, the sub-issue count and the blocking count", async () => {
   await withSource(async (s) => {
     const [, parent] = seedIssues(
       s,
@@ -687,7 +688,7 @@ Deno.test("issue 82 reader: readLinks returns the parent with its id, the blocke
   });
 });
 
-Deno.test("issue 82 reader: no blockers means no blocker request, and a parent that cannot be read gives no parent", async () => {
+test("issue 82 reader: no blockers means no blocker request, and a parent that cannot be read gives no parent", async () => {
   await withSource(async (s) => {
     // Issue 5 exists in this repository too: a parent named as issue 5 of
     // another repository must not be read as this repository's issue 5.
@@ -737,7 +738,7 @@ Deno.test("issue 82 reader: no blockers means no blocker request, and a parent t
   });
 });
 
-Deno.test("issue 82 reader: a blocker list that is cut, miscounted or unreported is marked truncated", async () => {
+test("issue 82 reader: a blocker list that is cut, miscounted or unreported is marked truncated", async () => {
   await withSource(async (s) => {
     seedIssues(s, { number: 1 });
     // More than the 50 blockers the snapshot stores.
@@ -783,7 +784,7 @@ Deno.test("issue 82 reader: a blocker list that is cut, miscounted or unreported
   });
 });
 
-Deno.test("issue 82 reader: an unreported blocker count is unknown, so dependencies_satisfied waits instead of passing on an empty list", async () => {
+test("issue 82 reader: an unreported blocker count is unknown, so dependencies_satisfied waits instead of passing on an empty list", async () => {
   await withSource(async (s) => {
     seedIssues(s, { number: 1 });
     s.f.github.seedIssueDetail(s.repositoryId, 1, {
@@ -823,7 +824,7 @@ Deno.test("issue 82 reader: an unreported blocker count is unknown, so dependenc
   });
 });
 
-Deno.test("issue 82 reader: an unreported sub-issue count is unknown, not zero, and an unreported blocking count gates nothing", async () => {
+test("issue 82 reader: an unreported sub-issue count is unknown, not zero, and an unreported blocking count gates nothing", async () => {
   await withSource(async (s) => {
     seedIssues(s, { number: 1 });
     const unknownSubIssues = await s.readerWith(
@@ -846,7 +847,7 @@ Deno.test("issue 82 reader: an unreported sub-issue count is unknown, not zero, 
   });
 });
 
-Deno.test("issue 82 reader: links of a deleted issue or a pull request are unavailable", async () => {
+test("issue 82 reader: links of a deleted issue or a pull request are unavailable", async () => {
   await withSource(async (s) => {
     seedIssues(s, { number: 1, pullRequest: true }, { number: 2 });
     s.f.github.deleteIssue(s.repositoryId, 2);
@@ -865,7 +866,7 @@ Deno.test("issue 82 reader: links of a deleted issue or a pull request are unava
 
 const LABEL = "ready for agent";
 
-Deno.test("issue 82 reader: label provenance sorts events locally, so the latest applier wins whatever order GitHub lists", async () => {
+test("issue 82 reader: label provenance sorts events locally, so the latest applier wins whatever order GitHub lists", async () => {
   await withSource(async (s) => {
     seedIssues(s, { number: 1 });
     // Listed newest first: GitHub documents no order.
@@ -929,7 +930,7 @@ Deno.test("issue 82 reader: label provenance sorts events locally, so the latest
   });
 });
 
-Deno.test("issue 82 reader: a relabel after an unlabel is applied by the relabeler, and an unlabel or no event is absent", async () => {
+test("issue 82 reader: a relabel after an unlabel is applied by the relabeler, and an unlabel or no event is absent", async () => {
   await withSource(async (s) => {
     seedIssues(s, { number: 1 }, { number: 2 }, { number: 3 });
     // 1: labeled, unlabeled, labeled again by someone else.
@@ -989,7 +990,7 @@ Deno.test("issue 82 reader: a relabel after an unlabel is applied by the relabel
   });
 });
 
-Deno.test("issue 82 reader: a ghost applier is unverifiable only while it is the latest", async () => {
+test("issue 82 reader: a ghost applier is unverifiable only while it is the latest", async () => {
   await withSource(async (s) => {
     seedIssues(s, { number: 1 }, { number: 2 });
     seedEvent(s, 1, {
@@ -1040,7 +1041,7 @@ Deno.test("issue 82 reader: a ghost applier is unverifiable only while it is the
   });
 });
 
-Deno.test("issue 82 reader: a page with no kept event and a next page is walked, and the page bound makes an unfinished history unverifiable", async () => {
+test("issue 82 reader: a page with no kept event and a next page is walked, and the page bound makes an unfinished history unverifiable", async () => {
   await withSource(async (s) => {
     seedIssues(s, { number: 1 }, { number: 2 }, { number: 3 }, { number: 4 });
     const noise = (number: number, count: number) => {
@@ -1117,7 +1118,7 @@ Deno.test("issue 82 reader: a page with no kept event and a next page is walked,
 
 // ---------------------------------------------------- readPredecessorProof
 
-Deno.test("issue 82 reader: the predecessor proof table", async () => {
+test("issue 82 reader: the predecessor proof table", async () => {
   await withSource(async (s) => {
     const repo = s.repositoryId;
     const proof = (blocker: IssueRef) =>
@@ -1251,7 +1252,7 @@ Deno.test("issue 82 reader: the predecessor proof table", async () => {
   });
 });
 
-Deno.test("issue 82 reader: a close sitting past the first event page is still found", async () => {
+test("issue 82 reader: a close sitting past the first event page is still found", async () => {
   await withSource(async (s) => {
     const sha = fakeCommitSha();
     s.f.github.seedCommitPull(s.repositoryId, sha, {
@@ -1295,7 +1296,7 @@ Deno.test("issue 82 reader: a close sitting past the first event page is still f
   });
 });
 
-Deno.test("issue 82 reader: the closing commit's pull requests are walked to the page bound", async () => {
+test("issue 82 reader: the closing commit's pull requests are walked to the page bound", async () => {
   await withSource(async (s) => {
     const repo = s.repositoryId;
     const openPulls = (sha: string, count: number) => {
@@ -1360,7 +1361,7 @@ Deno.test("issue 82 reader: the closing commit's pull requests are walked to the
   });
 });
 
-Deno.test("issue 82 reader: a blocker in another repository is inaccessible with no repository read, and a gone, moved or changed blocker is not proof", async () => {
+test("issue 82 reader: a blocker in another repository is inaccessible with no repository read, and a gone, moved or changed blocker is not proof", async () => {
   await withSource(async (s) => {
     // Another repository: the narrowed token cannot read it.
     assertEquals(
@@ -1435,7 +1436,7 @@ Deno.test("issue 82 reader: a blocker in another repository is inaccessible with
 
 // -------------------------------------------------------------- readActorRole
 
-Deno.test("issue 82 reader: readActorRole returns the numeric user id and permission, absent for an unknown or impossible login", async () => {
+test("issue 82 reader: readActorRole returns the numeric user id and permission, absent for an unknown or impossible login", async () => {
   await withSource(async (s) => {
     s.f.github.seedCollaborator(s.repositoryId, "Alice", {
       id: 4242,
@@ -1475,7 +1476,7 @@ Deno.test("issue 82 reader: readActorRole returns the numeric user id and permis
 
 // ----------------------------------------------------------------- listIssues
 
-Deno.test("issue 82 reader: listIssues returns open issues only, drops pull requests, pages and honors since", async () => {
+test("issue 82 reader: listIssues returns open issues only, drops pull requests, pages and honors since", async () => {
   await withSource(async (s) => {
     seedIssues(
       s,
@@ -1589,7 +1590,7 @@ const READ_CASES: ReadCase[] = [
   },
 ];
 
-Deno.test("issue 82 reader: a provider failure on any read is an unavailable answer with the reason and wait GitHub gave", async () => {
+test("issue 82 reader: a provider failure on any read is an unavailable answer with the reason and wait GitHub gave", async () => {
   await withSource(async (s) => {
     seedIssues(s, { number: 1 }, { number: 2 });
     const scripts = [
@@ -1632,7 +1633,7 @@ Deno.test("issue 82 reader: a provider failure on any read is an unavailable ans
   });
 });
 
-Deno.test("issue 82 reader: a failure in the middle of a proof is unavailable, never a pass", async () => {
+test("issue 82 reader: a failure in the middle of a proof is unavailable, never a pass", async () => {
   await withSource(async (s) => {
     const sha = fakeCommitSha();
     s.f.github.seedCommitPull(s.repositoryId, sha, {
@@ -1664,7 +1665,7 @@ Deno.test("issue 82 reader: a failure in the middle of a proof is unavailable, n
   });
 });
 
-Deno.test("issue 82 reader: a request GitHub never answers is a timeout, and an aborted signal propagates", async () => {
+test("issue 82 reader: a request GitHub never answers is a timeout, and an aborted signal propagates", async () => {
   await withSource(async (s) => {
     seedIssues(s, { number: 1 });
     s.f.github.failNext("issue", "hang");
@@ -1680,7 +1681,7 @@ Deno.test("issue 82 reader: a request GitHub never answers is a timeout, and an 
   }, { requestTimeoutMs: 150 });
 });
 
-Deno.test("issue 82 reader: a token GitHub rejects is dropped so the next read mints afresh", async () => {
+test("issue 82 reader: a token GitHub rejects is dropped so the next read mints afresh", async () => {
   await withSource(async (s) => {
     seedIssues(s, { number: 1 });
     assertEquals(
@@ -1708,7 +1709,7 @@ Deno.test("issue 82 reader: a token GitHub rejects is dropped so the next read m
 
 // ------------------------------------------------------------ token narrowing
 
-Deno.test("issue 82 reader: every read uses one token narrowed to the repository with exactly metadata, issues and pull requests read", async () => {
+test("issue 82 reader: every read uses one token narrowed to the repository with exactly metadata, issues and pull requests read", async () => {
   await withSource(async (s) => {
     seedIssues(s, { number: 1 });
     s.f.github.seedCollaborator(s.repositoryId, "alice", {
@@ -1747,7 +1748,7 @@ Deno.test("issue 82 reader: every read uses one token narrowed to the repository
 
 // ------------------------------------------------------------- authority loss
 
-Deno.test("issue 82 reader: a source that lost its authority makes no provider call and mints no token", async () => {
+test("issue 82 reader: a source that lost its authority makes no provider call and mints no token", async () => {
   await withSource(async (s) => {
     seedIssues(s, { number: 1 });
     // A read first, so a cached token exists: it must not be reused either.
@@ -1876,7 +1877,7 @@ Deno.test("issue 82 reader: a source that lost its authority makes no provider c
   });
 });
 
-Deno.test("issue 82 reader: a handle for another repository than the resource row holds, and another organization's handle, read nothing", async () => {
+test("issue 82 reader: a handle for another repository than the resource row holds, and another organization's handle, read nothing", async () => {
   await withSource(async (s) => {
     seedIssues(s, { number: 1 });
     const before = s.f.github.calls.length;
@@ -1905,7 +1906,7 @@ Deno.test("issue 82 reader: a handle for another repository than the resource ro
   });
 });
 
-Deno.test("issue 82 reader: an edit of the connection between the rows and the token refuses the read", async () => {
+test("issue 82 reader: an edit of the connection between the rows and the token refuses the read", async () => {
   await withSource(async (s) => {
     seedIssues(s, { number: 1 });
     // The generation is captured before the rows are read; an edit that
@@ -1950,7 +1951,7 @@ function inTransaction<T>(
   return withPgTransaction(s.f.runtimePgDatabase!, work);
 }
 
-Deno.test("issue 82 reader: readIssueRouteTarget names the issue of an issues route and nothing else", async () => {
+test("issue 82 reader: readIssueRouteTarget names the issue of an issues route and nothing else", async () => {
   await withSource(async (s) => {
     const r: Receiver = s.r;
     const routeOf = async (
@@ -2069,7 +2070,7 @@ function issueFact(
   };
 }
 
-Deno.test("issue 82 reader: the fact index lists issue numbers oldest first after an exclusive marker", async () => {
+test("issue 82 reader: the fact index lists issue numbers oldest first after an exclusive marker", async () => {
   await withSource(async (s) => {
     const index = createTicketFactIndex();
     await inTransaction(s, async (tx) => {
@@ -2142,7 +2143,7 @@ Deno.test("issue 82 reader: the fact index lists issue numbers oldest first afte
   });
 });
 
-Deno.test("issue 82 reader: the fact index never answers more than its bound and keeps resources apart", async () => {
+test("issue 82 reader: the fact index never answers more than its bound and keeps resources apart", async () => {
   await withSource(async (s) => {
     const index = createTicketFactIndex();
     await inTransaction(s, async (tx) => {
@@ -2202,7 +2203,7 @@ Deno.test("issue 82 reader: the fact index never answers more than its bound and
   });
 });
 
-Deno.test("issue 82 reader: the fact index pages a group of issues updated at one instant by (marker, number), never skipping or repeating one", async () => {
+test("issue 82 reader: the fact index pages a group of issues updated at one instant by (marker, number), never skipping or repeating one", async () => {
   await withSource(async (s) => {
     const index = createTicketFactIndex();
     const tied = TICKET_FACT_INDEX_MAX_LIMIT + 20;
@@ -2257,7 +2258,7 @@ async function openSecondResource(s: Source): Promise<{ id: string }> {
   return found.rows[0];
 }
 
-Deno.test("issue 82 reader: a key this provider cannot address is refused, not read as some other ticket", async () => {
+test("issue 82 reader: a key this provider cannot address is refused, not read as some other ticket", async () => {
   await withSource(async (s) => {
     // The reader is now addressed by a provider-neutral reference, so a key from
     // another tracker can reach it. `ENG-42` has no issue number in it; reading
@@ -2312,7 +2313,7 @@ Deno.test("issue 82 reader: a key this provider cannot address is refused, not r
   });
 });
 
-Deno.test("issue 82 reader: a reference whose id disagrees with its key is refused, never read as that key", async () => {
+test("issue 82 reader: a reference whose id disagrees with its key is refused, never read as that key", async () => {
   await withSource(async (s) => {
     // The key is what a link or a poll carries; the id is what the engine dedupes
     // on. If a link was written before a ticket moved, the two disagree, and the

@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import { type ChildProcess, spawn } from "node:child_process";
 import { readFile, rm, writeFile } from "node:fs/promises";
 import process from "node:process";
@@ -893,492 +894,473 @@ async function readOnlyLifecycleSnapshot(
   if (!snapshot) throw new Error("DURABLE_CORE_READ_ONLY_SNAPSHOT_MISSING");
   return snapshot;
 }
-Deno.test(
-  "durable core keeps a worker-produced checkpoint and fails the run across a real worker process kill",
-  { sanitizeResources: false, sanitizeOps: false },
-  async () => {
-    const stack = await upDurableCoreStack("durable-core-worker-boundary");
-    let scenario: RealWorkerScenario | undefined;
-    let firstChild: ChildProcess | undefined;
-    let secondChild: ChildProcess | undefined;
-    let firstStopped = false;
-    try {
-      scenario = await createRealWorkerScenario(stack);
-      firstChild = spawnRealWorker(scenario);
-      const firstMarker = await waitForWorkerMarker(scenario.markerPath);
-      const firstCheckpoint = await waitForPersistedCheckpoint({
-        stack,
-        attemptId: firstMarker.first.attemptId,
-        effectKey: scenario.effectKey,
-        artifact: firstMarker.artifact,
-        expectedLocalSeq: "3",
-      });
-      assertEquals(firstCheckpoint.localSeq, "3");
-      assertEquals(firstCheckpoint.ackedLocalSeq, "3");
-      assertEquals(firstCheckpoint.jobId, scenario.job.jobId);
-      assertEquals(firstCheckpoint.runId, scenario.job.runId);
-      assertEquals(firstCheckpoint.runStepId, scenario.job.runStepId);
-      const spoolBefore = await waitForPersistedSpoolObservation(
-        `${scenario.stateDir}/spool.json`,
-        {
-          attemptId: firstCheckpoint.attemptId,
-          eventId: firstCheckpoint.eventId,
-        },
-      );
-      const beforeProcessId = firstChild.pid;
-
-      await stopRealWorker(firstChild, "SIGKILL");
-      firstStopped = true;
-      await writeWorkerRelease(scenario.releasePath);
-      // The same worker comes back. A plan run gives the effectful step one
-      // attempt, so the restarted worker is not handed the step again: the lost
-      // attempt fails the run, and what it checkpointed stays durable.
-      secondChild = spawnRealWorker(scenario);
-      const loss = await waitForLossWithoutReplacement(stack, scenario);
-      assertEquals(loss.attemptStatuses.length, 1, "no replacement attempt");
-      const lostStatus = loss.attemptStatuses[0];
-      assert(
-        lostStatus === "lost" || lostStatus === "quarantined",
-        `the killed attempt was not closed: ${lostStatus}`,
-      );
-      assertEquals(loss.jobStatus, "failed");
-      assertEquals(loss.runStatus, "failed");
-      assertEquals(loss.runStepStatus, "failed");
-      assertEquals(loss.stepErrorCode, "ATTEMPT_BUDGET_EXHAUSTED");
-      const markerAfter = await waitForWorkerMarker(scenario.markerPath);
-      assertEquals(
-        markerAfter.latest.attemptId,
-        firstMarker.first.attemptId,
-        "the restarted worker must not hold the step again",
-      );
-      const checkpointAfter = await waitForPersistedCheckpoint({
-        stack,
-        attemptId: firstMarker.first.attemptId,
-        effectKey: scenario.effectKey,
-        artifact: firstMarker.artifact,
-        expectedLocalSeq: "3",
-      });
-      assertEquals(checkpointAfter.eventId, firstCheckpoint.eventId);
-      const artifactResponse = await fetchArtifact(
-        scenario.clients.consumer,
-        firstMarker.artifact,
-      );
-      assertEquals(
-        artifactResponse.status,
-        200,
-        await artifactResponse.clone().text(),
-      );
-      const verifiedSha256 = await sha256Hex(
-        new Uint8Array(await artifactResponse.arrayBuffer()),
-      );
-      assertEquals(verifiedSha256, firstMarker.bytesSha256);
-      const proof = {
-        kind: "worker",
-        revision: await checkoutRevision(),
-        configuration: { project: stack.project, ports: stack.ports },
-        runId: scenario.job.runId,
-        effectKey: scenario.effectKey,
-        checkpoint: {
-          attemptId: firstCheckpoint.attemptId,
-          jobId: firstCheckpoint.jobId,
-          runId: firstCheckpoint.runId,
-          runStepId: firstCheckpoint.runStepId,
-          fence: firstMarker.first.fence,
-          workerSessionId: firstMarker.first.workerSessionId,
-          workerSessionGeneration: firstMarker.first.workerSessionGeneration,
-          eventId: firstCheckpoint.eventId,
-          localSeq: "3",
-          ackedLocalSeq: firstCheckpoint.ackedLocalSeq as "3",
-          artifactRef: firstMarker.artifact,
-        },
-        restart: {
-          service: "worker",
-          beforeProcessId: String(beforeProcessId),
-          afterProcessId: String(secondChild.pid),
-        },
-        lost: {
-          attemptId: firstMarker.first.attemptId,
-          attemptStatus: lostStatus,
-          attemptCount: 1,
-          taskId: loss.taskId,
-          jobId: loss.jobId,
-          jobStatus: "failed",
-          runId: loss.runId,
-          runStatus: "failed",
-          runStepId: loss.runStepId,
-          runStepStatus: "failed",
-          stepErrorCode: "ATTEMPT_BUDGET_EXHAUSTED",
-        },
-        artifact: {
-          ref: firstMarker.artifact,
-          sha256: firstMarker.bytesSha256,
-          verifiedSha256,
-        },
-        observations: {
-          journalBefore: journalObservation(
-            firstMarker.first.attemptId,
-            firstCheckpoint.eventId,
-            firstMarker.first.journalBefore,
-          ),
-          spoolBefore,
-        },
-      } as const;
-      await writeDurableCoreBoundaryProof(proof);
-    } finally {
-      try {
-        if (secondChild) await stopRealWorker(secondChild, "SIGTERM");
-        if (firstChild && !firstStopped) {
-          await stopRealWorker(firstChild, "SIGKILL");
-        }
-      } finally {
-        await stack.down();
-      }
-      if (scenario) await removeScenarioState(scenario);
-    }
-  },
-);
-
-Deno.test(
-  "durable core recovers a worker-produced checkpoint across an actual Inngest restart",
-  { sanitizeResources: false, sanitizeOps: false },
-  async () => {
-    const stack = await upDurableCoreStack("durable-core-engine-boundary", {
-      jobCompletionTimeout: "10s",
+test("durable core keeps a worker-produced checkpoint and fails the run across a real worker process kill", async () => {
+  const stack = await upDurableCoreStack("durable-core-worker-boundary");
+  let scenario: RealWorkerScenario | undefined;
+  let firstChild: ChildProcess | undefined;
+  let secondChild: ChildProcess | undefined;
+  let firstStopped = false;
+  try {
+    scenario = await createRealWorkerScenario(stack);
+    firstChild = spawnRealWorker(scenario);
+    const firstMarker = await waitForWorkerMarker(scenario.markerPath);
+    const firstCheckpoint = await waitForPersistedCheckpoint({
+      stack,
+      attemptId: firstMarker.first.attemptId,
+      effectKey: scenario.effectKey,
+      artifact: firstMarker.artifact,
+      expectedLocalSeq: "3",
     });
-    let scenario: RealWorkerScenario | undefined;
-    let child: ChildProcess | undefined;
+    assertEquals(firstCheckpoint.localSeq, "3");
+    assertEquals(firstCheckpoint.ackedLocalSeq, "3");
+    assertEquals(firstCheckpoint.jobId, scenario.job.jobId);
+    assertEquals(firstCheckpoint.runId, scenario.job.runId);
+    assertEquals(firstCheckpoint.runStepId, scenario.job.runStepId);
+    const spoolBefore = await waitForPersistedSpoolObservation(
+      `${scenario.stateDir}/spool.json`,
+      {
+        attemptId: firstCheckpoint.attemptId,
+        eventId: firstCheckpoint.eventId,
+      },
+    );
+    const beforeProcessId = firstChild.pid;
+
+    await stopRealWorker(firstChild, "SIGKILL");
+    firstStopped = true;
+    await writeWorkerRelease(scenario.releasePath);
+    secondChild = spawnRealWorker(scenario);
+    const loss = await waitForLossWithoutReplacement(stack, scenario);
+    assertEquals(loss.attemptStatuses.length, 1, "no replacement attempt");
+    const lostStatus = loss.attemptStatuses[0];
+    assert(
+      lostStatus === "lost" || lostStatus === "quarantined",
+      `the killed attempt was not closed: ${lostStatus}`,
+    );
+    assertEquals(loss.jobStatus, "failed");
+    assertEquals(loss.runStatus, "failed");
+    assertEquals(loss.runStepStatus, "failed");
+    assertEquals(loss.stepErrorCode, "ATTEMPT_BUDGET_EXHAUSTED");
+    const markerAfter = await waitForWorkerMarker(scenario.markerPath);
+    assertEquals(
+      markerAfter.latest.attemptId,
+      firstMarker.first.attemptId,
+      "the restarted worker must not hold the step again",
+    );
+    const checkpointAfter = await waitForPersistedCheckpoint({
+      stack,
+      attemptId: firstMarker.first.attemptId,
+      effectKey: scenario.effectKey,
+      artifact: firstMarker.artifact,
+      expectedLocalSeq: "3",
+    });
+    assertEquals(checkpointAfter.eventId, firstCheckpoint.eventId);
+    const artifactResponse = await fetchArtifact(
+      scenario.clients.consumer,
+      firstMarker.artifact,
+    );
+    assertEquals(
+      artifactResponse.status,
+      200,
+      await artifactResponse.clone().text(),
+    );
+    const verifiedSha256 = await sha256Hex(
+      new Uint8Array(await artifactResponse.arrayBuffer()),
+    );
+    assertEquals(verifiedSha256, firstMarker.bytesSha256);
+    const proof = {
+      kind: "worker",
+      revision: await checkoutRevision(),
+      configuration: { project: stack.project, ports: stack.ports },
+      runId: scenario.job.runId,
+      effectKey: scenario.effectKey,
+      checkpoint: {
+        attemptId: firstCheckpoint.attemptId,
+        jobId: firstCheckpoint.jobId,
+        runId: firstCheckpoint.runId,
+        runStepId: firstCheckpoint.runStepId,
+        fence: firstMarker.first.fence,
+        workerSessionId: firstMarker.first.workerSessionId,
+        workerSessionGeneration: firstMarker.first.workerSessionGeneration,
+        eventId: firstCheckpoint.eventId,
+        localSeq: "3",
+        ackedLocalSeq: firstCheckpoint.ackedLocalSeq as "3",
+        artifactRef: firstMarker.artifact,
+      },
+      restart: {
+        service: "worker",
+        beforeProcessId: String(beforeProcessId),
+        afterProcessId: String(secondChild.pid),
+      },
+      lost: {
+        attemptId: firstMarker.first.attemptId,
+        attemptStatus: lostStatus,
+        attemptCount: 1,
+        taskId: loss.taskId,
+        jobId: loss.jobId,
+        jobStatus: "failed",
+        runId: loss.runId,
+        runStatus: "failed",
+        runStepId: loss.runStepId,
+        runStepStatus: "failed",
+        stepErrorCode: "ATTEMPT_BUDGET_EXHAUSTED",
+      },
+      artifact: {
+        ref: firstMarker.artifact,
+        sha256: firstMarker.bytesSha256,
+        verifiedSha256,
+      },
+      observations: {
+        journalBefore: journalObservation(
+          firstMarker.first.attemptId,
+          firstCheckpoint.eventId,
+          firstMarker.first.journalBefore,
+        ),
+        spoolBefore,
+      },
+    } as const;
+    await writeDurableCoreBoundaryProof(proof);
+  } finally {
     try {
-      scenario = await createRealWorkerScenario(stack);
-      child = spawnRealWorker(scenario);
-      const marker = await waitForWorkerMarker(scenario.markerPath);
-      const checkpoint = await waitForPersistedCheckpoint({
-        stack,
-        attemptId: marker.first.attemptId,
-        effectKey: scenario.effectKey,
-        artifact: marker.artifact,
-        expectedLocalSeq: "3",
-      });
-      assertEquals(checkpoint.localSeq, "3");
-      assertEquals(checkpoint.ackedLocalSeq, "3");
-      assertEquals(checkpoint.jobId, scenario.job.jobId);
-      assertEquals(checkpoint.runId, scenario.job.runId);
-      assertEquals(checkpoint.runStepId, scenario.job.runStepId);
-      const spoolBefore = await waitForPersistedSpoolObservation(
-        `${scenario.stateDir}/spool.json`,
-        { attemptId: checkpoint.attemptId, eventId: checkpoint.eventId },
-      );
-      if (
-        spoolBefore.spoolState !== "present" ||
-        spoolBefore.checkpointAckedLocalSeq === null ||
-        spoolBefore.nextLocalSeq === null
-      ) {
-        throw new Error("DURABLE_CORE_PRE_RESTART_SPOOL_NOT_PERSISTED");
+      if (secondChild) await stopRealWorker(secondChild, "SIGTERM");
+      if (firstChild && !firstStopped) {
+        await stopRealWorker(firstChild, "SIGKILL");
       }
-      const journalBefore = journalObservation(
-        checkpoint.attemptId,
-        checkpoint.eventId,
-        {
-          ackedLocalSeq: spoolBefore.checkpointAckedLocalSeq,
-          nextLocalSeq: spoolBefore.nextLocalSeq,
-        },
-      );
-      const engineBeforeProcessId = await stack.processId("inngest");
-      const engineBeforeObservation = await waitForEngineInvocation(
+    } finally {
+      await stack.down();
+    }
+    if (scenario) await removeScenarioState(scenario);
+  }
+});
+
+test("durable core recovers a worker-produced checkpoint across an actual Inngest restart", async () => {
+  const stack = await upDurableCoreStack("durable-core-engine-boundary", {
+    jobCompletionTimeout: "10s",
+  });
+  let scenario: RealWorkerScenario | undefined;
+  let child: ChildProcess | undefined;
+  try {
+    scenario = await createRealWorkerScenario(stack);
+    child = spawnRealWorker(scenario);
+    const marker = await waitForWorkerMarker(scenario.markerPath);
+    const checkpoint = await waitForPersistedCheckpoint({
+      stack,
+      attemptId: marker.first.attemptId,
+      effectKey: scenario.effectKey,
+      artifact: marker.artifact,
+      expectedLocalSeq: "3",
+    });
+    assertEquals(checkpoint.localSeq, "3");
+    assertEquals(checkpoint.ackedLocalSeq, "3");
+    assertEquals(checkpoint.jobId, scenario.job.jobId);
+    assertEquals(checkpoint.runId, scenario.job.runId);
+    assertEquals(checkpoint.runStepId, scenario.job.runStepId);
+    const spoolBefore = await waitForPersistedSpoolObservation(
+      `${scenario.stateDir}/spool.json`,
+      { attemptId: checkpoint.attemptId, eventId: checkpoint.eventId },
+    );
+    if (
+      spoolBefore.spoolState !== "present" ||
+      spoolBefore.checkpointAckedLocalSeq === null ||
+      spoolBefore.nextLocalSeq === null
+    ) {
+      throw new Error("DURABLE_CORE_PRE_RESTART_SPOOL_NOT_PERSISTED");
+    }
+    const journalBefore = journalObservation(
+      checkpoint.attemptId,
+      checkpoint.eventId,
+      {
+        ackedLocalSeq: spoolBefore.checkpointAckedLocalSeq,
+        nextLocalSeq: spoolBefore.nextLocalSeq,
+      },
+    );
+    const engineBeforeProcessId = await stack.processId("inngest");
+    const engineBeforeObservation = await waitForEngineInvocation(
+      stack,
+      scenario.job.runId,
+      scenario.clients.identity.organizationId,
+    );
+    const engineBeforeObservedAt = await readDatabaseClock(stack);
+    const engineBefore = {
+      processId: String(engineBeforeProcessId),
+      runId: scenario.job.runId,
+      organizationId: scenario.clients.identity.organizationId,
+      outboxStatus: engineBeforeObservation.outboxStatus,
+      engineEventId: engineBeforeObservation.engineEventId,
+      functionDefinitionId: engineBeforeObservation.functionDefinitionId,
+      functionEventInternalId: engineBeforeObservation.functionEventInternalId,
+      functionRunId: engineBeforeObservation.functionRunId,
+      functionEventId: engineBeforeObservation.functionEventId,
+      runStatus: engineBeforeObservation.runStatus,
+      engineOwnerPresent: true as const,
+      engineOwnerGeneration: engineBeforeObservation.engineOwnerGeneration,
+      jobStatus: engineBeforeObservation.jobStatus,
+      checkpointAttemptId: checkpoint.attemptId,
+      checkpointEventId: checkpoint.eventId,
+      checkpointLocalSeq: checkpoint.localSeq as "3",
+      checkpointAckedLocalSeq: checkpoint.ackedLocalSeq as "3",
+      observedAt: engineBeforeObservedAt,
+    };
+    assertEquals(
+      engineBefore.engineEventId,
+      scenario.admission.observation.engineEventId,
+    );
+    assertEquals(
+      engineBefore.functionEventId,
+      scenario.admission.observation.functionEventId,
+    );
+    assertEquals(
+      engineBeforeObservation.deliveryKey,
+      scenario.admission.observation.deliveryKey,
+    );
+    assertEquals(
+      engineBefore.functionEventId,
+      engineBeforeObservation.deliveryKey,
+    );
+    const engineBeforeOwner = await assertEngineOwnerLeaseLive(
+      stack,
+      scenario.job.runId,
+      scenario.clients.identity.organizationId,
+      engineBeforeObservation,
+    );
+    await stack.stopService("inngest");
+    const stopBoundary = await readDatabaseClock(stack);
+    const expiryBoundary = (
+      await waitForEngineOwnerLeaseExpiry(
         stack,
         scenario.job.runId,
         scenario.clients.identity.organizationId,
-      );
-      // Inngest timestamps are PostgreSQL timestamps; do not mix them with
-      // the host clock when recording the observation boundary.
-      const engineBeforeObservedAt = await readDatabaseClock(stack);
-      const engineBefore = {
-        processId: String(engineBeforeProcessId),
-        runId: scenario.job.runId,
-        organizationId: scenario.clients.identity.organizationId,
-        outboxStatus: engineBeforeObservation.outboxStatus,
-        engineEventId: engineBeforeObservation.engineEventId,
-        functionDefinitionId: engineBeforeObservation.functionDefinitionId,
-        functionEventInternalId:
-          engineBeforeObservation.functionEventInternalId,
-        functionRunId: engineBeforeObservation.functionRunId,
-        functionEventId: engineBeforeObservation.functionEventId,
-        runStatus: engineBeforeObservation.runStatus,
-        engineOwnerPresent: true as const,
-        engineOwnerGeneration: engineBeforeObservation.engineOwnerGeneration,
-        jobStatus: engineBeforeObservation.jobStatus,
-        checkpointAttemptId: checkpoint.attemptId,
-        checkpointEventId: checkpoint.eventId,
-        checkpointLocalSeq: checkpoint.localSeq as "3",
-        checkpointAckedLocalSeq: checkpoint.ackedLocalSeq as "3",
-        observedAt: engineBeforeObservedAt,
-      };
-      assertEquals(
-        engineBefore.engineEventId,
-        scenario.admission.observation.engineEventId,
-      );
-      assertEquals(
-        engineBefore.functionEventId,
-        scenario.admission.observation.functionEventId,
-      );
-      assertEquals(
-        engineBeforeObservation.deliveryKey,
-        scenario.admission.observation.deliveryKey,
-      );
-      assertEquals(
-        engineBefore.functionEventId,
-        engineBeforeObservation.deliveryKey,
-      );
-      const engineBeforeOwner = await assertEngineOwnerLeaseLive(
-        stack,
-        scenario.job.runId,
-        scenario.clients.identity.organizationId,
-        engineBeforeObservation,
-      );
-      await stack.stopService("inngest");
-      const stopBoundary = await readDatabaseClock(stack);
-      const expiryBoundary = (
-        await waitForEngineOwnerLeaseExpiry(
-          stack,
-          scenario.job.runId,
-          scenario.clients.identity.organizationId,
-          engineBeforeOwner,
-        )
-      ).expiredAt;
-      const restartBoundary = await readDatabaseClock(stack);
-      await stack.startService("inngest");
-      const orderRows = await stack.psql<{ ordered: boolean }>(
-        `select $1::timestamptz < $2::timestamptz
+        engineBeforeOwner,
+      )
+    ).expiredAt;
+    const restartBoundary = await readDatabaseClock(stack);
+    await stack.startService("inngest");
+    const orderRows = await stack.psql<{ ordered: boolean }>(
+      `select $1::timestamptz < $2::timestamptz
                 and $2::timestamptz < $3::timestamptz as ordered`,
-        [stopBoundary, expiryBoundary, restartBoundary],
+      [stopBoundary, expiryBoundary, restartBoundary],
+    );
+    if (orderRows[0]?.ordered !== true) {
+      throw new Error(
+        `DURABLE_CORE_ENGINE_RESTART_ORDER_INVALID:${
+          JSON.stringify({
+            stopBoundary,
+            expiryBoundary,
+            restartBoundary,
+            ordered: orderRows[0]?.ordered ?? null,
+          })
+        }`,
       );
-      if (orderRows[0]?.ordered !== true) {
-        throw new Error(
-          `DURABLE_CORE_ENGINE_RESTART_ORDER_INVALID:${
-            JSON.stringify({
-              stopBoundary,
-              expiryBoundary,
-              restartBoundary,
-              ordered: orderRows[0]?.ordered ?? null,
-            })
-          }`,
-        );
-      }
-      let recoveryEventId: string | undefined;
-      let recoveryTrigger: EngineRecoveryTriggerObservation | undefined;
-      let naturalEvent = await waitForPostRestartEngineEvent(
+    }
+    let recoveryEventId: string | undefined;
+    let recoveryTrigger: EngineRecoveryTriggerObservation | undefined;
+    let naturalEvent = await waitForPostRestartEngineEvent(
+      stack,
+      scenario.job.runId,
+      restartBoundary,
+      ENGINE_NATURAL_SUCCESSOR_WAIT_TIMEOUT_MS,
+    );
+    if (naturalEvent === undefined) {
+      naturalEvent = await waitForPostRestartEngineEvent(
         stack,
         scenario.job.runId,
         restartBoundary,
-        ENGINE_NATURAL_SUCCESSOR_WAIT_TIMEOUT_MS,
+        ENGINE_NATURAL_SUCCESSOR_RECHECK_TIMEOUT_MS,
       );
-      if (naturalEvent === undefined) {
-        naturalEvent = await waitForPostRestartEngineEvent(
-          stack,
-          scenario.job.runId,
-          restartBoundary,
-          ENGINE_NATURAL_SUCCESSOR_RECHECK_TIMEOUT_MS,
-        );
-      }
-      if (naturalEvent === undefined) {
-        await assertEngineRecoveryStateOpen(
-          stack,
-          scenario.job.runId,
-          scenario.clients.identity.organizationId,
-        );
-        recoveryEventId = await publishWorkflowReconciliation(
-          stack,
-          scenario.job.runId,
-        );
-        recoveryTrigger = await waitForWorkflowRecoveryInvocation(
-          stack,
-          scenario.job.runId,
-          recoveryEventId,
-        );
-      }
-      const engineAfterObservation = await waitForEngineInvocation(
+    }
+    if (naturalEvent === undefined) {
+      await assertEngineRecoveryStateOpen(
         stack,
         scenario.job.runId,
         scenario.clients.identity.organizationId,
-        {
-          previous: engineBeforeObservation,
-          restartBoundary,
-          recoveryTrigger,
-        },
       );
-      const recoverySource = engineAfterObservation.recoverySource;
-      if (recoverySource === undefined) {
-        throw new Error("DURABLE_CORE_ENGINE_RECOVERY_SOURCE_MISSING");
-      }
-      if (
-        recoverySource !== "cron" &&
-        recoverySource !== "handoff" &&
-        recoverySource !== "reconciliation"
-      ) {
-        throw new Error("DURABLE_CORE_ENGINE_RECOVERY_SOURCE_INVALID");
-      }
-      // The pre-POST poll is only a potential natural recovery observation;
-      // the admitted owner and its durable source are proven after the race.
-      const naturalRecoveryProven = recoverySource === "cron" ||
-        recoverySource === "handoff";
-      const recoveryMode = naturalRecoveryProven ? "natural" : "reconciliation";
-      const cronRecoveryProven = recoverySource === "cron";
-      if (naturalEvent !== undefined) {
-        assertEquals(naturalEvent.runId, scenario.job.runId);
-      }
-      assertEquals(
-        engineAfterObservation.engineOwnerToken,
-        engineAfterObservation.functionEventId,
-      );
-      await assertEngineOwnerLeaseLive(
+      recoveryEventId = await publishWorkflowReconciliation(
         stack,
         scenario.job.runId,
-        scenario.clients.identity.organizationId,
-        engineAfterObservation,
       );
-      const engineAfterProcessId = await stack.processId("inngest");
-      // This clock read follows the final engine SELECT, so it is causally
-      // after the recovery run's PostgreSQL start timestamp.
-      const engineAfterObservedAt = await readDatabaseClock(stack);
-      if (
-        recoveryMode === "reconciliation" &&
-        (recoveryEventId === undefined || recoveryTrigger === undefined)
-      ) {
-        throw new Error("DURABLE_CORE_RECONCILIATION_EVIDENCE_MISSING");
+      recoveryTrigger = await waitForWorkflowRecoveryInvocation(
+        stack,
+        scenario.job.runId,
+        recoveryEventId,
+      );
+    }
+    const engineAfterObservation = await waitForEngineInvocation(
+      stack,
+      scenario.job.runId,
+      scenario.clients.identity.organizationId,
+      {
+        previous: engineBeforeObservation,
+        restartBoundary,
+        recoveryTrigger,
+      },
+    );
+    const recoverySource = engineAfterObservation.recoverySource;
+    if (recoverySource === undefined) {
+      throw new Error("DURABLE_CORE_ENGINE_RECOVERY_SOURCE_MISSING");
+    }
+    if (
+      recoverySource !== "cron" &&
+      recoverySource !== "handoff" &&
+      recoverySource !== "reconciliation"
+    ) {
+      throw new Error("DURABLE_CORE_ENGINE_RECOVERY_SOURCE_INVALID");
+    }
+    const naturalRecoveryProven = recoverySource === "cron" ||
+      recoverySource === "handoff";
+    const recoveryMode = naturalRecoveryProven ? "natural" : "reconciliation";
+    const cronRecoveryProven = recoverySource === "cron";
+    if (naturalEvent !== undefined) {
+      assertEquals(naturalEvent.runId, scenario.job.runId);
+    }
+    assertEquals(
+      engineAfterObservation.engineOwnerToken,
+      engineAfterObservation.functionEventId,
+    );
+    await assertEngineOwnerLeaseLive(
+      stack,
+      scenario.job.runId,
+      scenario.clients.identity.organizationId,
+      engineAfterObservation,
+    );
+    const engineAfterProcessId = await stack.processId("inngest");
+    const engineAfterObservedAt = await readDatabaseClock(stack);
+    if (
+      recoveryMode === "reconciliation" &&
+      (recoveryEventId === undefined || recoveryTrigger === undefined)
+    ) {
+      throw new Error("DURABLE_CORE_RECONCILIATION_EVIDENCE_MISSING");
+    }
+    const engineAfterBase = {
+      processId: String(engineAfterProcessId),
+      runId: scenario.job.runId,
+      organizationId: scenario.clients.identity.organizationId,
+      outboxStatus: engineAfterObservation.outboxStatus,
+      engineEventId: engineBefore.engineEventId,
+      functionDefinitionId: engineAfterObservation.functionDefinitionId,
+      functionEventInternalId: engineAfterObservation.functionEventInternalId,
+      functionRunId: engineAfterObservation.functionRunId,
+      functionEventId: engineAfterObservation.functionEventId,
+      runStatus: engineAfterObservation.runStatus,
+      engineOwnerPresent: true as const,
+      engineOwnerGeneration: engineAfterObservation.engineOwnerGeneration,
+      jobStatus: engineAfterObservation.jobStatus,
+      checkpointAttemptId: checkpoint.attemptId,
+      checkpointEventId: checkpoint.eventId,
+      checkpointLocalSeq: checkpoint.localSeq as "3",
+      checkpointAckedLocalSeq: checkpoint.ackedLocalSeq as "3",
+      observedAt: engineAfterObservedAt,
+      recoveryFunctionDefinitionId: engineAfterObservation.functionDefinitionId,
+      recoveryFunctionRunId: engineAfterObservation.functionRunId,
+      recoveryFunctionEventId: engineAfterObservation.functionEventId,
+      recoveryInvocationCount: engineAfterObservation.invocationCount -
+        engineBeforeObservation.invocationCount,
+      recoveryFunctionRunStartedAt: engineAfterObservation.functionRunStartedAt,
+    };
+    const engineAfter = recoveryMode === "reconciliation"
+      ? {
+        ...engineAfterBase,
+        recoveryMode: "reconciliation" as const,
+        recoveryEventId: recoveryEventId as string,
+        recoveryEventInternalId: recoveryTrigger!.recoveryEventInternalId,
+        recoveryTriggerFunctionId: recoveryTrigger!.recoveryFunctionId,
+        recoveryTriggerFunctionDefinitionId:
+          recoveryTrigger!.recoveryFunctionDefinitionId,
+        recoveryTriggerFunctionRunId: recoveryTrigger!.recoveryFunctionRunId,
+        recoveryTriggerFunctionEventId:
+          recoveryTrigger!.recoveryFunctionEventId,
       }
-      const engineAfterBase = {
-        processId: String(engineAfterProcessId),
-        runId: scenario.job.runId,
-        organizationId: scenario.clients.identity.organizationId,
-        outboxStatus: engineAfterObservation.outboxStatus,
-        engineEventId: engineBefore.engineEventId,
-        functionDefinitionId: engineAfterObservation.functionDefinitionId,
-        functionEventInternalId: engineAfterObservation.functionEventInternalId,
-        functionRunId: engineAfterObservation.functionRunId,
-        functionEventId: engineAfterObservation.functionEventId,
-        runStatus: engineAfterObservation.runStatus,
-        engineOwnerPresent: true as const,
-        engineOwnerGeneration: engineAfterObservation.engineOwnerGeneration,
-        jobStatus: engineAfterObservation.jobStatus,
-        checkpointAttemptId: checkpoint.attemptId,
-        checkpointEventId: checkpoint.eventId,
-        checkpointLocalSeq: checkpoint.localSeq as "3",
-        checkpointAckedLocalSeq: checkpoint.ackedLocalSeq as "3",
-        observedAt: engineAfterObservedAt,
-        recoveryFunctionDefinitionId:
-          engineAfterObservation.functionDefinitionId,
-        recoveryFunctionRunId: engineAfterObservation.functionRunId,
-        recoveryFunctionEventId: engineAfterObservation.functionEventId,
-        recoveryInvocationCount: engineAfterObservation.invocationCount -
-          engineBeforeObservation.invocationCount,
-        recoveryFunctionRunStartedAt:
-          engineAfterObservation.functionRunStartedAt,
+      : {
+        ...engineAfterBase,
+        recoveryMode: "natural" as const,
+        ...(cronRecoveryProven
+          ? { recoveryTriggerSource: "cron" as const }
+          : {}),
       };
-      const engineAfter = recoveryMode === "reconciliation"
-        ? {
-          ...engineAfterBase,
-          recoveryMode: "reconciliation" as const,
-          recoveryEventId: recoveryEventId as string,
-          recoveryEventInternalId: recoveryTrigger!.recoveryEventInternalId,
-          recoveryTriggerFunctionId: recoveryTrigger!.recoveryFunctionId,
-          recoveryTriggerFunctionDefinitionId:
-            recoveryTrigger!.recoveryFunctionDefinitionId,
-          recoveryTriggerFunctionRunId: recoveryTrigger!.recoveryFunctionRunId,
-          recoveryTriggerFunctionEventId:
-            recoveryTrigger!.recoveryFunctionEventId,
-        }
-        : {
-          ...engineAfterBase,
-          recoveryMode: "natural" as const,
-          ...(cronRecoveryProven
-            ? { recoveryTriggerSource: "cron" as const }
-            : {}),
-        };
-      assert(engineAfter.processId !== engineBefore.processId);
-      assertEquals(
-        engineAfter.engineEventId,
-        engineBefore.engineEventId,
-      );
-      assert(
-        engineAfter.functionEventId !== engineBeforeObservation.deliveryKey,
-      );
-      assert(
-        engineAfter.functionEventId !== engineBefore.functionEventId,
-      );
-      assert(
-        BigInt(engineAfterObservation.engineOwnerGeneration) >
-          BigInt(engineBeforeOwner.engineOwnerGeneration),
-      );
-      assert(
-        engineAfterObservation.engineOwnerToken !==
-          engineBeforeOwner.engineOwnerToken,
-      );
-      assert(
-        engineAfterObservation.functionRunId !==
-          engineBeforeObservation.functionRunId,
-      );
-      assert(
-        engineAfterObservation.functionEventId !==
-          engineBeforeObservation.functionEventId,
-      );
-      assert(
-        engineAfterObservation.invocationCount >
-          engineBeforeObservation.invocationCount,
-      );
-      assertEquals(
-        engineAfter.functionDefinitionId,
-        engineBefore.functionDefinitionId,
-      );
-      assertEquals(
-        engineAfter.recoveryFunctionDefinitionId,
-        engineAfter.functionDefinitionId,
-      );
-      assertEquals(
-        engineAfter.recoveryFunctionRunId,
-        engineAfter.functionRunId,
-      );
-      assertEquals(
-        engineAfter.recoveryFunctionEventId,
-        engineAfter.functionEventId,
-      );
-      assertEquals(
-        engineAfter.recoveryFunctionRunStartedAt,
-        engineAfterObservation.functionRunStartedAt,
-      );
-      assertEquals(
-        engineAfter.recoveryInvocationCount,
-        engineAfterObservation.invocationCount -
-          engineBeforeObservation.invocationCount,
-      );
-      assert(
-        engineAfter.recoveryInvocationCount > 0,
-      );
-      assertTimestampEpochMicros(
-        engineBeforeObservation.functionRunStartedAt,
-        engineBeforeObservation.functionRunStartedAtMicros,
-        "engineBefore.functionRunStartedAt",
-      );
-      assertTimestampEpochMicros(
-        engineBeforeObservation.functionEventReceivedAt,
-        engineBeforeObservation.functionEventReceivedAtMicros,
-        "engineBefore.functionEventReceivedAt",
-      );
-      assertTimestampEpochMicros(
-        engineAfterObservation.functionRunStartedAt,
-        engineAfterObservation.functionRunStartedAtMicros,
-        "engineAfter.functionRunStartedAt",
-      );
-      assertTimestampEpochMicros(
-        engineAfterObservation.functionEventReceivedAt,
-        engineAfterObservation.functionEventReceivedAtMicros,
-        "engineAfter.functionEventReceivedAt",
-      );
-      const restartChronology = await stack.psql<{
-        beforeObservedBeforeRestart: boolean;
-        runStartedAfterRestart: boolean;
-        eventReceivedAfterRestart: boolean;
-        runStartedBeforeAfterObserved: boolean;
-      }>(
-        `select $1::timestamptz < $2::timestamptz
+    assert(engineAfter.processId !== engineBefore.processId);
+    assertEquals(
+      engineAfter.engineEventId,
+      engineBefore.engineEventId,
+    );
+    assert(
+      engineAfter.functionEventId !== engineBeforeObservation.deliveryKey,
+    );
+    assert(
+      engineAfter.functionEventId !== engineBefore.functionEventId,
+    );
+    assert(
+      BigInt(engineAfterObservation.engineOwnerGeneration) >
+        BigInt(engineBeforeOwner.engineOwnerGeneration),
+    );
+    assert(
+      engineAfterObservation.engineOwnerToken !==
+        engineBeforeOwner.engineOwnerToken,
+    );
+    assert(
+      engineAfterObservation.functionRunId !==
+        engineBeforeObservation.functionRunId,
+    );
+    assert(
+      engineAfterObservation.functionEventId !==
+        engineBeforeObservation.functionEventId,
+    );
+    assert(
+      engineAfterObservation.invocationCount >
+        engineBeforeObservation.invocationCount,
+    );
+    assertEquals(
+      engineAfter.functionDefinitionId,
+      engineBefore.functionDefinitionId,
+    );
+    assertEquals(
+      engineAfter.recoveryFunctionDefinitionId,
+      engineAfter.functionDefinitionId,
+    );
+    assertEquals(
+      engineAfter.recoveryFunctionRunId,
+      engineAfter.functionRunId,
+    );
+    assertEquals(
+      engineAfter.recoveryFunctionEventId,
+      engineAfter.functionEventId,
+    );
+    assertEquals(
+      engineAfter.recoveryFunctionRunStartedAt,
+      engineAfterObservation.functionRunStartedAt,
+    );
+    assertEquals(
+      engineAfter.recoveryInvocationCount,
+      engineAfterObservation.invocationCount -
+        engineBeforeObservation.invocationCount,
+    );
+    assert(
+      engineAfter.recoveryInvocationCount > 0,
+    );
+    assertTimestampEpochMicros(
+      engineBeforeObservation.functionRunStartedAt,
+      engineBeforeObservation.functionRunStartedAtMicros,
+      "engineBefore.functionRunStartedAt",
+    );
+    assertTimestampEpochMicros(
+      engineBeforeObservation.functionEventReceivedAt,
+      engineBeforeObservation.functionEventReceivedAtMicros,
+      "engineBefore.functionEventReceivedAt",
+    );
+    assertTimestampEpochMicros(
+      engineAfterObservation.functionRunStartedAt,
+      engineAfterObservation.functionRunStartedAtMicros,
+      "engineAfter.functionRunStartedAt",
+    );
+    assertTimestampEpochMicros(
+      engineAfterObservation.functionEventReceivedAt,
+      engineAfterObservation.functionEventReceivedAtMicros,
+      "engineAfter.functionEventReceivedAt",
+    );
+    const restartChronology = await stack.psql<{
+      beforeObservedBeforeRestart: boolean;
+      runStartedAfterRestart: boolean;
+      eventReceivedAfterRestart: boolean;
+      runStartedBeforeAfterObserved: boolean;
+    }>(
+      `select $1::timestamptz < $2::timestamptz
                   as "beforeObservedBeforeRestart",
                 $2::timestamptz < $3::timestamptz
                   as "runStartedAfterRestart",
@@ -1386,82 +1368,82 @@ Deno.test(
                   as "eventReceivedAfterRestart",
                 $3::timestamptz <= $5::timestamptz
                   as "runStartedBeforeAfterObserved"`,
-        [
-          engineBeforeObservedAt,
-          restartBoundary,
-          engineAfterObservation.functionRunStartedAt,
-          engineAfterObservation.functionEventReceivedAt,
-          engineAfterObservedAt,
-        ],
+      [
+        engineBeforeObservedAt,
+        restartBoundary,
+        engineAfterObservation.functionRunStartedAt,
+        engineAfterObservation.functionEventReceivedAt,
+        engineAfterObservedAt,
+      ],
+    );
+    assertEquals(restartChronology, [{
+      beforeObservedBeforeRestart: true,
+      runStartedAfterRestart: true,
+      eventReceivedAfterRestart: true,
+      runStartedBeforeAfterObserved: true,
+    }]);
+    assert(
+      BigInt(engineAfterObservation.functionEventReceivedAtMicros) >
+        BigInt(engineBeforeObservation.functionEventReceivedAtMicros),
+    );
+    assert(
+      Date.parse(engineAfterObservation.functionRunStartedAt) >
+        Date.parse(restartBoundary),
+    );
+    if (recoveryMode === "reconciliation") {
+      const trigger = recoveryTrigger;
+      if (recoveryEventId === undefined || trigger === undefined) {
+        throw new Error("DURABLE_CORE_RECONCILIATION_EVIDENCE_MISSING");
+      }
+      assertEquals(
+        trigger.recoveryFunctionId,
+        "bakery-server-bakery-workflow-recovery",
       );
-      assertEquals(restartChronology, [{
-        beforeObservedBeforeRestart: true,
-        runStartedAfterRestart: true,
-        eventReceivedAfterRestart: true,
-        runStartedBeforeAfterObserved: true,
-      }]);
-      assert(
-        BigInt(engineAfterObservation.functionEventReceivedAtMicros) >
-          BigInt(engineBeforeObservation.functionEventReceivedAtMicros),
+      assertEquals(trigger.recoveryFunctionEventId, recoveryEventId);
+      assert(trigger.recoveryFunctionDefinitionId.trim() !== "");
+      assertEquals(
+        (engineAfter as Record<string, unknown>).recoveryEventId,
+        recoveryEventId,
       );
-      assert(
-        Date.parse(engineAfterObservation.functionRunStartedAt) >
-          Date.parse(restartBoundary),
+      assertEquals(
+        (engineAfter as Record<string, unknown>).recoveryEventInternalId,
+        trigger.recoveryEventInternalId,
       );
-      if (recoveryMode === "reconciliation") {
-        const trigger = recoveryTrigger;
-        if (recoveryEventId === undefined || trigger === undefined) {
-          throw new Error("DURABLE_CORE_RECONCILIATION_EVIDENCE_MISSING");
-        }
-        assertEquals(
-          trigger.recoveryFunctionId,
-          "bakery-server-bakery-workflow-recovery",
-        );
-        assertEquals(trigger.recoveryFunctionEventId, recoveryEventId);
-        assert(trigger.recoveryFunctionDefinitionId.trim() !== "");
-        assertEquals(
-          (engineAfter as Record<string, unknown>).recoveryEventId,
-          recoveryEventId,
-        );
-        assertEquals(
-          (engineAfter as Record<string, unknown>).recoveryEventInternalId,
-          trigger.recoveryEventInternalId,
-        );
-        assertEquals(
-          (engineAfter as Record<string, unknown>)
-            .recoveryTriggerFunctionEventId,
-          recoveryEventId,
-        );
-        assertEquals(
-          (engineAfter as Record<string, unknown>)
-            .recoveryTriggerFunctionDefinitionId,
-          trigger.recoveryFunctionDefinitionId,
-        );
-        assertEquals(
-          (engineAfter as Record<string, unknown>).recoveryTriggerFunctionId,
-          trigger.recoveryFunctionId,
-        );
-        assertEquals(
-          (engineAfter as Record<string, unknown>).recoveryTriggerFunctionRunId,
-          trigger.recoveryFunctionRunId,
-        );
-        assertTimestampEpochMicros(
-          trigger.recoveryFunctionRunStartedAt,
-          trigger.recoveryFunctionRunStartedAtMicros,
-          "recoveryTrigger.functionRunStartedAt",
-        );
-        assertTimestampEpochMicros(
-          trigger.recoveryEventReceivedAt,
-          trigger.recoveryEventReceivedAtMicros,
-          "recoveryTrigger.eventReceivedAt",
-        );
-        const reconciliationChronology = await stack.psql<{
-          triggerRunStartedAfterRestart: boolean;
-          successorRunStartedAfterTrigger: boolean;
-          successorEventReceivedAfterTrigger: boolean;
-          successorInternalIdAfterTrigger: boolean;
-        }>(
-          `select $1::timestamptz < $2::timestamptz
+      assertEquals(
+        (engineAfter as Record<string, unknown>)
+          .recoveryTriggerFunctionEventId,
+        recoveryEventId,
+      );
+      assertEquals(
+        (engineAfter as Record<string, unknown>)
+          .recoveryTriggerFunctionDefinitionId,
+        trigger.recoveryFunctionDefinitionId,
+      );
+      assertEquals(
+        (engineAfter as Record<string, unknown>).recoveryTriggerFunctionId,
+        trigger.recoveryFunctionId,
+      );
+      assertEquals(
+        (engineAfter as Record<string, unknown>).recoveryTriggerFunctionRunId,
+        trigger.recoveryFunctionRunId,
+      );
+      assertTimestampEpochMicros(
+        trigger.recoveryFunctionRunStartedAt,
+        trigger.recoveryFunctionRunStartedAtMicros,
+        "recoveryTrigger.functionRunStartedAt",
+      );
+      assertTimestampEpochMicros(
+        trigger.recoveryEventReceivedAt,
+        trigger.recoveryEventReceivedAtMicros,
+        "recoveryTrigger.eventReceivedAt",
+      );
+      const reconciliationChronology = await stack.psql<{
+        triggerRunStartedAfterRestart: boolean;
+        successorRunStartedAfterTrigger: boolean;
+        successorEventReceivedAfterTrigger: boolean;
+        successorInternalIdAfterTrigger: boolean;
+      }>(
+        `select $1::timestamptz < $2::timestamptz
                     as "triggerRunStartedAfterRestart",
                   $2::timestamptz < $3::timestamptz
                     as "successorRunStartedAfterTrigger",
@@ -1469,441 +1451,433 @@ Deno.test(
                     as "successorEventReceivedAfterTrigger",
                   decode($6, 'hex') < decode($7, 'hex')
                     as "successorInternalIdAfterTrigger"`,
-          [
-            restartBoundary,
-            trigger.recoveryFunctionRunStartedAt,
-            engineAfterObservation.functionRunStartedAt,
-            trigger.recoveryEventReceivedAt,
-            engineAfterObservation.functionEventReceivedAt,
-            trigger.recoveryEventInternalId,
-            engineAfterObservation.functionEventInternalId,
-          ],
-        );
-        assertEquals(reconciliationChronology, [{
-          triggerRunStartedAfterRestart: true,
-          successorRunStartedAfterTrigger: true,
-          successorEventReceivedAfterTrigger: true,
-          successorInternalIdAfterTrigger: true,
-        }]);
-        assert(
-          BigInt(engineAfterObservation.functionRunStartedAtMicros) >
-            BigInt(trigger.recoveryFunctionRunStartedAtMicros),
-        );
-        assert(
-          BigInt(engineAfterObservation.functionEventReceivedAtMicros) >
-            BigInt(trigger.recoveryEventReceivedAtMicros),
-        );
-        assert(
-          BigInt(`0x${engineAfterObservation.functionEventInternalId}`) >
-            BigInt(`0x${trigger.recoveryEventInternalId}`),
-        );
-        assert(
-          Date.parse(trigger.recoveryFunctionRunStartedAt) >
-            Date.parse(restartBoundary),
-        );
-        assert(
-          Date.parse(engineAfterObservation.functionRunStartedAt) >
-            Date.parse(trigger.recoveryFunctionRunStartedAt),
-        );
-        assert(
-          trigger.recoveryFunctionRunId !== engineAfter.recoveryFunctionRunId,
-        );
-      } else {
-        const engineAfterRecord = engineAfter as Record<string, unknown>;
-        for (
-          const field of [
-            "recoveryEventId",
-            "recoveryEventInternalId",
-            "recoveryTriggerFunctionId",
-            "recoveryTriggerFunctionDefinitionId",
-            "recoveryTriggerFunctionRunId",
-            "recoveryTriggerFunctionEventId",
-          ]
-        ) {
-          assert(
-            !(field in engineAfterRecord),
-            `natural recovery has ${field}`,
-          );
-        }
-        if (recoveryEventId !== undefined || recoveryTrigger !== undefined) {
-          if (recoveryEventId === undefined || recoveryTrigger === undefined) {
-            throw new Error("DURABLE_CORE_RECONCILIATION_EVIDENCE_MISSING");
-          }
-          assertEquals(
-            recoveryTrigger.recoveryFunctionEventId,
-            recoveryEventId,
-          );
-          assertEquals(recoveryTrigger.runId, scenario.job.runId);
-          assertEquals(
-            recoveryTrigger.recoveryFunctionId,
-            "bakery-server-bakery-workflow-recovery",
-          );
-        }
-      }
-      assert(
-        !["completed", "failed", "canceled"].includes(engineAfter.runStatus),
-      );
-      assert(
-        !["completed", "failed", "canceled"].includes(engineAfter.jobStatus),
-      );
-      await writeWorkerRelease(scenario.releasePath);
-      await waitForTerminalRows(stack, scenario.job.jobId);
-      const terminal = await observeTerminal(stack, scenario, marker);
-      const spoolAfter = await waitForSpoolAbsent(
-        `${scenario.stateDir}/spool.json`,
-        { attemptId: checkpoint.attemptId, eventId: checkpoint.eventId },
-      );
-      assertEquals(terminal.attemptId, marker.first.attemptId);
-      assertEquals(terminal.acceptedCount, 1);
-      assertEquals(terminal.effectCount, 1);
-      assertEquals(terminal.artifactCount, 1);
-      assertEquals(terminal.versionCount, 1);
-      assertEquals(terminal.terminalAttemptCount, 1);
-      assertEquals(spoolAfter.spoolState, "absent");
-      assertEquals(spoolAfter.checkpointAckedLocalSeq, null);
-      assertEquals(spoolAfter.nextLocalSeq, null);
-      const proof = {
-        kind: "engine",
-        revision: await checkoutRevision(),
-        configuration: { project: stack.project, ports: stack.ports },
-        runId: scenario.job.runId,
-        effectKey: scenario.effectKey,
-        checkpoint: {
-          attemptId: checkpoint.attemptId,
-          jobId: checkpoint.jobId,
-          runId: checkpoint.runId,
-          runStepId: checkpoint.runStepId,
-          fence: marker.first.fence,
-          workerSessionId: marker.first.workerSessionId,
-          workerSessionGeneration: marker.first.workerSessionGeneration,
-          eventId: checkpoint.eventId,
-          localSeq: "3",
-          ackedLocalSeq: checkpoint.ackedLocalSeq as "3",
-          artifactRef: marker.artifact,
-        },
-        restart: {
-          service: "inngest",
-          beforeProcessId: engineBefore.processId,
-          afterProcessId: engineAfter.processId,
-        },
-        terminal: {
-          jobId: terminal.jobId,
-          attemptId: terminal.attemptId,
-          eventId: terminal.eventId,
-          taskId: terminal.taskId,
-          taskStatus: terminal.taskStatus,
-          runId: terminal.runId,
-          runStatus: terminal.runStatus,
-          runStepId: terminal.runStepId,
-          runStepStatus: terminal.runStepStatus,
-          terminalTaskCount: terminal.terminalTaskCount,
-          terminalRunCount: terminal.terminalRunCount,
-          terminalStepCount: terminal.terminalStepCount,
-          acceptedCount: 1,
-          effectCount: 1,
-          artifactCount: 1,
-        },
-        artifact: {
-          ref: marker.artifact,
-          sha256: marker.bytesSha256,
-          verifiedSha256: terminal.verifiedSha256,
-        },
-        observations: {
-          journalBefore,
-          journalAfter: journalObservation(
-            marker.latest.attemptId,
-            checkpoint.eventId,
-            marker.latest.journalAfter,
-          ),
-          spoolBefore,
-          spoolAfter,
-          engineBefore,
-          engineAfter,
-        },
-      } as const;
-      const boundaryPath = await writeDurableCoreBoundaryProof(proof);
-      if (boundaryPath !== undefined) {
-        const persisted = JSON.parse(await readFile(boundaryPath, "utf8"));
-        assertEquals(
-          parseDurableCoreBoundaryProof(persisted, {
-            revision: proof.revision,
-            runId: proof.runId,
-          }),
-          proof,
-        );
-      }
-    } finally {
-      try {
-        if (child) await stopRealWorker(child, "SIGTERM");
-      } finally {
-        await stack.down();
-      }
-      if (scenario) await removeScenarioState(scenario);
-    }
-  },
-);
-
-Deno.test(
-  "durable core correlates the admitted owner across natural and reconciliation interleaving",
-  { sanitizeResources: false, sanitizeOps: false },
-  async () => {
-    const stack = await upDurableCoreStack("durable-core-recovery-race", {
-      jobCompletionTimeout: "1s",
-    });
-    try {
-      const admission = await admitEngineOwnedRun(stack);
-      const { job } = admission;
-      await stack.stopService("inngest");
-      await waitForEngineOwnerLeaseExpiry(
-        stack,
-        job.runId,
-        admission.clients.identity.organizationId,
-        admission.observation,
-      );
-      const restartBoundary = await readDatabaseClock(stack);
-      const emptyPoll = await waitForPostRestartEngineEvent(
-        stack,
-        job.runId,
-        restartBoundary,
-        0,
-      );
-      assertEquals(emptyPoll, undefined);
-
-      await stack.startService("inngest");
-      const naturalEvent = await waitForPostRestartEngineEvent(
-        stack,
-        job.runId,
-        restartBoundary,
-        60_000,
-      );
-      if (naturalEvent === undefined) {
-        throw new Error(
-          "DURABLE_CORE_NATURAL_SUCCESSOR_AFTER_EMPTY_POLL_MISSING",
-        );
-      }
-
-      const recoveryEventId = await publishWorkflowReconciliation(
-        stack,
-        job.runId,
-      );
-      const recoveryTrigger = await waitForWorkflowRecoveryInvocation(
-        stack,
-        job.runId,
-        recoveryEventId,
-      );
-      const engineAfter = await waitForEngineInvocation(
-        stack,
-        job.runId,
-        admission.clients.identity.organizationId,
-        {
-          previous: admission.observation,
+        [
           restartBoundary,
-          recoveryTrigger,
-        },
+          trigger.recoveryFunctionRunStartedAt,
+          engineAfterObservation.functionRunStartedAt,
+          trigger.recoveryEventReceivedAt,
+          engineAfterObservation.functionEventReceivedAt,
+          trigger.recoveryEventInternalId,
+          engineAfterObservation.functionEventInternalId,
+        ],
+      );
+      assertEquals(reconciliationChronology, [{
+        triggerRunStartedAfterRestart: true,
+        successorRunStartedAfterTrigger: true,
+        successorEventReceivedAfterTrigger: true,
+        successorInternalIdAfterTrigger: true,
+      }]);
+      assert(
+        BigInt(engineAfterObservation.functionRunStartedAtMicros) >
+          BigInt(trigger.recoveryFunctionRunStartedAtMicros),
       );
       assert(
-        engineAfter.recoverySource === "cron" ||
-          engineAfter.recoverySource === "handoff" ||
-          engineAfter.recoverySource === "reconciliation",
+        BigInt(engineAfterObservation.functionEventReceivedAtMicros) >
+          BigInt(trigger.recoveryEventReceivedAtMicros),
       );
-      assertEquals(
-        engineAfter.engineOwnerToken,
-        engineAfter.functionEventId,
+      assert(
+        BigInt(`0x${engineAfterObservation.functionEventInternalId}`) >
+          BigInt(`0x${trigger.recoveryEventInternalId}`),
       );
-      assertEquals(naturalEvent.runId, job.runId);
-      if (engineAfter.recoverySource === "reconciliation") {
-        assert(engineAfter.functionEventId !== naturalEvent.eventId);
+      assert(
+        Date.parse(trigger.recoveryFunctionRunStartedAt) >
+          Date.parse(restartBoundary),
+      );
+      assert(
+        Date.parse(engineAfterObservation.functionRunStartedAt) >
+          Date.parse(trigger.recoveryFunctionRunStartedAt),
+      );
+      assert(
+        trigger.recoveryFunctionRunId !== engineAfter.recoveryFunctionRunId,
+      );
+    } else {
+      const engineAfterRecord = engineAfter as Record<string, unknown>;
+      for (
+        const field of [
+          "recoveryEventId",
+          "recoveryEventInternalId",
+          "recoveryTriggerFunctionId",
+          "recoveryTriggerFunctionDefinitionId",
+          "recoveryTriggerFunctionRunId",
+          "recoveryTriggerFunctionEventId",
+        ]
+      ) {
+        assert(
+          !(field in engineAfterRecord),
+          `natural recovery has ${field}`,
+        );
       }
-      assertEquals(recoveryTrigger.recoveryFunctionEventId, recoveryEventId);
-      assertEquals(recoveryTrigger.runId, job.runId);
+      if (recoveryEventId !== undefined || recoveryTrigger !== undefined) {
+        if (recoveryEventId === undefined || recoveryTrigger === undefined) {
+          throw new Error("DURABLE_CORE_RECONCILIATION_EVIDENCE_MISSING");
+        }
+        assertEquals(
+          recoveryTrigger.recoveryFunctionEventId,
+          recoveryEventId,
+        );
+        assertEquals(recoveryTrigger.runId, scenario.job.runId);
+        assertEquals(
+          recoveryTrigger.recoveryFunctionId,
+          "bakery-server-bakery-workflow-recovery",
+        );
+      }
+    }
+    assert(
+      !["completed", "failed", "canceled"].includes(engineAfter.runStatus),
+    );
+    assert(
+      !["completed", "failed", "canceled"].includes(engineAfter.jobStatus),
+    );
+    await writeWorkerRelease(scenario.releasePath);
+    await waitForTerminalRows(stack, scenario.job.jobId);
+    const terminal = await observeTerminal(stack, scenario, marker);
+    const spoolAfter = await waitForSpoolAbsent(
+      `${scenario.stateDir}/spool.json`,
+      { attemptId: checkpoint.attemptId, eventId: checkpoint.eventId },
+    );
+    assertEquals(terminal.attemptId, marker.first.attemptId);
+    assertEquals(terminal.acceptedCount, 1);
+    assertEquals(terminal.effectCount, 1);
+    assertEquals(terminal.artifactCount, 1);
+    assertEquals(terminal.versionCount, 1);
+    assertEquals(terminal.terminalAttemptCount, 1);
+    assertEquals(spoolAfter.spoolState, "absent");
+    assertEquals(spoolAfter.checkpointAckedLocalSeq, null);
+    assertEquals(spoolAfter.nextLocalSeq, null);
+    const proof = {
+      kind: "engine",
+      revision: await checkoutRevision(),
+      configuration: { project: stack.project, ports: stack.ports },
+      runId: scenario.job.runId,
+      effectKey: scenario.effectKey,
+      checkpoint: {
+        attemptId: checkpoint.attemptId,
+        jobId: checkpoint.jobId,
+        runId: checkpoint.runId,
+        runStepId: checkpoint.runStepId,
+        fence: marker.first.fence,
+        workerSessionId: marker.first.workerSessionId,
+        workerSessionGeneration: marker.first.workerSessionGeneration,
+        eventId: checkpoint.eventId,
+        localSeq: "3",
+        ackedLocalSeq: checkpoint.ackedLocalSeq as "3",
+        artifactRef: marker.artifact,
+      },
+      restart: {
+        service: "inngest",
+        beforeProcessId: engineBefore.processId,
+        afterProcessId: engineAfter.processId,
+      },
+      terminal: {
+        jobId: terminal.jobId,
+        attemptId: terminal.attemptId,
+        eventId: terminal.eventId,
+        taskId: terminal.taskId,
+        taskStatus: terminal.taskStatus,
+        runId: terminal.runId,
+        runStatus: terminal.runStatus,
+        runStepId: terminal.runStepId,
+        runStepStatus: terminal.runStepStatus,
+        terminalTaskCount: terminal.terminalTaskCount,
+        terminalRunCount: terminal.terminalRunCount,
+        terminalStepCount: terminal.terminalStepCount,
+        acceptedCount: 1,
+        effectCount: 1,
+        artifactCount: 1,
+      },
+      artifact: {
+        ref: marker.artifact,
+        sha256: marker.bytesSha256,
+        verifiedSha256: terminal.verifiedSha256,
+      },
+      observations: {
+        journalBefore,
+        journalAfter: journalObservation(
+          marker.latest.attemptId,
+          checkpoint.eventId,
+          marker.latest.journalAfter,
+        ),
+        spoolBefore,
+        spoolAfter,
+        engineBefore,
+        engineAfter,
+      },
+    } as const;
+    const boundaryPath = await writeDurableCoreBoundaryProof(proof);
+    if (boundaryPath !== undefined) {
+      const persisted = JSON.parse(await readFile(boundaryPath, "utf8"));
+      assertEquals(
+        parseDurableCoreBoundaryProof(persisted, {
+          revision: proof.revision,
+          runId: proof.runId,
+        }),
+        proof,
+      );
+    }
+  } finally {
+    try {
+      if (child) await stopRealWorker(child, "SIGTERM");
     } finally {
       await stack.down();
     }
-  },
-);
+    if (scenario) await removeScenarioState(scenario);
+  }
+});
 
-Deno.test(
-  "durable core replays a persisted checkpoint across a real server restart",
-  { sanitizeResources: false, sanitizeOps: false },
-  async () => {
-    const stack = await upDurableCoreStack("durable-core-recovery");
-    try {
-      const clients = await createDurableArtifactClients(stack);
-      const assignment = clients.producer.producer!.assignment;
-      const effectKey = `durable-core-recovery-${crypto.randomUUID()}`;
-      const bytes = new TextEncoder().encode("durable-core-recovery-artifact");
-      const workspaceId = crypto.randomUUID();
-      const initialEvents = [
-        event("1", "job.accepted", { acceptedAt: now() }),
-        event("2", "job.started", { startedAt: now(), workspaceId }),
-        event("3", "job.progress", {
-          message: "checkpoint barrier reached",
-          percent: 50,
-        }),
-      ];
-      const initialResponse = await postWorkerEvents(
-        clients.producer,
-        initialEvents,
-      );
-      assertEquals(
-        initialResponse.status,
-        200,
-        await initialResponse.clone().text(),
-      );
+test("durable core correlates the admitted owner across natural and reconciliation interleaving", async () => {
+  const stack = await upDurableCoreStack("durable-core-recovery-race", {
+    jobCompletionTimeout: "1s",
+  });
+  try {
+    const admission = await admitEngineOwnedRun(stack);
+    const { job } = admission;
+    await stack.stopService("inngest");
+    await waitForEngineOwnerLeaseExpiry(
+      stack,
+      job.runId,
+      admission.clients.identity.organizationId,
+      admission.observation,
+    );
+    const restartBoundary = await readDatabaseClock(stack);
+    const emptyPoll = await waitForPostRestartEngineEvent(
+      stack,
+      job.runId,
+      restartBoundary,
+      0,
+    );
+    assertEquals(emptyPoll, undefined);
 
-      const artifact = await publishArtifact(
-        clients.producer,
-        bytes,
-        effectKey,
+    await stack.startService("inngest");
+    const naturalEvent = await waitForPostRestartEngineEvent(
+      stack,
+      job.runId,
+      restartBoundary,
+      60_000,
+    );
+    if (naturalEvent === undefined) {
+      throw new Error(
+        "DURABLE_CORE_NATURAL_SUCCESSOR_AFTER_EMPTY_POLL_MISSING",
       );
-      const checkpointEvent = event("4", "job.checkpoint", {
-        artifact,
-        resumeHandleRef: effectKey,
-      });
-      const checkpointResponse = await postWorkerEvents(
-        clients.producer,
-        [checkpointEvent],
-      );
-      assertEquals(
-        checkpointResponse.status,
-        200,
-        await checkpointResponse.clone().text(),
-      );
-      const checkpoint = await waitForPersistedCheckpoint({
-        stack,
-        attemptId: assignment.attemptId,
-        effectKey,
-        artifact,
-      });
-      assertEquals(checkpoint.jobId, clients.job.jobId);
-      assertEquals(checkpoint.runId, clients.job.runId);
-      assertEquals(checkpoint.runStepId, clients.job.runStepId);
+    }
 
-      const liveStepsResponse = await fetchRunSteps(
-        clients.producer,
-        clients.job.runId,
-      );
-      assertEquals(
-        liveStepsResponse.status,
-        200,
-        await liveStepsResponse.clone().text(),
-      );
-      const liveSteps = await liveStepsResponse.json() as {
-        items: Array<{ id: string; status: string }>;
-      };
-      assertEquals(liveSteps.items.map(({ id }) => id), [
-        clients.job.runStepId,
-      ]);
+    const recoveryEventId = await publishWorkflowReconciliation(
+      stack,
+      job.runId,
+    );
+    const recoveryTrigger = await waitForWorkflowRecoveryInvocation(
+      stack,
+      job.runId,
+      recoveryEventId,
+    );
+    const engineAfter = await waitForEngineInvocation(
+      stack,
+      job.runId,
+      admission.clients.identity.organizationId,
+      {
+        previous: admission.observation,
+        restartBoundary,
+        recoveryTrigger,
+      },
+    );
+    assert(
+      engineAfter.recoverySource === "cron" ||
+        engineAfter.recoverySource === "handoff" ||
+        engineAfter.recoverySource === "reconciliation",
+    );
+    assertEquals(
+      engineAfter.engineOwnerToken,
+      engineAfter.functionEventId,
+    );
+    assertEquals(naturalEvent.runId, job.runId);
+    if (engineAfter.recoverySource === "reconciliation") {
+      assert(engineAfter.functionEventId !== naturalEvent.eventId);
+    }
+    assertEquals(recoveryTrigger.recoveryFunctionEventId, recoveryEventId);
+    assertEquals(recoveryTrigger.runId, job.runId);
+  } finally {
+    await stack.down();
+  }
+});
 
-      const snapshotResponse = await fetchTaskSync(
-        clients.consumer,
-        clients.job.taskId,
-      );
-      assertEquals(
-        snapshotResponse.status,
-        200,
-        await snapshotResponse.clone().text(),
-      );
-      const snapshot = await snapshotResponse.json() as {
-        nextCursor: string | null;
-      };
-      if (snapshot.nextCursor === null) {
-        throw new Error("DURABLE_CORE_PROGRESS_CURSOR_MISSING");
-      }
-      const progressCursor = snapshot.nextCursor;
+test("durable core replays a persisted checkpoint across a real server restart", async () => {
+  const stack = await upDurableCoreStack("durable-core-recovery");
+  try {
+    const clients = await createDurableArtifactClients(stack);
+    const assignment = clients.producer.producer!.assignment;
+    const effectKey = `durable-core-recovery-${crypto.randomUUID()}`;
+    const bytes = new TextEncoder().encode("durable-core-recovery-artifact");
+    const workspaceId = crypto.randomUUID();
+    const initialEvents = [
+      event("1", "job.accepted", { acceptedAt: now() }),
+      event("2", "job.started", { startedAt: now(), workspaceId }),
+      event("3", "job.progress", {
+        message: "checkpoint barrier reached",
+        percent: 50,
+      }),
+    ];
+    const initialResponse = await postWorkerEvents(
+      clients.producer,
+      initialEvents,
+    );
+    assertEquals(
+      initialResponse.status,
+      200,
+      await initialResponse.clone().text(),
+    );
 
-      await stack.restartService("server", checkpoint.eventId);
+    const artifact = await publishArtifact(
+      clients.producer,
+      bytes,
+      effectKey,
+    );
+    const checkpointEvent = event("4", "job.checkpoint", {
+      artifact,
+      resumeHandleRef: effectKey,
+    });
+    const checkpointResponse = await postWorkerEvents(
+      clients.producer,
+      [checkpointEvent],
+    );
+    assertEquals(
+      checkpointResponse.status,
+      200,
+      await checkpointResponse.clone().text(),
+    );
+    const checkpoint = await waitForPersistedCheckpoint({
+      stack,
+      attemptId: assignment.attemptId,
+      effectKey,
+      artifact,
+    });
+    assertEquals(checkpoint.jobId, clients.job.jobId);
+    assertEquals(checkpoint.runId, clients.job.runId);
+    assertEquals(checkpoint.runStepId, clients.job.runStepId);
 
-      const replayResponse = await postWorkerEvents(
-        clients.producer,
-        [checkpointEvent],
-      );
-      assertEquals(
-        replayResponse.status,
-        200,
-        await replayResponse.clone().text(),
-      );
-      const artifactReplay = await publishArtifact(
-        clients.producer,
-        bytes,
-        effectKey,
-      );
-      assertEquals(artifactReplay, artifact);
+    const liveStepsResponse = await fetchRunSteps(
+      clients.producer,
+      clients.job.runId,
+    );
+    assertEquals(
+      liveStepsResponse.status,
+      200,
+      await liveStepsResponse.clone().text(),
+    );
+    const liveSteps = await liveStepsResponse.json() as {
+      items: Array<{ id: string; status: string }>;
+    };
+    assertEquals(liveSteps.items.map(({ id }) => id), [
+      clients.job.runStepId,
+    ]);
 
-      const terminalResult = {
-        headSha: "durable-core-head",
-        baseSha: "durable-core-base",
-        sessionId: clients.job.sessionId,
-        artifacts: [artifact],
-      };
-      const resultKey = crypto.randomUUID();
-      const resultRequestId = crypto.randomUUID();
-      const resultTraceId = crypto.randomUUID().replaceAll("-", "");
-      const resultResponse = await postWorkerResult(
-        clients.producer,
-        { localSeq: "5", status: "completed", result: terminalResult },
-        resultKey,
-        {
-          requestId: resultRequestId,
-          traceId: resultTraceId,
-        },
-      );
-      assertEquals(
-        resultResponse.status,
-        200,
-        await resultResponse.clone().text(),
-      );
-      const resultReplay = await postWorkerResult(
-        clients.producer,
-        { localSeq: "5", status: "completed", result: terminalResult },
-        resultKey,
-      );
-      assertEquals(resultReplay.status, 200, await resultReplay.text());
+    const snapshotResponse = await fetchTaskSync(
+      clients.consumer,
+      clients.job.taskId,
+    );
+    assertEquals(
+      snapshotResponse.status,
+      200,
+      await snapshotResponse.clone().text(),
+    );
+    const snapshot = await snapshotResponse.json() as {
+      nextCursor: string | null;
+    };
+    if (snapshot.nextCursor === null) {
+      throw new Error("DURABLE_CORE_PROGRESS_CURSOR_MISSING");
+    }
+    const progressCursor = snapshot.nextCursor;
 
-      const replayedSyncResponse = await fetchTaskSync(
-        clients.consumer,
-        clients.job.taskId,
-        progressCursor,
-      );
-      assertEquals(
-        replayedSyncResponse.status,
-        200,
-        await replayedSyncResponse.clone().text(),
-      );
-      const replayedSync = await replayedSyncResponse.json() as {
-        events: Array<{ type?: string; eventType?: string }>;
-      };
-      assert(
-        replayedSync.events.some((entry) =>
-          entry.type === "job.completed" || entry.eventType === "job.completed"
-        ),
-        "cursor replay must include the terminal lifecycle event",
-      );
+    await stack.restartService("server", checkpoint.eventId);
 
-      const completionReadRequestId = crypto.randomUUID();
-      const completionReadTraceId = crypto.randomUUID().replaceAll("-", "");
-      const finalStepsResponse = await fetchRunSteps(
-        clients.consumer,
-        clients.job.runId,
-        undefined,
-        {
-          requestId: completionReadRequestId,
-          traceId: completionReadTraceId,
-        },
-      );
-      assertEquals(
-        finalStepsResponse.status,
-        200,
-        await finalStepsResponse.clone().text(),
-      );
-      const finalSteps = await finalStepsResponse.json() as {
-        items: Array<{ status: string; output: unknown }>;
-      };
-      assertEquals(finalSteps.items.length, 1);
-      assertEquals(finalSteps.items[0]?.status, "completed");
-      assertEquals(finalSteps.items[0]?.output, terminalResult);
-      const completionReadAuditRows = await stack.psql<DurableCoreAuditRef>(
-        `select id,
+    const replayResponse = await postWorkerEvents(
+      clients.producer,
+      [checkpointEvent],
+    );
+    assertEquals(
+      replayResponse.status,
+      200,
+      await replayResponse.clone().text(),
+    );
+    const artifactReplay = await publishArtifact(
+      clients.producer,
+      bytes,
+      effectKey,
+    );
+    assertEquals(artifactReplay, artifact);
+
+    const terminalResult = {
+      headSha: "durable-core-head",
+      baseSha: "durable-core-base",
+      sessionId: clients.job.sessionId,
+      artifacts: [artifact],
+    };
+    const resultKey = crypto.randomUUID();
+    const resultRequestId = crypto.randomUUID();
+    const resultTraceId = crypto.randomUUID().replaceAll("-", "");
+    const resultResponse = await postWorkerResult(
+      clients.producer,
+      { localSeq: "5", status: "completed", result: terminalResult },
+      resultKey,
+      {
+        requestId: resultRequestId,
+        traceId: resultTraceId,
+      },
+    );
+    assertEquals(
+      resultResponse.status,
+      200,
+      await resultResponse.clone().text(),
+    );
+    const resultReplay = await postWorkerResult(
+      clients.producer,
+      { localSeq: "5", status: "completed", result: terminalResult },
+      resultKey,
+    );
+    assertEquals(resultReplay.status, 200, await resultReplay.text());
+
+    const replayedSyncResponse = await fetchTaskSync(
+      clients.consumer,
+      clients.job.taskId,
+      progressCursor,
+    );
+    assertEquals(
+      replayedSyncResponse.status,
+      200,
+      await replayedSyncResponse.clone().text(),
+    );
+    const replayedSync = await replayedSyncResponse.json() as {
+      events: Array<{ type?: string; eventType?: string }>;
+    };
+    assert(
+      replayedSync.events.some((entry) =>
+        entry.type === "job.completed" || entry.eventType === "job.completed"
+      ),
+      "cursor replay must include the terminal lifecycle event",
+    );
+
+    const completionReadRequestId = crypto.randomUUID();
+    const completionReadTraceId = crypto.randomUUID().replaceAll("-", "");
+    const finalStepsResponse = await fetchRunSteps(
+      clients.consumer,
+      clients.job.runId,
+      undefined,
+      {
+        requestId: completionReadRequestId,
+        traceId: completionReadTraceId,
+      },
+    );
+    assertEquals(
+      finalStepsResponse.status,
+      200,
+      await finalStepsResponse.clone().text(),
+    );
+    const finalSteps = await finalStepsResponse.json() as {
+      items: Array<{ status: string; output: unknown }>;
+    };
+    assertEquals(finalSteps.items.length, 1);
+    assertEquals(finalSteps.items[0]?.status, "completed");
+    assertEquals(finalSteps.items[0]?.output, terminalResult);
+    const completionReadAuditRows = await stack.psql<DurableCoreAuditRef>(
+      `select id,
                 organization_id as "organizationId",
                 resource_type as "resourceType",
                 resource_id as "resourceId",
@@ -1919,36 +1893,36 @@ Deno.test(
             and resource_type = 'workflow_run'
             and resource_id = $4
             and outcome = 'allowed'`,
-        [
-          clients.producer.organizationId,
-          completionReadRequestId,
-          completionReadTraceId,
-          clients.job.runId,
-        ],
-      );
-      assertEquals(completionReadAuditRows.length, 1);
-      const completionReadAudit = completionReadAuditRows[0]!;
-      assertEquals(completionReadAudit.requestId, completionReadRequestId);
-      assertEquals(completionReadAudit.traceId, completionReadTraceId);
+      [
+        clients.producer.organizationId,
+        completionReadRequestId,
+        completionReadTraceId,
+        clients.job.runId,
+      ],
+    );
+    assertEquals(completionReadAuditRows.length, 1);
+    const completionReadAudit = completionReadAuditRows[0]!;
+    assertEquals(completionReadAudit.requestId, completionReadRequestId);
+    assertEquals(completionReadAudit.traceId, completionReadTraceId);
 
-      const contentResponse = await fetchArtifact(clients.consumer, artifact);
-      assertEquals(
-        contentResponse.status,
-        200,
-        await contentResponse.clone().text(),
-      );
-      assertEquals(
-        Array.from(new Uint8Array(await contentResponse.arrayBuffer())),
-        Array.from(bytes),
-      );
+    const contentResponse = await fetchArtifact(clients.consumer, artifact);
+    assertEquals(
+      contentResponse.status,
+      200,
+      await contentResponse.clone().text(),
+    );
+    assertEquals(
+      Array.from(new Uint8Array(await contentResponse.arrayBuffer())),
+      Array.from(bytes),
+    );
 
-      const lifecycle = await stack.psql<{
-        jobStatus: string;
-        runStatus: string;
-        stepStatus: string;
-        taskStatus: string;
-      }>(
-        `select job.status as "jobStatus",
+    const lifecycle = await stack.psql<{
+      jobStatus: string;
+      runStatus: string;
+      stepStatus: string;
+      taskStatus: string;
+    }>(
+      `select job.status as "jobStatus",
                 run.status as "runStatus",
                 step.status as "stepStatus",
                 task.status as "taskStatus"
@@ -1963,25 +1937,25 @@ Deno.test(
              on task.organization_id = run.organization_id
             and task.id = run.task_id
           where job.id = $1`,
-        [clients.job.jobId],
-      );
-      assertEquals(lifecycle, [{
-        jobStatus: "completed",
-        runStatus: "completed",
-        stepStatus: "completed",
-        taskStatus: "completed",
-      }]);
+      [clients.job.jobId],
+    );
+    assertEquals(lifecycle, [{
+      jobStatus: "completed",
+      runStatus: "completed",
+      stepStatus: "completed",
+      taskStatus: "completed",
+    }]);
 
-      const facts = await stack.psql<{
-        terminalResults: number;
-        terminalEvents: number;
-        artifacts: number;
-        versions: number;
-        effectKeys: number;
-        acceptedAudits: number;
-        eventRows: number;
-      }>(
-        `select
+    const facts = await stack.psql<{
+      terminalResults: number;
+      terminalEvents: number;
+      artifacts: number;
+      versions: number;
+      effectKeys: number;
+      acceptedAudits: number;
+      eventRows: number;
+    }>(
+      `select
            (select count(*)::int from bakery.job_attempts
              where job_id = $1 and status = 'completed') as "terminalResults",
            (select count(*)::int from bakery.attempt_events event
@@ -2006,26 +1980,26 @@ Deno.test(
            (select count(*)::int from bakery.attempt_events event
              join bakery.job_attempts attempt on attempt.id = event.attempt_id
             where attempt.job_id = $1) as "eventRows"`,
-        [
-          clients.job.jobId,
-          clients.producer.organizationId,
-          clients.job.taskId,
-          artifact.versionId,
-          assignment.attemptId,
-          effectKey,
-        ],
-      );
-      assertEquals(facts, [{
-        terminalResults: 1,
-        terminalEvents: 1,
-        artifacts: 1,
-        versions: 1,
-        effectKeys: 1,
-        acceptedAudits: 1,
-        eventRows: 5,
-      }]);
-      const auditRows = await stack.psql<DurableCoreAuditRef>(
-        `select audit.id,
+      [
+        clients.job.jobId,
+        clients.producer.organizationId,
+        clients.job.taskId,
+        artifact.versionId,
+        assignment.attemptId,
+        effectKey,
+      ],
+    );
+    assertEquals(facts, [{
+      terminalResults: 1,
+      terminalEvents: 1,
+      artifacts: 1,
+      versions: 1,
+      effectKeys: 1,
+      acceptedAudits: 1,
+      eventRows: 5,
+    }]);
+    const auditRows = await stack.psql<DurableCoreAuditRef>(
+      `select audit.id,
                 audit.organization_id as "organizationId",
                 audit.resource_type as "resourceType",
                 audit.resource_id as "resourceId",
@@ -2053,252 +2027,248 @@ Deno.test(
             and audit.operation = 'workers.result'
             and audit.outcome = 'succeeded'
           order by audit.created_at`,
-        [
-          clients.producer.organizationId,
-          clients.job.runId,
-          assignment.attemptId,
-        ],
-      );
-      if (auditRows.length !== 1) {
-        throw new Error(
-          `DURABLE_CORE_RECOVERY_AUDIT_ROWS_INVALID:${auditRows.length}`,
-        );
-      }
-      const terminalAudit = auditRows[0]!;
-      assertEquals(terminalAudit.requestId, resultRequestId);
-      assertEquals(terminalAudit.traceId, resultTraceId);
-      if (
-        terminalAudit.requestId.trim() === "" ||
-        terminalAudit.traceId.trim() === "" ||
-        terminalAudit.id.trim() === ""
-      ) {
-        throw new Error("DURABLE_CORE_RECOVERY_AUDIT_EVIDENCE_MISSING");
-      }
-      const cases = [
-        ...[
-          "persisted-checkpoint",
-          "server-restart",
-          "cursor-replay",
-          "one-terminal-winner",
-        ].map((name) =>
-          createDurableCoreCase({
-            name,
-            outcome: "passed",
-            requestId: resultRequestId,
-            traceId: resultTraceId,
-            auditRefs: [terminalAudit],
-          })
-        ),
-        createDurableCoreCase({
-          name: "completion-before-wait-durable-read",
-          outcome: "passed",
-          requestId: completionReadRequestId,
-          traceId: completionReadTraceId,
-          auditRefs: [completionReadAudit],
-        }),
-      ] as const;
-      const producerOrganizationId = clients.producer.organizationId;
-      if (!producerOrganizationId) {
-        throw new Error("DURABLE_CORE_PRODUCER_ORGANIZATION_MISSING");
-      }
-      await assertDurableCoreAuditLinks(
-        stack.psql,
-        cases,
-        {
-          "persisted-checkpoint": {
-            organizationId: producerOrganizationId,
-            resourceType: "job_attempt",
-            resourceId: assignment.attemptId,
-            operation: "workers.result",
-            outcome: "succeeded",
-          },
-          "server-restart": {
-            organizationId: producerOrganizationId,
-            resourceType: "job_attempt",
-            resourceId: assignment.attemptId,
-            operation: "workers.result",
-            outcome: "succeeded",
-          },
-          "cursor-replay": {
-            organizationId: producerOrganizationId,
-            resourceType: "job_attempt",
-            resourceId: assignment.attemptId,
-            operation: "workers.result",
-            outcome: "succeeded",
-          },
-          "one-terminal-winner": {
-            organizationId: producerOrganizationId,
-            resourceType: "job_attempt",
-            resourceId: assignment.attemptId,
-            operation: "workers.result",
-            outcome: "succeeded",
-          },
-          "completion-before-wait-durable-read": {
-            organizationId: producerOrganizationId,
-            resourceType: "workflow_run",
-            resourceId: clients.job.runId,
-            operation: "runs.steps.list",
-            outcome: "allowed",
-          },
-        },
-      );
-
-      const evidence = await collectDurableCoreEvidence({
-        stack,
-        runId: clients.job.runId,
-        effectKey,
-        artifactRef: artifact,
-        terminalResultCount: facts[0]!.terminalResults,
-        artifactCount: facts[0]!.artifacts,
-        cases,
-      });
-      console.log(`DURABLE_CORE_EVIDENCE ${JSON.stringify(evidence)}`);
-    } finally {
-      await stack.down();
-    }
-  },
-);
-
-Deno.test(
-  "durable core drains a canceled result after checkpoint and rejects later success",
-  { sanitizeResources: false, sanitizeOps: false },
-  async () => {
-    const stack = await upDurableCoreStack("durable-core-cancellation");
-    try {
-      const clients = await createDurableArtifactClients(stack);
-      const assignment = clients.producer.producer!.assignment;
-      const organizationId = clients.producer.organizationId;
-      if (typeof organizationId !== "string") {
-        throw new Error("DURABLE_CORE_ORGANIZATION_ID_MISSING");
-      }
-      const effectKey = `durable-core-cancellation-${crypto.randomUUID()}`;
-      const bytes = new TextEncoder().encode(
-        "durable-core-cancellation-artifact",
-      );
-      const initialEvents = [
-        event("1", "job.accepted", { acceptedAt: now() }),
-        event("2", "job.started", {
-          startedAt: now(),
-          workspaceId: crypto.randomUUID(),
-        }),
-        event("3", "job.progress", {
-          message: "cancellation checkpoint barrier reached",
-          percent: 50,
-        }),
-      ];
-      const initialResponse = await postWorkerEvents(
-        clients.producer,
-        initialEvents,
-      );
-      assertEquals(
-        initialResponse.status,
-        200,
-        await initialResponse.clone().text(),
-      );
-
-      const artifact = await publishArtifact(
-        clients.producer,
-        bytes,
-        effectKey,
-      );
-      const checkpointEvent = event("4", "job.checkpoint", {
-        artifact,
-        resumeHandleRef: effectKey,
-      });
-      const checkpointResponse = await postWorkerEvents(
-        clients.producer,
-        [checkpointEvent],
-      );
-      assertEquals(
-        checkpointResponse.status,
-        200,
-        await checkpointResponse.clone().text(),
-      );
-      const checkpoint = await waitForPersistedCheckpoint({
-        stack,
-        attemptId: assignment.attemptId,
-        effectKey,
-        artifact,
-      });
-      assertEquals(checkpoint.jobId, clients.job.jobId);
-      assertEquals(checkpoint.runId, clients.job.runId);
-      assertEquals(checkpoint.runStepId, clients.job.runStepId);
-
-      await stack.restartService("server", checkpoint.eventId);
-
-      const cancellationKey = crypto.randomUUID();
-      const cancellationResponse = await postWorkerResult(
-        clients.producer,
-        {
-          localSeq: "5",
-          status: "canceled",
-          cancellation: {
-            processExited: true,
-            exitedAt: now(),
-            cleanupStatus: "complete",
-          },
-        },
-        cancellationKey,
-      );
-      const cancellationBody = await cancellationResponse.clone().text();
-      assertEquals(cancellationResponse.status, 200, cancellationBody);
-      assertEquals(await cancellationResponse.json(), {
-        eventId: cancellationKey,
-        status: "applied",
-        lastEventSeq: "5",
-      });
-
-      const readOnlyBeforeRejection = await readOnlyLifecycleSnapshot(
-        stack,
-        organizationId,
-        clients.job,
+      [
+        clients.producer.organizationId,
+        clients.job.runId,
         assignment.attemptId,
+      ],
+    );
+    if (auditRows.length !== 1) {
+      throw new Error(
+        `DURABLE_CORE_RECOVERY_AUDIT_ROWS_INVALID:${auditRows.length}`,
       );
-      const rejectedRequestId = crypto.randomUUID();
-      const rejectedTraceId = crypto.randomUUID().replaceAll("-", "");
-      const successfulResult = await clients.producer.stack.fetch(
-        new Request(
-          `${clients.producer.stack.origin}/v1/worker/attempts/${assignment.attemptId}/result`,
-          {
-            method: "POST",
-            headers: {
-              authorization: `Bearer ${clients.producer.producer!.credential}`,
-              "Content-Type": "application/json",
-              "Idempotency-Key": crypto.randomUUID(),
-              Origin: clients.producer.stack.origin,
-              "X-Bakery-Worker-Protocol-Version": "2",
-              "X-Request-Id": rejectedRequestId,
-              "X-Trace-Id": rejectedTraceId,
-              traceparent: `00-${rejectedTraceId}-${
-                crypto.randomUUID().replaceAll("-", "").slice(0, 16)
-              }-01`,
-            },
-            body: JSON.stringify({
-              leaseToken: assignment.leaseToken,
-              fence: assignment.fence,
-              workerSessionId: assignment.workerSessionId,
-              workerSessionGeneration: assignment.workerSessionGeneration,
-              localSeq: "6",
-              status: "completed",
-              result: {
-                headSha: "durable-core-canceled-head",
-                baseSha: "durable-core-canceled-base",
-                sessionId: clients.job.sessionId,
-                artifacts: [artifact],
-              },
-            }),
+    }
+    const terminalAudit = auditRows[0]!;
+    assertEquals(terminalAudit.requestId, resultRequestId);
+    assertEquals(terminalAudit.traceId, resultTraceId);
+    if (
+      terminalAudit.requestId.trim() === "" ||
+      terminalAudit.traceId.trim() === "" ||
+      terminalAudit.id.trim() === ""
+    ) {
+      throw new Error("DURABLE_CORE_RECOVERY_AUDIT_EVIDENCE_MISSING");
+    }
+    const cases = [
+      ...[
+        "persisted-checkpoint",
+        "server-restart",
+        "cursor-replay",
+        "one-terminal-winner",
+      ].map((name) =>
+        createDurableCoreCase({
+          name,
+          outcome: "passed",
+          requestId: resultRequestId,
+          traceId: resultTraceId,
+          auditRefs: [terminalAudit],
+        })
+      ),
+      createDurableCoreCase({
+        name: "completion-before-wait-durable-read",
+        outcome: "passed",
+        requestId: completionReadRequestId,
+        traceId: completionReadTraceId,
+        auditRefs: [completionReadAudit],
+      }),
+    ] as const;
+    const producerOrganizationId = clients.producer.organizationId;
+    if (!producerOrganizationId) {
+      throw new Error("DURABLE_CORE_PRODUCER_ORGANIZATION_MISSING");
+    }
+    await assertDurableCoreAuditLinks(
+      stack.psql,
+      cases,
+      {
+        "persisted-checkpoint": {
+          organizationId: producerOrganizationId,
+          resourceType: "job_attempt",
+          resourceId: assignment.attemptId,
+          operation: "workers.result",
+          outcome: "succeeded",
+        },
+        "server-restart": {
+          organizationId: producerOrganizationId,
+          resourceType: "job_attempt",
+          resourceId: assignment.attemptId,
+          operation: "workers.result",
+          outcome: "succeeded",
+        },
+        "cursor-replay": {
+          organizationId: producerOrganizationId,
+          resourceType: "job_attempt",
+          resourceId: assignment.attemptId,
+          operation: "workers.result",
+          outcome: "succeeded",
+        },
+        "one-terminal-winner": {
+          organizationId: producerOrganizationId,
+          resourceType: "job_attempt",
+          resourceId: assignment.attemptId,
+          operation: "workers.result",
+          outcome: "succeeded",
+        },
+        "completion-before-wait-durable-read": {
+          organizationId: producerOrganizationId,
+          resourceType: "workflow_run",
+          resourceId: clients.job.runId,
+          operation: "runs.steps.list",
+          outcome: "allowed",
+        },
+      },
+    );
+
+    const evidence = await collectDurableCoreEvidence({
+      stack,
+      runId: clients.job.runId,
+      effectKey,
+      artifactRef: artifact,
+      terminalResultCount: facts[0]!.terminalResults,
+      artifactCount: facts[0]!.artifacts,
+      cases,
+    });
+    console.log(`DURABLE_CORE_EVIDENCE ${JSON.stringify(evidence)}`);
+  } finally {
+    await stack.down();
+  }
+});
+
+test("durable core drains a canceled result after checkpoint and rejects later success", async () => {
+  const stack = await upDurableCoreStack("durable-core-cancellation");
+  try {
+    const clients = await createDurableArtifactClients(stack);
+    const assignment = clients.producer.producer!.assignment;
+    const organizationId = clients.producer.organizationId;
+    if (typeof organizationId !== "string") {
+      throw new Error("DURABLE_CORE_ORGANIZATION_ID_MISSING");
+    }
+    const effectKey = `durable-core-cancellation-${crypto.randomUUID()}`;
+    const bytes = new TextEncoder().encode(
+      "durable-core-cancellation-artifact",
+    );
+    const initialEvents = [
+      event("1", "job.accepted", { acceptedAt: now() }),
+      event("2", "job.started", {
+        startedAt: now(),
+        workspaceId: crypto.randomUUID(),
+      }),
+      event("3", "job.progress", {
+        message: "cancellation checkpoint barrier reached",
+        percent: 50,
+      }),
+    ];
+    const initialResponse = await postWorkerEvents(
+      clients.producer,
+      initialEvents,
+    );
+    assertEquals(
+      initialResponse.status,
+      200,
+      await initialResponse.clone().text(),
+    );
+
+    const artifact = await publishArtifact(
+      clients.producer,
+      bytes,
+      effectKey,
+    );
+    const checkpointEvent = event("4", "job.checkpoint", {
+      artifact,
+      resumeHandleRef: effectKey,
+    });
+    const checkpointResponse = await postWorkerEvents(
+      clients.producer,
+      [checkpointEvent],
+    );
+    assertEquals(
+      checkpointResponse.status,
+      200,
+      await checkpointResponse.clone().text(),
+    );
+    const checkpoint = await waitForPersistedCheckpoint({
+      stack,
+      attemptId: assignment.attemptId,
+      effectKey,
+      artifact,
+    });
+    assertEquals(checkpoint.jobId, clients.job.jobId);
+    assertEquals(checkpoint.runId, clients.job.runId);
+    assertEquals(checkpoint.runStepId, clients.job.runStepId);
+
+    await stack.restartService("server", checkpoint.eventId);
+
+    const cancellationKey = crypto.randomUUID();
+    const cancellationResponse = await postWorkerResult(
+      clients.producer,
+      {
+        localSeq: "5",
+        status: "canceled",
+        cancellation: {
+          processExited: true,
+          exitedAt: now(),
+          cleanupStatus: "complete",
+        },
+      },
+      cancellationKey,
+    );
+    const cancellationBody = await cancellationResponse.clone().text();
+    assertEquals(cancellationResponse.status, 200, cancellationBody);
+    assertEquals(await cancellationResponse.json(), {
+      eventId: cancellationKey,
+      status: "applied",
+      lastEventSeq: "5",
+    });
+
+    const readOnlyBeforeRejection = await readOnlyLifecycleSnapshot(
+      stack,
+      organizationId,
+      clients.job,
+      assignment.attemptId,
+    );
+    const rejectedRequestId = crypto.randomUUID();
+    const rejectedTraceId = crypto.randomUUID().replaceAll("-", "");
+    const successfulResult = await clients.producer.stack.fetch(
+      new Request(
+        `${clients.producer.stack.origin}/v1/worker/attempts/${assignment.attemptId}/result`,
+        {
+          method: "POST",
+          headers: {
+            authorization: `Bearer ${clients.producer.producer!.credential}`,
+            "Content-Type": "application/json",
+            "Idempotency-Key": crypto.randomUUID(),
+            Origin: clients.producer.stack.origin,
+            "X-Bakery-Worker-Protocol-Version": "2",
+            "X-Request-Id": rejectedRequestId,
+            "X-Trace-Id": rejectedTraceId,
+            traceparent: `00-${rejectedTraceId}-${
+              crypto.randomUUID().replaceAll("-", "").slice(0, 16)
+            }-01`,
           },
-        ),
-      );
-      const rejectedEvidence = await problemEvidence(successfulResult);
-      assertEquals(successfulResult.status, 409, rejectedEvidence.raw);
-      assertEquals(rejectedEvidence.code, "ALREADY_TERMINAL");
-      assertEquals(rejectedEvidence.requestId, rejectedRequestId);
-      assertEquals(rejectedEvidence.traceId, rejectedTraceId);
-      const rejectedAuditRows = await stack.psql<
-        DurableCoreAuditRef & { details: Record<string, unknown> }
-      >(
-        `select id,
+          body: JSON.stringify({
+            leaseToken: assignment.leaseToken,
+            fence: assignment.fence,
+            workerSessionId: assignment.workerSessionId,
+            workerSessionGeneration: assignment.workerSessionGeneration,
+            localSeq: "6",
+            status: "completed",
+            result: {
+              headSha: "durable-core-canceled-head",
+              baseSha: "durable-core-canceled-base",
+              sessionId: clients.job.sessionId,
+              artifacts: [artifact],
+            },
+          }),
+        },
+      ),
+    );
+    const rejectedEvidence = await problemEvidence(successfulResult);
+    assertEquals(successfulResult.status, 409, rejectedEvidence.raw);
+    assertEquals(rejectedEvidence.code, "ALREADY_TERMINAL");
+    assertEquals(rejectedEvidence.requestId, rejectedRequestId);
+    assertEquals(rejectedEvidence.traceId, rejectedTraceId);
+    const rejectedAuditRows = await stack.psql<
+      DurableCoreAuditRef & { details: Record<string, unknown> }
+    >(
+      `select id,
                 organization_id as "organizationId",
                 resource_type as "resourceType",
                 resource_id as "resourceId",
@@ -2315,84 +2285,84 @@ Deno.test(
             and resource_type = 'job_attempt'
             and resource_id = $4
             and outcome = 'denied'`,
-        [
-          organizationId,
-          rejectedEvidence.requestId,
-          rejectedEvidence.traceId,
-          assignment.attemptId,
-        ],
-      );
-      assertEquals(rejectedAuditRows.length, 1);
-      const {
-        details: rejectedAuditDetails,
-        ...rejectedAudit
-      } = rejectedAuditRows[0]!;
-      assertEquals(rejectedAuditDetails, {
-        requested: "completed",
-        observed: "canceled",
-        code: "ALREADY_TERMINAL",
-        httpStatus: 409,
-      });
-
-      const readOnlyAfterRejection = await readOnlyLifecycleSnapshot(
-        stack,
+      [
         organizationId,
-        clients.job,
+        rejectedEvidence.requestId,
+        rejectedEvidence.traceId,
         assignment.attemptId,
-      );
-      const {
-        auditRows: beforeRejectionAuditRows,
-        ...beforeRejectionLifecycle
-      } = readOnlyBeforeRejection;
-      const {
-        auditRows: afterRejectionAuditRows,
-        ...afterRejectionLifecycle
-      } = readOnlyAfterRejection;
-      assertEquals(afterRejectionAuditRows, beforeRejectionAuditRows + 1);
-      assertEquals(afterRejectionLifecycle, beforeRejectionLifecycle);
+      ],
+    );
+    assertEquals(rejectedAuditRows.length, 1);
+    const {
+      details: rejectedAuditDetails,
+      ...rejectedAudit
+    } = rejectedAuditRows[0]!;
+    assertEquals(rejectedAuditDetails, {
+      requested: "completed",
+      observed: "canceled",
+      code: "ALREADY_TERMINAL",
+      httpStatus: 409,
+    });
 
-      const completionReadRequestId = crypto.randomUUID();
-      const completionReadTraceId = crypto.randomUUID().replaceAll("-", "");
-      const completedBeforeWait = await fetchRunSteps(
-        clients.consumer,
-        clients.job.runId,
-        undefined,
-        {
-          requestId: completionReadRequestId,
-          traceId: completionReadTraceId,
-        },
-      );
-      const completedBeforeWaitBody = await completedBeforeWait.clone().text();
-      assertEquals(completedBeforeWait.status, 200, completedBeforeWaitBody);
-      const readOnlyAfter = await readOnlyLifecycleSnapshot(
-        stack,
-        organizationId,
-        clients.job,
-        assignment.attemptId,
-      );
-      const {
-        auditRows: beforeAuditRows,
-        ...beforeLifecycle
-      } = readOnlyAfterRejection;
-      const { auditRows: afterAuditRows, ...afterLifecycle } = readOnlyAfter;
-      assertEquals(afterAuditRows, beforeAuditRows + 1);
-      assertEquals(afterLifecycle, beforeLifecycle);
-      const completedBeforeWaitSteps = await completedBeforeWait.json() as {
-        items: Array<{ id: string; status: string }>;
-      };
-      assertEquals(
-        completedBeforeWaitSteps.items.map(({ id, status }) => ({
-          id,
-          status,
-        })),
-        [{
-          id: clients.job.runStepId,
-          status: "canceled",
-        }],
-      );
+    const readOnlyAfterRejection = await readOnlyLifecycleSnapshot(
+      stack,
+      organizationId,
+      clients.job,
+      assignment.attemptId,
+    );
+    const {
+      auditRows: beforeRejectionAuditRows,
+      ...beforeRejectionLifecycle
+    } = readOnlyBeforeRejection;
+    const {
+      auditRows: afterRejectionAuditRows,
+      ...afterRejectionLifecycle
+    } = readOnlyAfterRejection;
+    assertEquals(afterRejectionAuditRows, beforeRejectionAuditRows + 1);
+    assertEquals(afterRejectionLifecycle, beforeRejectionLifecycle);
 
-      const completionReadAuditRows = await stack.psql<DurableCoreAuditRef>(
-        `select id,
+    const completionReadRequestId = crypto.randomUUID();
+    const completionReadTraceId = crypto.randomUUID().replaceAll("-", "");
+    const completedBeforeWait = await fetchRunSteps(
+      clients.consumer,
+      clients.job.runId,
+      undefined,
+      {
+        requestId: completionReadRequestId,
+        traceId: completionReadTraceId,
+      },
+    );
+    const completedBeforeWaitBody = await completedBeforeWait.clone().text();
+    assertEquals(completedBeforeWait.status, 200, completedBeforeWaitBody);
+    const readOnlyAfter = await readOnlyLifecycleSnapshot(
+      stack,
+      organizationId,
+      clients.job,
+      assignment.attemptId,
+    );
+    const {
+      auditRows: beforeAuditRows,
+      ...beforeLifecycle
+    } = readOnlyAfterRejection;
+    const { auditRows: afterAuditRows, ...afterLifecycle } = readOnlyAfter;
+    assertEquals(afterAuditRows, beforeAuditRows + 1);
+    assertEquals(afterLifecycle, beforeLifecycle);
+    const completedBeforeWaitSteps = await completedBeforeWait.json() as {
+      items: Array<{ id: string; status: string }>;
+    };
+    assertEquals(
+      completedBeforeWaitSteps.items.map(({ id, status }) => ({
+        id,
+        status,
+      })),
+      [{
+        id: clients.job.runStepId,
+        status: "canceled",
+      }],
+    );
+
+    const completionReadAuditRows = await stack.psql<DurableCoreAuditRef>(
+      `select id,
                 organization_id as "organizationId",
                 resource_type as "resourceType",
                 resource_id as "resourceId",
@@ -2408,23 +2378,23 @@ Deno.test(
             and resource_type = 'workflow_run'
             and resource_id = $4
             and outcome = 'allowed'`,
-        [
-          organizationId,
-          completionReadRequestId,
-          completionReadTraceId,
-          clients.job.runId,
-        ],
-      );
-      assertEquals(completionReadAuditRows.length, 1);
-      const completionReadAudit = completionReadAuditRows[0]!;
+      [
+        organizationId,
+        completionReadRequestId,
+        completionReadTraceId,
+        clients.job.runId,
+      ],
+    );
+    assertEquals(completionReadAuditRows.length, 1);
+    const completionReadAudit = completionReadAuditRows[0]!;
 
-      const lifecycle = await stack.psql<{
-        jobStatus: string;
-        runStatus: string;
-        stepStatus: string;
-        taskStatus: string;
-      }>(
-        `select job.status as "jobStatus",
+    const lifecycle = await stack.psql<{
+      jobStatus: string;
+      runStatus: string;
+      stepStatus: string;
+      taskStatus: string;
+    }>(
+      `select job.status as "jobStatus",
                 run.status as "runStatus",
                 step.status as "stepStatus",
                 task.status as "taskStatus"
@@ -2439,27 +2409,27 @@ Deno.test(
              on task.organization_id = run.organization_id
             and task.id = run.task_id
           where job.id = $1`,
-        [clients.job.jobId],
-      );
-      assertEquals(lifecycle, [{
-        jobStatus: "canceled",
-        runStatus: "canceled",
-        stepStatus: "canceled",
-        taskStatus: "canceled",
-      }]);
+      [clients.job.jobId],
+    );
+    assertEquals(lifecycle, [{
+      jobStatus: "canceled",
+      runStatus: "canceled",
+      stepStatus: "canceled",
+      taskStatus: "canceled",
+    }]);
 
-      const facts = await stack.psql<{
-        terminalAttempts: number;
-        canceledAttempts: number;
-        canceledEvents: number;
-        successfulEvents: number;
-        artifacts: number;
-        versions: number;
-        effectKeys: number;
-        acceptedAudits: number;
-        eventRows: number;
-      }>(
-        `select
+    const facts = await stack.psql<{
+      terminalAttempts: number;
+      canceledAttempts: number;
+      canceledEvents: number;
+      successfulEvents: number;
+      artifacts: number;
+      versions: number;
+      effectKeys: number;
+      acceptedAudits: number;
+      eventRows: number;
+    }>(
+      `select
            (select count(*)::int from bakery.job_attempts
              where job_id = $1
                and status in ('completed', 'failed', 'canceled'))
@@ -2503,29 +2473,29 @@ Deno.test(
              join bakery.job_attempts attempt on attempt.id = event.attempt_id
             where attempt.job_id = $1)
                as "eventRows"`,
-        [
-          clients.job.jobId,
-          organizationId,
-          clients.job.taskId,
-          artifact.versionId,
-          assignment.attemptId,
-          effectKey,
-        ],
-      );
-      assertEquals(facts, [{
-        terminalAttempts: 1,
-        canceledAttempts: 1,
-        canceledEvents: 1,
-        successfulEvents: 0,
-        artifacts: 1,
-        versions: 1,
-        effectKeys: 1,
-        acceptedAudits: 1,
-        eventRows: 5,
-      }]);
+      [
+        clients.job.jobId,
+        organizationId,
+        clients.job.taskId,
+        artifact.versionId,
+        assignment.attemptId,
+        effectKey,
+      ],
+    );
+    assertEquals(facts, [{
+      terminalAttempts: 1,
+      canceledAttempts: 1,
+      canceledEvents: 1,
+      successfulEvents: 0,
+      artifacts: 1,
+      versions: 1,
+      effectKeys: 1,
+      acceptedAudits: 1,
+      eventRows: 5,
+    }]);
 
-      const auditRows = await stack.psql<DurableCoreAuditRef>(
-        `select id,
+    const auditRows = await stack.psql<DurableCoreAuditRef>(
+      `select id,
                 organization_id as "organizationId",
                 resource_type as "resourceType",
                 resource_id as "resourceId",
@@ -2539,69 +2509,68 @@ Deno.test(
             and resource_id = $2
             and outcome = 'succeeded'
           order by created_at`,
-        [organizationId, assignment.attemptId],
-      );
-      assertEquals(auditRows.length, 1);
-      const cancellationAudit = auditRows[0]!;
-      const cases = [
-        createDurableCoreCase({
-          name: "cancellation-drain-after-checkpoint",
-          outcome: "passed",
-          requestId: cancellationAudit.requestId,
-          traceId: cancellationAudit.traceId,
-          auditRefs: [cancellationAudit],
-        }),
-        createDurableCoreCase({
-          name: "reject-success-after-cancellation",
-          outcome: "passed",
-          requestId: rejectedEvidence.requestId,
-          traceId: rejectedEvidence.traceId,
-          auditRefs: [rejectedAudit],
-        }),
-        createDurableCoreCase({
-          name: "cancellation-completion-before-wait-durable-read",
-          outcome: "passed",
-          requestId: completionReadRequestId,
-          traceId: completionReadTraceId,
-          auditRefs: [completionReadAudit],
-        }),
-      ] as const;
-      await assertDurableCoreAuditLinks(stack.psql, cases, {
-        "cancellation-drain-after-checkpoint": {
-          organizationId,
-          resourceType: "job_attempt",
-          resourceId: assignment.attemptId,
-          operation: "workers.result",
-          outcome: "succeeded",
-        },
-        "reject-success-after-cancellation": {
-          organizationId,
-          resourceType: "job_attempt",
-          resourceId: assignment.attemptId,
-          operation: "workers.result",
-          outcome: "denied",
-        },
-        "cancellation-completion-before-wait-durable-read": {
-          organizationId,
-          resourceType: "workflow_run",
-          resourceId: clients.job.runId,
-          operation: "runs.steps.list",
-          outcome: "allowed",
-        },
-      });
+      [organizationId, assignment.attemptId],
+    );
+    assertEquals(auditRows.length, 1);
+    const cancellationAudit = auditRows[0]!;
+    const cases = [
+      createDurableCoreCase({
+        name: "cancellation-drain-after-checkpoint",
+        outcome: "passed",
+        requestId: cancellationAudit.requestId,
+        traceId: cancellationAudit.traceId,
+        auditRefs: [cancellationAudit],
+      }),
+      createDurableCoreCase({
+        name: "reject-success-after-cancellation",
+        outcome: "passed",
+        requestId: rejectedEvidence.requestId,
+        traceId: rejectedEvidence.traceId,
+        auditRefs: [rejectedAudit],
+      }),
+      createDurableCoreCase({
+        name: "cancellation-completion-before-wait-durable-read",
+        outcome: "passed",
+        requestId: completionReadRequestId,
+        traceId: completionReadTraceId,
+        auditRefs: [completionReadAudit],
+      }),
+    ] as const;
+    await assertDurableCoreAuditLinks(stack.psql, cases, {
+      "cancellation-drain-after-checkpoint": {
+        organizationId,
+        resourceType: "job_attempt",
+        resourceId: assignment.attemptId,
+        operation: "workers.result",
+        outcome: "succeeded",
+      },
+      "reject-success-after-cancellation": {
+        organizationId,
+        resourceType: "job_attempt",
+        resourceId: assignment.attemptId,
+        operation: "workers.result",
+        outcome: "denied",
+      },
+      "cancellation-completion-before-wait-durable-read": {
+        organizationId,
+        resourceType: "workflow_run",
+        resourceId: clients.job.runId,
+        operation: "runs.steps.list",
+        outcome: "allowed",
+      },
+    });
 
-      const evidence = await collectDurableCoreEvidence({
-        stack,
-        runId: clients.job.runId,
-        effectKey,
-        artifactRef: artifact,
-        terminalResultCount: facts[0]!.terminalAttempts,
-        artifactCount: facts[0]!.artifacts,
-        cases,
-      });
-      console.log(`DURABLE_CORE_EVIDENCE ${JSON.stringify(evidence)}`);
-    } finally {
-      await stack.down();
-    }
-  },
-);
+    const evidence = await collectDurableCoreEvidence({
+      stack,
+      runId: clients.job.runId,
+      effectKey,
+      artifactRef: artifact,
+      terminalResultCount: facts[0]!.terminalAttempts,
+      artifactCount: facts[0]!.artifacts,
+      cases,
+    });
+    console.log(`DURABLE_CORE_EVIDENCE ${JSON.stringify(evidence)}`);
+  } finally {
+    await stack.down();
+  }
+});

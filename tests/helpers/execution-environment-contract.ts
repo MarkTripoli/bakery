@@ -1,4 +1,5 @@
-import { assert, assertEquals, assertRejects } from "@std/assert";
+import { test as nodeTest } from "node:test";
+import { assert, assertEquals, assertRejects } from "./assert.ts";
 import type {
   CreateExecutionEnvironmentRequest,
   ExecutionCommand,
@@ -102,7 +103,7 @@ export function registerExecutionEnvironmentContract(
     name: string,
     body: (subject: ExecutionEnvironmentContractSubject) => Promise<void>,
   ) =>
-    Deno.test(`${label}: ${name}`, () => withSubject(factory, "healthy", body));
+    nodeTest(`${label}: ${name}`, () => withSubject(factory, "healthy", body));
 
   test("create returns a running environment carrying owner, task, time limit and spend cap", async ({ port }) => {
     const descriptor = ExecutionEnvironmentDescriptorSchema.parse(
@@ -824,16 +825,25 @@ export function registerExecutionEnvironmentContract(
       ["credentials_rejected", "credentials_rejected", "API key"],
     ] as const
   ) {
-    Deno.test(`${label}: a provider that is ${scenario.replaceAll("_", " ")} fails create with a plain message naming it and the fix`, () =>
-      withSubject(factory, scenario, async ({ port, liveEnvironmentCount }) => {
-        const error = await assertFailsWith(
-          () => port.create(CONTRACT_CREATE_REQUEST),
-          code,
-          port.provider.name,
-        );
-        assert(error.failure.fix.includes(fixWord), error.failure.fix);
-        assert(error.message.includes(error.failure.fix), error.message);
-        assertEquals(await liveEnvironmentCount(), 0);
-      }));
+    nodeTest(
+      `${label}: a provider that is ${
+        scenario.replaceAll("_", " ")
+      } fails create with a plain message naming it and the fix`,
+      () =>
+        withSubject(
+          factory,
+          scenario,
+          async ({ port, liveEnvironmentCount }) => {
+            const error = await assertFailsWith(
+              () => port.create(CONTRACT_CREATE_REQUEST),
+              code,
+              port.provider.name,
+            );
+            assert(error.failure.fix.includes(fixWord), error.failure.fix);
+            assert(error.message.includes(error.failure.fix), error.message);
+            assertEquals(await liveEnvironmentCount(), 0);
+          },
+        ),
+    );
   }
 }

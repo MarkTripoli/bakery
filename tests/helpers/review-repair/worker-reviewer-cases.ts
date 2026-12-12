@@ -1,10 +1,11 @@
+import { test } from "node:test";
 import {
   assert,
   assertEquals,
   assertFalse,
   assertRejects,
   assertStringIncludes,
-} from "@std/assert";
+} from "../assert.ts";
 import { join } from "node:path";
 import { workerActionOutputSchema } from "../../../packages/contracts/src/contracts.ts";
 import {
@@ -50,10 +51,8 @@ import {
  * cleanup. They cannot prove what the real CLI or a real model does.
  */
 
-const SANITIZERS = { sanitizeResources: false, sanitizeOps: false } as const;
-
 export function reviewerTest(name: string, fn: () => Promise<void>): void {
-  Deno.test({ name: `reviewer: ${name}`, ...SANITIZERS, fn });
+  test(`reviewer: ${name}`, fn);
 }
 
 export type ModelFinding = {

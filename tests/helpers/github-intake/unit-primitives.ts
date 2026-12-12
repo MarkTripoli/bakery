@@ -1,10 +1,11 @@
+import { test } from "node:test";
 import {
   assert,
   assertEquals,
   assertFalse,
   assertRejects,
   assertThrows,
-} from "@std/assert";
+} from "../assert.ts";
 import { z } from "zod";
 import { descriptionDefectKind } from "../../../packages/contracts/src/description-quality.ts";
 import { StandardError } from "../../../packages/contracts/src/http.ts";
@@ -97,18 +98,18 @@ async function assertTooLarge(request: Request, limit: number) {
   assertEquals(error.params, { limit });
 }
 
-Deno.test("the receiver body limit is 256 KiB", () => {
+test("the receiver body limit is 256 KiB", () => {
   assertEquals(INTAKE_MAX_BODY_BYTES, 262_144);
 });
 
-Deno.test("a body with no Content-Length is read whole across chunks", async () => {
+test("a body with no Content-Length is read whole across chunks", async () => {
   const { stream, state } = spyStream([bytes('{"a"'), bytes(":1"), bytes("}")]);
   const result = await readBoundedBody(streamRequest(stream), 64);
   assertEquals(new TextDecoder().decode(result), '{"a":1}');
   assertFalse(state.cancelled);
 });
 
-Deno.test("a body of exactly the limit passes and one byte more fails", async () => {
+test("a body of exactly the limit passes and one byte more fails", async () => {
   const exact = spyStream([filled(4), filled(4)]);
   const result = await readBoundedBody(
     streamRequest(exact.stream, { "content-length": "8" }),
@@ -122,7 +123,7 @@ Deno.test("a body of exactly the limit passes and one byte more fails", async ()
   assert(over.state.cancelled);
 });
 
-Deno.test("a body of exactly 256 KiB passes at the production limit", async () => {
+test("a body of exactly 256 KiB passes at the production limit", async () => {
   const { stream } = spyStream([
     filled(INTAKE_MAX_BODY_BYTES / 2),
     filled(INTAKE_MAX_BODY_BYTES / 2),
@@ -134,7 +135,7 @@ Deno.test("a body of exactly 256 KiB passes at the production limit", async () =
   assertEquals(result.byteLength, INTAKE_MAX_BODY_BYTES);
 });
 
-Deno.test("a declared length over the limit fails and cancels before any read", async () => {
+test("a declared length over the limit fails and cancels before any read", async () => {
   const { stream, state } = spyStream([filled(4), filled(4)]);
   await assertTooLarge(
     streamRequest(stream, {
@@ -146,7 +147,7 @@ Deno.test("a declared length over the limit fails and cancels before any read", 
   assertEquals(state.pulls, 0);
 });
 
-Deno.test("a chunked body over the limit is cut off and cancelled", async () => {
+test("a chunked body over the limit is cut off and cancelled", async () => {
   const { stream, state } = spyStream([
     filled(4),
     filled(4),
@@ -160,13 +161,13 @@ Deno.test("a chunked body over the limit is cut off and cancelled", async () => 
   assertEquals(state.pulls, 3);
 });
 
-Deno.test("a body longer than its declared length is still bounded by the count", async () => {
+test("a body longer than its declared length is still bounded by the count", async () => {
   const { stream, state } = spyStream([filled(16)]);
   await assertTooLarge(streamRequest(stream, { "content-length": "4" }), 8);
   assert(state.cancelled);
 });
 
-Deno.test("a Content-Length that is not plain digits fails and cancels", async () => {
+test("a Content-Length that is not plain digits fails and cancels", async () => {
   for (
     const declared of [
       "abc",
@@ -191,7 +192,7 @@ Deno.test("a Content-Length that is not plain digits fails and cancels", async (
   }
 });
 
-Deno.test("a zero Content-Length with an empty body reads as no bytes", async () => {
+test("a zero Content-Length with an empty body reads as no bytes", async () => {
   const { stream } = spyStream([]);
   const result = await readBoundedBody(
     streamRequest(stream, { "content-length": "0" }),
@@ -200,14 +201,14 @@ Deno.test("a zero Content-Length with an empty body reads as no bytes", async ()
   assertEquals(result.byteLength, 0);
 });
 
-Deno.test("a request with no body reads as no bytes", async () => {
+test("a request with no body reads as no bytes", async () => {
   const request = new Request("https://bakery.test/v1/webhooks/github", {
     method: "POST",
   });
   assertEquals((await readBoundedBody(request, 8)).byteLength, 0);
 });
 
-Deno.test("a limit that is not a non-negative safe integer is refused, not unbounded", async () => {
+test("a limit that is not a non-negative safe integer is refused, not unbounded", async () => {
   for (const limit of [Number.NaN, -1, 1.5, Infinity, 2 ** 53]) {
     const { stream } = spyStream([filled(4)]);
     await assertRejects(
@@ -219,7 +220,7 @@ Deno.test("a limit that is not a non-negative safe integer is refused, not unbou
 
 // ----------------------------------------------------------- signature ----
 
-Deno.test("GitHub's documented vector signs and verifies", async () => {
+test("GitHub's documented vector signs and verifies", async () => {
   assertEquals(
     await signDelivery(VECTOR_SECRET, VECTOR_BODY),
     VECTOR_SIGNATURE,
@@ -236,7 +237,7 @@ Deno.test("GitHub's documented vector signs and verifies", async () => {
   );
 });
 
-Deno.test("signatures verify over the exact bytes, not their text form", async () => {
+test("signatures verify over the exact bytes, not their text form", async () => {
   const raw = new Uint8Array([0, 255, 128, 10, 13, 0]);
   const header = await signDelivery("séçret ✓", raw);
   const signature = parseSignatureHeader(header);
@@ -244,7 +245,7 @@ Deno.test("signatures verify over the exact bytes, not their text form", async (
   assert(await verifyGitHubSignature(bytes("séçret ✓"), signature, raw));
 });
 
-Deno.test("forged variants of the documented vector all fail", async () => {
+test("forged variants of the documented vector all fail", async () => {
   const signature = parseSignatureHeader(VECTOR_SIGNATURE);
   assert(signature !== null);
   const secret = bytes(VECTOR_SECRET);
@@ -293,7 +294,7 @@ Deno.test("forged variants of the documented vector all fail", async () => {
   assertFalse(await verifyGitHubSignature(secret, null, raw), "no signature");
 });
 
-Deno.test("an empty secret never verifies and does not throw", async () => {
+test("an empty secret never verifies and does not throw", async () => {
   const signature = parseSignatureHeader(VECTOR_SIGNATURE);
   assert(signature !== null);
   assertFalse(
@@ -308,7 +309,7 @@ Deno.test("an empty secret never verifies and does not throw", async () => {
   );
 });
 
-Deno.test("only the exact sha256 header form parses", () => {
+test("only the exact sha256 header form parses", () => {
   const hex = VECTOR_SIGNATURE.slice("sha256=".length);
   const accepted = parseSignatureHeader(`sha256=${hex}`);
   assert(accepted !== null);
@@ -341,7 +342,7 @@ Deno.test("only the exact sha256 header form parses", () => {
   }
 });
 
-Deno.test("sha256Hex matches the published digests", async () => {
+test("sha256Hex matches the published digests", async () => {
   assertEquals(
     await sha256Hex(new Uint8Array(0)),
     "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
@@ -352,7 +353,7 @@ Deno.test("sha256Hex matches the published digests", async () => {
   );
 });
 
-Deno.test("a built delivery request carries the headers and the signature the receiver reads", async () => {
+test("a built delivery request carries the headers and the signature the receiver reads", async () => {
   const request = await deliveryRequest({
     url: "https://bakery.test/v1/webhooks/github",
     secret: VECTOR_SECRET,
@@ -500,7 +501,7 @@ function refusal(input: Parameters<typeof parseDelivery>[0]): StandardError {
   return assertThrows(() => parseDelivery(input), StandardError);
 }
 
-Deno.test("the supported events are the nine the design lists, frozen, with a guard", () => {
+test("the supported events are the nine the design lists, frozen, with a guard", () => {
   assertEquals([...SUPPORTED_EVENTS], [
     "ping",
     "installation",
@@ -528,7 +529,7 @@ Deno.test("the supported events are the nine the design lists, frozen, with a gu
   ) assertFalse(isSupportedEvent(name), name);
 });
 
-Deno.test("every supported event parses and keeps only the fields Bakery reads", () => {
+test("every supported event parses and keeps only the fields Bakery reads", () => {
   const cases = [
     ["ping", payloads.ping, {}, null],
     [
@@ -624,7 +625,7 @@ Deno.test("every supported event parses and keeps only the fields Bakery reads",
   }
 });
 
-Deno.test("an issue item keeps its pull_request marker so the processor can drop it", () => {
+test("an issue item keeps its pull_request marker so the processor can drop it", () => {
   const plain = supported("issues", payloads.issues);
   const marked = supported("issues", {
     ...payloads.issues,
@@ -640,7 +641,7 @@ Deno.test("an issue item keeps its pull_request marker so the processor can drop
   assert(isPullRequestItem(marked.payload.issue));
 });
 
-Deno.test("the form encoding decodes to the same delivery as JSON", () => {
+test("the form encoding decodes to the same delivery as JSON", () => {
   const json = JSON.stringify(payloads.issues);
   const fromJson = parseDelivery({
     contentType: "application/json",
@@ -663,7 +664,7 @@ Deno.test("the form encoding decodes to the same delivery as JSON", () => {
   }
 });
 
-Deno.test("content type parameters and case do not change the encoding", () => {
+test("content type parameters and case do not change the encoding", () => {
   assertEquals(parseIntakeContentType("application/json"), "json");
   assertEquals(parseIntakeContentType("Application/JSON"), "json");
   assertEquals(
@@ -698,7 +699,7 @@ Deno.test("content type parameters and case do not change the encoding", () => {
   ) assertEquals(parseIntakeContentType(value), null, String(value));
 });
 
-Deno.test("an unsupported content type is refused before the body is read", () => {
+test("an unsupported content type is refused before the body is read", () => {
   for (
     const contentType of [
       null,
@@ -723,7 +724,7 @@ Deno.test("an unsupported content type is refused before the body is read", () =
   );
 });
 
-Deno.test("unreadable JSON and UTF-8 are MALFORMED_JSON", () => {
+test("unreadable JSON and UTF-8 are MALFORMED_JSON", () => {
   for (
     const raw of [
       bytes(""),
@@ -743,7 +744,7 @@ Deno.test("unreadable JSON and UTF-8 are MALFORMED_JSON", () => {
   }
 });
 
-Deno.test("form refusals: zero, repeated or extra fields are malformed, bad JSON inside is MALFORMED_JSON", () => {
+test("form refusals: zero, repeated or extra fields are malformed, bad JSON inside is MALFORMED_JSON", () => {
   const json = encodeURIComponent(JSON.stringify(payloads.issues));
   const form = (body: string | Uint8Array<ArrayBuffer>) =>
     refusal({
@@ -776,7 +777,7 @@ Deno.test("form refusals: zero, repeated or extra fields are malformed, bad JSON
   );
 });
 
-Deno.test("an event name outside the supported list returns supported false without parsing", () => {
+test("an event name outside the supported list returns supported false without parsing", () => {
   for (
     const eventName of [
       "push",
@@ -807,7 +808,7 @@ Deno.test("an event name outside the supported list returns supported false with
   );
 });
 
-Deno.test("an event name that fails header validation is MALFORMED_REQUEST", () => {
+test("an event name that fails header validation is MALFORMED_REQUEST", () => {
   for (
     const eventName of ["", "Issues", "issues ", "check-run", "a".repeat(101)]
   ) {
@@ -820,7 +821,7 @@ Deno.test("an event name that fails header validation is MALFORMED_REQUEST", () 
   }
 });
 
-Deno.test("payloads that fail their schema are MALFORMED_REQUEST", () => {
+test("payloads that fail their schema are MALFORMED_REQUEST", () => {
   const repo = { id: 1296269 };
   const install = { id: 42 };
   const bad: [string, string, unknown][] = [
@@ -978,7 +979,7 @@ Deno.test("payloads that fail their schema are MALFORMED_REQUEST", () => {
   }
 });
 
-Deno.test("optional installation and extra fields are tolerated", () => {
+test("optional installation and extra fields are tolerated", () => {
   const issues = supported("issues", {
     action: "opened",
     issue: { number: 7, anything: ["GitHub adds"] },
@@ -1005,7 +1006,7 @@ Deno.test("optional installation and extra fields are tolerated", () => {
   );
 });
 
-Deno.test("header validators accept only the documented shapes", () => {
+test("header validators accept only the documented shapes", () => {
   const goodIds = [
     "72d3162e-cc78-11e3-81ab-4c9367dc0958",
     "a",
@@ -1049,7 +1050,7 @@ Deno.test("header validators accept only the documented shapes", () => {
   ) assertEquals(parseEventNameHeader(value), null, String(value));
 });
 
-Deno.test("classification gives each supported event its route purpose family", () => {
+test("classification gives each supported event its route purpose family", () => {
   const expected: Record<(typeof SUPPORTED_EVENTS)[number], IntakeEventFamily> =
     {
       ping: "ping",
@@ -1073,7 +1074,7 @@ Deno.test("classification gives each supported event its route purpose family", 
   ]);
 });
 
-Deno.test("an authorization event has no installation to route to", () => {
+test("an authorization event has no installation to route to", () => {
   const event = supported(
     "github_app_authorization",
     payloads.github_app_authorization,
@@ -1082,7 +1083,7 @@ Deno.test("an authorization event has no installation to route to", () => {
   assertEquals(projectEvent(event).installationId, null);
 });
 
-Deno.test("projection summarizes each event in ids, a number and a commit only", () => {
+test("projection summarizes each event in ids, a number and a commit only", () => {
   const project = (eventName: string, payload: unknown) =>
     projectEvent(supported(eventName, payload));
   const nothing = {
@@ -1147,7 +1148,7 @@ Deno.test("projection summarizes each event in ids, a number and a commit only",
   });
 });
 
-Deno.test("projection never carries repository text", () => {
+test("projection never carries repository text", () => {
   const event = supported("issues", payloads.issues);
   const serialized = JSON.stringify(projectEvent(event));
   assertFalse(serialized.includes("secret repository text"));
@@ -1158,7 +1159,7 @@ Deno.test("projection never carries repository text", () => {
   );
 });
 
-Deno.test("projection cuts every string to 256 characters", () => {
+test("projection cuts every string to 256 characters", () => {
   assertEquals(PROJECTION_MAX_STRING, 256);
   const issues = supported("issues", payloads.issues);
   const longAction = projectEvent({ ...issues, action: "x".repeat(1000) });
@@ -1200,7 +1201,7 @@ Deno.test("projection cuts every string to 256 characters", () => {
   );
 });
 
-Deno.test("a pull request item is any issue-list item with a pull_request key", () => {
+test("a pull request item is any issue-list item with a pull_request key", () => {
   assertFalse(isPullRequestItem({ number: 1, state: "open" }));
   assertFalse(isPullRequestItem({}));
   assert(
@@ -1216,7 +1217,7 @@ Deno.test("a pull request item is any issue-list item with a pull_request key", 
   assertFalse(isPullRequestItem(Object.create({ pull_request: {} })));
 });
 
-Deno.test("every payload schema and every field carries a meaningful description", () => {
+test("every payload schema and every field carries a meaningful description", () => {
   assertEquals(
     Object.keys(INTAKE_PAYLOAD_SCHEMAS).sort(),
     [...SUPPORTED_EVENTS].sort(),

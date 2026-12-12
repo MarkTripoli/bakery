@@ -1,9 +1,10 @@
+import { test } from "node:test";
 import {
   assert,
   assertEquals,
   assertNotEquals,
   assertRejects,
-} from "@std/assert";
+} from "../assert.ts";
 import type { Inngest } from "inngest";
 import {
   type PgDatabase,
@@ -279,7 +280,7 @@ const NO_FACTS = { written: 0, unchanged: 0, stale: 0, skipped: 0 };
 
 // ---------------------------------------------------------------- pure rules
 
-Deno.test("issue 71 processor: retries back off 30 seconds times 2 to the attempts, up to an hour, and the limit is ten", () => {
+test("issue 71 processor: retries back off 30 seconds times 2 to the attempts, up to an hour, and the limit is ten", () => {
   assertEquals(MAX_ROUTE_ATTEMPTS, 10);
   assertEquals(
     [0, 1, 2, 3, 6, 7, 10, 100].map(retryDelaySeconds),
@@ -322,7 +323,7 @@ const route = (
   resourceId: string | null = "res-1",
 ) => ({ purpose, eventKind, installationId: "inst-1", resourceId });
 
-Deno.test("issue 71 processor: the live authority recheck settles ignored before any provider call", () => {
+test("issue 71 processor: the live authority recheck settles ignored before any provider call", () => {
   const verdict = (
     purpose: "installation_reconcile" | "discovery" | "fact_refresh",
     eventKind: string,
@@ -447,7 +448,7 @@ Deno.test("issue 71 processor: the live authority recheck settles ignored before
 
 // ---------------------------------------------------------------- fact routes
 
-Deno.test("issue 71 processor: a delayed delivery read after a newer one leaves the newer fact", async () => {
+test("issue 71 processor: a delayed delivery read after a newer one leaves the newer fact", async () => {
   await withFixture(async (f) => {
     const r = await enabledReceiver(f);
     f.github.seedIssues(r.repositoryId, [
@@ -533,7 +534,7 @@ Deno.test("issue 71 processor: a delayed delivery read after a newer one leaves 
   });
 });
 
-Deno.test("issue 71 processor: a payload that disagrees with GitHub records GitHub's state and none of the payload's text", async () => {
+test("issue 71 processor: a payload that disagrees with GitHub records GitHub's state and none of the payload's text", async () => {
   await withFixture(async (f) => {
     const r = await enabledReceiver(f);
     f.github.seedIssues(r.repositoryId, [
@@ -574,7 +575,7 @@ Deno.test("issue 71 processor: a payload that disagrees with GitHub records GitH
   });
 });
 
-Deno.test("issue 71 processor: a pull request read through an issue route is never a ticket", async () => {
+test("issue 71 processor: a pull request read through an issue route is never a ticket", async () => {
   await withFixture(async (f) => {
     const r = await enabledReceiver(f);
     f.github.seedPullRequest(r.repositoryId, { number: 5, headSha: SHA_A });
@@ -597,7 +598,7 @@ Deno.test("issue 71 processor: a pull request read through an issue route is nev
   });
 });
 
-Deno.test("issue 71 processor: a suspended installation, a revoked or archived connection or a deselected repository between receipt and processing ignores the route without a provider call", async () => {
+test("issue 71 processor: a suspended installation, a revoked or archived connection or a deselected repository between receipt and processing ignores the route without a provider call", async () => {
   await withFixture(async (f) => {
     const r = await enabledReceiver(f);
     f.github.seedIssues(r.repositoryId, [{ number: 1, updatedAt: T1 }]);
@@ -720,7 +721,7 @@ Deno.test("issue 71 processor: a suspended installation, a revoked or archived c
   });
 });
 
-Deno.test("issue 71 processor: a rate limit defers the route for the wait GitHub named and the recovery cron sends it again", async () => {
+test("issue 71 processor: a rate limit defers the route for the wait GitHub named and the recovery cron sends it again", async () => {
   await withFixture(async (f) => {
     const r = await enabledReceiver(f);
     f.github.seedIssues(r.repositoryId, [{ number: 1, updatedAt: T1 }]);
@@ -780,7 +781,7 @@ Deno.test("issue 71 processor: a rate limit defers the route for the wait GitHub
   });
 });
 
-Deno.test("issue 71 processor: a token GitHub refuses settles the route permission_missing", async () => {
+test("issue 71 processor: a token GitHub refuses settles the route permission_missing", async () => {
   await withFixture(async (f) => {
     const r = await enabledReceiver(f);
     f.github.seedIssues(r.repositoryId, [{ number: 1, updatedAt: T1 }]);
@@ -806,7 +807,7 @@ Deno.test("issue 71 processor: a token GitHub refuses settles the route permissi
   });
 });
 
-Deno.test("issue 71 processor: an installation outage defers with a growing back-off and the eleventh claim fails the route for good", async () => {
+test("issue 71 processor: an installation outage defers with a growing back-off and the eleventh claim fails the route for good", async () => {
   await withFixture(async (f) => {
     const r = await enabledReceiver(f);
     f.github.seedIssues(r.repositoryId, [{ number: 1, updatedAt: T1 }]);
@@ -863,7 +864,7 @@ Deno.test("issue 71 processor: an installation outage defers with a growing back
   });
 });
 
-Deno.test("issue 71 processor: a settled route is skipped, a fresh claim is left alone and a stale one is taken over", async () => {
+test("issue 71 processor: a settled route is skipped, a fresh claim is left alone and a stale one is taken over", async () => {
   await withFixture(async (f) => {
     const r = await enabledReceiver(f);
     f.github.seedIssues(r.repositoryId, [{ number: 1, updatedAt: T1 }]);
@@ -915,7 +916,7 @@ Deno.test("issue 71 processor: a settled route is skipped, a fresh claim is left
   });
 });
 
-Deno.test("issue 71 processor: two workers racing for one route process it once", async () => {
+test("issue 71 processor: two workers racing for one route process it once", async () => {
   await withFixture(async (f) => {
     const r = await enabledReceiver(f);
     f.github.seedIssues(r.repositoryId, [{ number: 1, updatedAt: T1 }]);
@@ -937,7 +938,7 @@ Deno.test("issue 71 processor: two workers racing for one route process it once"
   });
 });
 
-Deno.test("issue 71 processor: an issue GitHub moved out of a repository that still exists is recorded gone as transferred", async () => {
+test("issue 71 processor: an issue GitHub moved out of a repository that still exists is recorded gone as transferred", async () => {
   await withFixture(async (f) => {
     const r = await enabledReceiver(f);
     f.github.seedIssues(r.repositoryId, [
@@ -987,7 +988,7 @@ Deno.test("issue 71 processor: an issue GitHub moved out of a repository that st
   });
 });
 
-Deno.test("issue 71 processor: a renamed repository completes repository_moved, writes no fact and queues a discovery", async () => {
+test("issue 71 processor: a renamed repository completes repository_moved, writes no fact and queues a discovery", async () => {
   await withFixture(async (f) => {
     const r = await enabledReceiver(f);
     f.github.seedIssues(r.repositoryId, [{ number: 1, updatedAt: T1 }]);
@@ -1026,7 +1027,7 @@ Deno.test("issue 71 processor: a renamed repository completes repository_moved, 
   });
 });
 
-Deno.test("issue 71 processor: a 404 or 410 records the issue gone only while the repository still has its id", async () => {
+test("issue 71 processor: a 404 or 410 records the issue gone only while the repository still has its id", async () => {
   await withFixture(async (f) => {
     const r = await enabledReceiver(f);
     f.github.seedIssues(r.repositoryId, [
@@ -1102,7 +1103,7 @@ Deno.test("issue 71 processor: a 404 or 410 records the issue gone only while th
   });
 });
 
-Deno.test("issue 71 processor: a repository id that differs from the stored one is never read as the same repository", async () => {
+test("issue 71 processor: a repository id that differs from the stored one is never read as the same repository", async () => {
   await withFixture(async (f) => {
     const r = await enabledReceiver(f);
     f.github.seedIssues(r.repositoryId, [{ number: 1, updatedAt: T1 }]);
@@ -1150,7 +1151,7 @@ Deno.test("issue 71 processor: a repository id that differs from the stored one 
 
 // ------------------------------------------------- pull requests and checks
 
-Deno.test("issue 71 processor: a tracked pull request is read fresh and stored only when newer", async () => {
+test("issue 71 processor: a tracked pull request is read fresh and stored only when newer", async () => {
   await withFixture(async (f) => {
     const r = await enabledReceiver(f);
     const seed = await seedTaskAndRepository(f, r.resource);
@@ -1273,7 +1274,7 @@ Deno.test("issue 71 processor: a tracked pull request is read fresh and stored o
   });
 });
 
-Deno.test("issue 71 processor: a pull request that GitHub no longer serves is gone or its repository moved, never a fact", async () => {
+test("issue 71 processor: a pull request that GitHub no longer serves is gone or its repository moved, never a fact", async () => {
   await withFixture(async (f) => {
     const r = await enabledReceiver(f);
     const seed = await seedTaskAndRepository(f, r.resource);
@@ -1334,7 +1335,7 @@ Deno.test("issue 71 processor: a pull request that GitHub no longer serves is go
   });
 });
 
-Deno.test("issue 71 processor: check runs of a tracked head are stored from the read, with an unknown author kept and unorderable runs counted", async () => {
+test("issue 71 processor: check runs of a tracked head are stored from the read, with an unknown author kept and unorderable runs counted", async () => {
   await withFixture(async (f) => {
     const r = await enabledReceiver(f);
     const seed = await seedTaskAndRepository(f, r.resource);
@@ -1470,7 +1471,7 @@ Deno.test("issue 71 processor: check runs of a tracked head are stored from the 
 
 // ------------------------------------------------------- lifecycle and discovery
 
-Deno.test("issue 71 processor: suspend and unsuspend deliveries move the installation through the reconcile and a second route makes no provider call", async () => {
+test("issue 71 processor: suspend and unsuspend deliveries move the installation through the reconcile and a second route makes no provider call", async () => {
   await withFixture(async (f) => {
     const r = await enabledReceiver(f);
     const { organizationId, second } = await sharedSecondConnection(r);
@@ -1551,7 +1552,7 @@ Deno.test("issue 71 processor: suspend and unsuspend deliveries move the install
   });
 });
 
-Deno.test("issue 71 processor: installation_repositories queues one discovery for the connection's creator and a second route finds it active", async () => {
+test("issue 71 processor: installation_repositories queues one discovery for the connection's creator and a second route finds it active", async () => {
   await withFixture(async (f) => {
     const r = await enabledReceiver(f);
     const added = (action: string) =>
@@ -1637,7 +1638,7 @@ Deno.test("issue 71 processor: installation_repositories queues one discovery fo
   });
 });
 
-Deno.test("issue 71 processor: a discovery whose route has lost its intake.received event is still queued, under a fresh trace id", async () => {
+test("issue 71 processor: a discovery whose route has lost its intake.received event is still queued, under a fresh trace id", async () => {
   await withFixture(async (f) => {
     const r = await enabledReceiver(f);
     const added = () =>
@@ -1695,7 +1696,7 @@ Deno.test("issue 71 processor: a discovery whose route has lost its intake.recei
 
 // ------------------------------------------------------ Inngest functions
 
-Deno.test("issue 71 processor: the intake function reads the route from the event's aggregate id and the recovery sends only due routes", async () => {
+test("issue 71 processor: the intake function reads the route from the event's aggregate id and the recovery sends only due routes", async () => {
   await withFixture(async (f) => {
     const r = await enabledReceiver(f);
     f.github.seedIssues(r.repositoryId, [{ number: 1, updatedAt: T1 }]);
@@ -1851,7 +1852,7 @@ async function trackPullRequest(
   );
 }
 
-Deno.test("issue 71 processor: every read is timed before it is sent and holds no database connection", async () => {
+test("issue 71 processor: every read is timed before it is sent and holds no database connection", async () => {
   await withFixture(async (f) => {
     const r = await enabledReceiver(f);
     const seed = await seedTaskAndRepository(f, r.resource);
@@ -1962,7 +1963,7 @@ Deno.test("issue 71 processor: every read is timed before it is sent and holds n
   });
 });
 
-Deno.test("issue 71 processor: a repository, connection or installation lost during the provider read ends the route ignored with nothing stored", async () => {
+test("issue 71 processor: a repository, connection or installation lost during the provider read ends the route ignored with nothing stored", async () => {
   await withFixture(async (f) => {
     const r = await enabledReceiver(f);
     const seed = await seedTaskAndRepository(f, r.resource);
@@ -2195,7 +2196,7 @@ Deno.test("issue 71 processor: a repository, connection or installation lost dur
   });
 });
 
-Deno.test("issue 71 processor: a worker whose claim another took over writes nothing, even while the taker is still processing", async () => {
+test("issue 71 processor: a worker whose claim another took over writes nothing, even while the taker is still processing", async () => {
   await withFixture(async (f) => {
     const r = await enabledReceiver(f);
     f.github.seedIssues(r.repositoryId, [{ number: 1, updatedAt: T1 }]);
@@ -2230,7 +2231,7 @@ Deno.test("issue 71 processor: a worker whose claim another took over writes not
   });
 });
 
-Deno.test("issue 71 processor: a check run the read reports for another commit is never stored", async () => {
+test("issue 71 processor: a check run the read reports for another commit is never stored", async () => {
   await withFixture(async (f) => {
     const r = await enabledReceiver(f);
     const seed = await seedTaskAndRepository(f, r.resource);
@@ -2274,7 +2275,7 @@ Deno.test("issue 71 processor: a check run the read reports for another commit i
   });
 });
 
-Deno.test("issue 71 processor: a discovery locks the installation row before the connection row", async () => {
+test("issue 71 processor: a discovery locks the installation row before the connection row", async () => {
   await withFixture(async (f) => {
     const r = await enabledReceiver(f);
     const rows = {
@@ -2358,7 +2359,7 @@ Deno.test("issue 71 processor: a discovery locks the installation row before the
   });
 });
 
-Deno.test("issue 71 processor: a failure after the claim that the processor does not classify releases the claim with the back-off and is rethrown", async () => {
+test("issue 71 processor: a failure after the claim that the processor does not classify releases the claim with the back-off and is rethrown", async () => {
   await withFixture(async (f) => {
     const r = await enabledReceiver(f);
     f.github.seedIssues(r.repositoryId, [
@@ -2503,7 +2504,7 @@ Deno.test("issue 71 processor: a failure after the claim that the processor does
   });
 });
 
-Deno.test("issue 71 processor: releasing a failed claim leaves a route another worker took over alone", async () => {
+test("issue 71 processor: releasing a failed claim leaves a route another worker took over alone", async () => {
   await withFixture(async (f) => {
     const r = await enabledReceiver(f);
     f.github.seedIssues(r.repositoryId, [{ number: 1, updatedAt: T1 }]);

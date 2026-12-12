@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../assert.ts";
 import {
   advanceIssueCursor,
   formatGitHubTime,
@@ -302,7 +303,7 @@ const RUN_START = new Date(at(5000));
 
 // ------------------------------------------------------------- pure rules
 
-Deno.test("issue 71 cursor: the first request of the initial scan lists open issues and sends no since", () => {
+test("issue 71 cursor: the first request of the initial scan lists open issues and sends no since", () => {
   const cursor = initialIssueCursor(RUN_START);
   assertEquals(cursor, {
     initial: true,
@@ -314,7 +315,7 @@ Deno.test("issue 71 cursor: the first request of the initial scan lists open iss
   assertEquals(issueRequest(cursor), { state: "open", since: null, page: 1 });
 });
 
-Deno.test("issue 71 cursor: once the edge is set every request sends since one second before it, at the current offset", () => {
+test("issue 71 cursor: once the edge is set every request sends since one second before it, at the current offset", () => {
   const first = advanceIssueCursor(initialIssueCursor(RUN_START), {
     items: [{ updatedAt: "2026-10-30T10:00:00Z" }],
     hasNext: true,
@@ -355,7 +356,7 @@ Deno.test("issue 71 cursor: once the edge is set every request sends since one s
   assertEquals(older.cursor.k, 2);
 });
 
-Deno.test("issue 71 cursor: an empty page ends the scan whatever the link said, so a server cannot hold it open", () => {
+test("issue 71 cursor: an empty page ends the scan whatever the link said, so a server cannot hold it open", () => {
   const cursor = {
     ...initialIssueCursor(RUN_START),
     edge: "2026-10-30T10:00:00Z",
@@ -367,7 +368,7 @@ Deno.test("issue 71 cursor: an empty page ends the scan whatever the link said, 
   assertEquals(result.cursor.edge, null);
 });
 
-Deno.test("issue 71 cursor: completion resets the edge and offset, ends the initial scan and starts the next from the high-water mark minus 60 seconds", () => {
+test("issue 71 cursor: completion resets the edge and offset, ends the initial scan and starts the next from the high-water mark minus 60 seconds", () => {
   // The initial scan lists open issues only and sees no closure, so its mark
   // is the scan's start minus 60 seconds, not the latest update it read.
   const initial = {
@@ -412,7 +413,7 @@ Deno.test("issue 71 cursor: completion resets the edge and offset, ends the init
   assertEquals(quiet.cursor.highWater, done.cursor.highWater);
 });
 
-Deno.test("issue 71 cursor: an incremental scan stopped mid-way and started again forgets its edge and offset, keeps the mark and starts now", () => {
+test("issue 71 cursor: an incremental scan stopped mid-way and started again forgets its edge and offset, keeps the mark and starts now", () => {
   // A blocked checkpoint armed again hands the old cursor over: edge set,
   // offset above one.
   const stopped: IssueCursor = {
@@ -444,7 +445,7 @@ Deno.test("issue 71 cursor: an incremental scan stopped mid-way and started agai
   assertEquals(quiet.cursor.highWater, stopped.highWater);
 });
 
-Deno.test("issue 71 cursor: an initial backfill stopped after a page and started again keeps its first start, forgets its edge and offset and still lists open issues from the beginning", () => {
+test("issue 71 cursor: an initial backfill stopped after a page and started again keeps its first start, forgets its edge and offset and still lists open issues from the beginning", () => {
   // The first attempt stored open-only pages; a blocked checkpoint armed
   // again hands its cursor over with the edge set and an offset above one.
   const stopped: IssueCursor = {
@@ -480,7 +481,7 @@ Deno.test("issue 71 cursor: an initial backfill stopped after a page and started
   });
 });
 
-Deno.test("issue 71 cursor: an initial backfill that stored nothing starts now, because no page set its edge", () => {
+test("issue 71 cursor: an initial backfill that stored nothing starts now, because no page set its edge", () => {
   // Blocked before its first page: the stored cursor holds no edge, so there
   // is no stored fact for the restart to correct and a fresh start is right.
   const blocked: IssueCursor = {
@@ -505,7 +506,7 @@ Deno.test("issue 71 cursor: an initial backfill that stored nothing starts now, 
   );
 });
 
-Deno.test("issue 71 cursor: a missing cursor is a backfill, an unreadable one a full rescan and a rotation cursor starts over", () => {
+test("issue 71 cursor: a missing cursor is a backfill, an unreadable one a full rescan and a rotation cursor starts over", () => {
   assertEquals(readIssueCursor(null, RUN_START).initial, true);
   const damaged = readIssueCursor({ initial: "yes" }, RUN_START);
   assertEquals(damaged, rescanIssueCursor(RUN_START));
@@ -525,7 +526,7 @@ Deno.test("issue 71 cursor: a missing cursor is a backfill, an unreadable one a 
 // --------------------------------------------------------- model scenarios
 
 for (const mode of SINCE_MODES) {
-  Deno.test(`issue 71 cursor (${mode} since): 30 issues at S and 70 at S+1 finish in three requests and every issue is observed`, () => {
+  test(`issue 71 cursor (${mode} since): 30 issues at S and 70 at S+1 finish in three requests and every issue is observed`, () => {
     const model = new ListModel(mode);
     model.add(30, at(10));
     model.add(70, at(11));
@@ -544,7 +545,7 @@ for (const mode of SINCE_MODES) {
     });
   });
 
-  Deno.test(`issue 71 cursor (${mode} since): a boundary that falls exactly on a page end loses nothing`, () => {
+  test(`issue 71 cursor (${mode} since): a boundary that falls exactly on a page end loses nothing`, () => {
     const model = new ListModel(mode);
     model.add(50, at(10));
     model.add(50, at(11));
@@ -560,7 +561,7 @@ for (const mode of SINCE_MODES) {
     assertEquals(one.observed.size, 50);
   });
 
-  Deno.test(`issue 71 cursor (${mode} since): N issues in one second take one request up to 50 and 1 + ceil(N / 50) above`, () => {
+  test(`issue 71 cursor (${mode} since): N issues in one second take one request up to 50 and 1 + ceil(N / 50) above`, () => {
     for (const count of [0, 1, 49, 50, 51, 99, 100, 101, 120, 150, 251]) {
       const model = new ListModel(mode);
       if (count > 0) model.add(count, at(10));
@@ -575,7 +576,7 @@ for (const mode of SINCE_MODES) {
     }
   });
 
-  Deno.test(`issue 71 cursor (${mode} since): reviewer repro, 50 issues at S and 1 at S+1 lose one unedited issue to an edit before the offset request, and a later scan whose window reaches it observes it`, () => {
+  test(`issue 71 cursor (${mode} since): reviewer repro, 50 issues at S and 1 at S+1 lose one unedited issue to an edit before the offset request, and a later scan whose window reaches it observes it`, () => {
     const model = new ListModel(mode);
     const ids = model.add(50, at(10));
     const [late] = model.add(1, at(11));
@@ -593,7 +594,7 @@ for (const mode of SINCE_MODES) {
     assertEquals(next.observed.has(late), true);
   });
 
-  Deno.test(`issue 71 cursor (${mode} since): reviewer repro, 49 issues at S and 49 at S+1 under an edit before the offset request`, () => {
+  test(`issue 71 cursor (${mode} since): reviewer repro, 49 issues at S and 49 at S+1 under an edit before the offset request`, () => {
     const model = new ListModel(mode);
     const ids = model.add(49, at(10));
     model.add(49, at(11));
@@ -616,7 +617,7 @@ for (const mode of SINCE_MODES) {
     assertScan(result, `repro B ${mode}`);
   });
 
-  Deno.test(`issue 71 cursor (${mode} since): an edit of a read issue before a page-1 request, even across a walk, loses nothing`, () => {
+  test(`issue 71 cursor (${mode} since): an edit of a read issue before a page-1 request, even across a walk, loses nothing`, () => {
     const model = new ListModel(mode);
     // Distinct seconds: every request advances the edge and stays at page 1.
     for (let index = 0; index < 160; index++) model.add(1, at(10 + index));
@@ -655,7 +656,7 @@ function randomModel(random: Random, mode: SinceMode): ListModel {
 }
 
 for (const mode of SINCE_MODES) {
-  Deno.test(`issue 71 cursor (${mode} since): random initial scans with edits between requests terminate, observe every unedited issue, and lose at most one per qualifying edit`, () => {
+  test(`issue 71 cursor (${mode} since): random initial scans with edits between requests terminate, observe every unedited issue, and lose at most one per qualifying edit`, () => {
     let qualifyingRuns = 0;
     for (let seed = 1; seed <= 300; seed++) {
       const random = seeded(seed * 7919);
@@ -678,7 +679,7 @@ for (const mode of SINCE_MODES) {
     );
   });
 
-  Deno.test(`issue 71 cursor (${mode} since): random incremental scans cover every unedited issue updated inside their window`, () => {
+  test(`issue 71 cursor (${mode} since): random incremental scans cover every unedited issue updated inside their window`, () => {
     for (let seed = 1; seed <= 200; seed++) {
       const random = seeded(seed * 104729);
       const model = randomModel(random, mode);
@@ -731,7 +732,7 @@ for (const mode of SINCE_MODES) {
   });
 }
 
-Deno.test("issue 71 cursor: a stale open issue closed during the initial scan is listed by the first incremental scan", () => {
+test("issue 71 cursor: a stale open issue closed during the initial scan is listed by the first incremental scan", () => {
   for (const mode of SINCE_MODES) {
     const model = new ListModel(mode);
     const [watched] = model.add(1, at(10));
@@ -774,7 +775,7 @@ function stopAfter(model: ListModel, start: IssueCursor, count: number) {
   return { cursor, observed };
 }
 
-Deno.test("issue 71 cursor: an issue closed between a backfill's blocked attempt and its restart is listed by the first incremental scan", () => {
+test("issue 71 cursor: an issue closed between a backfill's blocked attempt and its restart is listed by the first incremental scan", () => {
   for (const mode of SINCE_MODES) {
     const model = new ListModel(mode);
     const [watched] = model.add(1, at(10));
@@ -819,7 +820,7 @@ Deno.test("issue 71 cursor: an issue closed between a backfill's blocked attempt
   }
 });
 
-Deno.test("issue 71 cursor: an incremental scan blocked mid-way and started again re-reads from its mark, so a closure made between the attempts is listed by the restarted scan itself", () => {
+test("issue 71 cursor: an incremental scan blocked mid-way and started again re-reads from its mark, so a closure made between the attempts is listed by the restarted scan itself", () => {
   for (const mode of SINCE_MODES) {
     const model = new ListModel(mode);
     const [watched] = model.add(1, at(10));

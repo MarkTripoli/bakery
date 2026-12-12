@@ -3,7 +3,8 @@
  * authority (decision D1), on real Postgres. These cases moved out of
  * `recheck-integration.ts` and share its fixtures.
  */
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../assert.ts";
 import {
   isTicketAutoResumableReason,
   type TicketReasonCode,
@@ -168,7 +169,7 @@ async function auditTrail(fx: TicketFixture, requestId: string) {
   return result.rows.map((row) => [row.operation, row.principal_id]);
 }
 
-Deno.test("issue 82 recheck pin: an explicit resume of a request suspended for lost authority lasts until the next recheck, which suspends it again; restored authority resumes it with no call", () =>
+test("issue 82 recheck pin: an explicit resume of a request suspended for lost authority lasts until the next recheck, which suspends it again; restored authority resumes it with no call", () =>
   withTicketFixture(async (fx) => {
     seedLabeler(fx);
     assertEquals(AUTHORITY_TRIGGERS.map((trigger) => trigger.reason), [
@@ -294,7 +295,7 @@ const cancelTask = (fx: TicketFixture, taskId: string) =>
     [fx.organizationId, taskId],
   ).then(() => {});
 
-Deno.test("issue 82 recheck pin: a canceled task ends a request whose recorded authority is gone, and only a live delegation admits the next generation", () =>
+test("issue 82 recheck pin: a canceled task ends a request whose recorded authority is gone, and only a live delegation admits the next generation", () =>
   withTicketFixture(async (fx) => {
     seedLabeler(fx);
     const lost = [

@@ -1,4 +1,5 @@
-import { assert, assertEquals, assertExists } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals, assertExists } from "../assert.ts";
 import {
   deriveReviewPins,
   type ReviewPins,
@@ -347,47 +348,21 @@ export function shareLoopFixture(): void {
 
 /** Registers the step that closes the shared fixture; a later case reopens. */
 export function loopFixtureCloseStep(name: string): void {
-  Deno.test({
-    name: `${name}: close the shared loop fixture`,
-    fn: async () => {
-      const fixture = sharedFixture;
-      sharedFixture = undefined;
-      if (fixture) await closeWorkerFixture(await fixture);
-    },
-    sanitizeOps: false,
-    sanitizeResources: false,
+  test(`${name}: close the shared loop fixture`, async () => {
+    const fixture = sharedFixture;
+    sharedFixture = undefined;
+    if (fixture) await closeWorkerFixture(await fixture);
   });
 }
 
-/**
- * Deno.test for a loop case: with a shared fixture its pools outlive the case,
- * so the per-test op and resource sanitizers are off; otherwise unchanged.
- */
 export function loopTest(
   name: string,
   fn: () => unknown,
   options: { ignore?: boolean } = {},
 ): void {
-  const ignore = options.ignore ?? false;
-  if (sharing) {
-    Deno.test({
-      name,
-      ignore,
-      fn: async () => {
-        await fn();
-      },
-      sanitizeOps: false,
-      sanitizeResources: false,
-    });
-  } else {
-    Deno.test({
-      name,
-      ignore,
-      fn: async () => {
-        await fn();
-      },
-    });
-  }
+  test(name, { skip: options.ignore ?? false }, async () => {
+    await fn();
+  });
 }
 
 /** Runs `work` with a fixture that has the budget policy a model step needs. */

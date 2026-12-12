@@ -1,9 +1,10 @@
+import { test } from "node:test";
 import {
   assert,
   assertEquals,
   assertNotEquals,
   assertRejects,
-} from "@std/assert";
+} from "../assert.ts";
 import type { Inngest } from "inngest";
 import { authTestOrigin } from "../auth.ts";
 import {
@@ -130,7 +131,7 @@ async function routesOf(
   ).length;
 }
 
-Deno.test("issue 71 retention: the sweep deletes expired receipts and their routes in batches and leaves live ones untouched", async () => {
+test("issue 71 retention: the sweep deletes expired receipts and their routes in batches and leaves live ones untouched", async () => {
   await withFixture(async (f) => {
     const r = await enabledReceiver(f);
     const live = await deliver(r, 3, 100);
@@ -175,7 +176,7 @@ Deno.test("issue 71 retention: the sweep deletes expired receipts and their rout
   });
 });
 
-Deno.test("issue 71 retention: a run stops at a short batch, continues after a full one and stops at its batch cap", async () => {
+test("issue 71 retention: a run stops at a short batch, continues after a full one and stops at its batch cap", async () => {
   assertEquals(RECEIPT_SWEEP_BATCH, 500);
   assertEquals(RECEIPT_SWEEP_MAX_BATCHES, 100);
   await withFixture(async (f) => {
@@ -273,7 +274,7 @@ Deno.test("issue 71 retention: a run stops at a short batch, continues after a f
  */
 const LOCK_SKIP_DEADLINE_MS = 5_000;
 
-Deno.test("issue 71 retention: a receipt locked by another transaction is skipped and swept by the next run", async () => {
+test("issue 71 retention: a receipt locked by another transaction is skipped and swept by the next run", async () => {
   await withFixture(async (f) => {
     const r = await enabledReceiver(f);
     const [first, second, third] = await deliver(r, 3, 400);
@@ -316,7 +317,7 @@ Deno.test("issue 71 retention: a receipt locked by another transaction is skippe
   });
 });
 
-Deno.test("issue 71 retention: a backlog goes oldest expiry first, and receipts with the same expiry go by id", async () => {
+test("issue 71 retention: a backlog goes oldest expiry first, and receipts with the same expiry go by id", async () => {
   await withFixture(async (f) => {
     const r = await enabledReceiver(f);
     const ids = await deliver(r, 6, 900);
@@ -388,7 +389,7 @@ async function setRouteStatus(
   assertEquals(moved.rowCount, 1);
 }
 
-Deno.test("issue 71 retention: an expired receipt is kept while its route is pending, processing or deferred, and goes once the route has ended", async () => {
+test("issue 71 retention: an expired receipt is kept while its route is pending, processing or deferred, and goes once the route has ended", async () => {
   await withFixture(async (f) => {
     const r = await enabledReceiver(f);
     const ids = await deliver(r, 6, 600);
@@ -441,7 +442,7 @@ Deno.test("issue 71 retention: an expired receipt is kept while its route is pen
   });
 });
 
-Deno.test("issue 71 retention: a receipt routed to two organizations is kept whole while either route has work and deleted whole after", async () => {
+test("issue 71 retention: a receipt routed to two organizations is kept whole while either route has work and deleted whole after", async () => {
   await withFixture(async (f) => {
     const r = await enabledReceiver(f);
     await sharedSecondConnection(r);
@@ -486,7 +487,7 @@ Deno.test("issue 71 retention: a receipt routed to two organizations is kept who
   });
 });
 
-Deno.test("issue 71 retention: a batch that fails keeps nothing and holds nothing, the batches before it stay deleted and the next run finishes", async () => {
+test("issue 71 retention: a batch that fails keeps nothing and holds nothing, the batches before it stay deleted and the next run finishes", async () => {
   await withFixture(async (f) => {
     const r = await enabledReceiver(f);
     const ids = await deliver(r, 5, 700);
@@ -520,7 +521,7 @@ Deno.test("issue 71 retention: a batch that fails keeps nothing and holds nothin
   });
 });
 
-Deno.test("issue 71 retention: a run returns counts only and writes nothing to the console", async () => {
+test("issue 71 retention: a run returns counts only and writes nothing to the console", async () => {
   await withFixture(async (f) => {
     const r = await enabledReceiver(f);
     const ids = await deliver(r, 4, 800);
@@ -554,7 +555,7 @@ Deno.test("issue 71 retention: a run returns counts only and writes nothing to t
   });
 });
 
-Deno.test("issue 71 retention: a redelivery after expiry is accepted as a new receipt and remembers nothing of the old one", async () => {
+test("issue 71 retention: a redelivery after expiry is accepted as a new receipt and remembers nothing of the old one", async () => {
   await withFixture(async (f) => {
     const r = await enabledReceiver(f);
     const body = JSON.stringify(issuesPayload(r, 41, "opened"));
@@ -611,7 +612,7 @@ Deno.test("issue 71 retention: a redelivery after expiry is accepted as a new re
   });
 });
 
-Deno.test("issue 71 retention: the retention function runs hourly at minute 17, one at a time, and sweeps through one step", async () => {
+test("issue 71 retention: the retention function runs hourly at minute 17, one at a time, and sweeps through one step", async () => {
   await withFixture(async (f) => {
     const r = await enabledReceiver(f);
     let config: Record<string, unknown> = {};
@@ -664,7 +665,7 @@ Deno.test("issue 71 retention: the retention function runs hourly at minute 17, 
   });
 });
 
-Deno.test("issue 71 retention: the begin response carries the active hook and the five repository events", async () => {
+test("issue 71 retention: the begin response carries the active hook and the five repository events", async () => {
   await withFixture(async (f) => {
     const start = await started(f);
     const manifest = JSON.parse(start.manifest);
@@ -696,7 +697,7 @@ Deno.test("issue 71 retention: the begin response carries the active hook and th
   });
 });
 
-Deno.test("issue 71 retention: every event the manifest subscribes to is read by the receiver, and the lifecycle events need no subscription", async () => {
+test("issue 71 retention: every event the manifest subscribes to is read by the receiver, and the lifecycle events need no subscription", async () => {
   await withFixture(async (f) => {
     const r = await enabledReceiver(f);
     const payloads: Record<string, unknown> = {

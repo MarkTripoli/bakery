@@ -1,4 +1,10 @@
-import { assert, assertEquals, assertRejects, assertThrows } from "@std/assert";
+import { test } from "node:test";
+import {
+  assert,
+  assertEquals,
+  assertRejects,
+  assertThrows,
+} from "../assert.ts";
 import { z } from "zod";
 import { planChecks } from "../../../apps/worker/src/check-runner.ts";
 import {
@@ -179,7 +185,7 @@ function admissions(
 }
 
 export function registerFinalizerUnitCases(): void {
-  Deno.test("pins derive from the stored job exactly as an independent computation does", async () => {
+  test("pins derive from the stored job exactly as an independent computation does", async () => {
     const plain = await deriveCheckPins(await jobInput({}, ["unit", "format"]));
     const context = (await jobInput()).repositoryProfile;
     const fixedPolicy = (context.config as {
@@ -246,7 +252,7 @@ export function registerFinalizerUnitCases(): void {
     assert(bound.policyDigest !== plain.policyDigest);
   });
 
-  Deno.test("pins refuse every job input admission would not have produced", async () => {
+  test("pins refuse every job input admission would not have produced", async () => {
     const good = await jobInput();
     const withContext = (patch: Record<string, unknown>) => ({
       ...good,
@@ -331,7 +337,7 @@ export function registerFinalizerUnitCases(): void {
     await assertRejects(() => deriveCheckPins(v1), StandardError);
   });
 
-  Deno.test("the worker and the server agree on which rule binds a command", async () => {
+  test("the worker and the server agree on which rule binds a command", async () => {
     const cases: Array<[string, PolicyOptions]> = [
       ["no rule", {}],
       ["one rule", RULE_SCENARIO],
@@ -390,7 +396,7 @@ export function registerFinalizerUnitCases(): void {
     }
   });
 
-  Deno.test("an honest report passes verification for every outcome a command can have", async () => {
+  test("an honest report passes verification for every outcome a command can have", async () => {
     const outcomes: Outcome[] = [
       "pass",
       "fail",
@@ -414,7 +420,7 @@ export function registerFinalizerUnitCases(): void {
     verify(ambiguous.report, ambiguous.pins);
   });
 
-  Deno.test("an unreachable revision is the reason of every command, one with two bound rules included", async () => {
+  test("an unreachable revision is the reason of every command, one with two bound rules included", async () => {
     const scenarios: Array<[string, PolicyOptions]> = [
       ["no rule", {}],
       ["one bound rule", RULE_SCENARIO],
@@ -466,24 +472,24 @@ export function registerFinalizerUnitCases(): void {
     }
   });
 
-  Deno.test(
+  test(
     "echoed verdicts and foreign identities fail verification",
     assertForgeriesRefused(ECHO_FORGERIES),
   );
-  Deno.test(
+  test(
     "evidence the report itself contradicts fails verification",
     assertForgeriesRefused(EVIDENCE_FORGERIES),
   );
-  Deno.test(
+  test(
     "a report that does not name exactly the selected commands fails verification",
     assertForgeriesRefused(SELECTION_FORGERIES),
   );
-  Deno.test(
+  test(
     "observations no process or missing tool can produce fail verification",
     assertForgeriesRefused(COHERENCE_FORGERIES),
   );
 
-  Deno.test("the attempt window bounds the sum of the reported durations", async () => {
+  test("the attempt window bounds the sum of the reported durations", async () => {
     const { pins, report } = await honestReport({});
     const total = report.observations.reduce(
       (sum, { durationMs }) => sum + durationMs,
@@ -499,7 +505,7 @@ export function registerFinalizerUnitCases(): void {
     }
   });
 
-  Deno.test("an empty or missing decision list is a missing policy, never an all-passed delivery", () => {
+  test("an empty or missing decision list is a missing policy, never an all-passed delivery", () => {
     // The helper the finalizer wraps answers "all required passed" for no
     // decisions and no observations; the guard exists so that answer is never
     // taken for a verdict.
@@ -525,7 +531,7 @@ export function registerFinalizerUnitCases(): void {
     );
   });
 
-  Deno.test("fixed-policy admission requires one exact commit and each command once, on both sides", async () => {
+  test("fixed-policy admission requires one exact commit and each command once, on both sides", async () => {
     const input = await jobInput();
     const context = input.repositoryProfile;
     const profile = admittedProfile(context);
@@ -569,7 +575,7 @@ export function registerFinalizerUnitCases(): void {
     );
   });
 
-  Deno.test("a fixed policy cannot name more commands than a report can carry, so a selection needs no count cap", async () => {
+  test("a fixed policy cannot name more commands than a report can carry, so a selection needs no count cap", async () => {
     // Admission checks no count of its own: every selected id is a distinct
     // command of the policy, so the policy bound is the selection bound.
     const commandsOf = (count: number): CheckCommand[] =>

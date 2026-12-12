@@ -1,9 +1,10 @@
+import { test } from "node:test";
 import {
   assert,
   assertEquals,
   assertNotEquals,
   assertRejects,
-} from "@std/assert";
+} from "./assert.ts";
 import { batch, clientFor, event, setup } from "./output-ingestion.ts";
 import {
   closeWorkerScope,
@@ -426,7 +427,7 @@ async function assertDigestAndBytes(
 export function transcriptIntegrationTests(
   runFixture: typeof withWorkerFixture = withWorkerFixture,
 ): void {
-  Deno.test("mounted finalization publishes a stable stream and authorized immutable bytes", () =>
+  test("mounted finalization publishes a stable stream and authorized immutable bytes", () =>
     runFixture(async (fixture) => {
       const own = await setup(fixture);
       const oldOutput = await batch(own.binding, "old generation");
@@ -560,7 +561,7 @@ export function transcriptIntegrationTests(
       assertEquals(replacementAssignment.attemptId.length, 36);
     }));
 
-  Deno.test("closed incomplete captures and source corruption never become complete", () =>
+  test("closed incomplete captures and source corruption never become complete", () =>
     runFixture(async (fixture) => {
       const own = await closeWithGrant(
         fixture,
@@ -595,7 +596,7 @@ export function transcriptIntegrationTests(
       );
     }));
 
-  Deno.test("interior source gaps publish only explicit incomplete coverage", () =>
+  test("interior source gaps publish only explicit incomplete coverage", () =>
     runFixture(async (fixture) => {
       const own = await setup(fixture);
       await insertBatches(fixture, own, 1, 3, "gap");
@@ -628,7 +629,7 @@ export function transcriptIntegrationTests(
       assertEquals(manifest.reason, "source-gap");
     }));
 
-  Deno.test("missing immutable segments and artifact digest corruption fail closed", () =>
+  test("missing immutable segments and artifact digest corruption fail closed", () =>
     runFixture(async (fixture) => {
       const own = await closeWithGrant(fixture, "immutable segment");
       const status = await statusFor(fixture, own.binding.sessionId);
@@ -651,7 +652,7 @@ export function transcriptIntegrationTests(
       );
     }));
 
-  Deno.test("a missing immutable segment cannot retain a complete status", () =>
+  test("a missing immutable segment cannot retain a complete status", () =>
     runFixture(async (fixture) => {
       const own = await closeWithGrant(fixture, "missing immutable segment");
       const status = await statusFor(fixture, own.binding.sessionId);
@@ -673,7 +674,7 @@ export function transcriptIntegrationTests(
       );
     }));
 
-  Deno.test("runtime segment packing and fixed-bound relationships are proven through PostgreSQL", () =>
+  test("runtime segment packing and fixed-bound relationships are proven through PostgreSQL", () =>
     runFixture(async (fixture) => {
       const own = await setup(fixture);
       // The public batch contract caps one encoded batch at 32 KiB.  This
@@ -723,7 +724,7 @@ export function transcriptIntegrationTests(
       assert(TRANSCRIPT_LIMITS.maxSegmentBytes > 32 * 1024);
     }));
 
-  Deno.test("sixteen runtime segments publish complete at the exact fixed boundary", () =>
+  test("sixteen runtime segments publish complete at the exact fixed boundary", () =>
     runFixture(async (fixture) => {
       const own = await setup(fixture);
       const thresholds = await segmentThresholds(fixture, own, 15_000);
@@ -744,7 +745,7 @@ export function transcriptIntegrationTests(
       assertEquals(status.exportDisposition, "published");
     }));
 
-  Deno.test("a seventeenth runtime segment is rejected as incomplete", () =>
+  test("a seventeenth runtime segment is rejected as incomplete", () =>
     runFixture(async (fixture) => {
       const own = await setup(fixture);
       const thresholds = await segmentThresholds(fixture, own, 15_000);
@@ -772,7 +773,7 @@ export function transcriptIntegrationTests(
       assertEquals(manifest.reason, "resource-limit-segments");
     }));
 
-  Deno.test("finalization limits are finite and source plans reject over-bound batch counts", () =>
+  test("finalization limits are finite and source plans reject over-bound batch counts", () =>
     runFixture(async (fixture) => {
       assertEquals(TRANSCRIPT_LIMITS.maxBatches, 4096);
       assertEquals(TRANSCRIPT_LIMITS.maxSegments, 16);
@@ -834,7 +835,7 @@ export function transcriptIntegrationTests(
       );
     }));
 
-  Deno.test("unpublished transcripts expire explicitly and never become complete", () =>
+  test("unpublished transcripts expire explicitly and never become complete", () =>
     runFixture(async (fixture) => {
       setOutputTranscriptPublicationFaultForTest("manifest");
       let own: Awaited<ReturnType<typeof closeWithGrant>>;
@@ -889,7 +890,7 @@ export function transcriptIntegrationTests(
       );
     }));
 
-  Deno.test("4097 committed batches publish an incomplete bounded plan without pretending coverage", () =>
+  test("4097 committed batches publish an incomplete bounded plan without pretending coverage", () =>
     runFixture(async (fixture) => {
       const own = await setup(fixture);
       await insertBatches(
@@ -933,7 +934,7 @@ export function transcriptIntegrationTests(
 }
 
 export function transcriptSecurityTests(): void {
-  Deno.test("finalization rejects foreign host, changed scope, payload and generic stale publication", () =>
+  test("finalization rejects foreign host, changed scope, payload and generic stale publication", () =>
     withWorkerFixture(async (fixture) => {
       const own = await closeWithGrant(fixture, "authorized");
       await fixture.pgDatabase.query(
@@ -991,7 +992,7 @@ export function transcriptSecurityTests(): void {
       assertEquals(artifacts.rows[0]?.count, 2);
     }));
 
-  Deno.test("stored transcript scope mutation is rejected before publication", () =>
+  test("stored transcript scope mutation is rejected before publication", () =>
     withWorkerFixture(async (fixture) => {
       const own = await closeRetryable(fixture, "stored scope");
       await fixture.pgDatabase.query(
@@ -1016,7 +1017,7 @@ export function transcriptSecurityTests(): void {
       assertEquals(versions.rows[0]?.count, 0);
     }));
 
-  Deno.test("stored transcript author mutation is rejected before publication", () =>
+  test("stored transcript author mutation is rejected before publication", () =>
     withWorkerFixture(async (fixture) => {
       const own = await closeRetryable(fixture, "stored author");
       const other = await registeredWorker(fixture, { name: "other-author" });
@@ -1042,7 +1043,7 @@ export function transcriptSecurityTests(): void {
       assertEquals(versions.rows[0]?.count, 0);
     }));
 
-  Deno.test("stored finalization identity mutation is rejected before publication", () =>
+  test("stored finalization identity mutation is rejected before publication", () =>
     withWorkerFixture(async (fixture) => {
       const own = await closeRetryable(fixture, "stored identity");
       await fixture.pgDatabase.query(
@@ -1078,7 +1079,7 @@ export function transcriptSecurityTests(): void {
 
 export function transcriptRecoveryTests(): void {
   for (const stage of ["segment", "manifest", "receipt"] as const) {
-    Deno.test(`publication ${stage} transaction fault is retryable and atomic`, () =>
+    test(`publication ${stage} transaction fault is retryable and atomic`, () =>
       withWorkerFixture(async (fixture) => {
         setOutputTranscriptPublicationFaultForTest(stage);
         let own: Awaited<ReturnType<typeof closeWithGrant>>;
@@ -1138,7 +1139,7 @@ export function transcriptRecoveryTests(): void {
       }));
   }
 
-  Deno.test("eight publication transaction faults become durably failed", () =>
+  test("eight publication transaction faults become durably failed", () =>
     withWorkerFixture(async (fixture) => {
       setOutputTranscriptPublicationFaultForTest("receipt");
       let own: Awaited<ReturnType<typeof closeWithGrant>>;
@@ -1201,7 +1202,7 @@ export function transcriptRecoveryTests(): void {
       );
     }));
 
-  Deno.test("dropped finalization response replays byte-identical JSON without duplicate versions", () =>
+  test("dropped finalization response replays byte-identical JSON without duplicate versions", () =>
     withWorkerFixture(async (fixture) => {
       const own = await closeRetryable(fixture, "dropped response");
       let droppedRaw = "";
@@ -1237,7 +1238,7 @@ export function transcriptRecoveryTests(): void {
       assertEquals(versions.rows[0]?.count, 2);
     }));
 
-  Deno.test("finalization retry, read, and app restart consume only stored transcript data", () =>
+  test("finalization retry, read, and app restart consume only stored transcript data", () =>
     withWorkerFixture(async (fixture) => {
       const events: string[] = [];
       setOutputTranscriptPathProbeForTest((event) => events.push(event));
@@ -1276,7 +1277,7 @@ export function transcriptRecoveryTests(): void {
       ]);
     }));
 
-  Deno.test("forced-close source scan fault preserves authoritative result and exit facts", () =>
+  test("forced-close source scan fault preserves authoritative result and exit facts", () =>
     withWorkerFixture(async (fixture) => {
       const own = await setup(fixture);
       const batchId = crypto.randomUUID();
@@ -1334,7 +1335,7 @@ export function transcriptRecoveryTests(): void {
       assertEquals(status.coveredHighwater, "0");
     }));
 
-  Deno.test("second intent PostgreSQL failure rolls back the savepoint and preserves lifecycle facts", () =>
+  test("second intent PostgreSQL failure rolls back the savepoint and preserves lifecycle facts", () =>
     withWorkerFixture(async (fixture) => {
       const own = await setup(fixture);
       const output = await batch(own.binding, "intent fault");
@@ -1458,7 +1459,7 @@ export function transcriptRecoveryTests(): void {
       });
     }));
 
-  Deno.test("provider usage, result and exit facts stay authoritative when transcript export fails and history expires", () =>
+  test("provider usage, result and exit facts stay authoritative when transcript export fails and history expires", () =>
     withWorkerFixture(async (fixture) => {
       const own = await setup(fixture);
       await own.client.postEvents(own.assignment.attemptId, {
@@ -1607,7 +1608,7 @@ export function transcriptRecoveryTests(): void {
       assertEquals(await usageRows(), storedUsage);
     }));
 
-  Deno.test("after-savepoint-release failure rolls back the result and exact live retry succeeds", () =>
+  test("after-savepoint-release failure rolls back the result and exact live retry succeeds", () =>
     withWorkerFixture(async (fixture) => {
       const own = await setup(fixture);
       const output = await batch(own.binding, "after release");
@@ -1711,7 +1712,7 @@ export function transcriptRecoveryTests(): void {
       });
     }));
 
-  Deno.test("a valid grant recovers after lease expiry with exact immutable readback", () =>
+  test("a valid grant recovers after lease expiry with exact immutable readback", () =>
     withWorkerFixture(async (fixture) => {
       const own = await closeRetryable(fixture, "post-lease recovery");
       await fixture.pgDatabase.query(
@@ -1740,7 +1741,7 @@ export function transcriptRecoveryTests(): void {
       assert(new TextDecoder().decode(bytes).includes("post-lease recovery"));
     }));
 
-  Deno.test("retry budget and grant expiry deny mutation at their exact runtime boundaries", () =>
+  test("retry budget and grant expiry deny mutation at their exact runtime boundaries", () =>
     withWorkerFixture(async (fixture) => {
       const own = await closeRetryable(fixture, "bounded retry");
       const body = {
@@ -1793,7 +1794,7 @@ export function transcriptRecoveryTests(): void {
       );
     }));
 
-  Deno.test("revoke receipt replays exactly and blocks later publication", () =>
+  test("revoke receipt replays exactly and blocks later publication", () =>
     withWorkerFixture(async (fixture) => {
       const own = await closeRetryable(fixture, "to revoke");
       const body = {
@@ -1900,7 +1901,7 @@ async function retainedIntentBytes(
 
 /** Regressions for independent review findings on #284 (review-1). */
 export function transcriptReviewRegressionTests(): void {
-  Deno.test("a replacement attempt's terminal result is never rolled back by a stale producer stream", () =>
+  test("a replacement attempt's terminal result is never rolled back by a stale producer stream", () =>
     withWorkerFixture(async (fixture) => {
       const own = await setup(fixture);
       await own.client.postEvents(own.assignment.attemptId, {
@@ -1945,7 +1946,7 @@ export function transcriptReviewRegressionTests(): void {
       );
     }));
 
-  Deno.test("an unverifiable output binding never rolls back the producer's terminal result", () =>
+  test("an unverifiable output binding never rolls back the producer's terminal result", () =>
     withWorkerFixture(async (fixture) => {
       const own = await setup(fixture);
       await own.client.postEvents(own.assignment.attemptId, {
@@ -1981,7 +1982,7 @@ export function transcriptReviewRegressionTests(): void {
       );
     }));
 
-  Deno.test("published transcripts retain no intent bytes, only ranges and digests", () =>
+  test("published transcripts retain no intent bytes, only ranges and digests", () =>
     withWorkerFixture(async (fixture) => {
       const own = await closeWithGrant(fixture, "published intent purge");
       assertEquals(own.grant.state, "published");
@@ -1992,7 +1993,7 @@ export function transcriptReviewRegressionTests(): void {
       await assertDigestAndBytes(fixture, status.segments[0]!);
     }));
 
-  Deno.test("unpublished transcript intent bytes expire with transient history", () =>
+  test("unpublished transcript intent bytes expire with transient history", () =>
     withWorkerFixture(async (fixture) => {
       setOutputTranscriptPublicationFaultForTest("manifest");
       let own: Awaited<ReturnType<typeof closeWithGrant>>;
@@ -2015,7 +2016,7 @@ export function transcriptReviewRegressionTests(): void {
       );
     }));
 
-  Deno.test("segment-bound coverage reports only the published contiguous prefix", () =>
+  test("segment-bound coverage reports only the published contiguous prefix", () =>
     withWorkerFixture(async (fixture) => {
       const own = await setup(fixture);
       const thresholds = await segmentThresholds(fixture, own, 15_000);
@@ -2047,7 +2048,7 @@ export function transcriptReviewRegressionTests(): void {
       assertEquals(manifest.coveredHighwater, last);
     }));
 
-  Deno.test("transcript status keeps immutable published references after a later artifact version", () =>
+  test("transcript status keeps immutable published references after a later artifact version", () =>
     withWorkerFixture(async (fixture) => {
       const own = await closeWithGrant(fixture, "immutable references");
       const published = await statusFor(fixture, own.binding.sessionId);
@@ -2115,7 +2116,7 @@ export function transcriptReviewRegressionTests(): void {
       assertEquals(after.exportDisposition, "published");
     }));
 
-  Deno.test("an unpublished grant past its deadline is reported failed, never retryable", () =>
+  test("an unpublished grant past its deadline is reported failed, never retryable", () =>
     withWorkerFixture(async (fixture) => {
       setOutputTranscriptPublicationFaultForTest("segment");
       let own: Awaited<ReturnType<typeof closeWithGrant>>;
@@ -2147,7 +2148,7 @@ export function transcriptReviewRegressionTests(): void {
       assertEquals(stream?.archive_failure, "archive_grant_expired");
     }));
 
-  Deno.test("streams left open by a terminated job close and gain a finite history clock", () =>
+  test("streams left open by a terminated job close and gain a finite history clock", () =>
     withWorkerFixture(async (fixture) => {
       const own = await setup(fixture);
       await own.client.postEvents(own.assignment.attemptId, {
@@ -2176,7 +2177,7 @@ export function transcriptReviewRegressionTests(): void {
       assert(stream?.history_expires_at);
     }));
 
-  Deno.test("legacy failed ungranted streams gain a finite history clock", () =>
+  test("legacy failed ungranted streams gain a finite history clock", () =>
     withWorkerFixture(async (fixture) => {
       const own = await setup(fixture);
       await own.client.postEvents(own.assignment.attemptId, {
@@ -2201,7 +2202,7 @@ export function transcriptReviewRegressionTests(): void {
 
 /** Regressions for independent review findings on #284 (review-2, review-3). */
 export function transcriptUpgradeRegressionTests(): void {
-  Deno.test("output stream identity and stored scope stay exactly main's across the upgrade", () =>
+  test("output stream identity and stored scope stay exactly main's across the upgrade", () =>
     withWorkerFixture(async (fixture) => {
       const own = await setup(fixture);
       const row = (await fixture.pgDatabase.query<
@@ -2246,7 +2247,7 @@ export function transcriptUpgradeRegressionTests(): void {
       assert(new TextDecoder().decode(bytes).includes("pre-upgrade stream"));
     }));
 
-  Deno.test("worker output open and close responses keep main's exact binding keys", () =>
+  test("worker output open and close responses keep main's exact binding keys", () =>
     withWorkerFixture(async (fixture) => {
       const own = await setup(fixture);
       const raw = async (path: string, body: unknown) => {

@@ -1,4 +1,9 @@
-import { assert, assertEquals, assertStringIncludes } from "@std/assert";
+import { test } from "node:test";
+import {
+  assert,
+  assertEquals,
+  assertStringIncludes,
+} from "../helpers/assert.ts";
 
 const REPOSITORY = new URL("../../", import.meta.url).pathname;
 const COMPOSE = await Deno.readTextFile(`${REPOSITORY}infra/compose.yaml`);
@@ -11,7 +16,7 @@ const WORKER_SERVICE = COMPOSE.slice(
     : undefined,
 );
 
-Deno.test("the worker service drops to uid 1000 and adds only the three setup capabilities", () => {
+test("the worker service drops to uid 1000 and adds only the three setup capabilities", () => {
   assertStringIncludes(WORKER_SERVICE, DROP_LINE);
   assertStringIncludes(WORKER_SERVICE, 'cap_drop: ["ALL"]');
   assertStringIncludes(
@@ -21,11 +26,10 @@ Deno.test("the worker service drops to uid 1000 and adds only the three setup ca
   assertStringIncludes(WORKER_SERVICE, "- no-new-privileges:true");
 });
 
-Deno.test({
-  name:
-    "the process that starts the worker is uid 1000 with no effective capabilities",
-  ignore: Deno.env.get("BAKERY_TEST_DOCKER") !== "1",
-  fn: async () => {
+test(
+  "the process that starts the worker is uid 1000 with no effective capabilities",
+  { skip: Deno.env.get("BAKERY_TEST_DOCKER") !== "1" },
+  async () => {
     const tag = "bakery-worker-privileges-test:local";
     const build = await new Deno.Command("docker", {
       args: ["build", "-q", "-f", "apps/worker/Dockerfile", "-t", tag, "."],
@@ -69,4 +73,4 @@ Deno.test({
       await new Deno.Command("docker", { args: ["rmi", "-f", tag] }).output();
     }
   },
-});
+);

@@ -1,4 +1,5 @@
-import { assert, assertEquals, assertFalse, assertMatch } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals, assertFalse, assertMatch } from "../assert.ts";
 import { createApiRouter } from "../../../packages/contracts/src/http.ts";
 import { StandardError } from "../../../packages/contracts/src/http.ts";
 import { createIntegrationsActionRegistry } from "../../../apps/server/src/modules/integrations/actions.ts";
@@ -110,7 +111,7 @@ function watchedBody() {
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
-Deno.test("issue 71 receiver security: a missing or malformed signature header is refused before the database is touched", async () => {
+test("issue 71 receiver security: a missing or malformed signature header is refused before the database is touched", async () => {
   await withFixture(async (f) => {
     const r = await enabledReceiver(f);
     const { database, state } = instrumentedDatabase(f.runtimePgDatabase!);
@@ -142,7 +143,7 @@ Deno.test("issue 71 receiver security: a missing or malformed signature header i
   });
 });
 
-Deno.test("issue 71 receiver security: a wrong secret or a changed byte is refused and writes nothing", async () => {
+test("issue 71 receiver security: a wrong secret or a changed byte is refused and writes nothing", async () => {
   await withFixture(async (f) => {
     const r = await enabledReceiver(f);
     const { database, state } = instrumentedDatabase(f.runtimePgDatabase!);
@@ -174,7 +175,7 @@ Deno.test("issue 71 receiver security: a wrong secret or a changed byte is refus
   });
 });
 
-Deno.test("issue 71 receiver security: every authentication failure gives the caller the same answer", async () => {
+test("issue 71 receiver security: every authentication failure gives the caller the same answer", async () => {
   await withFixture(async (f) => {
     const r = await enabledReceiver(f);
     const body = JSON.stringify(issuesPayload(r));
@@ -210,7 +211,7 @@ Deno.test("issue 71 receiver security: every authentication failure gives the ca
   });
 });
 
-Deno.test("issue 71 receiver security: with no secrets key mounted, every delivery is refused as unauthenticated", async () => {
+test("issue 71 receiver security: with no secrets key mounted, every delivery is refused as unauthenticated", async () => {
   await withFixture(async (f) => {
     const r = await enabledReceiver(f);
     const app = receiverApp(f, { secretsKey: null });
@@ -223,7 +224,7 @@ Deno.test("issue 71 receiver security: with no secrets key mounted, every delive
   });
 });
 
-Deno.test("issue 71 receiver security: an unsupported content type is refused before the body or the secret is read", async () => {
+test("issue 71 receiver security: an unsupported content type is refused before the body or the secret is read", async () => {
   await withFixture(async (f) => {
     const r = await enabledReceiver(f);
     const { database, state } = instrumentedDatabase(f.runtimePgDatabase!);
@@ -255,7 +256,7 @@ Deno.test("issue 71 receiver security: an unsupported content type is refused be
   });
 });
 
-Deno.test("issue 71 receiver security: an unsupported content type is refused before one byte of the body is read", async () => {
+test("issue 71 receiver security: an unsupported content type is refused before one byte of the body is read", async () => {
   await withFixture(async (f) => {
     await enabledReceiver(f);
     const { database, state } = instrumentedDatabase(f.runtimePgDatabase!);
@@ -290,7 +291,7 @@ Deno.test("issue 71 receiver security: an unsupported content type is refused be
   });
 });
 
-Deno.test("issue 71 receiver security: an oversize body is refused with 413, logged safely and stored nowhere", async () => {
+test("issue 71 receiver security: an oversize body is refused with 413, logged safely and stored nowhere", async () => {
   await withFixture(async (f) => {
     await enabledReceiver(f);
     const { database, state } = instrumentedDatabase(f.runtimePgDatabase!);
@@ -352,7 +353,7 @@ Deno.test("issue 71 receiver security: an oversize body is refused with 413, log
   });
 });
 
-Deno.test("issue 71 receiver security: a body of exactly the limit is read and judged by its signature", async () => {
+test("issue 71 receiver security: a body of exactly the limit is read and judged by its signature", async () => {
   await withFixture(async (f) => {
     const r = await enabledReceiver(f);
     const exact = "x".repeat(INTAKE_MAX_BODY_BYTES);
@@ -369,7 +370,7 @@ Deno.test("issue 71 receiver security: a body of exactly the limit is read and j
   });
 });
 
-Deno.test("issue 71 receiver security: a body that trickles in is cut off at the deadline before authentication", async () => {
+test("issue 71 receiver security: a body that trickles in is cut off at the deadline before authentication", async () => {
   await withFixture(async (f) => {
     await enabledReceiver(f);
     const { database, state } = instrumentedDatabase(f.runtimePgDatabase!);
@@ -401,7 +402,7 @@ Deno.test("issue 71 receiver security: a body that trickles in is cut off at the
   });
 });
 
-Deno.test("issue 71 receiver security: a signed body that is not a valid event is a 400 and stores nothing", async () => {
+test("issue 71 receiver security: a signed body that is not a valid event is a 400 and stores nothing", async () => {
   await withFixture(async (f) => {
     const r = await enabledReceiver(f);
     const before = await rowCounts(f);
@@ -481,7 +482,7 @@ Deno.test("issue 71 receiver security: a signed body that is not a valid event i
   });
 });
 
-Deno.test("issue 71 receiver security: missing or malformed delivery id and event name headers are 400 after a valid signature", async () => {
+test("issue 71 receiver security: missing or malformed delivery id and event name headers are 400 after a valid signature", async () => {
   await withFixture(async (f) => {
     const r = await enabledReceiver(f);
     const body = JSON.stringify(issuesPayload(r));
@@ -526,7 +527,7 @@ Deno.test("issue 71 receiver security: missing or malformed delivery id and even
   });
 });
 
-Deno.test("issue 71 receiver security: the signature is judged before the delivery id and event name, so a forged request learns nothing about them", async () => {
+test("issue 71 receiver security: the signature is judged before the delivery id and event name, so a forged request learns nothing about them", async () => {
   await withFixture(async (f) => {
     const r = await enabledReceiver(f);
     const body = JSON.stringify(issuesPayload(r));
@@ -593,7 +594,7 @@ Deno.test("issue 71 receiver security: the signature is judged before the delive
   });
 });
 
-Deno.test("issue 71 receiver security: an event outside the supported list is acknowledged and stored ignored", async () => {
+test("issue 71 receiver security: an event outside the supported list is acknowledged and stored ignored", async () => {
   await withFixture(async (f) => {
     const r = await enabledReceiver(f);
     const acknowledged = await receipt(r, {
@@ -610,7 +611,7 @@ Deno.test("issue 71 receiver security: an event outside the supported list is ac
   });
 });
 
-Deno.test("issue 71 receiver security: unknown, suspended and revoked installations get indistinguishable acknowledgements", async () => {
+test("issue 71 receiver security: unknown, suspended and revoked installations get indistinguishable acknowledgements", async () => {
   await withFixture(async (f) => {
     const r = await enabledReceiver(f);
     const shapes: Record<string, unknown>[] = [];
@@ -644,7 +645,7 @@ Deno.test("issue 71 receiver security: unknown, suspended and revoked installati
   });
 });
 
-Deno.test("issue 71 receiver security: logs and errors never contain the secret, a signature, the body or an identifier from it", async () => {
+test("issue 71 receiver security: logs and errors never contain the secret, a signature, the body or an identifier from it", async () => {
   await withFixture(async (f) => {
     const r = await enabledReceiver(f);
     const { database, state } = instrumentedDatabase(f.runtimePgDatabase!);
@@ -712,7 +713,7 @@ Deno.test("issue 71 receiver security: logs and errors never contain the secret,
   });
 });
 
-Deno.test("issue 71 receiver security: the registered action refuses any call that did not come through the verified route", async () => {
+test("issue 71 receiver security: the registered action refuses any call that did not come through the verified route", async () => {
   await withFixture(async (f) => {
     const r = await enabledReceiver(f);
     const registry = createIntegrationsActionRegistry(f.runtimePgDatabase!, {
@@ -771,7 +772,7 @@ Deno.test("issue 71 receiver security: the registered action refuses any call th
   });
 });
 
-Deno.test("issue 71 receiver security: a valid signature never lets the payload pick the organization", async () => {
+test("issue 71 receiver security: a valid signature never lets the payload pick the organization", async () => {
   await withFixture(async (f) => {
     const r = await enabledReceiver(f);
     // The payload names organization and connection ids of the first tenant;
@@ -799,7 +800,7 @@ Deno.test("issue 71 receiver security: a valid signature never lets the payload 
   });
 });
 
-Deno.test("issue 71 receiver security: a caller-supplied request id is echoed only in an id shape", async () => {
+test("issue 71 receiver security: a caller-supplied request id is echoed only in an id shape", async () => {
   await withFixture(async (f) => {
     const r = await enabledReceiver(f);
     const app = receiverApp(f);

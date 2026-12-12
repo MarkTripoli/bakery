@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import {
   createDispatchLaunch,
   dispatchEnvironment,
@@ -22,7 +23,7 @@ type ComposeService = {
   depends_on?: Record<string, unknown>;
 };
 
-Deno.test("dispatcher child environment excludes unrelated credentials", () => {
+test("dispatcher child environment excludes unrelated credentials", () => {
   const inherited = {
     PATH: "/usr/bin",
     INNGEST_EVENT_KEY: "required-event-key",
@@ -50,7 +51,7 @@ Deno.test("dispatcher child environment excludes unrelated credentials", () => {
   assertEquals(launch.env, environment);
 });
 
-Deno.test("dispatcher child keeps the private Inngest suffix without leaking secrets or DENO_DIR", () => {
+test("dispatcher child keeps the private Inngest suffix without leaking secrets or DENO_DIR", () => {
   const inherited = {
     PATH: "/usr/bin",
     DENO_DIR: "/deno-dir",
@@ -120,7 +121,7 @@ const readCompose = async (
   return JSON.parse(new TextDecoder().decode(result.stdout));
 };
 
-Deno.test("compose preserves optional server configuration intent", async () => {
+test("compose preserves optional server configuration intent", async () => {
   const optionalNames = [
     "BAKERY_SECRETS_KEY_FILE",
     "BAKERY_SECRETS_KEY_ID",
@@ -167,7 +168,7 @@ Deno.test("compose preserves optional server configuration intent", async () => 
   );
 });
 
-Deno.test("local stack pins services and isolates worker credentials", async () => {
+test("local stack pins services and isolates worker credentials", async () => {
   const document = await readCompose();
   const services = document.services as Record<string, ComposeService>;
   for (
@@ -361,7 +362,7 @@ Deno.test("local stack pins services and isolates worker credentials", async () 
   assert(!serverCommand.includes("deno"));
 });
 
-Deno.test("the dev container server builds its own image, not a stage of the server image", async () => {
+test("the dev container server builds its own image, not a stage of the server image", async () => {
   const config = await readCompose({}, [
     ".devcontainer/docker-compose.override.yml",
   ]) as { services: { server: { build: Record<string, string> } } };

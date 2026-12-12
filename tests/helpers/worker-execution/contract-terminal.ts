@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../assert.ts";
 import {
   contractSchemas,
   workerActionOutputSchema,
@@ -12,7 +13,7 @@ import {
 } from "../worker-execution.ts";
 import { withWorkerFixture } from "./scenarios.ts";
 import { seedLegacyLeasedModelAttempt } from "./legacy-attempt.ts";
-Deno.test("legacy already-leased terminal run-step guard rolls back result and successful results journal durable wakeups", () =>
+test("legacy already-leased terminal run-step guard rolls back result and successful results journal durable wakeups", () =>
   withWorkerFixture(async (fixture) => {
     const worker = await registeredWorker(fixture, {
       name: "issue39-contract-terminal-guard",
@@ -139,7 +140,7 @@ Deno.test("legacy already-leased terminal run-step guard rolls back result and s
     );
   }));
 
-Deno.test("mcp.discover requires connection identity and a result digest", () => {
+test("mcp.discover requires connection identity and a result digest", () => {
   const assignment = contractSchemas.JobAssignment.safeParse({
     jobId: crypto.randomUUID(),
     attemptId: crypto.randomUUID(),

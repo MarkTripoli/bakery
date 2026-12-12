@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../assert.ts";
 import { contractSchemas } from "../../../packages/contracts/src/contracts.ts";
 import {
   problemCode,
@@ -10,7 +11,7 @@ import {
 import { withWorkerFixture } from "./scenarios.ts";
 import { eventBody } from "./scenarios.ts";
 import { seedLegacyLeasedModelAttempt } from "./legacy-attempt.ts";
-Deno.test("legacy already-leased result ingestion accepts immutable evidence scoped to the assigned run step", () =>
+test("legacy already-leased result ingestion accepts immutable evidence scoped to the assigned run step", () =>
   withWorkerFixture(async (fixture) => {
     const worker = await registeredWorker(fixture, {
       name: "issue39-contract-result",
@@ -97,7 +98,7 @@ Deno.test("legacy already-leased result ingestion accepts immutable evidence sco
     );
   }));
 
-Deno.test("legacy already-leased worker event and result routes bind UUID idempotency keys to mutation identity", () =>
+test("legacy already-leased worker event and result routes bind UUID idempotency keys to mutation identity", () =>
   withWorkerFixture(async (fixture) => {
     const worker = await registeredWorker(fixture, {
       name: "issue39-contract-mutation-identity",

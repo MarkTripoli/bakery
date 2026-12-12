@@ -1,3 +1,4 @@
+import { test } from "node:test";
 import { spawnSync } from "node:child_process";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -45,8 +46,7 @@ const assert: typeof issue39.assert = issue39.assert;
 type EventSpool = issue39.EventSpoolInstance;
 type SpoolError = issue39.SpoolErrorInstance;
 
-// Cases are imported from the issue entrypoint.
-Deno.test("terminal result usage survives the durable spool and the terminal request", async () => {
+test("terminal result usage survives the durable spool and the terminal request", async () => {
   const directory = await Deno.makeTempDir({ prefix: "issue52-usage-spool-" });
   try {
     const usage = {
@@ -102,7 +102,7 @@ Deno.test("terminal result usage survives the durable spool and the terminal req
   }
 });
 
-Deno.test("a committed event replays its original ack after expiry without a second mutation", async () => {
+test("a committed event replays its original ack after expiry without a second mutation", async () => {
   const fixture = await openWorkerFixture();
   try {
     const worker = await registeredWorker(fixture, {
@@ -173,7 +173,7 @@ Deno.test("a committed event replays its original ack after expiry without a sec
     await closeWorkerFixture(fixture);
   }
 });
-Deno.test("a committed result replays its original ack after expiry without a second mutation", async () => {
+test("a committed result replays its original ack after expiry without a second mutation", async () => {
   const fixture = await openWorkerFixture();
   try {
     const worker = await registeredWorker(fixture, {
@@ -250,7 +250,7 @@ Deno.test("a committed result replays its original ack after expiry without a se
     await closeWorkerFixture(fixture);
   }
 });
-Deno.test("bodyless result acknowledgements are rejected", async () => {
+test("bodyless result acknowledgements are rejected", async () => {
   const assignment = localAssignment();
   const client = new WorkerApiClient({
     baseUrl: "http://127.0.0.1:8788",
@@ -285,7 +285,7 @@ Deno.test("bodyless result acknowledgements are rejected", async () => {
     "WORKER_RESPONSE_STATUS_INVALID",
   );
 });
-Deno.test(
+test(
   "supervisor retains and replays spool after every invalid ACK response",
   async () => {
     const cases = [
@@ -456,281 +456,274 @@ Deno.test(
     }
   },
 );
-Deno.test({
-  name:
-    "persisted worker spool preserves identity, order, digests, contiguous ack, and bounded failure",
-  fn: async () => {
-    const directory = await Deno.makeTempDir({ prefix: "issue39-spool-" });
-    const attemptId = crypto.randomUUID();
-    const enqueue = (
-      spool: EventSpool,
-      localSeq: string,
-      payload: { message: string; percent: number },
-    ) =>
-      spool.enqueueEvent({
-        attemptId,
-        leaseToken: "lease-token",
-        fence: "1",
-        localSeq,
-        eventId: crypto.randomUUID(),
-        eventType: "job.progress",
-        payload,
+test("persisted worker spool preserves identity, order, digests, contiguous ack, and bounded failure", async () => {
+  const directory = await Deno.makeTempDir({ prefix: "issue39-spool-" });
+  const attemptId = crypto.randomUUID();
+  const enqueue = (
+    spool: EventSpool,
+    localSeq: string,
+    payload: { message: string; percent: number },
+  ) =>
+    spool.enqueueEvent({
+      attemptId,
+      leaseToken: "lease-token",
+      fence: "1",
+      localSeq,
+      eventId: crypto.randomUUID(),
+      eventType: "job.progress",
+      payload,
+    });
+  try {
+    const first = await EventSpool.open({
+      path: `${directory}/spool.json`,
+      maxRecords: 4,
+      maxBytes: 20_000,
+    });
+    for (const localSeq of ["1", "2", "3"]) {
+      await enqueue(first, localSeq, {
+        message: `event-${localSeq}`,
+        percent: Number(localSeq),
       });
-    try {
-      const first = await EventSpool.open({
-        path: `${directory}/spool.json`,
-        maxRecords: 4,
-        maxBytes: 20_000,
-      });
-      for (const localSeq of ["1", "2", "3"]) {
-        await enqueue(first, localSeq, {
-          message: `event-${localSeq}`,
-          percent: Number(localSeq),
-        });
-      }
-      const beforeReopen = (await first.records()).map((
-        { eventId, localSeq, digest },
-      ) => ({
+    }
+    const beforeReopen = (await first.records()).map((
+      { eventId, localSeq, digest },
+    ) => ({
+      eventId,
+      localSeq,
+      digest,
+    }));
+
+    const reopened = await EventSpool.open({
+      path: `${directory}/spool.json`,
+      maxRecords: 4,
+      maxBytes: 20_000,
+    });
+    assertEquals(
+      (await reopened.records()).map(({ eventId, localSeq, digest }) => ({
         eventId,
         localSeq,
         digest,
-      }));
+      })),
+      beforeReopen,
+    );
+    await reopened.acknowledge(attemptId, "1");
+    assertEquals((await reopened.records()).map(({ localSeq }) => localSeq), [
+      "2",
+      "3",
+    ]);
 
-      const reopened = await EventSpool.open({
-        path: `${directory}/spool.json`,
-        maxRecords: 4,
-        maxBytes: 20_000,
-      });
-      assertEquals(
-        (await reopened.records()).map(({ eventId, localSeq, digest }) => ({
-          eventId,
-          localSeq,
-          digest,
-        })),
-        beforeReopen,
-      );
-      await reopened.acknowledge(attemptId, "1");
-      assertEquals((await reopened.records()).map(({ localSeq }) => localSeq), [
-        "2",
-        "3",
-      ]);
-
-      const reopenedAfterAck = await EventSpool.open({
-        path: `${directory}/spool.json`,
-        maxRecords: 4,
-        maxBytes: 20_000,
-      });
-      await reopenedAfterAck.acknowledge(attemptId, "3");
-      assertEquals(await reopenedAfterAck.records(), []);
-      const compacted = await EventSpool.open({
-        path: `${directory}/spool.json`,
-        maxRecords: 4,
-        maxBytes: 20_000,
-      });
-      assertEquals(compacted.nextLocalSeq(attemptId), "4");
-      await enqueue(compacted, "4", {
-        message: "recordless-metadata-recovered",
-        percent: 100,
-      });
-
-      const bounded = await EventSpool.open({
-        path: `${directory}/count/spool.json`,
-        maxRecords: 2,
-        maxBytes: 20_000,
-      });
-      await enqueue(bounded, "1", { message: "count-1", percent: 1 });
-      await enqueue(bounded, "2", { message: "count-2", percent: 2 });
-      let countError: unknown;
-      try {
-        await enqueue(bounded, "3", { message: "count-3", percent: 3 });
-      } catch (error) {
-        countError = error;
-      }
-      assertEquals(countError instanceof SpoolError, true);
-      assertEquals((countError as SpoolError).code, "SPOOL_CAPACITY_EXCEEDED");
-      assertEquals((await bounded.records()).length, 2);
-      const boundedReopen = await EventSpool.open({
-        path: `${directory}/count/spool.json`,
-        maxRecords: 2,
-        maxBytes: 20_000,
-      });
-      assertEquals((await boundedReopen.records()).length, 2);
-      await assertRejects(
-        () =>
-          EventSpool.open({
-            path: `${directory}/count/spool.json`,
-            maxRecords: 1,
-            maxBytes: 20_000,
-          }),
-        SpoolError,
-        "SPOOL_CAPACITY_EXCEEDED",
-      );
-
-      const bytesBounded = await EventSpool.open({
-        path: `${directory}/bytes/spool.json`,
-        maxRecords: 10,
-        maxBytes: 1_000,
-      });
-      let bytesError: unknown;
-      try {
-        await enqueue(bytesBounded, "1", {
-          message: "x".repeat(4_000),
-          percent: 1,
-        });
-      } catch (error) {
-        bytesError = error;
-      }
-      assertEquals(bytesError instanceof SpoolError, true);
-      assertEquals((bytesError as SpoolError).code, "SPOOL_CAPACITY_EXCEEDED");
-      assertEquals(await bytesBounded.records(), []);
-      const terminalAttemptId = crypto.randomUUID();
-      const terminalBase = {
-        headSha: "",
-        baseSha: "base",
-        sessionId: terminalAttemptId,
-        artifacts: [],
-      };
-      const terminalEnvelope = {
-        status: "completed",
-        result: terminalBase,
-      };
-      const terminalResult = {
-        ...terminalBase,
-        headSha: "h".repeat(
-          WORKER_RESULT_MAX_BYTES -
-            new TextEncoder().encode(JSON.stringify(terminalEnvelope))
-              .byteLength +
-            terminalBase.headSha.length,
-        ),
-      };
-      const terminalPayload = {
-        status: "completed" as const,
-        result: terminalResult,
-      };
-      workerActionOutputSchema("harness.implement").parse(terminalResult);
-      assertEquals(
-        new TextEncoder().encode(JSON.stringify(terminalPayload)).byteLength,
-        WORKER_RESULT_MAX_BYTES,
-      );
-      const terminalSpoolPath = `${directory}/terminal/spool.json`;
-      const terminalSpool = await EventSpool.open({
-        path: terminalSpoolPath,
-        maxRecords: 1,
-        maxBytes: WORKER_SPOOL_MIN_BYTES,
-      });
-      await terminalSpool.enqueueResult({
-        attemptId: terminalAttemptId,
-        leaseToken: "lease-token",
-        fence: "1",
-        localSeq: "1",
-        eventId: crypto.randomUUID(),
-        ...terminalPayload,
-      });
-      const terminalReopen = await EventSpool.open({
-        path: terminalSpoolPath,
-        maxRecords: 1,
-        maxBytes: WORKER_SPOOL_MIN_BYTES,
-      });
-      assertEquals(terminalReopen.records()[0]?.payload, terminalPayload);
-    } finally {
-      await Deno.remove(directory, { recursive: true }).catch(() => undefined);
-    }
-  },
-});
-Deno.test({
-  name: "worker spool and registration mutations reopen without lost updates",
-  fn: async () => {
-    const directory = await Deno.makeTempDir({
-      prefix: "issue39-concurrency-",
+    const reopenedAfterAck = await EventSpool.open({
+      path: `${directory}/spool.json`,
+      maxRecords: 4,
+      maxBytes: 20_000,
     });
-    try {
-      const spool = await EventSpool.open({
-        path: `${directory}/spool.json`,
-        maxRecords: 100,
-        maxBytes: 200_000,
-      });
-      const attemptId = crypto.randomUUID();
-      await Promise.all(
-        Array.from({ length: 20 }, (_, index) =>
-          spool.enqueueEvent({
-            attemptId,
-            leaseToken: "lease-token",
-            fence: "1",
-            localSeq: String(index + 1),
-            eventId: crypto.randomUUID(),
-            eventType: "job.progress",
-            payload: { message: `event-${index}`, percent: index },
-          })),
-      );
-      await Promise.all(
-        Array.from(
-          { length: 20 },
-          (_, index) => spool.acknowledge(attemptId, String(index + 1)),
-        ),
-      );
-      const reopenedSpool = await EventSpool.open({
-        path: `${directory}/spool.json`,
-        maxRecords: 100,
-        maxBytes: 200_000,
-      });
-      assertEquals(await reopenedSpool.records(), []);
-      assertEquals(reopenedSpool.journalState(attemptId), {
-        nextLocalSeq: "21",
-        ackedLocalSeq: "20",
-      });
+    await reopenedAfterAck.acknowledge(attemptId, "3");
+    assertEquals(await reopenedAfterAck.records(), []);
+    const compacted = await EventSpool.open({
+      path: `${directory}/spool.json`,
+      maxRecords: 4,
+      maxBytes: 20_000,
+    });
+    assertEquals(compacted.nextLocalSeq(attemptId), "4");
+    await enqueue(compacted, "4", {
+      message: "recordless-metadata-recovered",
+      percent: 100,
+    });
 
-      const store = new RegistrationStore(`${directory}/registration.json`);
-      const registered = await store.saveRegistered("credential", {
-        workerHostId: crypto.randomUUID(),
-        principalId: crypto.randomUUID(),
-        status: "registered",
-        registrationGeneration: 1,
-        workerSessionId: crypto.randomUUID(),
-        workerSessionGeneration: "1",
-      });
-      const assignments = Array.from({ length: 4 }, () => localAssignment());
-      await Promise.all(
-        assignments.map((assignment) =>
-          store.saveActiveAssignment({
-            assignment,
-            nextLocalSeq: "1",
-            ackedLocalSeq: "0",
-            renewalKey: crypto.randomUUID(),
-          })
-        ),
-      );
-      await Promise.all([
-        store.savePendingClaimKey(crypto.randomUUID()),
-        ...Array.from(
-          { length: 20 },
-          (_, index) =>
-            store.saveCommandOutcome(
-              crypto.randomUUID(),
-              index % 2 ? "rejected" : "acknowledged",
-            ),
-        ),
-        ...assignments.map((assignment) =>
-          store.savePendingRenewalKey(assignment.attemptId, crypto.randomUUID())
-        ),
-      ]);
-      const reopenedStore = new RegistrationStore(
-        `${directory}/registration.json`,
-      );
-      const persisted = await reopenedStore.load();
-      assertEquals(persisted?.pendingClaimKey !== undefined, true);
-      assertEquals(Object.keys(persisted?.commandOutcomes ?? {}).length, 20);
-      assertEquals(Object.keys(persisted?.activeAssignments ?? {}).length, 4);
-      assertEquals(Object.keys(persisted?.pendingRenewalKeys ?? {}).length, 4);
-      assertEquals(
-        persisted?.workerCredential,
-        registered.workerCredential,
-      );
-    } finally {
-      await Deno.remove(directory, { recursive: true }).catch(() => undefined);
+    const bounded = await EventSpool.open({
+      path: `${directory}/count/spool.json`,
+      maxRecords: 2,
+      maxBytes: 20_000,
+    });
+    await enqueue(bounded, "1", { message: "count-1", percent: 1 });
+    await enqueue(bounded, "2", { message: "count-2", percent: 2 });
+    let countError: unknown;
+    try {
+      await enqueue(bounded, "3", { message: "count-3", percent: 3 });
+    } catch (error) {
+      countError = error;
     }
-  },
+    assertEquals(countError instanceof SpoolError, true);
+    assertEquals((countError as SpoolError).code, "SPOOL_CAPACITY_EXCEEDED");
+    assertEquals((await bounded.records()).length, 2);
+    const boundedReopen = await EventSpool.open({
+      path: `${directory}/count/spool.json`,
+      maxRecords: 2,
+      maxBytes: 20_000,
+    });
+    assertEquals((await boundedReopen.records()).length, 2);
+    await assertRejects(
+      () =>
+        EventSpool.open({
+          path: `${directory}/count/spool.json`,
+          maxRecords: 1,
+          maxBytes: 20_000,
+        }),
+      SpoolError,
+      "SPOOL_CAPACITY_EXCEEDED",
+    );
+
+    const bytesBounded = await EventSpool.open({
+      path: `${directory}/bytes/spool.json`,
+      maxRecords: 10,
+      maxBytes: 1_000,
+    });
+    let bytesError: unknown;
+    try {
+      await enqueue(bytesBounded, "1", {
+        message: "x".repeat(4_000),
+        percent: 1,
+      });
+    } catch (error) {
+      bytesError = error;
+    }
+    assertEquals(bytesError instanceof SpoolError, true);
+    assertEquals((bytesError as SpoolError).code, "SPOOL_CAPACITY_EXCEEDED");
+    assertEquals(await bytesBounded.records(), []);
+    const terminalAttemptId = crypto.randomUUID();
+    const terminalBase = {
+      headSha: "",
+      baseSha: "base",
+      sessionId: terminalAttemptId,
+      artifacts: [],
+    };
+    const terminalEnvelope = {
+      status: "completed",
+      result: terminalBase,
+    };
+    const terminalResult = {
+      ...terminalBase,
+      headSha: "h".repeat(
+        WORKER_RESULT_MAX_BYTES -
+          new TextEncoder().encode(JSON.stringify(terminalEnvelope))
+            .byteLength +
+          terminalBase.headSha.length,
+      ),
+    };
+    const terminalPayload = {
+      status: "completed" as const,
+      result: terminalResult,
+    };
+    workerActionOutputSchema("harness.implement").parse(terminalResult);
+    assertEquals(
+      new TextEncoder().encode(JSON.stringify(terminalPayload)).byteLength,
+      WORKER_RESULT_MAX_BYTES,
+    );
+    const terminalSpoolPath = `${directory}/terminal/spool.json`;
+    const terminalSpool = await EventSpool.open({
+      path: terminalSpoolPath,
+      maxRecords: 1,
+      maxBytes: WORKER_SPOOL_MIN_BYTES,
+    });
+    await terminalSpool.enqueueResult({
+      attemptId: terminalAttemptId,
+      leaseToken: "lease-token",
+      fence: "1",
+      localSeq: "1",
+      eventId: crypto.randomUUID(),
+      ...terminalPayload,
+    });
+    const terminalReopen = await EventSpool.open({
+      path: terminalSpoolPath,
+      maxRecords: 1,
+      maxBytes: WORKER_SPOOL_MIN_BYTES,
+    });
+    assertEquals(terminalReopen.records()[0]?.payload, terminalPayload);
+  } finally {
+    await Deno.remove(directory, { recursive: true }).catch(() => undefined);
+  }
 });
-Deno.test("registration renewal pruning follows persisted active assignments", async () => {
+test("worker spool and registration mutations reopen without lost updates", async () => {
+  const directory = await Deno.makeTempDir({
+    prefix: "issue39-concurrency-",
+  });
+  try {
+    const spool = await EventSpool.open({
+      path: `${directory}/spool.json`,
+      maxRecords: 100,
+      maxBytes: 200_000,
+    });
+    const attemptId = crypto.randomUUID();
+    await Promise.all(
+      Array.from({ length: 20 }, (_, index) =>
+        spool.enqueueEvent({
+          attemptId,
+          leaseToken: "lease-token",
+          fence: "1",
+          localSeq: String(index + 1),
+          eventId: crypto.randomUUID(),
+          eventType: "job.progress",
+          payload: { message: `event-${index}`, percent: index },
+        })),
+    );
+    await Promise.all(
+      Array.from(
+        { length: 20 },
+        (_, index) => spool.acknowledge(attemptId, String(index + 1)),
+      ),
+    );
+    const reopenedSpool = await EventSpool.open({
+      path: `${directory}/spool.json`,
+      maxRecords: 100,
+      maxBytes: 200_000,
+    });
+    assertEquals(await reopenedSpool.records(), []);
+    assertEquals(reopenedSpool.journalState(attemptId), {
+      nextLocalSeq: "21",
+      ackedLocalSeq: "20",
+    });
+
+    const store = new RegistrationStore(`${directory}/registration.json`);
+    const registered = await store.saveRegistered("credential", {
+      workerHostId: crypto.randomUUID(),
+      principalId: crypto.randomUUID(),
+      status: "registered",
+      registrationGeneration: 1,
+      workerSessionId: crypto.randomUUID(),
+      workerSessionGeneration: "1",
+    });
+    const assignments = Array.from({ length: 4 }, () => localAssignment());
+    await Promise.all(
+      assignments.map((assignment) =>
+        store.saveActiveAssignment({
+          assignment,
+          nextLocalSeq: "1",
+          ackedLocalSeq: "0",
+          renewalKey: crypto.randomUUID(),
+        })
+      ),
+    );
+    await Promise.all([
+      store.savePendingClaimKey(crypto.randomUUID()),
+      ...Array.from(
+        { length: 20 },
+        (_, index) =>
+          store.saveCommandOutcome(
+            crypto.randomUUID(),
+            index % 2 ? "rejected" : "acknowledged",
+          ),
+      ),
+      ...assignments.map((assignment) =>
+        store.savePendingRenewalKey(assignment.attemptId, crypto.randomUUID())
+      ),
+    ]);
+    const reopenedStore = new RegistrationStore(
+      `${directory}/registration.json`,
+    );
+    const persisted = await reopenedStore.load();
+    assertEquals(persisted?.pendingClaimKey !== undefined, true);
+    assertEquals(Object.keys(persisted?.commandOutcomes ?? {}).length, 20);
+    assertEquals(Object.keys(persisted?.activeAssignments ?? {}).length, 4);
+    assertEquals(Object.keys(persisted?.pendingRenewalKeys ?? {}).length, 4);
+    assertEquals(
+      persisted?.workerCredential,
+      registered.workerCredential,
+    );
+  } finally {
+    await Deno.remove(directory, { recursive: true }).catch(() => undefined);
+  }
+});
+test("registration renewal pruning follows persisted active assignments", async () => {
   const directory = await Deno.makeTempDir({
     prefix: "issue39-renewal-prune-",
   });
@@ -780,93 +773,90 @@ Deno.test("registration renewal pruning follows persisted active assignments", a
     await Deno.remove(directory, { recursive: true }).catch(() => undefined);
   }
 });
-Deno.test({
-  name: "worker enrollment credentials use protected file input only",
-  fn: async () => {
-    const directory = await Deno.makeTempDir({ prefix: "issue39-config-" });
-    const tokenPath = `${directory}/enrollment-token`;
-    const base = {
-      BAKERY_ENV: "test",
-      BAKERY_SERVER_URL: "http://127.0.0.1:8788",
-      BAKERY_WORKER_CAPABILITIES: "git",
-      HOME: directory,
-    };
-    try {
-      await Deno.writeTextFile(tokenPath, "enrollment-secret\n");
-      await Deno.chmod(tokenPath, 0o600);
-      const configured = readWorkerConfig({
-        ...base,
-        BAKERY_WORKER_ENROLLMENT_TOKEN_FILE: tokenPath,
-      });
-      assertEquals(configured.enrollmentToken, undefined);
-      assertEquals(configured.enrollmentTokenPath, tokenPath);
-      assertEquals(
-        readWorkerEnrollmentToken({ path: tokenPath }),
-        "enrollment-secret",
-      );
-      const composeConfig = readWorkerConfig({
-        ...base,
-        BAKERY_ENV: "development",
-        BAKERY_SERVER_URL: "http://server:8000",
-        BAKERY_WORKER_STATE_DIR: `${directory}/worker-state`,
-      });
-      assertEquals(composeConfig.serverUrl, "http://server:8000");
-      const minimumConfig = readWorkerConfig({
-        ...base,
-        BAKERY_WORKER_SPOOL_BYTES: String(WORKER_SPOOL_MIN_BYTES),
-      });
-      assertEquals(minimumConfig.spoolMaxBytes, WORKER_SPOOL_MIN_BYTES);
-      assertThrows(
-        () =>
-          readWorkerConfig({
-            ...base,
-            BAKERY_WORKER_SPOOL_BYTES: String(WORKER_SPOOL_MIN_BYTES - 1),
-          }),
-        Error,
-        "BAKERY_WORKER_SPOOL_BYTES_INVALID",
-      );
+test("worker enrollment credentials use protected file input only", async () => {
+  const directory = await Deno.makeTempDir({ prefix: "issue39-config-" });
+  const tokenPath = `${directory}/enrollment-token`;
+  const base = {
+    BAKERY_ENV: "test",
+    BAKERY_SERVER_URL: "http://127.0.0.1:8788",
+    BAKERY_WORKER_CAPABILITIES: "git",
+    HOME: directory,
+  };
+  try {
+    await Deno.writeTextFile(tokenPath, "enrollment-secret\n");
+    await Deno.chmod(tokenPath, 0o600);
+    const configured = readWorkerConfig({
+      ...base,
+      BAKERY_WORKER_ENROLLMENT_TOKEN_FILE: tokenPath,
+    });
+    assertEquals(configured.enrollmentToken, undefined);
+    assertEquals(configured.enrollmentTokenPath, tokenPath);
+    assertEquals(
+      readWorkerEnrollmentToken({ path: tokenPath }),
+      "enrollment-secret",
+    );
+    const composeConfig = readWorkerConfig({
+      ...base,
+      BAKERY_ENV: "development",
+      BAKERY_SERVER_URL: "http://server:8000",
+      BAKERY_WORKER_STATE_DIR: `${directory}/worker-state`,
+    });
+    assertEquals(composeConfig.serverUrl, "http://server:8000");
+    const minimumConfig = readWorkerConfig({
+      ...base,
+      BAKERY_WORKER_SPOOL_BYTES: String(WORKER_SPOOL_MIN_BYTES),
+    });
+    assertEquals(minimumConfig.spoolMaxBytes, WORKER_SPOOL_MIN_BYTES);
+    assertThrows(
+      () =>
+        readWorkerConfig({
+          ...base,
+          BAKERY_WORKER_SPOOL_BYTES: String(WORKER_SPOOL_MIN_BYTES - 1),
+        }),
+      Error,
+      "BAKERY_WORKER_SPOOL_BYTES_INVALID",
+    );
 
-      for (
-        const BAKERY_SERVER_URL of [
-          "http://server:8001",
-          "http://server:8000/other",
-          "http://worker:8000",
-        ]
-      ) {
-        assertThrows(
-          () => readWorkerConfig({ ...base, BAKERY_SERVER_URL }),
-          Error,
-          "BAKERY_SERVER_URL_INVALID",
-        );
-      }
-
+    for (
+      const BAKERY_SERVER_URL of [
+        "http://server:8001",
+        "http://server:8000/other",
+        "http://worker:8000",
+      ]
+    ) {
       assertThrows(
-        () =>
-          readWorkerConfig({
-            ...base,
-            BAKERY_WORKER_ENROLLMENT_TOKEN: "secret-in-environment",
-          }),
+        () => readWorkerConfig({ ...base, BAKERY_SERVER_URL }),
         Error,
-        "BAKERY_WORKER_ENROLLMENT_TOKEN_ENV_UNSUPPORTED",
+        "BAKERY_SERVER_URL_INVALID",
       );
-
-      await Deno.chmod(tokenPath, 0o644);
-      assertThrows(
-        () => readWorkerEnrollmentToken({ path: tokenPath }),
-        Error,
-        "BAKERY_WORKER_ENROLLMENT_TOKEN_INPUT_INVALID",
-      );
-      const missing = readWorkerConfig({
-        ...base,
-        BAKERY_WORKER_ENROLLMENT_TOKEN_FILE: `${directory}/missing`,
-      });
-      assertEquals(missing.enrollmentToken, undefined);
-    } finally {
-      await Deno.remove(directory, { recursive: true }).catch(() => undefined);
     }
-  },
+
+    assertThrows(
+      () =>
+        readWorkerConfig({
+          ...base,
+          BAKERY_WORKER_ENROLLMENT_TOKEN: "secret-in-environment",
+        }),
+      Error,
+      "BAKERY_WORKER_ENROLLMENT_TOKEN_ENV_UNSUPPORTED",
+    );
+
+    await Deno.chmod(tokenPath, 0o644);
+    assertThrows(
+      () => readWorkerEnrollmentToken({ path: tokenPath }),
+      Error,
+      "BAKERY_WORKER_ENROLLMENT_TOKEN_INPUT_INVALID",
+    );
+    const missing = readWorkerConfig({
+      ...base,
+      BAKERY_WORKER_ENROLLMENT_TOKEN_FILE: `${directory}/missing`,
+    });
+    assertEquals(missing.enrollmentToken, undefined);
+  } finally {
+    await Deno.remove(directory, { recursive: true }).catch(() => undefined);
+  }
 });
-Deno.test("supported spool minima admit one reserved terminal result", async () => {
+test("supported spool minima admit one reserved terminal result", async () => {
   const directory = await Deno.makeTempDir({ prefix: "issue52-spool-min-" });
   try {
     const terminalBytes = terminalReservationBytes({
@@ -895,7 +885,7 @@ Deno.test("supported spool minima admit one reserved terminal result", async () 
   }
 });
 
-Deno.test("worker net grants preserve effective default ports and IPv6", () => {
+test("worker net grants preserve effective default ports and IPv6", () => {
   const common = {
     BAKERY_WORKER_CAPABILITIES: "git",
     HOME: "/tmp",
@@ -926,7 +916,7 @@ Deno.test("worker net grants preserve effective default ports and IPv6", () => {
   );
 });
 
-Deno.test("worker cgroup launch grants stay inside canonical subtree", () => {
+test("worker cgroup launch grants stay inside canonical subtree", () => {
   const common = {
     BAKERY_ENV: "test",
     BAKERY_SERVER_URL: "http://127.0.0.1:80",
@@ -968,7 +958,7 @@ Deno.test("worker cgroup launch grants stay inside canonical subtree", () => {
   assert(permissions.read.includes("/sys/fs/cgroup/worker-subtree"));
   assert(permissions.write.includes("/sys/fs/cgroup/worker-subtree"));
 });
-Deno.test("the permission helper prints six launch grants under node --permission and the worker config loads", () => {
+test("the permission helper prints six launch grants under node --permission and the worker config loads", () => {
   const directory = mkdtempSync(join(tmpdir(), "issue39-env-smoke-"));
   const scriptPath = join(directory, "env-smoke.ts");
   const stateDir = join(directory, "state");

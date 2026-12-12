@@ -1,9 +1,10 @@
+import { test } from "node:test";
 import {
   assert,
   assertEquals,
   assertFalse,
   assertNotEquals,
-} from "@std/assert";
+} from "../assert.ts";
 import { withPgTransaction } from "../../../apps/server/src/platform/database.ts";
 import { githubIngress } from "../../../apps/server/src/modules/catalog/integration-providers/github-ingress.ts";
 import { registerPullRequest } from "../../../apps/server/src/modules/integrations/pull-requests.ts";
@@ -116,7 +117,7 @@ async function assertStoredIgnored(
   assertEquals((await routeRows(f, stored.eventId)).length, 0, label);
 }
 
-Deno.test("issue 71 receipts: a first signed delivery writes one receipt, one route, one domain event, one outbox row and one audit row", async () => {
+test("issue 71 receipts: a first signed delivery writes one receipt, one route, one domain event, one outbox row and one audit row", async () => {
   await withFixture(async (f) => {
     const r = await enabledReceiver(f);
     const body = noisyIssues(r);
@@ -238,7 +239,7 @@ Deno.test("issue 71 receipts: a first signed delivery writes one receipt, one ro
   });
 });
 
-Deno.test("issue 71 receipts: an exact duplicate acknowledges the original receipt and writes nothing; changed bytes or event name are refused", async () => {
+test("issue 71 receipts: an exact duplicate acknowledges the original receipt and writes nothing; changed bytes or event name are refused", async () => {
   await withFixture(async (f) => {
     const r = await enabledReceiver(f);
     const body = JSON.stringify(issuesPayload(r, 3));
@@ -283,7 +284,7 @@ Deno.test("issue 71 receipts: an exact duplicate acknowledges the original recei
   });
 });
 
-Deno.test("issue 71 receipts: eight parallel identical deliveries produce one accepted, seven duplicates and one route", async () => {
+test("issue 71 receipts: eight parallel identical deliveries produce one accepted, seven duplicates and one route", async () => {
   await withFixture(async (f) => {
     const r = await enabledReceiver(f);
     const options = {
@@ -317,7 +318,7 @@ Deno.test("issue 71 receipts: eight parallel identical deliveries produce one ac
   });
 });
 
-Deno.test("issue 71 receipts: unknown, suspended and revoked installations get one acknowledgement shape, no route and no audit row", async () => {
+test("issue 71 receipts: unknown, suspended and revoked installations get one acknowledgement shape, no route and no audit row", async () => {
   await withFixture(async (f) => {
     const r = await enabledReceiver(f);
     const delivery = async (target: { installationId: number }) => {
@@ -391,7 +392,7 @@ Deno.test("issue 71 receipts: unknown, suspended and revoked installations get o
   });
 });
 
-Deno.test("issue 71 receipts: an installation lifecycle event routes while suspended and an unsuspend never re-routes older receipts", async () => {
+test("issue 71 receipts: an installation lifecycle event routes while suspended and an unsuspend never re-routes older receipts", async () => {
   await withFixture(async (f) => {
     const r = await enabledReceiver(f);
     await setInstallationStatus(f, r.installationRowId, "suspended");
@@ -442,7 +443,7 @@ Deno.test("issue 71 receipts: an installation lifecycle event routes while suspe
   });
 });
 
-Deno.test("issue 71 receipts: repository and installation_repositories events route as discovery to the right connections", async () => {
+test("issue 71 receipts: repository and installation_repositories events route as discovery to the right connections", async () => {
   await withFixture(async (f) => {
     const r = await enabledReceiver(f);
     const { organizationId, second } = await sharedSecondConnection(r);
@@ -527,7 +528,7 @@ Deno.test("issue 71 receipts: repository and installation_repositories events ro
   });
 });
 
-Deno.test("issue 71 receipts: pull request and check events route only for a tracked pull request", async () => {
+test("issue 71 receipts: pull request and check events route only for a tracked pull request", async () => {
   await withFixture(async (f) => {
     const r = await enabledReceiver(f);
     const seed = await seedTaskAndRepository(f, r.resource);
@@ -604,7 +605,7 @@ Deno.test("issue 71 receipts: pull request and check events route only for a tra
   });
 });
 
-Deno.test("issue 71 receipts: ping, an unsupported event and a delivery without an installation are stored ignored with no route", async () => {
+test("issue 71 receipts: ping, an unsupported event and a delivery without an installation are stored ignored with no route", async () => {
   await withFixture(async (f) => {
     const r = await enabledReceiver(f);
 
@@ -662,7 +663,7 @@ Deno.test("issue 71 receipts: ping, an unsupported event and a delivery without 
   });
 });
 
-Deno.test("issue 71 receipts: a signed github_app_authorization delivery is acknowledged ignored, with one receipt and no route", async () => {
+test("issue 71 receipts: a signed github_app_authorization delivery is acknowledged ignored, with one receipt and no route", async () => {
   await withFixture(async (f) => {
     const r = await enabledReceiver(f);
     // A user revoking the App's authorization names no installation, so the
@@ -708,7 +709,7 @@ Deno.test("issue 71 receipts: a signed github_app_authorization delivery is ackn
   });
 });
 
-Deno.test("issue 71 receipts: a form-encoded delivery routes like the JSON one and the digest covers the form bytes", async () => {
+test("issue 71 receipts: a form-encoded delivery routes like the JSON one and the digest covers the form bytes", async () => {
   await withFixture(async (f) => {
     const r = await enabledReceiver(f);
     const body = formEncodedPayload(JSON.stringify(issuesPayload(r, 21)));
@@ -732,7 +733,7 @@ Deno.test("issue 71 receipts: a form-encoded delivery routes like the JSON one a
   });
 });
 
-Deno.test("issue 71 receipts: deleting a registration's rows clears receipts of a known installation and of an unknown one", async () => {
+test("issue 71 receipts: deleting a registration's rows clears receipts of a known installation and of an unknown one", async () => {
   await withFixture(async (f) => {
     const r = await enabledReceiver(f);
     const known = await receipt(r, {
@@ -785,7 +786,7 @@ Deno.test("issue 71 receipts: deleting a registration's rows clears receipts of 
   });
 });
 
-Deno.test("issue 71 receipts: a database failure while committing answers a retryable 503 and leaves no row", async () => {
+test("issue 71 receipts: a database failure while committing answers a retryable 503 and leaves no row", async () => {
   await withFixture(async (f) => {
     const r = await enabledReceiver(f);
     const { database, state } = instrumentedDatabase(f.runtimePgDatabase!);
@@ -846,7 +847,7 @@ Deno.test("issue 71 receipts: a database failure while committing answers a retr
   });
 });
 
-Deno.test("issue 71 receipts: a pending installation stores installation_pending and routes nothing until it is enabled", async () => {
+test("issue 71 receipts: a pending installation stores installation_pending and routes nothing until it is enabled", async () => {
   await withFixture(async (f) => {
     const r = await enabledReceiver(f);
     await setInstallationStatus(f, r.installationRowId, "pending");
@@ -873,7 +874,7 @@ Deno.test("issue 71 receipts: a pending installation stores installation_pending
   });
 });
 
-Deno.test("issue 71 receipts: lifecycle events reach only live connections and store no_live_connection when none is left", async () => {
+test("issue 71 receipts: lifecycle events reach only live connections and store no_live_connection when none is left", async () => {
   await withFixture(async (f) => {
     const r = await enabledReceiver(f);
     const { second } = await sharedSecondConnection(r);
@@ -944,7 +945,7 @@ Deno.test("issue 71 receipts: lifecycle events reach only live connections and s
   });
 });
 
-Deno.test("issue 71 receipts: a connection that is not enabled receives no resource or repository event", async () => {
+test("issue 71 receipts: a connection that is not enabled receives no resource or repository event", async () => {
   await withFixture(async (f) => {
     const r = await enabledReceiver(f);
     const connectionId = r.connection.connectionId;
@@ -986,7 +987,7 @@ Deno.test("issue 71 receipts: a connection that is not enabled receives no resou
   });
 });
 
-Deno.test("issue 71 receipts: a resource that is unavailable or archived, or on an archived connection, is not routed", async () => {
+test("issue 71 receipts: a resource that is unavailable or archived, or on an archived connection, is not routed", async () => {
   await withFixture(async (f) => {
     const r = await enabledReceiver(f);
     const resourceId = r.resource.id;
@@ -1067,7 +1068,7 @@ Deno.test("issue 71 receipts: a resource that is unavailable or archived, or on 
   });
 });
 
-Deno.test("issue 71 receipts: a deadline that fires inside the database stage answers a retryable 503 and persists nothing", async () => {
+test("issue 71 receipts: a deadline that fires inside the database stage answers a retryable 503 and persists nothing", async () => {
   await withFixture(async (f) => {
     const r = await enabledReceiver(f);
     const { database, state } = instrumentedDatabase(f.runtimePgDatabase!);
@@ -1121,7 +1122,7 @@ Deno.test("issue 71 receipts: a deadline that fires inside the database stage an
   });
 });
 
-Deno.test("issue 71 receipts: a deadline that fires between two database statements answers a retryable 504 and persists nothing", async () => {
+test("issue 71 receipts: a deadline that fires between two database statements answers a retryable 504 and persists nothing", async () => {
   await withFixture(async (f) => {
     const r = await enabledReceiver(f);
     const { database, state } = instrumentedDatabase(f.runtimePgDatabase!);
@@ -1145,7 +1146,7 @@ Deno.test("issue 71 receipts: a deadline that fires between two database stateme
   });
 });
 
-Deno.test("issue 408 ingress: the port decides verification, and the receipt is still the host's", async () => {
+test("issue 408 ingress: the port decides verification, and the receipt is still the host's", async () => {
   await withFixture(async (f) => {
     // The receiver now runs every delivery through the provider ingress port.
     // These three cases are the contract between the port and the receipt: a
@@ -1181,7 +1182,7 @@ Deno.test("issue 408 ingress: the port decides verification, and the receipt is 
   });
 });
 
-Deno.test("issue 408 ingress: the stored secret is zeroed after a forged delivery", async () => {
+test("issue 408 ingress: the stored secret is zeroed after a forged delivery", async () => {
   await withFixture(async (f) => {
     // The route owns the secret's lifetime, so this has to be observed at the
     // route. Wrapping `verify` captures the exact buffer the route handed over;

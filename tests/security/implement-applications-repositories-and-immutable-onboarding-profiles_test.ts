@@ -1,5 +1,6 @@
+import { test } from "node:test";
 import { bakeryDataMigrations } from "../../apps/server/src/data-migrations.ts";
-import { assertEquals, assertRejects } from "@std/assert";
+import { assertEquals, assertRejects } from "../helpers/assert.ts";
 import { createApiRouter } from "../../packages/contracts/src/http.ts";
 import {
   readRuntimeConfig,
@@ -235,7 +236,7 @@ async function seedOrganization(
     )`;
 }
 
-Deno.test("Projects rejects foreign references without disclosure or mutation", async () => {
+test("Projects rejects foreign references without disclosure or mutation", async () => {
   const fixture = await migrateTestDatabase();
   const { owner, appPg } = fixture;
   try {
@@ -601,7 +602,7 @@ Deno.test("Projects rejects foreign references without disclosure or mutation", 
   }
 });
 
-Deno.test("Projects inspection rejects incomplete forged stale and foreign evidence with durable redacted denial", async () => {
+test("Projects inspection rejects incomplete forged stale and foreign evidence with durable redacted denial", async () => {
   const fixture = await migrateTestDatabase();
   try {
     const organizationId = crypto.randomUUID();
@@ -848,7 +849,7 @@ Deno.test("Projects inspection rejects incomplete forged stale and foreign evide
   }
 });
 
-Deno.test("Projects standalone inspection admits normal lifecycle but denies workflow-owned references", async () => {
+test("Projects standalone inspection admits normal lifecycle but denies workflow-owned references", async () => {
   const fixture = await migrateTestDatabase();
   try {
     const organizationId = crypto.randomUUID();
@@ -997,7 +998,7 @@ Deno.test("Projects standalone inspection admits normal lifecycle but denies wor
   }
 });
 
-Deno.test("Projects worker claim excludes null-step noninspection and missing-onboarding jobs", async () => {
+test("Projects worker claim excludes null-step noninspection and missing-onboarding jobs", async () => {
   const fixture = await migrateTestDatabase();
   try {
     const organizationId = crypto.randomUUID();
@@ -1069,7 +1070,7 @@ Deno.test("Projects worker claim excludes null-step noninspection and missing-on
   }
 });
 
-Deno.test("Projects inspection reads require real sessions and return exact tenant-bound evidence", async () => {
+test("Projects inspection reads require real sessions and return exact tenant-bound evidence", async () => {
   const fixture = await migrateTestDatabase();
   let harness:
     | Awaited<ReturnType<typeof openRepositoryInspectionHarness>>

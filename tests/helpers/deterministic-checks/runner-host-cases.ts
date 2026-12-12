@@ -1,3 +1,4 @@
+import { test } from "node:test";
 import {
   assert,
   assertEquals,
@@ -23,7 +24,6 @@ import {
   faultCode,
   fixtureProfile,
   runCheckExecutor,
-  runnerTest,
   sh,
   stateWithCredentials,
 } from "./runner-fixture.ts";
@@ -76,7 +76,7 @@ function blockedPrinter(...lines: string[]): readonly string[] {
 }
 
 export function registerRunnerHostCases(): void {
-  runnerTest(
+  test(
     "a failing command that names a host off the list is failed/blocked_host with that host",
     async () => {
       const scratch = await committedScratch();
@@ -118,7 +118,7 @@ export function registerRunnerHostCases(): void {
     },
   );
 
-  runnerTest(
+  test(
     "at most three blocked hosts are reported, the first seen",
     async () => {
       const scratch = await committedScratch();
@@ -150,7 +150,7 @@ export function registerRunnerHostCases(): void {
     },
   );
 
-  runnerTest(
+  test(
     "a failure that names no host keeps exit_nonzero and carries no blocked hosts",
     async () => {
       const scratch = await committedScratch();
@@ -174,7 +174,7 @@ export function registerRunnerHostCases(): void {
     },
   );
 
-  runnerTest(
+  test(
     "a command that passes stays passed whatever its output names",
     async () => {
       const scratch = await committedScratch();
@@ -214,7 +214,7 @@ export function registerRunnerHostCases(): void {
     ["a string instead of a list", "registry.npmjs.org"],
   ];
   for (const [name, hosts] of INVALID_HOSTS) {
-    runnerTest(
+    test(
       `a host list with ${name} fails the job before any process starts`,
       async () => {
         const scratch = await committedScratch();
@@ -240,7 +240,7 @@ export function registerRunnerHostCases(): void {
     );
   }
 
-  runnerTest(
+  test(
     "listed hosts with no check boundary fail the job and widen nothing",
     async () => {
       const scratch = await committedScratch();
@@ -261,7 +261,7 @@ export function registerRunnerHostCases(): void {
     },
   );
 
-  runnerTest(
+  test(
     "a boundary that cannot be opened fails the job and no command runs",
     async () => {
       const scratch = await committedScratch();
@@ -285,7 +285,7 @@ export function registerRunnerHostCases(): void {
     },
   );
 
-  runnerTest(
+  test(
     "each check gets its own boundary, opened with the job's hosts and closed afterwards",
     async () => {
       const scratch = await committedScratch();
@@ -322,7 +322,7 @@ export function registerRunnerHostCases(): void {
     },
   );
 
-  runnerTest(
+  test(
     "a check with no hosts is still opened with an empty list",
     async () => {
       const scratch = await committedScratch();
@@ -341,7 +341,7 @@ export function registerRunnerHostCases(): void {
     },
   );
 
-  runnerTest(
+  test(
     "the cache variables point into the repository's cache and persist between jobs",
     async () => {
       const scratch = await committedScratch();
@@ -398,7 +398,7 @@ export function registerRunnerHostCases(): void {
     },
   );
 
-  runnerTest(
+  test(
     "a candidate revision and the base never share a cache folder",
     async () => {
       const scratch = await committedScratch();
@@ -452,7 +452,7 @@ export function registerRunnerHostCases(): void {
     },
   );
 
-  runnerTest(
+  test(
     "two repositories never share a cache folder",
     async () => {
       const scratch = await committedScratch();
@@ -485,7 +485,7 @@ export function registerRunnerHostCases(): void {
     },
   );
 
-  runnerTest(
+  test(
     "the command's environment names the cache and no worker credential path",
     async () => {
       const scratch = await committedScratch();

@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../assert.ts";
 import { contractSchemas } from "../../../packages/contracts/src/contracts.ts";
 import {
   problemCode,
@@ -9,7 +10,7 @@ import {
 import { withWorkerFixture } from "./scenarios.ts";
 import { seedEligibleNonmodelJob } from "./nonmodel-job.ts";
 import { claimAssignment, eventBody } from "./scenarios.ts";
-Deno.test("event replay returns the saved ack while gaps and changed duplicates remain unconsumed", () =>
+test("event replay returns the saved ack while gaps and changed duplicates remain unconsumed", () =>
   withWorkerFixture(async (fixture) => {
     const worker = await registeredWorker(fixture, {
       name: "issue39-contract-journal",
@@ -147,7 +148,7 @@ Deno.test("event replay returns the saved ack while gaps and changed duplicates 
       afterMixed,
     );
   }));
-Deno.test("gapped event batches roll back lifecycle and journal mutation before recovery", () =>
+test("gapped event batches roll back lifecycle and journal mutation before recovery", () =>
   withWorkerFixture(async (fixture) => {
     const worker = await registeredWorker(fixture, {
       name: "issue39-contract-atomic-event-batch",

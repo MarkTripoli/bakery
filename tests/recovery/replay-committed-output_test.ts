@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import {
   ApiProblemError,
   createBakeryClient,
@@ -26,7 +27,7 @@ function assertEncodedPage(value: { encodedBytes: number }): void {
   );
 }
 
-Deno.test("exclusive output cursor recovers retained boundaries and interior gaps without skipping", () =>
+test("exclusive output cursor recovers retained boundaries and interior gaps without skipping", () =>
   withWorkerFixture(async (fixture) => {
     const own = await setup(fixture);
     const client = reader(fixture);
@@ -140,7 +141,7 @@ Deno.test("exclusive output cursor recovers retained boundaries and interior gap
     assertEquals(pageTooSmall, "BODY_TOO_LARGE");
   }));
 
-Deno.test("default and maximum batch counts remain bounded and complete", () =>
+test("default and maximum batch counts remain bounded and complete", () =>
   withWorkerFixture(async (fixture) => {
     const own = await setup(fixture);
     const payloads = await Promise.all(
@@ -180,7 +181,7 @@ Deno.test("default and maximum batch counts remain bounded and complete", () =>
     assertEncodedPage(finalPage);
   }));
 
-Deno.test("discovery continuation traverses every authorized stream in stable finite pages", () =>
+test("discovery continuation traverses every authorized stream in stable finite pages", () =>
   withWorkerFixture(async (fixture) => {
     const first = await setup(fixture);
     const second = await setup(fixture);

@@ -1,4 +1,5 @@
-import { assert, assertEquals, assertThrows } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals, assertThrows } from "../assert.ts";
 import {
   CHECK_REASON_RESULTS,
   CHECK_REASONS,
@@ -1677,7 +1678,7 @@ const refusals: Refusal[] = [
 ];
 
 export function registerDecisionCases(): void {
-  Deno.test("the decision table has its nine rows, each with its own cases", () => {
+  test("the decision table has its nine rows, each with its own cases", () => {
     assertEquals(TABLE_ROWS.map(([row]) => row), [1, 2, 3, 4, 5, 6, 7, 8, 9]);
     assertEquals(
       TABLE_ROWS.map(([, reason]) => reason),
@@ -1711,7 +1712,7 @@ export function registerDecisionCases(): void {
     }
   });
 
-  Deno.test("row 1: no check requirement is a missing policy", () => {
+  test("row 1: no check requirement is a missing policy", () => {
     runCases(policyMissingCases);
     // A verdict that names no evaluation and no reason still fails closed.
     const { input } = build({ checks: [] });
@@ -1728,12 +1729,12 @@ export function registerDecisionCases(): void {
     ]);
   });
 
-  Deno.test("rows 2 and 3: stale or missing evidence and unavailable evidence stop", () => {
+  test("rows 2 and 3: stale or missing evidence and unavailable evidence stop", () => {
     runCases(staleCases);
     runCases(unavailableCases);
   });
 
-  Deno.test("row 4: nothing blocking and no blocking finding proceeds as clean", () => {
+  test("row 4: nothing blocking and no blocking finding proceeds as clean", () => {
     runCases(cleanCases);
     const { input } = build({});
     const result = decideDelivery(input);
@@ -1741,21 +1742,21 @@ export function registerDecisionCases(): void {
     assertEquals(result.blockingFingerprints, []);
   });
 
-  Deno.test("row 5: a blocker that survived the previous repair stops the loop", () => {
+  test("row 5: a blocker that survived the previous repair stops the loop", () => {
     runCases(repeatedCases);
   });
 
-  Deno.test("rows 6 to 8: spent cycles, time and budget stop, in that order", () => {
+  test("rows 6 to 8: spent cycles, time and budget stop, in that order", () => {
     runCases(cycleCases);
     runCases(timeCases);
     runCases(budgetCases);
   });
 
-  Deno.test("row 9: otherwise the candidate is repaired with its failed checks", () => {
+  test("row 9: otherwise the candidate is repaired with its failed checks", () => {
     runCases(repairCases);
   });
 
-  Deno.test("AC1: the repair evidence is the failed check run, with its facts", () => {
+  test("AC1: the repair evidence is the failed check run, with its facts", () => {
     const built = build({
       checks: [{ id: "unit", outcome: "fail", output: 41 }],
     });
@@ -1778,7 +1779,7 @@ export function registerDecisionCases(): void {
     assertEquals(result.blockingFingerprints, []);
   });
 
-  Deno.test("AC3: every stop reason is reachable and none of them approves", () => {
+  test("AC3: every stop reason is reachable and none of them approves", () => {
     const stops = ALL_CASES.filter(({ expected }) =>
       expected.decision === "stop"
     );
@@ -1804,7 +1805,7 @@ export function registerDecisionCases(): void {
     }
   });
 
-  Deno.test("every case ends in a decision that its reason allows", () => {
+  test("every case ends in a decision that its reason allows", () => {
     for (const { name, scenario } of ALL_CASES) {
       const result = decideDelivery(build(scenario).input);
       assertEquals(
@@ -1815,7 +1816,7 @@ export function registerDecisionCases(): void {
     }
   });
 
-  Deno.test("a repeated blocker names what repeated and nothing else does", () => {
+  test("a repeated blocker names what repeated and nothing else does", () => {
     for (const { name, scenario } of ALL_CASES) {
       const result = decideDelivery(build(scenario).input);
       if (
@@ -1835,7 +1836,7 @@ export function registerDecisionCases(): void {
     }
   });
 
-  Deno.test("only a failed result is ever handed to a repair", () => {
+  test("only a failed result is ever handed to a repair", () => {
     // Every non-failed outcome of a required check, with a blocking finding
     // that would otherwise justify a repair: none of them repairs.
     const notRepairable: Outcome[] = [
@@ -1857,7 +1858,7 @@ export function registerDecisionCases(): void {
     }
   });
 
-  Deno.test("every check reason leads to the one decision its result allows", () => {
+  test("every check reason leads to the one decision its result allows", () => {
     for (const reason of CHECK_REASONS) {
       const result = CHECK_REASON_RESULTS[reason];
       const built = build({
@@ -1880,7 +1881,7 @@ export function registerDecisionCases(): void {
     }
   });
 
-  Deno.test("the decision never proceeds over a blocking requirement or finding", () => {
+  test("the decision never proceeds over a blocking requirement or finding", () => {
     let proceeded = 0;
     let points = 0;
     for (const point of gridPoints()) {
@@ -1917,7 +1918,7 @@ export function registerDecisionCases(): void {
     assert(proceeded > 0);
   });
 
-  Deno.test("decimal amounts compare exactly across a sweep of near-equal values", () => {
+  test("decimal amounts compare exactly across a sweep of near-equal values", () => {
     const amounts = [
       "0",
       "0.1",
@@ -1954,7 +1955,7 @@ export function registerDecisionCases(): void {
     }
   });
 
-  Deno.test("the decision refuses input the types do not allow", () => {
+  test("the decision refuses input the types do not allow", () => {
     for (const refusal of refusals) {
       const { input } = build(refusal.scenario ?? {});
       const bad = refusal.mutate(input);
@@ -1967,7 +1968,7 @@ export function registerDecisionCases(): void {
     }
   });
 
-  Deno.test("the blocking flag of every evaluation is recomputed from its mode and status", () => {
+  test("the blocking flag of every evaluation is recomputed from its mode and status", () => {
     // Every mode against every status with either flag, in a verdict whose
     // `blocked` and `blockedChecks` agree with the flag. A flag that differs
     // from "require and not passed" is refused; a hidden blocker never
@@ -2032,7 +2033,7 @@ export function registerDecisionCases(): void {
     assertEquals(refused, 19);
   });
 
-  Deno.test("every known mode and status is accepted and the sets are exactly those", () => {
+  test("every known mode and status is accepted and the sets are exactly those", () => {
     assertEquals([...REPOSITORY_RULE_MODES], ["guide", "warn", "require"]);
     assertEquals([...REQUIREMENT_STATUSES], [
       "passed",
@@ -2067,7 +2068,7 @@ export function registerDecisionCases(): void {
     }
   });
 
-  Deno.test("a hand-built verdict that hides a failed required check never proceeds", () => {
+  test("a hand-built verdict that hides a failed required check never proceeds", () => {
     const { input } = build(FAILED);
     const hidden = verdictWith(
       input.verdict,
@@ -2088,7 +2089,7 @@ export function registerDecisionCases(): void {
     assertEquals(honest.failedChecks.map(({ checkId }) => checkId), ["unit"]);
   });
 
-  Deno.test("an evaluation list with a hole or a non-object entry is refused, never proceeded", () => {
+  test("an evaluation list with a hole or a non-object entry is refused, never proceeded", () => {
     const { input } = build(FAILED);
     const [failed] = input.verdict.evaluations;
     const asVerdict = (
@@ -2147,7 +2148,7 @@ export function registerDecisionCases(): void {
     ]);
   });
 
-  Deno.test("each field of the verdict is read once, so a getter cannot change the answer between validation and use", () => {
+  test("each field of the verdict is read once, so a getter cannot change the answer between validation and use", () => {
     const { input } = build(FAILED);
     const honest = decideDelivery(input);
     const [failed] = input.verdict.evaluations;
@@ -2226,7 +2227,7 @@ export function registerDecisionCases(): void {
     assertEquals(blockedReads(), 1);
   });
 
-  Deno.test("the decision is pure: the same input gives the same answer and is not changed", () => {
+  test("the decision is pure: the same input gives the same answer and is not changed", () => {
     for (const { scenario } of ALL_CASES) {
       const { input } = build(scenario);
       const before = structuredClone(input);
@@ -2237,7 +2238,7 @@ export function registerDecisionCases(): void {
     }
   });
 
-  Deno.test("prior decisions in any order give the same answer", () => {
+  test("prior decisions in any order give the same answer", () => {
     const prior: PriorDecision[] = build({
       prior: [
         { ordinal: 0, fingerprints: [1] },

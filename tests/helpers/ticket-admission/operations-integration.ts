@@ -1,4 +1,5 @@
-import { assert, assertEquals, assertNotEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals, assertNotEquals } from "../assert.ts";
 import { installProblemErrorReporter } from "../../../packages/contracts/src/http.ts";
 import { withPgTransaction } from "../../../apps/server/src/platform/database.ts";
 import { unadmittedError } from "../../../apps/server/src/modules/work/ticket-request-command.ts";
@@ -95,7 +96,7 @@ async function post(
   return await ticketCall(fx, "POST", path, { body, ...extra });
 }
 
-Deno.test("issue 82 ops: a source is created, read, updated and listed, each change with its audit row and event", async () => {
+test("issue 82 ops: a source is created, read, updated and listed, each change with its audit row and event", async () => {
   await withTicketFixture(async (fx) => {
     seedLabeler(fx);
     const before = Date.now();
@@ -303,7 +304,7 @@ const NOTHING_STORED = {
   runs: 0,
 };
 
-Deno.test("issue 442: a repository that binds its own writing agent saves content-factory and starts on that agent with no organization defaults", async () => {
+test("issue 442: a repository that binds its own writing agent saves content-factory and starts on that agent with no organization defaults", async () => {
   await withTicketFixture(async (fx) => {
     seedLabeler(fx);
     const versionId = await bindRepositoryWriter(fx);
@@ -335,7 +336,7 @@ Deno.test("issue 442: a repository that binds its own writing agent saves conten
   });
 });
 
-Deno.test("issue 442: saving content-factory on a repository source needs default agents, and admission waits once they are gone", async () => {
+test("issue 442: saving content-factory on a repository source needs default agents, and admission waits once they are gone", async () => {
   await withTicketFixture(async (fx) => {
     seedLabeler(fx);
     const policy = { ...automaticPolicy(fx), preset: "content-factory" };
@@ -402,7 +403,7 @@ Deno.test("issue 442: saving content-factory on a repository source needs defaul
   });
 });
 
-Deno.test("issue 69 preview: the saved policy and a draft are judged with counts, and nothing is stored", async () => {
+test("issue 69 preview: the saved policy and a draft are judged with counts, and nothing is stored", async () => {
   await withTicketFixture(async (fx) => {
     const sourceId = await fx.insertSource({ policy: automaticPolicy(fx) });
     seedLabeler(fx);
@@ -582,7 +583,7 @@ Deno.test("issue 69 preview: the saved policy and a draft are judged with counts
   }, { budget: true });
 });
 
-Deno.test("issue 69 preview: an issue a poll already recorded keeps its stored report and row", async () => {
+test("issue 69 preview: an issue a poll already recorded keeps its stored report and row", async () => {
   await withTicketFixture(async (fx) => {
     const sourceId = await fx.insertSource();
     seedIssues(fx, 2);
@@ -614,7 +615,7 @@ type LinkView = {
   lastProblemCode: string | null;
 };
 
-Deno.test("issue 69 reads: links list from either side, keyset paged, and PRs filter by ticket", async () => {
+test("issue 69 reads: links list from either side, keyset paged, and PRs filter by ticket", async () => {
   await withTicketFixture(async (fx) => {
     const sourceId = await fx.insertSource();
     seedIssues(fx, 2);
@@ -818,7 +819,7 @@ async function insertPrimaryLink(fx: TicketFixture, ticketId: string) {
 
 type NoteLink = LinkView & { version: number };
 
-Deno.test("issue 69 note: a resync posts Bakery's note, rewrites it in place, re-creates a deleted one and records failures", async () => {
+test("issue 69 note: a resync posts Bakery's note, rewrites it in place, re-creates a deleted one and records failures", async () => {
   await withTicketFixture(async (fx) => {
     const sourceId = await fx.insertSource();
     seedIssues(fx, 1);
@@ -978,7 +979,7 @@ Deno.test("issue 69 note: a resync posts Bakery's note, rewrites it in place, re
   });
 });
 
-Deno.test("issue 69 note: a resync is refused while a write of the same link is in flight", async () => {
+test("issue 69 note: a resync is refused while a write of the same link is in flight", async () => {
   await withTicketFixture(async (fx) => {
     const sourceId = await fx.insertSource();
     seedIssues(fx, 1);
@@ -1029,7 +1030,7 @@ Deno.test("issue 69 note: a resync is refused while a write of the same link is 
   });
 });
 
-Deno.test("issue 69 note: only a Developer may resync; a viewer is refused before any write", async () => {
+test("issue 69 note: only a Developer may resync; a viewer is refused before any write", async () => {
   await withTicketFixture(async (fx) => {
     const sourceId = await fx.insertSource();
     seedIssues(fx, 1);
@@ -1076,7 +1077,7 @@ Deno.test("issue 69 note: only a Developer may resync; a viewer is refused befor
   });
 });
 
-Deno.test("issue 69: an admin looks up a username on the source's repository, a developer may not", async () => {
+test("issue 69: an admin looks up a username on the source's repository, a developer may not", async () => {
   await withTicketFixture(async (fx) => {
     const sourceId = await fx.insertSource({ policy: automaticPolicy(fx) });
     fx.reader.setRole("octo-writer", {
@@ -1132,7 +1133,7 @@ Deno.test("issue 69: an admin looks up a username on the source's repository, a 
   });
 });
 
-Deno.test("issue 69: a lookup refuses a malformed username before any read, waits out a rate limit, and hides another organization's source", async () => {
+test("issue 69: a lookup refuses a malformed username before any read, waits out a rate limit, and hides another organization's source", async () => {
   await withTicketFixture(async (fx) => {
     const sourceId = await fx.insertSource({ policy: automaticPolicy(fx) });
     fx.reader.setRole("octo-writer", {
@@ -1243,7 +1244,7 @@ Deno.test("issue 69: a lookup refuses a malformed username before any read, wait
   });
 });
 
-Deno.test("issue 82 ops: preview judges every issue when one read fails", async () => {
+test("issue 82 ops: preview judges every issue when one read fails", async () => {
   await withTicketFixture(async (fx) => {
     const sourceId = await fx.insertSource();
     seedIssues(fx, 3);
@@ -1264,7 +1265,7 @@ Deno.test("issue 82 ops: preview judges every issue when one read fails", async 
   });
 });
 
-Deno.test("issue 82 ops: a preview of 25 issues against a slow provider finishes inside the deadline with no transaction held open", async () => {
+test("issue 82 ops: a preview of 25 issues against a slow provider finishes inside the deadline with no transaction held open", async () => {
   await withTicketFixture(async (fx) => {
     const sourceId = await fx.insertSource();
     seedIssues(fx, 30);
@@ -1297,7 +1298,7 @@ Deno.test("issue 82 ops: a preview of 25 issues against a slow provider finishes
 const APPLICATION_LOCK =
   "select id from bakery.applications where organization_id = $1 and id = $2 for update";
 
-Deno.test("issue 82 ops locks: a preview and a single-ticket operation on a later ticket of its page never deadlock, in either order", async () => {
+test("issue 82 ops locks: a preview and a single-ticket operation on a later ticket of its page never deadlock, in either order", async () => {
   await withTicketFixture(async (fx) => {
     const sourceId = await fx.insertSource();
     seedIssues(fx, 3);
@@ -1355,7 +1356,7 @@ Deno.test("issue 82 ops locks: a preview and a single-ticket operation on a late
   }, { budget: true });
 });
 
-Deno.test("issue 82 ops: create, update and sync leave labeled issues unadmitted", async () => {
+test("issue 82 ops: create, update and sync leave labeled issues unadmitted", async () => {
   await withTicketFixture(async (fx) => {
     seedLabeler(fx);
     seedIssues(fx, 2, 2);
@@ -1440,7 +1441,7 @@ Deno.test("issue 82 ops: create, update and sync leave labeled issues unadmitted
   });
 });
 
-Deno.test("issue 82 ops: enabling a disabled source restamps the automatic window, so an issue labeled while it was off waits for adoption", async () => {
+test("issue 82 ops: enabling a disabled source restamps the automatic window, so an issue labeled while it was off waits for adoption", async () => {
   await withTicketFixture(async (fx) => {
     const sourceId = await fx.insertSource({ policy: automaticPolicy(fx) });
     seedLabeler(fx);
@@ -1516,7 +1517,7 @@ Deno.test("issue 82 ops: enabling a disabled source restamps the automatic windo
   }, { budget: true });
 });
 
-Deno.test("issue 82 ops: re-enabling a source with automatic admission re-checks its delegation principal, and the request may replace it", async () => {
+test("issue 82 ops: re-enabling a source with automatic admission re-checks its delegation principal, and the request may replace it", async () => {
   await withTicketFixture(async (fx) => {
     const sourceId = await fx.insertSource({ policy: automaticPolicy(fx) });
     const patch = (ifMatch: number, body: unknown) =>
@@ -1575,7 +1576,7 @@ Deno.test("issue 82 ops: re-enabling a source with automatic admission re-checks
   });
 });
 
-Deno.test("issue 82 ops: a sync with one failing candidate records the others and marks the source degraded", async () => {
+test("issue 82 ops: a sync with one failing candidate records the others and marks the source degraded", async () => {
   await withTicketFixture(async (fx) => {
     const sourceId = await fx.insertSource();
     seedIssues(fx, 3, 3);
@@ -1595,7 +1596,7 @@ Deno.test("issue 82 ops: a sync with one failing candidate records the others an
   });
 });
 
-Deno.test("issue 82 ops: a sync against a slow provider holds no transaction open and admits a ready issue with the server budget", async () => {
+test("issue 82 ops: a sync against a slow provider holds no transaction open and admits a ready issue with the server budget", async () => {
   await withTicketFixture(async (fx) => {
     const sourceId = await fx.insertSource({ policy: automaticPolicy(fx) });
     seedLabeler(fx);
@@ -1651,7 +1652,7 @@ Deno.test("issue 82 ops: a sync against a slow provider holds no transaction ope
   }, { budget: true });
 });
 
-Deno.test("issue 82 ops: a sync reads the stored fact index", async () => {
+test("issue 82 ops: a sync reads the stored fact index", async () => {
   await withTicketFixture(async (fx) => {
     const sourceId = await fx.insertSource();
     // The reader is never asked to list: candidates come from stored facts.
@@ -1725,7 +1726,7 @@ function requestBody(
 const EDITED_BODY = (criterion: string) =>
   `Edited.\n\n## Acceptance criteria\n- ${criterion}\n`;
 
-Deno.test("issue 82 ops: ticketReadiness.create records a report, refreshes an edited issue and admits nothing", async () => {
+test("issue 82 ops: ticketReadiness.create records a report, refreshes an edited issue and admits nothing", async () => {
   await withTicketFixture(async (fx) => {
     const sourceId = await fx.insertSource({ policy: automaticPolicy(fx) });
     seedLabeler(fx);
@@ -1819,7 +1820,7 @@ Deno.test("issue 82 ops: ticketReadiness.create records a report, refreshes an e
   }, { budget: true });
 });
 
-Deno.test("issue 82 ops: ticketTaskLinks.create makes reference links only and refuses every conflict", async () => {
+test("issue 82 ops: ticketTaskLinks.create makes reference links only and refuses every conflict", async () => {
   await withTicketFixture(async (fx) => {
     const sourceId = await fx.insertSource();
     seedIssues(fx, 1);
@@ -1923,7 +1924,7 @@ Deno.test("issue 82 ops: ticketTaskLinks.create makes reference links only and r
   });
 });
 
-Deno.test("issue 82 ops: ticketRequests.create admits a ready issue as its caller, once, and answers a replay from the stored response", async () => {
+test("issue 82 ops: ticketRequests.create admits a ready issue as its caller, once, and answers a replay from the stored response", async () => {
   await withTicketFixture(async (fx) => {
     const sourceId = await fx.insertSource();
     // Issue 1 carries the request label (a person adopts it); issue 2 does not.
@@ -1993,7 +1994,7 @@ Deno.test("issue 82 ops: ticketRequests.create admits a ready issue as its calle
   }, { budget: true });
 });
 
-Deno.test("issue 82 ops: ticketRequests.create refuses a stale revision or digest and writes nothing", async () => {
+test("issue 82 ops: ticketRequests.create refuses a stale revision or digest and writes nothing", async () => {
   await withTicketFixture(async (fx) => {
     const sourceId = await fx.insertSource();
     seedIssues(fx, 2);
@@ -2068,7 +2069,7 @@ Deno.test("issue 82 ops: ticketRequests.create refuses a stale revision or diges
   }, { budget: true });
 });
 
-Deno.test("issue 82 ops: ticketRequests.create answers an unready issue with ticket_not_ready and an outage with DEPENDENCY_UNAVAILABLE, writing nothing", async () => {
+test("issue 82 ops: ticketRequests.create answers an unready issue with ticket_not_ready and an outage with DEPENDENCY_UNAVAILABLE, writing nothing", async () => {
   await withTicketFixture(async (fx) => {
     const sourceId = await fx.insertSource();
     seedIssues(fx, 2);
@@ -2175,7 +2176,7 @@ Deno.test("issue 82 ops: ticketRequests.create answers an unready issue with tic
   }, { budget: true });
 });
 
-Deno.test("issue 82 ops: a suspended request is refused a stale digest and re-pinned to the current one", async () => {
+test("issue 82 ops: a suspended request is refused a stale digest and re-pinned to the current one", async () => {
   await withTicketFixture(async (fx) => {
     // A human plan approval leaves the request waiting with no run, so a re-pin is allowed.
     const sourceId = await fx.insertSource({
@@ -2239,7 +2240,7 @@ Deno.test("issue 82 ops: a suspended request is refused a stale digest and re-pi
   }, { budget: true });
 });
 
-Deno.test("issue 82 ops: readiness and request operations hold no transaction open across a slow provider", async () => {
+test("issue 82 ops: readiness and request operations hold no transaction open across a slow provider", async () => {
   await withTicketFixture(async (fx) => {
     const sourceId = await fx.insertSource();
     seedIssues(fx, 1);
@@ -2296,7 +2297,7 @@ type RequestRead = {
   }[];
 };
 
-Deno.test("issue 69 reads: a ticket's requests list newest first with progress, pause state and targets, and another organization's ids are 404", async () => {
+test("issue 69 reads: a ticket's requests list newest first with progress, pause state and targets, and another organization's ids are 404", async () => {
   await withTicketFixture(async (fx) => {
     // Human approval leaves a request waiting with no run.
     const sourceId = await fx.insertSource({
@@ -2464,7 +2465,7 @@ Deno.test("issue 69 reads: a ticket's requests list newest first with progress, 
   }, { budget: true });
 });
 
-Deno.test("issue 69 reads: a source's provider labels are read live, paged by the provider, and an outage is 503", async () => {
+test("issue 69 reads: a source's provider labels are read live, paged by the provider, and an outage is 503", async () => {
   await withTicketFixture(async (fx) => {
     const sourceId = await fx.insertSource();
     fx.reader.setLabels([

@@ -1,4 +1,5 @@
-import { assert, assertEquals, assertFalse } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals, assertFalse } from "../assert.ts";
 import {
   type CandidateIdentity,
   metadataDigests,
@@ -183,7 +184,7 @@ const SQUASH_RULES = [
 ];
 
 export function registerFinalizerDeliveryCases(): void {
-  Deno.test("rows the finalizer wrote keep a delivery open until head, base, profile, checker or a command changes, and then only the affected checks go stale", async () => {
+  test("rows the finalizer wrote keep a delivery open until head, base, profile, checker or a command changes, and then only the affected checks go stale", async () => {
     await withCheckFixture(async (fixture) => {
       const scenario = await seedCheckScenario(fixture, { rules: RULES });
       const candidate = await openCandidate(scenario);
@@ -305,7 +306,7 @@ export function registerFinalizerDeliveryCases(): void {
     });
   });
 
-  Deno.test("a changed merge message stales the squash message check and nothing else", async () => {
+  test("a changed merge message stales the squash message check and nothing else", async () => {
     await withCheckFixture(async (fixture) => {
       const scenario = await seedCheckScenario(fixture, {
         rules: SQUASH_RULES,
@@ -328,7 +329,7 @@ export function registerFinalizerDeliveryCases(): void {
     });
   });
 
-  Deno.test("an unrelated rule change or an organization revision bump over equal entries leaves every recorded check fresh", async () => {
+  test("an unrelated rule change or an organization revision bump over equal entries leaves every recorded check fresh", async () => {
     await withCheckFixture(async (fixture) => {
       const scenario = await seedCheckScenario(fixture, { rules: RULES });
       const candidate = await openCandidate(scenario);
@@ -376,7 +377,7 @@ export function registerFinalizerDeliveryCases(): void {
     });
   });
 
-  Deno.test("a required unavailable command, a missing check and a placeholder-only description each block the delivery", async () => {
+  test("a required unavailable command, a missing check and a placeholder-only description each block the delivery", async () => {
     await withCheckFixture(async (fixture) => {
       // Unavailable: the tool was missing, so the required command blocks.
       const unavailable = await openCandidate(

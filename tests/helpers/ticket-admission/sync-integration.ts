@@ -1,3 +1,4 @@
+import { test } from "node:test";
 import { ticketRef } from "../../../apps/server/src/modules/work/ticket-source-reader.ts";
 /**
  * Issue 82 integration lane: the per-source sync step on real Postgres.
@@ -17,7 +18,7 @@ function containerOf(repository: string) {
   };
 }
 
-import { assert, assertEquals, assertRejects } from "@std/assert";
+import { assert, assertEquals, assertRejects } from "../assert.ts";
 import type { PgTransactionClient } from "../../../apps/server/src/platform/database.ts";
 import type { AdmissionDeps } from "../../../apps/server/src/modules/work/ticket-admission.ts";
 import {
@@ -159,7 +160,7 @@ async function prefetchMap(
   return map;
 }
 
-Deno.test("issue 82 sync: a step looks at no more than its limit, keeps a share for new issues, and reaches 26 old requests within two steps", () =>
+test("issue 82 sync: a step looks at no more than its limit, keeps a share for new issues, and reaches 26 old requests within two steps", () =>
   withTicketFixture(async (fx) => {
     const index = createMemoryFactIndex();
     const sourceId = await fx.insertSource({ policy: automaticPolicy(fx) });
@@ -243,7 +244,7 @@ Deno.test("issue 82 sync: a step looks at no more than its limit, keeps a share 
     assert(old.every((number) => rechecked.has(number)), "all 26 rechecked");
   }));
 
-Deno.test("issue 82 sync dispatch: live labels decide for a ticket without a request, a ticket with a request is rechecked, a reopened and relabeled ticket and a second generation are admitted, the rest is left alone", () =>
+test("issue 82 sync dispatch: live labels decide for a ticket without a request, a ticket with a request is rechecked, a reopened and relabeled ticket and a second generation are admitted, the rest is left alone", () =>
   withTicketFixture(async (fx) => {
     const index = createMemoryFactIndex();
     const sourceId = await fx.insertSource({ policy: automaticPolicy(fx) });
@@ -324,7 +325,7 @@ Deno.test("issue 82 sync dispatch: live labels decide for a ticket without a req
     });
   }));
 
-Deno.test("issue 82 sync: a ticket waiting on a blocker is selected every step and admitted by the first step after the blocker merges", () =>
+test("issue 82 sync: a ticket waiting on a blocker is selected every step and admitted by the first step after the blocker merges", () =>
   withTicketFixture(async (fx) => {
     const index = createMemoryFactIndex();
     const sourceId = await fx.insertSource({ policy: automaticPolicy(fx) });
@@ -363,7 +364,7 @@ Deno.test("issue 82 sync: a ticket waiting on a blocker is selected every step a
     assertEquals((await fx.counts(sourceId)).runs, 1);
   }));
 
-Deno.test("issue 82 sync: a step writes the checkpoint, health and last sync and nothing that refuses an If-Match update; an invalid stored checkpoint reads as empty", () =>
+test("issue 82 sync: a step writes the checkpoint, health and last sync and nothing that refuses an If-Match update; an invalid stored checkpoint reads as empty", () =>
   withTicketFixture(async (fx) => {
     const index = createMemoryFactIndex();
     const sourceId = await fx.insertSource({ policy: automaticPolicy(fx) });
@@ -405,7 +406,7 @@ Deno.test("issue 82 sync: a step writes the checkpoint, health and last sync and
     assertEquals(await ifMatchUpdate(fx, sourceId, before.version), 1);
   }));
 
-Deno.test("issue 82 sync: absence is never inferred; a request the index no longer lists is kept and a gone issue changes no ticket row", () =>
+test("issue 82 sync: absence is never inferred; a request the index no longer lists is kept and a gone issue changes no ticket row", () =>
   withTicketFixture(async (fx) => {
     const index = createMemoryFactIndex();
     const sourceId = await fx.insertSource({ policy: automaticPolicy(fx) });
@@ -441,7 +442,7 @@ Deno.test("issue 82 sync: absence is never inferred; a request the index no long
     assertEquals(await tickets(), stored);
   }));
 
-Deno.test("issue 82 sync: a candidate that keeps failing holds the checkpoint for three steps and then is passed, and a provider outage never passes a new issue", () =>
+test("issue 82 sync: a candidate that keeps failing holds the checkpoint for three steps and then is passed, and a provider outage never passes a new issue", () =>
   withTicketFixture(async (fx) => {
     const index = createMemoryFactIndex();
     const sourceId = await fx.insertSource({ policy: automaticPolicy(fx) });
@@ -525,7 +526,7 @@ Deno.test("issue 82 sync: a candidate that keeps failing holds the checkpoint fo
     );
   }));
 
-Deno.test("issue 82 sync: an outage of many steps never passes the head issue and recovery admits it; a provider that never answers is passed after the outage limit, an issue with too many labels after three steps", () =>
+test("issue 82 sync: an outage of many steps never passes the head issue and recovery admits it; a provider that never answers is passed after the outage limit, an issue with too many labels after three steps", () =>
   withTicketFixture(async (fx) => {
     const index = createMemoryFactIndex();
     const sourceId = await fx.insertSource({ policy: automaticPolicy(fx) });
@@ -607,7 +608,7 @@ Deno.test("issue 82 sync: an outage of many steps never passes the head issue an
     );
   }));
 
-Deno.test("issue 82 sync: a rate limit stops the step and idles the source until the retry-after; lost authority marks it auth_required", () =>
+test("issue 82 sync: a rate limit stops the step and idles the source until the retry-after; lost authority marks it auth_required", () =>
   withTicketFixture(async (fx) => {
     const index = createMemoryFactIndex();
     const sourceId = await fx.insertSource({ policy: automaticPolicy(fx) });
@@ -692,7 +693,7 @@ Deno.test("issue 82 sync: a rate limit stops the step and idles the source until
     );
   }));
 
-Deno.test("issue 82 sync operation mode: a failing candidate rolls back to its savepoint while the others commit, a candidate without an answer is skipped and retried, and a step that may not read needs its answers", () =>
+test("issue 82 sync operation mode: a failing candidate rolls back to its savepoint while the others commit, a candidate without an answer is skipped and retried, and a step that may not read needs its answers", () =>
   withTicketFixture(async (fx) => {
     const index = createMemoryFactIndex();
     const sourceId = await fx.insertSource({ policy: automaticPolicy(fx) });
@@ -812,7 +813,7 @@ Deno.test("issue 82 sync operation mode: a failing candidate rolls back to its s
     );
   }));
 
-Deno.test("issue 82 sync locks: an operation-mode step and admitTicket for one ticket never deadlock in either order, leave one request, and leave the source open to an If-Match update", () =>
+test("issue 82 sync locks: an operation-mode step and admitTicket for one ticket never deadlock in either order, leave one request, and leave the source open to an If-Match update", () =>
   withTicketFixture(async (fx) => {
     const index = createMemoryFactIndex();
     const sourceId = await fx.insertSource({ policy: automaticPolicy(fx) });
@@ -864,7 +865,7 @@ Deno.test("issue 82 sync locks: an operation-mode step and admitTicket for one t
     }
   }));
 
-Deno.test("issue 82 sync: a group of 120 issues updated at one instant is read in full over successive steps", () =>
+test("issue 82 sync: a group of 120 issues updated at one instant is read in full over successive steps", () =>
   withTicketFixture(async (fx) => {
     const index = createMemoryFactIndex();
     const sourceId = await fx.insertSource({ policy: automaticPolicy(fx) });
@@ -889,7 +890,7 @@ Deno.test("issue 82 sync: a group of 120 issues updated at one instant is read i
     );
   }));
 
-Deno.test("issue 82 sync: a poll step never undoes an operation-mode sync that committed between its read and its write", () =>
+test("issue 82 sync: a poll step never undoes an operation-mode sync that committed between its read and its write", () =>
   withTicketFixture(async (fx) => {
     const index = createMemoryFactIndex();
     const sourceId = await fx.insertSource({ policy: automaticPolicy(fx) });
@@ -967,7 +968,7 @@ Deno.test("issue 82 sync: a poll step never undoes an operation-mode sync that c
     assertEquals(healed.sync_health, "healthy");
   }));
 
-Deno.test("issue 82 sync locks: two poll steps on one source never deadlock, both finish, and the stored checkpoint is the merge", () =>
+test("issue 82 sync locks: two poll steps on one source never deadlock, both finish, and the stored checkpoint is the merge", () =>
   withTicketFixture(async (fx) => {
     const index = createMemoryFactIndex();
     const sourceId = await fx.insertSource({ policy: automaticPolicy(fx) });
@@ -993,7 +994,7 @@ Deno.test("issue 82 sync locks: two poll steps on one source never deadlock, bot
     assertEquals(source.sync_health, "healthy");
   }));
 
-Deno.test("issue 82 sync: a step that lost authority keeps auth_required over another run's rate-limit wait, and the wait still holds", () =>
+test("issue 82 sync: a step that lost authority keeps auth_required over another run's rate-limit wait, and the wait still holds", () =>
   withTicketFixture(async (fx) => {
     const index = createMemoryFactIndex();
     const sourceId = await fx.insertSource({ policy: automaticPolicy(fx) });

@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../assert.ts";
 import { withFixture } from "./receipts-shared.ts";
 
 /**
@@ -25,7 +26,7 @@ type IndexRow = {
   columns: string[];
 };
 
-Deno.test("issue 71 schema: every ON UPDATE CASCADE key of the new tables has a plain btree index that starts with its columns", async () => {
+test("issue 71 schema: every ON UPDATE CASCADE key of the new tables has a plain btree index that starts with its columns", async () => {
   await withFixture(async (f) => {
     // The keys: a same-account reconnect updates integration_connections and
     // the database follows every one of these to the referencing rows.

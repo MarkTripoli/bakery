@@ -5,7 +5,8 @@
  * the ledger names with its reason.
  */
 
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import {
   loadLedger,
   serverSources,
@@ -17,18 +18,18 @@ import {
   withoutComments,
 } from "../helpers/operation-coverage.ts";
 
-Deno.test("AC2: no server source stubs a route out", () => {
+test("AC2: no server source stubs a route out", () => {
   assertEquals(findStubs(serverSources()), []);
 });
 
-Deno.test("AC2: no test file ignores or skips a test unless the ledger names it with a reason", () => {
+test("AC2: no test file ignores or skips a test unless the ledger names it with a reason", () => {
   assertEquals(
     findUnlistedSkips(testSources(), loadLedger().conditionalSkips),
     [],
   );
 });
 
-Deno.test("AC2: every listed conditional skip carries a plain reason", () => {
+test("AC2: every listed conditional skip carries a plain reason", () => {
   const skips = Object.entries(loadLedger().conditionalSkips);
   assert(skips.length > 0, "the ledger lists no conditional skip");
   for (const [path, skip] of skips) {
@@ -36,7 +37,7 @@ Deno.test("AC2: every listed conditional skip carries a plain reason", () => {
   }
 });
 
-Deno.test("AC2: a stubbed route is found in any of its usual shapes", () => {
+test("AC2: a stubbed route is found in any of its usual shapes", () => {
   for (
     const [name, text] of [
       ["501", 'app.post("/v1/x", (c) => c.json({}, 501));'],
@@ -58,7 +59,7 @@ Deno.test("AC2: a stubbed route is found in any of its usual shapes", () => {
   }
 });
 
-Deno.test("AC2: ordinary words are not mistaken for a stub", () => {
+test("AC2: ordinary words are not mistaken for a stub", () => {
   assertEquals(
     findStubs({
       "apps/server/src/ok.ts":
@@ -68,7 +69,7 @@ Deno.test("AC2: ordinary words are not mistaken for a stub", () => {
   );
 });
 
-Deno.test("AC2: an ignored or conditionally skipped test is found, and a listed one is allowed", () => {
+test("AC2: an ignored or conditionally skipped test is found, and a listed one is allowed", () => {
   const allowed = {
     "tests/a_test.ts": {
       reason: "Needs a real provider login that CI never has.",
@@ -93,7 +94,7 @@ Deno.test("AC2: an ignored or conditionally skipped test is found, and a listed 
   }
 });
 
-Deno.test("AC2: a node:test case marked to be passed over or left to do is found", () => {
+test("AC2: a node:test case marked to be passed over or left to do is found", () => {
   const s = "sk" + "ip";
   const td = "to" + "do";
   for (
@@ -116,7 +117,7 @@ Deno.test("AC2: a node:test case marked to be passed over or left to do is found
   }
 });
 
-Deno.test("AC2: the same words outside a test's options are not a skip", () => {
+test("AC2: the same words outside a test's options are not a skip", () => {
   const s = "sk" + "ip";
   for (
     const text of [
@@ -135,7 +136,7 @@ Deno.test("AC2: the same words outside a test's options are not a skip", () => {
   }
 });
 
-Deno.test("AC2: a plain test, and a regex that mentions ignore, are not skips", () => {
+test("AC2: a plain test, and a regex that mentions ignore, are not skips", () => {
   assertEquals(
     findUnlistedSkips(
       {
@@ -148,7 +149,7 @@ Deno.test("AC2: a plain test, and a regex that mentions ignore, are not skips", 
   );
 });
 
-Deno.test("AC2: a listed skip that no longer skips, or a listed file that is gone, is stale", () => {
+test("AC2: a listed skip that no longer skips, or a listed file that is gone, is stale", () => {
   const allowed = {
     "tests/a_test.ts": {
       reason: "Needs a real provider login that CI never has.",
@@ -164,7 +165,7 @@ Deno.test("AC2: a listed skip that no longer skips, or a listed file that is gon
   assertEquals(findUnlistedSkips({}, allowed).length, 1);
 });
 
-Deno.test("AC2: commented-out code counts for nothing", () => {
+test("AC2: commented-out code counts for nothing", () => {
   assertEquals(
     withoutComments('const a = 1; // app.get("/x")\n/* app.get("/y") */'),
     "const a = 1; \n",

@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import { readInngestEventConfig } from "../../packages/config/src/env.ts";
 import { createOutboxDispatcher } from "../../apps/server/src/platform/outbox-dispatcher.ts";
 import {
@@ -13,7 +14,7 @@ import {
 
 const inngestConfig = readInngestEventConfig(Deno.env.toObject());
 
-Deno.test("native Inngest recovery replays stable outbox identity", async () => {
+test("native Inngest recovery replays stable outbox identity", async () => {
   const fixture = await openOutboxTestFixture();
   const nativeClient = createInngestEventClient({
     baseUrl: inngestConfig.url,
@@ -76,7 +77,7 @@ Deno.test("native Inngest recovery replays stable outbox identity", async () => 
   }
 });
 
-Deno.test("native final-attempt acknowledgement loss requires reconciliation", async () => {
+test("native final-attempt acknowledgement loss requires reconciliation", async () => {
   const fixture = await openOutboxTestFixture();
   const nativeClient = createInngestEventClient({
     baseUrl: inngestConfig.url,

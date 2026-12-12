@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../assert.ts";
 import { contractSchemas } from "../../../packages/contracts/src/contracts.ts";
 import {
   problemCode,
@@ -9,7 +10,7 @@ import {
 import { withWorkerFixture } from "./scenarios.ts";
 import { seedEligibleNonmodelJob } from "./nonmodel-job.ts";
 import { claimAssignment } from "./scenarios.ts";
-Deno.test("strict worker result variants reject without journal or lifecycle changes", () =>
+test("strict worker result variants reject without journal or lifecycle changes", () =>
   withWorkerFixture(async (fixture) => {
     const worker = await registeredWorker(fixture, {
       name: "issue39-contract-result-variants",
@@ -83,7 +84,7 @@ Deno.test("strict worker result variants reject without journal or lifecycle cha
     }
   }));
 
-Deno.test("unknown and oversized worker events reject before journal mutation", () =>
+test("unknown and oversized worker events reject before journal mutation", () =>
   withWorkerFixture(async (fixture) => {
     const worker = await registeredWorker(fixture, {
       name: "issue39-contract-event-bounds",

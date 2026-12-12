@@ -1,3 +1,4 @@
+import { test } from "node:test";
 import { ticketRef } from "../../../apps/server/src/modules/work/ticket-source-reader.ts";
 /**
  * Issue 82 integration lane: the webhook and poll functions on real Postgres.
@@ -6,7 +7,7 @@ import { ticketRef } from "../../../apps/server/src/modules/work/ticket-source-r
  * function runs over the scripted reader and the live fact index. Fixtures and
  * the fake are not live GitHub proof.
  */
-import { assert, assertEquals } from "@std/assert";
+import { assert, assertEquals } from "../assert.ts";
 import { createTicketFactIndex } from "../../../apps/server/src/modules/integrations/ticket-reads.ts";
 import { withPgTransaction } from "../../../apps/server/src/platform/database.ts";
 import { readSourceHandle } from "../../../apps/server/src/modules/work/ticket-store.ts";
@@ -137,7 +138,7 @@ const dyingReader = (a: AutomationFixture, message: string) =>
     () => Promise.reject(new Error(message)),
   );
 
-Deno.test("issue 82 automation: the poll runs every five minutes one run at a time and the intake function listens to intake.received", () => {
+test("issue 82 automation: the poll runs every five minutes one run at a time and the intake function listens to intake.received", () => {
   const deps = {
     database: {} as never,
     reader: {} as never,
@@ -166,7 +167,7 @@ Deno.test("issue 82 automation: the poll runs every five minutes one run at a ti
   );
 });
 
-Deno.test("issue 82 automation: a labeled delivery admits once with the delegation, over the live reader and the server budget policy", () =>
+test("issue 82 automation: a labeled delivery admits once with the delegation, over the live reader and the server budget policy", () =>
   withAutomation(async (a) => {
     const { fx } = a;
     const sourceId = await fx.insertSource({ policy: automaticPolicy(fx) });
@@ -207,7 +208,7 @@ Deno.test("issue 82 automation: a labeled delivery admits once with the delegati
     assertEquals(await fx.counts(sourceId), counts);
   }));
 
-Deno.test("issue 82 automation: two deliveries and a concurrent poll for one issue leave one request, task, link and run", () =>
+test("issue 82 automation: two deliveries and a concurrent poll for one issue leave one request, task, link and run", () =>
   withAutomation(async (a) => {
     const { fx } = a;
     const sourceId = await fx.insertSource({ policy: automaticPolicy(fx) });
@@ -231,7 +232,7 @@ Deno.test("issue 82 automation: two deliveries and a concurrent poll for one iss
     );
   }));
 
-Deno.test("issue 82 automation: an unlabeled delivery suspends the request and keeps every row, and a labeled one resumes it once the reason has cleared", () =>
+test("issue 82 automation: an unlabeled delivery suspends the request and keeps every row, and a labeled one resumes it once the reason has cleared", () =>
   withAutomation(async (a) => {
     const { fx } = a;
     const sourceId = await fx.insertSource({ policy: automaticPolicy(fx) });
@@ -266,7 +267,7 @@ Deno.test("issue 82 automation: an unlabeled delivery suspends the request and k
     ]);
   }));
 
-Deno.test("issue 82 automation: a hold label on a request that owns a run suspends it and requests one pause", () =>
+test("issue 82 automation: a hold label on a request that owns a run suspends it and requests one pause", () =>
   withAutomation(async (a) => {
     const { fx } = a;
     const sourceId = await fx.insertSource({ policy: automaticPolicy(fx) });
@@ -300,7 +301,7 @@ Deno.test("issue 82 automation: a hold label on a request that owns a run suspen
     }
   }));
 
-Deno.test("issue 82 automation: a delivery that names no issue, an invalid event, a repository with no enabled source and an issue that asks for nothing are ignored", () =>
+test("issue 82 automation: a delivery that names no issue, an invalid event, a repository with no enabled source and an issue that asks for nothing are ignored", () =>
   withAutomation(async (a) => {
     const { fx } = a;
     a.seedLabeler();
@@ -336,7 +337,7 @@ Deno.test("issue 82 automation: a delivery that names no issue, an invalid event
     assertEquals(await rows(a, sourceId), 0);
   }));
 
-Deno.test("issue 82 automation: a deselected repository and a suspended installation get no provider call and no admission", () =>
+test("issue 82 automation: a deselected repository and a suspended installation get no provider call and no admission", () =>
   withAutomation(async (a) => {
     const { fx } = a;
     const sourceId = await fx.insertSource({ policy: automaticPolicy(fx) });
@@ -371,7 +372,7 @@ Deno.test("issue 82 automation: a deselected repository and a suspended installa
     await nothing();
   }));
 
-Deno.test("issue 82 automation: a known ticket whose repository was deselected is rechecked or reported with the lost authority named, and gains no request", () =>
+test("issue 82 automation: a known ticket whose repository was deselected is rechecked or reported with the lost authority named, and gains no request", () =>
   withAutomation(async (a) => {
     const { fx } = a;
     const github = fx.f.github;
@@ -412,7 +413,7 @@ Deno.test("issue 82 automation: a known ticket whose repository was deselected i
     );
   }));
 
-Deno.test("issue 82 automation: a source that vanishes after the delivery listed it is recorded by code and the next source on the repository still runs", () =>
+test("issue 82 automation: a source that vanishes after the delivery listed it is recorded by code and the next source on the repository still runs", () =>
   withAutomation(async (a) => {
     const { fx } = a;
     const policy = automaticPolicy(fx);
@@ -441,7 +442,7 @@ Deno.test("issue 82 automation: a source that vanishes after the delivery listed
     assertEquals((await fx.counts(ids[1])).requests, 1);
   }));
 
-Deno.test("issue 82 automation: an admission or a recheck that the source policy outran is recorded by code and writes nothing", async () => {
+test("issue 82 automation: an admission or a recheck that the source policy outran is recorded by code and writes nothing", async () => {
   for (const known of [false, true]) {
     await withAutomation(async (a) => {
       const { fx } = a;
@@ -476,7 +477,7 @@ Deno.test("issue 82 automation: an admission or a recheck that the source policy
   }
 });
 
-Deno.test("issue 82 automation: a source deleted after the poll listed it fails its own step by code and the sweep goes on", () =>
+test("issue 82 automation: a source deleted after the poll listed it fails its own step by code and the sweep goes on", () =>
   withAutomation(async (a) => {
     const { fx } = a;
     const policy = automaticPolicy(fx);
@@ -575,7 +576,7 @@ async function assertRefusalRecorded(
   return attemptedAt;
 }
 
-Deno.test("issue 82 automation: a source whose stored policy no longer parses is recorded by code and stamped, so a healthy source behind it is polled in a later run", () =>
+test("issue 82 automation: a source whose stored policy no longer parses is recorded by code and stamped, so a healthy source behind it is polled in a later run", () =>
   withAutomation(async (a) => {
     const { fx } = a;
     const { refused, healthy } = await refusedAndHealthy(a);
@@ -620,7 +621,7 @@ Deno.test("issue 82 automation: a source whose stored policy no longer parses is
     assertEquals((await untouchedColumns(a, refused)).policy, before.policy);
   }));
 
-Deno.test("issue 82 automation: a source whose connection or resource is missing is recorded by code and stamped the same way", () =>
+test("issue 82 automation: a source whose connection or resource is missing is recorded by code and stamped the same way", () =>
   withAutomation(async (a) => {
     const { fx } = a;
     const { refused, healthy } = await refusedAndHealthy(a);
@@ -645,7 +646,7 @@ Deno.test("issue 82 automation: a source whose connection or resource is missing
     assertEquals(second.outcomes[0].outcome, "completed");
   }));
 
-Deno.test("issue 82 automation: a refusal whose record cannot be written ends the step as the same outcome, and one on a source stored as auth_required keeps that problem code", () =>
+test("issue 82 automation: a refusal whose record cannot be written ends the step as the same outcome, and one on a source stored as auth_required keeps that problem code", () =>
   withAutomation(async (a) => {
     const { fx } = a;
     const { refused } = await refusedAndHealthy(a);
@@ -706,7 +707,7 @@ Deno.test("issue 82 automation: a refusal whose record cannot be written ends th
     );
   }));
 
-Deno.test("issue 82 automation: sources stopped on lost authority take their turn, so a healthy source behind a full run of them is still polled", () =>
+test("issue 82 automation: sources stopped on lost authority take their turn, so a healthy source behind a full run of them is still polled", () =>
   withAutomation(async (a) => {
     const { fx } = a;
     const policy = automaticPolicy(fx);
@@ -757,7 +758,7 @@ Deno.test("issue 82 automation: sources stopped on lost authority take their tur
     }
   }));
 
-Deno.test("issue 82 automation: a source waiting out a rate limit is left off the poll list until its wait is over", () =>
+test("issue 82 automation: a source waiting out a rate limit is left off the poll list until its wait is over", () =>
   withAutomation(async (a) => {
     const { fx } = a;
     const policy = automaticPolicy(fx);
@@ -786,7 +787,7 @@ Deno.test("issue 82 automation: a source waiting out a rate limit is left off th
     assertEquals(listed.length, 4);
   }));
 
-Deno.test("issue 82 automation: a source whose poll step dies on an unexpected error is recorded as an internal failure and the next source is polled in the same run", () =>
+test("issue 82 automation: a source whose poll step dies on an unexpected error is recorded as an internal failure and the next source is polled in the same run", () =>
   withAutomation(async (a) => {
     const { fx } = a;
     const policy = automaticPolicy(fx);
@@ -871,7 +872,7 @@ Deno.test("issue 82 automation: a source whose poll step dies on an unexpected e
     }
   }));
 
-Deno.test("issue 82 automation: a defect keeps a source stored as auth_required and its code, and still names the candidate", () =>
+test("issue 82 automation: a defect keeps a source stored as auth_required and its code, and still names the candidate", () =>
   withAutomation(async (a) => {
     const { fx } = a;
     const sourceId = await fx.insertSource({ policy: automaticPolicy(fx) });
@@ -910,7 +911,7 @@ Deno.test("issue 82 automation: a defect keeps a source stored as auth_required 
     );
   }));
 
-Deno.test("issue 82 automation: an admission or a recheck that dies inside its transaction names its candidate in the outcome and the log, and writes nothing", async () => {
+test("issue 82 automation: an admission or a recheck that dies inside its transaction names its candidate in the outcome and the log, and writes nothing", async () => {
   for (const known of [false, true]) {
     await withAutomation(async (a) => {
       const { fx } = a;
@@ -974,7 +975,7 @@ Deno.test("issue 82 automation: an admission or a recheck that dies inside its t
   }
 });
 
-Deno.test("issue 82 automation: a source that died on an unexpected error takes its turn behind the rest and does not hold the front of every run", () =>
+test("issue 82 automation: a source that died on an unexpected error takes its turn behind the rest and does not hold the front of every run", () =>
   withAutomation(async (a) => {
     const { fx } = a;
     const policy = automaticPolicy(fx);
@@ -998,7 +999,7 @@ Deno.test("issue 82 automation: a source that died on an unexpected error takes 
     assertEquals(second.outcomes[0].outcome, "completed");
   }));
 
-Deno.test("issue 82 automation: a stored notBefore or attemptedAt that is not a fixed-format ISO instant cannot hide a source or send it to the back", () =>
+test("issue 82 automation: a stored notBefore or attemptedAt that is not a fixed-format ISO instant cannot hide a source or send it to the back", () =>
   withAutomation(async (a) => {
     const { fx } = a;
     const policy = automaticPolicy(fx);
@@ -1052,7 +1053,7 @@ Deno.test("issue 82 automation: a stored notBefore or attemptedAt that is not a 
     assertEquals([front.sourceId, second.sourceId], [skewed, stamped]);
   }));
 
-Deno.test("issue 82 automation: a corrupt attemptedAt alone costs no position, whether the step completes or dies, and the next write restamps it", () =>
+test("issue 82 automation: a corrupt attemptedAt alone costs no position, whether the step completes or dies, and the next write restamps it", () =>
   withAutomation(async (a) => {
     const { fx } = a;
     const policy = automaticPolicy(fx);
@@ -1105,7 +1106,7 @@ Deno.test("issue 82 automation: a corrupt attemptedAt alone costs no position, w
     }
   }));
 
-Deno.test("issue 82 automation: a provider outage leaves no request and a provider_unavailable report, and the next delivery recovers", () =>
+test("issue 82 automation: a provider outage leaves no request and a provider_unavailable report, and the next delivery recovers", () =>
   withAutomation(async (a) => {
     const { fx } = a;
     const github = fx.f.github;
@@ -1150,7 +1151,7 @@ Deno.test("issue 82 automation: a provider outage leaves no request and a provid
     assertEquals(recovered.admission, "admitted");
   }));
 
-Deno.test("issue 82 automation: a poll of 30 labeled issues admits ten new ones per run, looks at no more than 25 candidates, and writes the checkpoint and health only", () =>
+test("issue 82 automation: a poll of 30 labeled issues admits ten new ones per run, looks at no more than 25 candidates, and writes the checkpoint and health only", () =>
   withAutomation(async (a) => {
     const { fx } = a;
     const sourceId = await fx.insertSource({ policy: automaticPolicy(fx) });
@@ -1200,7 +1201,7 @@ Deno.test("issue 82 automation: a poll of 30 labeled issues admits ten new ones 
     ]);
   }));
 
-Deno.test("issue 82 automation: a poll never infers absence from the fact index", () =>
+test("issue 82 automation: a poll never infers absence from the fact index", () =>
   withAutomation(async (a) => {
     const { fx } = a;
     const sourceId = await fx.insertSource({ policy: automaticPolicy(fx) });
@@ -1230,7 +1231,7 @@ Deno.test("issue 82 automation: a poll never infers absence from the fact index"
     assertEquals((await fx.counts(sourceId)).reports, reports);
   }));
 
-Deno.test("issue 82 automation: 120 issues tied at one instant, more than a run's share, are all read over successive polls", () =>
+test("issue 82 automation: 120 issues tied at one instant, more than a run's share, are all read over successive polls", () =>
   withAutomation(async (a) => {
     const { fx } = a;
     const sourceId = await fx.insertSource({ policy: automaticPolicy(fx) });
@@ -1249,7 +1250,7 @@ Deno.test("issue 82 automation: 120 issues tied at one instant, more than a run'
     assertEquals(new Set(numbers).size, 120);
   }));
 
-Deno.test("issue 82 automation: no backend sits idle in a transaction while the intake function, a poll step, admission or a recheck reads a slow provider", () =>
+test("issue 82 automation: no backend sits idle in a transaction while the intake function, a poll step, admission or a recheck reads a slow provider", () =>
   withAutomation(async (a) => {
     const { fx } = a;
     const sourceId = await fx.insertSource({ policy: automaticPolicy(fx) });
@@ -1297,7 +1298,7 @@ Deno.test("issue 82 automation: no backend sits idle in a transaction while the 
     assert(control.samples.some((sample) => sample.idle > 0));
   }));
 
-Deno.test("issue 32 automation: the poll writes the status note after its step when a writer is wired, and writes none without one", () =>
+test("issue 32 automation: the poll writes the status note after its step when a writer is wired, and writes none without one", () =>
   withAutomation(async (a) => {
     const { fx } = a;
     await fx.insertSource({ policy: automaticPolicy(fx) });
@@ -1324,7 +1325,7 @@ Deno.test("issue 32 automation: the poll writes the status note after its step w
     assertEquals(fx.notes.posts.length, 1);
   }));
 
-Deno.test("issue 32 automation: the poll changes Bakery's progress label when a label writer is wired", () =>
+test("issue 32 automation: the poll changes Bakery's progress label when a label writer is wired", () =>
   withAutomation(async (a) => {
     const { fx } = a;
     await fx.insertSource({ policy: automaticPolicy(fx) });

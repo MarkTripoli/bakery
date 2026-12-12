@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../assert.ts";
 import { DEFAULT_LEASE_SECONDS } from "@bakery/persistence";
 import {
   problemCode,
@@ -18,7 +19,7 @@ import { reclaimExpiredAttempts } from "../../../apps/server/src/modules/executi
 import { withPgTransaction } from "../../../apps/server/src/platform/database.ts";
 import { seedEligibleNonmodelJob } from "./nonmodel-job.ts";
 import { seedLegacyLeasedModelAttempt } from "./legacy-attempt.ts";
-Deno.test("claims honor the supported-action allowlist and return server lease timing", () =>
+test("claims honor the supported-action allowlist and return server lease timing", () =>
   withWorkerFixture(async (fixture) => {
     const worker = await registeredWorker(fixture, {
       name: "issue39-supported-actions",
@@ -47,7 +48,7 @@ Deno.test("claims honor the supported-action allowlist and return server lease t
     assert(Number.isFinite(Date.parse(assignment.serverTime)));
   }));
 
-Deno.test("a replacement worker session gets a monotonic fence and stale sessions cannot reconcile", () =>
+test("a replacement worker session gets a monotonic fence and stale sessions cannot reconcile", () =>
   withWorkerFixture(async (fixture) => {
     const worker = await registeredWorker(fixture, {
       name: "issue39-session-fence",
@@ -155,7 +156,7 @@ Deno.test("a replacement worker session gets a monotonic fence and stale session
     );
   }));
 
-Deno.test("quarantined attempts advance the locked fence before sweep requeues them", () =>
+test("quarantined attempts advance the locked fence before sweep requeues them", () =>
   withWorkerFixture(async (fixture) => {
     const worker = await registeredWorker(fixture, {
       name: "issue39-quarantine-reclaim",
@@ -243,7 +244,7 @@ Deno.test("quarantined attempts advance the locked fence before sweep requeues t
     assertEquals(reclaimed.attempts[0].status, "lost");
   }));
 
-Deno.test("expiry reclaim and legacy already-leased result publication race without deadlock", () =>
+test("expiry reclaim and legacy already-leased result publication race without deadlock", () =>
   withWorkerFixture(async (fixture) => {
     const worker = await registeredWorker(fixture, {
       name: "issue40-expiry-publication-race",
@@ -330,7 +331,7 @@ Deno.test("expiry reclaim and legacy already-leased result publication race with
     }
   }));
 
-Deno.test("reclaim exhausts the attempt budget into one durable terminal failure", () =>
+test("reclaim exhausts the attempt budget into one durable terminal failure", () =>
   withWorkerFixture(async (fixture) => {
     const worker = await registeredWorker(fixture, {
       name: "issue40-attempt-budget",

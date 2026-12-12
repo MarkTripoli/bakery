@@ -1,4 +1,5 @@
-import { assert, assertEquals, assertNotEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals, assertNotEquals } from "../assert.ts";
 import { contractSchemas } from "../../../packages/contracts/src/contracts.ts";
 import {
   boundRuleEntries,
@@ -49,7 +50,7 @@ export async function withCheckFixture<T>(
 }
 
 export function registerFinalizerIntegrationCases(): void {
-  Deno.test("a valid report records one row per command with server-derived identities and stores the step output", async () => {
+  test("a valid report records one row per command with server-derived identities and stores the step output", async () => {
     await withCheckFixture(async (fixture) => {
       const scenario = await seedCheckScenario(fixture);
       const { report, evidence } = await scenario.honest({ lint: "fail" });
@@ -122,7 +123,7 @@ export function registerFinalizerIntegrationCases(): void {
     });
   });
 
-  Deno.test("a replayed valid result answers 200 again without recording twice, and a different payload at that sequence is refused", async () => {
+  test("a replayed valid result answers 200 again without recording twice, and a different payload at that sequence is refused", async () => {
     await withCheckFixture(async (fixture) => {
       const scenario = await seedCheckScenario(fixture);
       const { report } = await scenario.honest({ lint: "fail" });
@@ -165,7 +166,7 @@ export function registerFinalizerIntegrationCases(): void {
     });
   });
 
-  Deno.test("a failed required command is recorded as failed and the stored verdict names its row", async () => {
+  test("a failed required command is recorded as failed and the stored verdict names its row", async () => {
     await withCheckFixture(async (fixture) => {
       const scenario = await seedCheckScenario(fixture);
       const { report } = await scenario.honest({ unit: "fail" });
@@ -178,7 +179,7 @@ export function registerFinalizerIntegrationCases(): void {
     });
   });
 
-  Deno.test("failed and unavailable outcomes stay distinct, with their reasons, and a bound rule is recorded with the command", async () => {
+  test("failed and unavailable outcomes stay distinct, with their reasons, and a bound rule is recorded with the command", async () => {
     await withCheckFixture(async (fixture) => {
       const rules = [magicRuleEntry("code.magicNumbers", "magic.numbers")];
       const scenario = await seedCheckScenario(fixture, {
@@ -227,7 +228,7 @@ export function registerFinalizerIntegrationCases(): void {
     });
   });
 
-  Deno.test("a command the worker skipped is recorded unavailable with reason skipped, never failed", async () => {
+  test("a command the worker skipped is recorded unavailable with reason skipped, never failed", async () => {
     await withCheckFixture(async (fixture) => {
       const scenario = await seedCheckScenario(fixture);
       // The required command was skipped: the delivery stays blocked.
@@ -260,7 +261,7 @@ export function registerFinalizerIntegrationCases(): void {
     });
   });
 
-  Deno.test("two enabled rules bound to one command record it unavailable as an ambiguous binding with no rule key", async () => {
+  test("two enabled rules bound to one command record it unavailable as an ambiguous binding with no rule key", async () => {
     await withCheckFixture(async (fixture) => {
       const commands: CheckCommand[] = [
         { id: "unit", argv: ["pnpm", "test:unit"], mode: "require" },
@@ -286,7 +287,7 @@ export function registerFinalizerIntegrationCases(): void {
     });
   });
 
-  Deno.test("an unreachable revision is recorded for every command, one with two bound rules included, and blocks the verdict", async () => {
+  test("an unreachable revision is recorded for every command, one with two bound rules included, and blocks the verdict", async () => {
     await withCheckFixture(async (fixture) => {
       const commands: CheckCommand[] = [
         { id: "unit", argv: ["pnpm", "test:unit"], mode: "require" },
@@ -316,7 +317,7 @@ export function registerFinalizerIntegrationCases(): void {
     });
   });
 
-  Deno.test("a blocked_host row lists its hosts on checks.list and other rows omit them", async () => {
+  test("a blocked_host row lists its hosts on checks.list and other rows omit them", async () => {
     await withCheckFixture(async (fixture) => {
       const scenario = await seedCheckScenario(fixture);
       const { report } = await scenario.honest({ unit: "blocked_host" });
@@ -351,7 +352,7 @@ export function registerFinalizerIntegrationCases(): void {
     });
   });
 
-  Deno.test("recorded rows are readable only inside their organization and run", async () => {
+  test("recorded rows are readable only inside their organization and run", async () => {
     await withCheckFixture(async (fixture) => {
       const first = await seedCheckScenario(fixture);
       const second = await seedCheckScenario(fixture);
@@ -414,7 +415,7 @@ export function registerFinalizerIntegrationCases(): void {
     });
   });
 
-  Deno.test("the pins the finalizer derives equal an independent derivation of the stored job", async () => {
+  test("the pins the finalizer derives equal an independent derivation of the stored job", async () => {
     await withCheckFixture(async (fixture) => {
       const scenario = await seedCheckScenario(fixture);
       const pins = await deriveCheckPins({

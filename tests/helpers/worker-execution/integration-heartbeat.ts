@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../assert.ts";
 import {
   closeWorkerFixture,
   openWorkerFixture,
@@ -15,7 +16,7 @@ import {
 import { withPgTransaction } from "../../../apps/server/src/platform/database.ts";
 import { seedEligibleNonmodelJob } from "./nonmodel-job.ts";
 
-Deno.test("heartbeat redelivers delivered commands until typed outcome is persisted", () =>
+test("heartbeat redelivers delivered commands until typed outcome is persisted", () =>
   withWorkerFixture(async (fixture) => {
     const worker = await registeredWorker(fixture, {
       name: "issue39-heartbeat-commands",
@@ -239,7 +240,7 @@ Deno.test("heartbeat redelivers delivered commands until typed outcome is persis
     assertEquals(afterCollectionBody.commandAcks, []);
   }));
 
-Deno.test(
+test(
   "heartbeat retention races skip locked commands and preserve expiry outcomes",
   async () => {
     const fixture = await openWorkerFixture();
@@ -523,7 +524,7 @@ Deno.test(
   },
 );
 
-Deno.test("coordinator retries transient retention failures and stays live", () =>
+test("coordinator retries transient retention failures and stays live", () =>
   withWorkerFixture(async (fixture) => {
     let attempts = 0;
     const recovered = await withCoordinatorRetry(async () => {

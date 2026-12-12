@@ -1,3 +1,4 @@
+import { test } from "node:test";
 import { ticketRef } from "../../../apps/server/src/modules/work/ticket-source-reader.ts";
 /**
  * Issue 82 integration lane: recheck, advance and pause on real Postgres.
@@ -14,7 +15,7 @@ function containerOf(repository: string) {
   };
 }
 
-import { assert, assertEquals, assertRejects } from "@std/assert";
+import { assert, assertEquals, assertRejects } from "../assert.ts";
 import { StandardError } from "../../../packages/contracts/src/http.ts";
 import { approvalPolicyDigest } from "../../../apps/server/src/modules/work/stage-policy.ts";
 import {
@@ -301,7 +302,7 @@ export const TRIGGERS: Trigger[] = [
   },
 ];
 
-Deno.test("issue 82 recheck AC3: each trigger suspends the request with a new report and no lost evidence; restored conditions resume only the auto-resumable reasons", () =>
+test("issue 82 recheck AC3: each trigger suspends the request with a new report and no lost evidence; restored conditions resume only the auto-resumable reasons", () =>
   withTicketFixture(async (fx) => {
     seedLabeler(fx);
     let number = 400;
@@ -365,7 +366,7 @@ Deno.test("issue 82 recheck AC3: each trigger suspends the request with a new re
     }
   }));
 
-Deno.test("issue 82 recheck: explicit-only reasons stay suspended until an explicit call; re-pin only without a run", () =>
+test("issue 82 recheck: explicit-only reasons stay suspended until an explicit call; re-pin only without a run", () =>
   withTicketFixture(async (fx) => {
     const sourceId = await fx.insertSource({ policy: fx.policy() });
 
@@ -435,7 +436,7 @@ Deno.test("issue 82 recheck: explicit-only reasons stay suspended until an expli
     assertEquals(reopened.request?.dispositionReason, null);
   }));
 
-Deno.test("issue 82 recheck: label events that do not cover the request label leave a manual request alone; a healthy manual or adoption request is never suspended for a missing delegation", () =>
+test("issue 82 recheck: label events that do not cover the request label leave a manual request alone; a healthy manual or adoption request is never suspended for a missing delegation", () =>
   withTicketFixture(async (fx) => {
     // No delegation: a poll or webhook judged the way it was admitted passes;
     // judged as itself it would wait on no_delegation.
@@ -499,7 +500,7 @@ Deno.test("issue 82 recheck: label events that do not cover the request label le
     );
   }));
 
-Deno.test("issue 82 recheck: a run that outlives its request's suspension is paused once, only when a command was enqueued", () =>
+test("issue 82 recheck: a run that outlives its request's suspension is paused once, only when a command was enqueued", () =>
   withTicketFixture(async (fx) => {
     seedLabeler(fx);
     const sourceId = await fx.insertSource({ policy: automaticPolicy(fx) });
@@ -603,7 +604,7 @@ Deno.test("issue 82 recheck: a run that outlives its request's suspension is pau
     }
   }));
 
-Deno.test("issue 82 recheck: an explicit resume clears the pause mark, so the next suspension pauses the live run again", () =>
+test("issue 82 recheck: an explicit resume clears the pause mark, so the next suspension pauses the live run again", () =>
   withTicketFixture(async (fx) => {
     seedLabeler(fx);
     const sourceId = await fx.insertSource({ policy: automaticPolicy(fx) });
@@ -671,7 +672,7 @@ Deno.test("issue 82 recheck: an explicit resume clears the pause mark, so the ne
     );
   }));
 
-Deno.test("issue 82 recheck: a finished run ends the request once its work is merged; a ticket without a nonterminal request is left alone", () =>
+test("issue 82 recheck: a finished run ends the request once its work is merged; a ticket without a nonterminal request is left alone", () =>
   withTicketFixture(async (fx) => {
     const sourceId = await fx.insertSource({ policy: fx.policy() });
     setIssue(fx, 801);
@@ -716,7 +717,7 @@ Deno.test("issue 82 recheck: a finished run ends the request once its work is me
     assertEquals((await fx.counts(sourceId)).reports, reports);
   }));
 
-Deno.test("issue 32 recheck: under the default merged policy a run that finishes before its pull request registers is not delivered, and one with none after the hold is", () =>
+test("issue 32 recheck: under the default merged policy a run that finishes before its pull request registers is not delivered, and one with none after the hold is", () =>
   withTicketFixture(async (fx) => {
     const sourceId = await fx.insertSource({ policy: fx.policy() });
     setIssue(fx, 831);
@@ -781,7 +782,7 @@ Deno.test("issue 32 recheck: under the default merged policy a run that finishes
     assertEquals((await fx.recheck(held.ticketId!)).applied, []);
   }));
 
-Deno.test("issue 32 recheck: under deployed_healthy a merge is not delivery, and a closed issue or an unmerged pull request never is", () =>
+test("issue 32 recheck: under deployed_healthy a merge is not delivery, and a closed issue or an unmerged pull request never is", () =>
   withTicketFixture(async (fx) => {
     const sourceId = await fx.insertSource({
       policy: fx.policy({ completion: "deployed_healthy" }),
@@ -820,7 +821,7 @@ Deno.test("issue 32 recheck: under deployed_healthy a merge is not delivery, and
     await notDelivered("a merge without healthy release evidence");
   }));
 
-Deno.test("issue 32 recheck: work that opens no pull request is delivered when it finishes, by the task policy or a planning-only request", () =>
+test("issue 32 recheck: work that opens no pull request is delivered when it finishes, by the task policy or a planning-only request", () =>
   withTicketFixture(async (fx) => {
     const finish = (runId: string | null) =>
       fx.owner.query(
@@ -863,7 +864,7 @@ Deno.test("issue 32 recheck: work that opens no pull request is delivered when i
     assertEquals(await disposition(plan.request!.id), "completed");
   }));
 
-Deno.test("issue 82 recheck: a suspended request's task refuses runs.create, and a run started by hand once it resumes is linked, not duplicated", () =>
+test("issue 82 recheck: a suspended request's task refuses runs.create, and a run started by hand once it resumes is linked, not duplicated", () =>
   withTicketFixture(async (fx) => {
     const sourceId = await fx.insertSource({
       policy: fx.policy({ approval: "human_approval" }),
@@ -988,7 +989,7 @@ async function admitWaiting(
   return { request: admitted.request!, ticketId: admitted.ticketId! };
 }
 
-Deno.test("issue 82 advance: an approved plan starts the run once under concurrent calls, and consumes the approval once", () =>
+test("issue 82 advance: an approved plan starts the run once under concurrent calls, and consumes the approval once", () =>
   withTicketFixture(async (fx) => {
     const sourceId = await fx.insertSource({
       policy: fx.policy({ approval: "human_approval" }),
@@ -1035,7 +1036,7 @@ async function requestTicket(fx: TicketFixture, requestId: string) {
   return result.rows[0].external_ticket_id;
 }
 
-Deno.test("issue 82 advance: it applies only an advance, never on an earlier evaluation, and finds only a usable approval", () =>
+test("issue 82 advance: it applies only an advance, never on an earlier evaluation, and finds only a usable approval", () =>
   withTicketFixture(async (fx) => {
     const sourceId = await fx.insertSource({
       policy: fx.policy({ approval: "human_approval" }),
@@ -1098,7 +1099,7 @@ Deno.test("issue 82 advance: it applies only an advance, never on an earlier eva
     assertEquals((await fx.advance(second.request!.id)).applied, ["advance"]);
   }));
 
-Deno.test("issue 82 recheck: provider reads never happen inside a transaction, and operation mode needs its answers", () =>
+test("issue 82 recheck: provider reads never happen inside a transaction, and operation mode needs its answers", () =>
   withTicketFixture(async (fx) => {
     seedLabeler(fx);
     const sourceId = await fx.insertSource({ policy: automaticPolicy(fx) });
@@ -1185,7 +1186,7 @@ Deno.test("issue 82 recheck: provider reads never happen inside a transaction, a
 const APPLICATION_LOCK =
   "select id from bakery.applications where organization_id = $1 and id = $2 for update";
 
-Deno.test("issue 82 locks: advanceRequest and HTTP runs.create on one task never deadlock, in either order, and leave one run linked to the request", () =>
+test("issue 82 locks: advanceRequest and HTTP runs.create on one task never deadlock, in either order, and leave one run linked to the request", () =>
   withTicketFixture(async (fx) => {
     const sourceId = await fx.insertSource({
       policy: fx.policy({ approval: "human_approval" }),
@@ -1230,7 +1231,7 @@ Deno.test("issue 82 locks: advanceRequest and HTTP runs.create on one task never
     assertEquals((await fx.counts(sourceId)).runs, 2);
   }));
 
-Deno.test("issue 82 locks: recheckTicket and admitTicket for one ticket never deadlock, in either order, and suspend once", () =>
+test("issue 82 locks: recheckTicket and admitTicket for one ticket never deadlock, in either order, and suspend once", () =>
   withTicketFixture(async (fx) => {
     const sourceId = await fx.insertSource({ policy: fx.policy() });
     for (
@@ -1278,7 +1279,7 @@ async function queuedWriteLocks(fx: TicketFixture, holdPid: number) {
   return result.rows;
 }
 
-Deno.test("issue 82 locks: ticketTaskLinks.create locks the ticket before it touches the task or the link table, and never deadlocks with recheckTicket or admitTicket", () =>
+test("issue 82 locks: ticketTaskLinks.create locks the ticket before it touches the task or the link table, and never deadlocks with recheckTicket or admitTicket", () =>
   withTicketFixture(async (fx) => {
     const sourceId = await fx.insertSource({ policy: fx.policy() });
     let number = 1500;
@@ -1352,7 +1353,7 @@ Deno.test("issue 82 locks: ticketTaskLinks.create locks the ticket before it tou
     );
   }));
 
-Deno.test("issue 82 recheck: another organization finds neither the ticket nor the request, through recheck, advance or the ticket reference", () =>
+test("issue 82 recheck: another organization finds neither the ticket nor the request, through recheck, advance or the ticket reference", () =>
   withTicketFixture(async (fx) => {
     const sourceId = await fx.insertSource({ policy: fx.policy() });
     setIssue(fx, 1501);

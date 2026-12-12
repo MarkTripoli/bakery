@@ -1,4 +1,4 @@
-import { assertEquals } from "@std/assert";
+import { assertEquals } from "../assert.ts";
 import { join } from "node:path";
 import { effectivePolicyDigest } from "../../../packages/contracts/src/check-evidence.ts";
 import {
@@ -489,13 +489,6 @@ export async function unlockTree(path: string): Promise<void> {
   for await (const entry of Deno.readDir(path)) {
     if (entry.isDirectory) await unlockTree(join(path, entry.name));
   }
-}
-
-const SANITIZERS = { sanitizeResources: false, sanitizeOps: false } as const;
-
-/** Registers a case that spawns real processes, so resources outlive the test body. */
-export function runnerTest(name: string, fn: () => Promise<void>): void {
-  Deno.test({ name, ...SANITIZERS, fn });
 }
 
 /** Argv that runs `script` under `sh -c`. */

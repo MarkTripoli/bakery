@@ -1,9 +1,10 @@
+import { test } from "node:test";
 import {
   assert,
   assertEquals,
   assertFalse,
   assertNotEquals,
-} from "@std/assert";
+} from "../assert.ts";
 import {
   CHECK_REASONS,
   CHECK_RESULTS,
@@ -93,7 +94,7 @@ export function registerContractCases(): void {
 }
 
 function registerVocabularyCases(): void {
-  Deno.test("review vocabularies are closed, frozen lists with exact guards", () => {
+  test("review vocabularies are closed, frozen lists with exact guards", () => {
     assertEquals([...REVIEW_SEVERITIES], ["blocker", "major", "minor", "note"]);
     assertEquals([...DELIVERY_DECISIONS], ["proceed", "repair", "stop"]);
     assertEquals([...DELIVERY_DECISION_REASONS], [
@@ -139,7 +140,7 @@ function registerVocabularyCases(): void {
     }
   });
 
-  Deno.test("only blocker and major findings block delivery", () => {
+  test("only blocker and major findings block delivery", () => {
     assertEquals(
       REVIEW_SEVERITIES.map((severity) => isBlockingSeverity(severity)),
       [true, true, false, false],
@@ -153,7 +154,7 @@ function registerVocabularyCases(): void {
     }
   });
 
-  Deno.test("every decision reason explains exactly one decision", () => {
+  test("every decision reason explains exactly one decision", () => {
     assertEquals(
       sorted(Object.keys(DELIVERY_REASON_DECISIONS)),
       sorted(DELIVERY_DECISION_REASONS),
@@ -180,7 +181,7 @@ function registerVocabularyCases(): void {
     }
   });
 
-  Deno.test("loop limits are the documented frozen constants", () => {
+  test("loop limits are the documented frozen constants", () => {
     assert(Object.isFrozen(REVIEW_LOOP_LIMITS));
     assertEquals({ ...REVIEW_LOOP_LIMITS }, {
       maxRepairCycles: 2,
@@ -197,7 +198,7 @@ function registerVocabularyCases(): void {
     assertEquals(DELIVERY_GATE_STEP_KEY, "delivery_gate");
   });
 
-  Deno.test("transport enums and bounds list exactly the vocabulary constants", () => {
+  test("transport enums and bounds list exactly the vocabulary constants", () => {
     const enumOf = (type: string) => sorted(enumMembers(type));
     assertEquals(
       enumOf(inputField("Finding", "severity").type),
@@ -273,7 +274,7 @@ function registerVocabularyCases(): void {
 function registerFingerprintCases(): void {
   const key = { path: "src/a.ts", category: "logic", title: "Off by one" };
 
-  Deno.test("a fingerprint is the lowercase sha256 of the normalized key", async () => {
+  test("a fingerprint is the lowercase sha256 of the normalized key", async () => {
     const fingerprint = await findingFingerprint(key);
     assert(/^[0-9a-f]{64}$/.test(fingerprint));
     // Recomputed here from the documented canonical form, not by the helper.
@@ -285,7 +286,7 @@ function registerFingerprintCases(): void {
     );
   });
 
-  Deno.test("case, whitespace and line number changes keep the fingerprint", async () => {
+  test("case, whitespace and line number changes keep the fingerprint", async () => {
     const fingerprint = await findingFingerprint(key);
     for (
       const same of [
@@ -309,7 +310,7 @@ function registerFingerprintCases(): void {
     );
   });
 
-  Deno.test("a different path, category or title is a different finding", async () => {
+  test("a different path, category or title is a different finding", async () => {
     const fingerprint = await findingFingerprint(key);
     const seen = new Set([fingerprint]);
     for (
@@ -329,7 +330,7 @@ function registerFingerprintCases(): void {
     assertEquals(seen.size, 6);
   });
 
-  Deno.test("serialized bytes count UTF-8 bytes of the canonical form", () => {
+  test("serialized bytes count UTF-8 bytes of the canonical form", () => {
     assertEquals(serializedBytes({ a: "xyz" }), 11);
     // Key order never changes the measure; non-ASCII text costs its bytes.
     assertEquals(
@@ -342,7 +343,7 @@ function registerFingerprintCases(): void {
 }
 
 function registerSchemaCases(): void {
-  Deno.test("review and repair schemas carry meaningful descriptions on every node", () => {
+  test("review and repair schemas carry meaningful descriptions on every node", () => {
     const schemas = {
       Finding: contractSchemas.Finding,
       FailedCheck: contractSchemas.FailedCheck,
@@ -403,7 +404,7 @@ function registerSchemaCases(): void {
     }
   });
 
-  Deno.test("ReviewOutput carries the reviewer session so admission creates one", () => {
+  test("ReviewOutput carries the reviewer session so admission creates one", () => {
     assert(workerActionOutputCarriesSession("review.independent"));
     assert(workerActionOutputCarriesSession("harness.implement"));
     assertFalse(workerActionOutputCarriesSession("quality.check"));
@@ -424,7 +425,7 @@ function registerSchemaCases(): void {
     assertFalse(schema.safeParse(withoutSession).success);
   });
 
-  Deno.test("ReviewOutput rejects approvals, extra text and out-of-range counts", () => {
+  test("ReviewOutput rejects approvals, extra text and out-of-range counts", () => {
     const schema = workerActionOutputSchema("review.independent");
     const valid = reviewOutput([finding()]);
     for (
@@ -468,7 +469,7 @@ function registerSchemaCases(): void {
     );
   });
 
-  Deno.test("Finding bounds reject malformed fingerprints, paths, lines and text", () => {
+  test("Finding bounds reject malformed fingerprints, paths, lines and text", () => {
     const schema = contractSchemas.Finding;
     assert(schema.safeParse(finding()).success);
     assert(schema.safeParse(finding({ line: null })).success);
@@ -501,7 +502,7 @@ function registerSchemaCases(): void {
     assertFalse(schema.safeParse(withoutLine).success);
   });
 
-  Deno.test("RepairInput and ReviewInput bind an exact revision and bounded lists", () => {
+  test("RepairInput and ReviewInput bind an exact revision and bounded lists", () => {
     const repair = contractSchemas.RepairInput;
     const failed = failedCheck();
     assert(repair.safeParse(repairInput({ failedChecks: [failed] })).success);
@@ -595,7 +596,7 @@ function registerBudgetCases(): void {
       REVIEW_LOOP_LIMITS.resultByteBudget;
   const schema = () => workerActionOutputSchema("review.independent");
 
-  Deno.test("a worst-case review exceeds the byte budget, which is why the server enforces bytes", () => {
+  test("a worst-case review exceeds the byte budget, which is why the server enforces bytes", () => {
     const ascii = worstCaseReviewOutput("x");
     assertEquals(ascii.findings.length, REVIEW_LOOP_LIMITS.maxFindings);
     assert(schema().safeParse(ascii).success);
@@ -619,7 +620,7 @@ function registerBudgetCases(): void {
     );
   });
 
-  Deno.test("the budget rule trims a worst-case report without dropping a blocker", () => {
+  test("the budget rule trims a worst-case report without dropping a blocker", () => {
     for (const unit of ["x", "字"]) {
       // Ten blockers and majors, fifteen advisory findings, all at maxima.
       const input = Array.from({ length: 25 }, (_, index) =>
@@ -656,7 +657,7 @@ function registerBudgetCases(): void {
     }
   });
 
-  Deno.test("the budget rule orders blocker first, keeps an in-budget report intact and refuses to hide a blocker", () => {
+  test("the budget rule orders blocker first, keeps an in-budget report intact and refuses to hide a blocker", () => {
     const mixed = [
       finding({ fingerprint: fingerprintOf(1), severity: "note" }),
       finding({ fingerprint: fingerprintOf(2), severity: "major" }),
@@ -688,7 +689,7 @@ function registerBudgetCases(): void {
     assertEquals(some.length, 10);
   });
 
-  Deno.test("the worst-case RepairInput fits the job input margin by construction", () => {
+  test("the worst-case RepairInput fits the job input margin by construction", () => {
     const worstFailed = Array.from(
       { length: REPAIR_FAILED_CHECKS_MAX_ITEMS },
       () => worstCaseFailedCheck(),
@@ -754,7 +755,7 @@ function registerBudgetCases(): void {
     }
   });
 
-  Deno.test("fixed command ids are ASCII, so a failed check id never inflates in UTF-8", () => {
+  test("fixed command ids are ASCII, so a failed check id never inflates in UTF-8", () => {
     const draft = {
       schemaVersion: 1 as const,
       commands: [{ id: "测试", argv: ["pnpm", "test"] }],
@@ -773,7 +774,7 @@ function registerBudgetCases(): void {
 }
 
 function registerLoopSpecCases(): void {
-  Deno.test("the reviewed preset shape is a review loop and the fixed coding shape is not", () => {
+  test("the reviewed preset shape is a review loop and the fixed coding shape is not", () => {
     assert(isReviewLoopSpec(loopSpec(REVIEW_LOOP_ACTIONS)));
     assertFalse(isReviewLoopSpec(FIXED_CODING_PRESET.spec));
     // Other steps may precede the loop and sit inside it.
@@ -806,7 +807,7 @@ function registerLoopSpecCases(): void {
     );
   });
 
-  Deno.test("a spec needs exactly one repair, check and review in that order", () => {
+  test("a spec needs exactly one repair, check and review in that order", () => {
     const [brief, implement, repair, check, review] = REVIEW_LOOP_ACTIONS;
     const rejected: Record<string, string[]> = {
       "no repair": [brief, implement, check, review],
@@ -840,7 +841,7 @@ function registerLoopSpecCases(): void {
     }
   });
 
-  Deno.test("a conditional loop step is not a review loop", () => {
+  test("a conditional loop step is not a review loop", () => {
     const [brief, implement, repair, check, review] = REVIEW_LOOP_ACTIONS;
     for (const conditional of [repair, check, review]) {
       const steps = [brief, implement, repair, check, review].map((uses) =>
@@ -860,7 +861,7 @@ function registerLoopSpecCases(): void {
     );
   });
 
-  Deno.test("malformed specs are never a review loop", () => {
+  test("malformed specs are never a review loop", () => {
     for (
       const spec of [
         undefined,
@@ -889,7 +890,7 @@ function registerLoopSpecCases(): void {
 }
 
 function registerRegistryCases(): void {
-  Deno.test("review.independent is a registered worker action with the model and reviewer capabilities", () => {
+  test("review.independent is a registered worker action with the model and reviewer capabilities", () => {
     const published = WORKFLOW_ACTION_METADATA["review.independent"];
     assertEquals([...published.capabilities], ["model", "reviewer"]);
     // workerActionCapabilities asserts the generated contract equals the
@@ -909,7 +910,7 @@ function registerRegistryCases(): void {
     assertEquals(published.effectPolicy, "review_evidence");
   });
 
-  Deno.test("review.independent maps to the review_evidence effect and profiles may allow five effects", () => {
+  test("review.independent maps to the review_evidence effect and profiles may allow five effects", () => {
     assertEquals(
       REPOSITORY_FIXED_POLICY_ACTION_EFFECTS["review.independent"],
       "review_evidence",
@@ -953,7 +954,7 @@ function registerRegistryCases(): void {
     );
   });
 
-  Deno.test("the catalog lists the run-scoped review operations beside the pull request one", () => {
+  test("the catalog lists the run-scoped review operations beside the pull request one", () => {
     const byName = new Map(
       catalogActions.map((action) => [action.action, action]),
     );

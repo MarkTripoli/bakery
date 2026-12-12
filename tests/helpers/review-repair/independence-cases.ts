@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../assert.ts";
 import { StandardError } from "../../../packages/contracts/src/http.ts";
 import {
   assertIndependentReviewer,
@@ -374,19 +375,19 @@ const orderCases: Case[] = [
 ];
 
 export function registerIndependenceCases(): void {
-  Deno.test("a reviewer is independent only as a fresh session of the review step", () => {
+  test("a reviewer is independent only as a fresh session of the review step", () => {
     for (const { name, value, expected } of cases) {
       assertEquals(outcome(value), expected, name);
     }
   });
 
-  Deno.test("a reviewer that breaks several rules is refused for the first, in order", () => {
+  test("a reviewer that breaks several rules is refused for the first, in order", () => {
     for (const { name, value, expected } of orderCases) {
       assertEquals(outcome(value), expected, name);
     }
   });
 
-  Deno.test("every violation is reachable and every refusal uses a listed one", () => {
+  test("every violation is reachable and every refusal uses a listed one", () => {
     const seen = new Set<string>();
     for (const { value, expected } of [...cases, ...orderCases]) {
       if (expected !== null) seen.add(outcome(value) as string);
@@ -397,7 +398,7 @@ export function registerIndependenceCases(): void {
     );
   });
 
-  Deno.test("the rule reads its input and changes none of it", () => {
+  test("the rule reads its input and changes none of it", () => {
     for (const { value } of [...cases, ...orderCases]) {
       const before = structuredClone(value);
       outcome(value);
@@ -405,7 +406,7 @@ export function registerIndependenceCases(): void {
     }
   });
 
-  Deno.test("a session cannot be both the implementer and independent, whatever else is true", () => {
+  test("a session cannot be both the implementer and independent, whatever else is true", () => {
     // Every other rule satisfied: the only defect is that the reviewer is an
     // implementing session. It is still refused.
     for (const implementer of [IMPLEMENT_SESSION, REPAIR_SESSION]) {
