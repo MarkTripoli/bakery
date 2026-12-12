@@ -777,6 +777,87 @@ for (
       await shot(page, `plugin-not-found-${viewport.name}`);
     });
 
+    test("evidence: the list and the plugin page in each state", async ({ page }) => {
+      test.skip(
+        !process.env.BAKERY_EVIDENCE_DIR,
+        "only captures stills when asked to",
+      );
+      const hang = () => new Promise<void>(() => undefined);
+
+      await pluginsFixture(page);
+      await page.route("**/v1/plugin-packages?**", hang);
+      await page.goto("/settings/organization/plugins");
+      await expect(page.getByRole("status", { name: "Loading plugins" }))
+        .toBeVisible();
+      await still(page, "plugins-list-loading");
+      await page.unroute("**/v1/plugin-packages?**", hang);
+
+      await page.route(
+        "**/v1/plugin-packages?**",
+        (route) => route.fulfill(problem(500, "INTERNAL")),
+      );
+      await page.goto("/settings/organization/plugins");
+      await expect(page.getByText("Plugins could not be loaded."))
+        .toBeVisible();
+      await still(page, "plugins-list-error");
+
+      await pluginsFixture(page, { installs: [] });
+      await page.route(
+        "**/v1/plugin-packages?**",
+        (route) => route.fulfill(json({ items: [], nextCursor: null })),
+      );
+      await page.goto("/settings/organization/plugins");
+      await expect(page.getByText("No plugins yet")).toBeVisible();
+      await still(page, "plugins-list-empty");
+
+      await pluginsFixture(page);
+      await page.goto("/settings/organization/plugins");
+      await expect(page.getByTestId("plugins-installed")).toBeVisible();
+      await expect(page.getByTestId("plugins-available")).toBeVisible();
+      await still(page, "plugins-list");
+
+      await page.route(
+        "**/v1/plugin-installs**",
+        (route) =>
+          route.request().method() === "GET" ? hang() : route.fallback(),
+      );
+      await page.goto(`/settings/organization/plugins/${NOTES_INSTALL}`);
+      await expect(page.getByRole("status", { name: "Loading plugins" }))
+        .toBeVisible();
+      await still(page, "plugin-page-loading");
+
+      const state = await pluginsFixture(page);
+      await page.goto(`/settings/organization/plugins/${NOTES_INSTALL}`);
+      await expect(page.getByTestId("plugin-versions")).toBeVisible();
+      await expect(page.getByTestId("plugin-saved").getByText("theme"))
+        .toBeVisible();
+      await still(page, "plugin-page");
+
+      await page.goto(`/settings/organization/plugins/${DASH_INSTALL}`);
+      await expect(page.getByTestId("plugin-versions")).toBeVisible();
+      await still(page, "plugin-page-off");
+
+      await page.goto(`/settings/organization/plugins/${id(999)}`);
+      await expect(page.getByText("This plugin could not be found."))
+        .toBeVisible();
+      await still(page, "plugin-page-not-found");
+
+      state.failNextUpdate = true;
+      await page.goto("/settings/organization/plugins");
+      await page.getByRole("button", { name: "Review update of Notes" })
+        .click();
+      await page.getByRole("dialog").getByRole("button", {
+        name: "Update and allow 1",
+      }).click();
+      await page.getByRole("dialog").getByRole("button", { name: "Not now" })
+        .click();
+      await page.getByRole("button", { name: "See the problem with Notes" })
+        .click();
+      await expect(page.getByTestId("plugin-versions")).toBeVisible();
+      await expect(page.getByRole("alert")).toBeVisible();
+      await still(page, "plugin-page-update-failed");
+    });
+
     test("a viewer sees the list and nothing to change", async ({ page }) => {
       await pluginsFixture(page, { role: "viewer" });
       await page.goto("/settings/organization/plugins");
