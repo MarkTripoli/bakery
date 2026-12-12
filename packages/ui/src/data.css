@@ -1874,6 +1874,9 @@
 .ui-data-table--ruled td {
   padding: var(--space-3-5) var(--space-2);
 }
+.ui-panel[data-state="flush"] .ui-data-table--ruled th {
+  color: var(--ink-primary);
+}
 /* A row with a choice in it (a radio) is as tall as the radio's touch target,
    which is more than a line of text: centre its cells on one line and let the
    target, not extra padding, set the height. */

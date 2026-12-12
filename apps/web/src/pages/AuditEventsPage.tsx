@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { type ReactNode, useMemo, useState } from "react";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import type { MessageKey } from "@bakery/i18n";
 import * as UI from "@bakery/ui";
@@ -154,7 +154,10 @@ const KIND_KEYS: Readonly<Record<string, MessageKey>> = {
 
 /** "organization_role" -> "Organization role", for a type no one has worded yet. */
 function spellOut(resourceType: string): string {
-  const words = resourceType.replaceAll("_", " ").trim();
+  const words = resourceType.replaceAll("_", " ").replace(
+    /([a-z])([A-Z])/g,
+    "$1 $2",
+  ).toLowerCase().trim();
   return words.charAt(0).toUpperCase() + words.slice(1);
 }
 
@@ -164,6 +167,40 @@ function shortId(id: string): string {
 }
 
 const DEFAULT_PERIOD = 30;
+
+const REASON_KEYS: readonly string[] = ["reason", "error", "message", "code"];
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+function failed(row: AuditEventItem): boolean {
+  return row.outcome === "failed" || row.outcome === "denied";
+}
+
+function reasonOf(row: AuditEventItem): readonly [string, string] | null {
+  for (const [key, value] of Object.entries(row.details ?? {})) {
+    if (
+      REASON_KEYS.includes(key) && typeof value === "string" && value !== ""
+    ) {
+      return [key, value];
+    }
+  }
+  return null;
+}
+
+const COLUMN_IDS = ["when", "actor", "action", "target", "outcome"] as const;
+type ColumnId = (typeof COLUMN_IDS)[number];
+const COLUMN_LAYOUT: Readonly<
+  Record<
+    ColumnId,
+    { header: MessageKey; width?: string; nowrap?: boolean }
+  >
+> = {
+  when: { header: "settings.audit.column.when", width: "20%", nowrap: true },
+  actor: { header: "settings.audit.column.actor", width: "20%" },
+  action: { header: "settings.audit.column.action", width: "22%" },
+  target: { header: "settings.audit.column.target" },
+  outcome: { header: "settings.audit.column.outcome", width: "12%" },
+};
+const PLACEHOLDER_ROWS = [0, 1, 2, 3];
 
 /**
  * `/settings/audit` (organization administrators) and `/installation/audit`
@@ -350,12 +387,18 @@ export function AuditEventsPage({ scope: audience }: {
       }
     });
   };
+  const columnOf = <Row,>(
+    id: ColumnId,
+    cell: (row: Row) => ReactNode,
+  ): UI.DataTableColumn<Row> => {
+    const { header, ...layout } = COLUMN_LAYOUT[id];
+    return { id, header: translate(header), ...layout, cell };
+  };
   const loading = events.isPending && !offlineRead;
   const empty = !events.isPending && !events.isError && rows.length === 0;
   const showTable = !offlineRead && !events.isPending && !events.isError &&
     rows.length > 0;
-  const badgeTone = (row: AuditEventItem) =>
-    row.outcome === "failed" || row.outcome === "denied" ? "danger" : "neutral";
+  const badgeTone = (row: AuditEventItem) => failed(row) ? "danger" : "plain";
   return (
     <>
       <ShellActiveNavigation id="settings" />
@@ -433,26 +476,23 @@ export function AuditEventsPage({ scope: audience }: {
               </form>
               {events.isError
                 ? (
-                  <UI.Panel data-testid="audit-error">
-                    <LoadFailed
-                      error={events.error}
-                      layout="centered"
-                      action={
-                        <UI.Button
-                          loading={events.isRefetching}
-                          onClick={retry}
-                          type="button"
-                          variant="secondary"
-                        >
-                          {translate("settings.audit.error.retry")}
-                        </UI.Button>
-                      }
-                      description={translate(
-                        "settings.audit.error.description",
-                      )}
-                      title={translate("settings.audit.error.title")}
-                    />
-                  </UI.Panel>
+                  <LoadFailed
+                    data-testid="audit-error"
+                    error={events.error}
+                    page={false}
+                    action={
+                      <UI.Button
+                        loading={events.isRefetching}
+                        onClick={retry}
+                        type="button"
+                        variant="secondary"
+                      >
+                        {translate("settings.audit.error.retry")}
+                      </UI.Button>
+                    }
+                    description={translate("settings.audit.error.description")}
+                    title={translate("settings.audit.error.title")}
+                  />
                 )
                 : null}
               {offlineRead
@@ -465,11 +505,39 @@ export function AuditEventsPage({ scope: audience }: {
                 : null}
               {loading
                 ? (
-                  <UI.Panel data-testid="audit-loading">
-                    <LoadingRows
-                      label={translate("settings.audit.loading")}
-                      rows={4}
-                    />
+                  <UI.Panel
+                    data-testid="audit-loading"
+                    padding={phone ? "padded" : "flush"}
+                  >
+                    {phone
+                      ? (
+                        <LoadingRows
+                          label={translate("settings.audit.loading")}
+                          rows={4}
+                        />
+                      )
+                      : (
+                        <div
+                          aria-busy="true"
+                          aria-label={translate("settings.audit.loading")}
+                          role="status"
+                        >
+                          <UI.DataTable<number>
+                            caption={translate("settings.audit.table.caption")}
+                            captionHidden
+                            columns={COLUMN_IDS.map((id) =>
+                              columnOf(id, () => <UI.Skeleton shape="text" />)
+                            )}
+                            emptyMessage=""
+                            error=""
+                            getRowKey={String}
+                            rowSize="double"
+                            rows={PLACEHOLDER_ROWS}
+                            state="ready"
+                            variant="ruled"
+                          />
+                        </div>
+                      )}
                   </UI.Panel>
                 )
                 : null}
@@ -488,9 +556,11 @@ export function AuditEventsPage({ scope: audience }: {
                           </UI.Button>
                         )
                         : undefined}
-                      description={filtered
-                        ? undefined
-                        : translate("settings.audit.empty.none.description")}
+                      description={translate(
+                        filtered
+                          ? "settings.audit.empty.filtered.description"
+                          : "settings.audit.empty.none.description",
+                      )}
                       layout="centered"
                       title={translate(
                         filtered
@@ -559,89 +629,63 @@ export function AuditEventsPage({ scope: audience }: {
                             caption={translate("settings.audit.table.caption")}
                             captionHidden
                             columns={[
-                              {
-                                id: "when",
-                                nowrap: true,
-                                width: "20%",
-                                header: translate("settings.audit.column.when"),
-                                cell: (row) => (
+                              columnOf(
+                                "when",
+                                (row: AuditEventItem) => (
                                   <time dateTime={row.createdAt}>
                                     {when.format(new Date(row.createdAt))}
                                   </time>
                                 ),
-                              },
-                              {
-                                id: "actor",
-                                width: "20%",
-                                header: translate(
-                                  "settings.audit.column.actor",
-                                ),
-                                cell: (row) => {
-                                  const actor = actorOf(row);
-                                  return (
-                                    <UI.Stack
-                                      gap="none"
-                                      title={row.principalId ?? ""}
-                                    >
-                                      <span>{actor.name}</span>
-                                      {actor.detail
-                                        ? (
-                                          <UI.DataText variant="code">
-                                            {actor.detail}
-                                          </UI.DataText>
-                                        )
-                                        : null}
-                                    </UI.Stack>
-                                  );
-                                },
-                              },
-                              {
-                                id: "action",
-                                width: "22%",
-                                header: translate(
-                                  "settings.audit.column.action",
-                                ),
-                                cell: (row) =>
+                              ),
+                              columnOf("actor", (row: AuditEventItem) => {
+                                const actor = actorOf(row);
+                                return (
+                                  <UI.Stack
+                                    gap="none"
+                                    title={row.principalId ?? ""}
+                                  >
+                                    <span>{actor.name}</span>
+                                    {actor.detail
+                                      ? (
+                                        <UI.DataText variant="code">
+                                          {actor.detail}
+                                        </UI.DataText>
+                                      )
+                                      : null}
+                                  </UI.Stack>
+                                );
+                              }),
+                              columnOf(
+                                "action",
+                                (row: AuditEventItem) =>
                                   label(OPERATION_KEYS, row.operation),
-                              },
-                              {
-                                id: "target",
-                                header: translate(
-                                  "settings.audit.column.target",
-                                ),
-                                cell: (row) => {
-                                  const target = targetOf(row);
-                                  return (
-                                    <UI.Stack gap="none" title={row.resourceId}>
-                                      <span>
-                                        {target.kind}
-                                        {target.name
-                                          ? ` · ${target.name}`
-                                          : null}
-                                      </span>
-                                      {target.name
-                                        ? null
-                                        : (
-                                          <UI.DataText variant="code">
-                                            {target.id}
-                                          </UI.DataText>
-                                        )}
-                                    </UI.Stack>
-                                  );
-                                },
-                              },
-                              {
-                                id: "outcome",
-                                width: "12%",
-                                header: translate(
-                                  "settings.audit.column.outcome",
-                                ),
-                                cell: (row) => (
+                              ),
+                              columnOf("target", (row: AuditEventItem) => {
+                                const target = targetOf(row);
+                                return (
+                                  <UI.Stack gap="none" title={row.resourceId}>
+                                    <span>
+                                      {target.kind}
+                                      {target.name ? ` · ${target.name}` : null}
+                                    </span>
+                                    {target.name
+                                      ? null
+                                      : (
+                                        <UI.DataText variant="code">
+                                          {target.id}
+                                        </UI.DataText>
+                                      )}
+                                  </UI.Stack>
+                                );
+                              }),
+                              columnOf(
+                                "outcome",
+                                (row: AuditEventItem) => (
                                   <UI.Badge tone={badgeTone(row)}>
                                     {label(OUTCOME_KEYS, row.outcome)}
                                   </UI.Badge>
                                 ),
-                              },
+                              ),
                             ]}
                             emptyMessage=""
                             error=""
@@ -745,12 +789,7 @@ export function AuditEventsPage({ scope: audience }: {
               />
               <UI.DescriptionItem
                 description={
-                  <UI.Badge
-                    tone={selected.outcome === "failed" ||
-                        selected.outcome === "denied"
-                      ? "danger"
-                      : "neutral"}
-                  >
+                  <UI.Badge tone={badgeTone(selected)}>
                     {label(OUTCOME_KEYS, selected.outcome)}
                   </UI.Badge>
                 }
@@ -764,17 +803,30 @@ export function AuditEventsPage({ scope: audience }: {
                 }
                 title={translate("settings.audit.sheet.request")}
               />
-              {Object.entries(selected.details ?? {}).map(([key, value]) => (
+              {failed(selected) || reasonOf(selected) !== null
+                ? (
+                  <UI.DescriptionItem
+                    description={reasonOf(selected)?.[1] ??
+                      translate("settings.audit.sheet.noReason")}
+                    title={translate("settings.audit.sheet.reason")}
+                  />
+                )
+                : null}
+              {Object.entries(selected.details ?? {}).filter(([key]) =>
+                key !== reasonOf(selected)?.[0]
+              ).map(([key, value]) => (
                 <UI.DescriptionItem
-                  description={
-                    <UI.DataText variant="code">
-                      {typeof value === "string"
-                        ? value
-                        : JSON.stringify(value)}
-                    </UI.DataText>
-                  }
+                  description={typeof value === "string" && !UUID.test(value)
+                    ? value
+                    : (
+                      <UI.DataText variant="code">
+                        {typeof value === "string"
+                          ? value
+                          : JSON.stringify(value)}
+                      </UI.DataText>
+                    )}
                   key={key}
-                  title={key}
+                  title={spellOut(key)}
                 />
               ))}
             </UI.DescriptionList>

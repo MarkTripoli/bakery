@@ -5,7 +5,6 @@ import {
 } from "./helpers/mock-session.ts";
 import { shot } from "./helpers/real-api.ts";
 import { goOffline } from "./helpers/go-offline.ts";
-import { expectScene } from "./helpers/scene.ts";
 
 /** The phone draws events as a list of rows; a wide screen draws a table. */
 const isPhone = (page: Page) => (page.viewportSize()?.width ?? 1280) < 744;
@@ -64,7 +63,12 @@ const problem = (status: number, code: string) => ({
 
 async function installationAuditFixture(
   page: Page,
-  options: { forbidden?: boolean; failOlderOnce?: boolean } = {},
+  options: {
+    forbidden?: boolean;
+    failOlderOnce?: boolean;
+    empty?: boolean;
+    failReads?: boolean;
+  } = {},
 ) {
   await mockAuthenticatedSession(page);
   const seen: string[] = [];
@@ -73,6 +77,14 @@ async function installationAuditFixture(
     const url = new URL(route.request().url());
     seen.push(url.search);
     if (options.forbidden) return route.fulfill(problem(403, "AUTH_FORBIDDEN"));
+    if (options.failReads) return route.fulfill(problem(500, "INTERNAL_ERROR"));
+    if (options.empty) {
+      return route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({ items: [], nextCursor: null }),
+      });
+    }
     const cursor = url.searchParams.get("cursor");
     if (cursor && olderFailures > 0) {
       olderFailures -= 1;
@@ -148,7 +160,7 @@ for (
       await more.click();
       // The banner and the table both say so.
       await expect(
-        page.getByText("The audit log could not be loaded", { exact: false })
+        page.getByText("The activity log could not be loaded", { exact: false })
           .first(),
       ).toBeVisible();
       await expect(more).toBeFocused();
@@ -175,11 +187,39 @@ for (
       ).toBe(true);
     });
 
+    test("the installation log shows its loading, empty and failed states", async ({ page }) => {
+      const hang = () => new Promise<void>(() => undefined);
+      await installationAuditFixture(page);
+      await page.route("**/v1/installation/audit-events**", hang);
+      await page.goto("/installation/audit");
+      await expect(
+        page.getByRole("status", { name: "Loading the activity log." }),
+      ).toBeVisible();
+      await expect(
+        page.getByRole("heading", { name: "Activity log", level: 1 }),
+      )
+        .toBeVisible();
+      await shot(page, "installation-loading");
+
+      await installationAuditFixture(page, { empty: true });
+      await page.goto("/installation/audit");
+      await expect(page.getByText("Nothing has been recorded yet"))
+        .toBeVisible();
+      await shot(page, "installation-empty");
+
+      await installationAuditFixture(page, { failReads: true });
+      await page.goto("/installation/audit");
+      await expect(page.getByTestId("audit-error")).toBeVisible();
+      await expect(page.getByRole("button", { name: "Try again" }))
+        .toBeVisible();
+      await shot(page, "installation-error");
+    });
+
     test("a refusal clears the table and shows the forbidden notice", async ({ page }) => {
       await installationAuditFixture(page, { forbidden: true });
       await page.goto("/installation/audit");
       await expect(
-        page.getByText("Only administrators can read the audit log."),
+        page.getByText("Only administrators can read the activity log."),
       ).toBeVisible();
       await expect(page.getByRole("table")).toHaveCount(0);
     });
@@ -318,11 +358,13 @@ test.describe("organization audit log", () => {
     await expect(
       page.getByRole("status").filter({
         hasText:
-          "You’re offline. The audit log for this period loads when the connection is back.",
+          "You’re offline. The activity log for this period loads when the connection is back.",
       }),
     ).toBeVisible();
     await expect(page.getByLabel("Period")).toHaveValue("7");
-    await expect(page.getByRole("status", { name: "Loading the audit log." }))
+    await expect(
+      page.getByRole("status", { name: "Loading the activity log." }),
+    )
       .toHaveCount(0);
     await expect(rows.getByText("Loading…")).toHaveCount(0);
     await context.setOffline(false);
@@ -339,7 +381,7 @@ test.describe("organization audit log", () => {
     await expect(
       page.getByRole("status").filter({
         hasText:
-          "You’re offline. The audit log for this period loads when the connection is back.",
+          "You’re offline. The activity log for this period loads when the connection is back.",
       }),
     ).toBeVisible();
     await expect(page.getByLabel("Period")).toHaveValue("7");
@@ -354,13 +396,15 @@ test.describe("organization audit log", () => {
     const unanswered = () => {};
     await page.route("**/v1/audit-events?**", unanswered);
     await page.goto("/settings/audit");
-    await expect(page.getByRole("status", { name: "Loading the audit log." }))
+    await expect(
+      page.getByRole("status", { name: "Loading the activity log." }),
+    )
       .toBeVisible();
     await goOffline(page);
     await page.getByLabel("Period").selectOption("7");
     const line = page.getByRole("status").filter({
       hasText:
-        "You’re offline. The audit log for this period loads when the connection is back.",
+        "You’re offline. The activity log for this period loads when the connection is back.",
     });
     await expect(line).toBeVisible();
     await expect(page.getByLabel("Period")).toHaveValue("7");
@@ -390,7 +434,7 @@ test.describe("organization audit log", () => {
     await expect(
       page.getByRole("status").filter({
         hasText:
-          "You’re offline. The audit log for this period loads when the connection is back.",
+          "You’re offline. The activity log for this period loads when the connection is back.",
       }),
     ).toBeVisible();
     await expect(page.getByTestId("status-offline")).toHaveCount(0);
@@ -408,7 +452,7 @@ test.describe("organization audit log", () => {
     expect(a!.width).toBeLessThan(400);
     expect(p!.width).toBeLessThan(300);
     // The table keeps its name for assistive technology but draws no caption.
-    await expect(page.getByRole("table", { name: "Audit events" }))
+    await expect(page.getByRole("table", { name: "Activity log events" }))
       .toBeVisible();
     const caption = await page.locator("caption").boundingBox();
     expect(caption === null || caption.width <= 1).toBe(true);
@@ -473,6 +517,8 @@ test.describe("organization audit log", () => {
     await expect(detail).toContainText("Member · Release bot");
     await expect(detail).toContainText("Failed");
     await expect(detail).toContainText("request-3");
+    await expect(detail).toContainText("Reason");
+    await expect(detail).toContainText("No reason was recorded.");
     await shot(page, "audit-event-sheet", [], { windowOnly: true });
   });
 
@@ -493,9 +539,14 @@ test.describe("organization audit log", () => {
     await page.goto("/settings/audit");
     const loading = page.getByTestId("audit-loading");
     await expect(
-      loading.getByRole("status", { name: "Loading the audit log." }),
+      loading.getByRole("status", { name: "Loading the activity log." }),
     )
       .toBeVisible();
+    if (!isPhone(page)) {
+      await expect(loading.getByRole("columnheader", { name: "When" }))
+        .toBeVisible();
+      await expect(loading.locator(".ui-skeleton").first()).toBeVisible();
+    }
     await expect(page.getByRole("heading", { name: "Activity log", level: 1 }))
       .toBeVisible();
     await expect(page.getByRole("button", { name: "Export" })).toBeVisible();
@@ -515,10 +566,86 @@ test.describe("organization audit log", () => {
     state.failing = true;
     await page.getByLabel("Period").selectOption("7");
     const failed = page.getByTestId("audit-error");
-    await expect(failed).toHaveAttribute("data-ui-component", "panel");
+    await expect(failed).toHaveAttribute("data-ui-component", "errorState");
     await expect(failed.getByRole("button", { name: "Try again" }))
       .toBeVisible();
     await expect(log).toHaveCount(0);
+  });
+
+  test("the retention sentence follows the choice and Save says why it is off", async ({ page }) => {
+    await organizationAuditFixture(page, { items: [orgRow(3)] });
+    await page.goto("/settings/audit");
+    const retention = page.getByTestId("audit-retention");
+    await expect(retention.getByText("Events are kept forever.")).toBeVisible();
+    const save = retention.getByRole("button", { name: "Save", exact: true });
+    await expect(save).toBeDisabled();
+    await expect(save).toHaveAccessibleDescription(
+      "Change the retention to save.",
+    );
+    await expect(retention.getByText("Change the retention to save."))
+      .toBeVisible();
+    await retention.getByLabel("Keep events for").selectOption("90");
+    await expect(
+      retention.getByText(
+        "Events older than 90 days are deleted automatically, except those still needed as release evidence.",
+      ),
+    ).toBeVisible();
+    await expect(retention.getByText("Events are kept forever.")).toHaveCount(
+      0,
+    );
+    await expect(retention.getByText("Change the retention to save."))
+      .toHaveCount(0);
+    await expect(save).toBeEnabled();
+  });
+
+  test("retention shows no value while it loads or when it could not be read", async ({ page }) => {
+    await organizationAuditFixture(page, { items: [orgRow(3)] });
+    const hang = () => new Promise<void>(() => undefined);
+    await page.route("**/v1/audit-retention", hang);
+    await page.goto("/settings/audit");
+    const retention = page.getByTestId("audit-retention");
+    await expect(retention.getByRole("status", { name: "Loading retention." }))
+      .toBeVisible();
+    await expect(retention.getByLabel("Keep events for")).toHaveCount(0);
+    await shot(page, "audit-retention-loading");
+    await page.unroute("**/v1/audit-retention", hang);
+    await page.route(
+      "**/v1/audit-retention",
+      (route) => route.fulfill(problem(500, "INTERNAL_ERROR")),
+    );
+    await page.reload();
+    await expect(retention.getByText("Retention could not be loaded."))
+      .toBeVisible();
+    await expect(retention.getByLabel("Keep events for")).toHaveCount(0);
+    await expect(retention.getByRole("button", { name: "Try again" }))
+      .toBeVisible();
+    await shot(page, "audit-retention-error");
+  });
+
+  test("Export is a secondary button and a failed event shows the reason it recorded", async ({ page }) => {
+    await organizationAuditFixture(page, {
+      items: [
+        orgRow(3, {
+          outcome: "failed" as never,
+          details: {
+            reason: "The role was not found",
+            targetRole: "admin",
+          } as never,
+        }),
+      ],
+    });
+    await page.goto("/settings/audit");
+    await expect(page.getByRole("button", { name: "Export" })).toHaveClass(
+      /ui-button--secondary/,
+    );
+    await eventRow(page, "Failed").getByRole("button").first().click();
+    const detail = page.getByTestId("audit-event-detail");
+    await expect(detail.getByText("The role was not found")).toBeVisible();
+    await expect(detail).toContainText("Reason");
+    await expect(detail).toContainText("Target role");
+    await expect(detail).toContainText("admin");
+    await expect(detail).not.toContainText("No reason was recorded.");
+    await shot(page, "audit-failed-reason", [], { windowOnly: true });
   });
 
   test("an empty result sits in a panel with a bold title and its next step", async ({ page }) => {
@@ -532,6 +659,8 @@ test.describe("organization audit log", () => {
       "No events match these filters",
     );
     await expect(empty.getByRole("button", { name: "Clear filters" }))
+      .toBeVisible();
+    await expect(empty.getByText("Try a different action or a longer period."))
       .toBeVisible();
   });
 
@@ -565,13 +694,13 @@ test.describe("organization audit log", () => {
       failReads: true,
     });
     await page.goto("/settings/audit");
-    await expect(page.getByText("The audit log could not be loaded"))
+    await expect(page.getByText("The activity log could not be loaded"))
       .toBeVisible();
     await expect(page.getByText("Check your connection, then try again."))
       .toBeVisible();
-    await expectScene(
-      page.locator('[data-ui-component="errorState"]'),
-      "server-error",
+    await expect(page.getByTestId("audit-error")).toHaveAttribute(
+      "data-ui-component",
+      "errorState",
     );
     await shot(page, "audit-error");
     state.failing = false;
@@ -594,15 +723,13 @@ test.describe("organization audit log", () => {
     await expect(retention.getByRole("heading", { name: "Retention" }))
       .toBeVisible();
     await expect(
-      retention.getByText(
-        "Older events are deleted automatically. Events still needed as release evidence are kept.",
-      ),
+      retention.getByText("Events are kept forever."),
     ).toBeVisible();
     // The log comes first, retention after it.
     const log = await page.locator('[data-paged-list="audit"]').boundingBox();
     const section = await retention.boundingBox();
     expect(section!.y).toBeGreaterThan(log!.y);
-    await expect(page.locator(".ui-button--primary:visible")).toHaveCount(1);
+    await expect(page.locator(".ui-button--primary:visible")).toHaveCount(0);
     await expect(eventRow(page, "Ada Rivera").first()).toContainText(
       "Member · Release bot",
     );
@@ -625,7 +752,8 @@ test.describe("organization audit log", () => {
       retentionDays: 90,
     });
     await page.goto("/settings/audit");
-    await page.getByRole("button", { name: "About the period" }).focus();
+    await page.getByRole("button", { name: "How long events are kept" })
+      .focus();
     await expect(page.getByText("Events are kept for 90 days.")).toBeVisible();
     await shot(page, "audit-retention-help");
   });

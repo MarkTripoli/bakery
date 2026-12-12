@@ -8,8 +8,10 @@ import { protectedQueryKey } from "../app/query-scope.ts";
 import { useProtectedScope } from "../app/query-scope-context.tsx";
 import { useIdempotentIntent } from "../app/use-idempotent-intent.ts";
 import { useI18n } from "../i18n/I18nProvider.tsx";
+import { LoadingRows } from "../shell/loading-rows.tsx";
 import { OfflineRead, useOffline } from "../shell/offline-read.tsx";
 
+const SAVE_HINT_ID = "audit-retention-save-hint";
 const RETENTION_CHOICES = ["forever", 30, 90, 180, 365, 730] as const;
 
 /** Audit retention window selector for one organization. */
@@ -64,20 +66,33 @@ export function AuditRetentionControl({ organizationId }: {
   const changed = choice !== null && choice !== (
         current === null || current === undefined ? "forever" : String(current)
       );
-  if (offline && retention.isPending) {
-    return (
-      <UI.Panel data-testid="audit-retention">
-        <UI.Stack gap="compact">
-          <UI.PanelHead title={translate("settings.audit.retention.title")} />
-          <OfflineRead />
-        </UI.Stack>
-      </UI.Panel>
-    );
-  }
-  return (
-    <UI.Panel data-testid="audit-retention">
-      <UI.Stack gap="compact">
-        <UI.PanelHead title={translate("settings.audit.retention.title")} />
+  const body = offline && retention.isPending
+    ? <OfflineRead />
+    : retention.isPending
+    ? (
+      <LoadingRows
+        label={translate("settings.audit.retention.loading")}
+        rows={1}
+      />
+    )
+    : retention.isError
+    ? (
+      <UI.ErrorState
+        action={
+          <UI.Button
+            loading={retention.isRefetching}
+            onClick={() => void retention.refetch()}
+            type="button"
+            variant="secondary"
+          >
+            {translate("settings.audit.error.retry")}
+          </UI.Button>
+        }
+        title={translate("settings.audit.retention.loadError")}
+      />
+    )
+    : (
+      <>
         <UI.Inline gap="compact">
           <UI.Combobox
             appearance="filter"
@@ -92,6 +107,7 @@ export function AuditRetentionControl({ organizationId }: {
             }))}
           />
           <UI.Button
+            aria-describedby={changed ? undefined : SAVE_HINT_ID}
             disabled={!changed}
             loading={saving}
             onClick={() => void saveRetention()}
@@ -102,8 +118,17 @@ export function AuditRetentionControl({ organizationId }: {
           </UI.Button>
         </UI.Inline>
         <UI.Text variant="muted">
-          {translate("settings.audit.retention.description")}
+          {selected === "forever"
+            ? translate("settings.audit.retention.description.forever")
+            : translate("settings.audit.retention.description.days", {
+              count: Number(selected),
+            })}
         </UI.Text>
+        {changed ? null : (
+          <UI.Text id={SAVE_HINT_ID} variant="caption">
+            {translate("settings.audit.retention.saveHint")}
+          </UI.Text>
+        )}
         {retentionNotice
           ? (
             <UI.AlertBanner
@@ -115,7 +140,15 @@ export function AuditRetentionControl({ organizationId }: {
             </UI.AlertBanner>
           )
           : null}
-      </UI.Stack>
+      </>
+    );
+  return (
+    <UI.Panel data-testid="audit-retention">
+      <UI.PanelHead
+        divided
+        title={translate("settings.audit.retention.title")}
+      />
+      {body}
     </UI.Panel>
   );
 }
