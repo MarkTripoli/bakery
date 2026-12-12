@@ -2156,6 +2156,8 @@ test("after the defaults are saved the composer never repeats the old reason (#4
       json: {
         writer: saved ? agent : null,
         reviewer: null,
+        answering: null,
+        answerer: saved ? agent : null,
         version: saved ? 1 : 0,
       },
     });

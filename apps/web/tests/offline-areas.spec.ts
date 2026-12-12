@@ -30,14 +30,13 @@ for (
       const providers = page.getByRole("heading", { name: "By provider" });
       await expect(providers).toBeVisible();
       await goOffline(page);
-      await page.getByRole("button", { name: /^Period:/ }).click();
-      await page.getByRole("dialog", { name: "Period" })
-        .getByText("Last 7 days", { exact: true }).click();
+      const period = page.getByRole("group", { name: "Period" });
+      await period.getByText("Last 7 days", { exact: true }).click();
       const line = page.getByTestId("offline-read");
       await expect(line).toHaveText(OFFLINE_LINE);
       await expect(line.getByRole("status")).toBeVisible();
-      await expect(page.getByRole("button", { name: "Period: Last 7 days" }))
-        .toBeVisible();
+      await expect(period.getByRole("radio", { name: "Last 7 days" }))
+        .toBeChecked();
       await expect(page.locator("main [data-ui-component=skeleton]"))
         .toHaveCount(0);
       await page.mouse.move(380, 800);

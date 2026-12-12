@@ -12,6 +12,7 @@ import {
   mockAuthenticatedSession,
   mockUserPreferences,
 } from "./helpers/mock-session.ts";
+import { laneBudgetMs } from "./helpers/lane-budget.ts";
 import { PERSON_ORIGIN } from "./helpers/library-fixture.ts";
 import { still } from "./helpers/stills.ts";
 import { expectScene } from "./helpers/scene.ts";
@@ -864,13 +865,14 @@ test("the task detail links to the plan only when one exists", async ({ page }) 
   );
   await page.goto(`/tasks/${taskId}`);
   await page.getByRole("button", { name: "More task actions" }).click();
+  const loaded = { timeout: laneBudgetMs(5_000) };
   const link = page.getByText("View the split");
-  await expect(link).toBeVisible();
+  await expect(link).toBeVisible(loaded);
   await page.mouse.move(700, 700);
   await shot(page, "task-conversation-split-link");
   await link.click();
-  await expect(page).toHaveURL(`/tasks/${taskId}/coordination`);
-  await expect(laneRow(page, "api")).toBeVisible();
+  await expect(page).toHaveURL(`/tasks/${taskId}/coordination`, loaded);
+  await expect(laneRow(page, "api")).toBeVisible(loaded);
 });
 
 test("keyboard reaches the cancel flow and the child links in order", async ({ page }) => {
