@@ -40,6 +40,34 @@ function nativeTest(
   test(name, { skip: !cgroupRoot }, fn);
 }
 
+function trackTimersOfDelay(delayMs: number) {
+  const created = new Set<unknown>();
+  const cleared = new Set<unknown>();
+  const realSetTimeout = globalThis.setTimeout;
+  const realClearTimeout = globalThis.clearTimeout;
+  globalThis.setTimeout = ((
+    callback: (...args: unknown[]) => void,
+    delay?: number,
+    ...args: unknown[]
+  ) => {
+    const timer = realSetTimeout(callback, delay, ...args);
+    if (delay === delayMs) created.add(timer);
+    return timer;
+  }) as unknown as typeof setTimeout;
+  globalThis.clearTimeout = ((timer?: Parameters<typeof clearTimeout>[0]) => {
+    cleared.add(timer);
+    realClearTimeout(timer);
+  }) as typeof clearTimeout;
+  return {
+    armed: () => created.size,
+    uncleared: () => [...created].filter((timer) => !cleared.has(timer)).length,
+    restore: () => {
+      globalThis.setTimeout = realSetTimeout;
+      globalThis.clearTimeout = realClearTimeout;
+    },
+  };
+}
+
 function wait(milliseconds: number): Promise<void> {
   const { promise, resolve } = Promise.withResolvers<void>();
   setTimeout(resolve, milliseconds);
@@ -1252,16 +1280,23 @@ test("a finished native run leaves no cleanup grace timer behind", {
         ),
       }],
     });
-    await executor.execute(localAssignment(), new AbortController().signal, {
-      write(channel, chunk) {
-        written.push(`${channel}:${new TextDecoder().decode(chunk)}`);
-        return Promise.resolve();
-      },
-      sourceLost() {
-        throw new Error("UNEXPECTED_NATIVE_OUTPUT_LOSS");
-      },
-    });
+    const graceTimers = trackTimersOfDelay(60_000);
+    try {
+      await executor.execute(localAssignment(), new AbortController().signal, {
+        write(channel, chunk) {
+          written.push(`${channel}:${new TextDecoder().decode(chunk)}`);
+          return Promise.resolve();
+        },
+        sourceLost() {
+          throw new Error("UNEXPECTED_NATIVE_OUTPUT_LOSS");
+        },
+      });
+    } finally {
+      graceTimers.restore();
+    }
     assertEquals(written, ["stdout:r"]);
+    assert(graceTimers.armed() > 0, "the cleanup grace timer was never armed");
+    assertEquals(graceTimers.uncleared(), 0);
   } finally {
     await Deno.remove(directory, { recursive: true }).catch(() => undefined);
   }

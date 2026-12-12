@@ -355,25 +355,14 @@ export function loopFixtureCloseStep(name: string): void {
   });
 }
 
-/**
- * Deno.test for a loop case: with a shared fixture its pools outlive the case,
- * so the per-test op and resource sanitizers are off; otherwise unchanged.
- */
 export function loopTest(
   name: string,
   fn: () => unknown,
   options: { ignore?: boolean } = {},
 ): void {
-  const ignore = options.ignore ?? false;
-  if (sharing) {
-    test(name, { skip: ignore }, async () => {
-      await fn();
-    });
-  } else {
-    test(name, { skip: ignore }, async () => {
-      await fn();
-    });
-  }
+  test(name, { skip: options.ignore ?? false }, async () => {
+    await fn();
+  });
 }
 
 /** Runs `work` with a fixture that has the budget policy a model step needs. */

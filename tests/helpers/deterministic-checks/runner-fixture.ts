@@ -1,4 +1,3 @@
-import { test } from "node:test";
 import { assertEquals } from "../assert.ts";
 import { join } from "node:path";
 import { effectivePolicyDigest } from "../../../packages/contracts/src/check-evidence.ts";
@@ -490,11 +489,6 @@ export async function unlockTree(path: string): Promise<void> {
   for await (const entry of Deno.readDir(path)) {
     if (entry.isDirectory) await unlockTree(join(path, entry.name));
   }
-}
-
-/** Registers a case that spawns real processes, so resources outlive the test body. */
-export function runnerTest(name: string, fn: () => Promise<void>): void {
-  test(name, fn);
 }
 
 /** Argv that runs `script` under `sh -c`. */

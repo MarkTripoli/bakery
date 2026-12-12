@@ -61,7 +61,6 @@ import {
   legacyProfileContext,
   recordingPublisher,
   runCheckExecutor,
-  runnerTest,
   sh,
   sha256OfBytes,
   stateWithCredentials,
@@ -102,7 +101,7 @@ export const RUNNER_OUTCOME_REASONS: Readonly<
 });
 
 export function registerWorkerBoundaryRunnerCase(): void {
-  runnerTest(
+  test(
     "inside the deployed worker boundary a missing tool is tool_missing and a present tool runs",
     async () => {
       const root = decodeURIComponent(
@@ -222,7 +221,7 @@ export function registerRunnerCases(): void {
     );
   });
 
-  runnerTest(
+  test(
     "a passing command is passed/verified, bound to the revision and cleaned up",
     async () => {
       const scratch = await committedScratch({
@@ -272,7 +271,7 @@ export function registerRunnerCases(): void {
     },
   );
 
-  runnerTest(
+  test(
     "a failing command is failed/exit_nonzero with its exit code and blocks",
     async () => {
       const scratch = await committedScratch();
@@ -299,7 +298,7 @@ export function registerRunnerCases(): void {
     },
   );
 
-  runnerTest("death by signal is failed/signal with no exit code", async () => {
+  test("death by signal is failed/signal with no exit code", async () => {
     const scratch = await committedScratch();
     const run = await runCheckExecutor({
       scratch,
@@ -318,7 +317,7 @@ export function registerRunnerCases(): void {
     }
   });
 
-  runnerTest(
+  test(
     "a command past its deadline is failed/deadline and its process group dies",
     async () => {
       const scratch = await committedScratch();
@@ -350,7 +349,7 @@ export function registerRunnerCases(): void {
     },
   );
 
-  runnerTest(
+  test(
     "a background process cannot outlive a finished check or hold its pipes open",
     async () => {
       const scratch = await committedScratch();
@@ -383,7 +382,7 @@ export function registerRunnerCases(): void {
     },
   );
 
-  runnerTest("output past the cap is failed/output_limit", async () => {
+  test("output past the cap is failed/output_limit", async () => {
     const scratch = await committedScratch();
     const run = await runCheckExecutor({
       scratch,
@@ -407,7 +406,7 @@ export function registerRunnerCases(): void {
     }
   });
 
-  runnerTest(
+  test(
     "a missing tool is unavailable/tool_missing and later commands still run",
     async () => {
       const scratch = await committedScratch();
@@ -441,7 +440,7 @@ export function registerRunnerCases(): void {
     },
   );
 
-  runnerTest("a required missing tool blocks", async () => {
+  test("a required missing tool blocks", async () => {
     const scratch = await committedScratch();
     const run = await runCheckExecutor({
       scratch,
@@ -464,7 +463,7 @@ export function registerRunnerCases(): void {
     }
   });
 
-  runnerTest(
+  test(
     "a missing, tree or tag revision is unavailable/revision_unavailable and runs nothing",
     async () => {
       const scratch = await committedScratch();
@@ -512,7 +511,7 @@ export function registerRunnerCases(): void {
     },
   );
 
-  runnerTest(
+  test(
     "a revision that is not a full lowercase SHA is refused before anything starts",
     async () => {
       const scratch = await committedScratch();
@@ -569,7 +568,7 @@ export function registerRunnerCases(): void {
     },
   );
 
-  runnerTest(
+  test(
     "PASS on stdout and forged JSON cannot turn a failing command into a pass",
     async () => {
       const scratch = await committedScratch();
@@ -604,7 +603,7 @@ export function registerRunnerCases(): void {
     },
   );
 
-  runnerTest(
+  test(
     "a UI-class command that exits 1 fails like any other",
     async () => {
       const scratch = await committedScratch();
@@ -632,7 +631,7 @@ export function registerRunnerCases(): void {
     },
   );
 
-  runnerTest(
+  test(
     "a check id outside the fixed policy is refused and nothing runs",
     async () => {
       const scratch = await committedScratch();
@@ -674,7 +673,7 @@ export function registerRunnerCases(): void {
     },
   );
 
-  runnerTest(
+  test(
     "a job with no repository profile or fixed policy fails closed with CHECK_POLICY_MISSING",
     async () => {
       const scratch = await committedScratch();
@@ -733,7 +732,7 @@ export function registerRunnerCases(): void {
     },
   );
 
-  runnerTest(
+  test(
     "a cancellation kills the process group and removes the worktree and attempt root",
     async () => {
       const scratch = await committedScratch();
@@ -775,7 +774,7 @@ export function registerRunnerCases(): void {
     },
   );
 
-  runnerTest(
+  test(
     "a text-search checker bound to a magic rule is unavailable/unsupported_checker and never runs",
     async () => {
       const markers = await makeTempDir({
@@ -818,7 +817,7 @@ export function registerRunnerCases(): void {
     },
   );
 
-  runnerTest(
+  test(
     "exactly one enabled pinned rule hands its key and options to the child",
     async () => {
       const scratch = await committedScratch();
@@ -867,7 +866,7 @@ export function registerRunnerCases(): void {
     },
   );
 
-  runnerTest(
+  test(
     "a command bound by two enabled rules is unavailable/rule_binding_ambiguous and never runs",
     async () => {
       const scratch = await committedScratch();
@@ -901,7 +900,7 @@ export function registerRunnerCases(): void {
     },
   );
 
-  runnerTest(
+  test(
     "every observation carries evidence whose digest equals the published bytes",
     async () => {
       const scratch = await committedScratch();
@@ -962,7 +961,7 @@ export function registerRunnerCases(): void {
     },
   );
 
-  runnerTest(
+  test(
     "commands run in input order and a failed install does not stop later checks",
     async () => {
       const scratch = await committedScratch();
@@ -998,7 +997,7 @@ export function registerRunnerCases(): void {
     },
   );
 
-  runnerTest(
+  test(
     "the attempt root is private, beside no credential file, and the child never sees one",
     async () => {
       const scratch = await committedScratch();
@@ -1047,7 +1046,7 @@ export function registerRunnerCases(): void {
     },
   );
 
-  runnerTest(
+  test(
     "a pinned input whose bytes are not the pin refuses the attempt before any check runs",
     async () => {
       // AC5 of the context work, stated as the attempt's behaviour rather than
@@ -1099,7 +1098,7 @@ export function registerRunnerCases(): void {
     },
   );
 
-  runnerTest(
+  test(
     "a check that changes its pinned inputs is refused and publishes no evidence",
     async () => {
       const scratch = await committedScratch();
@@ -1121,7 +1120,7 @@ export function registerRunnerCases(): void {
     },
   );
 
-  runnerTest(
+  test(
     "an assignment that pins inputs with no reader refuses rather than running unchecked",
     async () => {
       const scratch = await committedScratch();
@@ -1157,7 +1156,7 @@ export function registerRunnerCases(): void {
     },
   );
 
-  runnerTest(
+  test(
     "an attempt root that would touch a credential file is refused before anything starts",
     async () => {
       const scratch = await committedScratch();
@@ -1200,7 +1199,7 @@ export function registerRunnerCases(): void {
     },
   );
 
-  runnerTest(
+  test(
     "captured evidence is redacted, bounded and cannot be read as markup",
     async () => {
       const scratch = await committedScratch();
@@ -1237,7 +1236,7 @@ export function registerRunnerCases(): void {
     },
   );
 
-  runnerTest(
+  test(
     "wrapping delegates other actions and never lets the inner quality.check shadow the runner",
     async () => {
       const scratch = await committedScratch();
@@ -1317,7 +1316,7 @@ export function registerRunnerCases(): void {
     },
   );
 
-  runnerTest(
+  test(
     "startup removes attempt roots and worktree records a crashed worker left behind",
     async () => {
       const scratch = await committedScratch();
@@ -1458,7 +1457,7 @@ export function registerRunnerCases(): void {
     );
   });
 
-  runnerTest(
+  test(
     "main advertises quality.check only when a harness repository is configured",
     async () => {
       const scratch = await prepareScratchRepository("bakery-check-main-");

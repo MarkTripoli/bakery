@@ -234,16 +234,8 @@ async function code(promise: Promise<unknown>): Promise<string> {
   return (error as StandardError).code;
 }
 
-/**
- * A read case on the shared database: its pool outlives the case, so Deno's
- * per-test resource and op sanitizers are off for these cases only.
- */
-function readCase(name: string, fn: () => Promise<void>): void {
-  test(name, fn);
-}
-
 export function registerLoopReadCases(): void {
-  readCase(
+  test(
     "runReviews.list returns cycles in ordinal order, whatever order they were written, and pages without gaps",
     () =>
       withReads(async (reads) => {
@@ -295,7 +287,7 @@ export function registerLoopReadCases(): void {
       }),
   );
 
-  readCase(
+  test(
     "runDeliveryDecisions.list returns decisions in ordinal order with their failed checks and limits",
     () =>
       withReads(async (reads) => {
@@ -372,7 +364,7 @@ export function registerLoopReadCases(): void {
       }),
   );
 
-  readCase(
+  test(
     "reviewFindings.list derives each finding's status from the run's latest cycle",
     () =>
       withReads(async (reads) => {
@@ -444,7 +436,7 @@ export function registerLoopReadCases(): void {
       }),
   );
 
-  readCase(
+  test(
     "a finding that a middle cycle repeated but the latest cycle dropped reads resolved in every cycle",
     () =>
       withReads(async (reads) => {
@@ -503,7 +495,7 @@ export function registerLoopReadCases(): void {
       }),
   );
 
-  readCase(
+  test(
     "a single-cycle run reads every finding open, and another run's cycles never change that",
     () =>
       withReads(async (reads) => {
@@ -546,7 +538,7 @@ export function registerLoopReadCases(): void {
       }),
   );
 
-  readCase(
+  test(
     "a cursor is bound to its operation, run, caller and organization",
     () =>
       withReads(async (reads) => {
@@ -602,7 +594,7 @@ export function registerLoopReadCases(): void {
       }),
   );
 
-  readCase(
+  test(
     "the review reads never cross an organization boundary and hide a run from a caller without access",
     () =>
       withReads(async (reads) => {
@@ -695,7 +687,7 @@ export function registerLoopReadCases(): void {
       }),
   );
 
-  readCase(
+  test(
     "#57 pullRequests.list pages the organization's pull requests with their fields and filters, and never another organization's",
     () =>
       withReads(async (reads) => {
@@ -827,7 +819,7 @@ export function registerLoopReadCases(): void {
       }),
   );
 
-  readCase(
+  test(
     "#57 a check and a review name the run's pull request at their head, and stay null without one",
     () =>
       withReads(async (reads) => {

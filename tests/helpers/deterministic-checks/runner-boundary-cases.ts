@@ -1,3 +1,4 @@
+import { test } from "node:test";
 import {
   assert,
   assertEquals,
@@ -25,7 +26,6 @@ import {
   leftoverAttempts,
   recordingPublisher,
   runCheckExecutor,
-  runnerTest,
   sh,
   stateWithCredentials,
   survives,
@@ -94,7 +94,7 @@ async function killGroup(pidFile: string): Promise<void> {
 }
 
 export function registerRunnerBoundaryCases(): void {
-  runnerTest(
+  test(
     "commands run in the candidate worktree at the candidate revision, never in the operator checkout",
     async () => {
       // The operator checkout stays on commit A; the candidate is commit B and
@@ -184,7 +184,7 @@ export function registerRunnerBoundaryCases(): void {
     },
   );
 
-  runnerTest(
+  test(
     "the runner takes its revision pattern from the contract and keeps no copy",
     async () => {
       // The worker and the server must refuse the same revisions, so the
@@ -201,7 +201,7 @@ export function registerRunnerBoundaryCases(): void {
     },
   );
 
-  runnerTest(
+  test(
     "an attempt id that could leave the attempt root is refused before anything starts",
     async () => {
       const scratch = await committedScratch();
@@ -258,7 +258,7 @@ export function registerRunnerBoundaryCases(): void {
     },
   );
 
-  runnerTest(
+  test(
     "a deadline or output cut whose group kill cannot be confirmed is CHECK_HARNESS_TEARDOWN_UNCONFIRMED",
     async () => {
       for (const breach of ["deadline", "output_limit"] as const) {
@@ -302,7 +302,7 @@ export function registerRunnerBoundaryCases(): void {
     },
   );
 
-  runnerTest(
+  test(
     "a cancellation whose group kill cannot be confirmed reports an unknown termination",
     async () => {
       const scratch = await committedScratch();
@@ -339,7 +339,7 @@ export function registerRunnerBoundaryCases(): void {
     },
   );
 
-  runnerTest(
+  test(
     "a command that locks or write-protects directories cannot leave an undeletable attempt root",
     async () => {
       const scratch = await committedScratch();
@@ -382,7 +382,7 @@ export function registerRunnerBoundaryCases(): void {
     },
   );
 
-  runnerTest(
+  test(
     "startup removes a locked, write-protected or symlinked orphan without following a link",
     async () => {
       const scratch = await committedScratch();
@@ -442,7 +442,7 @@ export function registerRunnerBoundaryCases(): void {
     },
   );
 
-  runnerTest(
+  test(
     "the attempt budget is code-owned and bounds the whole attempt",
     () => {
       assertEquals(CHECK_RUNNER_LIMITS.attemptMs, 4 * 60 * 60 * 1000);
@@ -452,7 +452,7 @@ export function registerRunnerBoundaryCases(): void {
     },
   );
 
-  runnerTest(
+  test(
     "a spent attempt budget cuts the running command and skips the rest as unavailable/skipped",
     async () => {
       const scratch = await committedScratch();
@@ -500,7 +500,7 @@ export function registerRunnerBoundaryCases(): void {
     },
   );
 
-  runnerTest(
+  test(
     "a budget spent before the first command skips every check without starting a process",
     async () => {
       const scratch = await committedScratch();
@@ -530,7 +530,7 @@ export function registerRunnerBoundaryCases(): void {
     },
   );
 
-  runnerTest(
+  test(
     "a checkout past its own bound is unavailable/revision_unavailable and runs nothing",
     async () => {
       const scratch = await committedScratch();
