@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import { sha256Bytes } from "../../apps/server/src/modules/knowledge/bytes.ts";
 import { authTestOrigin } from "../helpers/auth.ts";
 import { withWorkerFixture } from "../helpers/worker-execution/scenarios.ts";
@@ -97,7 +98,7 @@ function readContext(
   );
 }
 
-Deno.test("the read carries the facts the step's dispatch recorded, and null when it recorded none", () =>
+test("the read carries the facts the step's dispatch recorded, and null when it recorded none", () =>
   withWorkerFixture(async (fixture) => {
     const own = await setup(fixture);
     const seed = await seedVersion(fixture, own.job.taskId, "pinned");
@@ -137,7 +138,7 @@ Deno.test("the read carries the facts the step's dispatch recorded, and null whe
     });
   }));
 
-Deno.test("a worker reads the bytes its run pinned, and only its own run's", () =>
+test("a worker reads the bytes its run pinned, and only its own run's", () =>
   withWorkerFixture(async (fixture) => {
     const own = await setup(fixture);
     const mine = await seedVersion(fixture, own.job.taskId, "mine");
@@ -166,7 +167,7 @@ Deno.test("a worker reads the bytes its run pinned, and only its own run's", () 
     assert(item.artifactVersionId !== stranger.versionId);
   }));
 
-Deno.test("a worker reads a pinned version whose bytes live in the blob store (#446)", async () => {
+test("a worker reads a pinned version whose bytes live in the blob store (#446)", async () => {
   const root = await Deno.makeTempDir();
   const store = new SkillFileStore(root);
   await store.initialize();
@@ -217,7 +218,7 @@ async function readsBlobBackedPin(
   assertEquals(atob(item.contentBase64), "uploaded");
 }
 
-Deno.test("a read without the lease proof is refused", () =>
+test("a read without the lease proof is refused", () =>
   withWorkerFixture(async (fixture) => {
     const own = await setup(fixture);
     const response = await readContext(fixture, own.assignment.attemptId, {
@@ -227,7 +228,7 @@ Deno.test("a read without the lease proof is refused", () =>
     assertEquals(response.status, 400);
   }));
 
-Deno.test("bytes that no longer match the pin fail closed instead of serving", () =>
+test("bytes that no longer match the pin fail closed instead of serving", () =>
   withWorkerFixture(async (fixture) => {
     const own = await setup(fixture);
     const seed = await seedVersion(fixture, own.job.taskId, "original");
@@ -252,7 +253,7 @@ Deno.test("bytes that no longer match the pin fail closed instead of serving", (
     assertEquals(body.code, "PRECONDITION_FAILED");
   }));
 
-Deno.test("a read under a moved fence answers with nothing", () =>
+test("a read under a moved fence answers with nothing", () =>
   withWorkerFixture(async (fixture) => {
     const own = await setup(fixture);
     const seed = await seedVersion(fixture, own.job.taskId, "pinned");
@@ -281,7 +282,7 @@ Deno.test("a read under a moved fence answers with nothing", () =>
     assertEquals(body.inputs, undefined);
   }));
 
-Deno.test("a read whose lease runs out mid-flight answers with nothing", () =>
+test("a read whose lease runs out mid-flight answers with nothing", () =>
   withWorkerFixture(async (fixture) => {
     const own = await setup(fixture);
     const seed = await seedVersion(fixture, own.job.taskId, "pinned");
@@ -381,7 +382,7 @@ function readRange(
 
 const LARGE = 8 * 1024 * 1024 + 4096;
 
-Deno.test("a large pinned input is served lazily: no bytes, its digest and size", () =>
+test("a large pinned input is served lazily: no bytes, its digest and size", () =>
   withWorkerFixture(async (fixture) => {
     const own = await setup(fixture);
     const small = await seedVersion(fixture, own.job.taskId, "small");
@@ -409,7 +410,7 @@ Deno.test("a large pinned input is served lazily: no bytes, its digest and size"
     assertEquals(atob(whole.contentBase64), "small");
   }));
 
-Deno.test("a ranged read of a pinned input returns its slice and is recorded on the step", () =>
+test("a ranged read of a pinned input returns its slice and is recorded on the step", () =>
   withWorkerFixture(async (fixture) => {
     const own = await setup(fixture);
     const large = await seedLarge(fixture, own.job.taskId, LARGE);
@@ -450,7 +451,7 @@ Deno.test("a ranged read of a pinned input returns its slice and is recorded on 
     }]);
   }));
 
-Deno.test("a range past the pinned size is refused", () =>
+test("a range past the pinned size is refused", () =>
   withWorkerFixture(async (fixture) => {
     const own = await setup(fixture);
     const large = await seedLarge(fixture, own.job.taskId, LARGE);
@@ -468,7 +469,7 @@ Deno.test("a range past the pinned size is refused", () =>
     }
   }));
 
-Deno.test("a ranged read of a version not pinned to the attempt's run is refused", () =>
+test("a ranged read of a version not pinned to the attempt's run is refused", () =>
   withWorkerFixture(async (fixture) => {
     const own = await setup(fixture);
     const pinned = await seedVersion(fixture, own.job.taskId, "pinned");

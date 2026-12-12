@@ -1,7 +1,8 @@
+import { test } from "node:test";
 import { createHash } from "node:crypto";
 import { proveSkillObjectMigrationCli } from "../helpers/skill-object-migration-cli.ts";
 import { SkillFileStoreError } from "../../apps/server/src/modules/catalog/storage-port.ts";
-import { assertEquals, assertRejects } from "@std/assert";
+import { assertEquals, assertRejects } from "../helpers/assert.ts";
 import {
   DeleteObjectCommand,
   ListObjectsV2Command,
@@ -65,7 +66,7 @@ async function databaseS3Store(
   return live;
 }
 
-Deno.test("pinned S3 fixture returns 412; both adapters satisfy immutable contract and verified migration", async () => {
+test("pinned S3 fixture returns 412; both adapters satisfy immutable contract and verified migration", async () => {
   const fixture = await openSkillS3Fixture();
   const root = await Deno.makeTempDir();
   let storage: SkillStorageFixture | undefined;
@@ -167,7 +168,7 @@ Deno.test("pinned S3 fixture returns 412; both adapters satisfy immutable contra
   }
 });
 
-Deno.test("lost S3 publication response leaves bytes inaccessible; retry publishes same verified objects", async () => {
+test("lost S3 publication response leaves bytes inaccessible; retry publishes same verified objects", async () => {
   const fixture = await openSkillS3Fixture();
   const root = await Deno.makeTempDir();
   const keyFile = `${root}.key`;
@@ -265,7 +266,7 @@ Deno.test("lost S3 publication response leaves bytes inaccessible; retry publish
   }
 });
 
-Deno.test("migration pause refuses live writers and verifies database references while drained", async () => {
+test("migration pause refuses live writers and verifies database references while drained", async () => {
   const root = await Deno.makeTempDir();
   const context = await openPublicationTestContext({ root });
   const database = openDatabase(readTestDatabaseConfig().databaseUrl);
@@ -308,12 +309,12 @@ Deno.test("migration pause refuses live writers and verifies database references
   }
 });
 
-Deno.test(
+test(
   "operator CLI copies, verifies and selects backend configuration with exact inventory",
   proveSkillObjectMigrationCli,
 );
 
-Deno.test("settings API saves, hides credentials, verifies against the S3 fixture and honours If-Match", async () => {
+test("settings API saves, hides credentials, verifies against the S3 fixture and honours If-Match", async () => {
   const fixture = await openSkillS3Fixture();
   const storage = await openSkillStorageFixture();
   const since = (await storage.pgDatabase.query<{ now: Date }>(
@@ -432,7 +433,7 @@ Deno.test("settings API saves, hides credentials, verifies against the S3 fixtur
   }
 });
 
-Deno.test("the verify probe maps each provider failure to one fixed code", async () => {
+test("the verify probe maps each provider failure to one fixed code", async () => {
   const storage = await openSkillStorageFixture();
   let respond = () => s3Error(403, "AccessDenied");
   const fake = startFakeS3(() => respond());
@@ -473,7 +474,7 @@ Deno.test("the verify probe maps each provider failure to one fixed code", async
   }
 });
 
-Deno.test("rotated credentials and a backend switch apply to the next operation without a restart", async () => {
+test("rotated credentials and a backend switch apply to the next operation without a restart", async () => {
   const root = await Deno.makeTempDir();
   // The fake answers 404 to everything, so the rotation probe is stubbed;
   // the probe itself is proven against the S3 fixtures elsewhere.
@@ -543,7 +544,7 @@ Deno.test("rotated credentials and a backend switch apply to the next operation 
   }
 });
 
-Deno.test("account and bucket stay fixed while r2 is the active backend", async () => {
+test("account and bucket stay fixed while r2 is the active backend", async () => {
   const storage = await openSkillStorageFixture({
     skillStorageProbe: () => Promise.resolve("verified"),
   });
@@ -570,7 +571,7 @@ Deno.test("account and bucket stay fixed while r2 is the active backend", async 
   }
 });
 
-Deno.test("rotation under an active r2 backend must pass the probe before it is stored", async () => {
+test("rotation under an active r2 backend must pass the probe before it is stored", async () => {
   const probed: string[] = [];
   let outcome: string = "credentials_rejected";
   const storage = await openSkillStorageFixture({
@@ -631,7 +632,7 @@ Deno.test("rotation under an active r2 backend must pass the probe before it is 
   }
 });
 
-Deno.test("the application role cannot switch the backend; only the owner path can", async () => {
+test("the application role cannot switch the backend; only the owner path can", async () => {
   const storage = await openSkillStorageFixture();
   try {
     await savedStorage(storage);

@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import { createSuperuser } from "../../apps/server/src/modules/auth/index.ts";
 import {
   closePgDatabase,
@@ -233,7 +234,7 @@ async function seedShadowingStaleAttempt(stack: Stack, fixture: Fixture) {
   }
 }
 
-Deno.test("control capability read uses real authorization and current lease state", async () => {
+test("control capability read uses real authorization and current lease state", async () => {
   const stack = await upStack("control-capabilities-postgres");
   const email = `control-read-${crypto.randomUUID()}@example.test`;
   const password = `Control-Read-${crypto.randomUUID()}`;

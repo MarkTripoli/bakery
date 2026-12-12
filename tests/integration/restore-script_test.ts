@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import { join } from "node:path";
 import { installNodeWrapper } from "../helpers/backup-sandbox-release.ts";
 
@@ -191,7 +192,7 @@ async function withSandbox(
 
 const identityOf = (dir: string) => join(dir, "identity.txt");
 
-Deno.test("without the set's own name typed, nothing runs and nothing changes", async () => {
+test("without the set's own name typed, nothing runs and nothing changes", async () => {
   await withSandbox({}, async (s) => {
     for (const confirm of [[], ["--confirm", "something-else"]]) {
       const result = await s.run(s.set, identityOf(s.dir), ...confirm);
@@ -208,7 +209,7 @@ Deno.test("without the set's own name typed, nothing runs and nothing changes", 
   });
 });
 
-Deno.test("a missing --confirm prints the usage line and changes nothing", async () => {
+test("a missing --confirm prints the usage line and changes nothing", async () => {
   await withSandbox({}, async (s) => {
     const result = await s.run(s.set, identityOf(s.dir));
     assertEquals(result.code, 64);
@@ -217,7 +218,7 @@ Deno.test("a missing --confirm prints the usage line and changes nothing", async
   });
 });
 
-Deno.test("the sandbox root is refused outside BAKERY_ENV=test before anything runs", async () => {
+test("the sandbox root is refused outside BAKERY_ENV=test before anything runs", async () => {
   await withSandbox({}, async (s) => {
     for (const env of [undefined, "production"]) {
       const result = await s.runEnv(
@@ -241,7 +242,7 @@ Deno.test("the sandbox root is refused outside BAKERY_ENV=test before anything r
   });
 });
 
-Deno.test("a set whose drill does not pass is refused before the installation is touched", async () => {
+test("a set whose drill does not pass is refused before the installation is touched", async () => {
   await withSandbox({ drill: 1 }, async (s) => {
     const result = await s.run(s.set, identityOf(s.dir), "--confirm", SET_NAME);
     assertEquals(result.code, 66);
@@ -252,7 +253,7 @@ Deno.test("a set whose drill does not pass is refused before the installation is
   });
 });
 
-Deno.test("with no pre-restore backup, it is refused before anything is stopped", async () => {
+test("with no pre-restore backup, it is refused before anything is stopped", async () => {
   await withSandbox({ backup: 70 }, async (s) => {
     const result = await s.run(s.set, identityOf(s.dir), "--confirm", SET_NAME);
     assertEquals(result.code, 67);
@@ -269,7 +270,7 @@ Deno.test("with no pre-restore backup, it is refused before anything is stopped"
   });
 });
 
-Deno.test("a restore runs in its order, moves the worker aside and leaves dispatch, the worker and Inngest stopped", async () => {
+test("a restore runs in its order, moves the worker aside and leaves dispatch, the worker and Inngest stopped", async () => {
   await withSandbox({}, async (s) => {
     const result = await s.run(s.set, identityOf(s.dir), "--confirm", SET_NAME);
     assertEquals(result.code, 0, result.stderr);

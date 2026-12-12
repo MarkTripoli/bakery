@@ -1,4 +1,5 @@
-import { assert, assertEquals, fail } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals, fail } from "../helpers/assert.ts";
 import {
   reserveProcessLoopbackPort,
   retryOnPortCollision,
@@ -177,7 +178,7 @@ async function waitFor(path: string): Promise<Response> {
   throw lastError ?? new Error(`Timed out waiting for ${path}`);
 }
 
-Deno.test("Compose starts healthy services and Redis state survives restart", async () => {
+test("Compose starts healthy services and Redis state survives restart", async () => {
   const version = await run(["version"], true);
   if (version.trim() === "") {
     fail("Docker is unavailable; the local stack probe fails closed");

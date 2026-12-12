@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import {
   closePgDatabase,
   openPgDatabase,
@@ -44,7 +45,7 @@ type CancelClientConstructor = {
   prototype: CancelClient;
 };
 
-Deno.test("a late canceled request cannot cancel the next mounted organizations read", async () => {
+test("a late canceled request cannot cancel the next mounted organizations read", async () => {
   const stack = await upPostgresStack("cancel-isolation");
   const observer = openPgDatabase(stack.adminDatabaseUrl, 1);
   let fixture: Awaited<ReturnType<typeof openAuthFixture>> | undefined;

@@ -6,7 +6,6 @@
     "fmt": "deno fmt --check backend_test.ts deno.json"
   },
   "imports": {
-    "@std/assert": "jsr:@std/assert@1.0.19",
     "@better-auth/passkey": "npm:@better-auth/passkey@1.7.29",
     "@mastra/core/tools": "npm:@mastra/core@1.86.0/tools",
     "@better-auth/cimd": "npm:@better-auth/cimd@1.7.29",

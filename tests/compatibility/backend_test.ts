@@ -1,3 +1,4 @@
+import { test } from "node:test";
 import { createTool } from "@mastra/core/tools";
 import {
   Client,
@@ -15,7 +16,7 @@ import {
   assertExists,
   assertRejects,
   assertThrows,
-} from "@std/assert";
+} from "../helpers/assert.ts";
 import { assertDescribedJsonSchema } from "../../packages/contracts/src/contracts.ts";
 
 const dependencyBoundarySchema = z.strictObject({
@@ -166,7 +167,7 @@ function isIpv4(value: string): boolean {
   });
 }
 
-Deno.test("recursive schema checker rejects missing and whitespace descriptions", () => {
+test("recursive schema checker rejects missing and whitespace descriptions", () => {
   assertThrows(() =>
     assertDescribedJsonSchema({
       description: "Root object",
@@ -228,7 +229,7 @@ Deno.test("recursive schema checker rejects missing and whitespace descriptions"
   );
 });
 
-Deno.test("pinned Deno dependency boundary is explicit", () => {
+test("pinned Deno dependency boundary is explicit", () => {
   const boundary = dependencyBoundarySchema.parse({
     runtime: Deno.version.deno,
     packages: [
@@ -332,7 +333,7 @@ Deno.test("pinned Deno dependency boundary is explicit", () => {
   assertDescribedJsonSchema(z.toJSONSchema(dependencyBoundarySchema));
 });
 
-Deno.test("CIMD Deno transport rejects non-HTTPS and special-use addresses", async () => {
+test("CIMD Deno transport rejects non-HTTPS and special-use addresses", async () => {
   await assertRejects(
     () => fetchCimdClientMetadata("http://example.com/client.json"),
     TypeError,
@@ -358,7 +359,7 @@ Deno.test("CIMD Deno transport rejects non-HTTPS and special-use addresses", asy
   }
 });
 
-Deno.test("CIMD DNS resolution aborts before a pending resolver completes", async () => {
+test("CIMD DNS resolution aborts before a pending resolver completes", async () => {
   const controller = new AbortController();
   let finishResolution!: (addresses: string[]) => void;
   const pendingResolution = new Promise<string[]>((resolve) => {
@@ -438,7 +439,7 @@ Deno.test({
   },
 });
 
-Deno.test("Hono serves Inngest discovery over direct HTTP without model billing", async () => {
+test("Hono serves Inngest discovery over direct HTTP without model billing", async () => {
   const inngest = new Inngest({ id: "bakery-compatibility", isDev: true });
   const fn = inngest.createFunction(
     { id: "echo", triggers: [{ event: "bakery/compat.echo" }] },
@@ -460,7 +461,7 @@ Deno.test("Hono serves Inngest discovery over direct HTTP without model billing"
   assertEquals(body.schema_version, "2024-05-24");
 });
 
-Deno.test("Mastra executes through a bounded real Deno HTTP stream", async () => {
+test("Mastra executes through a bounded real Deno HTTP stream", async () => {
   const echoTool = createTool({
     id: "compat.echo",
     description: "Echoes validated input without calling a model provider.",
@@ -672,7 +673,7 @@ Deno.test({
   },
 });
 
-Deno.test("MCP v2 probes and invokes the pinned 2026-07-28 HTTP profile", async () => {
+test("MCP v2 probes and invokes the pinned 2026-07-28 HTTP profile", async () => {
   const handler = createMcpHandler(() => {
     const server = new McpServer({ name: "bakery-compat", version: "1.0.0" });
     server.registerTool(
@@ -729,7 +730,7 @@ Deno.test("MCP v2 probes and invokes the pinned 2026-07-28 HTTP profile", async 
   }
 });
 
-Deno.test("Postgres boundary imports without substituting runtimes", async () => {
+test("Postgres boundary imports without substituting runtimes", async () => {
   const sql = postgres("postgres://127.0.0.1:1/bakery", {
     connect_timeout: 1,
     max: 1,

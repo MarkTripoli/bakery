@@ -1,15 +1,13 @@
-import { assertEquals, assertMatch } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals, assertMatch } from "../helpers/assert.ts";
 import { startRealSkillImportStack } from "../fixtures/real-skill-import-stack.ts";
 
 const enabled = Deno.env.get("BAKERY_IMPORT_STACK_LOCKED") === "1";
 
-Deno.test({
-  name:
-    "real API dispatches one pinned Git import through PostgreSQL, Inngest, and filesystem",
-  ignore: !enabled,
-  sanitizeOps: false,
-  sanitizeResources: false,
-  fn: async () => {
+test(
+  "real API dispatches one pinned Git import through PostgreSQL, Inngest, and filesystem",
+  { skip: !enabled },
+  async () => {
     const stack = await startRealSkillImportStack();
     try {
       assertEquals(await stack.databaseIdentities(), [
@@ -97,4 +95,4 @@ Deno.test({
       await stack.cleanup();
     }
   },
-});
+);

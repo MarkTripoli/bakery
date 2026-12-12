@@ -1,5 +1,6 @@
+import { test as nodeTest } from "node:test";
 import { stat, writeFile, readFile, rm } from "node:fs/promises";
-import { assert, assertEquals, assertFalse } from "@std/assert";
+import { assert, assertEquals, assertFalse } from "../helpers/assert.ts";
 import { join } from "node:path";
 import {
   assertBoundedRedactedCapture,
@@ -9,7 +10,6 @@ import {
   assertHeartbeatStoppedAtReturn,
   assertUnconfirmedCancel,
   CONFORMANCE_ADAPTERS,
-  CONFORMANCE_TEST_OPTIONS,
   type ConformanceAdapter,
   FAKE_NATIVE_SESSION_ID,
   normalizedShape,
@@ -523,21 +523,16 @@ const shapes = new Map<string, unknown>();
 
 for (const [title, scenario] of SCENARIOS) {
   for (const adapter of CONFORMANCE_ADAPTERS) {
-    Deno.test({
-      name: `[${adapter.name}] ${title}`,
-      ...CONFORMANCE_TEST_OPTIONS,
-      fn: async () => {
-        shapes.set(`${title}:${adapter.name}`, await scenario(adapter));
-      },
+    nodeTest(`[${adapter.name}] ${title}`, async () => {
+      shapes.set(`${title}:${adapter.name}`, await scenario(adapter));
     });
   }
 }
 
 for (const [title, scenario] of SCENARIOS) {
-  Deno.test({
-    name: `[all] ${title}: normalized outcomes are the same across adapters`,
-    ...CONFORMANCE_TEST_OPTIONS,
-    fn: async () => {
+  nodeTest(
+    `[all] ${title}: normalized outcomes are the same across adapters`,
+    async () => {
       const observed: unknown[] = [];
       for (const adapter of CONFORMANCE_ADAPTERS) {
         const key = `${title}:${adapter.name}`;
@@ -549,7 +544,7 @@ for (const [title, scenario] of SCENARIOS) {
       assertEquals(observed[1], observed[0], "claude differs from codex");
       assertEquals(observed[2], observed[0], "pi differs from codex");
     },
-  });
+  );
 }
 
 /**
@@ -563,11 +558,9 @@ for (
   ] as const
 ) {
   for (const adapter of CONFORMANCE_ADAPTERS) {
-    Deno.test({
-      name:
-        `[${adapter.name}] missing ${variant} fails closed before spawn (#418)`,
-      ...CONFORMANCE_TEST_OPTIONS,
-      fn: async () => {
+    nodeTest(
+      `[${adapter.name}] missing ${variant} fails closed before spawn (#418)`,
+      async () => {
         await withConformanceRun(
           adapter,
           "complete",
@@ -592,7 +585,7 @@ for (
           },
         );
       },
-    });
+    );
   }
 }
 
@@ -601,11 +594,9 @@ for (
  * `--version` starts fresh; the same version resumes (the control).
  */
 for (const adapter of CONFORMANCE_ADAPTERS) {
-  Deno.test({
-    name:
-      `[${adapter.name}] a checkpoint from another CLI version never resumes (#418)`,
-    ...CONFORMANCE_TEST_OPTIONS,
-    fn: async () => {
+  nodeTest(
+    `[${adapter.name}] a checkpoint from another CLI version never resumes (#418)`,
+    async () => {
       const retention = (
         assignment: JobAssignment,
         baseSha: string,
@@ -660,5 +651,5 @@ for (const adapter of CONFORMANCE_ADAPTERS) {
         },
       );
     },
-  });
+  );
 }

@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import { seedOrganization } from "../helpers/coordinator-turns.ts";
 import { send, withFixture } from "../helpers/definition-authoring.ts";
 import {
@@ -174,7 +175,7 @@ async function sequentialScans(
   throw new Error("sequential-scan counters never settled");
 }
 
-Deno.test("AC2/AC3: task lists stay inside their latency budget over the reference workload, by index", () =>
+test("AC2/AC3: task lists stay inside their latency budget over the reference workload, by index", () =>
   withFixture(async (fixture) => {
     const database = fixture.pgDatabase;
     const noisy = await seedOrganization(fixture, "load-noisy", {
@@ -302,7 +303,7 @@ Deno.test("AC2/AC3: task lists stay inside their latency budget over the referen
     }
   }));
 
-Deno.test("AC2/AC3: claims on a slot-limited worker stay inside budget and never exceed its slots", async () => {
+test("AC2/AC3: claims on a slot-limited worker stay inside budget and never exceed its slots", async () => {
   const fixture = await openWorkerFixture();
   try {
     const database = fixture.pgDatabase;
@@ -384,7 +385,7 @@ Deno.test("AC2/AC3: claims on a slot-limited worker stay inside budget and never
   }
 });
 
-Deno.test("AC2/AC3: fifty event clients replay and receive live events inside budget", async () => {
+test("AC2/AC3: fifty event clients replay and receive live events inside budget", async () => {
   const fixture = await openSocketFixture();
   const clients: WsClient[] = [];
   const emails: string[] = [];
