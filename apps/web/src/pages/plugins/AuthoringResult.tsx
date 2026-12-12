@@ -21,11 +21,8 @@ import { focusAfterPaint } from "../../app/focus.ts";
 import { useProtectedScope } from "../../app/query-scope-context.tsx";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
 import { OfflineRead, useOffline } from "../../shell/offline-read.tsx";
-import {
-  CapabilityList,
-  RemoveDialog,
-  useCapabilityWords,
-} from "./PluginDialogs.tsx";
+import { CapabilityList, RemoveDialog } from "./PluginDialogs.tsx";
+import { usePermissionPhrases } from "./use-permission-phrases.ts";
 import {
   type ChangeFailure,
   changeFailureOf,
@@ -50,7 +47,7 @@ export function AuthoringResult(
   const scope = useProtectedScope();
   const navigate = useNavigate();
   const { locale, translate } = useI18n();
-  const words = useCapabilityWords();
+  const phrases = usePermissionPhrases();
   const offline = useOffline();
   const changes = usePluginChanges();
   const [turnedOn, setTurnedOn] = useState(false);
@@ -161,6 +158,7 @@ export function AuthoringResult(
           tone={outcome === "blocked" || outcome === "rolledBack"
             ? "error"
             : "warning"}
+          role="alert"
           data-testid="authoring-result"
           tabIndex={-1}
           actionLayout="stretch"
@@ -259,45 +257,47 @@ export function AuthoringResult(
 
   return (
     <UI.Stack gap="standard" data-testid="authoring-result">
-      <UI.PageHeader
-        actions={
-          <UI.Inline gap="compact">
-            {outcome === "updated" || turnedOn
-              ? (
-                <UI.Button onClick={openPlugin}>
-                  {translate("settings.plugins.create.openPlugin")}
-                </UI.Button>
-              )
-              : startedOn
-              ? (
-                <UI.Button
-                  variant="secondary"
-                  disabled={install === undefined || changes.pending}
-                  onClick={() => void change("disabled", () => undefined)}
-                >
-                  {translate("settings.plugins.turnOff.action")}
-                </UI.Button>
-              )
-              : (
-                <UI.Button
-                  disabled={install === undefined || changes.pending}
-                  onClick={() =>
-                    void change("enabled", () => setTurnedOn(true))}
-                >
-                  {translate("settings.plugins.action.turnOn")}
-                </UI.Button>
-              )}
-            <UI.Button variant="secondary" onClick={askForChanges}>
-              {translate("settings.plugins.create.askForChanges")}
-            </UI.Button>
-          </UI.Inline>
-        }
-        description={body}
-        flush
-        heroActions
-        title={headline}
-        variant="list"
-      />
+      <div role="status">
+        <UI.PageHeader
+          actions={
+            <UI.Inline gap="compact">
+              {outcome === "updated" || turnedOn
+                ? (
+                  <UI.Button onClick={openPlugin}>
+                    {translate("settings.plugins.create.openPlugin")}
+                  </UI.Button>
+                )
+                : startedOn
+                ? (
+                  <UI.Button
+                    variant="secondary"
+                    disabled={install === undefined || changes.pending}
+                    onClick={() => void change("disabled", () => undefined)}
+                  >
+                    {translate("settings.plugins.turnOff.action")}
+                  </UI.Button>
+                )
+                : (
+                  <UI.Button
+                    disabled={install === undefined || changes.pending}
+                    onClick={() =>
+                      void change("enabled", () => setTurnedOn(true))}
+                  >
+                    {translate("settings.plugins.action.turnOn")}
+                  </UI.Button>
+                )}
+              <UI.Button variant="secondary" onClick={askForChanges}>
+                {translate("settings.plugins.create.askForChanges")}
+              </UI.Button>
+            </UI.Inline>
+          }
+          description={body}
+          flush
+          heroActions
+          title={headline}
+          variant="list"
+        />
+      </div>
       {waiting
         ? (
           <UI.Text variant="hint">
@@ -307,13 +307,11 @@ export function AuthoringResult(
         : null}
       {failure === null || removing ? null : (
         <UI.AlertBanner tone="error">
-          {translate("settings.plugins.create.result.changeFailed", {
-            what: translate(
-              startedOn
-                ? "settings.plugins.turnOff.action"
-                : "settings.plugins.action.turnOn",
-            ),
-          })}
+          {translate(
+            startedOn
+              ? "settings.plugins.create.result.turnOffFailed"
+              : "settings.plugins.create.result.turnOnFailed",
+          )}
         </UI.AlertBanner>
       )}
       <UI.Panel data-testid="authoring-may">
@@ -324,7 +322,7 @@ export function AuthoringResult(
           ? (
             <UI.Text>
               {translate("settings.plugins.create.result.updatedAlso", {
-                permissions: words.list(added),
+                permissions: phrases(added),
               })}
             </UI.Text>
           )
@@ -368,7 +366,7 @@ export function AuthoringResult(
             <UI.PanelHead
               title={translate("settings.plugins.page.removeHeading")}
             />
-            <UI.Text variant="hint">
+            <UI.Text variant="hintInk">
               {translate("settings.plugins.remove.help", {
                 name,
                 who: translate("settings.plugins.remove.whoYou"),

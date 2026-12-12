@@ -43,7 +43,11 @@ export function CapabilityList(
 }
 
 function FailureNotice(
-  { failure, what }: { readonly failure: ChangeFailure; readonly what: string },
+  { failure, what, failed }: {
+    readonly failure: ChangeFailure;
+    readonly what: string;
+    readonly failed?: string;
+  },
 ) {
   const { translate } = useI18n();
   return (
@@ -52,7 +56,7 @@ function FailureNotice(
         ? translate("settings.plugins.offline")
         : failure === "conflict"
         ? translate("settings.plugins.conflict")
-        : translate("settings.plugins.changeFailed", { what })}
+        : failed ?? translate("settings.plugins.changeFailed", { what })}
     </UI.InlineNotice>
   );
 }
@@ -636,12 +640,13 @@ export function RemoveDialog(
         </UI.Button>
       }
     >
-      <UI.Stack gap="tight">
+      <UI.Stack gap="standard">
         <UI.Text>{translate("settings.plugins.remove.body", { who })}</UI.Text>
         {failure === null ? null : (
           <FailureNotice
             failure={failure}
             what={translate("settings.plugins.remove.action")}
+            failed={translate("settings.plugins.remove.failed")}
           />
         )}
       </UI.Stack>

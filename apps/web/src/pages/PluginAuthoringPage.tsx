@@ -45,7 +45,7 @@ import { LoadingArea } from "../shell/offline-read.tsx";
 import { LoadingRows } from "../shell/loading-rows.tsx";
 import { ShellActiveNavigation, ShellSlot } from "../shell/shell-slots.tsx";
 import { AuthoringResult } from "./plugins/AuthoringResult.tsx";
-import { useCapabilityWords } from "./plugins/PluginDialogs.tsx";
+import { usePermissionPhrases } from "./plugins/use-permission-phrases.ts";
 
 const PLUGINS_PATH = "/settings/organization/plugins";
 const LOST_STATUSES = [502, 503, 504];
@@ -66,7 +66,7 @@ function BuildingStatus() {
       <UI.Stack gap="standard">
         <div ref={status} role="status" tabIndex={-1}>
           <UI.Stack gap="tight">
-            <UI.Inline data-line="status" gap="compact">
+            <UI.Inline gap="compact">
               <UI.Spinner />
               <UI.Text>
                 {translate("settings.plugins.create.building.status")}
@@ -96,7 +96,7 @@ export function PluginAuthoringPage(
   const session = useSession();
   const queryClient = useQueryClient();
   const { translate } = useI18n();
-  const words = useCapabilityWords();
+  const phrases = usePermissionPhrases();
   useRestoreOrganizationScope();
   const phone = useShellViewport() === "phone";
   const organizationId = scope.organizationId as string;
@@ -210,6 +210,7 @@ export function PluginAuthoringPage(
   const title = revising
     ? translate("settings.plugins.create.changeTitle", { name: baseName })
     : translate("settings.plugins.create.title");
+  const unknownTitle = translate("settings.plugins.create.changeTitleUnknown");
   const backPath = revising && baseName !== ""
     ? `${PLUGINS_PATH}/${installId}`
     : PLUGINS_PATH;
@@ -218,7 +219,7 @@ export function PluginAuthoringPage(
     ? translate("settings.plugins.create.hint.new")
     : added.length > 0
     ? translate("settings.plugins.create.hint.revisionAdds", {
-      permissions: words.list(added),
+      permissions: phrases(added),
     })
     : translate("settings.plugins.create.hint.revision");
 
@@ -303,7 +304,7 @@ export function PluginAuthoringPage(
               <UI.PageHeader
                 flush
                 subtitle={<UI.Skeleton shape="text" />}
-                title={translate("shell.navigation.plugins")}
+                title={baseName === "" ? unknownTitle : title}
                 variant="list"
               />
               <LoadingArea page>
@@ -321,7 +322,7 @@ export function PluginAuthoringPage(
             <>
               <UI.PageHeader
                 flush
-                title={translate("shell.navigation.plugins")}
+                title={baseName === "" ? unknownTitle : title}
                 variant="list"
               />
               <UI.Panel data-testid="authoring-not-available">
@@ -361,7 +362,6 @@ export function PluginAuthoringPage(
                   )}
                   layout="centered"
                   title={translate("settings.plugins.create.forbidden.title")}
-                  variant="filtered"
                 />
               </UI.Panel>
             </>
@@ -472,7 +472,7 @@ export function PluginAuthoringPage(
                     ref={checklist}
                   >
                     <UI.Stack gap="compact">
-                      <UI.Text variant="hint" id="authoring-may-hint">
+                      <UI.Text variant="hintInk" id="authoring-may-hint">
                         {translate("settings.plugins.create.may.hint")}
                       </UI.Text>
                       {PLUGIN_CAPABILITIES.map((capability) => (
@@ -526,7 +526,6 @@ export function PluginAuthoringPage(
                       state={errors.budget === undefined
                         ? "default"
                         : "invalid"}
-                      width="short"
                     >
                       <UI.TextInput
                         autoComplete="off"
