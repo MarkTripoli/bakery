@@ -5,7 +5,8 @@
  * journey does). This parent relays the child's output and fails unless the
  * child printed every required case, in order (tests/helpers/full-acceptance/cases.ts).
  */
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import {
   assertFullAcceptanceCases,
   parseFullAcceptanceCases,
@@ -20,7 +21,7 @@ const SCRIPTED_COORDINATOR_DIR =
 const SECRETS_KEY_FILE = "/workspace/tests/fixtures/secret-identity-key.bin";
 const SECRETS_KEY_ID = "ticket-e2e-key-v1";
 
-Deno.test(
+test(
   "a fresh checkout delivers through REST, MCP, a worker, a question, a signed GitHub event and forced restarts, exactly once (#50)",
   async () => {
     const dockerHost = Deno.env.get("DOCKER_HOST")?.trim();

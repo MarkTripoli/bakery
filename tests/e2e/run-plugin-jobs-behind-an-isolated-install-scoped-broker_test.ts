@@ -1,4 +1,9 @@
-import { assert, assertEquals, assertStringIncludes } from "@std/assert";
+import { test } from "node:test";
+import {
+  assert,
+  assertEquals,
+  assertStringIncludes,
+} from "../helpers/assert.ts";
 import {
   createDockerRuntime,
   DOCKER_FLAG,
@@ -56,16 +61,12 @@ async function removeTemps(): Promise<void> {
   }
 }
 const dockerTest = (name: string, fn: () => Promise<void>) =>
-  Deno.test({
-    name,
-    ignore: !ready,
-    fn: async () => {
-      try {
-        await fn();
-      } finally {
-        await removeTemps();
-      }
-    },
+  test(name, { skip: !ready }, async () => {
+    try {
+      await fn();
+    } finally {
+      await removeTemps();
+    }
   });
 
 async function job(script: string): Promise<string> {
@@ -689,7 +690,7 @@ dockerTest(
   },
 );
 
-Deno.test("the identity of one piece of work is install, job and fence", () => {
+test("the identity of one piece of work is install, job and fence", () => {
   assertEquals(
     effectIdentity({ installId: "i", jobId: "j", fence: 3 }),
     "i:j:3",

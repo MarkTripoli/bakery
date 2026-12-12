@@ -1,4 +1,5 @@
-import { assert, assertEquals, assertNotEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals, assertNotEquals } from "../helpers/assert.ts";
 import {
   fourLaneSpec,
   fourLaneWorkflowDocument,
@@ -39,7 +40,7 @@ function structure(plan: Plan) {
   };
 }
 
-Deno.test("ad hoc, ticket and saved-workflow requests share one coordination boundary", () =>
+test("ad hoc, ticket and saved-workflow requests share one coordination boundary", () =>
   withOwnedPostgresEnv("coordination-semantics", async () => {
     const fx = await openCoordinationFixture();
     try {

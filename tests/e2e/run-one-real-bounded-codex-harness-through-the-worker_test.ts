@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import { WorkerApiClient } from "../../apps/worker/src/client.ts";
 import { readWorkerConfig } from "../../apps/worker/src/config.ts";
 import { createCodexHarnessExecutor } from "../../apps/worker/src/codex-harness.ts";
@@ -31,13 +32,9 @@ import {
  */
 const codexAvailability = await codexHarnessAvailable();
 
-Deno.test(
+test(
   "the opt-in codex harness executes an admitted assignment end to end without fabricating usage",
-  {
-    sanitizeResources: false,
-    sanitizeOps: false,
-    ignore: codexAvailability !== true,
-  },
+  { skip: codexAvailability !== true },
   () =>
     withWorkerFixture(async (fixture) => {
       const scratch = await prepareScratchRepository("bakery-issue58-e2e-");

@@ -1,4 +1,5 @@
-import { assert, assertEquals, assertRejects } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals, assertRejects } from "../helpers/assert.ts";
 import { join } from "node:path";
 import { SkillFileStore } from "../../apps/server/src/modules/catalog/storage.ts";
 import {
@@ -64,7 +65,7 @@ async function committedTree(stateDir: string): Promise<string> {
   return join(root, "objects", record.keyHash, record.stageId, "tree");
 }
 
-Deno.test("real network worker client enforces cold, warm, post-copy, corruption, and isolation barriers", async () => {
+test("real network worker client enforces cold, warm, post-copy, corruption, and isolation barriers", async () => {
   const databaseEnvironmentNames = [
     "DATABASE_URL",
     "BAKERY_APP_DATABASE_URL",

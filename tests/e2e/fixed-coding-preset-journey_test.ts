@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import { nodeTestArgs } from "../helpers/node-child.ts";
 
 const CHILD_TIMEOUT_MS = 1_800_000;
@@ -30,7 +31,7 @@ async function runBounded(command: Deno.Command): Promise<Deno.CommandStatus> {
   }
 }
 
-Deno.test(
+test(
   "fixed coding preset journey runs from the web app through real Inngest and the production worker",
   async () => {
     const dockerHost = Deno.env.get("DOCKER_HOST")?.trim();

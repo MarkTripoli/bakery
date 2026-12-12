@@ -2,7 +2,8 @@
  * Real Inngest proof: the outbox dispatcher delivers conversation.turn_changed
  * to a running server whose test-only scripted coordinator executes each turn.
  */
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import {
   closePgDatabase,
   openPgDatabase,
@@ -57,7 +58,7 @@ async function until<T>(
   throw new Error(`timed out waiting for ${label}`);
 }
 
-Deno.test("real Inngest executes queued coordinator turns serially and honors the pinned cutoff", async () => {
+test("real Inngest executes queued coordinator turns serially and honors the pinned cutoff", async () => {
   const project = `bakery-e06-turns-${crypto.randomUUID().slice(0, 8)}`;
   registerLaneStack(project);
   const dispatch = `${project}-dispatch`;

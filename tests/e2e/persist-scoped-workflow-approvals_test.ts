@@ -3,7 +3,8 @@
  * opens an approval; a human requests changes, the resumed turn proposes
  * revision 2 with a fresh approval, and approving it binds the exact revision.
  */
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import {
   closePgDatabase,
   openPgDatabase,
@@ -58,7 +59,7 @@ async function until<T>(
   throw new Error(`timed out waiting for ${label}`);
 }
 
-Deno.test("real Inngest turns request-changes into revision 2 and approval binds the exact revision", async () => {
+test("real Inngest turns request-changes into revision 2 and approval binds the exact revision", async () => {
   let scriptFile: string | undefined;
   const project = `bakery-e06-approvals-${crypto.randomUUID().slice(0, 8)}`;
   registerLaneStack(project);

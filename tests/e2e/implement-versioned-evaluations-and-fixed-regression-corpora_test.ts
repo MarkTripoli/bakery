@@ -6,7 +6,8 @@
  * zero and a concurrent run settles each result once.
  */
 
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import { withOwnedPostgresEnv } from "./helpers/stack.ts";
 import { withWorkerFixture } from "../helpers/worker-execution/scenarios.ts";
 import {
@@ -26,7 +27,7 @@ const PIN = {
   version: 2,
 };
 
-Deno.test("a fixed corpus is admitted, run and read back on the shipped routes", () =>
+test("a fixed corpus is admitted, run and read back on the shipped routes", () =>
   withOwnedPostgresEnv(
     "evaluation-corpus",
     () =>

@@ -3,7 +3,8 @@ import { seedRunRepositoryScope } from "./helpers/run-output-scope-seed.ts";
 import { seedRunOutput } from "./helpers/run-output-seed.ts";
 import { configureRunOutputState } from "./helpers/run-output-state.ts";
 import { assertRunOutputState } from "./helpers/run-output-browser.ts";
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import { createSuperuser } from "../../apps/server/src/modules/auth/index.ts";
 import {
   closePgDatabase,
@@ -454,7 +455,7 @@ async function assertSeededRunInBrowser(
   return stdout.match(/SEEDED_CONTROL_KEY=([^\n]+)/)?.[1];
 }
 
-Deno.test(
+test(
   "real phone task intake preserves profile pins and seeded run controls replay once",
   async () => {
     const stack = await upStack("seeded-read");

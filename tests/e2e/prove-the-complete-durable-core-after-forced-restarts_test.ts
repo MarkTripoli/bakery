@@ -1,4 +1,5 @@
-import { assert, assertEquals, assertNotEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals, assertNotEquals } from "../helpers/assert.ts";
 import {
   type ArtifactRef,
   createDurableArtifactClients,
@@ -20,9 +21,8 @@ import {
   upDurableCoreStack,
 } from "../helpers/durable-core/stack.ts";
 
-Deno.test(
+test(
   "durable core publishes one immutable artifact across independent TCP clients",
-  { sanitizeResources: false, sanitizeOps: false },
   async () => {
     const stack = await upDurableCoreStack("durable-core-artifact");
     try {
@@ -566,9 +566,8 @@ const cases = [
   "completion-before-wait",
 ] as const;
 
-Deno.test(
+test(
   "durable core records safe outcomes for real TCP replay and race cases",
-  { sanitizeResources: false, sanitizeOps: false },
   async () => {
     const stack = await upDurableCoreStack("durable-core-protocol");
     try {

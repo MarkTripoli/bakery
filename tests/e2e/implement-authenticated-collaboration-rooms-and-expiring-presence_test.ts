@@ -8,7 +8,8 @@
 // `--allow-run`), so `drafts.open` and binary updates answer 503 there; the
 // draft is seeded with the same rows `drafts.open` writes, and the update
 // path is proven in-process by the integration lane.
-import { assert, assertEquals, assertExists } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals, assertExists } from "../helpers/assert.ts";
 import { LoroDoc } from "loro-crdt";
 import { decodeBinaryFrame } from "../../apps/server/src/modules/knowledge/collaboration-socket.ts";
 import {
@@ -66,9 +67,8 @@ async function joinAndSync(client: WsClient, draftId: string) {
   };
 }
 
-Deno.test(
+test(
   "collaboration rooms work through the real process, survive a restart and end on logout",
-  { sanitizeResources: false, sanitizeOps: false },
   async (t) => {
     const stack = await upStack("collab-rooms");
     const query = (sql: string, params: unknown[]) => stack.psql(sql, params);
@@ -81,7 +81,7 @@ Deno.test(
     const draftId = await seedDraft(query, world, TEXT);
     const clients: WsClient[] = [];
     try {
-      await t.step(
+      await t.test(
         "two members join with server identities, sync and see each other",
         async () => {
           const a = await open(stack, world.organizationId, first.cookie);
@@ -106,7 +106,7 @@ Deno.test(
         },
       );
 
-      await t.step(
+      await t.test(
         "a restart drops every participant; the draft survives and access is checked again",
         async () => {
           await stack.restartServer({});
@@ -152,7 +152,7 @@ Deno.test(
         },
       );
 
-      await t.step(
+      await t.test(
         "logout ends the socket and removes the member for the others",
         async () => {
           const a = clients[0]!;

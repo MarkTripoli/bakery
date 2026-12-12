@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import {
   createRealInngestStack,
   type RealInngestStack,
@@ -29,7 +30,7 @@ async function withStack(
   }
 }
 
-Deno.test("the real clock admits one firing for a due schedule, the promotion pass starts it once, and the next occurrence while its run is active is skipped", () =>
+test("the real clock admits one firing for a due schedule, the promotion pass starts it once, and the next occurrence while its run is active is skipped", () =>
   withStack(async (stack) => {
     const seed = await stack.seedWorkflow(crypto.randomUUID(), {
       run: false,
@@ -70,7 +71,7 @@ Deno.test("the real clock admits one firing for a due schedule, the promotion pa
     );
   }));
 
-Deno.test("an event sent to the consumer twice makes one firing and one run", () =>
+test("an event sent to the consumer twice makes one firing and one run", () =>
   withStack(async (stack) => {
     const seed = await stack.seedWorkflow(crypto.randomUUID(), {
       run: false,

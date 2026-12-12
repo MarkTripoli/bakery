@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import { join } from "node:path";
 import { readDeliveryTargetConfig } from "../../packages/config/src/env.ts";
 import {
@@ -21,7 +22,7 @@ import { insertMergedPullRequest } from "../helpers/merged-pull-request.ts";
 const TRACE = "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01";
 const SHA = (n: number) => n.toString(16).padStart(40, "0");
 
-Deno.test("a release serves the exact revision, an unhealthy one is rolled back, and a missing artifact deploys nothing (#43)", async () => {
+test("a release serves the exact revision, an unhealthy one is rolled back, and a missing artifact deploys nothing (#43)", async () => {
   await withReviewedRun(async (world) => {
     const database = world.fixture.pgDatabase;
     const organizationId = world.repository.organizationId;

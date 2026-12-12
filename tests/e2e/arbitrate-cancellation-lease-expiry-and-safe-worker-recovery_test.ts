@@ -1,3 +1,4 @@
+import { test } from "node:test";
 import {
   createSupervisorPhaseTracker,
   supervisorChildTimeoutMessage,
@@ -71,7 +72,7 @@ async function runBoundedChild(
   }
 }
 
-Deno.test("permissioned child runs the persisted public supervisor e2e", async () => {
+test("permissioned child runs the persisted public supervisor e2e", async () => {
   const testPath = new URL(
     "./supervisor-real-stack.child.ts",
     import.meta.url,

@@ -1,4 +1,5 @@
-import { assertEquals, assertExists } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals, assertExists } from "../helpers/assert.ts";
 import { createSuperuser } from "../../apps/server/src/modules/auth/index.ts";
 import {
   closePgDatabase,
@@ -389,7 +390,7 @@ async function proveLiveArtifactBrowsers(
   }
 }
 
-Deno.test(
+test(
   "task artifact link reads immutable bounded bytes from owned PostgreSQL",
   async () => {
     const stack = await upStack("artifact-linked-read");

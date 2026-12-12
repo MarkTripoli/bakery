@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import {
   authenticatedClients,
   waitForEngineFunctionRegistration,
@@ -71,189 +72,183 @@ function progress(step: string): void {
   );
 }
 
-Deno.test({
-  name:
-    "a real worker runs the checks and the server records and decides the review and repair loop",
-  sanitizeResources: false,
-  sanitizeOps: false,
-  fn: async () => {
-    let stack: DurableCoreStack | undefined;
-    let lease:
-      | Awaited<ReturnType<typeof provisionDelegatedCgroupV2>>
-      | undefined;
-    let production: Awaited<ReturnType<typeof launchPresetWorker>> | undefined;
-    let substitute: SubstituteWorker | undefined;
-    let workerStateDir: string | undefined;
-    const scratch = await Deno.makeTempDir({ prefix: "bakery-review-e2e-" });
-    const operator = `${scratch}/operator`;
-    const authSource = `${scratch}/codex-auth`;
-    try {
-      stack = await upDurableCoreStack("review-loop");
-      progress("stack up");
-      await waitForEngineFunctionRegistration(stack);
-      const clients = await authenticatedClients(stack);
-      const { organizationId, principalId } = clients.identity;
-      progress("signed in");
+test("a real worker runs the checks and the server records and decides the review and repair loop", async () => {
+  let stack: DurableCoreStack | undefined;
+  let lease:
+    | Awaited<ReturnType<typeof provisionDelegatedCgroupV2>>
+    | undefined;
+  let production: Awaited<ReturnType<typeof launchPresetWorker>> | undefined;
+  let substitute: SubstituteWorker | undefined;
+  let workerStateDir: string | undefined;
+  const scratch = await Deno.makeTempDir({ prefix: "bakery-review-e2e-" });
+  const operator = `${scratch}/operator`;
+  const authSource = `${scratch}/codex-auth`;
+  try {
+    stack = await upDurableCoreStack("review-loop");
+    progress("stack up");
+    await waitForEngineFunctionRegistration(stack);
+    const clients = await authenticatedClients(stack);
+    const { organizationId, principalId } = clients.identity;
+    progress("signed in");
 
-      const agents = await seedLoopAgents(stack, clients);
-      const repository = await onboardLoopRepository(
-        stack,
-        { organizationId, principalId },
-        operator,
-        agents,
-      );
-      const { commits } = repository;
-      progress("agents funded, profile observed, commits created");
+    const agents = await seedLoopAgents(stack, clients);
+    const repository = await onboardLoopRepository(
+      stack,
+      { organizationId, principalId },
+      operator,
+      agents,
+    );
+    const { commits } = repository;
+    progress("agents funded, profile observed, commits created");
 
-      // A placeholder auth source: the Codex adapter wraps the executor but
-      // this proof never runs a model action in the production worker.
-      await Deno.mkdir(authSource, { mode: 0o700 });
-      await Deno.writeTextFile(
-        `${authSource}/auth.json`,
-        '{"note":"placeholder for the e2e proof, not a credential"}\n',
-      );
-      lease = await provisionDelegatedCgroupV2("bakery-review-e2e-");
-      const world: PresetWorld = {
-        clients,
-        organizationId,
-        applicationId: repository.applicationId,
-        repositoryId: repository.repositoryId,
-        repositoryProfileId: repository.profileId,
-      };
-      const productionCapabilities = ["git", "shell", "browser"];
-      production = await launchPresetWorker(stack, world, {
-        cgroupRoot: lease.root,
-        // No model, web or reviewer: this process claims quality.check and
-        // task.brief only, so the substitute below cannot race it.
-        capabilities: productionCapabilities,
-        environment: {
-          BAKERY_CODEX_HARNESS: "1",
-          BAKERY_CODEX_HARNESS_REPOSITORY: commits.repository,
-          BAKERY_CODEX_HARNESS_EXECUTABLE: "/usr/bin/true",
-          BAKERY_CODEX_HARNESS_TIME_LIMIT_MS: "30000",
-          BAKERY_CODEX_AUTH_SOURCE_DIR: authSource,
-        },
-      });
-      workerStateDir = production.stateDir;
-      progress("production worker launched");
+    // A placeholder auth source: the Codex adapter wraps the executor but
+    // this proof never runs a model action in the production worker.
+    await Deno.mkdir(authSource, { mode: 0o700 });
+    await Deno.writeTextFile(
+      `${authSource}/auth.json`,
+      '{"note":"placeholder for the e2e proof, not a credential"}\n',
+    );
+    lease = await provisionDelegatedCgroupV2("bakery-review-e2e-");
+    const world: PresetWorld = {
+      clients,
+      organizationId,
+      applicationId: repository.applicationId,
+      repositoryId: repository.repositoryId,
+      repositoryProfileId: repository.profileId,
+    };
+    const productionCapabilities = ["git", "shell", "browser"];
+    production = await launchPresetWorker(stack, world, {
+      cgroupRoot: lease.root,
+      // No model, web or reviewer: this process claims quality.check and
+      // task.brief only, so the substitute below cannot race it.
+      capabilities: productionCapabilities,
+      environment: {
+        BAKERY_CODEX_HARNESS: "1",
+        BAKERY_CODEX_HARNESS_REPOSITORY: commits.repository,
+        BAKERY_CODEX_HARNESS_EXECUTABLE: "/usr/bin/true",
+        BAKERY_CODEX_HARNESS_TIME_LIMIT_MS: "30000",
+        BAKERY_CODEX_AUTH_SOURCE_DIR: authSource,
+      },
+    });
+    workerStateDir = production.stateDir;
+    progress("production worker launched");
 
-      const substituteCapabilities = [
-        "git",
-        "shell",
-        "web",
-        "model",
-        "reviewer",
-      ];
-      substitute = await SubstituteWorker.register(
-        stack,
-        clients,
-        substituteCapabilities,
-      );
-      // The production worker registers itself a moment after it starts. Its
-      // host holds none of the capabilities of a model job.
-      const productionName = production.name;
-      const productionHost = await until(
-        "production worker registered",
-        60_000,
-        async () =>
-          (await stack!.psql<{ capabilities: string[] }>(
-            `select capabilities from bakery.worker_hosts
+    const substituteCapabilities = [
+      "git",
+      "shell",
+      "web",
+      "model",
+      "reviewer",
+    ];
+    substitute = await SubstituteWorker.register(
+      stack,
+      clients,
+      substituteCapabilities,
+    );
+    // The production worker registers itself a moment after it starts. Its
+    // host holds none of the capabilities of a model job.
+    const productionName = production.name;
+    const productionHost = await until(
+      "production worker registered",
+      60_000,
+      async () =>
+        (await stack!.psql<{ capabilities: string[] }>(
+          `select capabilities from bakery.worker_hosts
               where organization_id = $1 and name = $2`,
-            [organizationId, productionName],
-          ))[0],
-        () => assertWorkerRunning(production!),
-      );
-      assertEquals(
-        [...productionHost.capabilities].sort(),
-        [...productionCapabilities, "harness:codex"].sort(),
-      );
-      progress("substitute worker registered");
+          [organizationId, productionName],
+        ))[0],
+      () => assertWorkerRunning(production!),
+    );
+    assertEquals(
+      [...productionHost.capabilities].sort(),
+      [...productionCapabilities, "harness:codex"].sort(),
+    );
+    progress("substitute worker registered");
 
-      const context: ScenarioContext = {
-        stack,
-        organizationId,
-        worker: substitute,
-        production,
-        clients,
-        repository,
-        progress,
-      };
-      const scenarios = [];
-      for (
-        const scenario of [
-          repairThenProceed,
-          cleanSeed,
-          repeatedBlocker,
-          reviewerUnavailable,
-        ]
-      ) {
-        scenarios.push(await scenario(context));
-        progress(`scenario done: ${scenarios.at(-1)!.scenario}`);
-      }
-
-      // Nothing is left behind: the operator repository lists only its own
-      // worktree, no attempt root remains and it is still clean on its tip.
-      assertEquals(await listWorktrees(commits.repository), [
-        commits.repository,
-      ]);
-      const leftovers: string[] = [];
-      try {
-        for await (
-          const entry of Deno.readDir(`${production.stateDir}/checks`)
-        ) {
-          leftovers.push(entry.name);
-        }
-      } catch (error) {
-        if (!(error instanceof Deno.errors.NotFound)) throw error;
-      }
-      assertEquals(leftovers, []);
-      assertEquals(
-        await git(["status", "--porcelain"], commits.repository),
-        "",
-      );
-      assertEquals(
-        await git(["rev-parse", "HEAD"], commits.repository),
-        commits.followUp,
-      );
-
-      substitute.stop();
-      substitute = undefined;
-      await stopPresetWorker(production);
-      production = undefined;
-      console.log(JSON.stringify({
-        evidence: "REVIEW_REPAIR_E2E_CONFIRMED",
-        composeProject: stack.project,
-        commits: {
-          base: commits.base,
-          broken: commits.broken,
-          fixed: commits.fixed,
-          followUp: commits.followUp,
-        },
-        checkCommands: LOOP_COMMANDS.map(({ id, mode }) => `${id}:${mode}`),
-        scenarios,
-        substitutedSteps: [
-          "repository.inspect plays the worker in-process",
-          "harness.implement, harness.repair and review.independent are answered by a scripted substitute worker over the real worker protocol; no model ran",
-        ],
-        realSteps: [
-          "task.brief and quality.check run by the production worker",
-          "review finalizer, delivery decisions, appended iterations and stop gate on the compose server",
-        ],
-        productionWorkerCommand: "bash apps/worker/scripts/run-worker.sh",
-        productionWorkerCapabilities: productionCapabilities,
-        substituteWorkerCapabilities: substituteCapabilities,
-        liveReviewerRun: "not run: no credentials; G3 cases stay open",
-      }));
-      await lease.release();
-      lease = undefined;
-      await stack.down();
-      stack = undefined;
-    } finally {
-      substitute?.stop();
-      if (production) await stopPresetWorker(production).catch(() => undefined);
-      await lease?.release().catch(() => undefined);
-      await stack?.down().catch(() => undefined);
-      await removePaths([scratch, ...(workerStateDir ? [workerStateDir] : [])]);
+    const context: ScenarioContext = {
+      stack,
+      organizationId,
+      worker: substitute,
+      production,
+      clients,
+      repository,
+      progress,
+    };
+    const scenarios = [];
+    for (
+      const scenario of [
+        repairThenProceed,
+        cleanSeed,
+        repeatedBlocker,
+        reviewerUnavailable,
+      ]
+    ) {
+      scenarios.push(await scenario(context));
+      progress(`scenario done: ${scenarios.at(-1)!.scenario}`);
     }
-  },
+
+    // Nothing is left behind: the operator repository lists only its own
+    // worktree, no attempt root remains and it is still clean on its tip.
+    assertEquals(await listWorktrees(commits.repository), [
+      commits.repository,
+    ]);
+    const leftovers: string[] = [];
+    try {
+      for await (
+        const entry of Deno.readDir(`${production.stateDir}/checks`)
+      ) {
+        leftovers.push(entry.name);
+      }
+    } catch (error) {
+      if (!(error instanceof Deno.errors.NotFound)) throw error;
+    }
+    assertEquals(leftovers, []);
+    assertEquals(
+      await git(["status", "--porcelain"], commits.repository),
+      "",
+    );
+    assertEquals(
+      await git(["rev-parse", "HEAD"], commits.repository),
+      commits.followUp,
+    );
+
+    substitute.stop();
+    substitute = undefined;
+    await stopPresetWorker(production);
+    production = undefined;
+    console.log(JSON.stringify({
+      evidence: "REVIEW_REPAIR_E2E_CONFIRMED",
+      composeProject: stack.project,
+      commits: {
+        base: commits.base,
+        broken: commits.broken,
+        fixed: commits.fixed,
+        followUp: commits.followUp,
+      },
+      checkCommands: LOOP_COMMANDS.map(({ id, mode }) => `${id}:${mode}`),
+      scenarios,
+      substitutedSteps: [
+        "repository.inspect plays the worker in-process",
+        "harness.implement, harness.repair and review.independent are answered by a scripted substitute worker over the real worker protocol; no model ran",
+      ],
+      realSteps: [
+        "task.brief and quality.check run by the production worker",
+        "review finalizer, delivery decisions, appended iterations and stop gate on the compose server",
+      ],
+      productionWorkerCommand: "bash apps/worker/scripts/run-worker.sh",
+      productionWorkerCapabilities: productionCapabilities,
+      substituteWorkerCapabilities: substituteCapabilities,
+      liveReviewerRun: "not run: no credentials; G3 cases stay open",
+    }));
+    await lease.release();
+    lease = undefined;
+    await stack.down();
+    stack = undefined;
+  } finally {
+    substitute?.stop();
+    if (production) await stopPresetWorker(production).catch(() => undefined);
+    await lease?.release().catch(() => undefined);
+    await stack?.down().catch(() => undefined);
+    await removePaths([scratch, ...(workerStateDir ? [workerStateDir] : [])]);
+  }
 });

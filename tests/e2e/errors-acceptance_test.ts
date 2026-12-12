@@ -7,7 +7,8 @@
 // superuser here is shared by the 405 probe (plain session) and the INTERNAL
 // probe (TOTP-enrolled, then the server is restarted under a different
 // secret) — in that order, since the restart invalidates cookies.
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import { createSuperuser } from "../../apps/server/src/modules/auth/index.ts";
 import {
   closePgDatabase,
@@ -63,16 +64,15 @@ async function seedSuperuser(
   }
 }
 
-Deno.test(
+test(
   "backend e2e problem+json pipeline through the real process",
-  { sanitizeResources: false, sanitizeOps: false },
   async (t) => {
     const stack = await upStack("errors");
     const suffix = crypto.randomUUID();
     const email = `e2e-errors-${suffix}@example.test`;
     const password = `E2e-Errors-${suffix}`;
     try {
-      await t.step(
+      await t.test(
         "unknown route -> problem+json from the real process",
         async () => {
           const response = await fetch(`${stack.origin}/v1/does-not-exist`);
@@ -90,7 +90,7 @@ Deno.test(
         },
       );
 
-      await t.step("method not allowed on the events socket", async () => {
+      await t.test("method not allowed on the events socket", async () => {
         await seedSuperuser(stack, email, password);
 
         // Anonymous, no Origin header: the origin guard in front of
@@ -129,7 +129,7 @@ Deno.test(
         assertEquals(body.code, "METHOD_NOT_ALLOWED");
       });
 
-      await t.step(
+      await t.test(
         "thrown server error renders as INTERNAL problem, no leak",
         async () => {
           const nextOffset = createTotpOffsets();

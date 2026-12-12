@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import { createAuthProvider } from "../../apps/server/src/modules/auth/index.ts";
 import {
   createPostgresAuthPersistence,
@@ -255,7 +256,7 @@ async function newStores(stateDir: string): Promise<{
   };
 }
 
-Deno.test("public supervisor run recovers durable interrupt and lost result ACK", () => {
+test("public supervisor run recovers durable interrupt and lost result ACK", () => {
   phase("supervisor-recovery", "begin");
   return withIssue42WorkerFixture(async (fixture) => {
     phase("supervisor-recovery", "stack-up");
@@ -482,7 +483,7 @@ Deno.test("public supervisor run recovers durable interrupt and lost result ACK"
   });
 });
 
-Deno.test("real stack restarts recover one continuation and reject terminal claims", async () => {
+test("real stack restarts recover one continuation and reject terminal claims", async () => {
   const realStack = createIssue42RealStack({
     jobCompletionTimeout: "10s",
   });

@@ -6,7 +6,8 @@
  * archive must replay to that minute: the first row is there, the second is
  * not, and the server has promoted (it accepts writes).
  */
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 
 const IMAGE =
   "postgres:18-alpine@sha256:0115267ab5a509022df9319c77be365cef335adb71556c75f60f5360ee247e71";
@@ -53,7 +54,7 @@ async function waitReady(name: string, sql = "select 1"): Promise<void> {
   throw new Error(`${name} never answered ${sql}`);
 }
 
-Deno.test("a prepared data directory replays archived WAL to the target minute and promotes", async () => {
+test("a prepared data directory replays archived WAL to the target minute and promotes", async () => {
   const id = crypto.randomUUID().slice(0, 8);
   const source = `pitr-src-${id}`;
   const target = `pitr-dst-${id}`;

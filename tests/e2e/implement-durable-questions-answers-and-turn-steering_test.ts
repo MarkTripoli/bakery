@@ -3,7 +3,8 @@
  * client answers it over HTTP, and exactly one follow-up turn resumes the
  * conversation; identical replays and conflicting answers change nothing.
  */
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import {
   closePgDatabase,
   openPgDatabase,
@@ -60,7 +61,7 @@ async function until<T>(
   throw new Error(`timed out waiting for ${label}`);
 }
 
-Deno.test("real Inngest resumes a conversation exactly once after a question is answered", async () => {
+test("real Inngest resumes a conversation exactly once after a question is answered", async () => {
   let scriptFile: string | undefined;
   const project = `bakery-e06-questions-${crypto.randomUUID().slice(0, 8)}`;
   registerLaneStack(project);

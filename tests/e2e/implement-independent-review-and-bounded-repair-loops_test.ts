@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import { createSuperuser } from "../../apps/server/src/modules/auth/index.ts";
 import {
   closePgDatabase,
@@ -110,7 +111,7 @@ type Page = {
   nextCursor: string | null;
 };
 
-Deno.test("the real stack migrates the review evidence tables and serves a run's rows over HTTP", async () => {
+test("the real stack migrates the review evidence tables and serves a run's rows over HTTP", async () => {
   const stack = await upStack("review-repair");
   const email = `e2e-review-${crypto.randomUUID()}@example.test`;
   const password = `Review-${crypto.randomUUID()}`;
@@ -353,7 +354,7 @@ Deno.test("the real stack migrates the review evidence tables and serves a run's
   }
 });
 
-Deno.test("a real worker runs the checks and the server records and decides the review and repair loop", async () => {
+test("a real worker runs the checks and the server records and decides the review and repair loop", async () => {
   const dockerHost = Deno.env.get("DOCKER_HOST")?.trim();
   if (!dockerHost) throw new Error("DOCKER_HOST_REQUIRED");
   const temporaryDirectory = Deno.env.get("TMPDIR")?.trim() || "/tmp";

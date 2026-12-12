@@ -14,7 +14,8 @@
  *   installation, connection, resource and its webhook secret.
  * - one external effect left "uncertain", as a crash mid-send leaves it.
  */
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import {
   closePgDatabase,
   openPgDatabase,
@@ -1065,10 +1066,7 @@ async function main(): Promise<void> {
   }
 }
 
-Deno.test({
-  name:
-    "full headless factory delivery and recovery on one stack, exactly once (#50)",
-  sanitizeResources: false,
-  sanitizeOps: false,
-  fn: main,
-});
+test(
+  "full headless factory delivery and recovery on one stack, exactly once (#50)",
+  main,
+);

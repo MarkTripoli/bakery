@@ -6,7 +6,8 @@
 // (`createSuperuser` is a one-shot bootstrap — a second call throws
 // `AUTH_BOOTSTRAP_CONFLICT`, as CI run 35088596155 found). All three steps
 // below share the one seeded superuser and its evolving session cookie.
-import { assert, assertEquals, assertExists } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals, assertExists } from "../helpers/assert.ts";
 import { createSuperuser } from "../../apps/server/src/modules/auth/index.ts";
 import {
   closePgDatabase,
@@ -68,9 +69,8 @@ async function seedSuperuser(
   }
 }
 
-Deno.test(
+test(
   "backend e2e auth admission through the real process",
-  { sanitizeResources: false, sanitizeOps: false },
   async (t) => {
     const stack = await upStack("auth");
     const suffix = crypto.randomUUID();
@@ -78,7 +78,7 @@ Deno.test(
     const password = `E2e-Auth-${suffix}`;
     let fullSessionCookie = "";
     try {
-      await t.step(
+      await t.test(
         "password sign-in with no factor yields a full session; protected surface reachable",
         async () => {
           await seedSuperuser(stack, email, password);
@@ -103,7 +103,7 @@ Deno.test(
         },
       );
 
-      await t.step("TOTP enrollment then challenged sign-in", async () => {
+      await t.test("TOTP enrollment then challenged sign-in", async () => {
         const nextOffset = createTotpOffsets();
         const enrolled = await enrollTotp(
           { app: { fetch: (request) => stack.fetch(request) } },
@@ -167,7 +167,7 @@ Deno.test(
       // Runs last: the sign-in path limiter is a single durable per-IP
       // bucket shared with the two sign-ins above, so this step both spends
       // and proves that shared budget rather than starting from a clean one.
-      await t.step(
+      await t.test(
         "remote address reaches the rate limiter through the real TCP hop",
         async () => {
           const statuses: number[] = [];

@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import { createSuperuser } from "../../apps/server/src/modules/auth/index.ts";
 import {
   closePgDatabase,
@@ -101,7 +102,7 @@ async function scopeOf(stack: Stack, email: string): Promise<RunScope> {
   return rows[0];
 }
 
-Deno.test("the real stack migrates check_runs and serves a run's rows over HTTP", async () => {
+test("the real stack migrates check_runs and serves a run's rows over HTTP", async () => {
   const stack = await upStack("deterministic-checks");
   const email = `e2e-checks-${crypto.randomUUID()}@example.test`;
   const password = `Checks-${crypto.randomUUID()}`;
@@ -202,7 +203,7 @@ Deno.test("the real stack migrates check_runs and serves a run's rows over HTTP"
   }
 });
 
-Deno.test("a real worker runs the fixed checks and the server records only what it can verify", async () => {
+test("a real worker runs the fixed checks and the server records only what it can verify", async () => {
   const dockerHost = Deno.env.get("DOCKER_HOST")?.trim();
   if (!dockerHost) throw new Error("DOCKER_HOST_REQUIRED");
   const temporaryDirectory = Deno.env.get("TMPDIR")?.trim() || "/tmp";
