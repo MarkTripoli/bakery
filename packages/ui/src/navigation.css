@@ -1849,6 +1849,9 @@ a.bakery-application-rail__link:hover {
   .ui-auth-entry__column > .ui-panel[data-state="padded"] {
     padding-inline: var(--space-2);
   }
+  .ui-auth-entry .ui-auth-entry__column .ui-heading--page {
+    font: var(--text-list);
+  }
 }
 
 /* Paper's `heading(title, description)` helper — the title/description pair
