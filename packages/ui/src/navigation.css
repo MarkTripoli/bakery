@@ -1703,10 +1703,14 @@ a.bakery-application-rail__link:hover {
   align-items: center;
   color: var(--card-foreground);
   display: flex;
+  flex-wrap: wrap;
   font: var(--type-heading-subsection);
   gap: var(--space-3);
   justify-content: center;
   min-inline-size: 0;
+}
+.ui-auth-entry__brand .ui-logo-mark {
+  flex: none;
 }
 .ui-auth-entry__theme {
   display: flex;
@@ -1714,6 +1718,7 @@ a.bakery-application-rail__link:hover {
 }
 .ui-auth-entry__column {
   box-sizing: border-box;
+  container-type: inline-size;
   display: flex;
   flex-direction: column;
   gap: var(--space-6);
@@ -1838,6 +1843,11 @@ a.bakery-application-rail__link:hover {
 @media (max-width: 743px) {
   .ui-auth-entry__column > .ui-panel[data-state="padded"] {
     padding: var(--space-6) var(--space-5);
+  }
+}
+@container (max-width: 240px) {
+  .ui-auth-entry__column > .ui-panel[data-state="padded"] {
+    padding-inline: var(--space-2);
   }
 }
 
@@ -2791,6 +2801,9 @@ a.bakery-application-rail__link:hover {
     /* The phone title is 22px, between the 20px and 24px heading roles;
        zoom the section role instead of minting a one-off type role. */
     zoom: 1.1;
+  }
+  .bakery-page-header--split .ui-heading:not(:last-child),
+  .bakery-page-header--list .ui-heading:not(:last-child) {
     margin-block-end: calc(var(--space-0-5) * -1.4);
   }
   .bakery-page-header--split .bakery-page-header__subtitle {

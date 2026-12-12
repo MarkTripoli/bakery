@@ -1534,13 +1534,13 @@
   border-block-end: var(--border-none);
 }
 .ui-list-section__header .ui-search-field__input {
-  block-size: var(--control-h);
+  block-size: max(var(--control-h), var(--target-min));
   box-sizing: border-box;
-  min-block-size: var(--control-h);
+  min-block-size: max(var(--control-h), var(--target-min));
 }
 .ui-list-section .ui-list-section__header .ui-button {
   box-sizing: border-box;
-  min-block-size: var(--control-h);
+  min-block-size: max(var(--control-h), var(--target-min));
 }
 .ui-list-section .ui-error-state {
   max-inline-size: none;

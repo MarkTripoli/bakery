@@ -439,9 +439,6 @@ input:not([type="hidden"], [type="radio"], [type="checkbox"]) {
   flex-wrap: wrap;
   overflow-x: visible;
 }
-.ui-segmented-control--wrap > label {
-  flex: 1 1 auto;
-}
 .ui-segmented-control::-webkit-scrollbar {
   display: none;
 }
@@ -449,6 +446,12 @@ input:not([type="hidden"], [type="radio"], [type="checkbox"]) {
   display: inline-flex;
   flex: none;
   position: relative;
+}
+.ui-segmented-control--wrap > label {
+  flex: 0 1 auto;
+}
+.ui-segmented-control--wrap .ui-segmented-control__item {
+  white-space: normal;
 }
 .ui-segmented-control__item {
   align-items: center;
