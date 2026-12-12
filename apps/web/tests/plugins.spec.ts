@@ -956,6 +956,45 @@ for (
       await still(page, "plugin-page-update-failed");
     });
 
+    test("a refused Remove says Bakery couldn't remove it, apart from the paragraph above", async ({ page }) => {
+      const state = await pluginsFixture(page);
+      await page.goto(`/settings/organization/plugins/${NOTES_INSTALL}`);
+      await expect(page.getByTestId("plugin-versions")).toBeVisible();
+      await page.getByRole("button", { name: "Remove plugin" }).click();
+      const dialog = page.getByRole("alertdialog");
+      await expect(dialog).toBeVisible();
+      state.refuseNextWrite = { status: 500, code: "INTERNAL" };
+      await dialog.getByRole("button", { name: "Remove", exact: true }).click();
+      const refusal = dialog.getByRole("alert");
+      await expect(refusal).toHaveText("Bakery couldn't remove it. Try again.");
+      const [paragraph, notice] = await Promise.all([
+        dialog.getByText(/Its pages disappear/).boundingBox(),
+        refusal.boundingBox(),
+      ]);
+      expect(
+        (notice?.y ?? 0) - ((paragraph?.y ?? 0) + (paragraph?.height ?? 0)),
+      )
+        .toBeGreaterThanOrEqual(8);
+    });
+
+    test("evidence: the remove dialog and its failure", async ({ page }) => {
+      test.skip(
+        !process.env.BAKERY_EVIDENCE_DIR,
+        "only captures stills when asked to",
+      );
+      const state = await pluginsFixture(page);
+      await page.goto(`/settings/organization/plugins/${NOTES_INSTALL}`);
+      await expect(page.getByTestId("plugin-versions")).toBeVisible();
+      await page.getByRole("button", { name: "Remove plugin" }).click();
+      const dialog = page.getByRole("alertdialog");
+      await expect(dialog).toBeVisible();
+      await still(page, "plugin-remove-dialog");
+      state.refuseNextWrite = { status: 500, code: "INTERNAL" };
+      await dialog.getByRole("button", { name: "Remove", exact: true }).click();
+      await expect(dialog.getByRole("alert")).toBeVisible();
+      await still(page, "plugin-remove-dialog-failed");
+    });
+
     test("a viewer sees the list and nothing to change", async ({ page }) => {
       await pluginsFixture(page, { role: "viewer" });
       await page.goto("/settings/organization/plugins");

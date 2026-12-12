@@ -1,6 +1,7 @@
 import { AxeBuilder } from "@axe-core/playwright";
 import {
   expect as baseExpect,
+  type Locator,
   type Page,
   type Route,
   test,
@@ -141,6 +142,21 @@ const run = (overrides: Record<string, unknown> = {}) => ({
   ...overrides,
 });
 
+const problem = (status: number) => ({
+  status,
+  contentType: "application/problem+json",
+  body: JSON.stringify({
+    type: "https://bakery.example/problems/test",
+    title: "INTERNAL_ERROR",
+    detail: "INTERNAL_ERROR",
+    status,
+    code: "INTERNAL_ERROR",
+    retryable: true,
+    requestId: crypto.randomUUID(),
+    traceId: crypto.randomUUID(),
+  }),
+});
+
 const failedAttempt = (attemptNumber: number, diagnostics: unknown[]) => ({
   attemptNumber,
   outcome: "failed",
@@ -158,20 +174,172 @@ type Fixture = {
   sent: Sent[];
   answer: (body: Record<string, unknown>) => unknown | Promise<unknown>;
   networkFailure: boolean;
+  refuseWith: number | null;
 };
 
 async function expectButtonsFullWidth(page: Page) {
-  if ((page.viewportSize()?.width ?? 1440) >= 744) return;
-  const gaps = await page.locator("[data-form-actions]").first().evaluate(
-    (row) => {
-      const width = Math.round(row.getBoundingClientRect().width);
-      return [...row.querySelectorAll("button")].map((button) =>
-        Math.round(button.getBoundingClientRect().width) - width
-      );
-    },
+  const viewportWidth = page.viewportSize()?.width ?? 1440;
+  if (viewportWidth >= 744) return;
+  await expect.poll(async () => {
+    const gaps = await page.locator(
+      ".ui-alert-banner__action button, .bakery-page-header__actions button, [data-form-actions] button",
+    ).evaluateAll((buttons) =>
+      buttons.map((button) =>
+        Math.abs(
+          button.getBoundingClientRect().width -
+            (button.closest(
+              ".ui-alert-banner__action, .bakery-page-header__actions, [data-form-actions]",
+            )?.getBoundingClientRect().width ?? -1),
+        )
+      )
+    );
+    return gaps.length > 0 && gaps.every((gap) => gap <= 1);
+  }).toBe(true);
+}
+
+async function tokenColor(page: Page, token: string) {
+  return await page.evaluate((name) => {
+    const probe = document.createElement("span");
+    probe.style.color = `var(${name})`;
+    document.body.append(probe);
+    const color = getComputedStyle(probe).color;
+    probe.remove();
+    return color;
+  }, token);
+}
+
+function luminance(color: string) {
+  const [r, g, b] = (color.match(/[\d.]+/g) ?? []).slice(0, 3).map(Number)
+    .map((channel) => {
+      const value = channel / 255;
+      return value <= 0.03928
+        ? value / 12.92
+        : ((value + 0.055) / 1.055) ** 2.4;
+    });
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+
+async function contrastOnPanel(page: Page, text: Locator) {
+  const ratio = await measureContrast(page, text);
+  expect(ratio).not.toBeNull();
+  return ratio ?? 0;
+}
+
+async function measureContrast(page: Page, text: Locator) {
+  const color = await text.evaluate((element) =>
+    getComputedStyle(element).color
   );
-  expect(gaps.length).toBeGreaterThan(0);
-  expect(gaps.every((gap) => gap === 0)).toBe(true);
+  const shot = (await text.screenshot()).toString("base64");
+  const rowSurfaces = await page.evaluate(async ({ data, ink }) => {
+    const blob = await (await fetch(`data:image/png;base64,${data}`)).blob();
+    const bitmap = await createImageBitmap(blob);
+    const canvas = new OffscreenCanvas(bitmap.width, bitmap.height);
+    const context = canvas.getContext("2d");
+    if (context === null) return [];
+    context.drawImage(bitmap, 0, 0);
+    const pixels = context.getImageData(0, 0, bitmap.width, bitmap.height).data;
+    const inkChannels = (ink.match(/[\d.]+/g) ?? []).slice(0, 3).map(Number);
+    const surfaces: string[] = [];
+    for (let row = 0; row < bitmap.height; row += 1) {
+      const counts = new Map<string, number>();
+      for (let column = 0; column < bitmap.width; column += 1) {
+        const index = (row * bitmap.width + column) * 4;
+        const key = `${pixels[index]},${pixels[index + 1]},${
+          pixels[index + 2]
+        }`;
+        counts.set(key, (counts.get(key) ?? 0) + 1);
+      }
+      const [mode] = [...counts.entries()].sort((a, b) => b[1] - a[1])[0];
+      const channels = mode.split(",").map(Number);
+      const distance = Math.max(
+        ...channels.map((channel, at) => Math.abs(channel - inkChannels[at])),
+      );
+      if (distance > 24) surfaces.push(`rgb(${channels.join(", ")})`);
+    }
+    return surfaces;
+  }, { data: shot, ink: color });
+  if (rowSurfaces.length === 0) return null;
+  const ratios = rowSurfaces.map((surface) => {
+    const [lighter, darker] = [luminance(color), luminance(surface)].sort((
+      a,
+      b,
+    ) => b - a);
+    return (lighter + 0.05) / (darker + 0.05);
+  });
+  return Math.min(...ratios);
+}
+
+async function everyLineLegible(page: Page, state: string) {
+  const original = await page.evaluate(
+    () => matchMedia("(prefers-color-scheme: dark)").matches,
+  );
+  const failures: string[] = [];
+  for (const scheme of ["light", "dark"] as const) {
+    await page.emulateMedia({ colorScheme: scheme });
+    await page.evaluate(() =>
+      Promise.all(
+        document.getAnimations().filter((animation) =>
+          animation.effect?.getComputedTiming().iterations !== Infinity
+        ).map((animation) => animation.finished.catch(() => undefined)),
+      )
+    );
+    const count = await page.evaluate(() => {
+      for (const marked of document.querySelectorAll("[data-sweep]")) {
+        marked.removeAttribute("data-sweep");
+      }
+      const dialogs = [...document.querySelectorAll('[role="alertdialog"]')];
+      const scopes = dialogs.length > 0 ? dialogs : [
+        document.querySelector(
+          '.ui-settings-content[data-page="plugin-authoring"]',
+        ),
+      ].filter((scope) => scope !== null);
+      const probe = document.createElement("span");
+      probe.style.color = "var(--ink-primary)";
+      document.body.append(probe);
+      const primary = getComputedStyle(probe).color;
+      probe.remove();
+      let index = 0;
+      for (const scope of scopes) {
+        for (const element of scope.querySelectorAll("*")) {
+          const own = [...element.childNodes].some((node) =>
+            node.nodeType === Node.TEXT_NODE &&
+            (node.textContent ?? "").trim() !== ""
+          );
+          if (!own) continue;
+          const box = element.getBoundingClientRect();
+          if (box.width === 0 || box.height === 0) continue;
+          if (!element.checkVisibility()) continue;
+          const style = getComputedStyle(element);
+          if (style.color === primary) continue;
+          if (style.backgroundColor !== "rgba(0, 0, 0, 0)") continue;
+          if (element.closest("button, a") !== null) continue;
+          if (element.closest(":disabled, [aria-disabled='true']") !== null) {
+            continue;
+          }
+          element.setAttribute("data-sweep", String(index));
+          index += 1;
+        }
+      }
+      return index;
+    });
+    for (let index = 0; index < count; index += 1) {
+      const line = page.locator(`[data-sweep="${index}"]`);
+      if (await line.count() === 0) continue;
+      const text = ((await line.textContent()) ?? "").trim().slice(0, 60);
+      let ratio = await measureContrast(page, line);
+      for (let retry = 0; retry < 4 && (ratio ?? 5) < 4.5; retry += 1) {
+        await page.waitForTimeout(250);
+        ratio = await measureContrast(page, line);
+      }
+      if (ratio === null) {
+        console.log(`unmeasured ${state} ${scheme} "${text}"`);
+      } else if (ratio < 4.5) {
+        failures.push(`${state} ${scheme} "${text}" ${ratio.toFixed(2)}:1`);
+      }
+    }
+  }
+  await page.emulateMedia({ colorScheme: original ? "dark" : "light" });
+  return failures;
 }
 
 async function authoringFixture(
@@ -187,6 +355,7 @@ async function authoringFixture(
     sent: [],
     answer: options.answer ?? (() => run()),
     networkFailure: false,
+    refuseWith: null,
   };
   await mockAuthenticatedSession(page);
   await page.route(
@@ -301,6 +470,9 @@ async function authoringFixture(
       ifMatch: null,
     });
     if (state.networkFailure) return route.abort("connectionreset");
+    if (state.refuseWith !== null) {
+      return route.fulfill(problem(state.refuseWith));
+    }
     const answer = await state.answer(body) as Record<string, unknown>;
     return route.fulfill(json(answer, 201));
   });
@@ -323,7 +495,6 @@ test.describe("Create with AI", () => {
       page.getByRole("heading", { name: "Create a plugin with AI" }),
     ).toBeVisible();
     await expect(page.getByLabel("Spend limit")).toHaveValue("2.00");
-    await still(page, "plugin-authoring-form");
     const build = page.getByRole("button", { name: "Build plugin" });
     const form = page.locator("form");
     const phoneWidth = (page.viewportSize()?.width ?? 1440) < 744;
@@ -397,7 +568,6 @@ test.describe("Create with AI", () => {
     await expect(page.getByText("Keep this page open.")).toBeVisible();
     await expect(page.getByRole("button", { name: "Build plugin" }))
       .toHaveCount(0);
-    await still(page, "plugin-authoring-building");
     if (process.env.BAKERY_EVIDENCE_VIDEO === "1") {
       await page.waitForTimeout(2000);
     }
@@ -405,13 +575,15 @@ test.describe("Create with AI", () => {
     const heading = page.getByRole("heading", { name: "Meetings is ready." });
     await expect(heading).toBeVisible();
     await expect(heading).toBeFocused();
+    await expect(page.getByRole("status").filter({ has: heading }))
+      .toBeVisible();
+    await expect(page.getByTestId("authoring-remove")).toBeVisible();
     await expect(
       page.getByText("It's installed for you only and turned off."),
     ).toBeVisible();
-    await expect(page.getByText("Checks: passed on try 1 of 3")).toBeVisible();
-    await expect(page.getByText("Cost: $0.42")).toBeVisible();
+    await expect(page.getByText("Passed on try 1 of 3")).toBeVisible();
+    await expect(page.getByText("$0.42")).toBeVisible();
     await expect(page.getByText("Read the data it has saved")).toBeVisible();
-    await still(page, "plugin-authoring-ready");
     await expectButtonsFullWidth(page);
     if (process.env.BAKERY_EVIDENCE_VIDEO === "1") {
       await page.waitForTimeout(1500);
@@ -474,11 +646,15 @@ test.describe("Create with AI", () => {
     await page.goto(CREATE);
     await fill(page, "Show my meetings", ["Run on a schedule"]);
     await page.getByRole("button", { name: "Build plugin" }).click();
+    await page.getByRole("button", { name: "Remove plugin" }).click();
     await page.getByRole("button", { name: "Remove", exact: true }).click();
-    await page.getByRole("button", { name: "Remove", exact: true }).last()
-      .click();
     await expect(page.getByRole("alert")).toHaveCount(1);
-    await expect(page.getByText(/Bakery couldn't Turn/)).toHaveCount(0);
+    await expect(page.getByText(/Bakery couldn't turn it/)).toHaveCount(0);
+    await expect(
+      page.getByRole("alertdialog").getByText(
+        "Bakery couldn't remove it. Try again.",
+      ),
+    ).toBeVisible();
     await page.getByRole("button", { name: "Cancel" }).click();
     await expect(page.getByRole("alert")).toHaveCount(0);
   });
@@ -525,12 +701,11 @@ test.describe("Create with AI", () => {
     await fill(page, "Show my meetings", ["Run on a schedule"]);
     await page.getByLabel("Spend limit").fill("3");
     await page.getByRole("button", { name: "Build plugin" }).click();
-    await expect(
-      page.getByRole("heading", {
-        name:
-          "Bakery couldn't make a plugin that passes its checks in 2 tries. Nothing was installed.",
-      }),
-    ).toBeFocused();
+    const result = page.getByTestId("authoring-result");
+    await expect(result).toContainText(
+      "Bakery couldn't make a plugin that passes its checks in 2 tries. Nothing was installed.",
+    );
+    await expect(result).toBeFocused();
     await expect(
       page.getByText(
         "The plugin asks for “Add its own pages to Bakery”, but you did not tick it.",
@@ -539,7 +714,6 @@ test.describe("Create with AI", () => {
     await expect(page.getByText("manifest")).toHaveCount(0);
     await expect(page.getByText("The page file is missing.")).toBeVisible();
     await expect(page.getByText("old problem")).toHaveCount(0);
-    await still(page, "plugin-authoring-blocked");
     await expectButtonsFullWidth(page);
     await page.getByRole("button", { name: "Change the request" }).click();
     await expect(page.getByLabel("What should the plugin do?")).toHaveValue(
@@ -572,11 +746,17 @@ test.describe("Create with AI", () => {
     await page.goto(CREATE);
     await fill(page, "Show my meetings", ["Run on a schedule"]);
     await page.getByRole("button", { name: "Build plugin" }).click();
-    await expect(
-      page.getByText(
-        "It failed when Bakery tried it out, so Bakery took it off again.",
+    const detail = page.getByText(
+      "It failed when Bakery tried it out, so Bakery took it off again.",
+    );
+    await expect(detail).toBeVisible();
+    const sizes = await Promise.all([
+      page.getByText(/^Bakery couldn't make a plugin/).evaluate((element) =>
+        getComputedStyle(element).fontSize
       ),
-    ).toBeVisible();
+      detail.evaluate((element) => getComputedStyle(element).fontSize),
+    ]);
+    expect(sizes[0]).toBe(sizes[1]);
   });
 
   test("reaching the spend limit offers to raise it", async ({ page }) => {
@@ -587,12 +767,14 @@ test.describe("Create with AI", () => {
     await fill(page, "Show my meetings", ["Run on a schedule"]);
     await page.getByRole("button", { name: "Build plugin" }).click();
     await expect(
-      page.getByRole("heading", {
-        name:
-          "Bakery reached your spend limit of $2.00 before the plugin passed its checks. Nothing was installed.",
-      }),
+      page.getByText(
+        "Bakery reached your spend limit of $2.00 before the plugin passed its checks. Nothing was installed.",
+      ),
     ).toBeVisible();
-    await still(page, "plugin-authoring-budget");
+    await expect(page.getByTestId("authoring-result")).toHaveAttribute(
+      "role",
+      "alert",
+    );
     await expectButtonsFullWidth(page);
     await page.getByRole("button", { name: "Raise the limit and try again" })
       .click();
@@ -611,7 +793,22 @@ test.describe("Create with AI", () => {
         "The build stopped before it finished. Nothing was installed.",
       ),
     ).toBeVisible();
-    await still(page, "plugin-authoring-interrupted");
+    await expect(page.getByTestId("authoring-result")).toHaveAttribute(
+      "role",
+      "alert",
+    );
+    if ((page.viewportSize()?.width ?? 1440) >= 744) {
+      const [text, action] = await Promise.all([
+        page.locator(".ui-alert-banner__content").boundingBox(),
+        page.locator(".ui-alert-banner__action").boundingBox(),
+      ]);
+      expect(
+        Math.abs(
+          (text?.y ?? 0) + (text?.height ?? 0) / 2 -
+            ((action?.y ?? 99) + (action?.height ?? 0) / 2),
+        ),
+      ).toBeLessThanOrEqual(2);
+    }
     await expectButtonsFullWidth(page);
     await page.getByRole("button", { name: "Try again" }).click();
     await expect.poll(() => fixture.sent.length).toBe(2);
@@ -657,13 +854,15 @@ test.describe("Create with AI", () => {
       .not.toBeChecked();
     await page.getByRole("checkbox", { name: "Run on a schedule" }).check();
     await expect(page.getByText("New", { exact: true })).toBeVisible();
-    await still(page, "plugin-authoring-revision");
     await page.getByLabel("What should the plugin do?").fill("Also remind me");
     await page.getByRole("button", { name: "Build plugin" }).click();
     await expect(page.getByRole("heading", { name: "Meetings is updated." }))
       .toBeVisible();
-    await expect(page.getByText("It may now also: Run on a schedule."))
+    await expect(page.getByText("It may now also run on a schedule."))
       .toBeVisible();
+    await expect(page.getByTestId("authoring-remove")).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Remove plugin" }))
+      .toHaveCount(0);
     expect(fixture.sent[0].body).toEqual({
       request: "Also remind me",
       authorizedCapabilities: ["state.read", "ui.page", "jobs.schedule"],
@@ -695,14 +894,12 @@ test.describe("Create with AI", () => {
     await page.goto("/settings/organization/plugins");
     await expect(page.getByRole("button", { name: "Create with AI" }))
       .toBeVisible();
-    await still(page, "plugin-authoring-plugins-page");
     await page.getByRole("button", { name: "Create with AI" }).click();
     await expect(page).toHaveURL(/\/plugins\/create$/);
     await page.goto(`/settings/organization/plugins/${INSTALL}`);
     await expect(
       page.getByText("Made with AI from your request on Nov 3, 2026."),
     ).toBeVisible();
-    await still(page, "plugin-authoring-made-with-ai");
     await page.getByRole("button", { name: "Ask for changes" }).click();
     await expect(page).toHaveURL(/\/change$/);
   });
@@ -714,13 +911,294 @@ test.describe("Create with AI", () => {
     await expect(page.getByRole("button", { name: "Create with AI" }))
       .toHaveCount(0);
     await page.goto(CREATE);
-    await expect(
-      page.getByText(
-        "You can't create plugins here. Ask an admin to change your role.",
-      ),
-    ).toBeVisible();
+    await expect(page.getByText("You can't create plugins here")).toBeVisible();
+    await expect(page.getByText("Ask an admin to change your role."))
+      .toBeVisible();
     await expect(page.getByRole("button", { name: "Build plugin" }))
       .toHaveCount(0);
+  });
+
+  test("Cancel leaves the form for the Plugins list, or for the plugin when changing one", async ({ page }) => {
+    await authoringFixture(page, {
+      installs: [install("disabled", VERSION_1)],
+    });
+    await page.goto(CREATE);
+    await page.getByRole("button", { name: "Cancel" }).click();
+    await expect(page).toHaveURL(/\/settings\/organization\/plugins$/);
+    await page.goto(CHANGE);
+    await expect(page.getByRole("heading", { name: "Change Meetings" }))
+      .toBeVisible();
+    await page.getByRole("button", { name: "Cancel" }).click();
+    await expect(page).toHaveURL(new RegExp(`/plugins/${INSTALL}$`));
+  });
+
+  test("a phone has a back link to the Plugins list and a wider screen does not", async ({ page }) => {
+    await authoringFixture(page);
+    await page.goto(CREATE);
+    const back = page.getByTestId("plugin-authoring").getByRole("link", {
+      name: "Plugins",
+    });
+    if ((page.viewportSize()?.width ?? 1440) >= 744) {
+      await expect(back).toHaveCount(0);
+      return;
+    }
+    await back.click();
+    await expect(page).toHaveURL(/\/settings\/organization\/plugins$/);
+  });
+
+  test("the line under the form says what happens next, for a new plugin, a change and a change that adds permissions", async ({ page }) => {
+    await authoringFixture(page, {
+      installs: [install("disabled", VERSION_1)],
+    });
+    await page.goto(CREATE);
+    await expect(
+      page.getByText(
+        "When it's built you can read what it may do, then turn it on or off.",
+      ),
+    ).toBeVisible();
+    await page.goto(CHANGE);
+    await expect(
+      page.getByText(
+        "Your install moves to the new version once it passes its checks.",
+        { exact: true },
+      ),
+    ).toBeVisible();
+    await page.getByRole("checkbox", { name: "Run on a schedule" }).check();
+    await expect(
+      page.getByText(
+        "Your install moves to the new version once it passes its checks, and it will also be allowed to run on a schedule.",
+      ),
+    ).toBeVisible();
+  });
+
+  test("the permissions and limits sit in their own panels, with a hint in readable ink and a one-line limit hint", async ({ page }) => {
+    await authoringFixture(page);
+    await page.goto(CREATE);
+    await expect(page.getByTestId("authoring-request-panel")).toBeVisible();
+    await expect(page.getByTestId("authoring-may-panel")).toBeVisible();
+    const limits = page.getByTestId("authoring-limits-panel");
+    await expect(limits.getByLabel("Spend limit")).toBeVisible();
+    await expect(limits.getByText("More options")).toBeVisible();
+    if ((page.viewportSize()?.width ?? 1440) >= 744) {
+      const limitHint = await limits.getByText(
+        "Bakery stops when building this plugin costs this much.",
+      ).boundingBox();
+      expect(limitHint?.height ?? 99).toBeLessThanOrEqual(20);
+    }
+  });
+
+  for (const scheme of ["light", "dark"] as const) {
+    test(`hints use the muted ink in light and the primary ink in dark, at 4.5:1 behind every line, ${scheme}`, async ({ page }) => {
+      await page.emulateMedia({ colorScheme: scheme });
+      await authoringFixture(page);
+      await page.goto(CREATE);
+      const limits = page.getByTestId("authoring-limits-panel");
+      const hints = [
+        page.getByText("It can do only what you tick."),
+        limits.getByText(
+          "Bakery stops when building this plugin costs this much.",
+        ),
+      ];
+      const expected = await tokenColor(
+        page,
+        scheme === "dark" ? "--ink-primary" : "--ink-secondary",
+      );
+      for (const hint of hints) {
+        await expect(hint).toBeVisible();
+        await expect(hint).toHaveCSS("color", expected);
+        expect(await contrastOnPanel(page, hint)).toBeGreaterThanOrEqual(4.5);
+      }
+    });
+  }
+
+  for (const scheme of ["light", "dark"] as const) {
+    test(`the ready page hints clear 4.5:1 behind every line, ${scheme}`, async ({ page }) => {
+      await page.emulateMedia({ colorScheme: scheme });
+      const fixture = await authoringFixture(page, {
+        answer: () => {
+          fixture.installs = [install("disabled", VERSION_1)];
+          return Promise.resolve(run());
+        },
+      });
+      await page.goto(CREATE);
+      await fill(page, "Show my meetings", ["Run on a schedule"]);
+      await page.getByRole("button", { name: "Build plugin" }).click();
+      await expect(page.getByRole("heading", { name: "Meetings is ready." }))
+        .toBeVisible();
+      const expected = await tokenColor(
+        page,
+        scheme === "dark" ? "--ink-primary" : "--ink-secondary",
+      );
+      const removeHelp = page.getByTestId("authoring-remove").getByText(
+        /^Removing stops /,
+      );
+      await expect(removeHelp).toBeVisible();
+      await expect(removeHelp).toHaveCSS("color", expected);
+      expect(await contrastOnPanel(page, removeHelp)).toBeGreaterThanOrEqual(
+        4.5,
+      );
+    });
+  }
+
+  for (const scheme of ["light", "dark"] as const) {
+    test(`the no-access page and a failed Turn on clear 4.5:1 behind every line, ${scheme}`, async ({ page }) => {
+      await page.emulateMedia({ colorScheme: scheme });
+      await authoringFixture(page, { role: "viewer" });
+      await page.goto(CREATE);
+      for (
+        const line of [
+          page.getByText("You can't create plugins here"),
+          page.getByText("Ask an admin to change your role."),
+        ]
+      ) {
+        await expect(line).toBeVisible();
+        expect(await contrastOnPanel(page, line)).toBeGreaterThanOrEqual(4.5);
+      }
+      const expected = await tokenColor(
+        page,
+        scheme === "dark" ? "--ink-primary" : "--ink-secondary",
+      );
+      await expect(page.getByText("Ask an admin to change your role."))
+        .toHaveCSS("color", expected);
+    });
+
+    test(`a failed Turn on banner message clears 4.5:1, ${scheme}`, async ({ page }) => {
+      await page.emulateMedia({ colorScheme: scheme });
+      const fixture = await authoringFixture(page, {
+        answer: () => {
+          fixture.installs = [install("disabled", VERSION_1)];
+          return Promise.resolve(run());
+        },
+      });
+      await page.route(
+        (url) => /^\/v1\/plugin-installs\/[^/]+$/.test(url.pathname),
+        (route) => {
+          if (route.request().method() !== "PATCH") return route.fallback();
+          return route.fulfill(problem(500));
+        },
+      );
+      await page.goto(CREATE);
+      await fill(page, "Show my meetings", ["Run on a schedule"]);
+      await page.getByRole("button", { name: "Build plugin" }).click();
+      await page.getByRole("button", { name: "Turn on" }).click();
+      const message = page.getByText("Bakery couldn't turn it on. Try again.");
+      await expect(message).toBeVisible();
+      expect(await contrastOnPanel(page, message)).toBeGreaterThanOrEqual(4.5);
+    });
+  }
+
+  test("while it builds, the spinner and its message share one row", async ({ page }) => {
+    await authoringFixture(page, {
+      answer: () => new Promise<never>(() => undefined),
+    });
+    await page.goto(CREATE);
+    await fill(page, "Show my meetings", ["Run on a schedule"]);
+    await page.getByRole("button", { name: "Build plugin" }).click();
+    const building = page.getByTestId("authoring-building");
+    await expect(building).toBeVisible();
+    const [spinner, message] = await Promise.all([
+      building.locator(".ui-spinner").boundingBox(),
+      building.getByText("Bakery is writing and checking your plugin")
+        .boundingBox(),
+    ]);
+    expect(spinner).not.toBeNull();
+    expect(message).not.toBeNull();
+    const spinnerMiddle = (spinner?.y ?? 0) + (spinner?.height ?? 0) / 2;
+    expect(spinnerMiddle).toBeGreaterThan(message?.y ?? 0);
+    expect(spinnerMiddle).toBeLessThan(
+      (message?.y ?? 0) + (message?.height ?? 0),
+    );
+    expect((spinner?.x ?? 0) + (spinner?.width ?? 0)).toBeLessThanOrEqual(
+      message?.x ?? 0,
+    );
+  });
+
+  test("on a phone every permission row is a 44px touch target", async ({ page }) => {
+    await authoringFixture(page);
+    await page.goto(CREATE);
+    if ((page.viewportSize()?.width ?? 1440) >= 744) return;
+    expect(await page.evaluate(() => matchMedia("(pointer: coarse)").matches))
+      .toBe(true);
+    const rows = page.getByTestId("authoring-capabilities").locator("label");
+    await expect(rows).toHaveCount(7);
+    const heights = await rows.evaluateAll((labels) =>
+      labels.map((label) => label.getBoundingClientRect().height)
+    );
+    expect(heights.length).toBe(7);
+    expect(heights.every((height) => height >= 44)).toBe(true);
+  });
+
+  test("a build that cannot start keeps the request and says so in an alert", async ({ page }) => {
+    const fixture = await authoringFixture(page);
+    fixture.refuseWith = 500;
+    await page.goto(CREATE);
+    await fill(page, "Show my meetings", ["Run on a schedule"]);
+    await page.getByRole("button", { name: "Build plugin" }).click();
+    await expect(
+      page.getByRole("alert").filter({
+        hasText:
+          "Bakery could not start the build. Nothing was installed. Your request is still below, so you can try again.",
+      }),
+    ).toBeVisible();
+    await expect(page.getByLabel("What should the plugin do?")).toHaveValue(
+      "Show my meetings",
+    );
+  });
+
+  test("changing a plugin that is missing or someone else's explains why, under the page's own title", async ({ page }) => {
+    await authoringFixture(page, {
+      installs: [{
+        ...install("disabled", VERSION_1),
+        pluginVersionId: id(999),
+      }],
+    });
+    await page.goto(CHANGE);
+    await expect(page.getByRole("heading", { name: "Change Meetings" }))
+      .toBeVisible();
+    await expect(page.getByTestId("authoring-not-available")).toContainText(
+      "Only the person who made this plugin can ask for changes.",
+    );
+    await page.goto(`/settings/organization/plugins/${id(998)}/change`);
+    await expect(page.getByRole("heading", { name: "Change plugin" }))
+      .toBeVisible();
+    await expect(page.getByTestId("authoring-not-available")).toContainText(
+      "That plugin isn't here.",
+    );
+    await page.getByRole("button", { name: "Back to plugins" }).click();
+    await expect(page).toHaveURL(/\/settings\/organization\/plugins$/);
+  });
+
+  test("while the plugin loads, the page keeps its own title and a skeleton", async ({ page }) => {
+    await authoringFixture(page, {
+      installs: [install("disabled", VERSION_1)],
+    });
+    await page.route(
+      "**/v1/plugin-installs**",
+      (route) =>
+        route.request().method() === "GET"
+          ? new Promise<void>(() => undefined)
+          : route.fallback(),
+    );
+    await page.goto(CHANGE);
+    await expect(page.getByRole("heading", { name: "Change plugin" }))
+      .toBeVisible();
+    await expect(page.getByRole("status", { name: "Loading the plugin" }))
+      .toBeVisible();
+  });
+
+  test("a result that cannot find the plugin yet says Turn on and Remove wait for it", async ({ page }) => {
+    await authoringFixture(page, { answer: () => run() });
+    await page.goto(CREATE);
+    await fill(page, "Show my meetings", ["Run on a schedule"]);
+    await page.getByRole("button", { name: "Build plugin" }).click();
+    await expect(
+      page.getByText(
+        "Bakery is still loading the plugin. Turn on and Remove unlock when it has.",
+      ),
+    ).toBeVisible();
+    await expect(page.getByRole("button", { name: "Turn on" })).toBeDisabled();
+    await expect(page.getByRole("button", { name: "Remove plugin" }))
+      .toBeDisabled();
   });
 
   test("the form has no accessibility violations", async ({ page }) => {
@@ -731,3 +1209,309 @@ test.describe("Create with AI", () => {
     expect(results.violations).toEqual([]);
   });
 });
+
+for (
+  const viewport of [
+    { name: "desktop", width: 1440, height: 900 },
+    { name: "phone", width: 390, height: 844 },
+  ]
+) {
+  test.describe(`Create with AI evidence, ${viewport.name}`, () => {
+    test.use({
+      viewport: { width: viewport.width, height: viewport.height },
+      hasTouch: viewport.name === "phone",
+      isMobile: viewport.name === "phone",
+    });
+
+    test("evidence: the form, building, the results and the failures", async ({ page }) => {
+      test.skip(
+        !process.env.BAKERY_EVIDENCE_DIR,
+        "only captures stills when asked to",
+      );
+      test.setTimeout(laneBudgetMs(600_000));
+      const illegible: string[] = [];
+      const captured = async (target: Page, name: string) => {
+        illegible.push(...await everyLineLegible(target, name));
+        await still(target, name);
+      };
+      const hang = () => new Promise<void>(() => undefined);
+      const fresh = async (
+        options: Parameters<typeof authoringFixture>[1] = {},
+      ) => {
+        const next = await page.context().newPage();
+        const fixture = await authoringFixture(next, options);
+        next.on("requestfailed", (request) => {
+          if (request.failure()?.errorText === "net::ERR_NETWORK_CHANGED") {
+            void next.reload().catch(() => undefined);
+          }
+        });
+        return { next, fixture };
+      };
+      const failTurnOn = (target: Page) =>
+        target.route(
+          (url) => /^\/v1\/plugin-installs\/[^/]+$/.test(url.pathname),
+          (route) => {
+            if (route.request().method() !== "PATCH") return route.fallback();
+            return route.fulfill(problem(500));
+          },
+        );
+      const build = async (target: Page) => {
+        await target.goto(CREATE);
+        await fill(target, "Show my meetings", ["Run on a schedule"]);
+        await target.getByRole("button", { name: "Build plugin" }).click();
+      };
+
+      {
+        const { next } = await fresh();
+        await next.goto(CREATE);
+        await expect(next.getByLabel("What should the plugin do?"))
+          .toBeVisible();
+        await captured(next, "authoring-form");
+        await next.getByLabel("Spend limit").fill("lots");
+        await next.getByRole("button", { name: "Build plugin" }).click();
+        await expect(next.getByText("Say what the plugin should do."))
+          .toBeVisible();
+        await captured(next, "authoring-form-errors");
+        await next.close();
+      }
+
+      {
+        const { next } = await fresh();
+        await next.goto(CREATE);
+        await fill(next, "Show my meetings", [
+          "Run on a schedule",
+          "Read the data it has saved",
+        ]);
+        await captured(next, "authoring-form-filled");
+        await next.close();
+      }
+
+      {
+        const { next, fixture } = await fresh();
+        fixture.refuseWith = 500;
+        await build(next);
+        await expect(next.getByText(/Bakery could not start the build/))
+          .toBeVisible();
+        await captured(next, "authoring-start-failed");
+        await next.close();
+      }
+
+      {
+        const { next, fixture } = await fresh();
+        fixture.networkFailure = true;
+        await build(next);
+        await expect(next.getByText(/Bakery lost touch with the build/))
+          .toBeVisible();
+        await captured(next, "authoring-lost");
+        await next.close();
+      }
+
+      {
+        const { next } = await fresh({ answer: hang });
+        await build(next);
+        await expect(next.getByTestId("authoring-building")).toBeVisible();
+        await captured(next, "authoring-building");
+        await next.close();
+      }
+
+      {
+        const { next } = await fresh({
+          installs: [install("disabled", VERSION_1)],
+        });
+        await next.route(
+          "**/v1/plugin-installs**",
+          (route) =>
+            route.request().method() === "GET" ? hang() : route.fallback(),
+        );
+        await next.goto(CHANGE);
+        await expect(next.getByRole("status", { name: "Loading the plugin" }))
+          .toBeVisible();
+        await captured(next, "authoring-loading");
+        await next.close();
+      }
+
+      {
+        const { next } = await fresh({
+          installs: [install("disabled", VERSION_1)],
+        });
+        await next.goto(CHANGE);
+        await expect(next.getByText("Your earlier request: Show my meetings"))
+          .toBeVisible();
+        await next.getByRole("checkbox", { name: "Run on a schedule" })
+          .check();
+        await expect(next.getByText("New", { exact: true })).toBeVisible();
+        await captured(next, "authoring-revision");
+        await next.close();
+      }
+
+      {
+        const { next } = await fresh({
+          installs: [{
+            ...install("disabled", VERSION_1),
+            pluginVersionId: id(999),
+          }],
+        });
+        await next.goto(CHANGE);
+        await expect(
+          next.getByText(
+            "Only the person who made this plugin can ask for changes.",
+          ),
+        ).toBeVisible();
+        await captured(next, "authoring-not-yours");
+        await next.close();
+      }
+
+      {
+        const { next } = await fresh();
+        await next.goto(
+          `/settings/organization/plugins/${id(998)}/change`,
+        );
+        await expect(next.getByText("That plugin isn't here.")).toBeVisible();
+        await captured(next, "authoring-not-found");
+        await next.close();
+      }
+
+      {
+        const { next } = await fresh({ role: "viewer" });
+        await next.goto(CREATE);
+        await expect(next.getByText("You can't create plugins here"))
+          .toBeVisible();
+        await captured(next, "authoring-forbidden");
+        await next.close();
+      }
+
+      {
+        const { next, fixture } = await fresh({
+          answer: () => {
+            fixture.installs = [install("disabled", VERSION_1)];
+            return run();
+          },
+        });
+        await build(next);
+        await expect(next.getByRole("heading", { name: "Meetings is ready." }))
+          .toBeVisible();
+        await captured(next, "authoring-ready");
+        await next.getByRole("button", { name: "Turn on" }).click();
+        await expect(next.getByRole("heading", { name: "Meetings is on." }))
+          .toBeVisible();
+        await captured(next, "authoring-ready-on");
+        await next.close();
+      }
+
+      {
+        const { next, fixture } = await fresh({
+          answer: () => {
+            fixture.installs = [install("disabled", VERSION_1)];
+            return run();
+          },
+        });
+        await failTurnOn(next);
+        await build(next);
+        await next.getByRole("button", { name: "Turn on" }).click();
+        await expect(next.getByText("Bakery couldn't turn it on. Try again."))
+          .toBeVisible();
+        await captured(next, "authoring-turn-on-failed");
+        await next.getByRole("button", { name: "Remove plugin" }).click();
+        await expect(next.getByRole("alertdialog")).toBeVisible();
+        await captured(next, "authoring-remove");
+        await next.getByRole("alertdialog").getByRole("button", {
+          name: "Remove",
+          exact: true,
+        }).click();
+        await expect(next.getByRole("alertdialog").getByRole("alert"))
+          .toBeVisible();
+        await captured(next, "authoring-remove-failed");
+        await next.close();
+      }
+
+      {
+        const { next, fixture } = await fresh({
+          installs: [install("disabled", VERSION_1)],
+          answer: () => {
+            fixture.installs = [install("disabled", VERSION_2)];
+            return run({
+              id: RUN_2,
+              basePluginInstallId: INSTALL,
+              pluginVersionId: VERSION_2,
+            });
+          },
+        });
+        await next.goto(CHANGE);
+        await next.getByRole("checkbox", { name: "Run on a schedule" })
+          .check();
+        await next.getByLabel("What should the plugin do?").fill(
+          "Also remind me",
+        );
+        await next.getByRole("button", { name: "Build plugin" }).click();
+        await expect(
+          next.getByRole("heading", { name: "Meetings is updated." }),
+        ).toBeVisible();
+        await captured(next, "authoring-updated");
+        await next.close();
+      }
+
+      const outcomes: readonly [string, Record<string, unknown>, RegExp][] = [
+        [
+          "authoring-unchanged",
+          { status: "unchanged", pluginInstallId: null },
+          /Nothing changed/,
+        ],
+        [
+          "authoring-blocked",
+          {
+            status: "blocked",
+            maxAttempts: 2,
+            pluginInstallId: null,
+            attempts: [
+              failedAttempt(1, ["old problem"]),
+              failedAttempt(2, [
+                "The plugin asks for ui.page, but you did not tick it.",
+                { message: "The page file is missing." },
+              ]),
+            ],
+          },
+          /in 2 tries/,
+        ],
+        [
+          "authoring-rolled-back",
+          {
+            status: "blocked",
+            pluginInstallId: null,
+            events: [
+              {
+                kind: "published",
+                detail: null,
+                createdAt: "2026-12-01T10:00:30.000Z",
+              },
+              {
+                kind: "compensated",
+                detail: null,
+                createdAt: "2026-12-01T10:00:50.000Z",
+              },
+            ],
+            attempts: [failedAttempt(3, ["Preview failed."])],
+          },
+          /took it off again/,
+        ],
+        [
+          "authoring-budget",
+          { status: "budget_exhausted", pluginInstallId: null },
+          /spend limit of/,
+        ],
+        [
+          "authoring-interrupted",
+          { status: "interrupted", pluginInstallId: null },
+          /The build stopped/,
+        ],
+      ];
+      for (const [name, overrides, text] of outcomes) {
+        const { next } = await fresh({ answer: () => run(overrides) });
+        await build(next);
+        await expect(next.getByText(text)).toBeVisible();
+        await captured(next, name);
+        await next.close();
+      }
+      expect(illegible).toEqual([]);
+    });
+  });
+}

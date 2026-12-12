@@ -3579,6 +3579,27 @@
     align-items: stretch;
   }
 }
+.ui-settings-content[data-page="plugin-authoring"]
+  .ui-alert-banner
+  .ui-text--strong {
+  font: var(--type-auth-body);
+  font-weight: var(--weight-medium);
+}
+[data-theme="dark"]
+  .ui-settings-content[data-page="plugin-authoring"]
+  :is(.ui-field__hint, .ui-detail-row__label, .ui-text--hint, .ui-text--muted, .ui-feedback-title, .ui-feedback-description, .bakery-page-header__description, .bakery-page-header__subtitle, .ui-alert-banner, .ui-alert-banner
+    .ui-text:not(.ui-text--strong)) {
+  color: var(--ink-primary);
+}
+@media (min-width: 744px) {
+  .ui-settings-content[data-page="plugin-authoring"]
+    .ui-alert-banner:has(> .ui-alert-banner__action) {
+    align-items: center;
+  }
+  .ui-settings-content[data-page="plugin-authoring"] #authoring-budget {
+    max-inline-size: var(--layout-field-short);
+  }
+}
 
 /* How much of a limit is used: a bar, a fill that changes tone with the state,
    and ticks where the state changes. The fill is plain, then warning, then
