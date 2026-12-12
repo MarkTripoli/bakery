@@ -56,6 +56,10 @@
   font: var(--text-title);
 }
 
+.ui-alert-banner .ui-text--strong {
+  font: var(--type-auth-label);
+}
+
 .ui-inline-notice__action,
 .ui-alert-banner__action,
 .ui-toast__action,
@@ -465,12 +469,8 @@
 .ui-skeleton {
   animation: ui-skeleton-pulse var(--duration-disclosure) var(--ease-standard)
     infinite alternate;
-  background: var(--muted);
-  border-radius: var(--radius-sm);
-}
-
-[data-theme="dark"] .ui-skeleton {
   background: var(--input);
+  border-radius: var(--radius-sm);
 }
 
 .ui-skeleton--text {

@@ -184,7 +184,11 @@ export function InstalledList(
                     {installedLine(row, translate)}
                   </UI.Text>
                 )}
-              <UI.Text variant="caption">{scopeLabel(row, translate)}</UI.Text>
+              <UI.Text variant="caption">
+                {translate("settings.plugins.line.for", {
+                  scope: scopeLabel(row, translate),
+                })}
+              </UI.Text>
               {action(row)}
             </UI.StackedRow>
           </div>

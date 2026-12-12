@@ -325,17 +325,42 @@ export function PluginPage({ installId }: { readonly installId: string }) {
           ]}
         />
       </ShellSlot>
-      <UI.SettingsContent data-testid="plugin">
+      <UI.SettingsContent
+        back={phone
+          ? (
+            <UI.Link
+              href={PLUGINS_PATH}
+              variant="back"
+              onClick={(event) => {
+                event.preventDefault();
+                void navigate({ to: PLUGINS_PATH });
+              }}
+            >
+              {translate("shell.navigation.plugins")}
+            </UI.Link>
+          )
+          : undefined}
+        data-testid="plugin"
+      >
         {loading
           ? (
-            <LoadingArea page>
-              <UI.Panel>
-                <LoadingRows
-                  label={translate("settings.plugins.loading")}
-                  rows={3}
-                />
-              </UI.Panel>
-            </LoadingArea>
+            <>
+              <UI.PageHeader
+                flush
+                heroActions
+                subtitle={<UI.Skeleton shape="text" />}
+                title={translate("shell.navigation.plugins")}
+                variant="list"
+              />
+              <LoadingArea page>
+                <UI.Panel>
+                  <LoadingRows
+                    label={translate("settings.plugins.loading")}
+                    rows={3}
+                  />
+                </UI.Panel>
+              </LoadingArea>
+            </>
           )
           : notFound
           ? (
@@ -430,7 +455,7 @@ export function PluginPage({ installId }: { readonly installId: string }) {
                             </UI.Button>
                           )}
                           <UI.Button
-                            variant="secondary"
+                            variant="outline"
                             disabled={changes.pending}
                             onClick={dismissFailure}
                           >
@@ -490,7 +515,7 @@ export function PluginPage({ installId }: { readonly installId: string }) {
                             </UI.Button>
                           )}
                         <UI.Button
-                          variant="secondary"
+                          variant="outline"
                           disabled={changes.pending}
                           onClick={dismissFailure}
                         >
@@ -608,38 +633,41 @@ export function PluginPage({ installId }: { readonly installId: string }) {
                     <UI.PanelHead
                       title={translate("settings.plugins.page.about")}
                     />
-                    <UI.Stack gap="tight">
-                      <UI.Stack gap="none">
-                        <UI.Text variant="caption">
-                          {translate("settings.plugins.about.version")}
-                        </UI.Text>
-                        <UI.Text>{current.versionName}</UI.Text>
-                      </UI.Stack>
-                      {current.publishedAt === null
-                        ? null
-                        : (
-                          <UI.Stack gap="none">
-                            <UI.Text variant="caption">
-                              {translate("settings.plugins.about.published")}
-                            </UI.Text>
-                            <UI.Text>{date(current.publishedAt)}</UI.Text>
-                          </UI.Stack>
-                        )}
-                      <UI.Stack gap="none">
-                        <UI.Inline gap="compact">
-                          <UI.Text variant="caption">
+                    <UI.DescriptionList>
+                      <UI.DetailRow
+                        labelWidth="wide"
+                        stackOnPhone
+                        label={translate("settings.plugins.about.version")}
+                      >
+                        {current.versionName}
+                      </UI.DetailRow>
+                      {current.publishedAt === null ? null : (
+                        <UI.DetailRow
+                          labelWidth="wide"
+                          stackOnPhone
+                          label={translate("settings.plugins.about.published")}
+                        >
+                          {date(current.publishedAt)}
+                        </UI.DetailRow>
+                      )}
+                      <UI.DetailRow
+                        labelWidth="wide"
+                        stackOnPhone
+                        label={
+                          <UI.Inline gap="compact">
                             {translate("settings.plugins.about.fingerprint")}
-                          </UI.Text>
-                          <UI.HelpTip
-                            label={translate(
-                              "settings.plugins.about.fingerprint",
-                            )}
-                          >
-                            {translate(
-                              "settings.plugins.about.fingerprintHelp",
-                            )}
-                          </UI.HelpTip>
-                        </UI.Inline>
+                            <UI.HelpTip
+                              label={translate(
+                                "settings.plugins.about.fingerprint",
+                              )}
+                            >
+                              {translate(
+                                "settings.plugins.about.fingerprintHelp",
+                              )}
+                            </UI.HelpTip>
+                          </UI.Inline>
+                        }
+                      >
                         <UI.Inline gap="compact">
                           <UI.DataText fit>
                             {shortFingerprint(current.bundleDigest)}
@@ -649,10 +677,10 @@ export function PluginPage({ installId }: { readonly installId: string }) {
                             value={current.bundleDigest}
                           />
                         </UI.Inline>
-                      </UI.Stack>
-                      <UI.Text variant="hint">
-                        {translate("settings.plugins.about.checked")}
-                      </UI.Text>
+                      </UI.DetailRow>
+                    </UI.DescriptionList>
+                    <UI.Text variant="hint">
+                      {translate("settings.plugins.about.checked")}{" "}
                       <UI.Link
                         href="#where-it-came-from"
                         variant="sentence"
@@ -663,7 +691,7 @@ export function PluginPage({ installId }: { readonly installId: string }) {
                       >
                         {translate("settings.plugins.about.link")}
                       </UI.Link>
-                    </UI.Stack>
+                    </UI.Text>
                   </UI.Panel>
                 )}
 
@@ -711,7 +739,7 @@ export function PluginPage({ installId }: { readonly installId: string }) {
                       row.cannotReadVersionIds.includes(version.id);
                     return (
                       <UI.Button
-                        variant="secondary"
+                        variant={newer && !restoring ? "primary" : "secondary"}
                         aria-label={restoring
                           ? translate(
                             "settings.plugins.versions.restoreNamed",
@@ -845,17 +873,22 @@ export function PluginPage({ installId }: { readonly installId: string }) {
                 ? (
                   <UI.Panel data-testid="plugin-more">
                     <UI.PanelHead
-                      title={translate("settings.plugins.page.more")}
+                      title={translate("settings.plugins.page.removeHeading")}
                     />
+                    <UI.Text variant="hint">
+                      {translate("settings.plugins.remove.help", {
+                        name: row.name,
+                      })}
+                    </UI.Text>
                     <UI.Inline gap="compact">
                       <UI.Button
-                        variant="secondary"
+                        variant="destructive"
                         onClick={() => {
                           setFailure(null);
                           setDialog({ kind: "remove" });
                         }}
                       >
-                        {translate("settings.plugins.remove.action")}
+                        {translate("settings.plugins.remove.panelAction")}
                       </UI.Button>
                     </UI.Inline>
                   </UI.Panel>

@@ -130,6 +130,8 @@ export function PluginsPage() {
   const loading = loadFailure === undefined &&
     (packages.isPending || installs.isPending ||
       versionReads.some((read) => read.isPending));
+  const showEmpty = !refused && loadFailure === undefined && !loading &&
+    installed.length === 0 && available.length === 0;
   const readOnly = access.data !== undefined && !mayInstall("personal", actor);
   const offline = connectivity === "offline";
   const createWithAi = access.data === undefined || readOnly ? null : (
@@ -256,7 +258,7 @@ export function PluginsPage() {
             : translate("settings.plugins.description", {
               organization: organization.data?.name ?? "",
             })}
-          actions={refused ? undefined : createWithAi}
+          actions={refused || showEmpty ? undefined : createWithAi}
         />
         {refused
           ? <NoAccess page={translate("settings.plugins.title")} />
@@ -322,11 +324,13 @@ export function PluginsPage() {
               </UI.Panel>
             </LoadingArea>
           )
-          : installed.length === 0 && available.length === 0
+          : showEmpty
           ? (
             <UI.Panel data-testid="plugins-empty">
               <UI.EmptyState
+                action={createWithAi ?? undefined}
                 layout="centered"
+                titleStyle="heading"
                 title={translate("settings.plugins.empty.title")}
                 description={translate("settings.plugins.empty.description")}
               />
@@ -344,9 +348,14 @@ export function PluginsPage() {
                 />
                 {installed.length === 0
                   ? (
-                    <UI.Text variant="muted">
-                      {translate("settings.plugins.installed.empty")}
-                    </UI.Text>
+                    <UI.Stack gap="tight">
+                      <UI.Text variant="strong">
+                        {translate("settings.plugins.installed.empty")}
+                      </UI.Text>
+                      <UI.Text variant="hint">
+                        {translate("settings.plugins.installed.emptyHelp")}
+                      </UI.Text>
+                    </UI.Stack>
                   )
                   : (
                     <InstalledList
