@@ -12,7 +12,13 @@ export type BadgeProps =
      * pairs, for what needs care or blocks something; `information` tints it
      * with the selection surface, for what is under way. The text still says so.
      */
-    tone?: "neutral" | "success" | "warning" | "danger" | "information";
+    tone?:
+      | "neutral"
+      | "plain"
+      | "success"
+      | "warning"
+      | "danger"
+      | "information";
   };
 
 /**

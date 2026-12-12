@@ -498,7 +498,7 @@ for (
       expect(state.writes[0].body).toMatchObject({ scope: "personal" });
     });
 
-    test("with nothing published, the page says so and offers nothing to press", async ({ page }) => {
+    test("with nothing published, the page says so and offers only Create with AI", async ({ page }) => {
       await pluginsFixture(page, { installs: [] });
       await page.route(
         "**/v1/plugin-packages?**",
@@ -513,6 +513,13 @@ for (
       ).toBeVisible();
       await expect(page.getByRole("button", { name: /install|upload/i }))
         .toHaveCount(0);
+      await expect(page.getByRole("button", { name: "Create with AI" }))
+        .toHaveCount(1);
+      await expect(
+        page.getByTestId("plugins-empty").getByRole("button", {
+          name: "Create with AI",
+        }),
+      ).toBeVisible();
       await shot(page, `plugins-empty-${viewport.name}`);
     });
 
@@ -777,6 +784,178 @@ for (
       await shot(page, `plugin-not-found-${viewport.name}`);
     });
 
+    test("the plugin page keeps its header while loading, and a phone can go back to the list", async ({ page }) => {
+      const hang = () => new Promise<void>(() => undefined);
+      await pluginsFixture(page);
+      await page.route(
+        "**/v1/plugin-installs**",
+        (route) =>
+          route.request().method() === "GET" ? hang() : route.fallback(),
+      );
+      await page.goto(`/settings/organization/plugins/${NOTES_INSTALL}`);
+      await expect(page.getByRole("status", { name: "Loading plugins" }))
+        .toBeVisible();
+      await expect(page.getByRole("heading", { name: "Plugins", level: 1 }))
+        .toBeVisible();
+      await page.unroute("**/v1/plugin-installs**");
+      await pluginsFixture(page);
+      await page.goto(`/settings/organization/plugins/${NOTES_INSTALL}`);
+      await expect(page.getByTestId("plugin-versions")).toBeVisible();
+      const back = page.getByRole("link", { name: "Plugins", exact: true });
+      if (viewport.name === "phone") {
+        await expect(back).toBeVisible();
+        await back.click();
+        await expect(page).toHaveURL(/\/settings\/organization\/plugins$/);
+      } else {
+        await expect(page.locator(".ui-link--back")).toHaveCount(0);
+      }
+    });
+
+    test("a private plugin says removing affects only you", async ({ page }) => {
+      await pluginsFixture(page);
+      await page.goto(`/settings/organization/plugins/${DASH_INSTALL}`);
+      await expect(
+        page.getByTestId("plugin-more").getByText(
+          "Removing stops Dash and hides its pages for you. A removed plugin cannot be turned back on; install it again to use it.",
+        ),
+      ).toBeVisible();
+    });
+
+    test("loading rows and the Off pill keep their stronger ink", async ({ page }) => {
+      const hang = () => new Promise<void>(() => undefined);
+      const resolved = (property: string, value: string) =>
+        page.evaluate(([name, token]) => {
+          const probe = document.createElement("span");
+          probe.style.setProperty(name!, token!);
+          document.body.append(probe);
+          const computed = getComputedStyle(probe).getPropertyValue(name!);
+          probe.remove();
+          return computed;
+        }, [property, value]);
+      await pluginsFixture(page);
+      await page.route("**/v1/plugin-packages?**", hang);
+      await page.goto("/settings/organization/plugins");
+      const skeleton = page.locator(".ui-skeleton").first();
+      await expect(skeleton).toBeVisible();
+      await expect(skeleton).toHaveCSS(
+        "background-color",
+        await resolved("background-color", "var(--input)"),
+      );
+      await page.unroute("**/v1/plugin-packages?**", hang);
+      await page.goto("/settings/organization/plugins");
+      const off = page.getByTestId("plugins-installed").getByText("Off", {
+        exact: true,
+      });
+      await expect(off).toBeVisible();
+      await expect(off).toHaveCSS(
+        "color",
+        await resolved("color", "var(--ink-primary)"),
+      );
+    });
+
+    test("evidence: the list and the plugin page in each state", async ({ page }) => {
+      test.skip(
+        !process.env.BAKERY_EVIDENCE_DIR,
+        "only captures stills when asked to",
+      );
+      const hang = () => new Promise<void>(() => undefined);
+
+      await pluginsFixture(page);
+      await page.route("**/v1/plugin-packages?**", hang);
+      await page.goto("/settings/organization/plugins");
+      await expect(page.getByRole("status", { name: "Loading plugins" }))
+        .toBeVisible();
+      await still(page, "plugins-list-loading");
+      await page.unroute("**/v1/plugin-packages?**", hang);
+
+      await page.route(
+        "**/v1/plugin-packages?**",
+        (route) => route.fulfill(problem(500, "INTERNAL")),
+      );
+      await page.goto("/settings/organization/plugins");
+      await expect(page.getByText("Plugins could not be loaded."))
+        .toBeVisible();
+      await still(page, "plugins-list-error");
+
+      await pluginsFixture(page, { installs: [] });
+      await page.route(
+        "**/v1/plugin-packages?**",
+        (route) => route.fulfill(json({ items: [], nextCursor: null })),
+      );
+      await page.goto("/settings/organization/plugins");
+      await expect(page.getByText("No plugins yet")).toBeVisible();
+      await still(page, "plugins-list-empty");
+
+      await pluginsFixture(page);
+      await page.goto("/settings/organization/plugins");
+      await expect(page.getByTestId("plugins-installed")).toBeVisible();
+      await expect(page.getByTestId("plugins-available")).toBeVisible();
+      await still(page, "plugins-list");
+
+      await page.getByRole("button", { name: "Install Board" }).click();
+      await expect(page.getByRole("dialog")).toBeVisible();
+      await still(page, "plugins-list-install");
+      await page.keyboard.press("Escape");
+
+      await page.route(
+        "**/v1/plugin-installs**",
+        (route) =>
+          route.request().method() === "GET" ? hang() : route.fallback(),
+      );
+      await page.goto(`/settings/organization/plugins/${NOTES_INSTALL}`);
+      await expect(page.getByRole("status", { name: "Loading plugins" }))
+        .toBeVisible();
+      await still(page, "plugin-page-loading");
+
+      await page.route("**/effective-access", hang);
+      await page.goto("/settings/organization/service-accounts");
+      await expect(page.locator(".ui-skeleton").first()).toBeVisible();
+      await still(page, "other-service-accounts-loading");
+      await page.unroute("**/effective-access", hang);
+
+      const state = await pluginsFixture(page);
+      await page.goto(`/settings/organization/plugins/${NOTES_INSTALL}`);
+      await expect(page.getByTestId("plugin-versions")).toBeVisible();
+      await expect(page.getByTestId("plugin-saved").getByText("theme"))
+        .toBeVisible();
+      await still(page, "plugin-page");
+
+      await page.keyboard.press("Tab");
+      await page.getByRole("button", { name: "Turn off" }).focus();
+      await still(page, "plugin-page-focus");
+
+      await page.getByRole("button", { name: "Remove plugin" }).click();
+      await expect(page.getByRole("alertdialog")).toBeVisible();
+      await still(page, "plugin-page-remove");
+      await page.getByRole("alertdialog").getByRole("button", {
+        name: "Cancel",
+      }).click();
+
+      await page.goto(`/settings/organization/plugins/${DASH_INSTALL}`);
+      await expect(page.getByTestId("plugin-versions")).toBeVisible();
+      await still(page, "plugin-page-off");
+
+      await page.goto(`/settings/organization/plugins/${id(999)}`);
+      await expect(page.getByText("This plugin could not be found."))
+        .toBeVisible();
+      await still(page, "plugin-page-not-found");
+
+      state.failNextUpdate = true;
+      await page.goto("/settings/organization/plugins");
+      await page.getByRole("button", { name: "Review update of Notes" })
+        .click();
+      await page.getByRole("dialog").getByRole("button", {
+        name: "Update to 1.1.0 and allow 1 new permission",
+      }).click();
+      await page.getByRole("dialog").getByRole("button", { name: "Not now" })
+        .click();
+      await page.getByRole("button", { name: "See the problem with Notes" })
+        .click();
+      await expect(page.getByTestId("plugin-versions")).toBeVisible();
+      await expect(page.getByRole("alert")).toBeVisible();
+      await still(page, "plugin-page-update-failed");
+    });
+
     test("a viewer sees the list and nothing to change", async ({ page }) => {
       await pluginsFixture(page, { role: "viewer" });
       await page.goto("/settings/organization/plugins");
@@ -835,7 +1014,9 @@ for (
         windowOnly: true,
       });
       await still(page, "plugin-update-approve");
-      await dialog.getByRole("button", { name: "Update and allow 1" }).click();
+      await dialog.getByRole("button", {
+        name: "Update to 1.1.0 and allow 1 new permission",
+      }).click();
       await expect(page.getByRole("dialog")).toHaveCount(0);
       expect(state.writes).toHaveLength(1);
       expect(state.writes[0].method).toBe("PATCH");
@@ -854,7 +1035,9 @@ for (
       await page.getByRole("button", { name: "Review update of Notes" })
         .click();
       const dialog = page.getByRole("dialog");
-      await dialog.getByRole("button", { name: "Update and allow 1" }).click();
+      await dialog.getByRole("button", {
+        name: "Update to 1.1.0 and allow 1 new permission",
+      }).click();
       await expect(dialog.getByText("The update to 1.1.0 did not start."))
         .toBeVisible();
       await expect(
@@ -948,7 +1131,7 @@ for (
       ) await expect(page.getByText(text)).toBeVisible();
       await expect(
         page.getByText(
-          "It got these when it was installed. Turning it off takes them all away; a new version can ask for different ones.",
+          "It got these when installed. Turning it off takes them away; a new version can ask for different ones.",
         ),
       ).toBeVisible();
       // Nothing in the list can be pressed: no Allow, no Take away.
@@ -981,13 +1164,32 @@ for (
       await expect(about.getByRole("heading", { name: "About this version" }))
         .toBeVisible();
       await expect(about.getByText("Nov 3, 2026")).toBeVisible();
-      await expect(about.getByText("Fingerprint").first()).toBeVisible();
+      await expect(
+        about.locator(".ui-detail-row__label").filter({
+          hasText: "Fingerprint",
+        }),
+      ).toBeVisible();
       await expect(about.getByText("abababab…abab")).toBeVisible();
       await expect(
         versions.getByRole("button", { name: "Review update to 1.1.0" }),
       ).toHaveText("Review update");
       await expect(
-        page.getByTestId("plugin-more").getByRole("button", { name: "Remove" }),
+        page.getByTestId("plugin-more").getByRole("button", {
+          name: "Remove plugin",
+        }),
+      ).toHaveAttribute("data-variant", "destructive");
+      await expect(
+        versions.getByRole("button", { name: "Review update to 1.1.0" }),
+      ).toHaveAttribute("data-variant", "primary");
+      await expect(
+        page.getByTestId("plugin-more").getByRole("heading", {
+          name: "Remove plugin",
+        }),
+      ).toBeVisible();
+      await expect(
+        page.getByTestId("plugin-more").getByText(
+          "Removing stops Notes and hides its pages for everyone in Fixture Org. A removed plugin cannot be turned back on; install it again to use it.",
+        ),
       ).toBeVisible();
       await expect(
         page.getByTestId("plugin-can-do").getByRole("button", {
@@ -1025,7 +1227,7 @@ for (
     test("removing says it cannot be turned back on, and a stale page is told", async ({ page }) => {
       const state = await pluginsFixture(page);
       await page.goto(`/settings/organization/plugins/${NOTES_INSTALL}`);
-      await page.getByRole("button", { name: "Remove" }).click();
+      await page.getByRole("button", { name: "Remove plugin" }).click();
       const dialog = page.getByRole("alertdialog");
       await expect(dialog.getByText(/cannot be turned back on/)).toBeVisible();
       await shot(page, `plugin-remove-${viewport.name}`, [], {
@@ -1127,7 +1329,9 @@ for (
         "Run on a schedule",
       ]);
       await expect(
-        dialog.getByRole("button", { name: "Go back, restore and allow 1" }),
+        dialog.getByRole("button", {
+          name: "Go back to 1.1.0, restore its data and allow 1 new permission",
+        }),
       ).toHaveAttribute("data-variant", "destructive");
       // Three blocks at the Update dialog's gap: the sentences, the permission
       // and its label together, then the caption.
@@ -1154,7 +1358,9 @@ for (
       });
       await still(page, "plugin-restore");
       // The version it goes back to asks for a permission the installed one lacks: the button says so.
-      await dialog.getByRole("button", { name: "Go back, restore and allow 1" })
+      await dialog.getByRole("button", {
+        name: "Go back to 1.1.0, restore its data and allow 1 new permission",
+      })
         .click();
       expect(state.writes[0].body).toMatchObject({
         versionId: NOTES_V2,
@@ -1201,7 +1407,7 @@ for (
         addedCapabilities: ["jobs.schedule"],
       };
       const confirm = dialog.getByRole("button", {
-        name: "Go back, restore and allow 1",
+        name: "Go back to 1.1.0, restore its data and allow 1 new permission",
       });
       await confirm.click();
       await expect(dialog).toBeVisible();
@@ -1268,7 +1474,9 @@ for (
       await page.getByRole("button", { name: "Review update of Notes" })
         .click();
       const update = page.getByRole("dialog");
-      await update.getByRole("button", { name: "Update and allow 3" }).click();
+      await update.getByRole("button", {
+        name: "Update to 1.1.0 and allow 3 new permissions",
+      }).click();
       await expect(update).toContainText(
         "The installed version is still running and nothing was lost. Bakery checked 1.1.0 before switching and it did not pass.",
       );
@@ -1348,7 +1556,9 @@ for (
         reason: "plugin_capabilities_not_approved",
         addedCapabilities: ["jobs.schedule", "state.write"],
       };
-      await dialog.getByRole("button", { name: "Update and allow 1" }).click();
+      await dialog.getByRole("button", {
+        name: "Update to 1.1.0 and allow 1 new permission",
+      }).click();
       await expect(dialog).toBeVisible();
       await expect(dialog.getByRole("alert")).toHaveCount(1);
       await expect(dialog.getByRole("alert")).toHaveText(
@@ -1395,6 +1605,7 @@ for (
       await shot(page, `plugin-go-back-${viewport.name}`, [], {
         windowOnly: true,
       });
+      await still(page, "plugin-go-back");
       await expect(dialog.getByText("New in 1.0.0: it also asks to"))
         .toBeVisible();
       await expect(dialog.getByRole("listitem")).toHaveText([
@@ -1403,7 +1614,9 @@ for (
       await expect(dialog.getByText("It will no longer: Run on a schedule."))
         .toBeVisible();
       // 1.0.0 can do something 1.1.0 cannot, so the button says it allows it.
-      await dialog.getByRole("button", { name: "Go back and allow 1" }).click();
+      await dialog.getByRole("button", {
+        name: "Go back to 1.0.0 and allow 1 new permission",
+      }).click();
       expect(state.writes[0].body).toEqual({
         versionId: NOTES_V1,
         approveCapabilities: ["state.write"],

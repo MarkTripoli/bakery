@@ -278,6 +278,7 @@ export function VersionChangeDialog(
   const confirmLabel = kind === "update"
     ? difference.added.length > 0
       ? translate("settings.plugins.update.added.confirm", {
+        version: to.versionName,
         count: difference.added.length,
       })
       : translate("settings.plugins.update.confirm", {
@@ -285,6 +286,7 @@ export function VersionChangeDialog(
       })
     : difference.added.length > 0
     ? translate("settings.plugins.goBack.allow", {
+      version: to.versionName,
       count: difference.added.length,
     })
     : translate("settings.plugins.versions.goBack");
@@ -483,6 +485,7 @@ export function RestoreDialog(
         >
           {added.length > 0
             ? translate("settings.plugins.restore.confirmAllow", {
+              version: to.versionName,
               count: added.length,
             })
             : translate("settings.plugins.restore.confirm")}

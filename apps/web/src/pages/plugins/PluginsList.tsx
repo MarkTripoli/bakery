@@ -2,10 +2,10 @@ import * as UI from "@bakery/ui";
 import type { AvailablePlugin, InstalledPlugin } from "../../app/plugins.ts";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
 
-type Tone = "success" | "neutral" | "danger" | "information";
+type Tone = "success" | "neutral" | "plain" | "danger" | "information";
 const BADGE_TONE = {
   on: "success",
-  off: "neutral",
+  off: "plain",
   notWorking: "danger",
   updateFailed: "danger",
 } as const satisfies Record<string, Tone>;
@@ -190,7 +190,11 @@ export function InstalledList(
                     {installedLine(row, translate)}
                   </UI.Text>
                 )}
-              <UI.Text variant="caption">{scopeLabel(row, translate)}</UI.Text>
+              <UI.Text variant="caption">
+                {translate("settings.plugins.line.for", {
+                  scope: scopeLabel(row, translate),
+                })}
+              </UI.Text>
               {action(row)}
             </UI.StackedRow>
           </div>
@@ -203,7 +207,6 @@ export function InstalledList(
       caption={translate("settings.plugins.installed.caption")}
       captionHidden
       variant="ruled"
-      inset="edge"
       rowSize="double"
       rows={[...rows]}
       state="ready"
@@ -322,7 +325,6 @@ export function AvailableList(
       caption={translate("settings.plugins.available.caption")}
       captionHidden
       variant="ruled"
-      inset="edge"
       rowSize="double"
       rows={[...rows]}
       state="ready"

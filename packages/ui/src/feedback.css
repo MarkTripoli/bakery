@@ -465,12 +465,8 @@
 .ui-skeleton {
   animation: ui-skeleton-pulse var(--duration-disclosure) var(--ease-standard)
     infinite alternate;
-  background: var(--muted);
-  border-radius: var(--radius-sm);
-}
-
-[data-theme="dark"] .ui-skeleton {
   background: var(--input);
+  border-radius: var(--radius-sm);
 }
 
 .ui-skeleton--text {

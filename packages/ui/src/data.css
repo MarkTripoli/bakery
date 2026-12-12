@@ -380,6 +380,9 @@
   border-color: var(--accent-fill);
   color: var(--accent-ink);
 }
+.ui-data-table button.ui-button--secondary {
+  color: var(--ink-strong);
+}
 .ui-data-table td .ui-inline--end {
   flex-wrap: nowrap;
 }
@@ -481,6 +484,9 @@
   min-block-size: var(--space-5);
   padding: var(--space-0) var(--space-2);
   white-space: nowrap;
+}
+.ui-badge--plain {
+  color: var(--ink-primary);
 }
 .ui-badge--success {
   background: var(--bg-success-soft);

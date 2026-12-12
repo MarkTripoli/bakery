@@ -47,6 +47,7 @@ import {
   changeFailureOf,
   usePluginChanges,
 } from "./plugins/use-plugin-changes.ts";
+import { LoadingRows } from "../shell/loading-rows.tsx";
 import { LoadFailed, LoadingArea, useOffline } from "../shell/offline-read.tsx";
 
 type Dialog =
@@ -139,6 +140,8 @@ export function PluginsPage() {
   const loading = loadFailure === undefined &&
     (packages.isPending || installs.isPending ||
       versionReads.some((read) => read.isPending));
+  const showEmpty = !refused && loadFailure === undefined && !loading &&
+    installed.length === 0 && available.length === 0;
   const readOnly = access.data !== undefined && !mayInstall("personal", actor);
   const offline = connectivity === "offline";
   const createWithAi = access.data === undefined || readOnly ? null : (
@@ -258,38 +261,38 @@ export function PluginsPage() {
           ]}
         />
       </ShellSlot>
-      <UI.SettingsContent data-testid="plugins">
+      <UI.SettingsContent data-testid="plugins" variant="wide">
         <UI.PageHeader
           flush
+          heroActions
           variant="list"
           title={translate("settings.plugins.title")}
-          subtitle={refused
+          description={refused
             ? undefined
             : translate("settings.plugins.description", {
               organization: organization.data?.name ?? "",
             })}
-          actions={createWithAi && phone && !refused ? createWithAi : undefined}
-          aside={createWithAi && !phone && !refused ? createWithAi : undefined}
+          actions={refused || showEmpty ? undefined : createWithAi}
         />
         {refused
           ? <NoAccess page={translate("settings.plugins.title")} />
           : readOnly
           ? (
-            <UI.InlineNotice tone="neutral">
+            <UI.AlertBanner tone="information">
               {translate("settings.plugins.readOnly")}
-            </UI.InlineNotice>
+            </UI.AlertBanner>
           )
           : null}
         {offline && !(loading && areaOffline)
           ? (
-            <UI.InlineNotice tone="warning" role="status">
+            <UI.AlertBanner tone="warning">
               {translate("settings.plugins.offline")}
-            </UI.InlineNotice>
+            </UI.AlertBanner>
           )
           : null}
         {failure !== null && dialog === null
           ? (
-            <UI.InlineNotice tone="error" role="alert">
+            <UI.AlertBanner tone="error">
               {failure === "conflict"
                 ? translate("settings.plugins.conflict")
                 : failure === "offline"
@@ -297,63 +300,76 @@ export function PluginsPage() {
                 : translate("settings.plugins.changeFailed", {
                   what: translate("settings.plugins.action.turnOn"),
                 })}
-            </UI.InlineNotice>
+            </UI.AlertBanner>
           )
           : null}
-        {refused ? null : loadFailure !== undefined
+        {refused
+          ? null
+          : loadFailure !== undefined
           ? (
-            <LoadFailed
-              error={loadFailure}
-              title={translate("settings.plugins.loadFailed.title")}
-              action={
-                <UI.Button
-                  variant="secondary"
-                  onClick={() => {
-                    void packages.refetch();
-                    void installs.refetch();
-                  }}
-                >
-                  {translate("settings.plugins.loadFailed.retry")}
-                </UI.Button>
-              }
-              data-forbidden={isForbiddenFailure(loadFailure) || undefined}
-            />
+            <UI.Panel data-testid="plugins-error">
+              <LoadFailed
+                error={loadFailure}
+                layout="centered"
+                title={translate("settings.plugins.loadFailed.title")}
+                action={
+                  <UI.Button
+                    variant="secondary"
+                    onClick={() => {
+                      void packages.refetch();
+                      void installs.refetch();
+                    }}
+                  >
+                    {translate("settings.plugins.loadFailed.retry")}
+                  </UI.Button>
+                }
+                data-forbidden={isForbiddenFailure(loadFailure) || undefined}
+              />
+            </UI.Panel>
           )
           : loading
           ? (
             <LoadingArea page>
-              <UI.Stack
-                gap="standard"
-                role="list"
-                aria-busy="true"
-                aria-label={translate("settings.plugins.loading")}
-              >
-                {[0, 1, 2].map((index) => (
-                  <div key={index} role="listitem">
-                    <UI.Skeleton shape="row" />
-                  </div>
-                ))}
-              </UI.Stack>
+              <UI.Panel>
+                <LoadingRows
+                  label={translate("settings.plugins.loading")}
+                  rows={3}
+                />
+              </UI.Panel>
             </LoadingArea>
           )
-          : installed.length === 0 && available.length === 0
+          : showEmpty
           ? (
-            <UI.EmptyState
-              title={translate("settings.plugins.empty.title")}
-              description={translate("settings.plugins.empty.description")}
-            />
+            <UI.Panel data-testid="plugins-empty">
+              <UI.EmptyState
+                action={createWithAi ?? undefined}
+                layout="centered"
+                titleStyle="heading"
+                title={translate("settings.plugins.empty.title")}
+                description={translate("settings.plugins.empty.description")}
+              />
+            </UI.Panel>
           )
           : (
             <>
-              <UI.Stack gap="standard" data-testid="plugins-installed">
-                <UI.Heading level="section">
-                  {translate("settings.plugins.installed.heading")}
-                </UI.Heading>
+              <UI.Panel
+                data-testid="plugins-installed"
+                padding={installed.length === 0 ? "padded" : "flush"}
+              >
+                <UI.PanelHead
+                  divided={installed.length > 0}
+                  title={translate("settings.plugins.installed.heading")}
+                />
                 {installed.length === 0
                   ? (
-                    <UI.Text variant="muted">
-                      {translate("settings.plugins.installed.empty")}
-                    </UI.Text>
+                    <UI.Stack gap="tight">
+                      <UI.Text variant="strong">
+                        {translate("settings.plugins.installed.empty")}
+                      </UI.Text>
+                      <UI.Text variant="hint">
+                        {translate("settings.plugins.installed.emptyHelp")}
+                      </UI.Text>
+                    </UI.Stack>
                   )
                   : (
                     <InstalledList
@@ -367,23 +383,26 @@ export function PluginsPage() {
                       }}
                     />
                   )}
-              </UI.Stack>
+              </UI.Panel>
               {available.length === 0
                 ? null
                 : (
-                  <UI.Stack gap="standard" data-testid="plugins-available">
-                    <UI.Heading level="section">
-                      {translate("settings.plugins.available.heading")}
-                    </UI.Heading>
-                    <UI.Text variant="muted">
+                  <UI.Stack gap="tight" data-testid="plugins-available">
+                    <UI.Panel padding="flush">
+                      <UI.PanelHead
+                        divided
+                        title={translate("settings.plugins.available.heading")}
+                      />
+                      <AvailableList
+                        rows={available}
+                        phone={phone}
+                        mayInstall={mayInstall("personal", actor)}
+                        onInstall={openInstall}
+                      />
+                    </UI.Panel>
+                    <UI.Text variant="hint">
                       {translate("settings.plugins.available.description")}
                     </UI.Text>
-                    <AvailableList
-                      rows={available}
-                      phone={phone}
-                      mayInstall={mayInstall("personal", actor)}
-                      onInstall={openInstall}
-                    />
                   </UI.Stack>
                 )}
             </>

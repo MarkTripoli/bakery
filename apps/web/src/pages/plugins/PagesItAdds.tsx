@@ -33,69 +33,71 @@ export function PagesItAdds(
       {translate("settings.plugins.pages.open")}
     </UI.Button>
   );
+  const listed = on && pages.length > 0;
+  const rows = phone
+    ? (
+      <UI.Stack
+        gap="none"
+        role="list"
+        aria-label={translate("settings.plugins.pages.title")}
+      >
+        {pages.map((page) => (
+          <div key={page.pageId} role="listitem">
+            <UI.StackedRow title={page.title} status={open(page)} />
+          </div>
+        ))}
+      </UI.Stack>
+    )
+    : (
+      <UI.DataTable<PluginPageEntry>
+        caption={translate("settings.plugins.pages.title")}
+        captionHidden
+        headingsHidden
+        variant="ruled"
+        rowSize="double"
+        rows={[...pages]}
+        state="ready"
+        getRowKey={(page) => page.pageId}
+        columns={[
+          {
+            id: "page",
+            width: "70%",
+            header: translate("settings.plugins.pages.column"),
+            cell: (page) => <UI.Text>{page.title}</UI.Text>,
+          },
+          {
+            id: "action",
+            align: "end",
+            header: translate("settings.plugins.column.action"),
+            cell: open,
+          },
+        ]}
+      />
+    );
   return (
-    <UI.Stack data-testid="plugin-pages" gap="standard">
-      <UI.Stack gap="tight">
-        <UI.Heading level="section">
-          {translate("settings.plugins.pages.title")}
-        </UI.Heading>
-        {on && pages.length > 0
+    <UI.Stack data-testid="plugin-pages" gap="tight">
+      <UI.Panel padding={listed ? "flush" : "padded"}>
+        <UI.PanelHead
+          divided={listed}
+          title={translate("settings.plugins.pages.title")}
+        />
+        {!on
           ? (
             <UI.Text variant="muted">
-              {translate("settings.plugins.pages.help")}
+              {translate("settings.plugins.pages.hidden")}
             </UI.Text>
           )
-          : null}
-      </UI.Stack>
-      {!on
+          : pages.length === 0
+          ? <UI.Text>{translate("settings.plugins.pages.none")}</UI.Text>
+          : rows}
+      </UI.Panel>
+      {listed
         ? (
-          <UI.Text variant="muted">
-            {translate("settings.plugins.pages.hidden")}
+          <UI.Text variant="hint">
+            {translate("settings.plugins.pages.help")}
           </UI.Text>
         )
-        : pages.length === 0
-        ? <UI.Text>{translate("settings.plugins.pages.none")}</UI.Text>
-        : phone
-        ? (
-          <UI.Stack
-            gap="none"
-            role="list"
-            aria-label={translate("settings.plugins.pages.title")}
-          >
-            {pages.map((page) => (
-              <div key={page.pageId} role="listitem">
-                <UI.StackedRow title={page.title} status={open(page)} />
-              </div>
-            ))}
-          </UI.Stack>
-        )
-        : (
-          <UI.DataTable<PluginPageEntry>
-            caption={translate("settings.plugins.pages.title")}
-            captionHidden
-            headingsHidden
-            variant="ruled"
-            inset="edge"
-            rowSize="double"
-            rows={[...pages]}
-            state="ready"
-            getRowKey={(page) => page.pageId}
-            columns={[
-              {
-                id: "page",
-                width: "70%",
-                header: translate("settings.plugins.pages.column"),
-                cell: (page) => <UI.Text>{page.title}</UI.Text>,
-              },
-              {
-                id: "action",
-                align: "end",
-                header: translate("settings.plugins.column.action"),
-                cell: open,
-              },
-            ]}
-          />
-        )}
+        : null}
     </UI.Stack>
   );
 }

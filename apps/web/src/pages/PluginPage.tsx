@@ -50,6 +50,7 @@ import {
   NO_STATE_COPY,
   usePluginChanges,
 } from "./plugins/use-plugin-changes.ts";
+import { LoadingRows } from "../shell/loading-rows.tsx";
 import { LoadingArea } from "../shell/offline-read.tsx";
 
 const PLUGINS_PATH = "/settings/organization/plugins";
@@ -267,6 +268,55 @@ export function PluginPage({ installId }: { readonly installId: string }) {
       () => setDidNotStart(new Set()),
     ).catch(() => undefined);
 
+  const stateTone = row?.state === "on"
+    ? "success"
+    : row?.state === "notWorking"
+    ? "danger"
+    : "plain";
+  const headerActions = row === undefined || !mayChange
+    ? undefined
+    : (
+      <UI.Inline gap="compact">
+        {row.state === "on"
+          ? (
+            <UI.Button
+              variant="secondary"
+              onClick={() => {
+                setFailure(null);
+                setDialog({ kind: "off" });
+              }}
+            >
+              {translate("settings.plugins.turnOff.action")}
+            </UI.Button>
+          )
+          : row.state === "notWorking"
+          ? null
+          : (
+            <UI.Button
+              variant="primary"
+              disabled={changes.pending}
+              onClick={turnOn}
+            >
+              {translate("settings.plugins.action.turnOn")}
+            </UI.Button>
+          )}
+        {mayAskForChanges
+          ? (
+            <UI.Button
+              variant="secondary"
+              onClick={() =>
+                void navigate({
+                  to: "/settings/organization/plugins/$installId/change",
+                  params: { installId },
+                })}
+            >
+              {translate("settings.plugins.create.askForChanges")}
+            </UI.Button>
+          )
+          : null}
+      </UI.Inline>
+    );
+
   return (
     <>
       <ShellActiveNavigation id="settings" />
@@ -290,100 +340,117 @@ export function PluginPage({ installId }: { readonly installId: string }) {
           ]}
         />
       </ShellSlot>
-      <UI.SettingsContent data-testid="plugin">
+      <UI.SettingsContent
+        back={phone
+          ? (
+            <UI.Link
+              href={PLUGINS_PATH}
+              variant="back"
+              onClick={(event) => {
+                event.preventDefault();
+                void navigate({ to: PLUGINS_PATH });
+              }}
+            >
+              {translate("shell.navigation.plugins")}
+            </UI.Link>
+          )
+          : undefined}
+        data-testid="plugin"
+      >
         {loading
           ? (
-            <LoadingArea page>
-              <UI.Skeleton shape="row" />
-            </LoadingArea>
+            <>
+              <UI.PageHeader
+                flush
+                heroActions
+                subtitle={<UI.Skeleton shape="text" />}
+                title={translate("shell.navigation.plugins")}
+                variant="list"
+              />
+              <LoadingArea page>
+                <UI.Panel>
+                  <LoadingRows
+                    label={translate("settings.plugins.loading")}
+                    rows={3}
+                  />
+                </UI.Panel>
+              </LoadingArea>
+            </>
           )
           : notFound
           ? (
-            <UI.Stack gap="standard">
-              <UI.Heading level="page">
-                {translate("shell.navigation.plugins")}
-              </UI.Heading>
-              <UI.ErrorState
-                title={translate("settings.plugins.page.notFound")}
-                action={
-                  <UI.Button
-                    variant="secondary"
-                    onClick={() => void navigate({ to: PLUGINS_PATH })}
-                  >
-                    {translate("settings.plugins.page.back")}
-                  </UI.Button>
-                }
+            <>
+              <UI.PageHeader
+                flush
+                title={translate("shell.navigation.plugins")}
+                variant="list"
               />
-            </UI.Stack>
+              <UI.Panel data-testid="plugin-not-found">
+                <UI.ErrorState
+                  layout="centered"
+                  title={translate("settings.plugins.page.notFound")}
+                  action={
+                    <UI.Button
+                      variant="secondary"
+                      onClick={() => void navigate({ to: PLUGINS_PATH })}
+                    >
+                      {translate("settings.plugins.page.back")}
+                    </UI.Button>
+                  }
+                />
+              </UI.Panel>
+            </>
           )
           : row === undefined
           ? null
           : (
             <>
-              <UI.Stack gap="tight">
-                <UI.Inline gap="compact">
-                  <UI.Heading level="page">{row.name}</UI.Heading>
-                  <UI.Badge
-                    tone={row.state === "on"
-                      ? "success"
-                      : row.state === "notWorking"
-                      ? "danger"
-                      : "neutral"}
-                  >
-                    {translate(
-                      `settings.plugins.state.${
-                        row.state === "ready" ? "off" : row.state
-                      }`,
-                    )}
-                  </UI.Badge>
-                </UI.Inline>
-                <UI.Text variant="muted">
-                  {/* No blank "Version" and dot when the installed version's name is unknown. */}
-                  {row.versionName === "" ? null : (
-                    <>
-                      {translate("settings.plugins.line.version", {
-                        version: row.versionName,
-                      })}
-                      {" · "}
-                    </>
-                  )}
-                  {row.scope === "organization"
-                    ? translate("settings.plugins.scope.organization")
-                    : translate("settings.plugins.scope.personal")}
-                </UI.Text>
-                {madeWithAi && current !== undefined
+              <UI.PageHeader
+                actions={headerActions}
+                description={madeWithAi && current !== undefined
                   ? (
-                    <UI.Text variant="muted" data-testid="plugin-made-with-ai">
+                    <span data-testid="plugin-made-with-ai">
                       {translate("settings.plugins.madeWithAi", {
                         date: date(current.createdAt),
                       })}
-                    </UI.Text>
+                    </span>
                   )
-                  : null}
-              </UI.Stack>
+                  : undefined}
+                flush
+                heroActions
+                subtitle={
+                  <UI.Inline gap="compact">
+                    <UI.Badge tone={stateTone}>
+                      {translate(
+                        `settings.plugins.state.${
+                          row.state === "ready" ? "off" : row.state
+                        }`,
+                      )}
+                    </UI.Badge>
+                    <UI.Text variant="muted">
+                      {row.versionName === "" ? null : (
+                        <>
+                          {translate("settings.plugins.line.version", {
+                            version: row.versionName,
+                          })}
+                          {" · "}
+                        </>
+                      )}
+                      {row.scope === "organization"
+                        ? translate("settings.plugins.scope.organization")
+                        : translate("settings.plugins.scope.personal")}
+                    </UI.Text>
+                  </UI.Inline>
+                }
+                title={row.name}
+                variant="list"
+              />
 
               {failedNext !== null
                 ? (
-                  <UI.InlineNotice tone="error" role="alert">
-                    <UI.Text>
-                      {translate("settings.plugins.update.failed.title", {
-                        next: failedNext,
-                      })}
-                    </UI.Text>
-                    <UI.Text>
-                      {row.versionName === ""
-                        ? translate(
-                          "settings.plugins.update.failed.bodyUnknown",
-                          {
-                            next: failedNext,
-                          },
-                        )
-                        : translate("settings.plugins.update.failed.body", {
-                          version: row.versionName,
-                          next: failedNext,
-                        })}
-                    </UI.Text>
-                    {mayChange
+                  <UI.AlertBanner
+                    tone="error"
+                    action={mayChange
                       ? (
                         <UI.Inline gap="compact">
                           {retryVersion === undefined ? null : (
@@ -403,7 +470,7 @@ export function PluginPage({ installId }: { readonly installId: string }) {
                             </UI.Button>
                           )}
                           <UI.Button
-                            variant="secondary"
+                            variant="outline"
                             disabled={changes.pending}
                             onClick={dismissFailure}
                           >
@@ -411,15 +478,70 @@ export function PluginPage({ installId }: { readonly installId: string }) {
                           </UI.Button>
                         </UI.Inline>
                       )
-                      : null}
-                  </UI.InlineNotice>
+                      : undefined}
+                  >
+                    <UI.Stack gap="tight">
+                      <UI.Text variant="strong">
+                        {translate("settings.plugins.update.failed.title", {
+                          next: failedNext,
+                        })}
+                      </UI.Text>
+                      <UI.Text variant="hintInk">
+                        {row.versionName === ""
+                          ? translate(
+                            "settings.plugins.update.failed.bodyUnknown",
+                            { next: failedNext },
+                          )
+                          : translate("settings.plugins.update.failed.body", {
+                            version: row.versionName,
+                            next: failedNext,
+                          })}
+                      </UI.Text>
+                    </UI.Stack>
+                  </UI.AlertBanner>
                 )
                 : null}
-              {incompatible === null || row === undefined
-                ? null
-                : (
-                  <UI.InlineNotice tone="warning" role="alert">
-                    <UI.Text>
+              {incompatible === null ? null : (
+                <UI.AlertBanner
+                  tone="warning"
+                  role="alert"
+                  action={mayChange
+                    ? (
+                      <UI.Inline gap="compact">
+                        {copyVersion === undefined ||
+                            row.stateCopy?.versionId !==
+                              incompatible.versionId
+                          ? null
+                          : (
+                            <UI.Button
+                              variant="primary"
+                              disabled={changes.pending}
+                              onClick={() => {
+                                setFailure(null);
+                                setDialog({
+                                  kind: "restore",
+                                  version: copyVersion,
+                                });
+                              }}
+                            >
+                              {translate(
+                                "settings.plugins.update.cannotRead.restore",
+                              )}
+                            </UI.Button>
+                          )}
+                        <UI.Button
+                          variant="outline"
+                          disabled={changes.pending}
+                          onClick={dismissFailure}
+                        >
+                          {translate("settings.plugins.update.dismiss")}
+                        </UI.Button>
+                      </UI.Inline>
+                    )
+                    : undefined}
+                >
+                  <UI.Stack gap="tight">
+                    <UI.Text variant="strong">
                       {translate("settings.plugins.update.cannotRead.title", {
                         next: incompatible.versionName,
                       })}
@@ -430,68 +552,35 @@ export function PluginPage({ installId }: { readonly installId: string }) {
                           "settings.plugins.update.cannotRead.bodyUnknown",
                           { name },
                         )
-                        : translate("settings.plugins.update.cannotRead.body", {
-                          name,
-                          current: row.versionName,
-                        })}
+                        : translate(
+                          "settings.plugins.update.cannotRead.body",
+                          { name, current: row.versionName },
+                        )}
                     </UI.Text>
-                    {mayChange
-                      ? (
-                        <UI.Inline gap="compact">
-                          {copyVersion === undefined ||
-                              row.stateCopy?.versionId !==
-                                incompatible.versionId
-                            ? null
-                            : (
-                              <UI.Button
-                                variant="primary"
-                                disabled={changes.pending}
-                                onClick={() => {
-                                  setFailure(null);
-                                  setDialog({
-                                    kind: "restore",
-                                    version: copyVersion,
-                                  });
-                                }}
-                              >
-                                {translate(
-                                  "settings.plugins.update.cannotRead.restore",
-                                )}
-                              </UI.Button>
-                            )}
-                          <UI.Button
-                            variant="secondary"
-                            disabled={changes.pending}
-                            onClick={dismissFailure}
-                          >
-                            {translate("settings.plugins.update.dismiss")}
-                          </UI.Button>
-                        </UI.Inline>
-                      )
-                      : null}
-                  </UI.InlineNotice>
-                )}
+                  </UI.Stack>
+                </UI.AlertBanner>
+              )}
               {typeof notice === "object" && notice !== null
                 ? (
-                  <UI.InlineNotice tone="success" role="status">
+                  <UI.AlertBanner tone="success">
                     {translate("settings.plugins.restore.done", {
                       name,
                       version: notice.restored,
                       date: notice.when,
                     })}
-                  </UI.InlineNotice>
+                  </UI.AlertBanner>
                 )
                 : null}
               {notice === "on"
                 ? (
-                  <UI.InlineNotice tone="success" role="status">
+                  <UI.AlertBanner tone="success">
                     {translate("settings.plugins.turnOn.done", { name })}
-                  </UI.InlineNotice>
+                  </UI.AlertBanner>
                 )
                 : null}
               {failure !== null && dialog === null
                 ? (
-                  <UI.InlineNotice tone="error" role="alert">
+                  <UI.AlertBanner tone="error">
                     {failure === "conflict"
                       ? translate("settings.plugins.conflict")
                       : failure === "offline"
@@ -499,66 +588,21 @@ export function PluginPage({ installId }: { readonly installId: string }) {
                       : translate("settings.plugins.changeFailed", {
                         what: translate("settings.plugins.action.turnOn"),
                       })}
-                  </UI.InlineNotice>
+                  </UI.AlertBanner>
                 )
                 : null}
 
-              {mayChange
-                ? (
-                  <UI.Inline gap="compact">
-                    {row.state === "on"
-                      ? (
-                        <UI.Button
-                          variant="secondary"
-                          onClick={() => {
-                            setFailure(null);
-                            setDialog({ kind: "off" });
-                          }}
-                        >
-                          {translate("settings.plugins.turnOff.action")}
-                        </UI.Button>
-                      )
-                      : row.state === "notWorking"
-                      ? null
-                      : (
-                        <UI.Button
-                          variant="primary"
-                          disabled={changes.pending}
-                          onClick={turnOn}
-                        >
-                          {translate("settings.plugins.action.turnOn")}
-                        </UI.Button>
-                      )}
-                    {mayAskForChanges
-                      ? (
-                        <UI.Button
-                          variant="secondary"
-                          onClick={() =>
-                            void navigate({
-                              to:
-                                "/settings/organization/plugins/$installId/change",
-                              params: { installId },
-                            })}
-                        >
-                          {translate("settings.plugins.create.askForChanges")}
-                        </UI.Button>
-                      )
-                      : null}
-                  </UI.Inline>
-                )
-                : null}
-
-              <UI.Stack gap="standard" data-testid="plugin-can-do">
-                <UI.Inline gap="compact">
-                  <UI.Heading level="section">
-                    {translate("settings.plugins.page.whatItCanDo")}
-                  </UI.Heading>
-                  <UI.HelpTip
-                    label={translate("settings.plugins.page.whatItCanDo")}
-                  >
-                    {translate("settings.plugins.page.whatItCanDoHelp")}
-                  </UI.HelpTip>
-                </UI.Inline>
+              <UI.Panel data-testid="plugin-can-do">
+                <UI.PanelHead
+                  action={
+                    <UI.HelpTip
+                      label={translate("settings.plugins.page.whatItCanDo")}
+                    >
+                      {translate("settings.plugins.page.whatItCanDoHelp")}
+                    </UI.HelpTip>
+                  }
+                  title={translate("settings.plugins.page.whatItCanDo")}
+                />
                 {row.versionName === ""
                   ? (
                     // The installed version is not in the loaded list: its
@@ -586,7 +630,7 @@ export function PluginPage({ installId }: { readonly installId: string }) {
                       </UI.Text>
                     </>
                   )}
-              </UI.Stack>
+              </UI.Panel>
 
               <PagesItAdds
                 installId={installId}
@@ -602,67 +646,79 @@ export function PluginPage({ installId }: { readonly installId: string }) {
               {current === undefined
                 ? null
                 : (
-                  <UI.Stack gap="tight" data-testid="plugin-about">
-                    <UI.Heading level="section">
-                      {translate("settings.plugins.page.about")}
-                    </UI.Heading>
-                    <UI.Stack gap="none">
-                      <UI.Text variant="caption">
-                        {translate("settings.plugins.about.version")}
-                      </UI.Text>
-                      <UI.Text>{current.versionName}</UI.Text>
-                    </UI.Stack>
-                    {current.publishedAt === null ? null : (
-                      <UI.Stack gap="none">
-                        <UI.Text variant="caption">
-                          {translate("settings.plugins.about.published")}
-                        </UI.Text>
-                        <UI.Text>{date(current.publishedAt)}</UI.Text>
-                      </UI.Stack>
-                    )}
-                    <UI.Stack gap="none">
-                      <UI.Inline gap="compact">
-                        <UI.Text variant="caption">
-                          {translate("settings.plugins.about.fingerprint")}
-                        </UI.Text>
-                        <UI.HelpTip
-                          label={translate(
-                            "settings.plugins.about.fingerprint",
-                          )}
+                  <UI.Panel data-testid="plugin-about">
+                    <UI.PanelHead
+                      title={translate("settings.plugins.page.about")}
+                    />
+                    <UI.DescriptionList>
+                      <UI.DetailRow
+                        labelWidth="wide"
+                        stackOnPhone
+                        label={translate("settings.plugins.about.version")}
+                      >
+                        {current.versionName}
+                      </UI.DetailRow>
+                      {current.publishedAt === null ? null : (
+                        <UI.DetailRow
+                          labelWidth="wide"
+                          stackOnPhone
+                          label={translate("settings.plugins.about.published")}
                         >
-                          {translate("settings.plugins.about.fingerprintHelp")}
-                        </UI.HelpTip>
-                      </UI.Inline>
-                      <UI.Inline gap="compact">
-                        <UI.DataText fit>
-                          {shortFingerprint(current.bundleDigest)}
-                        </UI.DataText>
-                        <CopyValueButton
-                          label={translate("settings.plugins.about.copy")}
-                          value={current.bundleDigest}
-                        />
-                      </UI.Inline>
-                    </UI.Stack>
+                          {date(current.publishedAt)}
+                        </UI.DetailRow>
+                      )}
+                      <UI.DetailRow
+                        labelWidth="wide"
+                        stackOnPhone
+                        label={
+                          <UI.Inline gap="compact">
+                            {translate("settings.plugins.about.fingerprint")}
+                            <UI.HelpTip
+                              label={translate(
+                                "settings.plugins.about.fingerprint",
+                              )}
+                            >
+                              {translate(
+                                "settings.plugins.about.fingerprintHelp",
+                              )}
+                            </UI.HelpTip>
+                          </UI.Inline>
+                        }
+                      >
+                        <UI.Inline gap="compact">
+                          <UI.DataText fit>
+                            {shortFingerprint(current.bundleDigest)}
+                          </UI.DataText>
+                          <CopyValueButton
+                            label={translate("settings.plugins.about.copy")}
+                            value={current.bundleDigest}
+                          />
+                        </UI.Inline>
+                      </UI.DetailRow>
+                    </UI.DescriptionList>
                     <UI.Text variant="hint">
                       {translate("settings.plugins.about.checked")}
                     </UI.Text>
-                    <UI.Link
-                      href="#where-it-came-from"
-                      variant="sentence"
-                      onClick={(event) => {
-                        event.preventDefault();
-                        setOrigin(current);
-                      }}
-                    >
-                      {translate("settings.plugins.about.link")}
-                    </UI.Link>
-                  </UI.Stack>
+                    <UI.Text variant="hint">
+                      <UI.Link
+                        href="#where-it-came-from"
+                        variant="sentence"
+                        onClick={(event) => {
+                          event.preventDefault();
+                          setOrigin(current);
+                        }}
+                      >
+                        {translate("settings.plugins.about.link")}
+                      </UI.Link>
+                    </UI.Text>
+                  </UI.Panel>
                 )}
 
-              <UI.Stack gap="standard" data-testid="plugin-versions">
-                <UI.Heading level="section">
-                  {translate("settings.plugins.versions.heading")}
-                </UI.Heading>
+              <UI.Panel data-testid="plugin-versions" padding="flush">
+                <UI.PanelHead
+                  divided
+                  title={translate("settings.plugins.versions.heading")}
+                />
                 {(() => {
                   // A version that cannot read the data the install holds now: said on its
                   // row, with the one thing to do, and no button drawn. The version Bakery
@@ -710,7 +766,7 @@ export function PluginPage({ installId }: { readonly installId: string }) {
                       row.cannotReadVersionIds.includes(version.id);
                     return (
                       <UI.Button
-                        variant="secondary"
+                        variant={newer && !restoring ? "primary" : "secondary"}
                         aria-label={restoring
                           ? translate(
                             "settings.plugins.versions.restoreNamed",
@@ -806,7 +862,6 @@ export function PluginPage({ installId }: { readonly installId: string }) {
                         captionHidden
                         headingsHidden
                         variant="ruled"
-                        inset="edge"
                         rowSize="double"
                         rows={published}
                         state="ready"
@@ -844,25 +899,31 @@ export function PluginPage({ installId }: { readonly installId: string }) {
                       />
                     );
                 })()}
-              </UI.Stack>
+              </UI.Panel>
               {mayChange
                 ? (
-                  <UI.Stack gap="standard" data-testid="plugin-more">
-                    <UI.Heading level="section">
-                      {translate("settings.plugins.page.more")}
-                    </UI.Heading>
+                  <UI.Panel data-testid="plugin-more">
+                    <UI.PanelHead
+                      title={translate("settings.plugins.page.removeHeading")}
+                    />
+                    <UI.Text variant="hint">
+                      {translate("settings.plugins.remove.help", {
+                        name: row.name,
+                        who,
+                      })}
+                    </UI.Text>
                     <UI.Inline gap="compact">
                       <UI.Button
-                        variant="secondary"
+                        variant="destructive"
                         onClick={() => {
                           setFailure(null);
                           setDialog({ kind: "remove" });
                         }}
                       >
-                        {translate("settings.plugins.remove.action")}
+                        {translate("settings.plugins.remove.panelAction")}
                       </UI.Button>
                     </UI.Inline>
-                  </UI.Stack>
+                  </UI.Panel>
                 )
                 : null}
             </>
