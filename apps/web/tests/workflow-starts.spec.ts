@@ -619,3 +619,106 @@ test.describe("workflow editor: a published workflow", () => {
     await still(page, "starts-workflow-page");
   });
 });
+
+const THREE_STARTS = [1, 2, 3].map((number) => ({
+  ...SCHEDULE,
+  id: `nightly-${number}`,
+  inputs: { repositoryId: API.id },
+}));
+const SIZES = [
+  { width: 1440, height: 900 },
+  { width: 1280, height: 720 },
+  { width: 1024, height: 768 },
+  { width: 390, height: 844 },
+];
+const PANEL =
+  "[data-ui-component='sidePanel'], [data-ui-component='sheet'][open]";
+
+async function openPanel(page: Page, size: { width: number; height: number }) {
+  await page.setViewportSize(size);
+  await editor(page, { starts: THREE_STARTS });
+  await openStart(page);
+  const bar = page.getByTestId("editor-step-bar");
+  if (await bar.isVisible()) await bar.click();
+  const panel = page.locator(PANEL);
+  await expect(panel).toBeVisible();
+  return panel;
+}
+
+test.describe("workflow editor: the start panel is reachable", () => {
+  for (const size of SIZES) {
+    test(`the panel scrolls to its last control, keeps its header clear of the top bar and covers nothing at ${size.width}x${size.height}`, async ({ page }) => {
+      const panel = await openPanel(page, size);
+      const last = panel.getByRole("button", {
+        name: "Remove automatic start 3",
+      });
+      const box = await panel.boundingBox();
+      await page.mouse.move(box!.x + box!.width / 2, box!.y + 120);
+      for (let step = 0; step < 14; step += 1) {
+        if (await last.isVisible() && await last.evaluate(inView)) break;
+        await page.mouse.wheel(0, 400);
+        await page.waitForTimeout(100);
+      }
+      await expect(last).toBeInViewport({ ratio: 1 });
+      expect(await last.evaluate(topmost)).toBe(true);
+      if (size.width < 1280) return;
+      await page.evaluate(() =>
+        globalThis.scrollTo(0, document.documentElement.scrollHeight)
+      );
+      const heading = panel.locator("[data-panel-title]");
+      await expect(heading).toBeInViewport({ ratio: 1 });
+      expect(await heading.evaluate(topmost)).toBe(true);
+      const hide = panel.getByRole("button", { name: "Hide panel" });
+      await expect(hide).toBeInViewport({ ratio: 1 });
+      expect(await hide.evaluate(topmost)).toBe(true);
+    });
+  }
+
+  test("the wheel moves the panel first and the page after it", async ({ page }) => {
+    const panel = await openPanel(page, { width: 1280, height: 720 });
+    const body = panel.locator(".ui-side-panel__body");
+    const box = await panel.boundingBox();
+    await page.mouse.move(box!.x + box!.width / 2, box!.y + 120);
+    await page.mouse.wheel(0, 200);
+    await expect.poll(() => body.evaluate((element) => element.scrollTop))
+      .toBeGreaterThan(0);
+    expect(await page.evaluate(() => globalThis.scrollY)).toBe(0);
+    for (let step = 0; step < 14; step += 1) {
+      await page.mouse.wheel(0, 400);
+      await page.waitForTimeout(100);
+    }
+    await expect.poll(() => page.evaluate(() => globalThis.scrollY))
+      .toBeGreaterThan(0);
+  });
+
+  test.describe("on a touch screen", () => {
+    test.use({ hasTouch: true });
+
+    test("Remove is a full-size touch target", async ({ page }) => {
+      const panel = await openPanel(page, { width: 390, height: 844 });
+      expect(
+        await page.evaluate(() => matchMedia("(pointer: coarse)").matches),
+      ).toBe(true);
+      const remove = panel.getByRole("button", {
+        name: "Remove automatic start 1",
+      });
+      await remove.scrollIntoViewIfNeeded();
+      const box = await remove.boundingBox();
+      expect(box!.height).toBeGreaterThanOrEqual(44);
+    });
+  });
+});
+
+function inView(element: Element): boolean {
+  const box = element.getBoundingClientRect();
+  return box.top >= 0 && box.bottom <= innerHeight;
+}
+
+function topmost(element: Element): boolean {
+  const box = element.getBoundingClientRect();
+  const hit = document.elementFromPoint(
+    box.left + box.width / 2,
+    box.top + box.height / 2,
+  );
+  return hit !== null && element.contains(hit);
+}

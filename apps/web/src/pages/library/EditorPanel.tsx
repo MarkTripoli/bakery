@@ -59,7 +59,7 @@ export function EditorPanel(
   }
 
   const body = (
-    <UI.Stack gap="standard">
+    <UI.Stack data-ui-region="editor-panel-body" gap="standard">
       {lead}
       {children}
       {footer}
