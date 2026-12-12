@@ -1,5 +1,5 @@
 import { test } from "node:test";
-import { assert, assertEquals } from "../helpers/assert.ts";
+import { assertEquals } from "../helpers/assert.ts";
 import { createAuthProvider } from "../../apps/server/src/modules/auth/index.ts";
 import {
   createPostgresAuthPersistence,
@@ -483,7 +483,7 @@ test("public supervisor run recovers durable interrupt and lost result ACK", () 
   });
 });
 
-test("real stack restarts recover one continuation and reject terminal claims", async () => {
+test("real stack restarts quarantine the lost attempt and reject terminal claims", async () => {
   const realStack = createIssue42RealStack({
     jobCompletionTimeout: "10s",
   });
@@ -550,7 +550,7 @@ test("real stack restarts recover one continuation and reject terminal claims", 
     phase("stack-restart", "restart-engine");
 
     const resumedStores = await newStores(stateDir);
-    const resumedAttempts = new Map<string, number>();
+    const resumedExecutions = { count: 0 };
     const resumedSupervisor = new WorkerSupervisor({
       config: {
         ...supervisorConfig(stateDir),
@@ -559,46 +559,25 @@ test("real stack restarts recover one continuation and reject terminal claims", 
       client: new WorkerApiClient({ baseUrl: stack.serverUrl }),
       registrationStore: resumedStores.registrationStore,
       spool: resumedStores.spool,
-      executor: {
-        supportedActions: ["harness.implement"],
-        execute: async (assignment) => {
-          resumedAttempts.set(
-            assignment.attemptId,
-            (resumedAttempts.get(assignment.attemptId) ?? 0) + 1,
-          );
-          const { sessionId } = await stack.readClaimedStep(
-            seed,
-            assignment.attemptId,
-          );
-          assert(sessionId);
-          return {
-            status: "completed" as const,
-            result: {
-              headSha: "issue42-head",
-              baseSha: "issue42-base",
-              sessionId,
-              artifacts: [],
-            },
-          };
-        },
-      },
+      executor: completedExecutor(crypto.randomUUID(), resumedExecutions),
       sleep: fastSleep,
     });
     const resumedRun = resumedSupervisor.run();
     await waitForCondition(
-      async () =>
-        (await stack.readWorkflowState(seed)).runStatus ===
-          "completed",
-      "REAL_STACK_WORKFLOW_NOT_COMPLETED",
+      async () => (await stack.readWorkflowState(seed)).runStatus === "failed",
+      "REAL_STACK_WORKFLOW_NOT_FAILED",
       60_000,
     );
-    phase("stack-restart", "resumed-completion");
+    phase("stack-restart", "resumed-failure");
     assertEquals(
-      resumedAttempts.has(firstAttemptId),
-      false,
-      "unproven termination must quarantine the original attempt",
+      resumedExecutions.count,
+      0,
+      "unproven termination must quarantine the original attempt, not redeliver it",
     );
-    assertEquals(resumedAttempts.size, 2);
+    const resumedState = await stack.readWorkflowState(seed);
+    assertEquals(resumedState.steps[0].status, "failed");
+    assertEquals(resumedState.steps[0].jobStatus, "failed");
+    assertEquals(resumedState.steps[0].attemptCount, 1);
     resumedSupervisor.requestStop("TERMINAL_WORKFLOW");
     await resumedRun;
 
@@ -641,7 +620,7 @@ test("real stack restarts recover one continuation and reject terminal claims", 
     terminalSupervisor.requestStop("TERMINAL_UNCLAIMABLE");
     await terminalRun;
     assertEquals(terminalExecutions.count, 0);
-    assertEquals((await stack.readWorkflowState(seed)).runStatus, "completed");
+    assertEquals((await stack.readWorkflowState(seed)).runStatus, "failed");
   } finally {
     phase("stack-restart", "cleanup");
     await Deno.remove(stateDir, { recursive: true }).catch(() => undefined);
