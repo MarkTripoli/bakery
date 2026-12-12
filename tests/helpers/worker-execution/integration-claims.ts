@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../assert.ts";
 import {
   problemCode,
   readExecutionState,
@@ -71,7 +72,7 @@ async function assertRejectedClaimPrefixUnchanged(
   assertEquals(attempts.rows, []);
 }
 
-Deno.test("claim scanning leases a successor beyond the invalid-disposition budget", () =>
+test("claim scanning leases a successor beyond the invalid-disposition budget", () =>
   withWorkerFixture(async (fixture) => {
     const worker = await registeredWorker(fixture, {
       name: "issue46-claim-progress",
@@ -115,7 +116,7 @@ Deno.test("claim scanning leases a successor beyond the invalid-disposition budg
     }
   }));
 
-Deno.test("claim scanning terminates at an all-rejected exact batch boundary", () =>
+test("claim scanning terminates at an all-rejected exact batch boundary", () =>
   withWorkerFixture(async (fixture) => {
     const worker = await registeredWorker(fixture, {
       name: "issue46-claim-progress-empty",
@@ -140,7 +141,7 @@ Deno.test("claim scanning terminates at an all-rejected exact batch boundary", (
     await assertRejectedClaimPrefixUnchanged(fixture, prefix);
   }));
 
-Deno.test("concurrent claimers past a rejected prefix lease a successor only once", () =>
+test("concurrent claimers past a rejected prefix lease a successor only once", () =>
   withWorkerFixture(async (fixture) => {
     const workers = await Promise.all([
       registeredWorker(fixture, { name: "issue46-claim-progress-race-a" }),
@@ -211,7 +212,7 @@ Deno.test("concurrent claimers past a rejected prefix lease a successor only onc
     }
   }));
 
-Deno.test("a job for one agent is claimed only by a host that runs that agent", () =>
+test("a job for one agent is claimed only by a host that runs that agent", () =>
   withWorkerFixture(async (fixture) => {
     const worker = await registeredWorker(fixture, {
       name: "issue1136-harness-claim",
@@ -272,7 +273,7 @@ Deno.test("a job for one agent is claimed only by a host that runs that agent", 
     assertEquals(sameAgent.body.agentConfig, { harness: "codex" });
   }));
 
-Deno.test("a job that requires a harness goes only to a host that advertises it", () =>
+test("a job that requires a harness goes only to a host that advertises it", () =>
   withWorkerFixture(async (fixture) => {
     const worker = await registeredWorker(fixture, {
       name: "issue1136-unenrolled-harness",
@@ -333,7 +334,7 @@ Deno.test("a job that requires a harness goes only to a host that advertises it"
     );
   }));
 
-Deno.test("a host cannot claim with a harness capability that is not a known agent", () =>
+test("a host cannot claim with a harness capability that is not a known agent", () =>
   withWorkerFixture(async (fixture) => {
     const worker = await registeredWorker(fixture, {
       name: "issue1136-unknown-harness",
@@ -354,7 +355,7 @@ Deno.test("a host cannot claim with a harness capability that is not a known age
     assertEquals(response.status, 403);
   }));
 
-Deno.test("heartbeat takeovers are ordered and exact retries replay the saved bytes", () =>
+test("heartbeat takeovers are ordered and exact retries replay the saved bytes", () =>
   withWorkerFixture(async (fixture) => {
     const worker = await registeredWorker(fixture, {
       name: "issue39-heartbeat-takeover",
@@ -460,7 +461,7 @@ Deno.test("heartbeat takeovers are ordered and exact retries replay the saved by
     );
   }));
 
-Deno.test("lost claim replay rebinds the live attempt before the replacement heartbeat reconciles", () =>
+test("lost claim replay rebinds the live attempt before the replacement heartbeat reconciles", () =>
   withWorkerFixture(async (fixture) => {
     const worker = await registeredWorker(fixture, {
       name: "issue39-lost-claim",
@@ -577,7 +578,7 @@ Deno.test("lost claim replay rebinds the live attempt before the replacement hea
       workerSessionGeneration: heartbeatBody.workerSessionGeneration,
     });
   }));
-Deno.test("gapped event batches roll back lifecycle and journal mutation before recovery", () =>
+test("gapped event batches roll back lifecycle and journal mutation before recovery", () =>
   withWorkerFixture(async (fixture) => {
     const worker = await registeredWorker(fixture, {
       name: "issue39-integration-atomic-event-batch",
@@ -721,7 +722,7 @@ Deno.test("gapped event batches roll back lifecycle and journal mutation before 
     assertEquals(recovered.job.status, "running");
   }));
 
-Deno.test("lease renewal idempotency replays the exact response without extending twice", () =>
+test("lease renewal idempotency replays the exact response without extending twice", () =>
   withWorkerFixture(async (fixture) => {
     const worker = await registeredWorker(fixture, {
       name: "issue39-renewal-replay",
@@ -820,7 +821,7 @@ Deno.test("lease renewal idempotency replays the exact response without extendin
     );
   }));
 
-Deno.test("heartbeat authority is sampled after the worker-host lock wait", () =>
+test("heartbeat authority is sampled after the worker-host lock wait", () =>
   withWorkerFixture(async (fixture) => {
     const worker = await registeredWorker(fixture, {
       name: "issue39-heartbeat-clock-authority",

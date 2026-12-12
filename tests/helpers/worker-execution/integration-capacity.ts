@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../assert.ts";
 import {
   problemCode,
   readExecutionState,
@@ -14,7 +15,7 @@ import { withWorkerFixture } from "./scenarios.ts";
 import { seedEligibleNonmodelJob } from "./nonmodel-job.ts";
 import { assertClaimReplay } from "./replay-assert.ts";
 
-Deno.test("lease authority uses real time after a worker-host lock wait", () =>
+test("lease authority uses real time after a worker-host lock wait", () =>
   withWorkerFixture(async (fixture) => {
     const worker = await registeredWorker(fixture, {
       name: "issue39-clock-authority",
@@ -208,7 +209,7 @@ Deno.test("lease authority uses real time after a worker-host lock wait", () =>
     assertEquals(afterRebind.rows[0], beforeRebind.rows[0]);
   }));
 
-Deno.test("concurrent workers produce one assignment and stable claim replay semantics", () =>
+test("concurrent workers produce one assignment and stable claim replay semantics", () =>
   withWorkerFixture(async (fixture) => {
     const first = await registeredWorker(fixture, { name: "issue39-claim-a" });
     const second = await registeredWorker(fixture, { name: "issue39-claim-b" });
@@ -309,7 +310,7 @@ Deno.test("concurrent workers produce one assignment and stable claim replay sem
     assertEquals(attempts.rows[0].count, 1);
   }));
 
-Deno.test("server-counted live attempts enforce capacity despite a free client load claim", () =>
+test("server-counted live attempts enforce capacity despite a free client load claim", () =>
   withWorkerFixture(async (fixture) => {
     const worker = await registeredWorker(fixture, {
       name: "issue39-capacity",
@@ -414,7 +415,7 @@ Deno.test("server-counted live attempts enforce capacity despite a free client l
     assertEquals(state.attempts[0].status, "canceled");
   }));
 
-Deno.test("expired leases are reclaimed and expired claim replays do not pin work", () =>
+test("expired leases are reclaimed and expired claim replays do not pin work", () =>
   withWorkerFixture(async (fixture) => {
     const worker = await registeredWorker(fixture, {
       name: "issue39-reclaim",

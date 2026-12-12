@@ -1,4 +1,5 @@
-import { assert, assertEquals, assertThrows } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals, assertThrows } from "../assert.ts";
 import { StandardError } from "../../../packages/contracts/src/http.ts";
 import {
   fitFindingsToBudget,
@@ -607,7 +608,7 @@ const orderCases: Defect[] = [
 ];
 
 export function registerReportCases(): void {
-  Deno.test("an honest report passes: clean, advisory only, mixed and at the count limit", () => {
+  test("an honest report passes: clean, advisory only, mixed and at the count limit", () => {
     const honest: Array<[string, unknown]> = [
       ["no findings", reviewOutput([])],
       [
@@ -664,7 +665,7 @@ export function registerReportCases(): void {
     }
   });
 
-  Deno.test("an honest report is read back field for field and is not changed", () => {
+  test("an honest report is read back field for field and is not changed", () => {
     const payload = reviewOutput(honestFindings);
     const before = structuredClone(payload);
     const report = parseReviewReport(payload);
@@ -679,31 +680,31 @@ export function registerReportCases(): void {
     );
   });
 
-  Deno.test("the strict parse refuses every wrong shape with sub-reason shape", () => {
+  test("the strict parse refuses every wrong shape with sub-reason shape", () => {
     for (const defect of shapeDefects) {
       assertEquals(check(defect.payload()), defect.expected, defect.name);
     }
   });
 
-  Deno.test("verification refuses a report that contradicts the job's pins", () => {
+  test("verification refuses a report that contradicts the job's pins", () => {
     for (const defect of pinDefects) {
       assertEquals(check(defect.payload()), defect.expected, defect.name);
     }
   });
 
-  Deno.test("verification refuses every defective finding and every false count", () => {
+  test("verification refuses every defective finding and every false count", () => {
     for (const defect of findingDefects) {
       assertEquals(check(defect.payload()), defect.expected, defect.name);
     }
   });
 
-  Deno.test("a report with several defects is refused for the first rule in the order", () => {
+  test("a report with several defects is refused for the first rule in the order", () => {
     for (const defect of orderCases) {
       assertEquals(check(defect.payload()), defect.expected, defect.name);
     }
   });
 
-  Deno.test("values the strict parse cannot hold are still refused when verified directly", () => {
+  test("values the strict parse cannot hold are still refused when verified directly", () => {
     const typed = (patch: Record<string, unknown>) => ({
       ...reviewOutput([finding()]),
       findings: [{ ...finding(), ...patch }],
@@ -739,7 +740,7 @@ export function registerReportCases(): void {
     }
   });
 
-  Deno.test("the blank-text set is what trim strips and covers the named whitespace", () => {
+  test("the blank-text set is what trim strips and covers the named whitespace", () => {
     // The sweep below is only as good as this set: it must hold every named
     // blank, the common ones among them, and nothing that is real text.
     for (const [name, text] of NAMED_BLANKS) {
@@ -754,7 +755,7 @@ export function registerReportCases(): void {
     assert(!TRIMMED_AWAY.includes("a") && !TRIMMED_AWAY.includes("\u0000"));
   });
 
-  Deno.test("a path or detail made only of characters trim strips is refused, alone or in a run", () => {
+  test("a path or detail made only of characters trim strips is refused, alone or in a run", () => {
     for (const character of TRIMMED_AWAY) {
       const code = character.charCodeAt(0).toString(16).padStart(4, "0");
       for (
@@ -784,7 +785,7 @@ export function registerReportCases(): void {
     );
   });
 
-  Deno.test("one real character among blanks makes a path or detail acceptable", () => {
+  test("one real character among blanks makes a path or detail acceptable", () => {
     for (const character of TRIMMED_AWAY) {
       const text = `${character}x${character}`;
       assertEquals(
@@ -795,7 +796,7 @@ export function registerReportCases(): void {
     }
   });
 
-  Deno.test("a NUL anywhere in a path or detail is refused, whatever surrounds it", () => {
+  test("a NUL anywhere in a path or detail is refused, whatever surrounds it", () => {
     for (const filler of ["", "x", " ", "\u00a0", "\u{1F950}"]) {
       for (
         const text of [
@@ -818,7 +819,7 @@ export function registerReportCases(): void {
     }
   });
 
-  Deno.test("a lone surrogate anywhere in a path or detail is refused, a paired one is not", () => {
+  test("a lone surrogate anywhere in a path or detail is refused, a paired one is not", () => {
     // Postgres jsonb rejects a lone surrogate, so the report must be refused
     // here instead of failing the result insert.
     const lone = ["\ud800", "\udbff", "\udc00", "\udfff"];
@@ -868,7 +869,7 @@ export function registerReportCases(): void {
     }
   });
 
-  Deno.test("a lone surrogate in the second finding of two is refused, and the path rule runs first", () => {
+  test("a lone surrogate in the second finding of two is refused, and the path rule runs first", () => {
     assertEquals(
       check(reviewOutput([
         finding({ fingerprint: fingerprintOf(1) }),
@@ -884,7 +885,7 @@ export function registerReportCases(): void {
     );
   });
 
-  Deno.test("a path or detail at the length bound is still refused for a lone surrogate at the end", () => {
+  test("a path or detail at the length bound is still refused for a lone surrogate at the end", () => {
     assertEquals(
       check(reviewOutput([
         finding({
@@ -903,7 +904,7 @@ export function registerReportCases(): void {
     );
   });
 
-  Deno.test("the line bound is exact: the int4 maximum passes and one more refuses", () => {
+  test("the line bound is exact: the int4 maximum passes and one more refuses", () => {
     for (const line of [1, 2, 65_535, INT4_MAX - 1, INT4_MAX]) {
       assertEquals(check(reviewOutput([finding({ line })])), null, `${line}`);
     }
@@ -916,7 +917,7 @@ export function registerReportCases(): void {
     }
   });
 
-  Deno.test("the byte budget is exact: the size itself passes and one byte less refuses", () => {
+  test("the byte budget is exact: the size itself passes and one byte less refuses", () => {
     const payload = reviewOutput(honestFindings);
     const size = serializedBytes(payload);
     assertEquals(
@@ -933,7 +934,7 @@ export function registerReportCases(): void {
     );
   });
 
-  Deno.test("the byte budget counts UTF-8 bytes, not characters", () => {
+  test("the byte budget counts UTF-8 bytes, not characters", () => {
     // 25 findings with every text field at its character bound are within the
     // count and character bounds and over the byte budget, in one-byte
     // characters and still more so in two-byte ones.
@@ -945,7 +946,7 @@ export function registerReportCases(): void {
     assertEquals(check(heavy), invalid("over_budget"));
   });
 
-  Deno.test("a report trimmed by the worker's budget rule is accepted", () => {
+  test("a report trimmed by the worker's budget rule is accepted", () => {
     for (const unit of ["x", "é"]) {
       const worst = verifiableWorstCase(unit);
       const sized = (findings: readonly FindingFixture[]) =>
@@ -968,7 +969,7 @@ export function registerReportCases(): void {
     }
   });
 
-  Deno.test("a report whose blockers cannot fit even when shortened is refused, never trimmed on the server", () => {
+  test("a report whose blockers cannot fit even when shortened is refused, never trimmed on the server", () => {
     // Three-byte characters in every path: the worker rule cannot fit 25
     // blockers, so it reports null and the worker faults. A server that still
     // received such a report refuses it rather than dropping a blocker.
@@ -976,7 +977,7 @@ export function registerReportCases(): void {
     assertEquals(check(worst), invalid("over_budget"));
   });
 
-  Deno.test("a limit that is not a non-negative integer is a programming error, not a pass", () => {
+  test("a limit that is not a non-negative integer is a programming error, not a pass", () => {
     const payload = reviewOutput([]);
     const bad: ReviewReportLimits[] = [
       { maxFindings: Number.NaN, resultByteBudget: 100 },
@@ -996,7 +997,7 @@ export function registerReportCases(): void {
     }
   });
 
-  Deno.test("a lower findings limit than the default is honoured", () => {
+  test("a lower findings limit than the default is honoured", () => {
     const payload = reviewOutput(manyFindings(3));
     assertEquals(check(payload, { ...LIMITS, maxFindings: 3 }), null);
     assertEquals(
@@ -1013,7 +1014,7 @@ export function registerReportCases(): void {
     );
   });
 
-  Deno.test("every sub-reason is reachable and every refusal uses a listed one", () => {
+  test("every sub-reason is reachable and every refusal uses a listed one", () => {
     const seen = new Set<string>();
     for (
       const defect of [
@@ -1036,7 +1037,7 @@ export function registerReportCases(): void {
     );
   });
 
-  Deno.test("the report schema describes every field and rejects unknown ones", () => {
+  test("the report schema describes every field and rejects unknown ones", () => {
     const shape = ReviewReportSchema.shape;
     for (const [name, schema] of Object.entries(shape)) {
       assert(

@@ -1,6 +1,7 @@
+import { test } from "node:test";
 import { issueNumberFromRef } from "../../../apps/server/src/modules/integrations/ticket-reads.ts";
 import { ticketRef } from "../../../apps/server/src/modules/work/ticket-source-reader.ts";
-import { assert, assertEquals, assertFalse } from "@std/assert";
+import { assert, assertEquals, assertFalse } from "../assert.ts";
 import { z } from "zod";
 import {
   defaultTicketSourcePolicy,
@@ -74,7 +75,7 @@ function validPolicy() {
   >;
 }
 
-Deno.test("issue 82 contract: the three reason sets are pairwise disjoint and TICKET_REASON_CODES is their union", () => {
+test("issue 82 contract: the three reason sets are pairwise disjoint and TICKET_REASON_CODES is their union", () => {
   assertEquals(
     overlap(TICKET_AUTO_RESUMABLE_REASONS, TICKET_EXPLICIT_RESUME_REASONS),
     [],
@@ -114,7 +115,7 @@ Deno.test("issue 82 contract: the three reason sets are pairwise disjoint and TI
   assertFalse(isTicketReasonCode(undefined));
 });
 
-Deno.test("issue 82 contract: every reason a check can emit is in exactly one set, and no reason is orphaned", () => {
+test("issue 82 contract: every reason a check can emit is in exactly one set, and no reason is orphaned", () => {
   assertEquals(
     Object.keys(TICKET_CHECK_REASONS).sort(),
     [...TICKET_CHECK_IDS].sort(),
@@ -143,7 +144,7 @@ Deno.test("issue 82 contract: every reason a check can emit is in exactly one se
   );
 });
 
-Deno.test("issue 82 contract: dispositions split into nonterminal, terminal and pending", () => {
+test("issue 82 contract: dispositions split into nonterminal, terminal and pending", () => {
   assertEquals(
     [
       "pending",
@@ -157,7 +158,7 @@ Deno.test("issue 82 contract: dispositions split into nonterminal, terminal and 
   assertFalse(isNonterminalTicketDisposition("failed"));
 });
 
-Deno.test("issue 82 contract: the vocabulary lists hold exactly the documented members, in order", () => {
+test("issue 82 contract: the vocabulary lists hold exactly the documented members, in order", () => {
   assertEquals([...TICKET_REQUEST_INTENTS], ["plan", "start"]);
   assertEquals(
     [...TICKET_REQUEST_ORIGINS],
@@ -217,7 +218,7 @@ Deno.test("issue 82 contract: the vocabulary lists hold exactly the documented m
   assertFalse(isTicketRequestDisposition("made_up"));
 });
 
-Deno.test("issue 82 contract: the body, title, label and list caps are the documented numbers", () => {
+test("issue 82 contract: the body, title, label and list caps are the documented numbers", () => {
   assertEquals(TICKET_SNAPSHOT_BODY_MAX_LENGTH, 20_000);
   assertEquals(TICKET_PROVIDER_BODY_MAX_CODE_POINTS, 65_536);
   assertEquals(TICKET_SNAPSHOT_TITLE_MAX_LENGTH, 500);
@@ -264,7 +265,7 @@ function enumMembers(fieldType: string | undefined): string[] {
   return match[1].split("|");
 }
 
-Deno.test("issue 82 contract: the TypeScript vocabulary equals the transport enums for TicketRequest and ticket_requests", async () => {
+test("issue 82 contract: the TypeScript vocabulary equals the transport enums for TicketRequest and ticket_requests", async () => {
   const transport = await readTransport();
   for (
     const shape of [
@@ -292,7 +293,7 @@ Deno.test("issue 82 contract: the TypeScript vocabulary equals the transport enu
   assertEquals(create?.enum, [...TICKET_REQUEST_INTENTS]);
 });
 
-Deno.test("issue 82 contract: the receipt key refuses a duplicate that names no registration", async () => {
+test("issue 82 contract: the receipt key refuses a duplicate that names no registration", async () => {
   // The behavioural half of this lives in the schema lane, where two null
   // registrations are inserted and the second is refused. This half exists
   // because that test cannot run without a database: dropping the clause below
@@ -320,7 +321,7 @@ Deno.test("issue 82 contract: the receipt key refuses a duplicate that names no 
   );
 });
 
-Deno.test("issue 82 contract: the ticket_requests projection names the migration's columns", async () => {
+test("issue 82 contract: the ticket_requests projection names the migration's columns", async () => {
   const transport = await readTransport();
   const projection = transport.projections.ticket_requests;
   // `targets` (#31) is read from bakery.ticket_request_targets, the
@@ -373,7 +374,7 @@ Deno.test("issue 82 contract: the ticket_requests projection names the migration
   );
 });
 
-Deno.test("issue 61 contract: the policy and the preset pin accept exactly the built-in workflows", () => {
+test("issue 61 contract: the policy and the preset pin accept exactly the built-in workflows", () => {
   for (
     const schema of [TicketSourcePolicySchema, TicketSourcePolicyInputSchema]
   ) {
@@ -419,7 +420,7 @@ Deno.test("issue 61 contract: the policy and the preset pin accept exactly the b
   ]);
 });
 
-Deno.test("issue 442 contract: a batch can run every workflow a source can be set to", async () => {
+test("issue 442 contract: a batch can run every workflow a source can be set to", async () => {
   const catalog = JSON.parse(
     await Deno.readTextFile(
       new URL(
@@ -440,7 +441,7 @@ Deno.test("issue 442 contract: a batch can run every workflow a source can be se
   ]);
 });
 
-Deno.test("issue 82 contract: the migration's one-nonterminal predicate lists exactly the nonterminal dispositions", async () => {
+test("issue 82 contract: the migration's one-nonterminal predicate lists exactly the nonterminal dispositions", async () => {
   const sql = await Deno.readTextFile(
     new URL(
       "../../../apps/server/src/modules/work/migrations/bakery/0145_ticket_admission.sql",
@@ -457,7 +458,7 @@ Deno.test("issue 82 contract: the migration's one-nonterminal predicate lists ex
   assertEquals(listed, [...NONTERMINAL_TICKET_DISPOSITIONS]);
 });
 
-Deno.test("issue 82 contract: the default policy is valid, strict and carries the documented labels", () => {
+test("issue 82 contract: the default policy is valid, strict and carries the documented labels", () => {
   const policy = defaultTicketSourcePolicy();
   assertEquals(TicketSourcePolicySchema.safeParse(policy).success, true);
   assertEquals(policy.labels, {
@@ -495,7 +496,7 @@ Deno.test("issue 82 contract: the default policy is valid, strict and carries th
   );
 });
 
-Deno.test("issue 82 contract: stored policy requires since when automatic is enabled, the input policy does not", () => {
+test("issue 82 contract: stored policy requires since when automatic is enabled, the input policy does not", () => {
   const enabledWithoutSince = {
     ...validPolicy(),
     automatic: { enabled: true, since: null },
@@ -545,7 +546,7 @@ Deno.test("issue 82 contract: stored policy requires since when automatic is ena
   );
 });
 
-Deno.test("issue 82 contract: policy bounds on labels and delegation", () => {
+test("issue 82 contract: policy bounds on labels and delegation", () => {
   const withLabels = (labels: Record<string, unknown>) =>
     TicketSourcePolicySchema.safeParse({
       ...validPolicy(),
@@ -603,7 +604,7 @@ Deno.test("issue 82 contract: policy bounds on labels and delegation", () => {
   );
 });
 
-Deno.test("issue 82 contract: snapshot bounds count UTF-16 code units and the reader input counts code points", () => {
+test("issue 82 contract: snapshot bounds count UTF-16 code units and the reader input counts code points", () => {
   const snapshot = {
     title: "T",
     body: "x".repeat(20_000),
@@ -724,7 +725,7 @@ function report(
   };
 }
 
-Deno.test("issue 82 contract: a readiness report's verdict must follow from its checks", () => {
+test("issue 82 contract: a readiness report's verdict must follow from its checks", () => {
   const pass = check("source_live", "pass", "ok");
   const wait = check("not_held", "wait", "held");
   const reject = check("epic_excluded", "reject", "has_sub_issues");
@@ -769,7 +770,7 @@ Deno.test("issue 82 contract: a readiness report's verdict must follow from its 
   );
 });
 
-Deno.test("issue 82 contract: a check carries reason ok exactly when it passes", () => {
+test("issue 82 contract: a check carries reason ok exactly when it passes", () => {
   const single = (status: string, reason: string) =>
     TicketReadinessReportSchema.safeParse(
       report(
@@ -788,7 +789,7 @@ Deno.test("issue 82 contract: a check carries reason ok exactly when it passes",
   assertEquals(single("wait", "not_a_reason"), false);
 });
 
-Deno.test("issue 82 contract: the reader port types accept every documented answer", async () => {
+test("issue 82 contract: the reader port types accept every documented answer", async () => {
   const handle: TicketSourceHandle = {
     organizationId: crypto.randomUUID(),
     connectionId: crypto.randomUUID(),
@@ -854,7 +855,7 @@ function storedReport(overrides: Record<string, unknown> = {}) {
   };
 }
 
-Deno.test("issue 82 contract: a stored report carries its per-ticket sequence beside the document", () => {
+test("issue 82 contract: a stored report carries its per-ticket sequence beside the document", () => {
   const parsed = TicketStoredReportSchema.parse(storedReport());
   assertEquals(parsed.sequence, 2);
   assertEquals(parsed.report.version, 1);
@@ -886,7 +887,7 @@ Deno.test("issue 82 contract: a stored report carries its per-ticket sequence be
   assertFalse(TicketStoredReportSchema.safeParse(withoutOrigin).success);
 });
 
-Deno.test("issue 82 contract: authority evidence names the principal and, for automatic origins, the labelling actor", () => {
+test("issue 82 contract: authority evidence names the principal and, for automatic origins, the labelling actor", () => {
   const evidence = {
     version: 1,
     origin: "webhook",
@@ -933,21 +934,7 @@ Deno.test("issue 82 contract: authority evidence names the principal and, for au
   }
 });
 
-/**
- * The key parse, on its own, with the cases a reader-level test cannot name.
- *
- * `readIssue` refuses an unaddressable key by answering `unavailable`, which is
- * what a caller sees — but the parse has three independent guards, and a mutant
- * that drops one of them still fails closed when the *lookup* finds nothing. So
- * each guard gets a key that only it rejects:
- *
- * - `"0"` and `"-1"` are integers `Number.isSafeInteger` accepts, and `String()`
- *   round-trips them exactly; only `parsed > 0` rejects them.
- * - `"2.5"` and `""` fail the integer guard; `" 1"` and `"1.0"` fail the exact
- *   round-trip. Those are covered through the reader, and again here so the parse
- *   is pinned as a unit rather than only through a lookup that also fails closed.
- */
-Deno.test("issue 82 key parse: a non-positive ordinal is refused, not turned into a ticket", () => {
+test("issue 82 key parse: a non-positive ordinal is refused, not turned into a ticket", () => {
   for (const key of ["0", "-1", "-5", "-0"]) {
     assertEquals(
       issueNumberFromRef(ticketRef(key)),
@@ -961,7 +948,7 @@ Deno.test("issue 82 key parse: a non-positive ordinal is refused, not turned int
   assertEquals(issueNumberFromRef(ticketRef("42")), 42);
 });
 
-Deno.test("issue 82 key parse: the id the caller supplied does not change the parse", () => {
+test("issue 82 key parse: the id the caller supplied does not change the parse", () => {
   // The parse answers "which ordinal does this key name"; whether that ordinal is
   // the ticket the caller meant is `readIssue`'s check, against the id. Keeping
   // the two apart is what lets the parse stay a pure function of the key.

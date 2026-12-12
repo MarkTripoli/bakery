@@ -1,4 +1,5 @@
-import { assertEquals, assertThrows } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals, assertThrows } from "../helpers/assert.ts";
 import process from "node:process";
 import {
   reserveProcessLoopbackPort,
@@ -181,7 +182,7 @@ function completedExactlyOnce(
     schedulerBarrierCompletions >= requiredSchedulerBarrierCompletions;
 }
 
-Deno.test("consumer completion rejects a duplicate logical admission", () => {
+test("consumer completion rejects a duplicate logical admission", () => {
   assertThrows(
     () =>
       completedExactlyOnce(
@@ -198,7 +199,7 @@ Deno.test("consumer completion rejects a duplicate logical admission", () => {
   );
 });
 
-Deno.test("consumer completion waits for a causal scheduler barrier", () => {
+test("consumer completion waits for a causal scheduler barrier", () => {
   assertEquals(
     completedExactlyOnce(
       {
@@ -616,7 +617,7 @@ await database.end();
   };
 }
 
-Deno.test("real isolated Postgres and Inngest recover a crashed dispatcher", async () => {
+test("real isolated Postgres and Inngest recover a crashed dispatcher", async () => {
   const project = `bakery-issue32-recovery-${crypto.randomUUID()}`;
   const env = recoveryEnvironment();
   const compose = composeArgs(project);

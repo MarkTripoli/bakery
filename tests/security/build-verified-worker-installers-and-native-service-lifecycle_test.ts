@@ -1,3 +1,4 @@
+import { test } from "node:test";
 import {
   assert,
   assertEquals,
@@ -5,7 +6,7 @@ import {
   assertMatch,
   assertRejects,
   assertStringIncludes,
-} from "@std/assert";
+} from "../helpers/assert.ts";
 import { createHash, generateKeyPairSync, sign } from "node:crypto";
 import {
   chmod,
@@ -149,8 +150,6 @@ async function codeOf(promise: Promise<unknown>): Promise<string> {
   return "no error";
 }
 
-const sanitize = { sanitizeOps: false, sanitizeResources: false };
-
 /** Every file or link under a root, at any depth: empty directories are not an install. */
 async function filesUnder(root: string): Promise<string[]> {
   const found: string[] = [];
@@ -165,9 +164,8 @@ async function filesUnder(root: string): Promise<string[]> {
   return found;
 }
 
-Deno.test(
+test(
   "a redirect to another origin is never followed: the other origin sees no request",
-  sanitize,
   async () => {
     const elsewhere = await serve(() => new Response("evil"));
     const origin = await serve(() =>
@@ -194,9 +192,8 @@ Deno.test(
   },
 );
 
-Deno.test(
+test(
   "a compression bomb is refused before a byte is decoded",
-  sanitize,
   async () => {
     // 256 MiB of zeros compresses to a few hundred KiB; a client that decodes it pays in memory.
     const zeros = new ReadableStream<Uint8Array>({
@@ -245,9 +242,8 @@ Deno.test(
   },
 );
 
-Deno.test(
+test(
   "a body that never ends, with no length, is cut at the signed size and the server is not asked for more",
-  sanitize,
   async () => {
     const counter = { bytes: 0 };
     const origin = await serve((request) =>
@@ -277,9 +273,8 @@ Deno.test(
   },
 );
 
-Deno.test(
+test(
   "a manifest that never ends is refused at its ceiling",
-  sanitize,
   async () => {
     const counter = { bytes: 0 };
     const origin = await serve(() =>
@@ -302,9 +297,8 @@ Deno.test(
   },
 );
 
-Deno.test(
+test(
   "a server that sends one byte and stalls is given up on at the idle limit",
-  sanitize,
   async () => {
     const origin = await serve(() =>
       new Response(
@@ -337,7 +331,7 @@ Deno.test(
   },
 );
 
-Deno.test("an origin with a login, a path, plain http off this machine or another scheme is refused before any request", async () => {
+test("an origin with a login, a path, plain http off this machine or another scheme is refused before any request", async () => {
   for (
     const origin of [
       "https://user:pass@releases.example",
@@ -438,9 +432,8 @@ const setup = (
   file: string,
 ) => ["setup", "--server", server, "--release", "1.2.3", "--token-file", file];
 
-Deno.test(
+test(
   "a hostile Bakery cannot put control sequences on the person's terminal or write a record: nothing is paired",
-  sanitize,
   async () => {
     for (
       const name of [
@@ -483,9 +476,8 @@ Deno.test(
   },
 );
 
-Deno.test(
+test(
   "an inspection answer that never ends is cut at its cap",
-  sanitize,
   async () => {
     const counter = { bytes: 0 };
     const releases = await release();
@@ -516,9 +508,8 @@ Deno.test(
   },
 );
 
-Deno.test(
+test(
   "the setup code has no shortcut: not on the command line, not in the environment, and it is written once, to its protected file",
-  sanitize,
   async () => {
     const releases = await release();
     const bakery = await serve(() => Response.json(PREVIEW));
@@ -585,9 +576,8 @@ Deno.test(
   },
 );
 
-Deno.test(
+test(
   "a planted link in the install root writes nothing outside it and overwrites nothing it points at",
-  sanitize,
   async () => {
     const releases = await release();
     const bakery = await serve(() => Response.json(PREVIEW));
@@ -725,7 +715,7 @@ Deno.test(
   },
 );
 
-Deno.test("the package never elevates, evals, shells out beyond its read-only probes or reads the environment outside its entry", async () => {
+test("the package never elevates, evals, shells out beyond its read-only probes or reads the environment outside its entry", async () => {
   const dir = new URL("../../packages/worker-bootstrap/src/", import.meta.url);
   const names = [];
   for (const entry of await readdir(dir, { withFileTypes: true })) {
@@ -807,7 +797,7 @@ Deno.test("the package never elevates, evals, shells out beyond its read-only pr
   }
 });
 
-Deno.test("an unreadable code file or one others can read is refused and the code is never used", async () => {
+test("an unreadable code file or one others can read is refused and the code is never used", async () => {
   const releases = await release();
   const bakery = await serve(() => Response.json(PREVIEW));
   const root = await tempRoot();
@@ -829,9 +819,8 @@ Deno.test("an unreadable code file or one others can read is refused and the cod
   }
 });
 
-Deno.test(
+test(
   "plan, through the real process, never prints a unit that runs as root and keeps what pairing fixed",
-  sanitize,
   async () => {
     const releases = await release();
     const bakery = await serve(() => Response.json(PREVIEW));

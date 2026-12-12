@@ -1,10 +1,11 @@
+import { test } from "node:test";
 import {
   assert,
   assertEquals,
   assertFalse,
   assertNotEquals,
   assertRejects,
-} from "@std/assert";
+} from "../assert.ts";
 import {
   SAMPLE_MAX_COMMIT_MESSAGE_CHARS,
   SAMPLE_MAX_COMMIT_MESSAGES,
@@ -93,7 +94,7 @@ const descriptionRule = (sections: string[], template = "## Summary\n\n") =>
   descriptionEntry({ template, requiredSections: sections });
 
 export function registerMetadataCases(): void {
-  Deno.test("a good snapshot passes the commit, title and description rules", async () => {
+  test("a good snapshot passes the commit, title and description rules", async () => {
     const rows = await evaluate(
       [commitsEntry(false), titleRuleEntry(), descriptionEntry()],
       goodSnapshot(),
@@ -113,7 +114,7 @@ export function registerMetadataCases(): void {
     }
   });
 
-  Deno.test("a rule violation is failed and never unavailable", async () => {
+  test("a rule violation is failed and never unavailable", async () => {
     assertEquals(
       await outcomeOf(
         titleRuleEntry(),
@@ -137,7 +138,7 @@ export function registerMetadataCases(): void {
     );
   });
 
-  Deno.test("a description rule with zero required sections still refuses an empty body", async () => {
+  test("a description rule with zero required sections still refuses an empty body", async () => {
     const rule = descriptionRule([]);
     for (const body of ["", "   \n\t  ", "\r\n\r\n"]) {
       assertEquals(
@@ -153,7 +154,7 @@ export function registerMetadataCases(): void {
     );
   });
 
-  Deno.test("a body of comments or the bare template is a placeholder, with or without sections", async () => {
+  test("a body of comments or the bare template is a placeholder, with or without sections", async () => {
     const template =
       "<!-- describe the change -->\n## Summary\n\n<!-- why -->\n";
     for (const sections of [[], ["Summary"]]) {
@@ -176,7 +177,7 @@ export function registerMetadataCases(): void {
     }
   });
 
-  Deno.test("a body that equals the template up to whitespace is a placeholder, with or without sections", async () => {
+  test("a body that equals the template up to whitespace is a placeholder, with or without sections", async () => {
     const template = "## Summary\n\n## Verification\n";
     const variants = [
       ["trailing spaces", "## Summary  \n\n## Verification \n"],
@@ -218,7 +219,7 @@ export function registerMetadataCases(): void {
     );
   });
 
-  Deno.test("whitespace around real content never makes a body a placeholder", async () => {
+  test("whitespace around real content never makes a body a placeholder", async () => {
     const rule = descriptionRule([], "## Summary\n\n## Verification\n");
     for (
       const body of [
@@ -245,7 +246,7 @@ export function registerMetadataCases(): void {
     );
   });
 
-  Deno.test("an oversize snapshot is unavailable, never truncated and judged", async () => {
+  test("an oversize snapshot is unavailable, never truncated and judged", async () => {
     const tooLarge: [string, string] = ["unavailable", "metadata_too_large"];
     // A body whose only required section starts past the bound would read as
     // a missing section on a truncated copy; it must not be judged at all.
@@ -324,7 +325,7 @@ export function registerMetadataCases(): void {
     );
   });
 
-  Deno.test("an oversize title does not make the other rules unavailable", async () => {
+  test("an oversize title does not make the other rules unavailable", async () => {
     const rows = await evaluate(
       [commitsEntry(false), titleRuleEntry(), descriptionEntry()],
       goodSnapshot({ title: "t".repeat(SAMPLE_MAX_TITLE_CHARS + 1) }),
@@ -339,7 +340,7 @@ export function registerMetadataCases(): void {
     );
   });
 
-  Deno.test("a null, throwing or malformed reader yields metadata_missing for every rule", async () => {
+  test("a null, throwing or malformed reader yields metadata_missing for every rule", async () => {
     const ref = {
       organizationId: crypto.randomUUID(),
       runId: crypto.randomUUID(),
@@ -379,7 +380,7 @@ export function registerMetadataCases(): void {
     assertEquals(await loadMetadataSnapshot(good, ref), goodSnapshot());
   });
 
-  Deno.test("final-squash commit rules judge the merge message alone", async () => {
+  test("final-squash commit rules judge the merge message alone", async () => {
     const rule = commitRangeEntry("final_squash_commit");
     // Every commit is bad, the merge message is good: the rule passes.
     const badCommits = goodSnapshot({
@@ -407,7 +408,7 @@ export function registerMetadataCases(): void {
     );
   });
 
-  Deno.test("all-commit rules need commits, and exempt-only commits are skipped, not passed", async () => {
+  test("all-commit rules need commits, and exempt-only commits are skipped, not passed", async () => {
     const rule = commitRangeEntry("all_commits");
     assertEquals(
       await outcomeOf(rule, goodSnapshot({ commitMessages: [] })),
@@ -429,7 +430,7 @@ export function registerMetadataCases(): void {
     );
   });
 
-  Deno.test("a magic-value rule without a bound command is unavailable, a bound one leaves its row to the command", async () => {
+  test("a magic-value rule without a bound command is unavailable, a bound one leaves its row to the command", async () => {
     const unbound = await evaluate(
       [magicRuleEntry("code.magicNumbers", null)],
       goodSnapshot(),
@@ -456,7 +457,7 @@ export function registerMetadataCases(): void {
     );
   });
 
-  Deno.test("disabled and absent rules produce no row", async () => {
+  test("disabled and absent rules produce no row", async () => {
     assertEquals(
       await evaluate(
         [
@@ -471,7 +472,7 @@ export function registerMetadataCases(): void {
     assertEquals(metadataRequirements([]), []);
   });
 
-  Deno.test("guide and warn rules are still evaluated and recorded", async () => {
+  test("guide and warn rules are still evaluated and recorded", async () => {
     const rows = await evaluate(
       [titleRuleEntry("guide"), descriptionRule([], "## Summary\n\n")],
       goodSnapshot({ title: "bad title" }),
@@ -482,7 +483,7 @@ export function registerMetadataCases(): void {
     );
   });
 
-  Deno.test("a row stores exactly the parts its kind is bound to", async () => {
+  test("a row stores exactly the parts its kind is bound to", async () => {
     const entries = [
       commitRangeEntry("all_commits"),
       titleRuleEntry(),
@@ -523,7 +524,7 @@ export function registerMetadataCases(): void {
     );
   });
 
-  Deno.test("metadata digests are stable per text and differ per text and per field", async () => {
+  test("metadata digests are stable per text and differ per text and per field", async () => {
     const one = await metadataDigests(goodSnapshot());
     assertEquals(await metadataDigests(goodSnapshot()), one);
     // Equal text in two fields must not produce one digest for both.
@@ -562,7 +563,7 @@ export function registerMetadataCases(): void {
     });
   });
 
-  Deno.test("recorded metadata rows go stale for exactly the text that changed", async () => {
+  test("recorded metadata rows go stale for exactly the text that changed", async () => {
     const entries = await effectiveEntries([
       commitRangeEntry("all_commits"),
       titleRuleEntry(),
@@ -652,7 +653,7 @@ export function registerMetadataCases(): void {
     }
   });
 
-  Deno.test("a changed merge message stales the squash-message row and only that row", async () => {
+  test("a changed merge message stales the squash-message row and only that row", async () => {
     const entries = await effectiveEntries([
       commitRangeEntry("final_squash_commit"),
       titleRuleEntry(),
@@ -683,7 +684,7 @@ export function registerMetadataCases(): void {
     assertEquals(assessments.title, { fresh: true });
   });
 
-  Deno.test("metadata requirements name the rows evaluation produces, plus the command a bound rule answers", async () => {
+  test("metadata requirements name the rows evaluation produces, plus the command a bound rule answers", async () => {
     const entries = await effectiveEntries([
       commitRangeEntry("final_squash_commit", "warn"),
       titleRuleEntry("guide"),
@@ -725,7 +726,7 @@ export function registerMetadataCases(): void {
     );
   });
 
-  Deno.test("an enabled rule bound to a command makes that command a requirement with the rule's mode", async () => {
+  test("an enabled rule bound to a command makes that command a requirement with the rule's mode", async () => {
     const bound = async (
       mode: string,
       enabled = true,
@@ -770,7 +771,7 @@ export function registerMetadataCases(): void {
     }
   });
 
-  Deno.test("merging requirements keeps one per check with the stricter mode, in first-seen order", () => {
+  test("merging requirements keeps one per check with the stricter mode, in first-seen order", () => {
     const req = (
       kind: CheckRequirement["kind"],
       checkId: string,
@@ -833,7 +834,7 @@ export function registerMetadataCases(): void {
     assertEquals(mergeRequirements([], []), []);
   });
 
-  Deno.test("the policy's command and the rule bound to it are judged once after a merge, and twice without one", async () => {
+  test("the policy's command and the rule bound to it are judged once after a merge, and twice without one", async () => {
     const entries = await effectiveEntries([
       magicRuleEntry("code.magicNumbers", "pass", "require"),
       titleRuleEntry(),
@@ -874,7 +875,7 @@ export function registerMetadataCases(): void {
     ]);
   });
 
-  Deno.test("a required bound rule blocks until its command row passes, a warn rule never does", async () => {
+  test("a required bound rule blocks until its command row passes, a warn rule never does", async () => {
     const command = { id: "magic.numbers", argv: ["deno", "lint"] };
     const rule = async (mode: string, allowedNumbers = [0, 1]) =>
       (await effectiveEntries([
@@ -1007,7 +1008,7 @@ export function registerMetadataCases(): void {
   const refusalReason = (error: unknown) =>
     error instanceof StandardError ? error.params?.reason : undefined;
 
-  Deno.test("recording refuses a pass that omits a part its kind is bound to, and writes nothing", async () => {
+  test("recording refuses a pass that omits a part its kind is bound to, and writes nothing", async () => {
     const rows = await evaluate(
       [
         commitRangeEntry("all_commits"),
@@ -1079,7 +1080,7 @@ export function registerMetadataCases(): void {
     assertEquals(nextInserts().length, 1);
   });
 
-  Deno.test("recording refuses a kind that does not belong to the rule and a magic row that claims a result", async () => {
+  test("recording refuses a kind that does not belong to the rule and a magic row that claims a result", async () => {
     const [title] = await evaluate([titleRuleEntry()], goodSnapshot());
     const [unbound] = await evaluate(
       [magicRuleEntry("code.magicNumbers", null)],
@@ -1128,7 +1129,7 @@ export function registerMetadataCases(): void {
     assertEquals(inserts().length, 1);
   });
 
-  Deno.test("recording refuses two rows for one check in a call and writes none of them", async () => {
+  test("recording refuses two rows for one check in a call and writes none of them", async () => {
     const rows = await evaluate(
       [titleRuleEntry(), descriptionEntry()],
       goodSnapshot(),
@@ -1170,7 +1171,7 @@ export function registerMetadataCases(): void {
     assertEquals(inserts().length, 4);
   });
 
-  Deno.test("recording validates every row before the first insert, so a bad row after a good one writes nothing", async () => {
+  test("recording validates every row before the first insert, so a bad row after a good one writes nothing", async () => {
     const [title, description] = await evaluate(
       [titleRuleEntry(), descriptionEntry()],
       goodSnapshot(),
@@ -1220,7 +1221,7 @@ export function registerMetadataCases(): void {
     assertEquals(inserts().length, 2);
   });
 
-  Deno.test("recording attributes rows to a run step only when the step belongs to the run", async () => {
+  test("recording attributes rows to a run step only when the step belongs to the run", async () => {
     const [row] = await evaluate([titleRuleEntry()], goodSnapshot());
     const organizationId = crypto.randomUUID();
     const runId = crypto.randomUUID();
@@ -1264,7 +1265,7 @@ export function registerMetadataCases(): void {
     assert(bare.queries[0][0].includes("insert into bakery.check_runs"));
   });
 
-  Deno.test("recording refuses a row whose reason does not explain its result, before any write", async () => {
+  test("recording refuses a row whose reason does not explain its result, before any write", async () => {
     const queries: unknown[][] = [];
     const transaction = {
       query: (...args: unknown[]) => {

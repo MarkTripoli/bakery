@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../assert.ts";
 import {
   bearerCall,
   createServiceAccount,
@@ -32,7 +33,7 @@ function seedFor(fx: TicketFixture) {
   };
 }
 
-Deno.test("issue 32 ops security: creating a remote ticket needs the role, the grant and the caller's own organization", async () => {
+test("issue 32 ops security: creating a remote ticket needs the role, the grant and the caller's own organization", async () => {
   await withTicketFixture(async (fx) => {
     try {
       const sourceId = await fx.insertSource();

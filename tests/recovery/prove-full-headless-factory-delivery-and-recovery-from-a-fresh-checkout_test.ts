@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import { mkdir, readFile, readdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { withPgTransaction } from "@bakery/persistence/postgres";
@@ -150,7 +151,7 @@ const effectRows = async (database: PgDatabase, ids: string[]) =>
     [ids],
   )).rows;
 
-Deno.test("a broken release with the API down is rolled back by the independent launcher, data verified, nothing sent again (#50 AC3)", async () => {
+test("a broken release with the API down is rolled back by the independent launcher, data verified, nothing sent again (#50 AC3)", async () => {
   await withReviewedRun(async (loop) => {
     const database = loop.fixture.pgDatabase;
     const world = {
@@ -277,7 +278,7 @@ Deno.test("a broken release with the API down is rolled back by the independent 
   }, { bare: true });
 });
 
-Deno.test("a rollback whose API start fails still verifies and keeps a record, and reports failure", async () => {
+test("a rollback whose API start fails still verifies and keeps a record, and reports failure", async () => {
   await withReviewedRun(async (loop) => {
     const database = loop.fixture.pgDatabase;
     const world = {
@@ -333,7 +334,7 @@ Deno.test("a rollback whose API start fails still verifies and keeps a record, a
   }, { bare: true });
 });
 
-Deno.test("a restore through the launcher is verified only while the restore fence holds every unsettled effect (#50 AC3)", async () => {
+test("a restore through the launcher is verified only while the restore fence holds every unsettled effect (#50 AC3)", async () => {
   await withReviewedRun(async (loop) => {
     const database = loop.fixture.pgDatabase;
     const organizationId = loop.repository.organizationId;

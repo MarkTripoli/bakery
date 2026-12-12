@@ -1,10 +1,11 @@
+import { test } from "node:test";
 import {
   assert,
   assertEquals,
   assertFalse,
   assertMatch,
   assertNotEquals,
-} from "@std/assert";
+} from "../assert.ts";
 import {
   boundFactSummary,
   FACT_MAX_LABEL_LENGTH,
@@ -50,7 +51,7 @@ const issue = (overrides: Record<string, unknown> = {}) => ({
   ...overrides,
 });
 
-Deno.test("issue 71 isNewer orders by provider time first, then by read start", () => {
+test("issue 71 isNewer orders by provider time first, then by read start", () => {
   const stored = order("2026-10-31T10:00:00Z", "2026-10-31T10:00:30Z");
   // A greater provider time wins even when its read began earlier.
   assert(
@@ -82,7 +83,7 @@ Deno.test("issue 71 isNewer orders by provider time first, then by read start", 
   assert(isNewer(stored, null));
 });
 
-Deno.test("issue 71 factDigest is stable across key order and moves with every field", async () => {
+test("issue 71 factDigest is stable across key order and moves with every field", async () => {
   const base: FactProjection = {
     number: 7,
     headSha: null,
@@ -122,7 +123,7 @@ Deno.test("issue 71 factDigest is stable across key order and moves with every f
   }
 });
 
-Deno.test("issue 71 fact summary keeps 50 labels of 50 characters and refuses a body", () => {
+test("issue 71 fact summary keeps 50 labels of 50 characters and refuses a body", () => {
   assert(
     RemoteFactSummarySchema.safeParse({
       labels: Array.from({ length: FACT_MAX_LABELS }, () => "x"),
@@ -157,7 +158,7 @@ Deno.test("issue 71 fact summary keeps 50 labels of 50 characters and refuses a 
   );
 });
 
-Deno.test("issue 71 fact summary is limited to 2 KiB and boundFactSummary fits it", () => {
+test("issue 71 fact summary is limited to 2 KiB and boundFactSummary fits it", () => {
   // 50 labels of 50 characters are individually legal but together too large.
   const labels = Array.from(
     { length: FACT_MAX_LABELS },
@@ -192,7 +193,7 @@ Deno.test("issue 71 fact summary is limited to 2 KiB and boundFactSummary fits i
   assertEquals(boundFactSummary(flags), flags);
 });
 
-Deno.test("issue 71 fact needs the identity fields its kind implies", () => {
+test("issue 71 fact needs the identity fields its kind implies", () => {
   assert(RemoteFactSchema.safeParse(issue()).success);
   assertFalse(
     RemoteFactSchema.safeParse(issue({ number: null })).success,
@@ -264,7 +265,7 @@ Deno.test("issue 71 fact needs the identity fields its kind implies", () => {
   );
 });
 
-Deno.test("issue 71 a closed and merged pull request is stored as merged", () => {
+test("issue 71 a closed and merged pull request is stored as merged", () => {
   assertEquals(
     pullRequestStatus({ state: "open", merged: false }),
     PullRequestStatus.Open,
@@ -302,7 +303,7 @@ Deno.test("issue 71 a closed and merged pull request is stored as merged", () =>
   );
 });
 
-Deno.test("issue 71 a tracked pull request lookup needs a number or a head SHA", () => {
+test("issue 71 a tracked pull request lookup needs a number or a head SHA", () => {
   const base = {
     organizationId: ORGANIZATION,
     repositoryId: RESOURCE,

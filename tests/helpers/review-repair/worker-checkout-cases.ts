@@ -1,9 +1,10 @@
+import { test } from "node:test";
 import {
   assert,
   assertEquals,
   assertFalse,
   assertStringIncludes,
-} from "@std/assert";
+} from "../assert.ts";
 import { join } from "node:path";
 import {
   addWorktree,
@@ -41,10 +42,8 @@ import {
  * leaves one for it to follow.
  */
 
-const SANITIZERS = { sanitizeResources: false, sanitizeOps: false } as const;
-
 function checkoutTest(name: string, fn: () => Promise<void>): void {
-  Deno.test({ name: `checkout: ${name}`, ...SANITIZERS, fn });
+  test(`checkout: ${name}`, fn);
 }
 
 /** The links a candidate commits: some leave the checkout, some do not. */

@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import { createRealInngestStack } from "../fixtures/real-inngest-stack.ts";
 import {
   automationPlan,
@@ -13,7 +14,7 @@ import {
 // cursor is five minutes behind, and the restarted engine's first tick makes one
 // coalesced firing, never a backlog, which the promotion pass starts once.
 
-Deno.test("after a stopped engine the next tick admits one coalesced firing with an exact count of what was missed", async () => {
+test("after a stopped engine the next tick admits one coalesced firing with an exact count of what was missed", async () => {
   const stack = createRealInngestStack({ jobCompletionTimeout: "20s" });
   try {
     await stack.start();

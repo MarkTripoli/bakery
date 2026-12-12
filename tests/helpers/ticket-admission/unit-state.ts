@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../assert.ts";
 import {
   isNonterminalTicketDisposition,
   isTerminalTicketDisposition,
@@ -111,7 +112,7 @@ const ALLOWED: Record<TicketRequestDisposition, TicketRequestDisposition[]> = {
   canceled: [],
 };
 
-Deno.test("issue 82 unit state: canTransition matches the legal move table for every pair", () => {
+test("issue 82 unit state: canTransition matches the legal move table for every pair", () => {
   let allowed = 0;
   for (const from of TICKET_REQUEST_DISPOSITIONS) {
     for (const to of TICKET_REQUEST_DISPOSITIONS) {
@@ -123,7 +124,7 @@ Deno.test("issue 82 unit state: canTransition matches the legal move table for e
   assert(allowed > 0);
 });
 
-Deno.test("issue 82 unit state: terminal dispositions never move, nothing returns to pending or stays put", () => {
+test("issue 82 unit state: terminal dispositions never move, nothing returns to pending or stays put", () => {
   for (const from of TERMINAL_TICKET_DISPOSITIONS) {
     for (const to of TICKET_REQUEST_DISPOSITIONS) {
       assertEquals(canTransition(from, to), false, `${from} -> ${to}`);
@@ -135,7 +136,7 @@ Deno.test("issue 82 unit state: terminal dispositions never move, nothing return
   }
 });
 
-Deno.test("issue 82 unit state: illegal moves a recheck must never make", () => {
+test("issue 82 unit state: illegal moves a recheck must never make", () => {
   const illegal: [TicketRequestDisposition, TicketRequestDisposition][] = [
     ["admitted", "waiting"],
     ["active", "waiting"],
@@ -163,7 +164,7 @@ Deno.test("issue 82 unit state: illegal moves a recheck must never make", () => 
 // ---------------------------------------------------------------------------
 // decideRecheck
 
-Deno.test("issue 82 unit state: a ready report leaves admitted and active requests alone", () => {
+test("issue 82 unit state: a ready report leaves admitted and active requests alone", () => {
   for (const disposition of ["admitted", "active"] as const) {
     assertEquals(
       decideRecheck(
@@ -181,7 +182,7 @@ Deno.test("issue 82 unit state: a ready report leaves admitted and active reques
   }
 });
 
-Deno.test("issue 82 unit state: a ready waiting request advances only with an approved plan, a start intent and a checked pin", () => {
+test("issue 82 unit state: a ready waiting request advances only with an approved plan, a start intent and a checked pin", () => {
   const advance = { action: "advance" };
   assertEquals(
     decideRecheck(current({ approvalAvailable: true }), READY),
@@ -215,7 +216,7 @@ Deno.test("issue 82 unit state: a ready waiting request advances only with an ap
   );
 });
 
-Deno.test("issue 82 unit state: a request that is not ready suspends with the first non-pass reason", () => {
+test("issue 82 unit state: a request that is not ready suspends with the first non-pass reason", () => {
   for (const disposition of ["waiting", "admitted", "active"] as const) {
     assertEquals(
       decideRecheck(
@@ -250,7 +251,7 @@ Deno.test("issue 82 unit state: a request that is not ready suspends with the fi
   );
 });
 
-Deno.test("issue 82 unit state: lost acceptance criteria suspend as acceptance_changed, preferring the pin check", () => {
+test("issue 82 unit state: lost acceptance criteria suspend as acceptance_changed, preferring the pin check", () => {
   const changed = check("requirements_unchanged", "wait", "acceptance_changed");
   const missing = check("acceptance_present", "wait", "acceptance_missing");
   const expected: RecheckDecision = {
@@ -272,7 +273,7 @@ Deno.test("issue 82 unit state: lost acceptance criteria suspend as acceptance_c
   );
 });
 
-Deno.test("issue 82 unit state: reasons that only exist before a request never suspend one", () => {
+test("issue 82 unit state: reasons that only exist before a request never suspend one", () => {
   assertEquals(
     decideRecheck(
       current(),
@@ -296,7 +297,7 @@ Deno.test("issue 82 unit state: reasons that only exist before a request never s
   );
 });
 
-Deno.test("issue 82 unit state: a suspended request resumes only for auto-resumable reasons, to its prior state", () => {
+test("issue 82 unit state: a suspended request resumes only for auto-resumable reasons, to its prior state", () => {
   const cases: [string, Partial<RecheckCurrent>, TicketResumeTarget][] = [
     ["no run", {}, "waiting"],
     ["queued run", { hasRun: true, runStatus: "queued" }, "admitted"],
@@ -331,7 +332,7 @@ Deno.test("issue 82 unit state: a suspended request resumes only for auto-resuma
   }
 });
 
-Deno.test("issue 82 unit state: explicit-resume reasons never resume on a recheck", () => {
+test("issue 82 unit state: explicit-resume reasons never resume on a recheck", () => {
   for (const reason of TICKET_EXPLICIT_RESUME_REASONS) {
     assertEquals(
       decideRecheck(
@@ -370,7 +371,7 @@ Deno.test("issue 82 unit state: explicit-resume reasons never resume on a rechec
   );
 });
 
-Deno.test("issue 82 unit state: a stored reason is replaced by a newer one unless it is explicit-resume", () => {
+test("issue 82 unit state: a stored reason is replaced by a newer one unless it is explicit-resume", () => {
   const suspended = (reason: string | null) =>
     current({ disposition: "suspended", dispositionReason: reason });
   const now = (reason: TicketReasonCode, id: TicketCheckId = "not_held") =>
@@ -412,7 +413,7 @@ Deno.test("issue 82 unit state: a stored reason is replaced by a newer one unles
   );
 });
 
-Deno.test("issue 82 unit state: a suspended request that owns a run is paused once", () => {
+test("issue 82 unit state: a suspended request that owns a run is paused once", () => {
   const stillHeld = report([check("not_held", "wait", "held")]);
   const withRun = (change: Partial<RecheckCurrent> = {}) =>
     current({
@@ -464,7 +465,7 @@ Deno.test("issue 82 unit state: a suspended request that owns a run is paused on
   );
 });
 
-Deno.test("issue 82 unit state: a finished run or task ends the request", () => {
+test("issue 82 unit state: a finished run or task ends the request", () => {
   const finished = ["completed", "failed", "canceled"] as const;
   for (const status of finished) {
     for (const disposition of NONTERMINAL_TICKET_DISPOSITIONS) {
@@ -523,7 +524,7 @@ Deno.test("issue 82 unit state: a finished run or task ends the request", () => 
   );
 });
 
-Deno.test("issue 82 unit state: a request that is already terminal or pending is never touched", () => {
+test("issue 82 unit state: a request that is already terminal or pending is never touched", () => {
   const checks = [
     READY,
     report([check("not_held", "wait", "held")]),
@@ -552,7 +553,7 @@ Deno.test("issue 82 unit state: a request that is already terminal or pending is
 // ---------------------------------------------------------------------------
 // Every reason a check can emit has a defined decision.
 
-Deno.test("issue 82 unit state: every suspension reason has exactly one resumable decision", () => {
+test("issue 82 unit state: every suspension reason has exactly one resumable decision", () => {
   const suspending = [
     ...TICKET_AUTO_RESUMABLE_REASONS,
     ...TICKET_EXPLICIT_RESUME_REASONS,
@@ -583,7 +584,7 @@ Deno.test("issue 82 unit state: every suspension reason has exactly one resumabl
   }
 });
 
-Deno.test("issue 82 unit state: every (check, reason) pair a check can emit maps to a defined decision", () => {
+test("issue 82 unit state: every (check, reason) pair a check can emit maps to a defined decision", () => {
   let pairs = 0;
   for (const id of TICKET_CHECK_IDS) {
     for (const reason of TICKET_CHECK_REASONS[id]) {
@@ -649,7 +650,7 @@ function mulberry32(seed: number): () => number {
   };
 }
 
-Deno.test("issue 82 unit state: property run over random check vectors (seed 82) holds the decision invariants", () => {
+test("issue 82 unit state: property run over random check vectors (seed 82) holds the decision invariants", () => {
   const random = mulberry32(82);
   const pick = <T>(values: readonly T[]): T =>
     values[Math.floor(random() * values.length)];
@@ -783,7 +784,7 @@ Deno.test("issue 82 unit state: property run over random check vectors (seed 82)
   );
 });
 
-Deno.test("issue 32: finished work ends the request as completed only when its completion policy is met", () => {
+test("issue 32: finished work ends the request as completed only when its completion policy is met", () => {
   const waitingForMerge = {
     delivered: false,
     waitingFor: "merge",
@@ -827,7 +828,7 @@ Deno.test("issue 32: finished work ends the request as completed only when its c
   );
 });
 
-Deno.test("issue 32: a failed or canceled end never waits for delivery", () => {
+test("issue 32: a failed or canceled end never waits for delivery", () => {
   const waiting = {
     delivered: false,
     waitingFor: "work",
@@ -849,7 +850,7 @@ Deno.test("issue 32: a failed or canceled end never waits for delivery", () => {
   }
 });
 
-Deno.test("issue 32: whether work finished is read from the plan, then the run, then the task", () => {
+test("issue 32: whether work finished is read from the plan, then the run, then the task", () => {
   const base = { hasRun: false, runStatus: null, taskStatus: "draft" } as const;
   assertEquals(requestWorkFinished({ ...base, taskStatus: "completed" }), true);
   assertEquals(requestWorkFinished({ ...base, taskStatus: "failed" }), false);

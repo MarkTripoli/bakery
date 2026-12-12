@@ -1,4 +1,5 @@
-import { assert, assertEquals, assertRejects } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals, assertRejects } from "../assert.ts";
 import type { ActionContext } from "../../../packages/contracts/src/action-registry.ts";
 import { contractSchemas } from "../../../packages/contracts/src/contracts.ts";
 import { StandardError } from "../../../packages/contracts/src/http.ts";
@@ -238,7 +239,7 @@ async function code(promise: Promise<unknown>): Promise<string> {
  * per-test resource and op sanitizers are off for these cases only.
  */
 function readCase(name: string, fn: () => Promise<void>): void {
-  Deno.test({ name, fn, sanitizeOps: false, sanitizeResources: false });
+  test(name, fn);
 }
 
 export function registerLoopReadCases(): void {
@@ -907,11 +908,5 @@ export function registerLoopReadCases(): void {
       }),
   );
 
-  // Not a case: closes the database the read cases shared, pass or fail.
-  Deno.test({
-    name: "review read cases: close the shared database",
-    fn: closeSharedReads,
-    sanitizeOps: false,
-    sanitizeResources: false,
-  });
+  test("review read cases: close the shared database", closeSharedReads);
 }

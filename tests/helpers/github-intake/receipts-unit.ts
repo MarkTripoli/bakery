@@ -1,3 +1,4 @@
+import { test } from "node:test";
 import {
   assert,
   assertEquals,
@@ -7,7 +8,7 @@ import {
   assertRejects,
   assertStrictEquals,
   assertThrows,
-} from "@std/assert";
+} from "../assert.ts";
 import { ZodError } from "zod";
 import { StandardError } from "../../../packages/contracts/src/http.ts";
 import {
@@ -64,7 +65,7 @@ async function timeoutCode(work: () => Promise<unknown>): Promise<string> {
   return error.code;
 }
 
-Deno.test("issue 71 receipts: a body read stops at the abort signal, cancels the stream and fails as a timeout", async () => {
+test("issue 71 receipts: a body read stops at the abort signal, cancels the stream and fails as a timeout", async () => {
   const stalled = stalledStream(bytes('{"a"'));
   const controller = new AbortController();
   const pending = readBoundedBody(
@@ -90,7 +91,7 @@ Deno.test("issue 71 receipts: a body read stops at the abort signal, cancels the
   assert(idle.state.cancelled);
 });
 
-Deno.test("issue 71 receipts: a body read under a live signal completes and leaves no listener behind", async () => {
+test("issue 71 receipts: a body read under a live signal completes and leaves no listener behind", async () => {
   const controller = new AbortController();
   const signal = controller.signal;
   let listeners = 0;
@@ -127,7 +128,7 @@ Deno.test("issue 71 receipts: a body read under a live signal completes and leav
   controller.abort("late");
 });
 
-Deno.test("issue 71 receipts: the webhook secret is zeroed after a good verdict, a bad one and a failure", async () => {
+test("issue 71 receipts: the webhook secret is zeroed after a good verdict, a bad one and a failure", async () => {
   const secret = "webhook-secret-for-zeroing";
   const raw = bytes("{}");
   const good = parseSignatureHeader(await signDelivery(secret, raw));
@@ -239,7 +240,7 @@ async function recordingDecrypt<T>(
   }
 }
 
-Deno.test("issue 71 receipts: the webhook secret read returns an independent copy and zeroes the bytes it decrypted", async () => {
+test("issue 71 receipts: the webhook secret read returns an independent copy and zeroes the bytes it decrypted", async () => {
   const value = "webhook-secret-read-copy-91";
   const stored = await storedWebhookSecret(value);
   try {
@@ -278,7 +279,7 @@ Deno.test("issue 71 receipts: the webhook secret read returns an independent cop
   }
 });
 
-Deno.test("issue 71 receipts: a webhook secret that cannot be opened reads as null and a database failure is thrown", async () => {
+test("issue 71 receipts: a webhook secret that cannot be opened reads as null and a database failure is thrown", async () => {
   const stored = await storedWebhookSecret("webhook-secret-failure-paths");
   try {
     const opens = async (
@@ -359,7 +360,7 @@ Deno.test("issue 71 receipts: a webhook secret that cannot be opened reads as nu
   }
 });
 
-Deno.test("issue 71 receipts: a database failure becomes a retryable dependency error that logs no message", () => {
+test("issue 71 receipts: a database failure becomes a retryable dependency error that logs no message", () => {
   const context = { requestId: "req-1", traceId: "trace-1" };
   const canary = "row-data-canary-91c2";
   const lines: string[] = [];
@@ -399,7 +400,7 @@ Deno.test("issue 71 receipts: a database failure becomes a retryable dependency 
   }
 });
 
-Deno.test("issue 71 receipts: a verified delivery needs a well-formed identity before the action sees it", () => {
+test("issue 71 receipts: a verified delivery needs a well-formed identity before the action sees it", () => {
   const good = {
     registrationId: crypto.randomUUID(),
     deliveryId: "72d3162e-cc78-11e3-81ab-4c9367dc0958",

@@ -5,7 +5,8 @@
  * select-and-insert-only report table whose reads take no lock, and a request
  * insert that turns the slot index into a typed conflict.
  */
-import { assert, assertEquals, assertRejects } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals, assertRejects } from "../assert.ts";
 import { StandardError } from "../../../packages/contracts/src/http.ts";
 import {
   type TicketReadinessReport,
@@ -102,7 +103,7 @@ function report(
   };
 }
 
-Deno.test("issue 82 store CAS: an upsert writes a newer or different observation and never lets an older read overwrite", () =>
+test("issue 82 store CAS: an upsert writes a newer or different observation and never lets an older read overwrite", () =>
   withTicketFixture(async (fx) => {
     const sourceId = await fx.insertSource();
     const observe = (o: TicketObservation) =>
@@ -169,7 +170,7 @@ Deno.test("issue 82 store CAS: an upsert writes a newer or different observation
     assertEquals(invalid.code, "UNPROCESSABLE");
   }));
 
-Deno.test("issue 82 store: reports append only on a changed basis, keep every version and are read without a row lock", () =>
+test("issue 82 store: reports append only on a changed basis, keep every version and are read without a row lock", () =>
   withTicketFixture(async (fx) => {
     const sourceId = await fx.insertSource();
     const { ticket } = await fx.inTransaction((tx) =>
@@ -231,7 +232,7 @@ Deno.test("issue 82 store: reports append only on a changed basis, keep every ve
     );
   }));
 
-Deno.test("issue 82 store: a request insert turns the slot index into a typed conflict and rolls the transaction back", () =>
+test("issue 82 store: a request insert turns the slot index into a typed conflict and rolls the transaction back", () =>
   withTicketFixture(async (fx) => {
     const sourceId = await fx.insertSource();
     const { ticket } = await fx.inTransaction((tx) =>
@@ -374,7 +375,7 @@ Deno.test("issue 82 store: a request insert turns the slot index into a typed co
     });
   }));
 
-Deno.test("issue 82 store: an unconsumed plan approval on a task is seen until it is consumed, revoked or expired", () =>
+test("issue 82 store: an unconsumed plan approval on a task is seen until it is consumed, revoked or expired", () =>
   withTicketFixture(async (fx) => {
     const taskId = await insertBareTask(fx);
     const conversation = await fx.owner.query<{ conversation_id: string }>(
@@ -431,7 +432,7 @@ Deno.test("issue 82 store: an unconsumed plan approval on a task is seen until i
     }
   }));
 
-Deno.test("issue 82 store: a snapshot written before the container generalisation still reads a container", () =>
+test("issue 82 store: a snapshot written before the container generalisation still reads a container", () =>
   withTicketFixture(async (fx) => {
     const sourceId = await fx.insertSource();
 

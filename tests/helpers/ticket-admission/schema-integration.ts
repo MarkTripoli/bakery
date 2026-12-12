@@ -1,4 +1,5 @@
-import { assert, assertEquals, assertRejects } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals, assertRejects } from "../assert.ts";
 import { defaultTicketSourcePolicy } from "../../../packages/contracts/src/ticket-admission.ts";
 import {
   type PgDatabase,
@@ -266,7 +267,7 @@ async function withTicketRows(
   });
 }
 
-Deno.test("issue 82 schema: migration 0145 creates the five tables with named constraints, no CHECK and no trigger", async () => {
+test("issue 82 schema: migration 0145 creates the five tables with named constraints, no CHECK and no trigger", async () => {
   await withFixture(async (f) => {
     for (const table of TABLES) {
       const present = await f.pgDatabase.query<{ found: boolean }>(
@@ -364,7 +365,7 @@ Deno.test("issue 82 schema: migration 0145 creates the five tables with named co
   });
 });
 
-Deno.test("issue 82 schema: a redelivery with no registration is still a duplicate", async () => {
+test("issue 82 schema: a redelivery with no registration is still a duplicate", async () => {
   await withFixture(async (f) => {
     // 0206 makes registration_id nullable, and a plain unique treats every null
     // as distinct -- so without NULLS NOT DISTINCT a provider that verifies a
@@ -405,7 +406,7 @@ Deno.test("issue 82 schema: a redelivery with no registration is still a duplica
   });
 });
 
-Deno.test("issue 82 schema: both partial unique indexes carry their predicates", async () => {
+test("issue 82 schema: both partial unique indexes carry their predicates", async () => {
   await withFixture(async (f) => {
     const definitions = await f.pgDatabase.query<
       { name: string; definition: string }
@@ -438,7 +439,7 @@ Deno.test("issue 82 schema: both partial unique indexes carry their predicates",
   });
 });
 
-Deno.test("issue 82 schema: one nonterminal request per ticket, terminal generations free the slot", async () => {
+test("issue 82 schema: one nonterminal request per ticket, terminal generations free the slot", async () => {
   await withTicketRows(async (rows) => {
     const ticket = await rows.ticket(1);
     const first = await rows.task();
@@ -481,7 +482,7 @@ Deno.test("issue 82 schema: one nonterminal request per ticket, terminal generat
   });
 });
 
-Deno.test("issue 82 schema: a task has one primary link, a request's ticket equals its link's ticket", async () => {
+test("issue 82 schema: a task has one primary link, a request's ticket equals its link's ticket", async () => {
   await withTicketRows(async (rows) => {
     const ticketA = await rows.ticket(1);
     const ticketB = await rows.ticket(2);
@@ -520,7 +521,7 @@ Deno.test("issue 82 schema: a task has one primary link, a request's ticket equa
   });
 });
 
-Deno.test("issue 82 schema: a request pins a report of its own ticket and report versions are unique per ticket", async () => {
+test("issue 82 schema: a request pins a report of its own ticket and report versions are unique per ticket", async () => {
   await withTicketRows(async (rows) => {
     const ticketA = await rows.ticket(1);
     const ticketB = await rows.ticket(2);
@@ -550,7 +551,7 @@ Deno.test("issue 82 schema: a request pins a report of its own ticket and report
   });
 });
 
-Deno.test("issue 82 schema: reports are insert-only and the other tables keep identity columns out of reach", async () => {
+test("issue 82 schema: reports are insert-only and the other tables keep identity columns out of reach", async () => {
   await withFixture(async (f) => {
     const table = (name: string, privilege: string) =>
       f.pgDatabase.query<{ granted: boolean }>(
@@ -734,7 +735,7 @@ const UPDATE_COLUMNS: Record<typeof TABLES[number], string[]> = {
   ],
 };
 
-Deno.test("issue 82 schema: bakery_app updates exactly the documented columns of each table", async () => {
+test("issue 82 schema: bakery_app updates exactly the documented columns of each table", async () => {
   await withFixture(async (f) => {
     for (const table of TABLES) {
       const granted = await f.pgDatabase.query<{ name: string }>(
@@ -756,7 +757,7 @@ Deno.test("issue 82 schema: bakery_app updates exactly the documented columns of
   });
 });
 
-Deno.test("issue 82 schema: bakery_app cannot rewrite identity or admission-time evidence columns", async () => {
+test("issue 82 schema: bakery_app cannot rewrite identity or admission-time evidence columns", async () => {
   await withTicketRows(async (rows) => {
     const ticket = await rows.ticket(1);
     const task = await rows.task();
@@ -864,7 +865,7 @@ Deno.test("issue 82 schema: bakery_app cannot rewrite identity or admission-time
   });
 });
 
-Deno.test("issue 82 schema: paging indexes order sources and tickets newest first", async () => {
+test("issue 82 schema: paging indexes order sources and tickets newest first", async () => {
   await withFixture(async (f) => {
     const indexes = await f.pgDatabase.query<
       { name: string; definition: string }
@@ -893,7 +894,7 @@ Deno.test("issue 82 schema: paging indexes order sources and tickets newest firs
   });
 });
 
-Deno.test("issue 82 schema: the route pointer has an index that leads with its column, so receipt retention does not scan the requests", async () => {
+test("issue 82 schema: the route pointer has an index that leads with its column, so receipt retention does not scan the requests", async () => {
   await withFixture(async (f) => {
     const found = await f.pgDatabase.query<{ definition: string }>(
       `select indexdef as definition from pg_indexes
@@ -955,7 +956,7 @@ const NO_ACTION_KEYS = [
 ];
 const SET_NULL_KEYS = ["ticket_requests_route_fk"];
 
-Deno.test("issue 82 schema: every foreign key keeps its delete action", async () => {
+test("issue 82 schema: every foreign key keeps its delete action", async () => {
   await withFixture(async (f) => {
     const keys = await f.pgDatabase.query<{ name: string; action: string }>(
       `select con.conname as name, con.confdeltype::text as action
@@ -993,7 +994,7 @@ async function ticketRowCounts(
   return counts;
 }
 
-Deno.test("issue 82 schema: deleting an organization removes the rows of all five tables", async () => {
+test("issue 82 schema: deleting an organization removes the rows of all five tables", async () => {
   await withTicketRows(async (rows) => {
     const ticket = await rows.ticket(1);
     const task = await rows.task();

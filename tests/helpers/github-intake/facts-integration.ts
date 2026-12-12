@@ -1,10 +1,11 @@
+import { test } from "node:test";
 import {
   assert,
   assertEquals,
   assertFalse,
   assertNotEquals,
   assertRejects,
-} from "@std/assert";
+} from "../assert.ts";
 import { StandardError } from "../../../packages/contracts/src/http.ts";
 import { readTestDatabaseConfig } from "../../../packages/config/src/env.ts";
 import {
@@ -185,7 +186,7 @@ async function storeCode(work: () => Promise<unknown>): Promise<string> {
   return error.code;
 }
 
-Deno.test("issue 71 facts: a newer read replaces an older one, an older read after a newer one is stale, an equal read leaves the row", async () => {
+test("issue 71 facts: a newer read replaces an older one, an older read after a newer one is stale, an equal read leaves the row", async () => {
   await withFixture(async (f) => {
     const resource = (await selectedResources(f, 1))[0];
     const base = issueFact(resource);
@@ -304,7 +305,7 @@ Deno.test("issue 71 facts: a newer read replaces an older one, an older read aft
   });
 });
 
-Deno.test("issue 71 facts: a read that only bumps the provider time is written, and one that only starts later is unchanged", async () => {
+test("issue 71 facts: a read that only bumps the provider time is written, and one that only starts later is unchanged", async () => {
   await withFixture(async (f) => {
     const resource = (await selectedResources(f, 1))[0];
     const base = issueFact(resource);
@@ -337,7 +338,7 @@ Deno.test("issue 71 facts: a read that only bumps the provider time is written, 
   });
 });
 
-Deno.test("issue 71 facts: an unchanged later read advances only the stored read start, so an earlier-started read of another state cannot overwrite it", async () => {
+test("issue 71 facts: an unchanged later read advances only the stored read start, so an earlier-started read of another state cannot overwrite it", async () => {
   await withFixture(async (f) => {
     const resource = (await selectedResources(f, 1))[0];
     const base = issueFact(resource);
@@ -394,7 +395,7 @@ Deno.test("issue 71 facts: an unchanged later read advances only the stored read
   });
 });
 
-Deno.test("issue 71 facts: an invalid or oversized fact is refused and writes nothing", async () => {
+test("issue 71 facts: an invalid or oversized fact is refused and writes nothing", async () => {
   await withFixture(async (f) => {
     const resource = (await selectedResources(f, 1))[0];
     const withBody = issueFact(resource, {
@@ -480,7 +481,7 @@ async function raceWriters(
   }
 }
 
-Deno.test("issue 71 facts: two concurrent writers in reverse order end at the newer observation", async () => {
+test("issue 71 facts: two concurrent writers in reverse order end at the newer observation", async () => {
   await withFixture(async (f) => {
     const resource = (await selectedResources(f, 1))[0];
     const older = (externalId: string) =>
@@ -532,7 +533,7 @@ Deno.test("issue 71 facts: two concurrent writers in reverse order end at the ne
   });
 });
 
-Deno.test("issue 71 facts: markGone records a missing object once, only from a later read, and a fresh read revives it", async () => {
+test("issue 71 facts: markGone records a missing object once, only from a later read, and a fresh read revives it", async () => {
   await withFixture(async (f) => {
     const resource = (await selectedResources(f, 1))[0];
     const base = issueFact(resource, {
@@ -652,7 +653,7 @@ Deno.test("issue 71 facts: markGone records a missing object once, only from a l
   });
 });
 
-Deno.test("issue 71 facts: a gone fact is replaced only by a read that began after the gone read, whatever provider time that read saw", async () => {
+test("issue 71 facts: a gone fact is replaced only by a read that began after the gone read, whatever provider time that read saw", async () => {
   await withFixture(async (f) => {
     const resource = (await selectedResources(f, 1))[0];
     const base = issueFact(resource, {
@@ -722,7 +723,7 @@ async function twoOrganizations(f: GitHubAppFixture) {
   return { first, second, secondId, counterpart };
 }
 
-Deno.test("issue 71 stores: a second organization's rows never change and its keys reach nothing of the first", async () => {
+test("issue 71 stores: a second organization's rows never change and its keys reach nothing of the first", async () => {
   await withFixture(async (f) => {
     const { first, secondId, counterpart } = await twoOrganizations(f);
     const own = first.selected[0];
@@ -861,7 +862,7 @@ Deno.test("issue 71 stores: a second organization's rows never change and its ke
   });
 });
 
-Deno.test("issue 71 facts: upsertFact refuses an archived resource or one that is not a repository, as it does a foreign organization's", async () => {
+test("issue 71 facts: upsertFact refuses an archived resource or one that is not a repository, as it does a foreign organization's", async () => {
   await withFixture(async (f) => {
     const [archived, notRepository, neverStored] = await selectedResources(
       f,
@@ -941,7 +942,7 @@ async function resolution(
   return await inTransaction(f, (tx) => resolveRepositoryId(tx, identity));
 }
 
-Deno.test("issue 71 repository join: resolveRepositoryId matches by id or full name, and never by an archived, ambiguous or foreign row", async () => {
+test("issue 71 repository join: resolveRepositoryId matches by id or full name, and never by an archived, ambiguous or foreign row", async () => {
   await withFixture(async (f) => {
     const resource = (await selectedResources(f, 1))[0];
     const seeded = (
@@ -1075,7 +1076,7 @@ async function pullRequestRow(
   )).rows[0];
 }
 
-Deno.test("issue 71 pull requests: registration is idempotent, lookups find tracked rows only, and observations follow the ordering rule", async () => {
+test("issue 71 pull requests: registration is idempotent, lookups find tracked rows only, and observations follow the ordering rule", async () => {
   await withFixture(async (f) => {
     const resources = await selectedResources(f, 2);
     const seed = await seedTaskAndRepository(f, resources[0]);
@@ -1303,7 +1304,7 @@ Deno.test("issue 71 pull requests: registration is idempotent, lookups find trac
   });
 });
 
-Deno.test("issue 71 pull requests: an unchanged later read advances only the read clock, so an earlier-started read of another state cannot overwrite it", async () => {
+test("issue 71 pull requests: an unchanged later read advances only the read clock, so an earlier-started read of another state cannot overwrite it", async () => {
   await withFixture(async (f) => {
     const resource = (await selectedResources(f, 1))[0];
     const organizationId = resource.organization_id;
@@ -1476,7 +1477,7 @@ async function observeWithInterposedWriter(
   }
 }
 
-Deno.test("issue 71 pull requests: a writer that commits while a read of the stored state is being confirmed cannot make the later read stale", async () => {
+test("issue 71 pull requests: a writer that commits while a read of the stored state is being confirmed cannot make the later read stale", async () => {
   await withFixture(async (f) => {
     const resource = (await selectedResources(f, 1))[0];
     const organizationId = resource.organization_id;
@@ -1553,7 +1554,7 @@ Deno.test("issue 71 pull requests: a writer that commits while a read of the sto
   });
 });
 
-Deno.test("issue 71 cleanup: fixture teardown succeeds with facts, checkpoints, routes and receipts present", async () => {
+test("issue 71 cleanup: fixture teardown succeeds with facts, checkpoints, routes and receipts present", async () => {
   const f = await openGitHubAppFixture();
   let finished = false;
   const ids = {

@@ -1,4 +1,5 @@
-import { assert, assertEquals, assertFalse, assertThrows } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals, assertFalse, assertThrows } from "../assert.ts";
 import { descriptionDefectKind } from "../../../packages/contracts/src/description-quality.ts";
 import {
   catalogActions,
@@ -54,7 +55,7 @@ function registry() {
   });
 }
 
-Deno.test("issue 71 contract: intake.webhook is implemented in the registry, the implemented list and the generated contracts", async () => {
+test("issue 71 contract: intake.webhook is implemented in the registry, the implemented list and the generated contracts", async () => {
   assertEquals(IntegrationsImplementedAction.IntakeWebhook, ACTION);
   assert(integrationsImplementedActions.includes(ACTION));
   const action = registry().get(ACTION);
@@ -78,7 +79,7 @@ Deno.test("issue 71 contract: intake.webhook is implemented in the registry, the
   );
 });
 
-Deno.test("issue 71 contract: the action has no organization context, no session and no client idempotency key, only the verified-delivery guard", () => {
+test("issue 71 contract: the action has no organization context, no session and no client idempotency key, only the verified-delivery guard", () => {
   const action = registry().get(ACTION);
   assertEquals(action.policy.organizationContext, undefined);
   assertEquals(action.policy.sessionOnly, undefined);
@@ -103,7 +104,7 @@ Deno.test("issue 71 contract: the action has no organization context, no session
   assertEquals(entry.event, "intake.received");
 });
 
-Deno.test("issue 71 contract: the catalog lists the failures the receiver answers with their statuses", () => {
+test("issue 71 contract: the catalog lists the failures the receiver answers with their statuses", () => {
   const entry = catalogActions.find(({ action }) => action === ACTION)!;
   const expected: Record<string, number> = {
     AUTH_INVALID: 401,
@@ -128,7 +129,7 @@ Deno.test("issue 71 contract: the catalog lists the failures the receiver answer
   assertEquals(FAULTS.DEPENDENCY_UNAVAILABLE[1], true, "a commit failure is");
 });
 
-Deno.test("issue 71 contract: WebhookReceipt is the four-field acknowledgement with described fields", async () => {
+test("issue 71 contract: WebhookReceipt is the four-field acknowledgement with described fields", async () => {
   const receipt = {
     eventId: crypto.randomUUID(),
     status: "accepted",
@@ -182,7 +183,7 @@ Deno.test("issue 71 contract: WebhookReceipt is the four-field acknowledgement w
   );
 });
 
-Deno.test("issue 71 contract: the verified-delivery envelope carries the delivery id, the event and a bounded payload", () => {
+test("issue 71 contract: the verified-delivery envelope carries the delivery id, the event and a bounded payload", () => {
   const envelope = {
     deliveryId: "72d3162e-cc78-11e3-81ab-4c9367dc0958",
     eventType: "issues",

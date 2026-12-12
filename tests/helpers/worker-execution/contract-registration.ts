@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../assert.ts";
 import { contractSchemas } from "../../../packages/contracts/src/contracts.ts";
 import {
   enrollWorker,
@@ -14,7 +15,7 @@ import {
 import { withWorkerFixture } from "./scenarios.ts";
 import { seedEligibleNonmodelJob } from "./nonmodel-job.ts";
 import { claimAssignment, heartbeatRequest } from "./scenarios.ts";
-Deno.test("worker protocol negotiation and lost-claim heartbeat fields match contracts", () =>
+test("worker protocol negotiation and lost-claim heartbeat fields match contracts", () =>
   withWorkerFixture(async (fixture) => {
     const enrollmentResponse = await enrollWorker(fixture, {
       name: "issue39-contract-protocol",
@@ -73,7 +74,7 @@ Deno.test("worker protocol negotiation and lost-claim heartbeat fields match con
     assertEquals(heartbeatBody.reconciledAttemptIds, []);
   }));
 
-Deno.test("worker route responses match catalog schemas and claim keys are bound to HTTP idempotency", () =>
+test("worker route responses match catalog schemas and claim keys are bound to HTTP idempotency", () =>
   withWorkerFixture(async (fixture) => {
     const worker = await registeredWorker(fixture, {
       name: "issue39-contract-shapes",
@@ -130,7 +131,7 @@ Deno.test("worker route responses match catalog schemas and claim keys are bound
     assertEquals(assignment.workerHostId, worker.registration.workerHostId);
   }));
 
-Deno.test("fresh claims reject unfunded harness work and progress to a nonmodel job", () =>
+test("fresh claims reject unfunded harness work and progress to a nonmodel job", () =>
   withWorkerFixture(async (fixture) => {
     const worker = await registeredWorker(fixture, { slots: 2 });
     const unfunded = await seedEligibleJob(

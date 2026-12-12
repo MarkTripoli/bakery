@@ -5,7 +5,8 @@
  * pg_locks, never a sleep) and `assertNoDeadlock` fails a 40P01. Both orders
  * of every pair are run, because a wrong lock order deadlocks in one of them.
  */
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../assert.ts";
 import { assertNoDeadlock, holdRow, raceInOrder } from "../lock-race.ts";
 import {
   ACCEPTANCE_BODY,
@@ -50,7 +51,7 @@ async function suspendByEdit(
   return suspended;
 }
 
-Deno.test("issue 82 guard: runs.create is refused for a task with a suspended request and only for that task", () =>
+test("issue 82 guard: runs.create is refused for a task with a suspended request and only for that task", () =>
   withTicketFixture(async (fx) => {
     const sourceId = await fx.insertSource({
       policy: fx.policy({ approval: "human_approval" }),
@@ -95,7 +96,7 @@ Deno.test("issue 82 guard: runs.create is refused for a task with a suspended re
     assertEquals((await fx.counts(sourceId)).runs, 2);
   }));
 
-Deno.test("issue 82 guard: a planning-only task still answers planning_only before the ticket guard", () =>
+test("issue 82 guard: a planning-only task still answers planning_only before the ticket guard", () =>
   withTicketFixture(async (fx) => {
     const sourceId = await fx.insertSource({ policy: fx.policy() });
     fx.reader.setIssue({ number: 211, labels: [EXECUTE_LABEL] });
@@ -106,7 +107,7 @@ Deno.test("issue 82 guard: a planning-only task still answers planning_only befo
     assertEquals((await fx.counts(sourceId)).runs, 0);
   }));
 
-Deno.test("issue 82 locks: a plan-to-start upgrade and HTTP runs.create on the same task never deadlock, in either order", () =>
+test("issue 82 locks: a plan-to-start upgrade and HTTP runs.create on the same task never deadlock, in either order", () =>
   withTicketFixture(async (fx) => {
     const sourceId = await fx.insertSource({ policy: fx.policy() });
     const orders = [
@@ -155,7 +156,7 @@ Deno.test("issue 82 locks: a plan-to-start upgrade and HTTP runs.create on the s
     }
   }));
 
-Deno.test("issue 82 locks: two admissions of the same ticket serialize on the ticket row and converge", () =>
+test("issue 82 locks: two admissions of the same ticket serialize on the ticket row and converge", () =>
   withTicketFixture(async (fx) => {
     const sourceId = await fx.insertSource({ policy: fx.policy() });
     // A held ticket has a row and a report but no request.
@@ -182,7 +183,7 @@ Deno.test("issue 82 locks: two admissions of the same ticket serialize on the ti
     assertEquals([counts.requests, counts.tasks, counts.runs], [1, 1, 1]);
   }));
 
-Deno.test("issue 82 locks: two admissions of different tickets in one application never deadlock, in either order", () =>
+test("issue 82 locks: two admissions of different tickets in one application never deadlock, in either order", () =>
   withTicketFixture(async (fx) => {
     const sourceId = await fx.insertSource({ policy: fx.policy() });
     // The case where both tickets reach createTaskCommand and createRunCommand
@@ -213,7 +214,7 @@ Deno.test("issue 82 locks: two admissions of different tickets in one applicatio
     );
   }));
 
-Deno.test("issue 82 locks: a source policy update racing an admission pins the old or the new revision, never a mix", () =>
+test("issue 82 locks: a source policy update racing an admission pins the old or the new revision, never a mix", () =>
   withTicketFixture(async (fx) => {
     const sourceId = await fx.insertSource({ policy: fx.policy() });
     const update = () =>

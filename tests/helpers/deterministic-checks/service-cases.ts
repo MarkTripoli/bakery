@@ -1,4 +1,5 @@
-import { assert, assertEquals, assertFalse, assertRejects } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals, assertFalse, assertRejects } from "../assert.ts";
 import { StandardError } from "../../../packages/contracts/src/http.ts";
 import type { CandidateIdentity } from "../../../apps/server/src/modules/delivery/identity.ts";
 import {
@@ -164,7 +165,7 @@ const statusesOf = (
   );
 
 export function registerServiceCases(): void {
-  Deno.test("recorded metadata rows and a command row keep the delivery open until head, base, title, body or message changes", async () => {
+  test("recorded metadata rows and a command row keep the delivery open until head, base, title, body or message changes", async () => {
     await withCandidate(async (candidate) => {
       const snapshot = goodSnapshot();
       const recorded = await recordSnapshot(
@@ -299,7 +300,7 @@ export function registerServiceCases(): void {
     });
   });
 
-  Deno.test("an unavailable, missing, skipped or placeholder-only required check blocks at the service boundary", async () => {
+  test("an unavailable, missing, skipped or placeholder-only required check blocks at the service boundary", async () => {
     await withCandidate(async (candidate) => {
       const rules = [
         commitRangeEntry("all_commits"),
@@ -371,7 +372,7 @@ export function registerServiceCases(): void {
     });
   });
 
-  Deno.test("an unreadable metadata source records every rule as missing evidence that blocks", async () => {
+  test("an unreadable metadata source records every rule as missing evidence that blocks", async () => {
     await withCandidate(async (candidate) => {
       const recorded = await recordSnapshot(
         candidate,
@@ -436,7 +437,7 @@ export function registerServiceCases(): void {
     });
   });
 
-  Deno.test("a failed or unavailable row stays failed or unavailable after the candidate moves, and a pass goes stale", async () => {
+  test("a failed or unavailable row stays failed or unavailable after the candidate moves, and a pass goes stale", async () => {
     await withCandidate(async (candidate) => {
       const base = await identityNow([], null);
       await insertUnit(candidate, {
@@ -491,7 +492,7 @@ export function registerServiceCases(): void {
     });
   });
 
-  Deno.test("a required magic rule bound to a command blocks as missing, passes on the command's fresh row and a warn rule never blocks", async () => {
+  test("a required magic rule bound to a command blocks as missing, passes on the command's fresh row and a warn rule never blocks", async () => {
     await withCandidate(async (candidate) => {
       const command = { id: "magic", argv: ["deno", "lint", "--rules"] };
       const key = subjectKey("command", command.id);
@@ -570,7 +571,7 @@ export function registerServiceCases(): void {
     });
   });
 
-  Deno.test("the newest recorded row wins in SQL and a tie never hides a failure", async () => {
+  test("the newest recorded row wins in SQL and a tie never hides a failure", async () => {
     await withCandidate(async (candidate) => {
       const at = (second: number) =>
         new Date(`2026-10-31T12:00:0${second}.000Z`);
@@ -609,7 +610,7 @@ export function registerServiceCases(): void {
     });
   });
 
-  Deno.test("a re-run attempt supersedes an earlier one without breaking the per-fence uniqueness", async () => {
+  test("a re-run attempt supersedes an earlier one without breaking the per-fence uniqueness", async () => {
     await withCandidate(async (candidate) => {
       const job = {
         jobId: crypto.randomUUID(),
@@ -642,7 +643,7 @@ export function registerServiceCases(): void {
     });
   });
 
-  Deno.test("recording validates the rows before any insert, so a refused call leaves the run untouched", async () => {
+  test("recording validates the rows before any insert, so a refused call leaves the run untouched", async () => {
     const checks = await openChecksFixture();
     try {
       const orgA = checks.fixture.organizationId;
@@ -759,7 +760,7 @@ export function registerServiceCases(): void {
     }
   });
 
-  Deno.test("delivery verdicts and metadata rows never cross an organization or a run", async () => {
+  test("delivery verdicts and metadata rows never cross an organization or a run", async () => {
     const checks = await openChecksFixture();
     try {
       const orgA = checks.fixture.organizationId;

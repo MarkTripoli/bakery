@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../assert.ts";
 import type { z } from "zod";
 import {
   assertDescribedJsonSchema,
@@ -37,7 +38,7 @@ function registry() {
   });
 }
 
-Deno.test("issue 82 ops contract: all twenty-one operations are implemented, registered and described", async () => {
+test("issue 82 ops contract: all twenty-one operations are implemented, registered and described", async () => {
   // Twenty from #82 on, and ticketRequests.cancel (#61).
   assertEquals(ticketImplementedActions.length, 21);
   assertEquals(
@@ -86,7 +87,7 @@ Deno.test("issue 82 ops contract: all twenty-one operations are implemented, reg
   );
 });
 
-Deno.test("issue 82 ops contract: reading operations declare the errors a client must handle", () => {
+test("issue 82 ops contract: reading operations declare the errors a client must handle", () => {
   const errors = (name: string) =>
     catalogActions.find((entry) => entry.action === name)!.errors;
   for (const name of ["ticketSources.preview", "ticketSources.sync"]) {
@@ -127,7 +128,7 @@ Deno.test("issue 82 ops contract: reading operations declare the errors a client
   }
 });
 
-Deno.test("issue 82 ops contract: only ticketRequests.create, ticketRequests.cancel and externalTickets.create carry a guard", () => {
+test("issue 82 ops contract: only ticketRequests.create, ticketRequests.cancel and externalTickets.create carry a guard", () => {
   const guarded = registry().list().filter((action) =>
     action.policy.authorize !== undefined
   );
@@ -154,7 +155,7 @@ Deno.test("issue 82 ops contract: only ticketRequests.create, ticketRequests.can
   );
 });
 
-Deno.test("issue 82 ops contract: a receipt names an operation by a UUID and a lifecycle status", () => {
+test("issue 82 ops contract: a receipt names an operation by a UUID and a lifecycle status", () => {
   const receipt = contractSchemas.TicketOperationReceipt;
   assert(
     receipt.safeParse({

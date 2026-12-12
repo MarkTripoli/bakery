@@ -1,4 +1,5 @@
-import { assertEquals, assertThrows } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals, assertThrows } from "../assert.ts";
 import { StandardError } from "../../../packages/contracts/src/http.ts";
 import { defaultTicketSourcePolicy } from "../../../packages/contracts/src/ticket-admission.ts";
 import {
@@ -43,7 +44,7 @@ function refused(value: unknown): void {
   assertEquals(error.code, "UNPROCESSABLE");
 }
 
-Deno.test("issue 82 unit policy: the default and a delegated policy parse to the stored shape", () => {
+test("issue 82 unit policy: the default and a delegated policy parse to the stored shape", () => {
   const parsed = parseTicketSourcePolicy(policyDocument());
   assertEquals(parsed, defaultTicketSourcePolicy());
   assertEquals(parsed.approval.plan, "human_approval");
@@ -60,7 +61,7 @@ Deno.test("issue 82 unit policy: the default and a delegated policy parse to the
   assertEquals(delegated.automatic, { enabled: true, since: SINCE });
 });
 
-Deno.test("issue 82 unit policy: unknown keys are refused at every level", () => {
+test("issue 82 unit policy: unknown keys are refused at every level", () => {
   const defaults = defaultTicketSourcePolicy();
   refused({ ...policyDocument(), extra: true });
   refused({ ...policyDocument(), labels: { ...defaults.labels, extra: "x" } });
@@ -85,7 +86,7 @@ Deno.test("issue 82 unit policy: unknown keys are refused at every level", () =>
   refused({ ...policyDocument(), version: 2 });
 });
 
-Deno.test("issue 82 unit policy: delegation holds 1 to 25 unique opaque actor ids", () => {
+test("issue 82 unit policy: delegation holds 1 to 25 unique opaque actor ids", () => {
   const ids = (count: number) =>
     Array.from({ length: count }, (_, index) => String(5000 + index));
   parseTicketSourcePolicy(withDelegation(ids(1)));
@@ -114,7 +115,7 @@ Deno.test("issue 82 unit policy: delegation holds 1 to 25 unique opaque actor id
   });
 });
 
-Deno.test("issue 82 unit policy: label names carry no expression, URL or control character", () => {
+test("issue 82 unit policy: label names carry no expression, URL or control character", () => {
   const defaults = defaultTicketSourcePolicy();
   const withExecute = (execute: string) => ({
     ...policyDocument(),
@@ -136,7 +137,7 @@ Deno.test("issue 82 unit policy: label names carry no expression, URL or control
   });
 });
 
-Deno.test("issue 82 unit policy: automatic admission needs a since, and a non-object is refused", () => {
+test("issue 82 unit policy: automatic admission needs a since, and a non-object is refused", () => {
   refused({ ...policyDocument(), automatic: { enabled: true, since: null } });
   refused({ ...policyDocument(), automatic: { enabled: true } });
   refused({ ...policyDocument(), automatic: { enabled: true, since: "soon" } });
@@ -158,7 +159,7 @@ const EXECUTE = POLICY.labels.execute;
 const PLAN_ONLY = "ready for planning";
 const HOLD = POLICY.labels.hold;
 
-Deno.test("issue 82 unit policy: the label intent matrix", () => {
+test("issue 82 unit policy: the label intent matrix", () => {
   const cases: [string, string[], { intent: string | null; hold: boolean }][] =
     [
       ["no labels", [], { intent: null, hold: false }],
@@ -192,7 +193,7 @@ Deno.test("issue 82 unit policy: the label intent matrix", () => {
   }
 });
 
-Deno.test("issue 82 unit policy: label names match exactly and case-sensitively", () => {
+test("issue 82 unit policy: label names match exactly and case-sensitively", () => {
   for (
     const near of [
       "Ready for agent",
@@ -215,7 +216,7 @@ Deno.test("issue 82 unit policy: label names match exactly and case-sensitively"
   );
 });
 
-Deno.test("issue 82 unit policy: a renamed label is read by its new name only", () => {
+test("issue 82 unit policy: a renamed label is read by its new name only", () => {
   const renamed = parseTicketSourcePolicy({
     ...policyDocument(),
     labels: { execute: "go bakery", planOnly: null, hold: "stop bakery" },
@@ -239,7 +240,7 @@ Deno.test("issue 82 unit policy: a renamed label is read by its new name only", 
   );
 });
 
-Deno.test("a label pinned by its stable id keeps its meaning after a rename on the provider (#407)", () => {
+test("a label pinned by its stable id keeps its meaning after a rename on the provider (#407)", () => {
   const pinned = parseTicketSourcePolicy({
     ...policyDocument(),
     labels: {
@@ -291,7 +292,7 @@ Deno.test("a label pinned by its stable id keeps its meaning after a rename on t
   );
 });
 
-Deno.test("issue 82 unit policy: label coverage ignores hold and execute covers both intents", () => {
+test("issue 82 unit policy: label coverage ignores hold and execute covers both intents", () => {
   assertEquals(labelsCoverIntent([EXECUTE], POLICY, "start"), true);
   assertEquals(labelsCoverIntent([EXECUTE], POLICY, "plan"), true);
   assertEquals(labelsCoverIntent([PLAN_ONLY], POLICY, "plan"), true);
@@ -306,7 +307,7 @@ Deno.test("issue 82 unit policy: label coverage ignores hold and execute covers 
   assertEquals(requestedIntentFromLabels([EXECUTE, HOLD], POLICY), "start");
 });
 
-Deno.test("issue 82 unit policy: automatic admission needs enabled, a since, and a label at or after it", () => {
+test("issue 82 unit policy: automatic admission needs enabled, a since, and a label at or after it", () => {
   const enabled = parseTicketSourcePolicy({
     ...policyDocument(),
     automatic: { enabled: true, since: SINCE },
@@ -367,7 +368,7 @@ Deno.test("issue 82 unit policy: automatic admission needs enabled, a since, and
   );
 });
 
-Deno.test("issue 82 unit policy: a label time without an explicit offset never admits, whatever the process time zone", () => {
+test("issue 82 unit policy: a label time without an explicit offset never admits, whatever the process time zone", () => {
   const enabled = parseTicketSourcePolicy({
     ...policyDocument(),
     delegation: {
@@ -418,7 +419,7 @@ Deno.test("issue 82 unit policy: a label time without an explicit offset never a
   );
 });
 
-Deno.test("issue 82 unit policy: offset timestamps are compared by instant down to the nanosecond", () => {
+test("issue 82 unit policy: offset timestamps are compared by instant down to the nanosecond", () => {
   const enabled = parseTicketSourcePolicy({
     ...policyDocument(),
     delegation: {
@@ -462,7 +463,7 @@ Deno.test("issue 82 unit policy: offset timestamps are compared by instant down 
   );
 });
 
-Deno.test("issue 407 unit policy: a new source has no workflow and automatic admission cannot be saved on without one", () => {
+test("issue 407 unit policy: a new source has no workflow and automatic admission cannot be saved on without one", () => {
   const now = new Date("2026-11-23T12:00:00.000Z");
   const unset = defaultTicketSourcePolicy();
   assertEquals(unset.preset, undefined);
@@ -496,7 +497,7 @@ Deno.test("issue 407 unit policy: a new source has no workflow and automatic adm
   });
 });
 
-Deno.test("issue 407 unit policy: no workflow is none, a refused start is a 422, and a pinned, chosen or source workflow is used in that order", () => {
+test("issue 407 unit policy: no workflow is none, a refused start is a 422, and a pinned, chosen or source workflow is used in that order", () => {
   assertEquals(chosenWorkflowId(undefined, null, undefined), null);
   const error = workflowRequired();
   if (!(error instanceof StandardError)) {

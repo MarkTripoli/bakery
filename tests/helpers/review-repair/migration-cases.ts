@@ -1,4 +1,5 @@
-import { assert, assertEquals, assertRejects } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals, assertRejects } from "../assert.ts";
 import {
   POSTGRES_UNIQUE_VIOLATION,
   postgresErrorCode,
@@ -96,7 +97,7 @@ const CONSTRAINTS: Readonly<Record<string, string[]>> = {
 
 /** Integration cases for migration 0147 against real Postgres. */
 export function registerMigrationCases(): void {
-  Deno.test("migration 0147 creates three insert-only evidence tables with named constraints", async () => {
+  test("migration 0147 creates three insert-only evidence tables with named constraints", async () => {
     const checks = await openChecksFixture();
     try {
       for (const [table, columns] of Object.entries(TABLES)) {
@@ -191,7 +192,7 @@ export function registerMigrationCases(): void {
     }
   });
 
-  Deno.test("the application role records and reads evidence but cannot rewrite or remove it", async () => {
+  test("the application role records and reads evidence but cannot rewrite or remove it", async () => {
     const checks = await openChecksFixture();
     try {
       const scope = checks.scope();
@@ -258,7 +259,7 @@ export function registerMigrationCases(): void {
     }
   });
 
-  Deno.test("a run has one cycle and one decision per ordinal, one cycle per job fence and one finding per fingerprint", async () => {
+  test("a run has one cycle and one decision per ordinal, one cycle per job fence and one finding per fingerprint", async () => {
     const checks = await openChecksFixture();
     try {
       const run = await seedReviewRun(checks.owner, checks.scope());
@@ -356,7 +357,7 @@ export function registerMigrationCases(): void {
     }
   });
 
-  Deno.test("composite organization keys refuse evidence that crosses organizations", async () => {
+  test("composite organization keys refuse evidence that crosses organizations", async () => {
     const checks = await openChecksFixture();
     try {
       const run = await seedReviewRun(checks.owner, checks.scope());
@@ -409,7 +410,7 @@ export function registerMigrationCases(): void {
     }
   });
 
-  Deno.test("deleting a run removes its cycles, findings and decisions", async () => {
+  test("deleting a run removes its cycles, findings and decisions", async () => {
     const checks = await openChecksFixture();
     try {
       const run = await seedReviewRun(checks.owner, checks.scope());

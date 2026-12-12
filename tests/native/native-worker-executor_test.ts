@@ -1,3 +1,4 @@
+import { test } from "node:test";
 import { dirname, join } from "node:path";
 import { NativeOutputCapture } from "../../apps/worker/src/native-output.ts";
 import {
@@ -5,7 +6,12 @@ import {
   terminalReservationBytes,
 } from "../../apps/worker/src/spool.ts";
 import type { WorkerApiClient } from "../../apps/worker/src/client.ts";
-import { assert, assertEquals, assertRejects, assertThrows } from "@std/assert";
+import {
+  assert,
+  assertEquals,
+  assertRejects,
+  assertThrows,
+} from "../helpers/assert.ts";
 import { contractSchemas } from "../../packages/contracts/src/contracts.ts";
 import {
   createDeterministicExecutor,
@@ -31,7 +37,7 @@ function nativeTest(
   name: string,
   fn: () => void | Promise<void>,
 ): void {
-  Deno.test({ name, ignore: !cgroupRoot, fn });
+  test(name, { skip: !cgroupRoot }, fn);
 }
 
 function wait(milliseconds: number): Promise<void> {
@@ -254,7 +260,7 @@ function detachedDescendantAction(): NativeActionDefinition {
   };
 }
 
-Deno.test("native executor keeps deterministic behavior without a boundary", async () => {
+test("native executor keeps deterministic behavior without a boundary", async () => {
   const deterministic = await createDeterministicExecutor().execute(
     localAssignment(),
     new AbortController().signal,
@@ -262,7 +268,7 @@ Deno.test("native executor keeps deterministic behavior without a boundary", asy
   assertEquals(deterministic.status, "failed");
 });
 
-Deno.test("native executor fails closed without delegated cgroup v2", async () => {
+test("native executor fails closed without delegated cgroup v2", async () => {
   const directory = await Deno.makeTempDir({
     prefix: "bakery-native-unavailable-",
   });
@@ -1225,46 +1231,43 @@ nativeTest(
   },
 );
 
-Deno.test({
-  name: "a finished native run leaves no cleanup grace timer behind",
-  ignore: !cgroupRoot,
-  sanitizeOps: true,
-  fn: async () => {
-    const directory = await Deno.makeTempDir({
-      prefix: "bakery-native-grace-timer-",
+test("a finished native run leaves no cleanup grace timer behind", {
+  skip: !cgroupRoot,
+}, async () => {
+  const directory = await Deno.makeTempDir({
+    prefix: "bakery-native-grace-timer-",
+  });
+  try {
+    const written: string[] = [];
+    const executor = createNativeExecutor({
+      cgroupRoot: cgroupRoot!,
+      stateDir: directory,
+      terminationGraceMs: 60_000,
+      probeIntervalMs: 10,
+      actions: [{
+        action: "harness.implement",
+        executable: Deno.execPath(),
+        args: nodeFixtureArguments(
+          "await Deno.stdout.write(new Uint8Array([114]))",
+        ),
+      }],
     });
-    try {
-      const written: string[] = [];
-      const executor = createNativeExecutor({
-        cgroupRoot: cgroupRoot!,
-        stateDir: directory,
-        terminationGraceMs: 60_000,
-        probeIntervalMs: 10,
-        actions: [{
-          action: "harness.implement",
-          executable: Deno.execPath(),
-          args: nodeFixtureArguments(
-            "await Deno.stdout.write(new Uint8Array([114]))",
-          ),
-        }],
-      });
-      await executor.execute(localAssignment(), new AbortController().signal, {
-        write(channel, chunk) {
-          written.push(`${channel}:${new TextDecoder().decode(chunk)}`);
-          return Promise.resolve();
-        },
-        sourceLost() {
-          throw new Error("UNEXPECTED_NATIVE_OUTPUT_LOSS");
-        },
-      });
-      assertEquals(written, ["stdout:r"]);
-    } finally {
-      await Deno.remove(directory, { recursive: true }).catch(() => undefined);
-    }
-  },
+    await executor.execute(localAssignment(), new AbortController().signal, {
+      write(channel, chunk) {
+        written.push(`${channel}:${new TextDecoder().decode(chunk)}`);
+        return Promise.resolve();
+      },
+      sourceLost() {
+        throw new Error("UNEXPECTED_NATIVE_OUTPUT_LOSS");
+      },
+    });
+    assertEquals(written, ["stdout:r"]);
+  } finally {
+    await Deno.remove(directory, { recursive: true }).catch(() => undefined);
+  }
 });
 
-Deno.test("native action definitions reject remote-shaped command values", () => {
+test("native action definitions reject remote-shaped command values", () => {
   assertThrows(
     () =>
       createNativeExecutor({

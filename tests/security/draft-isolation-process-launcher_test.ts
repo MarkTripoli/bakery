@@ -1,4 +1,10 @@
-import { assert, assertEquals, assertRejects, assertThrows } from "@std/assert";
+import { test } from "node:test";
+import {
+  assert,
+  assertEquals,
+  assertRejects,
+  assertThrows,
+} from "../helpers/assert.ts";
 import {
   createDraftIsolation,
   createDraftWorkerLimiter,
@@ -134,7 +140,7 @@ function framed(parts: readonly string[]): Uint8Array {
 // Set by a recording shell itself, never passed to it.
 const SHELL_OWN = ["PWD", "SHLVL", "_"];
 
-Deno.test("the process launcher runs the real worker and produces a draft candidate", async () => {
+test("the process launcher runs the real worker and produces a draft candidate", async () => {
   await withLauncher({}, async (isolation) => {
     const candidate = await isolation.initialize("alpha target omega");
     assertEquals(candidate.text, "alpha target omega");
@@ -142,7 +148,7 @@ Deno.test("the process launcher runs the real worker and produces a draft candid
   });
 });
 
-Deno.test("the CPU backstop never beats a late deadline: a spinning worker still ends with the typed timeout (#305)", async () => {
+test("the CPU backstop never beats a late deadline: a spinning worker still ends with the typed timeout (#305)", async () => {
   // The parent's deadline arrives 4 s after the work budget, standing in for
   // a timer delayed on a loaded host. The real launcher's RLIMIT_CPU must
   // still be above what the spinner can spend by then; at 2x the work budget
@@ -163,7 +169,7 @@ Deno.test("the CPU backstop never beats a late deadline: a spinning worker still
   );
 });
 
-Deno.test("process-launched workers that hang, exhaust memory, trap or flood are killed with a typed error", async () => {
+test("process-launched workers that hang, exhaust memory, trap or flood are killed with a typed error", async () => {
   const cases = [
     ["timeout.ts", "timeout"],
     // The page cap refuses WebAssembly (Loro) memory growth at once.
@@ -193,7 +199,7 @@ Deno.test("process-launched workers that hang, exhaust memory, trap or flood are
   }
 });
 
-Deno.test("a worker whose JavaScript heap keeps growing is ended by its memory bounds", async () => {
+test("a worker whose JavaScript heap keeps growing is ended by its memory bounds", async () => {
   // Both the V8 old-space cap and RLIMIT_DATA apply; whichever fires first,
   // the worker must end by a memory bound (a crash exit, not a timeout) with
   // the deadline lifted. The V8 flag itself is pinned by the launcher unit
@@ -211,7 +217,7 @@ Deno.test("a worker whose JavaScript heap keeps growing is ended by its memory b
   );
 });
 
-Deno.test("off-heap memory is bounded too: an ArrayBuffer flood ends the worker", async () => {
+test("off-heap memory is bounded too: an ArrayBuffer flood ends the worker", async () => {
   // Typed arrays live outside the V8 heap and WebAssembly caps; RLIMIT_DATA
   // set by the launcher must end this worker by itself, well before the time
   // bound (deadline lifted), not after it has allocated gigabytes.
@@ -230,7 +236,7 @@ Deno.test("off-heap memory is bounded too: an ArrayBuffer flood ends the worker"
   );
 });
 
-Deno.test("the launcher execs in place: the worker's parent is the process the server started", async () => {
+test("the launcher execs in place: the worker's parent is the process the server started", async () => {
   const recorded = await makeTempDir({ prefix: "bakery-draft-pid-" });
   const stand = `${recorded}/node`;
   await writeFile(
@@ -255,7 +261,7 @@ Deno.test("the launcher execs in place: the worker's parent is the process the s
   }
 });
 
-Deno.test("a process-launched worker has no environment, file, subprocess, network, FFI or import access", async () => {
+test("a process-launched worker has no environment, file, subprocess, network, FFI or import access", async () => {
   const boundary = await hostBoundary();
   try {
     await withLauncher(
@@ -278,7 +284,7 @@ Deno.test("a process-launched worker has no environment, file, subprocess, netwo
   }
 });
 
-Deno.test("a worker never writes the project lockfile", async () => {
+test("a worker never writes the project lockfile", async () => {
   const lock = new URL("../../deno.lock", import.meta.url);
   const before = await readFile(lock);
   try {
@@ -303,7 +309,7 @@ Deno.test("a worker never writes the project lockfile", async () => {
   }
 });
 
-Deno.test("more concurrent workers than the cap: exactly the excess is refused, at once, and the pool recovers (#243)", async () => {
+test("more concurrent workers than the cap: exactly the excess is refused, at once, and the pool recovers (#243)", async () => {
   const limiter = createDraftWorkerLimiter(2);
   const hold = await launcherCopy({ workerPath: fixture("timeout.ts") });
   const real = await launcherCopy({});
@@ -389,7 +395,7 @@ const tally = (outcomes: Outcome[]) => {
   return counts;
 };
 
-Deno.test("the default pool is process-wide: shared by instances, sized from DRAFT_LIMITS, exact and leak-free (#243)", async () => {
+test("the default pool is process-wide: shared by instances, sized from DRAFT_LIMITS, exact and leak-free (#243)", async () => {
   // No injected limiter: this is the wiring production uses. Calls are spread
   // over two isolation instances, which must share one pool. Test by qa-qa.
   const cap = DRAFT_LIMITS.maxConcurrentWorkers;
@@ -429,7 +435,7 @@ Deno.test("the default pool is process-wide: shared by instances, sized from DRA
   }
 });
 
-Deno.test("one organization saturating draft work cannot starve another (#297)", async () => {
+test("one organization saturating draft work cannot starve another (#297)", async () => {
   // The default, process-wide pool. Organization A asks for the whole pool at
   // once and gets all but one slot; B's edit still gets that one meanwhile.
   const hold = await launcherCopy({ workerPath: fixture("timeout.ts") });
@@ -485,7 +491,7 @@ Deno.test("one organization saturating draft work cannot starve another (#297)",
   }
 });
 
-Deno.test("a missing launcher reports host isolation unavailable, not a crash", async () => {
+test("a missing launcher reports host isolation unavailable, not a crash", async () => {
   const isolation = createDraftIsolation({
     launcher: "process",
     workerLauncherPath: "/nonexistent/launch.sh",
@@ -498,7 +504,7 @@ Deno.test("a missing launcher reports host isolation unavailable, not a crash", 
   assertEquals(error.message, "HOST_ISOLATION_UNAVAILABLE");
 });
 
-Deno.test("the server starts the launcher with an empty environment and one UUID", async () => {
+test("the server starts the launcher with an empty environment and one UUID", async () => {
   const canaryName = "BAKERY_DRAFT_SECRET_CANARY";
   const canary = `canary-${crypto.randomUUID()}`;
   const recorded = await makeTempDir({ prefix: "bakery-draft-env-" });
@@ -533,7 +539,7 @@ Deno.test("the server starts the launcher with an empty environment and one UUID
   }
 });
 
-Deno.test("the launcher hands the worker only its fixed variables, whatever it inherits", async () => {
+test("the launcher hands the worker only its fixed variables, whatever it inherits", async () => {
   const recorded = await makeTempDir({ prefix: "bakery-draft-env-" });
   const stand = `${recorded}/node`;
   await writeFile(
@@ -566,7 +572,7 @@ Deno.test("the launcher hands the worker only its fixed variables, whatever it i
   }
 });
 
-Deno.test("the launcher refuses anything but exactly one lower-case UUID", async () => {
+test("the launcher refuses anything but exactly one lower-case UUID", async () => {
   const copy = await launcherCopy({ nodePath: "/bin/false" });
   try {
     const uuid = crypto.randomUUID();
@@ -598,7 +604,7 @@ Deno.test("the launcher refuses anything but exactly one lower-case UUID", async
   }
 });
 
-Deno.test("the probe fixture is not blind: with every permission it reports access", async () => {
+test("the probe fixture is not blind: with every permission it reports access", async () => {
   const boundary = await hostBoundary();
   let stderr = "";
   let code: number | null;
@@ -640,7 +646,7 @@ Deno.test("the probe fixture is not blind: with every permission it reports acce
   }
 });
 
-Deno.test("systemd stays the default launcher; only the two known values are accepted", () => {
+test("systemd stays the default launcher; only the two known values are accepted", () => {
   assertEquals(readDraftIsolationLauncher({}), "systemd");
   assertEquals(
     readDraftIsolationLauncher({ BAKERY_DRAFT_ISOLATION: "" }),
@@ -655,7 +661,7 @@ Deno.test("systemd stays the default launcher; only the two known values are acc
   );
 });
 
-Deno.test("the launcher refuses to start the worker without the boundary", async () => {
+test("the launcher refuses to start the worker without the boundary", async () => {
   for (const bwrapPath of ["/nonexistent/bwrap", "/bin/false"]) {
     const copy = await launcherCopy({ bwrapPath, nodePath: "/bin/true" });
     try {

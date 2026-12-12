@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../assert.ts";
 import { REVIEW_LOOP_LIMITS } from "../../../packages/contracts/src/review-evidence.ts";
 import { baseProfileConfig } from "../repository-rule-entries.ts";
 import { reviewLoopFromSnapshot } from "../../../packages/persistence/src/repository-admission.ts";
@@ -332,7 +333,7 @@ export function registerPresetIntegrationCases(): void {
 }
 
 function registerAvailabilityCases(): void {
-  Deno.test("reviewed availability names a review or repair agent problem by its own reason", () =>
+  test("reviewed availability names a review or repair agent problem by its own reason", () =>
     withFixture(async (fixture) => {
       const suffix = crypto.randomUUID().slice(0, 8);
       const agents = await fundedAgents(fixture, `av-${suffix}`);
@@ -441,7 +442,7 @@ function registerAvailabilityCases(): void {
       );
     }));
 
-  Deno.test("reviewed availability sums one mandatory path plus one repair cycle for the budget minimum", () =>
+  test("reviewed availability sums one mandatory path plus one repair cycle for the budget minimum", () =>
     withFixture(async (fixture) => {
       const suffix = crypto.randomUUID().slice(0, 8);
       const verdictFor = async (max: number) => {
@@ -469,7 +470,7 @@ function registerAvailabilityCases(): void {
       assertEquals((await verdictFor(5)).minimumBudgetLimitUsd, "20");
     }));
 
-  Deno.test("reviewed availability needs an observed fixed policy that allows every effect", () =>
+  test("reviewed availability needs an observed fixed policy that allows every effect", () =>
     withFixture(async (fixture) => {
       const suffix = crypto.randomUUID().slice(0, 8);
       const agents = await fundedAgents(fixture, `ef-${suffix}`);
@@ -502,7 +503,7 @@ function registerAvailabilityCases(): void {
       );
     }));
 
-  Deno.test("a bound require rule is satisfied by the reviewed preset and still blocks fixed-coding", () =>
+  test("a bound require rule is satisfied by the reviewed preset and still blocks fixed-coding", () =>
     withFixture(async (fixture) => {
       const suffix = crypto.randomUUID().slice(0, 8);
       const agents = await fundedAgents(fixture, `rl-${suffix}`);
@@ -526,7 +527,7 @@ function registerAvailabilityCases(): void {
 }
 
 function registerRunCreationCases(): void {
-  Deno.test("a reviewed preset run starts through runs.create as a plan: no step rows, the plan's loop bounds frozen", () =>
+  test("a reviewed preset run starts through runs.create as a plan: no step rows, the plan's loop bounds frozen", () =>
     withFixture(async (fixture) => {
       const suffix = crypto.randomUUID().slice(0, 8);
       const agents = await fundedAgents(fixture, `rc-${suffix}`);
@@ -587,7 +588,7 @@ function registerRunCreationCases(): void {
       assertEquals(workflow.digest, FIXED_CODING_REVIEWED_PRESET.digest);
     }));
 
-  Deno.test("a fixed-coding run is a plan too: no step rows and no loop bounds", () =>
+  test("a fixed-coding run is a plan too: no step rows and no loop bounds", () =>
     withFixture(async (fixture) => {
       const agent = await seedFundedCodingAgent(
         fixture,
@@ -628,7 +629,7 @@ function registerRunCreationCases(): void {
       );
     }));
 
-  Deno.test("a mis-set profile is refused before any step can spend", () =>
+  test("a mis-set profile is refused before any step can spend", () =>
     withFixture(async (fixture) => {
       const suffix = crypto.randomUUID().slice(0, 8);
       const agents = await fundedAgents(fixture, `ms-${suffix}`);
@@ -789,7 +790,7 @@ function registerIterationCases(): void {
     return checked;
   };
 
-  Deno.test("a clean review ends the reviewed plan without entering the repair body", () =>
+  test("a clean review ends the reviewed plan without entering the repair body", () =>
     withFixture(async (fixture) => {
       const suffix = crypto.randomUUID().slice(0, 8);
       const agents = await fundedAgents(fixture, `it-${suffix}`);
@@ -852,7 +853,7 @@ function registerIterationCases(): void {
       }
     }));
 
-  Deno.test("a blocking review enters the repair body and the repair step reads the candidate", () =>
+  test("a blocking review enters the repair body and the repair step reads the candidate", () =>
     withFixture(async (fixture) => {
       const suffix = crypto.randomUUID().slice(0, 8);
       const agents = await fundedAgents(fixture, `it-${suffix}`);

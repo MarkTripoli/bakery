@@ -1,9 +1,10 @@
+import { test } from "node:test";
 import {
   assert,
   assertEquals,
   assertNotEquals,
   assertRejects,
-} from "@std/assert";
+} from "../assert.ts";
 import type { Inngest } from "inngest";
 import { withPgTransaction } from "../../../apps/server/src/platform/database.ts";
 import type { GitHubAppClient } from "../../../apps/server/src/modules/integrations/github-app.ts";
@@ -310,7 +311,7 @@ const NO_TALLY = {
 
 // ---------------------------------------------------------------- checkpoints
 
-Deno.test("issue 71 sweep: a checkpoint per stream is created for each selected repository only, once", async () => {
+test("issue 71 sweep: a checkpoint per stream is created for each selected repository only, once", async () => {
   await withFixture(async (f) => {
     const s = await subjectOf(f, { selected: 2 });
     assertEquals(await checkpointRows(f), []);
@@ -361,7 +362,7 @@ Deno.test("issue 71 sweep: a checkpoint per stream is created for each selected 
   });
 });
 
-Deno.test("issue 71 sweep: three pages each commit a checkpoint before the next request, and the scan completes and rests five minutes", async () => {
+test("issue 71 sweep: three pages each commit a checkpoint before the next request, and the scan completes and rests five minutes", async () => {
   await withFixture(async (f) => {
     const s = await subjectOf(f);
     f.github.seedIssues(s.repositoryId, spaced(120));
@@ -426,7 +427,7 @@ Deno.test("issue 71 sweep: three pages each commit a checkpoint before the next 
 });
 
 for (const mode of SINCE_MODES) {
-  Deno.test(`issue 71 sweep (${mode} since): 120 issues sharing one updated_at are all observed in 1 + ceil(120 / 50) requests, walking pages 1, 1, 2, 3`, async () => {
+  test(`issue 71 sweep (${mode} since): 120 issues sharing one updated_at are all observed in 1 + ceil(120 / 50) requests, walking pages 1, 1, 2, 3`, async () => {
     await withFixture(async (f) => {
       f.github.issueListing.sinceMode = mode;
       const s = await subjectOf(f);
@@ -439,7 +440,7 @@ for (const mode of SINCE_MODES) {
     });
   });
 
-  Deno.test(`issue 71 sweep (${mode} since): 30 issues at S and 70 at S+1 do not stall and are all observed`, async () => {
+  test(`issue 71 sweep (${mode} since): 30 issues at S and 70 at S+1 do not stall and are all observed`, async () => {
     await withFixture(async (f) => {
       f.github.issueListing.sinceMode = mode;
       const s = await subjectOf(f);
@@ -454,7 +455,7 @@ for (const mode of SINCE_MODES) {
     });
   });
 
-  Deno.test(`issue 71 sweep (${mode} since): a boundary that falls exactly on a page end loses nothing, and one page of one second is one request`, async () => {
+  test(`issue 71 sweep (${mode} since): a boundary that falls exactly on a page end loses nothing, and one page of one second is one request`, async () => {
     await withFixture(async (f) => {
       f.github.issueListing.sinceMode = mode;
       const s = await subjectOf(f);
@@ -477,7 +478,7 @@ for (const mode of SINCE_MODES) {
   });
 }
 
-Deno.test("issue 71 sweep: a failed page leaves the checkpoint at its cursor, and the next sweep resumes at the edge, so an already-read issue edited in between hides nothing", async () => {
+test("issue 71 sweep: a failed page leaves the checkpoint at its cursor, and the next sweep resumes at the edge, so an already-read issue edited in between hides nothing", async () => {
   await withFixture(async (f) => {
     const s = await subjectOf(f);
     f.github.seedIssues(s.repositoryId, spaced(120));
@@ -537,7 +538,7 @@ Deno.test("issue 71 sweep: a failed page leaves the checkpoint at its cursor, an
   });
 });
 
-Deno.test("issue 71 sweep: an already-read issue edited and another closed between pages hide no unedited issue", async () => {
+test("issue 71 sweep: an already-read issue edited and another closed between pages hide no unedited issue", async () => {
   await withFixture(async (f) => {
     const s = await subjectOf(f);
     f.github.seedIssues(s.repositoryId, spaced(120));
@@ -563,7 +564,7 @@ Deno.test("issue 71 sweep: an already-read issue edited and another closed betwe
   });
 });
 
-Deno.test("issue 71 sweep: an issue closed during the initial scan keeps a stale open fact until the first incremental scan corrects it", async () => {
+test("issue 71 sweep: an issue closed during the initial scan keeps a stale open fact until the first incremental scan corrects it", async () => {
   await withFixture(async (f) => {
     const s = await subjectOf(f);
     f.github.seedIssues(s.repositoryId, spaced(120));
@@ -599,7 +600,7 @@ Deno.test("issue 71 sweep: an issue closed during the initial scan keeps a stale
 const HOUR_MS = 3_600_000;
 
 for (const cause of ["refused token", "forbidden read"] as const) {
-  Deno.test(`issue 71 sweep: a backfill stopped by a ${cause} after its first pages and armed again keeps its first start, so an issue closed between the attempts is corrected by the first incremental scan`, async () => {
+  test(`issue 71 sweep: a backfill stopped by a ${cause} after its first pages and armed again keeps its first start, so an issue closed between the attempts is corrected by the first incremental scan`, async () => {
     await withFixture(async (f) => {
       const s = await subjectOf(f);
       f.github.seedIssues(s.repositoryId, spaced(300));
@@ -690,7 +691,7 @@ for (const cause of ["refused token", "forbidden read"] as const) {
   });
 }
 
-Deno.test("issue 71 sweep: an incremental scan blocked mid-way and armed again reads again from its mark, so an issue closed between the attempts is corrected by the restarted scan", async () => {
+test("issue 71 sweep: an incremental scan blocked mid-way and armed again reads again from its mark, so an issue closed between the attempts is corrected by the restarted scan", async () => {
   await withFixture(async (f) => {
     const s = await subjectOf(f);
     f.github.seedIssues(s.repositoryId, spaced(130));
@@ -760,7 +761,7 @@ Deno.test("issue 71 sweep: an incremental scan blocked mid-way and armed again r
   });
 });
 
-Deno.test("issue 71 sweep: the five-request cap leaves the scan partial with its cursor and the next step finishes it", async () => {
+test("issue 71 sweep: the five-request cap leaves the scan partial with its cursor and the next step finishes it", async () => {
   await withFixture(async (f) => {
     const s = await subjectOf(f);
     f.github.seedIssues(s.repositoryId, tied(300));
@@ -790,7 +791,7 @@ Deno.test("issue 71 sweep: the five-request cap leaves the scan partial with its
   });
 });
 
-Deno.test("issue 71 sweep: the first backfill lists open issues with no since and the next run lists every state from the mark minus 60 seconds", async () => {
+test("issue 71 sweep: the first backfill lists open issues with no since and the next run lists every state from the mark minus 60 seconds", async () => {
   await withFixture(async (f) => {
     const s = await subjectOf(f);
     f.github.seedIssues(s.repositoryId, [
@@ -819,7 +820,7 @@ Deno.test("issue 71 sweep: the first backfill lists open issues with no since an
   });
 });
 
-Deno.test("issue 71 sweep: pull request items on the issue list are counted and never stored as issue facts", async () => {
+test("issue 71 sweep: pull request items on the issue list are counted and never stored as issue facts", async () => {
   await withFixture(async (f) => {
     const s = await subjectOf(f);
     f.github.seedIssues(s.repositoryId, [
@@ -848,7 +849,7 @@ Deno.test("issue 71 sweep: pull request items on the issue list are counted and 
   });
 });
 
-Deno.test("issue 71 sweep: nothing is marked closed, gone or absent because an issue is missing from a list", async () => {
+test("issue 71 sweep: nothing is marked closed, gone or absent because an issue is missing from a list", async () => {
   await withFixture(async (f) => {
     const s = await subjectOf(f);
     f.github.seedIssues(s.repositoryId, spaced(4));
@@ -892,7 +893,7 @@ Deno.test("issue 71 sweep: nothing is marked closed, gone or absent because an i
 
 // ------------------------------------------------------------------ failures
 
-Deno.test("issue 71 sweep: a rate limit keeps the cursor and waits the time GitHub named", async () => {
+test("issue 71 sweep: a rate limit keeps the cursor and waits the time GitHub named", async () => {
   await withFixture(async (f) => {
     const s = await subjectOf(f);
     f.github.seedIssues(s.repositoryId, spaced(3));
@@ -915,7 +916,7 @@ Deno.test("issue 71 sweep: a rate limit keeps the cursor and waits the time GitH
   });
 });
 
-Deno.test("issue 71 sweep: a forbidden read or a refused token blocks the checkpoint for 30 minutes, then ensureCheckpoints arms it again", async () => {
+test("issue 71 sweep: a forbidden read or a refused token blocks the checkpoint for 30 minutes, then ensureCheckpoints arms it again", async () => {
   await withFixture(async (f) => {
     const s = await subjectOf(f);
     f.github.seedIssues(s.repositoryId, spaced(3));
@@ -976,7 +977,7 @@ Deno.test("issue 71 sweep: a forbidden read or a refused token blocks the checkp
 
 // ----------------------------------------------------- eligibility and claims
 
-Deno.test("issue 71 sweep: a deselected repository or a revoked connection gets no step and no provider call", async () => {
+test("issue 71 sweep: a deselected repository or a revoked connection gets no step and no provider call", async () => {
   await withFixture(async (f) => {
     const s = await subjectOf(f, { selected: 2 });
     await ensureCheckpoints(f.runtimePgDatabase!);
@@ -1052,7 +1053,7 @@ Deno.test("issue 71 sweep: a deselected repository or a revoked connection gets 
   });
 });
 
-Deno.test("issue 71 sweep: a repository whose authority is gone gets no checkpoint, no claim, no token and no read, whichever row lost it", async () => {
+test("issue 71 sweep: a repository whose authority is gone gets no checkpoint, no claim, no token and no read, whichever row lost it", async () => {
   await withFixture(async (f) => {
     const s = await subjectOf(f);
     f.github.seedIssues(s.repositoryId, spaced(3));
@@ -1144,7 +1145,7 @@ Deno.test("issue 71 sweep: a repository whose authority is gone gets no checkpoi
   });
 });
 
-Deno.test("issue 71 sweep: the authority is rechecked before every request, so a repository deselected between pages gets no further call", async () => {
+test("issue 71 sweep: the authority is rechecked before every request, so a repository deselected between pages gets no further call", async () => {
   await withFixture(async (f) => {
     const s = await subjectOf(f);
     f.github.seedIssues(s.repositoryId, spaced(120));
@@ -1173,7 +1174,7 @@ Deno.test("issue 71 sweep: the authority is rechecked before every request, so a
   });
 });
 
-Deno.test("issue 71 sweep: concurrent claims take disjoint checkpoints and a claim leases the row", async () => {
+test("issue 71 sweep: concurrent claims take disjoint checkpoints and a claim leases the row", async () => {
   await withFixture(async (f) => {
     const s = await subjectOf(f, { selected: 3 });
     await ensureCheckpoints(f.runtimePgDatabase!);
@@ -1212,7 +1213,7 @@ Deno.test("issue 71 sweep: concurrent claims take disjoint checkpoints and a cla
   });
 });
 
-Deno.test("issue 71 sweep: a step whose lease was taken over writes nothing", async () => {
+test("issue 71 sweep: a step whose lease was taken over writes nothing", async () => {
   await withFixture(async (f) => {
     const s = await subjectOf(f);
     f.github.seedIssues(s.repositoryId, spaced(3));
@@ -1255,7 +1256,7 @@ Deno.test("issue 71 sweep: a step whose lease was taken over writes nothing", as
   });
 });
 
-Deno.test("issue 71 sweep: with 40 checkpoints and a 25-step cap every checkpoint runs within two sweeps", async () => {
+test("issue 71 sweep: with 40 checkpoints and a 25-step cap every checkpoint runs within two sweeps", async () => {
   await withFixture(async (f) => {
     await subjectOf(f, { selected: 10, repositories: 10 });
     const sweep = capture();
@@ -1290,7 +1291,7 @@ Deno.test("issue 71 sweep: with 40 checkpoints and a 25-step cap every checkpoin
   });
 });
 
-Deno.test("issue 71 sweep: a claim goes to the checkpoint that has waited longest, never-completed first, and skips a row another worker holds", async () => {
+test("issue 71 sweep: a claim goes to the checkpoint that has waited longest, never-completed first, and skips a row another worker holds", async () => {
   await withFixture(async (f) => {
     await subjectOf(f, { selected: 10, repositories: 10 });
     const sweep = capture();
@@ -1354,7 +1355,7 @@ Deno.test("issue 71 sweep: a claim goes to the checkpoint that has waited longes
   });
 });
 
-Deno.test("issue 71 sweep: one sweep runs a checkpoint at most once, however long its scan", async () => {
+test("issue 71 sweep: one sweep runs a checkpoint at most once, however long its scan", async () => {
   await withFixture(async (f) => {
     const s = await subjectOf(f);
     f.github.seedIssues(s.repositoryId, tied(300));
@@ -1431,7 +1432,7 @@ async function pullRows(f: GitHubAppFixture): Promise<PullRow[]> {
 const readUrls = (f: GitHubAppFixture) =>
   f.github.repositoryReadCalls().map((call) => new URL(call.url).pathname);
 
-Deno.test("issue 71 sweep: the pull request and check streams read tracked rows only and never adopt what GitHub lists", async () => {
+test("issue 71 sweep: the pull request and check streams read tracked rows only and never adopt what GitHub lists", async () => {
   await withFixture(async (f) => {
     const s = await subjectOf(f);
     const seed = await seedTaskAndRepository(f, s.resource);
@@ -1479,7 +1480,7 @@ Deno.test("issue 71 sweep: the pull request and check streams read tracked rows 
   });
 });
 
-Deno.test("issue 71 sweep: the pull request and check rotations read open rows only, never a merged or a closed one", async () => {
+test("issue 71 sweep: the pull request and check rotations read open rows only, never a merged or a closed one", async () => {
   await withFixture(async (f) => {
     const s = await subjectOf(f);
     const seed = await seedTaskAndRepository(f, s.resource);
@@ -1538,7 +1539,7 @@ Deno.test("issue 71 sweep: the pull request and check rotations read open rows o
   });
 });
 
-Deno.test("issue 71 sweep: a repository with no tracked pull request completes without a token or a provider call", async () => {
+test("issue 71 sweep: a repository with no tracked pull request completes without a token or a provider call", async () => {
   await withFixture(async (f) => {
     const s = await subjectOf(f);
     f.github.seedPullRequest(s.repositoryId, { number: 1 });
@@ -1557,7 +1558,7 @@ Deno.test("issue 71 sweep: a repository with no tracked pull request completes w
   });
 });
 
-Deno.test("issue 71 sweep: the pull request rotation takes 25 rows by id, keeps a keyset cursor, wraps at the end and does not depend on when a row was last observed", async () => {
+test("issue 71 sweep: the pull request rotation takes 25 rows by id, keeps a keyset cursor, wraps at the end and does not depend on when a row was last observed", async () => {
   await withFixture(async (f) => {
     const s = await subjectOf(f);
     const seed = await seedTaskAndRepository(f, s.resource);
@@ -1633,7 +1634,7 @@ Deno.test("issue 71 sweep: the pull request rotation takes 25 rows by id, keeps 
   });
 });
 
-Deno.test("issue 71 sweep: a pull request GitHub answers 404 for, or a moved repository path, concludes nothing", async () => {
+test("issue 71 sweep: a pull request GitHub answers 404 for, or a moved repository path, concludes nothing", async () => {
   await withFixture(async (f) => {
     const s = await subjectOf(f);
     const seed = await seedTaskAndRepository(f, s.resource);
@@ -1668,7 +1669,7 @@ Deno.test("issue 71 sweep: a pull request GitHub answers 404 for, or a moved rep
   });
 });
 
-Deno.test("issue 71 sweep: a check list cut off at four pages is recorded as truncated, skips runs without a time, and stores a missing App as null", async () => {
+test("issue 71 sweep: a check list cut off at four pages is recorded as truncated, skips runs without a time, and stores a missing App as null", async () => {
   await withFixture(async (f) => {
     const s = await subjectOf(f);
     const seed = await seedTaskAndRepository(f, s.resource);
@@ -1711,7 +1712,7 @@ Deno.test("issue 71 sweep: a check list cut off at four pages is recorded as tru
   });
 });
 
-Deno.test("issue 71 sweep: a head GitHub fails on is skipped for this rotation, while a rate limit retries the same row", async () => {
+test("issue 71 sweep: a head GitHub fails on is skipped for this rotation, while a rate limit retries the same row", async () => {
   await withFixture(async (f) => {
     const s = await subjectOf(f);
     const seed = await seedTaskAndRepository(f, s.resource);
@@ -1760,7 +1761,7 @@ Deno.test("issue 71 sweep: a head GitHub fails on is skipped for this rotation, 
   });
 });
 
-Deno.test("issue 71 sweep: a pull request whose own write fails is skipped for this rotation, so the rows after it are read at the next step and it is retried at the next rotation", async () => {
+test("issue 71 sweep: a pull request whose own write fails is skipped for this rotation, so the rows after it are read at the next step and it is retried at the next rotation", async () => {
   await withFixture(async (f) => {
     const s = await subjectOf(f);
     const seed = await seedTaskAndRepository(f, s.resource);
@@ -1837,7 +1838,7 @@ Deno.test("issue 71 sweep: a pull request whose own write fails is skipped for t
   });
 });
 
-Deno.test("issue 71 sweep: a head whose own write fails is skipped for this rotation, so the heads after it are read at the next step and it is retried at the next rotation", async () => {
+test("issue 71 sweep: a head whose own write fails is skipped for this rotation, so the heads after it are read at the next step and it is retried at the next rotation", async () => {
   await withFixture(async (f) => {
     const s = await subjectOf(f);
     const seed = await seedTaskAndRepository(f, s.resource);
@@ -1896,7 +1897,7 @@ Deno.test("issue 71 sweep: a head whose own write fails is skipped for this rota
   });
 });
 
-Deno.test("issue 71 sweep: a blocked checkpoint armed again resumes after the row its rotation stopped at, in both rotations", async () => {
+test("issue 71 sweep: a blocked checkpoint armed again resumes after the row its rotation stopped at, in both rotations", async () => {
   await withFixture(async (f) => {
     const s = await subjectOf(f);
     const seed = await seedTaskAndRepository(f, s.resource);
@@ -2177,7 +2178,7 @@ async function assertParked(
   );
 }
 
-Deno.test("issue 71 sweep: an issue list request that loses its repository, connection or installation stores nothing and parks the checkpoint ineligible", async () => {
+test("issue 71 sweep: an issue list request that loses its repository, connection or installation stores nothing and parks the checkpoint ineligible", async () => {
   await withFixture(async (f) => {
     const s = await subjectOf(f);
     f.github.seedIssues(s.repositoryId, spaced(3));
@@ -2208,7 +2209,7 @@ Deno.test("issue 71 sweep: an issue list request that loses its repository, conn
   });
 });
 
-Deno.test("issue 71 sweep: a repository lost during the second request keeps the first page, stores nothing of the second and resumes at the cursor", async () => {
+test("issue 71 sweep: a repository lost during the second request keeps the first page, stores nothing of the second and resumes at the cursor", async () => {
   await withFixture(async (f) => {
     const s = await subjectOf(f);
     f.github.seedIssues(s.repositoryId, spaced(120));
@@ -2246,7 +2247,7 @@ Deno.test("issue 71 sweep: a repository lost during the second request keeps the
   });
 });
 
-Deno.test("issue 71 sweep: a pull request read that loses its repository, connection or installation observes nothing and parks the checkpoint ineligible", async () => {
+test("issue 71 sweep: a pull request read that loses its repository, connection or installation observes nothing and parks the checkpoint ineligible", async () => {
   await withFixture(async (f) => {
     const s = await subjectOf(f);
     const seed = await seedTaskAndRepository(f, s.resource);
@@ -2292,7 +2293,7 @@ Deno.test("issue 71 sweep: a pull request read that loses its repository, connec
   });
 });
 
-Deno.test("issue 71 sweep: a check run list that loses its repository, connection or installation stores nothing and parks the checkpoint ineligible", async () => {
+test("issue 71 sweep: a check run list that loses its repository, connection or installation stores nothing and parks the checkpoint ineligible", async () => {
   await withFixture(async (f) => {
     const s = await subjectOf(f);
     const seed = await seedTaskAndRepository(f, s.resource);
@@ -2337,7 +2338,7 @@ Deno.test("issue 71 sweep: a check run list that loses its repository, connectio
   });
 });
 
-Deno.test("issue 71 sweep: the write guard share-locks the installation, then the connection, then the resource row", async () => {
+test("issue 71 sweep: the write guard share-locks the installation, then the connection, then the resource row", async () => {
   await withFixture(async (f) => {
     const s = await subjectOf(f);
     f.github.seedIssues(s.repositoryId, spaced(3));
@@ -2452,7 +2453,7 @@ Deno.test("issue 71 sweep: the write guard share-locks the installation, then th
   });
 });
 
-Deno.test("issue 71 sweep: a checkpoint is not claimable between two requests of the step that holds it, in every stream", async () => {
+test("issue 71 sweep: a checkpoint is not claimable between two requests of the step that holds it, in every stream", async () => {
   await withFixture(async (f) => {
     const s = await subjectOf(f);
     const seed = await seedTaskAndRepository(f, s.resource);
@@ -2511,7 +2512,7 @@ async function otherStreams(
     .map((row) => row.id);
 }
 
-Deno.test("issue 71 sweep: an abort during a request gives the lease back, so the checkpoint is due again in five minutes with the committed page kept", async () => {
+test("issue 71 sweep: an abort during a request gives the lease back, so the checkpoint is due again in five minutes with the committed page kept", async () => {
   await withFixture(async (f) => {
     const s = await subjectOf(f);
     f.github.seedIssues(s.repositoryId, spaced(120));
@@ -2579,7 +2580,7 @@ Deno.test("issue 71 sweep: an abort during a request gives the lease back, so th
   });
 });
 
-Deno.test("issue 71 sweep: the database failing while the step parks its checkpoint gives the lease back, and the scan completes at the next step", async () => {
+test("issue 71 sweep: the database failing while the step parks its checkpoint gives the lease back, and the scan completes at the next step", async () => {
   await withFixture(async (f) => {
     const s = await subjectOf(f);
     f.github.seedIssues(s.repositoryId, spaced(3));
@@ -2619,7 +2620,7 @@ Deno.test("issue 71 sweep: the database failing while the step parks its checkpo
   });
 });
 
-Deno.test("issue 71 sweep: releasing a failed claim leaves a checkpoint another worker took over alone", async () => {
+test("issue 71 sweep: releasing a failed claim leaves a checkpoint another worker took over alone", async () => {
   await withFixture(async (f) => {
     const s = await subjectOf(f);
     f.github.seedIssues(s.repositoryId, spaced(3));
@@ -2657,7 +2658,7 @@ Deno.test("issue 71 sweep: releasing a failed claim leaves a checkpoint another 
   });
 });
 
-Deno.test("issue 71 sweep: a step whose lease was taken over writes nothing in any stream", async () => {
+test("issue 71 sweep: a step whose lease was taken over writes nothing in any stream", async () => {
   await withFixture(async (f) => {
     const s = await subjectOf(f);
     const seed = await seedTaskAndRepository(f, s.resource);
@@ -2713,7 +2714,7 @@ Deno.test("issue 71 sweep: a step whose lease was taken over writes nothing in a
 
 // ------------------------------------------------------- structural properties
 
-Deno.test("issue 71 sweep: every provider request is timed before it is sent and holds no database connection, in all three streams", async () => {
+test("issue 71 sweep: every provider request is timed before it is sent and holds no database connection, in all three streams", async () => {
   await withFixture(async (f) => {
     const s = await subjectOf(f);
     const seed = await seedTaskAndRepository(f, s.resource);
@@ -2816,7 +2817,7 @@ Deno.test("issue 71 sweep: every provider request is timed before it is sent and
   });
 });
 
-Deno.test("issue 71 sweep: a check run for another commit and a pull request that answers another number are never stored", async () => {
+test("issue 71 sweep: a check run for another commit and a pull request that answers another number are never stored", async () => {
   await withFixture(async (f) => {
     const s = await subjectOf(f);
     const seed = await seedTaskAndRepository(f, s.resource);
@@ -2902,7 +2903,7 @@ Deno.test("issue 71 sweep: a check run for another commit and a pull request tha
 
 // ------------------------------------------------------------- line counts
 
-Deno.test("issue 46 sweep: the line-count stream counts each merged pull request's head once, keeps binary and truncated counts unknown, and recounts a moved head", async () => {
+test("issue 46 sweep: the line-count stream counts each merged pull request's head once, keeps binary and truncated counts unknown, and recounts a moved head", async () => {
   await withFixture(async (f) => {
     const s = await subjectOf(f);
     const seed = await seedTaskAndRepository(f, s.resource);
@@ -3059,7 +3060,7 @@ Deno.test("issue 46 sweep: the line-count stream counts each merged pull request
   });
 });
 
-Deno.test("issue 46 sweep: a merged pull request GitHub answers 404 for is counted as gone, gets no count, and the later rows are still counted", async () => {
+test("issue 46 sweep: a merged pull request GitHub answers 404 for is counted as gone, gets no count, and the later rows are still counted", async () => {
   await withFixture(async (f) => {
     const s = await subjectOf(f);
     const seed = await seedTaskAndRepository(f, s.resource);

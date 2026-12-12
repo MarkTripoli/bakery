@@ -1,3 +1,4 @@
+import { test } from "node:test";
 import { NativeOutputCapture } from "../../apps/worker/src/native-output.ts";
 import { serveApp } from "./serve-app.ts";
 import {
@@ -25,7 +26,7 @@ import type { WorkerExecutor } from "../../apps/worker/src/executor.ts";
 import { authTestOrigin, openAuthFixture } from "./auth.ts";
 import { connectWebSocket } from "./ws-client.ts";
 import { OUTPUT_LIMITS } from "../../packages/contracts/src/output.ts";
-import { assert, assertEquals, assertRejects } from "@std/assert";
+import { assert, assertEquals, assertRejects } from "./assert.ts";
 import { contractSchemas } from "../../packages/contracts/src/contracts.ts";
 import {
   type OutputBatch,
@@ -150,7 +151,7 @@ async function failure(work: () => Promise<unknown>, code: string) {
 export function integrationTests(
   runFixture: typeof withWorkerFixture = withWorkerFixture,
 ): void {
-  Deno.test("mounted production client commits output once and journal stores only its reference", () =>
+  test("mounted production client commits output once and journal stores only its reference", () =>
     runFixture(async (fixture) => {
       const { client, assignment, open, binding } = await setup(fixture);
       const payload = await batch(binding);
@@ -217,7 +218,7 @@ export function integrationTests(
         "STATE_CONFLICT",
       );
     }));
-  Deno.test("output gaps, changed duplicates and later journal failure roll back all output and highwater", () =>
+  test("output gaps, changed duplicates and later journal failure roll back all output and highwater", () =>
     runFixture(async (fixture) => {
       const { client, assignment, open, binding } = await setup(fixture);
       const first = event(await batch(binding));
@@ -295,7 +296,7 @@ export function integrationTests(
 }
 // No direct persistence adapter is used by any producer test.
 export function securityTests(): void {
-  Deno.test("display budget exhaustion retains independent status reserve and truthful truncation close", () =>
+  test("display budget exhaustion retains independent status reserve and truthful truncation close", () =>
     withWorkerFixture(async (fixture) => {
       const own = await setup(fixture);
       // Owned storage fixture positions aggregate counters at the exact quota boundary.
@@ -342,7 +343,7 @@ export function securityTests(): void {
         marker,
       );
     }));
-  Deno.test("authenticated attempt derives scope and rejects foreign app/org and forged authority without bytes", () =>
+  test("authenticated attempt derives scope and rejects foreign app/org and forged authority without bytes", () =>
     withWorkerFixture(async (fixture) => {
       const own = await setup(fixture, { nonmodel: true });
       assertEquals(own.assignment.agentVersionId, null);
@@ -464,7 +465,7 @@ export function securityTests(): void {
         await closeWorkerScope(fixture, otherScope);
       }
     }));
-  Deno.test("expired lease cannot append unseen bytes while exact saved receipts remain replayable", () =>
+  test("expired lease cannot append unseen bytes while exact saved receipts remain replayable", () =>
     withWorkerFixture(async (fixture) => {
       const own = await setup(fixture);
       const first = event(await batch(own.binding));
@@ -497,7 +498,7 @@ export function securityTests(): void {
       );
       assertEquals((await rows(fixture, own.binding.sessionId)).length, 1);
     }));
-  Deno.test("changed authoritative conversation scope discovers a new stream, never reinterprets the old UUID", () =>
+  test("changed authoritative conversation scope discovers a new stream, never reinterprets the old UUID", () =>
     withWorkerFixture(async (fixture) => {
       const own = await setup(fixture);
       const other = await seedFundedModelJob(
@@ -537,7 +538,7 @@ export function securityTests(): void {
     }));
 }
 export function recoveryTests(): void {
-  Deno.test("lost acknowledgement sanitized journal reopens, producer replacement continues output sequence and old replay stays exact", () =>
+  test("lost acknowledgement sanitized journal reopens, producer replacement continues output sequence and old replay stays exact", () =>
     withWorkerFixture(async (fixture) => {
       const own = await setup(fixture);
       const directory = await Deno.makeTempDir({
@@ -712,7 +713,7 @@ export function recoveryTests(): void {
         await Deno.remove(directory, { recursive: true });
       }
     }));
-  Deno.test("worker process-session replacement fences unseen output but preserves old append/open/close receipts", () =>
+  test("worker process-session replacement fences unseen output but preserves old append/open/close receipts", () =>
     withWorkerFixture(async (fixture) => {
       const own = await setup(fixture);
       const first = event(await batch(own.binding));
@@ -846,7 +847,7 @@ async function prepareArchive(fixture: WorkerFixture) {
 export function archiveIntegrationTests(
   runFixture: typeof withWorkerFixture = withWorkerFixture,
 ): void {
-  Deno.test("archive segments retain digests and references after transient content expires", () =>
+  test("archive segments retain digests and references after transient content expires", () =>
     runFixture(async (fixture) => {
       const publicationStart = Date.now();
       const { own, payloads, archived } = await prepareArchive(fixture);
@@ -1003,7 +1004,7 @@ export function archiveIntegrationTests(
       );
     }));
 
-  Deno.test("failed archive rolls back artifacts and preserves lifecycle, receipts and batches for retry", () =>
+  test("failed archive rolls back artifacts and preserves lifecycle, receipts and batches for retry", () =>
     runFixture(async (fixture) => {
       const own = await setup(fixture);
       const record = event(await batch(own.binding));
@@ -1086,7 +1087,7 @@ export function archiveIntegrationTests(
 export function archiveRecoveryTests(
   runFixture: typeof withWorkerFixture = withWorkerFixture,
 ): void {
-  Deno.test("restart and expired cursors reset to immutable archive references", () =>
+  test("restart and expired cursors reset to immutable archive references", () =>
     runFixture(async (fixture) => {
       const { own, reader, before, archived } = await prepareArchive(
         fixture,
@@ -1158,7 +1159,7 @@ export function archiveRecoveryTests(
 export function replayHarnessTests(
   runFixture: typeof withWorkerFixture = withWorkerFixture,
 ): void {
-  Deno.test("scripted harness count survives process restart and cursor resume", () =>
+  test("scripted harness count survives process restart and cursor resume", () =>
     runFixture(async (fixture) => {
       const worker = await registeredWorker(fixture);
       const job = await seedFundedModelJob(
@@ -1343,7 +1344,7 @@ function outputReader(
 }
 
 export function archiveSecurityTests(): void {
-  Deno.test("split secrets remain redacted in immutable archive bytes", () =>
+  test("split secrets remain redacted in immutable archive bytes", () =>
     withWorkerFixture(async (fixture) => {
       const own = await setup(fixture);
       const directory = await Deno.makeTempDir({
@@ -1411,7 +1412,7 @@ export function archiveSecurityTests(): void {
 }
 
 export function tasklessArchiveTests(): void {
-  Deno.test("taskless inspection skips task-owned archive and expires history after thirty days", () =>
+  test("taskless inspection skips task-owned archive and expires history after thirty days", () =>
     withWorkerFixture(async (fixture) => {
       const harness = await openRepositoryInspectionHarness({
         authDb: fixture.pgDatabase,

@@ -1,4 +1,5 @@
-import { assert, assertEquals, assertMatch } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals, assertMatch } from "../helpers/assert.ts";
 import { createHash, generateKeyPairSync, sign } from "node:crypto";
 import { chmod, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -257,227 +258,242 @@ function ship(hostRoot: string) {
   inside("chown", "-R", `${ACCOUNT}:${ACCOUNT}`, ROOT);
 }
 
-Deno.test({
-  name:
-    "the rendered systemd unit runs a verified, paired worker and recovers from kill, restart, freeze, upgrade and reboot",
-  sanitizeOps: false,
-  sanitizeResources: false,
-  async fn(t) {
-    assert(ARCH, `no Linux target for ${process.arch}`);
-    assert(
-      (SUPPORTED_TARGETS as readonly string[]).includes(TARGET),
-      `${TARGET} is not in SUPPORTED_TARGETS: run this file with it added, and add it only if this file is green`,
-    );
-    must("docker", ["build", "--quiet", "-t", IMAGE, "-"], DOCKERFILE);
-    const hostRoot = await mkdtemp(join(tmpdir(), "bakery-native-52-"));
-    await chmod(hostRoot, 0o700);
-    const releases = releaseOrigin(new Set(["1.0.2"]));
-    const bakery = Deno.serve(
-      { hostname: "127.0.0.1", port: 0, onListen: () => undefined },
-      () => Response.json(PREVIEW),
-    );
-    const spec: ServiceSpec = {
-      root: ROOT,
-      account: ACCOUNT,
-      settings: { BAKERY_SERVER_URL: "https://bakery.example" },
-    };
-    try {
-      must("docker", [
-        "run",
-        "--detach",
-        "--name",
-        container,
-        "--privileged",
-        "--stop-signal",
-        "SIGRTMIN+3",
-        "--cgroupns=private",
-        "--tmpfs",
-        "/run",
-        "--tmpfs",
-        "/run/lock",
-        IMAGE,
-      ]);
-      await until("systemd to boot", () => {
-        const state = tryInside("systemctl", "is-system-running").out.trim();
-        return state === "running" || state === "degraded" ? state : undefined;
-      }, 60_000);
+test("the rendered systemd unit runs a verified, paired worker and recovers from kill, restart, freeze, upgrade and reboot", async (t) => {
+  assert(ARCH, `no Linux target for ${process.arch}`);
+  assert(
+    (SUPPORTED_TARGETS as readonly string[]).includes(TARGET),
+    `${TARGET} is not in SUPPORTED_TARGETS: run this file with it added, and add it only if this file is green`,
+  );
+  must("docker", ["build", "--quiet", "-t", IMAGE, "-"], DOCKERFILE);
+  const hostRoot = await mkdtemp(join(tmpdir(), "bakery-native-52-"));
+  await chmod(hostRoot, 0o700);
+  const releases = releaseOrigin(new Set(["1.0.2"]));
+  const bakery = Deno.serve(
+    { hostname: "127.0.0.1", port: 0, onListen: () => undefined },
+    () => Response.json(PREVIEW),
+  );
+  const spec: ServiceSpec = {
+    root: ROOT,
+    account: ACCOUNT,
+    settings: { BAKERY_SERVER_URL: "https://bakery.example" },
+  };
+  try {
+    must("docker", [
+      "run",
+      "--detach",
+      "--name",
+      container,
+      "--privileged",
+      "--stop-signal",
+      "SIGRTMIN+3",
+      "--cgroupns=private",
+      "--tmpfs",
+      "/run",
+      "--tmpfs",
+      "/run/lock",
+      IMAGE,
+    ]);
+    await until("systemd to boot", () => {
+      const state = tryInside("systemctl", "is-system-running").out.trim();
+      return state === "running" || state === "degraded" ? state : undefined;
+    }, 60_000);
 
-      await t.step(
-        "the bootstrap installs a signed release and pairs it; the code file is owner-only",
-        async () => {
-          const installed = await installFromOrigin({
-            root: hostRoot,
-            release: "1.0.0",
-            config: config(releases.origin),
-            fetch,
-            now: new Date(),
-            platform: "linux",
-            arch: ARCH!,
-          });
-          assertEquals(installed.release, "1.0.0");
-          const codeFile = `${hostRoot}.code`;
-          await writeFile(codeFile, `${SECRET}\n`, { mode: 0o600 });
-          try {
-            const paired = await pairInstallation({
-              root: hostRoot,
-              serverUrl: `http://localhost:${
-                (bakery.addr as Deno.NetAddr).port
-              }`,
-              readToken: async () => (await readFile(codeFile, "utf8")).trim(),
-              confirm: () => Promise.resolve(true),
-              fetch: (input, init) =>
-                fetch(
-                  String(input instanceof Request ? input.url : input).replace(
-                    "//localhost:",
-                    "//127.0.0.1:",
-                  ),
-                  init,
-                ),
-              now: new Date(),
-            });
-            assertEquals(paired.status, "paired");
-          } finally {
-            await rm(codeFile, { force: true });
-          }
-        },
-      );
-
-      await t.step(
-        "the plan's own commands create the dedicated account and an owner-only root",
-        () => {
-          for (const change of planLinuxService(spec)) {
-            if (change.actor === "administrator" && change.command) {
-              if (change.command[0] === "systemctl") continue;
-              inside(...change.command);
-            }
-          }
-          assertEquals(inside("stat", "-c", "%U %a", ROOT), `${ACCOUNT} 700`);
-          assertEquals(
-            inside("getent", "passwd", ACCOUNT).split(":")[6],
-            "/usr/sbin/nologin",
-          );
-        },
-      );
-
-      await t.step(
-        "secret and settings files are mode 0600 and owned by the service account",
-        () => {
-          ship(hostRoot);
-          must("docker", [
-            "exec",
-            "-i",
-            "--user",
-            ACCOUNT,
-            container,
-            "sh",
-            "-c",
-            `umask 077 && cat > ${environmentFilePath(ROOT)}`,
-          ], environmentFileText(spec));
-          for (
-            const file of [environmentFilePath(ROOT), `${ROOT}/${TOKEN_FILE}`]
-          ) {
-            assertEquals(
-              inside("stat", "-c", "%U %a", file),
-              `${ACCOUNT} 600`,
-              file,
-            );
-          }
-          assertEquals(inside("cat", `${ROOT}/${TOKEN_FILE}`), SECRET);
-        },
-      );
-
-      await t.step(
-        "the rendered unit installs and starts the worker as the service account with umask 0077",
-        async () => {
-          must("docker", [
-            "exec",
-            "-i",
-            container,
-            "sh",
-            "-c",
-            `cat > ${LINUX_UNIT_PATH}`,
-          ], renderSystemdUnit(spec));
-          assertEquals(
-            inside("stat", "-c", "%U %a", LINUX_UNIT_PATH),
-            "root 644",
-          );
-          assertEquals(
-            tryInside("systemd-analyze", "verify", LINUX_UNIT_PATH).out
-              .includes("Unknown key"),
-            false,
-          );
-          for (const change of planLinuxService(spec)) {
-            if (change.command?.[0] === "systemctl") inside(...change.command);
-          }
-          const first = await freshBeat(0n, "1.0.0");
-          assertEquals(first.user, ACCOUNT);
-          assertEquals(first.umask, "0077");
-          assertEquals(serviceState().state, "active");
-          assertEquals(
-            inside("systemctl", "is-enabled", LINUX_SERVICE),
-            "enabled",
-          );
-          assertEquals(
-            inside("stat", "-c", "%U %a", `${ROOT}/heartbeat`),
-            `${ACCOUNT} 600`,
-          );
-        },
-      );
-
-      await t.step("a killed worker is restarted by systemd", async () => {
-        const before = serviceState();
-        inside("kill", "-KILL", String(before.mainPid));
-        const after = await until("a restarted main process", () => {
-          const now = serviceState();
-          return now.state === "active" && now.mainPid > 0 &&
-              now.mainPid !== before.mainPid
-            ? now
-            : undefined;
+    await t.test(
+      "the bootstrap installs a signed release and pairs it; the code file is owner-only",
+      async () => {
+        const installed = await installFromOrigin({
+          root: hostRoot,
+          release: "1.0.0",
+          config: config(releases.origin),
+          fetch,
+          now: new Date(),
+          platform: "linux",
+          arch: ARCH!,
         });
-        assertEquals(after.restarts, before.restarts + 1);
-        assertEquals((await freshBeat(0n)).pid, after.mainPid);
-      });
-
-      await t.step(
-        "a restart replaces the process and the service stays active",
-        async () => {
-          const before = serviceState();
-          inside("systemctl", "restart", LINUX_SERVICE);
-          const after = serviceState();
-          assertEquals(after.state, "active");
-          assert(after.mainPid !== before.mainPid);
-          assertEquals(
-            (await until("the new process's beat", () => {
-              const seen = beat();
-              return seen?.pid === after.mainPid ? seen : undefined;
-            })).user,
-            ACCOUNT,
-          );
-        },
-      );
-
-      await t.step(
-        "a frozen service (the machine asleep) stops beating and resumes on thaw",
-        async () => {
-          const before = serviceState();
-          inside("systemctl", "freeze", LINUX_SERVICE);
-          assertEquals(serviceState().freezer, "frozen");
-          const frozenAt = (await freshBeat(0n)).at;
-          await new Promise((resolve) => setTimeout(resolve, 1_500));
-          assertEquals(beat()?.at, frozenAt, "no beat while frozen");
-          inside("systemctl", "thaw", LINUX_SERVICE);
-          const resumed = await freshBeat(frozenAt);
-          assertEquals(resumed.pid, before.mainPid, "the same process resumes");
-          assertEquals(serviceState().state, "active");
-        },
-      );
-
-      await t.step(
-        "an upgrade to a new signed release is picked up on restart",
-        async () => {
-          const upgraded = await installFromOrigin({
+        assertEquals(installed.release, "1.0.0");
+        const codeFile = `${hostRoot}.code`;
+        await writeFile(codeFile, `${SECRET}\n`, { mode: 0o600 });
+        try {
+          const paired = await pairInstallation({
             root: hostRoot,
-            release: "1.0.1",
+            serverUrl: `http://localhost:${(bakery.addr as Deno.NetAddr).port}`,
+            readToken: async () => (await readFile(codeFile, "utf8")).trim(),
+            confirm: () => Promise.resolve(true),
+            fetch: (input, init) =>
+              fetch(
+                String(input instanceof Request ? input.url : input).replace(
+                  "//localhost:",
+                  "//127.0.0.1:",
+                ),
+                init,
+              ),
+            now: new Date(),
+          });
+          assertEquals(paired.status, "paired");
+        } finally {
+          await rm(codeFile, { force: true });
+        }
+      },
+    );
+
+    await t.test(
+      "the plan's own commands create the dedicated account and an owner-only root",
+      () => {
+        for (const change of planLinuxService(spec)) {
+          if (change.actor === "administrator" && change.command) {
+            if (change.command[0] === "systemctl") continue;
+            inside(...change.command);
+          }
+        }
+        assertEquals(inside("stat", "-c", "%U %a", ROOT), `${ACCOUNT} 700`);
+        assertEquals(
+          inside("getent", "passwd", ACCOUNT).split(":")[6],
+          "/usr/sbin/nologin",
+        );
+      },
+    );
+
+    await t.test(
+      "secret and settings files are mode 0600 and owned by the service account",
+      () => {
+        ship(hostRoot);
+        must("docker", [
+          "exec",
+          "-i",
+          "--user",
+          ACCOUNT,
+          container,
+          "sh",
+          "-c",
+          `umask 077 && cat > ${environmentFilePath(ROOT)}`,
+        ], environmentFileText(spec));
+        for (
+          const file of [environmentFilePath(ROOT), `${ROOT}/${TOKEN_FILE}`]
+        ) {
+          assertEquals(
+            inside("stat", "-c", "%U %a", file),
+            `${ACCOUNT} 600`,
+            file,
+          );
+        }
+        assertEquals(inside("cat", `${ROOT}/${TOKEN_FILE}`), SECRET);
+      },
+    );
+
+    await t.test(
+      "the rendered unit installs and starts the worker as the service account with umask 0077",
+      async () => {
+        must("docker", [
+          "exec",
+          "-i",
+          container,
+          "sh",
+          "-c",
+          `cat > ${LINUX_UNIT_PATH}`,
+        ], renderSystemdUnit(spec));
+        assertEquals(
+          inside("stat", "-c", "%U %a", LINUX_UNIT_PATH),
+          "root 644",
+        );
+        assertEquals(
+          tryInside("systemd-analyze", "verify", LINUX_UNIT_PATH).out
+            .includes("Unknown key"),
+          false,
+        );
+        for (const change of planLinuxService(spec)) {
+          if (change.command?.[0] === "systemctl") inside(...change.command);
+        }
+        const first = await freshBeat(0n, "1.0.0");
+        assertEquals(first.user, ACCOUNT);
+        assertEquals(first.umask, "0077");
+        assertEquals(serviceState().state, "active");
+        assertEquals(
+          inside("systemctl", "is-enabled", LINUX_SERVICE),
+          "enabled",
+        );
+        assertEquals(
+          inside("stat", "-c", "%U %a", `${ROOT}/heartbeat`),
+          `${ACCOUNT} 600`,
+        );
+      },
+    );
+
+    await t.test("a killed worker is restarted by systemd", async () => {
+      const before = serviceState();
+      inside("kill", "-KILL", String(before.mainPid));
+      const after = await until("a restarted main process", () => {
+        const now = serviceState();
+        return now.state === "active" && now.mainPid > 0 &&
+            now.mainPid !== before.mainPid
+          ? now
+          : undefined;
+      });
+      assertEquals(after.restarts, before.restarts + 1);
+      assertEquals((await freshBeat(0n)).pid, after.mainPid);
+    });
+
+    await t.test(
+      "a restart replaces the process and the service stays active",
+      async () => {
+        const before = serviceState();
+        inside("systemctl", "restart", LINUX_SERVICE);
+        const after = serviceState();
+        assertEquals(after.state, "active");
+        assert(after.mainPid !== before.mainPid);
+        assertEquals(
+          (await until("the new process's beat", () => {
+            const seen = beat();
+            return seen?.pid === after.mainPid ? seen : undefined;
+          })).user,
+          ACCOUNT,
+        );
+      },
+    );
+
+    await t.test(
+      "a frozen service (the machine asleep) stops beating and resumes on thaw",
+      async () => {
+        const before = serviceState();
+        inside("systemctl", "freeze", LINUX_SERVICE);
+        assertEquals(serviceState().freezer, "frozen");
+        const frozenAt = (await freshBeat(0n)).at;
+        await new Promise((resolve) => setTimeout(resolve, 1_500));
+        assertEquals(beat()?.at, frozenAt, "no beat while frozen");
+        inside("systemctl", "thaw", LINUX_SERVICE);
+        const resumed = await freshBeat(frozenAt);
+        assertEquals(resumed.pid, before.mainPid, "the same process resumes");
+        assertEquals(serviceState().state, "active");
+      },
+    );
+
+    await t.test(
+      "an upgrade to a new signed release is picked up on restart",
+      async () => {
+        const upgraded = await installFromOrigin({
+          root: hostRoot,
+          release: "1.0.1",
+          config: config(releases.origin),
+          fetch,
+          now: new Date(),
+          platform: "linux",
+          arch: ARCH!,
+          upgrade: true,
+        });
+        assertEquals(upgraded.release, "1.0.1");
+        ship(hostRoot);
+        inside("systemctl", "restart", LINUX_SERVICE);
+        assertEquals((await freshBeat(0n, "1.0.1")).user, ACCOUNT);
+      },
+    );
+
+    await t.test(
+      "a canceled download leaves the running release unchanged",
+      async () => {
+        let code = "no error";
+        try {
+          await installFromOrigin({
+            root: hostRoot,
+            release: "1.0.2",
             config: config(releases.origin),
             fetch,
             now: new Date(),
@@ -485,79 +501,56 @@ Deno.test({
             arch: ARCH!,
             upgrade: true,
           });
-          assertEquals(upgraded.release, "1.0.1");
-          ship(hostRoot);
-          inside("systemctl", "restart", LINUX_SERVICE);
-          assertEquals((await freshBeat(0n, "1.0.1")).user, ACCOUNT);
-        },
-      );
+        } catch (error) {
+          if (!(error instanceof BootstrapError)) throw error;
+          code = error.code;
+        }
+        assertMatch(code, /^ARTIFACT_(DOWNLOAD_INTERRUPTED|SIZE_MISMATCH)$/);
+        assertEquals(
+          await Deno.readLink(join(hostRoot, "current")),
+          `releases/1.0.1-${TARGET}`,
+        );
+        ship(hostRoot);
+        inside("systemctl", "restart", LINUX_SERVICE);
+        assertEquals((await freshBeat(0n)).release, "1.0.1");
+      },
+    );
 
-      await t.step(
-        "a canceled download leaves the running release unchanged",
-        async () => {
-          let code = "no error";
-          try {
-            await installFromOrigin({
-              root: hostRoot,
-              release: "1.0.2",
-              config: config(releases.origin),
-              fetch,
-              now: new Date(),
-              platform: "linux",
-              arch: ARCH!,
-              upgrade: true,
-            });
-          } catch (error) {
-            if (!(error instanceof BootstrapError)) throw error;
-            code = error.code;
-          }
-          assertMatch(code, /^ARTIFACT_(DOWNLOAD_INTERRUPTED|SIZE_MISMATCH)$/);
-          assertEquals(
-            await Deno.readLink(join(hostRoot, "current")),
-            `releases/1.0.1-${TARGET}`,
-          );
-          ship(hostRoot);
-          inside("systemctl", "restart", LINUX_SERVICE);
-          assertEquals((await freshBeat(0n)).release, "1.0.1");
-        },
-      );
+    await t.test(
+      "a reboot brings the enabled service back by itself",
+      async () => {
+        must("docker", ["restart", "--time", "20", container]);
+        await until("systemd to boot again", () => {
+          const state = tryInside("systemctl", "is-system-running").out
+            .trim();
+          return state === "running" || state === "degraded"
+            ? state
+            : undefined;
+        }, 60_000);
+        const back = await until("the service after reboot", () => {
+          const now = serviceState();
+          return now.state === "active" ? now : undefined;
+        });
+        assertEquals((await freshBeat(0n, "1.0.1")).pid, back.mainPid);
+      },
+    );
 
-      await t.step(
-        "a reboot brings the enabled service back by itself",
-        async () => {
-          must("docker", ["restart", "--time", "20", container]);
-          await until("systemd to boot again", () => {
-            const state = tryInside("systemctl", "is-system-running").out
-              .trim();
-            return state === "running" || state === "degraded"
-              ? state
-              : undefined;
-          }, 60_000);
-          const back = await until("the service after reboot", () => {
-            const now = serviceState();
-            return now.state === "active" ? now : undefined;
-          });
-          assertEquals((await freshBeat(0n, "1.0.1")).pid, back.mainPid);
-        },
-      );
-
-      await t.step(
-        "a stop ends every process in the service's control group",
-        () => {
-          inside("systemctl", "stop", LINUX_SERVICE);
-          assertEquals(serviceState().state, "inactive");
-          assertEquals(
-            tryInside("pgrep", "-u", ACCOUNT).code,
-            1,
-            "no process left",
-          );
-        },
-      );
-    } finally {
-      run("docker", ["rm", "--force", "--volumes", container]);
-      await releases.close();
-      await bakery.shutdown();
-      await rm(hostRoot, { recursive: true, force: true });
-    }
-  },
+    await t.test(
+      "a stop ends every process in the service's control group",
+      () => {
+        inside("systemctl", "stop", LINUX_SERVICE);
+        assertEquals(serviceState().state, "inactive");
+        assertEquals(
+          tryInside("pgrep", "-u", ACCOUNT).code,
+          1,
+          "no process left",
+        );
+      },
+    );
+  } finally {
+    run("docker", ["rm", "--force", "--volumes", container]);
+    await releases.close();
+    await bakery.shutdown();
+    await rm(hostRoot, { recursive: true, force: true });
+  }
 });

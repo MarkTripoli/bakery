@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import {
   createRealInngestStack,
   type RealInngestStack,
@@ -29,7 +30,7 @@ async function waitForSuccessor(
   throw new Error("cron reconciler did not acquire an owner successor");
 }
 
-Deno.test("pending handoff survives engine restart through cron without a competing request", async () => {
+test("pending handoff survives engine restart through cron without a competing request", async () => {
   const stack = createRealInngestStack();
   const query = async (database: "bakery" | "inngest", sql: string) => {
     const result = await commandOutput(
@@ -155,7 +156,7 @@ Deno.test("pending handoff survives engine restart through cron without a compet
   }
 });
 
-Deno.test("database outage fences an expired owner through cron", async () => {
+test("database outage fences an expired owner through cron", async () => {
   const stack = createRealInngestStack();
   let seed!: SeededWorkflow;
   try {

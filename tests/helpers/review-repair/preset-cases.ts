@@ -1,10 +1,11 @@
+import { test } from "node:test";
 import {
   assert,
   assertEquals,
   assertFalse,
   assertNotEquals,
   assertThrows,
-} from "@std/assert";
+} from "../assert.ts";
 import { parse as parseYaml } from "yaml";
 import {
   planDeliveryFrom,
@@ -369,7 +370,7 @@ export function registerPresetCases(): void {
 }
 
 function registerPresetShapeCases(): void {
-  Deno.test("the reviewed preset is appended after fixed-coding, which stays untouched, and the Deliver templates follow", async () => {
+  test("the reviewed preset is appended after fixed-coding, which stays untouched, and the Deliver templates follow", async () => {
     const ids = [
       "fixed-coding",
       "fixed-coding-reviewed",
@@ -428,7 +429,7 @@ function registerPresetShapeCases(): void {
     );
   });
 
-  Deno.test("the reviewed preset's source YAML parses to exactly its spec", () => {
+  test("the reviewed preset's source YAML parses to exactly its spec", () => {
     assertEquals(parseYaml(PRESET.sourceYaml), PRESET.spec);
     assertEquals(
       parseYaml(FIXED_CODING_PRESET.sourceYaml),
@@ -436,7 +437,7 @@ function registerPresetShapeCases(): void {
     );
   });
 
-  Deno.test("the reviewed preset reads its candidate, checks and findings from delivery references", () => {
+  test("the reviewed preset reads its candidate, checks and findings from delivery references", () => {
     // The definition nests its nodes: `flow` holds the stages, `repair` the loop.
     type Node = {
       id: string;
@@ -486,7 +487,7 @@ function registerPresetShapeCases(): void {
     );
   });
 
-  Deno.test("the preset list schema accepts both preset ids and rejects others", () => {
+  test("the preset list schema accepts both preset ids and rejects others", () => {
     const base = {
       revision: 1,
       digest: "a".repeat(64),
@@ -508,7 +509,7 @@ function registerPresetShapeCases(): void {
 }
 
 function registerResolverCases(): void {
-  Deno.test("the check and review inputs follow the current candidate", () => {
+  test("the check and review inputs follow the current candidate", () => {
     const outputs = afterImplement();
     const check = derive("check", outputs);
     assertEquals(check.action, "quality.check");
@@ -563,7 +564,7 @@ function registerResolverCases(): void {
     );
   });
 
-  Deno.test("the worst-case repair input stays inside the job input step margin", () => {
+  test("the worst-case repair input stays inside the job input step margin", () => {
     const failed = Array.from({ length: 32 }, (_, index) =>
       observation({
         checkId: `${"c".repeat(99)}${index % 10}`,
@@ -593,7 +594,7 @@ function registerResolverCases(): void {
     );
   });
 
-  Deno.test("admission and claim-time re-derivation resolve the same repair input", () => {
+  test("admission and claim-time re-derivation resolve the same repair input", () => {
     const unit = observation({
       checkId: UNIT,
       result: "failed",
@@ -655,7 +656,7 @@ function registerResolverCases(): void {
     );
   });
 
-  Deno.test("unknown delivery references are unresolved, never passed through", () => {
+  test("unknown delivery references are unresolved, never passed through", () => {
     const snapshot = reviewedSnapshot({
       spec: {
         kind: "fixed",
@@ -680,7 +681,7 @@ function registerResolverCases(): void {
 function registerStrictAdmissionCases(): void {
   const reference = (input: unknown) => stepReferencesEarlierOutput({ input });
 
-  Deno.test("strict admission tolerates references that need earlier step output", () => {
+  test("strict admission tolerates references that need earlier step output", () => {
     assert(reference({ planArtifact: "$step.brief.artifact.versionId" }));
     assert(reference({ revision: DELIVERY_REFERENCES.headSha }));
     assert(reference({ findings: DELIVERY_REFERENCES.failedChecks }));
@@ -701,7 +702,7 @@ function registerStrictAdmissionCases(): void {
     assertFalse(reference({ text: "mentions $delivery.headSha in prose" }));
   });
 
-  Deno.test("each reviewed preset step either resolves from the profile alone or is deferred", async () => {
+  test("each reviewed preset step either resolves from the profile alone or is deferred", async () => {
     const steps = await presetActionSteps(PRESET.spec);
     const snapshot = reviewedSnapshot();
     for (const step of steps) {
@@ -727,7 +728,7 @@ function registerStrictAdmissionCases(): void {
 }
 
 function registerOnDemandStepCases(): void {
-  Deno.test("the reviewed preset marks only its repair step on demand and keeps spec positions", async () => {
+  test("the reviewed preset marks only its repair step on demand and keeps spec positions", async () => {
     // The plan's actions in authored order: the four stages inside `flow`, then
     // the repeat body's repair, re-check and re-review.
     const steps = await presetActionSteps(PRESET.spec);
@@ -753,7 +754,7 @@ function registerOnDemandStepCases(): void {
     );
   });
 
-  Deno.test("a repair step is on demand only inside the exact loop shape", () => {
+  test("a repair step is on demand only inside the exact loop shape", () => {
     // The compiled reviewed preset declares the loop as a repeat, so its repair
     // action is the one the engine appends when the candidate is not clean.
     assert(reviewedPlan.result.ok);
@@ -823,7 +824,7 @@ function registerOnDemandStepCases(): void {
     }
   });
 
-  Deno.test("a workflow cannot use the reserved delivery gate step id", () => {
+  test("a workflow cannot use the reserved delivery gate step id", () => {
     const spec = {
       kind: "fixed",
       workflow: { kind: "fixed" },
@@ -841,7 +842,7 @@ function registerOnDemandStepCases(): void {
     });
   });
 
-  Deno.test("run admission inserts no row for an on-demand step", async () => {
+  test("run admission inserts no row for an on-demand step", async () => {
     const calls: Array<{ sql: string; parameters: unknown[] }> = [];
     const transaction = {
       query: (sql: string, parameters: unknown[]) => {
@@ -896,7 +897,7 @@ function registerLoopLimitCases(): void {
     limits: { maxRepairCycles },
   });
 
-  Deno.test("a review loop freezes the default bounds and a workflow may lower or choose the repair count", () => {
+  test("a review loop freezes the default bounds and a workflow may lower or choose the repair count", () => {
     assertEquals(planReviewLoopLimits(reviewedDocument!), {
       maxRepairCycles: REVIEW_LOOP_LIMITS.maxRepairCycles,
       maxLoopDurationMs: REVIEW_LOOP_LIMITS.maxLoopDurationMs,
@@ -923,7 +924,7 @@ function registerLoopLimitCases(): void {
     );
   });
 
-  Deno.test("a repair count outside the ceiling invalidates the workflow", async () => {
+  test("a repair count outside the ceiling invalidates the workflow", async () => {
     for (const bad of [-1, 9, 1.5, "2", null, Number.NaN]) {
       assertThrows(
         () => reviewLoopLimitsFor(withLimit(bad)),
@@ -942,7 +943,7 @@ function registerLoopLimitCases(): void {
     assertFalse(compiled.result.ok);
   });
 
-  Deno.test("a spec without the loop shape freezes no bounds", () => {
+  test("a spec without the loop shape freezes no bounds", () => {
     assertEquals(reviewLoopLimitsFor(FIXED_CODING_PRESET.spec), null);
     assertEquals(reviewLoopLimitsFor({ steps: [] }), null);
     assertEquals(reviewLoopLimitsFor(null), null);
@@ -956,7 +957,7 @@ function registerLoopLimitCases(): void {
     );
   });
 
-  Deno.test("the snapshot reader returns the frozen bounds and fails closed on a malformed key", () => {
+  test("the snapshot reader returns the frozen bounds and fails closed on a malformed key", () => {
     const limits = planReviewLoopLimits(reviewedDocument!)!;
     assertEquals(reviewLoopFromSnapshot({ reviewLoop: limits }), limits);
     assertEquals(reviewLoopFromSnapshot({}), null);
@@ -984,7 +985,7 @@ function registerLoopLimitCases(): void {
 }
 
 function registerRuleGuardCases(): void {
-  Deno.test("the marker covers every bound command, in order, and nothing else does", () => {
+  test("the marker covers every bound command, in order, and nothing else does", () => {
     const need = [
       { ruleKey: "code.magicNumbers" as const, commandId: "any.command" },
       { ruleKey: "code.magicStrings" as const, commandId: "other" },
@@ -1021,7 +1022,7 @@ function registerRuleGuardCases(): void {
     );
   });
 
-  Deno.test("a literal checks array can never forge the all-checks marker", () => {
+  test("a literal checks array can never forge the all-checks marker", () => {
     const forged = repositoryRuleWorkflowStages([
       { action: "harness.implement", input: {} },
       { action: "quality.check", input: { checks: [RULE_GUARD_ALL_CHECKS] } },
@@ -1061,7 +1062,7 @@ function registerProfileAndCopyCases(): void {
   // The compiled plan's action steps: same actions, keys prefixed by `flow.`.
   const plainSteps = () => presetActionSteps(FIXED_CODING_PRESET.spec);
 
-  Deno.test("the reviewed preset needs an observed fixed policy that allows all four effects", async () => {
+  test("the reviewed preset needs an observed fixed policy that allows all four effects", async () => {
     const steps = await reviewedSteps();
     const denies = (profile: unknown) =>
       fixedPolicyDeniesSteps(config(profile), steps);
@@ -1082,7 +1083,7 @@ function registerProfileAndCopyCases(): void {
     }
   });
 
-  Deno.test("fixed-coding availability by effects is exactly what it always was", async () => {
+  test("fixed-coding availability by effects is exactly what it always was", async () => {
     const steps = await plainSteps();
     const denies = (profile: unknown) =>
       fixedPolicyDeniesSteps(config(profile), steps);
@@ -1103,7 +1104,7 @@ function registerProfileAndCopyCases(): void {
     );
   });
 
-  Deno.test("observed v2 derivation carries the baseline agent bindings, and none stays none", async () => {
+  test("observed v2 derivation carries the baseline agent bindings, and none stays none", async () => {
     // Agent bindings are repository intent: a run on the observed profile can
     // only admit its model steps if the observed profile still names them.
     const envelope = {
@@ -1144,7 +1145,7 @@ function registerProfileAndCopyCases(): void {
     assertEquals("agentBindings" in without, false);
   });
 
-  Deno.test("every contract availability reason has web setup copy and a translation", async () => {
+  test("every contract availability reason has web setup copy and a translation", async () => {
     const reasons = enumMembers(
       (transportType("WorkflowPresetAvailability").fieldTypes as Record<
         string,

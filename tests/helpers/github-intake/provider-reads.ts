@@ -1,4 +1,5 @@
-import { assert, assertEquals, assertRejects } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals, assertRejects } from "../assert.ts";
 import { StandardError } from "../../../packages/contracts/src/http.ts";
 import {
   createFetchGitHubAppClient,
@@ -215,7 +216,7 @@ const READS: Read[] = [
   },
 ];
 
-Deno.test("issue 71 provider reads: the issue list pages 50 at a time, oldest update first, with the documented query", async () => {
+test("issue 71 provider reads: the issue list pages 50 at a time, oldest update first, with the documented query", async () => {
   const { github, repository, fullName, token } = await fixture();
   const start = Date.UTC(2026, 9, 1);
   github.seedIssues(
@@ -262,7 +263,7 @@ Deno.test("issue 71 provider reads: the issue list pages 50 at a time, oldest up
   assertEquals(new URL(calls[2].url).searchParams.get("page"), "3");
 });
 
-Deno.test("issue 71 provider reads: a full last page and an empty list both end the walk", async () => {
+test("issue 71 provider reads: a full last page and an empty list both end the walk", async () => {
   const { github, repository, fullName, token } = await fixture();
   const list = (page: number) =>
     github.client.listRepositoryIssues(
@@ -282,7 +283,7 @@ Deno.test("issue 71 provider reads: a full last page and an empty list both end 
   );
 });
 
-Deno.test("issue 71 provider reads: only the presence of rel=next decides hasNext and the provider URL is never followed", async () => {
+test("issue 71 provider reads: only the presence of rel=next decides hasNext and the provider URL is never followed", async () => {
   const requests: Request[] = [];
   const link = (value: string | null) =>
     clientFor(
@@ -316,7 +317,7 @@ Deno.test("issue 71 provider reads: only the presence of rel=next decides hasNex
   assertEquals(requests.length, 3);
 });
 
-Deno.test("issue 71 provider reads: since and state are passed through, and the fake honours both readings of the boundary second", async () => {
+test("issue 71 provider reads: since and state are passed through, and the fake honours both readings of the boundary second", async () => {
   const { github, repository, fullName, token } = await fixture();
   const second = Date.UTC(2026, 9, 31, 12, 0, 0);
   github.seedIssues(repository.id, [
@@ -348,7 +349,7 @@ Deno.test("issue 71 provider reads: since and state are passed through, and the 
   assertEquals(exclusive.issueListing.sinceMode, "exclusive");
 });
 
-Deno.test("issue 71 provider reads: a request without since sends no since parameter", async () => {
+test("issue 71 provider reads: a request without since sends no since parameter", async () => {
   const requests: Request[] = [];
   await clientFor(() => Response.json([]), requests).listRepositoryIssues(
     { token: "ghs_x", fullName: "o/r", state: "all", page: 2 },
@@ -360,7 +361,7 @@ Deno.test("issue 71 provider reads: a request without since sends no since param
   assertEquals(query.get("page"), "2");
 });
 
-Deno.test("issue 71 provider reads: pull request items are marked, never read as issues", async () => {
+test("issue 71 provider reads: pull request items are marked, never read as issues", async () => {
   const { github, repository, fullName, token } = await fixture();
   const [issue] = github.seedIssues(repository.id, [{ labels: ["bug"] }]);
   const pull = github.seedPullRequest(repository.id, { headSha: SHA });
@@ -403,7 +404,7 @@ Deno.test("issue 71 provider reads: pull request items are marked, never read as
   assertEquals(odd.items.map((item) => item.kind), ["pull_request", "issue"]);
 });
 
-Deno.test("issue 71 provider reads: an edit moves the issue to the end of the updated order, ties included", async () => {
+test("issue 71 provider reads: an edit moves the issue to the end of the updated order, ties included", async () => {
   const { github, repository, fullName, token } = await fixture();
   const base = Date.UTC(2026, 9, 1);
   github.seedIssues(repository.id, [
@@ -450,7 +451,7 @@ Deno.test("issue 71 provider reads: an edit moves the issue to the end of the up
   assertEquals(open.items.map((item) => item.number), [3, 1]);
 });
 
-Deno.test("issue 71 provider reads: a pull request read maps its SHAs and keeps a test merge commit out of mergedSha", async () => {
+test("issue 71 provider reads: a pull request read maps its SHAs and keeps a test merge commit out of mergedSha", async () => {
   const { github, repository, fullName, token } = await fixture();
   const open = github.seedPullRequest(repository.id, {
     headSha: SHA,
@@ -516,7 +517,7 @@ Deno.test("issue 71 provider reads: a pull request read maps its SHAs and keeps 
   );
 });
 
-Deno.test("issue 71 provider reads: check runs page 50 at a time and carry both timestamps", async () => {
+test("issue 71 provider reads: check runs page 50 at a time and carry both timestamps", async () => {
   const { github, repository, fullName, token } = await fixture();
   github.seedCheckRuns(
     repository.id,
@@ -591,7 +592,7 @@ Deno.test("issue 71 provider reads: check runs page 50 at a time and carry both 
   );
 });
 
-Deno.test("issue 71 provider reads: a check run whose App is gone stays in the page with a null author and its siblings are returned", async () => {
+test("issue 71 provider reads: a check run whose App is gone stays in the page with a null author and its siblings are returned", async () => {
   const { app: _app, ...withoutApp } = CHECK_RUN_WIRE;
   const runsOf = (check_runs: unknown[]) =>
     clientFor(() =>
@@ -681,7 +682,7 @@ Deno.test("issue 71 provider reads: a check run whose App is gone stays in the p
   assertEquals(listed.totalCount, 5);
 });
 
-Deno.test("issue 71 provider reads: a non-null state_reason comes back as stateReason and a missing one as null", async () => {
+test("issue 71 provider reads: a non-null state_reason comes back as stateReason and a missing one as null", async () => {
   const { github, repository, fullName, token } = await fixture();
   const [notPlanned, completed, open] = github.seedIssues(repository.id, [
     { state: "closed", stateReason: "not_planned" },
@@ -727,7 +728,7 @@ Deno.test("issue 71 provider reads: a non-null state_reason comes back as stateR
   ]);
 });
 
-Deno.test("issue 71 provider reads: a check run name is cut to 255 characters and a shorter name is kept whole", async () => {
+test("issue 71 provider reads: a check run name is cut to 255 characters and a shorter name is kept whole", async () => {
   const nameOf = async (name: string) =>
     (await clientFor(() =>
       Response.json({
@@ -747,7 +748,7 @@ Deno.test("issue 71 provider reads: a check run name is cut to 255 characters an
   assertEquals(await nameOf(kept + "b".repeat(45)), kept);
 });
 
-Deno.test("issue 71 provider reads: a page above the 100 item schema bound is refused and a page of exactly 100 is accepted", async () => {
+test("issue 71 provider reads: a page above the 100 item schema bound is refused and a page of exactly 100 is accepted", async () => {
   const issues = (count: number) =>
     Array.from(
       { length: count },
@@ -784,7 +785,7 @@ Deno.test("issue 71 provider reads: a page above the 100 item schema bound is re
   }
 });
 
-Deno.test("issue 71 provider reads: 301 and 308 are moved, 404 and 410 are gone, nothing else is absent", async () => {
+test("issue 71 provider reads: 301 and 308 are moved, 404 and 410 are gone, nothing else is absent", async () => {
   const reads = READS.filter((read) =>
     ["readIssue", "readPullRequest", "readRepositoryIdentity"].includes(
       read.name,
@@ -857,7 +858,7 @@ Deno.test("issue 71 provider reads: 301 and 308 are moved, 404 and 410 are gone,
   }
 });
 
-Deno.test("issue 71 provider reads: the fake answers 301 for a renamed repository and a transferred issue, 410 for a deleted one, 404 for a missing one", async () => {
+test("issue 71 provider reads: the fake answers 301 for a renamed repository and a transferred issue, 410 for a deleted one, 404 for a missing one", async () => {
   const { github, repository, fullName, token, installed } = await fixture();
   const [kept, transferred, deleted] = github.seedIssues(repository.id, [
     {},
@@ -963,7 +964,7 @@ Deno.test("issue 71 provider reads: the fake answers 301 for a renamed repositor
   );
 });
 
-Deno.test("issue 71 provider reads: a reused repository name reads as a different repository id", async () => {
+test("issue 71 provider reads: a reused repository name reads as a different repository id", async () => {
   const { github, installed, repository, fullName, mint } = await fixture();
   const oldName = repository.name;
   github.renameRepository(repository.id, "moved-away");
@@ -990,7 +991,7 @@ Deno.test("issue 71 provider reads: a reused repository name reads as a differen
   );
 });
 
-Deno.test("issue 71 provider reads: the fake needs a token minted for the repository and the permission, like GitHub", async () => {
+test("issue 71 provider reads: the fake needs a token minted for the repository and the permission, like GitHub", async () => {
   const {
     github,
     installed,
@@ -1131,7 +1132,7 @@ Deno.test("issue 71 provider reads: the fake needs a token minted for the reposi
   assertEquals((await read(fullName)).status, 403);
 });
 
-Deno.test("issue 71 provider reads: failNext scripts one failure per matching request and leaves other routes alone", async () => {
+test("issue 71 provider reads: failNext scripts one failure per matching request and leaves other routes alone", async () => {
   const { github, repository, fullName, token } = await fixture(200);
   const list = () =>
     github.client.listRepositoryIssues(
@@ -1166,7 +1167,7 @@ Deno.test("issue 71 provider reads: failNext scripts one failure per matching re
   assertEquals((await list()).items.length, 1);
 });
 
-Deno.test("issue 71 provider reads: every read reports rate limits with a bounded wait and keeps other failures redacted", async () => {
+test("issue 71 provider reads: every read reports rate limits with a bounded wait and keeps other failures redacted", async () => {
   const routes: [
     FakeReadRoute,
     (
@@ -1244,7 +1245,7 @@ Deno.test("issue 71 provider reads: every read reports rate limits with a bounde
   }
 });
 
-Deno.test("issue 71 provider reads: the rate-limit wait is read from the headers and bounded to 1..3600 seconds", async () => {
+test("issue 71 provider reads: the rate-limit wait is read from the headers and bounded to 1..3600 seconds", async () => {
   const wait = async (headers: Record<string, string>, status = 429) => {
     const client = clientFor(() =>
       Response.json({ message: "limit" }, { status, headers })
@@ -1289,7 +1290,7 @@ Deno.test("issue 71 provider reads: the rate-limit wait is read from the headers
   assert(bounded !== null && bounded >= 88 && bounded <= 90, String(bounded));
 });
 
-Deno.test("issue 71 provider reads: malformed answers are DEPENDENCY_UNAVAILABLE and never echo the provider body", async () => {
+test("issue 71 provider reads: malformed answers are DEPENDENCY_UNAVAILABLE and never echo the provider body", async () => {
   const leaked = "provider-body-secret-value";
   for (const read of READS) {
     const answer = await read.call(
@@ -1333,7 +1334,7 @@ Deno.test("issue 71 provider reads: malformed answers are DEPENDENCY_UNAVAILABLE
   }
 });
 
-Deno.test("issue 71 provider reads: fields the projection needs are required and checked", async () => {
+test("issue 71 provider reads: fields the projection needs are required and checked", async () => {
   const reject = async (
     call: (client: GitHubAppClient) => Promise<unknown>,
     body: unknown,
@@ -1424,7 +1425,7 @@ Deno.test("issue 71 provider reads: fields the projection needs are required and
   await reject(identity, {}, "identity without id");
 });
 
-Deno.test("issue 71 provider reads: a present App slug of one to 100 characters is kept as sent", async () => {
+test("issue 71 provider reads: a present App slug of one to 100 characters is kept as sent", async () => {
   const slugs = ["a", "ci", "a".repeat(99), "a".repeat(100)];
   const result = await clientFor(() =>
     Response.json({
@@ -1445,7 +1446,7 @@ Deno.test("issue 71 provider reads: a present App slug of one to 100 characters 
   );
 });
 
-Deno.test("issue 71 provider reads: single reads are capped at 1 MiB and list pages at 4 MiB", async () => {
+test("issue 71 provider reads: single reads are capped at 1 MiB and list pages at 4 MiB", async () => {
   for (const read of READS) {
     // Far above the 256 KiB default of the older calls, below this call's cap.
     const roomy = Math.min(read.cap - 4096, 3 * MIB);
@@ -1485,7 +1486,7 @@ Deno.test("issue 71 provider reads: single reads are capped at 1 MiB and list pa
   }
 });
 
-Deno.test("issue 71 provider reads: labels are reduced to at most 50 names of at most 50 characters", async () => {
+test("issue 71 provider reads: labels are reduced to at most 50 names of at most 50 characters", async () => {
   const names = Array.from({ length: 80 }, (_, index) => `label-${index}`);
   names[3] = "L".repeat(200);
   const fromRaw = async (labels: unknown[]) =>
@@ -1520,7 +1521,7 @@ Deno.test("issue 71 provider reads: labels are reduced to at most 50 names of at
   assert(item.labels.every((name) => name.length <= GITHUB_MAX_LABEL_LENGTH));
 });
 
-Deno.test("issue 71 provider reads: the request path is built from the validated full name and is never altered by crafted input, so it targets exactly the repository, issue, pull request or commit", async () => {
+test("issue 71 provider reads: the request path is built from the validated full name and is never altered by crafted input, so it targets exactly the repository, issue, pull request or commit", async () => {
   const requests: Request[] = [];
   const client = clientFor(
     (request) => {
@@ -1571,7 +1572,7 @@ Deno.test("issue 71 provider reads: the request path is built from the validated
   assertEquals(new URL(requests[4].url).searchParams.get("page"), "2");
 });
 
-Deno.test("issue 71 provider reads: unsafe inputs are refused before any request so they cannot select another endpoint", async () => {
+test("issue 71 provider reads: unsafe inputs are refused before any request so they cannot select another endpoint", async () => {
   const github = createFakeGitHubApp();
   const { client } = github;
   const token = "ghs_never-minted";
@@ -1735,7 +1736,7 @@ Deno.test("issue 71 provider reads: unsafe inputs are refused before any request
   assertEquals(github.calls.length, 1);
 });
 
-Deno.test("issue 71 provider reads: the token travels only in the Authorization header and never reaches an error or a result", async () => {
+test("issue 71 provider reads: the token travels only in the Authorization header and never reaches an error or a result", async () => {
   const token = "ghs_secret-token-value-9f2c";
   const leaked = "provider-body-secret-value";
   const seen: Request[] = [];
@@ -1830,7 +1831,7 @@ Deno.test("issue 71 provider reads: the token travels only in the Authorization 
   );
 });
 
-Deno.test("issue 71 provider reads: a caller that goes away is not a provider timeout", async () => {
+test("issue 71 provider reads: a caller that goes away is not a provider timeout", async () => {
   const { github, repository, fullName, token } = await fixture(5_000);
   github.seedIssues(repository.id, [{}]);
   github.failNext("issue", "hang");
@@ -1847,7 +1848,7 @@ Deno.test("issue 71 provider reads: a caller that goes away is not a provider ti
   assertEquals(error.code, "DEPENDENCY_UNAVAILABLE");
 });
 
-Deno.test("issue 71 provider reads: readJson keeps the HTTP status for answers and for absent statuses", async () => {
+test("issue 71 provider reads: readJson keeps the HTTP status for answers and for absent statuses", async () => {
   const answer = (status: number, body?: string): Transport => ({
     fetch: () =>
       Promise.resolve(

@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assertEquals } from "../helpers/assert.ts";
 import process from "node:process";
 import {
   type RealSkillImportStack,
@@ -71,13 +72,10 @@ function assertSingletons(
   });
 }
 
-Deno.test({
-  name:
-    "real import resumes exact pins across server, dispatcher, Inngest, and PostgreSQL restarts",
-  ignore: !enabled,
-  sanitizeOps: false,
-  sanitizeResources: false,
-  fn: async () => {
+test(
+  "real import resumes exact pins across server, dispatcher, Inngest, and PostgreSQL restarts",
+  { skip: !enabled },
+  async () => {
     const stack = await startRealSkillImportStack();
     try {
       const resolvedSource = await stack.registerSource(
@@ -313,4 +311,4 @@ Deno.test({
       await revokedStack.cleanup();
     }
   },
-});
+);

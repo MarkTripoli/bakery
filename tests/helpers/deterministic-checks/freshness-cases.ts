@@ -1,10 +1,11 @@
+import { test } from "node:test";
 import {
   assert,
   assertEquals,
   assertFalse,
   assertNotEquals,
   assertThrows,
-} from "@std/assert";
+} from "../assert.ts";
 import { CHECK_KINDS } from "../../../packages/contracts/src/check-evidence.ts";
 import { StandardError } from "../../../packages/contracts/src/http.ts";
 import {
@@ -166,7 +167,7 @@ const kinds = Object.keys(rowFor) as Array<keyof typeof rowFor>;
 
 function registerMatrix(): void {
   for (const change of changes) {
-    Deno.test(`freshness matrix: ${change.name} stales exactly the rows bound to it`, () => {
+    test(`freshness matrix: ${change.name} stales exactly the rows bound to it`, () => {
       const changed = change.apply(currentIdentity());
       for (const kind of kinds) {
         const assessment = assessFreshness(rowFor[kind](), changed);
@@ -188,7 +189,7 @@ function registerMatrix(): void {
     });
   }
 
-  Deno.test("an unchanged candidate leaves every row fresh", () => {
+  test("an unchanged candidate leaves every row fresh", () => {
     for (const kind of kinds) {
       assertEquals(assessFreshness(rowFor[kind](), currentIdentity()), {
         fresh: true,
@@ -196,7 +197,7 @@ function registerMatrix(): void {
     }
   });
 
-  Deno.test("a title change stales the title row and leaves every other kind fresh", () => {
+  test("a title change stales the title row and leaves every other kind fresh", () => {
     const titleChanged = currentIdentity({ titleDigest: digest(120) });
     assertFalse(assessFreshness(rowFor.title(), titleChanged).fresh);
     for (
@@ -211,7 +212,7 @@ function registerMatrix(): void {
     }
   });
 
-  Deno.test("a part the current identity cannot supply counts as changed", () => {
+  test("a part the current identity cannot supply counts as changed", () => {
     const missing: Array<[string, CandidateIdentity, CheckRunEvidence]> = [
       ["base", currentIdentity({ baseSha: null }), rowFor.command()],
       ["profile", currentIdentity({ profileDigest: null }), rowFor.command()],
@@ -243,7 +244,7 @@ function registerMatrix(): void {
     }
   });
 
-  Deno.test("a part the row never recorded counts as changed even against a null current", () => {
+  test("a part the row never recorded counts as changed even against a null current", () => {
     const row = rowFor.title({ titleDigest: null });
     assertEquals(assessFreshness(row, currentIdentity()), {
       fresh: false,
@@ -255,7 +256,7 @@ function registerMatrix(): void {
     );
   });
 
-  Deno.test("subject keys never confuse a command with a rule of the same name", () => {
+  test("subject keys never confuse a command with a rule of the same name", () => {
     assertNotEquals(
       subjectKey("command", "commits.semantic"),
       subjectKey("commits", "commits.semantic"),
@@ -277,7 +278,7 @@ function registerMatrix(): void {
     );
   });
 
-  Deno.test("every kind has bound parts, each listed once, and the head, base and subject are always bound", () => {
+  test("every kind has bound parts, each listed once, and the head, base and subject are always bound", () => {
     for (const kind of CHECK_KINDS) {
       const parts = boundParts(kind);
       assert(parts.length > 0, kind);
@@ -319,7 +320,7 @@ function registerMatrix(): void {
     ]);
   });
 
-  Deno.test("an organization revision bump over equal entries leaves rule rows fresh", async () => {
+  test("an organization revision bump over equal entries leaves rule rows fresh", async () => {
     const rules = [commitsEntry(false), titleEntry()];
     const before = await effectiveEntries(rules, 3);
     const after = await effectiveEntries(rules, 4);
@@ -344,7 +345,7 @@ function registerMatrix(): void {
     });
   });
 
-  Deno.test("a command subject tracks its argv and its bound rule, and nothing else", async () => {
+  test("a command subject tracks its argv and its bound rule, and nothing else", async () => {
     const [rule] = await effectiveEntries([
       {
         ruleKey: "code.magicNumbers",
@@ -389,7 +390,7 @@ function registerMatrix(): void {
     );
   });
 
-  Deno.test("the candidate identity schema carries a description on every node", () => {
+  test("the candidate identity schema carries a description on every node", () => {
     const parsed = CandidateIdentitySchema.parse(currentIdentity());
     assertEquals(parsed.headSha.length, 40);
     for (const bad of ["", "ABC", "g".repeat(40), "1".repeat(41)]) {
@@ -422,7 +423,7 @@ const required = (
 ): CheckRequirement => ({ kind, checkId, mode });
 
 function registerVerdict(): void {
-  Deno.test("no rows means missing means blocked", () => {
+  test("no rows means missing means blocked", () => {
     const verdict = evaluateCandidateChecks({
       requirements: [
         required("command", "unit"),
@@ -441,7 +442,7 @@ function registerVerdict(): void {
     assertEquals(verdict.reason, null);
   });
 
-  Deno.test("an empty requirement list is a missing policy and blocks, whatever rows exist", () => {
+  test("an empty requirement list is a missing policy and blocks, whatever rows exist", () => {
     const rows = [rowFor.command(), rowFor.title(), rowFor.description()];
     const verdict = evaluateCandidateChecks({
       requirements: [],
@@ -483,7 +484,7 @@ function registerVerdict(): void {
     assertCandidateChecksSatisfied(advisory);
   });
 
-  Deno.test("fresh passed rows for every requirement leave the delivery unblocked", () => {
+  test("fresh passed rows for every requirement leave the delivery unblocked", () => {
     const verdict = evaluateCandidateChecks({
       requirements: [
         required("command", "unit"),
@@ -508,7 +509,7 @@ function registerVerdict(): void {
     assertCandidateChecksSatisfied(verdict);
   });
 
-  Deno.test("a required unavailable or skipped check blocks and stays apart from failed", () => {
+  test("a required unavailable or skipped check blocks and stays apart from failed", () => {
     for (
       const reason of [
         "tool_missing",
@@ -538,7 +539,7 @@ function registerVerdict(): void {
     assertEquals(failed.evaluations[0].status, "failed");
   });
 
-  Deno.test("require blocks, warn keeps its finding without blocking, guide is not consulted", () => {
+  test("require blocks, warn keeps its finding without blocking, guide is not consulted", () => {
     const rows = [
       rowFor.command({ result: "failed", reason: "exit_nonzero" }),
       rowFor.title({ result: "failed", reason: "rule_violation" }),
@@ -592,7 +593,7 @@ function registerVerdict(): void {
     assertEquals(absent.evaluations[0].status, "missing");
   });
 
-  Deno.test("a changed identity makes a passed row stale and blocks", () => {
+  test("a changed identity makes a passed row stale and blocks", () => {
     const verdict = evaluateCandidateChecks({
       requirements: [required("title", "changeRequest.semanticTitle")],
       rows: [rowFor.title()],
@@ -604,7 +605,7 @@ function registerVerdict(): void {
     assertEquals(verdict.evaluations[0].changed, ["title"]);
   });
 
-  Deno.test("a row that did not pass keeps its own status when the candidate has changed", () => {
+  test("a row that did not pass keeps its own status when the candidate has changed", () => {
     // Staleness answers "is this pass still true". A row that never passed has
     // no pass to invalidate, so failed and unavailable stay visible, and every
     // one of them keeps blocking.
@@ -652,7 +653,7 @@ function registerVerdict(): void {
     }
   });
 
-  Deno.test("a required unavailable metadata_missing row recorded with null digests reads unavailable, never stale", () => {
+  test("a required unavailable metadata_missing row recorded with null digests reads unavailable, never stale", () => {
     // What an unreadable metadata source records: no digest for any part.
     const unread = (kind: keyof typeof rowFor, overrides = {}) =>
       rowFor[kind]({
@@ -710,7 +711,7 @@ function registerVerdict(): void {
     }]);
   });
 
-  Deno.test("a passed row that recorded no digest for a bound part is still stale", () => {
+  test("a passed row that recorded no digest for a bound part is still stale", () => {
     // Only a pass is judged for staleness, and missing information never keeps
     // it fresh: the F1 change must not turn a hollow pass into a pass.
     const hollow = rowFor.title({ titleDigest: null });
@@ -731,7 +732,7 @@ function registerVerdict(): void {
     }
   });
 
-  Deno.test("the newest row wins and an older pass never masks a newer failure", () => {
+  test("the newest row wins and an older pass never masks a newer failure", () => {
     const older = rowFor.command({ createdAt: "2026-10-31T12:00:00.000Z" });
     const newer = rowFor.command({
       createdAt: "2026-10-31T12:00:01.000Z",
@@ -760,7 +761,7 @@ function registerVerdict(): void {
     assertEquals(verdict.evaluations[0].rowId, recovered.id);
   });
 
-  Deno.test("rows recorded at the same instant resolve worst-first, whatever the order", () => {
+  test("rows recorded at the same instant resolve worst-first, whatever the order", () => {
     const at = "2026-10-31T12:00:00.000Z";
     // The pass has the larger id, so only the ordering rule can pick the failure.
     const pass = rowFor.command({
@@ -784,7 +785,7 @@ function registerVerdict(): void {
     }
   });
 
-  Deno.test("rows for other checks, kinds and rules never answer a requirement", () => {
+  test("rows for other checks, kinds and rules never answer a requirement", () => {
     const verdict = evaluateCandidateChecks({
       requirements: [required("command", "unit")],
       rows: [
@@ -797,7 +798,7 @@ function registerVerdict(): void {
     assertEquals(verdict.evaluations[0].status, "missing");
   });
 
-  Deno.test("a pending or canceled row is not a pass and a contradictory row is never one", () => {
+  test("a pending or canceled row is not a pass and a contradictory row is never one", () => {
     const requirements = [required("command", "unit")];
     const current = currentIdentity();
     const pending = evaluateCandidateChecks({
@@ -825,7 +826,7 @@ function registerVerdict(): void {
     assertEquals(contradictory.evaluations[0].reason, "row_incoherent");
   });
 
-  Deno.test("assertCandidateChecksSatisfied throws a state conflict that names what blocks", () => {
+  test("assertCandidateChecksSatisfied throws a state conflict that names what blocks", () => {
     const verdict = evaluateCandidateChecks({
       requirements: [
         required("command", "unit"),
@@ -864,7 +865,7 @@ function registerVerdict(): void {
 }
 
 export function registerFreshnessCases(): void {
-  Deno.test("every identity a row is bound to is exposed on the CheckRun projection", () => {
+  test("every identity a row is bound to is exposed on the CheckRun projection", () => {
     const fields = transportType("CheckRun").fields as string[];
     for (const field of FRESHNESS_IDENTITY_FIELDS) {
       assert(fields.includes(field), `CheckRun lacks ${field}`);

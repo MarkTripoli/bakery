@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import { mkdir, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import {
@@ -78,7 +79,7 @@ async function withHistory(
   }
 }
 
-Deno.test("a healthy set passes every isolated restore check and the history keeps its RPO and RTO", () =>
+test("a healthy set passes every isolated restore check and the history keeps its RPO and RTO", () =>
   withHistory(async (history) => {
     await withDrillFixture({}, async (f) => {
       const times = [
@@ -189,7 +190,7 @@ const BROKEN: Broken[] = [
   },
 ];
 
-Deno.test("a missing key or object, or a corrupt checkpoint, fails the drill and is kept as failed, never as complete", () =>
+test("a missing key or object, or a corrupt checkpoint, fails the drill and is kept as failed, never as complete", () =>
   withHistory(async (history) => {
     for (const broken of BROKEN) {
       await withDrillFixture({}, async (f) => {
@@ -231,7 +232,7 @@ Deno.test("a missing key or object, or a corrupt checkpoint, fails the drill and
     }
   }));
 
-Deno.test("a failed store capture leaves no set at all, and a set backup.sh could not finish is refused before any restore starts", async () => {
+test("a failed store capture leaves no set at all, and a set backup.sh could not finish is refused before any restore starts", async () => {
   await withSandbox({}, async (box) => {
     // A dump that dies: no set and no latest.
     const dead = await box.run({ FAKE_FAIL_DUMP: "bakery" });

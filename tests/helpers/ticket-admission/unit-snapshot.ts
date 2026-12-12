@@ -1,4 +1,5 @@
-import { assert, assertEquals, assertNotEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals, assertNotEquals } from "../assert.ts";
 import type {
   TicketIssueRef,
   TicketSnapshotInput,
@@ -94,13 +95,13 @@ function satisfied(number: number): BlockerProofEntry {
   };
 }
 
-Deno.test("issue 82 unit snapshot: newline styles collapse to LF", () => {
+test("issue 82 unit snapshot: newline styles collapse to LF", () => {
   assertEquals(normalizeNewlines("a\r\nb\rc\nd\r\n\r\ne"), "a\nb\nc\nd\n\ne");
   assertEquals(normalizeNewlines("no breaks"), "no breaks");
   assertEquals(normalizeNewlines(""), "");
 });
 
-Deno.test("issue 82 unit snapshot: a normalized issue fits the stored schema and keeps its facts", () => {
+test("issue 82 unit snapshot: a normalized issue fits the stored schema and keeps its facts", () => {
   const value = normalizeSnapshot(
     issueInput({ title: "Line\r\nbreak", body: "one\r\ntwo\r\n" }),
     {
@@ -125,7 +126,7 @@ Deno.test("issue 82 unit snapshot: a normalized issue fits the stored schema and
   assertEquals(value.providerUpdatedAt, MARKER);
 });
 
-Deno.test("issue 82 unit snapshot: title, label and blocker bounds", () => {
+test("issue 82 unit snapshot: title, label and blocker bounds", () => {
   const longTitle = normalized({ title: "t".repeat(700) });
   assertEquals(longTitle.snapshot.title.length, 500);
   const split = normalized({ title: `${"t".repeat(499)}${ASTRAL}` });
@@ -151,7 +152,7 @@ Deno.test("issue 82 unit snapshot: title, label and blocker bounds", () => {
   );
 });
 
-Deno.test("issue 82 unit snapshot: body length boundaries are counted in code points", () => {
+test("issue 82 unit snapshot: body length boundaries are counted in code points", () => {
   const limit = TICKET_PROVIDER_BODY_MAX_CODE_POINTS;
   assertEquals(limit, 65_536);
   const fixtures: [string, string][] = [
@@ -192,7 +193,7 @@ Deno.test("issue 82 unit snapshot: body length boundaries are counted in code po
   assertEquals(flagged.tooLarge, true, "the reader's flag is honored");
 });
 
-Deno.test("issue 82 unit snapshot: the stored body is cut by UTF-16 length and leaves room for the footer", () => {
+test("issue 82 unit snapshot: the stored body is cut by UTF-16 length and leaves room for the footer", () => {
   assertEquals(TASK_DESCRIPTION_FOOTER_RESERVE, 200);
   assertEquals(
     STORED_BODY_MAX_LENGTH,
@@ -211,7 +212,7 @@ Deno.test("issue 82 unit snapshot: the stored body is cut by UTF-16 length and l
   );
 });
 
-Deno.test("issue 82 unit snapshot: the cut never splits a surrogate pair, with the pair on either side of the boundary", () => {
+test("issue 82 unit snapshot: the cut never splits a surrogate pair, with the pair on either side of the boundary", () => {
   // "a" shifts the pairs onto odd offsets, so the boundary falls between the
   // halves of a pair; without the shift it falls between two pairs.
   const fixtures = [
@@ -244,7 +245,7 @@ Deno.test("issue 82 unit snapshot: the cut never splits a surrogate pair, with t
   assertEquals(cutUtf16("", 0), "");
 });
 
-Deno.test("issue 82 unit snapshot: an astral body at the boundary passes the Zod bound and the code-point check, with its footer", () => {
+test("issue 82 unit snapshot: an astral body at the boundary passes the Zod bound and the code-point check, with its footer", () => {
   const footer = taskDescriptionFooter("owner/repo", 12_345);
   assertEquals(footer, "\n\nGitHub: owner/repo#12345");
   const applicationId = crypto.randomUUID();
@@ -291,7 +292,7 @@ Deno.test("issue 82 unit snapshot: an astral body at the boundary passes the Zod
   }
 });
 
-Deno.test("issue 82 unit snapshot: the requirements digest hashes the canonical title and full body", async () => {
+test("issue 82 unit snapshot: the requirements digest hashes the canonical title and full body", async () => {
   const subject = normalized({ title: "T", body: "line one\r\nline two" });
   assertEquals(
     await requirementsDigest(subject),
@@ -302,7 +303,7 @@ Deno.test("issue 82 unit snapshot: the requirements digest hashes the canonical 
   assert(/^[0-9a-f]{64}$/.test(await requirementsDigest(subject)));
 });
 
-Deno.test("issue 82 unit snapshot: the requirements digest ignores key order and newline style", async () => {
+test("issue 82 unit snapshot: the requirements digest ignores key order and newline style", async () => {
   const base = await requirementsDigest(
     normalized({ title: "T", body: "a\nb\n\nc" }),
   );
@@ -339,7 +340,7 @@ Deno.test("issue 82 unit snapshot: the requirements digest ignores key order and
   );
 });
 
-Deno.test("issue 82 unit snapshot: labels, state, timestamps and links do not move the requirements digest, a title or body change does", async () => {
+test("issue 82 unit snapshot: labels, state, timestamps and links do not move the requirements digest, a title or body change does", async () => {
   const input = issueInput();
   const base = await requirementsDigest(
     normalizeSnapshot(input, { links: null, providerUpdatedAt: MARKER }),
@@ -399,7 +400,7 @@ Deno.test("issue 82 unit snapshot: labels, state, timestamps and links do not mo
   );
 });
 
-Deno.test("issue 82 unit snapshot: a too-large body hashes the title and the provider marker", async () => {
+test("issue 82 unit snapshot: a too-large body hashes the title and the provider marker", async () => {
   const large = (title: string, marker: string) =>
     normalizeSnapshot(
       issueInput({ title, body: "", bodyTooLarge: true }),
@@ -421,7 +422,7 @@ Deno.test("issue 82 unit snapshot: a too-large body hashes the title and the pro
   assert(/^[0-9a-f]{64}$/.test(base), "always a string for the ticket row");
 });
 
-Deno.test("issue 82 unit snapshot: the dependency digest moves with blockers and proofs only", async () => {
+test("issue 82 unit snapshot: the dependency digest moves with blockers and proofs only", async () => {
   const links = { blockedBy: [ref(1), ref(2)] };
   const proofs = [satisfied(1), satisfied(2)];
   const base = await dependencyDigest(links, proofs);
@@ -525,7 +526,7 @@ Deno.test("issue 82 unit snapshot: the dependency digest moves with blockers and
   );
 });
 
-Deno.test("issue 82 unit snapshot: a link change moves only the dependency digest", async () => {
+test("issue 82 unit snapshot: a link change moves only the dependency digest", async () => {
   const snapshot = normalized();
   const requirementsBefore = await requirementsDigest(snapshot);
   const before = await dependencyDigest({ blockedBy: [] }, []);
@@ -534,7 +535,7 @@ Deno.test("issue 82 unit snapshot: a link change moves only the dependency diges
   assertEquals(await requirementsDigest(snapshot), requirementsBefore);
 });
 
-Deno.test("issue 82 unit snapshot: issue references sort by repository, number, then id", () => {
+test("issue 82 unit snapshot: issue references sort by repository, number, then id", () => {
   const sorted = sortIssueRefs([
     ref(5, "owner/zeta"),
     ref(3),
@@ -554,7 +555,7 @@ Deno.test("issue 82 unit snapshot: issue references sort by repository, number, 
   );
 });
 
-Deno.test("issue 82 unit snapshot: the basis digest is stable and moves with each part", async () => {
+test("issue 82 unit snapshot: the basis digest is stable and moves with each part", async () => {
   const preset = {
     id: "fixed-coding" as const,
     revision: 1,

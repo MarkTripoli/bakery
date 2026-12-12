@@ -1,3 +1,4 @@
+import { test } from "node:test";
 import { ticketRef } from "../../../apps/server/src/modules/work/ticket-source-reader.ts";
 /**
  * Issue 82 integration lane: admission on real Postgres. Transactions run as
@@ -13,7 +14,7 @@ function containerOf(repository: string) {
   };
 }
 
-import { assert, assertEquals, assertFalse, assertRejects } from "@std/assert";
+import { assert, assertEquals, assertFalse, assertRejects } from "../assert.ts";
 import { StandardError } from "../../../packages/contracts/src/http.ts";
 import type { TicketReadinessReport } from "../../../packages/contracts/src/ticket-admission.ts";
 import {
@@ -104,7 +105,7 @@ async function reportCount(fx: TicketFixture, sourceId: string) {
   return (await fx.counts(sourceId)).reports;
 }
 
-Deno.test("issue 82 admission AC1: six mixed origins for one issue converge on one request, task, link and run", () =>
+test("issue 82 admission AC1: six mixed origins for one issue converge on one request, task, link and run", () =>
   withTicketFixture(async (fx) => {
     const sourceId = await fx.insertSource({ policy: automaticPolicy(fx) });
     fx.reader.setIssue({ number: 7, labels: [EXECUTE_LABEL] });
@@ -168,7 +169,7 @@ Deno.test("issue 82 admission AC1: six mixed origins for one issue converge on o
     assertEquals((await fx.counts(sourceId)).tasks, 1);
   }));
 
-Deno.test("issue 409 S5: a source with no repository passes repository readiness; a preset that needs one still waits", () =>
+test("issue 409 S5: a source with no repository passes repository readiness; a preset that needs one still waits", () =>
   withTicketFixture(async (fx) => {
     const sourceId = await fx.insertSource({
       policy: automaticPolicy(fx),
@@ -207,7 +208,7 @@ Deno.test("issue 409 S5: a source with no repository passes repository readiness
     assertEquals(counts.links, 0);
   }));
 
-Deno.test("issue 442: a source naming content-factory is admitted with no repository, on the default agents", () =>
+test("issue 442: a source naming content-factory is admitted with no repository, on the default agents", () =>
   withTicketFixture(async (fx) => {
     const agents = await seedDefaultAgents(fx);
     const sourceId = await fx.insertSource({
@@ -296,7 +297,7 @@ async function cloudRunOf(
   };
 }
 
-Deno.test("issue 442: a repository-bound source set to content-factory is admitted cloud_only and names no repository profile", () =>
+test("issue 442: a repository-bound source set to content-factory is admitted cloud_only and names no repository profile", () =>
   withTicketFixture(async (fx) => {
     await seedDefaultAgents(fx);
     const sourceId = await fx.insertSource({
@@ -317,7 +318,7 @@ Deno.test("issue 442: a repository-bound source set to content-factory is admitt
     });
   }));
 
-Deno.test("issue 442: Start work choosing content-factory on a coding source starts a cloud_only run with no repository profile", () =>
+test("issue 442: Start work choosing content-factory on a coding source starts a cloud_only run with no repository profile", () =>
   withTicketFixture(async (fx) => {
     await seedDefaultAgents(fx);
     const sourceId = await fx.insertSource({ policy: automaticPolicy(fx) });
@@ -342,7 +343,7 @@ Deno.test("issue 442: Start work choosing content-factory on a coding source sta
     });
   }));
 
-Deno.test("issue 442: a content-factory source without default agents waits with their reason; a coding preset without a repository still waits", () =>
+test("issue 442: a content-factory source without default agents waits with their reason; a coding preset without a repository still waits", () =>
   withTicketFixture(async (fx) => {
     seedLabeler(fx);
     const cases = [
@@ -379,7 +380,7 @@ Deno.test("issue 442: a content-factory source without default agents waits with
     }
   }));
 
-Deno.test("issue 82 admission: no provider read happens while an admission transaction is open", () =>
+test("issue 82 admission: no provider read happens while an admission transaction is open", () =>
   withTicketFixture(async (fx) => {
     const sourceId = await fx.insertSource({ policy: automaticPolicy(fx) });
     seedLabeler(fx);
@@ -434,7 +435,7 @@ Deno.test("issue 82 admission: no provider read happens while an admission trans
     );
   }));
 
-Deno.test("issue 82 admission AC1: a second generation waits for the first to end, and a second nonterminal row is refused by the index", () =>
+test("issue 82 admission AC1: a second generation waits for the first to end, and a second nonterminal row is refused by the index", () =>
   withTicketFixture(async (fx) => {
     const sourceId = await fx.insertSource({ policy: fx.policy() });
     fx.reader.setIssue({ number: 8, labels: [EXECUTE_LABEL] });
@@ -493,7 +494,7 @@ Deno.test("issue 82 admission AC1: a second generation waits for the first to en
     );
   }));
 
-Deno.test("issue 82 admission AC1: a forced unique violation rolls back the task, conversation, link and report", () =>
+test("issue 82 admission AC1: a forced unique violation rolls back the task, conversation, link and report", () =>
   withTicketFixture(async (fx) => {
     const sourceId = await fx.insertSource({ policy: fx.policy() });
     fx.reader.setIssue({ number: 9, labels: [EXECUTE_LABEL] });
@@ -599,7 +600,7 @@ async function admitOf(
   return result.report;
 }
 
-Deno.test("issue 82 admission AC2: a prefetch writes nothing, and operation mode without answers throws instead of reading", () =>
+test("issue 82 admission AC2: a prefetch writes nothing, and operation mode without answers throws instead of reading", () =>
   withTicketFixture(async (fx) => {
     const sourceId = await fx.insertSource({ policy: fx.policy() });
     fx.reader.setIssue({ number: 10, labels: [EXECUTE_LABEL] });
@@ -640,7 +641,7 @@ Deno.test("issue 82 admission AC2: a prefetch writes nothing, and operation mode
     assertEquals(await fx.counts(sourceId), before);
   }));
 
-Deno.test("issue 82 admission AC2: a plan intent creates a planning-only task and no run; start upgrades it only when asked", () =>
+test("issue 82 admission AC2: a plan intent creates a planning-only task and no run; start upgrades it only when asked", () =>
   withTicketFixture(async (fx) => {
     const sourceId = await fx.insertSource({
       policy: automaticPolicy(fx),
@@ -685,7 +686,7 @@ Deno.test("issue 82 admission AC2: a plan intent creates a planning-only task an
     );
   }));
 
-Deno.test("issue 82 admission AC2: an automatic origin outside its window creates nothing and cannot upgrade a plan request", () =>
+test("issue 82 admission AC2: an automatic origin outside its window creates nothing and cannot upgrade a plan request", () =>
   withTicketFixture(async (fx) => {
     seedLabeler(fx);
     const cases: {
@@ -795,7 +796,7 @@ Deno.test("issue 82 admission AC2: an automatic origin outside its window create
     assertEquals(upgraded.kind, "upgraded");
   }));
 
-Deno.test("issue 82 admission: a duplicate is judged by the request's recorded origin and cannot flip a decision", () =>
+test("issue 82 admission: a duplicate is judged by the request's recorded origin and cannot flip a decision", () =>
   withTicketFixture(async (fx) => {
     // A manual request on a source with no delegation: a poll duplicate would
     // fail authority_live as a poll, but the request was admitted manually.
@@ -845,7 +846,7 @@ Deno.test("issue 82 admission: a duplicate is judged by the request's recorded o
     assertEquals(await reportCount(fx, autoSource), autoReports);
   }));
 
-Deno.test("issue 82 admission: authority is live — a caller without run:write throws, a lost delegation principal admits nothing", () =>
+test("issue 82 admission: authority is live — a caller without run:write throws, a lost delegation principal admits nothing", () =>
   withTicketFixture(async (fx) => {
     const sourceId = await fx.insertSource({ policy: automaticPolicy(fx) });
     fx.reader.setIssue({ number: 41, labels: [EXECUTE_LABEL] });
@@ -935,7 +936,7 @@ Deno.test("issue 82 admission: authority is live — a caller without run:write 
     );
   }));
 
-Deno.test("issue 82 admission: the live actor must hold task:write and run:write each — a custom role with one of them admits nothing and its caller is refused", () =>
+test("issue 82 admission: the live actor must hold task:write and run:write each — a custom role with one of them admits nothing and its caller is refused", () =>
   withTicketFixture(async (fx) => {
     const sourceId = await fx.insertSource({ policy: automaticPolicy(fx) });
     seedLabeler(fx);
@@ -1003,7 +1004,7 @@ Deno.test("issue 82 admission: the live actor must hold task:write and run:write
     assertEquals([counts.tasks, counts.requests], [1, 1]);
   }));
 
-Deno.test("issue 82 admission: source authority is read under locks — a deselected repository or disabled source admits nothing", () =>
+test("issue 82 admission: source authority is read under locks — a deselected repository or disabled source admits nothing", () =>
   withTicketFixture(async (fx) => {
     const disabled = await fx.insertSource({
       policy: fx.policy(),
@@ -1043,7 +1044,7 @@ Deno.test("issue 82 admission: source authority is read under locks — a desele
     assertEquals(ready.kind, "admitted");
   }));
 
-Deno.test("issue 82 admission: readiness inputs flow through — hold, closed, blockers, provider outage", () =>
+test("issue 82 admission: readiness inputs flow through — hold, closed, blockers, provider outage", () =>
   withTicketFixture(async (fx) => {
     const sourceId = await fx.insertSource({ policy: fx.policy() });
     const reasonOf = async (number: number, id: string) => {
@@ -1112,7 +1113,7 @@ Deno.test("issue 82 admission: readiness inputs flow through — hold, closed, b
     assertEquals(task.approval_policy, { plan: "automatic" });
   }));
 
-Deno.test("issue 82 admission: a human plan approval leaves a start request waiting with no run", () =>
+test("issue 82 admission: a human plan approval leaves a start request waiting with no run", () =>
   withTicketFixture(async (fx) => {
     const sourceId = await fx.insertSource({
       policy: fx.policy({ approval: "human_approval" }),
@@ -1127,7 +1128,7 @@ Deno.test("issue 82 admission: a human plan approval leaves a start request wait
     assertEquals((await fx.counts(sourceId)).runs, 0);
   }));
 
-Deno.test("issue 60 admission: a start that asks for plan approval waits with no run under an automatic policy, and one that does not starts its run", () =>
+test("issue 60 admission: a start that asks for plan approval waits with no run under an automatic policy, and one that does not starts its run", () =>
   withTicketFixture(async (fx) => {
     const sourceId = await fx.insertSource({ policy: fx.policy() });
     fx.reader.setIssue({ number: 72, labels: [EXECUTE_LABEL] });
@@ -1157,7 +1158,7 @@ Deno.test("issue 60 admission: a start that asks for plan approval waits with no
     assertEquals((await fx.counts(sourceId)).runs, 1);
   }));
 
-Deno.test("issue 60 admission: declining plan approval never removes one the source policy requires", () =>
+test("issue 60 admission: declining plan approval never removes one the source policy requires", () =>
   withTicketFixture(async (fx) => {
     const sourceId = await fx.insertSource({
       policy: fx.policy({ approval: "human_approval" }),
@@ -1173,7 +1174,7 @@ Deno.test("issue 60 admission: declining plan approval never removes one the sou
     assertEquals((await fx.counts(sourceId)).runs, 0);
   }));
 
-Deno.test("issue 82 admission CAS: an older provider read acts on nothing and never overwrites a newer snapshot", () =>
+test("issue 82 admission CAS: an older provider read acts on nothing and never overwrites a newer snapshot", () =>
   withTicketFixture(async (fx) => {
     const sourceId = await fx.insertSource({ policy: fx.policy() });
     fx.reader.setIssue({
@@ -1217,7 +1218,7 @@ Deno.test("issue 82 admission CAS: an older provider read acts on nothing and ne
     );
   }));
 
-Deno.test("issue 82 admission digest basis: an unchanged basis stores no report, a changed one stores the next and keeps the old", () =>
+test("issue 82 admission digest basis: an unchanged basis stores no report, a changed one stores the next and keeps the old", () =>
   withTicketFixture(async (fx) => {
     const sourceId = await fx.insertSource({ policy: fx.policy() });
     fx.reader.setIssue({ number: 91, labels: [EXECUTE_LABEL] });
@@ -1270,7 +1271,7 @@ Deno.test("issue 82 admission digest basis: an unchanged basis stores no report,
     );
   }));
 
-Deno.test("issue 82 admission: an explicit call re-pins a suspended request without a run, and refuses with a run", () =>
+test("issue 82 admission: an explicit call re-pins a suspended request without a run, and refuses with a run", () =>
   withTicketFixture(async (fx) => {
     // Without a run: a plan request.
     const sourceId = await fx.insertSource({ policy: fx.policy() });
@@ -1390,7 +1391,7 @@ Deno.test("issue 82 admission: an explicit call re-pins a suspended request with
     assertEquals(row.requirements_digest, started.request!.requirementsDigest);
   }));
 
-Deno.test("issue 82 admission: an explicit call resumes a request suspended for a reason that cleared", () =>
+test("issue 82 admission: an explicit call resumes a request suspended for a reason that cleared", () =>
   withTicketFixture(async (fx) => {
     const sourceId = await fx.insertSource({ policy: fx.policy() });
     fx.reader.setIssue({ number: 111, labels: [EXECUTE_LABEL] });
@@ -1425,7 +1426,7 @@ Deno.test("issue 82 admission: an explicit call resumes a request suspended for 
     );
   }));
 
-Deno.test("issue 82 admission: an explicit call on a request admitted on a label resumes it only while the label stands, so the resume outlives the next poll", () =>
+test("issue 82 admission: an explicit call on a request admitted on a label resumes it only while the label stands, so the resume outlives the next poll", () =>
   withTicketFixture(async (fx) => {
     seedLabeler(fx);
     const sourceId = await fx.insertSource({ policy: automaticPolicy(fx) });
@@ -1472,7 +1473,7 @@ Deno.test("issue 82 admission: an explicit call on a request admitted on a label
     ]);
   }));
 
-Deno.test("issue 82 admission: provider outage during an automation prefetch writes nothing and a prefetch outage reaches the report", () =>
+test("issue 82 admission: provider outage during an automation prefetch writes nothing and a prefetch outage reaches the report", () =>
   withTicketFixture(async (fx) => {
     const sourceId = await fx.insertSource({ policy: fx.policy() });
     fx.reader.setIssue({ number: 121, labels: [EXECUTE_LABEL] });
@@ -1493,7 +1494,7 @@ Deno.test("issue 82 admission: provider outage during an automation prefetch wri
     assertEquals(recovered.kind, "admitted");
   }));
 
-Deno.test("issue 82 admission: an adoption rests on the label when the issue carries it, a manual request never does", () =>
+test("issue 82 admission: an adoption rests on the label when the issue carries it, a manual request never does", () =>
   withTicketFixture(async (fx) => {
     const sourceId = await fx.insertSource({ policy: fx.policy() });
     const admin = fx.adminId;
@@ -1575,7 +1576,7 @@ async function liveDigest(fx: TicketFixture, sourceId: string, number: number) {
 
 const EDITED_BODY = `${ACCEPTANCE_BODY}- and it logs\n`;
 
-Deno.test("issue 82 admission 4b.0: a new admission refuses a digest that is not the live one and writes nothing; an equal one admits", () =>
+test("issue 82 admission 4b.0: a new admission refuses a digest that is not the live one and writes nothing; an equal one admits", () =>
   withTicketFixture(async (fx) => {
     const sourceId = await fx.insertSource({ policy: fx.policy() });
     // A held issue is seen (snapshot and report stored) but not admitted.
@@ -1634,7 +1635,7 @@ Deno.test("issue 82 admission 4b.0: a new admission refuses a digest that is not
     );
   }));
 
-Deno.test("issue 82 admission F12: a plan request asked to start judges the pin against its own digest and refuses another", () =>
+test("issue 82 admission F12: a plan request asked to start judges the pin against its own digest and refuses another", () =>
   withTicketFixture(async (fx) => {
     const sourceId = await fx.insertSource({ policy: fx.policy() });
     fx.reader.setIssue({ number: 161, labels: [EXECUTE_LABEL] });
@@ -1698,7 +1699,7 @@ Deno.test("issue 82 admission F12: a plan request asked to start judges the pin 
     assertEquals(upgraded.kind, "upgraded");
   }));
 
-Deno.test("issue 82 admission F12: an explicit call on a suspended request refuses a digest that is not the live one and answers the request as is without one", () =>
+test("issue 82 admission F12: an explicit call on a suspended request refuses a digest that is not the live one and answers the request as is without one", () =>
   withTicketFixture(async (fx) => {
     const sourceId = await fx.insertSource({ policy: fx.policy() });
     fx.reader.setIssue({ number: 171, labels: [EXECUTE_LABEL] });
@@ -1747,7 +1748,7 @@ Deno.test("issue 82 admission F12: an explicit call on a suspended request refus
     assertEquals(repinned.request?.requirementsDigest, current);
   }));
 
-Deno.test("issue 82 admission F1: a duplicate with a digest that is not the pin is refused and changes nothing, on a manual or an automatic request", () =>
+test("issue 82 admission F1: a duplicate with a digest that is not the pin is refused and changes nothing, on a manual or an automatic request", () =>
   withTicketFixture(async (fx) => {
     const sourceId = await fx.insertSource({ policy: fx.policy() });
     fx.reader.setIssue({ number: 181, labels: [EXECUTE_LABEL] });
@@ -1844,7 +1845,7 @@ Deno.test("issue 82 admission F1: a duplicate with a digest that is not the pin 
     }
   }));
 
-Deno.test("issue 82 admission AC2: the status read is requested only when the policy names statuses", () =>
+test("issue 82 admission AC2: the status read is requested only when the policy names statuses", () =>
   withTicketFixture(async (fx) => {
     // The pure rule is pinned elsewhere; this pins the layer that feeds it.
     // Prefetch deciding not to read is correct for a label-only source and
@@ -1873,7 +1874,7 @@ Deno.test("issue 82 admission AC2: the status read is requested only when the po
     assertEquals(prefetch.statuses?.kind, "present");
   }));
 
-Deno.test("issue 82 admission AC2: the status read reuses the issue already read, rather than asking again", () =>
+test("issue 82 admission AC2: the status read reuses the issue already read, rather than asking again", () =>
   withTicketFixture(async (fx) => {
     // The unit case pins that a read given a snapshot costs no provider call;
     // this pins the wiring that gives it one. Dropping the argument at the
@@ -1899,7 +1900,7 @@ Deno.test("issue 82 admission AC2: the status read reuses the issue already read
     );
   }));
 
-Deno.test("issue 82 admission AC2: admission carries the status answer through, so a status policy waits or is ready", () =>
+test("issue 82 admission AC2: admission carries the status answer through, so a status policy waits or is ready", () =>
   withTicketFixture(async (fx) => {
     // A prefetch that reads statuses and then drops the answer on the floor
     // would leave the rule with nothing to look at, and 103 unit cases that

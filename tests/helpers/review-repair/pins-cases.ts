@@ -1,4 +1,5 @@
-import { assert, assertEquals, assertRejects } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals, assertRejects } from "../assert.ts";
 import { StandardError } from "../../../packages/contracts/src/http.ts";
 import {
   commandSubjects,
@@ -71,7 +72,7 @@ async function reasonOf(work: () => Promise<unknown>): Promise<unknown> {
 }
 
 export function registerPinsCases(): void {
-  Deno.test("review pins derive from the stored job exactly as an independent computation does", async () => {
+  test("review pins derive from the stored job exactly as an independent computation does", async () => {
     const input = await reviewInput();
     const pins = await deriveReviewPins(input);
     const context = input.repositoryProfile;
@@ -117,7 +118,7 @@ export function registerPinsCases(): void {
     );
   });
 
-  Deno.test("a bound rule enters the command's pin and the policy digest, as for a check", async () => {
+  test("a bound rule enters the command's pin and the policy digest, as for a check", async () => {
     const plain = await deriveReviewPins(await reviewInput());
     const bound = await deriveReviewPins(await reviewInput(RULE_SCENARIO));
     const numbers = bound.commands.find(({ checkId }) =>
@@ -136,7 +137,7 @@ export function registerPinsCases(): void {
     assertEquals(shared.ambiguous, true);
   });
 
-  Deno.test("review pins and check pins agree on everything the two derivations share", async () => {
+  test("review pins and check pins agree on everything the two derivations share", async () => {
     const scenarios: Array<[string, PolicyOptions]> = [
       ["no rule", {}],
       ["one bound rule", RULE_SCENARIO],
@@ -157,7 +158,7 @@ export function registerPinsCases(): void {
     }
   });
 
-  Deno.test("a check that selects some commands pins the same objects the review pins for them", async () => {
+  test("a check that selects some commands pins the same objects the review pins for them", async () => {
     const review = await deriveReviewPins(await reviewInput(RULE_SCENARIO));
     const input = await checkInput(RULE_SCENARIO);
     const subset = await deriveCheckPins({
@@ -175,7 +176,7 @@ export function registerPinsCases(): void {
     assert(review.commands.length > subset.commands.length);
   });
 
-  Deno.test("the review pins read the profile and the revision, not the selection or the evidence", async () => {
+  test("the review pins read the profile and the revision, not the selection or the evidence", async () => {
     const input = await reviewInput();
     const { evidence: _evidence, ...withoutEvidence } = input;
     assertEquals(
@@ -188,7 +189,7 @@ export function registerPinsCases(): void {
     );
   });
 
-  Deno.test("review pins refuse every job input admission would not have produced", async () => {
+  test("review pins refuse every job input admission would not have produced", async () => {
     const good = await reviewInput();
     const withContext = (patch: Record<string, unknown>) => ({
       ...good,
@@ -266,7 +267,7 @@ export function registerPinsCases(): void {
     );
   });
 
-  Deno.test("a refused input carries the caller's own reason, so a refused review and a refused check stay apart", async () => {
+  test("a refused input carries the caller's own reason, so a refused review and a refused check stay apart", async () => {
     const bad = { ...(await reviewInput()), revision: "main" };
     assertEquals(
       await reasonOf(() => deriveReviewPins(bad)),
@@ -282,7 +283,7 @@ export function registerPinsCases(): void {
     );
   });
 
-  Deno.test("the shared profile helper hands back the policy it verified", async () => {
+  test("the shared profile helper hands back the policy it verified", async () => {
     const input = await reviewInput(RULE_SCENARIO);
     const profile = await deriveProfilePins(input, "any_reason");
     assertEquals(profile.headSha, HEAD_SHA);

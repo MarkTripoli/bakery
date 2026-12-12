@@ -1,4 +1,5 @@
-import { assert, assertEquals, assertNotEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals, assertNotEquals } from "../assert.ts";
 import {
   ACTOR_ROLE_RANK_ACT,
   ACTOR_ROLE_RANK_MAX,
@@ -250,7 +251,7 @@ async function evaluate(input: ReadinessInput): Promise<TicketReadinessReport> {
   return report;
 }
 
-Deno.test("issue 82 unit readiness: a clean manual request is ready with every check passing", async () => {
+test("issue 82 unit readiness: a clean manual request is ready with every check passing", async () => {
   const report = await evaluate(readyInput());
   assertEquals(report.verdict, "ready");
   assertEquals(
@@ -274,7 +275,7 @@ Deno.test("issue 82 unit readiness: a clean manual request is ready with every c
   );
 });
 
-Deno.test("issue 82 unit readiness: a matching pin adds a passing requirements_unchanged check", async () => {
+test("issue 82 unit readiness: a matching pin adds a passing requirements_unchanged check", async () => {
   const live = await requirementsDigest(
     normalizeSnapshot(issueSnapshot(), {
       links: null,
@@ -293,7 +294,7 @@ Deno.test("issue 82 unit readiness: a matching pin adds a passing requirements_u
   assertEquals(report.requirementsDigest, live);
 });
 
-Deno.test("issue 82 unit readiness: source_live reports the first broken link of the chain", async () => {
+test("issue 82 unit readiness: source_live reports the first broken link of the chain", async () => {
   const base = readyInput().source;
   const cases: [string, Partial<typeof base>, string][] = [
     ["disabled source", { enabled: false }, "source_disabled"],
@@ -323,7 +324,7 @@ Deno.test("issue 82 unit readiness: source_live reports the first broken link of
   }
 });
 
-Deno.test("issue 82 unit readiness: ticket_supported accepts an open issue of the source repository and refuses the rest", async () => {
+test("issue 82 unit readiness: ticket_supported accepts an open issue of the source repository and refuses the rest", async () => {
   const cases: [string, TicketIssueRead, string, string][] = [
     [
       "closed",
@@ -365,7 +366,7 @@ Deno.test("issue 82 unit readiness: ticket_supported accepts an open issue of th
   }
 });
 
-Deno.test("issue 82 unit readiness: a body past 65,536 code points is rejected, one at the limit is not", async () => {
+test("issue 82 unit readiness: a body past 65,536 code points is rejected, one at the limit is not", async () => {
   const limit = TICKET_PROVIDER_BODY_MAX_CODE_POINTS;
   for (const character of ["x", "é", "日", "\u{1F600}"]) {
     const prefix = CRITERIA_BODY;
@@ -402,7 +403,7 @@ Deno.test("issue 82 unit readiness: a body past 65,536 code points is rejected, 
   }
 });
 
-Deno.test("issue 82 unit readiness: checks that need an issue are left out when it is gone, moved or a pull request", async () => {
+test("issue 82 unit readiness: checks that need an issue are left out when it is gone, moved or a pull request", async () => {
   for (
     const issue of [{ kind: "gone" }, { kind: "moved" }, {
       kind: "pull_request",
@@ -427,7 +428,7 @@ Deno.test("issue 82 unit readiness: checks that need an issue are left out when 
   }
 });
 
-Deno.test("issue 82 unit readiness: not_held waits on the hold label whatever else is set", async () => {
+test("issue 82 unit readiness: not_held waits on the hold label whatever else is set", async () => {
   const held = await evaluate(readyInput({
     issue: presentIssue({ labels: ["ready for agent", "bakery:hold"] }),
   }));
@@ -439,7 +440,7 @@ Deno.test("issue 82 unit readiness: not_held waits on the hold label whatever el
   assertEquals(outcome(clear, "not_held"), ["pass", "ok"], "exact names only");
 });
 
-Deno.test("issue 82 unit readiness: intent_authorized by label basis", async () => {
+test("issue 82 unit readiness: intent_authorized by label basis", async () => {
   const manual = await evaluate(
     readyInput({ issue: presentIssue({ labels: [] }) }),
   );
@@ -507,7 +508,7 @@ Deno.test("issue 82 unit readiness: intent_authorized by label basis", async () 
   }
 });
 
-Deno.test("issue 82 unit readiness: automatic origins need the window, a provenance and a label at or after since", async () => {
+test("issue 82 unit readiness: automatic origins need the window, a provenance and a label at or after since", async () => {
   const cases: [string, Partial<ReadinessInput>, string, string][] = [
     ["inside the window", {}, "pass", "ok"],
     ["poll origin", { origin: "poll" }, "pass", "ok"],
@@ -813,7 +814,7 @@ Deno.test("issue 82 unit readiness: automatic origins need the window, a provena
   }
 });
 
-Deno.test("issue 82 unit readiness: a provenance time that is not a timestamp with an offset is unverified and never echoed", async () => {
+test("issue 82 unit readiness: a provenance time that is not a timestamp with an offset is unverified and never echoed", async () => {
   for (
     const appliedAt of [
       "2026-11-01T00:00:01",
@@ -844,7 +845,7 @@ Deno.test("issue 82 unit readiness: a provenance time that is not a timestamp wi
   }
 });
 
-Deno.test("issue 82 unit readiness: an automatic origin cannot start a plan request outside the window", async () => {
+test("issue 82 unit readiness: an automatic origin cannot start a plan request outside the window", async () => {
   const plan = { intent: "plan" } as const;
   const outside: [string, Partial<ReadinessInput>][] = [
     [
@@ -928,7 +929,7 @@ Deno.test("issue 82 unit readiness: an automatic origin cannot start a plan requ
   assertEquals(manual.verdict, "ready", "a manual start of a plan request");
 });
 
-Deno.test("issue 82 unit readiness: automatic admission off or without a since waits on adoption before any provenance read is consulted", async () => {
+test("issue 82 unit readiness: automatic admission off or without a since waits on adoption before any provenance read is consulted", async () => {
   const closed: [string, TicketSourcePolicy][] = [
     [
       "switched off with a since",
@@ -978,7 +979,7 @@ Deno.test("issue 82 unit readiness: automatic admission off or without a since w
   }
 });
 
-Deno.test("issue 82 unit readiness: a ticket with sub-issues is an epic and is rejected", async () => {
+test("issue 82 unit readiness: a ticket with sub-issues is an epic and is rejected", async () => {
   const epic = await evaluate(
     readyInput({ links: presentLinks({ subIssuesTotal: 2 }) }),
   );
@@ -1007,7 +1008,7 @@ Deno.test("issue 82 unit readiness: a ticket with sub-issues is an epic and is r
   }
 });
 
-Deno.test("issue 82 unit readiness: a sub-issue count that is not a whole number of at least zero fails closed", async () => {
+test("issue 82 unit readiness: a sub-issue count that is not a whole number of at least zero fails closed", async () => {
   for (
     const total of [
       Number.NaN,
@@ -1050,7 +1051,7 @@ Deno.test("issue 82 unit readiness: a sub-issue count that is not a whole number
   }
 });
 
-Deno.test("issue 82 unit readiness: origin and label basis must agree, else the admission waits and never reads as ready", async () => {
+test("issue 82 unit readiness: origin and label basis must agree, else the admission waits and never reads as ready", async () => {
   const consistent: [string, Partial<ReadinessInput>][] = [
     ["manual with the manual basis", {
       origin: "manual",
@@ -1108,7 +1109,7 @@ Deno.test("issue 82 unit readiness: origin and label basis must agree, else the 
   }
 });
 
-Deno.test("issue 82 unit readiness: acceptance criteria are a heading with a list item in its section", () => {
+test("issue 82 unit readiness: acceptance criteria are a heading with a list item in its section", () => {
   const found: [string, string][] = [
     ["bullet", "### Acceptance criteria\n- one"],
     ["star bullet", "## Acceptance criteria\n* one"],
@@ -1288,7 +1289,7 @@ Deno.test("issue 82 unit readiness: acceptance criteria are a heading with a lis
   );
 });
 
-Deno.test("issue 82 unit readiness: acceptance_present waits unless the policy does not require criteria", async () => {
+test("issue 82 unit readiness: acceptance_present waits unless the policy does not require criteria", async () => {
   const bare = presentIssue({ body: "Just do it." });
   const required = await evaluate(readyInput({ issue: bare }));
   assertEquals(outcome(required, "acceptance_present"), [
@@ -1315,7 +1316,7 @@ Deno.test("issue 82 unit readiness: acceptance_present waits unless the policy d
   );
 });
 
-Deno.test("issue 82 unit readiness: dependencies_satisfied needs a merged-pull-request proof for every blocker", async () => {
+test("issue 82 unit readiness: dependencies_satisfied needs a merged-pull-request proof for every blocker", async () => {
   const two = [ref(1), ref(2)];
   const cases: [
     string,
@@ -1441,7 +1442,7 @@ Deno.test("issue 82 unit readiness: dependencies_satisfied needs a merged-pull-r
   );
 });
 
-Deno.test("issue 82 unit readiness: no_active_admission passes for the same intent and for a plan upgrade only", async () => {
+test("issue 82 unit readiness: no_active_admission passes for the same intent and for a plan upgrade only", async () => {
   const cases: [
     string,
     ReadinessInput["activeRequest"],
@@ -1472,7 +1473,7 @@ Deno.test("issue 82 unit readiness: no_active_admission passes for the same inte
   }
 });
 
-Deno.test("issue 82 unit readiness: repository and preset readiness", async () => {
+test("issue 82 unit readiness: repository and preset readiness", async () => {
   const source = readyInput().source;
   const archived = await evaluate(
     readyInput({ source: { ...source, repositoryArchived: true } }),
@@ -1509,7 +1510,7 @@ Deno.test("issue 82 unit readiness: repository and preset readiness", async () =
   assertEquals(preset.verdict, "waiting");
 });
 
-Deno.test("issue 409 S5 unit readiness: a source with no repository passes repository readiness", async () => {
+test("issue 409 S5 unit readiness: a source with no repository passes repository readiness", async () => {
   const source = readyInput().source;
   const unbound = await evaluate(readyInput({
     source: {
@@ -1526,7 +1527,7 @@ Deno.test("issue 409 S5 unit readiness: a source with no repository passes repos
   ]);
 });
 
-Deno.test("issue 407 unit readiness: a source with no workflow is judged ready, reports no pin and leaves the workflow check out", async () => {
+test("issue 407 unit readiness: a source with no workflow is judged ready, reports no pin and leaves the workflow check out", async () => {
   const none = await evaluate(readyInput({ preset: null }));
   assertEquals(none.verdict, "ready");
   assertEquals(none.preset, null);
@@ -1539,7 +1540,7 @@ Deno.test("issue 407 unit readiness: a source with no workflow is judged ready, 
   assert(none.basisDigest !== pinned.basisDigest);
 });
 
-Deno.test("issue 82 unit readiness: authority_live for a manual caller", async () => {
+test("issue 82 unit readiness: authority_live for a manual caller", async () => {
   const live = await evaluate(readyInput());
   assertEquals(outcome(live, "authority_live"), ["pass", "ok"]);
   const gone = await evaluate(readyInput({
@@ -1558,7 +1559,7 @@ Deno.test("issue 82 unit readiness: authority_live for a manual caller", async (
   );
 });
 
-Deno.test("issue 82 unit readiness: authority_live for a delegated admission checks principal, allowlist and role", async () => {
+test("issue 82 unit readiness: authority_live for a delegated admission checks principal, allowlist and role", async () => {
   const auth = (
     provenance: TicketLabelProvenance | null,
     actorRole: TicketActorRole | null,
@@ -1704,7 +1705,7 @@ Deno.test("issue 82 unit readiness: authority_live for a delegated admission che
   }
 });
 
-Deno.test("issue 82 unit readiness: a pinned digest that differs gives requirements_unchanged wait acceptance_changed while criteria are still present", async () => {
+test("issue 82 unit readiness: a pinned digest that differs gives requirements_unchanged wait acceptance_changed while criteria are still present", async () => {
   const pinned = await requirementsDigest(
     normalizeSnapshot(issueSnapshot({ title: "Old title" }), {
       links: null,
@@ -1749,7 +1750,7 @@ Deno.test("issue 82 unit readiness: a pinned digest that differs gives requireme
   );
 });
 
-Deno.test("issue 82 unit readiness: a provider failure never passes a check and yields wait provider_unavailable", async () => {
+test("issue 82 unit readiness: a provider failure never passes a check and yields wait provider_unavailable", async () => {
   const unreadable = await evaluate(readyInput({
     issue: FAILURE,
     links: null,
@@ -1807,7 +1808,7 @@ Deno.test("issue 82 unit readiness: a provider failure never passes a check and 
   }
 });
 
-Deno.test("issue 82 unit readiness: a cut label list waits as provider_unavailable under its own evidence, never passes, and still suspends a running request", async () => {
+test("issue 82 unit readiness: a cut label list waits as provider_unavailable under its own evidence, never passes, and still suspends a running request", async () => {
   const cut: TicketReadFailure = {
     kind: "unavailable",
     reason: "labels_truncated",
@@ -1879,7 +1880,7 @@ Deno.test("issue 82 unit readiness: a cut label list waits as provider_unavailab
   );
 });
 
-Deno.test("issue 82 unit readiness: the verdict is ready only when every check passes, rejected when any rejects", async () => {
+test("issue 82 unit readiness: the verdict is ready only when every check passes, rejected when any rejects", async () => {
   const wait = await evaluate(
     readyInput({
       issue: presentIssue({ labels: ["ready for agent", "bakery:hold"] }),
@@ -1901,7 +1902,7 @@ Deno.test("issue 82 unit readiness: the verdict is ready only when every check p
   assertEquals(both.verdict, "rejected", "a reject outranks a wait");
 });
 
-Deno.test("issue 82 unit readiness: the basis digest follows the verdict inputs and nothing else", async () => {
+test("issue 82 unit readiness: the basis digest follows the verdict inputs and nothing else", async () => {
   const base = await evaluate(readyInput());
   assertEquals(
     (await evaluate(readyInput())).basisDigest,
@@ -1977,7 +1978,7 @@ Deno.test("issue 82 unit readiness: the basis digest follows the verdict inputs 
   assertEquals(seen.size, differs.length + 1, "no two variants share a basis");
 });
 
-Deno.test("issue 82 unit readiness: a link change moves the dependency digest and the basis, not the requirements digest", async () => {
+test("issue 82 unit readiness: a link change moves the dependency digest and the basis, not the requirements digest", async () => {
   const before = await evaluate(readyInput());
   const after = await evaluate(readyInput({
     links: presentLinks({ blockedBy: [ref(7)] }),
@@ -1993,7 +1994,7 @@ Deno.test("issue 82 unit readiness: a link change moves the dependency digest an
   assertEquals(edited.dependencyDigest, before.dependencyDigest);
 });
 
-Deno.test("issue 82 unit readiness: a too-large issue is tracked by its provider marker", async () => {
+test("issue 82 unit readiness: a too-large issue is tracked by its provider marker", async () => {
   const large = (marker: string) =>
     evaluate(
       readyInput({
@@ -2007,7 +2008,7 @@ Deno.test("issue 82 unit readiness: a too-large issue is tracked by its provider
   assertEquals((await large(MARKER)).basisDigest, first.basisDigest);
 });
 
-Deno.test("issue 82 unit readiness: across every origin, basis, request and window state, an automatic admission of new work is ready only inside the window", async () => {
+test("issue 82 unit readiness: across every origin, basis, request and window state, an automatic admission of new work is ready only inside the window", async () => {
   type Window = {
     name: string;
     policy: TicketSourcePolicy;
@@ -2307,7 +2308,7 @@ function randomInput(random: () => number): ReadinessInput {
   };
 }
 
-Deno.test("issue 82 unit readiness: property run over random inputs (seed 82) holds the report invariants", async () => {
+test("issue 82 unit readiness: property run over random inputs (seed 82) holds the report invariants", async () => {
   const random = mulberry32(82);
   const orderOf = (id: TicketCheckId) => TICKET_CHECK_IDS.indexOf(id);
   const verdicts = new Set<string>();
@@ -2418,7 +2419,7 @@ Deno.test("issue 82 unit readiness: property run over random inputs (seed 82) ho
   assert(ready >= 20, `the seed reaches ready ${ready} times`);
 });
 
-Deno.test("issue 82 unit readiness: GitHub's ladder conforms to the contract's act threshold", () => {
+test("issue 82 unit readiness: GitHub's ladder conforms to the contract's act threshold", () => {
   // The contract states the band and the rank at which an actor may act; the
   // provider maps its own names into it. If either side moves without the
   // other, admission would either refuse everyone or admit a reader, so the
@@ -2456,7 +2457,7 @@ function statusesHeld(
   };
 }
 
-Deno.test("issue 82 unit readiness: a ticket holding a configured status is ready alongside its label", async () => {
+test("issue 82 unit readiness: a ticket holding a configured status is ready alongside its label", async () => {
   const report = await evaluate(readyInput({
     policy: statusPolicy(["open"]),
     statuses: statusesHeld(["open", "Todo"]),
@@ -2471,7 +2472,7 @@ Deno.test("issue 82 unit readiness: a ticket holding a configured status is read
   );
 });
 
-Deno.test("issue 82 unit readiness: a labelled ticket in the wrong status waits for the status", async () => {
+test("issue 82 unit readiness: a labelled ticket in the wrong status waits for the status", async () => {
   const report = await evaluate(readyInput({
     policy: statusPolicy(["in-progress"]),
     statuses: statusesHeld(["open", "Todo"]),
@@ -2483,7 +2484,7 @@ Deno.test("issue 82 unit readiness: a labelled ticket in the wrong status waits 
   assertEquals(outcome(report, "intent_authorized"), ["pass", "ok"]);
 });
 
-Deno.test("issue 82 unit readiness: statuses match by id, so renaming a column changes nothing", async () => {
+test("issue 82 unit readiness: statuses match by id, so renaming a column changes nothing", async () => {
   const renamed = await evaluate(readyInput({
     policy: statusPolicy(["open"]),
     statuses: statusesHeld(["open", "Ready for work"]),
@@ -2500,7 +2501,7 @@ Deno.test("issue 82 unit readiness: statuses match by id, so renaming a column c
   );
 });
 
-Deno.test("issue 82 unit readiness: a policy may name any of several statuses", async () => {
+test("issue 82 unit readiness: a policy may name any of several statuses", async () => {
   const report = await evaluate(readyInput({
     policy: statusPolicy(["ready", "in-progress"]),
     statuses: statusesHeld(["in-progress", "Doing"]),
@@ -2509,7 +2510,7 @@ Deno.test("issue 82 unit readiness: a policy may name any of several statuses", 
   assertEquals(outcome(report, "status_ready"), ["pass", "ok"]);
 });
 
-Deno.test("issue 82 unit readiness: asking a label-only provider for a status says so instead of waiting forever", async () => {
+test("issue 82 unit readiness: asking a label-only provider for a status says so instead of waiting forever", async () => {
   // "This ticket is not in the status you named" and "this provider has no
   // statuses at all" are different problems with different fixes, so they carry
   // different reasons: a label-only provider is a misconfigured source, not an
@@ -2525,7 +2526,7 @@ Deno.test("issue 82 unit readiness: asking a label-only provider for a status sa
   ]);
 });
 
-Deno.test("issue 82 unit readiness: a provider that could not answer is unavailable, not missing", async () => {
+test("issue 82 unit readiness: a provider that could not answer is unavailable, not missing", async () => {
   const report = await evaluate(readyInput({
     policy: statusPolicy(["open"]),
     statuses: {
@@ -2541,7 +2542,7 @@ Deno.test("issue 82 unit readiness: a provider that could not answer is unavaila
   ]);
 });
 
-Deno.test("issue 82 unit readiness: a source that names no status keeps deciding on its label alone", async () => {
+test("issue 82 unit readiness: a source that names no status keeps deciding on its label alone", async () => {
   const report = await evaluate(
     readyInput({ statuses: statusesHeld(["open", "Todo"]) }),
   );
@@ -2549,7 +2550,7 @@ Deno.test("issue 82 unit readiness: a source that names no status keeps deciding
   assertEquals(outcome(report, "status_ready"), undefined);
 });
 
-Deno.test("issue 407 unit readiness: a done blocker satisfies a tracker without code", async () => {
+test("issue 407 unit readiness: a done blocker satisfies a tracker without code", async () => {
   const report = await evaluate(readyInput({
     source: { ...readyInput().source, blockerRule: "done_status" },
     links: presentLinks({ blockedBy: [ref(1), ref(2)] }),
@@ -2559,7 +2560,7 @@ Deno.test("issue 407 unit readiness: a done blocker satisfies a tracker without 
   assertEquals(outcome(report, "dependencies_satisfied"), ["pass", "ok"]);
 });
 
-Deno.test("issue 407 unit readiness: a done blocker without a merged change still waits on a code provider", async () => {
+test("issue 407 unit readiness: a done blocker without a merged change still waits on a code provider", async () => {
   const report = await evaluate(readyInput({
     links: presentLinks({ blockedBy: [ref(1)] }),
     proofs: [entry(1, { kind: "done", statusId: "done" })],
@@ -2571,7 +2572,7 @@ Deno.test("issue 407 unit readiness: a done blocker without a merged change stil
   ]);
 });
 
-Deno.test("issue 407 unit readiness: a done-status tracker still waits on an open blocker", async () => {
+test("issue 407 unit readiness: a done-status tracker still waits on an open blocker", async () => {
   const report = await evaluate(readyInput({
     source: { ...readyInput().source, blockerRule: "done_status" },
     links: presentLinks({ blockedBy: [ref(1)] }),

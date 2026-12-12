@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import {
   createRealInngestStack,
   type RealInngestStack,
@@ -36,7 +37,7 @@ async function withStack(
   }
 }
 
-Deno.test("an engine restart with a parallel group in flight resumes it without dispatching a lane twice", () =>
+test("an engine restart with a parallel group in flight resumes it without dispatching a lane twice", () =>
   withStack(async (stack) => {
     const seed = await stack.seedWorkflow(crypto.randomUUID(), {
       slots: 2,
@@ -87,7 +88,7 @@ Deno.test("an engine restart with a parallel group in flight resumes it without 
     );
   }));
 
-Deno.test("an engine restart during a duration wait does not restart the wait or skip it", () =>
+test("an engine restart during a duration wait does not restart the wait or skip it", () =>
   withStack(async (stack) => {
     const seed = await stack.seedWorkflow(crypto.randomUUID(), {
       plan: plan([

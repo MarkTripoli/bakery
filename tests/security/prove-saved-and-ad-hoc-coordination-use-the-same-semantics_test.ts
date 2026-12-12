@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../helpers/assert.ts";
 import {
   fourLaneSpec,
   fourLaneWorkflowDocument,
@@ -16,7 +17,7 @@ import {
 
 const SECRET_QUESTION = "PRIVATE-CHILD-QUESTION-PROMPT";
 
-Deno.test("every origin enforces the same roles, tenancy and workflow visibility", async () => {
+test("every origin enforces the same roles, tenancy and workflow visibility", async () => {
   const fx = await openCoordinationFixture();
   try {
     await fx.seedAliases();
@@ -193,7 +194,7 @@ Deno.test("every origin enforces the same roles, tenancy and workflow visibility
   }
 });
 
-Deno.test("parent read and list never carry child evidence or private questions", async () => {
+test("parent read and list never carry child evidence or private questions", async () => {
   const fx = await openCoordinationFixture();
   try {
     await fx.seedAliases();

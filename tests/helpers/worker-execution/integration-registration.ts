@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { test } from "node:test";
+import { assert, assertEquals } from "../assert.ts";
 import {
   enrollWorker,
   problemCode,
@@ -8,7 +9,7 @@ import {
 } from "../worker-execution.ts";
 import { withWorkerFixture } from "./scenarios.ts";
 
-Deno.test("worker enrollment is one-use and registration stores only a credential hash", () =>
+test("worker enrollment is one-use and registration stores only a credential hash", () =>
   withWorkerFixture(async (fixture) => {
     const enrollmentName = "issue39-one-use";
     const enrollmentResponse = await enrollWorker(fixture, {
@@ -147,7 +148,7 @@ Deno.test("worker enrollment is one-use and registration stores only a credentia
     assertEquals(finalCounts.rows[0], { hosts: 1, consumed: 1 });
   }));
 
-Deno.test("worker registration negotiates protocol versions and rejects unsupported versions", () =>
+test("worker registration negotiates protocol versions and rejects unsupported versions", () =>
   withWorkerFixture(async (fixture) => {
     const baseEnrollment = await enrollWorker(fixture, {
       name: "issue39-protocol-v1",
