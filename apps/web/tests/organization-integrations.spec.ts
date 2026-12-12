@@ -1233,7 +1233,7 @@ test("evidence: the connection page in each state", async ({ page }) => {
     !process.env.BAKERY_EVIDENCE_DIR,
     "only captures stills when asked to",
   );
-  test.setTimeout(240_000);
+  test.setTimeout(laneBudgetMs(240_000));
   const hang = () => new Promise<void>(() => undefined);
   const connectionRead = `**/v1/integration-connections/${ID(1)}`;
   const resourceRead = `**/v1/integration-connections/${ID(1)}/resources**`;
