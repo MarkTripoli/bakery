@@ -203,7 +203,7 @@ export function IntegrationsHomeView(props: IntegrationsHomeViewProps) {
                   onDismiss={props.onDismissRemoved}
                   tone="success"
                 >
-                  {translate("integrations.slack.remove.done", {
+                  {translate("integrations.slack.disconnect.done", {
                     name: props.removedName ?? "",
                   })}
                 </UI.AlertBanner>
