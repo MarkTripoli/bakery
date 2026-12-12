@@ -322,7 +322,8 @@ test.describe("organization audit log", () => {
       }),
     ).toBeVisible();
     await expect(page.getByLabel("Period")).toHaveValue("7");
-    await expect(page.getByText("Loading the audit log.")).toHaveCount(0);
+    await expect(page.getByRole("status", { name: "Loading the audit log." }))
+      .toHaveCount(0);
     await expect(rows.getByText("Loading…")).toHaveCount(0);
     await context.setOffline(false);
     await expect(eventRow(page, "Ada Rivera").first()).toBeVisible();
@@ -353,7 +354,8 @@ test.describe("organization audit log", () => {
     const unanswered = () => {};
     await page.route("**/v1/audit-events?**", unanswered);
     await page.goto("/settings/audit");
-    await expect(page.getByText("Loading the audit log.")).toBeVisible();
+    await expect(page.getByRole("status", { name: "Loading the audit log." }))
+      .toBeVisible();
     await goOffline(page);
     await page.getByLabel("Period").selectOption("7");
     const line = page.getByRole("status").filter({
@@ -474,6 +476,66 @@ test.describe("organization audit log", () => {
     await shot(page, "audit-event-sheet", [], { windowOnly: true });
   });
 
+  test("the log, its states and retention sit in panels under a header that stays while loading", async ({ page }) => {
+    const state = await organizationAuditFixture(page, {
+      items: [
+        orgRow(3),
+        orgRow(2, { outcome: "failed" as never }),
+        orgRow(1, {
+          principalId: null,
+          resourceType: "organization_role",
+          resourceId: "7c1d4a52-1111-4111-8111-aaaaaaaaaaaa",
+        }),
+      ],
+      retentionDays: 90,
+    });
+    const hang = () => new Promise<void>(() => undefined);
+    await page.route("**/v1/audit-events?**", hang);
+    await page.goto("/settings/audit");
+    const loading = page.getByTestId("audit-loading");
+    await expect(
+      loading.getByRole("status", { name: "Loading the audit log." }),
+    )
+      .toBeVisible();
+    await expect(page.getByRole("heading", { name: "Activity log", level: 1 }))
+      .toBeVisible();
+    await expect(page.getByRole("button", { name: "Export" })).toBeVisible();
+    await expect(page.getByLabel("Action")).toBeVisible();
+    await shot(page, "audit-loading");
+    await page.unroute("**/v1/audit-events?**", hang);
+    await page.reload();
+    const log = page.getByTestId("audit-log");
+    await expect(log.locator('[data-ui-component="dataTable"]')).toBeVisible();
+    await expect(log).toHaveAttribute("data-ui-component", "panel");
+    await expect(page.getByTestId("audit-retention")).toHaveAttribute(
+      "data-ui-component",
+      "panel",
+    );
+    await expect(loading).toHaveCount(0);
+    await shot(page, "audit-populated");
+    state.failing = true;
+    await page.getByLabel("Period").selectOption("7");
+    const failed = page.getByTestId("audit-error");
+    await expect(failed).toHaveAttribute("data-ui-component", "panel");
+    await expect(failed.getByRole("button", { name: "Try again" }))
+      .toBeVisible();
+    await expect(log).toHaveCount(0);
+  });
+
+  test("an empty result sits in a panel with a bold title and its next step", async ({ page }) => {
+    await organizationAuditFixture(page, { items: [orgRow(3)] });
+    await page.goto("/settings/audit");
+    await expect(eventRow(page, "Ada Rivera").first()).toBeVisible();
+    await page.getByLabel("Action").selectOption("scimConnection.rotate");
+    const empty = page.getByTestId("audit-empty");
+    await expect(empty).toHaveAttribute("data-ui-component", "panel");
+    await expect(empty.locator('[data-title-style="heading"]')).toContainText(
+      "No events match these filters",
+    );
+    await expect(empty.getByRole("button", { name: "Clear filters" }))
+      .toBeVisible();
+  });
+
   test("an empty result offers Clear filters; nothing recorded says why", async ({ page }) => {
     await organizationAuditFixture(page, { items: [orgRow(3)] });
     await page.goto("/settings/audit");
@@ -525,7 +587,7 @@ test.describe("organization audit log", () => {
     await organizationAuditFixture(page, { items: [orgRow(3)] });
     await page.goto("/settings/audit");
     await expect(
-      page.locator(".ui-access-settings__header").getByRole("button", {
+      page.locator('[data-ui-component="pageHeader"]').getByRole("button", {
         name: "Export",
       }),
     ).toBeVisible();

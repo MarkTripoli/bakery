@@ -6,6 +6,7 @@ import type { AuditEventItem } from "../api/client.ts";
 import { useBakeryApi } from "../api/context.tsx";
 import { isForbiddenFailure } from "../app/async-state.ts";
 import { LoadFailed, OfflineRead, useOffline } from "../shell/offline-read.tsx";
+import { LoadingRows } from "../shell/loading-rows.tsx";
 import { focusAfterPaint, usePagedFocus } from "../app/focus.ts";
 import { organizationQueryOptions } from "../api/query.ts";
 import { protectedQueryKey } from "../app/query-scope.ts";
@@ -338,7 +339,6 @@ export function AuditEventsPage({ scope: audience }: {
   };
   const retry = () => {
     void events.refetch().then((result) => {
-      // After a successful retry focus goes to the heading, the page's start.
       if (result.isSuccess) {
         focusAfterPaint(() => {
           const heading = document.querySelector<HTMLElement>(
@@ -350,39 +350,41 @@ export function AuditEventsPage({ scope: audience }: {
       }
     });
   };
-  const showTable = !offlineRead && !events.isError && !(
-    !events.isPending && rows.length === 0
-  );
+  const loading = events.isPending && !offlineRead;
+  const empty = !events.isPending && !events.isError && rows.length === 0;
+  const showTable = !offlineRead && !events.isPending && !events.isError &&
+    rows.length > 0;
+  const badgeTone = (row: AuditEventItem) =>
+    row.outcome === "failed" || row.outcome === "denied" ? "danger" : "neutral";
   return (
     <>
       <ShellActiveNavigation id="settings" />
-      <UI.SettingsContent data-testid={`audit-${audience}`}>
-        <UI.AccessSettings
-          actions={audience === "organization" && organizationId && !forbidden
-            ? <AuditExportDialog organizationId={organizationId} />
-            : undefined}
+      <UI.SettingsContent
+        data-testid={`audit-${audience}`}
+        variant="wide"
+      >
+        <UI.PageHeader
+          flush
+          heroActions
+          variant="list"
+          title={translate("settings.audit.title")}
           description={audience === "organization"
             ? translate("settings.audit.description.organization", {
               organization: organization.data?.name ??
                 translate("settings.audit.thisOrganization"),
             })
             : translate("settings.audit.description.installation")}
-          notice={forbidden
-            ? (
-              <UI.AlertBanner tone="information">
-                {translate("settings.audit.forbidden")}
-              </UI.AlertBanner>
-            )
-            : events.isPending && !offlineRead
-            ? (
-              <UI.AlertBanner aria-busy="true" tone="information">
-                {translate("settings.audit.loading")}
-              </UI.AlertBanner>
-            )
+          actions={audience === "organization" && organizationId && !forbidden
+            ? <AuditExportDialog organizationId={organizationId} />
             : undefined}
-          title={translate("settings.audit.title")}
-        >
-          {forbidden ? null : (
+        />
+        {forbidden
+          ? (
+            <UI.AlertBanner tone="information">
+              {translate("settings.audit.forbidden")}
+            </UI.AlertBanner>
+          )
+          : (
             <>
               <form
                 aria-label={translate("settings.audit.filters")}
@@ -431,21 +433,26 @@ export function AuditEventsPage({ scope: audience }: {
               </form>
               {events.isError
                 ? (
-                  <LoadFailed
-                    error={events.error}
-                    action={
-                      <UI.Button
-                        loading={events.isRefetching}
-                        onClick={retry}
-                        type="button"
-                        variant="secondary"
-                      >
-                        {translate("settings.audit.error.retry")}
-                      </UI.Button>
-                    }
-                    description={translate("settings.audit.error.description")}
-                    title={translate("settings.audit.error.title")}
-                  />
+                  <UI.Panel data-testid="audit-error">
+                    <LoadFailed
+                      error={events.error}
+                      layout="centered"
+                      action={
+                        <UI.Button
+                          loading={events.isRefetching}
+                          onClick={retry}
+                          type="button"
+                          variant="secondary"
+                        >
+                          {translate("settings.audit.error.retry")}
+                        </UI.Button>
+                      }
+                      description={translate(
+                        "settings.audit.error.description",
+                      )}
+                      title={translate("settings.audit.error.title")}
+                    />
+                  </UI.Panel>
                 )
                 : null}
               {offlineRead
@@ -456,173 +463,194 @@ export function AuditEventsPage({ scope: audience }: {
                   />
                 )
                 : null}
-              {!events.isPending && !events.isError && rows.length === 0
+              {loading
                 ? (
-                  <UI.EmptyState
-                    action={filtered
+                  <UI.Panel data-testid="audit-loading">
+                    <LoadingRows
+                      label={translate("settings.audit.loading")}
+                      rows={4}
+                    />
+                  </UI.Panel>
+                )
+                : null}
+              {empty
+                ? (
+                  <UI.Panel data-testid="audit-empty">
+                    <UI.EmptyState
+                      action={filtered
+                        ? (
+                          <UI.Button
+                            onClick={clearFilters}
+                            type="button"
+                            variant="secondary"
+                          >
+                            {translate("settings.audit.empty.clear")}
+                          </UI.Button>
+                        )
+                        : undefined}
+                      description={filtered
+                        ? undefined
+                        : translate("settings.audit.empty.none.description")}
+                      layout="centered"
+                      title={translate(
+                        filtered
+                          ? "settings.audit.empty.filtered.title"
+                          : "settings.audit.empty.none.title",
+                      )}
+                      titleStyle="heading"
+                      variant={filtered ? "filtered" : "firstUse"}
+                    />
+                  </UI.Panel>
+                )
+                : null}
+              {showTable
+                ? (
+                  <UI.Panel data-testid="audit-log" padding="flush">
+                    {phone
                       ? (
-                        <UI.Button
-                          onClick={clearFilters}
-                          type="button"
-                          variant="secondary"
+                        <div
+                          aria-label={translate("settings.audit.table.caption")}
+                          data-paged-list="audit"
+                          role="list"
                         >
-                          {translate("settings.audit.empty.clear")}
-                        </UI.Button>
-                      )
-                      : undefined}
-                    description={filtered
-                      ? undefined
-                      : translate("settings.audit.empty.none.description")}
-                    title={translate(
-                      filtered
-                        ? "settings.audit.empty.filtered.title"
-                        : "settings.audit.empty.none.title",
-                    )}
-                    variant={filtered ? "filtered" : "firstUse"}
-                  />
-                )
-                : null}
-              {showTable && phone
-                ? (
-                  <div
-                    aria-label={translate("settings.audit.table.caption")}
-                    data-paged-list="audit"
-                    role="list"
-                  >
-                    {rows.map((row) => {
-                      const actor = actorOf(row);
-                      const target = targetOf(row);
-                      return (
-                        <div key={row.id} role="listitem" tabIndex={-1}>
-                          <UI.ListRow
-                            controlLabel={translate(
-                              "settings.audit.sheet.open",
-                              {
-                                action: label(OPERATION_KEYS, row.operation),
-                              },
-                            )}
-                            detail={
-                              <>
-                                {actor.name} · {target.name
-                                  ? `${target.kind} · ${target.name}`
-                                  : `${target.kind} · ${target.id}`}
-                                <br />
-                                {when.format(new Date(row.createdAt))}
-                              </>
-                            }
-                            onSelect={() => setSelected(row)}
-                            selected={selected?.id === row.id}
-                            size="tall"
-                            title={label(OPERATION_KEYS, row.operation)}
-                            trailing={
-                              <UI.Badge
-                                tone={row.outcome === "failed" ||
-                                    row.outcome === "denied"
-                                  ? "danger"
-                                  : "neutral"}
-                              >
-                                {label(OUTCOME_KEYS, row.outcome)}
-                              </UI.Badge>
-                            }
-                          />
-                        </div>
-                      );
-                    })}
-                  </div>
-                )
-                : null}
-              {showTable && !phone
-                ? (
-                  <div data-paged-list="audit">
-                    <UI.DataTable<AuditEventItem>
-                      caption={translate("settings.audit.table.caption")}
-                      captionHidden
-                      columns={[
-                        {
-                          id: "when",
-                          header: translate("settings.audit.column.when"),
-                          cell: (row) => (
-                            <UI.Stack gap="none">
-                              <time dateTime={row.createdAt}>
-                                {when.format(new Date(row.createdAt))}
-                              </time>
-                            </UI.Stack>
-                          ),
-                        },
-                        {
-                          id: "actor",
-                          header: translate("settings.audit.column.actor"),
-                          cell: (row) => {
+                          {rows.map((row) => {
                             const actor = actorOf(row);
-                            return (
-                              <UI.Stack
-                                gap="none"
-                                title={row.principalId ?? ""}
-                              >
-                                <span>{actor.name}</span>
-                                {actor.detail
-                                  ? (
-                                    <UI.DataText variant="code">
-                                      {actor.detail}
-                                    </UI.DataText>
-                                  )
-                                  : null}
-                              </UI.Stack>
-                            );
-                          },
-                        },
-                        {
-                          id: "action",
-                          header: translate("settings.audit.column.action"),
-                          cell: (row) => label(OPERATION_KEYS, row.operation),
-                        },
-                        {
-                          id: "target",
-                          header: translate("settings.audit.column.target"),
-                          cell: (row) => {
                             const target = targetOf(row);
                             return (
-                              <UI.Stack gap="none" title={row.resourceId}>
-                                <span>
-                                  {target.kind}
-                                  {target.name ? ` · ${target.name}` : null}
-                                </span>
-                                {target.name
-                                  ? null
-                                  : (
-                                    <UI.DataText variant="code">
-                                      {target.id}
-                                    </UI.DataText>
+                              <div key={row.id} role="listitem" tabIndex={-1}>
+                                <UI.ListRow
+                                  controlLabel={translate(
+                                    "settings.audit.sheet.open",
+                                    {
+                                      action: label(
+                                        OPERATION_KEYS,
+                                        row.operation,
+                                      ),
+                                    },
                                   )}
-                              </UI.Stack>
+                                  detail={
+                                    <>
+                                      {actor.name} · {target.name
+                                        ? `${target.kind} · ${target.name}`
+                                        : `${target.kind} · ${target.id}`}
+                                      <br />
+                                      {when.format(new Date(row.createdAt))}
+                                    </>
+                                  }
+                                  onSelect={() =>
+                                    setSelected(row)}
+                                  selected={selected?.id === row.id}
+                                  size="tall"
+                                  title={label(OPERATION_KEYS, row.operation)}
+                                  trailing={
+                                    <UI.Badge tone={badgeTone(row)}>
+                                      {label(OUTCOME_KEYS, row.outcome)}
+                                    </UI.Badge>
+                                  }
+                                />
+                              </div>
                             );
-                          },
-                        },
-                        {
-                          id: "outcome",
-                          header: translate("settings.audit.column.outcome"),
-                          cell: (row) => (
-                            <UI.Badge
-                              tone={row.outcome === "failed" ||
-                                  row.outcome === "denied"
-                                ? "danger"
-                                : "neutral"}
-                            >
-                              {label(OUTCOME_KEYS, row.outcome)}
-                            </UI.Badge>
-                          ),
-                        },
-                      ]}
-                      emptyMessage=""
-                      error=""
-                      getRowKey={(row) => row.id}
-                      onSelectRow={setSelected}
-                      rows={rows}
-                      selectedRowKey={selected?.id ?? null}
-                      state={events.isPending ? "loading" : "ready"}
-                      variant="table"
-                    />
-                  </div>
+                          })}
+                        </div>
+                      )
+                      : (
+                        <div data-paged-list="audit">
+                          <UI.DataTable<AuditEventItem>
+                            caption={translate("settings.audit.table.caption")}
+                            captionHidden
+                            columns={[
+                              {
+                                id: "when",
+                                header: translate("settings.audit.column.when"),
+                                cell: (row) => (
+                                  <time dateTime={row.createdAt}>
+                                    {when.format(new Date(row.createdAt))}
+                                  </time>
+                                ),
+                              },
+                              {
+                                id: "actor",
+                                header: translate(
+                                  "settings.audit.column.actor",
+                                ),
+                                cell: (row) => {
+                                  const actor = actorOf(row);
+                                  return (
+                                    <UI.Stack
+                                      gap="none"
+                                      title={row.principalId ?? ""}
+                                    >
+                                      <span>{actor.name}</span>
+                                      {actor.detail
+                                        ? (
+                                          <UI.DataText variant="code">
+                                            {actor.detail}
+                                          </UI.DataText>
+                                        )
+                                        : null}
+                                    </UI.Stack>
+                                  );
+                                },
+                              },
+                              {
+                                id: "action",
+                                header: translate(
+                                  "settings.audit.column.action",
+                                ),
+                                cell: (row) =>
+                                  label(OPERATION_KEYS, row.operation),
+                              },
+                              {
+                                id: "target",
+                                header: translate(
+                                  "settings.audit.column.target",
+                                ),
+                                cell: (row) => {
+                                  const target = targetOf(row);
+                                  return (
+                                    <UI.Stack gap="none" title={row.resourceId}>
+                                      <span>
+                                        {target.kind}
+                                        {target.name
+                                          ? ` · ${target.name}`
+                                          : null}
+                                      </span>
+                                      {target.name
+                                        ? null
+                                        : (
+                                          <UI.DataText variant="code">
+                                            {target.id}
+                                          </UI.DataText>
+                                        )}
+                                    </UI.Stack>
+                                  );
+                                },
+                              },
+                              {
+                                id: "outcome",
+                                header: translate(
+                                  "settings.audit.column.outcome",
+                                ),
+                                cell: (row) => (
+                                  <UI.Badge tone={badgeTone(row)}>
+                                    {label(OUTCOME_KEYS, row.outcome)}
+                                  </UI.Badge>
+                                ),
+                              },
+                            ]}
+                            emptyMessage=""
+                            error=""
+                            getRowKey={(row) => row.id}
+                            onSelectRow={setSelected}
+                            rowSize="double"
+                            rows={rows}
+                            selectedRowKey={selected?.id ?? null}
+                            state="ready"
+                            variant="ruled"
+                          />
+                        </div>
+                      )}
+                  </UI.Panel>
                 )
                 : null}
               {events.hasNextPage
@@ -651,104 +679,103 @@ export function AuditEventsPage({ scope: audience }: {
                 : null}
             </>
           )}
-        </UI.AccessSettings>
-        <UI.Sheet
-          dismissLabel={translate("settings.audit.sheet.close")}
-          onOpenChange={(open) => !open && setSelected(null)}
-          open={selected !== null}
-          title={selected
-            ? label(OPERATION_KEYS, selected.operation)
-            : translate("settings.audit.sheet.title")}
-          variant="side"
-        >
-          {selected
-            ? (
-              <UI.DescriptionList data-testid="audit-event-detail">
-                <UI.DescriptionItem
-                  description={whenFull.format(new Date(selected.createdAt))}
-                  title={translate("settings.audit.column.when")}
-                />
-                <UI.DescriptionItem
-                  description={(() => {
-                    const actor = actorOf(selected);
-                    return (
-                      <UI.Stack gap="none">
-                        <span>
-                          {actor.detail && selected.principalId
-                            ? `${actor.name} · ${
-                              translate("settings.audit.actor.serviceAccount")
-                            }`
-                            : actor.name}
-                        </span>
-                        {selected.principalId
-                          ? (
-                            <UI.DataText translate="no" variant="code">
-                              {selected.principalId}
-                            </UI.DataText>
-                          )
-                          : null}
-                      </UI.Stack>
-                    );
-                  })()}
-                  title={translate("settings.audit.column.actor")}
-                />
-                <UI.DescriptionItem
-                  description={(() => {
-                    const target = targetOf(selected);
-                    return (
-                      <UI.Stack gap="none">
-                        <span>
-                          {target.name
-                            ? `${target.kind} · ${target.name}`
-                            : target.kind}
-                        </span>
-                        <UI.DataText translate="no" variant="code">
-                          {selected.resourceId}
-                        </UI.DataText>
-                      </UI.Stack>
-                    );
-                  })()}
-                  title={translate("settings.audit.column.target")}
-                />
-                <UI.DescriptionItem
-                  description={
-                    <UI.Badge
-                      tone={selected.outcome === "failed" ||
-                          selected.outcome === "denied"
-                        ? "danger"
-                        : "neutral"}
-                    >
-                      {label(OUTCOME_KEYS, selected.outcome)}
-                    </UI.Badge>
-                  }
-                  title={translate("settings.audit.column.outcome")}
-                />
+      </UI.SettingsContent>
+      <UI.Sheet
+        dismissLabel={translate("settings.audit.sheet.close")}
+        onOpenChange={(open) => !open && setSelected(null)}
+        open={selected !== null}
+        title={selected
+          ? label(OPERATION_KEYS, selected.operation)
+          : translate("settings.audit.sheet.title")}
+        variant="side"
+      >
+        {selected
+          ? (
+            <UI.DescriptionList data-testid="audit-event-detail">
+              <UI.DescriptionItem
+                description={whenFull.format(new Date(selected.createdAt))}
+                title={translate("settings.audit.column.when")}
+              />
+              <UI.DescriptionItem
+                description={(() => {
+                  const actor = actorOf(selected);
+                  return (
+                    <UI.Stack gap="none">
+                      <span>
+                        {actor.detail && selected.principalId
+                          ? `${actor.name} · ${
+                            translate("settings.audit.actor.serviceAccount")
+                          }`
+                          : actor.name}
+                      </span>
+                      {selected.principalId
+                        ? (
+                          <UI.DataText translate="no" variant="code">
+                            {selected.principalId}
+                          </UI.DataText>
+                        )
+                        : null}
+                    </UI.Stack>
+                  );
+                })()}
+                title={translate("settings.audit.column.actor")}
+              />
+              <UI.DescriptionItem
+                description={(() => {
+                  const target = targetOf(selected);
+                  return (
+                    <UI.Stack gap="none">
+                      <span>
+                        {target.name
+                          ? `${target.kind} · ${target.name}`
+                          : target.kind}
+                      </span>
+                      <UI.DataText translate="no" variant="code">
+                        {selected.resourceId}
+                      </UI.DataText>
+                    </UI.Stack>
+                  );
+                })()}
+                title={translate("settings.audit.column.target")}
+              />
+              <UI.DescriptionItem
+                description={
+                  <UI.Badge
+                    tone={selected.outcome === "failed" ||
+                        selected.outcome === "denied"
+                      ? "danger"
+                      : "neutral"}
+                  >
+                    {label(OUTCOME_KEYS, selected.outcome)}
+                  </UI.Badge>
+                }
+                title={translate("settings.audit.column.outcome")}
+              />
+              <UI.DescriptionItem
+                description={
+                  <UI.DataText variant="code">
+                    {selected.requestId}
+                  </UI.DataText>
+                }
+                title={translate("settings.audit.sheet.request")}
+              />
+              {Object.entries(selected.details ?? {}).map(([key, value]) => (
                 <UI.DescriptionItem
                   description={
                     <UI.DataText variant="code">
-                      {selected.requestId}
+                      {typeof value === "string"
+                        ? value
+                        : JSON.stringify(value)}
                     </UI.DataText>
                   }
-                  title={translate("settings.audit.sheet.request")}
+                  key={key}
+                  title={key}
                 />
-                {Object.entries(selected.details ?? {}).map(([key, value]) => (
-                  <UI.DescriptionItem
-                    description={
-                      <UI.DataText variant="code">
-                        {typeof value === "string"
-                          ? value
-                          : JSON.stringify(value)}
-                      </UI.DataText>
-                    }
-                    key={key}
-                    title={key}
-                  />
-                ))}
-              </UI.DescriptionList>
-            )
-            : null}
-        </UI.Sheet>
-      </UI.SettingsContent>
+              ))}
+            </UI.DescriptionList>
+          )
+          : null}
+      </UI.Sheet>
     </>
   );
 }
