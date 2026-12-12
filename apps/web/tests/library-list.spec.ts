@@ -60,13 +60,15 @@ for (
       await open(page, { ...WORLD, fullPresets: true });
       await page.getByRole("button", { name: "New workflow" }).first().click();
       const dialog = page.getByRole("dialog", { name: "New workflow" });
-      await expect(dialog.getByRole("radio")).toHaveCount(8);
+      await expect(dialog.getByRole("radio")).toHaveCount(9);
       const box = await dialog.boundingBox();
       const size = page.viewportSize();
       expect(box).not.toBeNull();
       expect(box!.y).toBeGreaterThanOrEqual(0);
       expect(box!.y + box!.height).toBeLessThanOrEqual(size!.height);
-      await expect(dialog.getByRole("button", { name: "Create workflow" }))
+      await expect(
+        dialog.getByRole("button", { name: "Create blank workflow" }),
+      )
         .toBeInViewport();
       await expect(dialog.getByRole("button", { name: "Cancel" }))
         .toBeInViewport();

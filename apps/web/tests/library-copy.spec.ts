@@ -189,8 +189,8 @@ for (
       await form.getByRole("textbox", { name: "Name" }).fill(
         "Fixed coding copy",
       );
-      await form.getByRole("radio", { name: /Fixed coding/ }).first().check();
-      await form.getByRole("button", { name: "Create workflow" }).click();
+      await form.getByRole("radio", { name: /Fixed coding/ }).first().click();
+      await form.getByRole("button", { name: "Create from template" }).click();
       await expect(page).toHaveURL(/\/library\/workflows\/[0-9a-f-]{36}$/);
       expect(seen.created.map((row) => row.slug)).toEqual([
         "fixed-coding-copy",

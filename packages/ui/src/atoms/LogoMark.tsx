@@ -17,13 +17,17 @@ const artwork = {
     light: logo({ art: "lockup", variant: "color-light" }),
     dark: logo({ art: "lockup", variant: "color-dark" }),
   },
+  tile: {
+    light: logo({ art: "mark", variant: "tile-light", size: 32 }),
+    dark: logo({ art: "mark", variant: "tile-dark", size: 32 }),
+  },
 };
 
 export type LogoMarkProps =
   & SemanticNativeProps<HTMLAttributes<HTMLSpanElement>>
   & {
     appearance?: "default" | "inverse";
-    variant?: "compact" | "wordmark" | "rail";
+    variant?: "compact" | "wordmark" | "rail" | "tile";
   };
 
 export function LogoMark(

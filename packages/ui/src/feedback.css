@@ -791,6 +791,20 @@
 .ui-dialog[data-full-on-phone] .ui-dialog__footer {
   justify-content: flex-end;
 }
+.ui-dialog__footer-note {
+  color: var(--muted-foreground);
+  flex: 1 1 auto;
+  font: var(--text-small);
+  margin: var(--space-0);
+  min-inline-size: var(--space-0);
+  overflow-wrap: anywhere;
+  text-align: start;
+}
+@media (max-width: 743px) {
+  .ui-dialog__footer-note {
+    order: 1;
+  }
+}
 
 .ui-dialog--viewer {
   block-size: calc(100dvb - var(--layout-header));

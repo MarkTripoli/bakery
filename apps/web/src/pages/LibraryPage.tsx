@@ -857,6 +857,8 @@ export function LibraryPage() {
         ? (
           <NewWorkflowDialog
             presets={presets.data?.items ?? []}
+            presetsStatus={presets.status}
+            onRetryPresets={() => void presets.refetch()}
             onClose={() => {
               setCreating(false);
               focusAfterPaint(() => dialogOpener.current);

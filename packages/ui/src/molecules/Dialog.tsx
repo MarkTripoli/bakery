@@ -15,6 +15,7 @@ export type DialogProps =
     dismissDisabled?: boolean;
     dismissLabel?: string;
     footer?: ReactNode;
+    footerNote?: ReactNode;
     fullOnPhone?: boolean;
     headerActions?: ReactNode;
     meta?: ReactNode;
@@ -33,6 +34,7 @@ export function Dialog(
     dismissDisabled = false,
     dismissLabel = "Close dialog",
     footer,
+    footerNote,
     fullOnPhone = false,
     headerActions,
     meta,
@@ -116,7 +118,16 @@ export function Dialog(
         </button>
       </div>
       <div className="ui-dialog__content">{children}</div>
-      {footer ? <div className="ui-dialog__footer">{footer}</div> : null}
+      {footer || footerNote
+        ? (
+          <div className="ui-dialog__footer">
+            {footerNote
+              ? <p className="ui-dialog__footer-note">{footerNote}</p>
+              : null}
+            {footer}
+          </div>
+        )
+        : null}
     </dialog>
   );
 }
