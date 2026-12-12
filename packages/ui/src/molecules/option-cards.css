@@ -10,7 +10,9 @@
   font: var(--text-small-medium);
 }
 .ui-option-cards__grid {
+  align-content: start;
   display: grid;
+  grid-auto-rows: max-content;
   gap: var(--space-3);
   grid-template-columns:
     repeat(
@@ -173,6 +175,11 @@
   block-size: calc(var(--layout-dialog) + var(--space-10));
   max-block-size: calc(100% - var(--space-16));
   max-inline-size: calc(var(--layout-dialog) * 1.5);
+}
+.ui-dialog--form:has(.ui-option-cards) .ui-dialog__footer {
+  border-block-start: var(--border-default) solid var(--border);
+  margin-block-start: var(--space-3);
+  padding-block-start: var(--space-4);
 }
 .ui-dialog--form:has(.ui-option-cards) .ui-dialog__content {
   display: flex;
