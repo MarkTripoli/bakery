@@ -3587,7 +3587,8 @@
 }
 [data-theme="dark"]
   .ui-settings-content[data-page="plugin-authoring"]
-  :is(.ui-field__hint, .ui-detail-row__label, .ui-text--hint, .ui-text--muted) {
+  :is(.ui-field__hint, .ui-detail-row__label, .ui-text--hint, .ui-text--muted, .ui-feedback-title, .ui-feedback-description, .bakery-page-header__description, .bakery-page-header__subtitle, .ui-alert-banner, .ui-alert-banner
+    .ui-text:not(.ui-text--strong)) {
   color: var(--ink-primary);
 }
 @media (min-width: 744px) {
