@@ -84,3 +84,9 @@ export function historyRows(page: Page): Locator {
   );
   return region.locator("tbody tr").or(region.getByRole("listitem"));
 }
+
+export async function openRuleEditor(page: Page, rule: string): Promise<void> {
+  await page.getByRole("button", { name: `More actions for ${rule}` }).click();
+  await page.getByRole("navigation", { name: `More actions for ${rule}` })
+    .getByRole("button", { name: "Edit" }).click();
+}

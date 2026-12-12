@@ -435,6 +435,13 @@ input:not([type="hidden"], [type="radio"], [type="checkbox"]) {
   padding: calc(var(--space-1) - var(--border-default));
   scrollbar-width: none;
 }
+.ui-segmented-control--wrap {
+  flex-wrap: wrap;
+  overflow-x: visible;
+}
+.ui-segmented-control--wrap > label {
+  flex: 1 1 auto;
+}
 .ui-segmented-control::-webkit-scrollbar {
   display: none;
 }

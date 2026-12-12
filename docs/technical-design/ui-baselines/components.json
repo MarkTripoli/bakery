@@ -1,5 +1,5 @@
 {
-  "revision": "5552f3bd9520f10ef51195e06809063fe4e738e453a636050cedcd341a526401",
+  "revision": "bc61baa9b89ae92481215e58e1e24b3a5b7197d8e294ff7fd3a8161e6612efd5",
   "schemaVersion": 1,
   "owner": "Mark Tripoli",
   "rules": [
@@ -4763,7 +4763,8 @@
         "--target-min"
       ],
       "variants": [
-        "single"
+        "single",
+        "wrap"
       ],
       "states": [
         "default",
@@ -4796,7 +4797,8 @@
           "id": "contract",
           "description": "Exercises the documented SegmentedControl variants and observable states across required contexts.",
           "variants": [
-            "single"
+            "single",
+            "wrap"
           ],
           "states": [
             "default",

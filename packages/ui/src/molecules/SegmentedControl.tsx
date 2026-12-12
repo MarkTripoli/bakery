@@ -16,7 +16,7 @@ export type SegmentedControlProps = {
   onChange: (value: string) => void;
   options: readonly SegmentedControlOption[];
   state?: "default" | "selected" | "focus" | "disabled";
-  variant?: "single" | "inline";
+  variant?: "single" | "inline" | "wrap";
   value: string;
 };
 

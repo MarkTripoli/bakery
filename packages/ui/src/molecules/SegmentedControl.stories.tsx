@@ -76,11 +76,28 @@ const InlineModesStory: StoryObj = {
   ),
 };
 
+const WrapModesStory: StoryObj = {
+  render: () => (
+    <SegmentedControl
+      aria-label="Commits checked"
+      name="wrap-modes"
+      onChange={() => undefined}
+      options={[
+        { value: "all", label: "All introduced commits" },
+        { value: "final", label: "Final squash commit only" },
+      ]}
+      value="all"
+      variant="wrap"
+    />
+  ),
+};
+
 export const Contract: StoryObj = {
   render: (args, context) => (
     <Stack>
       {BaseContract.render?.(args, context)}
       {InlineModesStory.render?.(args, context)}
+      {WrapModesStory.render?.(args, context)}
     </Stack>
   ),
 };

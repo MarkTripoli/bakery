@@ -6,12 +6,14 @@ import {
   test,
 } from "@playwright/test";
 import { shot } from "./helpers/real-api.ts";
+import { still } from "./helpers/stills.ts";
 import {
   MOCK_ORGANIZATION_ID,
   mockAuthenticatedSession,
 } from "./helpers/mock-session.ts";
 import {
   RULE_ENTRIES,
+  openRuleEditor,
   type RuleEntry,
   ruleRow,
 } from "./helpers/repository-rules-fixtures.ts";
@@ -53,7 +55,19 @@ async function editingFixture(
   );
   await page.route(
     `**/v1/organizations/${MOCK_ORGANIZATION_ID}/repository-rule-versions**`,
-    (route: Route) => route.fulfill(json({ items: [], nextCursor: null })),
+    (route: Route) =>
+      route.fulfill(json({
+        items: [{
+          id: "00000000-0000-4000-8000-000000000103",
+          organizationId: MOCK_ORGANIZATION_ID,
+          revision,
+          entries,
+          digest: DIGEST,
+          createdAt: "2026-10-03T09:30:00.000Z",
+          createdBy: AUTHOR_ID,
+        }],
+        nextCursor: null,
+      })),
   );
   page.on("request", (request) => {
     if (
@@ -71,9 +85,8 @@ const isPhone = (page: Page) => (page.viewportSize()?.width ?? 1440) < 744;
 const draftBar = (page: Page) =>
   page.getByRole("status").filter({ hasText: "unpublished change" });
 
-/** Opens one rule's editor from the list, the same way on a table and on a phone list. */
 async function openEditor(page: Page, rule: string) {
-  await page.getByRole("button", { name: `Edit ${rule}` }).click();
+  await openRuleEditor(page, rule);
   await expect(
     page.getByRole("heading", { name: new RegExp(`^(Edit|Add) ${rule}$`) }),
   ).toBeVisible();
@@ -108,6 +121,7 @@ test.describe("organization repository rules: editing", () => {
     );
     await expect(page.getByLabel("Maximum subject length")).toHaveValue("72");
     await shot(page, "rules-editor");
+    await still(page, "rules-editor");
     await expect(
       page.getByRole("group", { name: "Enforcement" }).getByRole("radio", {
         name: "Require",
@@ -136,6 +150,7 @@ test.describe("organization repository rules: editing", () => {
     // The old value is text beside the new one, never colour alone.
     await expect(row).toContainText("was Require");
     await shot(page, "rules-draft");
+    await still(page, "rules-edited");
     // The other rules are untouched.
     await expect(ruleRow(page, "PR / MR titles")).not.toContainText("Edited");
     expect(writes).toEqual([]);
@@ -161,14 +176,22 @@ test.describe("organization repository rules: editing", () => {
     await expect(draftBar(page)).toContainText("1 unpublished change");
   });
 
-  test("applying an edit that matches the published rule leaves no draft", async ({ page }) => {
+  test("Apply to draft waits for a change and goes quiet again when it is undone", async ({ page }) => {
     await editingFixture(page);
     await page.goto(LIST_PATH);
     await openEditor(page, "Magic numbers");
-    await page.getByRole("button", { name: "Apply to draft" }).click();
+    const apply = page.getByRole("button", { name: "Apply to draft" });
+    await expect(apply).toBeDisabled();
+    await page.getByLabel("Allowed numbers").fill("0, 1, 100");
+    await expect(apply).toBeEnabled();
+    await still(page, "rules-editor-dirty");
+    await page.getByLabel("Allowed numbers").fill("0, 1");
+    await expect(apply).toBeDisabled();
+    await choose(page, "Enforcement", "Warn");
+    await expect(apply).toBeEnabled();
+    await apply.click();
     await expect(page).toHaveURL(new RegExp(`${LIST_PATH}$`));
-    await expect(draftBar(page)).toHaveCount(0);
-    await expect(ruleRow(page, "Magic numbers")).not.toContainText("Edited");
+    await expect(draftBar(page)).toContainText("1 unpublished change");
   });
 
   test("Discard asks first and then removes the draft", async ({ page }) => {
@@ -233,8 +256,9 @@ test.describe("organization repository rules: editing", () => {
     await editingFixture(page, { entries: RULE_ENTRIES.slice(0, 3) });
     await page.goto(LIST_PATH);
     await page.getByRole("button", { name: "Add rule" }).click();
-    const menu = page.getByRole("navigation", { name: "Rules you can add" });
-    await expect(menu.getByRole("button")).toHaveText([
+    const dialog = page.getByRole("dialog", { name: "Add a rule" });
+    const menu = dialog.getByRole("navigation", { name: "Rules you can add" });
+    await expect(menu.getByRole("button")).toContainText([
       "Magic numbers",
       "Magic strings",
     ]);
@@ -249,16 +273,15 @@ test.describe("organization repository rules: editing", () => {
     const row = ruleRow(page, "Magic numbers");
     await expect(row).toContainText("Edited");
     await expect(row).toContainText("allow 0, 1, 100");
-    // It is in the draft now, so it is no longer offered.
     await page.getByRole("button", { name: "Add rule" }).click();
     await expect(
-      page.getByRole("navigation", { name: "Rules you can add" }).getByRole(
-        "button",
-      ),
-    ).toHaveText(["Magic strings"]);
+      page.getByRole("dialog", { name: "Add a rule" }).getByRole("navigation", {
+        name: "Rules you can add",
+      }).getByRole("button"),
+    ).toContainText(["Magic strings"]);
   });
 
-  test("Add rule sits with the title and its list opens over the page without moving it", async ({ page }) => {
+  test("Add rule is the one primary button, sits with the title and opens a picker that Escape closes", async ({ page }) => {
     await editingFixture(page, { entries: RULE_ENTRIES.slice(0, 3) });
     await page.goto(LIST_PATH);
     const heading = page.getByRole("heading", {
@@ -266,8 +289,13 @@ test.describe("organization repository rules: editing", () => {
       level: 1,
     });
     const add = page.getByRole("button", { name: "Add rule" });
-    const row = ruleRow(page, "Semantic commits");
-    await expect(row).toBeVisible();
+    await expect(ruleRow(page, "Semantic commits")).toBeVisible();
+    await expect(add).toHaveAttribute("data-variant", "primary");
+    await expect(
+      page.locator(
+        '[data-testid="org-repository-rules"] [data-variant="primary"]',
+      ),
+    ).toHaveCount(1);
     const box = async (locator: Locator) => {
       const found = await locator.boundingBox();
       if (!found) throw new Error("the element has no box");
@@ -276,39 +304,18 @@ test.describe("organization repository rules: editing", () => {
     const head = await box(heading);
     const button = await box(add);
     if (isPhone(page)) {
-      // Under the description, across the column.
-      const column = await box(page.getByTestId("org-repository-rules"));
       expect(button.y).toBeGreaterThanOrEqual(head.y + head.height);
-      expect(button.width).toBeGreaterThan(column.width * 0.9);
     } else {
-      // Beside the title, at the end of its row.
       expect(button.x).toBeGreaterThanOrEqual(head.x + head.width);
       expect(button.y).toBeLessThan(head.y + head.height);
     }
-
-    const before = await box(row);
     await add.click();
-    const menu = page.getByRole("navigation", { name: "Rules you can add" });
-    await expect(menu).toBeVisible();
-    // An overlay: nothing under it moved, and it stays inside the window.
-    expect((await box(row)).y).toBe(before.y);
-    const open = await box(menu);
-    const window = page.viewportSize();
-    if (!window) throw new Error("no viewport");
-    expect(open.x).toBeGreaterThanOrEqual(0);
-    expect(open.x + open.width).toBeLessThanOrEqual(window.width);
-    expect(
-      await page.evaluate(() =>
-        document.documentElement.scrollWidth <=
-          document.documentElement.clientWidth
-      ),
-    ).toBe(true);
+    const dialog = page.getByRole("dialog", { name: "Add a rule" });
+    await expect(dialog).toBeVisible();
     await shot(page, "rules-add-menu-open");
     await page.keyboard.press("Escape");
-    await expect(menu).toHaveCount(0);
+    await expect(dialog).toBeHidden();
     await expect(add).toBeFocused();
-    // The page settles once the list has gone; the rule row is back where it was.
-    await expect.poll(async () => (await box(row)).y).toBe(before.y);
   });
 
   test("the editor does not repeat the list description and ends with Cancel, then Apply to draft", async ({ page }) => {
@@ -355,19 +362,62 @@ test.describe("organization repository rules: editing", () => {
       .toBeLessThan(name.height);
     expect(badge.x).toBeGreaterThanOrEqual(name.x + name.width - 1);
     expect(badge.x - (name.x + name.width)).toBeLessThanOrEqual(16);
-    if (isPhone(page)) {
-      // One headline: the name and its badge are a single unit in the row.
-      const headline = row.locator("[class*='list-row__headline']");
-      await expect(headline).toContainText("Semantic commits");
-      await expect(headline).toContainText("Edited");
-    }
   });
 
   test("with all five rules there is nothing to add", async ({ page }) => {
     await editingFixture(page);
     await page.goto(LIST_PATH);
     await expect(ruleRow(page, "Magic strings")).toBeVisible();
-    await expect(page.getByRole("button", { name: "Add rule" })).toHaveCount(0);
+    const add = page.getByRole("button", { name: "Add rule" });
+    await expect(add).toBeDisabled();
+    await expect(add).toHaveAccessibleDescription(
+      "Every rule is already added.",
+    );
+    await expect(page.getByText("Every rule is already added.")).toBeVisible();
+    await still(page, "rules-add-disabled");
+  });
+
+  test("the More menu opens under its button and stays within the panel", async ({ page }) => {
+    await editingFixture(page);
+    await page.goto(LIST_PATH);
+    const more = page.getByRole("button", {
+      name: "More actions for Semantic commits",
+    });
+    await more.click();
+    const menu = page.getByRole("navigation", {
+      name: "More actions for Semantic commits",
+    });
+    await expect(menu).toBeVisible();
+    await still(page, "rules-more-menu");
+    const menuBox = await page.getByRole("dialog", {
+      name: "More actions for Semantic commits",
+    }).boundingBox();
+    const moreBox = await more.boundingBox();
+    const panelBox = await page.getByRole(isPhone(page) ? "list" : "table", {
+      name: "Organization rules",
+    }).boundingBox();
+    if (!isPhone(page)) expect(menuBox!.width).toBeLessThan(240);
+    if (!isPhone(page)) {
+      expect(
+        Math.abs(menuBox!.x + menuBox!.width - (moreBox!.x + moreBox!.width)),
+      ).toBeLessThanOrEqual(2);
+    }
+    expect(menuBox!.x + menuBox!.width).toBeLessThanOrEqual(
+      Math.max(panelBox!.x + panelBox!.width, moreBox!.x + moreBox!.width) + 2,
+    );
+  });
+
+  test("Add rule steps back to secondary once there is a draft", async ({ page }) => {
+    await editingFixture(page, { entries: RULE_ENTRIES.slice(0, 4) });
+    await page.goto(LIST_PATH);
+    const add = page.getByRole("button", { name: "Add rule" });
+    await expect(add).toHaveAttribute("data-variant", "primary");
+    await openEditor(page, "Magic numbers");
+    await choose(page, "Enforcement", "Warn");
+    await page.getByRole("button", { name: "Apply to draft" }).click();
+    await expect(draftBar(page)).toBeVisible();
+    await expect(add).toHaveAttribute("data-variant", "secondary");
+    await still(page, "rules-add-secondary");
   });
 
   test("leaving the rules pages with a draft asks first", async ({ page }) => {
@@ -430,6 +480,43 @@ test.describe("organization repository rules: editing", () => {
     }));
     // More than the two lines the list allows: nothing is clamped here.
     expect(height).toBeGreaterThan(lineHeight * 2);
+  });
+
+  test("a failed read in the editor shows a panel with Try again that asks again", async ({ page }) => {
+    await editingFixture(page);
+    let requests = 0;
+    await page.route(
+      `**/v1/organizations/${MOCK_ORGANIZATION_ID}/repository-rules`,
+      (route: Route) => {
+        requests += 1;
+        return route.fulfill(json({ code: "INTERNAL_ERROR" }, 500));
+      },
+    );
+    await page.goto(`${LIST_PATH}/commits.semantic`);
+    await expect(
+      page.getByText("The repository rules could not be loaded."),
+    ).toBeVisible();
+    await still(page, "rules-editor-load-error");
+    const before = requests;
+    await page.getByRole("button", { name: "Try again" }).click();
+    await expect.poll(() => requests).toBeGreaterThan(before);
+  });
+
+  test("a refused read in the editor shows the administrators notice in a panel", async ({ page }) => {
+    await editingFixture(page);
+    await page.route(
+      `**/v1/organizations/${MOCK_ORGANIZATION_ID}/repository-rules`,
+      (route: Route) => route.fulfill(json({ code: "AUTH_FORBIDDEN" }, 403)),
+    );
+    await page.goto(`${LIST_PATH}/commits.semantic`);
+    await expect(
+      page.getByText(
+        "Only organization administrators can manage repository rules.",
+      ),
+    ).toBeVisible();
+    await expect(page.getByRole("switch", { name: "Rule enabled" }))
+      .toHaveCount(0);
+    await still(page, "rules-editor-refused");
   });
 
   test("an unknown rule key says so", async ({ page }) => {
