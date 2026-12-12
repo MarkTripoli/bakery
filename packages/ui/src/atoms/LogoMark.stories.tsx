@@ -12,6 +12,7 @@ export const Contract: StoryObj = {
     <Inline>
       <LogoMark variant="compact" />
       <LogoMark variant="rail" />
+      <LogoMark variant="tile" />
       <LogoMark variant="wordmark" />
       <LogoMark variant="wordmark" appearance="inverse" />
     </Inline>

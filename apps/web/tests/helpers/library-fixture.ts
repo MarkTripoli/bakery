@@ -104,6 +104,7 @@ export type Options = {
   failing?: "workflows" | "agents" | "presets";
   forbidden?: boolean;
   fullPresets?: boolean;
+  heldPresets?: boolean;
   /** The workflows read waits until `seen.release()`: the page is loading meanwhile. */
   hold?: boolean;
   /** The workflows read cannot connect, as when the device is offline. */
@@ -244,6 +245,10 @@ export async function libraryFixture(page: Page, options: Options = {}) {
   const agentsHeld = new Promise<void>((resolve) => {
     releaseAgents = resolve;
   });
+  let releasePresets: () => void = () => {};
+  const presetsHeld = new Promise<void>((resolve) => {
+    releasePresets = resolve;
+  });
   let versionPages = 0;
   let loadHealed = false;
   const seen = {
@@ -258,6 +263,7 @@ export async function libraryFixture(page: Page, options: Options = {}) {
       body: Record<string, unknown>;
     }[],
     releaseAgents: () => releaseAgents(),
+    releasePresets: () => releasePresets(),
     agentActivations: [] as {
       id: string;
       ifMatch: string | null;
@@ -883,8 +889,9 @@ export async function libraryFixture(page: Page, options: Options = {}) {
   );
   await page.route(
     (url) => url.pathname === "/v1/workflow-presets",
-    (route) => {
+    async (route) => {
       seen.presetReads += 1;
+      if (options.heldPresets === true) await presetsHeld;
       return answer(
         "presets",
         [

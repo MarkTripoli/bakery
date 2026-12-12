@@ -1,5 +1,5 @@
 {
-  "revision": "bc61baa9b89ae92481215e58e1e24b3a5b7197d8e294ff7fd3a8161e6612efd5",
+  "revision": "b9f529149b1e4ff3a6e573b47a3d7c5e679d5e92857c6019f002bdd20cbd0c74",
   "schemaVersion": 1,
   "owner": "Mark Tripoli",
   "rules": [
@@ -1758,13 +1758,15 @@
         "--size-logo",
         "--size-logo-wordmark-block",
         "--size-logo-wordmark-inline",
+        "--space-10",
         "--space-2",
         "--type-logo"
       ],
       "variants": [
         "compact",
         "wordmark",
-        "rail"
+        "rail",
+        "tile"
       ],
       "states": [
         "default",
@@ -1797,7 +1799,8 @@
           "variants": [
             "compact",
             "wordmark",
-            "rail"
+            "rail",
+            "tile"
           ],
           "states": [
             "default",
@@ -19588,6 +19591,174 @@
         "--subtle",
         "--target-coarse",
         "--text-small"
+      ]
+    },
+    {
+      "id": "ui.optionCards",
+      "name": "OptionCards",
+      "description": "Renders a short set of described options as a grid of cards that work as one radio group, with an icon, a title, a clamped description and a note at the foot, and skeleton cards while the options load.",
+      "level": "molecule",
+      "owner": "Mark Tripoli",
+      "storyTitle": "Bakery/Molecules/OptionCards",
+      "usage": {
+        "whenToUse": "Choose one of a few described starting points where each needs room to be read, as in the New workflow dialog.",
+        "whenNotToUse": "Do not use for a plain single-line choice or a long list; use Radio or Combobox. Do not use when each option only opens its own page; use ui.presetTiles.",
+        "ruleIds": [
+          "ui.semantic-import",
+          "ui.layout-containment",
+          "ui.accessible-control",
+          "ui.translated-copy"
+        ],
+        "alternatives": [
+          {
+            "when": "a short list of one-line radio cards",
+            "use": "ui.presetOption"
+          },
+          {
+            "when": "tiles that each open their own page",
+            "use": "ui.presetTiles"
+          }
+        ],
+        "replacesElements": [],
+        "allowedLevels": [
+          "molecule",
+          "organism",
+          "template",
+          "page",
+          "app"
+        ]
+      },
+      "variants": [
+        "grid"
+      ],
+      "states": [
+        "default",
+        "loading",
+        "disabled"
+      ],
+      "themes": [
+        "light",
+        "dark"
+      ],
+      "layoutProfiles": [
+        "sheet",
+        "pane",
+        "rail"
+      ],
+      "pointerProfiles": [
+        "coarse",
+        "fine"
+      ],
+      "requirementIds": [
+        "theme.paired",
+        "layout.reflow",
+        "pointer.independent",
+        "a11y.semantic-focus",
+        "i18n.translated-logical"
+      ],
+      "requiredCases": [
+        {
+          "id": "contract",
+          "description": "Exercises the documented OptionCards variants and observable states across required contexts.",
+          "variants": [
+            "grid"
+          ],
+          "states": [
+            "default",
+            "loading",
+            "disabled"
+          ],
+          "baselineIds": []
+        }
+      ],
+      "evidenceRefs": [
+        "design.frontend"
+      ],
+      "status": "implemented",
+      "coverage": {
+        "automated": {
+          "theme:light": [
+            "runtime:ui.optionCards.contract.desktop-light-fine"
+          ],
+          "theme:dark": [
+            "suite:storybook.canonical-dark-axe"
+          ],
+          "layout:sheet": [
+            "suite:storybook.canonical-reflow"
+          ],
+          "layout:pane": [
+            "suite:storybook.canonical-reflow"
+          ],
+          "layout:rail": [
+            "runtime:ui.optionCards.contract.desktop-light-fine"
+          ],
+          "pointer:fine": [
+            "runtime:ui.optionCards.contract.desktop-light-fine"
+          ],
+          "pointer:coarse": [
+            "suite:storybook.coarse-targets"
+          ]
+        },
+        "notApplicable": {},
+        "visualContexts": [
+          "desktop-light-fine"
+        ]
+      },
+      "paper": [],
+      "paperAbsentReason": "Designed in the approved New workflow dialog design on issue 1427, not in Paper.",
+      "a11y": {
+        "role": "radiogroup",
+        "accessibleName": "aria-labelledby",
+        "keyboard": [
+          "Tab moves into and out of the group",
+          "Arrow keys move the selection; Up and Down move by a row",
+          "Home and End move to the first and last card",
+          "Space selects the focused card; Enter runs the confirm action"
+        ],
+        "targetSize": "min 44px (coarse pointer)",
+        "notes": "Each card is a radio button named by its title and described by its line and note; the skeleton cards are hidden from assistive technology."
+      },
+      "tokens": [
+        "--border",
+        "--border-default",
+        "--card",
+        "--card-foreground",
+        "--corner-lg",
+        "--corner-md",
+        "--duration-hover",
+        "--duration-reduced",
+        "--ease-ui",
+        "--faint",
+        "--focus-offset",
+        "--focus-width",
+        "--foreground",
+        "--layout-dialog",
+        "--layout-field-short",
+        "--layout-item-action",
+        "--layout-section-rail",
+        "--muted",
+        "--muted-foreground",
+        "--primary",
+        "--primary-foreground",
+        "--radius-circle",
+        "--raised",
+        "--ring",
+        "--space-0",
+        "--space-1",
+        "--space-1-5",
+        "--space-10",
+        "--space-12",
+        "--space-16",
+        "--space-2",
+        "--space-3",
+        "--space-4",
+        "--space-5",
+        "--space-8",
+        "--target-coarse",
+        "--text-body",
+        "--text-small",
+        "--text-small-medium",
+        "--text-title"
       ]
     },
     {

@@ -188,4 +188,40 @@ test.describe("the Library against the real API", () => {
     ).toHaveCount(2);
     await shot(page, "library-real-two-copies");
   });
+
+  test("New workflow starts blank, the real server accepts it, and the editor opens on the new draft", async ({ page, baseURL }) => {
+    const before = await workflowsAs("admin");
+    await open(page, baseURL, "/library");
+    await page.getByRole("button", { name: "New workflow" }).first().click();
+    const dialog = page.getByRole("dialog", { name: "New workflow" });
+    await expect(dialog.getByRole("radio").first()).toBeChecked();
+    await expect(dialog.getByRole("radio")).toHaveCount(9);
+    await dialog.getByRole("textbox", { name: "Name" }).fill("Release notes");
+    await shot(page, "new-workflow-real-dialog", [], { windowOnly: true });
+    await dialog.getByRole("button", { name: "Create blank workflow" }).click();
+    await expect(page).toHaveURL(/\/library\/workflows\/[0-9a-f-]{36}$/);
+    await expect(
+      page.getByRole("heading", { name: "Release notes", level: 1 }),
+    ).toBeVisible();
+    const after = await workflowsAs("admin");
+    expect(after).toHaveLength(before.length + 1);
+    expect(after.map((item) => item.name)).toContain("Release notes");
+    await shot(page, "new-workflow-real-created");
+  });
+
+  test("New workflow from a template card creates that template as a draft on the real server", async ({ page, baseURL }) => {
+    const before = await workflowsAs("admin");
+    await open(page, baseURL, "/library");
+    await page.getByRole("button", { name: "New workflow" }).first().click();
+    const dialog = page.getByRole("dialog", { name: "New workflow" });
+    await dialog.getByRole("radio", { name: "Fixed coding" }).click();
+    await dialog.getByRole("textbox", { name: "Name" }).fill("Our coding flow");
+    await dialog.getByRole("button", { name: "Create from template" }).click();
+    await expect(page).toHaveURL(/\/library\/workflows\/[0-9a-f-]{36}$/);
+    await expect(
+      page.getByRole("heading", { name: "Our coding flow", level: 1 }),
+    ).toBeVisible();
+    const after = await workflowsAs("admin");
+    expect(after).toHaveLength(before.length + 1);
+  });
 });

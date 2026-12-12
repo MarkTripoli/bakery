@@ -1,3 +1,4 @@
+import type { IconGlyphName } from "@bakery/ui";
 import type {
   AgentDefinitionResponse,
   WorkflowDefinitionResponse,
@@ -53,9 +54,7 @@ export function presetDeclaresGates(definition: unknown): boolean {
     Object.hasOwn(inputs, "gates");
 }
 
-export function presetTileGlyph(
-  id: string,
-): "code" | "shield" | "lanes" | "plan" {
+export function presetTileGlyph(id: string): IconGlyphName {
   switch (id) {
     case "fixed-coding":
       return "code";
@@ -63,6 +62,16 @@ export function presetTileGlyph(
       return "shield";
     case "deliver-oneshot":
       return "plan";
+    case "deliver-lean":
+      return "scroll";
+    case "deliver-full":
+      return "lanes";
+    case "deliver-prd":
+      return "document";
+    case "content-factory":
+      return "compose";
+    case "video-factory":
+      return "film";
     default:
       return "lanes";
   }

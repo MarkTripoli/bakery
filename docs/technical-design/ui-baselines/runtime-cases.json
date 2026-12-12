@@ -2002,6 +2002,13 @@
       "context": "system-dark"
     },
     {
+      "id": "ui.optionCards.contract.desktop-light-fine",
+      "catalogId": "ui.optionCards",
+      "requiredCaseId": "contract",
+      "storyId": "bakery-molecules-optioncards--contract",
+      "context": "desktop-light-fine"
+    },
+    {
       "id": "ui.presetTiles.contract.desktop-light-fine",
       "catalogId": "ui.presetTiles",
       "requiredCaseId": "contract",
