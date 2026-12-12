@@ -33,6 +33,7 @@ const structuralLines = [
   /^max-block-size: 28rem$/,
   /^max-block-size: calc\(100dvb - var\(--space-8\)\)$/,
   /^max-block-size: calc\(100dvb - var\(--space-5\)\)$/,
+  /^max-block-size: calc\(\s*100dvb\s+-\s+var\(--crumb-h\)\s+-\s+var\(--gutter\)\s+-\s+var\(--space-5\)\s+-\s+var\(--border-default\)\s*\)$/,
   /^block-size: 100dvb$/,
   // Conversation column: the viewport below the 64px shell header.
   /^block-size: calc\(100dvb - var\(--layout-header\)\)$/,

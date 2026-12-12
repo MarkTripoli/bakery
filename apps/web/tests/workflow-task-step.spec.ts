@@ -129,3 +129,41 @@ test.describe("workflow editor: Custom agent task", () => {
     await expect(page.getByText("written in code").first()).toBeVisible();
   });
 });
+
+test.describe("workflow editor: a tall step panel", () => {
+  test.skip(
+    ({ viewport }) => (viewport?.width ?? 0) < 1280,
+    "the beside panel is for windows 1280px and wider",
+  );
+
+  test("Advanced scrolls to its last control at 1280x720 and keeps the header clear of the top bar", async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await stepEditor(page, { steps: [task({})] });
+    await page.locator("[data-card='ask_agent']").click();
+    await page.getByText("Advanced", { exact: true }).click();
+    const panel = page.locator("[data-ui-component='sidePanel']");
+    const last = panel.locator("input, select, textarea, button").last();
+    const box = await panel.boundingBox();
+    await page.mouse.move(box!.x + box!.width / 2, box!.y + 120);
+    for (let step = 0; step < 14; step += 1) {
+      await page.mouse.wheel(0, 400);
+      await page.waitForTimeout(100);
+    }
+    await expect(last).toBeInViewport({ ratio: 1 });
+    await page.evaluate(() =>
+      globalThis.scrollTo(0, document.documentElement.scrollHeight)
+    );
+    const heading = panel.locator("[data-panel-title]");
+    await expect(heading).toBeInViewport({ ratio: 1 });
+    expect(
+      await heading.evaluate((element) => {
+        const box = element.getBoundingClientRect();
+        const hit = document.elementFromPoint(
+          box.left + box.width / 2,
+          box.top + box.height / 2,
+        );
+        return hit !== null && element.contains(hit);
+      }),
+    ).toBe(true);
+  });
+});

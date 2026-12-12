@@ -493,9 +493,20 @@
 }
 [data-ui-region="editor-work-surface"] > .ui-side-panel {
   align-self: flex-start;
-  inset-block-start: var(--space-2-5);
-  max-block-size: calc(100dvb - var(--space-5));
+  inset-block-start: calc(var(--crumb-h) + var(--space-2-5));
+  max-block-size: calc(
+    100dvb - var(--crumb-h) - var(--gutter) - var(--space-5) -
+      var(--border-default)
+  );
   position: sticky;
+}
+@media (pointer: coarse) {
+  [data-ui-region="editor-panel-body"] .ui-button--text {
+    align-items: center;
+    display: inline-flex;
+    margin-block: calc((1lh - var(--target-coarse)) / 2);
+    min-block-size: var(--target-coarse);
+  }
 }
 [data-ui-region="workflow-step-bar"] {
   background: var(--background);
