@@ -54,7 +54,6 @@ export function WorkflowPlan(
     runId,
     document,
     labelled,
-    phone,
     online,
     planSignoff,
     workflowName,
@@ -64,7 +63,6 @@ export function WorkflowPlan(
     runId: string;
     document: Readonly<{ artifactId: string; versionId: string }>;
     labelled: boolean;
-    phone: boolean;
     online: boolean;
     planSignoff: "needed" | "approved" | undefined;
     workflowName: string | undefined;
@@ -197,7 +195,7 @@ export function WorkflowPlan(
       )}
       {!allShown && phases.length > SHOWN_PHASES && (
         <UI.Inline gap="compact">
-          <UI.Button variant="quiet" onClick={() => setAllShown(true)}>
+          <UI.Button variant="text" onClick={() => setAllShown(true)}>
             {t("tasks.conversation.workflowPlan.showAll", {
               count: String(phases.length),
             })}
@@ -209,9 +207,7 @@ export function WorkflowPlan(
           <UI.Text>
             {t("tasks.conversation.workflowPlan.needsDecision")}
           </UI.Text>
-          {mine && (phone
-            ? <UI.Stack gap="compact">{buttons}</UI.Stack>
-            : <UI.Inline gap="compact">{buttons}</UI.Inline>)}
+          {mine && <UI.Inline gap="compact">{buttons}</UI.Inline>}
         </UI.Stack>
       )}
       {!waiting && decision !== null && (

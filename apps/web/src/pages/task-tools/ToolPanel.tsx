@@ -108,7 +108,7 @@ export function ToolButtons(
       {TASK_TOOLS.map((id) => {
         const label = t(`tasks.tools.${id}.label`);
         const toggle = () => onTool(tool === id ? null : id);
-        return viewport === "tablet"
+        return viewport !== "desktop"
           ? (
             <UI.IconButton
               key={id}
@@ -123,7 +123,7 @@ export function ToolButtons(
           : (
             <UI.Button
               key={id}
-              variant={viewport === "phone" ? "outline" : "quiet"}
+              variant="quiet"
               title={t(`tasks.tools.${id}.hint`)}
               aria-pressed={tool === id}
               onClick={toggle}

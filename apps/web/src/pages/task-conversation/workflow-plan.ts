@@ -94,6 +94,28 @@ export function workflowPlanPhases(text: string): WorkflowPlanPhase[] {
   });
 }
 
+export type PlanFooterPlace = "plan-card" | "chat-plan" | "none";
+
+export function planFooterPlace(
+  workflowPlan: boolean,
+  chatRevision: boolean,
+): PlanFooterPlace {
+  if (!workflowPlan) return "plan-card";
+  return chatRevision ? "chat-plan" : "none";
+}
+
+export type PlanSignoff = "needed" | "approved";
+
+export function decidedPlanSignoff(
+  planSignoff: PlanSignoff | undefined,
+  approvalOpen: boolean,
+  latest: WorkflowPlanDecision | null,
+): PlanSignoff | undefined {
+  return planSignoff === "needed" && !approvalOpen && latest === "approve"
+    ? "approved"
+    : planSignoff;
+}
+
 export function workflowPlanStatus(
   waiting: boolean,
   decision: WorkflowPlanDecision | null,

@@ -2567,7 +2567,7 @@ test("planning-only toggles through tasks.update with the task version", async (
     .toBeChecked();
 });
 
-test("unsupported steering is explicit in the run controls while a run is active", async ({ page }) => {
+test("unsupported steering is explicit in the run controls while a run is active", async ({ page, isMobile }) => {
   const activeTask = {
     ...baseTask,
     status: "active",
@@ -2622,12 +2622,13 @@ test("unsupported steering is explicit in the run controls while a run is active
     (route) => route.fulfill({ json: page_([]) }),
   );
   await page.goto(`/tasks/${taskId}`);
-  await expect(page.getByText("A run is in progress.")).toBeVisible();
   await expect(
     page.getByText(
-      "Your message is saved and the agent reads it at its next step.",
+      isMobile
+        ? "Run in progress. The agent reads this at its next step."
+        : "A run is in progress. Your message is saved and the agent reads it at its next step.",
     ),
-  ).toHaveCount(1);
+  ).toBeVisible();
   await expect(page.locator('[data-ui-region="steering-unsupported"]'))
     .toHaveCount(0);
   // The menu leaves out what the machine cannot do; the notice says why, once.
@@ -3902,7 +3903,7 @@ for (
     ["completed", null],
   ] as const
 ) {
-  test(`the message notice follows the run: ${status}`, async ({ page }) => {
+  test(`the message notice follows the run: ${status}`, async ({ page, isMobile }) => {
     await openRun(page, status);
     const composer = page.locator('[data-ui-region="composer"]');
     await expect(composer.getByRole("textbox")).toBeVisible();
@@ -3911,7 +3912,10 @@ for (
       await expect(composer.getByText(/^This run is blocked\./)).toHaveCount(0);
       await expect(composer.getByText(/^This run is paused\./)).toHaveCount(0);
     } else {
-      await expect(composer.getByText(notice, { exact: true })).toBeVisible();
+      const shown = isMobile && status === "running"
+        ? "Run in progress. The agent reads this at its next step."
+        : notice;
+      await expect(composer.getByText(shown, { exact: true })).toBeVisible();
       // A paused run does not say a run is in progress: nothing runs until it resumes.
       if (status === "paused") {
         await expect(composer.getByText("A run is in progress.")).toHaveCount(

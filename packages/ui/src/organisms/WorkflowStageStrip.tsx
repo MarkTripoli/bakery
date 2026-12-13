@@ -62,7 +62,12 @@ export function WorkflowStageStrip(
                 <a
                   className="ui-stage-strip__detail"
                   href={stage.href}
-                  onClick={stage.onSelect}
+                  onClick={stage.onSelect === undefined
+                    ? undefined
+                    : (event) => {
+                      event.preventDefault();
+                      stage.onSelect?.();
+                    }}
                 >
                   {stage.detail}
                 </a>

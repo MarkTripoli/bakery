@@ -1,6 +1,8 @@
 import { test } from "node:test";
 import { assertEquals } from "../helpers/assert.ts";
 import {
+  decidedPlanSignoff,
+  planFooterPlace,
   planStepReached,
   workflowPlanDocument,
   workflowPlanPhases,
@@ -91,4 +93,20 @@ test("the status follows the wait and the decision", () => {
   );
   assertEquals(workflowPlanStatus(false, "reject"), "rejected");
   assertEquals(workflowPlanStatus(false, null), null);
+});
+
+test("the chat plan's decision footer has one place, and none without a chat revision", () => {
+  assertEquals(planFooterPlace(false, false), "plan-card");
+  assertEquals(planFooterPlace(false, true), "plan-card");
+  assertEquals(planFooterPlace(true, true), "chat-plan");
+  assertEquals(planFooterPlace(true, false), "none");
+});
+
+test("an approve decision reads as approved before the run moves on", () => {
+  assertEquals(decidedPlanSignoff("needed", false, "approve"), "approved");
+  assertEquals(decidedPlanSignoff("needed", true, "approve"), "needed");
+  assertEquals(decidedPlanSignoff("needed", false, "reject"), "needed");
+  assertEquals(decidedPlanSignoff("needed", false, null), "needed");
+  assertEquals(decidedPlanSignoff("approved", false, null), "approved");
+  assertEquals(decidedPlanSignoff(undefined, false, "approve"), undefined);
 });

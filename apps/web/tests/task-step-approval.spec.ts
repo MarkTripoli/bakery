@@ -1949,7 +1949,7 @@ function planRows(waitingStatus: string) {
 async function workflowPlan(
   page: Page,
   extract: (route: Route) => Promise<void> = fulfilPlan,
-  options: { signoff?: "none"; chatPlan?: boolean } = {},
+  options: { signoff?: "none" | "stuck"; chatPlan?: boolean } = {},
 ) {
   return await open(page, {
     teamRows: planRows,
@@ -1964,7 +1964,8 @@ async function workflowPlan(
       await p.route(
         `**/v1/runs/${runId}`,
         (r) => {
-          const needed = state.approvals[0]?.status === "open";
+          const needed = options.signoff === "stuck" ||
+            state.approvals[0]?.status === "open";
           return r.fulfill({
             json: {
               ...run,
@@ -2076,8 +2077,10 @@ test("the stage chip leads to the plan decision", async ({ page, isMobile }) => 
     '[data-ui-region="stage-strip"] a[href="#workflow-plan"]',
   );
   await expect(chip).toBeVisible();
+  const before = page.url();
   await chip.click();
   await expect(page.locator("#workflow-plan")).toBeInViewport();
+  expect(page.url()).toBe(before);
 });
 
 test("a plan that fails to load still offers the review", async ({ page }) => {
@@ -2103,7 +2106,7 @@ test("the stage chip opens a closed Plan and lands on the decision", async ({ pa
   await expect(page.locator("#workflow-plan")).toBeInViewport();
 });
 
-test("the decision buttons stack full width on a phone and sit content-width on a desktop", async ({ page, isMobile }) => {
+test("the decision buttons sit on one row at every width", async ({ page, isMobile }) => {
   await workflowPlan(page);
   const decision = page.locator('[data-ui-region="workflow-plan-decision"]');
   const names = ["Approve", "Request changes", "Reject"];
@@ -2113,18 +2116,42 @@ test("the decision buttons stack full width on a phone and sit content-width on 
         .boundingBox())!
     ),
   );
+  expect(boxes[0].x).toBeLessThan(boxes[1].x);
+  expect(boxes[1].x).toBeLessThan(boxes[2].x);
+  expect(Math.round(boxes[1].y)).toBe(Math.round(boxes[0].y));
+  expect(Math.round(boxes[2].y)).toBe(Math.round(boxes[0].y));
+  expect(boxes[0].width).toBeLessThan(300);
   if (isMobile) {
-    expect(boxes[0].y).toBeLessThan(boxes[1].y);
-    expect(boxes[1].y).toBeLessThan(boxes[2].y);
-    for (const box of boxes) {
-      expect(box.height).toBeGreaterThanOrEqual(44);
-      expect(Math.round(box.width)).toBe(Math.round(boxes[0].width));
-    }
-  } else {
-    expect(boxes[0].x).toBeLessThan(boxes[1].x);
-    expect(boxes[1].x).toBeLessThan(boxes[2].x);
-    expect(boxes[0].width).toBeLessThan(300);
+    for (const box of boxes) expect(box.height).toBeGreaterThanOrEqual(44);
   }
+});
+
+test("the run card names the plan decision once and leaves the buttons to Plan", async ({ page }) => {
+  await workflowPlan(page);
+  await expect(planSection(page)).toContainText(
+    "The plan needs your approval before Bakery builds.",
+  );
+  await expect(page.locator('[data-ui-region="run-plan-decision"]'))
+    .toHaveText("Waiting for your plan decision");
+  await expect(page.getByRole("button", { name: "Review the signoff" }))
+    .toHaveCount(0);
+  await expect(
+    page.getByText(
+      "No messages yet. Ask about the plan or say what to change.",
+    ),
+  ).toHaveCount(1);
+});
+
+test("the stage strip reads approved as soon as the plan decision lands", async ({ page, isMobile }) => {
+  test.skip(isMobile, "the phone stage strip shows stage names only");
+  const state = await workflowPlan(page, fulfilPlan, { signoff: "stuck" });
+  const strip = page.locator('[data-ui-region="stage-strip"]');
+  await expect(strip).toContainText("Needs approval");
+  await planSection(page).getByRole("button", { name: "Approve", exact: true })
+    .click();
+  await expect.poll(() => state.decisions.length).toBe(1);
+  await expect(planSection(page)).toContainText("Approved. The run goes on.");
+  await expect(strip).not.toContainText("Needs approval");
 });
 
 test("a plan with no sign-off ahead shows no status badge", async ({ page }) => {
