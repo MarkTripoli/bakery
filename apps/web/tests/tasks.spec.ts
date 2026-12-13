@@ -672,6 +672,12 @@ test("Cancel and start again asks for a workflow when the run has no preset to r
   expect(world.controlPosts).toEqual([{ action: "cancel" }]);
   expect(world.runPosts).toEqual([]);
   await still(page, "run-restart-prefilled");
+  await page.getByRole("combobox", { name: /^Workflow/ }).selectOption({
+    label: "Fixed coding",
+  });
+  await expect(page.locator('[data-restart="prefilled"]')).toHaveText(
+    "Bakery couldn't tell which workflow the last run used. Choose a workflow below, then start the run.",
+  );
 });
 
 test("Cancel and start again says so when the cancel outcome is unknown", async ({ page }) => {

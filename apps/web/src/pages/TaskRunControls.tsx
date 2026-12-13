@@ -284,6 +284,8 @@ export function TaskRunControls(
               // up with its end edge; with Resume run beside it on a phone, the pair wraps
               // to the line start.
               align={phone && showResume ? "start" : "end"}
+              floating
+              floatingAlign={phone && showResume ? "start" : "end"}
               label={t("tasks.controls.menu.label")}
               onOpenChange={setMenuOpen}
               open={menuOpen}

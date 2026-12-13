@@ -150,6 +150,7 @@ export function TaskStartRun(
   const [budget, setBudget] = useState(restart?.budgetLimitUsd ?? "");
   const [budgetTyped, setBudgetTyped] = useState(restart !== undefined);
   const [restartPrefilled, setRestartPrefilled] = useState(false);
+  const [restartHadPreset, setRestartHadPreset] = useState(false);
   const restartTried = useRef(false);
   const preset = offered?.find((item) => item.id === presetId);
   const [chooseAsked, setChooseAsked] = useState(false);
@@ -316,6 +317,7 @@ export function TaskStartRun(
   useEffect(() => {
     if (!restartReady || restartTried.current) return;
     restartTried.current = true;
+    setRestartHadPreset(preset !== undefined);
     const sameSettings = preset !== undefined && !blocked && key !== null &&
       phase === "idle" && (!gated || approvalId !== undefined);
     if (sameSettings) start();
@@ -388,7 +390,7 @@ export function TaskStartRun(
             role="status"
             tone="information"
           >
-            {preset === undefined
+            {!restartHadPreset
               ? t("tasks.startRun.restartChooseWorkflow")
               : t("tasks.startRun.restartPrefilled")}
           </UI.InlineNotice>
