@@ -297,7 +297,12 @@ function runsCodexCli(text: string): boolean {
 
 /** Reading HOME, or the whole process environment, which hands a child the operator's. */
 const READS_ENVIRONMENT =
-  /Deno\.env\.toObject\s*\(|\bprocess\.env\b|\bhomedir\s*\(|\buserInfo\s*\(|Deno\.env\.get\(\s*["'`]HOME["'`]/;
+  /Deno\.env\.toObject\s*\(|\bprocess\.env\b(?!\s*(?:\?\.|\.)\s*(?!HOME\b)[A-Za-z_$]|\s*(?:\?\.)?\[\s*(?:["'`](?!HOME["'`])|`?[A-Za-z_$]))|\bhomedir\s*\(|\buserInfo\s*\(|Deno\.env\.get\(\s*["'`]HOME["'`]/;
+
+const PASSES_ENVIRONMENT_TO_CHILDREN: Record<string, string> = {
+  "tests/helpers/command-output.ts":
+    "spreads process.env only into the environment of the child it spawns, as Deno.Command did by default; the test that imports it never sees a variable",
+};
 
 /**
  * Every way a test can reach the operator's own Codex login that a source scan
@@ -359,6 +364,7 @@ export function importsReadingEnvironment(
     // Production code reads the environment as a matter of course (every worker
     // test imports it); the split worth catching is a TEST helper that does.
     if (!target.startsWith("tests/") || seen.has(target)) continue;
+    if (Object.hasOwn(PASSES_ENVIRONMENT_TO_CHILDREN, target)) continue;
     seen.add(target);
     const raw = readFile(target);
     if (raw === undefined) continue;
@@ -658,6 +664,15 @@ nodeTest(
         'import { home } from "./env.ts";\nexport { home };',
       "tests/helpers/clean.ts": "export const dir = '/tmp/x';",
       "tests/helpers/broken.ts": 'export const s = "never closed',
+      "tests/helpers/whole.ts": "export const e = { ...process.env };",
+      "tests/helpers/node-home.ts": "export const h = process.env.HOME;",
+      "tests/helpers/indexed-home.ts": 'export const h = process.env["HOME"];',
+      "tests/helpers/named.ts":
+        'export const p = process.env.PATH ?? process.env["BAKERY_X"];',
+      "tests/helpers/command-output.ts":
+        "export const run = () => ({ env: { ...process.env } });",
+      "tests/helpers/home-and-launcher.ts":
+        'import { run } from "./command-output.ts";\nexport const h = process.env.HOME;',
     };
     const read = (path: string) => files[path];
     const test = (imports: string) =>
@@ -674,6 +689,21 @@ nodeTest(
       "dynamic import",
     );
     assert(test('import x from "../helpers/broken.ts";'), "unscannable counts");
+    assert(test('import { e } from "../helpers/whole.ts";'), "whole env");
+    assert(test('import { h } from "../helpers/node-home.ts";'), "env.HOME");
+    assert(test('import { h } from "../helpers/indexed-home.ts";'), "[HOME]");
+    assert(
+      !test('import { p } from "../helpers/named.ts";'),
+      "a named variable other than HOME",
+    );
+    assert(
+      !test('import { commandOutput } from "../helpers/command-output.ts";'),
+      "the child-process launcher",
+    );
+    assert(
+      test('import { h } from "../helpers/home-and-launcher.ts";'),
+      "a real HOME read beside the launcher",
+    );
     assert(!test('import { dir } from "../helpers/clean.ts";'), "clean helper");
     assert(
       !test('import { a } from "@std/assert";'),

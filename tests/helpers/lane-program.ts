@@ -15,6 +15,7 @@
  * the way it always did.
  */
 import { statSync } from "node:fs";
+import process from "node:process";
 import { basename, isAbsolute } from "node:path";
 
 /** Where a program is found along a PATH string, in order, as absolute paths. */
@@ -65,7 +66,7 @@ const resolved = new Map<string, string>();
  */
 export function startupProgram(
   program: string,
-  read: (name: string) => string | undefined = (name) => Deno.env.get(name),
+  read: (name: string) => string | undefined = (name) => process.env[name],
 ): string {
   const path = read("BAKERY_TEST_STARTUP_PATH") ?? read("PATH");
   const key = `${path ?? ""}\u0000${program}`;
