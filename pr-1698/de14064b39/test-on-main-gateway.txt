@@ -1,0 +1,58 @@
+commit: 0291793c4542bebd87378adced600d57ae99466a; tool-gateway.ts blob: 704875e183e04666982da1f0df9daf7d77bb2441; test blob: d44f73b9871cc509187de2c6a878a952fdf7836c
+$ node scripts/run-tests.ts integration tests/integration/worker-tool-gateway_test.ts
+(node:2473750) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///home/marktripoli/Development/bakery-wt/_main-1698/scripts/run-tests.ts is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to /home/marktripoli/Development/bakery-wt/_main-1698/package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+done tests/integration/worker-tool-gateway_test.ts exit 1 tests 5
+✖ tests/integration/worker-tool-gateway_test.ts
+✔ the gateway lists the session's effective tools and sends a call to the backend with a fresh key (53.260437ms)
+✖ the gateway answers initialize with the 2025 version the client asked for, so Claude Code's fallback connects (22.925174ms)
+✔ a tool the gateway did not list is refused without reaching the backend (16.59364ms)
+✔ the gateway answers nobody without the session's bearer (8.375033ms)
+✔ a call the server refuses reaches the agent as a failed call, not the server's detail (4.114998ms)
+ℹ tests 5
+ℹ suites 0
+ℹ pass 4
+ℹ fail 1
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 2185.796696
+
+✖ failing tests:
+
+test at tests/integration/worker-tool-gateway_test.ts:116:1
+✖ the gateway answers initialize with the 2025 version the client asked for, so Claude Code's fallback connects (22.925174ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+  + actual - expected
+  
+    {
+  +   '1999-01-01': '2026-07-28',
+  +   '2025-03-26': '2026-07-28',
+  +   '2025-06-18': '2026-07-28',
+  +   '2025-11-25': '2026-07-28',
+  +   '2026-07-28': '2026-07-28'
+  -   '1999-01-01': '2025-11-25',
+  -   '2025-03-26': '2025-03-26',
+  -   '2025-06-18': '2025-06-18',
+  -   '2025-11-25': '2025-11-25',
+  -   '2026-07-28': '2025-11-25'
+    }
+  
+      at assertEquals (/home/marktripoli/Development/bakery-wt/_main-1698/tests/helpers/assert.ts:197:14)
+      at TestContext.<anonymous> (/home/marktripoli/Development/bakery-wt/_main-1698/tests/integration/worker-tool-gateway_test.ts:142:5)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Test.run (node:internal/test_runner/test:1439:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:1004:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: { '2025-11-25': '2026-07-28', '2025-06-18': '2026-07-28', '2025-03-26': '2026-07-28', '2026-07-28': '2026-07-28', '1999-01-01': '2026-07-28' },
+    expected: { '2025-11-25': '2025-11-25', '2025-06-18': '2025-06-18', '2025-03-26': '2025-03-26', '2026-07-28': '2025-11-25', '1999-01-01': '2025-11-25' },
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+files 1 | tests 5 | pass 4 | fail 1 | skipped 0
+failed file: tests/integration/worker-tool-gateway_test.ts
+exit: 1

@@ -1,10 +1,18 @@
-Script started on 2026-12-13 06:03:23-05:00 [COMMAND="'/tmp/claude-1000/s/949101931985/scratchpad/gw1698'/repro.sh '/home/marktripoli/Development/bakery-wt/rig-mcp-protocol'" <not executed on terminal>]
-commit: 062f4e2c54; apps/worker/src/tool-gateway.ts blob: 704875e183e04666982da1f0df9daf7d77bb2441
+Script started on 2026-12-13 06:27:42-05:00 [COMMAND="/tmp/claude-1000/s/949101931985/scratchpad/ev1698/repro.sh /home/marktripoli/Development/bakery-wt/_main-1698" <not executed on terminal>]
+commit: 0291793c4542bebd87378adced600d57ae99466a; apps/worker/src/tool-gateway.ts blob: 704875e183e04666982da1f0df9daf7d77bb2441; tree: 0 tracked changes
 2.1.341 (Claude Code)
-+ /home/marktripoli/.local/share/mise/installs/claude/2.1.341/claude -p --output-format stream-json --verbose --debug mcp --mcp-config /tmp/claude-1000/s/949101931985/scratchpad/gw1698/mcp.json --strict-mcp-config --allowedTools mcp__bakery --tools Read -- 'Call the bakery whoami tool and print its raw result. If the bakery server is unavailable, say exactly why.'
++ /home/marktripoli/.local/share/mise/installs/claude/2.1.341/claude -p --output-format stream-json --verbose --debug-file /tmp/tmp.lGIzyaY15E/debug.log --mcp-config /tmp/tmp.lGIzyaY15E/mcp.json --strict-mcp-config --allowedTools mcp__bakery --tools Read -- 'Call the bakery whoami tool and print its raw result. If the bakery server is unavailable, say exactly why.'
 + grep -o -E '"mcp_servers":\[[^]]*\]|"result":"[^"]*"'
 "mcp_servers":[{"name":"bakery","status":"failed","source":"dynamic"}]
-"result":"I couldn't call the bakery `whoami` tool because the bakery MCP server failed to connect, so its tools aren't available in this session. The error was:\n\n> Server's protocol version is not supported: 2026-07-28\n\nThe server reports protocol version `2026-07-28`, and this client doesn't support it. To fix it, you could update the client or downgrade the bakery server to a protocol version the client supports. After that, restart the session and I can retry the call."
+"result":"I can't call the bakery `whoami` tool because the bakery MCP server failed to connect this session. The error was:\n\n> Server's protocol version is not supported: 2026-07-28\n\nThe server speaks protocol version `2026-07-28`, and this client doesn't support that version. So the handshake failed and none of the bakery tools were loaded. I have no raw `whoami` result to print, and I won't make one up.\n\nTo fix it, you could:\n- Update Claude Code or the Agent SDK to a build that supports that protocol version, then restart the session.\n- Or run a bakery server build that speaks an older protocol version this client supports.\n\nA SessionStart hook also reported that a newer `@nanonets/graft` (0.30.1, you have 0.18.0) is available. I don't know if that's related to the bakery failure, so I haven't acted on it."
 --- claude debug lines about the bakery server:
+2026-12-13T11:27:44.230Z [DEBUG] MCP server "bakery": Node version: v26.12.1, Platform: linux
+2026-12-13T11:27:44.233Z [DEBUG] MCP server "bakery": Starting connection with timeout of 30000ms
+2026-12-13T11:27:44.233Z [DEBUG] MCP server "bakery": Testing basic HTTP connectivity to http://127.0.0.1:46227/mcp
+2026-12-13T11:27:44.233Z [DEBUG] MCP server "bakery": Parsed URL: host=127.0.0.1, port=46227, protocol=http:
+2026-12-13T11:27:44.247Z [DEBUG] MCP server "bakery": HTTP Connection failed after 18ms: Server's protocol version is not supported: 2026-07-28 (code: none, errno: none)
+2026-12-13T11:27:44.247Z [ERROR] MCP server "bakery" Error: Server's protocol version is not supported: 2026-07-28
+2026-12-13T11:27:44.248Z [DEBUG] MCP server "bakery": Connection failed after 19ms, 19ms of it awake: Server's protocol version is not supported: 2026-07-28
+2026-12-13T11:27:44.248Z [ERROR] MCP server "bakery" Connection failed: Server's protocol version is not supported: 2026-07-28
 
-Script done on 2026-12-13 06:03:28-05:00 [COMMAND_EXIT_CODE="0"]
+Script done on 2026-12-13 06:27:48-05:00 [COMMAND_EXIT_CODE="0"]
