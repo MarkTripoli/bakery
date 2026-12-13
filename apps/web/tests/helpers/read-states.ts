@@ -31,7 +31,7 @@ export async function stillReadStates(
     },
   );
   await page.goto(read.path);
-  await expect(page.locator(".ui-skeleton").first()).toBeVisible();
+  await expect(page.locator("main .ui-skeleton").first()).toBeVisible();
   await still(page, `${name}-loading`);
   answer = 503;
   await page.goto(read.path);

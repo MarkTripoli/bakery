@@ -7,6 +7,10 @@ import {
 } from "./helpers/library-fixture.ts";
 import { registerPageHealth } from "./helpers/page-health.ts";
 import { still, windowStill } from "./helpers/stills.ts";
+import {
+  closeStepSheet,
+  openStepSheet,
+} from "./helpers/workflow-step-sheet.ts";
 
 registerPageHealth(test);
 
@@ -630,8 +634,10 @@ test.describe("workflow editor: what publishing changes", () => {
     });
     await expect(retry).toBeVisible();
     await page.locator("[data-card='ask']").getByRole("button").first().click();
+    await openStepSheet(page);
     const prompt = page.getByRole("textbox", { name: /What you are asking/ });
     await prompt.fill("A question typed since.");
+    await closeStepSheet(page);
     await retry.click();
     await expect(retry).toHaveCount(0);
     await expect.poll(() => JSON.stringify(rewrites.at(-1)))
@@ -640,6 +646,7 @@ test.describe("workflow editor: what publishing changes", () => {
     expect(
       rewrites.filter((body) => JSON.stringify(body).includes("everyone")),
     ).toHaveLength(1);
+    await openStepSheet(page);
     await expect(prompt).toHaveValue("A question typed since.");
   });
 

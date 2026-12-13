@@ -2,6 +2,7 @@ import { expect, type Page, test } from "@playwright/test";
 import { definition, libraryFixture, uuid } from "./helpers/library-fixture.ts";
 import { registerPageHealth } from "./helpers/page-health.ts";
 import { still } from "./helpers/stills.ts";
+import { openStepSheet, selectStep } from "./helpers/workflow-step-sheet.ts";
 
 registerPageHealth(test);
 
@@ -94,6 +95,7 @@ test.describe("workflow editor: steps inside a group", () => {
       .getByRole("button").click();
     await page.getByTestId("step-picker")
       .locator("[data-pick-step='human.approval']").click();
+    await openStepSheet(page);
     await expect.poll(() => inside(saved())).toEqual([
       "brief",
       "implement",
@@ -148,6 +150,7 @@ test.describe("workflow editor: steps inside a group", () => {
       .click();
     await page.getByTestId("step-picker")
       .locator("[data-pick-step='human.approval']").click();
+    await openStepSheet(page);
     await expect.poll(() => saved()?.[2]?.steps?.map((step) => step.id))
       .toEqual(["human_approval", "implement"]);
   });
@@ -172,7 +175,7 @@ test.describe("workflow editor: steps inside a group", () => {
 
   test("a step inside the loop block is read, not rewritten", async ({ page }) => {
     await editor(page);
-    await page.locator("[data-card='repair_review']").click();
+    await selectStep(page, "repair_review");
     await expect(
       page.getByText(
         "This part of the workflow is written in code. You cannot change it here.",

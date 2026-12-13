@@ -13,6 +13,7 @@ import {
   mockUserPreferences,
 } from "./helpers/mock-session.ts";
 import { registerPageHealth } from "./helpers/page-health.ts";
+import { revealShellNavigation } from "./helpers/shell-navigation.ts";
 import { firstRender } from "./helpers/first-render.ts";
 import { createHash } from "node:crypto";
 import { shot } from "./helpers/real-api.ts";
@@ -8771,6 +8772,7 @@ test.describe("a video task's approval", () => {
       page.getByText("Check again in a few minutes.", { exact: true }),
     )
       .toHaveCount(0);
+    await revealShellNavigation(page);
     await page.getByRole("link", { name: "Tasks", exact: true }).first()
       .click();
     await expect(pane).toHaveCount(0);
