@@ -113,6 +113,44 @@ test("the gateway lists the session's effective tools and sends a call to the ba
   }
 });
 
+test("the gateway answers initialize with the 2025 version the client asked for, so Claude Code's fallback connects", async () => {
+  const fake = backend();
+  const gateway = await startToolGateway(fake.value);
+  try {
+    const answered: Record<string, string> = {};
+    for (
+      const asked of [
+        "2025-11-25",
+        "2025-06-18",
+        "2025-03-26",
+        "2026-07-28",
+        "1999-01-01",
+      ]
+    ) {
+      const init = await rpc(gateway.url, gateway.token, {
+        id: asked,
+        method: "initialize",
+        params: {
+          protocolVersion: asked,
+          capabilities: {},
+          clientInfo: { name: "claude-code", version: "2.1.341" },
+        },
+      });
+      answered[asked] =
+        (init.json?.result as { protocolVersion: string }).protocolVersion;
+    }
+    assertEquals(answered, {
+      "2025-11-25": "2025-11-25",
+      "2025-06-18": "2025-06-18",
+      "2025-03-26": "2025-03-26",
+      "2026-07-28": "2025-11-25",
+      "1999-01-01": "2025-11-25",
+    });
+  } finally {
+    await gateway.close();
+  }
+});
+
 test("a tool the gateway did not list is refused without reaching the backend", async () => {
   const fake = backend();
   const gateway = await startToolGateway(fake.value);
