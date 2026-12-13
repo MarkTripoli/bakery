@@ -100,6 +100,12 @@ import { planningOnlyHintKey, StageStrip } from "./StageStrip.tsx";
 import { mediaUnreadable, useRunMedia } from "../task-media/use-run-media.ts";
 import { stoppedAtRecutLimit } from "../task-media/recut-limit.ts";
 import { TurnStatus } from "./TurnStatus.tsx";
+import {
+  type PlanReviewAsk,
+  useWorkflowPlan,
+  WORKFLOW_PLAN_ID,
+  WorkflowPlan,
+} from "./WorkflowPlan.tsx";
 import { ToolButtons, ToolPanel } from "../task-tools/ToolPanel.tsx";
 import { ToolContent } from "../task-tools/ToolContent.tsx";
 import { TaskPreviewTool } from "../task-tools/TaskPreviewTool.tsx";
@@ -130,6 +136,7 @@ export function TaskConversation(
   {
     banner,
     onReviewStep,
+    onReviewPlan,
     extras,
     taskContent,
     planOpen = false,
@@ -143,6 +150,7 @@ export function TaskConversation(
     /** A notice that belongs right under the stages, such as a landing's. */
     banner?: ReactNode;
     onReviewStep?: () => void;
+    onReviewPlan?: (ask: PlanReviewAsk) => void;
     planOpen?: boolean;
     /** Transcript-end content: run controls, output and artifacts. */
     extras?: ReactNode;
@@ -553,6 +561,11 @@ export function TaskConversation(
   const taskRun = run.data !== undefined && run.data.taskId === task.id
     ? run.data
     : undefined;
+  const workflowPlan = useWorkflowPlan(
+    content ? null : task.currentRunId,
+    poll,
+  );
+  const planDocument = content ? null : workflowPlan.document;
   const contentSteps = useQuery({
     ...runStepsListQueryOptions(api, scope, task.currentRunId ?? "", {
       cursor: undefined,
@@ -611,12 +624,13 @@ export function TaskConversation(
         task.status !== "canceled"
       : !runEnded);
   const planAutoOpen = planKey > 0 || runActive || planOpen ||
-    planNeedsAttention;
+    planNeedsAttention || taskRun?.planSignoff === "needed";
   const [planLatched, setPlanLatched] = useState(false);
   useEffect(() => {
     if (planAutoOpen) setPlanLatched(true);
   }, [planAutoOpen]);
-  const planHasContent = revision != null || shownQuestions.length > 0 ||
+  const planHasContent = revision != null || planDocument !== null ||
+    shownQuestions.length > 0 ||
     sectionsLoading || sectionForbidden || sectionError;
   const patch = useTaskPatch(
     task.id,
@@ -805,7 +819,23 @@ export function TaskConversation(
         offlineLineShown={offline && sectionsLoading}
         placedMessageIds={placedMessageIds}
       />
-      {plan?.body}
+      {planDocument !== null && revision != null
+        ? (
+          <UI.Disclosure
+            data-ui-region="chat-plan"
+            summary={`${t("tasks.conversation.workflowPlan.chatLabel")} · ${
+              t(`tasks.conversation.plan.status.${revision.status}`)
+            }`}
+          >
+            <UI.Stack gap="standard">
+              {plan?.body}
+              {plan?.footer && (
+                <UI.Inline variant="actions">{plan.footer}</UI.Inline>
+              )}
+            </UI.Stack>
+          </UI.Disclosure>
+        )
+        : plan?.body}
     </>
   );
   return (
@@ -943,6 +973,9 @@ export function TaskConversation(
                       ? undefined
                       : stageEnding(taskRun, task.stopped)}
                     stopped={recutStopped}
+                    approvalHref={planDocument === null
+                      ? undefined
+                      : `#${WORKFLOW_PLAN_ID}`}
                     hold={stageHold(
                       task,
                       questions.data?.items ?? [],
@@ -1110,7 +1143,7 @@ export function TaskConversation(
                 data-ui-region="plan-card"
                 open={planToggle ?? (planLatched || planAutoOpen)}
                 onOpenChange={setPlanToggle}
-                summary={revision
+                summary={revision && planDocument === null
                   ? t("tasks.conversation.plan.revision", {
                     revision: String(revision.revision),
                   })
@@ -1139,6 +1172,18 @@ export function TaskConversation(
                       </UI.Text>
                     </UI.Stack>
                   )}
+                  {planDocument !== null && task.currentRunId !== null && (
+                    <WorkflowPlan
+                      taskId={task.id}
+                      runId={task.currentRunId}
+                      document={planDocument}
+                      labelled={revision != null}
+                      phone={phone}
+                      online={online}
+                      planSignoff={taskRun?.planSignoff}
+                      onReview={(ask) => onReviewPlan?.(ask)}
+                    />
+                  )}
                   {planHasContent
                     ? paneContent
                     : (
@@ -1146,7 +1191,7 @@ export function TaskConversation(
                         {t("tasks.conversation.plan.none")}
                       </UI.Text>
                     )}
-                  {plan?.footer && (
+                  {planDocument === null && plan?.footer && (
                     <UI.Inline variant="actions">{plan.footer}</UI.Inline>
                   )}
                 </UI.Stack>

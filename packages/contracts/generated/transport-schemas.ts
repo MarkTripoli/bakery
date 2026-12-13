@@ -1075,11 +1075,13 @@ const transportSchemas = {
             "review",
             "log",
             "image",
+            "video",
             "patch",
             "attachment",
+            "bakery-decisions",
             "other"
           ],
-          "description": "Restricts the listing to one artifact type (research, plan, design, check, review, log, image, patch, attachment, or other); omit to return every type the caller can see."
+          "description": "Restricts the listing to one artifact type (research, plan, design, check, review, log, image, video, patch, attachment, bakery-decisions for a run's decisions ledger, or other); omit to return every type the caller can see."
         },
         {
           "name": "cursor",
@@ -20116,7 +20118,7 @@ const transportSchemas = {
       "fieldTypes": {
         "id": "uuid",
         "taskId": "uuid",
-        "artifactType": "enum(research|plan|design|check|review|log|image|video|patch|attachment|other)",
+        "artifactType": "enum(research|plan|design|check|review|log|image|video|patch|attachment|bakery-decisions|other)",
         "name": "string",
         "currentVersionId": "uuid|null",
         "createdAt": "timestamp",
@@ -24213,7 +24215,7 @@ const transportSchemas = {
         "id": "uuid",
         "taskTitle": "string|null",
         "taskId": "uuid",
-        "artifactType": "enum(research|plan|design|check|review|log|image|video|patch|attachment|other)",
+        "artifactType": "enum(research|plan|design|check|review|log|image|video|patch|attachment|bakery-decisions|other)",
         "name": "string",
         "currentVersionId": "uuid|null",
         "createdAt": "timestamp",

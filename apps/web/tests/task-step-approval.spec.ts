@@ -1917,3 +1917,134 @@ test("the approval pane warns that the file moved before Approve (#446)", async 
   await expect(pane(page)).toHaveCount(0);
   expect(state.decisions).toHaveLength(1);
 });
+
+const planArtifactId = uuid(80);
+const planVersionId = uuid(81);
+const PLAN_TEXT = [
+  "# Plan",
+  "",
+  ...Array.from({ length: 6 }, (_, index) => [
+    `## Phase ${index + 1}: Step ${index + 1} of the export`,
+    `Do part ${index + 1}.`,
+    "",
+  ]).flat(),
+].join("\n");
+
+function planRows(waitingStatus: string) {
+  return [
+    {
+      ...stepRow(doneStepId, "plan", "completed"),
+      output: {
+        artifacts: [{
+          artifactId: planArtifactId,
+          versionId: planVersionId,
+          sha256: "a".repeat(64),
+        }],
+      },
+    },
+    stepRow(waitingStepId, "approve", waitingStatus),
+  ];
+}
+
+async function workflowPlan(
+  page: Page,
+  extract: (route: Route) => Promise<void> = (r) =>
+    r.fulfill({
+      json: {
+        versionId: planVersionId,
+        sha256: "a".repeat(64),
+        mediaType: "text/markdown",
+        startByte: 0,
+        endByteExclusive: PLAN_TEXT.length,
+        text: PLAN_TEXT,
+        hasMore: false,
+      },
+    }),
+) {
+  return await open(page, {
+    teamRows: planRows,
+    prepare: async (p, state) => {
+      await p.route(
+        `**/v1/runs/${runId}`,
+        (r) =>
+          r.fulfill({
+            json: {
+              ...run,
+              status: state.runStatus,
+              planSignoff: state.approvals[0]?.status === "open"
+                ? "needed"
+                : "approved",
+            },
+          }),
+      );
+      await p.route(
+        `**/v1/artifact-versions/${planVersionId}/extract*`,
+        extract,
+      );
+    },
+  });
+}
+
+const planSection = (page: Page) =>
+  page.locator('[data-ui-region="workflow-plan"]');
+
+test("the plan step's plan shows in Plan with its phases and the decision", async ({ page }) => {
+  await workflowPlan(page);
+  const section = planSection(page);
+  await expect(section).toBeVisible();
+  await expect(section).toContainText("Awaiting your decision");
+  await expect(section).toContainText("From the plan step");
+  await expect(section.locator("li")).toHaveCount(5);
+  await expect(section).toContainText("Do part 1.");
+  await section.getByRole("button", { name: "Show all 6 phases" }).click();
+  await expect(section.locator("li")).toHaveCount(6);
+  await expect(section.getByRole("link", { name: "Open plan.md" }))
+    .toHaveAttribute(
+      "href",
+      `/tasks/${id}/artifacts/${planArtifactId}?version=${planVersionId}`,
+    );
+  await expect(section).toContainText(
+    "The plan needs your approval before Bakery builds.",
+  );
+  await expect(page.getByText("No plan yet")).toHaveCount(0);
+});
+
+test("Approve in the plan decides the open step approval", async ({ page }) => {
+  const state = await workflowPlan(page);
+  const section = planSection(page);
+  await section.getByRole("button", { name: "Approve", exact: true }).click();
+  await expect.poll(() => state.decisions.length).toBe(1);
+  expect(state.decisions[0].body.decision).toBe("approve");
+  await expect(section).toContainText("Approved. The run goes on.");
+  await expect(section.getByRole("button", { name: "Approve", exact: true }))
+    .toHaveCount(0);
+});
+
+test("Request changes in the plan opens the step approval dialog", async ({ page }) => {
+  await workflowPlan(page);
+  await planSection(page).getByRole("button", { name: "Request changes" })
+    .click();
+  await expect(page.getByRole("alertdialog")).toBeVisible();
+});
+
+test("the stage chip leads to the plan decision", async ({ page, isMobile }) => {
+  test.skip(isMobile, "the phone stage strip shows stage names only");
+  await workflowPlan(page);
+  const chip = page.locator(
+    '[data-ui-region="stage-strip"] a[href="#workflow-plan"]',
+  );
+  await expect(chip).toBeVisible();
+  await chip.click();
+  await expect(page.locator("#workflow-plan")).toBeInViewport();
+});
+
+test("a plan that fails to load still offers the review", async ({ page }) => {
+  await workflowPlan(
+    page,
+    (r) => r.fulfill({ status: 500, json: problem(500, "INTERNAL") }),
+  );
+  const section = planSection(page);
+  await expect(section).toContainText("Bakery could not load the plan.");
+  await section.getByRole("button", { name: "Review the plan" }).click();
+  await expect(pane(page).first()).toBeVisible();
+});

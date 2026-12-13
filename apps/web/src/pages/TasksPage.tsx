@@ -53,6 +53,7 @@ import { TaskStartRun } from "./TaskStartRun.tsx";
 import { TaskSessionView } from "./task-session-view.tsx";
 import { isContentTask } from "./task-conversation/model.ts";
 import { TaskConversation } from "./task-conversation/TaskConversation.tsx";
+import type { PlanReviewAsk } from "./task-conversation/WorkflowPlan.tsx";
 
 const ArtifactLink = createLink(UI.ArtifactPreview);
 import { useTaskReadSync } from "./task-read-sync.ts";
@@ -167,6 +168,7 @@ function Detail(
   const api = useBakeryApi();
   const online = useOnline();
   const [reviewingStep, setReviewingStep] = useState(false);
+  const [reviewAsk, setReviewAsk] = useState<PlanReviewAsk>(null);
   const [shownArtifactId, setShownArtifactId] = useState<string | null>(null);
   const reviewStep = () => {
     setReviewingStep(true);
@@ -291,13 +293,21 @@ function Detail(
             )}
           </>
         }
-        onReviewStep={reviewStep}
+        onReviewStep={() => {
+          setReviewAsk(null);
+          reviewStep();
+        }}
+        onReviewPlan={(ask) => {
+          setReviewAsk(ask);
+          reviewStep();
+        }}
         state={syncConnectivity === "reconnecting" ? "reconnecting" : "ready"}
         renderStepReview={() =>
           reviewingStep && task.currentRunId
             ? (
               <StepApprovalPane
-                key={task.currentRunId}
+                key={`${task.currentRunId}-${reviewAsk ?? "review"}`}
+                initialAsk={reviewAsk}
                 content={isContentTask(task)}
                 description={task.description}
                 taskId={id}

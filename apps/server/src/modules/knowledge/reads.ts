@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
-import type { z } from "zod";
+import { z } from "zod";
 import {
-  type contractSchemas,
+  contractSchemas,
   MAX_ARTIFACT_BYTES,
 } from "@bakery/contracts/contracts";
 import { StandardError } from "@bakery/contracts/http";
@@ -186,23 +186,23 @@ type ListedArtifactType = z.infer<
   typeof contractSchemas.Artifact
 >["artifactType"];
 
-const LISTED_ARTIFACT_TYPES: ReadonlySet<string> = new Set<ListedArtifactType>([
-  "research",
-  "plan",
-  "design",
-  "check",
-  "review",
-  "log",
-  "image",
-  "patch",
-  "attachment",
-  "other",
-]);
+function contractArtifactTypes(): readonly ListedArtifactType[] {
+  const artifact = contractSchemas.Artifact;
+  const field = artifact instanceof z.ZodObject
+    ? artifact.shape.artifactType
+    : undefined;
+  if (!(field instanceof z.ZodEnum)) {
+    throw new Error("Artifact contract has no artifactType enum");
+  }
+  return field.options as ListedArtifactType[];
+}
+
+export const LISTED_ARTIFACT_TYPES = contractArtifactTypes();
+
+const listed: ReadonlySet<string> = new Set(LISTED_ARTIFACT_TYPES);
 
 export function listedArtifactType(stored: string): ListedArtifactType {
-  return LISTED_ARTIFACT_TYPES.has(stored)
-    ? stored as ListedArtifactType
-    : "other";
+  return listed.has(stored) ? stored as ListedArtifactType : "other";
 }
 
 function artifact(row: ArtifactRow) {

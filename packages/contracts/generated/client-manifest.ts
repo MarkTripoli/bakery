@@ -18365,7 +18365,7 @@ export const clientManifest = {
           "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
         },
         "artifactType": {
-          "description": "Restricts the listing to one artifact type (research, plan, design, check, review, log, image, patch, attachment, or other); omit to return every type the caller can see.",
+          "description": "Restricts the listing to one artifact type (research, plan, design, check, review, log, image, video, patch, attachment, bakery-decisions for a run's decisions ledger, or other); omit to return every type the caller can see.",
           "type": "string",
           "enum": [
             "research",
@@ -18375,8 +18375,10 @@ export const clientManifest = {
             "review",
             "log",
             "image",
+            "video",
             "patch",
             "attachment",
+            "bakery-decisions",
             "other"
           ]
         },
@@ -45505,6 +45507,7 @@ export const clientManifest = {
                   "video",
                   "patch",
                   "attachment",
+                  "bakery-decisions",
                   "other"
                 ],
                 "description": "Classification of artifact content."
@@ -66467,6 +66470,7 @@ export const clientManifest = {
             "video",
             "patch",
             "attachment",
+            "bakery-decisions",
             "other"
           ],
           "description": "Classification of artifact content."
