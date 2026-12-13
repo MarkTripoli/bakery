@@ -66,13 +66,6 @@ body:has([data-theme="dark"] > .storybook-story) {
   margin-inline: auto;
 }
 
-.storybook-story .gallery-theme-sample {
-  padding: var(--space-4);
-  color: var(--color-fg);
-  background: var(--color-surface);
-  border-radius: var(--radius-control);
-}
-
 .storybook-story .theme-provider-grid {
   display: grid;
   gap: var(--space-4);

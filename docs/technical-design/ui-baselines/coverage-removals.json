@@ -1,4 +1,306 @@
 {
   "schemaVersion": 1,
-  "records": []
+  "records": [
+    {
+      "kind": "catalog-id",
+      "identity": "template.accessSettings",
+      "baseSha": "ceadf0687bc93161876c161eb1a96302c002389c",
+      "rationale": "The component has no consumer in apps/web or any other component; the redesigned screens replaced it, so it and its story are removed (#1427).",
+      "retired": true
+    },
+    {
+      "kind": "catalog-id",
+      "identity": "template.formContent",
+      "baseSha": "ceadf0687bc93161876c161eb1a96302c002389c",
+      "rationale": "The component has no consumer in apps/web or any other component; the redesigned screens replaced it, so it and its story are removed (#1427).",
+      "retired": true
+    },
+    {
+      "kind": "catalog-id",
+      "identity": "template.taskInbox",
+      "baseSha": "ceadf0687bc93161876c161eb1a96302c002389c",
+      "rationale": "The component has no consumer in apps/web or any other component; the redesigned screens replaced it, so it and its story are removed (#1427).",
+      "retired": true
+    },
+    {
+      "kind": "catalog-id",
+      "identity": "ui.modelResolution",
+      "baseSha": "ceadf0687bc93161876c161eb1a96302c002389c",
+      "rationale": "The component has no consumer in apps/web or any other component; the redesigned screens replaced it, so it and its story are removed (#1427).",
+      "retired": true
+    },
+    {
+      "kind": "catalog-id",
+      "identity": "ui.notificationList",
+      "baseSha": "ceadf0687bc93161876c161eb1a96302c002389c",
+      "rationale": "The component has no consumer in apps/web or any other component; the redesigned screens replaced it, so it and its story are removed (#1427).",
+      "retired": true
+    },
+    {
+      "kind": "catalog-id",
+      "identity": "ui.notificationPopover",
+      "baseSha": "ceadf0687bc93161876c161eb1a96302c002389c",
+      "rationale": "The component has no consumer in apps/web or any other component; the redesigned screens replaced it, so it and its story are removed (#1427).",
+      "retired": true
+    },
+    {
+      "kind": "catalog-id",
+      "identity": "ui.planSummaryCard",
+      "baseSha": "ceadf0687bc93161876c161eb1a96302c002389c",
+      "rationale": "The component has no consumer in apps/web or any other component; the redesigned screens replaced it, so it and its story are removed (#1427).",
+      "retired": true
+    },
+    {
+      "kind": "catalog-id",
+      "identity": "ui.recoveryCodes",
+      "baseSha": "ceadf0687bc93161876c161eb1a96302c002389c",
+      "rationale": "The component has no consumer in apps/web or any other component; the redesigned screens replaced it, so it and its story are removed (#1427).",
+      "retired": true
+    },
+    {
+      "kind": "catalog-id",
+      "identity": "ui.splitPane",
+      "baseSha": "ceadf0687bc93161876c161eb1a96302c002389c",
+      "rationale": "The component has no consumer in apps/web or any other component; the redesigned screens replaced it, so it and its story are removed (#1427).",
+      "retired": true
+    },
+    {
+      "kind": "catalog-id",
+      "identity": "ui.stepConnector",
+      "baseSha": "ceadf0687bc93161876c161eb1a96302c002389c",
+      "rationale": "The component has no consumer in apps/web or any other component; the redesigned screens replaced it, so it and its story are removed (#1427).",
+      "retired": true
+    },
+    {
+      "kind": "catalog-id",
+      "identity": "ui.taskInspector",
+      "baseSha": "ceadf0687bc93161876c161eb1a96302c002389c",
+      "rationale": "The component has no consumer in apps/web or any other component; the redesigned screens replaced it, so it and its story are removed (#1427).",
+      "retired": true
+    },
+    {
+      "kind": "catalog-id",
+      "identity": "ui.taskQueue",
+      "baseSha": "ceadf0687bc93161876c161eb1a96302c002389c",
+      "rationale": "The component has no consumer in apps/web or any other component; the redesigned screens replaced it, so it and its story are removed (#1427).",
+      "retired": true
+    },
+    {
+      "kind": "required-case",
+      "identity": "template.accessSettings:contract",
+      "baseSha": "ceadf0687bc93161876c161eb1a96302c002389c",
+      "rationale": "The component has no consumer in apps/web or any other component; the redesigned screens replaced it, so it and its story are removed (#1427).",
+      "retired": true
+    },
+    {
+      "kind": "required-case",
+      "identity": "template.formContent:contract",
+      "baseSha": "ceadf0687bc93161876c161eb1a96302c002389c",
+      "rationale": "The component has no consumer in apps/web or any other component; the redesigned screens replaced it, so it and its story are removed (#1427).",
+      "retired": true
+    },
+    {
+      "kind": "required-case",
+      "identity": "template.taskInbox:contract",
+      "baseSha": "ceadf0687bc93161876c161eb1a96302c002389c",
+      "rationale": "The component has no consumer in apps/web or any other component; the redesigned screens replaced it, so it and its story are removed (#1427).",
+      "retired": true
+    },
+    {
+      "kind": "required-case",
+      "identity": "ui.modelResolution:contract",
+      "baseSha": "ceadf0687bc93161876c161eb1a96302c002389c",
+      "rationale": "The component has no consumer in apps/web or any other component; the redesigned screens replaced it, so it and its story are removed (#1427).",
+      "retired": true
+    },
+    {
+      "kind": "required-case",
+      "identity": "ui.notificationList:contract",
+      "baseSha": "ceadf0687bc93161876c161eb1a96302c002389c",
+      "rationale": "The component has no consumer in apps/web or any other component; the redesigned screens replaced it, so it and its story are removed (#1427).",
+      "retired": true
+    },
+    {
+      "kind": "required-case",
+      "identity": "ui.notificationPopover:contract",
+      "baseSha": "ceadf0687bc93161876c161eb1a96302c002389c",
+      "rationale": "The component has no consumer in apps/web or any other component; the redesigned screens replaced it, so it and its story are removed (#1427).",
+      "retired": true
+    },
+    {
+      "kind": "required-case",
+      "identity": "ui.planSummaryCard:contract",
+      "baseSha": "ceadf0687bc93161876c161eb1a96302c002389c",
+      "rationale": "The component has no consumer in apps/web or any other component; the redesigned screens replaced it, so it and its story are removed (#1427).",
+      "retired": true
+    },
+    {
+      "kind": "required-case",
+      "identity": "ui.recoveryCodes:contract",
+      "baseSha": "ceadf0687bc93161876c161eb1a96302c002389c",
+      "rationale": "The component has no consumer in apps/web or any other component; the redesigned screens replaced it, so it and its story are removed (#1427).",
+      "retired": true
+    },
+    {
+      "kind": "required-case",
+      "identity": "ui.splitPane:contract",
+      "baseSha": "ceadf0687bc93161876c161eb1a96302c002389c",
+      "rationale": "The component has no consumer in apps/web or any other component; the redesigned screens replaced it, so it and its story are removed (#1427).",
+      "retired": true
+    },
+    {
+      "kind": "required-case",
+      "identity": "ui.stepConnector:contract",
+      "baseSha": "ceadf0687bc93161876c161eb1a96302c002389c",
+      "rationale": "The component has no consumer in apps/web or any other component; the redesigned screens replaced it, so it and its story are removed (#1427).",
+      "retired": true
+    },
+    {
+      "kind": "required-case",
+      "identity": "ui.taskInspector:contract",
+      "baseSha": "ceadf0687bc93161876c161eb1a96302c002389c",
+      "rationale": "The component has no consumer in apps/web or any other component; the redesigned screens replaced it, so it and its story are removed (#1427).",
+      "retired": true
+    },
+    {
+      "kind": "required-case",
+      "identity": "ui.taskQueue:contract",
+      "baseSha": "ceadf0687bc93161876c161eb1a96302c002389c",
+      "rationale": "The component has no consumer in apps/web or any other component; the redesigned screens replaced it, so it and its story are removed (#1427).",
+      "retired": true
+    },
+    {
+      "kind": "runtime-case-context-edge",
+      "identity": "template.accessSettings.contract.desktop-light-fine:desktop-light-fine",
+      "baseSha": "ceadf0687bc93161876c161eb1a96302c002389c",
+      "rationale": "The component has no consumer in apps/web or any other component; the redesigned screens replaced it, so it and its story are removed (#1427).",
+      "retired": true
+    },
+    {
+      "kind": "runtime-case-context-edge",
+      "identity": "template.formContent.contract.desktop-light-fine:desktop-light-fine",
+      "baseSha": "ceadf0687bc93161876c161eb1a96302c002389c",
+      "rationale": "The component has no consumer in apps/web or any other component; the redesigned screens replaced it, so it and its story are removed (#1427).",
+      "retired": true
+    },
+    {
+      "kind": "runtime-case-context-edge",
+      "identity": "template.taskInbox.contract.desktop-light-fine:desktop-light-fine",
+      "baseSha": "ceadf0687bc93161876c161eb1a96302c002389c",
+      "rationale": "The component has no consumer in apps/web or any other component; the redesigned screens replaced it, so it and its story are removed (#1427).",
+      "retired": true
+    },
+    {
+      "kind": "runtime-case-context-edge",
+      "identity": "ui.modelResolution.contract.desktop-light-fine:desktop-light-fine",
+      "baseSha": "ceadf0687bc93161876c161eb1a96302c002389c",
+      "rationale": "The component has no consumer in apps/web or any other component; the redesigned screens replaced it, so it and its story are removed (#1427).",
+      "retired": true
+    },
+    {
+      "kind": "runtime-case-context-edge",
+      "identity": "ui.notificationList.contract.desktop-light-fine:desktop-light-fine",
+      "baseSha": "ceadf0687bc93161876c161eb1a96302c002389c",
+      "rationale": "The component has no consumer in apps/web or any other component; the redesigned screens replaced it, so it and its story are removed (#1427).",
+      "retired": true
+    },
+    {
+      "kind": "runtime-case-context-edge",
+      "identity": "ui.notificationPopover.contract.desktop-light-fine:desktop-light-fine",
+      "baseSha": "ceadf0687bc93161876c161eb1a96302c002389c",
+      "rationale": "The component has no consumer in apps/web or any other component; the redesigned screens replaced it, so it and its story are removed (#1427).",
+      "retired": true
+    },
+    {
+      "kind": "runtime-case-context-edge",
+      "identity": "ui.planSummaryCard.contract.dark:desktop-dark-fine",
+      "baseSha": "ceadf0687bc93161876c161eb1a96302c002389c",
+      "rationale": "The component has no consumer in apps/web or any other component; the redesigned screens replaced it, so it and its story are removed (#1427).",
+      "retired": true
+    },
+    {
+      "kind": "runtime-case-context-edge",
+      "identity": "ui.planSummaryCard.contract.desktop-light-fine:desktop-light-fine",
+      "baseSha": "ceadf0687bc93161876c161eb1a96302c002389c",
+      "rationale": "The component has no consumer in apps/web or any other component; the redesigned screens replaced it, so it and its story are removed (#1427).",
+      "retired": true
+    },
+    {
+      "kind": "runtime-case-context-edge",
+      "identity": "ui.planSummaryCard.contract.phone-coarse:phone-light-coarse",
+      "baseSha": "ceadf0687bc93161876c161eb1a96302c002389c",
+      "rationale": "The component has no consumer in apps/web or any other component; the redesigned screens replaced it, so it and its story are removed (#1427).",
+      "retired": true
+    },
+    {
+      "kind": "runtime-case-context-edge",
+      "identity": "ui.planSummaryCard.contract.phone-dark-coarse:phone-dark-coarse",
+      "baseSha": "ceadf0687bc93161876c161eb1a96302c002389c",
+      "rationale": "The component has no consumer in apps/web or any other component; the redesigned screens replaced it, so it and its story are removed (#1427).",
+      "retired": true
+    },
+    {
+      "kind": "runtime-case-context-edge",
+      "identity": "ui.planSummaryCard.contract.rtl:rtl",
+      "baseSha": "ceadf0687bc93161876c161eb1a96302c002389c",
+      "rationale": "The component has no consumer in apps/web or any other component; the redesigned screens replaced it, so it and its story are removed (#1427).",
+      "retired": true
+    },
+    {
+      "kind": "runtime-case-context-edge",
+      "identity": "ui.planSummaryCard.contract.system:system-dark",
+      "baseSha": "ceadf0687bc93161876c161eb1a96302c002389c",
+      "rationale": "The component has no consumer in apps/web or any other component; the redesigned screens replaced it, so it and its story are removed (#1427).",
+      "retired": true
+    },
+    {
+      "kind": "runtime-case-context-edge",
+      "identity": "ui.recoveryCodes.contract.desktop-light-fine:desktop-light-fine",
+      "baseSha": "ceadf0687bc93161876c161eb1a96302c002389c",
+      "rationale": "The component has no consumer in apps/web or any other component; the redesigned screens replaced it, so it and its story are removed (#1427).",
+      "retired": true
+    },
+    {
+      "kind": "runtime-case-context-edge",
+      "identity": "ui.recoveryCodes.contract.pseudo-locale:pseudo-locale",
+      "baseSha": "ceadf0687bc93161876c161eb1a96302c002389c",
+      "rationale": "The component has no consumer in apps/web or any other component; the redesigned screens replaced it, so it and its story are removed (#1427).",
+      "retired": true
+    },
+    {
+      "kind": "runtime-case-context-edge",
+      "identity": "ui.recoveryCodes.contract.rtl:rtl",
+      "baseSha": "ceadf0687bc93161876c161eb1a96302c002389c",
+      "rationale": "The component has no consumer in apps/web or any other component; the redesigned screens replaced it, so it and its story are removed (#1427).",
+      "retired": true
+    },
+    {
+      "kind": "runtime-case-context-edge",
+      "identity": "ui.splitPane.contract.desktop-light-fine:desktop-light-fine",
+      "baseSha": "ceadf0687bc93161876c161eb1a96302c002389c",
+      "rationale": "The component has no consumer in apps/web or any other component; the redesigned screens replaced it, so it and its story are removed (#1427).",
+      "retired": true
+    },
+    {
+      "kind": "runtime-case-context-edge",
+      "identity": "ui.stepConnector.contract.desktop-light-fine:desktop-light-fine",
+      "baseSha": "ceadf0687bc93161876c161eb1a96302c002389c",
+      "rationale": "The component has no consumer in apps/web or any other component; the redesigned screens replaced it, so it and its story are removed (#1427).",
+      "retired": true
+    },
+    {
+      "kind": "runtime-case-context-edge",
+      "identity": "ui.taskInspector.contract.desktop-light-fine:desktop-light-fine",
+      "baseSha": "ceadf0687bc93161876c161eb1a96302c002389c",
+      "rationale": "The component has no consumer in apps/web or any other component; the redesigned screens replaced it, so it and its story are removed (#1427).",
+      "retired": true
+    },
+    {
+      "kind": "runtime-case-context-edge",
+      "identity": "ui.taskQueue.contract.desktop-light-fine:desktop-light-fine",
+      "baseSha": "ceadf0687bc93161876c161eb1a96302c002389c",
+      "rationale": "The component has no consumer in apps/web or any other component; the redesigned screens replaced it, so it and its story are removed (#1427).",
+      "retired": true
+    }
+  ]
 }

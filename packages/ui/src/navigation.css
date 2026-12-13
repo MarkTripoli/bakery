@@ -1926,11 +1926,6 @@ a.bakery-application-rail__link:hover {
 .ui-settings-content .ui-text--hint {
   max-inline-size: var(--layout-measure-prose);
 }
-/* auth.js `accountForm`: heading, notices and form share one 520px
-   `.form-content` column, so the heading's description wraps at that measure. */
-.ui-settings-content:has(> .ui-form-content) > .ui-auth-heading {
-  max-inline-size: 520px; /* auth.css:10 .settings-content>.form-content */
-}
 /* auth.css:8 `.btn.secondary` as a link: the frame is the full 44px target,
    control-border stroke, 14/500/22 label (the shared Paper E-0 frame is 36px). */
 .ui-settings-content .ui-link--button {
@@ -2003,13 +1998,6 @@ a.bakery-application-rail__link:hover {
 .ui-settings-section dd code {
   overflow-wrap: anywhere;
   word-break: break-word;
-}
-.ui-form-content {
-  display: flex;
-  flex-direction: column;
-  gap: 28px; /* auth.css:9 .form-content */
-  inline-size: 100%;
-  max-inline-size: 520px; /* auth.css:10 .settings-content>.form-content */
 }
 /* The batch start page (#58): the form (to 620px), a 300px summary beside it, the buttons under the form. */
 .ui-form-with-summary {
@@ -2111,9 +2099,6 @@ a.bakery-application-rail__link:hover {
   }
   .ui-settings-content .ui-description-item {
     gap: var(--space-3); /* auth.css:13 .settings-content .item 12px */
-  }
-  .ui-form-content {
-    gap: var(--space-6); /* auth.css:13 .form-content 24px */
   }
   .ui-settings-content .ui-description-item__action:has(.ui-inline) {
     max-inline-size: var(
