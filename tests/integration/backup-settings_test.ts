@@ -434,7 +434,7 @@ test("sending a test reports a stable outcome and the destination's own answer",
 });
 
 test("the real client sends a test object to an S3-compatible receiver and keeps the key out of its answer", async () => {
-  const receiver = startS3Receiver({ rejectKey: "AKIAREJECTEDKEY" });
+  const receiver = await startS3Receiver({ rejectKey: "AKIAREJECTEDKEY" });
   const o = await openBackupSettingsFixture({ realProbe: true });
   try {
     const good = await o.putOffsite(
