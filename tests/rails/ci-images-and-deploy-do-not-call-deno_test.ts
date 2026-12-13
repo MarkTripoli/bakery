@@ -18,11 +18,11 @@ const scannedPathspecs = [
 
 const denoAllowedUntilRemoved: Record<string, string> = {
   ".github/workflows/ci.yml#rails":
-    "rails lane still runs Deno-only tests until #1448 moves them to Node",
+    "codex-test-credentials and harness-git-survives-a-path-change spawn a deno run child, and lane-home-isolation asks deno info when DENO_DIR is unset (#1448)",
   ".github/workflows/ci.yml#recovery":
-    "recovery lane still runs Deno-only tests until #1448 moves them to Node",
+    "fixed-coding-preset, external-effect-executor and materialize-authorized-skills-worker-cache spawn deno run children (#1448)",
   ".github/workflows/ci.yml#e2e":
-    "e2e lane still runs Deno-only tests until #1448 moves them to Node",
+    "no test spawns deno, but the compose stacks stay unproven without it until a CI run shows it unneeded",
   "apps/worker/Dockerfile":
     "the worker runs deno check on customer repositories; owner decision pending, it stays",
   "scripts/deploy/bootstrap-host.sh":
