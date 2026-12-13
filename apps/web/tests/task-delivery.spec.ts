@@ -3229,14 +3229,20 @@ async function stubSidePanel(page: Page) {
   const empty = (route: Route) => route.fulfill({ json: page_([]) });
   for (
     const pattern of [
+      "**/v1/conversations/*/workflow-definition-proposals*",
       "**/v1/conversations/*/messages*",
       "**/v1/conversations/*/turns*",
       "**/v1/conversations/*/participants*",
       "**/v1/plan-revisions*",
       "**/v1/questions*",
       "**/v1/coordination-plans*",
+      "**/v1/runs?*",
     ]
   ) await page.route(pattern, empty);
+  await page.route(
+    `**/v1/runs/${runId}/requests/mine*`,
+    (route) => route.fulfill({ json: { requests: [] } }),
+  );
 }
 
 async function stubStillsPage(page: Page) {
@@ -3701,6 +3707,7 @@ for (const [ending, over, body] of RUN_ENDINGS) {
 test("a completed run with no checks or pull request says it finished without one", async ({ page }) => {
   await mockRun(page, { status: "completed" });
   await mockDelivery(page, CHECKING);
+  await stubSidePanel(page);
   await page.goto(`/tasks/${id}`);
   const now = page.getByTestId("delivery-now");
   await expect(now.getByRole("heading")).toHaveText(
@@ -3718,6 +3725,7 @@ test("a completed run with no checks or pull request says it finished without on
 test("a finished run that ran no checks says none ran", async ({ page }) => {
   await mockRun(page, { status: "completed" });
   await mockDelivery(page, { ...CLEAN, checks: [] });
+  await stubSidePanel(page);
   await page.goto(`/tasks/${id}`);
   await expect(page.getByTestId("delivery-settled-checks")).toHaveText(
     "No checks ran",

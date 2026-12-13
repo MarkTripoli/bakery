@@ -1,4 +1,5 @@
 import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { preferredDeliverPreset } from "./task-delivery/run-after-finish.ts";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import * as UI from "@bakery/ui";
 import type { RunCreate, TaskResponse } from "../api/client.ts";
@@ -84,9 +85,10 @@ function isListed<Table extends object>(
  * a retry after an unknown outcome replays the same key and body.
  */
 export function TaskStartRun(
-  { task, previousRun = false, startFresh, onCancel }: {
+  { task, previousRun = false, preferDeliver = false, startFresh, onCancel }: {
     task: TaskResponse;
     previousRun?: boolean;
+    preferDeliver?: boolean;
     startFresh?: { branch: string | undefined };
     onCancel?: () => void;
   },
@@ -159,6 +161,15 @@ export function TaskStartRun(
     const picked = offered?.find((item) => item.id === id);
     if (!budgetTyped) setBudget(picked?.defaultBudgetLimitUsd ?? "");
   };
+  const deliverPick = preferDeliver && offered !== undefined
+    ? preferredDeliverPreset(offered.map((item) => item.id))
+    : undefined;
+  const [deliverPicked, setDeliverPicked] = useState(false);
+  useEffect(() => {
+    if (deliverPicked || deliverPick === undefined) return;
+    setDeliverPicked(true);
+    if (presetId === "") choose(deliverPick);
+  });
   // A task whose plan stage waits for a human starts only from the approved,
   // unconsumed approval of its newest plan revision; the server decides.
   const gated = planPolicy(task) === "human_approval";

@@ -16,6 +16,7 @@ import {
   artifactsListQueryOptions,
   effectiveAccessQueryOptions,
   outputStreamsQueryOptions,
+  pullRequestsQueryOptions,
   runControlCapabilitiesQueryOptions,
   runQueryOptions,
   runStepsListQueryOptions,
@@ -98,6 +99,7 @@ import { LINK_SLOT, withLink } from "./with-link.tsx";
 import { DeliverySection } from "./task-delivery/DeliverySection.tsx";
 import { stoppedAtLimit } from "./task-delivery/model.ts";
 import { runEnding } from "./task-delivery/run-ending.ts";
+import { finishedWithoutPullRequest } from "./task-delivery/run-after-finish.ts";
 import { focusMessageField } from "./task-delivery/focus-message.ts";
 import { HandOver } from "./task-handover/HandOver.tsx";
 import { useHandoverEvents } from "./task-handover/use-handover-events.ts";
@@ -277,7 +279,7 @@ export function TaskRunSection(
     startFresh,
   }: {
     content?: boolean;
-    startRun?: (cancel: () => void) => ReactNode;
+    startRun?: (cancel: () => void, preferDeliver: boolean) => ReactNode;
     startFresh?: {
       branch: string | undefined;
       loading: boolean;
@@ -674,6 +676,16 @@ export function TaskRunSection(
     });
   let seatWaitSentence: ReactNode = null;
   let saidUnderHeading: string | undefined;
+  const finishedPullRequests = useQuery({
+    ...pullRequestsQueryOptions(api, scope, taskId),
+    enabled: activeRun && run.data?.status === "completed",
+  });
+  const endedWithoutPullRequest = !finishedPullRequests.isError &&
+    finishedWithoutPullRequest(
+      run.data?.status ?? "",
+      finishedPullRequests.data?.items,
+      runId,
+    );
   const offersFresh = startFresh !== undefined && mayStartRuns &&
     holdsEarlierChange(steps.data?.items ?? []);
   const freshLabel = startFresh?.branch === undefined
@@ -718,7 +730,9 @@ export function TaskRunSection(
             </>
           )
           : null}
-        {opened === "new" ? startRun(() => closeForm("new")) : null}
+        {opened === "new"
+          ? startRun(() => closeForm("new"), endedWithoutPullRequest)
+          : null}
         {opened === "fresh" && startFresh !== undefined
           ? startFresh.form(() => closeForm("fresh"))
           : null}
@@ -941,28 +955,34 @@ export function TaskRunSection(
             Date.parse(current.finishedAt) - Date.parse(current.startedAt),
           )
           : null;
-        if (!stepsKnown || lasted === null) {
-          return (
+        const finishedLine = !stepsKnown || lasted === null
+          ? (
             <UI.Text data-placement="line">
               {t("tasks.run.line.finishedAt", {
                 time: timeOf(current.finishedAt ?? current.updatedAt),
               })}
             </UI.Text>
+          )
+          : (
+            <UI.Text data-placement="line">
+              {t(
+                changed?.runId === runId
+                  ? "tasks.run.line.finishedFiles"
+                  : "tasks.run.line.finished",
+                {
+                  files: changed?.runId === runId ? changed.files : 0,
+                  steps: steps.data.items.length,
+                  duration: durationText(t, lasted),
+                },
+              )}
+            </UI.Text>
           );
-        }
+        if (!endedWithoutPullRequest || !mayStartRuns) return finishedLine;
         return (
-          <UI.Text data-placement="line">
-            {t(
-              changed?.runId === runId
-                ? "tasks.run.line.finishedFiles"
-                : "tasks.run.line.finished",
-              {
-                files: changed?.runId === runId ? changed.files : 0,
-                steps: steps.data.items.length,
-                duration: durationText(t, lasted),
-              },
-            )}
-          </UI.Text>
+          <UI.Stack gap="compact">
+            {finishedLine}
+            {restartOffer}
+          </UI.Stack>
         );
       }
       case "canceling":

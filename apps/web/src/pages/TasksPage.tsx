@@ -490,11 +490,12 @@ function TaskLiveReads(
       <TaskRunSection
         key={runId}
         content={isContentTask(task)}
-        startRun={(onCancel) => (
+        startRun={(onCancel, preferDeliver) => (
           <TaskStartRun
             key={task.id}
             task={task}
             previousRun
+            preferDeliver={preferDeliver}
             onCancel={onCancel}
           />
         )}
