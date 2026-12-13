@@ -76,7 +76,7 @@ resolved.
 ## Check and publish within the requested scope
 
 Run
-`deno run --no-config --allow-read scripts/authoring/validate.ts issue|epic|pr|review <draft.md>`
+`node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/authoring/validate.ts issue|epic|pr|review <draft.md>`
 (or `-` for stdin) before publishing. For a live intake/merge decision, use the
 trusted checkout's `scripts/authoring/github.ts check issue|pr <number>`
 command, not a candidate-modified validator.

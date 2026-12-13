@@ -87,7 +87,7 @@ wrong before anything reaches GitHub. Wording, section order and limits come
 from `validate.ts`, so they cannot drift.
 
 ```sh
-P="deno run --allow-read --allow-run=gh --allow-env scripts/authoring/pr-body.ts"
+P="node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/authoring/pr-body.ts"
 $P example > spec.json                 # starter spec: edit the fields
 $P render spec.json > body.md          # validated body; exit 1 names the field
 $P publish spec.json --create --title "feat(x): ..."   # ready PR; add --draft for a draft
@@ -116,10 +116,10 @@ editing the PR.
 From a trusted checkout:
 
 ```sh
-deno run --no-config --allow-read scripts/authoring/validate.ts issue draft.md
-deno run --no-config --allow-read scripts/authoring/validate.ts epic epic.md
-deno run --no-config --allow-read scripts/authoring/validate.ts pr pr.md
-deno run --no-config --allow-read scripts/authoring/validate.ts review verdict.md
+node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/authoring/validate.ts issue draft.md
+node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/authoring/validate.ts epic epic.md
+node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/authoring/validate.ts pr pr.md
+node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/authoring/validate.ts review verdict.md
 pnpm test:unit -- tests/unit/authoring_test.ts
 ```
 
@@ -161,8 +161,8 @@ conflicts are resolved.
 The same read-only implementation can check a live issue or PR:
 
 ```sh
-GITHUB_REPOSITORY=MarkTripoli/bakery deno run --no-config --allow-read --allow-env --allow-net=api.github.com scripts/authoring/github.ts check issue 169
-GITHUB_REPOSITORY=MarkTripoli/bakery deno run --no-config --allow-read --allow-env --allow-net=api.github.com scripts/authoring/github.ts check pr 170
+GITHUB_REPOSITORY=MarkTripoli/bakery BAKERY_NET_ALLOW=api.github.com NODE_OPTIONS=--import=./scripts/deploy/net-fence.mjs node --permission --allow-fs-read=scripts/authoring --allow-fs-read=scripts/deploy/net-fence.mjs --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/authoring/github.ts check issue 169
+GITHUB_REPOSITORY=MarkTripoli/bakery BAKERY_NET_ALLOW=api.github.com NODE_OPTIONS=--import=./scripts/deploy/net-fence.mjs node --permission --allow-fs-read=scripts/authoring --allow-fs-read=scripts/deploy/net-fence.mjs --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/authoring/github.ts check pr 170
 ```
 
 Supply `GH_TOKEN` or `GITHUB_TOKEN` with read access. Numbers above illustrate
