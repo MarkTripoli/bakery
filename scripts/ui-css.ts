@@ -44,6 +44,7 @@ const structuralLines = [
   /^max-block-size: 50dvb$/,
   /^max-inline-size: min\(360px, calc\(100vw - var\(--space-8\)\)\)$/,
   /^max-inline-size: min\(var\(--layout-dialog\), calc\(100dvi - var\(--space-8\)\)\)$/,
+  /^inline-size: min\(calc\(var\(--layout-dialog\) - var\(--space-10\)\), calc\(100dvi -\s+var\(--space-8\)\)\)$/,
   // HelpTip's tooltip: the inspector width, bounded by the logical viewport.
   /^max-inline-size: min\(var\(--layout-inspector\), calc\(100dvi - var\(--space-8\)\)\)$/,
   /^inline-size: min\(100%, 32ch\)$/,
