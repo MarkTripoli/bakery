@@ -896,6 +896,30 @@ test("the agent and the machine chosen on the form are sent with the run", async
         nextCursor: null,
       },
     }));
+  await page.route(
+    `**/v1/workers/${worker().id}/provider-bindings*`,
+    (route) =>
+      route.fulfill({
+        json: {
+          items: [{
+            id: "00000000-0000-4000-8000-000000000413",
+            workerHostId: worker().id,
+            componentKey: "claude-code",
+            provider: "anthropic",
+            billingRoute: "subscription",
+            paymentMethodSupported: true,
+            enabled: true,
+            authMode: "host_native",
+            credentialLocation: "harness_host",
+            modelProviderAccountId: null,
+            authGeneration: 1,
+            lastCheckedAt: "2025-12-24T09:30:00.000Z",
+            safeProblem: null,
+          }],
+          nextCursor: null,
+        },
+      }),
+  );
   await page.goto("/tasks/new");
   await fill(page);
   const agent = page.getByRole("combobox", { name: "Agent" });
@@ -905,9 +929,8 @@ test("the agent and the machine chosen on the form are sent with the run", async
   await expect(agent.getByRole("option", { name: "Claude (turned off)" }))
     .toBeDisabled();
   const machine = page.getByRole("combobox", { name: "Machine" });
-  if (!(await machine.isVisible())) {
-    await page.getByText("More options").click();
-  }
+  await expect(machine).toBeVisible();
+  await expect(page.getByText("Plan first, workflow")).toBeVisible();
   await expect(machine).toHaveValue("");
   await page.mouse.move(5, 5);
   await still(page, "task-composer-agent-and-machine-default");
@@ -918,9 +941,9 @@ test("the agent and the machine chosen on the form are sent with the run", async
     machine.getByRole("option", { name: /^spare-mac \(offline since/ }),
   )
     .toBeDisabled();
-  await expect(form(page).getByRole("link", { name: "Manage machines" }))
-    .toHaveAttribute("href", "/machines");
-  await machine.selectOption({ label: "touch-target-host" });
+  await machine.selectOption({
+    label: "touch-target-host · Claude Code signed in",
+  });
   await page.mouse.move(5, 5);
   await still(page, "task-composer-agent-and-machine");
   await field.start(page).click();

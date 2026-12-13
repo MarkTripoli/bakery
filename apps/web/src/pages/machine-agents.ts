@@ -96,6 +96,18 @@ export function agentOfBinding(
 }
 
 /** What the person sees for one binding: signed in, signed out, not yet checked, or nothing set up. */
+export function signedInAgentsOf(
+  bindings: readonly BindingFacts[],
+): readonly CodingAgent[] {
+  const agents = bindings.flatMap((binding) => {
+    const agent = agentState(binding) === "ready"
+      ? agentOfBinding(binding)
+      : null;
+    return agent === null ? [] : [agent];
+  });
+  return AGENT_ORDER.filter((agent) => agents.includes(agent));
+}
+
 export function agentState(binding: BindingFacts | null): AgentState {
   if (binding === null || !binding.enabled) return "notSignedIn";
   if (binding.safeProblem !== null && binding.safeProblem !== undefined) {

@@ -39,13 +39,15 @@ const HEADING_ID = "task-run-heading";
  * are not worker effects; rendered run state comes from GET.
  */
 export function TaskRunControls(
-  { taskId, runId, enabled, paused, onReceipt }: {
+  { taskId, runId, enabled, paused, onReceipt, onStartAgain, restartAsk = 0 }: {
     taskId: string;
     runId: string;
     enabled: boolean;
     /** The run is paused: Resume run is the primary button. */
     paused: boolean;
     onReceipt: (event: UI.RunTimelineEvent) => void;
+    onStartAgain?: () => void;
+    restartAsk?: number;
   },
 ) {
   const api = useBakeryApi();
@@ -60,7 +62,9 @@ export function TaskRunControls(
   const [receipt, setReceipt] = useState<Receipt>("idle");
   const [intent, setIntent] = useState<Intent | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
-  const [confirmCancel, setConfirmCancel] = useState(false);
+  const [confirmCancel, setConfirmCancel] = useState<
+    "cancel" | "restart" | null
+  >(null);
   const intentRef = useRef<Intent | null>(null);
   const pending = useRef<AbortController | null>(null);
   const receiptSequence = useRef(0);
@@ -75,6 +79,9 @@ export function TaskRunControls(
       pending.current?.abort();
     };
   }, []);
+  useEffect(() => {
+    if (restartAsk > 0) setConfirmCancel("restart");
+  }, [restartAsk]);
 
   const refreshWinner = async () => {
     setRefreshFailed(false);
@@ -97,7 +104,9 @@ export function TaskRunControls(
     }
   };
 
-  const submit = async (action: RunControl["action"]) => {
+  const submit = async (
+    action: RunControl["action"],
+  ): Promise<Receipt | undefined> => {
     if (
       pending.current || !scope.organizationId || !enabled || !navigator.onLine
     ) return;
@@ -175,6 +184,7 @@ export function TaskRunControls(
       setIntent(null);
     }
     setReceipt(outcome);
+    return outcome;
   };
 
   const forbidden = capabilities.error?.kind === "problem" &&
@@ -187,7 +197,15 @@ export function TaskRunControls(
   const canControl = enabled && online && !forbidden;
   const showResume = canControl && paused && allowed("resume");
   const unconfirmed = receipt === "unknown" && intent !== null;
+  const offersRestart = onStartAgain !== undefined && allowed("cancel");
   const items = !canControl ? [] : [
+    ...(offersRestart
+      ? [{
+        id: "restart",
+        label: t("tasks.controls.menu.restart"),
+        disabled: busy || (receipt === "unknown" && !unconfirmed),
+      }]
+      : []),
     ...MENU_ACTIONS.filter(allowed).map((action) => ({
       id: action,
       label: t(`tasks.controls.menu.${action}`),
@@ -206,8 +224,8 @@ export function TaskRunControls(
   ];
   const onSelect = (id: string) => {
     setMenuOpen(false);
-    if (id === "cancel") {
-      setConfirmCancel(true);
+    if (id === "cancel" || id === "restart") {
+      setConfirmCancel(id);
     } else if (id === "check") {
       if (unconfirmed && intent !== null) void submit(intent.input.action);
       else void capabilities.refetch();
@@ -216,8 +234,13 @@ export function TaskRunControls(
     }
   };
   const confirm = async () => {
-    setConfirmCancel(false);
-    await submit("cancel");
+    const restarting = confirmCancel === "restart";
+    setConfirmCancel(null);
+    const outcome = await submit("cancel");
+    if (restarting && outcome === "accepted") {
+      onStartAgain?.();
+      return;
+    }
     // After Cancel run, focus goes to the run line's heading.
     focusAfterPaint(() => document.getElementById(HEADING_ID));
   };
@@ -277,7 +300,7 @@ export function TaskRunControls(
       <UI.AlertDialog
         cancelAction={
           <UI.Button
-            onClick={() => setConfirmCancel(false)}
+            onClick={() => setConfirmCancel(null)}
             variant="secondary"
           >
             {t("tasks.controls.cancelDialog.keep")}
@@ -289,16 +312,30 @@ export function TaskRunControls(
             onClick={() => void confirm()}
             variant="destructive"
           >
-            {t("tasks.controls.cancelDialog.confirm")}
+            {t(
+              confirmCancel === "restart"
+                ? "tasks.controls.restartDialog.confirm"
+                : "tasks.controls.cancelDialog.confirm",
+            )}
           </UI.Button>
         }
-        onOpenChange={(open) => !open && setConfirmCancel(false)}
-        open={confirmCancel}
+        onOpenChange={(open) => !open && setConfirmCancel(null)}
+        open={confirmCancel !== null}
         state="open"
-        title={t("tasks.controls.cancelDialog.title")}
+        title={t(
+          confirmCancel === "restart"
+            ? "tasks.controls.restartDialog.title"
+            : "tasks.controls.cancelDialog.title",
+        )}
         variant="destructive"
       >
-        <UI.Text>{t("tasks.controls.cancelDialog.body")}</UI.Text>
+        <UI.Text>
+          {t(
+            confirmCancel === "restart"
+              ? "tasks.controls.restartDialog.body"
+              : "tasks.controls.cancelDialog.body",
+          )}
+        </UI.Text>
       </UI.AlertDialog>
     </>
   );

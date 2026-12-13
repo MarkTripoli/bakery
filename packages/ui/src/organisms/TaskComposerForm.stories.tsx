@@ -182,7 +182,13 @@ export const Contract: StoryObj = {
             label: t("tasks.composer.machine"),
             options: [
               { value: "", label: t("tasks.composer.machine.any") },
-              { value: "build-01", label: "build-linux-01" },
+              {
+                value: "build-01",
+                label: t("tasks.composer.machine.signedIn", {
+                  name: "build-linux-01",
+                  agents: "Claude Code",
+                }),
+              },
               {
                 value: "spare",
                 label: t("tasks.composer.machine.offlineSince", {
@@ -194,7 +200,6 @@ export const Contract: StoryObj = {
             ],
             value: "",
             onChange: () => {},
-            hint: t("tasks.composer.machine.hint", { link: "" }),
           }}
           prompt={options.prompt ? promptWithSkill : undefined}
           issues={options.issues}

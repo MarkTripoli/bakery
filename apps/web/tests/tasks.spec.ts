@@ -21,6 +21,7 @@ import {
   runActionsTrigger,
 } from "./helpers/run-actions.ts";
 import { NOT_PROBED, problem } from "./helpers/artifact-page-fixture.ts";
+import { worker } from "./helpers/machines-fixture.ts";
 import { fulfillTasks } from "./helpers/task-list-reads.ts";
 import {
   REPOSITORY_ID,
@@ -401,43 +402,64 @@ test("intercepted run view renders server current run and survives reload", asyn
   await expect(runStep(page, "Publish")).toBeVisible();
 });
 
-test("queued run placement notices link to Machines and clear when placement is available", async ({ page }) => {
+test("queued run says which machine it waits for, why, and what to do", async ({ page }) => {
   let placementReason:
     | "no_machine_online"
     | "no_permitted_account"
     | undefined = "no_permitted_account";
   await mockControlReads(page, () => "queued");
+  await page.route(
+    "**/v1/workers?*",
+    (route) => route.fulfill({ json: { items: [worker()], nextCursor: null } }),
+  );
   await page.route(`**/v1/runs/${runId}`, (route) =>
     route.fulfill({
       json: {
         ...run,
         status: "queued",
+        startedAt: null,
+        finishedAt: null,
         ...(placementReason ? { placementReason } : {}),
       },
     }));
-  await page.clock.install();
+  await page.clock.install({ time: new Date("2026-01-01T00:00:30.000Z") });
   await page.goto(`/tasks/${id}`);
 
-  const accountNotice = page.getByText(
-    "No machine has an account that can run this. Sign in on Machines > your machine > Accounts.",
-  );
-  await expect(accountNotice).toBeVisible();
-  await expect(accountNotice.getByRole("link", { name: "Machines" }))
-    .toHaveAttribute("href", "/machines");
+  await expect(
+    page.getByText(
+      "touch-target-host can run this but has no sign-in for its coding agent.",
+    ),
+  ).toBeVisible();
+  await expect(page.getByText("Waiting", { exact: true })).toBeVisible();
+  await still(page, "run-wait-no-sign-in");
+  await page.getByRole("button", { name: "Sign in on touch-target-host" })
+    .click();
+  await expect(page).toHaveURL(new RegExp(`/machines/${worker().id}/accounts`));
 
   placementReason = "no_machine_online";
-  await page.reload();
-  const onlineNotice = page.getByText(
-    "No machine is online. Start one or add one under Machines.",
-  );
-  await expect(onlineNotice).toBeVisible();
-  await expect(onlineNotice.getByRole("link", { name: "Machines" }))
-    .toHaveAttribute("href", "/machines");
+  await page.goto(`/tasks/${id}`);
+  await expect(
+    page.getByText("No machine that can run this task's agent is online."),
+  ).toBeVisible();
+  await still(page, "run-wait-no-machine");
+  await expect(page.getByRole("button", { name: "Open Machines" }))
+    .toBeVisible();
 
   placementReason = undefined;
   await page.clock.fastForward(16_000);
-  await expect(page.getByText(/No machine (has an account|is online)/))
-    .toHaveCount(0);
+  await expect(page.getByText("Waiting for touch-target-host to pick it up."))
+    .toBeVisible();
+  await still(page, "run-wait-queued");
+  await page.clock.fastForward(120_000);
+  await expect(
+    page.getByText(
+      "No machine has picked this up in 2 min. Bakery may be stuck.",
+    ),
+  ).toBeVisible();
+  await expect(page.getByText("Stalled", { exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Cancel and start again" }))
+    .toBeVisible();
+  await still(page, "run-wait-stalled");
 });
 
 test("intercepted duplicate sync event invalidates without duplicate step rows", async ({ page }) => {
@@ -1549,7 +1571,34 @@ test("still: the run line while it works, with the Run actions menu open", async
   await expect(runAction(page, "Interrupt the agent")).toBeVisible();
   await expect(runAction(page, "Cancel run")).toBeVisible();
   await expect(runAction(page, "Resume run")).toHaveCount(0);
+  const menuRows = await page.locator(".ui-popover__content")
+    .getByRole("button").allTextContents();
+  expect(menuRows[0]).toBe("Cancel and start again");
+  expect(menuRows.at(-1)).toBe("Cancel run");
   await still(page, "run-line-running-menu");
+});
+
+test("still: a failed step of a known kind says what Bakery was doing", async ({ page }) => {
+  await mockSession(page, {
+    runStatus: "failed",
+    finishedAt: "2026-01-01T00:01:00.000Z",
+    steps: [
+      stepOf("brief", "completed"),
+      stepOf("implement", "failed", {
+        error: { code: "SKILLS_UNAVAILABLE" },
+      }),
+    ],
+  });
+  await quietTaskReads(page);
+  await page.goto(`/tasks/${id}`);
+  await expect(
+    page.getByText("This step failed while preparing skills."),
+  ).toBeVisible();
+  await expect(page.getByRole("button", { name: "Show details" }))
+    .toBeVisible();
+  await expect(page.getByRole("button", { name: "Start a new run" }))
+    .toBeVisible();
+  await still(page, "run-failed-known-kind");
 });
 
 test("still: the run line when it is paused, with Resume run as the one button", async ({ page }) => {
