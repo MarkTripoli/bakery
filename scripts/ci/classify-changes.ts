@@ -1,4 +1,5 @@
-import { writeFileSync } from "node:fs";
+import { readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
 import process from "node:process";
 import { runCommand } from "./run-command.ts";
 export type ChangeEntry = {
@@ -359,23 +360,82 @@ export function affectedLanes(
   return [...lanes];
 }
 
-const BROWSER_SURFACE_PREFIXES = [
+const BROWSER_SURFACE_FIXED_PREFIXES = [
   "apps/web/",
-  "packages/ui/",
-  "packages/i18n/",
+  "assets/",
+  "patches/",
+  "package.json",
+  "pnpm-lock.yaml",
+  "pnpm-workspace.yaml",
+  "tsconfig.base.json",
   "scripts/ci/browser-",
   "scripts/ci/run-browser-checks.mjs",
   ".github/workflows/ci.yml",
 ];
 
-const isBrowserSurfacePath = (path: string): boolean =>
-  /\.(css|scss)$/.test(path) ||
-  BROWSER_SURFACE_PREFIXES.some((prefix) => path.startsWith(prefix));
+type WorkspaceManifest = {
+  name?: string;
+  dependencies?: Record<string, string>;
+  peerDependencies?: Record<string, string>;
+  optionalDependencies?: Record<string, string>;
+};
+
+function readManifest(path: string): WorkspaceManifest | null {
+  try {
+    return JSON.parse(readFileSync(path, "utf8")) as WorkspaceManifest;
+  } catch {
+    return null;
+  }
+}
+
+export function browserSurfacePrefixes(root = "."): string[] {
+  const directoryByName = new Map<string, string>();
+  for (const group of ["apps", "packages"]) {
+    let names: string[];
+    try {
+      names = readdirSync(join(root, group));
+    } catch {
+      continue;
+    }
+    for (const name of names) {
+      const manifest = readManifest(join(root, group, name, "package.json"));
+      if (manifest?.name) {
+        directoryByName.set(manifest.name, `${group}/${name}/`);
+      }
+    }
+  }
+  const reached = new Set<string>();
+  const pending = ["apps/web/"];
+  while (pending.length > 0) {
+    const directory = pending.pop()!;
+    if (reached.has(directory)) continue;
+    reached.add(directory);
+    const manifest = readManifest(join(root, directory, "package.json"));
+    for (
+      const dependencies of [
+        manifest?.dependencies,
+        manifest?.peerDependencies,
+        manifest?.optionalDependencies,
+      ]
+    ) {
+      for (const name of Object.keys(dependencies ?? {})) {
+        const next = directoryByName.get(name);
+        if (next) pending.push(next);
+      }
+    }
+  }
+  return [...new Set([...BROWSER_SURFACE_FIXED_PREFIXES, ...reached])].sort();
+}
 
 export function touchesBrowserSurface(
   entries: readonly ChangeEntry[],
+  root = ".",
 ): boolean {
-  return entries.some((entry) => entry.paths.some(isBrowserSurfacePath));
+  const prefixes = browserSurfacePrefixes(root);
+  const inSurface = (path: string): boolean =>
+    /\.(css|scss)$/.test(path) ||
+    prefixes.some((prefix) => path.startsWith(prefix));
+  return entries.some((entry) => entry.paths.some(inSurface));
 }
 
 export type Route = "docs" | "gate" | "full" | "affected" | "metadata";

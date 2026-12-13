@@ -1,8 +1,11 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import test from "node:test";
 import { parse } from "yaml";
-import { touchesBrowserSurface } from "../../scripts/ci/classify-changes.ts";
+import {
+  browserSurfacePrefixes,
+  touchesBrowserSurface,
+} from "../../scripts/ci/classify-changes.ts";
 import { browserCommands } from "../../scripts/ci/browser-plan.mjs";
 
 const entry = (path, status = "M") => ({ status, paths: [path] });
@@ -33,6 +36,69 @@ test("web, ui, i18n, stylesheets and the browser runner all count as the browser
     }]),
     true,
   );
+});
+
+test("the surface follows the workspace packages apps/web depends on, transitively", () => {
+  const prefixes = browserSurfacePrefixes();
+  for (
+    const prefix of [
+      "apps/web/",
+      "packages/ui/",
+      "packages/i18n/",
+      "packages/config/",
+      "packages/contracts/",
+      "packages/integration-sdk/",
+      "packages/integration-jira/",
+      "packages/integration-linear/",
+      "packages/integration-slack/",
+    ]
+  ) {
+    assert.ok(prefixes.includes(prefix), prefix);
+  }
+  const web = JSON.parse(readFileSync("apps/web/package.json", "utf8"));
+  const packageDirectories = readdirSync("packages")
+    .map((name) => ({
+      name,
+      manifest: JSON.parse(
+        readFileSync(`packages/${name}/package.json`, "utf8"),
+      ),
+    }));
+  for (const dependency of Object.keys(web.dependencies)) {
+    const owner = packageDirectories.find(({ manifest }) =>
+      manifest.name === dependency
+    );
+    if (owner) {
+      assert.ok(prefixes.includes(`packages/${owner.name}/`), dependency);
+    }
+  }
+});
+
+test("a package or root file the web build reads counts as the browser surface", () => {
+  for (
+    const path of [
+      "packages/integration-jira/src/web/mod.ts",
+      "packages/integration-slack/src/web/index.ts",
+      "packages/contracts/src/task.ts",
+      "packages/config/src/sentry.ts",
+      "pnpm-lock.yaml",
+      "pnpm-workspace.yaml",
+      "package.json",
+      "assets/brand/mark.svg",
+      "patches/loro-codemirror@0.3.3.patch",
+    ]
+  ) {
+    assert.equal(touchesBrowserSurface([entry(path)]), true, path);
+  }
+  for (
+    const path of [
+      "docs/runbooks/ci.md",
+      "apps/server/src/app.ts",
+      "packages/persistence/src/store.ts",
+      "packages/cli/src/main.ts",
+    ]
+  ) {
+    assert.equal(touchesBrowserSurface([entry(path)]), false, path);
+  }
 });
 
 test("the reachability lane plans one fixture-only sweep command and nothing else", () => {
