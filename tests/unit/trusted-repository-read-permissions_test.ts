@@ -1,4 +1,8 @@
 import { test } from "node:test";
+import { spawnSync } from "node:child_process";
+import process from "node:process";
+import { fileURLToPath } from "node:url";
+import { nodeScriptArgs } from "../helpers/node-child.ts";
 import { assertEquals } from "../helpers/assert.ts";
 import {
   canonicalJson,
@@ -19,25 +23,27 @@ test("the repository read-permission helper runs with the one variable run-main 
     ...mapping,
     mappingDigest: await sha256Hex(canonicalJson(mapping)),
   };
-  const result = await new Deno.Command(Deno.execPath(), {
-    args: [
-      "run",
-      "--no-prompt",
-      "--allow-env=BAKERY_TRUSTED_REPOSITORIES_JSON",
+  const result = spawnSync(
+    process.execPath,
+    [
+      ...nodeScriptArgs(),
       "scripts/trusted-repository-read-permissions.ts",
     ],
-    cwd: new URL("../../apps/server/", import.meta.url),
-    env: {
-      BAKERY_TRUSTED_REPOSITORIES_JSON: JSON.stringify({
-        schemaVersion: 1,
-        entries: [entry],
-      }),
+    {
+      cwd: fileURLToPath(new URL("../../apps/server/", import.meta.url)),
+      env: {
+        ...process.env,
+        BAKERY_TRUSTED_REPOSITORIES_JSON: JSON.stringify({
+          schemaVersion: 1,
+          entries: [entry],
+        }),
+      },
+      encoding: "utf8",
     },
-  }).output();
-  const decoder = new TextDecoder();
+  );
   assertEquals(
-    { code: result.code, paths: decoder.decode(result.stdout).trim() },
+    { code: result.status, paths: result.stdout.trim() },
     { code: 0, paths: mapping.bareRepositoryPath },
-    decoder.decode(result.stderr),
+    result.stderr,
   );
 });

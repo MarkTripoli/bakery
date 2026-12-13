@@ -4,11 +4,12 @@ import { readRuntimeConfig } from "@bakery/config";
 import { createSecretIdentityProviderFixtureFetch } from "../../apps/server/src/main.ts";
 import { registerSecretIdentityContractTests } from "../helpers/secret-identity-contract.ts";
 import { writeFile, rm } from "node:fs/promises";
+import { makeTempDir } from "../helpers/temp.ts";
 
 registerSecretIdentityContractTests("unit fixed secret identity");
 
 test("controlled provider fixture is local-only and preserves the fixed request", async () => {
-  const directory = await Deno.makeTempDir({
+  const directory = await makeTempDir({
     prefix: "bakery-provider-fixture-",
   });
   const file = `${directory}/identity.json`;

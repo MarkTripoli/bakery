@@ -1,4 +1,5 @@
 import { test } from "node:test";
+import process from "node:process";
 import { assertEquals } from "../helpers/assert.ts";
 import {
   hostSatisfiedCapabilities,
@@ -33,17 +34,17 @@ function workerCapabilities(
   };
   const previous = new Map<string, string | undefined>();
   for (const name of Object.keys(values)) {
-    previous.set(name, Deno.env.get(name));
+    previous.set(name, process.env[name]);
   }
   try {
     for (const [name, value] of Object.entries(values)) {
-      Deno.env.set(name, value);
+      process.env[name] = value;
     }
     return readWorkerConfig().capabilities;
   } finally {
     for (const [name, value] of previous) {
-      if (value === undefined) Deno.env.delete(name);
-      else Deno.env.set(name, value);
+      if (value === undefined) delete process.env[name];
+      else process.env[name] = value;
     }
   }
 }

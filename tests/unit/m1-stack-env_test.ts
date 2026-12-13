@@ -13,6 +13,7 @@ import {
   type StackEnv,
 } from "../../apps/web/tests/helpers/m1-stack-env.ts";
 import { writeFile, rm } from "node:fs/promises";
+import { makeTempDir } from "../helpers/temp.ts";
 
 /** A complete first-start stack.env, as the orchestrator writes it. */
 function stackEnv(): Record<string, string> {
@@ -160,7 +161,7 @@ test("parseStackEnv keeps values verbatim and reports problems by line or key", 
 });
 
 test("readStackEnv reads the file and restartEnvironment round-trips it", async () => {
-  const directory = await Deno.makeTempDir({ prefix: "m1-stack-env-" });
+  const directory = await makeTempDir({ prefix: "m1-stack-env-" });
   try {
     const file = `${directory}/stack.env`;
     const source = stackEnv();

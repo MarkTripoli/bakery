@@ -6,6 +6,7 @@ import {
 } from "../../apps/server/src/platform/telemetry.ts";
 import { readTelemetrySinkConfig } from "@bakery/config/telemetry-sink";
 import { rm, readdir, readFile } from "node:fs/promises";
+import { makeTempDir } from "../helpers/temp.ts";
 
 /**
  * The production wiring for telemetry export (#23).
@@ -48,7 +49,7 @@ test("a configured log directory produces a sink that actually exports", async (
   // The property the old wiring lacked. `disabled` is the observable difference
   // between a facade with a sink and one without, and it is what a behaviour
   // test could never have told apart.
-  const directory = await Deno.makeTempDir({ prefix: "bakery-telemetry-" });
+  const directory = await makeTempDir({ prefix: "bakery-telemetry-" });
   try {
     const config = readTelemetrySinkConfig(
       withEnv({ BAKERY_TELEMETRY_LOG_DIR: directory }),

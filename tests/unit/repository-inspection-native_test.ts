@@ -49,6 +49,7 @@ import type {
 import process from "node:process";
 import { execFile, spawnSync } from "node:child_process";
 import { promisify } from "node:util";
+import { makeTempDir } from "../helpers/temp.ts";
 
 const scope = {
   organizationId: "00000000-0000-4000-8000-000000000001",
@@ -145,7 +146,7 @@ const joinEntries = (entries: Uint8Array[]): Uint8Array => {
 };
 
 test("inspection rejects an oversized commit and a snapshot that is not a commit", async () => {
-  const directory = await Deno.makeTempDir({
+  const directory = await makeTempDir({
     prefix: "inspection-object-limits-",
   });
   try {
@@ -184,7 +185,7 @@ test("inspection rejects an oversized commit and a snapshot that is not a commit
 });
 
 test("inspection of a large repository reads only manifests and the files they check, and names what it skipped", async () => {
-  const directory = await Deno.makeTempDir({
+  const directory = await makeTempDir({
     prefix: "inspection-selective-read-",
   });
   try {
@@ -500,7 +501,7 @@ const sourceRejections: [
 
 for (const [name, mutation] of sourceRejections) {
   test(`${name} is rejected without admitting private source`, async () => {
-    const host = await Deno.makeTempDir({
+    const host = await makeTempDir({
       prefix: "inspection-source-rejection-",
     });
     try {
@@ -536,7 +537,7 @@ for (const [name, mutation] of sourceRejections) {
 }
 
 test("materialization path collision removes partial source and neutral package without removing siblings", async () => {
-  const host = await Deno.makeTempDir({
+  const host = await makeTempDir({
     prefix: "inspection-partial-materialization-",
   });
   try {
@@ -581,7 +582,7 @@ function syntax(sourceDirectory: string): number | null {
 }
 
 test("materialized Node syntax cannot inherit a hostile host package type", async () => {
-  const host = await Deno.makeTempDir({ prefix: "inspection-host-package-" });
+  const host = await makeTempDir({ prefix: "inspection-host-package-" });
   try {
     await writeFile(`${host}/package.json`, '{"type":"module"}\n');
     const files = {
@@ -620,7 +621,7 @@ test("materialized Node syntax cannot inherit a hostile host package type", asyn
 });
 
 test("owned neutral scope preserves repository root and nearest nested package types", async () => {
-  const host = await Deno.makeTempDir({
+  const host = await makeTempDir({
     prefix: "inspection-repository-package-",
   });
   try {
@@ -673,7 +674,7 @@ test("owned neutral scope preserves repository root and nearest nested package t
 });
 
 test("registry files past the read limit are passed on unread", async () => {
-  const directory = await Deno.makeTempDir({
+  const directory = await makeTempDir({
     prefix: "inspection-registry-overflow-",
   });
   try {
@@ -718,7 +719,7 @@ test("registry files past the read limit are passed on unread", async () => {
 });
 
 test("the root lock file picks the tool of the default preview command", async () => {
-  const directory = await Deno.makeTempDir({
+  const directory = await makeTempDir({
     prefix: "inspection-preview-command-",
   });
   try {
@@ -766,7 +767,7 @@ test("the root lock file picks the tool of the default preview command", async (
 });
 
 test("an oversized package file is named and blocks even after eight other skipped entries", async () => {
-  const directory = await Deno.makeTempDir({
+  const directory = await makeTempDir({
     prefix: "inspection-skipped-manifest-",
   });
   try {
@@ -813,7 +814,7 @@ test("an oversized package file is named and blocks even after eight other skipp
 });
 
 test("a package file a snapshot fetch left out for its size reads as too large, and a full repository missing it is still refused", async () => {
-  const directory = await Deno.makeTempDir({
+  const directory = await makeTempDir({
     prefix: "inspection-snapshot-left-out-",
   });
   try {

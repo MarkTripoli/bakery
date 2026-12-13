@@ -15,12 +15,13 @@ import {
   SpoolUnavailableError,
 } from "../../apps/server/src/modules/knowledge/spool.ts";
 import { chmod, rm, readdir, stat, readFile } from "node:fs/promises";
+import { makeTempDir } from "../helpers/temp.ts";
 
 async function withSpoolDir(
   run: (dir: string) => Promise<void>,
   options: { mode?: number } = {},
 ): Promise<void> {
-  const root = await Deno.makeTempDir({ prefix: "bakery-spool-" });
+  const root = await makeTempDir({ prefix: "bakery-spool-" });
   const dir = join(root, "spool");
   await ensureSpoolDir(dir);
   if (options.mode !== undefined) await chmod(dir, options.mode);
@@ -139,7 +140,7 @@ test("a declared size above the limit refuses before writing", async () => {
 });
 
 test("a missing spool fails closed", async () => {
-  const root = await Deno.makeTempDir({ prefix: "bakery-spool-" });
+  const root = await makeTempDir({ prefix: "bakery-spool-" });
   try {
     await assertRejects(
       () =>

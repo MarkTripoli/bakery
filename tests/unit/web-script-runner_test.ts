@@ -5,12 +5,13 @@ import {
   scriptCommand,
 } from "../../apps/web/tests/helpers/script-runner.ts";
 import { writeFile, rm } from "node:fs/promises";
+import { makeTempDir } from "../helpers/temp.ts";
 
 async function withScript(
   source: string,
   run: (script: string) => void,
 ): Promise<void> {
-  const dir = await Deno.makeTempDir({ prefix: "bakery-script-runner-" });
+  const dir = await makeTempDir({ prefix: "bakery-script-runner-" });
   const script = `${dir}/probe.ts`;
   try {
     await writeFile(script, source);
