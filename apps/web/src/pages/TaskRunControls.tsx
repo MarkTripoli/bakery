@@ -79,8 +79,19 @@ export function TaskRunControls(
       pending.current?.abort();
     };
   }, []);
+  const seenRestartAsk = useRef(restartAsk);
+  const [restartNote, setRestartNote] = useState<
+    "unavailable" | "unknown" | null
+  >(null);
   useEffect(() => {
-    if (restartAsk > 0) setConfirmCancel("restart");
+    if (restartAsk === seenRestartAsk.current) return;
+    seenRestartAsk.current = restartAsk;
+    if (offersRestart && canControl && receipt !== "pending") {
+      setRestartNote(null);
+      setConfirmCancel("restart");
+    } else {
+      setRestartNote("unavailable");
+    }
   }, [restartAsk]);
 
   const refreshWinner = async () => {
@@ -241,6 +252,9 @@ export function TaskRunControls(
       onStartAgain?.();
       return;
     }
+    if (restarting) {
+      setRestartNote(outcome === "unknown" ? "unknown" : "unavailable");
+    }
     // After Cancel run, focus goes to the run line's heading.
     focusAfterPaint(() => document.getElementById(HEADING_ID));
   };
@@ -297,6 +311,17 @@ export function TaskRunControls(
       {refreshFailed && (
         <UI.Text variant="caption">{t("tasks.controls.refreshFailed")}</UI.Text>
       )}
+      {restartNote === null
+        ? null
+        : (
+          <UI.Text data-restart="note" role="status" variant="caption">
+            {t(
+              restartNote === "unknown"
+                ? "tasks.controls.restartUnknown"
+                : "tasks.controls.restartUnavailable",
+            )}
+          </UI.Text>
+        )}
       <UI.AlertDialog
         cancelAction={
           <UI.Button

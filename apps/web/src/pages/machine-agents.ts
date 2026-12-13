@@ -95,7 +95,6 @@ export function agentOfBinding(
   return agentOfKey(binding.componentKey) ?? agentOfKey(binding.provider);
 }
 
-/** What the person sees for one binding: signed in, signed out, not yet checked, or nothing set up. */
 export function signedInAgentsOf(
   bindings: readonly BindingFacts[],
 ): readonly CodingAgent[] {

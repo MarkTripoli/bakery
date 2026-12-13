@@ -24872,7 +24872,7 @@ const transportSchemas = {
         "status": "Current lifecycle status of the record.",
         "input": "Input payload supplied to the record.",
         "output": "Output payload produced by the record.",
-        "error": "Failure details associated with the record.",
+        "error": "Why a failed step failed; null otherwise. A worker fault carries code, detail and, when the worker classified the failure, failureKind (skill_cache or skill_cache_integrity); engine, child-run and budget failures carry code and message instead.",
         "startedAt": "UTC timestamp when processing started.",
         "finishedAt": "UTC timestamp when processing finished.",
         "createdAt": "UTC timestamp when the record was created.",

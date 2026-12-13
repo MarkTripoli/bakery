@@ -869,12 +869,19 @@ test("the agent and the machine chosen on the form are sent with the run", async
   const seen = await mockComposer(page);
   const writer = "00000000-0000-4000-8000-000000000411";
   const lazy = "00000000-0000-4000-8000-000000000412";
+  const claudeWriter = "00000000-0000-4000-8000-000000000414";
   const idle = "00000000-0000-4000-8000-0000000000c9";
   await page.route("**/v1/agent-defaults/options*", (route) =>
     route.fulfill({
       json: {
         items: [
           { agentId: writer, name: "Codex", state: "ready" },
+          {
+            agentId: claudeWriter,
+            name: "Writer",
+            state: "ready",
+            model: "claude-sonnet-4-5",
+          },
           { agentId: lazy, name: "Claude", state: "turned_off" },
         ],
         nextCursor: null,
@@ -943,9 +950,26 @@ test("the agent and the machine chosen on the form are sent with the run", async
     machine.getByRole("option", { name: /^spare-mac \(offline since/ }),
   )
     .toBeDisabled();
+  await expect(
+    machine.getByRole("option", {
+      name: "touch-target-host (no Codex sign-in)",
+    }),
+  ).toBeDisabled();
+  await machine.evaluate((select: HTMLSelectElement) => {
+    select.size = select.options.length;
+  });
+  await page.mouse.move(5, 5);
+  await still(page, "task-composer-machine-menu");
+  await machine.evaluate((select: HTMLSelectElement) => {
+    select.size = 0;
+  });
+  await agent.selectOption(claudeWriter);
   await machine.selectOption({
     label: "touch-target-host · Claude Code signed in",
   });
+  await expect(
+    form(page).getByText(/^Starts on touch-target-host\./),
+  ).toBeVisible();
   await page.mouse.move(5, 5);
   await still(page, "task-composer-agent-and-machine");
   await field.start(page).click();
@@ -955,7 +979,7 @@ test("the agent and the machine chosen on the form are sent with the run", async
     repositoryProfileId: profileId,
     executionMode: "repository",
     budgetLimitUsd: "5.00",
-    agentId: writer,
+    agentId: claudeWriter,
     workerHostId: worker().id,
   });
 });

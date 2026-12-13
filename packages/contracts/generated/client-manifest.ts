@@ -48144,7 +48144,7 @@ export const clientManifest = {
                         "description": "JSON object value."
                       }
                     ],
-                    "description": "Failure details associated with the record."
+                    "description": "Why a failed step failed; null otherwise. A worker fault carries code, detail and, when the worker classified the failure, failureKind (skill_cache or skill_cache_integrity); engine, child-run and budget failures carry code and message instead."
                   },
                   {
                     "type": "null",
@@ -67862,7 +67862,7 @@ export const clientManifest = {
                   "description": "JSON object value."
                 }
               ],
-              "description": "Failure details associated with the record."
+              "description": "Why a failed step failed; null otherwise. A worker fault carries code, detail and, when the worker classified the failure, failureKind (skill_cache or skill_cache_integrity); engine, child-run and budget failures carry code and message instead."
             },
             {
               "type": "null",

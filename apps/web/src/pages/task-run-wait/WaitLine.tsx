@@ -16,14 +16,11 @@ export function WaitLine(
       <UI.Button onClick={onClick} variant="outline">{label}</UI.Button>
     </UI.Inline>
   );
+  const openMachines = () => void navigate({ to: "/machines" });
   switch (wait.kind) {
     case "queued":
       return (
-        <UI.Text data-placement="line">
-          {wait.machine === null
-            ? t("tasks.run.line.queued")
-            : t("tasks.run.line.queuedFor", { machine: wait.machine.name })}
-        </UI.Text>
+        <UI.Text data-placement="line">{t("tasks.run.line.queued")}</UI.Text>
       );
     case "stalled":
       return (
@@ -40,36 +37,15 @@ export function WaitLine(
       return (
         <UI.Stack data-placement="line" gap="compact">
           <UI.Text>{t("tasks.run.line.noCapableMachine")}</UI.Text>
-          {action(
-            t("tasks.run.action.openMachines"),
-            () => void navigate({ to: "/machines" }),
-          )}
+          {action(t("tasks.run.action.openMachines"), openMachines)}
         </UI.Stack>
       );
-    case "noSignIn": {
-      const machine = wait.machine;
+    case "noSignIn":
       return (
         <UI.Stack data-placement="line" gap="compact">
-          <UI.Text>
-            {machine === null
-              ? t("tasks.run.line.noSignIn")
-              : t("tasks.run.line.noSignInOn", { machine: machine.name })}
-          </UI.Text>
-          {machine === null
-            ? action(
-              t("tasks.run.action.signIn"),
-              () => void navigate({ to: "/machines" }),
-            )
-            : action(
-              t("tasks.run.action.signInOn", { machine: machine.name }),
-              () =>
-                void navigate({
-                  to: "/machines/$machineId/accounts",
-                  params: { machineId: machine.id },
-                }),
-            )}
+          <UI.Text>{t("tasks.run.line.noSignIn")}</UI.Text>
+          {action(t("tasks.run.action.signIn"), openMachines)}
         </UI.Stack>
       );
-    }
   }
 }

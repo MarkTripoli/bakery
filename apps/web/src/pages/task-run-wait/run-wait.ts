@@ -8,31 +8,155 @@ export type FailureKind =
   | "timeout"
   | "agentError";
 
-const FAILURE_KIND_PATTERNS: readonly (readonly [FailureKind, RegExp])[] = [
-  ["timeout", /TIMEOUT|DEADLINE/],
-  ["skills", /^SKILL|_SKILL_|^SKILLS_/],
-  ["auth", /_AUTH_|AUTH_UNAVAILABLE|CREDENTIAL/],
-  ["clone", /CLONE|CHECKOUT|^GIT_|_GIT_|WORKSPACE_PREPARE|REPOSITORY_FETCH/],
-  ["spawn", /SPAWN|START_FAILED|HARNESS_NOT_ENABLED|HARNESS_UNKNOWN/],
-  [
-    "agentError",
-    /HARNESS_EXIT_NONZERO|COORDINATOR_EXIT_NONZERO|PARSE_RESPONSE/,
+export const FAILURE_CODES: Readonly<
+  Record<FailureKind, readonly string[]>
+> = {
+  skills: [
+    "SKILLS_UNAVAILABLE",
+    "PREPARED_SKILL_ROOTS_REQUIRED",
+    "PREPARED_SKILL_ROOTS_TOO_LARGE",
+    "PREPARED_SKILL_ROOTS_UNSUPPORTED",
+    "PREPARED_SKILL_ROOT_IDENTITY_MISMATCH",
+    "PREPARED_SKILL_ROOT_INVALID",
+    "PREPARED_SKILL_ROOT_OS_UNSUPPORTED",
+    "SKILL_CACHE_ATTEMPT_NOT_INDEPENDENT",
+    "SKILL_CACHE_ATTEMPT_PATH_EXISTS",
+    "SKILL_CACHE_ATTEMPT_PATH_INVALID",
+    "SKILL_CACHE_AUTHORITY_MISMATCH",
+    "SKILL_CACHE_COMMIT_CHANGED",
+    "SKILL_CACHE_COMMIT_INVALID",
+    "SKILL_CACHE_COMMIT_MISSING",
+    "SKILL_CACHE_CONTENT_INVALID",
+    "SKILL_CACHE_DIRECTORY_UNSAFE",
+    "SKILL_CACHE_FILE_UNSAFE",
+    "SKILL_CACHE_IDENTITY_INVALID",
+    "SKILL_CACHE_INVENTORY_INVALID",
+    "SKILL_CACHE_LOCK_UNSAFE",
+    "SKILL_CACHE_NOT_INITIALIZED",
+    "SKILL_CACHE_OS_LOCK_UNSUPPORTED",
+    "SKILL_CACHE_OS_UNSUPPORTED",
+    "SKILL_CACHE_OWNER_INVALID",
+    "SKILL_CACHE_PATH_INVALID",
+    "SKILL_CACHE_RECORD_INVALID",
+    "SKILL_CACHE_RELEASE_OWNER_MISMATCH",
+    "SKILL_CACHE_ROOT_CHANGED",
+    "SKILL_CACHE_SYMLINK",
+    "SKILL_CACHE_WRITE_INCOMPLETE",
+    "SKILL_MATERIALIZATION_ASSIGNMENT_CHANGED",
+    "SKILL_MATERIALIZATION_AUTHORITY_CHANGED",
+    "SKILL_MATERIALIZATION_AUTHORITY_MISMATCH",
+    "SKILL_MATERIALIZATION_DUPLICATE_PIN",
+    "SKILL_MATERIALIZATION_FILE_MISMATCH",
+    "SKILL_MATERIALIZATION_PREPARE_AND_RELEASE_FAILED",
+    "SKILL_MATERIALIZATION_RELEASE_FAILED",
+    "SKILL_MATERIALIZATION_SESSION_MISMATCH",
+    "SKILL_MATERIALIZER_REQUIRED",
+    "WORKER_SKILL_FILE_IDENTITY_INVALID",
+    "WORKER_SKILL_FILE_INTEGRITY_INVALID",
+    "WORKER_SKILL_FILE_LENGTH_INVALID",
+    "WORKER_SKILL_FILE_METADATA_INVALID",
+    "WORKER_SKILL_FILE_REQUEST_INVALID",
+    "WORKER_SKILL_FILE_TOO_LARGE",
+    "WORKER_SKILL_MANIFEST_INVALID",
+    "WORKER_SKILL_VERSION_AUTHORITY_INVALID",
+    "WORKER_SKILL_VERSION_DIGEST_INVALID",
+    "WORKER_SKILL_VERSION_INVENTORY_INVALID",
+    "WORKER_SKILL_VERSION_PIN_INVALID",
+    "WORKER_SKILL_VERSION_REQUEST_INVALID",
+    "WORKER_SKILL_VERSION_RESPONSE_INVALID",
   ],
-];
+  clone: [
+    "CHECKOUT_NAME_UNADDRESSABLE",
+    "FREEFORM_CHECKOUT_REVISION_UNAVAILABLE",
+    "FREEFORM_CHECKOUT_UNAVAILABLE",
+  ],
+  auth: [
+    "CLAUDE_COORDINATOR_CREDENTIAL_UNAVAILABLE",
+    "CLAUDE_HARNESS_AUTH_UNAVAILABLE",
+    "CODEX_HARNESS_AUTH_FILE_INVALID",
+    "CODEX_HARNESS_AUTH_SOURCE_INVALID",
+    "CODEX_HARNESS_AUTH_UNAVAILABLE",
+    "HARNESS_CREDENTIAL_FILE_INVALID",
+    "PI_HARNESS_AUTH_FILE_INVALID",
+    "PI_HARNESS_AUTH_SOURCE_INVALID",
+    "PI_HARNESS_AUTH_UNAVAILABLE",
+  ],
+  spawn: [
+    "HARNESS_NOT_ENABLED",
+    "HARNESS_UNKNOWN",
+    "HOME_REQUIRED_FOR_CLAUDE_HARNESS",
+    "HOME_REQUIRED_FOR_CODEX_HARNESS",
+    "HOME_REQUIRED_FOR_PI_HARNESS",
+    "NATIVE_ACTION_START_FAILED",
+    "WORKER_START_FAILED",
+  ],
+  timeout: [
+    "CLAUDE_COORDINATOR_TIMEOUT",
+    "CLAUDE_HARNESS_TIMEOUT",
+    "CODEX_HARNESS_TIMEOUT",
+    "PI_HARNESS_COMMAND_TIMEOUT",
+    "PI_HARNESS_TIMEOUT",
+  ],
+  agentError: [
+    "CLAUDE_COORDINATOR_EXIT_NONZERO",
+    "CLAUDE_HARNESS_EXIT_NONZERO",
+    "CODEX_HARNESS_EXIT_NONZERO",
+    "PI_HARNESS_EXIT_NONZERO",
+    "PI_HARNESS_PARSE_RESPONSE",
+    "PI_HARNESS_RPC_CLOSED",
+  ],
+};
 
-export function failureKindOf(code: string | null): FailureKind | null {
-  if (code === null || code === "") return null;
-  return FAILURE_KIND_PATTERNS.find(([, pattern]) => pattern.test(code))?.[0] ??
-    null;
+const KIND_OF_CODE: ReadonlyMap<string, FailureKind> = new Map(
+  (Object.entries(FAILURE_CODES) as [FailureKind, readonly string[]][])
+    .flatMap(([kind, codes]) => codes.map((code) => [code, kind] as const)),
+);
+
+const KIND_OF_EXECUTOR_FAILURE: Readonly<Record<string, FailureKind>> = {
+  skill_cache: "skills",
+  skill_cache_integrity: "skills",
+};
+
+export type StepFault = Readonly<{
+  code: string | null;
+  failureKind: string | null;
+  message: string | null;
+}>;
+
+function stringField(record: Record<string, unknown>, key: string) {
+  const value = record[key];
+  return typeof value === "string" && value !== "" ? value : null;
 }
 
-export type WaitMachine = Readonly<{ id: string; name: string }>;
+export function stepFaultOf(error: unknown): StepFault {
+  if (typeof error !== "object" || error === null || Array.isArray(error)) {
+    return { code: null, failureKind: null, message: null };
+  }
+  const record = error as Record<string, unknown>;
+  return {
+    code: stringField(record, "code"),
+    failureKind: stringField(record, "failureKind"),
+    message: stringField(record, "detail") ?? stringField(record, "message"),
+  };
+}
+
+export function failureKindOf(
+  fault: Pick<StepFault, "code" | "failureKind">,
+): FailureKind | null {
+  if (
+    fault.failureKind !== null &&
+    Object.hasOwn(KIND_OF_EXECUTOR_FAILURE, fault.failureKind)
+  ) {
+    return KIND_OF_EXECUTOR_FAILURE[fault.failureKind]!;
+  }
+  return fault.code === null ? null : KIND_OF_CODE.get(fault.code) ?? null;
+}
 
 export type RunWait =
-  | Readonly<{ kind: "queued"; machine: WaitMachine | null }>
+  | Readonly<{ kind: "queued" }>
   | Readonly<{ kind: "stalled"; minutes: number }>
   | Readonly<{ kind: "noMachine" }>
-  | Readonly<{ kind: "noSignIn"; machine: WaitMachine | null }>;
+  | Readonly<{ kind: "noSignIn" }>;
 
 export type RunWaitFacts = Readonly<{
   status: string;
@@ -40,7 +164,6 @@ export type RunWaitFacts = Readonly<{
   queuedAt: string;
   now: number;
   stepStarted: boolean;
-  machine: WaitMachine | null;
 }>;
 
 export function runWaitOf(facts: RunWaitFacts): RunWait | null {
@@ -50,14 +173,14 @@ export function runWaitOf(facts: RunWaitFacts): RunWait | null {
     return { kind: "noMachine" };
   }
   if (facts.placementReason === "no_permitted_account") {
-    return { kind: "noSignIn", machine: facts.machine };
+    return { kind: "noSignIn" };
   }
   if (facts.status === "running" && facts.stepStarted) return null;
   const waited = facts.now - Date.parse(facts.queuedAt);
   if (Number.isFinite(waited) && waited >= STALLED_AFTER_MS) {
     return { kind: "stalled", minutes: Math.floor(waited / 60_000) };
   }
-  return { kind: "queued", machine: facts.machine };
+  return { kind: "queued" };
 }
 
 export function hasStartedStep(
