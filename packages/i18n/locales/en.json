@@ -998,7 +998,6 @@
   "tasks.controls.action.resume": "Request resume",
   "tasks.controls.action.cancel": "Request cancellation",
   "tasks.controls.action.interrupt": "Request interrupt",
-  "tasks.controls.receipt": "Request sent",
   "tasks.controls.requestPending": "Request pending. Waiting for a response and server refresh.",
   "tasks.controls.accepted": "Request admitted. This does not confirm what the machine did. Refreshed run state is authoritative.",
   "tasks.controls.unknown": "Request outcome unknown. Retry the same request to recover its receipt; no new intent will be created.",

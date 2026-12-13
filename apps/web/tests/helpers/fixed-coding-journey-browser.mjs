@@ -419,7 +419,7 @@ async function pauseResume(page, input, context) {
     ?.canRequest;
   let paused = false;
   let resumed = false;
-  const receipt = page.getByRole("status", { name: "Request sent" });
+  const receipt = page.getByTestId("run-control-receipt");
   // Admission is not a worker effect: the receipt says admitted, and the run
   // state shown must equal whatever the server reads back.
   const settle = async () => {

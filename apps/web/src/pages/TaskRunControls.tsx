@@ -265,8 +265,8 @@ export function TaskRunControls(
       )}
       <UI.VisuallyHidden
         aria-atomic="true"
-        aria-label={t("tasks.controls.receipt")}
         aria-live="polite"
+        data-testid="run-control-receipt"
         role="status"
       >
         {receipt !== "idle" ? t(receiptLabels[receipt]) : null}

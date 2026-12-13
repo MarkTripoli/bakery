@@ -162,8 +162,7 @@ const controls = (page: Page, runId: string) =>
   );
 const reasonOf = async (page: Page, runId: string, action: string) =>
   (await controls(page, runId)).actions.find((item) => item.action === action);
-const receipt = (page: Page) =>
-  page.getByRole("status", { name: "Request sent" });
+const receipt = (page: Page) => page.getByTestId("run-control-receipt");
 
 test.afterAll(() => {
   for (const file of placed) rmSync(file, { force: true });

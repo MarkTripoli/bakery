@@ -629,7 +629,7 @@ test("controls recover one uncertain intent and render completion over a replaye
   });
   await page.goto(`/tasks/${id}`);
   await cancelRun(page);
-  const receipt = page.getByRole("status", { name: "Request sent" });
+  const receipt = page.getByTestId("run-control-receipt");
   await expect(receipt).toContainText("Request outcome unknown.");
   const observedReceipts = timeline(page).locator('[data-scope="control"]');
   await expect(observedReceipts).toHaveCount(1);
@@ -699,13 +699,13 @@ test("controls reject duplicate pending clicks and keep same intent through retr
     element.click();
   });
   await expect.poll(() => keys.length).toBe(1);
-  await expect(page.getByRole("status", { name: "Request sent" }))
+  await expect(page.getByTestId("run-control-receipt"))
     .toContainText("Request pending.");
   release();
-  await expect(page.getByRole("status", { name: "Request sent" }))
+  await expect(page.getByTestId("run-control-receipt"))
     .toContainText("Request outcome unknown.");
   await chooseRunAction(page, "Check again");
-  await expect(page.getByRole("status", { name: "Request sent" }))
+  await expect(page.getByTestId("run-control-receipt"))
     .toContainText("Request admitted.");
   expect(keys).toHaveLength(2);
   expect(keys[1]).toBe(keys[0]);
@@ -733,9 +733,7 @@ for (const status of [403, 409, 422]) {
     });
     await page.goto(`/tasks/${id}`);
     await chooseRunAction(page, "Interrupt the agent");
-    const receipt = page.getByRole("status", {
-      name: "Request sent",
-    });
+    const receipt = page.getByTestId("run-control-receipt");
     await expect(receipt).toContainText(
       status === 403
         ? "not authorized"
@@ -798,7 +796,7 @@ test("controls are capability gated, keyboard operable, and offline safe", async
   await expect(resume).toBeEnabled();
   await resume.focus();
   await resume.press("Enter");
-  await expect(page.getByRole("status", { name: "Request sent" }))
+  await expect(page.getByTestId("run-control-receipt"))
     .toContainText("Request admitted.");
   expect(posts).toBe(1);
   await expect(page.getByRole("status", { name: "Run updates" })).toHaveText(
@@ -854,7 +852,7 @@ test("a waiting run offers cancel only and cancels from the run view", async ({ 
   }).click();
   expect(posts).toEqual([]);
   await cancelRun(page);
-  await expect(page.getByRole("status", { name: "Request sent" }))
+  await expect(page.getByTestId("run-control-receipt"))
     .toContainText("Request admitted.");
   expect(posts).toEqual([{ action: "cancel" }]);
   await expect(page.getByRole("status", { name: "Run updates" })).toHaveText(
@@ -887,7 +885,7 @@ test("controls preserve uncertain receipt through a failed parent task refresh",
   });
   await page.goto(`/tasks/${id}`);
   await cancelRun(page);
-  await expect(page.getByRole("status", { name: "Request sent" }))
+  await expect(page.getByTestId("run-control-receipt"))
     .toContainText("Request outcome unknown.");
   // While the task could not be refreshed nothing can be sent: no menu.
   await expect(runActionsTrigger(page)).toHaveCount(0);
@@ -899,7 +897,7 @@ test("controls preserve uncertain receipt through a failed parent task refresh",
   await openRunActions(page);
   await expect(runAction(page, "Check again")).toBeEnabled();
   await runAction(page, "Check again").click();
-  await expect(page.getByRole("status", { name: "Request sent" }))
+  await expect(page.getByTestId("run-control-receipt"))
     .toContainText("Request admitted.");
   expect(keys).toHaveLength(2);
   expect(keys[1]).toBe(keys[0]);
