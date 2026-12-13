@@ -955,12 +955,15 @@ test("the agent and the machine chosen on the form are sent with the run", async
       name: "touch-target-host (no Codex sign-in)",
     }),
   ).toBeDisabled();
-  await machine.evaluate((select: HTMLSelectElement) => {
+  const machineList = page.locator(
+    'select:has(option:text-is("Any free machine"))',
+  );
+  await machineList.evaluate((select: HTMLSelectElement) => {
     select.size = select.options.length;
   });
   await page.mouse.move(5, 5);
   await still(page, "task-composer-machine-menu");
-  await machine.evaluate((select: HTMLSelectElement) => {
+  await machineList.evaluate((select: HTMLSelectElement) => {
     select.size = 0;
   });
   await agent.selectOption(claudeWriter);

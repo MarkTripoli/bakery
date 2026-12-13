@@ -483,6 +483,63 @@ test("Cancel and start again cancels the stalled run and opens a new run on the 
     return route.fulfill({ json: { ...run, status: "running" } });
   });
   await quietTaskReads(page);
+  await page.route(
+    `**/v1/tasks/${id}`,
+    (route) =>
+      route.fulfill({
+        json: {
+          ...task,
+          currentRunId: runId,
+          repositoryProfileId: "00000000-0000-4000-8000-000000000007",
+          repositoryProfileRevision: 1,
+          repositoryProfileDigest: "c".repeat(64),
+          baseSha: "a".repeat(40),
+        },
+      }),
+  );
+  for (
+    const pattern of [
+      `**/v1/runs/${runId}/activity*`,
+      `**/v1/runs/${runId}/route-continuations*`,
+      "**/v1/sessions?*",
+      "**/v1/output-streams?*",
+      "**/v1/coordination-plans*",
+    ]
+  ) {
+    await page.route(
+      pattern,
+      (route) => route.fulfill({ json: { items: [], nextCursor: null } }),
+    );
+  }
+  await page.route(`**/v1/runs/${runId}/delivery`, (route) =>
+    route.fulfill({
+      json: {
+        runId,
+        issue: null,
+        run: { id: runId, taskId: id, status },
+        candidate: null,
+        checks: [],
+        review: null,
+        repairs: { tries: 0, remaining: 3, exhausted: false },
+        mergeBlocked: false,
+        missingEvidence: [],
+        pullRequest: null,
+        merge: { state: "none", mergedSha: null, attemptId: null },
+        deployment: null,
+        pendingApproval: null,
+        allowedActions: [],
+      },
+    }));
+  const failedReads: string[] = [];
+  page.on("response", (response) => {
+    const url = response.url();
+    if (
+      response.status() >= 400 && url.includes(runId) &&
+      !url.endsWith("/target")
+    ) {
+      failedReads.push(url);
+    }
+  });
   await page.clock.install({ time: new Date("2026-01-01T00:03:00.000Z") });
   await page.goto(`/tasks/${id}`);
   await expect(page.getByText("Stalled", { exact: true })).toBeVisible();
@@ -494,6 +551,8 @@ test("Cancel and start again cancels the stalled run and opens a new run on the 
   await expect(page.getByRole("heading", { name: "Start a run" }))
     .toBeVisible();
   expect(posts).toEqual([{ action: "cancel" }]);
+  await expect(page.getByText(/Server refresh failed/)).toHaveCount(0);
+  expect(failedReads).toEqual([]);
   await still(page, "run-restart-new-run");
 });
 
