@@ -32,8 +32,10 @@ It reuses the inheritance and lock idea of
 3. A locked organization rule wins. Pipeline rules that disagree with it are
    listed in `overriddenByLock`, so the task says the lock won.
 4. Otherwise a pipeline rule wins over an unlocked organization rule.
+5. When several rules at the deciding level apply, the lowest id decides and
+   the others with a different effect are listed in `shadowedRules`.
 
-The decision is recorded on the task: the outcome (`no_rule`, `stay`,
+The decision is meant to be recorded on the task once stored rules land (proposed, not built yet): the outcome (`no_rule`, `stay`,
 `switch`), the condition, the rule that applied and where it came from.
 
 ## Which account a switch moves to

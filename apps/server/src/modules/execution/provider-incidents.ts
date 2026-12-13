@@ -43,14 +43,9 @@ import type { PgTransactionClient } from "../../platform/database.ts";
  * however many times it arrives.
  */
 
-export type IncidentReason =
-  | "rate_limited"
-  | "credential_invalid"
-  | "quota_exhausted"
-  | "transport_failure"
-  | "provider_error"
-  | "timeout"
-  | "reachable_inference_unverified";
+import type { IncidentReason } from "@bakery/contracts/provider-incidents";
+
+export type { IncidentReason };
 
 export type ProbeOutcome =
   | {

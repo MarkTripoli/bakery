@@ -9,6 +9,7 @@ import {
   evaluateAccountSwitching,
   type SwitchCandidate,
 } from "../../packages/contracts/src/behaviour-rules.ts";
+import { PROVIDER_INCIDENT_REASONS } from "../../packages/contracts/src/provider-incidents.ts";
 
 const ORG_RULE = "11111111-1111-4111-8111-111111111111";
 const BUG_RULE = "22222222-2222-4222-8222-222222222222";
@@ -135,6 +136,55 @@ test("a lock that agrees with a pipeline rule overrides nothing", () => {
   assertEquals(decision.overriddenByLock, []);
 });
 
+test("overlapping pipeline rules report the rules they set aside", () => {
+  const otherBug = rule(FEATURE_RULE, {
+    scope: { level: "pipeline", pipeline: "bug" },
+    switchAccount: false,
+    switchTo: [],
+  });
+  const agreeing = rule("66666666-6666-4666-8666-666666666666", {
+    scope: { level: "pipeline", pipeline: "bug" },
+  });
+  const decision = evaluateAccountSwitching(
+    [otherBug, agreeing, bugSwitches],
+    usageLimit,
+  );
+  assertEquals(decision.appliedRule?.id, BUG_RULE);
+  assertEquals(decision.shadowedRules, [FEATURE_RULE]);
+  AccountSwitchingDecisionSchema.parse(decision);
+});
+
+test("overlapping locked organization rules report the rules they set aside", () => {
+  const lockedStay = rule(BUG_RULE, {
+    switchAccount: false,
+    switchTo: [],
+    locked: true,
+  });
+  const lockedSwitch = rule(ORG_RULE, { locked: true });
+  const decision = evaluateAccountSwitching(
+    [lockedStay, lockedSwitch],
+    usageLimit,
+  );
+  assertEquals(decision.appliedRule?.id, ORG_RULE);
+  assertEquals(decision.shadowedRules, [BUG_RULE]);
+});
+
+test("a lock with the same targets in another order still disagrees", () => {
+  const lockedOrder = rule(ORG_RULE, {
+    locked: true,
+    switchTo: ["organization_api_key", "requester_subscription"],
+  });
+  const bugOrder = rule(BUG_RULE, {
+    scope: { level: "pipeline", pipeline: "bug" },
+    switchTo: ["requester_subscription", "organization_api_key"],
+  });
+  const decision = evaluateAccountSwitching(
+    [lockedOrder, bugOrder],
+    usageLimit,
+  );
+  assertEquals(decision.overriddenByLock, [BUG_RULE]);
+});
+
 test("the rule schema refuses a locked pipeline rule and a switch with no target", () => {
   assert(
     !AccountSwitchingRuleSchema.safeParse({
@@ -164,6 +214,10 @@ test("a usage limit incident is the usage_limit_reached condition", () => {
     conditionForIncidentReason("reachable_inference_unverified"),
     null,
   );
+  const unmapped = PROVIDER_INCIDENT_REASONS.filter((reason) =>
+    conditionForIncidentReason(reason) === null
+  );
+  assertEquals(unmapped, ["reachable_inference_unverified"]);
 });
 
 const candidate = (

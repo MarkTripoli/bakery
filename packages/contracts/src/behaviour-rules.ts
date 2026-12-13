@@ -1,4 +1,8 @@
 import { z } from "zod";
+import type {
+  IncidentReason,
+  ProviderRouteHealth,
+} from "./provider-incidents.ts";
 
 export const BEHAVIOUR_RULE_BEHAVIOURS = Object.freeze(
   ["accountSwitching"] as const,
@@ -123,6 +127,13 @@ export const AccountSwitchingDecisionSchema = z.object({
   ).describe(
     "Pipeline rules that disagreed with a locked organization rule; the lock won.",
   ),
+  shadowedRules: z.array(
+    z.string().uuid().describe(
+      "A rule at the same level as the deciding rule that also applied.",
+    ),
+  ).describe(
+    "Rules at the deciding rule's level that also applied with a different effect; the rule with the lowest id decided, and these were set aside.",
+  ),
 }).strict().describe(
   "What account switching rules decided for one task, recorded on the task so it says which rule applied and what it did.",
 );
@@ -131,7 +142,7 @@ export type AccountSwitchingDecision = z.infer<
 >;
 
 export function conditionForIncidentReason(
-  reason: string,
+  reason: IncidentReason,
 ): BehaviourRuleCondition | null {
   switch (reason) {
     case "quota_exhausted":
@@ -144,7 +155,7 @@ export function conditionForIncidentReason(
     case "provider_error":
     case "timeout":
       return "provider_unavailable";
-    default:
+    case "reachable_inference_unverified":
       return null;
   }
 }
@@ -155,20 +166,26 @@ function applied(rule: AccountSwitchingRule) {
 
 function sameEffect(a: AccountSwitchingRule, b: AccountSwitchingRule) {
   return a.switchAccount === b.switchAccount &&
-    a.switchTo.join() === b.switchTo.join();
+    a.switchTo.length === b.switchTo.length &&
+    a.switchTo.every((kind, index) => kind === b.switchTo[index]);
 }
 
 function decide(
   rule: AccountSwitchingRule,
   condition: BehaviourRuleCondition,
   overriddenByLock: string[],
+  peers: readonly AccountSwitchingRule[],
 ): AccountSwitchingDecision {
+  const shadowedRules = peers.filter((peer) =>
+    peer.id !== rule.id && !sameEffect(peer, rule)
+  ).map((peer) => peer.id);
   return {
     outcome: rule.switchAccount ? "switch" : "stay",
     condition,
     appliedRule: applied(rule),
     switchTo: rule.switchAccount ? [...rule.switchTo] : [],
     overriddenByLock,
+    shadowedRules,
   };
 }
 
@@ -188,13 +205,15 @@ export function evaluateAccountSwitching(
   ).sort(byId);
   const pipeline = matching.filter((rule) => rule.scope.level === "pipeline")
     .sort(byId);
-  const lock = organization.find((rule) => rule.locked);
+  const locks = organization.filter((rule) => rule.locked);
+  const lock = locks[0];
   if (lock) {
     const conflicting = pipeline.filter((rule) => !sameEffect(rule, lock))
       .map((rule) => rule.id);
-    return decide(lock, task.condition, conflicting);
+    return decide(lock, task.condition, conflicting, locks);
   }
-  const chosen = pipeline[0] ?? organization[0];
+  const tier = pipeline.length > 0 ? pipeline : organization;
+  const chosen = tier[0];
   if (!chosen) {
     return {
       outcome: "no_rule",
@@ -202,16 +221,17 @@ export function evaluateAccountSwitching(
       appliedRule: null,
       switchTo: [],
       overriddenByLock: [],
+      shadowedRules: [],
     };
   }
-  return decide(chosen, task.condition, []);
+  return decide(chosen, task.condition, [], tier);
 }
 
 export type SwitchCandidate = {
   readonly routeId: string;
   readonly billingRoute: "api_metered" | "subscription" | "local";
   readonly accountOwnerPrincipalId: string | null;
-  readonly health: string;
+  readonly health: ProviderRouteHealth;
   readonly priced: boolean;
 };
 
