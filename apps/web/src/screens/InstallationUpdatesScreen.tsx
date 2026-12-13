@@ -141,7 +141,6 @@ export function InstallationUpdatesScreen(
       <UI.SettingsContent data-page="installation-updates" variant="wide">
         <UI.EmptyState
           headingLevel={1}
-          align="start"
           description={translate("installation.updates.notFound.body")}
           layout="centered"
           title={translate("installation.updates.notFound.title")}

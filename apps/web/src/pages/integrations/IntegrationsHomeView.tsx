@@ -478,7 +478,7 @@ function ConnectedRow(
       <TokenReplaceButton
         connection={token}
         onReplaced={onAnnounce}
-        variant="outline"
+        variant="secondary"
       />
     )
     : canManage && leaves
@@ -487,7 +487,7 @@ function ConnectedRow(
         disabled={busy}
         onClick={() => onReconnect(row.id)}
         type="button"
-        variant="outline"
+        variant="secondary"
       >
         {label}
       </UI.Button>
@@ -594,7 +594,7 @@ function ProviderConnectable(
             loading={status === "starting"}
             onClick={onConnect}
             type="button"
-            variant="outline"
+            variant="secondary"
           >
             {translate("settings.connections.home.connect")}
           </UI.Button>

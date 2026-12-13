@@ -470,7 +470,7 @@ export function PluginPage({ installId }: { readonly installId: string }) {
                             </UI.Button>
                           )}
                           <UI.Button
-                            variant="outline"
+                            variant="secondary"
                             disabled={changes.pending}
                             onClick={dismissFailure}
                           >
@@ -530,7 +530,7 @@ export function PluginPage({ installId }: { readonly installId: string }) {
                             </UI.Button>
                           )}
                         <UI.Button
-                          variant="outline"
+                          variant="secondary"
                           disabled={changes.pending}
                           onClick={dismissFailure}
                         >

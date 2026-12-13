@@ -112,7 +112,7 @@ export function AuditRetentionControl({ organizationId }: {
             loading={saving}
             onClick={() => void saveRetention()}
             type="button"
-            variant="outline"
+            variant="secondary"
           >
             {translate("settings.audit.retention.save")}
           </UI.Button>

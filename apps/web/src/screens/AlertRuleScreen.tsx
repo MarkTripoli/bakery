@@ -48,7 +48,6 @@ export function AlertRuleScreen(props: AlertRuleScreenProps) {
             {translate(`${A}rule.notFound.back`)}
           </UI.Button>
         }
-        align="start"
         description={translate(`${A}rule.notFound.body`)}
         inset="page"
         layout="centered"
