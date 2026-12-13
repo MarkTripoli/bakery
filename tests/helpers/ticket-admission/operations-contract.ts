@@ -1,3 +1,4 @@
+import { readFile } from "node:fs/promises";
 import { test } from "node:test";
 import { assert, assertEquals } from "../assert.ts";
 import type { z } from "zod";
@@ -52,11 +53,12 @@ test("issue 82 ops contract: all twenty-one operations are implemented, register
   );
   const generated = generateContracts();
   const checkedIn = JSON.parse(
-    await Deno.readTextFile(
+    await readFile(
       new URL(
         "../../../packages/contracts/generated/contracts.json",
         import.meta.url,
       ),
+      "utf8",
     ),
   ) as { actions: { action: string; implemented: boolean }[] };
   for (const name of ticketImplementedActions) {

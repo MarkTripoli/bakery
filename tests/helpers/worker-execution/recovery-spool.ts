@@ -1,3 +1,5 @@
+import { chmod, readFile, rm, writeFile } from "node:fs/promises";
+import { makeTempDir } from "../temp.ts";
 import { test } from "node:test";
 import { spawnSync } from "node:child_process";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
@@ -47,7 +49,7 @@ type EventSpool = issue39.EventSpoolInstance;
 type SpoolError = issue39.SpoolErrorInstance;
 
 test("terminal result usage survives the durable spool and the terminal request", async () => {
-  const directory = await Deno.makeTempDir({ prefix: "issue52-usage-spool-" });
+  const directory = await makeTempDir({ prefix: "issue52-usage-spool-" });
   try {
     const usage = {
       usageFactId: `fact-${crypto.randomUUID()}`,
@@ -98,7 +100,7 @@ test("terminal result usage survives the durable spool and the terminal request"
     const request = resultRequest(reopen.records()[0]!, "session", "1");
     assertEquals(request.usage, usage);
   } finally {
-    await Deno.remove(directory, { recursive: true }).catch(() => undefined);
+    await rm(directory, { recursive: true }).catch(() => undefined);
   }
 });
 
@@ -348,7 +350,7 @@ test(
     ];
     for (const kind of ["event", "result"] as const) {
       for (const testCase of cases) {
-        const directory = await Deno.makeTempDir({
+        const directory = await makeTempDir({
           prefix: `issue39-invalid-ack-${kind}-`,
         });
         try {
@@ -448,16 +450,14 @@ test(
             `${kind}:${testCase.name}:valid replay did not drain`,
           );
         } finally {
-          await Deno.remove(directory, { recursive: true }).catch(() =>
-            undefined
-          );
+          await rm(directory, { recursive: true }).catch(() => undefined);
         }
       }
     }
   },
 );
 test("persisted worker spool preserves identity, order, digests, contiguous ack, and bounded failure", async () => {
-  const directory = await Deno.makeTempDir({ prefix: "issue39-spool-" });
+  const directory = await makeTempDir({ prefix: "issue39-spool-" });
   const attemptId = crypto.randomUUID();
   const enqueue = (
     spool: EventSpool,
@@ -630,11 +630,11 @@ test("persisted worker spool preserves identity, order, digests, contiguous ack,
     });
     assertEquals(terminalReopen.records()[0]?.payload, terminalPayload);
   } finally {
-    await Deno.remove(directory, { recursive: true }).catch(() => undefined);
+    await rm(directory, { recursive: true }).catch(() => undefined);
   }
 });
 test("worker spool and registration mutations reopen without lost updates", async () => {
-  const directory = await Deno.makeTempDir({
+  const directory = await makeTempDir({
     prefix: "issue39-concurrency-",
   });
   try {
@@ -720,11 +720,11 @@ test("worker spool and registration mutations reopen without lost updates", asyn
       registered.workerCredential,
     );
   } finally {
-    await Deno.remove(directory, { recursive: true }).catch(() => undefined);
+    await rm(directory, { recursive: true }).catch(() => undefined);
   }
 });
 test("registration renewal pruning follows persisted active assignments", async () => {
-  const directory = await Deno.makeTempDir({
+  const directory = await makeTempDir({
     prefix: "issue39-renewal-prune-",
   });
   try {
@@ -751,13 +751,13 @@ test("registration renewal pruning follows persisted active assignments", async 
       "active-renewal-key",
     );
     const raw = JSON.parse(
-      await Deno.readTextFile(`${directory}/registration.json`),
+      await readFile(`${directory}/registration.json`, "utf8"),
     ) as Record<string, unknown>;
     raw.pendingRenewalKeys = {
       ...(raw.pendingRenewalKeys as Record<string, string>),
       [stale]: "stale-renewal-key",
     };
-    await Deno.writeTextFile(
+    await writeFile(
       `${directory}/registration.json`,
       `${JSON.stringify(raw)}\n`,
     );
@@ -770,11 +770,11 @@ test("registration renewal pruning follows persisted active assignments", async 
       "active-renewal-key",
     );
   } finally {
-    await Deno.remove(directory, { recursive: true }).catch(() => undefined);
+    await rm(directory, { recursive: true }).catch(() => undefined);
   }
 });
 test("worker enrollment credentials use protected file input only", async () => {
-  const directory = await Deno.makeTempDir({ prefix: "issue39-config-" });
+  const directory = await makeTempDir({ prefix: "issue39-config-" });
   const tokenPath = `${directory}/enrollment-token`;
   const base = {
     BAKERY_ENV: "test",
@@ -783,8 +783,8 @@ test("worker enrollment credentials use protected file input only", async () => 
     HOME: directory,
   };
   try {
-    await Deno.writeTextFile(tokenPath, "enrollment-secret\n");
-    await Deno.chmod(tokenPath, 0o600);
+    await writeFile(tokenPath, "enrollment-secret\n");
+    await chmod(tokenPath, 0o600);
     const configured = readWorkerConfig({
       ...base,
       BAKERY_WORKER_ENROLLMENT_TOKEN_FILE: tokenPath,
@@ -841,7 +841,7 @@ test("worker enrollment credentials use protected file input only", async () => 
       "BAKERY_WORKER_ENROLLMENT_TOKEN_ENV_UNSUPPORTED",
     );
 
-    await Deno.chmod(tokenPath, 0o644);
+    await chmod(tokenPath, 0o644);
     assertThrows(
       () => readWorkerEnrollmentToken({ path: tokenPath }),
       Error,
@@ -853,11 +853,11 @@ test("worker enrollment credentials use protected file input only", async () => 
     });
     assertEquals(missing.enrollmentToken, undefined);
   } finally {
-    await Deno.remove(directory, { recursive: true }).catch(() => undefined);
+    await rm(directory, { recursive: true }).catch(() => undefined);
   }
 });
 test("supported spool minima admit one reserved terminal result", async () => {
-  const directory = await Deno.makeTempDir({ prefix: "issue52-spool-min-" });
+  const directory = await makeTempDir({ prefix: "issue52-spool-min-" });
   try {
     const terminalBytes = terminalReservationBytes({
       attemptId: "c".repeat(36),
@@ -881,7 +881,7 @@ test("supported spool minima admit one reserved terminal result", async () => {
       "SPOOL_CAPACITY_EXCEEDED",
     );
   } finally {
-    await Deno.remove(directory, { recursive: true }).catch(() => undefined);
+    await rm(directory, { recursive: true }).catch(() => undefined);
   }
 });
 
@@ -947,7 +947,7 @@ test("worker cgroup launch grants stay inside canonical subtree", () => {
     BAKERY_WORKER_CGROUP_ROOT: "/sys/fs/cgroup/worker-subtree",
   }, "/workspace");
   assertEquals(permissions.run, [
-    Deno.execPath(),
+    process.execPath,
     "/usr/bin/bwrap",
     "/usr/bin/ldd",
     "/usr/bin/kill",

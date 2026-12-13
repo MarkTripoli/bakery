@@ -1,3 +1,5 @@
+import { rm, writeFile } from "node:fs/promises";
+import { makeTempDir } from "../temp.ts";
 import { test } from "node:test";
 import {
   assert,
@@ -171,12 +173,12 @@ test("issue 71 receipts: the webhook secret is zeroed after a good verdict, a ba
  * the key directory.
  */
 async function storedWebhookSecret(value: string) {
-  const directory = await Deno.makeTempDir({
+  const directory = await makeTempDir({
     prefix: "bakery-webhook-secret-",
   });
   const keyFile = async (name: string) => {
     const file = `${directory}/${name}`;
-    await Deno.writeFile(file, crypto.getRandomValues(new Uint8Array(32)), {
+    await writeFile(file, crypto.getRandomValues(new Uint8Array(32)), {
       mode: 0o600,
     });
     return file;
@@ -201,7 +203,7 @@ async function storedWebhookSecret(value: string) {
       ciphertext: cipher.ciphertext,
       nonce: cipher.nonce,
     },
-    cleanup: () => Deno.remove(directory, { recursive: true }),
+    cleanup: () => rm(directory, { recursive: true }),
   };
 }
 

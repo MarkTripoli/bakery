@@ -4,7 +4,7 @@ export async function relay(
   const decoder = new TextDecoder();
   let text = "";
   for await (const chunk of stream) {
-    await Deno.stdout.write(chunk);
+    process.stdout.write(chunk);
     text += decoder.decode(chunk, { stream: true });
   }
   return text + decoder.decode();

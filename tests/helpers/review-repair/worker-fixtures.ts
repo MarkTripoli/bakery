@@ -1,3 +1,6 @@
+import { isNotFound } from "../fs-errors.ts";
+import { chmod, mkdir, readdir, rm, writeFile } from "node:fs/promises";
+import { makeTempDir } from "../temp.ts";
 import { join } from "node:path";
 import { effectivePolicyDigest } from "../../../packages/contracts/src/check-evidence.ts";
 import {
@@ -176,13 +179,13 @@ export async function candidateRepository(
   prepare?: CandidatePrepare,
 ): Promise<CandidateRepository> {
   const scratch = await prepareScratchRepository("bakery-review-repo-");
-  const aux = await Deno.makeTempDir({ prefix: "bakery-review-aux-" });
+  const aux = await makeTempDir({ prefix: "bakery-review-aux-" });
   for (const [path, content] of Object.entries(files)) {
     const target = join(scratch.dir, path);
-    await Deno.mkdir(join(target, ".."), { recursive: true });
-    await Deno.writeTextFile(target, content);
+    await mkdir(join(target, ".."), { recursive: true });
+    await writeFile(target, content);
   }
-  await Deno.writeTextFile(scratch.notesPath, "edited by the candidate\n");
+  await writeFile(scratch.notesPath, "edited by the candidate\n");
   await prepare?.({ dir: scratch.dir, aux });
   await gitText(scratch.dir, ["add", "-A"]);
   await gitText(scratch.dir, ["commit", "-m", "candidate"]);
@@ -197,8 +200,8 @@ export async function candidateRepository(
 /** Credential directory holding a synthetic `.credentials.json`. */
 export async function credentialDirectory(aux: string): Promise<string> {
   const dir = join(aux, "auth-source");
-  await Deno.mkdir(dir, { recursive: true, mode: 0o700 });
-  await Deno.writeTextFile(
+  await mkdir(dir, { recursive: true, mode: 0o700 });
+  await writeFile(
     join(dir, ".credentials.json"),
     SYNTHETIC_CLAUDE_CREDENTIALS,
   );
@@ -309,9 +312,9 @@ export async function fakeClaude(
     pidPath: join(aux, "pid.txt"),
     ranPath: join(aux, "ran"),
   };
-  await Deno.writeTextFile(join(aux, "stream.jsonl"), stream.join("\n") + "\n");
+  await writeFile(join(aux, "stream.jsonl"), stream.join("\n") + "\n");
   const executable = join(aux, "fake-claude");
-  await Deno.writeTextFile(
+  await writeFile(
     executable,
     `#!/bin/sh
 if [ "\${1:-}" = "--version" ]; then echo '2.1.0 (Claude Code)'; exit 0; fi
@@ -331,7 +334,7 @@ cat '${join(aux, "stream.jsonl")}'
 exit ${options.exitCode ?? 0}
 `,
   );
-  await Deno.chmod(executable, 0o755);
+  await chmod(executable, 0o755);
   return { executable, ...files };
 }
 
@@ -370,12 +373,12 @@ export async function reviewerRig(
   baseSha?: string,
 ): Promise<ReviewerRig> {
   const repository = await candidateRepository(files, prepare);
-  const stateDir = await Deno.makeTempDir({ prefix: "bakery-review-state-" });
-  await Deno.chmod(stateDir, 0o700);
+  const stateDir = await makeTempDir({ prefix: "bakery-review-state-" });
+  await chmod(stateDir, 0o700);
   const registrationPath = join(stateDir, "registration.json");
   const spoolPath = join(stateDir, "spool.json");
-  await Deno.writeTextFile(registrationPath, "{}", { mode: 0o600 });
-  await Deno.writeTextFile(spoolPath, "{}", { mode: 0o600 });
+  await writeFile(registrationPath, "{}", { mode: 0o600 });
+  await writeFile(spoolPath, "{}", { mode: 0o600 });
   return {
     repository,
     profile: await reviewProfile({ baseSha: baseSha ?? repository.baseSha }),
@@ -413,11 +416,11 @@ export function reviewerOver(
 export async function leftoverReviews(stateDir: string): Promise<string[]> {
   const entries: string[] = [];
   try {
-    for await (const entry of Deno.readDir(join(stateDir, "reviews"))) {
-      if (entry.name !== "probe") entries.push(entry.name);
+    for (const name of await readdir(join(stateDir, "reviews"))) {
+      if (name !== "probe") entries.push(name);
     }
   } catch (error) {
-    if (!(error instanceof Deno.errors.NotFound)) throw error;
+    if (!isNotFound(error)) throw error;
   }
   return entries;
 }
@@ -428,7 +431,7 @@ export async function disposeRepository(
 ): Promise<void> {
   for (const path of [repository.dir, repository.aux]) {
     await unlockTree(path).catch(() => undefined);
-    await Deno.remove(path, { recursive: true }).catch(() => undefined);
+    await rm(path, { recursive: true }).catch(() => undefined);
   }
 }
 
@@ -436,7 +439,7 @@ export async function disposeRepository(
 export async function disposeRig(rig: ReviewerRig): Promise<void> {
   for (const path of [rig.stateDir, rig.repository.dir, rig.repository.aux]) {
     await unlockTree(path).catch(() => undefined);
-    await Deno.remove(path, { recursive: true }).catch(() => undefined);
+    await rm(path, { recursive: true }).catch(() => undefined);
   }
 }
 

@@ -1,3 +1,6 @@
+import { commandOutput } from "../command-output.ts";
+import { stat } from "node:fs/promises";
+import { isNotFound } from "../fs-errors.ts";
 import { carriedLaneVariables } from "../../../scripts/ci/lane-environment.ts";
 import { assert, assertEquals } from "@std/assert";
 import { workerShutdownReceiptPath } from "../../../apps/worker/src/shutdown-receipt.ts";
@@ -348,10 +351,10 @@ export async function implementJobId(
 
 export async function fileExists(path: string): Promise<boolean> {
   try {
-    await Deno.stat(path);
+    await stat(path);
     return true;
   } catch (error) {
-    if (error instanceof Deno.errors.NotFound) return false;
+    if (isNotFound(error)) return false;
     throw error;
   }
 }
@@ -407,11 +410,9 @@ export type PresetWorkerHandle = {
 };
 
 async function privateTempDirectory(prefix: string): Promise<string> {
-  const result = await new Deno.Command("mktemp", {
-    args: ["-d", `${Deno.env.get("TMPDIR") ?? "/tmp"}/${prefix}-XXXXXX`],
-    stdout: "piped",
-    stderr: "piped",
-  }).output();
+  const result = await commandOutput("mktemp", {
+    args: ["-d", `${process.env["TMPDIR"] ?? "/tmp"}/${prefix}-XXXXXX`],
+  });
   if (!result.success) throw new Error("PRESET_E2E_TEMP_DIRECTORY_FAILED");
   const path = new TextDecoder().decode(result.stdout).trim();
   return path;
@@ -435,11 +436,9 @@ async function writePrivateFile(path: string, value: string): Promise<void> {
 export async function removePaths(paths: readonly string[]): Promise<void> {
   const present = paths.filter(Boolean);
   if (present.length === 0) return;
-  await new Deno.Command("rm", {
+  await commandOutput("rm", {
     args: ["-rf", "--", ...present],
-    stdout: "null",
-    stderr: "null",
-  }).output();
+  });
 }
 
 export async function launchPresetWorker(
@@ -460,7 +459,7 @@ export async function launchPresetWorker(
     environment?: Readonly<Record<string, string>>;
   },
 ): Promise<PresetWorkerHandle> {
-  const ownerUnit = Deno.env.get("BAKERY_E2E_OWNER_UNIT")?.trim();
+  const ownerUnit = process.env["BAKERY_E2E_OWNER_UNIT"]?.trim();
   if (!ownerUnit) throw new Error("BAKERY_E2E_OWNER_UNIT_REQUIRED");
   const name = options.name ??
     `preset-worker-${crypto.randomUUID().slice(0, 8)}`;
@@ -501,16 +500,16 @@ export async function launchPresetWorker(
   const unit = await startOwnedSystemdUnit({
     command: "bash",
     args: ["scripts/run-worker.sh"],
-    cwd: `${Deno.cwd()}/apps/worker`,
+    cwd: `${process.cwd()}/apps/worker`,
     killMode: "mixed",
     environment: {
       // The lane's mise, cache, XDG and git settings: the unit starts inside
       // `env -i`, and without them mise looks for the operator's own.
       ...carriedLaneVariables(Deno.env.toObject()),
       ...options.environment,
-      PATH: Deno.env.get("PATH") ?? "/usr/bin:/bin",
-      HOME: Deno.env.get("HOME") ?? "/tmp",
-      TMPDIR: Deno.env.get("TMPDIR") ?? "/tmp",
+      PATH: process.env["PATH"] ?? "/usr/bin:/bin",
+      HOME: process.env["HOME"] ?? "/tmp",
+      TMPDIR: process.env["TMPDIR"] ?? "/tmp",
       BAKERY_ENV: "test",
       BAKERY_SERVER_URL: options.serverUrl ?? stack.origin,
       BAKERY_VERSION: "preset-execution-evidence",

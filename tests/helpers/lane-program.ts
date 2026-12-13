@@ -14,6 +14,7 @@
  * program cannot be found at all the bare name is returned so the spawn fails
  * the way it always did.
  */
+import { statSync } from "node:fs";
 import { basename, isAbsolute } from "node:path";
 
 /** Where a program is found along a PATH string, in order, as absolute paths. */
@@ -47,7 +48,7 @@ export function resolveProgram(
 
 function onDisk(candidate: string): boolean {
   try {
-    return Deno.statSync(candidate).isFile;
+    return statSync(candidate).isFile();
   } catch {
     return false;
   }

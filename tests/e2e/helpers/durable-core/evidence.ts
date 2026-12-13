@@ -1,3 +1,12 @@
+import { commandOutput } from "../../../helpers/command-output.ts";
+import {
+  chmod,
+  lstat,
+  mkdir,
+  realpath,
+  stat,
+  writeFile,
+} from "node:fs/promises";
 import type { ArtifactRef } from "./artifact-client.ts";
 import {
   assertDurableCoreBoundaryProof,
@@ -187,19 +196,17 @@ function boundedLog(value: string): string {
 }
 
 export async function checkoutRevision(): Promise<string> {
-  const result = await new Deno.Command("git", {
+  const result = await commandOutput("git", {
     args: ["rev-parse", "HEAD"],
-    cwd: Deno.cwd(),
+    cwd: process.cwd(),
     clearEnv: true,
     env: Object.fromEntries(
       ["PATH", "HOME", "TMPDIR"].flatMap((name) => {
-        const value = Deno.env.get(name);
+        const value = process.env[name];
         return value === undefined ? [] : [[name, value]];
       }),
     ),
-    stdout: "piped",
-    stderr: "piped",
-  }).output();
+  });
   if (!result.success) throw new Error("DURABLE_CORE_REVISION_UNAVAILABLE");
   const revision = new TextDecoder().decode(result.stdout).trim();
   if (!/^[0-9a-f]{40}$/i.test(revision)) {
@@ -249,13 +256,13 @@ export async function writeDurableCoreEvidence(
   path: string,
   evidence: DurableCoreEvidence,
 ): Promise<void> {
-  await Deno.writeTextFile(path, `${JSON.stringify(evidence, null, 2)}\n`, {
+  await writeFile(path, `${JSON.stringify(evidence, null, 2)}\n`, {
     mode: 0o600,
   });
 }
 
 function proofDirectory(): string {
-  const directory = Deno.env.get("BAKERY_DURABLE_CORE_PROOF_DIR")?.trim();
+  const directory = process.env["BAKERY_DURABLE_CORE_PROOF_DIR"]?.trim();
   if (!directory || !directory.startsWith("/") || directory.includes("\0")) {
     throw new Error("DURABLE_CORE_BOUNDARY_PROOF_DIRECTORY_INVALID");
   }
@@ -266,18 +273,18 @@ function proofDirectory(): string {
 }
 
 async function ensureProofDirectory(path: string): Promise<string> {
-  await Deno.mkdir(path, { recursive: true, mode: 0o700 });
-  const info = await Deno.lstat(path);
-  if (!info.isDirectory || info.isSymlink) {
+  await mkdir(path, { recursive: true, mode: 0o700 });
+  const info = await lstat(path);
+  if (!info.isDirectory() || info.isSymbolicLink()) {
     throw new Error("DURABLE_CORE_BOUNDARY_PROOF_DIRECTORY_UNSAFE");
   }
-  const resolved = await Deno.realPath(path);
+  const resolved = await realpath(path);
   if (resolved !== path) {
     throw new Error("DURABLE_CORE_BOUNDARY_PROOF_DIRECTORY_UNSAFE");
   }
-  await Deno.chmod(path, 0o700);
-  const privateDirectory = await Deno.stat(path);
-  if (((privateDirectory.mode ?? 0) & 0o777) !== 0o700) {
+  await chmod(path, 0o700);
+  const privateDirectory = await stat(path);
+  if ((privateDirectory.mode & 0o777) !== 0o700) {
     throw new Error("DURABLE_CORE_BOUNDARY_PROOF_DIRECTORY_NOT_PRIVATE");
   }
   return path;
@@ -297,9 +304,9 @@ export function parseDurableCoreBoundaryProof(
 export async function writeDurableCoreBoundaryProof(
   proof: DurableCoreBoundaryProof,
 ): Promise<string | undefined> {
-  const configured = Deno.env.get("BAKERY_DURABLE_CORE_PROOF_DIR")?.trim();
+  const configured = process.env["BAKERY_DURABLE_CORE_PROOF_DIR"]?.trim();
   if (!configured) return undefined;
-  const expectedRunId = Deno.env.get("BAKERY_DURABLE_CORE_RUN_ID")?.trim();
+  const expectedRunId = process.env["BAKERY_DURABLE_CORE_RUN_ID"]?.trim();
   if (!expectedRunId) {
     throw new Error("DURABLE_CORE_BOUNDARY_RUN_ID_MISSING");
   }
@@ -312,6 +319,6 @@ export async function writeDurableCoreBoundaryProof(
   if (new TextEncoder().encode(text).byteLength > MAX_BOUNDARY_PROOF_BYTES) {
     throw new Error("DURABLE_CORE_BOUNDARY_PROOF_TOO_LARGE");
   }
-  await Deno.writeTextFile(path, text, { createNew: true, mode: 0o600 });
+  await writeFile(path, text, { flag: "wx", mode: 0o600 });
   return path;
 }

@@ -1,3 +1,4 @@
+import { writeFileSync } from "node:fs";
 import { LANE_STACK_REGISTRY_VARIABLE } from "../../scripts/ci/lane-environment.ts";
 
 /**
@@ -7,7 +8,7 @@ import { LANE_STACK_REGISTRY_VARIABLE } from "../../scripts/ci/lane-environment.
  * project. Outside a lane run (no registry named) it does nothing.
  */
 export function registerLaneStack(project: string): void {
-  const registry = Deno.env.get(LANE_STACK_REGISTRY_VARIABLE);
+  const registry = process.env[LANE_STACK_REGISTRY_VARIABLE];
   if (registry === undefined || registry.length === 0) return;
-  Deno.writeTextFileSync(registry, `${project}\n`, { append: true });
+  writeFileSync(registry, `${project}\n`, { flag: "a" });
 }

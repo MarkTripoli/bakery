@@ -1,3 +1,4 @@
+import { lstatSync } from "node:fs";
 import { assert, assertEquals } from "@std/assert";
 import { basename, dirname } from "node:path";
 
@@ -10,7 +11,7 @@ import { basename, dirname } from "node:path";
  * isolating fails the lane itself, not only a rail.
  */
 export function assertIsolatedLaneHome(): void {
-  const home = Deno.env.get("HOME");
+  const home = process.env["HOME"];
   assert(home !== undefined && home.length > 0, "HOME is set");
   const env = dirname(home);
   assertEquals(basename(home), "home");
@@ -23,16 +24,16 @@ export function assertIsolatedLaneHome(): void {
   for (const name of [".codex", ".config", ".gitconfig", ".ssh", ".aws"]) {
     let exists = true;
     try {
-      Deno.lstatSync(`${home}/${name}`);
+      lstatSync(`${home}/${name}`);
     } catch {
       exists = false;
     }
     assertEquals(exists, false, `${name} must not exist in the lane HOME`);
   }
-  assertEquals(Deno.env.get("CODEX_HOME"), undefined);
-  assertEquals(Deno.env.get("BAKERY_CODEX_AUTH_SOURCE_DIR"), undefined);
-  assertEquals(Deno.env.get("GIT_CONFIG_GLOBAL"), `${env}/gitconfig`);
-  assertEquals(Deno.env.get("GIT_CONFIG_NOSYSTEM"), "1");
+  assertEquals(process.env["CODEX_HOME"], undefined);
+  assertEquals(process.env["BAKERY_CODEX_AUTH_SOURCE_DIR"], undefined);
+  assertEquals(process.env["GIT_CONFIG_GLOBAL"], `${env}/gitconfig`);
+  assertEquals(process.env["GIT_CONFIG_NOSYSTEM"], "1");
   // The mise directories are the operator's, never the lane's: under the
   // lane's empty HOME a `docker` or `git` that is a mise shim cannot find mise's
   // installed tools, configuration or trust record, and hangs.
@@ -44,7 +45,7 @@ export function assertIsolatedLaneHome(): void {
       "MISE_STATE_DIR",
     ]
   ) {
-    const directory = Deno.env.get(name);
+    const directory = process.env[name];
     if (directory === undefined) continue;
     assert(
       !directory.startsWith(env),
@@ -54,12 +55,12 @@ export function assertIsolatedLaneHome(): void {
   // A sentinel home the rail plants as the operator's: this lane is not in it,
   // and the mise directories the rail set (all four, under the sentinel) reach
   // the lane unchanged.
-  const sentinel = Deno.env.get("BAKERY_LANE_HOME_SENTINEL");
+  const sentinel = process.env["BAKERY_LANE_HOME_SENTINEL"];
   if (sentinel !== undefined) {
     assert(!home.startsWith(sentinel), "the lane HOME is outside the sentinel");
-    assertEquals(Deno.env.get("MISE_DATA_DIR"), `${sentinel}/mise-data`);
-    assertEquals(Deno.env.get("MISE_CONFIG_DIR"), `${sentinel}/mise-config`);
-    assertEquals(Deno.env.get("MISE_CACHE_DIR"), `${sentinel}/mise-cache`);
-    assertEquals(Deno.env.get("MISE_STATE_DIR"), `${sentinel}/mise-state`);
+    assertEquals(process.env["MISE_DATA_DIR"], `${sentinel}/mise-data`);
+    assertEquals(process.env["MISE_CONFIG_DIR"], `${sentinel}/mise-config`);
+    assertEquals(process.env["MISE_CACHE_DIR"], `${sentinel}/mise-cache`);
+    assertEquals(process.env["MISE_STATE_DIR"], `${sentinel}/mise-state`);
   }
 }

@@ -1,3 +1,7 @@
+import { nodeScriptArgs } from "./node-child.ts";
+import { commandOutput } from "./command-output.ts";
+import { readFile, rm, stat, writeFile } from "node:fs/promises";
+import { makeTempDir } from "./temp.ts";
 import { assert, assertEquals, assertRejects } from "@std/assert";
 import { createHash } from "node:crypto";
 import { DeleteObjectCommand, HeadObjectCommand } from "@aws-sdk/client-s3";
@@ -39,10 +43,10 @@ import {
  */
 export async function proveSkillObjectMigrationCli(): Promise<void> {
   const s3 = await openSkillS3Fixture();
-  const root = await Deno.makeTempDir();
+  const root = await makeTempDir();
   const sourceRoot = `${root}/source`;
   const keyFile = `${root}/secrets-key`;
-  await Deno.writeFile(keyFile, crypto.getRandomValues(new Uint8Array(32)), {
+  await writeFile(keyFile, crypto.getRandomValues(new Uint8Array(32)), {
     mode: 0o600,
   });
   const secretsKey = { file: keyFile, keyId: "migration-cli-key-v1" };
@@ -55,7 +59,7 @@ export async function proveSkillObjectMigrationCli(): Promise<void> {
   } catch (error) {
     // Do not leave the S3 fixture running when the stack cannot open.
     await s3.close();
-    await Deno.remove(root, { recursive: true });
+    await rm(root, { recursive: true });
     throw error;
   }
   const { databaseUrl } = readTestDatabaseConfig();
@@ -70,7 +74,7 @@ export async function proveSkillObjectMigrationCli(): Promise<void> {
     assertEquals((await context.publish(skill.id, upload)).status, 201);
     await skillObjectStoreContract(
       source,
-      (key, bytes) => Deno.writeFile(`${sourceRoot}/${key}`, bytes),
+      (key, bytes) => writeFile(`${sourceRoot}/${key}`, bytes),
     );
     const blobBytes = new TextEncoder().encode("a blob the CLI copies\n");
     const blobDigest = createHash("sha256").update(blobBytes).digest("hex");
@@ -97,22 +101,18 @@ export async function proveSkillObjectMigrationCli(): Promise<void> {
     closed = true;
 
     const run = async (...args: string[]) => {
-      const result = await new Deno.Command(Deno.execPath(), {
+      const result = await commandOutput(process.execPath, {
         args: [
-          "run",
-          "--allow-env",
-          "--allow-net",
-          "--allow-read",
-          `--allow-write=${root}`,
-          "--allow-sys=uid,osRelease",
+          ...nodeScriptArgs(),
           "scripts/storage/skill-objects.ts",
           ...args,
         ],
         clearEnv: true,
         env: {
-          PATH: Deno.env.get("PATH") ?? "",
-          HOME: Deno.env.get("HOME") ?? "",
-          DENO_DIR: Deno.env.get("DENO_DIR") ?? "",
+          PATH: process.env["PATH"] ?? "",
+          HOME: process.env["HOME"] ?? "",
+          BAKERY_ROOT: process.env["BAKERY_ROOT"] ?? process.cwd(),
+          DENO_DIR: process.env["DENO_DIR"] ?? "",
           DATABASE_URL: databaseUrl,
           BAKERY_ENV: "test",
           BAKERY_OPERATOR: "cli-switch-operator",
@@ -120,9 +120,7 @@ export async function proveSkillObjectMigrationCli(): Promise<void> {
           BAKERY_SECRETS_KEY_FILE: secretsKey.file,
           BAKERY_SECRETS_KEY_ID: secretsKey.keyId,
         },
-        stdout: "piped",
-        stderr: "piped",
-      }).output();
+      });
       return {
         code: result.code,
         stderr: new TextDecoder().decode(result.stderr),
@@ -136,7 +134,7 @@ export async function proveSkillObjectMigrationCli(): Promise<void> {
     await ok("copy", "r2", `${root}/copied.json`);
     await ok("verify", "r2", `${root}/copied.json`);
     const copied = JSON.parse(
-      await Deno.readTextFile(`${root}/copied.json`),
+      await readFile(`${root}/copied.json`, "utf8"),
     ) as { objectKey: string }[];
     assert(copied.some((object) => object.objectKey === blobKey));
     const owner = openPgDatabase(databaseUrl, 2);
@@ -162,8 +160,8 @@ export async function proveSkillObjectMigrationCli(): Promise<void> {
       const beforeSwitch = await readSkillStorageSettings(owner);
       await ok("switch", "r2", `${root}/switched.json`);
       assertEquals(
-        await Deno.readTextFile(`${root}/before.json`),
-        await Deno.readTextFile(`${root}/switched.json`),
+        await readFile(`${root}/before.json`, "utf8"),
+        await readFile(`${root}/switched.json`, "utf8"),
       );
       const active = await readSkillStorageSettings(owner);
       assertEquals(active?.backend, "r2");
@@ -246,7 +244,7 @@ export async function proveSkillObjectMigrationCli(): Promise<void> {
         ],
       );
       const lateKey = blobObjectKey(context.organizationId, lateDigest);
-      await assertRejects(() => Deno.stat(`${sourceRoot}/${lateKey}`));
+      await assertRejects(() => stat(`${sourceRoot}/${lateKey}`));
       const beforeFill = await readSkillStorageSettings(owner);
       await ok("copy", "r2", `${root}/filled.json`, "--from", "filesystem");
       await ok("verify", "r2", `${root}/filled.json`);
@@ -254,10 +252,10 @@ export async function proveSkillObjectMigrationCli(): Promise<void> {
         new HeadObjectCommand({ Bucket: s3.bucket, Key: blobKey }),
       );
       const before = JSON.parse(
-        await Deno.readTextFile(`${root}/before.json`),
+        await readFile(`${root}/before.json`, "utf8"),
       ) as { objectKey: string }[];
       const filled = JSON.parse(
-        await Deno.readTextFile(`${root}/filled.json`),
+        await readFile(`${root}/filled.json`, "utf8"),
       ) as { objectKey: string }[];
       assertEquals(
         filled.map((object) => object.objectKey),
@@ -288,7 +286,7 @@ export async function proveSkillObjectMigrationCli(): Promise<void> {
         try {
           await s3.close();
         } finally {
-          await Deno.remove(root, { recursive: true });
+          await rm(root, { recursive: true });
         }
       }
     }

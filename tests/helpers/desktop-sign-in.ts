@@ -6,12 +6,18 @@ import {
   sha256Base64Url,
 } from "../../apps/server/src/modules/auth/domain/desktop-sign-in.ts";
 
+type ClientAddress = {
+  transport: "tcp";
+  hostname: string;
+  port: number;
+};
+
 /** The slice of a fixture the desktop sign-in helpers drive. */
 export type DesktopFixture = {
   app: {
     fetch(
       request: Request,
-      env?: { remoteAddr: Deno.NetAddr },
+      env?: { remoteAddr: ClientAddress },
     ): Response | Promise<Response>;
   };
   pgDatabase: {
@@ -23,7 +29,7 @@ export type DesktopFixture = {
 };
 
 /** A distinct client address per call site, so per-address limits never couple tests. */
-export function desktopClient(): { remoteAddr: Deno.NetAddr } {
+export function desktopClient(): { remoteAddr: ClientAddress } {
   const octet = () => Math.floor(Math.random() * 250) + 1;
   return {
     remoteAddr: {

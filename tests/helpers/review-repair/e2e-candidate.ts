@@ -1,3 +1,5 @@
+import { commandOutput } from "../command-output.ts";
+import { writeFile } from "node:fs/promises";
 import { assert, assertEquals } from "@std/assert";
 
 /**
@@ -69,14 +71,11 @@ export async function git(
   args: readonly string[],
   cwd?: string,
 ): Promise<string> {
-  const output = await new Deno.Command("git", {
+  const output = await commandOutput("git", {
     args: [...args],
     cwd,
-    stdin: "null",
-    stdout: "piped",
-    stderr: "piped",
     env: GIT_ENV,
-  }).output();
+  });
   assertEquals(
     output.code,
     0,
@@ -100,7 +99,7 @@ async function commit(
   message: string,
 ): Promise<string> {
   for (const [name, content] of Object.entries(files)) {
-    await Deno.writeTextFile(`${repository}/${name}`, content);
+    await writeFile(`${repository}/${name}`, content);
     await git(["add", name], repository);
   }
   await git([

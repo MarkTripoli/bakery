@@ -15,6 +15,8 @@
  * Nothing here changes what a test can observe except that stderr gains this
  * text, on a failure that was going to throw anyway.
  */
+import { isNotFound } from "./fs-errors.ts";
+import { lstatSync, realpathSync, statSync } from "node:fs";
 import process from "node:process";
 import { candidatePaths } from "./lane-program.ts";
 import {
@@ -161,14 +163,14 @@ export function candidatesAlong(
   for (const candidate of candidatePaths(path, program)) {
     if (found.length >= MAX_CANDIDATES + 1) break;
     try {
-      const info = Deno.statSync(candidate);
-      if (!info.isFile) continue;
+      const info = statSync(candidate);
+      if (!info.isFile()) continue;
     } catch {
       continue;
     }
     let realPath: string | undefined;
     try {
-      realPath = Deno.realPathSync(candidate);
+      realPath = realpathSync(candidate);
     } catch {
       realPath = undefined;
     }
@@ -188,7 +190,7 @@ export type SpawnEnvironment = {
 export function readSpawnEnvironment(): SpawnEnvironment {
   const read = (name: string) => {
     try {
-      return Deno.env.get(name);
+      return process.env[name];
     } catch {
       return undefined;
     }
@@ -237,7 +239,7 @@ export function gatherSpawnFacts(
   }
   let cwd = "(unreadable)";
   try {
-    cwd = Deno.cwd();
+    cwd = process.cwd();
   } catch {
     // Left as unreadable.
   }
@@ -273,10 +275,10 @@ export type SpawnFailureReporter = (error: unknown) => void;
  */
 function pathOnDisk(path: string): boolean {
   try {
-    Deno.lstatSync(path);
+    lstatSync(path);
     return true;
   } catch (error) {
-    return !(error instanceof Deno.errors.NotFound);
+    return !isNotFound(error);
   }
 }
 

@@ -1,3 +1,5 @@
+import { isNotFound } from "./fs-errors.ts";
+import { readFileSync, readdirSync } from "node:fs";
 import { implementedActions } from "../../packages/contracts/src/implemented-actions.ts";
 import {
   type CoverageLedger,
@@ -17,9 +19,9 @@ function url(path: string): URL {
 /** Repository-relative text, or null when the file does not exist. */
 export function readRepoText(path: string): string | null {
   try {
-    return Deno.readTextFileSync(url(path));
+    return readFileSync(url(path), "utf8");
   } catch (error) {
-    if (error instanceof Deno.errors.NotFound) return null;
+    if (isNotFound(error)) return null;
     throw error;
   }
 }
@@ -30,9 +32,9 @@ function walk(
   keep: (name: string) => boolean,
   out: string[] = [],
 ): string[] {
-  for (const entry of Deno.readDirSync(url(dir))) {
+  for (const entry of readdirSync(url(dir), { withFileTypes: true })) {
     const path = `${dir}/${entry.name}`;
-    if (entry.isDirectory) {
+    if (entry.isDirectory()) {
       if (entry.name === "node_modules" || entry.name === ".git") continue;
       walk(path, keep, out);
     } else if (keep(entry.name)) {

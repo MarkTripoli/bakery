@@ -1,3 +1,4 @@
+import { serve } from "../../apps/server/src/platform/http-serve.ts";
 import process from "node:process";
 
 // Better Auth reads NODE_ENV at module evaluation through node:process. Keep
@@ -33,7 +34,7 @@ type SafeTelemetry = {
 };
 
 function required(name: string): string {
-  const value = Deno.env.get(name);
+  const value = process.env[name];
   if (!value) throw new Error(`FIXTURE_ENV_REQUIRED:${name}`);
   return value;
 }
@@ -120,16 +121,7 @@ const app = createApp({
   pgDatabase,
   secretsFetch: forwardAndObserveControlledProviderResponse,
 });
-const server = Deno.serve({
-  hostname: "127.0.0.1",
-  port: 0,
-  onListen: ({ port }) => {
-    console.log(JSON.stringify({
-      event: "CREDENTIAL_RECOVERY_SERVER_READY",
-      port,
-    }));
-  },
-}, (request) => {
+const server = await serve({ hostname: "127.0.0.1", port: 0 }, (request) => {
   const path = new URL(request.url).pathname;
   if (path === TELEMETRY_PATH) {
     const safe: SafeTelemetry = {
@@ -144,6 +136,10 @@ const server = Deno.serve({
   }
   return app.fetch(request);
 });
+console.log(JSON.stringify({
+  event: "CREDENTIAL_RECOVERY_SERVER_READY",
+  port: server.port,
+}));
 
 try {
   await server.finished;

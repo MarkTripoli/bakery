@@ -1,3 +1,4 @@
+import { lstatSync, readFileSync, realpathSync, statSync } from "node:fs";
 import { isAbsolute, join, resolve, sep } from "node:path";
 import {
   harnessAvailable,
@@ -43,7 +44,7 @@ const processEnv: EnvReader = (name) => Deno.env.get(name);
 
 function realPathOrResolved(path: string): string {
   try {
-    return Deno.realPathSync(path);
+    return realpathSync(path);
   } catch {
     return resolve(path);
   }
@@ -62,9 +63,9 @@ type AccountHome = () => string | undefined;
  */
 export const accountHomeDirectory: AccountHome = () => {
   try {
-    const uid = Deno.uid();
-    if (uid === null) return undefined;
-    return homeFromPasswd(Deno.readTextFileSync("/etc/passwd"), uid);
+    const uid = process.getuid?.();
+    if (uid === undefined) return undefined;
+    return homeFromPasswd(readFileSync("/etc/passwd", "utf8"), uid);
   } catch {
     // Not readable under this lane's permissions.
   }
@@ -90,8 +91,24 @@ export function homeFromPasswd(text: string, uid: number): string | undefined {
 }
 
 /** The metadata of the dedicated directory's auth.json, without following a link. */
-type FileInfoOf = (path: string) => Deno.FileInfo;
-const lstatFile: FileInfoOf = (path) => Deno.lstatSync(path);
+type FileInfo = {
+  readonly isFile: boolean;
+  readonly isSymlink: boolean;
+  readonly ino: number | null;
+  readonly dev: number | null;
+  readonly nlink: number | null;
+};
+type FileInfoOf = (path: string) => FileInfo;
+const lstatFile: FileInfoOf = (path) => {
+  const stats = lstatSync(path);
+  return {
+    isFile: stats.isFile(),
+    isSymlink: stats.isSymbolicLink(),
+    ino: stats.ino,
+    dev: stats.dev,
+    nlink: stats.nlink,
+  };
+};
 
 /** Every place the operator's own Codex login can be named. */
 function operatorLoginDirectories(
@@ -130,14 +147,14 @@ export function isOperatorCodexLogin(
  * operator's files is looked at, and only once an opt-in is present.
  */
 function isOperatorAuthFile(
-  info: Deno.FileInfo,
+  info: FileInfo,
   env: EnvReader,
   accountHome: AccountHome,
 ): boolean {
   if (info.ino === null) return false;
   for (const login of operatorLoginDirectories(env, accountHome)) {
     try {
-      const operator = Deno.statSync(join(login, AUTH_FILE));
+      const operator = statSync(join(login, AUTH_FILE));
       if (operator.dev === info.dev && operator.ino === info.ino) return true;
     } catch {
       // No login file there; nothing to be the same as.
@@ -169,8 +186,8 @@ function dedicatedDirectory(
   }
   let real: string;
   try {
-    if (!Deno.statSync(raw).isDirectory) throw new Error("not a directory");
-    real = Deno.realPathSync(raw);
+    if (!statSync(raw).isDirectory()) throw new Error("not a directory");
+    real = realpathSync(raw);
   } catch {
     return {
       reason: `${CODEX_TEST_AUTH_DIR_ENV} is not an existing directory`,
@@ -189,7 +206,7 @@ function dedicatedDirectory(
         "or inside it; use a separate dedicated directory",
     };
   }
-  let info: Deno.FileInfo;
+  let info: FileInfo;
   try {
     // lstat: a link is looked at, not followed. The login file reached through
     // a symlink or a second hard link is still the operator's login.

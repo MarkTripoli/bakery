@@ -1,3 +1,5 @@
+import { commandOutput } from "../command-output.ts";
+import { writeFile } from "node:fs/promises";
 import { assert, assertEquals } from "@std/assert";
 
 /**
@@ -150,14 +152,11 @@ export async function git(
   args: readonly string[],
   cwd?: string,
 ): Promise<string> {
-  const output = await new Deno.Command("git", {
+  const output = await commandOutput("git", {
     args: [...args],
     cwd,
-    stdin: "null",
-    stdout: "piped",
-    stderr: "piped",
     env: GIT_ENV,
-  }).output();
+  });
   assertEquals(
     output.code,
     0,
@@ -186,7 +185,7 @@ export async function createCandidate(
 ): Promise<Candidate> {
   await git(["clone", "--quiet", source, repository]);
   const baseSha = await git(["rev-parse", "HEAD"], repository);
-  await Deno.writeTextFile(
+  await writeFile(
     `${repository}/candidate.txt`,
     "candidate content that only the candidate commit carries\n",
   );

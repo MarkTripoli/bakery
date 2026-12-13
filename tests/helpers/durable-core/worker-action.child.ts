@@ -1,3 +1,5 @@
+import { stat } from "node:fs/promises";
+import { isNotFound } from "../fs-errors.ts";
 import type { WorkerConfig } from "../../../apps/worker/src/config.ts";
 import { WorkerApiClient } from "../../../apps/worker/src/client.ts";
 import type {
@@ -28,7 +30,7 @@ const UUID =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 function requiredEnvironment(name: string): string {
-  const value = Deno.env.get(name)?.trim();
+  const value = process.env[name]?.trim();
   if (!value) throw new Error(`DURABLE_CORE_WORKER_${name}_REQUIRED`);
   return value;
 }
@@ -202,10 +204,10 @@ async function waitForRelease(
   while (Date.now() < deadline) {
     if (signal.aborted) throw new Error("DURABLE_CORE_WORKER_ACTION_ABORTED");
     try {
-      await Deno.stat(path);
+      await stat(path);
       return;
     } catch (error) {
-      if (!(error instanceof Deno.errors.NotFound)) throw error;
+      if (!isNotFound(error)) throw error;
     }
     await delay(25);
   }
@@ -488,7 +490,7 @@ async function run(): Promise<void> {
 
 if (import.meta.main) {
   try {
-    console.log(`DURABLE_CORE_WORKER_CHILD_READY pid=${Deno.pid}`);
+    console.log(`DURABLE_CORE_WORKER_CHILD_READY pid=${process.pid}`);
     await run();
   } catch (error) {
     console.error(
@@ -496,6 +498,6 @@ if (import.meta.main) {
         error instanceof Error ? error.message : String(error)
       }`,
     );
-    Deno.exit(1);
+    process.exit(1);
   }
 }

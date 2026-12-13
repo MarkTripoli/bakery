@@ -1,3 +1,7 @@
+import { commandOutput } from "./command-output.ts";
+import { statSync } from "node:fs";
+import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
+import { makeTempDir } from "./temp.ts";
 import { assert } from "@std/assert";
 import { join } from "node:path";
 import { installNodeWrapper } from "./backup-sandbox-release.ts";
@@ -32,18 +36,18 @@ export type LauncherSandbox = {
 
 /** The URL psql uses inside the docker stand-in: the database owner's. */
 export function adminDatabaseUrl(): string {
-  const url = Deno.env.get("BAKERY_ADMIN_DATABASE_URL") ??
-    Deno.env.get("DATABASE_URL");
+  const url = process.env["BAKERY_ADMIN_DATABASE_URL"] ??
+    process.env["DATABASE_URL"];
   assert(url, "these tests need BAKERY_ADMIN_DATABASE_URL or DATABASE_URL");
   return url;
 }
 
 function hostBinary(name: string): string {
-  const found = (Deno.env.get("PATH") ?? "").split(":")
+  const found = (process.env["PATH"] ?? "").split(":")
     .map((directory) => join(directory, name))
     .find((candidate) => {
       try {
-        return Deno.statSync(candidate).isFile;
+        return statSync(candidate).isFile();
       } catch {
         return false;
       }
@@ -67,7 +71,7 @@ export async function withLauncherSandbox(
   },
   body: (sandbox: LauncherSandbox) => Promise<void>,
 ): Promise<void> {
-  const dir = await Deno.makeTempDir({ prefix: "bakery-recovery-launcher-" });
+  const dir = await makeTempDir({ prefix: "bakery-recovery-launcher-" });
   try {
     const bin = join(dir, "bin");
     const opt = join(dir, "opt/bakery");
@@ -83,22 +87,22 @@ export async function withLauncherSandbox(
         etc,
         target,
       ]
-    ) await Deno.mkdir(path, { recursive: true });
+    ) await mkdir(path, { recursive: true });
     await installNodeWrapper(bin);
     for (const name of ["node", "psql", "curl"]) {
-      await Deno.writeTextFile(
+      await writeFile(
         join(bin, name),
         `#!/bin/sh\nexec ${JSON.stringify(hostBinary(name))} "$@"\n`,
         { mode: 0o755 },
       );
     }
-    await Deno.writeTextFile(
+    await writeFile(
       join(etc, "infra.env"),
       `POSTGRES_PASSWORD=infra-postgres-password-not-for-reports\n${
         options.infraEnv ?? ""
       }`,
     );
-    await Deno.writeTextFile(
+    await writeFile(
       join(state, "deploy/state.json"),
       JSON.stringify({
         format: 1,
@@ -106,7 +110,7 @@ export async function withLauncherSandbox(
       }),
     );
     const stub = async (path: string, text: string) =>
-      await Deno.writeTextFile(path, `#!/usr/bin/env bash\n${text}\n`, {
+      await writeFile(path, `#!/usr/bin/env bash\n${text}\n`, {
         mode: 0o755,
       });
     const services = [
@@ -142,7 +146,7 @@ export async function withLauncherSandbox(
       }`,
     );
     const run = async (args: string[], env: Record<string, string> = {}) => {
-      const output = await new Deno.Command("bash", {
+      const output = await commandOutput("bash", {
         args: [LAUNCHER, ...args],
         clearEnv: true,
         env: {
@@ -155,9 +159,7 @@ export async function withLauncherSandbox(
           BAKERY_RECOVERY_HEALTH_TRIES: "5",
           ...env,
         },
-        stdout: "piped",
-        stderr: "piped",
-      }).output();
+      });
       return {
         code: output.code,
         stdout: new TextDecoder().decode(output.stdout),
@@ -173,7 +175,7 @@ export async function withLauncherSandbox(
       bin,
       calls: async () => {
         try {
-          return (await Deno.readTextFile(log)).trim().split("\n");
+          return (await readFile(log, "utf8")).trim().split("\n");
         } catch {
           return [];
         }
@@ -181,7 +183,7 @@ export async function withLauncherSandbox(
       run,
     });
   } finally {
-    await Deno.remove(dir, { recursive: true });
+    await rm(dir, { recursive: true });
   }
 }
 
@@ -198,7 +200,7 @@ export function startPointerHealth(target: string, broken: Set<string>) {
       }
       try {
         const pointer = JSON.parse(
-          await Deno.readTextFile(join(target, "current.json")),
+          await readFile(join(target, "current.json"), "utf8"),
         );
         if (broken.has(pointer.commitSha)) {
           return new Response("bad gateway", { status: 502 });

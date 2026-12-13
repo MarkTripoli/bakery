@@ -1,3 +1,5 @@
+import { mkdir, rm, writeFile } from "node:fs/promises";
+import { makeTempDir } from "./temp.ts";
 import { createHash } from "node:crypto";
 import { join } from "node:path";
 import { GetObjectCommand, NoSuchKey } from "@aws-sdk/client-s3";
@@ -247,14 +249,14 @@ export async function withDrillFixture(
   },
   work: (fixture: DrillFixture) => Promise<void>,
 ): Promise<void> {
-  const dir = await Deno.makeTempDir({ prefix: "bakery-drill-test-" });
+  const dir = await makeTempDir({ prefix: "bakery-drill-test-" });
   try {
     const set = join(dir, "20261121T030000Z-0b6c1f7e");
     const release = join(dir, "release");
-    await Deno.mkdir(set);
+    await mkdir(set);
     for (const store of STORES) {
       if (store.file === null) continue;
-      await Deno.writeTextFile(
+      await writeFile(
         join(set, store.file),
         store.file === "release.json"
           ? JSON.stringify({ format: 1, active: { sha: "d".repeat(40) } })
@@ -279,11 +281,11 @@ export async function withDrillFixture(
         : { cutoff: { at: CUTOFF_AT, source: "database", effects: census } }),
     });
     const keyFile = join(dir, "secrets.key");
-    await Deno.writeFile(keyFile, KEY_BYTES);
+    await writeFile(keyFile, KEY_BYTES);
     // The release checkout: the compose file that pins the images, and the
     // migrations this release knows.
-    await Deno.mkdir(join(release, "infra/production"), { recursive: true });
-    await Deno.writeTextFile(
+    await mkdir(join(release, "infra/production"), { recursive: true });
+    await writeFile(
       join(release, "infra/production/compose.yaml"),
       `services:\n  postgres:\n    image: ${POSTGRES}\n  redis:\n    image: ${REDIS}\n`,
     );
@@ -300,12 +302,12 @@ export async function withDrillFixture(
       "apps/server/src/modules/auth/migrations/provider",
     );
     for (const directory of [platform, module, provider]) {
-      await Deno.mkdir(directory, { recursive: true });
+      await mkdir(directory, { recursive: true });
     }
-    await Deno.writeTextFile(join(platform, "0001_start.sql"), "-- sql");
-    await Deno.writeTextFile(join(module, "0002_next.sql"), "-- sql");
-    await Deno.writeTextFile(join(module, "0003_last.sql"), "-- sql");
-    await Deno.writeTextFile(
+    await writeFile(join(platform, "0001_start.sql"), "-- sql");
+    await writeFile(join(module, "0002_next.sql"), "-- sql");
+    await writeFile(join(module, "0003_last.sql"), "-- sql");
+    await writeFile(
       join(provider, "0004_provider_only.sql"),
       "-- sql",
     );
@@ -386,7 +388,7 @@ export async function withDrillFixture(
           );
         };
         const scratchRoot = join(dir, "scratch");
-        return Deno.mkdir(scratchRoot, { recursive: true }).then(async () => {
+        return mkdir(scratchRoot, { recursive: true }).then(async () => {
           // The files archive extracts into the drill's scratch directory: put
           // the skill file there the way tar would.
           const original = exec;
@@ -395,19 +397,19 @@ export async function withDrillFixture(
             const text = command.join(" ");
             if (text.includes("tar -xzf") && result.code === 0) {
               const root = command[command.indexOf("drill") + 3];
-              await Deno.mkdir(join(root, "skills", "organizations"), {
+              await mkdir(join(root, "skills", "organizations"), {
                 recursive: true,
               });
-              await Deno.mkdir(join(root, "worker"), { recursive: true });
+              await mkdir(join(root, "worker"), { recursive: true });
               if (!overrides.script?.["skip-skill-file"]) {
                 const path = join(root, "skills", SKILL_KEY);
-                await Deno.mkdir(join(path, ".."), { recursive: true });
-                await Deno.writeTextFile(path, SKILL_BYTES);
+                await mkdir(join(path, ".."), { recursive: true });
+                await writeFile(path, SKILL_BYTES);
               }
               if (!overrides.script?.["skip-blob"]) {
                 const path = join(root, "skills", BLOB_KEY);
-                await Deno.mkdir(join(path, ".."), { recursive: true });
-                await Deno.writeTextFile(
+                await mkdir(join(path, ".."), { recursive: true });
+                await writeFile(
                   path,
                   overrides.script?.["corrupt-blob"]
                     ? BLOB_BYTES.toUpperCase()
@@ -416,8 +418,8 @@ export async function withDrillFixture(
               }
               if (!overrides.script?.["skip-bundle"]) {
                 const path = join(root, "skills", BUNDLE_KEY);
-                await Deno.mkdir(join(path, ".."), { recursive: true });
-                await Deno.writeTextFile(
+                await mkdir(join(path, ".."), { recursive: true });
+                await writeFile(
                   path,
                   overrides.script?.["corrupt-bundle"]
                     ? BUNDLE_BYTES.toUpperCase()
@@ -452,6 +454,6 @@ export async function withDrillFixture(
     };
     await work(fixture);
   } finally {
-    await Deno.remove(dir, { recursive: true });
+    await rm(dir, { recursive: true });
   }
 }

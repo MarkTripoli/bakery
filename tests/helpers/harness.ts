@@ -1,3 +1,5 @@
+import { stat, writeFile } from "node:fs/promises";
+import { makeTempDir } from "./temp.ts";
 import { basename, join } from "node:path";
 import { startupProgram } from "./lane-program.ts";
 
@@ -31,7 +33,7 @@ export async function gitText(cwd: string, args: string[]): Promise<string> {
 export async function prepareScratchRepository(
   prefix: string,
 ): Promise<ScratchRepository> {
-  const dir = await Deno.makeTempDir({ prefix });
+  const dir = await makeTempDir({ prefix });
   for (
     const args of [
       ["init", "-b", "main", "."],
@@ -44,7 +46,7 @@ export async function prepareScratchRepository(
   // Fixtures (fake executables, state dirs, markers) live beside the repo and
   // must not read as leftover edits to the clean-worktree guard. Ignored files
   // are allowed; any other new file stays visible to the guard and to the published patch.
-  await Deno.writeTextFile(
+  await writeFile(
     join(dir, ".git", "info", "exclude"),
     [
       "/fake-*",
@@ -70,7 +72,7 @@ export async function prepareScratchRepository(
     ].join("\n"),
   );
   const notesPath = join(dir, "notes.txt");
-  await Deno.writeTextFile(notesPath, "scratch repository baseline\n");
+  await writeFile(notesPath, "scratch repository baseline\n");
   await gitText(dir, ["add", "-A"]);
   await gitText(dir, ["commit", "-m", "baseline"]);
   return { dir, baseSha: await gitText(dir, ["rev-parse", "HEAD"]), notesPath };
@@ -140,7 +142,7 @@ export async function harnessAvailable(
     }
   }
   try {
-    await Deno.stat(executable);
+    await stat(executable);
     return true;
   } catch {
     return `the pinned ${name} executable is missing: ${executable}`;
@@ -158,7 +160,7 @@ export async function resolveHarnessExecutable(
   const configured = harnessExecutablePath(name);
   const isFile = async (path: string): Promise<boolean> => {
     try {
-      return (await Deno.stat(path)).isFile;
+      return (await stat(path)).isFile();
     } catch {
       return false;
     }
