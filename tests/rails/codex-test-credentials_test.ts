@@ -1,5 +1,6 @@
 import { test as nodeTest } from "node:test";
-import { readFile as readSourceFile } from "node:fs/promises";
+import { readdir, readFile as readSourceFile } from "node:fs/promises";
+import process from "node:process";
 import { readFileSync } from "node:fs";
 import { assert, assertEquals } from "../helpers/assert.ts";
 import { join, posix } from "node:path";
@@ -25,7 +26,7 @@ nodeTest(
     const code = `import { codexHarnessAvailable } from ${
       JSON.stringify(helper.href)
     };\nconsole.log(JSON.stringify(await codexHarnessAvailable()));`;
-    const child = new Deno.Command("deno", {
+    const output = await commandOutput("deno", {
       args: [
         "run",
         `--config=${join(REPO, "deno.json")}`,
@@ -39,14 +40,8 @@ nodeTest(
         BAKERY_CODEX_AUTH_SOURCE_DIR: `${sentinel}/.codex`,
         [CODEX_TEST_AUTH_DIR_ENV]: "",
       },
-      stdin: "piped",
-      stdout: "piped",
-      stderr: "piped",
-    }).spawn();
-    const script = child.stdin.getWriter();
-    await script.write(new TextEncoder().encode(code));
-    await script.close();
-    const output = await child.output();
+      input: code,
+    });
     const stderr = new TextDecoder().decode(output.stderr);
     assert(output.success, `the gate touched something it may not: ${stderr}`);
     const said = JSON.parse(new TextDecoder().decode(output.stdout));
@@ -238,9 +233,9 @@ nodeTest(
 );
 
 async function* testFiles(dir: string): AsyncGenerator<string> {
-  for await (const entry of Deno.readDir(dir)) {
+  for (const entry of await readdir(dir, { withFileTypes: true })) {
     const path = join(dir, entry.name);
-    if (entry.isDirectory) {
+    if (entry.isDirectory()) {
       if (entry.name === "node_modules" || entry.name === ".git") continue;
       yield* testFiles(path);
     } else if (SCANNED.test(entry.name)) yield path;
@@ -1002,21 +997,15 @@ async function runChild(
 ): Promise<
   { readonly success: boolean; readonly out: string; readonly err: string }
 > {
-  const child = new Deno.Command("deno", {
+  const output = await commandOutput("deno", {
     args: [
       "run",
       `--config=${join(REPO, "deno.json")}`,
       ...permissions,
       "-",
     ],
-    stdin: "piped",
-    stdout: "piped",
-    stderr: "piped",
-  }).spawn();
-  const script = child.stdin.getWriter();
-  await script.write(new TextEncoder().encode(code));
-  await script.close();
-  const output = await child.output();
+    input: code,
+  });
   return {
     success: output.success,
     out: new TextDecoder().decode(output.stdout).trim(),
@@ -1033,7 +1022,7 @@ const ACCOUNT_HOME_SCRIPT = `import { accountHomeDirectory } from ${
 nodeTest(
   "the account home is the one the account database gives this uid (#257)",
   async () => {
-    const uid = Deno.uid();
+    const uid = process.getuid?.() ?? null;
     assert(uid !== null, "no uid on this platform");
     const entry = new TextDecoder().decode(
       (await commandOutput("getent", {

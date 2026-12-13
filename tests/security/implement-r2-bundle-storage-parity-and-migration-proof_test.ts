@@ -261,7 +261,7 @@ test("credentials are encrypted at rest and absent from responses, problems, aud
 
 test("no input or stored value redirects the S3 client; the endpoint stays pinned", async () => {
   const storage = await openSkillStorageFixture();
-  const fake = startFakeS3();
+  const fake = await startFakeS3();
   const key = skillObjectKey(
     crypto.randomUUID(),
     crypto.randomUUID(),

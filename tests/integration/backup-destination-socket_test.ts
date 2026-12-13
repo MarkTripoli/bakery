@@ -54,7 +54,7 @@ function fixtureDestination(endpoint: string, host = "s3-fixture") {
 }
 
 test("the probe connects to the validated address, and to nothing else", async () => {
-  const receiver = startS3Receiver();
+  const receiver = await startS3Receiver();
   try {
     const destination = fixtureDestination(receiver.endpoint);
     // The name resolves to the loopback fixture: allowed, and the real client reaches it.
@@ -102,7 +102,7 @@ test("the probe connects to the validated address, and to nothing else", async (
 });
 
 test("a name re-pointed between the check and the connection is caught at the socket", async () => {
-  const receiver = startS3Receiver();
+  const receiver = await startS3Receiver();
   try {
     const destination = fixtureDestination(receiver.endpoint);
     // The first resolution (the pre-check) answers the loopback fixture; every
@@ -129,7 +129,7 @@ test("a name re-pointed between the check and the connection is caught at the so
 });
 
 test("a test environment still refuses a private address that is not loopback", async () => {
-  const receiver = startS3Receiver();
+  const receiver = await startS3Receiver();
   try {
     const destination = fixtureDestination(receiver.endpoint);
     const result = await probeBackupDestination(
