@@ -537,6 +537,76 @@ test("the endpoint lists only permitted tools, challenges before dispatch and ne
   assertEquals(ran, ["whoami"], "the refused tool never ran");
 });
 
+test("a 2025-era client such as Claude Code initializes, lists and calls tools", async () => {
+  const ran: string[] = [];
+  const app = createMcpRoutes({
+    allowedOrigins: [ORIGIN],
+    guard: {
+      publicOrigin: ORIGIN,
+      verifyToken: () => Promise.resolve({ ...goodClaims }),
+      store: fakeStore([], {
+        findLiveConsent: () => Promise.resolve({ scopes: ["bakery:read"] }),
+      }),
+    },
+    tools: {
+      run: (tool) => {
+        ran.push(tool);
+        return Promise.resolve({ tool });
+      },
+    },
+  });
+  const legacyPost = (
+    version: string,
+    method: string,
+    params: Record<string, unknown> = {},
+  ) =>
+    app.fetch(
+      new Request(`${ORIGIN}/mcp`, {
+        method: "POST",
+        headers: {
+          authorization: "Bearer abc.def.ghi",
+          "content-type": "application/json",
+          accept: "application/json, text/event-stream",
+          ...(method === "initialize"
+            ? {}
+            : { "mcp-protocol-version": version }),
+        },
+        body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }),
+      }),
+    );
+  const readResult = async (response: Response) => {
+    const text = await response.text();
+    const data = text.startsWith("{")
+      ? text
+      : text.split("\n").find((line) => line.startsWith("data: "))?.slice(6);
+    return (JSON.parse(data ?? "{}") as { result?: Record<string, unknown> })
+      .result;
+  };
+  for (const version of ["2025-06-18", "2025-11-25"]) {
+    const initialized = await legacyPost(version, "initialize", {
+      protocolVersion: version,
+      capabilities: {},
+      clientInfo: { name: "claude-code", version: "2.1.0" },
+    });
+    assertEquals(initialized.status, 200);
+    const init = await readResult(initialized);
+    assertEquals(init?.protocolVersion, version);
+    const listed = await legacyPost(version, "tools/list");
+    assertEquals(listed.status, 200);
+    const tools = (await readResult(listed))?.tools as { name: string }[];
+    assertEquals(tools.map(({ name }) => name).sort(), [
+      "organization_get",
+      "whoami",
+    ]);
+  }
+  const called = await legacyPost("2025-11-25", "tools/call", {
+    name: "whoami",
+    arguments: {},
+  });
+  assertEquals(called.status, 200);
+  assertEquals(ran, ["whoami"]);
+});
+
 function unendingBody(): ReadableStream<Uint8Array> {
   let chunks = 0;
   return new ReadableStream<Uint8Array>({

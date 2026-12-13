@@ -296,12 +296,6 @@ function isMcpTool(name: string): name is McpTool {
   return (Object.values(McpTool) as string[]).includes(name);
 }
 
-/**
- * Stateless Streamable HTTP endpoint for the MCP 2026-07-28 profile. Only
- * `POST` is served. Origin, credential and scope failures are answered with
- * HTTP 401/403 and a challenge before the SDK sees the request, never as
- * JSON-RPC results.
- */
 export function createMcpRoutes(options: {
   guard: McpGuardOptions;
   tools: McpToolRunner;
@@ -437,7 +431,7 @@ export function createMcpRoutes(options: {
         buildMcpServer(granted, options.tools, options.catalog, {
           traceparent: request.headers.get("traceparent") ?? undefined,
         }),
-      { legacy: "reject", responseMode: "json", maxSubscriptions: 0 },
+      { legacy: "stateless", responseMode: "json", maxSubscriptions: 0 },
     );
     try {
       return await handler.fetch(
