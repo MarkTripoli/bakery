@@ -1,4 +1,5 @@
 import AxeBuilder from "@axe-core/playwright";
+import type { ProviderRouteHealth } from "@bakery/contracts/provider-incidents";
 import { expect, type Page, type Request, test } from "@playwright/test";
 import {
   MOCK_ORGANIZATION_ID,
@@ -84,7 +85,7 @@ type Route = {
   model: string;
   harness: "pi" | "claude_code" | "codex";
   status: "active" | "disabled" | "revoked";
-  health: "healthy" | "degraded" | "open" | "unverified";
+  health: ProviderRouteHealth;
   workerBindingId: string | null;
   inferenceVerifiedAt: string | null;
   version: number;

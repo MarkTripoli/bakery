@@ -1,3 +1,4 @@
+import type { IncidentReason } from "@bakery/contracts/provider-incidents";
 import type { PgTransactionClient } from "../../platform/database.ts";
 
 /**
@@ -42,15 +43,6 @@ import type { PgTransactionClient } from "../../platform/database.ts";
  * twice is a duplicate and writes nothing, so a retried probe counts one failure
  * however many times it arrives.
  */
-
-export type IncidentReason =
-  | "rate_limited"
-  | "credential_invalid"
-  | "quota_exhausted"
-  | "transport_failure"
-  | "provider_error"
-  | "timeout"
-  | "reachable_inference_unverified";
 
 export type ProbeOutcome =
   | {
