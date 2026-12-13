@@ -145,7 +145,7 @@ services:
           case "$$BAKERY_LOCAL_INNGEST_PASSWORD$$BAKERY_LOCAL_REDIS_PASSWORD" in
             *[!A-Za-z0-9._~-]*) echo "Inngest local passwords must be URI-safe" >&2; exit 78 ;;
           esac
-          exec inngest start \
+          exec bash /bakery/inngest-supervise.sh \
             --host=0.0.0.0 \
             --port=8288 \
             --postgres-uri="postgres://inngest:$$BAKERY_LOCAL_INNGEST_PASSWORD@postgres:5432/inngest" \
@@ -153,8 +153,13 @@ services:
             --event-key="$$BAKERY_INNGEST_EVENT_KEY" \
             --signing-key="$$BAKERY_INNGEST_SIGNING_KEY" \
             --sdk-url="http://server:8000/api/inngest"
+    restart: unless-stopped
     sysctls:
       net.ipv4.ip_local_reserved_ports: "50051-50053"
+      net.ipv4.ip_local_port_range: "10000 65000"
+      net.ipv4.tcp_tw_reuse: "1"
+    volumes:
+      - ./inngest/supervise.sh:/bakery/inngest-supervise.sh:ro
     environment:
       BAKERY_LOCAL_INNGEST_PASSWORD: ${BAKERY_LOCAL_INNGEST_PASSWORD:-bakery-local-inngest}
       BAKERY_LOCAL_REDIS_PASSWORD: ${BAKERY_LOCAL_REDIS_PASSWORD:-bakery-local-redis}

@@ -20,6 +20,7 @@ import {
 
 const calm: HealthSnapshot = {
   oldestUndeliveredEventSeconds: 0,
+  oldestRunAwaitingEngineSeconds: 0,
   silentWorkers: [],
   oldestQueuedJobSeconds: 0,
   openRouteIncidents: [],
@@ -43,6 +44,7 @@ test("a calm installation trips nothing", () => {
 test("each rule holds only past its limit, and the default limit applies when none is saved", () => {
   const trouble: HealthSnapshot = {
     oldestUndeliveredEventSeconds: 301,
+    oldestRunAwaitingEngineSeconds: 301,
     silentWorkers: [{ id: "w-b", name: "Build box", silentSeconds: 301 }, {
       id: "w-a",
       name: "Mac mini",
@@ -61,6 +63,7 @@ test("each rule holds only past its limit, and the default limit applies when no
     found.map((c) => [c.rule, c.subject]),
     [
       ["service_down", "event-delivery"],
+      ["service_down", "workflow-engine"],
       ["worker_lost", "w-a"],
       ["worker_lost", "w-b"],
       ["queue_age", "queue"],
@@ -73,9 +76,30 @@ test("each rule holds only past its limit, and the default limit applies when no
     evaluateRules({
       ...calm,
       oldestUndeliveredEventSeconds: 300,
+      oldestRunAwaitingEngineSeconds: 300,
       oldestQueuedJobSeconds: 900,
       silentWorkers: [{ id: "w", name: "x", silentSeconds: 300 }],
     }, allOn()),
+    [],
+  );
+});
+
+test("a run the workflow engine has not started is a service down of its own", () => {
+  const found = evaluateRules(
+    { ...calm, oldestRunAwaitingEngineSeconds: 1_800 },
+    allOn(),
+  );
+  assertEquals(found, [{
+    rule: "service_down",
+    subject: "workflow-engine",
+    text:
+      "A run has waited 30 minutes for the workflow engine to start it, so the workflow engine looks down.",
+  }]);
+  assertEquals(
+    evaluateRules(
+      { ...calm, oldestRunAwaitingEngineSeconds: 1_800 },
+      allOn({ service_down: { enabled: false, threshold: null } }),
+    ),
     [],
   );
 });

@@ -24,6 +24,26 @@ select
      where status = 'queued' and available_at <= now()
   ), 0)::float8 as oldest_job_seconds,
   coalesce((
+    select max(extract(epoch from (now() - awaiting.requested_at)))
+      from (
+        select max(delivery.delivered_at) as requested_at
+          from bakery.workflow_runs run
+          join bakery.domain_events event
+            on event.organization_id = run.organization_id
+           and event.aggregate_id = run.id
+           and event.event_type = 'run.requested'
+          join bakery.outbox delivery
+            on delivery.organization_id = event.organization_id
+           and delivery.event_id = event.id
+           and delivery.destination = 'inngest'
+           and delivery.status = 'delivered'
+         where run.kind = 'workflow'
+           and run.status = 'queued'
+           and run.engine_owner_token is null
+         group by run.id
+      ) awaiting
+  ), 0)::float8 as oldest_run_awaiting_engine_seconds,
+  coalesce((
     select jsonb_agg(jsonb_build_object(
       'id', host.id, 'name', host.name,
       'silent', extract(epoch from (now() - host.last_heartbeat_at))
@@ -49,6 +69,7 @@ select
 type Row = {
   oldest_event_seconds: number | string | null;
   oldest_job_seconds: number | string | null;
+  oldest_run_awaiting_engine_seconds: number | string | null;
   workers: { id: string; name: string; silent: number | string }[] | null;
   incidents: { id: string; route: string; severity: string }[] | null;
 };
@@ -70,6 +91,9 @@ export async function readHealthSnapshot(
   return {
     oldestUndeliveredEventSeconds: seconds(row?.oldest_event_seconds),
     oldestQueuedJobSeconds: seconds(row?.oldest_job_seconds),
+    oldestRunAwaitingEngineSeconds: seconds(
+      row?.oldest_run_awaiting_engine_seconds,
+    ),
     silentWorkers: (row?.workers ?? []).map((worker) => ({
       id: worker.id,
       name: worker.name,
