@@ -7847,7 +7847,7 @@ test.describe("a written content task", () => {
       });
     });
     const line = page.locator('[data-placement="line"]', {
-      hasText: UNEXPLAINED,
+      hasText: "This step failed while the agent stopped with an error.",
     });
     await expect(line).toBeVisible();
     await page.getByRole("button", { name: "Start a new run" }).click();
@@ -8798,7 +8798,7 @@ test.describe("a video task's approval", () => {
       page.getByText("Check again in a few minutes.", { exact: true }),
     )
       .toHaveCount(0);
-    await page.getByRole("link", { name: "Tasks", exact: true }).first()
+    await page.getByRole("link", { name: /Back to Tasks$/ }).first()
       .click();
     await expect(pane).toHaveCount(0);
     await page.goBack();
