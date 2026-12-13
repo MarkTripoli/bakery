@@ -107,13 +107,16 @@ for (const scheme of ["light", "dark"] as const) {
   });
 }
 
-test("command rows are 34 px tall", async ({ page }) => {
+test("command rows are 34 px tall, 44 px on a touch screen", async ({ page }) => {
   await openWork(page);
   await page.keyboard.press("Control+k");
   const row = page.locator(".ui-command ul button").first();
   await expect(row).toBeVisible();
+  const touch = await page.evaluate(() =>
+    globalThis.matchMedia("(pointer: coarse)").matches
+  );
   const box = (await row.boundingBox())!;
-  expect(Math.round(box.height)).toBe(34);
+  expect(Math.round(box.height)).toBe(touch ? 44 : 34);
 });
 
 test("the collapsed rail is 56 px wide and every icon names itself", async ({ page }) => {
@@ -151,6 +154,7 @@ test("the sidebar lists the design order, with the unread count on Inbox", async
     "Inbox",
     "Files",
     "Library",
+    "Machines",
     "Settings",
   ]);
   await expect(page.getByRole("link", { name: "Inbox 7" })).toHaveAttribute(

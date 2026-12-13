@@ -9,7 +9,18 @@ import {
   serverSummary,
 } from "../../apps/web/src/pages/settings-index/summaries.ts";
 
-const repository = (standing: string) => ({ standing });
+const repository = (
+  standing:
+    | "not_set_up"
+    | "check_needed"
+    | "check_failed"
+    | "ready"
+    | "archived",
+) => ({
+  standing,
+  activeProfileId: standing === "not_set_up" ? null : "profile",
+  archivedAt: standing === "archived" ? "2026-12-01T00:00:00.000Z" : null,
+});
 
 test("repositories that cannot run a task are counted against the live ones", () => {
   assertEquals(
@@ -26,6 +37,16 @@ test("repositories that cannot run a task are counted against the live ones", ()
       values: { count: 1, total: 2 },
       tone: "warn",
     },
+  );
+});
+
+test("repositories that all are ready say so without a count", () => {
+  assertEquals(
+    repositoriesSummary({
+      items: [repository("ready"), repository("archived")],
+      nextCursor: null,
+    }),
+    { id: "settings.landing.repositories.ready", tone: "ok" },
   );
 });
 

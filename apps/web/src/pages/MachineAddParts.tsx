@@ -3,7 +3,6 @@ import { formatList, type Translator } from "@bakery/i18n";
 import * as UI from "@bakery/ui";
 import { useCopiedFlash } from "../app/use-copied-flash.ts";
 import { useI18n } from "../i18n/I18nProvider.tsx";
-import { settingsCrumb } from "../shell/settings-crumb.tsx";
 import { MACHINES_HOME } from "../shell/breadcrumb-paths.ts";
 import { ShellActiveNavigation, ShellSlot } from "../shell/shell-slots.tsx";
 import type { AddProgress } from "./machine-add.ts";
@@ -39,7 +38,6 @@ export function AddFrame(
         <UI.Breadcrumbs
           aria-label={translate("shell.navigation.breadcrumb")}
           items={[
-            settingsCrumb(translate("shell.states.settingsTitle")),
             {
               href: MACHINES_HOME,
               label: translate("shell.navigation.machines"),
