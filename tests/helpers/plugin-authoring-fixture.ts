@@ -2,6 +2,7 @@ import { spawn } from "node:child_process";
 import { chmod, mkdir, rm, writeFile } from "node:fs/promises";
 import { createInterface } from "node:readline";
 import { makeTempDir } from "./temp.ts";
+import { nodeScriptArgs } from "./node-child.ts";
 import { assertEquals } from "@std/assert";
 import { PLUGIN_AUTHORING_KIT_FILES } from "@bakery/contracts/plugin-authoring-kit";
 import {
@@ -173,14 +174,18 @@ export function localDenoRuntime(): ContainmentRuntime {
     name: "local-deno",
     probe: () => Promise.resolve({ supported: true, runtime: "local-deno" }),
     start(spec) {
-      const [, ...args] = spec.command;
-      const child = spawn(process.execPath, args, {
+      const [, , ...runArgs] = spec.command;
+      const script = runArgs.slice(
+        runArgs.findIndex((arg) => !arg.startsWith("-")),
+      );
+      const child = spawn(process.execPath, [...nodeScriptArgs(), ...script], {
         cwd: spec.codeDir,
         env: {
           NO_COLOR: "1",
           HOME: spec.codeDir,
           DENO_DIR: `${spec.codeDir}/.deno`,
           DENO_NO_UPDATE_CHECK: "1",
+          BAKERY_ROOT: process.env.BAKERY_ROOT ?? process.cwd(),
         },
         stdio: ["pipe", "pipe", "ignore"],
       });
