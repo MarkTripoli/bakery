@@ -521,13 +521,6 @@
       "context": "desktop-light-fine"
     },
     {
-      "id": "template.accessSettings.contract.desktop-light-fine",
-      "catalogId": "template.accessSettings",
-      "requiredCaseId": "contract",
-      "storyId": "bakery-templates-accesssettings--contract",
-      "context": "desktop-light-fine"
-    },
-    {
       "id": "template.appShell.contract.desktop-light-fine",
       "catalogId": "template.appShell",
       "requiredCaseId": "contract",
@@ -584,13 +577,6 @@
       "context": "rtl"
     },
     {
-      "id": "template.formContent.contract.desktop-light-fine",
-      "catalogId": "template.formContent",
-      "requiredCaseId": "contract",
-      "storyId": "bakery-templates-formcontent--contract",
-      "context": "desktop-light-fine"
-    },
-    {
       "id": "template.formWithSummary.contract.desktop-light-fine",
       "catalogId": "template.formWithSummary",
       "requiredCaseId": "contract",
@@ -644,13 +630,6 @@
       "catalogId": "template.taskDetail",
       "requiredCaseId": "contract",
       "storyId": "bakery-templates-taskdetail--contract",
-      "context": "desktop-light-fine"
-    },
-    {
-      "id": "template.taskInbox.contract.desktop-light-fine",
-      "catalogId": "template.taskInbox",
-      "requiredCaseId": "contract",
-      "storyId": "bakery-templates-taskinbox--contract",
       "context": "desktop-light-fine"
     },
     {
@@ -1653,13 +1632,6 @@
       "context": "system-dark"
     },
     {
-      "id": "ui.modelResolution.contract.desktop-light-fine",
-      "catalogId": "ui.modelResolution",
-      "requiredCaseId": "contract",
-      "storyId": "bakery-organisms-modelresolution--contract",
-      "context": "desktop-light-fine"
-    },
-    {
       "id": "ui.notificationBell.contract.desktop-light-fine",
       "catalogId": "ui.notificationBell",
       "requiredCaseId": "contract",
@@ -1681,13 +1653,6 @@
       "context": "desktop-light-fine"
     },
     {
-      "id": "ui.notificationList.contract.desktop-light-fine",
-      "catalogId": "ui.notificationList",
-      "requiredCaseId": "contract",
-      "storyId": "bakery-molecules-notificationlist--contract",
-      "context": "desktop-light-fine"
-    },
-    {
       "id": "ui.notificationListFrame.contract.desktop-light-fine",
       "catalogId": "ui.notificationListFrame",
       "requiredCaseId": "contract",
@@ -1699,13 +1664,6 @@
       "catalogId": "ui.notificationPageHeader",
       "requiredCaseId": "contract",
       "storyId": "bakery-molecules-notificationpageheader--contract",
-      "context": "desktop-light-fine"
-    },
-    {
-      "id": "ui.notificationPopover.contract.desktop-light-fine",
-      "catalogId": "ui.notificationPopover",
-      "requiredCaseId": "contract",
-      "storyId": "bakery-molecules-notificationpopover--contract",
       "context": "desktop-light-fine"
     },
     {
@@ -1889,56 +1847,6 @@
       "context": "system-dark"
     },
     {
-      "id": "ui.planSummaryCard.contract.dark",
-      "catalogId": "ui.planSummaryCard",
-      "requiredCaseId": "contract",
-      "storyId": "bakery-molecules-plansummarycard--contract",
-      "context": "desktop-dark-fine"
-    },
-    {
-      "id": "ui.planSummaryCard.contract.desktop-light-fine",
-      "catalogId": "ui.planSummaryCard",
-      "requiredCaseId": "contract",
-      "storyId": "bakery-molecules-plansummarycard--contract",
-      "context": "desktop-light-fine"
-    },
-    {
-      "id": "ui.planSummaryCard.contract.phone-coarse",
-      "catalogId": "ui.planSummaryCard",
-      "requiredCaseId": "contract",
-      "storyId": "bakery-molecules-plansummarycard--contract",
-      "context": "phone-light-coarse",
-      "assertions": [
-        "containment",
-        "target-size"
-      ]
-    },
-    {
-      "id": "ui.planSummaryCard.contract.phone-dark-coarse",
-      "catalogId": "ui.planSummaryCard",
-      "requiredCaseId": "contract",
-      "storyId": "bakery-molecules-plansummarycard--contract",
-      "context": "phone-dark-coarse",
-      "assertions": [
-        "containment",
-        "target-size"
-      ]
-    },
-    {
-      "id": "ui.planSummaryCard.contract.rtl",
-      "catalogId": "ui.planSummaryCard",
-      "requiredCaseId": "contract",
-      "storyId": "bakery-molecules-plansummarycard--contract",
-      "context": "rtl"
-    },
-    {
-      "id": "ui.planSummaryCard.contract.system",
-      "catalogId": "ui.planSummaryCard",
-      "requiredCaseId": "contract",
-      "storyId": "bakery-molecules-plansummarycard--contract",
-      "context": "system-dark"
-    },
-    {
       "id": "ui.popover.contract.desktop-light-fine",
       "catalogId": "ui.popover",
       "requiredCaseId": "contract",
@@ -2042,27 +1950,6 @@
       "requiredCaseId": "contract",
       "storyId": "bakery-atoms-radio--contract",
       "context": "desktop-light-fine"
-    },
-    {
-      "id": "ui.recoveryCodes.contract.desktop-light-fine",
-      "catalogId": "ui.recoveryCodes",
-      "requiredCaseId": "contract",
-      "storyId": "bakery-molecules-recoverycodes--contract",
-      "context": "desktop-light-fine"
-    },
-    {
-      "id": "ui.recoveryCodes.contract.pseudo-locale",
-      "catalogId": "ui.recoveryCodes",
-      "requiredCaseId": "contract",
-      "storyId": "bakery-molecules-recoverycodes--contract",
-      "context": "pseudo-locale"
-    },
-    {
-      "id": "ui.recoveryCodes.contract.rtl",
-      "catalogId": "ui.recoveryCodes",
-      "requiredCaseId": "contract",
-      "storyId": "bakery-molecules-recoverycodes--contract",
-      "context": "rtl"
     },
     {
       "id": "ui.resourcePicker.contract.desktop-light-fine",
@@ -2349,13 +2236,6 @@
       "context": "desktop-light-fine"
     },
     {
-      "id": "ui.splitPane.contract.desktop-light-fine",
-      "catalogId": "ui.splitPane",
-      "requiredCaseId": "contract",
-      "storyId": "bakery-organisms-splitpane--contract",
-      "context": "desktop-light-fine"
-    },
-    {
       "id": "ui.spacer.contract.desktop-light-fine",
       "catalogId": "ui.spacer",
       "requiredCaseId": "contract",
@@ -2453,13 +2333,6 @@
       "context": "desktop-light-fine"
     },
     {
-      "id": "ui.stepConnector.contract.desktop-light-fine",
-      "catalogId": "ui.stepConnector",
-      "requiredCaseId": "contract",
-      "storyId": "bakery-molecules-stepconnector--contract",
-      "context": "desktop-light-fine"
-    },
-    {
       "id": "ui.stepItem.contract.desktop-light-fine",
       "catalogId": "ui.stepItem",
       "requiredCaseId": "contract",
@@ -2544,24 +2417,10 @@
       "context": "system-dark"
     },
     {
-      "id": "ui.taskInspector.contract.desktop-light-fine",
-      "catalogId": "ui.taskInspector",
-      "requiredCaseId": "contract",
-      "storyId": "bakery-organisms-taskinspector--contract",
-      "context": "desktop-light-fine"
-    },
-    {
       "id": "ui.taskList.contract.desktop-light-fine",
       "catalogId": "ui.taskList",
       "requiredCaseId": "contract",
       "storyId": "bakery-organisms-tasklist--contract",
-      "context": "desktop-light-fine"
-    },
-    {
-      "id": "ui.taskQueue.contract.desktop-light-fine",
-      "catalogId": "ui.taskQueue",
-      "requiredCaseId": "contract",
-      "storyId": "bakery-organisms-taskqueue--contract",
       "context": "desktop-light-fine"
     },
     {

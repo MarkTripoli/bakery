@@ -700,25 +700,6 @@ input.ui-password-input__field {
   position: absolute;
   inset-inline-end: var(--space-1);
 }
-.ui-recovery-codes {
-  display: grid;
-  gap: var(--space-4);
-}
-.ui-recovery-codes__list {
-  display: grid;
-  gap: var(--space-2);
-  margin: var(--space-0);
-  padding-inline-start: var(--space-6);
-}
-.ui-recovery-codes__actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-3);
-}
-.ui-recovery-codes__status {
-  color: var(--ink-secondary);
-  font: var(--text-small);
-}
 /* Navigation with a secondary-button frame (Paper 5J-0 "Open session"). The
    frame is 36px; the anchor overhangs it to keep a 44px target where the
    surrounding surface sets --target-min. */
