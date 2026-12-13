@@ -51,10 +51,17 @@ ask_inngest() {
   ' ask-inngest "$inngest_port" "$1"
 }
 
+recently_started_runs_request() {
+  printf '{"query":"query{runs(first:1,orderBy:[{field:STARTED_AT,direction:DESC}],filter:{from:\\"%s\\",timeField:STARTED_AT,status:[RUNNING,COMPLETED,FAILED,CANCELLED]}){edges{node{id}}}}"}' \
+    "$(utc_seconds_ago "$stalled_after_seconds")"
+}
+
 executor_is_moving() {
-  local answer
-  answer="$(ask_inngest "$(stalled_runs_request)" 2>/dev/null || true)"
-  [[ "$answer" == *'"edges":[]'* ]]
+  local stalled started
+  stalled="$(ask_inngest "$(stalled_runs_request)" 2>/dev/null || true)"
+  [[ "$stalled" == *'"edges":[]'* ]] && return 0
+  started="$(ask_inngest "$(recently_started_runs_request)" 2>/dev/null || true)"
+  [[ "$started" == *'"edges":[{'* ]]
 }
 
 strikes=0
@@ -67,7 +74,7 @@ while kill -0 "$inngest_pid" 2>/dev/null; do
     continue
   fi
   strikes=$((strikes + 1))
-  log WARN "a run has been queued for over ${stalled_after_seconds}s or the run list did not answer (strike ${strikes} of ${strikes_before_restart})"
+  log WARN "a run has been queued for over ${stalled_after_seconds}s and none started in that time, or the run list did not answer (strike ${strikes} of ${strikes_before_restart})"
   if ((strikes >= strikes_before_restart)); then
     log ERROR "the executor is not starting queued runs; stopping inngest so the container restarts"
     stop_inngest

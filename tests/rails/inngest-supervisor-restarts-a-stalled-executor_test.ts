@@ -16,20 +16,23 @@ function serviceBlock(compose: string, name: string): string {
 
 const runListServerSource = `
 const server = require("node:http").createServer((request, response) => {
-  request.resume();
+  let body = "";
+  request.on("data", (chunk) => body += chunk);
   request.on("end", () => {
+    const edges = body.includes("STARTED_AT") ? process.argv[2] : process.argv[1];
     response.setHeader("content-type", "application/json");
-    response.end(JSON.stringify({ data: { runs: { edges: JSON.parse(process.argv[1]) } } }));
+    response.end(JSON.stringify({ data: { runs: { edges: JSON.parse(edges) } } }));
   });
 });
 server.listen(0, "127.0.0.1", () => console.log(server.address().port));
 `;
 
-async function runListServer(edges: unknown[]) {
+async function runListServer(queued: unknown[], started: unknown[] = []) {
   const child = spawn(process.execPath, [
     "-e",
     runListServerSource,
-    JSON.stringify(edges),
+    JSON.stringify(queued),
+    JSON.stringify(started),
   ], {
     stdio: ["ignore", "pipe", "inherit"],
   });
@@ -117,6 +120,22 @@ test("a run left queued stops inngest so the container restarts", async () => {
     assertEquals(await within(run.exited, 15_000), 70, run.stderr());
     assert(!alive(await run.inngestPid()));
     assert(run.stderr().includes("the executor is not starting queued runs"));
+  } finally {
+    run.child.kill("SIGKILL");
+    server.close();
+    await run.cleanup();
+  }
+});
+
+test("a queue backlog with runs still starting keeps inngest running", async () => {
+  const server = await runListServer([{ node: { id: "waiting-its-turn" } }], [{
+    node: { id: "just-started" },
+  }]);
+  const run = await startSupervisor(server);
+  try {
+    assertEquals(await within(run.exited, 2_000), "timeout", run.stderr());
+    assert(alive(await run.inngestPid()));
+    assert(!run.stderr().includes("strike"));
   } finally {
     run.child.kill("SIGKILL");
     server.close();
