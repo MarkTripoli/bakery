@@ -91,6 +91,14 @@ function catalogToolAllowed(grant: McpGrant, tool: McpCatalogTool): boolean {
   }).allowed;
 }
 
+function hasAllowedTool(
+  grant: McpGrant,
+  catalog?: McpCatalogToolRunner,
+): boolean {
+  return Object.values(McpTool).some((tool) => toolAllowed(grant, tool)) ||
+    (catalog?.tools.some((tool) => catalogToolAllowed(grant, tool)) ?? false);
+}
+
 function largestRequestFor(
   grant: McpGrant,
   catalog?: McpCatalogToolRunner,
@@ -288,6 +296,12 @@ function isMcpTool(name: string): name is McpTool {
   return (Object.values(McpTool) as string[]).includes(name);
 }
 
+/**
+ * Stateless Streamable HTTP endpoint for the MCP 2026-07-28 profile. Only
+ * `POST` is served. Origin, credential and scope failures are answered with
+ * HTTP 401/403 and a challenge before the SDK sees the request, never as
+ * JSON-RPC results.
+ */
 export function createMcpRoutes(options: {
   guard: McpGuardOptions;
   tools: McpToolRunner;
@@ -334,13 +348,6 @@ export function createMcpRoutes(options: {
       message = JSON.parse(new TextDecoder().decode(body));
     } catch {
       message = undefined;
-    }
-    if (Array.isArray(message)) {
-      return jsonError(
-        400,
-        "invalid_request",
-        "Batch requests are not supported; send one JSON-RPC message per request.",
-      );
     }
     const name = calledTool(message);
     const catalogTool = name === undefined
@@ -407,12 +414,30 @@ export function createMcpRoutes(options: {
         });
       }
     }
+    // The SDK registers no `tools/list` handler for a server without tools, so
+    // a grant whose scopes allow none gets the empty list from here.
+    if (
+      granted.scopes.length > 0 && isRecord(message) &&
+      message.method === "tools/list" &&
+      !hasAllowedTool(granted, options.catalog)
+    ) {
+      return Response.json({
+        jsonrpc: "2.0",
+        id: message.id,
+        result: {
+          tools: [],
+          resultType: "complete",
+          ttlMs: 0,
+          cacheScope: "private",
+        },
+      });
+    }
     const handler = createMcpHandler(
       () =>
         buildMcpServer(granted, options.tools, options.catalog, {
           traceparent: request.headers.get("traceparent") ?? undefined,
         }),
-      { legacy: "stateless", responseMode: "json", maxSubscriptions: 0 },
+      { legacy: "reject", responseMode: "json", maxSubscriptions: 0 },
     );
     try {
       return await handler.fetch(
