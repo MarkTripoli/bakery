@@ -1,0 +1,127 @@
+slot free: pg_instances=1 avail=13G
+curl: (7) Failed to connect to 127.0.0.1:38701 after 0 ms: Could not connect to server
+curl: (7) Failed to connect to 127.0.0.1:38701 after 0 ms: Could not connect to server
+curl: (7) Failed to connect to 127.0.0.1:38701 after 0 ms: Could not connect to server
+curl: (7) Failed to connect to 127.0.0.1:38701 after 0 ms: Could not connect to server
+      2135 |   await expect(section.locator('[data-ui-region="workflow-plan-decision"]'))
+      2136 |     .toHaveCount(0);
+        at /home/marktripoli/Development/bakery-wt/_main-1697/apps/web/tests/task-step-approval.spec.ts:2133:25
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    ../../artifacts/ui-baseline/test-results/task-step-approval-a-plan--89966-ahead-shows-no-status-badge-mobile/test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: ../../artifacts/ui-baseline/test-results/task-step-approval-a-plan--89966-ahead-shows-no-status-badge-mobile/error-context.md
+
+    attachment #4: trace (application/zip) ─────────────────────────────────────────────────────────
+    ../../artifacts/ui-baseline/test-results/task-step-approval-a-plan--89966-ahead-shows-no-status-badge-mobile/trace.zip
+    Usage:
+
+        pnpm exec playwright show-trace ../../artifacts/ui-baseline/test-results/task-step-approval-a-plan--89966-ahead-shows-no-status-badge-mobile/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+
+[22/22] [mobile] › tests/task-step-approval.spec.ts:2139:1 › with a chat plan too, the workflow plan leads and the chat plan stays collapsed
+[mobile] › tests/task-step-approval.spec.ts:2139:1 › with a chat plan too, the workflow plan leads and the chat plan stays collapsed
+page-health {"test":"with a chat plan too, the workflow plan leads and the chat plan stays collapsed","project":"mobile","status":"failed","pageErrors":[],"failedRequests":["/v1/organizations net::ERR_ABORTED","/v1/installation/settings net::ERR_ABORTED","/v1/installation/status net::ERR_ABORTED","/v1/installation/status net::ERR_ABORTED","/v1/tasks/00000000-0000-4000-8000-000000000012 net::ERR_ABORTED","/v1/conversations/00000000-0000-4000-8000-000000000006/turns net::ERR_ABORTED","/v1/plan-revisions net::ERR_ABORTED","/v1/questions net::ERR_ABORTED","/v1/conversations/00000000-0000-4000-8000-000000000006/participants net::ERR_ABORTED","/v1/coordination-plans net::ERR_ABORTED"],"consoleErrors":["Failed to load resource: the server responded with a status of 401 (Unauthorized)","Failed to load resource: the server responded with a status of 401 (Unauthorized)","Failed to load resource: the server responded with a status of 401 (Unauthorized)","Failed to load resource: the server responded with a status of 401 (Unauthorized)","Failed to load resource: the server responded with a status of 401 (Unauthorized)","Failed to load resource: the server responded with a status of 401 (Unauthorized)","Failed to load resource: the server responded with a status of 401 (Unauthorized)","Failed to load resource: the server responded with a status of 401 (Unauthorized)","Failed to load resource: the server responded with a status of 401 (Unauthorized)"],"crashes":[],"snapshot":{"evaluated":true,"path":"/tasks/00000000-0000-4000-8000-000000000012","readyState":"complete","mainH1Count":1,"bodyText":"Add invoice export\nAR\n\nAna Ruiz (you)\n\nChat\nPreview\nSimulator\nChanges\nArtifacts\nDiscuss\nPlan\nImplement\nReview\n\nImplement"}}
+
+  19) [mobile] › tests/task-step-approval.spec.ts:2139:1 › with a chat plan too, the workflow plan leads and the chat plan stays collapsed 
+
+    Error: expect(locator).toBeVisible() failed
+
+    Locator: locator('[data-ui-region="workflow-plan"]').getByRole('heading', { name: 'Workflow plan' })
+    Expected: visible
+    Timeout: 5000ms
+    Error: element(s) not found
+
+    Call log:
+      - Expect "toBeVisible" locator('[data-ui-region="workflow-plan"]').getByRole('heading', { name: 'Workflow plan' }) with timeout 5000ms
+      - waiting for locator('[data-ui-region="workflow-plan"]').getByRole('heading', { name: 'Workflow plan' })
+
+
+      2141 |   const section = planSection(page);
+      2142 |   await expect(section.getByRole("heading", { name: "Workflow plan" }))
+    > 2143 |     .toBeVisible();
+           |      ^
+      2144 |   const chat = page.locator('[data-ui-region="chat-plan"]');
+      2145 |   await expect(chat).toContainText("Chat plan");
+      2146 |   await expect(chat).not.toHaveAttribute("open");
+        at /home/marktripoli/Development/bakery-wt/_main-1697/apps/web/tests/task-step-approval.spec.ts:2143:6
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    ../../artifacts/ui-baseline/test-results/task-step-approval-with-a--0d2e2-e-chat-plan-stays-collapsed-mobile/test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: ../../artifacts/ui-baseline/test-results/task-step-approval-with-a--0d2e2-e-chat-plan-stays-collapsed-mobile/error-context.md
+
+    attachment #4: trace (application/zip) ─────────────────────────────────────────────────────────
+    ../../artifacts/ui-baseline/test-results/task-step-approval-with-a--0d2e2-e-chat-plan-stays-collapsed-mobile/trace.zip
+    Usage:
+
+        pnpm exec playwright show-trace ../../artifacts/ui-baseline/test-results/task-step-approval-with-a--0d2e2-e-chat-plan-stays-collapsed-mobile/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+
+[mobile] › tests/task-step-approval.spec.ts:2106:1 › the decision buttons stack full width on a phone and sit content-width on a desktop
+page-health {"test":"the decision buttons stack full width on a phone and sit content-width on a desktop","project":"mobile","status":"timedOut","pageErrors":[],"failedRequests":["/v1/organizations net::ERR_ABORTED","/v1/installation/settings net::ERR_ABORTED","/v1/installation/status net::ERR_ABORTED","/v1/installation/status net::ERR_ABORTED","/v1/tasks/00000000-0000-4000-8000-000000000012 net::ERR_ABORTED","/v1/conversations/00000000-0000-4000-8000-000000000006/turns net::ERR_ABORTED","/v1/plan-revisions net::ERR_ABORTED","/v1/questions net::ERR_ABORTED","/v1/conversations/00000000-0000-4000-8000-000000000006/participants net::ERR_ABORTED","/v1/coordination-plans net::ERR_ABORTED"],"consoleErrors":["Failed to load resource: the server responded with a status of 401 (Unauthorized)","Failed to load resource: the server responded with a status of 401 (Unauthorized)","Failed to load resource: the server responded with a status of 401 (Unauthorized)","Failed to load resource: the server responded with a status of 401 (Unauthorized)","Failed to load resource: the server responded with a status of 401 (Unauthorized)","Failed to load resource: the server responded with a status of 401 (Unauthorized)","Failed to load resource: the server responded with a status of 401 (Unauthorized)","Failed to load resource: the server responded with a status of 401 (Unauthorized)","Failed to load resource: the server responded with a status of 401 (Unauthorized)"],"crashes":[],"snapshot":{"evaluated":true,"path":"/tasks/00000000-0000-4000-8000-000000000012","readyState":"complete","mainH1Count":1,"bodyText":"Add invoice export\nAR\n\nAna Ruiz (you)\n\nChat\nPreview\nSimulator\nChanges\nArtifacts\nDiscuss\nPlan\nImplement\nReview\n\nImplement"}}
+
+  20) [mobile] › tests/task-step-approval.spec.ts:2106:1 › the decision buttons stack full width on a phone and sit content-width on a desktop 
+
+    Test timeout of 30000ms exceeded.
+
+    Error: locator.boundingBox: Test timeout of 30000ms exceeded.
+    Call log:
+      - waiting for locator('[data-ui-region="workflow-plan-decision"]').getByRole('button', { name: 'Approve', exact: true })
+
+
+      2111 |     names.map(async (name) =>
+      2112 |       (await decision.getByRole("button", { name, exact: true })
+    > 2113 |         .boundingBox())!
+           |          ^
+      2114 |     ),
+      2115 |   );
+      2116 |   if (isMobile) {
+        at map (/home/marktripoli/Development/bakery-wt/_main-1697/apps/web/tests/task-step-approval.spec.ts:2113:10)
+        at /home/marktripoli/Development/bakery-wt/_main-1697/apps/web/tests/task-step-approval.spec.ts:2111:11
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    ../../artifacts/ui-baseline/test-results/task-step-approval-the-dec-44856--content-width-on-a-desktop-mobile/test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: ../../artifacts/ui-baseline/test-results/task-step-approval-the-dec-44856--content-width-on-a-desktop-mobile/error-context.md
+
+    attachment #4: trace (application/zip) ─────────────────────────────────────────────────────────
+    ../../artifacts/ui-baseline/test-results/task-step-approval-the-dec-44856--content-width-on-a-desktop-mobile/trace.zip
+    Usage:
+
+        pnpm exec playwright show-trace ../../artifacts/ui-baseline/test-results/task-step-approval-the-dec-44856--content-width-on-a-desktop-mobile/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+
+  20 failed
+    [desktop] › tests/task-step-approval.spec.ts:463:1 › a notification about a step approval lands on the open review 
+    [desktop] › tests/task-step-approval.spec.ts:475:1 › a live tick with no new events never re-reads the approvals 
+    [desktop] › tests/task-step-approval.spec.ts:2031:1 › the plan step's plan shows in Plan with its phases and the decision 
+    [desktop] › tests/task-step-approval.spec.ts:2054:1 › Approve in the plan decides the open step approval 
+    [desktop] › tests/task-step-approval.spec.ts:2065:1 › Request changes in the plan opens the step approval dialog 
+    [desktop] › tests/task-step-approval.spec.ts:2072:1 › the stage chip leads to the plan decision 
+    [desktop] › tests/task-step-approval.spec.ts:2083:1 › a plan that fails to load still offers the review 
+    [desktop] › tests/task-step-approval.spec.ts:2094:1 › the stage chip opens a closed Plan and lands on the decision 
+    [desktop] › tests/task-step-approval.spec.ts:2106:1 › the decision buttons stack full width on a phone and sit content-width on a desktop 
+    [desktop] › tests/task-step-approval.spec.ts:2130:1 › a plan with no sign-off ahead shows no status badge 
+    [desktop] › tests/task-step-approval.spec.ts:2139:1 › with a chat plan too, the workflow plan leads and the chat plan stays collapsed 
+    [mobile] › tests/task-step-approval.spec.ts:463:1 › a notification about a step approval lands on the open review 
+    [mobile] › tests/task-step-approval.spec.ts:475:1 › a live tick with no new events never re-reads the approvals 
+    [mobile] › tests/task-step-approval.spec.ts:2031:1 › the plan step's plan shows in Plan with its phases and the decision 
+    [mobile] › tests/task-step-approval.spec.ts:2054:1 › Approve in the plan decides the open step approval 
+    [mobile] › tests/task-step-approval.spec.ts:2065:1 › Request changes in the plan opens the step approval dialog 
+    [mobile] › tests/task-step-approval.spec.ts:2083:1 › a plan that fails to load still offers the review 
+    [mobile] › tests/task-step-approval.spec.ts:2106:1 › the decision buttons stack full width on a phone and sit content-width on a desktop 
+    [mobile] › tests/task-step-approval.spec.ts:2130:1 › a plan with no sign-off ahead shows no status badge 
+    [mobile] › tests/task-step-approval.spec.ts:2139:1 › with a chat plan too, the workflow plan leads and the chat plan stays collapsed 
+  2 skipped
+playwright exit 1
+torn-down

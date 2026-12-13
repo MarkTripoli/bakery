@@ -1,0 +1,127 @@
+slot free: pg_instances=1 avail=9G
+curl: (7) Failed to connect to 127.0.0.1:38755 after 0 ms: Could not connect to server
+curl: (7) Failed to connect to 127.0.0.1:38755 after 0 ms: Could not connect to server
+curl: (7) Failed to connect to 127.0.0.1:38755 after 0 ms: Could not connect to server
+curl: (7) Failed to connect to 127.0.0.1:38755 after 0 ms: Could not connect to server
+[39/156] [desktop] › tests/task-step-approval.spec.ts:1090:1 › a person seat shows what came in and hands the work to a seat
+[40/156] [desktop] › tests/task-step-approval.spec.ts:1126:1 › on the deciding visit a person seat offers only the exits
+[41/156] [desktop] › tests/task-step-approval.spec.ts:1178:1 › after a seat got stuck, the person seat is told which one and offers only the exits
+[42/156] [desktop] › tests/task-step-approval.spec.ts:1213:1 › the run line names the person seat's turn and opens it
+[43/156] [desktop] › tests/task-step-approval.spec.ts:1220:1 › someone else's person seat reads as waiting for a person
+[44/156] [desktop] › tests/task-step-approval.spec.ts:1229:1 › someone else's person seat names who it is waiting for, without reading the approval
+[45/156] [desktop] › tests/task-step-approval.spec.ts:1277:1 › a person seat with more than five places to send the work uses a list
+[46/156] [desktop] › tests/task-step-approval.spec.ts:1310:1 › on the first visit a person seat shows the task description
+[47/156] [desktop] › tests/task-step-approval.spec.ts:1324:1 › a person seat shows the seat's instructions and opens long ones on request
+[48/156] [desktop] › tests/task-step-approval.spec.ts:1357:1 › a short instruction shows in full with no toggle
+[49/156] [desktop] › tests/task-step-approval.spec.ts:1369:1 › a person seat links each document the previous seat saved
+[50/156] [desktop] › tests/task-step-approval.spec.ts:1393:1 › a person seat links to what the previous seat wrote on that visit
+[51/156] [desktop] › tests/task-step-approval.spec.ts:1416:3 › a person seat says the handover is hidden once the task's file is closed to the person
+[52/156] [desktop] › tests/task-step-approval.spec.ts:1416:3 › a person seat says the handover is hidden once the task's file is deleted for good
+[53/156] [desktop] › tests/task-step-approval.spec.ts:1552:1 › an approved run whose file moved asks where to save, then names the saved version (#446)
+[54/156] [desktop] › tests/task-step-approval.spec.ts:1585:1 › a save refused because the file moved again keeps the choices with the new number (#446)
+[55/156] [desktop] › tests/task-step-approval.spec.ts:1609:1 › a lost save holds the choices and Try again sends the same request (#446)
+[56/156] [desktop] › tests/task-step-approval.spec.ts:1633:1 › a lost save that landed moves focus to the saved line and announces it (#446)
+[57/156] [desktop] › tests/task-step-approval.spec.ts:1668:1 › a lost save found while the person types leaves focus in the message box (#446)
+[58/156] [desktop] › tests/task-step-approval.spec.ts:1682:1 › a slow save answered while the person types leaves focus in the message box (#446)
+[59/156] [desktop] › tests/task-step-approval.spec.ts:1720:1 › edit access granted after a refused save brings the choices back and focuses them (#446)
+[60/156] [desktop] › tests/task-step-approval.spec.ts:1727:1 › edit access granted while the person types leaves focus in the message box (#446)
+[61/156] [desktop] › tests/task-step-approval.spec.ts:1732:1 › a save refused for access says so and keeps the result reachable (#446)
+[62/156] [desktop] › tests/task-step-approval.spec.ts:1754:1 › a person who may only view the file gets no save choices until they may edit it (#446)
+[63/156] [desktop] › tests/task-step-approval.spec.ts:1770:1 › after Approve the save choice appears with the finished run, without a reload (#446)
+[64/156] [desktop] › tests/task-step-approval.spec.ts:1790:1 › a save that failed on an unmoved file offers the next version without starting again (#446)
+[65/156] [desktop] › tests/task-step-approval.spec.ts:1840:3 › a result whose file is in Trash says where it is (#446)
+[66/156] [desktop] › tests/task-step-approval.spec.ts:1840:3 › a result whose file is deleted says where it is (#446)
+[67/156] [desktop] › tests/task-step-approval.spec.ts:1840:3 › a result whose file is no longer open to the approver says where it is (#446)
+[68/156] [desktop] › tests/task-step-approval.spec.ts:1860:1 › a save state that cannot be read says so and Try again reads it (#446)
+[69/156] [desktop] › tests/task-step-approval.spec.ts:1898:1 › the approval pane warns that the file moved before Approve (#446)
+[70/156] [desktop] › tests/task-step-approval.spec.ts:2031:1 › the plan step's plan shows in Plan with its phases and the decision
+[71/156] [desktop] › tests/task-step-approval.spec.ts:2054:1 › Approve in the plan decides the open step approval
+[72/156] [desktop] › tests/task-step-approval.spec.ts:2065:1 › Request changes in the plan opens the step approval dialog
+[73/156] [desktop] › tests/task-step-approval.spec.ts:2072:1 › the stage chip leads to the plan decision
+[74/156] [desktop] › tests/task-step-approval.spec.ts:2083:1 › a plan that fails to load still offers the review
+[75/156] [desktop] › tests/task-step-approval.spec.ts:2094:1 › the stage chip opens a closed Plan and lands on the decision
+[76/156] [desktop] › tests/task-step-approval.spec.ts:2106:1 › the decision buttons stack full width on a phone and sit content-width on a desktop
+[77/156] [desktop] › tests/task-step-approval.spec.ts:2130:1 › a plan with no sign-off ahead shows no status badge
+[78/156] [desktop] › tests/task-step-approval.spec.ts:2139:1 › with a chat plan too, the workflow plan leads and the chat plan stays collapsed
+[79/156] [mobile] › tests/task-step-approval.spec.ts:434:1 › an approval past the first page of steps still names its step
+[80/156] [mobile] › tests/task-step-approval.spec.ts:443:1 › an approval after five hundred steps is still named right
+[81/156] [mobile] › tests/task-step-approval.spec.ts:450:1 › a run waiting at an approval step says so and offers the review
+[82/156] [mobile] › tests/task-step-approval.spec.ts:463:1 › a notification about a step approval lands on the open review
+[83/156] [mobile] › tests/task-step-approval.spec.ts:475:1 › a live tick with no new events never re-reads the approvals
+[84/156] [mobile] › tests/task-step-approval.spec.ts:494:1 › a Deliver plan sign-off is named for the plan, never for its step key (#429)
+[85/156] [mobile] › tests/task-step-approval.spec.ts:536:1 › a Deliver design sign-off says the plan comes next, not the build (#429)
+[86/156] [mobile] › tests/task-step-approval.spec.ts:566:1 › someone outside the audience is told, and offered no decision
+[87/156] [mobile] › tests/task-step-approval.spec.ts:582:1 › a re-read of what you were asked that times out shows no error
+[88/156] [mobile] › tests/task-step-approval.spec.ts:610:1 › a run with no open step approval shows no review
+[89/156] [mobile] › tests/task-step-approval.spec.ts:621:1 › the pane is titled by its step and leads with the workflow's question
+[90/156] [mobile] › tests/task-step-approval.spec.ts:642:1 › the link to what the run wrote takes you to the run outputs (#446)
+[91/156] [mobile] › tests/task-step-approval.spec.ts:652:1 › a viewer with no run output on the page gets no link to it (#446)
+[92/156] [mobile] › tests/task-step-approval.spec.ts:663:1 › the pane shows no document, however the run's artifacts look
+[93/156] [mobile] › tests/task-step-approval.spec.ts:671:1 › Close is an icon button in the header, not a footer button
+[94/156] [mobile] › tests/task-step-approval.spec.ts:691:1 › Approve decides at once, closes the pane, announces it and says nothing is recorded
+[95/156] [mobile] › tests/task-step-approval.spec.ts:709:1 › after Approve the run card follows the run to Completed without a reload
+[96/156] [mobile] › tests/task-step-approval.spec.ts:729:1 › Request changes confirms, needs a note, and shows the run's outcome
+[97/156] [mobile] › tests/task-step-approval.spec.ts:769:1 › Reject confirms, its reason is optional, and the run reads Rejected
+[98/156] [mobile] › tests/task-step-approval.spec.ts:803:1 › a sign-off nobody answered reads Stopped, says why and offers a new run (#429)
+[99/156] [mobile] › tests/task-step-approval.spec.ts:852:1 › a run canceled by hand at its sign-off asks nothing more (#429)
+[100/156] [mobile] › tests/task-step-approval.spec.ts:891:1 › a reason typed for Reject is sent
+[101/156] [mobile] › tests/task-step-approval.spec.ts:914:3 › a 409 after someone decided names them: approve
+[102/156] [mobile] › tests/task-step-approval.spec.ts:914:3 › a 409 after someone decided names them: request_changes
+[103/156] [mobile] › tests/task-step-approval.spec.ts:914:3 › a 409 after someone decided names them: reject
+[104/156] [mobile] › tests/task-step-approval.spec.ts:932:1 › a 409 after a decision by someone unnamed says what was decided
+[105/156] [mobile] › tests/task-step-approval.spec.ts:1002:3 › a refusal says one thing: approval_superseded
+[106/156] [mobile] › tests/task-step-approval.spec.ts:1002:3 › a refusal says one thing: approval_stale
+[107/156] [mobile] › tests/task-step-approval.spec.ts:1002:3 › a refusal says one thing: approval_revoked
+[108/156] [mobile] › tests/task-step-approval.spec.ts:1002:3 › a refusal says one thing: approval_unavailable
+[109/156] [mobile] › tests/task-step-approval.spec.ts:1002:3 › a refusal says one thing: outside the audience
+[110/156] [mobile] › tests/task-step-approval.spec.ts:1002:3 › a refusal says one thing: forbidden
+[111/156] [mobile] › tests/task-step-approval.spec.ts:1002:3 › a refusal says one thing: a target file no longer open
+[112/156] [mobile] › tests/task-step-approval.spec.ts:1002:3 › a refusal says one thing: a target file deleted for good
+[113/156] [mobile] › tests/task-step-approval.spec.ts:1002:3 › a refusal says one thing: another failure
+[114/156] [mobile] › tests/task-step-approval.spec.ts:1026:1 › a lost answer keeps the decision and Retry sends it with the same key
+[115/156] [mobile] › tests/task-step-approval.spec.ts:1050:1 › the pane has no accessibility violations
+[116/156] [mobile] › tests/task-step-approval.spec.ts:1057:1 › the review as a phone shows it inline, Approve there, then the run line
+[117/156] [mobile] › tests/task-step-approval.spec.ts:1090:1 › a person seat shows what came in and hands the work to a seat
+[118/156] [mobile] › tests/task-step-approval.spec.ts:1126:1 › on the deciding visit a person seat offers only the exits
+[119/156] [mobile] › tests/task-step-approval.spec.ts:1178:1 › after a seat got stuck, the person seat is told which one and offers only the exits
+[120/156] [mobile] › tests/task-step-approval.spec.ts:1213:1 › the run line names the person seat's turn and opens it
+[121/156] [mobile] › tests/task-step-approval.spec.ts:1220:1 › someone else's person seat reads as waiting for a person
+[122/156] [mobile] › tests/task-step-approval.spec.ts:1229:1 › someone else's person seat names who it is waiting for, without reading the approval
+[123/156] [mobile] › tests/task-step-approval.spec.ts:1277:1 › a person seat with more than five places to send the work uses a list
+[124/156] [mobile] › tests/task-step-approval.spec.ts:1310:1 › on the first visit a person seat shows the task description
+[125/156] [mobile] › tests/task-step-approval.spec.ts:1324:1 › a person seat shows the seat's instructions and opens long ones on request
+[126/156] [mobile] › tests/task-step-approval.spec.ts:1357:1 › a short instruction shows in full with no toggle
+[127/156] [mobile] › tests/task-step-approval.spec.ts:1369:1 › a person seat links each document the previous seat saved
+[128/156] [mobile] › tests/task-step-approval.spec.ts:1393:1 › a person seat links to what the previous seat wrote on that visit
+[129/156] [mobile] › tests/task-step-approval.spec.ts:1416:3 › a person seat says the handover is hidden once the task's file is closed to the person
+[130/156] [mobile] › tests/task-step-approval.spec.ts:1416:3 › a person seat says the handover is hidden once the task's file is deleted for good
+[131/156] [mobile] › tests/task-step-approval.spec.ts:1552:1 › an approved run whose file moved asks where to save, then names the saved version (#446)
+[132/156] [mobile] › tests/task-step-approval.spec.ts:1585:1 › a save refused because the file moved again keeps the choices with the new number (#446)
+[133/156] [mobile] › tests/task-step-approval.spec.ts:1609:1 › a lost save holds the choices and Try again sends the same request (#446)
+[134/156] [mobile] › tests/task-step-approval.spec.ts:1633:1 › a lost save that landed moves focus to the saved line and announces it (#446)
+[135/156] [mobile] › tests/task-step-approval.spec.ts:1668:1 › a lost save found while the person types leaves focus in the message box (#446)
+[136/156] [mobile] › tests/task-step-approval.spec.ts:1682:1 › a slow save answered while the person types leaves focus in the message box (#446)
+[137/156] [mobile] › tests/task-step-approval.spec.ts:1720:1 › edit access granted after a refused save brings the choices back and focuses them (#446)
+[138/156] [mobile] › tests/task-step-approval.spec.ts:1727:1 › edit access granted while the person types leaves focus in the message box (#446)
+[139/156] [mobile] › tests/task-step-approval.spec.ts:1732:1 › a save refused for access says so and keeps the result reachable (#446)
+[140/156] [mobile] › tests/task-step-approval.spec.ts:1754:1 › a person who may only view the file gets no save choices until they may edit it (#446)
+[141/156] [mobile] › tests/task-step-approval.spec.ts:1770:1 › after Approve the save choice appears with the finished run, without a reload (#446)
+[142/156] [mobile] › tests/task-step-approval.spec.ts:1790:1 › a save that failed on an unmoved file offers the next version without starting again (#446)
+[143/156] [mobile] › tests/task-step-approval.spec.ts:1840:3 › a result whose file is in Trash says where it is (#446)
+[144/156] [mobile] › tests/task-step-approval.spec.ts:1840:3 › a result whose file is deleted says where it is (#446)
+[145/156] [mobile] › tests/task-step-approval.spec.ts:1840:3 › a result whose file is no longer open to the approver says where it is (#446)
+[146/156] [mobile] › tests/task-step-approval.spec.ts:1860:1 › a save state that cannot be read says so and Try again reads it (#446)
+[147/156] [mobile] › tests/task-step-approval.spec.ts:1898:1 › the approval pane warns that the file moved before Approve (#446)
+[148/156] [mobile] › tests/task-step-approval.spec.ts:2031:1 › the plan step's plan shows in Plan with its phases and the decision
+[149/156] [mobile] › tests/task-step-approval.spec.ts:2054:1 › Approve in the plan decides the open step approval
+[150/156] [mobile] › tests/task-step-approval.spec.ts:2065:1 › Request changes in the plan opens the step approval dialog
+[151/156] [mobile] › tests/task-step-approval.spec.ts:2072:1 › the stage chip leads to the plan decision
+[152/156] [mobile] › tests/task-step-approval.spec.ts:2083:1 › a plan that fails to load still offers the review
+[153/156] [mobile] › tests/task-step-approval.spec.ts:2094:1 › the stage chip opens a closed Plan and lands on the decision
+[154/156] [mobile] › tests/task-step-approval.spec.ts:2106:1 › the decision buttons stack full width on a phone and sit content-width on a desktop
+[155/156] [mobile] › tests/task-step-approval.spec.ts:2130:1 › a plan with no sign-off ahead shows no status badge
+[156/156] [mobile] › tests/task-step-approval.spec.ts:2139:1 › with a chat plan too, the workflow plan leads and the chat plan stays collapsed
+  2 skipped
+  154 passed (6.0m)
+playwright exit 0
+torn-down
