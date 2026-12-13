@@ -693,7 +693,7 @@ test(
         '[data-ui-component="sessionNowLine"]',
       )!
         .getBoundingClientRect();
-      const composer = document.querySelector(".ui-message-composer")!
+      const composer = document.querySelector('[data-ui-region="composer"]')!
         .getBoundingClientRect();
       return { nowBottom: now.bottom, composerTop: composer.top };
     });

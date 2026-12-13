@@ -162,7 +162,11 @@ const tailwindImports = new Map<string, string | null>([
   ["tw-animate-css", null],
 ]);
 
-const tailwindSourceDirectories = ["apps/web/src/components/"];
+const tailwindSourceDirectories = [
+  "apps/web/src/components/",
+  "apps/web/src/pages/task-conversation/",
+  "apps/web/src/pages/task-tools/",
+];
 
 const tailwindSourceFiles = new Set([
   "apps/web/src/fixtures/ComponentGallery.tsx",
