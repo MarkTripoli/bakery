@@ -38,8 +38,6 @@ const structuralLines = [
   // Conversation column: the viewport below the 64px shell header.
   /^block-size: calc\(100dvb - var\(--layout-header\)\)$/,
   /^max-inline-size: 24rem$/,
-  /^min-inline-size: 16rem$/,
-  /^min-inline-size: 200px$/,
   /^max-inline-size: 65ch$/,
   /^max-inline-size: 32ch$/,
   // HelpTip's phone panel: at most half the screen, longer text scrolls inside it.
@@ -49,62 +47,29 @@ const structuralLines = [
   // HelpTip's tooltip: the inspector width, bounded by the logical viewport.
   /^max-inline-size: min\(var\(--layout-inspector\), calc\(100dvi - var\(--space-8\)\)\)$/,
   /^inline-size: min\(100%, 32ch\)$/,
-  // The notification popover under the bell: a fixed menu width capped to the
-  // logical viewport, and a block cap that keeps the footer reachable.
-  /^inline-size: min\(var\(--layout-menu\), calc\(100dvi - var\(--space-4\)\)\)$/,
-  /^max-block-size: min\(70dvb, var\(--layout-menu-blocks\)\)$/,
   /^inline-size: min\(var\(--layout-content\), 100dvi\)$/,
-  // Tokenized E05 dialog width, bounded by the logical viewport with a token gutter.
-  /^inline-size: min\(calc\(var\(--layout-dialog\) - var\(--space-10\)\), calc\(100dvi -\s+var\(--space-8\)\)\)$/,
   /^block-size: 20px$/,
   /^inline-size: 120px$/,
   /^block-size: 160px$/,
   /^grid-template-columns: minmax\(10rem, 2fr\) minmax\(6rem, 1fr\) minmax\(8rem, 1fr\)\s+auto$/,
   /^grid-template-columns: minmax\(10rem, 2fr\) minmax\(9rem, 1fr\) minmax\(8rem, 2fr\)\s+10rem$/,
   /^grid-template-columns: minmax\(0, 1fr\) minmax\(12rem, 20rem\)$/,
-  /^grid-template-columns: minmax\(12rem, 20rem\)$/,
   /^grid-template-columns: minmax\(7rem, 0.35fr\) minmax\(0, 1fr\)$/,
-  /^grid-template-columns: minmax\(0, 0.35fr\) minmax\(0, 1fr\)$/,
-  // Paper E-0 Work queue columns incl. leading 12px gap (paper-source/5J-0.jsx).
-  /^inline-size: 140px$/, // Application 128
-  /^inline-size: 146px$/, // Stage 134
-  /^inline-size: 100px$/, // Harness 88
-  /^inline-size: 72px$/, // Age 48 + 12px row inset
   // Paper V-0 authentication artboards (docs/technical-design/auth-mocks/auth.css).
-  /^gap: 36px$/, // auth.css:9 .brand-content
-  /^max-inline-size: 340px$/, // auth.css:9 .brand-content
-  /^max-inline-size: 320px$/, // auth.css:9 .full-logo
-  /^max-inline-size: 330px$/, // auth.css:9 .brand-content h2
-  /^max-inline-size: 296px$/, // auth.css:9 .brand-steps
-  /^gap: 18px$/, // auth.css:9 .brand-steps .item
   /^gap: 28px$/, // auth.css:9 .form-content; also .brand-content tablet (auth.css:12)
-  /^padding: 56px 48px$/, // auth.css:9 .form-pane
-  /^max-inline-size: 380px$/, // auth.css:9 .form-content
-  /^padding-inline: 28px$/, // auth.css:12 .brand-pane tablet
-  /^max-inline-size: 260px$/, // auth.css:12 .full-logo tablet
-  /^grid-template-columns: 260px minmax\(0, 1fr\)$/, // auth.css:12 .context-box tablet
-  /^inline-size: 180px$/, // auth.css:13 .form-pane>.mobile-logo phone
   /^max-inline-size: 420px$/, // auth.css:13 .form-content, .form-bottom phone
-  /^padding: 56px 40px$/, // auth.css:10 .context-layout
-  /^grid-template-columns: 300px 440px$/, // auth.css:10 .context-box
-  /^inline-size: 740px$/, // auth.css:10 .context-box
-  /^padding: 40px 28px$/, // auth.css:10 .context-summary
   /^block-size: 28px$/, // auth.css:10 .small-brand img
   /^inline-size: 28px$/, // auth.css:10 .small-brand img
   /^block-size: 52px$/, // auth.css:21 .otp-input
   /^max-inline-size: 280px$/, // auth.css:21 .otp-input
-  /^padding-inline: 14px$/, // auth.css:8 .notice
   /^block-size: 36px$/, // auth.css:8 .avatar
   /^inline-size: 36px$/, // auth.css:8 .item>.avatar, .item>.icon
-  /^padding: 2px 7px$/, // auth.css:8 .badge
   /^max-inline-size: 760px$/, // auth.css:10 .settings-content max-width:840px less its 40px padding (the app shell's <main> gutter)
-  /^max-inline-size: 520px$/, // auth.css:10 .settings-content>.form-content
   /^gap: 3px$/, // auth.css:8 .item h3 margin:0 0 3px
   /^block-size: 176px$/, // auth.css:22 .totp-qr
   /^inline-size: 176px$/, // auth.css:22 .totp-qr
   /^min-inline-size: 190px$/, // auth.css:22 .qr-setup>.stack
   // Installation settings template: 45rem form measure, 12.5rem label column, 18px radio glyph.
-  /^max-inline-size: 45rem$/,
   /^grid-template-columns: 12.5rem minmax\(0, 1fr\)$/,
   /^inline-size: 1.125rem$/,
   /^block-size: 1.125rem$/,

@@ -72,7 +72,6 @@ export * from "./atoms/IconButton.tsx";
 export * from "./atoms/ResizeHandle.tsx";
 export * from "./atoms/resize-math.ts";
 export * from "./atoms/sidebar-widths.ts";
-export * from "./atoms/split-width.ts";
 export * from "./atoms/IconGlyph.tsx";
 export * from "./atoms/MediaPoster.tsx";
 export { Inline, type InlineProps } from "./atoms/Inline.tsx";
