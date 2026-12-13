@@ -1289,6 +1289,18 @@ export const routeCoverage = [
     states: ["redirect"],
   },
   {
+    id: "settings-machines-redirect",
+    path: "/settings/machines",
+    classification: "production",
+    states: ["redirect"],
+  },
+  {
+    id: "settings-machines-redirect-deep",
+    path: "/settings/machines/$",
+    classification: "production",
+    states: ["redirect"],
+  },
+  {
     id: "settings-organization-integrations-clients",
     path: "/settings/organization/integrations/clients",
     classification: "production",

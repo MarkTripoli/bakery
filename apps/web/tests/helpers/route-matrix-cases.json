@@ -420,6 +420,14 @@
     "path": "/settings/clients"
   },
   {
+    "id": "settings-machines-redirect",
+    "path": "/settings/machines"
+  },
+  {
+    "id": "settings-machines-redirect-deep",
+    "path": "/settings/machines/$"
+  },
+  {
     "id": "settings-organization-integrations-clients",
     "path": "/settings/organization/integrations/clients"
   },
