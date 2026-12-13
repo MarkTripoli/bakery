@@ -1,0 +1,27 @@
+{
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": {
+    "lib": [
+      "ESNext",
+      "DOM",
+      "DOM.Iterable"
+    ],
+    "erasableSyntaxOnly": false,
+    "allowJs": true,
+    "checkJs": false
+  },
+  "include": [
+    "tests/connected/**/*.ts",
+    "tests/contract/**/*.ts",
+    "tests/e2e/**/*.ts",
+    "tests/helpers/**/*.ts",
+    "tests/integration/**/*.ts",
+    "tests/load/**/*.ts",
+    "tests/native/**/*.ts",
+    "tests/provider/**/*.ts",
+    "tests/r2/**/*.ts",
+    "tests/rails/**/*.ts",
+    "tests/recovery/**/*.ts",
+    "tests/security/**/*.ts"
+  ]
+}

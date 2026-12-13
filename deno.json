@@ -90,24 +90,5 @@
     "@bakery/integration-slack/web": "./packages/integration-slack/src/web/mod.ts",
     "@bakery/integration-sdk/provider": "./packages/integration-sdk/provider.ts",
     "@bakery/integration-sdk/web": "./packages/integration-sdk/web.ts"
-  },
-  "tasks": {
-    "typecheck": "deno check apps/server/src/main.ts apps/worker/src/main.ts scripts/run-stack.ts tests/unit/create-the-minimal-backend-workspace-and-health-service_test.ts tests/contract/create-the-minimal-backend-workspace-and-health-service_test.ts",
-    "test:rails": "deno run --allow-env --allow-read --allow-run scripts/run-tests.ts rails",
-    "test:unit": "deno run --allow-env --allow-read --allow-run scripts/run-tests.ts unit",
-    "test:contract": "deno run --allow-env --allow-read --allow-run scripts/run-tests.ts contract",
-    "test:integration": "deno run --allow-env --allow-read --allow-run scripts/run-tests.ts integration",
-    "test:load": "deno run --allow-env --allow-read --allow-run scripts/run-tests.ts load",
-    "test:security": "deno run --allow-env --allow-read --allow-run scripts/run-tests.ts security",
-    "contracts:generate": "deno run --allow-read --allow-write --allow-run=git scripts/generate-contracts.ts",
-    "build": "deno check apps/server/src/main.ts apps/worker/src/main.ts scripts/run-stack.ts",
-    "startup": "deno task --cwd apps/server startup",
-    "migrate": "deno task --cwd apps/server migrate",
-    "auth:migrations:generate": "deno task --cwd apps/server auth:migrations:generate",
-    "createsuperuser": "deno task --cwd apps/server createsuperuser",
-    "dispatch": "deno task --cwd apps/server dispatch",
-    "catalog:literals": "deno run --allow-read --allow-write scripts/generate-catalog-literals.ts",
-    "catalog:literals:check": "deno run --allow-read scripts/generate-catalog-literals.ts --check",
-    "test:r2": "deno run --allow-env --allow-read --allow-run scripts/run-tests.ts r2"
   }
 }
