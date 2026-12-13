@@ -3727,6 +3727,9 @@ async function offerDeliverPreset(page: Page) {
 }
 
 test("a completed run with no checks or pull request says it finished without one", async ({ page }) => {
+  if ((page.viewportSize()?.width ?? 0) > 743) {
+    await page.setViewportSize({ width: 1440, height: 900 });
+  }
   await mockRun(page, { status: "completed" });
   await mockDelivery(page, CHECKING);
   await stubSidePanel(page);
