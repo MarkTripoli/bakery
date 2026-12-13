@@ -77,18 +77,20 @@ test("the server's INVALID_EMAIL shows the same field error and keeps the passwo
 });
 
 for (
-  const [name, status, body, message] of [
+  const [name, status, body, message, reconciles] of [
     [
       "a refused address",
       403,
       { code: "INVALID_ORIGIN", message: "Invalid origin" },
       "Bakery does not accept sign-in at this address. Open Bakery at the address it was set up with, then sign in there.",
+      false,
     ],
     [
       "an unknown server failure",
       502,
       { code: "SOMETHING_UNMAPPED", message: "Bad gateway" },
       "Bakery could not be reached. Try again.",
+      true,
     ],
   ] as const
 ) {
@@ -101,11 +103,17 @@ for (
         body: JSON.stringify(body),
       }));
     await page.goto("/sign-in");
+    let sessionReads = 0;
+    await page.route("**/v1/me*", (route) => {
+      sessionReads += 1;
+      return route.fallback();
+    });
     await page.getByLabel("Email").fill("a@b.co");
     await page.getByLabel("Password", { exact: true }).fill(
       "a-long-password-1",
     );
     await page.getByRole("button", { name: "Sign in", exact: true }).click();
+    if (reconciles) await expect.poll(() => sessionReads).toBeGreaterThan(0);
     await expect(page.getByTestId("sign-in-failure")).toHaveText(message);
     await expect(page.getByLabel("Email")).toBeVisible();
     await expect(page).toHaveURL(/\/sign-in$/);
