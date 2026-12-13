@@ -2,9 +2,10 @@ import type { z } from "zod";
 import type { ActionContext } from "@bakery/contracts/action-registry";
 import type { contractSchemas } from "@bakery/contracts/contracts";
 import { StandardError } from "@bakery/contracts/http";
-import type {
-  IncidentReason,
-  ProviderRouteHealth,
+import {
+  type IncidentReason,
+  isProviderRouteHealth,
+  type ProviderRouteHealth,
 } from "@bakery/contracts/provider-incidents";
 import {
   type CursorBinding,
@@ -119,6 +120,13 @@ type ProviderIncidentRow = {
   version: number;
 };
 
+export function toProviderRouteHealth(value: string): ProviderRouteHealth {
+  if (!isProviderRouteHealth(value)) {
+    throw new StandardError({ code: "INTERNAL" });
+  }
+  return value;
+}
+
 /**
  * A timestamp as the contract states it, or null where the column is null.
  *
@@ -154,7 +162,7 @@ export function toProviderRoute(row: ProviderRouteRow) {
       | "harness_host"
       | "bakery_secret",
     status: row.status as "active" | "disabled" | "revoked",
-    health: row.health as ProviderRouteHealth,
+    health: toProviderRouteHealth(row.health),
     incidentId: row.incident_id,
     incidentGeneration: row.incident_generation,
     lastProbeAt: toIsoOrNull(row.last_probe_at),
@@ -169,7 +177,7 @@ export function toProviderRoute(row: ProviderRouteRow) {
 export function toRouteHealth(row: RouteHealthRow) {
   return {
     routeId: row.route_id,
-    health: row.health as ProviderRouteHealth,
+    health: toProviderRouteHealth(row.health),
     reason: row.reason as IncidentReason | "redirected" | null,
     reasonSince: toIsoOrNull(row.reason_since),
     consecutiveFailures: row.consecutive_failures,
@@ -409,7 +417,7 @@ export function createProviderReadHandlers(secret: string) {
     if (!existing) throw new StandardError({ code: "RESOURCE_NOT_FOUND" });
     return {
       routeId: existing.id,
-      health: existing.health as ProviderRouteHealth,
+      health: toProviderRouteHealth(existing.health),
       reason: null,
       reasonSince: null,
       consecutiveFailures: 0,

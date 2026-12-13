@@ -1,4 +1,7 @@
-import type { ProviderRouteHealth } from "@bakery/contracts/provider-incidents";
+import type {
+  IncidentReason,
+  ProviderRouteHealth,
+} from "@bakery/contracts/provider-incidents";
 import type { AgentRow } from "./machine-agents.ts";
 import type { CodingAgent } from "./machine-state.ts";
 
@@ -129,7 +132,7 @@ export type ReasonCode =
   | "redirected"
   | "unknown";
 
-const REASONS: Readonly<Record<string, ReasonCode>> = {
+const REASONS: Readonly<Record<IncidentReason | "redirected", ReasonCode>> = {
   rate_limited: "rateLimited",
   credential_invalid: "credentialInvalid",
   quota_exhausted: "quotaExhausted",
@@ -143,7 +146,7 @@ const REASONS: Readonly<Record<string, ReasonCode>> = {
 export function reasonCode(reason: string | null | undefined): ReasonCode {
   return reason !== null && reason !== undefined &&
       Object.hasOwn(REASONS, reason)
-    ? REASONS[reason]
+    ? REASONS[reason as keyof typeof REASONS]
     : "unknown";
 }
 

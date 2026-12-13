@@ -35,8 +35,9 @@ It reuses the inheritance and lock idea of
 5. When several rules at the deciding level apply, the lowest id decides and
    the others with a different effect are listed in `shadowedRules`.
 
-The decision is meant to be recorded on the task once stored rules land (proposed, not built yet): the outcome (`no_rule`, `stay`,
-`switch`), the condition, the rule that applied and where it came from.
+The decision is meant to be recorded on the task once stored rules land
+(proposed, not built yet): the outcome (`no_rule`, `stay`, `switch`), the
+condition, the rule that applied and where it came from.
 
 ## Which account a switch moves to
 
