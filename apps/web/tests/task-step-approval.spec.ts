@@ -165,6 +165,7 @@ type State = {
   runStatus: string;
   stepStatus: string;
   push: () => void;
+  tick: () => void;
 };
 
 type OpenOptions = {
@@ -178,6 +179,7 @@ type OpenOptions = {
   target?: (route: Route) => Promise<void>;
   finished?: boolean;
   outputs?: boolean;
+  path?: string;
   teamRows?: (waitingStatus: string) => Record<string, unknown>[];
 };
 
@@ -197,6 +199,7 @@ async function open(page: Page, options: OpenOptions = {}): Promise<State> {
     runStatus: "running",
     stepStatus: "waiting",
     push: () => {},
+    tick: () => {},
   };
   await mockAuthenticatedSession(page);
   await page.route(`**/v1/tasks/${id}`, (r) => r.fulfill({ json: task }));
@@ -353,10 +356,27 @@ async function open(page: Page, options: OpenOptions = {}): Promise<State> {
       }));
     });
   });
+  state.tick = () => {
+    const socket = sockets.at(-1);
+    if (!socket) return;
+    sequence += 1;
+    socket.send(JSON.stringify({
+      type: "cursor",
+      requestId: requests.get(socket),
+      cursor: `cursor-${sequence}`,
+      highwater: String(sequence),
+    }));
+  };
   state.push = () => {
     const socket = sockets.at(-1);
     if (!socket) return;
     sequence += 1;
+    socket.send(JSON.stringify({
+      type: "events",
+      requestId: requests.get(socket),
+      events: [],
+      highwater: String(sequence),
+    }));
     socket.send(JSON.stringify({
       type: "cursor",
       requestId: requests.get(socket),
@@ -377,7 +397,7 @@ async function open(page: Page, options: OpenOptions = {}): Promise<State> {
       },
     }));
   await options.prepare?.(page, state);
-  await page.goto(`/tasks/${id}`);
+  await page.goto(options.path ?? `/tasks/${id}`);
   return state;
 }
 
@@ -438,6 +458,37 @@ test("a run waiting at an approval step says so and offers the review", async ({
     .toBeVisible();
   await page.mouse.move(5, 5);
   await still(page, "step-approval-waiting");
+});
+
+test("a notification about a step approval lands on the open review", async ({ page }) => {
+  await open(page, { path: `/tasks/${id}?at=approval:${approvalId}` });
+  await expect(page.locator("#step-approval-heading")).toBeVisible();
+  await expect(page.locator(`[data-approval-id="${approvalId}"]`))
+    .toBeVisible();
+  await page.waitForTimeout(4500);
+  await expect(page.locator("#step-approval-heading")).toBeVisible();
+  await expect(
+    page.getByText("The part this notification was about is no longer here"),
+  ).toHaveCount(0);
+});
+
+test("a live tick with no new events never re-reads the approvals", async ({ page }) => {
+  let reads = 0;
+  page.on("request", (request) => {
+    if (new URL(request.url()).pathname === "/v1/approvals") reads += 1;
+  });
+  const state = await open(page);
+  await expect(page.getByRole("button", { name: "Review the signoff" }))
+    .toBeVisible();
+  await page.waitForTimeout(500);
+  const settled = reads;
+  for (let tick = 0; tick < 6; tick += 1) {
+    state.tick();
+    await page.waitForTimeout(250);
+  }
+  expect(reads - settled).toBeLessThanOrEqual(1);
+  state.push();
+  await expect.poll(() => reads - settled).toBeGreaterThanOrEqual(1);
 });
 
 test("a Deliver plan sign-off is named for the plan, never for its step key (#429)", async ({ page }) => {

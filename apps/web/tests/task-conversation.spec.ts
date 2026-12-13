@@ -3465,9 +3465,18 @@ async function mockStream(page: Page, openAfterMs = 0): Promise<Stream> {
       cursor(socket);
     });
   });
+  const changed = (socket: WebSocketRoute) => {
+    socket.send(JSON.stringify({
+      type: "events",
+      requestId: requests.get(socket),
+      events: [],
+      highwater: String(sequence + 1),
+    }));
+    cursor(socket);
+  };
   stream.push = () => {
     const socket = connections.at(-1);
-    if (socket) cursor(socket);
+    if (socket) changed(socket);
   };
   stream.drop = () => connections.at(-1)?.close();
   return stream;

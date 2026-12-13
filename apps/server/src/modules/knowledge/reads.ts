@@ -1,5 +1,9 @@
 import { createHash } from "node:crypto";
-import { MAX_ARTIFACT_BYTES } from "@bakery/contracts/contracts";
+import type { z } from "zod";
+import {
+  type contractSchemas,
+  MAX_ARTIFACT_BYTES,
+} from "@bakery/contracts/contracts";
 import { StandardError } from "@bakery/contracts/http";
 import type { ActionContext } from "@bakery/contracts/action-registry";
 import type { AuthorizedActionContext } from "../auth/application/authority.ts";
@@ -178,11 +182,34 @@ function readsTheTask(context: ActionContext): boolean {
     (authority as { artifactGrant?: unknown }).artifactGrant === undefined;
 }
 
+type ListedArtifactType = z.infer<
+  typeof contractSchemas.Artifact
+>["artifactType"];
+
+const LISTED_ARTIFACT_TYPES: ReadonlySet<string> = new Set<ListedArtifactType>([
+  "research",
+  "plan",
+  "design",
+  "check",
+  "review",
+  "log",
+  "image",
+  "patch",
+  "attachment",
+  "other",
+]);
+
+export function listedArtifactType(stored: string): ListedArtifactType {
+  return LISTED_ARTIFACT_TYPES.has(stored)
+    ? stored as ListedArtifactType
+    : "other";
+}
+
 function artifact(row: ArtifactRow) {
   return {
     id: row.id,
     taskId: row.task_id,
-    artifactType: row.artifact_type,
+    artifactType: listedArtifactType(row.artifact_type),
     name: row.name,
     currentVersionId: row.current_version_id,
     pinnedAt: row.pinned_at === null ? null : iso(row.pinned_at),
