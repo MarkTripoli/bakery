@@ -1347,6 +1347,23 @@ test("a placement nobody signed in to through Bakery leaves the machine on its o
       ),
       { ok: true, placementId: null },
     );
+    const notOwner = await addMember(fixture, "HostLoginOther", "developer");
+    for (
+      const scope of [
+        { ...job, requestedBy: notOwner.principalId },
+        { ...job, requesterActive: false },
+      ]
+    ) {
+      assertEquals(
+        await permittedAccountPlacement(
+          fixture.pgDatabase,
+          fixture.organizationId,
+          ready.hostId,
+          scope,
+        ),
+        { ok: false, reason: "no_permitted_account" },
+      );
+    }
 
     await createAttempt(fixture, ready.hostId, ready.binding.id);
     assertEquals(await listedIds(), [ready.binding.id]);
