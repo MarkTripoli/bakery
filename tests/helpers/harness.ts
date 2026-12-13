@@ -13,10 +13,8 @@ export type ScratchRepository = {
 };
 
 export async function gitText(cwd: string, args: string[]): Promise<string> {
-  // The absolute path the lane started with, not the bare name: a grant names
-  // `git` as it resolved at startup, so resolving it again here repeats that
-  // decision instead of trusting a PATH that a test may have changed since (#229).
-  const output = await commandOutput(startupProgram("git"), { args, cwd });
+  const gitAsResolvedAtLaneStart = startupProgram("git");
+  const output = await commandOutput(gitAsResolvedAtLaneStart, { args, cwd });
   if (output.code !== 0) {
     throw new Error(
       `SCRATCH_GIT_FAILED:${new TextDecoder().decode(output.stderr)}`,
@@ -93,17 +91,22 @@ export async function harnessProcessesAlive(
   return text.length === 0 ? [] : text.split("\n");
 }
 
-function harnessEnvironmentPrefix(name: string): string {
-  return name.replace(/[^A-Za-z0-9]+/g, "_").toUpperCase();
-}
+const HARNESS_EXECUTABLE_OVERRIDES: Readonly<
+  Record<string, () => string | undefined>
+> = {
+  claude: () => process.env.BAKERY_CLAUDE_HARNESS_EXECUTABLE,
+  codex: () => process.env.BAKERY_CODEX_HARNESS_EXECUTABLE,
+  pi: () => process.env.BAKERY_PI_HARNESS_EXECUTABLE,
+};
 
 export function harnessExecutablePath(
   name: string,
   fallback = name,
 ): string {
-  const prefix = harnessEnvironmentPrefix(name);
-  return process.env[`BAKERY_${prefix}_HARNESS_EXECUTABLE`]?.trim() ||
-    fallback;
+  const override = Object.hasOwn(HARNESS_EXECUTABLE_OVERRIDES, name)
+    ? HARNESS_EXECUTABLE_OVERRIDES[name]!()
+    : undefined;
+  return override?.trim() || fallback;
 }
 
 /** Probes only the configured executable; it never sends a coding prompt. */
