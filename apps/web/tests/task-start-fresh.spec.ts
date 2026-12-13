@@ -530,6 +530,16 @@ test("a plain Start a new run does not ask for a fresh start", async ({ page }) 
   expect(started[0]).not.toHaveProperty("startFresh");
 });
 
+test("Start a new run brings the whole form into view, Start run included", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 640 });
+  await open(page, failedRun(COMMITTED), RUN_WRITE);
+  await page.getByRole("button", { name: "Start a new run" }).click();
+  await expect(page.getByRole("heading", { name: "Start a run" }))
+    .toBeFocused();
+  await expect(page.getByRole("button", { name: "Start run", exact: true }))
+    .toBeInViewport();
+});
+
 test("a refused clear says why and the offer comes back", async ({ page }) => {
   await open(
     page,

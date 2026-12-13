@@ -439,6 +439,7 @@ export type DeliveryInput = Readonly<{
 }>;
 
 export type RunEnding =
+  | "completed"
   | "failed"
   | "seatCapped"
   | "canceled"
@@ -1225,6 +1226,7 @@ export function deliveryModel(input: DeliveryInput): DeliveryModel {
             outOfDate,
           }),
           input.runEnded,
+          choosePullRequest(input.pullRequests, input.runId) !== undefined,
         ),
         merge,
         input.paused,
@@ -1383,8 +1385,14 @@ export const namesNextStep = (now: NowCard): boolean =>
 function whenRunEnded(
   now: NowCard,
   ending: RunEnding | null | undefined,
+  pullRequestOpened: boolean,
 ): NowCard {
   if (!ending) return now;
+  if (ending === "completed") {
+    return now.kind === "checking" && !pullRequestOpened
+      ? { kind: "ended", ending, fix: null }
+      : now;
+  }
   if (now.kind === "checking") return { kind: "ended", ending, fix: null };
   if (now.kind !== "fixing") return now;
   return {

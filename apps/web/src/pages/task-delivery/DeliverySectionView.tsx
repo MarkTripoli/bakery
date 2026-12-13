@@ -132,6 +132,15 @@ function nowCopy(
   const next = t("tasks.delivery.now.nextStep");
   switch (now.kind) {
     case "ended":
+      if (now.ending === "completed") {
+        return {
+          title: t("tasks.delivery.now.ended.completed.title"),
+          body: t("tasks.delivery.now.ended.body.completed", {
+            workflow: t("tasks.preset.deliverOneshot.title"),
+          }),
+          action: null,
+        };
+      }
       return {
         title: now.fix === null
           ? t("tasks.delivery.now.ended.checking.title")

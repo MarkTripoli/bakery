@@ -1577,6 +1577,38 @@ test("a run that needs a person stops claiming the checks are going on", () => {
   assertEquals(deliveryModel(input()).runEnded, false);
 });
 
+test("a completed run with no checks, review or pull request says it finished without one", () => {
+  const model = deliveryModel(input({ runEnded: "completed" }));
+  assertEquals(model.now, { kind: "ended", ending: "completed", fix: null });
+  assertEquals(model.runEnded, true);
+  assert(namesNextStep(model.now));
+});
+
+test("a completed run that opened a pull request keeps its card", () => {
+  const opened = {
+    pullRequests: [
+      pullRequest({ providerNumber: 7, runId: RUN, status: "open" }),
+    ],
+  };
+  assertEquals(
+    deliveryModel(input({ ...opened, runEnded: "completed" })).now,
+    deliveryModel(input(opened)).now,
+  );
+});
+
+test("a completed run never turns a fixing card into an ended one", () => {
+  const fixing = {
+    reviews: [review({ status: "changes_requested" })],
+    decisions: [
+      decision({ ordinal: 0, decision: "repair", reason: "repair_selected" }),
+    ],
+  };
+  assertEquals(
+    deliveryModel(input({ ...fixing, runEnded: "completed" })).now,
+    deliveryModel(input(fixing)).now,
+  );
+});
+
 test("a run that ended keeps a card that already says what happened", () => {
   const stopped = {
     reviews: [review({ status: "changes_requested" })],

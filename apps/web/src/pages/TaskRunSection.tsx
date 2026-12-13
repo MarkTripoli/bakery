@@ -46,7 +46,6 @@ import {
 import {
   durationText,
   endedRunLine,
-  type FileCheckLine,
   lapsedSignOff,
   lapsedSignOffLine,
   mergeByTime,
@@ -97,7 +96,8 @@ import {
 import { childStepTitle, childStopped } from "./child-run.ts";
 import { LINK_SLOT, withLink } from "./with-link.tsx";
 import { DeliverySection } from "./task-delivery/DeliverySection.tsx";
-import { type RunEnding, stoppedAtLimit } from "./task-delivery/model.ts";
+import { stoppedAtLimit } from "./task-delivery/model.ts";
+import { runEnding } from "./task-delivery/run-ending.ts";
 import { focusMessageField } from "./task-delivery/focus-message.ts";
 import { HandOver } from "./task-handover/HandOver.tsx";
 import { useHandoverEvents } from "./task-handover/use-handover-events.ts";
@@ -263,17 +263,6 @@ function PlacementNotice(
   );
 }
 
-function runEnding(
-  run: Readonly<{ status: string; seatLimitStop?: unknown }>,
-  fileCheck: FileCheckLine | undefined,
-): RunEnding | null {
-  if (run.status === "canceled") return "canceled";
-  if (run.status === "needs_human") return "needsPerson";
-  if (run.status !== "failed") return null;
-  if (run.seatLimitStop) return "seatCapped";
-  return fileCheck === undefined ? "failed" : { fileCheck };
-}
-
 export function TaskRunSection(
   {
     taskId,
@@ -334,9 +323,13 @@ export function TaskRunSection(
   const [opened, setOpened] = useState<"new" | "fresh" | null>(null);
   const openForm = (kind: "new" | "fresh") => {
     setOpened(kind);
-    focusAfterPaint(() =>
-      document.querySelector<HTMLElement>('[data-ui-region="start-run"] h2')
-    );
+    focusAfterPaint(() => {
+      const form = document.querySelector<HTMLElement>(
+        '[data-ui-region="start-run"]',
+      );
+      form?.scrollIntoView({ block: "nearest" });
+      return form?.querySelector<HTMLElement>("h2");
+    });
   };
   const closeForm = (kind: "new" | "fresh") => {
     setOpened(null);

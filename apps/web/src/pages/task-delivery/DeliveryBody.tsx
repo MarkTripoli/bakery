@@ -346,7 +346,13 @@ function Settled(
   if (checks.rows.length === 0) {
     lines.push(
       <Line done={false} key="checks" testId="delivery-settled-checks">
-        <UI.Text>{t("tasks.delivery.settled.checksNone")}</UI.Text>
+        <UI.Text>
+          {t(
+            model.runEnded
+              ? "tasks.delivery.settled.checksNoneRan"
+              : "tasks.delivery.settled.checksNone",
+          )}
+        </UI.Text>
       </Line>,
     );
   } else {
