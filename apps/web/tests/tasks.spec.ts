@@ -136,6 +136,49 @@ async function mockControlReads(page: Page, status: () => string) {
     (route) => route.fulfill({ json: { items: [step], nextCursor: null } }),
   );
 }
+async function quietRunControlsPage(page: Page) {
+  await quietTaskReads(page);
+  await page.route(
+    "**/v1/coordination-plans*",
+    (route) => route.fulfill({ json: { items: [], nextCursor: null } }),
+  );
+  await page.route(
+    `**/v1/runs/${runId}/delivery`,
+    (route) =>
+      route.fulfill({
+        status: 404,
+        contentType: "application/problem+json",
+        json: {
+          type: "about:blank",
+          title: "Not Found",
+          status: 404,
+          code: "RESOURCE_NOT_FOUND",
+          detail: "No delivery trace.",
+          requestId: "00000000-0000-4000-8000-000000000112",
+          traceId: "00000000-0000-4000-8000-000000000113",
+          retryable: false,
+        },
+      }),
+  );
+  await page.route(
+    `**/v1/runs/${runId}/steps/*/given*`,
+    (route) =>
+      route.fulfill({
+        json: {
+          stepKey: new URL(route.request().url()).pathname.split("/").at(-2),
+          startedAt: "2026-01-01T00:00:00.000Z",
+          ranAnAgent: false,
+          facts: [],
+          factsOmitted: 0,
+          documents: [],
+          folders: [],
+          documentsHidden: 0,
+          documentsGone: 0,
+          documentsUnchecked: 0,
+        },
+      }),
+  );
+}
 const controlSnapshot = (terminal = false) => ({
   runId,
   actions: ["pause", "resume", "cancel", "interrupt"].map((action) => ({
@@ -768,6 +811,7 @@ test("controls are capability gated, keyboard operable, and offline safe", async
   let posts = 0;
   let runStatus = "paused";
   await mockControlReads(page, () => runStatus);
+  await quietRunControlsPage(page);
   await page.route(`**/v1/runs/${runId}/controls`, (route) => {
     if (route.request().method() !== "GET") {
       posts++;

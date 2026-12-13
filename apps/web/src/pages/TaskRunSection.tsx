@@ -721,6 +721,7 @@ export function TaskRunSection(
     : t("tasks.run.fresh.action", { branch: startFresh.branch });
   const actionsUnknown = (activeRun && steps.isPending) ||
     startFresh?.loading === true;
+  const offerGap = opened === null ? "compact" : "standard";
   const restartOffer = startRun === undefined || runOfferingTries === runId
     ? null
     : (
@@ -791,7 +792,7 @@ export function TaskRunSection(
       });
     if (signOffEnding !== null) {
       return (
-        <UI.Stack gap="compact">
+        <UI.Stack gap={offerGap}>
           <UI.Text data-placement="line">{signOffEnding}</UI.Text>
           {restartOffer}
         </UI.Stack>
@@ -954,8 +955,7 @@ export function TaskRunSection(
           ? ended.text
           : ended.kind === "unexplained" && !failedOutput.isLoading
           ? t(unexplainedFailureKey({
-            readsOutput: !outputsRefused &&
-              (failedOutput.data?.items.length ?? 0) > 0,
+            readsOutput: !guest,
             startsRuns: offersNewRun,
           }))
           : undefined;
@@ -967,7 +967,7 @@ export function TaskRunSection(
           )?.childRun
           : undefined;
         return (
-          <UI.Stack gap="compact">
+          <UI.Stack gap={offerGap}>
             {stoppedChild != null
               ? <ChildStoppedLine child={stoppedChild} />
               : line === undefined
@@ -1031,7 +1031,7 @@ export function TaskRunSection(
         }
         if (!endedWithoutPullRequest || !mayStartRuns) return finishedLine;
         return (
-          <UI.Stack gap={opened === null ? "compact" : "standard"}>
+          <UI.Stack gap={offerGap}>
             {finishedLine}
             {activeRun && !outputsRefused && runWithoutCardStep !== runId &&
                 opened === null
@@ -1404,7 +1404,7 @@ export function TaskRunSection(
             : null}
           {runLine}
           {stop === null || stop.fromDecision ? null : (
-            <UI.Stack gap="compact">
+            <UI.Stack gap={offerGap}>
               <UI.InlineNotice tone="warning" data-ui-region="run-stopped">
                 {timeStop === null
                   ? <UI.Text>{stop.reason}</UI.Text>

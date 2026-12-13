@@ -418,7 +418,7 @@ test("a failed step reads as one of Bakery's sentences (#1020)", () => {
   );
 });
 
-test("an unexplained failure only asks for what the viewer can do (#1020)", () => {
+test("an unexplained failure asks the owner only for a guest (#1020)", () => {
   assertEquals(
     [true, false].flatMap((readsOutput) =>
       [true, false].map((startsRuns) =>

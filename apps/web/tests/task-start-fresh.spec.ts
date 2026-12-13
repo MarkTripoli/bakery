@@ -534,7 +534,7 @@ test("a plain Start a new run does not ask for a fresh start", async ({ page }) 
   expect(started[0]).not.toHaveProperty("startFresh");
 });
 
-test("Start a new run brings the whole form into view, Start run included", async ({ page }) => {
+test("Start a new run brings the whole form into view, Start run included", async ({ page, isMobile }) => {
   const projectWindow = page.viewportSize();
   await page.setViewportSize({ width: 1440, height: 640 });
   await open(page, failedRun(COMMITTED), RUN_WRITE);
@@ -544,9 +544,12 @@ test("Start a new run brings the whole form into view, Start run included", asyn
   const startRun = page.getByRole("button", { name: "Start run", exact: true });
   await expect(startRun).toBeInViewport();
   if (projectWindow !== null) await page.setViewportSize(projectWindow);
-  await still(page, "start-run-form-in-view", undefined, {
-    scrollTo: startRun,
-  });
+  await still(
+    page,
+    "start-run-form-in-view",
+    undefined,
+    isMobile ? {} : { scrollTo: startRun },
+  );
 });
 
 const finishedRun = (pullRequests: unknown[] = []): World => ({

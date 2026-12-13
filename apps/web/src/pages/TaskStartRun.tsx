@@ -507,7 +507,7 @@ export function TaskStartRun(
                 : undefined}
               data-start-run="submit"
               disabled={phase === "submitting" || spendPending ||
-                preset === undefined}
+                preset === undefined || profileMissing}
               loading={phase === "submitting"}
               onClick={start}
               variant="primary"

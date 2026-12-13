@@ -3731,6 +3731,11 @@ test("a completed run with no checks or pull request says it finished without on
     await page.setViewportSize({ width: 1440, height: 900 });
   }
   await mockRun(page, { status: "completed" });
+  await page.route(
+    `**/v1/tasks/${id}`,
+    (route) =>
+      route.fulfill({ json: { ...task, repositoryProfileId: uuid(7) } }),
+  );
   await mockDelivery(page, CHECKING);
   await stubSidePanel(page);
   await offerDeliverPreset(page);
@@ -3759,8 +3764,9 @@ test("a completed run with no checks or pull request says it finished without on
   await expect(page.getByRole("combobox", { name: /^Workflow/ })).toHaveValue(
     "deliver-oneshot",
   );
-  await expect(page.getByRole("button", { name: "Start run", exact: true }))
-    .toBeInViewport();
+  const startRun = page.getByRole("button", { name: "Start run", exact: true });
+  await expect(startRun).toBeInViewport();
+  await expect(startRun).toBeEnabled();
   await still(page, "delivery-completed-start-deliver");
 });
 
@@ -3787,7 +3793,7 @@ test("a Deliver run that ended before its pull request says it stopped early", a
     "Stopped before a pull request",
   );
   await expect(now).toContainText(
-    "This run ended before it opened a pull request. Read its steps below to see where it stopped, or start a new run to try again.",
+    "This run ended before it opened a pull request. Read its steps to see where it stopped, or start a new run to try again.",
   );
   await expect(now.getByRole("button", { name: "Start a new run" }))
     .toBeVisible();
