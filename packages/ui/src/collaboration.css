@@ -208,19 +208,6 @@
   color: inherit;
   font: inherit;
 }
-/* With a search applied, the narrowest phones keep the applications filter as
-   its icon alone; its name stays for assistive technology (and its tooltip). */
-@media (max-width: 360px) {
-  .ui-popover__trigger--toolbar [data-collapse-narrow] {
-    block-size: 1px;
-    clip: rect(0 0 0 0);
-    clip-path: inset(50%);
-    inline-size: 1px;
-    overflow: hidden;
-    position: absolute;
-    white-space: nowrap;
-  }
-}
 /* Inline question (5J-0 inspector): title 14/500, hint, choice cards. */
 .ui-question-card--inline {
   border: var(--border-none);
