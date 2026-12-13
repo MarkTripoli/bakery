@@ -14,7 +14,7 @@ import {
   COUNTER_V2_JOB,
   COUNTER_V2_MANIFEST,
   counterPackage,
-  localDenoRuntime,
+  unconfinedNodeProcessRuntime,
   manifest,
   previewRunner,
   scriptedGenerator,
@@ -74,7 +74,7 @@ test("AC1: a counter plugin is authored, published privately, installed for its 
       "job.ts": COUNTER_V2_JOB,
     }),
   ]);
-  const preview = previewRunner(localDenoRuntime());
+  const preview = previewRunner(unconfinedNodeProcessRuntime());
   return withAuthoringFixture({ generator, preview }, async ({ fixture }) => {
     const run = await authored(fixture);
     assertEquals(run.status, "succeeded", JSON.stringify(run));
@@ -203,7 +203,7 @@ test("a revision of an install its author turned on keeps it on, granted what th
       "job.ts": COUNTER_V2_JOB,
     }),
   ]);
-  const preview = previewRunner(localDenoRuntime());
+  const preview = previewRunner(unconfinedNodeProcessRuntime());
   return withAuthoringFixture({ generator, preview }, async ({ fixture }) => {
     const run = await authored(fixture);
     assertEquals(run.status, "succeeded", JSON.stringify(run));
@@ -239,7 +239,7 @@ test("a revision of an install its author turned on keeps it on, granted what th
 
 test("a revision whose package is byte-identical is unchanged, not a crash", () => {
   const generator = scriptedGenerator([counterPackage(), counterPackage()]);
-  const preview = previewRunner(localDenoRuntime());
+  const preview = previewRunner(unconfinedNodeProcessRuntime());
   return withAuthoringFixture({ generator, preview }, async ({ fixture }) => {
     const first = await authored(fixture);
     const versions = await count(fixture, "plugin_versions");
@@ -263,7 +263,7 @@ test("AC2: a package that does not type-check is repaired on the next attempt", 
     counterPackage({ "job.ts": TYPE_ERROR_JOB }),
     counterPackage(),
   ]);
-  const preview = previewRunner(localDenoRuntime());
+  const preview = previewRunner(unconfinedNodeProcessRuntime());
   return withAuthoringFixture({ generator, preview }, async ({ fixture }) => {
     const run = await authored(fixture);
     assertEquals(run.status, "succeeded", JSON.stringify(run));
@@ -300,7 +300,7 @@ test("a generator that keeps asking for authority is blocked after maxAttempts w
       }),
     }),
   ]);
-  const preview = previewRunner(localDenoRuntime());
+  const preview = previewRunner(unconfinedNodeProcessRuntime());
   return withAuthoringFixture({ generator, preview }, async ({ fixture }) => {
     const before = {
       packages: await count(fixture, "plugin_packages"),
@@ -333,7 +333,7 @@ test("a run that would go over its budget stops before the attempt", () => {
     counterPackage({ "job.ts": TYPE_ERROR_JOB }),
     counterPackage(),
   ], 0.01);
-  const preview = previewRunner(localDenoRuntime());
+  const preview = previewRunner(unconfinedNodeProcessRuntime());
   return withAuthoringFixture({ generator, preview }, async ({ fixture }) => {
     const run = await authored(fixture, { budgetUsd: "0.015" });
     assertEquals(run.status, "budget_exhausted");

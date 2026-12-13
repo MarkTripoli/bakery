@@ -163,16 +163,11 @@ export function scriptedGenerator(
   };
 }
 
-/**
- * A runtime for tests on a host without Docker: the job runs as a plain Deno
- * process with no permissions, an empty environment and no network imports.
- * The Docker runtime is the production boundary; this one drives the same
- * protocol code so the host side is exercised exactly.
- */
-export function localDenoRuntime(): ContainmentRuntime {
+export function unconfinedNodeProcessRuntime(): ContainmentRuntime {
   return {
-    name: "local-deno",
-    probe: () => Promise.resolve({ supported: true, runtime: "local-deno" }),
+    name: "unconfined-node-process",
+    probe: () =>
+      Promise.resolve({ supported: true, runtime: "unconfined-node-process" }),
     start(spec) {
       const [, , ...runArgs] = spec.command;
       const script = runArgs.slice(
