@@ -251,7 +251,7 @@ export function evaluateRunControlCapabilities(
           ? {
             action: entry.action,
             canRequest: false,
-            reason: "authority_unavailable" as const,
+            reason: "already_paused" as const,
           }
           : entry
       )

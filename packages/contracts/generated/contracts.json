@@ -198373,6 +198373,7 @@
                 "allowed",
                 "no_active_attempt",
                 "already_terminal",
+                "already_paused",
                 "authority_unavailable",
                 "unsupported"
               ],
@@ -198422,6 +198423,7 @@
                       "allowed",
                       "no_active_attempt",
                       "already_terminal",
+                      "already_paused",
                       "authority_unavailable",
                       "unsupported"
                     ],
@@ -470203,6 +470205,7 @@
             "allowed",
             "no_active_attempt",
             "already_terminal",
+            "already_paused",
             "authority_unavailable",
             "unsupported"
           ],
@@ -470252,6 +470255,7 @@
                   "allowed",
                   "no_active_attempt",
                   "already_terminal",
+                  "already_paused",
                   "authority_unavailable",
                   "unsupported"
                 ],

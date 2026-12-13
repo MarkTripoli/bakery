@@ -1,5 +1,13 @@
 import { test } from "node:test";
-import { assert, assertEquals } from "../helpers/assert.ts";
+import { assert, assertEquals, assertRejects } from "../helpers/assert.ts";
+import { RunPausedError } from "../../apps/server/src/modules/workflow-adapter/bakery-postgres-store.ts";
+import { answer, contentDraftStep } from "../helpers/claim-plan-step.ts";
+import { presetBudgetEnv } from "../helpers/fixed-coding-preset.ts";
+import {
+  probeAnswer,
+  publishProbedDraftKind,
+  tickWithProbeStub,
+} from "../helpers/probe-tick.ts";
 import {
   claimAssignment,
   withWorkerFixture,
@@ -67,6 +75,22 @@ async function offered(
   );
 }
 
+async function pauseReason(
+  fixture: WorkerFixture,
+  runId: string,
+): Promise<string | undefined> {
+  const response = await adminRequest(
+    fixture,
+    `/v1/runs/${runId}/controls`,
+    undefined,
+    { method: "GET" },
+  );
+  const body = await response.json() as {
+    actions: { action: string; reason: string }[];
+  };
+  return body.actions.find(({ action }) => action === "pause")?.reason;
+}
+
 async function pausedRun(fixture: WorkerFixture, name: string) {
   const worker = await registeredWorker(fixture, { name });
   await advertiseSteering(fixture);
@@ -101,6 +125,7 @@ test("pausing a run that is already paused is refused", () =>
     const again = await control(fixture, job.runId, "pause");
     assertEquals(again.status, 409, await again.clone().text());
     assertEquals(await runStatus(fixture, job.runId), "paused");
+    assertEquals(await pauseReason(fixture, job.runId), "already_paused");
   }));
 
 test("resuming a paused run returns it to running and asks the engine to continue", () =>
@@ -198,3 +223,91 @@ test("a paused run with no live attempt still resumes and releases its paused ho
     );
     assertEquals(commands.rows.map((row) => row.action), ["pause", "resume"]);
   }));
+
+async function pausedDraft(fixture: WorkerFixture) {
+  await publishProbedDraftKind(fixture);
+  const draft = await contentDraftStep(fixture);
+  await advertiseSteering(fixture);
+  const outcome = await answer(draft, "A draft.");
+  assert(outcome.status === "completed", JSON.stringify(outcome));
+  const key = await draft.engine.findNext(draft.runId, draft.owner);
+  assert(key);
+  const paused = await control(fixture, draft.runId, "pause");
+  assertEquals(paused.status, 201, await paused.clone().text());
+  return { ...draft, outcome, key };
+}
+
+async function draftState(fixture: WorkerFixture, jobId: string) {
+  const found = await fixture.pgDatabase.query<
+    { step: string; job: string; run: string }
+  >(
+    `select step.status as step, job.status as job, run.status as run
+       from bakery.jobs job
+       join bakery.run_steps step on step.id = job.run_step_id
+       join bakery.workflow_runs run on run.id = step.run_id
+      where job.id = $1`,
+    [jobId],
+  );
+  return found.rows[0];
+}
+
+test("a paused run accepts the finished step of its live attempt and stays paused", () =>
+  withWorkerFixture(async (fixture) => {
+    const held = await pausedDraft(fixture);
+    await held.complete(held.outcome);
+    assertEquals(await draftState(fixture, held.assignment.jobId), {
+      step: "waiting",
+      job: "completed",
+      run: "paused",
+    });
+
+    await tickWithProbeStub(fixture, probeAnswer("text/markdown"));
+    assertEquals(await runStatus(fixture, held.runId), "paused");
+    assert(!await held.engine.findNext(held.runId, held.owner));
+
+    const resumed = await control(fixture, held.runId, "resume");
+    assertEquals(resumed.status, 201, await resumed.clone().text());
+    assertEquals(await runStatus(fixture, held.runId), "running");
+    const next = await held.engine.findNext(held.runId, held.owner);
+    assert(next);
+    assert(next.stepKey !== held.key.stepKey);
+  }, { env: presetBudgetEnv }));
+
+test("the engine does not start a step of a run that was paused after it chose the step", () =>
+  withWorkerFixture(async (fixture) => {
+    const held = await pausedDraft(fixture);
+    await held.complete(held.outcome);
+    await tickWithProbeStub(fixture, probeAnswer("text/markdown"));
+    const resumed = await control(fixture, held.runId, "resume");
+    assertEquals(resumed.status, 201, await resumed.clone().text());
+    const next = await held.engine.findNext(held.runId, held.owner);
+    assert(next);
+    await fixture.pgDatabase.query(
+      "update bakery.workflow_runs set status = 'paused' where id = $1",
+      [held.runId],
+    );
+
+    await assertRejects(
+      () => held.engine.admit(next, held.owner),
+      RunPausedError,
+    );
+    const started = await fixture.pgDatabase.query<{ status: string }>(
+      `select status from bakery.run_steps
+        where run_id = $1 and step_key = $2`,
+      [held.runId, next.stepKey],
+    );
+    assertEquals(started.rows.map((row) => row.status), ["pending"]);
+    assertEquals(await runStatus(fixture, held.runId), "paused");
+
+    await fixture.pgDatabase.query(
+      "update bakery.workflow_runs set status = 'running' where id = $1",
+      [held.runId],
+    );
+    await held.engine.admit(next, held.owner);
+    const admitted = await fixture.pgDatabase.query<{ status: string }>(
+      `select status from bakery.run_steps
+        where run_id = $1 and step_key = $2`,
+      [held.runId, next.stepKey],
+    );
+    assert(admitted.rows[0].status !== "pending");
+  }, { env: presetBudgetEnv }));

@@ -343,6 +343,12 @@ class EngineOwnerLostError extends Error {
   }
 }
 
+export class RunPausedError extends Error {
+  constructor() {
+    super("WORKFLOW_RUN_PAUSED");
+  }
+}
+
 /**
  * What the engine needs to wait on a step: how long it may last, how much is
  * left, and whether it ends on elapsed time or on a person's decision.
@@ -2203,6 +2209,7 @@ async function admitEngineStep(
     if (dispatch === null) return null;
     const { action, input } = actionAndInputFromSnapshot(row);
     if (!isEngineSettledStepAction(action)) return null;
+    if (row.runStatus === "paused") throw new RunPausedError();
     const eligible = eligibleRunStatuses[row.runStatus] &&
       eligibleStepStatuses[row.stepStatus] && row.cancelRequestedAt === null;
     if (eligible !== true && action === "tool.call") {
@@ -2272,6 +2279,7 @@ async function admitEngineStep(
   >(database, async (transaction) => {
     await requireEngineOwner(transaction, key.runId, owner);
     const row = await loadLogical(transaction, key, true) as AdmissionStepRow;
+    if (row.runStatus === "paused") throw new RunPausedError();
     const eligible = eligibleRunStatuses[row.runStatus] &&
       eligibleStepStatuses[row.stepStatus] && row.cancelRequestedAt === null;
     if (eligible !== true) {
@@ -2737,7 +2745,12 @@ export function createBakeryPostgresWorkflowRepository(options: {
           new Date(),
         );
         if (decision.kind === "newly-admit") {
-          await this.admit(decision.key, owner);
+          try {
+            await this.admit(decision.key, owner);
+          } catch (error) {
+            if (error instanceof RunPausedError) return;
+            throw error;
+          }
         }
       }
     },
@@ -2986,6 +2999,7 @@ export function createBakeryPostgresWorkflowRepository(options: {
         if (key.actionVersion !== row.workflowVersionId) {
           throw new StandardError({ code: "STATE_CONFLICT" });
         }
+        if (row.runStatus === "paused") throw new RunPausedError();
         const snapshot = jsonRecord(row.runSnapshot);
         const profileContext = RepositoryExecutionContextSchema.safeParse(
           snapshot?.repositoryProfile,
@@ -4179,6 +4193,10 @@ export function createBakeryFixedWorkflow(options: {
         }
         return await handoff();
       } catch (error) {
+        if (error instanceof RunPausedError) {
+          await releaseOwner();
+          return { status: "waiting" as const };
+        }
         if (error instanceof EngineOwnerLostError) {
           if (typeof runId === "string" && runId.trim() !== "") {
             try {

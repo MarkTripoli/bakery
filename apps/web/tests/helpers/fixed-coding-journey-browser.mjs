@@ -435,12 +435,14 @@ async function pauseResume(page, input) {
     paused = true;
     assert.equal((await get(`/v1/runs/${input.runId}`)).status, "paused");
     await expect(control(page, "Resume run")).toBeVisible();
-    await captureStills(page, "paused");
     const during = await assertCapabilities();
     assert.equal(
       during.actions.find((item) => item.action === "resume")?.canRequest,
       true,
     );
+    await page.keyboard.press("Escape");
+    await control(page, "Resume run").hover();
+    await page.waitForTimeout(600);
     await control(page, "Resume run").click();
     await expect(control(page, "Resume run")).toHaveCount(0, {
       timeout: 60_000,
@@ -448,6 +450,8 @@ async function pauseResume(page, input) {
     await expectRunMatchesApi(page, get, input.runId);
     assert.equal((await get(`/v1/runs/${input.runId}`)).status, "running");
     await assertCapabilities();
+    await page.keyboard.press("Escape");
+    await expect(runActions(page)).toHaveAttribute("aria-expanded", "false");
     resumed = true;
   }
   return { observed, paused, resumed };
@@ -575,28 +579,62 @@ const STILL_VIEWPORTS = [
 ];
 const STILL_SCHEMES = ["light", "dark"];
 
-async function captureStills(page, name) {
-  if (!RECORD_DIR) return;
+async function stillPage(browser, input, size, scheme) {
+  const context = await browser.newContext({
+    viewport: size,
+    colorScheme: scheme,
+  });
+  await authenticate(context, input);
+  const page = await context.newPage();
+  page.setDefaultTimeout(30_000);
+  await page.goto(`${input.baseUrl}/tasks/${input.taskId}`, {
+    waitUntil: "domcontentloaded",
+  });
+  return page;
+}
+
+/** Stills of the paused run, taken after the recording so it never idles. */
+async function captureStills(browser, input) {
   const dir = join(RECORD_DIR, "screenshots");
   await mkdir(dir, { recursive: true });
-  for (const [label, size] of STILL_VIEWPORTS) {
-    for (const scheme of STILL_SCHEMES) {
-      const still = await page.context().newPage();
-      try {
-        await still.setViewportSize(size);
-        await still.emulateMedia({ colorScheme: scheme });
-        await still.goto(page.url(), { waitUntil: "domcontentloaded" });
-        await expect(control(still, "Resume run")).toBeVisible();
-        await control(still, "Resume run").scrollIntoViewIfNeeded();
-        await still.waitForTimeout(1_000);
-        await still.screenshot({
-          path: join(dir, `${name}-${label}-${scheme}.png`),
-          fullPage: false,
-        });
-      } finally {
-        await still.close();
+  const [desktop, phone] = STILL_VIEWPORTS.map(([, size]) => size);
+  const pauser = await stillPage(browser, input, desktop, "light");
+  try {
+    await openMenu(pauser);
+    await menuItem(pauser, "Pause run").click();
+    await expect(control(pauser, "Resume run")).toBeVisible({
+      timeout: 60_000,
+    });
+    for (const [label, size] of [["desktop", desktop], ["phone", phone]]) {
+      for (const scheme of STILL_SCHEMES) {
+        const still = await stillPage(browser, input, size, scheme);
+        try {
+          await expect(control(still, "Resume run")).toBeVisible();
+          await control(still, "Resume run").scrollIntoViewIfNeeded();
+          await still.waitForTimeout(1_000);
+          await still.screenshot({
+            path: join(dir, `paused-${label}-${scheme}.png`),
+          });
+          if (label === "desktop") {
+            await openMenu(still);
+            await expect(menuItem(still, "Cancel run")).toBeEnabled();
+            await expect(menuItem(still, "Pause run")).toHaveCount(0);
+            await still.waitForTimeout(500);
+            await still.screenshot({
+              path: join(dir, `paused-menu-${label}-${scheme}.png`),
+            });
+          }
+        } finally {
+          await still.context().close();
+        }
       }
     }
+    await control(pauser, "Resume run").click();
+    await expect(control(pauser, "Resume run")).toHaveCount(0, {
+      timeout: 60_000,
+    });
+  } finally {
+    await pauser.context().close();
   }
 }
 
@@ -638,6 +676,23 @@ const PHASES = {
   phoneReload,
 };
 
+async function authenticate(context, input) {
+  await context.addCookies([{
+    name: "better-auth.session_token",
+    value: input.sessionCookie.split("=", 2)[1],
+    domain: "127.0.0.1",
+    path: "/",
+    httpOnly: true,
+    sameSite: "Lax",
+  }]);
+  await context.addInitScript((selectedOrganizationId) => {
+    localStorage.setItem(
+      "bakery.organization.lastSelected.v1",
+      selectedOrganizationId,
+    );
+  }, input.organizationId);
+}
+
 async function main() {
   const input = await readInput();
   const phase = PHASES[input.phase];
@@ -655,21 +710,9 @@ async function main() {
       ...(phone ? { viewport, isMobile: true, hasTouch: true } : { viewport }),
       ...(videoDir ? { recordVideo: { dir: videoDir, size: viewport } } : {}),
     });
+    let stillsDue = false;
     try {
-      await context.addCookies([{
-        name: "better-auth.session_token",
-        value: input.sessionCookie.split("=", 2)[1],
-        domain: "127.0.0.1",
-        path: "/",
-        httpOnly: true,
-        sameSite: "Lax",
-      }]);
-      await context.addInitScript((selectedOrganizationId) => {
-        localStorage.setItem(
-          "bakery.organization.lastSelected.v1",
-          selectedOrganizationId,
-        );
-      }, input.organizationId);
+      await authenticate(context, input);
       if (RECORD_DIR && CAPTION_TEXT) {
         await context.addInitScript(captionScript, CAPTION_TEXT);
       }
@@ -694,6 +737,7 @@ async function main() {
         await showQueue(page, input);
       }
       const result = await phase(page, input, context);
+      stillsDue = RECORD_DIR && input.phase === "pauseResume" && result?.paused;
       if (RECORD_DIR) {
         await capture(page, input, `${input.phase}-end`);
         if (SESSION_SHOT_AFTER.has(input.phase)) {
@@ -716,6 +760,7 @@ async function main() {
         await rm(videoDir, { recursive: true, force: true });
       }
     }
+    if (stillsDue) await captureStills(browser, input);
   } finally {
     await browser.close();
   }
