@@ -3,6 +3,10 @@ import { expect, type Page, test } from "@playwright/test";
 import { shot } from "./helpers/real-api.ts";
 import { still } from "./helpers/stills.ts";
 import {
+  expectQuietButtonInTableCell,
+  expectQuietHoverStandsOutInHoveredRow,
+} from "./helpers/quiet-hover.ts";
+import {
   MOCK_ORGANIZATION_ID,
   MOCK_PRINCIPAL_ID,
   mockAuthenticatedSession,
@@ -1311,9 +1315,10 @@ test.describe("the sign-in dialog", () => {
     );
     const show = line.getByRole("button", { name: "Show sign-in" });
     const cancel = line.getByRole("button", { name: "Cancel sign-in" });
-    await expect(cancel).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+    await expectQuietButtonInTableCell(cancel);
     await expect(show).not.toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
     if (page.viewportSize()!.width > 743) {
+      await expectQuietHoverStandsOutInHoveredRow(cancel, line);
       const contentEdge = await line.locator("td").last().evaluate((cell) =>
         cell.getBoundingClientRect().right -
         Number.parseFloat(getComputedStyle(cell).paddingRight)

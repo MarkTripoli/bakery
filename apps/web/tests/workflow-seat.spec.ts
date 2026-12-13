@@ -2,6 +2,10 @@ import { expect, type Page, test } from "@playwright/test";
 import { definition, libraryFixture, uuid } from "./helpers/library-fixture.ts";
 import { registerPageHealth } from "./helpers/page-health.ts";
 import { still } from "./helpers/stills.ts";
+import {
+  expectQuietButtonInTableCell,
+  expectQuietHoverStandsOutInHoveredRow,
+} from "./helpers/quiet-hover.ts";
 
 registerPageHealth(test);
 
@@ -77,6 +81,10 @@ async function editor(page: Page) {
   await page.goto(EDIT);
   await expect(page.getByText("Team: Draft and review").first()).toBeVisible();
   await page.getByText("Team: Draft and review").first().click();
+  if ((page.viewportSize()?.width ?? 0) <= 743) {
+    await page.getByRole("button", { name: "Step · Team: Draft and review" })
+      .click();
+  }
 }
 
 const seatEditor = (page: Page) =>
@@ -111,6 +119,27 @@ test("a team seat can be filled by a published workflow, with its inputs", async
     page.getByText("Workflow: Check the release, version 3").first(),
   ).toBeVisible();
   await still(page, "seat-saved-as-workflow");
+});
+
+test("the seat Edit button is quiet in the seats table and stands out on hover", async ({ page }) => {
+  const wide = (page.viewportSize()?.width ?? 0) > 743;
+  if (wide) await page.setViewportSize({ width: 1440, height: 900 });
+  await editor(page);
+  const edit = page.getByRole("button", { name: "Edit seat Reviewer" });
+  await expect(edit).toBeVisible();
+  await expectQuietButtonInTableCell(edit);
+  if (wide) {
+    await expectQuietHoverStandsOutInHoveredRow(
+      edit,
+      page.locator("tr[data-seat='reviewer']"),
+    );
+  }
+  await still(page, "seat-table-quiet-edit");
+  await still(
+    page,
+    "seat-table-quiet-edit-table",
+    page.locator("tr[data-seat]").first().locator("xpath=ancestor::table"),
+  );
 });
 
 test("a workflow seat that misses a required input says so and does not save", async ({ page }) => {

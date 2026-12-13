@@ -389,7 +389,7 @@
 }
 .ui-data-table
   button.ui-button--quiet:hover:not(:disabled, [aria-disabled="true"]) {
-  background: var(--muted);
+  background: var(--accent-wash);
   color: var(--ink-primary);
 }
 .ui-data-table td .ui-inline--end {
