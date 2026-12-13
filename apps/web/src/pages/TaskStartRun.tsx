@@ -368,6 +368,15 @@ export function TaskStartRun(
     : profileMissing
     ? { tone: "information" as const, text: t("tasks.startRun.noProfile") }
     : null;
+  if (restart !== undefined && !restartRefused && phase !== "unknown") {
+    return (
+      <UI.Stack data-ui-region="start-run" gap="compact">
+        <UI.Text data-restart="starting" role="status">
+          {t("tasks.startRun.restarting")}
+        </UI.Text>
+      </UI.Stack>
+    );
+  }
   return (
     <UI.Stack data-ui-region="start-run" gap="compact">
       <UI.Heading level="section">{t("tasks.startRun.heading")}</UI.Heading>

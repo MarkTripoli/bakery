@@ -637,6 +637,9 @@ test("Cancel and start again cancels the stalled run and starts a new run with t
   );
   await still(page, "run-restart-confirm");
   await dialog.getByRole("button", { name: "Cancel and start again" }).click();
+  await expect(page.locator('[data-restart="starting"]')).toHaveText(
+    "Starting a new run with the same workflow and settings…",
+  );
   await expect.poll(() => world.runPosts.length).toBe(1);
   expect(world.controlPosts).toEqual([{ action: "cancel" }]);
   expect(world.runPosts[0]).toEqual({

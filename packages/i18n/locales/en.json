@@ -1020,6 +1020,7 @@
   "tasks.controls.restartDialog.body": "This run stops, and a new run of this task starts with the same workflow and settings.",
   "tasks.controls.restartDialog.confirm": "Cancel and start again",
   "tasks.controls.restartUnavailable": "This run can't be canceled from here right now. Open Run actions to see what you can do.",
+  "tasks.startRun.restarting": "Starting a new run with the same workflow and settings…",
   "tasks.startRun.restartPrefilled": "Bakery couldn't start the new run with the same settings, so they are filled in below. Check them, then start the run.",
   "tasks.controls.restartUnknown": "Bakery couldn't confirm the run stopped. Check the run before you start a new one.",
   "tasks.run.heading": "Current run",
