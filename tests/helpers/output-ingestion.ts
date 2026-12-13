@@ -1,3 +1,5 @@
+import { rm } from "node:fs/promises";
+import { makeTempDir } from "./temp.ts";
 import { test } from "node:test";
 import { NativeOutputCapture } from "../../apps/worker/src/native-output.ts";
 import { serveApp } from "./serve-app.ts";
@@ -541,7 +543,7 @@ export function recoveryTests(): void {
   test("lost acknowledgement sanitized journal reopens, producer replacement continues output sequence and old replay stays exact", () =>
     withWorkerFixture(async (fixture) => {
       const own = await setup(fixture);
-      const directory = await Deno.makeTempDir({
+      const directory = await makeTempDir({
         prefix: "bakery-output-journal-",
       });
       try {
@@ -710,7 +712,7 @@ export function recoveryTests(): void {
         assertEquals(closed.highwater, "2");
         assertEquals(closed.archive, "pending");
       } finally {
-        await Deno.remove(directory, { recursive: true });
+        await rm(directory, { recursive: true });
       }
     }));
   test("worker process-session replacement fences unseen output but preserves old append/open/close receipts", () =>
@@ -1167,7 +1169,7 @@ export function replayHarnessTests(
         fixture.organizationId,
         fixture.principalId,
       );
-      const directory = await Deno.makeTempDir({ prefix: "output-archive-" });
+      const directory = await makeTempDir({ prefix: "output-archive-" });
       const registrationStore = new RegistrationStore(
         `${directory}/registration.json`,
       );
@@ -1183,7 +1185,7 @@ export function replayHarnessTests(
       let harnessInvocations = 0;
       let activeServer = await startOutputServer(directory).catch(
         async (error) => {
-          await Deno.remove(directory, { recursive: true });
+          await rm(directory, { recursive: true });
           throw error;
         },
       );
@@ -1321,7 +1323,7 @@ export function replayHarnessTests(
           await running;
         } finally {
           await activeServer.stop();
-          await Deno.remove(directory, { recursive: true });
+          await rm(directory, { recursive: true });
         }
       }
     }));
@@ -1347,7 +1349,7 @@ export function archiveSecurityTests(): void {
   test("split secrets remain redacted in immutable archive bytes", () =>
     withWorkerFixture(async (fixture) => {
       const own = await setup(fixture);
-      const directory = await Deno.makeTempDir({
+      const directory = await makeTempDir({
         prefix: "archive-redaction-",
       });
       try {
@@ -1406,7 +1408,7 @@ export function archiveSecurityTests(): void {
         assert(text.includes("[REDACTED]"));
         assertEquals(await sha256Bytes(stored.rows[0].content), segment.sha256);
       } finally {
-        await Deno.remove(directory, { recursive: true });
+        await rm(directory, { recursive: true });
       }
     }));
 }

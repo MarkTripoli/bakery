@@ -59,6 +59,7 @@ install -m 0644 "$repo"/scripts/deploy/*.mjs /opt/bakery/deploy/
 install -m 0644 "$repo"/scripts/deploy/unavailable.html /opt/bakery/deploy/
 install -m 0644 "$repo/infra/production/compose.yaml" /opt/bakery/production/compose.yaml
 install -m 0755 "$repo/infra/production/001-roles.sh" /opt/bakery/production/001-roles.sh
+install -m 0755 "$repo/infra/inngest/supervise.sh" /opt/bakery/production/inngest-supervise.sh
 node --input-type=module - "$public_ip" "$public_host" "$acme_email" <<'JS'
 import { existsSync, readFileSync } from 'node:fs';
 import { writeAtomic, renderCaddy } from '/opt/bakery/deploy/release.mjs';

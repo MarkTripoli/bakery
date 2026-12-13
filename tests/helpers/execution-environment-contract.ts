@@ -394,7 +394,7 @@ export function registerExecutionEnvironmentContract(
   });
 
   test("no-permission files, folders and links into unopenable outside folders fail with a plain invalid_request", async ({ port }) => {
-    if (Deno.uid() === 0) return;
+    if (process.getuid?.() === 0) return;
     const { environmentId } = await port.create(CONTRACT_CREATE_REQUEST);
     const setup = await collectCommand(port, environmentId, {
       argv: nodeScript(

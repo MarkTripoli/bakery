@@ -1,3 +1,5 @@
+import { isNotFound } from "../fs-errors.ts";
+import { mkdir, readFile, rename, unlink, writeFile } from "node:fs/promises";
 import type { ArtifactRef } from "../../e2e/helpers/durable-core/artifact-client.ts";
 
 export type WorkerActionJournal = {
@@ -168,10 +170,10 @@ export async function readWorkerActionMarker(
 ): Promise<WorkerActionMarker | null> {
   assertMarkerPath(path);
   try {
-    const text = await Deno.readTextFile(path);
+    const text = await readFile(path, "utf8");
     return parseWorkerActionMarker(JSON.parse(text));
   } catch (error) {
-    if (error instanceof Deno.errors.NotFound) return null;
+    if (isNotFound(error)) return null;
     throw error;
   }
 }
@@ -185,13 +187,13 @@ export async function writeWorkerActionMarker(
   if (new TextEncoder().encode(text).byteLength > MAX_MARKER_BYTES) {
     throw new Error("DURABLE_CORE_WORKER_MARKER_TOO_LARGE");
   }
-  await Deno.mkdir(parentDirectory(path), { recursive: true, mode: 0o700 });
+  await mkdir(parentDirectory(path), { recursive: true, mode: 0o700 });
   const temporary = `${path}.tmp-${crypto.randomUUID()}`;
   try {
-    await Deno.writeTextFile(temporary, text, { createNew: true, mode: 0o600 });
-    await Deno.rename(temporary, path);
+    await writeFile(temporary, text, { flag: "wx", mode: 0o600 });
+    await rename(temporary, path);
   } catch (error) {
-    await Deno.remove(temporary).catch(() => undefined);
+    await unlink(temporary).catch(() => undefined);
     throw error;
   }
 }

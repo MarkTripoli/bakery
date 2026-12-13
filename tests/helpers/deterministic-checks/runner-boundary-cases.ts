@@ -1,3 +1,16 @@
+import { commandOutput } from "../command-output.ts";
+import {
+  chmod,
+  mkdir,
+  readFile,
+  readdir,
+  realpath,
+  rm,
+  stat,
+  symlink,
+  writeFile,
+} from "node:fs/promises";
+import { makeTempDir } from "../temp.ts";
 import { test } from "node:test";
 import {
   assert,
@@ -57,37 +70,37 @@ const MISSING_KILL_HELPER = "/nonexistent/bakery-kill";
  * grants.
  */
 const REFUSED_GROUP_KILL = (): never => {
-  throw new Deno.errors.PermissionDenied("group kill refused by the test");
+  throw Object.assign(new Error("group kill refused by the test"), {
+    name: "PermissionDenied",
+    code: "EPERM",
+  });
 };
 
 /** Mode bits of `path`, without the file type. */
 async function modeOf(path: string): Promise<number> {
-  return (await Deno.stat(path)).mode! & 0o777;
+  return (await stat(path)).mode & 0o777;
 }
 
 /** A directory outside the state tree that a symlink in a worktree points at. */
 async function outsideDirectory(): Promise<string> {
-  const outside = await Deno.makeTempDir({ prefix: "bakery-check-outside-" });
-  await Deno.writeTextFile(join(outside, "keep.txt"), "keep\n");
-  await Deno.chmod(outside, 0o500);
+  const outside = await makeTempDir({ prefix: "bakery-check-outside-" });
+  await writeFile(join(outside, "keep.txt"), "keep\n");
+  await chmod(outside, 0o500);
   return outside;
 }
 
 async function removeOutside(outside: string): Promise<void> {
-  await Deno.chmod(outside, 0o700).catch(() => undefined);
-  await Deno.remove(outside, { recursive: true }).catch(() => undefined);
+  await chmod(outside, 0o700).catch(() => undefined);
+  await rm(outside, { recursive: true }).catch(() => undefined);
 }
 
 /** Kills a leftover process group by its leader pid with the real helper. */
 async function killGroup(pidFile: string): Promise<void> {
   try {
-    const pid = (await Deno.readTextFile(pidFile)).trim();
-    await new Deno.Command("/usr/bin/kill", {
+    const pid = (await readFile(pidFile, "utf8")).trim();
+    await commandOutput("/usr/bin/kill", {
       args: ["-s", "KILL", "--", `-${pid}`],
-      stdin: "null",
-      stdout: "null",
-      stderr: "null",
-    }).output();
+    });
   } catch {
     // Never started, or already gone.
   }
@@ -101,8 +114,8 @@ export function registerRunnerBoundaryCases(): void {
       // its tree differs. A command that ran in the operator checkout would see A.
       const scratch = await committedScratch({ "marker.txt": "operator\n" });
       const operatorHead = scratch.revision;
-      await Deno.writeTextFile(join(scratch.dir, "marker.txt"), "candidate\n");
-      await Deno.writeTextFile(join(scratch.dir, "candidate-only.txt"), "b\n");
+      await writeFile(join(scratch.dir, "marker.txt"), "candidate\n");
+      await writeFile(join(scratch.dir, "candidate-only.txt"), "b\n");
       await gitText(scratch.dir, ["add", "-A"]);
       await gitText(scratch.dir, ["commit", "-m", "candidate B"]);
       const candidate = await gitText(scratch.dir, ["rev-parse", "HEAD"]);
@@ -115,12 +128,12 @@ export function registerRunnerBoundaryCases(): void {
         operatorHead,
       ]);
       assertEquals(
-        await Deno.readTextFile(join(scratch.dir, "marker.txt")),
+        await readFile(join(scratch.dir, "marker.txt"), "utf8"),
         "operator\n",
         "the operator checkout is on commit A",
       );
       const state = await stateWithCredentials();
-      const stateReal = await Deno.realPath(state.stateDir);
+      const stateReal = await realpath(state.stateDir);
       try {
         const run = await runCheckExecutor({
           scratch: { ...scratch, revision: candidate },
@@ -165,14 +178,14 @@ export function registerRunnerBoundaryCases(): void {
           lines[3],
           join(stateReal, "checks", run.assignment.attemptId, "worktree"),
         );
-        assertNotEquals(lines[3], await Deno.realPath(scratch.dir));
+        assertNotEquals(lines[3], await realpath(scratch.dir));
         // The operator checkout was neither moved nor written to.
         assertEquals(
           await gitText(scratch.dir, ["rev-parse", "HEAD"]),
           operatorHead,
         );
         assertEquals(
-          await Deno.readTextFile(join(scratch.dir, "marker.txt")),
+          await readFile(join(scratch.dir, "marker.txt"), "utf8"),
           "operator\n",
         );
         assertFalse(await exists(join(scratch.dir, "written-by-check.txt")));
@@ -189,8 +202,9 @@ export function registerRunnerBoundaryCases(): void {
     async () => {
       // The worker and the server must refuse the same revisions, so the
       // pattern lives in one place (packages/contracts/src/check-evidence.ts).
-      const source = await Deno.readTextFile(
+      const source = await readFile(
         new URL("../../../apps/worker/src/check-runner.ts", import.meta.url),
+        "utf8",
       );
       assertStringIncludes(source, "CHECK_REVISION_PATTERN.test(");
       assertFalse(
@@ -233,7 +247,7 @@ export function registerRunnerBoundaryCases(): void {
           assertFalse(await exists(ran), `${label} ran a command`);
           // Nothing was created beside or above the attempt root either.
           assertEquals(
-            (await Array.fromAsync(Deno.readDir(state.stateDir)))
+            (await readdir(state.stateDir, { withFileTypes: true }))
               .map(({ name }) => name).sort(),
             ["registration.json", "spool.json"],
             label,
@@ -291,7 +305,7 @@ export function registerRunnerBoundaryCases(): void {
           assertEquals(fault.retryable, false, breach);
           // No row is reported for a process the worker could not stop.
           assertEquals(run.publications.length, 0, breach);
-          const pid = (await Deno.readTextFile(pidFile)).trim();
+          const pid = (await readFile(pidFile, "utf8")).trim();
           assertEquals(await survives(pid), false, `${breach}: leader lives`);
           await assertCleanedUp(run);
         } finally {
@@ -390,7 +404,7 @@ export function registerRunnerBoundaryCases(): void {
       const state = await stateWithCredentials();
       try {
         const orphan = join(state.stateDir, "checks", crypto.randomUUID());
-        await Deno.mkdir(orphan, { recursive: true });
+        await mkdir(orphan, { recursive: true });
         const worktree = join(orphan, "worktree");
         await gitText(scratch.dir, [
           "worktree",
@@ -399,24 +413,24 @@ export function registerRunnerBoundaryCases(): void {
           worktree,
           scratch.revision,
         ]);
-        await Deno.mkdir(join(worktree, "locked", "inner"), {
+        await mkdir(join(worktree, "locked", "inner"), {
           recursive: true,
         });
-        await Deno.mkdir(join(worktree, "readonly", "sub"), {
+        await mkdir(join(worktree, "readonly", "sub"), {
           recursive: true,
         });
-        await Deno.writeTextFile(join(worktree, "locked", "inner", "f"), "x");
-        await Deno.writeTextFile(join(worktree, "readonly", "sub", "f"), "y");
-        await Deno.symlink(outside, join(worktree, "outside-link"));
+        await writeFile(join(worktree, "locked", "inner", "f"), "x");
+        await writeFile(join(worktree, "readonly", "sub", "f"), "y");
+        await symlink(outside, join(worktree, "outside-link"));
         // A top-level entry that is itself a link out of the state tree.
-        await Deno.symlink(outside, join(state.stateDir, "checks", "evil"));
+        await symlink(outside, join(state.stateDir, "checks", "evil"));
         for (
           const path of [
             join(worktree, "readonly", "sub"),
             join(worktree, "readonly"),
           ]
-        ) await Deno.chmod(path, 0o500);
-        await Deno.chmod(join(worktree, "locked"), 0o000);
+        ) await chmod(path, 0o500);
+        await chmod(join(worktree, "locked"), 0o000);
         assertEquals((await extraWorktrees(scratch.dir)).length, 1);
 
         const executor = createCheckExecutor(createDeterministicExecutor(), {

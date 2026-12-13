@@ -87,10 +87,10 @@ export async function openInstallationFixture(
  * `BAKERY_ENV` is "test", as in the shared-admin specs.
  */
 function sharedAdminCredentials(): { email: string; password: string } {
-  const email = Deno.env.get("BAKERY_REAL_EMAIL")?.trim().toLowerCase() ||
-    (Deno.env.get("BAKERY_ENV") === "test" ? "browser-admin@example.test" : "");
-  const password = Deno.env.get("BAKERY_REAL_PASSWORD") ||
-    (Deno.env.get("BAKERY_ENV") === "test" ? "Browser-Admin-Passw0rd-1" : "");
+  const email = process.env["BAKERY_REAL_EMAIL"]?.trim().toLowerCase() ||
+    (process.env["BAKERY_ENV"] === "test" ? "browser-admin@example.test" : "");
+  const password = process.env["BAKERY_REAL_PASSWORD"] ||
+    (process.env["BAKERY_ENV"] === "test" ? "Browser-Admin-Passw0rd-1" : "");
   if (!email || !password) {
     throw new Error(
       "the installation is already bootstrapped: set BAKERY_REAL_EMAIL and BAKERY_REAL_PASSWORD (or BAKERY_ENV=test) to sign in as its Admin",

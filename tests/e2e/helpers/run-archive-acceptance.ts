@@ -1,3 +1,5 @@
+import { rm } from "node:fs/promises";
+import { makeTempDir } from "../../helpers/temp.ts";
 import { assert, assertEquals } from "@std/assert";
 import {
   closePgDatabase,
@@ -22,7 +24,7 @@ export async function assertRunArchiveAcceptance(stack: Stack, options: {
   readonly sessionCookie: string;
 }) {
   const database = openPgDatabase(stack.ownerDatabaseUrl);
-  const directory = await Deno.makeTempDir({ prefix: "run-archive-" });
+  const directory = await makeTempDir({ prefix: "run-archive-" });
   try {
     const { job, assignment, client, open, binding } =
       await seedArchiveProducer(database, stack.origin, options);
@@ -178,6 +180,6 @@ export async function assertRunArchiveAcceptance(stack: Stack, options: {
     await browser("expired");
   } finally {
     await closePgDatabase(database);
-    await Deno.remove(directory, { recursive: true });
+    await rm(directory, { recursive: true });
   }
 }

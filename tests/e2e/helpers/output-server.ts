@@ -1,3 +1,6 @@
+import { serve } from "../../../apps/server/src/platform/http-serve.ts";
+import { isNotFound } from "../../helpers/fs-errors.ts";
+import { readFile, rename, writeFile } from "node:fs/promises";
 import { z } from "zod";
 import { openAuthFixture } from "../../helpers/auth.ts";
 import { waitForCondition } from "../../helpers/worker-execution/recovery-support.ts";
@@ -15,7 +18,7 @@ const ReadySchema = z.object({
 
 export async function startOutputServer(directory: string) {
   const readyPath = `${directory}/server-${crypto.randomUUID()}.json`;
-  const child = new Deno.Command(Deno.execPath(), {
+  const child = new Deno.Command(process.execPath, {
     args: [
       "run",
       "--allow-env",
@@ -56,11 +59,11 @@ export async function startOutputServer(directory: string) {
         if (exited) throw new Error("OUTPUT_SERVER_EXITED_BEFORE_READY");
         try {
           ready = ReadySchema.parse(
-            JSON.parse(await Deno.readTextFile(readyPath)),
+            JSON.parse(await readFile(readyPath, "utf8")),
           );
           return true;
         } catch (error) {
-          if (error instanceof Deno.errors.NotFound) return false;
+          if (isNotFound(error)) return false;
           throw error;
         }
       },
@@ -86,27 +89,26 @@ export async function startOutputServer(directory: string) {
 }
 
 if (import.meta.main) {
-  const readyPath = Deno.args[0];
+  const readyPath = process.argv[2];
   if (!readyPath) throw new Error("OUTPUT_SERVER_READY_PATH_REQUIRED");
   const fixture = await openAuthFixture();
-  const server = Deno.serve({
-    hostname: "127.0.0.1",
-    port: 0,
-    onListen: () => {},
-  }, (request) => fixture.app.fetch(request));
+  const server = await serve(
+    { hostname: "127.0.0.1", port: 0 },
+    (request) => fixture.app.fetch(request),
+  );
   const shutdown = () => {
     void server.shutdown();
   };
-  Deno.addSignalListener("SIGTERM", shutdown);
+  process.on("SIGTERM", shutdown);
   try {
-    await Deno.writeTextFile(
+    await writeFile(
       `${readyPath}.tmp`,
-      JSON.stringify({ port: server.addr.port, pid: Deno.pid }),
+      JSON.stringify({ port: server.port, pid: process.pid }),
     );
-    await Deno.rename(`${readyPath}.tmp`, readyPath);
+    await rename(`${readyPath}.tmp`, readyPath);
     await server.finished;
   } finally {
-    Deno.removeSignalListener("SIGTERM", shutdown);
+    process.off("SIGTERM", shutdown);
     await fixture.close();
   }
 }

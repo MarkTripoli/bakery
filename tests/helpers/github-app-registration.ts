@@ -1,3 +1,5 @@
+import { rm, writeFile } from "node:fs/promises";
+import { makeTempDir } from "./temp.ts";
 import { assertEquals } from "@std/assert";
 import { deleteGitHubAppRegistrationRows } from "./auth.ts";
 import {
@@ -66,9 +68,9 @@ export async function openGitHubAppFixture(
     env?: Record<string, string>;
   } = {},
 ) {
-  const directory = await Deno.makeTempDir({ prefix: "bakery-github-app-" });
+  const directory = await makeTempDir({ prefix: "bakery-github-app-" });
   const file = `${directory}/key`;
-  await Deno.writeFile(file, crypto.getRandomValues(new Uint8Array(32)), {
+  await writeFile(file, crypto.getRandomValues(new Uint8Array(32)), {
     mode: 0o600,
   });
   const secretsKey = { file, keyId: "github-app-fixture-key-v1" };
@@ -127,7 +129,7 @@ export async function openGitHubAppFixture(
         try {
           await fixture.finish();
         } finally {
-          await Deno.remove(directory, { recursive: true });
+          await rm(directory, { recursive: true });
         }
       }
     },

@@ -1,3 +1,4 @@
+import { readFile } from "node:fs/promises";
 import { test } from "node:test";
 import { issueNumberFromRef } from "../../../apps/server/src/modules/integrations/ticket-reads.ts";
 import { ticketRef } from "../../../apps/server/src/modules/work/ticket-source-reader.ts";
@@ -249,11 +250,12 @@ type Transport = {
 
 async function readTransport(): Promise<Transport> {
   return JSON.parse(
-    await Deno.readTextFile(
+    await readFile(
       new URL(
         "../../../docs/technical-design/transport-schemas.json",
         import.meta.url,
       ),
+      "utf8",
     ),
   ) as Transport;
 }
@@ -299,11 +301,12 @@ test("issue 82 contract: the receipt key refuses a duplicate that names no regis
   // because that test cannot run without a database: dropping the clause below
   // leaves a plain unique, whose NULLs are all distinct, and nothing else in
   // the tree would say so.
-  const sql = await Deno.readTextFile(
+  const sql = await readFile(
     new URL(
       "../../../apps/server/src/modules/work/migrations/bakery/0206_provider_neutral_ticket_sources.sql",
       import.meta.url,
     ),
+    "utf8",
   );
   const receipt = /add constraint inbound_events_delivery_unique([\s\S]*?);/
     .exec(sql);
@@ -339,11 +342,12 @@ test("issue 82 contract: the ticket_requests projection names the migration's co
     ),
     ["targets"],
   );
-  const sql = await Deno.readTextFile(
+  const sql = await readFile(
     new URL(
       "../../../apps/server/src/modules/work/migrations/bakery/0145_ticket_admission.sql",
       import.meta.url,
     ),
+    "utf8",
   );
   const table = /create table bakery\.ticket_requests \(([\s\S]*?)\n\);/
     .exec(sql);
@@ -422,11 +426,12 @@ test("issue 61 contract: the policy and the preset pin accept exactly the built-
 
 test("issue 442 contract: a batch can run every workflow a source can be set to", async () => {
   const catalog = JSON.parse(
-    await Deno.readTextFile(
+    await readFile(
       new URL(
         "../../../docs/technical-design/transport-schemas.json",
         import.meta.url,
       ),
+      "utf8",
     ),
   ) as {
     inputs: Record<string, { fields: { name: string; enum?: string[] }[] }>;
@@ -442,11 +447,12 @@ test("issue 442 contract: a batch can run every workflow a source can be set to"
 });
 
 test("issue 82 contract: the migration's one-nonterminal predicate lists exactly the nonterminal dispositions", async () => {
-  const sql = await Deno.readTextFile(
+  const sql = await readFile(
     new URL(
       "../../../apps/server/src/modules/work/migrations/bakery/0145_ticket_admission.sql",
       import.meta.url,
     ),
+    "utf8",
   );
   const index =
     /create unique index ticket_requests_one_nonterminal_idx[\s\S]*?where disposition in \(([^)]*)\)/

@@ -343,7 +343,7 @@ test("a message during a run is kept and live steering is stated unsupported", a
   await context.close();
 });
 
-test("pause, resume and cancel are admitted for a worker that advertises steer (admission only)", async ({ browser }) => {
+test("a paused run offers Resume, resumes to running, and cancels from paused", async ({ browser }) => {
   const { context, page, task } = await planned(browser);
   const runId = await started(page, task);
   helperScript("web-run-attempt-seed", [
@@ -384,18 +384,19 @@ test("pause, resume and cancel are admitted for a worker that advertises steer (
   const statusNow = async () =>
     (await api<{ status: string }>(page, `/v1/runs/${runId}`)).status;
   await request("pause");
-  // Resume is offered only on a run that is paused, and no worker consumes the
-  // queued commands here, so the run never reads as paused and Resume is not
-  // reachable from the page; the server's own admission of resume is asserted
-  // above.
-  // Admission only. This does not show a pause holding anything back: it shows
-  // the server admitted the request and the run did not move. Whether a paused run keeps its next
-  // gated stage from starting is untested here.
-  expect(["canceled", "completed", "failed"]).not.toContain(await statusNow());
+  await expect.poll(statusNow).toBe("paused");
   expect(await stepsNow()).toEqual(stepsBefore);
+  await expect(page.getByRole("button", { name: "Resume run" })).toBeVisible();
+  await shot(page, "control-paused");
+  await page.getByRole("button", { name: "Resume run" }).click();
+  await expect.poll(statusNow).toBe("running");
+  await expect(page.getByRole("button", { name: "Resume run" })).toHaveCount(0);
+  await expect.poll(runVersion).toBeGreaterThan(seen);
+  seen = await runVersion();
+  await request("pause");
+  await expect.poll(statusNow).toBe("paused");
   await request("cancel");
-  // Cancel is admitted too. Whatever state the server settles on, no extra
-  // step or run row exists.
+  await expect.poll(statusNow).toBe("canceled");
   expect((await stepsNow()).map((step) => step.id)).toEqual(
     stepsBefore.map((step) => step.id),
   );

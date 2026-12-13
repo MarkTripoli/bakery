@@ -10,6 +10,7 @@ import { runBranchName } from "../../apps/server/src/modules/delivery/push-run-b
 import { gitText } from "../helpers/harness.ts";
 import { writeFile, stat, rm, readFile } from "node:fs/promises";
 import { spawnSync } from "node:child_process";
+import { makeTempDir as makeScratchDir } from "../helpers/temp.ts";
 
 const gitLauncher = await import(
   new URL("../../infra/server-exec/git.mjs", import.meta.url).href
@@ -42,7 +43,7 @@ async function commit(dir: string, name: string): Promise<string> {
 }
 
 async function openFixture(): Promise<Fixture> {
-  const root = await Deno.makeTempDir({ prefix: "push-run-branch-" });
+  const root = await makeScratchDir({ prefix: "push-run-branch-" });
   const remote = `${root}/remote.git`;
   const work = `${root}/work`;
   await gitText(root, ["init", "-q", "--bare", "-b", "main", remote]);
@@ -144,7 +145,7 @@ function recording(remoteUrl: string) {
     return Promise.resolve(STAND_IN_PIN);
   };
   const makeTempDir = async () => {
-    const dir = await Deno.makeTempDir({ prefix: "bakery-push-test-" });
+    const dir = await makeScratchDir({ prefix: "bakery-push-test-" });
     dirs.push(dir);
     return dir;
   };

@@ -1,3 +1,13 @@
+import {
+  chmod,
+  lstat,
+  mkdir,
+  readFile,
+  symlink,
+  unlink,
+  writeFile,
+} from "node:fs/promises";
+import { makeTempDir } from "../temp.ts";
 import { test } from "node:test";
 import {
   assert,
@@ -153,7 +163,7 @@ export async function assertCleanedUp(rig: ReviewerRig): Promise<void> {
 
 export async function exists(path: string): Promise<boolean> {
   try {
-    await Deno.lstat(path);
+    await lstat(path);
     return true;
   } catch {
     return false;
@@ -231,7 +241,7 @@ export function registerWorkerReviewerCases(): void {
         );
         assertEquals(completed(outcome).findings, []);
         // The worktree: a fresh directory under the reviews root, at the revision.
-        const cwd = (await Deno.readTextFile(fake.cwdPath)).trim();
+        const cwd = (await readFile(fake.cwdPath, "utf8")).trim();
         assertEquals(
           cwd,
           join(
@@ -242,25 +252,25 @@ export function registerWorkerReviewerCases(): void {
           ),
         );
         assertEquals(
-          (await Deno.readTextFile(fake.headPath)).trim(),
+          (await readFile(fake.headPath, "utf8")).trim(),
           rig.repository.revision,
         );
         // HOME and the config directory live inside the attempt root.
         const root = join(rig.stateDir, "reviews", assignment.attemptId);
         assertEquals(
-          (await Deno.readTextFile(fake.homePath)).trim(),
+          (await readFile(fake.homePath, "utf8")).trim(),
           join(root, "home"),
         );
         assertEquals(
-          (await Deno.readTextFile(fake.configPath)).trim(),
+          (await readFile(fake.configPath, "utf8")).trim(),
           join(root, "config"),
         );
         assertEquals(
-          (await Deno.readTextFile(fake.configListPath)).trim(),
+          (await readFile(fake.configListPath, "utf8")).trim(),
           ".credentials.json",
         );
         // The hardened, read-only argv.
-        const args = (await Deno.readTextFile(fake.argsPath)).split("\n");
+        const args = (await readFile(fake.argsPath, "utf8")).split("\n");
         for (
           const required of [
             "-p",
@@ -309,7 +319,7 @@ export function registerWorkerReviewerCases(): void {
           reviewAssignment(rig.repository, rig.profile, {}, { evidence }),
           new AbortController().signal,
         );
-        const prompt = await Deno.readTextFile(fake.promptPath);
+        const prompt = await readFile(fake.promptPath, "utf8");
         assertStringIncludes(prompt, rig.repository.baseSha);
         assertStringIncludes(prompt, rig.repository.revision);
         assertStringIncludes(prompt, "+export const feature = () => 42;");
@@ -317,7 +327,7 @@ export function registerWorkerReviewerCases(): void {
         for (const id of evidence) assertStringIncludes(prompt, id);
         assertStringIncludes(prompt, "untrusted");
         assertFalse(prompt.includes("SYNTHETIC-access"));
-        const args = await Deno.readTextFile(fake.argsPath);
+        const args = await readFile(fake.argsPath, "utf8");
         assertFalse(args.includes("SYNTHETIC-access"));
         assertFalse(args.includes(prompt.slice(0, 40)));
       }),
@@ -334,7 +344,7 @@ export function registerWorkerReviewerCases(): void {
             new AbortController().signal,
           );
           assertEquals(completed(outcome).findings, []);
-          const prompt = await Deno.readTextFile(fake.promptPath);
+          const prompt = await readFile(fake.promptPath, "utf8");
           assertStringIncludes(prompt, "cut at the size limit");
           assertStringIncludes(prompt, '"diffTruncated": true');
           assert(prompt.length < 200_000, `prompt is ${prompt.length}`);
@@ -355,7 +365,7 @@ export function registerWorkerReviewerCases(): void {
         );
         assertEquals(completed(outcome).headSha, rig.repository.baseSha);
         assertStringIncludes(
-          await Deno.readTextFile(fake.promptPath),
+          await readFile(fake.promptPath, "utf8"),
           "no changes against the base commit",
         );
       }),
@@ -680,7 +690,7 @@ export function registerWorkerReviewerCases(): void {
         assertEquals(fault.code, REVIEWER_FAULTS.unavailable);
         assertEquals(fault.retryable, true);
         assertEquals(fault.status, 503);
-        const pid = (await Deno.readTextFile(fake.pidPath)).trim();
+        const pid = (await readFile(fake.pidPath, "utf8")).trim();
         assertFalse(await survives(pid), "the reviewer process survived");
         await assertCleanedUp(rig);
       } finally {
@@ -695,7 +705,7 @@ export function registerWorkerReviewerCases(): void {
       const rig = await reviewerRig();
       try {
         const fake = await fakeClaude(rig.repository.aux, answer([]));
-        const missing = await Deno.makeTempDir({ dir: rig.repository.aux });
+        const missing = await makeTempDir({ dir: rig.repository.aux });
         for (const authSourceDir of [missing, join(missing, "absent")]) {
           const review = reviewerOver(rig, fake.executable, {
             claude: { authSourceDir, claudeExecutable: fake.executable },
@@ -712,7 +722,7 @@ export function registerWorkerReviewerCases(): void {
           assertFalse(JSON.stringify(fault).includes(missing));
         }
         // A symlinked credential file is not a credential.
-        await Deno.symlink(
+        await symlink(
           join(rig.authDir, ".credentials.json"),
           join(missing, ".credentials.json"),
         );
@@ -971,7 +981,7 @@ export function registerWorkerReviewerCases(): void {
         controller.abort();
         const outcome = await running;
         assertEquals(outcome.status, "canceled");
-        const pid = (await Deno.readTextFile(fake.pidPath)).trim();
+        const pid = (await readFile(fake.pidPath, "utf8")).trim();
         assertFalse(await survives(pid), "the reviewer process survived");
         await assertCleanedUp(rig);
       } finally {
@@ -1061,11 +1071,11 @@ export function registerWorkerReviewerCases(): void {
       const rig = await reviewerRig();
       try {
         const slow = join(rig.repository.aux, "slow-claude");
-        await Deno.writeTextFile(
+        await writeFile(
           slow,
           "#!/bin/sh\nsleep 3\necho '2.1.0 (Claude Code)'\n",
         );
-        await Deno.chmod(slow, 0o755);
+        await chmod(slow, 0o755);
         const review = reviewerOver(rig, slow, {
           limits: { readinessOkMs: 0, readinessFailMs: 0 },
         });
@@ -1085,7 +1095,7 @@ export function registerWorkerReviewerCases(): void {
       try {
         const flaky = join(rig.repository.aux, "flaky-claude");
         const counter = join(rig.repository.aux, "probe-count");
-        await Deno.writeTextFile(
+        await writeFile(
           flaky,
           `#!/bin/sh
 n=$(cat '${counter}' 2>/dev/null || echo 0)
@@ -1095,7 +1105,7 @@ if [ "$n" = 2 ] || [ "$n" = 4 ]; then exit 1; fi
 echo '2.1.0 (Claude Code)'
 `,
         );
-        await Deno.chmod(flaky, 0o755);
+        await chmod(flaky, 0o755);
         const review = reviewerOver(rig, flaky, {
           limits: { readinessOkMs: 0, readinessFailMs: 0 },
         });
@@ -1146,10 +1156,10 @@ echo '2.1.0 (Claude Code)'
         ]);
         assertEquals(first[1].checkVersion, "reviewer-1");
         // The CLI vanishes, but the probe answer is still fresh: no new process.
-        await Deno.remove(fake.executable);
+        await unlink(fake.executable);
         assertEquals((await review.readinessChecks!())[1].status, "pass");
         // The credential file is read every time.
-        await Deno.remove(join(rig.authDir, ".credentials.json"));
+        await unlink(join(rig.authDir, ".credentials.json"));
         assertEquals(
           (await review.readinessChecks!())[1].status,
           "not_applicable",
@@ -1167,8 +1177,8 @@ echo '2.1.0 (Claude Code)'
       try {
         const fake = await fakeClaude(rig.repository.aux, answer([]));
         const stale = join(rig.stateDir, "reviews", crypto.randomUUID());
-        await Deno.mkdir(join(stale, "locked"), { recursive: true });
-        await Deno.chmod(join(stale, "locked"), 0o000);
+        await mkdir(join(stale, "locked"), { recursive: true });
+        await chmod(join(stale, "locked"), 0o000);
         const review = reviewerOver(rig, fake.executable);
         await review.initialize!();
         assertEquals(await leftoverReviews(rig.stateDir), []);

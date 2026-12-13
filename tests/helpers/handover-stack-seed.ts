@@ -1,3 +1,4 @@
+import { readFile, writeFile } from "node:fs/promises";
 import { authTestOrigin, openAuthFixture } from "./auth.ts";
 import {
   COMMIT,
@@ -104,18 +105,18 @@ export async function claimOnStack(
 }
 
 if (import.meta.main) {
-  const [command, statePath] = Deno.args;
-  const serverOrigin = Deno.env.get("BAKERY_STACK_SERVER_ORIGIN") ??
+  const [command, statePath] = process.argv.slice(2);
+  const serverOrigin = process.env["BAKERY_STACK_SERVER_ORIGIN"] ??
     authTestOrigin;
   if (command === "seed" && statePath) {
     const state = await seedHandoverOnStack(await openWorkerFixture());
-    await Deno.writeTextFile(statePath, JSON.stringify(state), { mode: 0o600 });
+    await writeFile(statePath, JSON.stringify(state), { mode: 0o600 });
     console.log(
       JSON.stringify({ taskId: state.taskId, manifestId: state.manifestId }),
     );
   } else if (command === "claim" && statePath) {
     const state = JSON.parse(
-      await Deno.readTextFile(statePath),
+      await readFile(statePath, "utf8"),
     ) as HandoverStackState;
     const base = await openAuthFixture();
     const status = await claimOnStack(
@@ -125,7 +126,7 @@ if (import.meta.main) {
     console.log(String(status));
   } else {
     console.error("usage: handover-stack-seed.ts seed|claim <state-file>");
-    Deno.exit(2);
+    process.exit(2);
   }
-  Deno.exit(0);
+  process.exit(0);
 }

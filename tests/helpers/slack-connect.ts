@@ -1,3 +1,5 @@
+import { rm, writeFile } from "node:fs/promises";
+import { makeTempDir } from "./temp.ts";
 import { assertEquals } from "@std/assert";
 import { call, openInstallationFixture } from "./installation-settings.ts";
 import {
@@ -140,9 +142,9 @@ export async function open(
   slack: Omit<ReturnType<typeof fakeSlack>, "answers">,
   options: { signingSecret?: string } = {},
 ) {
-  const directory = await Deno.makeTempDir({ prefix: "bakery-slack-connect-" });
+  const directory = await makeTempDir({ prefix: "bakery-slack-connect-" });
   const file = `${directory}/key`;
-  await Deno.writeFile(file, crypto.getRandomValues(new Uint8Array(32)), {
+  await writeFile(file, crypto.getRandomValues(new Uint8Array(32)), {
     mode: 0o600,
   });
   const secretsKey = { file, keyId: "slack-connect-key-v1" };
@@ -178,7 +180,7 @@ export async function open(
         try {
           await fixture.finish();
         } finally {
-          await Deno.remove(directory, { recursive: true });
+          await rm(directory, { recursive: true });
         }
       }
     },

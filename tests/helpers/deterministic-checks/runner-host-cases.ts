@@ -1,3 +1,4 @@
+import { readFile, readdir, stat } from "node:fs/promises";
 import { test } from "node:test";
 import {
   assert,
@@ -378,11 +379,11 @@ export function registerRunnerHostCases(): void {
           "revisions",
           scratch.revision,
         );
-        const lines = (await Deno.readTextFile(
-          join(directory, "npm", "persisted"),
-        )).trim().split("\n");
+        const lines =
+          (await readFile(join(directory, "npm", "persisted"), "utf8")).trim()
+            .split("\n");
         assertEquals(lines, ["kept", "kept"]);
-        const seen = (await Deno.readTextFile(join(directory, "npm", "seen")))
+        const seen = (await readFile(join(directory, "npm", "seen"), "utf8"))
           .trim().split("|");
         assertEquals(seen, [
           join(directory, "npm"),
@@ -390,7 +391,7 @@ export function registerRunnerHostCases(): void {
           join(directory, "deno"),
           join(directory, "pnpm-store"),
         ]);
-        assertEquals((await Deno.stat(directory)).mode! & 0o777, 0o700);
+        assertEquals((await stat(directory)).mode & 0o777, 0o700);
       } finally {
         await disposeRun(first);
         await disposeRun(second);
@@ -434,17 +435,15 @@ export function registerRunnerHostCases(): void {
         assertEquals(seen.result, "passed");
         const root = join(state.stateDir, "check-caches", repositoryId);
         assertEquals(
-          (await Deno.readTextFile(join(root, "base", "npm", "marker"))).trim(),
+          (await readFile(join(root, "base", "npm", "marker"), "utf8")).trim(),
           "planted",
         );
         const candidateFolder = join(root, "revisions", scratch.revision);
         assertEquals(
-          (await Deno.stat(join(candidateFolder, "npm"))).isDirectory,
+          (await stat(join(candidateFolder, "npm"))).isDirectory(),
           true,
         );
-        await assertRejects(() =>
-          Deno.stat(join(candidateFolder, "npm", "marker"))
-        );
+        await assertRejects(() => stat(join(candidateFolder, "npm", "marker")));
       } finally {
         await disposeRun(base);
         await disposeRun(candidate);
@@ -472,11 +471,7 @@ export function registerRunnerHostCases(): void {
       }
       try {
         const folders: string[] = [];
-        for await (
-          const entry of Deno.readDir(join(state.stateDir, "check-caches"))
-        ) {
-          folders.push(entry.name);
-        }
+        folders.push(...await readdir(join(state.stateDir, "check-caches")));
         assertEquals(folders.length, 2);
         assertNotEquals(folders[0], folders[1]);
       } finally {

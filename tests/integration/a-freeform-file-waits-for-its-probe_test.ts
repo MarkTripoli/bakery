@@ -12,51 +12,13 @@ import {
   expectJson,
   presetBudgetEnv,
 } from "../helpers/fixed-coding-preset.ts";
-import { tickWithProbeStub } from "../helpers/probe-tick.ts";
+import {
+  probeAnswer,
+  publishProbedDraftKind,
+  tickWithProbeStub,
+} from "../helpers/probe-tick.ts";
 import type { WorkerFixture } from "../helpers/worker-execution.ts";
 import { withWorkerFixture } from "../helpers/worker-execution/scenarios.ts";
-
-const publishProbedDraftKind = async (fixture: WorkerFixture) =>
-  await expectJson(
-    await apiCall(
-      fixture,
-      fixture,
-      "POST",
-      `/v1/organizations/${fixture.organizationId}/artifact-kinds/draft/versions`,
-      {
-        body: {
-          expectedRevision: 0,
-          definition: {
-            key: "draft",
-            name: "Draft",
-            description: "A draft whose bytes are probed before it counts.",
-            text: true,
-            facts: [],
-            rules: [{
-              type: "probedMediaType",
-              severity: "require",
-              options: { mediaTypes: ["text/markdown"] },
-            }],
-          },
-        },
-      },
-    ),
-    201,
-  );
-
-const probeAnswer = (mediaType: string) =>
-  `printf '%s' '${
-    JSON.stringify({
-      result: {
-        status: "described",
-        kind: "text",
-        mediaType,
-        byteLength: 8,
-        lineCount: 1,
-        utf8: true,
-      },
-    })
-  }'`;
 
 async function heldDraft(fixture: WorkerFixture) {
   await publishProbedDraftKind(fixture);

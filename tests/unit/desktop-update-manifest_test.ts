@@ -11,7 +11,9 @@ import { readRuntimeConfig } from "../../packages/config/src/env.ts";
 import { desktopUpdatesGetAction } from "../../apps/server/src/modules/auth/transport/http/v1/desktop-update-handler.ts";
 import { createApp } from "../../apps/server/src/app.ts";
 import { signSessionCookie } from "../helpers/auth.ts";
-import { writeFile, rm } from "node:fs/promises";
+import { writeFile, rm, mkdtemp } from "node:fs/promises";
+import { join } from "node:path";
+import { tmpdir } from "node:os";
 
 const PRINCIPAL_ID = "00000000-0000-4000-8000-000000000077";
 
@@ -191,7 +193,7 @@ test("the feed file is validated when it is read", () => {
 });
 
 test("RuntimeConfig carries the feed and refuses a bad one at start-up", async () => {
-  const directory = await Deno.makeTempDir();
+  const directory = await mkdtemp(join(tmpdir(), "tmp-"));
   try {
     const good = `${directory}/good.json`;
     const bad = `${directory}/bad.json`;
@@ -232,7 +234,7 @@ test("RuntimeConfig carries the feed and refuses a bad one at start-up", async (
 });
 
 test("the running app serves the feed to anyone, and only the feed", async () => {
-  const directory = await Deno.makeTempDir();
+  const directory = await mkdtemp(join(tmpdir(), "tmp-"));
   try {
     const feedFile = `${directory}/feed.json`;
     await writeFile(feedFile, JSON.stringify(feed));

@@ -4,6 +4,8 @@
 // suite that exercises the built process, the migrate-then-app-role boot
 // order, and a real TCP hop into the server (as opposed to `createApp(...)`
 // + `app.fetch(request)` in-process, which every other lane uses).
+import { processEnvironment } from "../../helpers/process-environment.ts";
+import { commandOutput } from "../../helpers/command-output.ts";
 import { assert, fail } from "@std/assert";
 import {
   closePgDatabase,
@@ -141,7 +143,7 @@ export async function upPostgresStack(label: string): Promise<PostgresStack> {
   const bakeryPassword = `bakery-e2e-${crypto.randomUUID()}`;
   const appPassword = `bakery-e2e-app-${crypto.randomUUID()}`;
   const env: Record<string, string> = {
-    ...Deno.env.toObject(),
+    ...processEnvironment(),
     BAKERY_POSTGRES_PORT: "0",
     BAKERY_SERVER_PORT: "0",
     BAKERY_INNGEST_PORT: "0",
@@ -289,13 +291,11 @@ async function run(
   args: string[],
   env: Record<string, string>,
 ): Promise<{ success: boolean; stdout: string; stderr: string }> {
-  const result = await new Deno.Command("docker", {
+  const result = await commandOutput("docker", {
     args,
-    cwd: Deno.cwd(),
+    cwd: process.cwd(),
     env,
-    stdout: "piped",
-    stderr: "piped",
-  }).output();
+  });
   return {
     success: result.success,
     stdout: new TextDecoder().decode(result.stdout),
@@ -316,7 +316,7 @@ export async function upStack(label: string): Promise<Stack> {
   const bakeryPassword = `bakery-e2e-${crypto.randomUUID()}`;
   const authSecret = `bakery-e2e-auth-secret-${crypto.randomUUID()}`;
   const env: Record<string, string> = {
-    ...Deno.env.toObject(),
+    ...processEnvironment(),
     BAKERY_SERVER_PORT: "0",
     BAKERY_POSTGRES_PORT: "0",
     BAKERY_INNGEST_PORT: "0",
@@ -482,8 +482,8 @@ export async function withOwnedPostgresEnv<T>(
   let cleanupError: unknown;
   try {
     for (const [name, value] of Object.entries(values)) {
-      previous.set(name, Deno.env.get(name));
-      Deno.env.set(name, value);
+      previous.set(name, process.env[name]);
+      process.env[name] = value;
     }
     result = await callback(stack);
   } catch (error) {
@@ -491,8 +491,8 @@ export async function withOwnedPostgresEnv<T>(
     callbackError = error;
   } finally {
     for (const [name, value] of previous) {
-      if (value === undefined) Deno.env.delete(name);
-      else Deno.env.set(name, value);
+      if (value === undefined) delete process.env[name];
+      else process.env[name] = value;
     }
     try {
       await stack.down();

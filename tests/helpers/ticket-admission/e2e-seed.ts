@@ -5,6 +5,7 @@
  * need is written here as the database owner, and calls go through the
  * shipped server process over HTTP with a real session.
  */
+import { realpath } from "node:fs/promises";
 import { createSuperuser } from "../../../apps/server/src/modules/auth/index.ts";
 import {
   encryptInstallationSecret,
@@ -485,7 +486,7 @@ export async function sealWebhookSecret(
   secret: string,
 ): Promise<void> {
   const key = await loadSecretKey({
-    file: await Deno.realPath(KEY_FILE_ON_HOST),
+    file: await realpath(KEY_FILE_ON_HOST),
     keyId: KEY_ID,
   });
   const cipher = await encryptInstallationSecret(

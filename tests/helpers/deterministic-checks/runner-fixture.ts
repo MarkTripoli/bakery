@@ -1,3 +1,7 @@
+import type { Stats } from "node:fs";
+import { isNotFound } from "../fs-errors.ts";
+import { chmod, lstat, mkdir, readdir, rm, writeFile } from "node:fs/promises";
+import { makeTempDir } from "../temp.ts";
 import { assertEquals } from "../assert.ts";
 import { join } from "node:path";
 import { effectivePolicyDigest } from "../../../packages/contracts/src/check-evidence.ts";
@@ -264,8 +268,8 @@ export async function committedScratch(
   const scratch = await prepareScratchRepository("bakery-check-runner-");
   for (const [path, content] of Object.entries(files)) {
     const target = join(scratch.dir, path);
-    await Deno.mkdir(join(target, ".."), { recursive: true });
-    await Deno.writeTextFile(target, content, {
+    await mkdir(join(target, ".."), { recursive: true });
+    await writeFile(target, content, {
       mode: content.startsWith("#!") ? 0o755 : 0o644,
     });
   }
@@ -276,7 +280,7 @@ export async function committedScratch(
     baseSha: scratch.baseSha,
     revision: await gitText(scratch.dir, ["rev-parse", "HEAD"]),
     markers: markers ??
-      await Deno.makeTempDir({ prefix: "bakery-check-markers-" }),
+      await makeTempDir({ prefix: "bakery-check-markers-" }),
   };
 }
 
@@ -286,12 +290,12 @@ export async function stateWithCredentials(): Promise<{
   readonly registrationPath: string;
   readonly spoolPath: string;
 }> {
-  const stateDir = await Deno.makeTempDir({ prefix: "bakery-check-state-" });
-  await Deno.chmod(stateDir, 0o700);
+  const stateDir = await makeTempDir({ prefix: "bakery-check-state-" });
+  await chmod(stateDir, 0o700);
   const registrationPath = join(stateDir, "registration.json");
   const spoolPath = join(stateDir, "spool.json");
-  await Deno.writeTextFile(registrationPath, "{}", { mode: 0o600 });
-  await Deno.writeTextFile(spoolPath, "{}", { mode: 0o600 });
+  await writeFile(registrationPath, "{}", { mode: 0o600 });
+  await writeFile(spoolPath, "{}", { mode: 0o600 });
   return { stateDir, registrationPath, spoolPath };
 }
 
@@ -426,10 +430,10 @@ export async function extraWorktrees(dir: string): Promise<string[]> {
 /** True when the path exists. */
 export async function exists(path: string): Promise<boolean> {
   try {
-    await Deno.lstat(path);
+    await lstat(path);
     return true;
   } catch (error) {
-    if (error instanceof Deno.errors.NotFound) return false;
+    if (isNotFound(error)) return false;
     throw error;
   }
 }
@@ -462,11 +466,9 @@ export async function survives(
 export async function leftoverAttempts(stateDir: string): Promise<string[]> {
   const entries: string[] = [];
   try {
-    for await (const entry of Deno.readDir(join(stateDir, "checks"))) {
-      entries.push(entry.name);
-    }
+    entries.push(...await readdir(join(stateDir, "checks")));
   } catch (error) {
-    if (!(error instanceof Deno.errors.NotFound)) throw error;
+    if (!isNotFound(error)) throw error;
   }
   return entries;
 }
@@ -477,17 +479,17 @@ export async function leftoverAttempts(stateDir: string): Promise<string[]> {
  * only: it never runs the production cleanup under test.
  */
 export async function unlockTree(path: string): Promise<void> {
-  let stat: Deno.FileInfo;
+  let stat: Stats;
   try {
-    stat = await Deno.lstat(path);
+    stat = await lstat(path);
   } catch (error) {
-    if (error instanceof Deno.errors.NotFound) return;
+    if (isNotFound(error)) return;
     throw error;
   }
-  if (!stat.isDirectory) return;
-  await Deno.chmod(path, 0o700);
-  for await (const entry of Deno.readDir(path)) {
-    if (entry.isDirectory) await unlockTree(join(path, entry.name));
+  if (!stat.isDirectory()) return;
+  await chmod(path, 0o700);
+  for (const entry of await readdir(path, { withFileTypes: true })) {
+    if (entry.isDirectory()) await unlockTree(join(path, entry.name));
   }
 }
 
@@ -528,7 +530,7 @@ export async function disposeRun(
     const path of [run.stateDir, run.scratch.dir, run.scratch.markers]
   ) {
     await unlockTree(path).catch(() => undefined);
-    await Deno.remove(path, { recursive: true }).catch(() => undefined);
+    await rm(path, { recursive: true }).catch(() => undefined);
   }
 }
 

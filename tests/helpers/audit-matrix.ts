@@ -1,3 +1,5 @@
+import { rm, writeFile } from "node:fs/promises";
+import { makeTempDir } from "./temp.ts";
 import { assert, assertEquals, assertNotEquals } from "@std/assert";
 import { startTxtDns } from "./dns-txt.ts";
 import { selfSignedCertificate } from "./self-signed-certificate.ts";
@@ -99,9 +101,9 @@ const matrixGitHub = createFakeGitHubApp();
  * no secrets key is configured.
  */
 export async function matrixSecretsKey() {
-  const directory = await Deno.makeTempDir({ prefix: "bakery-audit-" });
+  const directory = await makeTempDir({ prefix: "bakery-audit-" });
   const secretsKey = { file: `${directory}/key`, keyId: "audit-matrix-v1" };
-  await Deno.writeFile(
+  await writeFile(
     secretsKey.file,
     crypto.getRandomValues(new Uint8Array(32)),
     { mode: 0o600 },
@@ -115,7 +117,7 @@ export async function matrixSecretsKey() {
     /** Nor does one reach a backup bucket: the destination test answers verified. */
     backupDestinationProbe: () =>
       Promise.resolve({ outcome: "verified" as const, detail: null }),
-    remove: () => Deno.remove(directory, { recursive: true }),
+    remove: () => rm(directory, { recursive: true }),
   };
 }
 

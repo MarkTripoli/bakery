@@ -1,3 +1,5 @@
+import { chmod, mkdir, readFile, rm, stat, writeFile } from "node:fs/promises";
+import { makeTempDir } from "./temp.ts";
 import { assert, assertEquals, assertFalse } from "@std/assert";
 import { join } from "node:path";
 import { canonicalJson } from "../../apps/server/src/platform/canonical-json.ts";
@@ -173,7 +175,7 @@ export function publishFor(count: PublishRecord) {
 /** Last-resort cleanup: kill the process group the hang fake recorded. */
 export async function killLeftoverHeartbeat(markers: string): Promise<void> {
   try {
-    const pgid = (await Deno.readTextFile(join(markers, "beat.pgid"))).trim();
+    const pgid = (await readFile(join(markers, "beat.pgid"), "utf8")).trim();
     await new Deno.Command("/usr/bin/kill", {
       args: ["-s", "KILL", "--", `-${pgid}`],
       stdin: "null",
@@ -246,8 +248,8 @@ ${state}`;
 }
 
 async function writeExecutable(path: string, body: string): Promise<string> {
-  await Deno.writeTextFile(path, `#!/bin/sh\n${body}\n`);
-  await Deno.chmod(path, 0o755);
+  await writeFile(path, `#!/bin/sh\n${body}\n`);
+  await chmod(path, 0o755);
   return path;
 }
 
@@ -257,8 +259,8 @@ async function writeCodexFake(
   sentinel: string,
 ): Promise<string> {
   const authSource = join(markers, "auth-source");
-  await Deno.mkdir(authSource, { recursive: true, mode: 0o700 });
-  await Deno.writeTextFile(
+  await mkdir(authSource, { recursive: true, mode: 0o700 });
+  await writeFile(
     join(authSource, "auth.json"),
     fakeAuthBytes(sentinel),
   );
@@ -298,8 +300,8 @@ async function writeClaudeFake(
   sentinel: string,
 ): Promise<string> {
   const authSource = join(markers, "auth-source");
-  await Deno.mkdir(authSource, { recursive: true, mode: 0o700 });
-  await Deno.writeTextFile(
+  await mkdir(authSource, { recursive: true, mode: 0o700 });
+  await writeFile(
     join(authSource, ".credentials.json"),
     fakeAuthBytes(sentinel),
   );
@@ -355,8 +357,8 @@ async function writePiFake(
   sentinel: string,
 ): Promise<string> {
   const authSource = join(markers, "auth-source");
-  await Deno.mkdir(authSource, { recursive: true, mode: 0o700 });
-  await Deno.writeTextFile(
+  await mkdir(authSource, { recursive: true, mode: 0o700 });
+  await writeFile(
     join(authSource, "auth.json"),
     fakeAuthBytes(sentinel),
   );
@@ -585,7 +587,7 @@ export async function nativeCaptureFixture(
   configuredSecrets: readonly string[],
   credentialSecrets: readonly string[] = [],
 ): Promise<NativeCaptureFixture> {
-  const directory = await Deno.makeTempDir({
+  const directory = await makeTempDir({
     prefix: "bakery-conformance-capture-",
   });
   const spool = await EventSpool.open({
@@ -669,7 +671,7 @@ const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 async function exists(path: string): Promise<boolean> {
   try {
-    await Deno.stat(path);
+    await stat(path);
     return true;
   } catch {
     return false;
@@ -701,7 +703,7 @@ export async function withConformanceRun(
   const scratch = await prepareScratchRepository(
     `bakery-conformance-${adapter.name}-`,
   );
-  const markers = await Deno.makeTempDir({
+  const markers = await makeTempDir({
     prefix: `bakery-conformance-markers-${adapter.name}-`,
   });
   const sentinel = `FAKE_SENTINEL_${crypto.randomUUID()}`;
@@ -741,7 +743,7 @@ export async function withConformanceRun(
           await exists(join(markers, "started")) &&
           // The shell creates `beat` before `date` writes to it: wait for a
           // real heartbeat line, not just the file.
-          (await Deno.readTextFile(join(markers, "beat")).catch(() => ""))
+          (await readFile(join(markers, "beat"), "utf8").catch(() => ""))
             .includes("\n"),
         8_000,
       );
@@ -768,11 +770,9 @@ export async function withConformanceRun(
     });
   } finally {
     await killLeftoverHeartbeat(markers);
-    await Deno.remove(fixture.directory, { recursive: true }).catch(() =>
-      undefined
-    );
-    await Deno.remove(markers, { recursive: true }).catch(() => undefined);
-    await Deno.remove(scratch.dir, { recursive: true }).catch(() => undefined);
+    await rm(fixture.directory, { recursive: true }).catch(() => undefined);
+    await rm(markers, { recursive: true }).catch(() => undefined);
+    await rm(scratch.dir, { recursive: true }).catch(() => undefined);
   }
 }
 
@@ -958,7 +958,7 @@ export async function assertHeartbeatStoppedAtReturn(
 ): Promise<void> {
   const lines = async () => {
     try {
-      return (await Deno.readTextFile(run.beat)).split("\n").filter(Boolean)
+      return (await readFile(run.beat, "utf8")).split("\n").filter(Boolean)
         .length;
     } catch {
       return 0;

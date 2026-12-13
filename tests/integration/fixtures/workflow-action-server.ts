@@ -1,3 +1,4 @@
+import { serve } from "../../../apps/server/src/platform/http-serve.ts";
 import { readRuntimeConfig } from "../../../packages/config/src/env.ts";
 import { createApp } from "../../../apps/server/src/app.ts";
 import {
@@ -11,10 +12,10 @@ import {
   openPgDatabase,
 } from "../../../apps/server/src/platform/database.ts";
 
-const appDatabaseUrl = Deno.env.get("FIXTURE_APP_DATABASE_URL");
-const publicBaseUrl = Deno.env.get("FIXTURE_PUBLIC_BASE_URL");
-const secret = Deno.env.get("FIXTURE_AUTH_SECRET");
-const port = Number(Deno.env.get("FIXTURE_PORT"));
+const appDatabaseUrl = process.env["FIXTURE_APP_DATABASE_URL"];
+const publicBaseUrl = process.env["FIXTURE_PUBLIC_BASE_URL"];
+const secret = process.env["FIXTURE_AUTH_SECRET"];
+const port = Number(process.env["FIXTURE_PORT"]);
 if (!appDatabaseUrl || !publicBaseUrl || !secret || !Number.isInteger(port)) {
   throw new Error("FIXTURE_ENV_REQUIRED");
 }
@@ -42,11 +43,11 @@ const app = createApp({
   auth,
   authPersistence: persistence,
 });
-const server = Deno.serve(
+const server = await serve(
   { hostname: "127.0.0.1", port },
   (request, info) => app.fetch(request, { remoteAddr: info.remoteAddr }),
 );
-console.log(`FIXTURE_PORT=${server.addr.port}`);
+console.log(`FIXTURE_PORT=${server.port}`);
 
 let shutdownPromise: Promise<void> | undefined;
 function shutdown(): Promise<void> {
@@ -59,12 +60,12 @@ function shutdown(): Promise<void> {
   })();
 }
 const stop = () => void shutdown();
-Deno.addSignalListener("SIGTERM", stop);
-Deno.addSignalListener("SIGINT", stop);
+process.on("SIGTERM", stop);
+process.on("SIGINT", stop);
 try {
   await server.finished;
 } finally {
-  Deno.removeSignalListener("SIGTERM", stop);
-  Deno.removeSignalListener("SIGINT", stop);
+  process.off("SIGTERM", stop);
+  process.off("SIGINT", stop);
   await shutdown();
 }
