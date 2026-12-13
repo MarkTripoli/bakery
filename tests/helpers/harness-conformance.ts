@@ -181,7 +181,7 @@ export async function killLeftoverHeartbeat(markers: string): Promise<void> {
       args: ["-s", "KILL", "--", `-${pgid}`],
     });
   } catch {
-    // Already gone or never started.
+    return;
   }
 }
 

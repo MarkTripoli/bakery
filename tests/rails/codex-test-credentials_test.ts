@@ -297,12 +297,17 @@ function runsCodexCli(text: string): boolean {
 
 /** Reading HOME, or the whole process environment, which hands a child the operator's. */
 const READS_ENVIRONMENT =
-  /Deno\.env\.toObject\s*\(|\bprocess\.env\b(?!\s*(?:\?\.|\.)\s*(?!HOME\b)[A-Za-z_$]|\s*(?:\?\.)?\[\s*(?:["'`](?!HOME["'`])|`?[A-Za-z_$]))|\bhomedir\s*\(|\buserInfo\s*\(|Deno\.env\.get\(\s*["'`]HOME["'`]/;
+  /Deno\.env\.toObject\s*\(|\bprocess\.env\b(?!\s*(?:\?\.|\.)\s*(?!HOME\b)[A-Za-z_$]|\s*(?:\?\.)?\[\s*(?:["'](?!HOME["'])|`(?!(?:H(?:O(?:M(?:E)?)?)?)?[`$])|[A-Za-z_$]))|\bhomedir\s*\(|\buserInfo\s*\(|Deno\.env\.get\(\s*["'`]HOME["'`]/;
 
-const PASSES_ENVIRONMENT_TO_CHILDREN: Record<string, string> = {
+const CHILD_ENVIRONMENT_SPREADS: Record<string, string> = {
   "tests/helpers/command-output.ts":
-    "spreads process.env only into the environment of the child it spawns, as Deno.Command did by default; the test that imports it never sees a variable",
+    "...options.clearEnv ? {} : process.env as Record<string, string>,",
 };
+
+function withoutChildEnvironmentSpread(path: string, source: string): string {
+  const spread = CHILD_ENVIRONMENT_SPREADS[path];
+  return spread === undefined ? source : source.replaceAll(spread, "");
+}
 
 /**
  * Every way a test can reach the operator's own Codex login that a source scan
@@ -364,13 +369,12 @@ export function importsReadingEnvironment(
     // Production code reads the environment as a matter of course (every worker
     // test imports it); the split worth catching is a TEST helper that does.
     if (!target.startsWith("tests/") || seen.has(target)) continue;
-    if (Object.hasOwn(PASSES_ENVIRONMENT_TO_CHILDREN, target)) continue;
     seen.add(target);
     const raw = readFile(target);
     if (raw === undefined) continue;
     let imported: string;
     try {
-      imported = withoutComments(raw);
+      imported = withoutChildEnvironmentSpread(target, withoutComments(raw));
     } catch {
       return true;
     }
@@ -667,10 +671,19 @@ nodeTest(
       "tests/helpers/whole.ts": "export const e = { ...process.env };",
       "tests/helpers/node-home.ts": "export const h = process.env.HOME;",
       "tests/helpers/indexed-home.ts": 'export const h = process.env["HOME"];',
+      "tests/helpers/backtick-home.ts": "export const h = process.env[`HOME`];",
+      "tests/helpers/split-template-home.ts":
+        'export const h = process.env[`HO${"ME"}`];',
+      "tests/helpers/prefixed-template.ts":
+        "export const x = process.env[`BAKERY_${name}_PATH`];",
+      "tests/helpers/template-home.ts":
+        "export const h = process.env[`${'HOME'}`];",
       "tests/helpers/named.ts":
         'export const p = process.env.PATH ?? process.env["BAKERY_X"];',
       "tests/helpers/command-output.ts":
-        "export const run = () => ({ env: { ...process.env } });",
+        "export const run = (options) => ({ env: {\n        ...options.clearEnv ? {} : process.env as Record<string, string>,\n      } });",
+      "tests/helpers/launcher-reading-home.ts":
+        "export const run = (options) => ({ env: {\n        ...options.clearEnv ? {} : process.env as Record<string, string>,\n      } });\nexport const h = process.env.HOME;",
       "tests/helpers/home-and-launcher.ts":
         'import { run } from "./command-output.ts";\nexport const h = process.env.HOME;',
     };
@@ -692,6 +705,26 @@ nodeTest(
     assert(test('import { e } from "../helpers/whole.ts";'), "whole env");
     assert(test('import { h } from "../helpers/node-home.ts";'), "env.HOME");
     assert(test('import { h } from "../helpers/indexed-home.ts";'), "[HOME]");
+    assert(
+      test('import { h } from "../helpers/backtick-home.ts";'),
+      "[`HOME`]",
+    );
+    assert(
+      test('import { h } from "../helpers/template-home.ts";'),
+      "a template literal key",
+    );
+    assert(
+      test('import { h } from "../helpers/split-template-home.ts";'),
+      "a template that spells HOME in parts",
+    );
+    assert(
+      !test('import { x } from "../helpers/prefixed-template.ts";'),
+      "a template that cannot spell HOME",
+    );
+    assert(
+      test('import { h } from "../helpers/launcher-reading-home.ts";'),
+      "a HOME read added to the launcher",
+    );
     assert(
       !test('import { p } from "../helpers/named.ts";'),
       "a named variable other than HOME",
