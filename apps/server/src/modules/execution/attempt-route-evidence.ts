@@ -1,3 +1,4 @@
+import type { IncidentReason } from "@bakery/contracts/provider-incidents";
 import type { PgTransactionClient } from "../../platform/database.ts";
 import {
   type ProbeOutcome,
@@ -34,7 +35,7 @@ import { PROBE_OPENS_INCIDENTS } from "./provider-probe.ts";
  */
 
 export type AttemptRouteFailure = {
-  reason: "quota_exhausted" | "credential_invalid";
+  reason: Extract<IncidentReason, "quota_exhausted" | "credential_invalid">;
   severity: "outage";
 };
 

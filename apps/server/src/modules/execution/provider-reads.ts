@@ -2,7 +2,10 @@ import type { z } from "zod";
 import type { ActionContext } from "@bakery/contracts/action-registry";
 import type { contractSchemas } from "@bakery/contracts/contracts";
 import { StandardError } from "@bakery/contracts/http";
-import type { ProviderRouteHealth } from "@bakery/contracts/provider-incidents";
+import type {
+  IncidentReason,
+  ProviderRouteHealth,
+} from "@bakery/contracts/provider-incidents";
 import {
   type CursorBinding,
   decodeCursor,
@@ -167,16 +170,7 @@ export function toRouteHealth(row: RouteHealthRow) {
   return {
     routeId: row.route_id,
     health: row.health as ProviderRouteHealth,
-    reason: row.reason as
-      | "rate_limited"
-      | "credential_invalid"
-      | "quota_exhausted"
-      | "transport_failure"
-      | "provider_error"
-      | "timeout"
-      | "reachable_inference_unverified"
-      | "redirected"
-      | null,
+    reason: row.reason as IncidentReason | "redirected" | null,
     reasonSince: toIsoOrNull(row.reason_since),
     consecutiveFailures: row.consecutive_failures,
     consecutiveInferenceTrials: row.consecutive_inference_trials,
@@ -201,15 +195,7 @@ export function toProviderIncident(row: ProviderIncidentRow) {
     generation: row.generation,
     status: row.status as "open" | "recovered" | "superseded",
     severity: row.severity as "degraded" | "outage",
-    reason: row.reason as
-      | "rate_limited"
-      | "credential_invalid"
-      | "quota_exhausted"
-      | "transport_failure"
-      | "provider_error"
-      | "timeout"
-      | "reachable_inference_unverified"
-      | null,
+    reason: row.reason as IncidentReason | null,
     firstFailureAt: toIso(row.first_failure_at),
     lastFailureAt: toIso(row.last_failure_at),
     lastProbeAt: toIsoOrNull(row.last_probe_at),
@@ -423,11 +409,7 @@ export function createProviderReadHandlers(secret: string) {
     if (!existing) throw new StandardError({ code: "RESOURCE_NOT_FOUND" });
     return {
       routeId: existing.id,
-      health: existing.health as
-        | "healthy"
-        | "degraded"
-        | "open"
-        | "unverified",
+      health: existing.health as ProviderRouteHealth,
       reason: null,
       reasonSince: null,
       consecutiveFailures: 0,
