@@ -130,16 +130,6 @@ const MISE_DIRECTORIES = [
   ["MISE_STATE_DIR", "XDG_STATE_HOME", ".local/state"],
 ] as const;
 
-/**
- * The caches and tool directories a lane keeps pointing at the operator's own:
- * the module cache, the browser cache and mise's four directories. The
- * variable wins when it is set and not empty; otherwise the module cache is
- * left out, the browser cache is `$HOME/.cache/ms-playwright`, and each mise
- * directory is where mise itself would put it: `$XDG_*_HOME/mise`, else
- * `$HOME/<default>/mise`. All of it is read from the operator's
- * environment, before the lane's HOME replaces it. A directory that cannot be
- * found is left out, and the lane then finds its own.
- */
 export function pinnedCaches(options: {
   environment: Readonly<Record<string, string>>;
 }): Record<string, string> {
