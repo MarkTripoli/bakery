@@ -1,8 +1,9 @@
 import { expect, type Page, test } from "@playwright/test";
 import { definition, libraryFixture, uuid } from "./helpers/library-fixture.ts";
 import { registerPageHealth } from "./helpers/page-health.ts";
-import { still } from "./helpers/stills.ts";
+import { still, windowStill } from "./helpers/stills.ts";
 import {
+  expectLabelOnTextLine,
   expectQuietButtonInTableCell,
   expectQuietHoverStandsOutInHoveredRow,
 } from "./helpers/quiet-hover.ts";
@@ -125,16 +126,29 @@ test("the seat Edit button is quiet in the seats table and stands out on hover",
   const wide = (page.viewportSize()?.width ?? 0) > 743;
   if (wide) await page.setViewportSize({ width: 1440, height: 900 });
   await editor(page);
+  const row = page.locator("tr[data-seat='reviewer']");
   const edit = page.getByRole("button", { name: "Edit seat Reviewer" });
   await expect(edit).toBeVisible();
   await expectQuietButtonInTableCell(edit);
+  await expectLabelOnTextLine(edit, row.locator("td").first());
+  await edit.scrollIntoViewIfNeeded();
   if (wide) {
-    await expectQuietHoverStandsOutInHoveredRow(
-      edit,
-      page.locator("tr[data-seat='reviewer']"),
-    );
+    const box = (await edit.boundingBox())!;
+    expect(box.y + box.height).toBeLessThanOrEqual(900);
+    expect(
+      await page.evaluate(() =>
+        document.querySelector("main")!.getBoundingClientRect().bottom <=
+          document.querySelector(".bakery-app-shell")!.getBoundingClientRect()
+            .bottom
+      ),
+    ).toBe(true);
+    await expectQuietHoverStandsOutInHoveredRow(edit, row);
+    await windowStill(page, "seat-table-quiet-edit-hover");
+    await page.mouse.move(1439, 0);
+    await windowStill(page, "seat-table-quiet-edit");
+  } else {
+    await still(page, "seat-table-quiet-edit");
   }
-  await still(page, "seat-table-quiet-edit");
   await still(
     page,
     "seat-table-quiet-edit-table",

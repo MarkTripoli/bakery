@@ -19,6 +19,29 @@ export async function expectQuietButtonInTableCell(
   await expect(button).toHaveCSS("background-color", TRANSPARENT);
 }
 
+async function textStartX(target: Locator): Promise<number> {
+  return await target.evaluate((element) => {
+    const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+    let node = walker.nextNode();
+    while (node !== null && (node.textContent ?? "").trim() === "") {
+      node = walker.nextNode();
+    }
+    if (node === null) throw new Error("no text in target");
+    const range = document.createRange();
+    range.selectNodeContents(node);
+    return range.getBoundingClientRect().left;
+  });
+}
+
+export async function expectLabelOnTextLine(
+  button: Locator,
+  text: Locator,
+): Promise<void> {
+  const label = await textStartX(button);
+  const line = await textStartX(text);
+  expect(Math.abs(label - line)).toBeLessThanOrEqual(1);
+}
+
 export async function expectQuietHoverStandsOutInHoveredRow(
   button: Locator,
   row: Locator,

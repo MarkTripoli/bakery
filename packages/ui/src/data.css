@@ -387,6 +387,9 @@
   background: transparent;
   color: var(--ink-secondary);
 }
+.ui-data-table button.ui-button--quiet:first-child {
+  margin-inline-start: calc(-1 * var(--space-3));
+}
 .ui-data-table
   button.ui-button--quiet:hover:not(:disabled, [aria-disabled="true"]) {
   background: var(--accent-wash);
