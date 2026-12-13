@@ -201,6 +201,7 @@ const mappingRows: ReadonlyArray<
     code: "MISSING_OR_NULL_ORIGIN",
     expected: "CROSS_ORIGIN_BLOCKED",
   },
+  { status: 403, code: "INVALID_ORIGIN", expected: "CROSS_ORIGIN_BLOCKED" },
   { status: 429, code: "SOME_OTHER_RATE_LIMIT_CODE", expected: "RATE_LIMITED" },
   { status: 500, code: "SOMETHING_UNMAPPED", expected: "UNAVAILABLE" },
 ];

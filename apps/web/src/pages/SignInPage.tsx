@@ -263,8 +263,13 @@ export function SignInPage(
   const navigateForAuthStatus = async (
     status: AuthContinuationStatus,
     signal: AbortSignal,
+    keepFailure = false,
   ): Promise<void> => {
     if (signal.aborted) return;
+    if (status === "anonymous" && keepFailure) {
+      setPassword("");
+      return;
+    }
     // Reconciliation can discover any auth status after the provider response
     // was indeterminate. Preserve the invitation before handing off to the
     // status-specific route, without retaining the submitted credentials.
@@ -312,6 +317,7 @@ export function SignInPage(
   const continueWithSession = async (
     result: SessionContinuationResult,
     signal: AbortSignal,
+    keepFailure = false,
   ): Promise<void> => {
     if (signal.aborted) return;
     if (result.freshness !== "fresh") {
@@ -324,7 +330,7 @@ export function SignInPage(
       return;
     }
     if (snapshot.status !== "authenticated") {
-      await navigateForAuthStatus(snapshot.status, signal);
+      await navigateForAuthStatus(snapshot.status, signal, keepFailure);
       return;
     }
     if (invitation) {
@@ -459,20 +465,20 @@ export function SignInPage(
         // An outcome we cannot tell (no answer, no server) is reconciled below
         // before anything is said; the message waits under the form in case
         // the person is still signed out afterwards.
-        if (code === "NETWORK" || code === "UNAVAILABLE") setFailureCode(code);
+        setFailureCode(code === "NETWORK" ? "NETWORK" : "UNAVAILABLE");
 
         setPassword("");
         try {
           const reconciled = await session.refreshForContinuation(signal);
           if (signal.aborted) return;
-          await continueWithSession(reconciled, signal);
+          await continueWithSession(reconciled, signal, true);
         } catch (reconciliationError) {
           if (signal.aborted) return;
           const status = authContinuationStatusForCode(
             authProblemCode(reconciliationError),
           );
           if (status !== null) {
-            await navigateForAuthStatus(status, signal);
+            await navigateForAuthStatus(status, signal, true);
             return;
           }
           setPostAuthenticationFailure(true);

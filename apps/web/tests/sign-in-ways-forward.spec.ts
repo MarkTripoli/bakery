@@ -76,6 +76,42 @@ test("the server's INVALID_EMAIL shows the same field error and keeps the passwo
   await expect(page.getByTestId("sign-in-failure")).toHaveCount(0);
 });
 
+for (
+  const [name, status, body, message] of [
+    [
+      "a refused address",
+      403,
+      { code: "INVALID_ORIGIN", message: "Invalid origin" },
+      "Bakery does not accept sign-in at this address. Open Bakery at the address it was set up with, then sign in there.",
+    ],
+    [
+      "an unknown server failure",
+      502,
+      { code: "SOMETHING_UNMAPPED", message: "Bad gateway" },
+      "Bakery could not be reached. Try again.",
+    ],
+  ] as const
+) {
+  test(`${name} on sign-in keeps a plain message under the form`, async ({ page }) => {
+    await anonymous(page);
+    await page.route("**/api/auth/sign-in/email", (route) =>
+      route.fulfill({
+        status,
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify(body),
+      }));
+    await page.goto("/sign-in");
+    await page.getByLabel("Email").fill("a@b.co");
+    await page.getByLabel("Password", { exact: true }).fill(
+      "a-long-password-1",
+    );
+    await page.getByRole("button", { name: "Sign in", exact: true }).click();
+    await expect(page.getByTestId("sign-in-failure")).toHaveText(message);
+    await expect(page.getByLabel("Email")).toBeVisible();
+    await expect(page).toHaveURL(/\/sign-in$/);
+  });
+}
+
 test("a password over the limit names the limit, keeps the password and focuses it", async ({ page }) => {
   await anonymous(page);
   await page.route("**/api/auth/sign-in/email", (route) =>
