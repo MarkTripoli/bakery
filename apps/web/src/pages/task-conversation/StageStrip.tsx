@@ -90,6 +90,17 @@ export function StageStrip(
     held !== undefined && stage === current
       ? t(`tasks.conversation.stage.${HOLD_KEY[held]}`)
       : t(`tasks.conversation.stage.${WAIT_KEY[wait(stage)]}`);
+  const planningSwitch = planning && (
+    <UI.Switch
+      aria-describedby="stage-planning-only-hint"
+      checked={planning.on}
+      disabled={planning.disabled}
+      onChange={(event) => planning.onChange(event.currentTarget.checked)}
+    >
+      {t("tasks.conversation.stage.planningOnly")}
+    </UI.Switch>
+  );
+
   return (
     <UI.Stack gap="compact" data-ui-region="stage-strip">
       <UI.WorkflowStageStrip
@@ -155,27 +166,9 @@ export function StageStrip(
             current: stage === current,
           };
         })}
-        trailing={compact || !planning ? undefined : (
-          <UI.Switch
-            aria-describedby="stage-planning-only-hint"
-            checked={planning.on}
-            disabled={planning.disabled}
-            onChange={(event) => planning.onChange(event.currentTarget.checked)}
-          >
-            {t("tasks.conversation.stage.planningOnly")}
-          </UI.Switch>
-        )}
+        trailing={compact ? undefined : planningSwitch}
       />
-      {compact && planning && (
-        <UI.Switch
-          aria-describedby="stage-planning-only-hint"
-          checked={planning.on}
-          disabled={planning.disabled}
-          onChange={(event) => planning.onChange(event.currentTarget.checked)}
-        >
-          {t("tasks.conversation.stage.planningOnly")}
-        </UI.Switch>
-      )}
+      {compact && planningSwitch}
       {planning && (
         <UI.Text id="stage-planning-only-hint" variant="hint">
           {t(planningOnlyHintKey(planning.on, planning.runCurrent))}
