@@ -434,6 +434,8 @@ async function pauseResume(page, input) {
     await settle();
     paused = true;
     assert.equal((await get(`/v1/runs/${input.runId}`)).status, "paused");
+    await expect(control(page, "Resume run")).toBeVisible();
+    await captureStills(page, "paused");
     const during = await assertCapabilities();
     assert.equal(
       during.actions.find((item) => item.action === "resume")?.canRequest,
@@ -564,6 +566,37 @@ async function capture(page, input, name, { caption = true } = {}) {
     await shot.screenshot({ path, fullPage: false });
   } finally {
     await shot.close();
+  }
+}
+
+const STILL_VIEWPORTS = [
+  ["desktop", { width: 1440, height: 900 }],
+  ["phone", { width: 390, height: 844 }],
+];
+const STILL_SCHEMES = ["light", "dark"];
+
+async function captureStills(page, name) {
+  if (!RECORD_DIR) return;
+  const dir = join(RECORD_DIR, "screenshots");
+  await mkdir(dir, { recursive: true });
+  for (const [label, size] of STILL_VIEWPORTS) {
+    for (const scheme of STILL_SCHEMES) {
+      const still = await page.context().newPage();
+      try {
+        await still.setViewportSize(size);
+        await still.emulateMedia({ colorScheme: scheme });
+        await still.goto(page.url(), { waitUntil: "domcontentloaded" });
+        await expect(control(still, "Resume run")).toBeVisible();
+        await control(still, "Resume run").scrollIntoViewIfNeeded();
+        await still.waitForTimeout(1_000);
+        await still.screenshot({
+          path: join(dir, `${name}-${label}-${scheme}.png`),
+          fullPage: false,
+        });
+      } finally {
+        await still.close();
+      }
+    }
   }
 }
 
