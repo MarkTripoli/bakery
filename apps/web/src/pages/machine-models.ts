@@ -1,3 +1,7 @@
+import type {
+  IncidentReason,
+  ProviderRouteHealth,
+} from "@bakery/contracts/provider-incidents";
 import type { AgentRow } from "./machine-agents.ts";
 import type { CodingAgent } from "./machine-state.ts";
 
@@ -11,7 +15,6 @@ import type { CodingAgent } from "./machine-state.ts";
 export type RouteHarness = "pi" | "claude_code" | "codex" | "mastra";
 export type RouteBilling = "subscription" | "api_metered" | "local";
 export type RouteStatus = "active" | "disabled" | "revoked";
-export type RouteHealth = "healthy" | "degraded" | "open" | "unverified";
 
 /** What the page needs of one served model. */
 export type RouteFacts = Readonly<{
@@ -21,7 +24,7 @@ export type RouteFacts = Readonly<{
   harness: RouteHarness;
   billingRoute: RouteBilling;
   status: RouteStatus;
-  health: RouteHealth;
+  health: ProviderRouteHealth;
   workerBindingId: string | null;
   inferenceVerifiedAt: string | null;
   version: number;
@@ -129,7 +132,7 @@ export type ReasonCode =
   | "redirected"
   | "unknown";
 
-const REASONS: Readonly<Record<string, ReasonCode>> = {
+const REASONS: Readonly<Record<IncidentReason | "redirected", ReasonCode>> = {
   rate_limited: "rateLimited",
   credential_invalid: "credentialInvalid",
   quota_exhausted: "quotaExhausted",
@@ -143,7 +146,7 @@ const REASONS: Readonly<Record<string, ReasonCode>> = {
 export function reasonCode(reason: string | null | undefined): ReasonCode {
   return reason !== null && reason !== undefined &&
       Object.hasOwn(REASONS, reason)
-    ? REASONS[reason]
+    ? REASONS[reason as keyof typeof REASONS]
     : "unknown";
 }
 

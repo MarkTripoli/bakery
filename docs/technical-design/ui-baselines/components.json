@@ -1,5 +1,5 @@
 {
-  "revision": "b9f529149b1e4ff3a6e573b47a3d7c5e679d5e92857c6019f002bdd20cbd0c74",
+  "revision": "b7653adf934680613a07593d59ce944a932b1034daef70188d500512784ca76d",
   "schemaVersion": 1,
   "owner": "Mark Tripoli",
   "rules": [
@@ -7767,122 +7767,6 @@
       "paperAbsentReason": "Designed in the #70 UX design revision 2 (comment 7087868212); no Paper frame names it."
     },
     {
-      "id": "ui.splitPane",
-      "name": "SplitPane",
-      "description": "Lays a list and a viewer side by side when the centre is wide enough, with a handle between them that the person drags to change the split; on a narrower centre it shows the list alone.",
-      "level": "organism",
-      "owner": "Mark Tripoli",
-      "storyTitle": "Bakery/Organisms/SplitPane",
-      "usage": {
-        "whenToUse": "Show a list and the item opened from it at once on a wide centre, for example the files list beside the open file.",
-        "whenNotToUse": "Do not use it for a side panel of tools or details, which belongs to the app shell, or where the open item should replace the list.",
-        "ruleIds": [
-          "ui.semantic-import",
-          "ui.layout-containment",
-          "ui.accessible-control",
-          "ui.translated-copy"
-        ],
-        "alternatives": [],
-        "replacesElements": [],
-        "allowedLevels": [
-          "organism",
-          "template",
-          "page",
-          "app"
-        ]
-      },
-      "paper": [],
-      "a11y": {
-        "role": "separator",
-        "accessibleName": "aria-label",
-        "keyboard": [
-          "Arrow keys resize the viewer by a step",
-          "Home and End jump to the minimum and maximum"
-        ]
-      },
-      "tokens": [
-        "--border-default",
-        "--border-hairline",
-        "--space-0",
-        "--space-4"
-      ],
-      "variants": [
-        "default"
-      ],
-      "states": [
-        "single",
-        "split"
-      ],
-      "themes": [
-        "light",
-        "dark"
-      ],
-      "layoutProfiles": [
-        "sheet",
-        "pane",
-        "rail"
-      ],
-      "pointerProfiles": [
-        "coarse",
-        "fine"
-      ],
-      "requirementIds": [
-        "theme.paired",
-        "layout.reflow",
-        "pointer.independent",
-        "a11y.semantic-focus",
-        "i18n.translated-logical"
-      ],
-      "requiredCases": [
-        {
-          "id": "contract",
-          "description": "Exercises the documented SplitPane states across required contexts.",
-          "variants": [
-            "default"
-          ],
-          "states": [
-            "single",
-            "split"
-          ],
-          "baselineIds": []
-        }
-      ],
-      "evidenceRefs": [
-        "design.components"
-      ],
-      "status": "implemented",
-      "coverage": {
-        "automated": {
-          "theme:light": [
-            "runtime:ui.splitPane.contract.desktop-light-fine"
-          ],
-          "theme:dark": [
-            "suite:storybook.canonical-dark-axe"
-          ],
-          "layout:sheet": [
-            "suite:storybook.canonical-reflow"
-          ],
-          "layout:pane": [
-            "suite:storybook.canonical-reflow"
-          ],
-          "layout:rail": [
-            "runtime:ui.splitPane.contract.desktop-light-fine"
-          ],
-          "pointer:fine": [
-            "runtime:ui.splitPane.contract.desktop-light-fine"
-          ],
-          "pointer:coarse": [
-            "suite:storybook.coarse-targets"
-          ]
-        },
-        "notApplicable": {},
-        "visualContexts": [
-          "desktop-light-fine"
-        ]
-      },
-      "paperAbsentReason": "Designed in the 2026-12-09 owner critiques design, section Files: where a file opens; no Paper frame names it."
-    },
-    {
       "id": "ui.emptyState",
       "name": "EmptyState",
       "description": "Names why a bounded collection is empty and offers an appropriate next action.",
@@ -10859,143 +10743,6 @@
       }
     },
     {
-      "id": "ui.modelResolution",
-      "name": "ModelResolution",
-      "description": "Explains configured defaults, eligible overrides, resolved provider and model, harness, and cost route.",
-      "level": "organism",
-      "owner": "Mark Tripoli",
-      "storyTitle": "Bakery/Organisms/ModelResolution",
-      "usage": {
-        "whenToUse": "Show how a permitted model choice resolved for a task.",
-        "whenNotToUse": "Do not let provider branding become product identity or authorization.",
-        "ruleIds": [
-          "ui.semantic-import",
-          "ui.layout-containment",
-          "ui.accessible-control",
-          "ui.translated-copy"
-        ],
-        "alternatives": [],
-        "replacesElements": [],
-        "allowedLevels": [
-          "organism",
-          "template",
-          "page",
-          "app"
-        ]
-      },
-      "paper": [
-        {
-          "fileId": "01M1X504XVC45FC0VDK857A37D",
-          "pageId": "16-0",
-          "frameId": "272R-0",
-          "name": "ui.modelResolution · rail fine · 1440×960",
-          "variant": "rail fine"
-        }
-      ],
-      "a11y": {
-        "role": "region",
-        "accessibleName": "none",
-        "keyboard": [],
-        "notes": "Renders section with definition list (dl/dt/dd) structure. Shows resolved model choice with optional provider and reason. Uses heading to identify section; title prop defaults to \"Model resolution\"."
-      },
-      "tokens": [
-        "--border-default",
-        "--color-border",
-        "--color-destructive",
-        "--color-fg",
-        "--color-fg-muted",
-        "--color-selection",
-        "--radius-surface",
-        "--space-0",
-        "--space-1",
-        "--space-2",
-        "--space-3",
-        "--space-4",
-        "--type-body",
-        "--type-heading-subsection",
-        "--type-meta"
-      ],
-      "variants": [
-        "summary",
-        "detailed"
-      ],
-      "states": [
-        "resolved",
-        "overridden",
-        "unsupported",
-        "unavailable"
-      ],
-      "themes": [
-        "light",
-        "dark"
-      ],
-      "layoutProfiles": [
-        "sheet",
-        "pane",
-        "rail"
-      ],
-      "pointerProfiles": [
-        "coarse",
-        "fine"
-      ],
-      "requirementIds": [
-        "theme.paired",
-        "layout.reflow",
-        "pointer.independent",
-        "a11y.semantic-focus",
-        "i18n.translated-logical"
-      ],
-      "requiredCases": [
-        {
-          "id": "contract",
-          "description": "Exercises the documented ModelResolution variants and observable states across required contexts.",
-          "variants": [
-            "summary",
-            "detailed"
-          ],
-          "states": [
-            "resolved",
-            "overridden",
-            "unsupported",
-            "unavailable"
-          ],
-          "baselineIds": []
-        }
-      ],
-      "evidenceRefs": [
-        "design.components"
-      ],
-      "status": "implemented",
-      "coverage": {
-        "automated": {
-          "theme:light": [
-            "runtime:ui.modelResolution.contract.desktop-light-fine"
-          ],
-          "theme:dark": [
-            "suite:storybook.canonical-dark-axe"
-          ],
-          "layout:sheet": [
-            "suite:storybook.canonical-reflow"
-          ],
-          "layout:pane": [
-            "suite:storybook.canonical-reflow"
-          ],
-          "layout:rail": [
-            "runtime:ui.modelResolution.contract.desktop-light-fine"
-          ],
-          "pointer:fine": [
-            "runtime:ui.modelResolution.contract.desktop-light-fine"
-          ]
-        },
-        "notApplicable": {
-          "pointer:coarse": "ModelResolution renders no interactive target, so coarse-pointer hit-area behavior does not apply."
-        },
-        "visualContexts": [
-          "desktop-light-fine"
-        ]
-      }
-    },
-    {
       "id": "ui.textInput",
       "name": "TextInput",
       "description": "Collects a short line of text, an email address, or a bounded number with native semantics.",
@@ -11458,133 +11205,6 @@
           "desktop-light-fine"
         ]
       }
-    },
-    {
-      "id": "ui.recoveryCodes",
-      "name": "RecoveryCodes",
-      "description": "Displays generated backup recovery codes with copy, download, and explicit acknowledgement.",
-      "level": "molecule",
-      "owner": "Mark Tripoli",
-      "storyTitle": "Bakery/Molecules/RecoveryCodes",
-      "usage": {
-        "whenToUse": "Present a freshly generated set of backup codes during enrollment or regeneration.",
-        "whenNotToUse": "Do not render previously saved plaintext codes; show only a remaining count.",
-        "ruleIds": [
-          "ui.semantic-import",
-          "ui.layout-containment",
-          "ui.accessible-control",
-          "ui.translated-copy",
-          "ui.intentional-overflow"
-        ],
-        "alternatives": [],
-        "replacesElements": [],
-        "allowedLevels": [
-          "molecule",
-          "organism",
-          "template",
-          "page",
-          "app"
-        ]
-      },
-      "paper": [],
-      "a11y": {
-        "accessibleName": "none",
-        "keyboard": [
-          "Space/Enter copies codes (button)",
-          "Space/Enter downloads codes (button)",
-          "Space/Enter toggles acknowledge (checkbox)"
-        ],
-        "notes": "Root is a plain container with no role; the copy/download confirmation is a child live region (aria-live=polite, role=status)."
-      },
-      "tokens": [
-        "--color-fg-muted",
-        "--space-0",
-        "--space-2",
-        "--space-3",
-        "--space-4",
-        "--space-6",
-        "--type-hint"
-      ],
-      "variants": [
-        "default"
-      ],
-      "states": [
-        "default",
-        "copied",
-        "acknowledged",
-        "long-copy"
-      ],
-      "themes": [
-        "light",
-        "dark"
-      ],
-      "layoutProfiles": [
-        "sheet",
-        "pane",
-        "rail"
-      ],
-      "pointerProfiles": [
-        "coarse",
-        "fine"
-      ],
-      "requirementIds": [
-        "theme.paired",
-        "layout.reflow",
-        "pointer.independent",
-        "a11y.semantic-focus",
-        "i18n.translated-logical"
-      ],
-      "requiredCases": [
-        {
-          "id": "contract",
-          "description": "Exercises the documented RecoveryCodes variants and observable states across required contexts.",
-          "variants": [
-            "default"
-          ],
-          "states": [
-            "default",
-            "copied",
-            "acknowledged",
-            "long-copy"
-          ],
-          "baselineIds": []
-        }
-      ],
-      "evidenceRefs": [
-        "design.auth"
-      ],
-      "status": "implemented",
-      "coverage": {
-        "automated": {
-          "theme:light": [
-            "runtime:ui.recoveryCodes.contract.desktop-light-fine",
-            "runtime:ui.recoveryCodes.contract.pseudo-locale"
-          ],
-          "theme:dark": [
-            "suite:storybook.canonical-dark-axe"
-          ],
-          "layout:sheet": [
-            "suite:storybook.canonical-reflow"
-          ],
-          "layout:pane": [
-            "suite:storybook.canonical-reflow"
-          ],
-          "layout:rail": [
-            "runtime:ui.recoveryCodes.contract.desktop-light-fine"
-          ],
-          "pointer:fine": [
-            "runtime:ui.recoveryCodes.contract.desktop-light-fine"
-          ],
-          "pointer:coarse": [
-            "suite:storybook.coarse-targets"
-          ]
-        },
-        "notApplicable": {},
-        "visualContexts": [
-          "desktop-light-fine"
-        ]
-      },
-      "paperAbsentReason": "Recovery-code panel is not a separate frame; the backup code screens render BackupCodeList instead."
     },
     {
       "id": "ui.authHeading",
@@ -12367,7 +11987,7 @@
       "storyTitle": "Bakery/Molecules/BackupCodeList",
       "usage": {
         "whenToUse": "Show the recovery codes an account was issued (Paper auth.css:23 .backup-code-list).",
-        "whenNotToUse": "Use RecoveryCodes when the copy, download, and acknowledge affordances belong with the codes.",
+        "whenNotToUse": "Do not use it for any other list of secrets or one-time values.",
         "ruleIds": [
           "ui.semantic-import",
           "ui.layout-containment",
@@ -12375,12 +11995,7 @@
           "ui.translated-copy",
           "ui.intentional-overflow"
         ],
-        "alternatives": [
-          {
-            "when": "Copy, download and acknowledge affordances belong with the codes",
-            "use": "ui.recoveryCodes"
-          }
-        ],
+        "alternatives": [],
         "replacesElements": [],
         "allowedLevels": [
           "molecule",
@@ -12748,133 +12363,6 @@
         ]
       },
       "paperAbsentReason": "Single sign-on frames are production route goldens in the entitlements manifest; this layout is verified within that route."
-    },
-    {
-      "id": "template.accessSettings",
-      "name": "AccessSettings",
-      "description": "Organization settings layout: a heading with its description and one page action, a page notice, then the page's own content.",
-      "level": "template",
-      "owner": "Mark Tripoli",
-      "storyTitle": "Bakery/Templates/AccessSettings",
-      "usage": {
-        "whenToUse": "Frame an organization or installation log page: one heading, one action, a notice and the page content inside the settings column.",
-        "whenNotToUse": "Do not use for authentication or caller authorization; the page and the server own those decisions, and do not use it for list pages that need tabs or panels.",
-        "ruleIds": [
-          "ui.semantic-import",
-          "ui.layout-containment",
-          "ui.accessible-control",
-          "ui.translated-copy"
-        ],
-        "alternatives": [],
-        "replacesElements": [],
-        "allowedLevels": [
-          "template",
-          "page",
-          "app"
-        ]
-      },
-      "paper": [],
-      "a11y": {
-        "accessibleName": "content",
-        "keyboard": [
-          "Tab",
-          "Shift+Tab",
-          "Arrow keys",
-          "Space",
-          "Enter"
-        ],
-        "targetSize": "min 44px (coarse pointer)",
-        "notes": "The page title is the level one heading, and the page action is a named native button that fills the line on a phone."
-      },
-      "tokens": [
-        "--color-border",
-        "--color-destructive",
-        "--color-fg-muted",
-        "--color-selection",
-        "--space-1",
-        "--space-2",
-        "--space-3",
-        "--space-4",
-        "--space-5",
-        "--space-6",
-        "--target-coarse",
-        "--target-fine",
-        "--type-auth-hint",
-        "--type-auth-label"
-      ],
-      "variants": [
-        "default"
-      ],
-      "states": [
-        "default"
-      ],
-      "themes": [
-        "light",
-        "dark"
-      ],
-      "layoutProfiles": [
-        "sheet",
-        "pane",
-        "rail"
-      ],
-      "pointerProfiles": [
-        "coarse",
-        "fine"
-      ],
-      "requirementIds": [
-        "theme.paired",
-        "layout.reflow",
-        "pointer.independent",
-        "a11y.semantic-focus",
-        "i18n.translated-logical"
-      ],
-      "requiredCases": [
-        {
-          "id": "contract",
-          "description": "Exercises the heading, description, page action, notice and content.",
-          "variants": [
-            "default"
-          ],
-          "states": [
-            "default"
-          ],
-          "baselineIds": []
-        }
-      ],
-      "evidenceRefs": [
-        "design.entitlements"
-      ],
-      "status": "implemented",
-      "coverage": {
-        "automated": {
-          "theme:light": [
-            "runtime:template.accessSettings.contract.desktop-light-fine"
-          ],
-          "theme:dark": [
-            "suite:storybook.canonical-dark-axe"
-          ],
-          "layout:sheet": [
-            "suite:storybook.canonical-reflow"
-          ],
-          "layout:pane": [
-            "suite:storybook.canonical-reflow"
-          ],
-          "layout:rail": [
-            "runtime:template.accessSettings.contract.desktop-light-fine"
-          ],
-          "pointer:fine": [
-            "runtime:template.accessSettings.contract.desktop-light-fine"
-          ],
-          "pointer:coarse": [
-            "suite:storybook.coarse-targets"
-          ]
-        },
-        "notApplicable": {},
-        "visualContexts": [
-          "desktop-light-fine"
-        ]
-      },
-      "paperAbsentReason": "Access frames are production route goldens in the entitlements manifest; this layout is verified within that route."
     },
     {
       "id": "template.appShell",
@@ -13583,118 +13071,6 @@
       "paperAbsentReason": "Settings frames on page O-0 are route goldens, not template specimens."
     },
     {
-      "id": "template.formContent",
-      "name": "FormContent",
-      "description": "Constrains a settings page's form to Paper's narrower measure inside the page column.",
-      "level": "template",
-      "owner": "Mark Tripoli",
-      "storyTitle": "Bakery/Templates/FormContent",
-      "usage": {
-        "whenToUse": "Hold a confirm-style settings form (Paper auth.css:10 .settings-content>.form-content).",
-        "whenNotToUse": "Do not wrap full-width section rows in it; nest it inside a SettingsContent column.",
-        "ruleIds": [
-          "ui.semantic-import",
-          "ui.layout-containment",
-          "ui.accessible-control",
-          "ui.translated-copy"
-        ],
-        "alternatives": [
-          {
-            "when": "The content is a full-width settings section",
-            "use": "template.settingsSection"
-          }
-        ],
-        "replacesElements": [],
-        "allowedLevels": [
-          "template",
-          "page",
-          "app"
-        ]
-      },
-      "paper": [],
-      "a11y": {
-        "accessibleName": "none",
-        "keyboard": [],
-        "notes": "Narrower column (520px measure) nested inside SettingsContent for confirm-style forms; maintains 28px/24px gaps"
-      },
-      "tokens": [
-        "--space-6"
-      ],
-      "variants": [
-        "default"
-      ],
-      "states": [
-        "default"
-      ],
-      "themes": [
-        "light",
-        "dark"
-      ],
-      "layoutProfiles": [
-        "sheet",
-        "pane",
-        "rail"
-      ],
-      "pointerProfiles": [
-        "coarse",
-        "fine"
-      ],
-      "requirementIds": [
-        "theme.paired",
-        "layout.reflow",
-        "pointer.independent",
-        "a11y.semantic-focus",
-        "i18n.translated-logical"
-      ],
-      "requiredCases": [
-        {
-          "id": "contract",
-          "description": "Exercises the documented FormContent variants and observable states across required contexts.",
-          "variants": [
-            "default"
-          ],
-          "states": [
-            "default"
-          ],
-          "baselineIds": []
-        }
-      ],
-      "evidenceRefs": [
-        "design.auth"
-      ],
-      "status": "implemented",
-      "coverage": {
-        "automated": {
-          "theme:light": [
-            "runtime:template.formContent.contract.desktop-light-fine"
-          ],
-          "theme:dark": [
-            "suite:storybook.canonical-dark-axe"
-          ],
-          "layout:sheet": [
-            "suite:storybook.canonical-reflow"
-          ],
-          "layout:pane": [
-            "suite:storybook.canonical-reflow"
-          ],
-          "layout:rail": [
-            "runtime:template.formContent.contract.desktop-light-fine"
-          ],
-          "pointer:fine": [
-            "runtime:template.formContent.contract.desktop-light-fine"
-          ],
-          "pointer:coarse": [
-            "suite:storybook.coarse-targets"
-          ]
-        },
-        "notApplicable": {},
-        "visualContexts": [
-          "desktop-light-fine"
-        ]
-      },
-      "paperAbsentReason": "Confirmation flows on page O-0 (12, 13) are route goldens, not template specimens."
-    },
-    {
       "id": "template.formWithSummary",
       "name": "FormWithSummary",
       "description": "Places a form beside a plain summary of what it will do, with optional buttons under the form, and stacks them on a narrow screen.",
@@ -13703,7 +13079,7 @@
       "storyTitle": "Bakery/Templates/FormWithSummary",
       "usage": {
         "whenToUse": "Lay out a form page that has a summary or notes to read beside it, such as starting a batch of issues.",
-        "whenNotToUse": "Do not use it for a settings form inside SettingsContent (use FormContent), or when there is nothing to put beside the form.",
+        "whenNotToUse": "Do not use it for a settings form inside SettingsContent, or when there is nothing to put beside the form.",
         "ruleIds": [
           "ui.semantic-import",
           "ui.layout-containment",
@@ -17333,164 +16709,6 @@
       }
     },
     {
-      "id": "template.taskInbox",
-      "name": "TaskInbox",
-      "description": "Presents bounded task queue results and caller-owned filters without owning data operations.",
-      "level": "template",
-      "owner": "Mark Tripoli",
-      "storyTitle": "Bakery/Templates/TaskInbox",
-      "usage": {
-        "whenToUse": "Structure task detail content after the route supplies projections and callbacks.",
-        "whenNotToUse": "Do not own the task route, query, mutation, or authorization decision.",
-        "ruleIds": [
-          "ui.semantic-import",
-          "ui.layout-containment",
-          "ui.accessible-control",
-          "ui.translated-copy"
-        ],
-        "alternatives": [],
-        "replacesElements": [],
-        "allowedLevels": [
-          "template",
-          "page",
-          "app"
-        ]
-      },
-      "variants": [
-        "queue"
-      ],
-      "states": [
-        "loading",
-        "empty",
-        "ready",
-        "error",
-        "forbidden",
-        "offline",
-        "reconnecting"
-      ],
-      "themes": [
-        "light",
-        "dark"
-      ],
-      "layoutProfiles": [
-        "sheet",
-        "pane",
-        "rail"
-      ],
-      "pointerProfiles": [
-        "coarse",
-        "fine"
-      ],
-      "requirementIds": [
-        "theme.paired",
-        "layout.reflow",
-        "pointer.independent",
-        "a11y.semantic-focus",
-        "i18n.translated-logical"
-      ],
-      "requiredCases": [
-        {
-          "id": "contract",
-          "description": "Exercises the documented TaskInbox variants and observable states in a labeled fixture.",
-          "variants": [
-            "queue"
-          ],
-          "states": [
-            "loading",
-            "empty",
-            "ready",
-            "error",
-            "forbidden",
-            "offline",
-            "reconnecting"
-          ],
-          "baselineIds": []
-        }
-      ],
-      "evidenceRefs": [
-        "design.frontend"
-      ],
-      "status": "implemented",
-      "coverage": {
-        "automated": {
-          "theme:light": [
-            "runtime:template.taskInbox.contract.desktop-light-fine"
-          ],
-          "pointer:fine": [
-            "runtime:template.taskInbox.contract.desktop-light-fine"
-          ],
-          "layout:rail": [
-            "runtime:template.taskInbox.contract.desktop-light-fine"
-          ],
-          "theme:dark": [
-            "suite:storybook.canonical-dark-axe"
-          ],
-          "pointer:coarse": [
-            "suite:storybook.coarse-targets"
-          ],
-          "layout:sheet": [
-            "suite:storybook.canonical-reflow"
-          ],
-          "layout:pane": [
-            "suite:storybook.canonical-reflow"
-          ]
-        },
-        "notApplicable": {},
-        "visualContexts": [
-          "desktop-light-fine"
-        ]
-      },
-      "paper": [
-        {
-          "fileId": "01M1X504XVC45FC0VDK857A37D",
-          "pageId": "E-0",
-          "frameId": "5J-0",
-          "name": "Work queue desktop · 1440×900",
-          "variant": "rail"
-        },
-        {
-          "fileId": "01M1X504XVC45FC0VDK857A37D",
-          "pageId": "E-0",
-          "frameId": "E8-0",
-          "name": "Work queue phone · 390×844",
-          "variant": "sheet"
-        }
-      ],
-      "a11y": {
-        "role": "region",
-        "accessibleName": "aria-labelledby",
-        "keyboard": [
-          "Arrow keys move between view tabs"
-        ],
-        "targetSize": "min-block-size var(--target-min)",
-        "notes": "Error, forbidden and offline states announce through aria-live; view tabs follow the tablist pattern."
-      },
-      "tokens": [
-        "--border-default",
-        "--border-none",
-        "--color-border",
-        "--color-fg",
-        "--color-fg-muted",
-        "--color-selection",
-        "--color-surface",
-        "--layout-inspector",
-        "--size-control",
-        "--space-0",
-        "--space-2-5",
-        "--space-3",
-        "--space-3-5",
-        "--space-4",
-        "--space-5",
-        "--space-6",
-        "--target-coarse",
-        "--type-body",
-        "--type-heading-page",
-        "--type-heading-subsection",
-        "--type-hint",
-        "--weight-medium"
-      ]
-    },
-    {
       "id": "ui.artifactDescriptor",
       "name": "ArtifactDescriptor",
       "description": "Presents immutable artifact metadata and a consumer-supplied safe link without fetching bytes.",
@@ -18076,308 +17294,6 @@
       ]
     },
     {
-      "id": "ui.taskQueue",
-      "name": "TaskQueue",
-      "description": "Presents grouped task triage rows as a labelled table or stacked phone rows.",
-      "level": "organism",
-      "owner": "Mark Tripoli",
-      "storyTitle": "Bakery/Organisms/TaskQueue",
-      "usage": {
-        "whenToUse": "Render a grouped, selectable task queue after the route supplies rows and navigation.",
-        "whenNotToUse": "Do not own task queries, filters, cursors or authorization.",
-        "ruleIds": [
-          "ui.semantic-import",
-          "ui.layout-containment",
-          "ui.accessible-control",
-          "ui.translated-copy"
-        ],
-        "alternatives": [
-          {
-            "when": "Generic sortable records that are not tasks",
-            "use": "ui.dataTable"
-          }
-        ],
-        "replacesElements": [],
-        "allowedLevels": [
-          "organism",
-          "template",
-          "page",
-          "app"
-        ]
-      },
-      "variants": [
-        "table",
-        "list"
-      ],
-      "states": [
-        "default",
-        "selected"
-      ],
-      "themes": [
-        "light",
-        "dark"
-      ],
-      "layoutProfiles": [
-        "sheet",
-        "pane",
-        "rail"
-      ],
-      "pointerProfiles": [
-        "coarse",
-        "fine"
-      ],
-      "requirementIds": [
-        "theme.paired",
-        "layout.reflow",
-        "pointer.independent",
-        "a11y.semantic-focus",
-        "i18n.translated-logical"
-      ],
-      "requiredCases": [
-        {
-          "id": "contract",
-          "description": "Exercises the documented TaskQueue variants and observable states across required contexts.",
-          "variants": [
-            "table",
-            "list"
-          ],
-          "states": [
-            "default",
-            "selected"
-          ],
-          "baselineIds": []
-        }
-      ],
-      "evidenceRefs": [
-        "design.enterprise"
-      ],
-      "status": "implemented",
-      "coverage": {
-        "automated": {
-          "theme:light": [
-            "runtime:ui.taskQueue.contract.desktop-light-fine"
-          ],
-          "theme:dark": [
-            "suite:storybook.canonical-dark-axe"
-          ],
-          "layout:sheet": [
-            "suite:storybook.canonical-reflow"
-          ],
-          "layout:pane": [
-            "suite:storybook.canonical-reflow"
-          ],
-          "layout:rail": [
-            "runtime:ui.taskQueue.contract.desktop-light-fine"
-          ],
-          "pointer:fine": [
-            "runtime:ui.taskQueue.contract.desktop-light-fine"
-          ],
-          "pointer:coarse": [
-            "suite:storybook.coarse-targets"
-          ]
-        },
-        "notApplicable": {},
-        "visualContexts": [
-          "desktop-light-fine"
-        ]
-      },
-      "paper": [
-        {
-          "fileId": "01M1X504XVC45FC0VDK857A37D",
-          "pageId": "E-0",
-          "frameId": "5J-0",
-          "name": "Work queue desktop · 1440×900",
-          "variant": "rail"
-        },
-        {
-          "fileId": "01M1X504XVC45FC0VDK857A37D",
-          "pageId": "E-0",
-          "frameId": "E8-0",
-          "name": "Work queue phone · 390×844",
-          "variant": "sheet"
-        }
-      ],
-      "a11y": {
-        "role": "table",
-        "accessibleName": "caption",
-        "keyboard": [
-          "Tab moves between task links",
-          "Enter or Space toggles a folded group on phones"
-        ],
-        "targetSize": "min-block-size var(--target-min)",
-        "notes": "Desktop is a captioned table with column headers; phones use labelled lists of row links."
-      },
-      "tokens": [
-        "--border-default",
-        "--border-emphasis",
-        "--border-none",
-        "--color-border",
-        "--color-fg",
-        "--color-fg-muted",
-        "--color-focus",
-        "--color-selection",
-        "--color-selection-surface",
-        "--focus-offset",
-        "--focus-width",
-        "--size-control",
-        "--size-queue-row",
-        "--space-0",
-        "--space-0-5",
-        "--space-1-5",
-        "--space-2",
-        "--space-3",
-        "--space-4",
-        "--space-5",
-        "--target-coarse",
-        "--target-min",
-        "--type-control",
-        "--type-hint",
-        "--type-label",
-        "--type-meta",
-        "--type-reference",
-        "--type-reference-loose",
-        "--type-row-title",
-        "--underline-offset"
-      ]
-    },
-    {
-      "id": "ui.taskInspector",
-      "name": "TaskInspector",
-      "description": "Summarizes the selected task with identity, participants, body, activity and actions.",
-      "level": "organism",
-      "owner": "Mark Tripoli",
-      "storyTitle": "Bakery/Organisms/TaskInspector",
-      "usage": {
-        "whenToUse": "Fill the Work inspector region for the selected queue row.",
-        "whenNotToUse": "Do not perform task mutations or invent fields without an authoritative source.",
-        "ruleIds": [
-          "ui.semantic-import",
-          "ui.layout-containment",
-          "ui.accessible-control",
-          "ui.translated-copy"
-        ],
-        "alternatives": [],
-        "replacesElements": [],
-        "allowedLevels": [
-          "organism",
-          "template",
-          "page",
-          "app"
-        ]
-      },
-      "variants": [
-        "pane"
-      ],
-      "states": [
-        "default",
-        "loading",
-        "empty"
-      ],
-      "themes": [
-        "light",
-        "dark"
-      ],
-      "layoutProfiles": [
-        "sheet",
-        "pane",
-        "rail"
-      ],
-      "pointerProfiles": [
-        "coarse",
-        "fine"
-      ],
-      "requirementIds": [
-        "theme.paired",
-        "layout.reflow",
-        "pointer.independent",
-        "a11y.semantic-focus",
-        "i18n.translated-logical"
-      ],
-      "requiredCases": [
-        {
-          "id": "contract",
-          "description": "Exercises the documented TaskInspector variants and observable states across required contexts.",
-          "variants": [
-            "pane"
-          ],
-          "states": [
-            "default",
-            "loading",
-            "empty"
-          ],
-          "baselineIds": []
-        }
-      ],
-      "evidenceRefs": [
-        "design.enterprise"
-      ],
-      "status": "implemented",
-      "coverage": {
-        "automated": {
-          "theme:light": [
-            "runtime:ui.taskInspector.contract.desktop-light-fine"
-          ],
-          "theme:dark": [
-            "suite:storybook.canonical-dark-axe"
-          ],
-          "layout:sheet": [
-            "suite:storybook.canonical-reflow"
-          ],
-          "layout:pane": [
-            "suite:storybook.canonical-reflow"
-          ],
-          "layout:rail": [
-            "runtime:ui.taskInspector.contract.desktop-light-fine"
-          ],
-          "pointer:fine": [
-            "runtime:ui.taskInspector.contract.desktop-light-fine"
-          ],
-          "pointer:coarse": [
-            "suite:storybook.coarse-targets"
-          ]
-        },
-        "notApplicable": {},
-        "visualContexts": [
-          "desktop-light-fine"
-        ]
-      },
-      "paper": [
-        {
-          "fileId": "01M1X504XVC45FC0VDK857A37D",
-          "pageId": "E-0",
-          "frameId": "5J-0",
-          "name": "Work queue desktop · 1440×900",
-          "variant": "rail"
-        }
-      ],
-      "a11y": {
-        "role": "region",
-        "accessibleName": "aria-labelledby",
-        "keyboard": [],
-        "notes": "Labelled by its h2 task title; children supply interactive content."
-      },
-      "tokens": [
-        "--border-default",
-        "--border-none",
-        "--color-border",
-        "--color-canvas",
-        "--color-fg",
-        "--color-fg-muted",
-        "--color-selection",
-        "--space-0",
-        "--space-3",
-        "--space-4",
-        "--space-5",
-        "--space-6",
-        "--type-body",
-        "--type-data",
-        "--type-heading-section",
-        "--type-hint",
-        "--type-meta",
-        "--weight-medium"
-      ]
-    },
-    {
       "id": "ui.sessionPane",
       "name": "SessionPane",
       "description": "Presents a task session side pane with a ruled title row, summary, sections and pinned actions.",
@@ -18386,19 +17302,14 @@
       "storyTitle": "Bakery/Organisms/SessionPane",
       "usage": {
         "whenToUse": "Show run state and run controls beside a task transcript or as its phone tab.",
-        "whenNotToUse": "Do not use for the Work queue selection summary; use TaskInspector.",
+        "whenNotToUse": "Do not use for a selection summary in a task list.",
         "ruleIds": [
           "ui.semantic-import",
           "ui.layout-containment",
           "ui.accessible-control",
           "ui.translated-copy"
         ],
-        "alternatives": [
-          {
-            "when": "Selected-task summary beside the Work queue",
-            "use": "ui.taskInspector"
-          }
-        ],
+        "alternatives": [],
         "replacesElements": [],
         "allowedLevels": [
           "organism",
@@ -18716,12 +17627,7 @@
           "ui.accessible-control",
           "ui.translated-copy"
         ],
-        "alternatives": [
-          {
-            "when": "Real task content",
-            "use": "template.taskInbox"
-          }
-        ],
+        "alternatives": [],
         "replacesElements": [],
         "allowedLevels": [
           "molecule",
@@ -24771,137 +23677,6 @@
     },
     {
       "a11y": {
-        "accessibleName": "aria-label",
-        "keyboard": [
-          "Enter or Space opens the step picker"
-        ],
-        "notes": "The drawn circle and the hit area are separate declarations, so the target is comfortable without the line looking heavy. The line and the glyph are aria-hidden; the label says what pressing it does.",
-        "role": "button",
-        "targetSize": "min 44px (coarse pointer); the drawn circle is 22px"
-      },
-      "coverage": {
-        "automated": {
-          "layout:pane": [
-            "suite:storybook.canonical-reflow"
-          ],
-          "layout:rail": [
-            "runtime:ui.stepConnector.contract.desktop-light-fine"
-          ],
-          "layout:sheet": [
-            "suite:storybook.canonical-reflow"
-          ],
-          "pointer:coarse": [
-            "suite:storybook.coarse-targets"
-          ],
-          "pointer:fine": [
-            "runtime:ui.stepConnector.contract.desktop-light-fine"
-          ],
-          "theme:dark": [
-            "suite:storybook.canonical-dark-axe"
-          ],
-          "theme:light": [
-            "runtime:ui.stepConnector.contract.desktop-light-fine"
-          ]
-        },
-        "notApplicable": {},
-        "visualContexts": [
-          "desktop-light-fine"
-        ]
-      },
-      "description": "The link between two step cards in the workflow diagram: one pixel of line with a small round + on it, 22px drawn and 44px to hit, which opens the step picker.",
-      "evidenceRefs": [
-        "design.components"
-      ],
-      "id": "ui.stepConnector",
-      "layoutProfiles": [
-        "sheet",
-        "pane",
-        "rail"
-      ],
-      "level": "molecule",
-      "name": "StepConnector",
-      "owner": "Mark Tripoli",
-      "paper": [],
-      "paperAbsentReason": "Designed in the #67 owner editor spec and design-ux's rulings (2026-11-16); no Paper frame names it.",
-      "pointerProfiles": [
-        "coarse",
-        "fine"
-      ],
-      "requiredCases": [
-        {
-          "baselineIds": [],
-          "description": "The connector drawn between two cards, with the round + on the line and its 44px hit area.",
-          "id": "contract",
-          "states": [
-            "default"
-          ],
-          "variants": [
-            "default"
-          ]
-        }
-      ],
-      "requirementIds": [
-        "theme.paired",
-        "layout.reflow",
-        "pointer.independent",
-        "a11y.semantic-focus",
-        "i18n.translated-logical"
-      ],
-      "states": [
-        "default"
-      ],
-      "status": "implemented",
-      "storyTitle": "Bakery/Molecules/StepConnector",
-      "themes": [
-        "light",
-        "dark"
-      ],
-      "tokens": [
-        "--border-default",
-        "--border-emphasis",
-        "--border-none",
-        "--color-border",
-        "--color-border-strong",
-        "--color-fg",
-        "--color-selection",
-        "--color-surface",
-        "--layout-item-action",
-        "--radius-circle",
-        "--size-step-connector",
-        "--space-1",
-        "--space-3",
-        "--target-coarse"
-      ],
-      "usage": {
-        "allowedLevels": [
-          "molecule",
-          "organism",
-          "template",
-          "page",
-          "app"
-        ],
-        "alternatives": [
-          {
-            "use": "ui.divider",
-            "when": "A plain separator between unrelated blocks"
-          }
-        ],
-        "replacesElements": [],
-        "ruleIds": [
-          "ui.semantic-import",
-          "ui.layout-containment",
-          "ui.accessible-control",
-          "ui.translated-copy"
-        ],
-        "whenNotToUse": "Not as a general divider (use ui.divider), and not where there is no card on either side.",
-        "whenToUse": "Between two cards of a workflow diagram, where another step can be added."
-      },
-      "variants": [
-        "default"
-      ]
-    },
-    {
-      "a11y": {
         "accessibleName": "none",
         "keyboard": []
       },
@@ -25554,178 +24329,6 @@
           ],
           "pointer:fine": [
             "runtime:ui.planRevisionSummary.contract.desktop-light-fine"
-          ],
-          "pointer:coarse": [
-            "suite:storybook.coarse-targets"
-          ]
-        },
-        "notApplicable": {},
-        "visualContexts": [
-          "desktop-light-fine",
-          "desktop-dark-fine",
-          "system-dark",
-          "phone-light-coarse",
-          "phone-dark-coarse",
-          "rtl"
-        ]
-      }
-    },
-    {
-      "id": "ui.planSummaryCard",
-      "name": "PlanSummaryCard",
-      "description": "A compact card that stands for a plan in a narrow transcript and opens it.",
-      "level": "molecule",
-      "owner": "Mark Tripoli",
-      "storyTitle": "Bakery/Molecules/PlanSummaryCard",
-      "usage": {
-        "whenToUse": "Use in a phone transcript to open a plan or question sheet.",
-        "whenNotToUse": "Do not use as a navigation link to another page.",
-        "ruleIds": [
-          "ui.semantic-import",
-          "ui.layout-containment",
-          "ui.accessible-control",
-          "ui.translated-copy",
-          "ui.intentional-overflow"
-        ],
-        "alternatives": [],
-        "replacesElements": [],
-        "allowedLevels": [
-          "molecule",
-          "organism",
-          "template",
-          "page",
-          "app"
-        ]
-      },
-      "paper": [
-        {
-          "fileId": "01M1X504XVC45FC0VDK857A37D",
-          "pageId": "p-18-0",
-          "frameId": "2J3V-0-0",
-          "name": "Task conversation phone · plan card"
-        }
-      ],
-      "a11y": {
-        "role": "button",
-        "accessibleName": "aria-label",
-        "keyboard": [],
-        "notes": "Native semantics with translated text; focus order follows the visual order and targets reach 44px on coarse pointers."
-      },
-      "tokens": [
-        "--border-default",
-        "--border-none",
-        "--color-border",
-        "--color-canvas",
-        "--color-control-border",
-        "--color-destructive",
-        "--color-destructive-surface",
-        "--color-fg",
-        "--color-fg-disabled",
-        "--color-fg-muted",
-        "--color-focus",
-        "--color-selection",
-        "--color-selection-surface",
-        "--color-status-neutral",
-        "--color-status-success",
-        "--color-status-success-surface",
-        "--color-status-warning",
-        "--color-status-warning-surface",
-        "--color-surface",
-        "--color-surface-subtle",
-        "--focus-offset",
-        "--focus-width",
-        "--icon-stroke-compact",
-        "--radius-control",
-        "--radius-overlay",
-        "--radius-surface",
-        "--space-0",
-        "--space-0-5",
-        "--space-1",
-        "--space-1-5",
-        "--space-2",
-        "--space-2-5",
-        "--space-3",
-        "--space-4",
-        "--space-5",
-        "--space-6",
-        "--space-8",
-        "--target-coarse",
-        "--type-body",
-        "--type-caption",
-        "--type-control",
-        "--type-heading-subsection",
-        "--type-hint",
-        "--type-label",
-        "--type-meta",
-        "--type-notice",
-        "--type-time",
-        "--weight-medium",
-        "--weight-semibold"
-      ],
-      "variants": [
-        "warning",
-        "neutral"
-      ],
-      "states": [
-        "default"
-      ],
-      "themes": [
-        "light",
-        "dark"
-      ],
-      "layoutProfiles": [
-        "sheet",
-        "pane",
-        "rail"
-      ],
-      "pointerProfiles": [
-        "coarse",
-        "fine"
-      ],
-      "requirementIds": [
-        "theme.paired",
-        "layout.reflow",
-        "pointer.independent",
-        "a11y.semantic-focus",
-        "i18n.translated-logical"
-      ],
-      "requiredCases": [
-        {
-          "id": "contract",
-          "description": "Exercises PlanSummaryCard in its documented variants and states.",
-          "variants": [
-            "warning",
-            "neutral"
-          ],
-          "states": [
-            "default"
-          ],
-          "baselineIds": []
-        }
-      ],
-      "evidenceRefs": [
-        "design.components"
-      ],
-      "status": "implemented",
-      "coverage": {
-        "automated": {
-          "theme:light": [
-            "runtime:ui.planSummaryCard.contract.desktop-light-fine"
-          ],
-          "theme:dark": [
-            "suite:storybook.canonical-dark-axe"
-          ],
-          "layout:sheet": [
-            "suite:storybook.canonical-reflow"
-          ],
-          "layout:pane": [
-            "suite:storybook.canonical-reflow"
-          ],
-          "layout:rail": [
-            "runtime:ui.planSummaryCard.contract.desktop-light-fine"
-          ],
-          "pointer:fine": [
-            "runtime:ui.planSummaryCard.contract.desktop-light-fine"
           ],
           "pointer:coarse": [
             "suite:storybook.coarse-targets"
@@ -27095,19 +25698,14 @@
       "storyTitle": "Bakery/Molecules/NotificationGroup",
       "usage": {
         "whenToUse": "Group a page's notifications by day with a heading a reader can jump to.",
-        "whenNotToUse": "Use NotificationList for the popover's flat list, which has no day headings.",
+        "whenNotToUse": "Do not use it for a flat list that has no day headings.",
         "ruleIds": [
           "ui.semantic-import",
           "ui.layout-containment",
           "ui.accessible-control",
           "ui.translated-copy"
         ],
-        "alternatives": [
-          {
-            "when": "The list is flat with no day headings",
-            "use": "ui.notificationList"
-          }
-        ],
+        "alternatives": [],
         "replacesElements": [],
         "allowedLevels": [
           "molecule",
@@ -27206,123 +25804,6 @@
       }
     },
     {
-      "id": "ui.notificationList",
-      "name": "NotificationList",
-      "description": "The notification rows themselves without day headings, the shape the popover's flat list uses.",
-      "level": "molecule",
-      "owner": "Mark Tripoli",
-      "storyTitle": "Bakery/Molecules/NotificationList",
-      "usage": {
-        "whenToUse": "Render rows in a flat list where day headings would add noise, such as inside the popover.",
-        "whenNotToUse": "Use NotificationGroup when the rows sit on the page and need day headings.",
-        "ruleIds": [
-          "ui.semantic-import",
-          "ui.layout-containment",
-          "ui.accessible-control",
-          "ui.translated-copy"
-        ],
-        "alternatives": [
-          {
-            "when": "The rows need a day heading",
-            "use": "ui.notificationGroup"
-          }
-        ],
-        "replacesElements": [],
-        "allowedLevels": [
-          "molecule",
-          "organism",
-          "template",
-          "page",
-          "app"
-        ]
-      },
-      "paper": [],
-      "paperAbsentReason": "Designed in the #455 UX design comment for the notification surfaces; no Paper frame names it.",
-      "a11y": {
-        "accessibleName": "content",
-        "keyboard": []
-      },
-      "tokens": [],
-      "variants": [
-        "default"
-      ],
-      "states": [
-        "empty",
-        "loading",
-        "error",
-        "ready"
-      ],
-      "themes": [
-        "light",
-        "dark"
-      ],
-      "layoutProfiles": [
-        "sheet",
-        "pane",
-        "rail"
-      ],
-      "pointerProfiles": [
-        "coarse",
-        "fine"
-      ],
-      "requirementIds": [
-        "theme.paired",
-        "layout.reflow",
-        "pointer.independent",
-        "a11y.semantic-focus",
-        "i18n.translated-logical"
-      ],
-      "requiredCases": [
-        {
-          "id": "contract",
-          "description": "Exercises the documented NotificationList states: a populated list, an empty list, a loading list, and a failed list with a retry.",
-          "variants": [
-            "default"
-          ],
-          "states": [
-            "empty",
-            "loading",
-            "error",
-            "ready"
-          ],
-          "baselineIds": []
-        }
-      ],
-      "evidenceRefs": [
-        "design.components"
-      ],
-      "status": "implemented",
-      "coverage": {
-        "automated": {
-          "theme:light": [
-            "runtime:ui.notificationList.contract.desktop-light-fine"
-          ],
-          "theme:dark": [
-            "suite:storybook.canonical-dark-axe"
-          ],
-          "layout:sheet": [
-            "suite:storybook.canonical-reflow"
-          ],
-          "layout:pane": [
-            "suite:storybook.canonical-reflow"
-          ],
-          "layout:rail": [
-            "runtime:ui.notificationList.contract.desktop-light-fine"
-          ],
-          "pointer:fine": [
-            "runtime:ui.notificationList.contract.desktop-light-fine"
-          ],
-          "pointer:coarse": [
-            "suite:storybook.coarse-targets"
-          ]
-        },
-        "notApplicable": {},
-        "visualContexts": [
-          "desktop-light-fine"
-        ]
-      }
-    },
-    {
       "id": "ui.notificationGroups",
       "name": "NotificationGroups",
       "description": "The column that stacks the page's day groups in order.",
@@ -27331,19 +25812,14 @@
       "storyTitle": "Bakery/Molecules/NotificationGroups",
       "usage": {
         "whenToUse": "Stack several day groups as the body of the notifications page.",
-        "whenNotToUse": "Use NotificationList inside the popover, which stacks nothing.",
+        "whenNotToUse": "Do not use it for a single list that stacks nothing.",
         "ruleIds": [
           "ui.semantic-import",
           "ui.layout-containment",
           "ui.accessible-control",
           "ui.translated-copy"
         ],
-        "alternatives": [
-          {
-            "when": "The list is flat inside the popover",
-            "use": "ui.notificationList"
-          }
-        ],
+        "alternatives": [],
         "replacesElements": [],
         "allowedLevels": [
           "molecule",
@@ -27450,19 +25926,14 @@
       "storyTitle": "Bakery/Molecules/NotificationListFrame",
       "usage": {
         "whenToUse": "Wrap a notification list that rows can be ticked in, so the filter, select-all and the bulk actions share one row.",
-        "whenNotToUse": "Use NotificationList for the short list inside the bell popover, where nothing is ticked.",
+        "whenNotToUse": "Do not use it for a short list where nothing is ticked.",
         "ruleIds": [
           "ui.semantic-import",
           "ui.layout-containment",
           "ui.accessible-control",
           "ui.translated-copy"
         ],
-        "alternatives": [
-          {
-            "when": "The list is the short one inside the bell popover",
-            "use": "ui.notificationList"
-          }
-        ],
+        "alternatives": [],
         "replacesElements": [],
         "allowedLevels": [
           "molecule",
@@ -27668,142 +26139,6 @@
           ],
           "pointer:fine": [
             "runtime:ui.notificationPageHeader.contract.desktop-light-fine"
-          ],
-          "pointer:coarse": [
-            "suite:storybook.coarse-targets"
-          ]
-        },
-        "notApplicable": {},
-        "visualContexts": [
-          "desktop-light-fine"
-        ]
-      }
-    },
-    {
-      "id": "ui.notificationPopover",
-      "name": "NotificationPopover",
-      "description": "The panel under the bell: a title, the rows, Mark all read, and the way through to the page, capped so the footer stays reachable while the list scrolls.",
-      "level": "molecule",
-      "owner": "Mark Tripoli",
-      "storyTitle": "Bakery/Molecules/NotificationPopover",
-      "usage": {
-        "whenToUse": "Peek at recent notifications from the bell without leaving the page.",
-        "whenNotToUse": "Use the notifications page for the full list with day headings and per-row menus.",
-        "ruleIds": [
-          "ui.semantic-import",
-          "ui.layout-containment",
-          "ui.accessible-control",
-          "ui.translated-copy"
-        ],
-        "alternatives": [
-          {
-            "when": "The person wants the full list with day headings",
-            "use": "ui.notificationGroup"
-          }
-        ],
-        "replacesElements": [],
-        "allowedLevels": [
-          "molecule",
-          "organism",
-          "template",
-          "page",
-          "app"
-        ]
-      },
-      "paper": [],
-      "paperAbsentReason": "Designed in the #455 UX design comment for the notification surfaces; no Paper frame names it.",
-      "a11y": {
-        "role": "dialog",
-        "accessibleName": "aria-label",
-        "keyboard": [
-          "Escape closes the panel and returns focus to the trigger",
-          "Tab reaches the rows, Mark all read and the view-all link"
-        ],
-        "notes": "Mark all read is disabled when nothing is unread, and its reason is carried as the button's tooltip and accessible description."
-      },
-      "tokens": [
-        "--border-default",
-        "--color-border",
-        "--color-fg-muted",
-        "--layout-menu",
-        "--layout-menu-blocks",
-        "--space-2",
-        "--space-3",
-        "--space-4",
-        "--type-heading-subsection"
-      ],
-      "variants": [
-        "default"
-      ],
-      "states": [
-        "ready",
-        "empty",
-        "loading",
-        "failed",
-        "nothing-unread",
-        "scrolling"
-      ],
-      "themes": [
-        "light",
-        "dark"
-      ],
-      "layoutProfiles": [
-        "sheet",
-        "pane",
-        "rail"
-      ],
-      "pointerProfiles": [
-        "coarse",
-        "fine"
-      ],
-      "requirementIds": [
-        "theme.paired",
-        "layout.reflow",
-        "pointer.independent",
-        "a11y.semantic-focus",
-        "i18n.translated-logical"
-      ],
-      "requiredCases": [
-        {
-          "id": "contract",
-          "description": "Exercises the documented NotificationPopover states: rows ready, no notifications yet, loading, a failed load with retry, nothing unread so Mark all read is disabled with its reason shown, and a list long enough to scroll under the block cap.",
-          "variants": [
-            "default"
-          ],
-          "states": [
-            "ready",
-            "empty",
-            "loading",
-            "failed",
-            "nothing-unread",
-            "scrolling"
-          ],
-          "baselineIds": []
-        }
-      ],
-      "evidenceRefs": [
-        "design.components"
-      ],
-      "status": "implemented",
-      "coverage": {
-        "automated": {
-          "theme:light": [
-            "runtime:ui.notificationPopover.contract.desktop-light-fine"
-          ],
-          "theme:dark": [
-            "suite:storybook.canonical-dark-axe"
-          ],
-          "layout:sheet": [
-            "suite:storybook.canonical-reflow"
-          ],
-          "layout:pane": [
-            "suite:storybook.canonical-reflow"
-          ],
-          "layout:rail": [
-            "runtime:ui.notificationPopover.contract.desktop-light-fine"
-          ],
-          "pointer:fine": [
-            "runtime:ui.notificationPopover.contract.desktop-light-fine"
           ],
           "pointer:coarse": [
             "suite:storybook.coarse-targets"
@@ -28073,7 +26408,7 @@
   "compositions": [
     {
       "id": "work-queue",
-      "description": "Work queue screen: records listed as a table, object rows, the grouped TaskQueue or the one-column TaskList, each with its status in words, and tabs, a segmented control or TaskInbox view tabs to switch the view.",
+      "description": "Work queue screen: records listed as a table, object rows, or the one-column TaskList, each with its status in words, and tabs or a segmented control to switch the view.",
       "appliesTo": [
         "page.workQueue",
         "apps/web/src/pages/Task*Page.tsx",
@@ -28084,7 +26419,6 @@
           "anyOf": [
             "ui.dataTable",
             "ui.objectRow",
-            "ui.taskQueue",
             "ui.taskList"
           ]
         },
@@ -28099,8 +26433,7 @@
         {
           "anyOf": [
             "ui.tabs",
-            "ui.segmentedControl",
-            "template.taskInbox"
+            "ui.segmentedControl"
           ]
         }
       ],

@@ -1,12 +1,19 @@
 import { test } from "node:test";
-import { assert, assertEquals, assertRejects } from "../helpers/assert.ts";
+import {
+  assert,
+  assertEquals,
+  assertRejects,
+  assertThrows,
+} from "../helpers/assert.ts";
 import { StandardError } from "../../packages/contracts/src/http.ts";
 import type { ActionContext } from "../../packages/contracts/src/action-registry.ts";
 import { catalogActions } from "../../packages/contracts/src/contracts.ts";
+import { PROVIDER_ROUTE_HEALTHS } from "../../packages/contracts/src/provider-incidents.ts";
 import {
   createProviderReadHandlers,
   toProviderIncident,
   toProviderRoute,
+  toProviderRouteHealth,
   toRouteHealth,
 } from "../../apps/server/src/modules/execution/provider-reads.ts";
 
@@ -142,6 +149,17 @@ const incidentRow = {
   updated_at: new Date("2026-11-18T09:00:00.000Z"),
   version: 1,
 };
+
+test("a health the contract does not name is refused, and every named one passes", () => {
+  for (const health of PROVIDER_ROUTE_HEALTHS) {
+    assertEquals(toProviderRouteHealth(health), health);
+  }
+  assertThrows(() => toProviderRouteHealth("paused"), StandardError);
+  assertThrows(
+    () => toProviderRoute({ ...routeRow, health: "Healthy" }),
+    StandardError,
+  );
+});
 
 test("a route projects every contract field, with nulls as null", () => {
   const route = toProviderRoute(routeRow);

@@ -1046,6 +1046,10 @@ test("accepts the bakery-heavy pool label, with or without an architecture pin",
         "jobs:\n  build:\n    runs-on: [self-hosted, linux, bakery-heavy, X64]\n    steps: []\n",
         ["self-hosted", "linux", "bakery-heavy", "x64"],
       ],
+      [
+        "jobs:\n  build:\n    runs-on: [self-hosted, linux, bakery-heavy, ARM64]\n    steps: []\n",
+        ["self-hosted", "linux", "bakery-heavy", "arm64"],
+      ],
     ]
   ) {
     const [labels] = candidateLabels(source);
@@ -1064,6 +1068,14 @@ test("the full integration lane stays in the heavy pool and asks for an x64 runn
   );
   assert(labels.includes("bakery-heavy"));
   assert(labels.includes("x64"));
+});
+
+test("the auth browser lane takes any heavy-pool runner, x64 or ARM64", () => {
+  const labels = parseDocument(
+    readFileSync(join(WORKFLOW_DIR, "ci.yml"), "utf8"),
+    { version: "1.2" },
+  ).toJS().jobs.browser["runs-on"].map((label) => String(label).toLowerCase());
+  assert.deepEqual(labels, ["self-hosted", "linux", "bakery-heavy"]);
 });
 
 test("a self-hosted label set without a pool label is still refused, naming the pools", () => {

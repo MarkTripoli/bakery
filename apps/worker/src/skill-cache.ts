@@ -170,6 +170,26 @@ function fail(code: string): never {
   throw new SkillCacheError(code);
 }
 
+const RETIRABLE_ENTRY_CODES: ReadonlySet<string> = new Set([
+  "SKILL_CACHE_COMMIT_INVALID",
+  "SKILL_CACHE_OWNER_INVALID",
+  "SKILL_CACHE_RECORD_INVALID",
+]);
+
+export const SKILL_CACHE_INTEGRITY_CODES: ReadonlySet<string> = new Set([
+  "SKILL_CACHE_INVENTORY_INVALID",
+  "SKILL_CACHE_CONTENT_INVALID",
+  "SKILL_CACHE_FILE_UNSAFE",
+  "SKILL_CACHE_SYMLINK",
+]);
+
+function isRetirableEntryError(error: unknown): error is Error {
+  if (error instanceof SkillCacheError) {
+    return RETIRABLE_ENTRY_CODES.has(error.code);
+  }
+  return isNotFound(error);
+}
+
 function isNodeError(error: unknown, code: string): boolean {
   return error instanceof Error && "code" in error && error.code === code;
 }
@@ -716,7 +736,7 @@ export class SkillCache {
     await assertAuthorizedIdentity(identity, authorized);
     const keyHash = await this.#keyHash(identity);
     return await this.#withKeyLock(identity, keyHash, signal, async () => {
-      const warm = await this.#verifyCommitted(keyHash, identity, authorized);
+      const warm = await this.#reuseOrRetire(keyHash, identity, authorized);
       if (warm) return { ...warm, cold: false };
 
       const root = await this.#assertRoot();
@@ -834,6 +854,51 @@ export class SkillCache {
     const winner = await this.#verifyCommitted(keyHash, identity, authorized);
     if (!winner) fail("SKILL_CACHE_COMMIT_INVALID");
     return winner;
+  }
+
+  async #reuseOrRetire(
+    keyHash: string,
+    identity: SkillCacheIdentity,
+    authorized: WorkerSkillVersionResponse,
+  ): Promise<VerifiedCacheEntry | null> {
+    try {
+      return await this.#verifyCommitted(keyHash, identity, authorized);
+    } catch (error) {
+      if (!isRetirableEntryError(error)) throw error;
+      await this.#retireEntry(keyHash);
+      console.warn(JSON.stringify({
+        component: "worker-skill-cache",
+        event: "skill_cache_entry_retired",
+        code: error instanceof SkillCacheError ? error.code : "ENOENT",
+      }));
+      return null;
+    }
+  }
+
+  async #retireEntry(keyHash: string): Promise<void> {
+    const commitsPath = join(this.rootPath, "commits");
+    await unlink(join(commitsPath, keyHash)).catch((error) => {
+      if (!isNotFound(error)) throw error;
+    });
+    await syncDirectory(commitsPath);
+    const keyObjectRoot = join(this.rootPath, "objects", keyHash);
+    let stages: string[];
+    try {
+      stages = await readdir(keyObjectRoot);
+    } catch (error) {
+      if (isNotFound(error)) return;
+      throw error;
+    }
+    for (const stage of stages) {
+      if (!SAFE_ID.test(stage)) continue;
+      const stagePath = join(keyObjectRoot, stage);
+      const info = await lstat(stagePath).catch((error) => {
+        if (isNotFound(error)) return null;
+        throw error;
+      });
+      if (!info?.isDirectory()) continue;
+      await rm(stagePath, { recursive: true, force: true });
+    }
   }
 
   async #commitStageId(keyHash: string): Promise<string | null> {

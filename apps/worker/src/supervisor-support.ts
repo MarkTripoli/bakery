@@ -1,4 +1,5 @@
 import { workerActionOutputSchema } from "../../../packages/contracts/src/contracts.ts";
+import { SKILL_CACHE_INTEGRITY_CODES, SkillCacheError } from "./skill-cache.ts";
 import { WorkerRequestError, type WorkerResponse } from "./client.ts";
 import type { ExecutionOutcome } from "./executor.ts";
 import type {
@@ -342,13 +343,29 @@ export function requiredAssignmentTiming(assignment: JobAssignment): {
   };
 }
 
-export function errorFault(code: string, detail: string): JsonValue {
+export type ExecutorFailureKind = "skill_cache" | "skill_cache_integrity";
+
+export function executorFailureKind(
+  error: unknown,
+): ExecutorFailureKind | undefined {
+  if (!(error instanceof SkillCacheError)) return undefined;
+  return SKILL_CACHE_INTEGRITY_CODES.has(error.code)
+    ? "skill_cache_integrity"
+    : "skill_cache";
+}
+
+export function errorFault(
+  code: string,
+  detail: string,
+  failureKind?: ExecutorFailureKind,
+): JsonValue {
   return {
     type: "about:blank",
     title: "Worker execution failed",
     status: 500,
     detail,
     code,
+    ...(failureKind === undefined ? {} : { failureKind }),
     requestId: crypto.randomUUID(),
     retryable: false,
   };
