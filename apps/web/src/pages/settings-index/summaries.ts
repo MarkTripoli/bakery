@@ -5,6 +5,7 @@ import type {
   IntegrationConnection,
 } from "../../api/client.ts";
 import { machineBadge } from "../machine-state.ts";
+import { repositoryAttention } from "../projects/project-state.ts";
 
 export type SettingsSummary = Readonly<{
   id: MessageKey;
@@ -14,28 +15,21 @@ export type SettingsSummary = Readonly<{
 
 export function repositoriesSummary(
   page: Readonly<{
-    items: readonly Readonly<{ standing?: string }>[];
+    items: Parameters<typeof repositoryAttention>[0];
     nextCursor: string | null;
   }>,
 ): SettingsSummary | null {
-  if (
-    page.nextCursor !== null ||
-    page.items.some((item) => item.standing === undefined)
-  ) return null;
-  const live = page.items.filter((item) => item.standing !== "archived");
-  if (live.length === 0) {
+  if (page.nextCursor !== null) return null;
+  const attention = repositoryAttention(page.items);
+  if (attention === null) return null;
+  if (attention.total === 0) {
     return { id: "settings.landing.repositories.none", tone: "off" };
   }
-  const waiting = live.filter((item) => item.standing !== "ready").length;
-  return waiting === 0
-    ? {
-      id: "settings.landing.repositories.ready",
-      values: { count: live.length },
-      tone: "ok",
-    }
+  return attention.waiting === 0
+    ? { id: "settings.landing.repositories.ready", tone: "ok" }
     : {
       id: "settings.landing.repositories.attention",
-      values: { count: waiting, total: live.length },
+      values: { count: attention.waiting, total: attention.total },
       tone: "warn",
     };
 }

@@ -64,7 +64,7 @@ for (
       )
         .toBeVisible();
       await expect(page.getByText(
-        "Where agents open pull requests. 1 of 3 not set up.",
+        "Where agents open pull requests. 1 of 3 needs attention.",
       )).toBeVisible();
       const payments = section(page, "Payments");
       await expect(payments.getByText("2 repositories")).toBeVisible();

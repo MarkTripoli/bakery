@@ -3,7 +3,7 @@ import * as UI from "@bakery/ui";
 import type { WorkerResponse } from "../api/client.ts";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 import {
-  codingAgents,
+  type CodingAgent,
   machineBadge,
   machineLastSeen,
   type MachineReason,
@@ -15,18 +15,24 @@ import { workerVersionLine } from "./machine-worker-version.ts";
 
 type MachineRow = WorkerResponse;
 
-/**
- * The line under a machine's name: the reason it cannot take work, in a
- * sentence, or else what it is: its system, the coding agents it runs and how
- * many tasks it takes at once.
- */
+export type FoundAgents = ReadonlyMap<string, readonly CodingAgent[]>;
+
+export function noAgentsFound(
+  row: MachineRow,
+  found: readonly CodingAgent[] | undefined,
+): boolean {
+  return found !== undefined && found.length === 0 &&
+    machineReason(row) === null && machineBadge(row) !== "retired";
+}
+
 export function machineLine(
   row: MachineRow,
   translate: Translator,
+  found?: readonly CodingAgent[],
 ): string {
   const reason = machineReason(row);
   if (reason !== null) return reasonText(reason, translate);
-  const agents = codingAgents(row.capabilities).map((agent) =>
+  const agents = (found ?? []).map((agent) =>
     translate(`machines.agent.${agent}` as never)
   );
   return [
@@ -111,9 +117,10 @@ function describe(
   translate: Translator,
   locale: string,
   timeZone: string,
+  found: readonly CodingAgent[] | undefined,
 ) {
   const text = [
-    machineLine(row, translate),
+    machineLine(row, translate, found),
     atRiskLine(row, translate),
     workerVersionLine(row, translate),
   ].filter(Boolean).join(" · ");
@@ -122,11 +129,12 @@ function describe(
 }
 
 export function MachineList(
-  { rows, loading, stale, onOpen, translate }: {
+  { rows, loading, stale, found, onOpen, translate }: {
     rows: readonly MachineRow[];
     loading: boolean;
     stale: boolean;
-    onOpen: (row: MachineRow) => void;
+    found: FoundAgents;
+    onOpen: (row: MachineRow, tab?: "checks") => void;
     translate: Translator;
   },
 ) {
@@ -161,16 +169,27 @@ export function MachineList(
       <div role="list" aria-label={translate("machines.table" as never)}>
         {rows.map((row) => {
           const badge = machineBadge(row);
-          const tone = badge in TONE ? TONE[badge as keyof typeof TONE] : "off";
+          const agents = found.get(row.id);
+          const missing = noAgentsFound(row, agents);
+          const tone = missing
+            ? "warn"
+            : badge in TONE
+            ? TONE[badge as keyof typeof TONE]
+            : "off";
           return (
             <div key={row.id} role="listitem">
               <UI.SettingsIndexRow
-                action={machineRowAction(row) === "fix"
+                action={missing
+                  ? translate("machines.row.checksAndSoftware" as never)
+                  : machineRowAction(row) === "fix"
                   ? translate("machines.row.fix" as never)
                   : undefined}
                 data-machine-id={row.id}
-                description={describe(row, translate, locale, timeZone)}
-                href={`/machines/${row.id}`}
+                data-agents-found={missing ? "none" : undefined}
+                description={describe(row, translate, locale, timeZone, agents)}
+                href={missing
+                  ? `/machines/${row.id}/checks`
+                  : `/machines/${row.id}`}
                 icon={<UI.IconGlyph name="server" size="medium" />}
                 onClick={(event) => {
                   if (
@@ -178,9 +197,13 @@ export function MachineList(
                     event.shiftKey || event.button !== 0
                   ) return;
                   event.preventDefault();
-                  onOpen(row);
+                  onOpen(row, missing ? "checks" : undefined);
                 }}
-                summary={translate(`machines.badge.${badge}` as never)}
+                summary={translate(
+                  (missing
+                    ? "machines.badge.noAgents"
+                    : `machines.badge.${badge}`) as never,
+                )}
                 title={row.name}
                 tone={tone}
               />

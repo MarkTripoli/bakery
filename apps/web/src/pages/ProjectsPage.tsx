@@ -32,6 +32,7 @@ import { ProjectRows } from "./projects/ProjectRows.tsx";
 import {
   candidates as candidatesOf,
   hasArchived,
+  repositoryAttention,
   repositoryName,
   sections,
 } from "./projects/project-state.ts";
@@ -94,17 +95,15 @@ export function ProjectsPage() {
       ),
     }))
     .filter((group) => needle === "" || group.repositories.length > 0);
-  const inUse = repositoryItems.filter((repository) =>
-    repository.archivedAt === null
-  );
-  const lead = repositories.isSuccess
-    ? translate("projects.list.lead" as never, {
-      notSetUp: inUse.filter((repository) =>
-        repository.activeProfileId === null
-      ).length,
-      total: inUse.length,
-    })
-    : translate("projects.list.description" as never);
+  const attention = repositories.isSuccess
+    ? repositoryAttention(repositoryItems)
+    : null;
+  const lead = attention === null
+    ? translate("projects.list.description" as never)
+    : translate("projects.list.lead" as never, {
+      attention: attention.waiting,
+      total: attention.total,
+    });
   const empty = applications.isSuccess && applicationItems.length === 0 &&
     repositories.isSuccess && repositoryItems.length === 0;
   // The connection is read when the dialog opens, and on an empty list to say

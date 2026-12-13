@@ -15,6 +15,8 @@ export type AccountStatus =
   | "signedOut"
   | "checking"
   | "notSignedIn"
+  | "hostLogin"
+  | "signingIn"
   | "notHere";
 
 export type AccountChoice = Readonly<{
@@ -51,8 +53,13 @@ function mineOf(
   ) ?? null;
 }
 
+function usesHostLogin(row: AgentRow): boolean {
+  return row.detected !== null && !row.detected.signInUnknown &&
+    row.state === "ready";
+}
+
 function statusOf(row: AgentRow, account: AccountFacts | null): AccountStatus {
-  if (account === null) return "notSignedIn";
+  if (account === null) return usesHostLogin(row) ? "hostLogin" : "notSignedIn";
   if (row.binding?.safeProblem === PLACEMENT_NOT_SIGNED_IN) {
     return "notSignedIn";
   }
@@ -90,7 +97,8 @@ export function accountLines(
       account,
       status,
       checkedAt: account === null ? null : row.binding?.lastCheckedAt ?? null,
-      canSignIn: (status === "notSignedIn" || status === "signedOut") &&
+      canSignIn: (status === "notSignedIn" || status === "signedOut" ||
+        status === "hostLogin") &&
         (row.binding !== null || row.componentKey !== null),
       isDefault: account !== null,
       hasSeveral,
@@ -118,6 +126,8 @@ export const ACCOUNT_STATUS_TONE: Readonly<
   signedOut: "warning",
   checking: "neutral",
   notSignedIn: "warning",
+  hostLogin: "neutral",
+  signingIn: "neutral",
   notHere: "neutral",
 };
 

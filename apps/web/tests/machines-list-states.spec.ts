@@ -7,6 +7,7 @@ import {
   MOCK_ORGANIZATION_ID,
   mockAuthenticatedSession,
 } from "./helpers/mock-session.ts";
+import { componentsRouteFor } from "./helpers/machine-components.ts";
 
 // #70: the Machines list shows each machine as one badge, one line and one
 // button, whatever the server reports along its other dimensions.
@@ -121,6 +122,20 @@ async function open(
         ),
   );
   await page.route(
+    (url) => /^\/v1\/workers\/[^/]+\/components$/.test(url.pathname),
+    (route) => {
+      const workers = Array.isArray(options.workers) ? options.workers : FLEET;
+      return route.fulfill(
+        json(
+          componentsRouteFor(
+            workers,
+            new URL(route.request().url()).pathname,
+          ),
+        ),
+      );
+    },
+  );
+  await page.route(
     (url) => url.pathname === "/v1/worker-enrollments",
     (route) =>
       route.fulfill(
@@ -134,6 +149,23 @@ const rowOf = (page: Page, name: string) =>
   page.locator("[data-machine-id]").filter({ hasText: name }).first();
 
 test.describe("machines list states", () => {
+  test(
+    "a machine with no coding agent found says so and links to Checks and software",
+    async ({ page }) => {
+      await open(page, {
+        workers: [machine("bare-linux-09", { capabilities: ["git", "model"] })],
+      });
+      const row = rowOf(page, "bare-linux-09");
+      await expect(row).toContainText("No coding agents found");
+      await expect(row).toContainText("Linux · Free");
+      await expect(row).toContainText("Checks and software");
+      await expect(row.getByRole("link").first()).toHaveAttribute(
+        "href",
+        /\/machines\/[^/]+\/checks$/,
+      );
+    },
+  );
+
   test(
     "every state is one badge, one line and one button",
     async ({ page }) => {

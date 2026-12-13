@@ -4,15 +4,32 @@ import type { RepositoryResponse } from "../../api/client.ts";
 import { repositoryBadge, repositoryName } from "./project-state.ts";
 
 const STATUS = {
-  notSetUp: { label: "projects.list.badge.notSetUp", tone: "warn" },
-  archived: { label: "projects.list.badge.archived", tone: "off" },
+  notSetUp: {
+    label: "projects.list.badge.notSetUp",
+    line: "projects.list.row.notSetUp",
+    tone: "warn",
+  },
+  checkNeeded: {
+    label: "projects.list.badge.checkNeeded",
+    line: "projects.list.row.checkNeeded",
+    tone: "warn",
+  },
+  checkFailed: {
+    label: "projects.list.badge.checkFailed",
+    line: "projects.list.row.checkFailed",
+    tone: "warn",
+  },
+  archived: {
+    label: "projects.list.badge.archived",
+    line: "projects.list.row.branch",
+    tone: "off",
+  },
 } as const;
 
 function line(repository: RepositoryResponse, translate: Translator): string {
+  const badge = repositoryBadge(repository);
   return translate(
-    (repositoryBadge(repository) === "notSetUp"
-      ? "projects.list.row.notSetUp"
-      : "projects.list.row.branch") as never,
+    (badge === null ? "projects.list.row.branch" : STATUS[badge].line) as never,
     { branch: repository.defaultBranch },
   );
 }

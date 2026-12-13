@@ -5,20 +5,62 @@ import type {
 } from "../../api/client.ts";
 import { NAME_LIMIT } from "./repository-state.ts";
 
-/**
- * What the Projects list can say about a repository from one read of the
- * repositories: no working settings in use is "Not set up", archived is
- * "Archived". Ready, Checking and Needs attention need the latest readiness
- * check, which the list read does not carry, so every other row has no badge.
- */
-export type RepositoryBadge = "notSetUp" | "archived" | null;
+export type RepositoryBadge =
+  | "notSetUp"
+  | "checkNeeded"
+  | "checkFailed"
+  | "archived"
+  | null;
+
+type RepositoryStandingFacts = Pick<
+  RepositoryResponse,
+  "activeProfileId" | "archivedAt" | "standing"
+>;
+
+const BADGE_OF_STANDING: Readonly<
+  Record<NonNullable<RepositoryResponse["standing"]>, RepositoryBadge>
+> = {
+  not_set_up: "notSetUp",
+  check_needed: "checkNeeded",
+  check_failed: "checkFailed",
+  ready: null,
+  archived: "archived",
+};
 
 export function repositoryBadge(
-  repository: Pick<RepositoryResponse, "activeProfileId" | "archivedAt">,
+  repository: RepositoryStandingFacts,
 ): RepositoryBadge {
   if (repository.archivedAt !== null) return "archived";
-  if (repository.activeProfileId === null) return "notSetUp";
-  return null;
+  if (repository.standing !== undefined) {
+    return BADGE_OF_STANDING[repository.standing];
+  }
+  return repository.activeProfileId === null ? "notSetUp" : null;
+}
+
+export function needsAttention(badge: RepositoryBadge): boolean {
+  return badge !== null && badge !== "archived";
+}
+
+export type RepositoryAttention = Readonly<{
+  waiting: number;
+  total: number;
+}>;
+
+export function repositoryAttention(
+  repositories: readonly RepositoryStandingFacts[],
+): RepositoryAttention | null {
+  const live = repositories.filter((repository) =>
+    repositoryBadge(repository) !== "archived"
+  );
+  if (live.some((repository) => repository.standing === undefined)) {
+    return null;
+  }
+  return {
+    waiting:
+      live.filter((repository) => needsAttention(repositoryBadge(repository)))
+        .length,
+    total: live.length,
+  };
 }
 
 /** The repository as a person writes it: owner/name. */

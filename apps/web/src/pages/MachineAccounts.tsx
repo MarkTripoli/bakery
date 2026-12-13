@@ -109,8 +109,13 @@ export function MachineAccounts(
   const chosenAccount =
     lines.find((line) => line.agent === chosen?.agent && line.isDefault)
       ?.account?.displayIdentity ?? "";
+  const pendingStep = (line: AccountLine) =>
+    line.isDefault && signIn.pending?.agent === line.agent
+      ? signIn.pending.step
+      : null;
   const statusOf = (line: AccountLine): AccountStatus =>
-    actions.checkingId !== null && actions.checkingId === line.row.binding?.id
+    pendingStep(line) !== null ? "signingIn" : actions.checkingId !== null &&
+        actions.checkingId === line.row.binding?.id
       ? "checking"
       : line.status;
   const badge = (line: AccountLine) => (
@@ -164,22 +169,45 @@ export function MachineAccounts(
     [line.account?.plan, defaultTag(line)].filter((part) => Boolean(part))
       .join(" · ");
   const accountText = (line: AccountLine) =>
-    line.account === null
-      ? say("machines.accounts.waits", { agent: nameOf(line) })
-      : line.account.displayIdentity;
+    pendingStep(line) ??
+      (line.account !== null
+        ? line.account.displayIdentity
+        : line.status === "hostLogin"
+        ? say("machines.accounts.hostLogin", {
+          agent: nameOf(line),
+          machine: machineName,
+        })
+        : say("machines.accounts.waits", { agent: nameOf(line) }));
+  const signInLabel = (line: AccountLine) =>
+    line.status === "signedOut"
+      ? "machines.agents.signInAgain"
+      : line.status === "hostLogin"
+      ? "machines.accounts.useOwnSignIn"
+      : "machines.agents.signIn";
   const action = (line: AccountLine) =>
-    canSignIn && !offline && line.canSignIn
+    pendingStep(line) !== null
+      ? (
+        <UI.Inline gap="compact">
+          <UI.Button
+            variant="secondary"
+            data-agent-signin-cancel={line.agent}
+            onClick={signIn.cancel}
+          >
+            {say("machines.signIn.cancel")}
+          </UI.Button>
+          <UI.Button variant="quiet" onClick={signIn.resume}>
+            {say("machines.accounts.showSignIn")}
+          </UI.Button>
+        </UI.Inline>
+      )
+      : canSignIn && !offline && line.canSignIn
       ? (
         <UI.Button
           variant="primary"
           data-agent-signin={line.agent}
           onClick={() => signIn.signIn(line.row)}
         >
-          {say(
-            line.status === "signedOut"
-              ? "machines.agents.signInAgain"
-              : "machines.agents.signIn",
-          )}
+          {say(signInLabel(line))}
         </UI.Button>
       )
       : null;
@@ -294,7 +322,8 @@ export function MachineAccounts(
                   title={nameOf(line)}
                   status={badge(line)}
                 >
-                  {line.account === null
+                  {line.account === null && line.status !== "hostLogin" &&
+                      pendingStep(line) === null
                     ? null
                     : <UI.Text variant="caption">{accountText(line)}</UI.Text>}
                   {accountDetail(line) === ""

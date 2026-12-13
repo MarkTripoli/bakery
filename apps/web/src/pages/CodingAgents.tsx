@@ -70,10 +70,24 @@ type Session = Readonly<{
   before: boolean;
 }>;
 
+export type PendingSignIn = Readonly<{
+  agent: CodingAgent;
+  step: string;
+}>;
+
 export type AgentSignIn = Readonly<{
   signIn: (row: AgentRow) => void;
   dialog: ReactNode;
+  pending: PendingSignIn | null;
+  cancel: () => void;
+  resume: () => void;
 }>;
+
+const PENDING_STEP: Readonly<Record<string, string>> = {
+  codeAndAddress: "machines.signIn.pendingBrowser",
+  addressOnly: "machines.signIn.pendingBrowser",
+  onMachine: "machines.signIn.pendingMachine",
+};
 
 const SUPERSEDED_BY_ACCOUNT_OWNER_REASON = "superseded_by_account_owner";
 
@@ -287,6 +301,12 @@ export function useAgentSignIn(options: {
     ],
   );
 
+  const hide = useCallback(() => {
+    setSession((current) =>
+      current ? { ...current, dialogOpen: false } : current
+    );
+  }, []);
+
   // What the attempt has reached decides what happens next.
   const state = facts?.state ?? null;
   const agent = session?.row.agent ?? null;
@@ -410,7 +430,9 @@ export function useAgentSignIn(options: {
       <UI.Dialog
         open
         onOpenChange={(open) => {
-          if (!open) close(session.row.agent, true);
+          if (open) return;
+          if (ended) close(session.row.agent, true);
+          else hide();
         }}
         title={message(translate, "machines.signIn.title", {
           agent: name,
@@ -619,9 +641,42 @@ export function useAgentSignIn(options: {
     );
   }
 
+  const hiddenView = session && !session.dialogOpen && !session.before &&
+      !session.failedToStart
+    ? dialogView(facts, Date.now(), session.row.agent)
+    : null;
+  const pending: PendingSignIn | null = session && hiddenView &&
+      !(facts && attemptEnded(facts.state))
+    ? {
+      agent: session.row.agent,
+      step: message(
+        translate,
+        PENDING_STEP[hiddenView.kind] ?? "machines.signIn.starting",
+      ),
+    }
+    : null;
+  const hiddenEnded = Boolean(
+    session && !session.dialogOpen && facts &&
+      (facts.state === "failed" || facts.state === "expired"),
+  );
+  useEffect(() => {
+    if (!hiddenEnded) return;
+    setSession((current) =>
+      current ? { ...current, dialogOpen: true } : current
+    );
+  }, [hiddenEnded]);
+
   return {
     signIn: begin,
     dialog,
+    pending,
+    cancel: () => {
+      if (session) close(session.row.agent, true);
+    },
+    resume: () =>
+      setSession((current) =>
+        current ? { ...current, dialogOpen: true } : current
+      ),
   };
 }
 
