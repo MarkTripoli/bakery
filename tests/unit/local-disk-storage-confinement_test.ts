@@ -18,7 +18,10 @@ import {
   writeFile,
   rm,
   stat as statPath,
+  mkdtemp,
 } from "node:fs/promises";
+import { join } from "node:path";
+import { tmpdir } from "node:os";
 import {
   readRuntimeConfig,
   readStorageLocalRootConfig,
@@ -48,8 +51,8 @@ const encoder = new TextEncoder();
 async function withRoot(
   work: (root: string, folder: string, outside: string) => Promise<void>,
 ): Promise<void> {
-  const root = await Deno.makeTempDir({ prefix: "bakery-local-disk-" });
-  const outside = await Deno.makeTempDir({ prefix: "bakery-outside-" });
+  const root = await mkdtemp(join(tmpdir(), "bakery-local-disk-"));
+  const outside = await mkdtemp(join(tmpdir(), "bakery-outside-"));
   try {
     const folder = root + "/conn";
     await mkdir(folder + "/docs", { recursive: true });

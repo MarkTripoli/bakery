@@ -30,7 +30,9 @@ import {
 } from "../../apps/server/src/modules/catalog/s3-store.ts";
 import { SkillFileStore } from "../../apps/server/src/modules/catalog/storage.ts";
 import { skillObjectStoreContract } from "../helpers/skill-object-store-contract.ts";
-import { mkdir, writeFile, rm, stat } from "node:fs/promises";
+import { mkdir, writeFile, rm, stat, mkdtemp } from "node:fs/promises";
+import { join } from "node:path";
+import { tmpdir } from "node:os";
 
 const stored = {
   accountId: "a".repeat(32),
@@ -285,7 +287,7 @@ test("the S3 store holds blob keys as it holds skill keys and sends no other sha
 });
 
 test("filesystem obeys the shared immutable object contract", async () => {
-  const root = await Deno.makeTempDir();
+  const root = await mkdtemp(join(tmpdir(), "tmp-"));
   try {
     await mkdir(`${root}/.bakery-source-scratch`, { mode: 0o700 });
     await writeFile(
@@ -381,7 +383,7 @@ for (
 test("the resolving store rebuilds only on a strictly newer settings version", async () => {
   const roots = new Map<number, string>();
   for (const version of [3, 5, 6]) {
-    roots.set(version, await Deno.makeTempDir());
+    roots.set(version, await mkdtemp(join(tmpdir(), "tmp-")));
   }
   let readVersion = 0;
   const row = (version: number) => ({

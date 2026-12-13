@@ -12,7 +12,9 @@ import {
 } from "../../apps/server/src/modules/conversation/coordinator.ts";
 import { parseAdapterCapabilities } from "../../apps/worker/src/config.ts";
 import process from "node:process";
-import { writeFile, rm } from "node:fs/promises";
+import { writeFile, rm, mkdtemp } from "node:fs/promises";
+import { join } from "node:path";
+import { tmpdir } from "node:os";
 
 const attempt = {
   attemptStatus: "running",
@@ -135,9 +137,7 @@ test("question effect accepts options, audience and expiry and rejects unknown f
 });
 
 test("scripted coordinator returns question effects from a script file", async () => {
-  const directory = await Deno.makeTempDir({
-    dir: process.env.TMPDIR ?? undefined,
-  });
+  const directory = await mkdtemp(join(process.env.TMPDIR ?? tmpdir(), "tmp-"));
   try {
     await writeFile(
       `${directory}/default.json`,

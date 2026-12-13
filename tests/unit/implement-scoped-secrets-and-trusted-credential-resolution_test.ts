@@ -13,7 +13,9 @@ import {
 } from "../../apps/server/src/modules/secrets/crypto.ts";
 import { rejectCredentialMetadata } from "../../apps/server/src/modules/secrets/redaction.ts";
 import { verifyGitHubCredential } from "../../apps/server/src/modules/secrets/broker.ts";
-import { writeFile, rm } from "node:fs/promises";
+import { writeFile, rm, mkdtemp } from "node:fs/promises";
+import { join } from "node:path";
+import { tmpdir } from "node:os";
 
 test("mounted key availability has no auth-secret fallback and workers receive no key", async () => {
   const env = {
@@ -43,7 +45,7 @@ test("mounted key availability has no auth-secret fallback and workers receive n
   await assertRejects(() => loadSecretKey());
 });
 test("AES-GCM first version authenticates scope revision key identity and immutable bytes", async () => {
-  const directory = await Deno.makeTempDir();
+  const directory = await mkdtemp(join(tmpdir(), "tmp-"));
   const file = `${directory}/key`;
   const raw = crypto.getRandomValues(new Uint8Array(32));
   try {

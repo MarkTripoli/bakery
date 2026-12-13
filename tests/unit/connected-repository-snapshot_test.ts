@@ -13,7 +13,9 @@ import { makeRepositoryCheckDirectory } from "../../apps/server/src/platform/ser
 import { sourceStillTrusted } from "../../apps/server/src/modules/projects/inspection-publication.ts";
 import type { RepositoryInspectionJobInput } from "../../packages/contracts/src/repository-inspection.ts";
 import type { PgTransactionClient } from "../../packages/persistence/src/postgres.ts";
-import { mkdir, rm, open } from "node:fs/promises";
+import { mkdir, rm, open, mkdtemp } from "node:fs/promises";
+import { join } from "node:path";
+import { tmpdir } from "node:os";
 
 const scope = {
   organizationId: "00000000-0000-4000-8000-000000000001",
@@ -88,7 +90,7 @@ test("a connected source stays trusted only while its connection and installatio
 });
 
 test("a snapshot pack stopped at the 256 MiB write cap reads as too large, and a smaller one does not", async () => {
-  const directory = await Deno.makeTempDir();
+  const directory = await mkdtemp(join(tmpdir(), "tmp-"));
   try {
     assertEquals(await packReachedSizeCap(directory), false);
     await mkdir(`${directory}/objects/pack`, { recursive: true });
