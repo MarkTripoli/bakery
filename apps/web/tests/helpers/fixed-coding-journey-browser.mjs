@@ -433,23 +433,20 @@ async function pauseResume(page, input) {
     await menuItem(page, "Pause run").click();
     await settle();
     paused = true;
+    assert.equal((await get(`/v1/runs/${input.runId}`)).status, "paused");
     const during = await assertCapabilities();
-    if (during.actions.find((item) => item.action === "resume")?.canRequest) {
-      const admitted = await page.request.post(
-        `${input.baseUrl}/v1/runs/${input.runId}/controls`,
-        {
-          headers: {
-            cookie: input.sessionCookie,
-            "Bakery-Organization-Id": input.organizationId,
-            "Idempotency-Key": crypto.randomUUID(),
-            origin: input.baseUrl,
-          },
-          data: { action: "resume" },
-        },
-      );
-      assert.equal(admitted.status(), 201);
-      resumed = true;
-    }
+    assert.equal(
+      during.actions.find((item) => item.action === "resume")?.canRequest,
+      true,
+    );
+    await control(page, "Resume run").click();
+    await expect(control(page, "Resume run")).toHaveCount(0, {
+      timeout: 60_000,
+    });
+    await expectRunMatchesApi(page, get, input.runId);
+    assert.equal((await get(`/v1/runs/${input.runId}`)).status, "running");
+    await assertCapabilities();
+    resumed = true;
   }
   return { observed, paused, resumed };
 }
